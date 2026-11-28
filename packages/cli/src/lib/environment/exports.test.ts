@@ -289,9 +289,9 @@ test("environments-41: a file of the name blocks the placement — the project's
     placement("acme/kit", "placed"),
     placement("acme/tools", "placed", [{ name: "acme/git", count: 1 }, { name: "zeta/kit", count: 1 }]),
     placement("zeta/kit", "blocked"),
-  ], "[environments-41] the project's file and the second of one <pkg> each block, the first in name order placed");
+  ], "[environments-41] the project's file and the second of one <pkg> each block, the first by <org> placed");
   assert.equal(read(root, "specs/packages/git.md"), "# git: the project's own\n", "[environments-41] the project's file as it was");
-  assert.equal(read(root, "specs/packages/kit.md"), placedText("acme/kit", "1.0.0", specText("kit")), "[environments-41] the first in name order's copy");
+  assert.equal(read(root, "specs/packages/kit.md"), placedText("acme/kit", "1.0.0", specText("kit")), "[environments-41] the copy of the first by <org>");
   assert.match(read(root, "specs/packages/tools.md"), /shall stand \[\[kit-1\]\(kit\.md#kit-1\)\]\./, "[environments-41] a blocked package's links wait, a placed one's resolve");
   const recorded = readPlacedRecord(root)!;
   assert.deepEqual(Object.keys(recorded.specs), ["acme/kit", "acme/tools"], "[environments-41] a blocked spec is not recorded");
@@ -330,6 +330,27 @@ test("environments-55: of two packages of one <pkg>, the one whose copy stands k
   assert.deepEqual(after.specs, [placement("acme/kit", "placed")], "[environments-41] the copy gone with its package, the other placed");
   assert.equal(read(root, "specs/packages/kit.md"), placedText("acme/kit", "1.0.0", specText("kit")), "[environments-41] acme/kit's derivation");
   assert.deepEqual(Object.keys(readPlacedRecord(root)!.specs), ["acme/kit"]);
+});
+
+test("environments-41: of two packages of one <pkg> with no copy standing, the first by <org> is placed where the whole names order the other way — org a before org a-b, though a-b/kit sorts before a/kit", async () => {
+  // `-` sorts before `/`: the whole names and the orgs disagree.
+  assert.ok("a" < "a-b" && "a-b/kit" < "a/kit");
+  const root = scratchRoot(true);
+  const first = specRelease(root, "a/kit", "1.0.0");
+  const second = specRelease(root, "a-b/kit", "1.0.0", [], " The second.");
+  const lock = { "a-b/kit": second, "a/kit": first };
+  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), [placement("a-b/kit", "blocked")], "[environments-14] read before the install as the install will report it, the copy not written yet left out");
+  const report = await place(root, lock);
+  assert.equal(read(root, "specs/packages/kit.md"), placedText("a/kit", "1.0.0", specText("kit")), "[environments-41] the copy of the first by <org>, a");
+  // The report lists names as the lock does, by the whole name.
+  assert.deepEqual(report.specs, [placement("a-b/kit", "blocked"), placement("a/kit", "placed")], "[environments-41] a/kit placed and a-b/kit reported blocked");
+  assert.deepEqual(Object.keys(readPlacedRecord(root)!.specs), ["a/kit"], "[environments-41] the blocked spec not recorded");
+  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), report.specs, "[environments-14] each read back as the placement reported it");
+  // A fresh clone on which nothing was placed yet decides alike.
+  const clone = scratchRoot(true);
+  const cloned = { "a-b/kit": specRelease(clone, "a-b/kit", "1.0.0", [], " The second."), "a/kit": specRelease(clone, "a/kit", "1.0.0") };
+  assert.deepEqual((await place(clone, cloned)).specs, report.specs, "[environments-41] whatever order the releases were installed in");
+  assert.equal(read(clone, "specs/packages/kit.md"), read(root, "specs/packages/kit.md"));
 });
 
 test("environments-43: a copy committed at a newer release's version reads as the package's, not edited, on a device whose record held the older hash", async () => {
