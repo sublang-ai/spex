@@ -142,6 +142,7 @@ A probe follows three rules [[6]] [[7]].
 
 A sequence is **whole** when it has its start, every place once and its end.
 Spex checks this, and a sequence that is not whole makes the result Inconclusive, never a guess.
+Its records from the start to the first gap are still judged, so a violation among them stands.
 A whole sequence can still lack an event: one that happens where no probe sits, or that a probe does not write, leaves no gap.
 That every event is recorded, in the order the events took effect, stays an assumption, as it does for others who validate recorded traces against a model [[10]].
 The module needs no marks, because Spex starts each of its sequences and causes each event itself.
@@ -165,6 +166,7 @@ A sequence is judged no further than its first record that is not matched, and t
 A record may hold any values, not only the declared ones.
 The order of a value outside them comes from the declaration, never from what the code reports.
 The same test runs on a copy of the code with each kept fault, and the fault is caught only where a judged record's effect is one the rule forbids.
+A test of the project may fail there because its own assertion met the fault: its exit status says nothing of which rule failed, so it neither catches the fault nor spoils the records.
 
 ### What a result assumes
 
