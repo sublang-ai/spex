@@ -866,7 +866,7 @@ When `spex verify` checks a guard's proofs [[guards-17](#guards-17)], it shall t
 | its text holds no `(*{`, in a comment, a string or anywhere | `<p>:<line>:<col>: a comment opened by (*{ is an instruction to a prover, which TLC's parser does not read; a proof file holds only definitions of new names, and theorems and lemmas with their proofs`, at the first |
 | its text is one module as a proof file is [[guards-45](#guards-45)], the word `MODULE` counted wherever it stands | `<p>: the word MODULE stands once in the file, in its line ---- MODULE <n>_proofs ----, after blank lines and \* comment lines alone` |
 | TLC's parser, run alone on it, ends within the time limit | `<p>: TLC's parser was stopped after <n> second[s] while it read the file` |
-| it ends with status 0, and prints no message of a fault [[guards-40](#guards-40)] and no line `Semantic errors:` or `*** Errors:` | `<p>:<line>:<col>: <the parser's message>` where its message names a place in `<p>`, `<p>: <the parser's message>` where it names `<p>` with no place or names no module, and `<p>: in the module <Module>: <the parser's message>` where it names another module; with no message, `<p>: TLC's parser found an error[: <words>]` after status 0, else `<p>: TLC's parser ended with status <n>[: <words>]`, or `was ended before it finished[: <words>]` where a signal ended it |
+| it ends with status 0, and prints no message of a fault [[guards-40](#guards-40)] and no line `Semantic errors:` or `*** Errors:` | `<p>:<line>:<col>: <the parser's message>` where its message names a place in `<p>`, `<p>: <the parser's message>` where it names `<p>` with no place or names no module, and `<p>: in the module <Module>: <the parser's message>` where it names another module; with no message, `<p>: TLC's parser ended with status <n>[: <words>]`, or `was ended before it finished[: <words>]` where a signal ended it |
 | TLC's parser writes what `<p>` holds as XML, ending within the time limit | `<p>: TLC's parser was stopped after <n> second[s] while it read the file` |
 | it ends with status 0 | `<p>: TLC's parser ended with status <n> while it wrote what the file holds[: <words>]`, or `was ended before it finished while it wrote what the file holds[: <words>]` where a signal ended it |
 | the XML is of the shape the parser writes, its root module being `<n>_proofs` | `<p>: what TLC's parser wrote of it cannot be read: <cause>` |
@@ -1565,7 +1565,7 @@ When the CLI's guards library makes copies, runs processes and runs real TLC on 
 
 #### guards-48
 
-When the built CLI runs `spex verify` in the fixture project of [[guards-29](#guards-29)], whose translations `a` and `b` each have a proof file that proves its statements, and in variants of it each with one change to a proof file or to the proof system, with the proof system `SPEX_TLAPM` names for the run of the suite, the integration suite shall assert:
+When the built CLI runs `spex verify` in the fixture project of [[guards-29](#guards-29)], whose translations `a` and `b` each have a proof file that proves its statements, and in variants of it each with one change to a proof file, to the proof system or to the Java that runs TLC's parser, with the proof system `SPEX_TLAPM` names for the run of the suite unless a variant names a stand-in, the integration suite shall assert:
 
 - the proofs of the fixture are accepted, and so they are with two comment lines before the `MODULE` line of `a_proofs.tla` [[guards-45](#guards-45)] [[guards-46](#guards-46)] [[guards-44](#guards-44)];
 - after an edit to a comment of a proof file the guard is still approved and its proofs still accepted [[guards-14](#guards-14)] [[guards-19](#guards-19)];
@@ -1586,6 +1586,7 @@ When the built CLI runs `spex verify` in the fixture project of [[guards-29](#gu
 | the theorem `RuleProved` renamed | `<p>: it holds no theorem RuleProved, which proves KeepsRule` [[guards-46](#guards-46)] [[guards-45](#guards-45)] |
 | the theorem `AgreementProved` of `b_proofs.tla` renamed | `<q>: it holds no theorem AgreementProved, which proves Agrees` [[guards-46](#guards-46)] [[guards-45](#guards-45)] |
 | `RuleProved` proving that the rule holds in every state, not `KeepsRule` | `<p>: the proof system could not prove the statements from its theorem RuleProved` [[guards-46](#guards-46)] [[guards-44](#guards-44)] |
+| the theorem `AgreementProved` of `b_proofs.tla` stating `TRUE`, not `Agrees` | `<q>: the proof system could not prove the statements from its theorems RuleProved and AgreementProved` [[guards-46](#guards-46)] [[guards-44](#guards-44)] |
 | a step's proof by a fact that does not give it | `<p>:10:21: the proof system could not prove this step` [[guards-46](#guards-46)] |
 | that step's proof `OMITTED` | `<p>:10:21: a proof is omitted` [[guards-46](#guards-46)] |
 | a lemma's proof left out | `<p>:6:39: a step has no proof` [[guards-46](#guards-46)] |
@@ -1594,18 +1595,39 @@ When the built CLI runs `spex verify` in the fixture project of [[guards-29](#gu
 | `SPEX_TLAPM` unset | `no proof system: set SPEX_TLAPM to a tlapm executable`, the versions line saying `no proof system` and the exit being `1` [[guards-47](#guards-47)] [[guards-26](#guards-26)] |
 | `SPEX_TLAPM` naming no file | `SPEX_TLAPM names <path>, which is no file — set it to a tlapm executable` [[guards-47](#guards-47)] |
 
-- a proof file for no translation and another file in `proofs/` leave the guard one that cannot be checked, with the cause of [[guards-1](#guards-1)] [[guards-18](#guards-18)];
-- where the run of the suite names no proof system, the fixture's proofs are not accepted, and each variant asserts the reason of having none in place of its own [[guards-47](#guards-47)] [[guards-46](#guards-46)].
+- where the run of the suite names no proof system, the fixture's proofs are not accepted, and each variant of that table above its last asserts the reason of having none in place of its own [[guards-47](#guards-47)] [[guards-46](#guards-46)];
+- in each variant of the table below, the proofs line is `Proofs: not accepted — ` and the reason of its row, whatever proof system the run of the suite names, and, as in the variants above the last three of the table above, the reason stands under the result, no line stands under the proofs line, the code is still tested, every step of the model giving the model's effect, both permitted cases go as their steps state, the result is `Inconclusive`, the last line is `Does not pass — the result is Inconclusive` and the exit is `1` [[guards-46](#guards-46)] [[guards-23](#guards-23)] [[guards-26](#guards-26)] [[guards-25](#guards-25)]:
+
+| Variant, the stand-in for the proof system answering `--version`, `--where` and `--config` as `tlapm` does, its standard modules a `TLAPS.tla` that defines `PTL` and `Zenon`, and the stand-in for Java running TLC as it is | Reason |
+| --- | --- |
+| the stand-in for the proof system prints `[ERROR]: Could not prove or check:` with no line starting `File ` above it, and ends with status 1 | `<p>: the proof system could not prove this step` [[guards-46](#guards-46)] |
+| it prints `[ERROR]: The backend zenon could not be found`, and ends with status 0 | `<p>: the proof system did not accept it: The backend zenon could not be found` [[guards-46](#guards-46)] |
+| it prints `Fatal error: exception Not_found`, then lines of its stack starting `Raised at `, `Called from ` and `Re-raised at `, then a line starting `(*`, and ends with status 2 | `<p>: the proof system did not accept it: it ended with status 2: Fatal error: exception Not_found` [[guards-46](#guards-46)] |
+| it prints `Proving a_proofs`, and a signal ends it | `<p>: the proof system did not accept it: it was ended before it finished: Proving a_proofs` [[guards-46](#guards-46)] |
+| it reports every obligation of `a_proofs` proved, nothing of `SpexProved_a`, and ends with status 0 | `<p>: the proof system did not accept it: it did not report every obligation of SpexProved_a proved` [[guards-46](#guards-46)] |
+| its program removes itself when run with `--config`, so it is gone by the time it proves | `the proof system could not start: spawn <its path> ENOENT` [[guards-46](#guards-46)] [[guards-47](#guards-47)] |
+| its `TLAPS.tla` defines `Zenon` twice | `<p>: in the module TLAPS: Operator Zenon already defined or declared.` [[guards-46](#guards-46)] [[guards-40](#guards-40)] |
+| the stand-in for Java, for TLC's parser alone, prints the parser's first line, writes an `OutOfMemoryError` and a line of its stack on standard error, and ends with status 3 | `<p>: TLC's parser ended with status 3: Exception in thread "main" java.lang.OutOfMemoryError: Java heap space` [[guards-46](#guards-46)] |
+| for TLC's parser alone, it prints the parser's first line, and a signal ends it | `<p>: TLC's parser was ended before it finished` [[guards-46](#guards-46)] |
+| for the parser's writer of the XML, it writes a `NullPointerException`, a line of its stack and a line `Caused by: java.io.IOException` on standard error, and ends with status 5 | `<p>: TLC's parser ended with status 5 while it wrote what the file holds: Exception in thread "main" java.lang.NullPointerException Caused by: java.io.IOException` [[guards-46](#guards-46)] |
+| for that writer, a signal ends it | `<p>: TLC's parser was ended before it finished while it wrote what the file holds` [[guards-46](#guards-46)] |
+| for that writer, it prints the XML of a module `b_proofs` that holds nothing | `<p>: what TLC's parser wrote of it cannot be read: it is not TLC's parser's XML of the module` [[guards-46](#guards-46)] |
+| the line `CONSTANT Extra` after the `EXTENDS` line of `a_proofs.tla`, and for that writer, the parser's XML with each `<kind>2</kind>` written `<kind>24</kind>` | `<p>:4:10: it declares a name it does not define; a proof file holds only definitions of new names, and theorems and lemmas with their proofs` [[guards-46](#guards-46)] |
+| the line `USE DEF RuleAt` there, and for that writer, the parser's XML with `UseOrHideNode` written `ProofStepNode` | `<p>:4:1: it holds a unit TLC's parser calls ProofStepNode; a proof file holds only definitions of new names, and theorems and lemmas with their proofs` [[guards-46](#guards-46)] |
+
+- a proof file for no translation and another file in `proofs/` leave the guard one that cannot be checked, with the cause of [[guards-1](#guards-1)] [[guards-18](#guards-18)].
 
 #### guards-49
 
-When the CLI's guards library finds the proof system and runs TLC's parser from the pinned jar on proof files in temp folders, the suite shall assert:
+When the CLI's guards library finds the proof system, runs TLC's parser from the pinned jar on proof files in temp folders, and checks the proofs of the fixture project of [[guards-29](#guards-29)] with a Java or a jar that fails, the suite shall assert:
 
 - without `SPEX_TLAPM`, or with spaces alone in it, no proof system is found, with the cause of having none [[guards-47](#guards-47)];
-- given stand-in programs, it takes the version and the folder of standard modules a program prints and the solvers it lists for `--config`, each with its version, in order, without `SMT` and without a repeat, none where that option fails, and gives the cause of its row for a name that is no file, a program that ends with another status, with its last line, and one that names no folder [[guards-47](#guards-47)];
+- given stand-in programs, it takes the version and the folder of standard modules a program prints and the solvers it lists for `--config`, each with its version, in order, without `SMT` and without a repeat, none where that option fails, and gives the cause of its row for a name that is no file, a program that ends with another status, with its last line, one that a signal ends, as `--version was ended before it finished` with its last line, and one that names no folder [[guards-47](#guards-47)];
+- of what the proof system printed before it ended with another status, or before a signal ended it, it takes as its words its last line that is not empty, does not start with `(*` and is no line of its stack [[guards-46](#guards-46)];
 - TLC's parser exits `0` on a name defined twice, and its message names it with its place [[guards-46](#guards-46)] [[guards-40](#guards-40)];
 - what it writes as XML gives each name a proof file sees with the module whose file defines it, through every `EXTENDS` and not through a module within it, and the names of its own theorems, and a constant, a variable, an assumption, an axiom, an instance and a `USE` are each refused with its why at its place, the first by its place [[guards-46](#guards-46)];
-- a Java that cannot start gives `TLC's parser could not start:` and its cause, and a jar that holds no parser gives `Java ended before TLC's parser started` with Java's words, each leaving the guard one that cannot be checked, and a proof system whose program is gone by the time it runs gives `the proof system could not start:` and its cause [[guards-18](#guards-18)] [[guards-46](#guards-46)].
+- on the fixture's proof files, a Java that cannot start gives `TLC's parser could not start: spawn <its path> ENOENT`, and a jar that is an empty file gives `Java ended before TLC's parser started: ` with Java's first two lines, each thrown as the cause of a guard that cannot be checked [[guards-18](#guards-18)] and not given as a reason the proofs are not accepted [[guards-46](#guards-46)];
+- on them, a stand-in for Java that never ends gives, at a time limit of 1 second, `<p>: TLC's parser was stopped after 1 second while it read the file`, and one that prints the parser's first line as TLC's parser alone and never ends as its writer of the XML gives, at 5 seconds, `<p>: TLC's parser was stopped after 5 seconds while it read the file`, `<p>` being `guards/lock-9/proofs/a_proofs.tla` [[guards-46](#guards-46)] [[guards-40](#guards-40)].
 
 ## References
 

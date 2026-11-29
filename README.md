@@ -165,8 +165,8 @@ runs and asks — and lets you sort them into pipeline phases on a local
 page; `code`, `review` and `decide` carry the built-in playbooks'
 procedure as plain skills; `guard` drafts a guard with you — one rule
 about a behavior, its permitted and forbidden cases in plain words,
-translations of them into TLA+ and a kept fault it must catch — for
-`spex verify` to check on every change. Each ships in
+translations of them into TLA+, their proofs and a kept fault it must
+catch — for `spex verify` to check on every change. Each ships in
 English and Simplified Chinese, and the atlas's page shows a skill in
 the reader's language wherever the skill ships in it.
 Install one with
@@ -177,16 +177,19 @@ Install one with
 test item that `spex verify` carries out, together with the files under
 `guards/<its ID>/` that say how. The item lists permitted and forbidden
 cases of one rule in plain words, and two or more translations, drafted
-independently and compared, write the guard's items in TLA+.
-`spex verify` rests on tools people already trust: it has
-TLC, the TLA+ model checker, check a model of what the items require,
-completely for the values the guard declares, and then tests your real
-code on every step of that model. `spex approve <guard>` records your
-approval of what a guard means. A passing guard reads
-`Model checked, code tested`, and its report says what that rests on:
-the values the guard declares, code whose next act depends only on the
-model's state, and a binding that causes and observes truly.
-`spex verify` needs Java 11 or later; nothing else in Spex does
+independently and compared, write the guard's items in TLA+ as the rule
+and a model of what the items say each event gives.
+`spex verify` rests on tools people already trust: TLC, the TLA+ model
+checker, checks the model at the values the guard declares; the TLA+
+proof system proves, for any values, that the model keeps the rule and
+that the translations agree; and then your real code is tested against
+that model. `spex approve <guard>` records your approval of what a guard
+means. A passing guard reads `Model proved, code tested`: the rule is
+proved on the model, not on your code, which is only tested, and the
+report lists what the result assumes.
+`spex verify` needs Java 11 or later and a proof system, a `tlapm`
+executable named by `SPEX_TLAPM`, which Spex does not download; without
+it a guard's result is `Inconclusive`. Nothing else in Spex needs either
 ([guards in the CLI guide](packages/cli/README.md#guards-protect-critical-behavior-on-every-change)).
 
 **Playbooks come in packages.** A project's `spex.yaml` lists the
@@ -331,7 +334,8 @@ For development: `npm ci`, `npm run build`, then `npm run test:affected` runs
 the suites reached by your changes, including untracked files. Run
 `npm run prepush` before pushing for build, type, catalog, spec and guard
 checks. The guard check and the CLI's guard tests run TLC, so they need
-Java 11 or later. Pull requests use the same affected-suite selection;
+Java 11 or later, and the TLA+ proof system named by `SPEX_TLAPM` for the
+proofs to be checked. Pull requests use the same affected-suite selection;
 full platform checks, browser journeys and native browser acceptance gate
 app releases or run on explicit request. There are no nightly checks or
 duplicate runs after merging. CLI releases validate the CLI across platforms.

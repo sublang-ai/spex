@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=ec3ecc58196c5655bc3c35aa72b0e628398431c9763dcf7fdfb2a9c8f1a4f11c own=5349db9aed3763986751dedc377bfafc3a7d57860520230a1d484fae9bc84b28 -->
+<!-- skill-atlas:source sha256=5c320e87ff79f7d819882ab978318c5e5e183b9f698c59c14822e823e240299f own=c964616386b9a4f8f2278e1004d6d54fa73dfda225b77c7912c8febe36688867 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -9,7 +9,7 @@
 守卫是 `spex verify` 执行的一个测试条目，连同 `guards/<its ID>/` 下说明如何执行的文件。
 这个条目是**守卫条目**，`guard.yaml` 是**守卫文件**，**规则**是守卫检查的那一个行为条目。
 本文件从头到尾以一个守卫为例：Spex 自己的第一个守卫 `environments-56`，它检查一次安装放进项目的规格，在之后的安装带来另一个包的同名规格时，仍保有它的路径。
-它的转译没有在这里给出：[转译](#转译)一节用一条虚构的规则代替，这样这个守卫的任何 Drafter 都不会读到它的转译。
+它的转译和证明没有在这里给出：[转译](#转译)和[证明](#证明)两节用一条虚构的规则代替，这样这个守卫的任何 Drafter 都不会读到它的转译。
 
 ## 目录
 
@@ -20,6 +20,7 @@
 - [TLA+ 形式的声明](#tla-形式的声明)
 - [守卫文件：guard.yaml](#守卫文件guardyaml)
 - [转译](#转译)
+- [证明](#证明)
 - [模块：binding.mjs](#模块bindingmjs)
 - [留存缺陷](#留存缺陷)
 - [批准记录](#批准记录)
@@ -34,17 +35,19 @@
 | 规则，以及带着用例的守卫条目 | 同一个规格包 `specs/packages/<package>.md` |
 | 守卫文件：它的绑定、时间限度和每个用例的各步 | `guards/<guard>/guard.yaml` |
 | 每份转译，一个 TLA+ 文件 | `guards/<guard>/translations/<name>.tla` |
+| 每份转译的证明文件，一个 TLA+ 文件 | `guards/<guard>/proofs/<name>_proofs.tla` |
 | 每个留存缺陷 | `guards/<guard>/faults/<name>.patch` |
 | 批准记录，只由 `spex approve` 写入 | `guards/<guard>/approval.json` |
 | 绑定的声明和模块 | `guards/bindings/<binding>/binding.yaml` 和 `binding.mjs` |
 
 - `<guard>` 是守卫条目的 ID，例如 `environments-56`。
 - 直接位于 `guards/` 下、除 `bindings` 之外的每个文件夹都是一个守卫。没有 `guard.yaml` 的文件夹会被报告为 `Cannot be checked — guards/<name>/guard.yaml: not found`，所以不要在那里放别的文件夹。
-- 守卫的文件夹只放 `guard.yaml`、`translations/`、`faults/` 和 `approval.json`，不放别的东西。`translations/` 只放 `<name>.tla` 文件，`faults/` 只放 `<name>.patch` 文件。除 `.DS_Store` 文件之外，任何其他条目都是错误。
+- 守卫的文件夹只放 `guard.yaml`、`translations/`、`proofs/`、`faults/` 和 `approval.json`，不放别的东西。`translations/` 只放 `<name>.tla` 文件，`proofs/` 只放 `<name>_proofs.tla` 文件，`faults/` 只放 `<name>.patch` 文件。除 `.DS_Store` 文件之外，任何其他条目都是错误。
+- 证明文件的 `<name>` 是该守卫某份转译的名字。不对应任何转译的证明文件是错误：`guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; a proof file is named after the translation it proves`。
 - 绑定的文件夹里有 `binding.yaml`。它可以暂时没有 `binding.mjs`（见[阅读代码之前](#阅读代码之前)），也可以放模块需要的其他文件；每一个都随守卫一起被批准。
 - 守卫、绑定或留存缺陷的名字由字母、数字、`.`、`_` 和 `-` 组成，以字母或数字开头。转译的名字限制更严（见[转译](#转译)）。
 - 两个 YAML 文件都写有 `format: 1`。本文件没有提到的键是错误。
-- 转译和留存缺陷按名字顺序读取。名字顺序中的第一份转译，就是其模型被检查并用来测试代码的那一份。
+- 转译、它们的证明文件和留存缺陷按名字顺序读取。名字顺序中的第一份转译，就是其模型被检查并用来测试代码的那一份，也是其他每份转译都要被证明与之一致的那一份。
 
 ## 条目
 
@@ -85,7 +88,7 @@
 - 标签从破折号到第一个冒号为止。在其他任何地方它都是这个用例的名字，所以要短，并且同一条目的两个用例不能用同一个标签。
 - 其余部分直到这一项结束，是用平实的话写成的用例：依次发生了什么，看到了什么。末尾的一个 `;` 或 `.` 会被去掉。
 - 一个条目至少有一个允许的用例和一个禁止的用例。
-- 用例中不使用任何事件名、参数或值的记号，任何条目也不使用 model、TLC、TLA+ 和 translation 这些词：只读规格的人也必须能看懂它。使用该行为的人知道的名字，例如某个包的名字，属于平实的话。
+- 用例中不使用任何事件名、参数或值的记号，任何条目也不使用 model、TLC、TLA+、proof 和 translation 这些词：只读规格的人也必须能看懂它。使用该行为的人知道的名字，例如某个包的名字，属于平实的话。
 - 改动用例的文字就改动了守卫条目，所以需要重新批准。
 
 本例的两个条目，位于 `specs/packages/environments.md`：
@@ -121,19 +124,19 @@ When `spex verify` checks installs into a project in which several packages prov
 | 类型 | 它的值 | 在 YAML 或 JSON 中写作 |
 | --- | --- | --- |
 | `bool` | 真和假 | 布尔值 |
-| `<a>..<b>` | 从 `a` 到 `b` 的整数，两端都包含；两者都可以为负 | 该范围内的整数 |
-| 某个 `values` 集合的名字，例如 `package` | 该集合中的字符串 | 其中一个字符串 |
+| `<a>..<b>` | 从 `a` 到 `b` 的整数，两端都包含；两者都可以为负，且都不超出零两侧的 2147483647 | 该范围内的整数 |
+| 某个 `values` 集合的名字，例如 `package` | 该集合的任意值；TLC 用它的已声明的值搜索 | 它的一个已声明的值 |
 | `set of <values name>`、`set of <a>..<b>` | 由它们组成的每一个集合 | 不含重复项的列表，顺序任意 |
 | `<type>?` | 该类型的值，以及缺失值 | 该值，或 `null` |
 
 - `?` 只写一次，写在末尾：`set of package?` 是一个可以缺失的集合。
 - 没有 `int` 这个词，没有映射，没有集合的集合，也没有 `bool` 的集合。
 - 给效果字段留出余地，容纳出错的代码可能返回的东西。返回值超出其声明的类型算作绑定失败，绝不算违反，所以把声明为 `0..100` 的余额弄成 -1 的留存缺陷无法被抓住。
-- 一步的参数和效果中的值，以及模块接收和返回的值，都这样书写。
+- 一步的参数和效果中的值，以及模块接收和返回的值，都这样书写。一步和模块只使用已声明的值。
 - `values` 集合、参数或效果字段的名字是一个小写字母，后跟字母和数字。参数不能叫 `event`。
 - 事件的名字是一个字母，后跟字母、数字和 `_`。
-- `values` 集合的值是由可打印 ASCII 字符组成的字符串，不为空，两端没有空格，也不是 `none`、`true` 或 `false`。一个值只属于一个集合，只列出一次。
-- `values` 集合不能叫 `bool`、`set` 或 `of`。在 TLA+ 中，集合 `xyz` 被命名为 `Xyz`、`XyzRank` 和 `XyzFirst`（见 [TLA+ 形式的声明](#tla-形式的声明)），这三个名字都不能是 TLA+、它的标准模块或 Spex 生成的文件已经使用的名字，例如 `Events`、`Start`、`Nat` 或 `Init`：错误会指出这个集合。
+- 已声明的值是由可打印 ASCII 字符组成的字符串，不为空，两端没有空格，也不是 `none`、`true` 或 `false`。一个值只属于一个集合，只列出一次。
+- `values` 集合不能叫 `bool`、`set` 或 `of`。在 TLA+ 中，集合 `xyz` 占用 `Xyz`、`XyzSets`、`XyzNotMissing` 这些名字，有顺序时还占用 `XyzBefore`、`XyzFirst`、`XyzBeforeIrreflexive`、`XyzBeforeTransitive` 和 `XyzBeforeTotal`（见 [TLA+ 形式的声明](#tla-形式的声明)）。它们都不能是 TLA+、它的工具或 Spex 生成的文件已经使用的名字，例如 `Events`、`Start`、`Nat` 或 `Init`：`values: 'init' cannot name a values set: the declaration in TLA+ would define Init, which is taken`。
 
 ## 声明：binding.yaml
 
@@ -142,9 +145,13 @@ When `spex verify` checks installs into a project in which several packages prov
 ```yaml
 format: 1
 values:
-  # Listed in order of <org>, the order in which packages claim a path:
-  # the declaration in TLA+ gives it as PackageRank and PackageFirst.
-  package: [acme/kit, mid/kit, zeta/kit]
+  # Any package `<org>/<pkg>`; TLC searches with these three. Packages
+  # claim a path in order of <org>, then of <pkg>, each compared as
+  # text: the declaration in TLA+ gives that order as PackageBefore,
+  # and the first of some packages as PackageFirst.
+  package:
+    declared: [acme/kit, mid/kit, zeta/kit]
+    order: { parts: "/" }
 events:
   # One install. `selected`: the packages the lock holds. `providing`:
   # the packages whose release provides a `kit` spec. Listing a package
@@ -165,20 +172,44 @@ commands:
 
 | 键 | 内容 |
 | --- | --- |
-| `values` | 具名的有限字符串集合，其顺序有意义：`XyzRank` 和 `XyzFirst` 把它交给转译。可以省略 |
+| `values` | 具名的值的集合，每个都是一个由 `declared` 以及（集合有顺序时）`order` 组成的映射。可以省略 |
 | `events` | 绑定能引发什么，以及能从每个事件观察到什么。至少一个事件。`params` 是它的具名输入，`effect` 是从它观察到的具名字段，各带一个类型。两者都可以省略 |
 | `files` | 一次运行会复制的项目文件。项目中存在的路径，从根目录算起，用 `/` 书写，每个只列一次，且不含 `node_modules` 或 `.git` 这一段。任何一项都不能是 `guards` 或位于其下，无论是按名字还是经由链接：绑定的文件夹会单独复制，不是被测代码。文件夹会整个复制，但不含 `node_modules` 和 `.git` 文件夹。在阅读代码之前省略 |
 | `commands` | 在副本中依次运行，用来构建它。每条命令是一个词的列表，程序在前，不经 shell 运行，以副本为工作文件夹。第一个词为 `node` 时，运行的是运行 `spex` 的那个 Node。非零退出状态算作绑定失败。每条命令在 `limits.seconds` 秒后被停止，这算作超时。可以省略 |
 
-在每个参数和效果字段旁加一条注释，用条目的说法、按使用该行为的人的理解说明它的含义。
-如果条目依赖某个 `values` 集合的顺序，就在注释中说明这个顺序的含义。
+**一个 `values` 集合**是任意值的集合：各份转译及其证明对它的任意值都成立。
+`declared` 列出其中的几个，即**已声明的值**，TLC 用它们搜索，用例的各步和模块也用它们表达。
+如果条目依赖该集合的值之间的某种顺序，就给出 `order`；不依赖时就省略：
+
+| `order` | 对任意两个值，`a` 排在 `b` 之前，当 |
+| --- | --- |
+| `text` | 作为文本逐个字符比较时，`a` 排在 `b` 之前 |
+| `{ parts: "<separator>" }` | 在每个 `<separator>` 处拆开后，在两者的部分第一次不同的位置上，`a` 的部分作为文本比较时排在 `b` 的部分之前；或者，部分较少的那一个的每个部分都与另一个在相同位置上的部分相同时，`a` 的部分较少 |
+
+- 文本按 UTF-16 码元比较，所以 `acme-x` 排在 `acme/kit` 之前：`-` 排在 `/` 之前。`{ parts: "/" }` 把 `acme/kit` 排在 `acme-x/kit` 之前，`text` 则把它们排成相反的顺序。
+- 分隔符是一个或多个可打印 ASCII 字符。
+- 已声明的值按集合的顺序列出。
+
+一些拒绝，每条都跟在 `guards/bindings/<binding>/binding.yaml: ` 之后：
+
+| 写法 | 报告为 |
+| --- | --- |
+| 把集合写成列表，`user: [ann, bob, cy]` | `values user: a set is written as a mapping, not a list: declared: [<the declared values>], with order: text or order: { parts: "<separator>" } where the set is ordered` |
+| 已声明的值没有按顺序列出，`declared: [bob, ann, cy]` 加上 `order: text` | `values user: 'bob' is listed before 'ann', which comes first in the order text; list the declared values in that order` |
+| 空的分隔符，`order: { parts: "" }` | `values user: order: parts must be one or more printable ASCII characters, found ""` |
+
+在每个集合、参数和效果字段旁加一条注释，用条目的说法、按使用该行为的人的理解说明它的含义。
+如果某个集合有顺序，就在注释中说明这个顺序的含义。
 Drafter 拿到的是带有这些注释的 `values` 和 `events`，而单凭一个名字可以有不止一种理解。
 
-**值要少。**
-TLC 会在模型到达的每个状态下，用每个事件的参数值的每一种组合去尝试该事件，并在每一个事件的每一种已声明的效果上比较各份转译。
+**已声明的值要少。**
+TLC 会在模型到达的每个状态下，用每个事件的参数的已声明的值的每一种组合去尝试该事件，并在每一个事件的每一种已声明的效果上比较各份转译。
 随后代码在其中的每一步上接受测试。
 本例的三个包给 `selected` 8 个集合，给 `providing` 8 个集合，所以每个状态下要尝试 64 次安装，每次有 32 种已声明的效果；第四个包会把它变成 256 次安装和 80 种效果。
-每类值取两三个就能到达要紧的情形，报告会把它们列为结果所依赖的假定。
+每个集合取两三个值就能到达要紧的情形。
+其他的每个值由证明涵盖：如果某个证明因为它所证明的陈述在 TLC 没有搜索的值上为假而不被接受，就按本技能的步骤 4 所说声明更多的值，让 TLC 找出是在哪里。
+增加或删除已声明的值不会改变 TLA+ 形式的声明，所以转译不必因此重新起草。
+对 `values` 或 `events` 的其他任何改动都会改变交给 Drafter 的声明：要重新起草转译。
 
 **副本。**
 每次运行测试的都是项目之外的一个副本：`files` 和绑定的文件夹，放在它们在项目中的路径上。
@@ -195,8 +226,10 @@ TLC 会在模型到达的每个状态下，用每个事件的参数值的每一�
 ## TLA+ 形式的声明
 
 **TLA+ 形式的声明**是 Spex 从 `binding.yaml` 生成的文件 `Declaration.tla`。
-每份转译都写在它之上。
+每份转译都写在它之上，每个证明都以它为依据。
 Spex 每次运行都生成它，不把它保存在项目中的任何地方，而同一份声明总是给出同样的文本。
+它不含任何已声明的值：每个集合都是一个可以容纳任意值的常量，它的顺序也是一个常量，并带有使它成为严格全序的假定。
+TLC 的每次运行都把已声明的值赋给各个集合，把它们的列出顺序赋给各个顺序。
 
 要把它交给各个 Drafter，就在保存任何转译之前运行 `spex verify --keep <folder> <guard>`，用一个项目之外的文件夹。
 这次运行不需要 Java。
@@ -210,23 +243,37 @@ Spex 每次运行都生成它，不把它保存在项目中的任何地方，而
 EXTENDS Integers, FiniteSets, Sequences
 
 \* The value of a field of a type `T?` that holds nothing.
-\* Each .cfg file Spex writes makes it a value equal to nothing else.
 CONSTANT Missing
 
-\* values.package; each value's place in the declared order, from 1;
-\* and the member of a nonempty set of them that comes first in that order.
-Package == {"acme/kit", "mid/kit", "zeta/kit"}
-PackageRank(v) == CASE v = "acme/kit" -> 1 [] v = "mid/kit" -> 2 [] v = "zeta/kit" -> 3
-PackageFirst(S) == CHOOSE x \in S : \A y \in S : PackageRank(x) <= PackageRank(y)
+\* values.package: any set of values, with the order the binding declares,
+\* and the member of a nonempty finite set of them that comes first in it.
+CONSTANT Package, PackageBefore(_, _)
+ASSUME PackageNotMissing == Missing \notin Package
+ASSUME PackageBeforeIrreflexive == \A x \in Package : ~PackageBefore(x, x)
+ASSUME PackageBeforeTransitive ==
+  \A x, y, z \in Package : PackageBefore(x, y) /\ PackageBefore(y, z) => PackageBefore(x, z)
+ASSUME PackageBeforeTotal ==
+  \A x, y \in Package : x # y => PackageBefore(x, y) \/ PackageBefore(y, x)
+PackageSets == {S \in SUBSET Package : IsFiniteSet(S)}
+PackageFirst(S) == CHOOSE x \in S : \A y \in S : x # y => PackageBefore(x, y)
 
 \* Every event with its params: a record whose field `event` names it.
 Events ==
-  [event : {"install"}, selected : (SUBSET Package), providing : (SUBSET Package)]
+  [event : {"install"}, selected : PackageSets, providing : PackageSets]
 
 \* Every effect the event `e` is declared to give.
 Effects(e) ==
-  CASE e.event = "install" -> [standing : (Package \cup {Missing}), blocked : (SUBSET Package)]
+  CASE e.event = "install" -> [standing : (Package \cup {Missing}), blocked : PackageSets]
 ====
+```
+
+没有顺序的集合没有 `Before` 和 `First` 那几行：
+
+```tla
+\* values.xyz: any set of values, in no order the binding declares.
+CONSTANT Xyz
+ASSUME XyzNotMissing == Missing \notin Xyz
+XyzSets == {S \in SUBSET Xyz : IsFiniteSet(S)}
 ```
 
 [TLA+ 形式的声明定义了什么](#tla-形式的声明定义了什么)说明了其中每个名字是什么。
@@ -293,7 +340,7 @@ cases:
 | 键 | 内容 |
 | --- | --- |
 | `binding` | `guards/bindings/` 下某个文件夹的名字 |
-| `limits` | 只有 `seconds`：以秒计的时间限度，一个从 1 到 2147483 的整数，分别适用于 TLC 的每次运行、绑定的每条命令以及在副本上引发事件的进程 |
+| `limits` | 只有 `seconds`：以秒计的时间限度，一个从 1 到 2147483 的整数，分别适用于一个工具（TLC、TLC 的解析器或证明系统）的每次运行、绑定的每条命令以及在副本上引发事件的进程 |
 | `cases` | 守卫条目的每个用例一项，带有 `case`（它的标签）和 `steps` |
 | 一步 | `event`；`params`，为事件的每个参数给出一个值；`effect`，为该用例谈到的每个效果字段给出一个值；`effect` 可以省略 |
 
@@ -307,12 +354,12 @@ cases:
 - 一个用例至少有一步。禁止用例的最后一步就是绝不能发生的那一步，规则必须在那一步适用。
 - 一步只写明用例的文字谈到的东西：本例的 `providing` 只列出它的用例提到的包。
 - 某一步省略的效果字段不参与比较：允许用例的这一步可以给出它的任何值，而禁止用例的最后一步禁止的是与它确实写明的字段一致的每一种已声明的效果。
-- 到达时间限度时，TLC 的那次运行、那条命令或副本的进程会被停止，它启动的每个进程也随之停止。这算作超时。
+- 到达时间限度时，该工具的那次运行、那条命令或副本的进程会被停止，它启动的每个进程也随之停止。这算作超时。
 - 某条命令启动的进程在该命令结束时被停止：一个序列需要的东西要在模块的 `start` 中启动，绝不要在 `commands` 中启动。
 - 在 macOS 和 Linux 上，通过开启自己的会话而离开了启动者所在进程组的进程不会被停止，无论是在时间限度时还是在其他任何时候。如果代码会启动这样的进程，就在模块的 `stop` 中结束它，并在超时之后检查没有留下这样的进程。
 
 **选择限度。**
-给 `limits.seconds` 留出余地，容纳其中最慢的那一项：构建、TLC 的一次运行，或者在副本上引发模型每一步的进程。
+给 `limits.seconds` 留出余地，容纳其中最慢的那一项：构建、TLC 的一次运行、证明系统对一个证明文件的运行，或者在副本上引发模型每一步的进程。
 到达的状态没有尽头的模型，在任何限度下都做不完：要改正的是转译，而不是限度。
 
 ## 转译
@@ -324,7 +371,8 @@ cases:
 - **模型**：条目所说的每个事件给出什么，写成一个起点，以及对每个合法的事件给出一个效果和它之后的状态。模型只能说守卫条目、规则以及这两者引用的条目所说的内容。
 
 它写在 **TLA+ 形式的声明**之上，即 Spex 从绑定的声明生成的文件 `Declaration.tla`。
-TLC（TLA+ 工具中的模型检查器）按文件的原样读取它，并在它之上作出每一个评判。
+TLC（TLA+ 工具中的模型检查器）按文件的原样读取它，并在声明列出的少数几个值上检查它。
+随后 TLA+ 证明系统对任意值证明 Spex 关于它所陈述的内容，所以这个文件必须对每个集合的任意值都成立，而不只是对列出的那些值。
 
 本节的例子不是那个从头走到尾的守卫的。
 本节就是交给 Drafter 的内容，而 Drafter 绝不能读到它据以起草的那些条目的转译，所以本文件不给出它那个示例守卫的任何转译。
@@ -335,9 +383,14 @@ TLC（TLA+ 工具中的模型检查器）按文件的原样读取它，并在它
 虚构绑定的声明：
 
 ```yaml
+format: 1
 values:
-  # Listed in the order in which waiting users are served.
-  user: [ann, bob, cy]
+  # The users of the lock. Waiting users are served in the order of
+  # their names, compared as text: the declaration in TLA+ gives that
+  # order as UserBefore, and the first of some users as UserFirst.
+  user:
+    declared: [ann, bob, cy]
+    order: text
 events:
   # `who` asks for the lock.
   take:
@@ -354,6 +407,8 @@ events:
     effect: { holder: user?, queue: 0..2 }
   # The lock is made new: nobody holds it and nobody waits.
   reset: {}
+files:
+  - src
 ```
 
 它的 TLA+ 形式的声明：
@@ -364,14 +419,19 @@ events:
 EXTENDS Integers, FiniteSets, Sequences
 
 \* The value of a field of a type `T?` that holds nothing.
-\* Each .cfg file Spex writes makes it a value equal to nothing else.
 CONSTANT Missing
 
-\* values.user; each value's place in the declared order, from 1;
-\* and the member of a nonempty set of them that comes first in that order.
-User == {"ann", "bob", "cy"}
-UserRank(v) == CASE v = "ann" -> 1 [] v = "bob" -> 2 [] v = "cy" -> 3
-UserFirst(S) == CHOOSE x \in S : \A y \in S : UserRank(x) <= UserRank(y)
+\* values.user: any set of values, with the order the binding declares,
+\* and the member of a nonempty finite set of them that comes first in it.
+CONSTANT User, UserBefore(_, _)
+ASSUME UserNotMissing == Missing \notin User
+ASSUME UserBeforeIrreflexive == \A x \in User : ~UserBefore(x, x)
+ASSUME UserBeforeTransitive ==
+  \A x, y, z \in User : UserBefore(x, y) /\ UserBefore(y, z) => UserBefore(x, z)
+ASSUME UserBeforeTotal ==
+  \A x, y \in User : x # y => UserBefore(x, y) \/ UserBefore(y, x)
+UserSets == {S \in SUBSET User : IsFiniteSet(S)}
+UserFirst(S) == CHOOSE x \in S : \A y \in S : x # y => UserBefore(x, y)
 
 \* Every event with its params: a record whose field `event` names it.
 Events ==
@@ -383,7 +443,7 @@ Events ==
 
 \* Every effect the event `e` is declared to give.
 Effects(e) ==
-  CASE e.event = "take" -> [granted : BOOLEAN, holder : (User \cup {Missing}), waiting : (SUBSET User)]
+  CASE e.event = "take" -> [granted : BOOLEAN, holder : (User \cup {Missing}), waiting : UserSets]
     [] e.event = "leave" -> [holder : (User \cup {Missing}), queue : (0..2)]
     [] e.event = "reset" -> {<<>>}
 ====
@@ -391,14 +451,16 @@ Effects(e) ==
 
 | 名字 | 是什么 |
 | --- | --- |
-| `Missing` | 类型为 `T?` 而什么都没有的字段的值。对其他任何值 `x`，`Missing = x` 是 FALSE；对字符串的集合或整数的集合 `S`，`Missing \in S` 是 FALSE；两者都不会出错。拿 `Missing` 对 `SUBSET Xyz` 做判断则是一个错误 |
-| `Xyz`，对应 `values` 集合 `xyz` | 它的值的集合，作为 TLA+ 字符串 |
-| `XyzRank(v)` | 值 `v` 在声明顺序中的位置，从 1 算起 |
-| `XyzFirst(S)` | 这些值的非空集合 `S` 中，在声明顺序里排在最前的那个成员 |
+| `Missing` | 类型为 `T?` 而什么都没有的字段的值。对其他任何值 `x`，`Missing = x` 是 FALSE；对字符串的集合或整数的集合 `S`，`Missing \in S` 是 FALSE；两者都不会出错。拿 `Missing` 对某个集合的 `SUBSET` 做判断则是一个错误 |
+| `Xyz`，对应 `values` 集合 `xyz` | 任意值的集合，其中不含 `Missing`。TLC 把已声明的值作为字符串赋给它；证明谈的是任意集合 |
+| `XyzBefore(x, y)`，对应有顺序的集合 | `x` 在绑定声明的顺序中排在 `y` 之前。只假定它在 `Xyz` 上是严格的全序，别无其他 |
+| `XyzFirst(S)`，对应有顺序的集合 | 这些值的非空有限集合 `S` 中，在该顺序里排在最前的那个成员 |
+| `XyzSets` | `Xyz` 的值组成的每一个有限集合 |
 | `Events` | 每个事件及其参数。一个事件是一个记录：`e.event` 是它的名字（一个字符串），`e.<param>` 是一个参数 |
 | `Effects(e)` | 事件 `e` 被声明可以给出的每一种效果，各是一个带有每个效果字段的记录。没有效果字段的事件只有一种效果 `<<>>` |
 
-声明的类型就是一个 TLA+ 集合：`bool` 是 `BOOLEAN`，`a..b` 是 `a..b`，`values` 集合 `xyz` 是 `Xyz`，`set of T` 是 `SUBSET T`，`T?` 是 `T \cup {Missing}`。
+声明的类型就是一个 TLA+ 集合：`bool` 是 `BOOLEAN`，`a..b` 是 `(a..b)`，`values` 集合 `xyz` 是 `Xyz`，`set of xyz` 是 `XyzSets`，`set of a..b` 是 `(SUBSET (a..b))`，`T?` 是 `(T \cup {Missing})`。
+已声明的值不在转译读取的任何文件中：TLC 在运行时把它们赋给各个集合。
 
 ### 七个算子
 
@@ -422,15 +484,20 @@ Effects(e) ==
 - 规则在 `When(e) /\ While(s, e)` 的那一步**适用**。在规则适用而 `Shall(s, e, f)` 为 FALSE 的地方，这一步的效果 `f` 是**被禁止的**。
 - `Shall` 会被用来问每一种已声明的效果，而不只是模型的效果：问用例写明的效果，也问代码给出的效果。要把它写成能评判任何 `f \in Effects(e)`。
 - 状态是 `Start` 或 `After` 给出的值；它的形状由转译自己决定。两份转译的状态从不相互比较，比较的只是它们的回答。
-- 状态中只保留条目让之后的事件所依赖的东西。模型到达的状态必须是有限个，否则 TLC 不会结束，并在时间限度时被停止。
+- 状态中只保留条目让之后的事件所依赖的东西。在已声明的值上，模型到达的状态必须是有限个，否则 TLC 不会结束，并在时间限度时被停止。
+- 如果条目依赖值之间的某种顺序，就用 `XyzFirst` 和 `XyzBefore`：它们对任意值说的都一样。
 
 ### 一份转译包含什么
 
-1. 一个起始行 `---- MODULE <name> ----` 和一个结束行 `====`，其中 `<name>` 是去掉 `.tla` 的文件名。这个名字是一个小写字母，后跟小写字母、数字和 `_`。它不能是 `declaration`、`naturals`、`integers`、`reals`、`finitesets`、`sequences`、`bags`、`tlc`、`tlcext`、`randomization`、`realtime` 或 `toolbox`，也不能以 `spex` 开头。
-2. `EXTENDS Declaration`，以及在需要时的 `Naturals`、`Integers`、`FiniteSets` 和 `Sequences`。`Declaration` 已经扩展了后三个。转译不加载其他任何东西。
-3. 那七个算子。
-4. 需要时它自己的算子，愿意的话可以用 `LET` 和 `RECURSIVE`，其名字不能是 TLA+ 形式的声明和它加载的文件已经定义的。
-5. 在每个分支之上，用一条 TLA+ 注释写出它所转译的条目的 ID。注释（到行尾的 `\* …` 和 `(* … *)`）可以随意写，不会被读取。
+1. 它的模块行 `---- MODULE <name> ----`，两侧各有四个或更多横线，以及一个结束行 `====`，其中 `<name>` 是去掉 `.tla` 的文件名。模块行之前只有空行和以 `\*` 开头的行；它之后的注释行可以随意写。`MODULE` 这个词不出现在文件的其他任何地方，注释或字符串里也不行。
+2. 这个名字是一个小写字母，后跟小写字母、数字和 `_`。它不以 `_proofs` 结尾，不以 `spex` 开头，也不能是 `declaration`、`naturals`、`integers`、`reals`、`finitesets`、`sequences`、`bags`、`tlc`、`tlcext`、`randomization`、`realtime`、`toolbox`、`tlaps`、`naturalsinduction`、`wellfoundedinduction`、`finitesettheorems`、`sequencetheorems`、`functiontheorems`、`functions`、`folds` 或 `bagstheorems`。
+3. `EXTENDS Declaration`，以及在需要时的 `Naturals`、`Integers`、`FiniteSets` 和 `Sequences`。`Declaration` 已经扩展了后三个。转译不加载其他任何东西。
+4. 那七个算子。
+5. 需要时它自己的算子，愿意的话可以用 `LET` 和 `RECURSIVE`，其名字不能是 TLA+ 形式的声明和它加载的文件已经定义的。
+6. 在每个分支之上，用一条 TLA+ 注释写出它所转译的条目的 ID。注释（到行尾的 `\* …` 和 `(* … *)`）可以随意写，不会被读取。
+
+文件的每个字符都是从空格到 `~` 的可打印 ASCII 字符或换行，注释和字符串也是如此；没有 TAB。
+这样 TLC 和证明系统读取这个文件的方式就相同。
 
 在注释和字符串之外，它不含以下任何一项：
 
@@ -440,18 +507,19 @@ Effects(e) ==
 | `CONSTANT`、`CONSTANTS` | 转译不声明常量 |
 | `VARIABLE`、`VARIABLES` | 转译不声明变量 |
 | `ASSUME`、`ASSUMPTION`、`AXIOM` | 转译不作任何假设 |
-| `CHOOSE` | 在已声明的值中选择时用 `XyzFirst` 或 `XyzRank`，这样没有哪个回答取决于 TLC 自己的顺序 |
+| `THEOREM`、`LEMMA`、`PROPOSITION`、`COROLLARY` | 转译不陈述定理 |
+| `CHOOSE` | 在值中选择时用 `XyzFirst`，按绑定声明的顺序，这样没有哪个回答取决于 TLC 自己的顺序 |
 | 撇号 `'`、`ENABLED`、`UNCHANGED` | 转译只谈给它的那个状态，绝不谈下一个状态 |
 
 遇到以下任何一种情况，TLC 会停下，守卫无法被检查：
 
-- 对空集或含有 `Missing` 的集合求 `XyzFirst`，以及对不在集合中的值求 `XyzRank`；
+- 对空集求 `XyzFirst`，或者对含有 `Missing` 或某个不属于该集合的值、且有两个或更多成员的集合求 `XyzFirst`；
 - 没有任何分支为真的 `CASE`；
 - 不同种类的值之间的比较，例如字符串与数字；
 - 记录没有的字段；
 - 既不是 TRUE 也不是 FALSE 的 `Legal`、`When`、`While` 或 `Shall`；
 - 不是 `Effects(e)` 成员的 `Effect`；
-- 拿 `Missing` 对 `SUBSET Xyz` 做判断，例如在类型为 `set of …` 而不带 `?` 的字段里放了 `Missing` 的 `Effect`；
+- 拿 `Missing` 对某个集合的 `SUBSET` 做判断，例如在类型为 `set of …` 而不带 `?` 的字段里放了 `Missing` 的 `Effect`；
 - 文件用到而没有任何定义的名字。
 
 ### 一个例子
@@ -520,13 +588,181 @@ Shall(s, e, f) == ~f.granted /\ f.holder = s.holder /\ e.who \in f.waiting
 
 - `When`、`While` 和 `Shall` 的读法与 `lock-3` 相同：当另一个用户取锁时，在有用户持有它期间，锁应当拒绝取锁者、留在持有者手中，并把取锁者报告在等待者之中。
 - `Legal` 说的是根本不可能发生的事：持有锁或正在等待它的用户不会再次取锁，只有持有者才会离开。条目并没有逐字这样说；这是这份转译的选择，它的 Drafter 列出了这个选择。
-- `After` 用 `UserFirst` 表达“排在最前的等待用户”，放在一条指名 `lock-4` 的注释之下。
+- `After` 用 `UserFirst` 表达“排在最前的等待用户”，放在一条指名 `lock-4` 的注释之下。它没有指名任何用户，所以对任意用户说的都一样。
 - `Effect` 给出已声明效果的每一个字段，从事件之后的状态读出。
 - 状态是转译自己的一个记录；同样条目的另一份转译可以保存一个二元组，只要两者的回答一致，它们就一致。
 
 一个守卫需要两份或更多转译。
 `spex verify` 让 TLC 在它们之中任何一份到达的每一步上比较它们，只有它们一致时守卫才通过（见 [results.md](results.zh-CN.md)）。
 只有一份转译的守卫仍会被完整地检查和测试，但不通过：这份转译没有可比较的对象。
+
+## 证明
+
+每份转译都有一个证明文件 `guards/<guard>/proofs/<name>_proofs.tla`，它对任意值证明 Spex 为这份转译生成的**陈述**。
+它由一个代理编写，没有人批准它：`spex verify` 的每次运行都会重新检查它。
+本节就是交给 Prover 的内容。
+
+### 陈述
+
+对一份转译 `<n>`，Spex 生成文件 `SpexStatements_<n>.tla`。
+下面是虚构守卫的第二份转译 `b` 的陈述，按名字顺序它的第一份是 `a`：
+
+```tla
+---- MODULE SpexStatements_b ----
+\* Generated by Spex. What the proofs of translation b must prove, for any values.
+EXTENDS Declaration
+T == INSTANCE b
+
+\* The model keeps the rule: in every state the model reaches, at every legal
+\* event at which the rule applies, the rule holds of the model's effect.
+VARIABLE state
+RuleInit == state = T!Start
+RuleNext == \E e \in Events : T!Legal(state, e) /\ state' = T!After(state, e)
+RuleSpec == RuleInit /\ [][RuleNext]_state
+RuleAt(s) ==
+  \A e \in Events :
+    (T!Legal(s, e) /\ T!When(e) /\ T!While(s, e)) => T!Shall(s, e, T!Effect(s, e))
+KeepsRule == RuleSpec => []RuleAt(state)
+
+\* The translation agrees with the first, a: at every step the two reach
+\* together they give the same four answers.
+F == INSTANCE a
+VARIABLES first, other
+AgreeInit == first = F!Start /\ other = T!Start
+AgreeNext ==
+  \E e \in Events :
+    /\ F!Legal(first, e) /\ T!Legal(other, e)
+    /\ first' = F!After(first, e) /\ other' = T!After(other, e)
+AgreeSpec == AgreeInit /\ [][AgreeNext]_<<first, other>>
+AgreeAt(x, y) ==
+  \A e \in Events :
+    /\ F!Legal(x, e) = T!Legal(y, e)
+    /\ F!Legal(x, e) =>
+         /\ (F!When(e) /\ F!While(x, e)) = (T!When(e) /\ T!While(y, e))
+         /\ F!Effect(x, e) = T!Effect(y, e)
+         /\ (F!When(e) /\ F!While(x, e)) =>
+              \A f \in Effects(e) : F!Shall(x, e, f) = T!Shall(y, e, f)
+Agrees == AgreeSpec => []AgreeAt(first, other)
+====
+```
+
+- `T` 是这份转译，`F` 是第一份，所以 `T!Legal` 是这份转译自己的 `Legal`。
+- `KeepsRule`：在模型从 `Start` 经合法事件到达的每个状态下，在规则适用的每个合法事件上，规则对模型的效果成立。
+- `Agrees`：在两个模型从各自的 `Start`、经两者都合法的事件一同到达的每一对状态下，它们对每个事件给出相同的四个回答。
+- 对第一份转译，文件在 `KeepsRule == …` 那一行之后就结束了：它没有可以与之一致的对象。
+- 这些陈述只以 TLA+ 形式的声明为依据，所以对它们证明的内容，对声明的假定所允许的任意值都成立。
+
+Spex 还生成 `SpexProved_<n>.tla`，它由证明文件的两个定理证明这些陈述，这样证明文件证明的就是这些陈述，而不是它用来替代它们的别的什么：
+
+```tla
+---- MODULE SpexProved_b ----
+\* Generated by Spex. The statements of translation b, from its proof file.
+EXTENDS b_proofs
+THEOREM SpexKeepsRule == KeepsRule BY RuleProved
+THEOREM SpexAgrees == Agrees BY AgreementProved
+====
+```
+
+对第一份转译，它没有 `THEOREM SpexAgrees …` 那一行。
+
+要看到一份转译的陈述，就把它的证明文件保存为下面三行，并运行 `spex verify --keep <folder> <guard>`，用一个项目之外的文件夹：
+
+```tla
+---- MODULE b_proofs ----
+EXTENDS SpexStatements_b, TLAPS
+====
+```
+
+证明按名字顺序进行，第一个未被接受的证明文件会结束这项检查，所以只有在它之前的转译的证明都被接受之后，这次运行才会到达这份转译。
+随后它留下 `<folder>/<guard>/proofs-<n>/parse/`，其中有 `SpexStatements_<n>.tla`、`Declaration.tla`、每份转译和这个证明文件。
+如果证明系统已在该文件上运行过，`proofs-<n>/prove/` 中还有 `SpexProved_<n>.tla`，以及证明系统的输出 `<n>_proofs.tlapm`。
+
+### 一个证明文件包含什么
+
+| 部分 | 规定 |
+| --- | --- |
+| 它的文本 | 只有从空格到 `~` 的可打印 ASCII 字符和换行，注释和字符串也是如此 |
+| 它的模块 | `MODULE` 这个词在文件中只出现一次，在一个只含 `---- MODULE <n>_proofs ----` 的行中，两侧各有四个或更多横线；那一行之前只有空行和以 `\*` 开头的行 |
+| 它加载什么 | `SpexStatements_<n>`，它扩展这个模块，并经由它加载 TLA+ 形式的声明和各份转译；除此之外只加载 TLA+ 工具的标准模块，例如 `TLAPS`、`FiniteSets` 或 `FiniteSetTheorems` |
+| 它包含什么 | 它加载的任何文件都没有定义的名字的定义，以及带证明的定理，`THEOREM`、`LEMMA`、`PROPOSITION` 或 `COROLLARY` 都一样；没有常量、变量、假定、公理、实例、`USE` 或 `HIDE` |
+| `RuleProved` | 一个使用这个名字的定理，证明系统由它证明 `KeepsRule` |
+| `AgreementProved` | 对除第一份之外的每份转译，一个使用这个名字的定理，证明系统由它证明 `Agrees` |
+| 它的注释 | 没有以 `(*{` 开头的注释（证明系统把它当作给某个证明器的指令），文本中任何地方也没有 `(*{` |
+
+只有当每个证明文件都满足以上全部规定、TLC 的解析器能读取它，并且证明系统证明了其中的一切以及由它得出的陈述时，证明才被**接受**：每个证明义务都已证明，没有省略的证明，也没有缺少证明的步骤。
+对某些值不成立的陈述无法被证明；这次运行不会说明证明失败是因为这一点，还是因为缺了一步。
+
+### 一个例子
+
+虚构守卫的两份转译的证明文件。
+转译 `b` 把它的状态保存为一个二元组 `<<holder, waiting>>`，而 `a` 保存的是一个记录。
+`a` 的模型在每个状态下都遵守规则，无论该状态是否被到达，所以它的证明不需要不变式：
+
+```tla
+---- MODULE a_proofs ----
+\* The proofs of translation a: its model keeps the rule, for any users.
+EXTENDS SpexStatements_a, TLAPS
+
+\* The rule holds of the model's effect in every state, reached or not.
+LEMMA RuleAnyState == \A s : RuleAt(s)
+BY DEF RuleAt, Events, T!Legal, T!When, T!While, T!Shall, T!Effect, T!After
+
+THEOREM RuleProved == KeepsRule
+<1>1. RuleAt(state) BY RuleAnyState
+<1> QED BY <1>1, PTL DEF KeepsRule
+====
+```
+
+`b` 关于一致性的证明保持一个不变式 `Same`：`a` 的记录和 `b` 的二元组有相同的持有者和相同的等待用户：
+
+```tla
+---- MODULE b_proofs ----
+\* The proofs of translation b: its model keeps the rule, and it agrees with a.
+EXTENDS SpexStatements_b, TLAPS
+
+\* The rule holds of the model's effect in every state, reached or not.
+LEMMA RuleAnyState == \A s : RuleAt(s)
+BY DEF RuleAt, Events, T!Legal, T!When, T!While, T!Shall, T!Effect, T!After, T!Holder, T!Waiting
+
+THEOREM RuleProved == KeepsRule
+<1>1. RuleAt(state) BY RuleAnyState
+<1> QED BY <1>1, PTL DEF KeepsRule
+
+\* a's record and b's pair hold the same holder and the same users waiting.
+Same(x, y) == x.holder = y[1] /\ x.waiting = y[2]
+
+\* From two such states, each event leads to two such states.
+LEMMA StepSame ==
+  ASSUME NEW x, NEW y, NEW e \in Events, Same(x, y)
+  PROVE  Same(F!After(x, e), T!After(y, e))
+<1>1. F!UserFirst(x.waiting) = T!UserFirst(y[2]) BY Zenon DEF Same, F!UserFirst, T!UserFirst
+<1>2. CASE e.event = "take" BY <1>2 DEF Same, F!After, T!After, T!Holder, T!Waiting
+<1>3. CASE e.event = "leave" BY <1>1, <1>3 DEF Same, F!After, T!After, T!Holder, T!Waiting
+<1>4. CASE e.event = "reset" BY <1>4 DEF Same, F!After, T!After, F!Start, T!Start
+<1> QED BY <1>2, <1>3, <1>4 DEF Events
+
+\* At two such states, the two translations give the same four answers.
+LEMMA AgreeSame ==
+  ASSUME NEW x, NEW y, Same(x, y)
+  PROVE  AgreeAt(x, y)
+<1>1. ASSUME NEW e \in Events PROVE F!Effect(x, e) = T!Effect(y, e)
+  <2>1. Same(F!After(x, e), T!After(y, e)) BY StepSame
+  <2> QED BY <2>1, Zenon DEF Same, Events, F!Effect, T!Effect, T!Holder, F!Cardinality, T!Cardinality
+<1> QED BY <1>1 DEF AgreeAt, Same, Events, F!Legal, T!Legal, F!When, T!When, F!While, T!While,
+                   F!Shall, T!Shall, T!Holder, T!Waiting
+
+THEOREM AgreementProved == Agrees
+<1>1. AgreeInit => Same(first, other) BY DEF AgreeInit, Same, F!Start, T!Start
+<1>2. Same(first, other) /\ [AgreeNext]_<<first, other>> => Same(first, other)'
+  BY StepSame DEF AgreeNext, Same
+<1>3. Same(first, other) => AgreeAt(first, other) BY AgreeSame
+<1> QED BY <1>1, <1>2, <1>3, PTL DEF Agrees, AgreeSpec
+====
+```
+
+- 时序陈述 `KeepsRule` 或 `Agrees`，借助 `PTL`（证明系统用于这类陈述的规则），由关于一个状态或一步的事实证明。
+- 转译的算子用 `DEF T!<name>` 或 `DEF F!<name>` 展开；声明中的名字，例如 `Events`，用 `DEF` 加上它们自己的名字展开。
+- 证明不需要任何已声明的值，也绝不能用到它们：它对任意用户都成立。
 
 ## 模块：binding.mjs
 
@@ -586,11 +822,12 @@ export function stop(state) {
 | `events.<event>(state, params)` | 以其参数引发一个已声明的事件，并返回观察到的效果 |
 | `stop(state)` | 有导出时，每个序列之后，无论它怎样结束 |
 
+- 模块是绑定驱动代码的唯一方式：一个由 Node 从副本中加载的 JavaScript 模块。
 - 每个函数可以立即返回，也可以返回一个 promise。
-- 事件函数返回的对象包含每一个已声明的效果字段，每个字段都是其类型的一个值。没有声明任何效果字段的事件可以什么都不返回。
+- 事件函数接收以已声明的值给出的参数，返回的对象包含每一个已声明的效果字段，每个字段都是其类型的一个值。没有声明任何效果字段的事件可以什么都不返回。
 - 模块在副本中运行，所以它只能通过相对路径访问项目的代码。
 - 每个序列都从全新的状态开始。一次运行会引发每个允许的用例，然后在通向其状态的一个最短序列之后引发模型的每一步，并且有些序列会被引发不止一次：除了 `start` 返回的内容之外，不要在序列之间保留任何东西，也不要让任何东西依赖时钟、随机数或文件夹列出条目的顺序。
-- 代码接下来做什么，必须只取决于 `start` 之后引发的事件。模型的每一步只从一个序列出发尝试，而结果假定通向模型同一状态的另一个序列会给出同样的效果。
+- 代码接下来做什么，必须只取决于 `start` 之后引发的事件。模型的每一步只从一个序列出发尝试，而通向模型同一状态的另一个序列被认为会给出同样的效果。
 - 如果行为依赖时钟或重启，就把它做成模块引发的一个事件。
 - 各条命令和副本的进程得到的操作系统临时文件夹变量指向副本自己那个全新文件夹的内部，所以模块留在操作系统临时文件夹下的东西会随副本一起消失。
 - 模块报告代码做了什么。它从不保存本应发生什么。
@@ -663,9 +900,10 @@ diff --git a/packages/cli/src/lib/environment/exports.ts b/packages/cli/src/lib/
 | 条目 | 带着用例的守卫条目、规则，以及两者直接引用的每一个条目 |
 | 文件 | `guard.yaml`、每份转译、每个留存缺陷的补丁，以及绑定文件夹下的每个文件 |
 
-写入之前，它会打印用户正在批准的内容：守卫条目的语句、规则的语句，然后是每个用例及其类别、它的平实文字，以及文字之下它的各步。
+证明文件不在记录中：每次运行都会重新检查它们，所以证明文件可以改变而无需重新批准。
+写入之前，`spex approve` 会打印用户正在批准的内容：守卫条目的语句、规则的语句，然后是每个用例及其类别、它的平实文字，以及文字之下它的各步。
 然后在 `Also recorded, not printed here:` 之下，它列出该记录中其他每个文件和条目的名字，每行一个。
-它先在文本上检查每份转译的形式，既不需要 Java 也不需要 TLC。
+它先在文本上检查每份转译的形式，既不需要 Java，也不需要 TLC 或证明系统。
 如果自上次批准以来没有任何变化，它让记录保持原样，并说明这一点。
 绝不要手工编写或编辑这份记录。
 此后 `spex verify` 会指出每一个已改变、新增或消失的条目或文件，在重新获得批准之前守卫不会通过。
@@ -674,16 +912,17 @@ diff --git a/packages/cli/src/lib/environment/exports.ts b/packages/cli/src/lib/
 
 ## 阅读代码之前
 
-绑定还没有模块时，`spex verify` 也能加载守卫，所以可以在任何代理阅读代码之前起草、比较转译，并让 TLC 检查它们。
-在工作流程的步骤 4 之前：
+绑定还没有模块时，`spex verify` 也能加载守卫，所以可以在任何代理阅读代码之前起草、比较转译，让 TLC 检查它们，并编写和检查它们的证明。
+在工作流程的步骤 5 之前：
 
 - 绑定的文件夹里只有 `binding.yaml`，其中有 `values` 和 `events`，没有 `files` 或 `commands`；
-- 守卫的文件夹里有 `guard.yaml` 和 `translations/`，没有留存缺陷。
+- 守卫的文件夹里有 `guard.yaml`、`translations/`，以及从步骤 4 起的 `proofs/`，没有留存缺陷。
 
 在保存第一份转译之前，守卫因为没有转译而 `Cannot be checked`，而 `spex verify --keep` 会留下 TLA+ 形式的声明，供各个 Drafter 使用（见 [TLA+ 形式的声明](#tla-形式的声明)）。
 
-有了这些，报告的 `Cases, without the code`、`Translations against each other` 和 `On the model` 三行是完整的，并且项目中的任何东西都不会运行。
+有了这些，报告的 `Cases, without the code`、`Translations against each other`、`On the model` 和 `Proofs` 四行是完整的，并且项目中的任何东西都不会运行。
 它的 `On the code` 一行显示 `not tested`，在它之前的检查有缺口时还带有原因，它的结果是 `Inconclusive`：转译不一致时带有 `the translations differ`，转译一致且模型已检查之后带有 `a failing binding: no binding.mjs`。
+缺少某个证明文件时，`Proofs` 一行显示 `not accepted — guards/<guard>/proofs/<name>_proofs.tla: not found — every translation needs its proofs`。
 区块以 `Does not pass` 结束。
-步骤 4 加上模块、`files`、`commands` 和留存缺陷。
+步骤 5 加上模块、`files`、`commands` 和留存缺陷。
 [results.md](results.zh-CN.md) 解释这份报告。

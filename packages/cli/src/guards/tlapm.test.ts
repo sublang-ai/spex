@@ -6,7 +6,7 @@
  * through SPEX_TLAPM, with stand-in programs; and reading what it
  * printed, on text tlapm printed for proofs proved, failed, omitted
  * and missing.
- * guards-40, guards-46, guards-47
+ * guards-40, guards-46, guards-47, guards-49
  */
 
 import { after, before, describe, it } from "node:test";
@@ -147,6 +147,11 @@ describe("tlapm: finding the proof system", () => {
       kind: "none",
       cause: `SPEX_TLAPM (${failing}) does not run as tlapm: --version ended with status 4: no such option — set SPEX_TLAPM to a tlapm executable`,
     });
+    const ended = standIn("ended", 'echo "out of memory" >&2; kill -9 $$');
+    assert.deepEqual(findProofSystem({ SPEX_TLAPM: ended }), {
+      kind: "none",
+      cause: `SPEX_TLAPM (${ended}) does not run as tlapm: --version was ended before it finished: out of memory — set SPEX_TLAPM to a tlapm executable`,
+    });
     const nowhere = standIn("nowhere", 'case "$1" in --version) echo "1.0";; --where) echo "/no/such/folder";; esac');
     assert.deepEqual(findProofSystem({ SPEX_TLAPM: nowhere }), {
       kind: "none",
@@ -206,6 +211,30 @@ describe("tlapm: reading what it printed", () => {
       what: "said",
       place: null,
       words: "it ended with status 3: [INFO]: All 2 obligations proved.",
+    });
+  });
+
+  it("names the words of a run that ended badly, not the lines of its stack, and a run a signal ended", () => {
+    const stack = [
+      "(* loading fingerprints *)",
+      "Fatal error: exception Not_found",
+      'Raised at Stdlib__Hashtbl.find in file "hashtbl.ml", line 544, characters 13-28',
+      'Called from Tlapm.main in file "tlapm.ml", line 9, characters 2-10',
+      'Re-raised at Tlapm.main in file "tlapm.ml", line 12, characters 4-11',
+      "(* done *)",
+      "",
+    ].join("\n");
+    assert.deepEqual(tlapmVerdict(stack, 2, MODULES), {
+      kind: "not proved",
+      what: "said",
+      place: null,
+      words: "it ended with status 2: Fatal error: exception Not_found",
+    });
+    assert.deepEqual(tlapmVerdict(stack, null, MODULES), {
+      kind: "not proved",
+      what: "said",
+      place: null,
+      words: "it was ended before it finished: Fatal error: exception Not_found",
     });
   });
 

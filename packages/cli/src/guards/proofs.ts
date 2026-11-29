@@ -415,7 +415,7 @@ async function parseProof(
     if (parsed.code !== 0 || faults.length > 0 || /^(Semantic errors:|\*\*\* Errors:)/m.test(parsed.output)) {
       if (faults.length > 0) return parserReason(proof.file, module, faults[0]);
       const said = javaWords(parsed.said);
-      return `${proof.file}: TLC's parser ${parsed.code === 0 ? "found an error" : endedAs(parsed.code)}${said === "" ? "" : `: ${said}`}`;
+      return `${proof.file}: TLC's parser ${endedAs(parsed.code)}${said === "" ? "" : `: ${said}`}`;
     }
     const home = real(folder);
     const library = real(system.stdlib);
