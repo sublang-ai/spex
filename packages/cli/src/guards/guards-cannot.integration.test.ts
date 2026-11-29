@@ -15,6 +15,7 @@ import { TLC_PIN } from "./tlc.js";
 import {
   A,
   B,
+  PROOF_B_FILE,
   BINDING_YAML,
   DECLARATION,
   GUARD_FILE,
@@ -37,9 +38,42 @@ describe("spex verify: a guard that cannot be checked", { concurrency: 3 }, () =
       [B]: swap(TRANSLATION_B, "Holder(s) == s[1]", "Holder(s) = = s[1]"),
     });
     assert.deepEqual(lines, [
-      `  Cannot be checked — ${A}:22:28: CHOOSE is not for a translation: choose among declared values with <Values>First or <Values>Rank, so no answer rests on TLC's own order`,
+      `  Cannot be checked — ${A}:22:28: CHOOSE is not for a translation: choose among values with <Values>First, by the order the binding declares, so no answer rests on TLC's own order`,
       `  Cannot be checked — ${B}:7:1: Was expecting "==== or more Module body" Encountered "Holder" at line 7, column 1 and token ">>"`,
     ]);
+  });
+
+  it("a theorem in a translation is an error of form: no proof may rest on a statement no one proved", async () => {
+    // TLC reads past a theorem, and the proof system checks only the proof file: a proof could cite it.
+    assert.deepEqual(await cannot({ [A]: swap(TRANSLATION_A, "\\* The model's state", "THEOREM Cheat == FALSE\n\\* The model's state") }), [
+      `  Cannot be checked — ${A}:4:1: THEOREM is not for a translation: a translation states no theorem`,
+    ]);
+  });
+
+  it("a character outside printable ASCII in a translation is an error of form, with its place", async () => {
+    assert.deepEqual(await cannot({ [A]: swap(TRANSLATION_A, "\\* lock-3, clause by clause.", "\\* lock-3, clause by clause \u2014 each one.") }), [
+      `  Cannot be checked — ${A}:32:29: it holds the character U+2014: a translation holds only printable ASCII characters and line ends, which TLC and the proof system read alike`,
+    ]);
+  });
+
+  it("a junction list a character of two bytes would group otherwise for the proof system is refused before any tool reads it", async () => {
+    // The first review's attack: TLC reads Covered(s) as (TRUE \/ FALSE) /\ ..., which holds at three users;
+    // the proof system, counting the bytes of the comment, would put the /\ under FALSE and read TRUE.
+    const attack = swap(
+      TRANSLATION_A,
+      "Effect(s, e) ==\n  CASE",
+      "Covered(s) == \\/ TRUE\n              \\/ FALSE\n         (*\u00e9*)/\\ Cardinality(s.waiting) <= 2\n\nEffect(s, e) ==\n  IF ~Covered(s) THEN [granted |-> TRUE, holder |-> e.who, waiting |-> {}] ELSE\n  CASE",
+    );
+    assert.deepEqual(await cannot({ [A]: attack }), [
+      `  Cannot be checked — ${A}:27:12: it holds the character U+00E9: a translation holds only printable ASCII characters and line ends, which TLC and the proof system read alike`,
+    ]);
+  });
+
+  it("a second module in a translation is an error of form, however its MODULE line is written", async () => {
+    const one = `  Cannot be checked — ${A}: the word MODULE stands once in the file, in its line ---- MODULE a ----, after blank lines and \\* comment lines alone`;
+    // Both tools take a module's name from the line after the word, and read no comment before a module begins.
+    assert.deepEqual(await cannot({ [A]: TRANSLATION_A.replace(/====\s*$/, "---- MODULE\nInner ----\nOther == 1\n====\n====\n") }), [one]);
+    assert.deepEqual(await cannot({ [A]: `\\* ---- MODULE a ----\nEXTENDS Declaration\n${TRANSLATION_A}` }), [one]);
   });
 
   it("an operator left out, one with other parameters, an unknown name and a file that may not be loaded", async () => {
@@ -82,7 +116,7 @@ describe("spex verify: a guard that cannot be checked", { concurrency: 3 }, () =
         "ELSE [holder |-> s.holder, waiting |-> s.waiting \\cup {e.who}]",
         "ELSE [holder |-> s.holder, waiting |-> Loop(s.waiting \\cup {e.who})]",
       ),
-      [B]: null,
+      [B]: null, [PROOF_B_FILE]: null,
     });
     assert.deepEqual(looping, [
       `  Cannot be checked — ${A}: This was a Java StackOverflowError. It was probably the result of an incorrect recursive function definition that caused TLC to enter an infinite loop when trying to compute the function or its application to an element in its putative domain.`,
@@ -93,7 +127,7 @@ describe("spex verify: a guard that cannot be checked", { concurrency: 3 }, () =
   it("an effect of the model that is no declared effect is told with its sequence", async () => {
     const lines = await cannot({
       [A]: swap(TRANSLATION_A, "queue |-> Cardinality(After(s, e).waiting)]", "queue |-> Cardinality(After(s, e).waiting) + 5]"),
-      [B]: null,
+      [B]: null, [PROOF_B_FILE]: null,
     });
     assert.deepEqual(lines, [
       `  Cannot be checked — ${A}: the model gives leave an effect the declaration does not hold: {holder: none, queue: 5}`,
@@ -121,13 +155,23 @@ describe("spex verify: a guard that cannot be checked", { concurrency: 3 }, () =
     assert.deepEqual(await cannot({ [GUARD_FILE]: swap(GUARD_YAML, "seconds: 60", "seconds: 99999999") }), [
       `  Cannot be checked — ${GUARD_FILE}: limits.seconds must be a whole number from 1 to 2147483, found 99999999`,
     ]);
-    assert.deepEqual(await cannot({ [DECLARATION]: swap(BINDING_YAML, "user: [ann, bob, cy]", "user: [ann, bob, cy]\n  row: [x]") }), [
+    assert.deepEqual(await cannot({ [DECLARATION]: swap(BINDING_YAML, "    order: text\n", "    order: text\n  row:\n    declared: [x]\n") }), [
       `  Cannot be checked — ${DECLARATION}: values: 'row' cannot name a values set: the declaration in TLA+ would define Row, which is taken`,
     ]);
+    // guards-3
+    assert.deepEqual(await cannot({ [DECLARATION]: swap(BINDING_YAML, "  user:\n    declared: [ann, bob, cy]\n    order: text\n", "  user: [ann, bob, cy]\n") }), [
+      `  Cannot be checked — ${DECLARATION}: values user: a set is written as a mapping, not a list: declared: [<the declared values>], with order: text or order: { parts: "<separator>" } where the set is ordered`,
+    ]);
+    assert.deepEqual(await cannot({ [DECLARATION]: swap(BINDING_YAML, "declared: [ann, bob, cy]", "declared: [bob, ann, cy]") }), [
+      `  Cannot be checked — ${DECLARATION}: values user: 'bob' is listed before 'ann', which comes first in the order text; list the declared values in that order`,
+    ]);
+    // A set the binding gives no order has no first member to choose.
+    const unordered = await cannot({ [DECLARATION]: swap(BINDING_YAML, "    order: text\n", "") });
+    assert.ok(unordered.length > 0 && unordered.every((line) => /^ {2}Cannot be checked — guards\/lock-9\/translations\/[ab]\.tla:\d+:\d+: Unknown operator: `UserFirst'\.$/.test(line)), unordered.join("\n"));
     assert.deepEqual(await cannot({ [`${TRANSLATIONS}/Upper.tla`]: TRANSLATION_A }), [
       `  Cannot be checked — ${TRANSLATIONS}/Upper.tla: a translation's name is a lowercase letter, then lowercase letters, digits and _`,
     ]);
-    assert.deepEqual(await cannot({ [A]: null, [B]: null }), [
+    assert.deepEqual(await cannot({ [A]: null, [B]: null, [PROOF_B_FILE]: null }), [
       `  Cannot be checked — ${TRANSLATIONS}: no translation; a guard needs two or more`,
     ]);
   });

@@ -10,8 +10,52 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { COMPARE_CFG, EVALUATE_CFG, MODEL_CFG, casesModule, compareModule, formModule, judgeModule, modelModule } from "./harness.js";
-import type { Case } from "./types.js";
+import {
+  casesModule,
+  compareCfg,
+  compareModule,
+  evaluateCfg,
+  formModule,
+  judgeModule,
+  modelCfg,
+  modelModule,
+} from "./harness.js";
+import { vocabulary, type Case } from "./types.js";
+
+/** One ordered set, one in no order, and one whose values a
+ * configuration file cannot write. */
+const VOCAB = vocabulary(
+  { user: ["ann", "bob", "cy"], room: ["east", "west"], plan: ['a"b', "c\\d"] },
+  { user: { rule: "text" }, plan: { rule: "text" } },
+);
+
+/** What every file for TLC defines after its EXTENDS line for VOCAB,
+ * with the empty line that follows. */
+const VALUES = [
+  "",
+  "\\* values.user in the order the binding declares.",
+  'SpexUserOrder == <<"ann", "bob", "cy">>',
+  "SpexUserBefore(x, y) ==",
+  "  \\E i, j \\in 1..Len(SpexUserOrder) :",
+  "    i < j /\\ SpexUserOrder[i] = x /\\ SpexUserOrder[j] = y",
+  "",
+  "\\* values.plan as the binding declares them, which a configuration file cannot write.",
+  'SpexPlanValues == {"a\\"b", "c\\\\d"}',
+  "",
+  "\\* values.plan in the order the binding declares.",
+  'SpexPlanOrder == <<"a\\"b", "c\\\\d">>',
+  "SpexPlanBefore(x, y) ==",
+  "  \\E i, j \\in 1..Len(SpexPlanOrder) :",
+  "    i < j /\\ SpexPlanOrder[i] = x /\\ SpexPlanOrder[j] = y",
+  "",
+];
+
+/** As many lines of `text` as VALUES holds, after its EXTENDS line. */
+function afterExtends(text: string): string[] {
+  const lines = text.split("\n");
+  const at = lines.findIndex((line) => line.startsWith("EXTENDS "));
+  return lines.slice(at + 1, at + 1 + VALUES.length);
+}
 
 const CASES: Case[] = [
   {
@@ -27,14 +71,44 @@ const CASES: Case[] = [
 ];
 
 describe("harness: Spex's own TLA+ files", () => {
-  it("writes the configuration files", () => {
-    assert.equal(EVALUATE_CFG, "CONSTANT Missing = Missing\n");
-    assert.equal(COMPARE_CFG, "CONSTANT Missing = Missing\nINIT Init\nNEXT Next\nINVARIANT Agree\nCHECK_DEADLOCK FALSE\n");
-    assert.equal(MODEL_CFG, "CONSTANT Missing = Missing\nINIT Init\nNEXT Next\nINVARIANT Declared\nINVARIANT Kept\nCHECK_DEADLOCK FALSE\n");
+  // guards-40
+  it("writes the configuration files, binding each values set to its declared values and each order to theirs", () => {
+    const bound = [
+      "CONSTANT Missing = Missing",
+      'CONSTANT User = {"ann", "bob", "cy"}',
+      "CONSTANT UserBefore <- SpexUserBefore",
+      'CONSTANT Room = {"east", "west"}',
+      "CONSTANT Plan <- SpexPlanValues",
+      "CONSTANT PlanBefore <- SpexPlanBefore",
+      "",
+    ].join("\n");
+    assert.equal(evaluateCfg(VOCAB), bound);
+    assert.equal(compareCfg(VOCAB), `${bound}INIT Init\nNEXT Next\nINVARIANT Agree\nCHECK_DEADLOCK FALSE\n`);
+    assert.equal(modelCfg(VOCAB), `${bound}INIT Init\nNEXT Next\nINVARIANT Declared\nINVARIANT Kept\nCHECK_DEADLOCK FALSE\n`);
+    // A binding with no values sets binds only Missing.
+    assert.equal(evaluateCfg(vocabulary({})), "CONSTANT Missing = Missing\n");
+  });
+
+  // guards-40
+  it("defines the declared values and their order right after the EXTENDS line of every file for TLC", () => {
+    const observed = [{ before: [], call: { event: "reset", params: {} }, effect: {} }];
+    for (const text of [
+      formModule("a", VOCAB),
+      casesModule(["a"], CASES, VOCAB).text,
+      compareModule(["a", "b"], VOCAB),
+      modelModule("a", VOCAB),
+      judgeModule("a", observed, VOCAB),
+    ]) {
+      assert.deepEqual(afterExtends(text), VALUES, text);
+    }
+    // No ordered set and no value a configuration file cannot write: nothing.
+    const plain = vocabulary({ room: ["east"] });
+    assert.ok(modelModule("a", plain).includes("EXTENDS Declaration\n\nM == INSTANCE a\n"));
+    assert.ok(formModule("a", plain).includes("EXTENDS Declaration\n\nT == INSTANCE a\n"));
   });
 
   it("writes each case's steps as values, and says which translation and case each ASSUME line evaluates", () => {
-    const { text, assumes } = casesModule(["a", "b_2"], CASES);
+    const { text, assumes } = casesModule(["a", "b_2"], CASES, VOCAB);
     const lines = text.split("\n");
     assert.equal(lines[0], "---- MODULE SpexCases ----");
     assert.ok(lines.includes("T_a == INSTANCE a") && lines.includes("T_b_2 == INSTANCE b_2"));
@@ -60,11 +134,11 @@ describe("harness: Spex's own TLA+ files", () => {
           : `ASSUME PrintT(<<"case", "${assumed.translation}", ${assumed.case}, Result_${assumed.translation}_${assumed.case}>>)`,
       );
     }
-    assert.equal(casesModule(["a", "b_2"], CASES).text, text, "the same data gives the same file");
+    assert.equal(casesModule(["a", "b_2"], CASES, VOCAB).text, text, "the same data gives the same file");
   });
 
   it("names every translation in the comparison, the first one's answers where one stands for all", () => {
-    const text = compareModule(["a", "b", "c"]);
+    const text = compareModule(["a", "b", "c"], VOCAB);
     assert.ok(text.includes("Legal(st, e)        == [a |-> T_a!Legal(st.a, e), b |-> T_b!Legal(st.b, e), c |-> T_c!Legal(st.c, e)]"));
     assert.ok(text.includes("  /\\ states = [a |-> T_a!Start, b |-> T_b!Start, c |-> T_c!Start]"));
     assert.ok(text.includes("          /\\ step' = [event |-> e, effect |-> Effect(states, e).a]"));
@@ -77,12 +151,12 @@ describe("harness: Spex's own TLA+ files", () => {
   });
 
   it("instantiates the one translation of the form, model and judge files", () => {
-    assert.ok(formModule("a").includes("T == INSTANCE a\n"));
-    assert.ok(modelModule("first").includes("M == INSTANCE first\n"));
+    assert.ok(formModule("a", VOCAB).includes("T == INSTANCE a\n"));
+    assert.ok(modelModule("first", VOCAB).includes("M == INSTANCE first\n"));
     const text = judgeModule("a", [
       { before: [], call: { event: "take", params: { who: "ann" } }, effect: { granted: true } },
       { before: [{ event: "take", params: { who: "ann" } }, { event: "reset", params: {} }], call: { event: "reset", params: {} }, effect: {} },
-    ]);
+    ], VOCAB);
     const lines = text.split("\n").filter((line) => line.startsWith("ASSUME"));
     assert.deepEqual(lines, [
       'ASSUME PrintT(<<"judge", 1, Judge(<<>>, [event |-> "take", who |-> "ann"], [granted |-> TRUE])>>)',

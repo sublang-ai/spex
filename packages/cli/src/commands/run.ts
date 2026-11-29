@@ -136,7 +136,7 @@ const HELP: Readonly<Record<string, Help>> = {
     usage: "spex verify [--keep <folder>] [<guard>…]",
     options: [
       ["<guard>…", "The guards to check, by name (every guard under guards/ by default)"],
-      ["--keep <folder>", "Leave every file generated for TLC, with its command lines, in <folder>", "a folder"],
+      ["--keep <folder>", "Leave every file generated for TLC and the proof system, with their command lines, in <folder>", "a folder"],
     ],
   },
   approve: {

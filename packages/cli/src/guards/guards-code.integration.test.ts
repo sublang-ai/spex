@@ -11,6 +11,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  ASSUMES,
   CODE,
   FAULT_CAUGHT,
   NEXT,
@@ -44,7 +45,12 @@ describe("spex verify: the tests on a copy of the code", { concurrency: 3 }, () 
       ran.stdout,
     );
     assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Violated on the code");
-    assert.ok(!ran.lines.some((line) => line.includes("assumes:")), "only the passing result states what it assumes");
+    // guards-23, guards-26 — every result states what it assumes, not only the passing one.
+    assert.deepEqual(
+      ran.lines.filter((line) => ASSUMES.includes(line)),
+      ASSUMES,
+      "every result states what it assumes",
+    );
     assert.equal(lineOf(ran.lines, "  Kept fault"), "  Kept fault grants-twice: not caught — the patch does not apply: the change at line 10 of src/lock.mjs matches nowhere in the file");
     assert.equal(ran.lines.at(-1), "  Does not pass — the result is Violated on the code; kept fault grants-twice not caught");
     assert.equal(ran.code, 1);

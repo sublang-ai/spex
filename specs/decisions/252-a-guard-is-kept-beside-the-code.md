@@ -82,7 +82,7 @@ The declared files are the code the guard reaches, and a result names their dige
 
 ### Approval
 
-`spex approve <guard>` prints the guard item's statement, the rule, then each case with its steps.
+`spex approve <guard>` prints the guard item's sentence, the rule, then each case with its steps.
 For a case it prints the label, whether the case is permitted or forbidden, its plain words from the item and, under them, its steps from the guard file.
 So a person can check that the steps say what the words say.
 It lists the other inputs by name, says what changed since the last record, and writes the approval record, one digest for each of these **inputs**.
@@ -104,7 +104,7 @@ To any depth the first guard would cover more than a third of this tree's items.
 
 1. It loads the guard's files and items, and a guard with an error in them cannot be checked and does not pass.
 2. It compares the inputs with the approval record.
-3. It finds Java and the TLA+ tools, and a guard cannot be checked without them.
+3. It finds Java and the TLA+ tools. A guard cannot be checked without Java or TLC, and without the proof system its proofs are not accepted.
 4. TLC reads each translation alone, and every error is printed with its file and place before any other check.
 5. At the declared values, TLC checks the cases under every translation, the translations against each other and the model against the rule.
 6. Spex and TLC's parser check the form of the proof files, and the proof system checks the proofs, for any values.
@@ -113,7 +113,8 @@ To any depth the first guard would cover more than a third of this tree's items.
 9. Steps 7 and 8 run again on a copy with each kept fault.
 
 Steps 4 to 9 and the result they give are those of [DR-244](244-a-guard-is-checked-on-the-implementation.md), and the pass rule is that of [DR-243](243-guards-protect-critical-behavior-on-every-change.md).
-The code is tested only where steps 5 and 6 found nothing wrong.
+Steps 6 to 9 run only where step 5 found nothing wrong.
+Proofs that are not accepted do not keep the code from being tested.
 A kept fault whose patch no longer applies, or changes none of the copied files, is not caught.
 `spex verify` exits `0` only when every guard it checked passes.
 
@@ -137,8 +138,9 @@ For each tool Spex looks in the same order.
 | Its copy under the Spex home | Uses it where its digest is the pinned one. |
 | The pinned release | Downloads it once, checks the digest and keeps it under the Spex home. |
 
-Without Java, or without a tool it can use, a guard cannot be checked, and Spex says what to install or set.
-Every run of a tool has a fresh folder of its own outside the project, uses fixed options, and takes no option from the environment.
+Without Java, or without a TLC it can use, a guard cannot be checked, and Spex says what to install or set.
+Without a proof system it can use, the proofs are not accepted, the result is Inconclusive, and Spex says what to set.
+Every run of a tool has a fresh folder outside the project, which only the two runs of TLC's parser on one proof file share, uses fixed options, and takes no option from the environment.
 
 The CLI's tests of guards use the real tools and the machine's Java, and a missing Java fails them by name.
 CI restores the pinned tools through its download caches ([DR-228](228-ci-keeps-its-downloads.md)).
@@ -167,15 +169,15 @@ It declares three packages, which give `install` 64 combinations of params and 3
 Its time limit is 300 seconds.
 Its kept fault restores the behavior changed on 2026-11-01 in `6000e8c`, where the path went to the first package by `<org>` even over a standing spec.
 
-Measured on the code of 2026-11-29, before proofs and probes were part of a run:
+Measured on the code of 2026-11-29, before probes were part of a run:
 
 - three independently drafted translations fit the six cases and agree at every step TLC reached;
 - the model has 4 states and 256 steps, and the rule applies at 48 of them;
 - all 256 steps and the three permitted cases gave the model's effect on the code;
-- with the kept fault, the case “a later arrival is blocked” fails at its second install, where the code gives the path to `acme/kit`, an effect the rule forbids.
+- with the kept fault, the case “a later arrival is blocked” fails at its second install, where the code gives the path to `acme/kit`, an effect the rule forbids;
+- the proof system accepts the kept proofs of the three translations, of 20, 38 and 61 lines: each model keeps the rule, and the second and third agree with the first, for any packages.
 
-In a trial outside the run, the proof system proved the rule on the first translation's model and the agreement of the first two, for any packages.
-No proof of the first guard is kept yet, so it does not pass until its proofs are.
+The result is Model proved, code tested.
 
 ## Consequences
 

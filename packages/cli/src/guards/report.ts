@@ -229,6 +229,27 @@ function modelLines(report: Checked): string[] {
   return lines;
 }
 
+/** And-joined names: `b`, `b and c`, `b, c and d`. */
+function joined(names: readonly string[]): string {
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** How the proofs stand: accepted for any values, with what they
+ * prove, or why not. */
+function proofsLines(report: Checked): string[] {
+  const { proofs } = report;
+  const opening = "  Proofs:";
+  if (proofs.kind === "not checked") return [`${opening} not checked — ${proofs.cause}`];
+  if (proofs.kind === "not accepted") return [`${opening} not accepted — ${proofs.reason}`];
+  const [first, ...others] = proofs.translations;
+  const system = `the proof system${report.versions.proof === null ? "" : ` ${report.versions.proof.version}`}`;
+  const what =
+    others.length === 0
+      ? "the model keeps the rule"
+      : `each model keeps the rule and ${joined(others)} ${others.length === 1 ? "agrees" : "agree"} with ${first}`;
+  return [`${opening} accepted — ${system} proved, for any values, that ${what}`];
+}
+
 /** What the tests on the copy found (guards-21, guards-22). */
 function codeLines(report: Checked): string[] {
   const { code } = report;
@@ -297,6 +318,8 @@ function causeLines(found: Cause): string[] {
       return [`${indent}a project file loaded from outside the copy: ${found.file}`];
     case "timeout":
       return [`${indent}a timeout: not done after ${seconds(found.seconds)}`];
+    case "proofs":
+      return [`${indent}the proofs were not accepted: ${found.reason}`];
     case "not repeated":
       return [
         `${indent}a sequence did not repeat: caused again, its last step gave another effect`,
@@ -318,13 +341,25 @@ function resultLines(report: Checked): string[] {
     versions.tlc === null
       ? "TLC not run"
       : `TLC ${versions.tlc} (${versions.pinned ? "the pinned copy" : "not the pinned copy"})`;
-  lines.push(`    Spex ${versions.spex}, Node ${versions.node}, ${tlc}, Java ${versions.java}`);
+  // A proof system a variable names is used as it is: the line says
+  // which variable named it.
+  const proof =
+    versions.proof === null
+      ? "no proof system"
+      : `the proof system ${versions.proof.version} (${versions.proof.pinned ? "the pinned copy" : (versions.proof.variable ?? "not the pinned copy")})`;
+  lines.push(`    Spex ${versions.spex}, Node ${versions.node}, ${tlc}, ${proof}, Java ${versions.java}`);
+  // The solvers answer for the proofs and no tool checks them again:
+  // the result names each as the proof system does.
+  if (versions.proof !== null) {
+    const { solvers } = versions.proof;
+    lines.push(`    its solvers: ${solvers.length === 0 ? "it names none" : solvers.join(", ")}`);
+  }
   lines.push(
     report.digest === null
       ? `    ${report.revision}, no files copied`
       : `    ${report.revision}, copied files sha256 ${report.digest.slice(0, 12)}`,
   );
-  lines.push(`    limits: ${seconds(limits.seconds)} for each run of TLC and each command`);
+  lines.push(`    limits: ${seconds(limits.seconds)} for each run of a tool and each command`);
   return lines;
 }
 
@@ -363,6 +398,7 @@ function blockLines(report: GuardReport): string[] {
     ...casesLines(report),
     ...comparedLines(report.compared, report.cases.translations),
     ...modelLines(report),
+    ...proofsLines(report),
     ...codeLines(report),
     ...resultLines(report),
     ...faultLines(report),

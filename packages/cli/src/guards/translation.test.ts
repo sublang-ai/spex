@@ -8,7 +8,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { bare, formFaults, translationNameFault, type FormFault } from "./translation.js";
+import { ASCII_ONLY, bare, formFaults, otherCharacter, translationNameFault, type FormFault } from "./translation.js";
 
 const TEXT = `---- MODULE a ----
 EXTENDS Declaration, FiniteSets
@@ -61,7 +61,7 @@ describe("translation: the check of form", () => {
         line: 15,
         col: 17,
         message:
-          "CHOOSE is not for a translation: choose among declared values with <Values>First or <Values>Rank, so no answer rests on TLC's own order",
+          "CHOOSE is not for a translation: choose among values with <Values>First, by the order the binding declares, so no answer rests on TLC's own order",
       },
     ]);
     for (const word of ["INSTANCE", "CONSTANTS", "VARIABLE", "ASSUME", "ASSUMPTION", "AXIOM"]) {
@@ -71,6 +71,12 @@ describe("translation: the check of form", () => {
       assert.ok(one[0].message.startsWith(`${word} is not for a translation: `));
     }
     assert.deepEqual(faults(TEXT.replace("Legal(s, e) == TRUE", "Legal(s, e) == ASSUMED(s)\nASSUMED(s) == TRUE")), [], "a word is refused, not a name that holds it");
+    // A theorem a translation states would stand unproved under every proof that loads the translation.
+    for (const word of ["THEOREM", "LEMMA", "PROPOSITION", "COROLLARY"]) {
+      assert.deepEqual(faults(TEXT.replace("Legal(s, e) == TRUE", `${word} Cheat == FALSE\nLegal(s, e) == TRUE`)), [
+        { line: 7, col: 1, message: `${word} is not for a translation: a translation states no theorem` },
+      ]);
+    }
   });
 
   it("refuses a prime, ENABLED and UNCHANGED: a translation speaks of the state it is given", () => {
@@ -96,6 +102,33 @@ describe("translation: the check of form", () => {
     assert.ok(found[0].message.startsWith("CHOOSE is not for a translation: "));
   });
 
+  it("finds the first character that is no printable ASCII character and no line end, with its place", () => {
+    assert.equal(otherCharacter(TEXT), null);
+    // A two-byte character in UTF-8, as in the junction-list attack, and a three-byte one.
+    assert.deepEqual(otherCharacter("X == \\/ TRUE\n     \\/ FALSE\n(*\u00e9*)/\\ FALSE\n"), { line: 3, col: 3, shown: "U+00E9" });
+    assert.deepEqual(otherCharacter("ab\n  \u4e2d"), { line: 2, col: 3, shown: "U+4E2D" });
+    // A TAB and a form feed are refused too: only a line end is not printable.
+    assert.deepEqual(otherCharacter("A ==\tTRUE"), { line: 1, col: 5, shown: "U+0009" });
+    assert.deepEqual(otherCharacter("A == TRUE\n\fB == TRUE"), { line: 2, col: 1, shown: "U+000C" });
+    // The first one by its place, in a comment or a string all the same.
+    assert.deepEqual(otherCharacter('A == "\u00e9" \\* \t'), { line: 1, col: 7, shown: "U+00E9" });
+    assert.equal(ASCII_ONLY, "only printable ASCII characters and line ends, which TLC and the proof system read alike");
+  });
+
+  it("refuses a translation holding a character outside printable ASCII, with its place, and takes CR LF line ends", () => {
+    const message = (shown: string): string =>
+      `it holds the character ${shown}: a translation holds only printable ASCII characters and line ends, which TLC and the proof system read alike`;
+    assert.deepEqual(faults(TEXT.replace("Legal(s, e) == TRUE", "Legal(s, e) == TRUE (*\u00e9*)")), [{ line: 7, col: 23, message: message("U+00E9") }]);
+    assert.deepEqual(faults(TEXT.replace("Legal(s, e) == TRUE", "Legal(s, e) == TRUE \\* \u4e2d")), [{ line: 7, col: 24, message: message("U+4E2D") }]);
+    assert.deepEqual(faults(TEXT.replace("Legal(s, e) == TRUE", "Legal(s, e) ==\tTRUE")), [{ line: 7, col: 15, message: message("U+0009") }]);
+    // A form feed before a definition also hides it from the check of the seven operators.
+    assert.deepEqual(faults(TEXT.replace("Legal(s, e) == TRUE", "\fLegal(s, e) == TRUE")), [
+      { line: null, col: null, message: "it does not define Legal(s, e)" },
+      { line: 7, col: 1, message: message("U+000C") },
+    ]);
+    assert.deepEqual(faults(TEXT.replace(/\n/g, "\r\n")), [], "CR LF line ends are line ends");
+  });
+
   it("names an operator left out and one with other parameters", () => {
     assert.deepEqual(faults(TEXT.replace("When(e)==", "Whenever(e)==")), [{ line: null, col: null, message: "it does not define When(e)" }]);
     assert.deepEqual(faults(TEXT.replace("Start == [held |-> {}]", "  Start == [held |-> {}]")), [{ line: null, col: null, message: "it does not define Start" }]);
@@ -105,11 +138,20 @@ describe("translation: the check of form", () => {
     assert.deepEqual(faults(TEXT.replace("Start ==", "Start(x) ==")), [{ line: 5, col: 1, message: "it defines Start with 1 parameter, not as Start" }]);
   });
 
-  it("wants one MODULE line that names the file", () => {
-    const expected = [{ line: null, col: null, message: "the file holds one line ---- MODULE a ----, and no other MODULE line" }];
+  it("wants the word MODULE once, in the line that names the file, after blank lines and comment lines alone", () => {
+    const expected = [
+      { line: null, col: null, message: "the word MODULE stands once in the file, in its line ---- MODULE a ----, after blank lines and \\* comment lines alone" },
+    ];
     assert.deepEqual(faults(TEXT.replace("MODULE a", "MODULE b")), expected);
     assert.deepEqual(faults(`${TEXT}---- MODULE c ----\n====\n`), expected);
     assert.deepEqual(faults(TEXT.replace("---- MODULE a ----\n", "")), expected);
+    // The tools find a module by the word: its name may stand on the next line, and before a module no comment is read.
+    assert.deepEqual(faults(TEXT.replace("====", "---- MODULE\nInner ----\n====\n====")), expected);
+    assert.deepEqual(faults(TEXT.replace("---- MODULE a ----", "---- MODULE\na ----")), expected);
+    assert.deepEqual(faults(`\\* ---- MODULE a ----\n${TEXT}`), expected);
+    assert.deepEqual(faults(TEXT.replace("====", "\\* the MODULE ends\n====")), expected);
+    assert.deepEqual(faults(`a note\n${TEXT}`), expected);
+    assert.deepEqual(faults(`\\* a note\n\n${TEXT}`), []);
   });
 
   it("refuses a name a file could not carry beside TLC's and Spex's own", () => {
@@ -118,8 +160,11 @@ describe("translation: the check of form", () => {
     for (const name of ["A", "2a", "a-b", "a.b", ""]) {
       assert.equal(translationNameFault(name), "a translation's name is a lowercase letter, then lowercase letters, digits and _");
     }
-    for (const name of ["declaration", "naturals", "integers", "finitesets", "sequences", "tlc", "spexcases", "spex"]) {
+    for (const name of ["declaration", "naturals", "integers", "finitesets", "sequences", "tlc", "spexcases", "spex", "tlaps", "finitesettheorems"]) {
       assert.equal(translationNameFault(name), `'${name}' is the name of a file TLC or Spex loads; pick another`);
     }
+    // A translation's proofs are the file `<name>_proofs.tla` beside it in every run.
+    assert.equal(translationNameFault("a_proofs"), "'a_proofs' is the name of a proof file; pick another");
+    assert.equal(translationNameFault("a_proof"), null);
   });
 });

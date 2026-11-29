@@ -20,6 +20,7 @@ import {
   A,
   APPROVAL,
   B,
+  PROOF_B_FILE,
   BINDING_MJS,
   DECLARATION,
   FAULT_FILE,
@@ -29,6 +30,9 @@ import {
   HEADING,
   MODULE,
   NEXT,
+  PROOFS_OK,
+  PROOF_B,
+  PROVED,
   TRANSLATIONS,
   TRANSLATION_A,
   TRANSLATION_B,
@@ -36,6 +40,7 @@ import {
   block,
   filesOf,
   gone,
+  lineOf,
   project,
   read,
   scratch,
@@ -53,10 +58,15 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     const dir = await project();
     const keep = join(scratch, "kept-1");
     const ran = await spex(dir, ["verify", "--keep", keep]);
-    assert.equal(ran.code, 0, ran.stdout);
+    // Without a proof system the guard does not pass, and no run of the proofs is kept.
+    const passing = PROVED ? 0 : 1;
+    assert.equal(ran.code, passing, ran.stdout);
     const folder = join(keep, GUARD);
     assert.ok(readFileSync(join(folder, KEPT_FILE), "utf8").startsWith(`${KEPT_MARK}\n`));
-    assert.deepEqual(readdirSync(folder).sort(), ["cases", "compare", "form-a", "form-b", "judge-grants-twice", "model", KEPT_FILE].sort());
+    assert.deepEqual(
+      readdirSync(folder).sort(),
+      ["cases", "compare", "form-a", "form-b", "judge-grants-twice", "model", KEPT_FILE, ...(PROVED ? ["proofs-a", "proofs-b"] : [])].sort(),
+    );
     assert.deepEqual(readdirSync(join(folder, "model")).sort(), [
       "Declaration.tla",
       "SpexModel.cfg",
@@ -70,7 +80,10 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
       "java-tmp",
     ]);
     assert.equal(read(folder, "model/a.tla"), TRANSLATION_A);
-    assert.equal(read(folder, "compare/SpexCompare.cfg"), "CONSTANT Missing = Missing\nINIT Init\nNEXT Next\nINVARIANT Agree\nCHECK_DEADLOCK FALSE\n");
+    assert.equal(
+      read(folder, "compare/SpexCompare.cfg"),
+      'CONSTANT Missing = Missing\nCONSTANT User = {"ann", "bob", "cy"}\nCONSTANT UserBefore <- SpexUserBefore\nINIT Init\nNEXT Next\nINVARIANT Agree\nCHECK_DEADLOCK FALSE\n',
+    );
 
     // The command line reruns TLC there, without Spex: its words, each
     // quoted as a POSIX shell takes it, so a path with a space in it
@@ -99,7 +112,7 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     mkdirSync(dirname(spaced), { recursive: true });
     cpSync(tools.jar, spaced);
     const kept = join(scratch, "kept-4");
-    assert.equal((await spex(dir, ["verify", "--keep", kept], { env: { SPEX_TLC_JAR: spaced } })).code, 0);
+    assert.equal((await spex(dir, ["verify", "--keep", kept], { env: { SPEX_TLC_JAR: spaced } })).code, passing);
     const line = read(join(kept, GUARD), "cases/command.txt").trim().split("\n").at(-1) as string;
     assert.ok(line.includes(` -cp '${spaced}' tlc2.TLC `), line);
     if (process.platform !== "win32") {
@@ -108,7 +121,7 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     }
 
     // A second run replaces what the first kept; a folder Spex did not keep is left alone.
-    assert.equal((await spex(dir, ["verify", "--keep", keep])).code, 0);
+    assert.equal((await spex(dir, ["verify", "--keep", keep])).code, passing);
     const foreign = join(scratch, "kept-2");
     mkdirSync(join(foreign, GUARD), { recursive: true });
     const refused = await spex(dir, ["verify", "--keep", foreign]);
@@ -130,8 +143,72 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     assert.equal(existsSync(join(dir, "src", "left")), false);
   });
 
+  // guards-40, guards-41
+  it("spex verify --keep leaves, for each translation's proofs, the files of TLC's parser and of the proof system with their command lines", async () => {
+    const dir = await project();
+    const keep = join(scratch, "kept-5");
+    const ran = await spex(dir, ["verify", "--keep", keep]);
+    const folder = join(keep, GUARD, "proofs-b");
+    if (!PROVED) {
+      // Without a proof system (SPEX_TLAPM unset) no tool runs on the proofs, and nothing of them is kept.
+      assert.equal(lineOf(block(ran.stdout), "  Proofs:"), PROOFS_OK);
+      assert.equal(existsSync(folder), false);
+      assert.equal(ran.code, 1);
+      return;
+    }
+    assert.equal(ran.code, 0, ran.stdout);
+    assert.deepEqual(readdirSync(folder).sort(), ["parse", "prove"]);
+    assert.deepEqual(readdirSync(join(folder, "parse")).sort(), [
+      "Declaration.tla",
+      "SpexStatements_b.tla",
+      "a.tla",
+      "b.tla",
+      "b_proofs.sany",
+      "b_proofs.sany.err",
+      "b_proofs.tla",
+      "b_proofs.xml",
+      "b_proofs.xml.err",
+      "command.txt",
+      "java-tmp",
+    ]);
+    assert.deepEqual(readdirSync(join(folder, "parse", "java-tmp")), [], "the parser's temp folder is left empty");
+    assert.equal(read(folder, "parse/b_proofs.tla"), PROOF_B);
+    assert.deepEqual(readdirSync(join(folder, "prove")).sort(), [
+      "Declaration.tla",
+      "SpexProved_b.tla",
+      "SpexStatements_b.tla",
+      "a.tla",
+      "b.tla",
+      "b_proofs.tla",
+      "b_proofs.tlapm",
+      "cache",
+      "command.txt",
+      "tmp",
+    ]);
+    assert.deepEqual(readdirSync(join(folder, "prove", "cache")), [], "the proof system's cache is left empty");
+    assert.equal(
+      read(folder, "prove/SpexProved_b.tla"),
+      "---- MODULE SpexProved_b ----\n\\* Generated by Spex. The statements of translation b, from its proof file.\nEXTENDS b_proofs\nTHEOREM SpexKeepsRule == KeepsRule BY RuleProved\nTHEOREM SpexAgrees == Agrees BY AgreementProved\n====\n",
+    );
+    const env: NodeJS.ProcessEnv = {};
+    for (const [name, value] of Object.entries(process.env)) {
+      if (!/^TLAPM/i.test(name) && !["JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"].includes(name)) env[name] = value;
+    }
+    // Each kept line runs again there, without Spex.
+    const parse = read(folder, "parse/command.txt").trim().split("\n");
+    assert.equal(parse.length, 4, parse.join("\n"));
+    const sany = spawnSync("sh", ["-c", parse[2]], { cwd: join(folder, "parse"), env, encoding: "utf8" });
+    assert.equal(sany.status, 0, sany.stdout);
+    assert.ok(!/Semantic errors|\*\*\* Errors/.test(sany.stdout), sany.stdout);
+    const prove = read(folder, "prove/command.txt").trim().split("\n").at(-1) as string;
+    const scratchDir = join(folder, "prove", "tmp");
+    const proved = spawnSync("sh", ["-c", prove], { cwd: join(folder, "prove"), env: { ...env, TMPDIR: scratchDir, TMP: scratchDir, TEMP: scratchDir }, encoding: "utf8" });
+    assert.equal(proved.status, 0, `${proved.stdout}${proved.stderr}`);
+    assert.match(`${proved.stdout}${proved.stderr}`, /File "\.\/SpexProved_b\.tla", line 1, character 1 to line 6, character 4:\n\[INFO\]: All 4 obligations proved\./);
+  });
+
   it("spex verify --keep leaves the declaration in TLA+ for a guard with no translation yet", async () => {
-    const dir = await project({ [A]: null, [B]: null }, { approve: false });
+    const dir = await project({ [A]: null, [B]: null, [PROOF_B_FILE]: null }, { approve: false });
     const keep = join(scratch, "kept-3");
     const ran = await spex(dir, ["verify", "--keep", keep]);
     assert.deepEqual(block(ran.stdout), [GUARD, `  Cannot be checked — ${TRANSLATIONS}: no translation; a guard needs two or more`]);
@@ -139,7 +216,9 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     assert.deepEqual(readdirSync(join(keep, GUARD)).sort(), ["Declaration.tla", KEPT_FILE].sort());
     const declaration = readFileSync(join(keep, GUARD, "Declaration.tla"), "utf8");
     assert.ok(declaration.startsWith(`---- MODULE Declaration ----\n\\* Generated by Spex from ${DECLARATION}. Do not edit.\n`), declaration);
-    assert.ok(declaration.includes('User == {"ann", "bob", "cy"}'));
+    // Every values set is a parameter there; TLC is given the declared values apart.
+    assert.ok(declaration.includes("CONSTANT User, UserBefore(_, _)\n"), declaration);
+    assert.ok(!declaration.includes('"ann"'), declaration);
 
     // It is the file every run of TLC is given once a translation is there.
     write(dir, A, TRANSLATION_A);
@@ -208,6 +287,8 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
       "item lock-9",
     ]);
     assert.equal(record.inputs[`file ${A}`], createHash("sha256").update(TRANSLATION_A).digest("hex"));
+    // guards-14 — the proofs are no input: every run checks them again.
+    assert.ok(!Object.keys(record.inputs).some((label) => label.includes("/proofs/")), "no proof file is recorded");
 
     // A second approval of the same inputs leaves the record's file as it is, and says so.
     const written = statSync(join(dir, ...APPROVAL.split("/"))).mtimeMs;

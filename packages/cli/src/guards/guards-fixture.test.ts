@@ -7,8 +7,13 @@
  * machine's Java, in a made-up fixture project written to a temp
  * folder: a lock one user holds while others wait, of plain `.mjs`
  * files, its items under `specs/packages/`, and a guard on it with
- * two translations, one kept fault and an approval. Each scenario
- * changes one thing and runs in a folder of its own.
+ * two translations, their proofs, one kept fault and an approval.
+ * Each scenario changes one thing and runs in a folder of its own.
+ *
+ * The proofs are checked by the proof system that `SPEX_TLAPM` names
+ * for the run of the tests. Where it names none, no download is
+ * tried: every scenario then expects the proofs not accepted for
+ * want of a proof system, in place of accepted (`PROVED`).
  *
  * The suites are several files, so that each stays well inside the
  * time the runner gives one file (`scripts/run-tests.cjs`) on a slow
@@ -36,6 +41,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TLC_PIN, findTools, type Tools } from "./tlc.js";
+import { findProofSystem } from "./tlapm.js";
 
 export const PACKAGE = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const CLI = join(PACKAGE, "dist", "cli.js");
@@ -112,7 +118,9 @@ export function leave(lock) {
 
 export const BINDING_YAML = `format: 1
 values:
-  user: [ann, bob, cy]
+  user:
+    declared: [ann, bob, cy]
+    order: text
 events:
   take:
     params: { who: user }
@@ -241,6 +249,68 @@ Shall(s, e, f) == ~f.granted /\\ f.holder = Holder(s) /\\ e.who \\in f.waiting
 ====
 `;
 
+/** The proofs of translation a: the rule holds of its model's effect
+ * in every state, so no invariant is needed. */
+export const PROOF_A = `---- MODULE a_proofs ----
+\\* The proofs of translation a: its model keeps the rule, for any users.
+EXTENDS SpexStatements_a, TLAPS
+
+\\* The rule holds of the model's effect in every state, reached or not.
+LEMMA RuleAnyState == \\A s : RuleAt(s)
+BY DEF RuleAt, Events, T!Legal, T!When, T!While, T!Shall, T!Effect, T!After
+
+THEOREM RuleProved == KeepsRule
+<1>1. RuleAt(state) BY RuleAnyState
+<1> QED BY <1>1, PTL DEF KeepsRule
+====
+`;
+
+/** The proofs of translation b: its model keeps the rule, and its pair
+ * holds what a's record holds along every run of the two. */
+export const PROOF_B = `---- MODULE b_proofs ----
+\\* The proofs of translation b: its model keeps the rule, and it agrees with a.
+EXTENDS SpexStatements_b, TLAPS
+
+\\* The rule holds of the model's effect in every state, reached or not.
+LEMMA RuleAnyState == \\A s : RuleAt(s)
+BY DEF RuleAt, Events, T!Legal, T!When, T!While, T!Shall, T!Effect, T!After, T!Holder, T!Waiting
+
+THEOREM RuleProved == KeepsRule
+<1>1. RuleAt(state) BY RuleAnyState
+<1> QED BY <1>1, PTL DEF KeepsRule
+
+\\* a's record and b's pair hold the same holder and the same users waiting.
+Same(x, y) == x.holder = y[1] /\\ x.waiting = y[2]
+
+\\* From two such states, each event leads to two such states.
+LEMMA StepSame ==
+  ASSUME NEW x, NEW y, NEW e \\in Events, Same(x, y)
+  PROVE  Same(F!After(x, e), T!After(y, e))
+<1>1. F!UserFirst(x.waiting) = T!UserFirst(y[2]) BY Zenon DEF Same, F!UserFirst, T!UserFirst
+<1>2. CASE e.event = "take" BY <1>2 DEF Same, F!After, T!After, T!Holder, T!Waiting
+<1>3. CASE e.event = "leave" BY <1>1, <1>3 DEF Same, F!After, T!After, T!Holder, T!Waiting
+<1>4. CASE e.event = "reset" BY <1>4 DEF Same, F!After, T!After, F!Start, T!Start
+<1> QED BY <1>2, <1>3, <1>4 DEF Events
+
+\\* At two such states, the two translations give the same four answers.
+LEMMA AgreeSame ==
+  ASSUME NEW x, NEW y, Same(x, y)
+  PROVE  AgreeAt(x, y)
+<1>1. ASSUME NEW e \\in Events PROVE F!Effect(x, e) = T!Effect(y, e)
+  <2>1. Same(F!After(x, e), T!After(y, e)) BY StepSame
+  <2> QED BY <2>1, Zenon DEF Same, Events, F!Effect, T!Effect, T!Holder, F!Cardinality, T!Cardinality
+<1> QED BY <1>1 DEF AgreeAt, Same, Events, F!Legal, T!Legal, F!When, T!When, F!While, T!While,
+                   F!Shall, T!Shall, T!Holder, T!Waiting
+
+THEOREM AgreementProved == Agrees
+<1>1. AgreeInit => Same(first, other) BY DEF AgreeInit, Same, F!Start, T!Start
+<1>2. Same(first, other) /\\ [AgreeNext]_<<first, other>> => Same(first, other)'
+  BY StepSame DEF AgreeNext, Same
+<1>3. Same(first, other) => AgreeAt(first, other) BY AgreeSame
+<1> QED BY <1>1, <1>2, <1>3, PTL DEF Agrees, AgreeSpec
+====
+`;
+
 /** A defect the rule forbids: a take of a held lock is granted. */
 export const FAULT = `A take of a held lock is granted.
 
@@ -281,6 +351,9 @@ export const MODULE = `${BINDING}/binding.mjs`;
 export const TRANSLATIONS = `guards/${GUARD}/translations`;
 export const A = `${TRANSLATIONS}/a.tla`;
 export const B = `${TRANSLATIONS}/b.tla`;
+export const PROOFS = `guards/${GUARD}/proofs`;
+export const PROOF_A_FILE = `${PROOFS}/a_proofs.tla`;
+export const PROOF_B_FILE = `${PROOFS}/b_proofs.tla`;
 export const FAULT_FILE = `guards/${GUARD}/faults/grants-twice.patch`;
 export const OTHER_FAULT_FILE = `guards/${GUARD}/faults/last-waiting.patch`;
 export const GUARD_FILE = `guards/${GUARD}/guard.yaml`;
@@ -294,6 +367,8 @@ export const FILES: Readonly<Record<string, string>> = {
   [MODULE]: BINDING_MJS,
   [A]: TRANSLATION_A,
   [B]: TRANSLATION_B,
+  [PROOF_A_FILE]: PROOF_A,
+  [PROOF_B_FILE]: PROOF_B,
   [GUARD_FILE]: GUARD_YAML,
   [FAULT_FILE]: FAULT,
 };
@@ -314,13 +389,52 @@ export const AGREE = "  Translations against each other: 2 translations, in agre
 export const MODEL_OK = `  On the model: TLC ${TLC_PIN.version} checked every state the model of translation a reaches: ${STATES} states, ${STEPS} steps; the rule applied at ${APPLIED} steps`;
 export const CODE_OK = `  On the code: ${STEPS} steps tested, each after a shortest sequence from a fresh start: each gave the model's effect`;
 export const CASES_ON_CODE = "    the 2 permitted cases went as their steps state";
-export const PASSED = "  Result: Model checked, code tested";
+export const PASSED = "  Result: Model proved, code tested";
+
+/** The proof system the tests run with: the one `SPEX_TLAPM` names,
+ * or why there is none. */
+export const PROOF_SYSTEM = findProofSystem();
+/** Whether the run of the tests has a proof system, so that the
+ * fixture's proofs are accepted. Without one they are not, and a
+ * guard that would pass is Inconclusive. */
+export const PROVED = PROOF_SYSTEM.kind === "found";
+/** Why the proofs are not accepted where the run has no proof system. */
+export const NO_PROOF_SYSTEM = PROOF_SYSTEM.kind === "none" ? PROOF_SYSTEM.cause : "";
+/** The proof system as the report names it. */
+export const PROOF_VERSION = PROOF_SYSTEM.kind === "found" ? PROOF_SYSTEM.version : "";
+/** The proofs line of the fixture as it is. */
+export const PROOFS_OK = PROVED
+  ? `  Proofs: accepted — the proof system ${PROOF_VERSION} proved, for any values, that each model keeps the rule and b agrees with a`
+  : `  Proofs: not accepted — ${NO_PROOF_SYSTEM}`;
+/** The fixture's result: Model proved, code tested where there is a
+ * proof system, else Inconclusive for want of one. */
+export const RESULT_OK = PROVED ? PASSED : "  Result: Inconclusive";
+/** What the result line has under it, before what it assumes, where
+ * nothing else leaves the checks short: the proofs not accepted, where
+ * the run has no proof system. */
+export const PROOFS_CAUSE: readonly string[] = PROVED ? [] : [`    the proofs were not accepted: ${NO_PROOF_SYSTEM}`];
+/** Why a guard that would pass does not, for want of a proof system. */
+export const NOT_PROVED: readonly string[] = PROVED ? [] : ["the result is Inconclusive"];
 export const ASSUMES = [
-  "    assumes: the declared values are the ones that matter (user = ann, bob, cy)",
-  "             what the code does next depends only on the model's state, each step being tried from one sequence",
-  "             the binding causes and observes truly",
+  "    assumes: the translations say what the items say: checked by the cases, by their agreement and by a person's approval",
+  "             the declaration says what the rule is about, its sets as it states them: checked only by a person's approval",
+  "             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files",
+  "             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII",
+  `             the proof system${PROVED ? ` ${PROOF_VERSION}` : ""} and its solvers are sound: not checked`,
+  "             the module reports every event truly and in order: checked in part, by each kept fault",
+  "             the tests reach the behavior that matters: not checked; the module tries each step of the model once",
 ];
-export const LIMITS = "    limits: 60 seconds for each run of TLC and each command";
+/** The proof system in the versions line. */
+export const PROOF_NAMED = PROVED ? `the proof system ${PROOF_VERSION} (SPEX_TLAPM)` : "no proof system";
+/** The solvers the proof system names, as `tlapm --config` prints
+ * them, each with its version. */
+export const PROOF_SOLVERS: readonly string[] = PROOF_SYSTEM.kind === "found" ? PROOF_SYSTEM.solvers : [];
+/** The line under the versions line that names the solvers, where the
+ * run has a proof system; none where it has none. */
+export const SOLVERS: readonly string[] = PROVED
+  ? [`    its solvers: ${PROOF_SOLVERS.length === 0 ? "it names none" : PROOF_SOLVERS.join(", ")}`]
+  : [];
+export const LIMITS = "    limits: 60 seconds for each run of a tool and each command";
 export const FAULT_CAUGHT = [
   `  Kept fault grants-twice: caught at step 2 of the permitted case "${WAITS}"`,
   "    1. take who=ann -> granted=true holder=ann waiting={}",

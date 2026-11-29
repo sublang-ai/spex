@@ -16,6 +16,7 @@ import assert from "node:assert/strict";
 import {
   A,
   B,
+  PROOF_B_FILE,
   BINDING_YAML,
   CODE,
   DECLARATION,
@@ -59,13 +60,13 @@ describe("spex verify: what reaches the time limit", { concurrency: 3 }, () => {
       );
     // Only the model's run is to reach the limit, not the runs that read the file and evaluate the cases.
     const { ran, seconds } = await withinLimit(
-      (limit) => ({ [A]: endless, [B]: null, [GUARD_FILE]: swap(GUARD_YAML, "seconds: 60", `seconds: ${limit}`) }),
+      (limit) => ({ [A]: endless, [B]: null, [PROOF_B_FILE]: null, [GUARD_FILE]: swap(GUARD_YAML, "seconds: 60", `seconds: ${limit}`) }),
       /TLC was stopped after \d+ seconds? while it (read the file|evaluated the cases)/,
     );
     assert.equal(lineOf(ran.lines, "  On the model:"), `  On the model: not checked — TLC was stopped after ${seconds} seconds`);
     untested(ran, "the model was not checked");
     assert.deepEqual(under(ran.lines, "  Result:")[0], `    a timeout: TLC was stopped after ${seconds} seconds while it checked the model`);
-    assert.equal(lineOf(ran.lines, "    limits:"), `    limits: ${seconds} seconds for each run of TLC and each command`);
+    assert.equal(lineOf(ran.lines, "    limits:"), `    limits: ${seconds} seconds for each run of a tool and each command`);
   });
 
   it("where the run of TLC that judges the code's effects is stopped, the steps it left are counted as not judged", async () => {
@@ -85,7 +86,7 @@ describe("spex verify: what reaches the time limit", { concurrency: 3 }, () => {
     // Only the judging runs are to reach the limit: the one for the project's code, and
     // the one for the kept fault's copy.
     const { ran, seconds } = await withinLimit(
-      (limit) => ({ [A]: slow, [B]: null, [SRC]: moves, [GUARD_FILE]: swap(GUARD_YAML, "seconds: 60", `seconds: ${limit}`) }),
+      (limit) => ({ [A]: slow, [B]: null, [PROOF_B_FILE]: null, [SRC]: moves, [GUARD_FILE]: swap(GUARD_YAML, "seconds: 60", `seconds: ${limit}`) }),
       /TLC was stopped after \d+ seconds? while it (read the file|evaluated the cases)|not checked — TLC was stopped|a timeout: not done after/,
     );
     // The two takes by cy of the lock bob holds, with no one or with ann waiting, are not

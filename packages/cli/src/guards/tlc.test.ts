@@ -15,15 +15,17 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { declarationModule } from "./declaration.js";
+import { assumptionAt, declarationModule } from "./declaration.js";
 import { parseBinding } from "./files.js";
-import { parseTla } from "./tla.js";
+import { evaluateCfg, valuesLines } from "./harness.js";
+import { canon, parseTla } from "./tla.js";
 import {
   TLC_PIN,
   completed,
   downloadJar,
   dumpStates,
   evalFault,
+  falseAssumption,
   findJar,
   findJava,
   findTools,
@@ -323,6 +325,16 @@ describe("tlc: reading what TLC printed", () => {
     assert.deepEqual(dumpStates(dump.replace(/\n/g, "\r\n")), dumpStates(dump));
   });
 
+  // guards-40
+  it("reads which assumption TLC found false, by the module and line of its body", () => {
+    const run = ran(
+      HEAD + msg(2104, 1, "Assumption line 16, col 3 to line 16, col 75 of module Declaration is false."),
+      { status: 10 },
+    );
+    assert.deepEqual(falseAssumption(run), { module: "Declaration", line: 16 });
+    assert.equal(falseAssumption(ran(HEAD)), null);
+  });
+
   it("writes the command line with fixed options, every path but the jar's inside the run's folder", () => {
     assert.deepEqual(tlcArgs("/opt/tla2tools.jar", "SpexModel", true).join(" "), "-XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -cp /opt/tla2tools.jar tlc2.TLC -tool -workers 1 -fp 0 -metadir states -userFile SpexModel.user -dump SpexModel.dump -config SpexModel.cfg SpexModel");
     assert.ok(!tlcArgs("/opt/tla2tools.jar", "SpexCases", false).includes("-dump"));
@@ -431,8 +443,11 @@ describe("tlc: a real run", () => {
     const tools = await findTools();
     const binding = parseBinding(`format: 1
 values:
-  user: [ann, bob, cy]
-  plan: ["free tier", 'a"b', 'c\\d']
+  user:
+    declared: [ann, bob, cy]
+    order: text
+  plan:
+    declared: ["free tier", 'a"b', 'c\\d']
 events:
   take:
     params: { who: user, plans: set of plan?, at: -1..1, late: bool }
@@ -441,30 +456,51 @@ events:
 `);
     const folder = join(dir, "run");
     mkdirSync(folder);
-    writeFileSync(join(folder, "Declaration.tla"), declarationModule(binding, "probe"));
+    const declaration = declarationModule(binding, "probe");
+    writeFileSync(join(folder, "Declaration.tla"), declaration);
+    // The sets are bound to their declared values as Spex's own files
+    // bind them: by the configuration file, and a definition after
+    // the EXTENDS line where the values hold a quote or a backslash.
+    const probe = (lines: string[]): string =>
+      ["---- MODULE Probe ----", "EXTENDS Declaration, TLC", ...valuesLines(binding.vocabulary), "", ...lines, "====", ""].join("\n");
     writeFileSync(
       join(folder, "Probe.tla"),
-      [
-        "---- MODULE Probe ----",
-        "EXTENDS Declaration, TLC",
+      probe([
         'ASSUME PrintT(<<Cardinality(Events), Cardinality(Effects([event |-> "take"])), Effects([event |-> "reset"])>>)',
-        'ASSUME PrintT(<<PlanRank("c\\\\d"), UserFirst({"cy", "bob"}), PlanFirst(Plan), Missing \\in User, Missing = "ann">>)',
+        'ASSUME PrintT(<<UserBefore("ann", "bob"), UserFirst({"cy", "bob"}), "c\\\\d" \\in Plan, Missing \\in User, Missing = "ann">>)',
         "ASSUME PrintT(Plan)",
-        "====",
-        "",
-      ].join("\n"),
+      ]),
     );
-    writeFileSync(join(folder, "Probe.cfg"), "CONSTANT Missing = Missing\n");
+    writeFileSync(join(folder, "Probe.cfg"), evaluateCfg(binding.vocabulary));
     const run = await runTlc(tools, folder, "Probe", { seconds: 120 });
     assert.equal(run.status, 0, run.stdout);
     assert.equal(versionOf(run), tools.pinned ? TLC_PIN.version : versionOf(run));
     // 3 users x (8 sets of plans + none) x 3 x 2 takes and a reset; 4 holders x 8 sets of days.
-    assert.deepEqual(printed(run), [
+    const values = printed(run);
+    assert.deepEqual(values.slice(0, 2), [
       { t: [163, 32, { s: [{ t: [] }] }] },
-      { t: [3, "bob", "free tier", false, false] },
-      { s: ["a\"b", "c\\d", "free tier"] },
+      { t: [true, "bob", true, false, false] },
     ]);
+    // TLC prints a set's members in an order of its own; only the members count.
+    assert.deepEqual(canon(values[2]), canon({ s: ["a\"b", "c\\d", "free tier"] }));
     assert.deepEqual(loadedModules(run).sort(), ["Declaration", "FiniteSets", "Integers", "Naturals", "Probe", "Sequences", "TLC"]);
     assert.deepEqual(readdirSync(join(folder, "java-tmp")), [], "TLC leaves nothing in the run's temp folder");
+
+    // guards-8, guards-40
+    // An order that is no total order: TLC stops at the assumption it
+    // breaks, and names the line of its body.
+    const broken = join(dir, "broken");
+    mkdirSync(broken);
+    writeFileSync(join(broken, "Declaration.tla"), declaration);
+    writeFileSync(join(broken, "Probe.tla"), probe(["NoOrder(x, y) == FALSE"]));
+    writeFileSync(
+      join(broken, "Probe.cfg"),
+      evaluateCfg(binding.vocabulary).replace("CONSTANT UserBefore <- SpexUserBefore", "CONSTANT UserBefore <- NoOrder"),
+    );
+    const refused = await runTlc(tools, broken, "Probe", { seconds: 120 });
+    assert.equal(refused.status, 10, refused.stdout);
+    const found = falseAssumption(refused);
+    assert.equal(found?.module, "Declaration");
+    assert.equal(assumptionAt(declaration, found?.line ?? 0), "UserBeforeTotal");
   });
 });

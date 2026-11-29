@@ -78,8 +78,9 @@ The first four are the **model**: what the items say each event gives.
 The last three are the rule.
 For any step a translation answers four questions: is the event **legal**, what is **the model's effect**, does the rule **apply** (`When` and `While` hold), and is an effect **forbidden** (the rule applies and `Shall` is false of it).
 
-A translation loads only the declaration in TLA+ and the standard files that come with TLC.
+A translation loads only the declaration in TLA+ and the standard modules of TLA+ for numbers, finite sets and sequences.
 It declares no constant or variable, assumes nothing, states no theorem, and makes no choice that depends on a tool's internal order.
+It holds only printable ASCII characters, as a proof file does: TLC's parser counts a column for each character and the proof system's for each byte, so in a trial one character of two bytes in a comment made the two read a list of conjuncts two ways.
 Above each branch its drafter names the item the branch translates, so the model maps to items as the rule's three operators map to the rule.
 
 ### TLC finds what is wrong, at the declared values
@@ -109,8 +110,10 @@ An agent writes the proofs, which are text nobody has to trust: the proof system
 A statement fixes what is proved, not what it is proved from, and the proof system does not say what a proof used.
 Spex therefore closes what a proof can rest on, and the proofs are accepted only when all of these hold.
 
-- A proof file loads only the declaration in TLA+, the translations, the statements and the proof system's standard modules.
+- A proof file is one module, and it loads only the declaration in TLA+, the translations, the statements and the standard modules of the TLA+ tools.
 - It holds nothing but definitions of new names, which no file it loads defines, and theorems and lemmas with their proofs.
+- The statements its theorems speak of are the ones Spex wrote, under their names.
+- It gives no prover an instruction in a comment, which the proof system reads and TLC's parser does not.
 - The proof system reports each statement proved, every obligation proved, and no proof omitted or missing in any proof file.
 
 TLC's parser reads each proof file as well, because it refuses a name defined twice where the proof system's own does not.
@@ -177,7 +180,8 @@ A result rests on what follows, and it is printed with them.
 | The translation says what the items say. | Every translation fits the cases, two or more drafted independently agree, and a person approves the cases. |
 | The declaration says what the rule is about: its effect shows what the rule protects, and its sets are as it states them. | A person approves the declaration. Not checked otherwise: every translation is written over the same declaration, so none can show what it leaves out. |
 | A proof rests on nothing beyond the declaration's assumptions. | Spex's own check of the proof files, with TLC's parser. No other tool repeats it, and in trials such a check passed proofs it should have refused, for Lean and for TLA+ alike. |
-| The proof system and its solvers are sound. | Not checked. Each is named with its version. |
+| TLC and the proof system read a file alike. | Not checked. A translation and a proof file hold only printable ASCII characters, where the two are known to differ otherwise. |
+| The proof system and its solvers are sound. | Not checked. Each is named with its version, the solvers as the proof system names them. |
 | The module and the probes report every event, truly and in order. | In part. Each kept fault must be caught through them, and a sequence that is not whole makes the result Inconclusive. Not detected: an event that no probe wrote, and an effect read from the code's own label of a thing in place of the thing. |
 | The tests reach the behavior that matters. | Not checked. The result says how much of the model the records reached. |
 

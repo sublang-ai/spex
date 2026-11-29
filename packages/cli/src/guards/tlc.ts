@@ -4,8 +4,8 @@
 /*
  * Guards package (guards-9, guards-40), DR-244 and DR-252: TLC, the
  * model checker of the TLA+ tools. This file finds Java and the
- * pinned `tla2tools.jar`, runs TLC once in a folder of its own with
- * fixed options, and reads
+ * pinned `tla2tools.jar`, with the proof system (`tlapm.ts`), runs TLC
+ * once in a folder of its own with fixed options, and reads
  * what TLC printed: its messages, a module that does not parse, the
  * values a file printed, a sequence, its counts and its state dump.
  * It evaluates no TLA+ and answers none of the four questions.
@@ -19,6 +19,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { homeDir } from "../commands/home.js";
 import { lastWords, runProcess } from "./processes.js";
 import { parseState, parseTlaAll, type Tla } from "./tla.js";
+import { findProofSystem, type ProofSystem } from "./tlapm.js";
 import { GuardError } from "./types.js";
 
 // ---------------------------------------------------------------
@@ -46,6 +47,9 @@ export type Tools = {
   jar: string;
   /** The jar's bytes are the pinned release's. */
   pinned: boolean;
+  /** The proof system, or why there is none: without one a guard is
+   * checked all the same, and its proofs are not accepted. */
+  proof: ProofSystem;
 };
 
 /** The variables through which a host adds options to every JVM. A
@@ -53,7 +57,7 @@ export type Tools = {
 const JVM_OPTIONS = ["JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"];
 
 /** The environment TLC and `java -version` run in. */
-function javaEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+export function javaEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const clean = { ...env };
   for (const name of JVM_OPTIONS) delete clean[name];
   return clean;
@@ -180,11 +184,12 @@ export async function findJar(env: NodeJS.ProcessEnv = process.env): Promise<{ j
   return { jar, pinned: true };
 }
 
-/** Find Java and the jar. Throws a GuardError saying what to install
- * or set. */
+/** Find Java, the jar and the proof system. Throws a GuardError
+ * saying what to install or set where Java or the jar is not there;
+ * a proof system that is not there is said in `proof`. */
 export async function findTools(env: NodeJS.ProcessEnv = process.env): Promise<Tools> {
   const java = findJava(env);
-  return { ...java, ...(await findJar(env)) };
+  return { ...java, ...(await findJar(env)), proof: findProofSystem(env) };
 }
 
 // ---------------------------------------------------------------
@@ -368,9 +373,20 @@ export function parseFaults(run: TlcRun): ParseFault[] {
   if (from < 0) return [];
   const rest = stdout.slice(from + "@!@!@ENDMSG 2220 @!@!@".length);
   const to = rest.indexOf("@!@!@STARTMSG");
-  const said = (to < 0 ? rest : rest.slice(0, to))
+  return parserFaults(to < 0 ? rest : rest.slice(0, to));
+}
+
+/**
+ * What TLC's parser said of modules that do not parse or do not
+ * mean anything, as it prints it, within TLC or run alone
+ * (`tla2sany.SANY`): each error with its module, line and column where
+ * it names them. Empty where it said nothing this reads.
+ */
+export function parserFaults(printed: string): ParseFault[] {
+  const said = printed
+    .replace(/\r\n/g, "\n")
     .split("\n")
-    .filter((line) => !/^(Parsing file|Semantic processing of module) /.test(line))
+    .filter((line) => !/^(Parsing file|Semantic processing of module) /.test(line) && !/^\*{6} SANY2 Version /.test(line))
     .join("\n");
   const failing = /Could not parse module (\w+) from file/.exec(said)?.[1] ?? null;
 
@@ -475,6 +491,17 @@ export function evalFault(run: TlcRun): EvalFault | null {
     }
   }
   return { message: oneLine(lines.join("\n")), assume, places };
+}
+
+/**
+ * The first assumption TLC found false (message 2104), by its module
+ * and the line its body starts on, or null. TLC names the place of
+ * the body only, never the assumption's name, and stops at the first.
+ */
+export function falseAssumption(run: TlcRun): { module: string; line: number } | null {
+  const found = run.messages.find((message) => message.code === 2104);
+  const place = /^Assumption line (\d+), col \d+ to line \d+, col \d+ of module (\w+) is false\./.exec(found?.text ?? "");
+  return place === null ? null : { module: place[2], line: Number(place[1]) };
 }
 
 /** The violated invariant's name (message 2110), or null. */

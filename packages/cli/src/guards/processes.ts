@@ -41,7 +41,8 @@ export type RunOptions = {
   /** A file to hold what the process writes on standard error. */
   errors: string;
   /** A file to hold what it writes on standard output; dropped where
-   * none is named. */
+   * none is named. Where it is `errors`, both go to that one file in
+   * the order written. */
   output?: string;
 };
 
@@ -104,7 +105,8 @@ export function runProcess(program: string, args: readonly string[], options: Ru
   }
   return new Promise((resolve) => {
     const errors = openSync(options.errors, "w");
-    const output = options.output === undefined ? null : openSync(options.output, "w");
+    const output =
+      options.output === undefined ? null : options.output === options.errors ? errors : openSync(options.output, "w");
     let child: ChildProcess;
     try {
       child = spawn(program, [...args], {
@@ -121,7 +123,7 @@ export function runProcess(program: string, args: readonly string[], options: Ru
       return;
     } finally {
       closeSync(errors);
-      if (output !== null) closeSync(output);
+      if (output !== null && output !== errors) closeSync(output);
     }
     running.add(child);
     let timedOut = false;

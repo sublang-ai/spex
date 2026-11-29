@@ -5,9 +5,13 @@
 # through the library's exportEnvironment.
 format: 1
 values:
-  # Listed in order of <org>, the order in which packages claim a path:
-  # the declaration in TLA+ gives it as PackageRank and PackageFirst.
-  package: [acme/kit, mid/kit, zeta/kit]
+  # Any package `<org>/<pkg>`; TLC searches with these three. Packages
+  # claim a path in order of <org>, then of <pkg>, each compared as
+  # text: the declaration in TLA+ gives that order as PackageBefore,
+  # and the first of some packages as PackageFirst.
+  package:
+    declared: [acme/kit, mid/kit, zeta/kit]
+    order: { parts: "/" }
 events:
   # One install. `selected`: the packages the lock holds. `providing`:
   # the packages whose release provides a `kit` spec. Listing a package

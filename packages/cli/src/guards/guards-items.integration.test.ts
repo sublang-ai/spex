@@ -15,6 +15,7 @@ import {
   A,
   AGREE,
   B,
+  PROOF_B_FILE,
   CASES_OK,
   GETS,
   NEXT,
@@ -55,7 +56,7 @@ describe("spex verify: the checks TLC makes without the code", { concurrency: 3 
     assert.ok(loose.lines.at(-1)?.startsWith("  Does not pass — the check of cases without the code failed; the translations differ; the result is Inconclusive; "));
 
     // a's model lets bob in: the permitted case states another effect.
-    const wrong = await verified({ [A]: swap(TRANSLATION_A, "granted |-> s.holder = Missing,", "granted |-> TRUE,"), [B]: null });
+    const wrong = await verified({ [A]: swap(TRANSLATION_A, "granted |-> s.holder = Missing,", "granted |-> TRUE,"), [B]: null, [PROOF_B_FILE]: null });
     assert.deepEqual(under(wrong.lines, "  Cases"), [
       `    permitted case "${WAITS}", translation a: at step 2 the model gives granted=true holder=ann waiting={bob}`,
       `    permitted case "${NEXT}", translation a: step 2 is forbidden: the model gives granted=true holder=ann waiting={cy}`,
@@ -64,7 +65,7 @@ describe("spex verify: the checks TLC makes without the code", { concurrency: 3 
     assert.equal(lineOf(wrong.lines, "  Result:"), "  Result: Conflict in the items", "the highest row found");
 
     // The rule's condition never holds.
-    const never = await verified({ [A]: swap(TRANSLATION_A, "While(s, e) == s.holder # Missing /\\ s.holder # e.who", "While(s, e) == s.holder = e.who"), [B]: null });
+    const never = await verified({ [A]: swap(TRANSLATION_A, "While(s, e) == s.holder # Missing /\\ s.holder # e.who", "While(s, e) == s.holder = e.who"), [B]: null, [PROOF_B_FILE]: null });
     assert.deepEqual(under(never.lines, "  Cases"), [
       `    forbidden case "${GETS}", translation a: the rule does not apply at step 2`,
       "    translation a: the rule applies at no step of a permitted case",
