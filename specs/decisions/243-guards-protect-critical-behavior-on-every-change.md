@@ -70,7 +70,8 @@ Its model may say only what the guard item, the rule and the items those cite sa
 
 A person approves a guard's meaning by reading its cases, and `spex approve` records the approval ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
 The items' words can be read in more than one way.
-Where two readings disagree, Spex prints the shortest sequence of events that tells them apart with the one question its last step puts, and the person answers it ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
+Where TLC finds two readings to disagree at the declared values, Spex prints the shortest sequence of events that tells them apart with the one question its last step puts, and the person answers it ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
+Where they agree at those values and the proof of their agreement is not accepted, there is no sequence to print and the result is Inconclusive.
 A person also approves the removal of a guard.
 
 ### A guard must catch a fault
@@ -85,7 +86,8 @@ A kept fault that no longer applies to the code needs an approved replacement.
 
 `spex verify` checks every guard on every change, locally and in CI.
 It tests the code in tests alone: nothing of a guard runs in production.
-No agent or language model takes part and nothing is random, so the same approved items and files, code and versions give the same run.
+No agent or language model takes part and Spex adds nothing random, so the same approved items and files, code, versions and records give the same result unless a tool reaches a time limit.
+Where a project's own tests do not repeat, their records can differ between runs, and the result with them.
 It keeps no result, so no result can be out of date.
 
 Five things decide a guard's result.
@@ -95,7 +97,7 @@ Five things decide a guard's result.
 | The guard item, the rule and the items those cite | A person |
 | The guard file with each case's steps, the translations, the kept faults and the binding's files, its probes among them | A person |
 | The proofs | No one: they are checked on every run |
-| The project's code and its tests | No one |
+| The project's code and its tests, with the records the tests give | No one |
 | The versions of Spex, Node, Java and the TLA+ tools | No one |
 
 A guard cannot pass while a change that needs approval has none.
@@ -105,16 +107,16 @@ The rest needs none, because every run checks the model, the proofs, the code an
 
 Spex gives no one-word verdict on the code and never prints “verified” or “valid”.
 It presents guards as “protect critical behavior on every change”, names each guard with the rule it checks, and reports what was proved and what was tested.
-Each result names the versions it ran on, the code revision and the digest of the files it copied, the time limit, how many records of the code were matched, at how many the rule applied, and how much of the model the records reached.
+Each result names the versions it ran on, the code revision and the digest of the files it copied, the time limit, how many records of the code were matched and how many were not judged, at how many the rule applied, and how much of the model the records reached.
 
 | Result | What it establishes |
 | --- | --- |
 | Conflict in the items | A sequence exists after which the items, as translated, require an effect the rule forbids. |
 | Violated on the code | In a test, the code did what the rule forbids. |
 | Code differs from the model | In a test, the code did what the model does not give, without breaking the rule. |
-| Case failed | A permitted case, caused on the code, did not go as its steps state. |
-| Inconclusive | The check could not settle, as when time ran out, the translations differ, a proof is not accepted, a binding failed, a record is missing, or the rule applied in no record. |
-| Model proved, code tested | The rule is proved on the model for any values. Every record of what the code did in its tests is what the model gives. |
+| Case failed | A permitted case, caused or recorded on the code, did not go as its steps state. |
+| Inconclusive | The check could not settle, as when time ran out, the translations differ, a proof is not accepted, a binding failed, a sequence of records is not whole, a permitted case was not seen on the code, or the rule applied in no record. |
+| Model proved, code tested | The rule is proved on the model for any values, from the declaration's assumptions alone. Every permitted case went as stated on the code, and every record of what the code did in its tests is what the model gives. |
 
 Spex reports one result for a guard: of the rows it found, the one nearest the top.
 Model proved, code tested is not a proof about the code: the code can still break the rule in a run no test made.

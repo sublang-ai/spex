@@ -15,6 +15,8 @@ import { exportEnvironment } from '../../../packages/cli/dist/lib/environment/ex
 
 const PACKAGES = ['acme/kit', 'mid/kit', 'zeta/kit'];
 const MARKER = /^<!-- Placed by Spex from (\S+) \S+; an edit makes this file yours\. -->$/;
+// The line of a release's spec that names its package, as `release` writes it.
+const BODY = /^The kit of (\S+) \S+\.$/m;
 
 // A fresh project for one sequence: a root holding specs/, under the OS
 // temp folder. The empty .git folder keeps an install from writing the
@@ -84,7 +86,10 @@ export const events = {
   },
 };
 
-// Whose copy stands at specs/packages/kit.md, by its first line.
+// Whose copy stands at specs/packages/kit.md: the package its first line
+// names, where the body under that line is that package's spec. A first
+// line over another package's body is no package's copy, so it is an
+// error and never a reported effect.
 function standing(root) {
   let text;
   try {
@@ -95,6 +100,10 @@ function standing(root) {
   }
   const match = MARKER.exec(text.split('\n', 1)[0]);
   if (match === null) throw new Error('specs/packages/kit.md stands with no line naming its package');
+  const body = BODY.exec(text);
+  if (body === null || body[1] !== match[1]) {
+    throw new Error(`specs/packages/kit.md names ${match[1]} on its first line over the spec of ${body === null ? 'no package' : body[1]}`);
+  }
   return match[1];
 }
 
