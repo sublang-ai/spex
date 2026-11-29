@@ -22,17 +22,18 @@ It rests on TLA+ and three of its tools: the model checker TLC [[1]], the TLA+ p
 | Hold for any values | The proof system | TLC covers only the values declared, and an error can need one more. |
 | Match what the code did | TLC with the community modules | It reads recorded events from a file and judges each with the model's own text [[4]]. |
 
-Trials on the first guard gave the reasons in numbers.
+Trials on the first guard, run by hand with files this repository does not keep, gave the reasons in numbers.
 
 - The proof system proved the rule for any packages in about 55 lines, and the agreement of two translations in about as many, with the translations unchanged.
 - TLC, started once, judged one million recorded events in 20 to 25 seconds and flagged exactly the wrong ones.
 - Records with package names outside the declared three showed the code ordering names differently from the model, which three names could not show, so a record may hold any values.
 - A fault that needed three installs passed one try of each step of the model, so code state the model lacks needs longer sequences.
+- The proof system reported every obligation proved for a false statement proved from an axiom its file added, for another proved from a theorem left without a proof, and for the statement of a model that breaks its rule once the proof file defined one of the statement's names again.
 
 Considered and declined:
 
 - proving the code itself: few languages have a model and a verifier to rely on ([DR-243](243-guards-protect-critical-behavior-on-every-change.md));
-- Lean in place of TLA+: its kernel checks proofs with less to trust, but it has no counterexample search like TLC's, its unpacked toolchain is 3.1 GB, the Spex code needed to confirm that a Lean file proves the intended statement was fooled four ways in a trial, and its compiled checker took 25 seconds for the same million records, no faster than TLC;
+- Lean in place of TLA+: its kernel checks proofs with less to trust, but it brings no model checker of its own, and a model checker built on it, Veil [[9]], was not tried; its unpacked toolchain is 3.1 GB, and its compiled checker took 25 seconds for the same million records, no faster than TLC;
 - a checker written by hand in the code's language: it would be a second writing of the rule that nothing checks;
 - recording in production: a guard is a test, and a running system should carry none of its cost or risk;
 - a search or an expression language of Spex's own: they have no record others can trust;
@@ -78,7 +79,7 @@ The last three are the rule.
 For any step a translation answers four questions: is the event **legal**, what is **the model's effect**, does the rule **apply** (`When` and `While` hold), and is an effect **forbidden** (the rule applies and `Shall` is false of it).
 
 A translation loads only the declaration in TLA+ and the standard files that come with TLC.
-It declares no constant or variable, assumes nothing, and makes no choice that depends on a tool's internal order.
+It declares no constant or variable, assumes nothing, states no theorem, and makes no choice that depends on a tool's internal order.
 Above each branch its drafter names the item the branch translates, so the model maps to items as the rule's three operators map to the rule.
 
 ### TLC finds what is wrong, at the declared values
@@ -89,7 +90,7 @@ Before any proof, TLC checks three things without the code, and each failure com
 2. **The translations against each other.** Two or more are drafted independently, before their drafters see the code, since a specification drafted beside faulty code can follow the fault and still pass [[5]]. TLC runs them side by side, and at every step they must give the same four answers.
 3. **The model against the rule.** In every state the model reaches, the model's effect must not be one the rule forbids. A sequence TLC finds is the result **Conflict in the items**.
 
-Where translations differ, TLC's shortest sequence to the difference is the **distinguishing sequence**.
+Where TLC finds translations to differ at the declared values, its shortest sequence to the difference is the **distinguishing sequence**.
 Spex prints it with the one question its last step puts and each translation's answer.
 A person answers the question.
 Where a case can show the answer, the answer becomes a case; where none can, the item is reworded to say it.
@@ -102,9 +103,23 @@ The proof system then checks two statements, for any values and not only the dec
 - In every state the model reaches, for every legal event at which the rule applies, the rule holds of the model's effect.
 - Every other translation gives the same four answers as the first, at every step.
 
-Spex writes the statements, so no proof can prove something weaker.
+Spex writes the statements, and the only assumptions under them are those the declaration in TLA+ states of its sets, such as that a declared order is total.
 An agent writes the proofs, which are text nobody has to trust: the proof system checks them on every run.
-The proof system accepts the answers of its solvers without checking them again, so it asks for more trust than a prover with a small kernel.
+
+A statement fixes what is proved, not what it is proved from, and the proof system does not say what a proof used.
+Spex therefore closes what a proof can rest on, and the proofs are accepted only when all of these hold.
+
+- A proof file loads only the declaration in TLA+, the translations, the statements and the proof system's standard modules.
+- It holds nothing but definitions of new names, which no file it loads defines, and theorems and lemmas with their proofs.
+- The proof system reports each statement proved, every obligation proved, and no proof omitted or missing in any proof file.
+
+TLC's parser reads each proof file as well, because it refuses a name defined twice where the proof system's own does not.
+Proofs that are not accepted make the result Inconclusive.
+A failed proof prints no sequence, and it does not tell a statement that is false at values TLC did not search from a proof that lacks a step.
+More values are then declared, so that TLC searches further, or the proof is completed.
+No statement, assumption or translation is changed to make a proof pass.
+
+The proof system takes the answers of its solvers without checking them again, so it asks for more trust than a prover with a small kernel.
 
 ### The code is tested, in tests alone
 
@@ -113,13 +128,23 @@ Records come from two sources, and never from production.
 - **The module.** Spex causes each permitted case's steps and every step of the model, each reached by a shortest sequence from a fresh start. A case that does not go as stated is the result **Case failed**.
 - **The probes.** The project's own tests run with the probes on.
 
+Every permitted case must be seen on the code, since that is what a person approved.
+Where the binding has no module, each permitted case must open a recorded sequence: its first records are the case's events with the case's params.
+Effects there that are not the ones the case states are the result Case failed, and a permitted case that opens no sequence makes the result Inconclusive.
+
 No tool generates tests from the code: what the project's tests reach is theirs to decide, and the result says how much of the model the records reached.
 
 A probe follows three rules [[6]] [[7]].
 
 1. The model never changes to suit a probe.
 2. A probe sits where the code completes one event and only records it: it changes nothing the code does, and the model, not the probe, says what should have happened.
-3. A sequence with a record missing or incomplete makes the result Inconclusive, never a guess.
+3. A probe marks each sequence: a line where a test starts the code fresh, a number on each record giving its place in the sequence, and a line where the sequence ends.
+
+A sequence is **whole** when it has its start, every place once and its end.
+Spex checks this, and a sequence that is not whole makes the result Inconclusive, never a guess.
+A whole sequence can still lack an event: one that happens where no probe sits, or that a probe does not write, leaves no gap.
+That every event is recorded, in the order the events took effect, stays an assumption, as it does for others who validate recorded traces against a model [[10]].
+The module needs no marks, because Spex starts each of its sequences and causes each event itself.
 
 An agent writes the probes from the declaration, at the least cost that can see each event: around a boundary the code already has, else from logs it already writes, else as a line in the code that is compiled only into tests.
 A person approves them with the binding.
@@ -135,9 +160,11 @@ Nobody writes a checker: the judgement is the translation's own text.
 | Its event is not legal, or its effect is not the model's, with the rule not broken | **Code differs from the model** |
 | Its effect is the model's | The record is matched |
 
+TLC judges a record only where every record before it in its sequence was matched, because after a record that is not matched the model no longer says where the code is.
+A sequence is judged no further than its first record that is not matched, and the records after it are counted as not judged.
 A record may hold any values, not only the declared ones.
 The order of a value outside them comes from the declaration, never from what the code reports.
-The same test runs on a copy of the code with each kept fault, and the fault is caught only where a record's effect is one the rule forbids.
+The same test runs on a copy of the code with each kept fault, and the fault is caught only where a judged record's effect is one the rule forbids.
 
 ### What a result assumes
 
@@ -146,8 +173,10 @@ A result rests on what follows, and it is printed with them.
 | Assumption | How it is held |
 | --- | --- |
 | The translation says what the items say. | Every translation fits the cases, two or more drafted independently agree, and a person approves the cases. |
+| The declaration says what the rule is about: its effect shows what the rule protects, and its sets are as it states them. | A person approves the declaration. Not checked otherwise: every translation is written over the same declaration, so none can show what it leaves out. |
+| A proof rests on nothing beyond the declaration's assumptions. | Spex's own check of the proof files, with TLC's parser. No other tool repeats it, and in trials such a check passed proofs it should have refused, for Lean and for TLA+ alike. |
 | The proof system and its solvers are sound. | Not checked. Each is named with its version. |
-| The module and the probes report truly. | Each kept fault must be caught through them, and a sequence with a record missing makes the result Inconclusive. |
+| The module and the probes report every event, truly and in order. | In part. Each kept fault must be caught through them, and a sequence that is not whole makes the result Inconclusive. Not detected: an event that no probe wrote, and an effect read from the code's own label of a thing in place of the thing. |
 | The tests reach the behavior that matters. | Not checked. The result says how much of the model the records reached. |
 
 A result says nothing about events the binding cannot see.
@@ -156,7 +185,7 @@ It is a safety check: it finds a forbidden effect, and it cannot establish that 
 ### What remains Spex's own
 
 Spex evaluates no TLA+ and answers none of the four questions.
-It generates the declaration in TLA+, the statements and the files that put each question to a tool; it runs the tools and reads what they print; it turns each record into the model's terms; and it counts.
+It generates the declaration in TLA+, the statements and the files that put each question to a tool; it runs the tools and reads what they print; it checks the form of the proof files, that each sequence is whole and that each permitted case opens one; it turns each record into the model's terms; and it counts.
 `spex verify --keep <folder>` leaves every generated file and the exact command of every run, so anyone can run each tool again without Spex.
 
 ### Later
@@ -174,6 +203,8 @@ A translation must give the model for every legal event, not only where the rule
 TLC's search needs a model with finitely many states at the declared values; the proof does not.
 A proof has to be written again when a translation changes, which an agent does.
 A guard whose records come from its module alone tries each step of the model once, so a fault that needs a longer sequence passes until the project's tests or a later suite reach it.
+A guard whose binding has probes alone needs, for each permitted case, a test of the project whose sequence opens with it.
+Code whose events overlap in time can be guarded only where a probe can record them in the order they took effect.
 Behavior that neither a module can drive nor a probe can see cannot be guarded.
 
 ## References
@@ -186,3 +217,5 @@ Behavior that neither a module can drive nor a probe can see cannot be guarded.
 [6]: https://www.usenix.org/conference/nsdi25/presentation/howard "Howard et al. — Smart Casual Verification of the Confidential Consortium Framework"
 [7]: https://github.com/microsoft/CCF/blob/main/lean/AGENT.md "Microsoft CCF — CCF Lean objectives"
 [8]: https://arxiv.org/abs/2410.19405 "Vaandrager and Melse — New Fault Domains for Conformance Testing of Finite State Machines"
+[9]: https://github.com/verse-lab/veil "Veil — A Multi-Modal Verifier for Transition Systems"
+[10]: https://github.com/microsoft/CCF/blob/main/doc/architecture/verification.rst "Microsoft CCF — Formal Verification and Trace Validation"
