@@ -76,7 +76,8 @@ Every run uses a copy outside the project.
 Spex copies the declared files and the binding, applies a kept fault's patch where there is one, runs the commands, and runs the module and the tests in processes of their own.
 Each command and each process is stopped at the time limit.
 A kept fault's patch changes existing files among the declared files only, never the binding.
-A binding that fails, by an error, a record outside its declaration or a failed command, makes the result Inconclusive and never counts as catching a kept fault.
+A binding that fails, by an error, a record outside its declaration or a failed command that builds the copy, makes the result Inconclusive and never counts as catching a kept fault.
+The command that runs the project's tests is judged by its records and not its exit status: where it fails, a violation TLC finds in the records stands, and without one the result is Inconclusive on the code and the kept fault is not caught on its copy.
 The declared files are the code the guard reaches, and a result names their digest.
 
 ### Approval
