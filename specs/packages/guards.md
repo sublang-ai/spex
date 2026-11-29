@@ -5,13 +5,15 @@
 
 ## Intent
 
-This package defines guards as the `spex` command line checks them, under [DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md) in the first stage [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md) sets: where a project keeps a guard, the items and files a guard is made of, the form of its translations, the approval a person records with `spex approve`, and what `spex verify` checks, tests, finds and reports.
+This package defines guards as the `spex` command line checks them, under [DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md) as [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md) brings them to the command line: where a project keeps a guard, the items and files a guard is made of, the form of its translations and of their proofs, the approval a person records with `spex approve`, and what `spex verify` checks, tests, finds and reports.
 A **guard** is a test item that `spex verify` carries out, together with the files under `guards/<its ID>/` that say how.
 The item is the **guard item**, and `guard.yaml` is the **guard file**.
 A guard checks one **behavior item**, the **rule**, on every change, has shown that it catches a planted defect, and changes only with a person's approval.
 A **case** is one entry of the guard item's list, in plain words, **permitted** or **forbidden**: something the code does and the rule allows, or something the code must never do.
 A guard's items hold plain words alone; the typed form of its cases and its translations are kept under `guards/`.
-A **binding** connects Spex to the code through an interface the project already uses: its **declaration** names the values, each **event** it can cause with its **params**, the values an event is caused with, and the **effect** it observes of it, and its **module**, the file `binding.mjs`, causes them.
+A **binding** connects Spex to the code through an interface the project already uses: its **declaration** names the sets of values, each **event** it can cause with its **params**, the values an event is caused with, and the **effect** it observes of it, and its **module**, the file `binding.mjs`, causes them.
+A set of values holds any values, and the declaration lists a few of each as its **declared values**, the ones TLC searches with and a case's steps and the module speak in.
+A set's **order**, where the declaration gives it one, is a rule that puts any two of its values one before the other.
 A **translation** is the guard's items written in TLA+ [[1]], one TLA+ file: the rule, and the model.
 The **model** is what the items say each event gives: a start, and for each legal event one effect and the state after it.
 A model may say only what the guard item, the rule and the items those cite say.
@@ -25,12 +27,19 @@ A **sequence** is steps in order from a fresh start.
 A translation answers four questions about a step, compared in this order: whether its event is legal, what the model's effect is, whether the rule applies, and whether an effect is forbidden.
 **TLC** [[2]] is the model checker of the TLA+ tools, named with its version in every result.
 Translations are read in name order, and the first is the one whose model TLC checks and the code is tested against.
+**TLC's parser** is the parser of the TLA+ tools, which TLC runs and which also runs alone.
+A translation's **statements** are what its proofs must show for any values, which Spex generates: that its model keeps the rule and, for every translation but the first, that it gives the same four answers as the first.
+A **proof file** holds a translation's proofs of its statements; an agent writes it, and no person approves it, since every run checks it again.
+**The proof system** is TLAPM, the TLA+ proof system [[3]], with the solvers it runs.
+A guard's proofs are **accepted** where, for every translation, Spex finds its proof file one module of printable ASCII, loading and holding only what a proof file may, and the proof system proves everything in it and the statements from it.
+That the proof system **proved** them is the proof system's own verdict, one condition of their being accepted.
 A **kept fault** is a patch that plants a defect the guard must catch.
 A **copy** is the code a run tests, made outside the project.
-The **time limit** is the seconds each run of TLC, each command and a copy's process may take.
+The **time limit** is the seconds each run of a tool — TLC, TLC's parser or the proof system — each command and a copy's process may take.
 An **input** is an item or file whose digest the **approval record** holds, and a **result** is what the checks and tests established.
-An **error** is what leaves a guard one that cannot be checked, which is no result: something wrong in its files or items, a Java or a TLC that cannot be had, or something TLC cannot read or evaluate in a translation.
-What `spex verify` does without the code is a check by TLC, complete for the model and the declared values; what it does on a copy of the code is testing.
+An **error** is what leaves a guard one that cannot be checked, which is no result: something wrong in its files or items, a Java or a TLC that cannot be had, a TLC's parser that Java does not run, or something TLC cannot read or evaluate in a translation.
+What a proof file is refused for is a reason its guard's proofs are not accepted, and no error.
+Without the code, `spex verify` has TLC check the model, complete at the declared values, and the proof system prove the statements, for any values, not only the declared ones; what it does on a copy of the code is testing.
 **Name order**, and every order this package calls sorted, is by UTF-16 code unit, so `environments-100` comes before `environments-55`.
 Approval here is a person's approval of a guard, not the live tool approvals of the `approvals` package.
 This package owns the two commands and the files they read, not the `guard` skill that drafts a guard [[agent-skills-13](agent-skills.md#agent-skills-13)], not the usage that lists the commands [[cli-21](cli.md#cli-21)], and not any guard's own items, which stand in the package of the behavior they check.
@@ -47,6 +56,7 @@ Where a project keeps guards, the CLI shall read them from `guards/` at the proj
 | --- | --- |
 | the guard file: its binding, its time limit and each case's steps [[guards-10](#guards-10)] | `guards/<guard>/guard.yaml` |
 | each translation [[guards-6](#guards-6)] | `guards/<guard>/translations/<name>.tla` |
+| each translation's proof file [[guards-45](#guards-45)] | `guards/<guard>/proofs/<name>_proofs.tla` |
 | each kept fault [[guards-11](#guards-11)] | `guards/<guard>/faults/<name>.patch` |
 | the approval record [[guards-15](#guards-15)] | `guards/<guard>/approval.json` |
 | a binding's declaration and module [[guards-3](#guards-3)] [[guards-5](#guards-5)] | `guards/bindings/<name>/binding.yaml` and `binding.mjs` |
@@ -55,7 +65,9 @@ Where a project keeps guards, the CLI shall read them from `guards/` at the proj
 - a guard's name is the ID of its guard item [[guards-2](#guards-2)];
 - a translation's or kept fault's name is its file's name without the extension, and both are read in name order by that name, so `a` comes before `a-b`;
 - the name of a guard, a binding and a kept fault is made of letters, digits, `.`, `_` and `-`, and starts with a letter or digit, and a translation's name is narrower [[guards-6](#guards-6)];
-- a guard's folder holds `guard.yaml`, `translations/`, `faults/` and `approval.json` and nothing else, `translations/` holds `<name>.tla` files alone and `faults/` holds `<name>.patch` files alone, a `.DS_Store` file aside;
+- a guard's folder holds `guard.yaml`, `translations/`, `proofs/`, `faults/` and `approval.json` and nothing else, `translations/` holds `<name>.tla` files alone, `proofs/` holds `<name>_proofs.tla` files alone and `faults/` holds `<name>.patch` files alone, a `.DS_Store` file aside;
+- a proof file's `<name>` is the name of one of the guard's translations, a translation with none being told where its proofs are checked [[guards-46](#guards-46)];
+- these are errors that name the path: a proof file for no translation, as `guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; a proof file is named after the translation it proves`, any other file in `proofs/`, as `<path>: only <name>_proofs.tla files are kept in this folder`, its `<name>` printed as it stands, and a `proofs` that is no folder, as `guards/<guard>/proofs: expected a folder`;
 - a folder under `guards/` with no `guard.yaml` is still a guard, one that cannot be checked [[guards-18](#guards-18)];
 - a binding's folder holds `binding.yaml`, may still lack `binding.mjs` [[guards-36](#guards-36)], and may hold other files, each an input [[guards-14](#guards-14)].
 
@@ -71,7 +83,7 @@ When the CLI loads a guard, it shall read these spec items [[meta-11](../meta.md
 
 - an ID that no item has, or that several items have, is an error naming it;
 - an item's text, for its digest, runs from its heading line to the line before the next heading of the same or a shallower depth, with trailing blank lines dropped and line endings as LF;
-- an item's statement, for printing, is the first non-empty paragraph of its body, which ends at a blank line or before a list item, joined on one line, with each Markdown link replaced by its text, so that a citation prints as `[environments-41]`.
+- an item's **sentence**, for printing, is the first non-empty paragraph of its body, which ends at a blank line or before a list item, joined on one line, with each Markdown link replaced by its text, so that a citation prints as `[environments-41]`.
 
 #### guards-37
 
@@ -100,16 +112,26 @@ Each binding shall declare, in its `binding.yaml`, what it can cause and observe
 | Key | Holds |
 | --- | --- |
 | `format` | `1` |
-| `values` | named finite sets of plain strings, each a list of one string or more whose order has meaning, earlier before later |
+| `values` | named sets of values, each a mapping of the keys below |
 | `events` | each event by name, with `params`, the named values it is caused with and their types, and `effect`, the named fields observed of it and their types |
 | `files` | the project files a run copies, a list of paths, each relative to the root and written with `/`, a folder copied whole |
 | `commands` | the commands that build the copy, run in order, each a list of one word or more, the program first, run without a shell [[guards-12](#guards-12)] |
+
+| Key of a `values` set | Holds |
+| --- | --- |
+| `declared` | its declared values, a list of one string or more |
+| `order` | left out where the set has no order, else its order, `text` or `{ parts: "<separator>" }`, the separator being one or more printable ASCII characters, U+0020 to U+007E |
+
+| Order | Of any two values of the set, `a` comes before `b` when |
+| --- | --- |
+| `text` | `a` comes before `b` in name order |
+| `{ parts: "<separator>" }` | split at every `<separator>`, `a`'s part comes before `b`'s in name order at the first place their parts differ, or, where every part of the one with fewer parts is the same as the other's at its place, `a` has fewer parts |
 
 | Type | Its values |
 | --- | --- |
 | `bool` | true and false |
 | `<a>..<b>` | the whole numbers from `a` to `b`, both included, with `a` no greater than `b` and neither beyond 2147483647 either side of zero, the widest TLC holds |
-| the name of a `values` set | the strings of that set |
+| the name of a `values` set | the declared values of that set, the set being any values in the declaration in TLA+ [[guards-8](#guards-8)] |
 | `set of` that name, or `set of <a>..<b>` | every set of those |
 | `<type>?` | the type's values and the missing value |
 
@@ -117,11 +139,31 @@ Each binding shall declare, in its `binding.yaml`, what it can cause and observe
 - a declaration that names no `files` loads, and no copy can then be made [[guards-36](#guards-36)];
 - `?` is written once, at the end, so `set of <name>?` is a set that may be missing;
 - there is no map, no set of sets and no set of `bool`;
-- a string of `values` is printable ASCII, U+0020 to U+007E, is not empty, has no space at either end, is none of `none`, `true` and `false`, and is in one `values` set only, once;
+- `{ parts: "/" }` puts `acme/kit` before `acme-x/kit`, and `text` puts them the other way;
+- where a set has an order, each of its declared values is listed before every one the order puts after it;
 - the name of a `values` set, a param or an effect field is a lowercase letter followed by letters and digits, and an event's name is a letter followed by letters, digits and `_`;
-- no `values` set is named `bool`, `set` or `of`, no param is named `event`, and the names a `values` set takes in the declaration in TLA+ are free [[guards-8](#guards-8)];
+- no param is named `event`, and the names a `values` set takes in the declaration in TLA+ are free [[guards-8](#guards-8)];
 - each path of `files` is listed once, exists in the project, stays inside it and has no `node_modules` or `.git` part;
-- no path of `files` is `guards` or under it, links followed, the binding's folder being copied by itself [[guards-12](#guards-12)] and no code under test, and such an entry is an error naming the file and the entry.
+- no path of `files` is `guards` or under it, links followed, the binding's folder being copied by itself [[guards-12](#guards-12)] and no code under test, and such an entry is an error naming the file and the entry;
+- a `values` set is refused as below, after the file's name, `<set>` being its name, `<value>` a declared value, `<a>` and `<b>` two declared values listed one after the other, `<data>` what the file holds there as JSON, cut to its first 77 characters and `...` where it is longer than 80, or `nothing` where it holds none, and `<order>` the order as its row above writes it, the separator as JSON writes a string, while `<the declared values>` and `<separator>` are printed as they stand:
+
+| Refused | Said as |
+| --- | --- |
+| a set written as a list | `values <set>: a set is written as a mapping, not a list: declared: [<the declared values>], with order: text or order: { parts: "<separator>" } where the set is ordered` |
+| a set that is no mapping | `values <set>: expected a mapping, found <data>` |
+| a key of a set other than `declared` and `order` | `values <set>: unknown key '<key>'` |
+| `declared` left out, or no list | `values <set>: declared: expected a list of values, found <data>` |
+| `order` neither `text` nor a mapping holding `parts` alone | `values <set>: order must be text or { parts: "<separator>" }, found <data>` |
+| a separator that is no string of one or more printable ASCII characters | `values <set>: order: parts must be one or more printable ASCII characters, found <data>` |
+| a name that is not allowed | `values: '<set>' is not a name (a lowercase letter, then letters and digits)` |
+| the name `bool`, `set` or `of` | `values: '<set>' is a word types are written with` |
+| an empty list of declared values | `values <set>: a set needs at least one value` |
+| a declared value that is no string | `values <set>: a value is a plain string, found <data>` |
+| a declared value `none`, `true` or `false` | `values <set>: '<value>' cannot be a value` |
+| a declared value that is empty, has a space at either end, or holds a character other than printable ASCII | `values <set>: <value as JSON writes it> cannot be a value (printable ASCII, no space at either end)` |
+| a declared value listed twice in its set | `values <set>: '<value>' is listed twice` |
+| a declared value also in an earlier set | `values <set>: '<value>' is also in values <other>; a value belongs to one set` |
+| declared values out of their set's order | `values <set>: '<a>' is listed before '<b>', which comes first in the order <order>; list the declared values in that order` |
 
 #### guards-4
 
@@ -131,12 +173,12 @@ Wherever a value of a declared type is written as YAML or JSON — a step's para
 | --- | --- |
 | `bool` | a boolean |
 | `<a>..<b>` | an integer in the range |
-| the name of a `values` set | one of its strings |
+| the name of a `values` set | one of its declared values |
 | a set | a list without repeats, in any order, read into the declared order of its members |
 | the missing value | `null` |
 
 - anything else is not a value of the type;
-- the **declared order** of a type's values is the missing value first, false before true, whole numbers rising, the strings of a `values` set as the declaration lists them, and sets by size and then by their members in order;
+- the **declared order** of a type's values is the missing value first, false before true, whole numbers rising, the declared values of a set as the declaration lists them, which for a set with an order is that order [[guards-3](#guards-3)], and sets by size and then by their members in order;
 - the declared order of an event's effects is by the value of its first declared field, then of its second, and so on.
 
 #### guards-5
@@ -185,12 +227,12 @@ When a binding lacks what a test on the code needs, or its command or module doe
 
 #### guards-8
 
-When `spex verify` runs TLC for a guard [[guards-40](#guards-40)], it shall generate the declaration in TLA+, the file `Declaration.tla`, from the binding's declaration [[guards-3](#guards-3)] by the rules below, the same declaration always giving the same bytes, as this declaration of a binding `lock` gives the file under it ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
+When `spex verify` makes a run of TLC, TLC's parser or the proof system for a guard [[guards-40](#guards-40)], it shall generate the declaration in TLA+ that the run holds, the file `Declaration.tla`, from the binding's declaration [[guards-3](#guards-3)] by the rules below, every `values` set a parameter of it that holds any values, the same declaration always giving the same bytes, as this declaration of a binding `lock` gives the file under it ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
 
 ```yaml
 format: 1
 values:
-  user: [ann, bob, cy]
+  user: { declared: [ann, bob, cy], order: text }
 events:
   take:
     params: { who: user }
@@ -209,14 +251,19 @@ files:
 EXTENDS Integers, FiniteSets, Sequences
 
 \* The value of a field of a type `T?` that holds nothing.
-\* Each .cfg file Spex writes makes it a value equal to nothing else.
 CONSTANT Missing
 
-\* values.user; each value's place in the declared order, from 1;
-\* and the member of a nonempty set of them that comes first in that order.
-User == {"ann", "bob", "cy"}
-UserRank(v) == CASE v = "ann" -> 1 [] v = "bob" -> 2 [] v = "cy" -> 3
-UserFirst(S) == CHOOSE x \in S : \A y \in S : UserRank(x) <= UserRank(y)
+\* values.user: any set of values, with the order the binding declares,
+\* and the member of a nonempty finite set of them that comes first in it.
+CONSTANT User, UserBefore(_, _)
+ASSUME UserNotMissing == Missing \notin User
+ASSUME UserBeforeIrreflexive == \A x \in User : ~UserBefore(x, x)
+ASSUME UserBeforeTransitive ==
+  \A x, y, z \in User : UserBefore(x, y) /\ UserBefore(y, z) => UserBefore(x, z)
+ASSUME UserBeforeTotal ==
+  \A x, y \in User : x # y => UserBefore(x, y) \/ UserBefore(y, x)
+UserSets == {S \in SUBSET User : IsFiniteSet(S)}
+UserFirst(S) == CHOOSE x \in S : \A y \in S : x # y => UserBefore(x, y)
 
 \* Every event with its params: a record whose field `event` names it.
 Events ==
@@ -228,7 +275,7 @@ Events ==
 
 \* Every effect the event `e` is declared to give.
 Effects(e) ==
-  CASE e.event = "take" -> [granted : BOOLEAN, holder : (User \cup {Missing}), waiting : (SUBSET User)]
+  CASE e.event = "take" -> [granted : BOOLEAN, holder : (User \cup {Missing}), waiting : UserSets]
     [] e.event = "leave" -> [holder : (User \cup {Missing}), queue : (0..2)]
     [] e.event = "reset" -> {<<>>}
 ====
@@ -236,43 +283,69 @@ Effects(e) ==
 
 | Declared | Written |
 | --- | --- |
-| a `values` set `xyz`, in the order of `values` | `Xyz`, the set of its strings, `XyzRank(v)`, a string's place in the declared order from 1, and `XyzFirst(S)`, the member of a nonempty set of them that comes first in that order, `Xyz` being the name with its first letter in upper case |
+| a `values` set `xyz` with an order, in the order of `values` | the lines `user` gives above with `Xyz` for `User`: `Xyz`, any set of values, and `XyzBefore(x, y)`, that `x` comes before `y`, as constants; the four assumptions `XyzNotMissing`, `XyzBeforeIrreflexive`, `XyzBeforeTransitive` and `XyzBeforeTotal`, that `Missing` is not in the set and that the order is strict and total on it; `XyzSets`, its finite subsets; and `XyzFirst(S)`, the member of a nonempty finite set of them that comes first in the order; `Xyz` being the name with its first letter in upper case |
+| a `values` set `xyz` without an order, in the order of `values` | the lines below, with no `XyzBefore`, no assumption on an order and no `XyzFirst` |
 | a string | a TLA+ string, with `\` written `\\` and `"` written `\"` |
 | `bool` | `BOOLEAN` |
 | `<a>..<b>` | `(a..b)`, a negative bound in parentheses, as `((-2)..3)` |
 | the name of a `values` set | `Xyz` |
-| `set of <type>` | `(SUBSET <type>)` |
+| `set of` the name of a `values` set | `XyzSets` |
+| `set of <a>..<b>` | `(SUBSET (a..b))` |
 | `<type>?` | `(<type> \cup {Missing})` |
 | the events, in declared order | `Events`, one set of records for each event, joined by `\cup`, a record's field `event` holding the event's name and its other fields the params |
 | the effects, in declared order | `Effects(e)`, one `CASE` arm for each event giving the set of records of its effect fields, and `{<<>>}` for an event with no effect field, whose one effect is `<<>>` |
 
+```tla
+\* values.xyz: any set of values, in no order the binding declares.
+CONSTANT Xyz
+ASSUME XyzNotMissing == Missing \notin Xyz
+XyzSets == {S \in SUBSET Xyz : IsFiniteSet(S)}
+```
+
+- each set's lines follow an empty line, and no declared value and no order is written in the file: every `.cfg` file gives each set its declared values and each order the one its declared values are listed in [[guards-40](#guards-40)], and the assumptions are all the file assumes of them;
 - an event is a flat record, so `e.event` is its name and `e.<param>` a param;
 - `Missing` is the value of a field of a type `<type>?` that holds nothing, and every `.cfg` file makes it a value equal to nothing else [[guards-40](#guards-40)], so `Missing = x` is FALSE for every other `x`, without an error;
-- a `values` set whose `Xyz`, `XyzRank` or `XyzFirst` is one of the reserved names below, or a name another set gives, is refused when the guard loads, as `values: '<set>' cannot name a values set: the declaration in TLA+ would define <Name>, which is taken`, or `…, as values <other> does` [[guards-18](#guards-18)].
+- a `values` set takes, with or without an order, the names `Xyz`, `XyzBefore`, `XyzFirst`, `XyzSets`, `XyzNotMissing`, `XyzBeforeIrreflexive`, `XyzBeforeTransitive`, `XyzBeforeTotal`, and in Spex's own files `SpexXyzValues`, `SpexXyzOrder` and `SpexXyzBefore` [[guards-40](#guards-40)];
+- a `values` set one of whose names is one of the reserved names below, or a name another set takes, is refused when the guard loads, as `values: '<set>' cannot name a values set: the declaration in TLA+ would define <Name>, which is taken`, or `…, as values <other> does` [[guards-18](#guards-18)];
+- the reserved names are those TLA+ itself, the declaration's fixed names, a translation's seven operators, the modules a translation or Spex's own files load, Spex's own files, the statements a proof file proves and the module `TLAPS` that proof files extend define, `S`, the name the declaration gives a set it speaks of, and the words of TLC's configuration file, where a `.cfg` file names a set [[guards-40](#guards-40)].
 
 ```text
-Missing Events Effects Start Legal Effect After When While Shall Nat Int Seq Len Head Tail
-Append SubSeq SelectSeq IsFiniteSet Cardinality Print PrintT Assert JavaTime TLCGet TLCSet
-Permutations SortSeq RandomElement Any ToString TLCEval T M Form Agrees Applies Forbidden Same
-Difference Row Init Take Land Next Agree Declared Kept Reached Judge ACTION ASSUME ASSUMPTION
-AXIOM BOOLEAN BY CASE CHOOSE CONSTANT CONSTANTS COROLLARY DEF DEFINE DEFS DOMAIN ELSE ENABLED
-EXCEPT EXTENDS FALSE HAVE HIDE IF IN INSTANCE LAMBDA LEMMA LET LOCAL MODULE NEW OBVIOUS OMITTED
-ONLY OTHER PICK PROOF PROPOSITION PROVE QED RECURSIVE STATE STRING SUBSET SUFFICES TAKE TEMPORAL
-THEN THEOREM TRUE UNCHANGED UNION USE VARIABLE VARIABLES WITH WITNESS
+Missing Events Effects Start Legal Effect After When While Shall Nat Int Seq Len Head Tail Append
+SubSeq SelectSeq IsFiniteSet Cardinality Print PrintT Assert JavaTime TLCGet TLCSet Permutations
+SortSeq RandomElement Any ToString TLCEval T M Form Agrees Applies Forbidden Same Difference Row
+Init Take Land Next Agree Declared Kept Reached Judge S INIT NEXT SPECIFICATION INVARIANT INVARIANTS
+PROPERTY PROPERTIES CONSTRAINT CONSTRAINTS ACTION_CONSTRAINT ACTION_CONSTRAINTS SYMMETRY VIEW ALIAS
+POSTCONDITION CHECK_DEADLOCK F state first other RuleInit RuleNext RuleSpec RuleAt KeepsRule
+AgreeInit AgreeNext AgreeSpec AgreeAt RuleProved AgreementProved SpexKeepsRule SpexAgrees AllIsa
+AllIsaT AllProvers AllProversT AllSMT AllSMTT Auto AutoBlast AutoUSE Blast CdotWrapper ENABLEDaxioms
+ENABLEDrewrites ENABLEDrules EnabledWrapper ExpandCdot ExpandENABLED Force Isa IsaM IsaMT IsaT
+IsaWithSetExtensionality Lambdify LevelComparison PTL PropositionalTemporalLogic SMT SMTT
+SimpleArithmetic Simplification SimplifyAndSolve SlowAuto SlowBlast SlowForce SlowSimplification
+SlowSimplifyAndSolve SlowZenon SlowerAuto SlowerBlast SlowerForce SlowerSimplification
+SlowerSimplifyAndSolve SlowerZenon SlowestAuto SlowestBlast SlowestForce SlowestSimplification
+SlowestSimplifyAndSolve SlowestZenon Spass SpassT Trivial VerySlowZenon Yices YicesT Zenon ZenonT
+Zipper ZipperT veriT veriTT SetExtensionality NoSetContainsEverything RuleTLA1 RuleTLA2 RuleINV1
+RuleINV2 RuleWF1 RuleSF1 RuleWF2 RuleSF2 RuleInvImplication RuleStepSimulation ACTION ASSUME
+ASSUMPTION AXIOM BOOLEAN BY CASE CHOOSE CONSTANT CONSTANTS COROLLARY DEF DEFINE DEFS DOMAIN ELSE
+ENABLED EXCEPT EXTENDS FALSE HAVE HIDE IF IN INSTANCE LAMBDA LEMMA LET LOCAL MODULE NEW OBVIOUS
+OMITTED ONLY OTHER PICK PROOF PROPOSITION PROVE QED RECURSIVE STATE STRING SUBSET SUFFICES TAKE
+TEMPORAL THEN THEOREM TRUE UNCHANGED UNION USE VARIABLE VARIABLES WITH WITNESS
 ```
 
 ### A translation
 
 #### guards-6
 
-Each translation shall be one TLA+ file [[1]], `guards/<guard>/translations/<name>.tla`, named in TLA+ as the file is, that defines the seven operators [[guards-7](#guards-7)] over the declaration in TLA+ [[guards-8](#guards-8)], in this form, read from its text with every comment and every string's content blanked out ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
+Each translation shall be one TLA+ file [[1]], `guards/<guard>/translations/<name>.tla`, named in TLA+ as the file is, that defines the seven operators [[guards-7](#guards-7)] over the declaration in TLA+ [[guards-8](#guards-8)], in this form, its characters read from the whole text and the rest from the text with every comment and every string's content blanked out ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
 
 | Part | Rule | The error, said after the file |
 | --- | --- | --- |
 | the name | a lowercase letter, then lowercase letters, digits and `_` | `a translation's name is a lowercase letter, then lowercase letters, digits and _` |
-| the name | none of `declaration`, `naturals`, `integers`, `reals`, `finitesets`, `sequences`, `bags`, `tlc`, `tlcext`, `randomization`, `realtime` and `toolbox`, and not starting with `spex` | `'<name>' is the name of a file TLC or Spex loads; pick another` |
-| the opening line | exactly one line `---- MODULE <name> ----` in the file, with four dashes or more either side, `<name>` being the file's name | `the file holds one line ---- MODULE <name> ----, and no other MODULE line` |
-| the words `INSTANCE`, `CONSTANT`, `CONSTANTS`, `VARIABLE`, `VARIABLES`, `ASSUME`, `ASSUMPTION`, `AXIOM`, `CHOOSE`, `ENABLED` and `UNCHANGED`, and the prime `'` | none is used | `<WORD> is not for a translation: <why>`, at its first place, the prime being said as `'` |
+| the name | none of `declaration`, `naturals`, `integers`, `reals`, `finitesets`, `sequences`, `bags`, `tlc`, `tlcext`, `randomization`, `realtime` and `toolbox`, none of the proof system's standard modules `tlaps`, `naturalsinduction`, `wellfoundedinduction`, `finitesettheorems`, `sequencetheorems`, `functiontheorems`, `functions`, `folds` and `bagstheorems`, and not starting with `spex` | `'<name>' is the name of a file TLC or Spex loads; pick another` |
+| the name | not ending in `_proofs`, the name of a proof file's module [[guards-45](#guards-45)] | `'<name>' is the name of a proof file; pick another` |
+| its characters | printable ASCII, U+0020 to U+007E, and line ends alone, comments and strings included, so no TAB | `it holds the character U+<hex>: a translation holds only printable ASCII characters and line ends, which TLC and the proof system read alike`, at the first other character, `<hex>` being its code point in upper-case hex of four digits or more |
+| its module | the word `MODULE` once in the file, comments and strings included, in a line that holds only `---- MODULE <name> ----`, with four dashes or more either side, `<name>` being the file's name, and before that line only blank lines and lines that start with `\*` | `the word MODULE stands once in the file, in its line ---- MODULE <name> ----, after blank lines and \* comment lines alone` |
+| the words `INSTANCE`, `CONSTANT`, `CONSTANTS`, `VARIABLE`, `VARIABLES`, `ASSUME`, `ASSUMPTION`, `AXIOM`, `THEOREM`, `LEMMA`, `PROPOSITION`, `COROLLARY`, `CHOOSE`, `ENABLED` and `UNCHANGED`, and the prime `'` | none is used | `<WORD> is not for a translation: <why>`, at its first place, the prime being said as `'` |
 | the operators `Start`, `Legal(s, e)`, `Effect(s, e)`, `After(s, e)`, `When(e)`, `While(s, e)` and `Shall(s, e, f)` | each is defined at the start of a line | `it does not define <Operator(params)>` |
 | an operator's parameters | as many as the row above shows, under any names | `it defines <Operator> with <n> parameter[s], not as <Operator(params)>`, at its definition |
 | what it loads | `Declaration`, `Naturals`, `Integers`, `FiniteSets` and `Sequences` alone, as TLC reports it [[guards-42](#guards-42)] | as [[guards-42](#guards-42)] says |
@@ -283,13 +356,16 @@ Each translation shall be one TLA+ file [[1]], `guards/<guard>/translations/<nam
 | `CONSTANT`, `CONSTANTS` | `a translation declares no constant` |
 | `VARIABLE`, `VARIABLES` | `a translation declares no variable` |
 | `ASSUME`, `ASSUMPTION`, `AXIOM` | `a translation assumes nothing` |
-| `CHOOSE` | `choose among declared values with <Values>First or <Values>Rank, so no answer rests on TLC's own order` |
+| `THEOREM`, `LEMMA`, `PROPOSITION`, `COROLLARY` | `a translation states no theorem` |
+| `CHOOSE` | `choose among values with <Values>First, by the order the binding declares, so no answer rests on TLC's own order` |
 | `'`, `ENABLED`, `UNCHANGED` | `a translation speaks of the state it is given, never of the next` |
 
 - an error in the name is found when the guard loads, and the others by `spex approve` [[guards-16](#guards-16)] and by `spex verify` [[guards-42](#guards-42)], each making the guard one that cannot be checked [[guards-18](#guards-18)];
 - an error with a place is said as `<file>:<line>:<col>: <error>`, lines and columns counted from 1, and errors are listed in the file's order, those without a place first;
 - a line ends at LF, CRLF or a lone CR, as TLC reads it, so a `\*` comment ends where TLC ends it and a place Spex names is the one TLC names;
 - outside a comment and a string, a prime is TLA+'s mark of the next state and nothing else;
+- TLC's parser counts a column for each character and the proof system's parser for each byte, so a character of more than one byte moves what follows it on its line for the proof system alone, and a list of `/\` or `\/` set under one another would be read two ways;
+- TLC's parser and the proof system find a module by the word `MODULE`, read no comment before a module begins, and take a module's name from the line after the word, so the word is counted wherever it stands and nothing before its line can open a comment for Spex alone;
 - a translation may define other operators of its own, under names the declaration in TLA+ and the files it loads do not define;
 - a comment is not read, so a drafter may name there the item a branch translates.
 
@@ -309,8 +385,9 @@ Each translation's seven operators shall say, in values of the declaration in TL
 
 - a state is `Start` or a value `After` gave, its shape is the translation's own, and the states of two translations are never compared, only their answers;
 - the rule **applies** at a step where `When(e) /\ While(s, e)`, and the effect `f` is **forbidden** there where `~Shall(s, e, f)`;
-- the model reaches finitely many states, or TLC does not end and is stopped at the time limit [[guards-38](#guards-38)];
-- TLC stops, and the guard cannot be checked [[guards-18](#guards-18)], at an expression it cannot evaluate: `XyzFirst` of an empty set or of a set holding `Missing`, `XyzRank` of a value not in the set, a `CASE` with no true arm, a comparison of values of different kinds, a field a record does not have, a test of `Missing` against `SUBSET` of a set, as `Missing \in SUBSET User`, or a `Legal`, `When`, `While` or `Shall` that is not TRUE or FALSE;
+- the model reaches finitely many states at the declared values, or TLC does not end and is stopped at the time limit [[guards-38](#guards-38)];
+- TLC stops, and the guard cannot be checked [[guards-18](#guards-18)], at an expression it cannot evaluate: `XyzFirst` of an empty set or of a set of two members or more holding `Missing` or a value that is no declared value, a `CASE` with no true arm, a comparison of values of different kinds, a field a record does not have, a test of `Missing` against `SUBSET` of a set, as `Missing \in SUBSET User`, or a `Legal`, `When`, `While` or `Shall` that is not TRUE or FALSE;
+- `XyzFirst` of a set of one member gives that member, whatever it is, `Missing` or a value that is no declared value included, without an error;
 - `Missing = x` is FALSE for every other value `x`, and `Missing \in S` is FALSE for a set `S` of strings or of whole numbers, both without an error;
 - an `Effect` that is no member of `Effects(e)` also leaves the guard one that cannot be checked [[guards-18](#guards-18)];
 - an `Effect` that holds `Missing` in a field of a type `set of …` without `?` makes TLC test `Missing` against `SUBSET` of a set, so its error is in TLC's words;
@@ -355,6 +432,90 @@ Shall(s, e, f) == ~f.granted /\ f.holder = s.holder /\ e.who \in f.waiting
 ====
 ```
 
+### The proofs
+
+#### guards-44
+
+When `spex verify` checks the proofs of a translation `<n>` [[guards-46](#guards-46)], it shall generate its statements, the file `SpexStatements_<n>.tla`, and the file `SpexProved_<n>.tla` that proves them from its proof file [[guards-45](#guards-45)], by the rules below, `<f>` being the first translation in name order and the same names always giving the same bytes, as these two files of a translation `b` whose first is `a` ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
+
+```tla
+---- MODULE SpexStatements_b ----
+\* Generated by Spex. What the proofs of translation b must prove, for any values.
+EXTENDS Declaration
+T == INSTANCE b
+
+\* The model keeps the rule: in every state the model reaches, at every legal
+\* event at which the rule applies, the rule holds of the model's effect.
+VARIABLE state
+RuleInit == state = T!Start
+RuleNext == \E e \in Events : T!Legal(state, e) /\ state' = T!After(state, e)
+RuleSpec == RuleInit /\ [][RuleNext]_state
+RuleAt(s) ==
+  \A e \in Events :
+    (T!Legal(s, e) /\ T!When(e) /\ T!While(s, e)) => T!Shall(s, e, T!Effect(s, e))
+KeepsRule == RuleSpec => []RuleAt(state)
+
+\* The translation agrees with the first, a: at every step the two reach
+\* together they give the same four answers.
+F == INSTANCE a
+VARIABLES first, other
+AgreeInit == first = F!Start /\ other = T!Start
+AgreeNext ==
+  \E e \in Events :
+    /\ F!Legal(first, e) /\ T!Legal(other, e)
+    /\ first' = F!After(first, e) /\ other' = T!After(other, e)
+AgreeSpec == AgreeInit /\ [][AgreeNext]_<<first, other>>
+AgreeAt(x, y) ==
+  \A e \in Events :
+    /\ F!Legal(x, e) = T!Legal(y, e)
+    /\ F!Legal(x, e) =>
+         /\ (F!When(e) /\ F!While(x, e)) = (T!When(e) /\ T!While(y, e))
+         /\ F!Effect(x, e) = T!Effect(y, e)
+         /\ (F!When(e) /\ F!While(x, e)) =>
+              \A f \in Effects(e) : F!Shall(x, e, f) = T!Shall(y, e, f)
+Agrees == AgreeSpec => []AgreeAt(first, other)
+====
+```
+
+```tla
+---- MODULE SpexProved_b ----
+\* Generated by Spex. The statements of translation b, from its proof file.
+EXTENDS b_proofs
+THEOREM SpexKeepsRule == KeepsRule BY RuleProved
+THEOREM SpexAgrees == Agrees BY AgreementProved
+====
+```
+
+| File | For every translation but the first | For the first, `<n>` being `<f>` |
+| --- | --- | --- |
+| `SpexStatements_<n>.tla` | the lines above, with `<n>` for `b` and `<f>` for `a` | the lines above with `<n>` for `b`, up to the line `KeepsRule == …`, then `====` |
+| `SpexProved_<n>.tla` | the lines above, with `<n>` for `b` | the lines above with `<n>` for `b`, without the line `THEOREM SpexAgrees …` |
+
+- `T` is the translation `<n>` and `F` the first, so `T!Legal` is the translation's own `Legal` [[guards-7](#guards-7)];
+- `KeepsRule` says that in every state the model reaches from `Start` by legal events, at every legal event at which the rule applies, the rule holds of the model's effect;
+- `Agrees` says that in every pair of states the two models reach from their `Start`, by events legal in both, they give the same four answers for every event;
+- the statements rest on the declaration in TLA+ alone, every `values` set a parameter of it [[guards-8](#guards-8)], so what is proved of them holds for any values its assumptions allow;
+- `SpexProved_<n>` proves `KeepsRule` from the proof file's theorem `RuleProved`, and `Agrees` from its `AgreementProved`, so that what a proof file proves is these statements and nothing it states itself in their place;
+- each line ends with LF, the last being `====`;
+- the names the two files define are among the reserved names [[guards-8](#guards-8)].
+
+#### guards-45
+
+Each translation's proof file shall be the TLA+ file `guards/<guard>/proofs/<n>_proofs.tla` [[guards-1](#guards-1)], `<n>` being the translation's name, whose module is named `<n>_proofs` as the file is, that proves the translation's statements [[guards-44](#guards-44)] under the theorem names below, loading and holding only what this table allows ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md), [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)):
+
+| Part | Rule |
+| --- | --- |
+| its text | printable ASCII characters, U+0020 to U+007E, and line ends alone, comments and strings included, as a translation's [[guards-6](#guards-6)] |
+| its module | the word `MODULE` once in the file, comments and strings included, in a line that holds only `---- MODULE <n>_proofs ----`, with four dashes or more either side, and before that line only blank lines and lines that start with `\*`, so no module within it |
+| what it loads | `SpexStatements_<n>`, which it extends, and through it the declaration in TLA+ and the translations, and besides them only the standard modules of the TLA+ tools: those TLC's parser holds, as `TLC`, and those of the proof system, as `TLAPS` |
+| what it holds | definitions of names that no file it loads defines, and theorems with their proofs, a `THEOREM`, `LEMMA`, `PROPOSITION` or `COROLLARY` alike, and no constant, variable, assumption, axiom, instance, `USE` or `HIDE` |
+| the statements | `KeepsRule`, and for every translation but the first in name order `Agrees`, as the file's own level sees them through its `EXTENDS`, defined by `SpexStatements_<n>` and by no other file |
+| `RuleProved` | a theorem of that name, from which the proof system proves `KeepsRule` |
+| `AgreementProved` | for every translation but the first in name order, a theorem of that name, from which the proof system proves `Agrees` |
+| its comments | none opened by `(*{`, which the proof system reads as an instruction to a prover and TLC's parser as a comment, nor `(*{` anywhere else in its text |
+
+- an agent writes it, and no person approves it [[guards-14](#guards-14)].
+
 ### The guard file and its kept faults
 
 #### guards-10
@@ -365,7 +526,7 @@ Each guard file shall name its binding, fix its time limit and hold each case of
 | --- | --- |
 | `format` | `1` |
 | `binding` | the name of a folder under `guards/bindings/` |
-| `limits.seconds` | the time limit, a whole number of seconds from 1 to 2147483, the longest a timer of Node runs, for each run of TLC [[guards-40](#guards-40)], each of the binding's commands and the copy's process [[guards-12](#guards-12)], each separately |
+| `limits.seconds` | the time limit, a whole number of seconds from 1 to 2147483, the longest a timer of Node runs, for each run of a tool, TLC, TLC's parser or the proof system [[guards-40](#guards-40)], each of the binding's commands and the copy's process [[guards-12](#guards-12)], each separately |
 | `cases` | a list, each entry holding `case`, the label of a case of the guard item, and `steps` |
 | a step | `event`, a declared event, `params`, a value for every param of the event, and `effect`, a value for each effect field the case speaks of [[guards-4](#guards-4)] |
 
@@ -429,7 +590,7 @@ When `spex verify` tests code — the project's code, and each kept fault apart 
 While a copy's process runs, the CLI shall note every file that the main thread of that process resolves — by `import`, `require` or `import.meta.resolve` — to a path inside the project's root, outside the copy and under no `node_modules` folder as a **project file loaded from outside the copy**, end the process once the file has loaded or the sequence then being caused has ended, and name the first one in the result [[guards-23](#guards-23)], real paths being compared with links followed ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)):
 
 - the sequence during which it was resolved is not counted among those caused;
-- a file resolved in a worker thread, or in a process the code starts, is not seen in this stage.
+- a file resolved in a worker thread, or in a process the code starts, is not seen.
 
 ### Approval
 
@@ -444,7 +605,7 @@ When the CLI reads a guard's inputs, for `spex approve` and for `spex verify` al
 
 - a digest is taken over the text with LF line endings, and over the bytes as they are where a file is not UTF-8 text;
 - the guard item's text holds its cases, so a change to a case's plain words changes that item's digest;
-- the approval record is no input, and neither is the code the binding's `files` name.
+- the approval record is no input, nor is a proof file [[guards-45](#guards-45)], which every run checks again [[guards-46](#guards-46)], nor the code the binding's `files` name.
 
 #### guards-15
 
@@ -471,8 +632,8 @@ The approval record of a guard shall be the JSON file `approval.json` holding `f
 
 When `spex approve <guard>` runs, the CLI shall load the one guard named [[guards-18](#guards-18)], check each translation's form by its text [[guards-6](#guards-6)], print what a person is approving, each case's plain words above its steps, and write its approval record [[guards-15](#guards-15)], running no TLC, needing no Java and asking no question ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)):
 
-1. print `<guard> — the guard item:` and, under it, the guard item's statement [[guards-2](#guards-2)];
-2. print `<behavior item> — the rule:` and, under it, that item's statement;
+1. print `<guard> — the guard item:` and, under it, the guard item's sentence [[guards-2](#guards-2)];
+2. print `<behavior item> — the rule:` and, under it, that item's sentence;
 3. print each case, in the item's order: `<kind> — <label>`, under it its plain words [[guards-37](#guards-37)], and under them its steps from the guard file [[guards-10](#guards-10)], one line for each, as the report writes a step [[guards-26](#guards-26)];
 4. print `Also recorded, not printed here:` and, under it, the label [[guards-14](#guards-14)] of every input but the guard item, the rule and the guard file, one to a line in sorted order;
 5. print how the inputs stand against the last record [[guards-19](#guards-19)], as the table below says;
@@ -487,7 +648,7 @@ When `spex approve <guard>` runs, the CLI shall load the one guard named [[guard
 | cannot be read as written | `The last record cannot be read — <path>: <cause>.`, step 6 then replacing it |
 
 - a blank line stands before what step 2 prints, before each case, before what step 4 prints and before what step 5 prints;
-- a statement and a case's plain words are wrapped at 100 columns and indented two spaces, a step is indented four, and a label of step 4 two;
+- a sentence and a case's plain words are wrapped at 100 columns and indented two spaces, a step is indented four, and a label of step 4 two;
 - a step prints the effect fields it states and no other;
 - a guard that does not load, or whose translation's form does not hold, fails the command, which writes nothing and says `<guard> cannot be checked — <cause>`, the causes joined by `; ` [[guards-27](#guards-27)].
 
@@ -501,24 +662,26 @@ When `spex verify [--keep <folder>] [<guard>…]` runs, the CLI shall check ever
 | --- | --- |
 | 1 | load the guard's files and items [[guards-18](#guards-18)] |
 | 2 | compare its inputs with the approval record [[guards-19](#guards-19)] |
-| 3 | find Java and TLC, once for the run [[guards-9](#guards-9)] |
+| 3 | find Java and TLC, once for the run [[guards-9](#guards-9)], with the proof system [[guards-47](#guards-47)] |
 | 4 | check each translation's form [[guards-42](#guards-42)] |
 | 5 | without the code, by three runs of TLC started together: the cases under every translation [[guards-20](#guards-20)], the translations against each other [[guards-39](#guards-39)] and the model of the first translation in name order [[guards-38](#guards-38)] |
-| 6 | on a copy of the project's code, test each permitted case [[guards-21](#guards-21)] and every step of the model [[guards-22](#guards-22)] |
-| 7 | make the same tests on a copy with each kept fault [[guards-24](#guards-24)] |
+| 6 | check the proofs of every translation, for any values [[guards-46](#guards-46)] |
+| 7 | on a copy of the project's code, test each permitted case [[guards-21](#guards-21)] and every step of the model [[guards-22](#guards-22)] |
+| 8 | make the same tests on a copy with each kept fault [[guards-24](#guards-24)] |
 
-- a guard whose step 1, 3 or 4 finds an error, or in whose translation TLC meets one at a later step, cannot be checked and gets no result [[guards-18](#guards-18)];
-- steps 3 to 7 run whatever step 2 found;
-- steps 6 and 7 make a copy only where step 5 found every case as marked under every translation, the translations in agreement or the guard with one translation, which is checked and tested as any other though it cannot pass [[guards-25](#guards-25)], the model checked to its end with no conflict, and the rule applying at some step of it;
-- otherwise the code is not tested, for the first of the reasons [[guards-24](#guards-24)] lists;
-- Spex's own part is to generate the declaration in TLA+ [[guards-8](#guards-8)] and the TLA+ files it runs TLC on, run TLC, read the values it prints, count the model's states and steps from TLC's table, compare an observed effect with the model's for equality and with the fields a permitted case states, find a shortest sequence to each state from TLC's table, pick the effect a question on a forbidden effect asks about, and drive the binding;
-- Spex evaluates no TLA+ and answers none of the four questions;
-- the same inputs, code and versions give the same report, aside from a time limit reached;
+- a guard whose step 1, 3 or 4 finds an error, in whose translation TLC meets one at a later step, or on one of whose proof files TLC's parser does not run [[guards-46](#guards-46)], cannot be checked and gets no result [[guards-18](#guards-18)];
+- steps 3 to 8 run whatever step 2 found;
+- steps 6 to 8 run only where step 5 found every case as marked under every translation, the translations in agreement or the guard with one translation, which is checked and tested as any other though it cannot pass [[guards-25](#guards-25)], the model checked to its end with no conflict, and the rule applying at some step of it;
+- otherwise the proofs are not checked and the code is not tested, both for the first of the reasons [[guards-24](#guards-24)] lists;
+- proofs that are not accepted do not keep steps 7 and 8 from running;
+- Spex's own part is to generate the declaration in TLA+ [[guards-8](#guards-8)], the TLA+ files it runs TLC on and the statements [[guards-44](#guards-44)], run TLC, TLC's parser and the proof system, check a proof file's text, and what it holds by what TLC's parser says of it, read what the proof system prints [[guards-46](#guards-46)], read the values TLC prints, count the model's states and steps from TLC's table, compare an observed effect with the model's for equality and with the fields a permitted case states, find a shortest sequence to each state from TLC's table, pick the effect a question on a forbidden effect asks about, and drive the binding;
+- Spex evaluates no TLA+, answers none of the four questions and proves nothing;
+- the same inputs, proof files, code and versions give the same report, aside from a time limit reached;
 - with no `guards/` folder, or no guard in it, the command prints `No guards under guards/.` and exits `0`.
 
 #### guards-18
 
-When a guard's files or items hold an error, Java or TLC cannot be had, or TLC cannot read or evaluate a translation, the CLI shall find that the guard **cannot be checked**, `spex verify` printing the guard's name, one `Cannot be checked — <cause>` line for each cause and no result, and `spex approve` failing with a cause it finds without TLC [[guards-16](#guards-16)]:
+When a guard's files or items hold an error, Java or TLC cannot be had, TLC cannot read or evaluate a translation, or Java does not run TLC's parser on a proof file, the CLI shall find that the guard **cannot be checked**, `spex verify` printing the guard's name, one `Cannot be checked — <cause>` line for each cause and no result, and `spex approve` failing with a cause it finds without TLC [[guards-16](#guards-16)]:
 
 | Error | Where it is defined |
 | --- | --- |
@@ -531,12 +694,14 @@ When a guard's files or items hold an error, Java or TLC cannot be had, or TLC c
 | a case with no entry in the guard file, an entry for no case, or a case entered twice | [[guards-10](#guards-10)] |
 | a value that is not of its type | [[guards-4](#guards-4)] |
 | a guard with no translation, as `guards/<guard>/translations: no translation; a guard needs two or more`, a file there that is no `<name>.tla`, or a translation's name that is not allowed | [[guards-1](#guards-1)] [[guards-6](#guards-6)] |
+| a file in `proofs/` that is no `<name>_proofs.tla` of a translation, or a `proofs` that is no folder | [[guards-1](#guards-1)] |
 | a kept fault's patch that is no unified diff of the kind allowed, or that names a path not among the binding's `files` | [[guards-11](#guards-11)] |
 | Java or TLC that cannot be had | [[guards-9](#guards-9)] |
 | a translation whose form does not hold | [[guards-6](#guards-6)] [[guards-42](#guards-42)] |
 | an expression of a translation TLC cannot evaluate, or a model's effect that is no declared effect | [[guards-7](#guards-7)] |
 | a table of the model's steps that cannot be read | [[guards-38](#guards-38)] |
 | a run in which Java ends before TLC starts, or a run of TLC that ends in no way this package names | [[guards-40](#guards-40)] |
+| a run of TLC's parser on a proof file that cannot start, or in which Java ends before the parser starts | [[guards-46](#guards-46)] |
 
 ```text
 <guard>
@@ -559,6 +724,7 @@ When a guard's files or items hold an error, Java or TLC cannot be had, or TLC c
 | `Java ended with status <n> before TLC started[: <words>][ — SPEX_TLC_JAR names <jar>, which is not the pinned tla2tools.jar: set it to a tla2tools.jar, or unset it for Spex to download TLC 2.19]`, or the same after `Java was ended before TLC started` | a run in which Java ended, or was ended by a signal, without running TLC |
 | `TLC ended with status <n> <doing>[: <words>]`, or `TLC was ended <doing>[: <words>]` | a run that ended in no way this package names |
 | `TLC could not start: <cause>` | a run that could not start |
+| `TLC's parser could not start: <cause>`, or `Java ended before TLC's parser started[: <words>]` | a run of TLC's parser on a proof file that could not start, or in which Java wrote no line of the parser's [[guards-40](#guards-40)] [[guards-46](#guards-46)] |
 
 | Note | Under it |
 | --- | --- |
@@ -582,6 +748,7 @@ When a guard's files or items hold an error, Java or TLC cannot be had, or TLC c
 - of the runs of step 5 [[guards-17](#guards-17)], a translation TLC could not go on in is told once, as the model's run met it, else the comparison, else the cases;
 - where runs started together end in a way this package names no result for, the one told is the first in a fixed order, whichever ended first: the translations in name order for their form, and the model, the comparison, the cases for step 5;
 - a binding's folder with no `binding.mjs`, and a declaration that names no `files`, are no such error [[guards-36](#guards-36)];
+- nor is a proof system that cannot be had [[guards-47](#guards-47)], nor a proof file that Spex, TLC's parser or the proof system refuses, each leaving the proofs not accepted with its reason [[guards-46](#guards-46)];
 - a guard that cannot be checked does not pass [[guards-25](#guards-25)].
 
 #### guards-19
@@ -687,6 +854,55 @@ When `spex verify` checks a guard's model, it shall have TLC model-check the fir
 - a shortest sequence to each state is found by walking the table breadth first from the start, ties in TLC's order;
 - a model in which the rule applies at no step leaves the code not tested [[guards-17](#guards-17)] and the result `Inconclusive` [[guards-23](#guards-23)].
 
+#### guards-46
+
+When `spex verify` checks a guard's proofs [[guards-17](#guards-17)], it shall take the translations in name order, check each by the conditions below in order, each run of a tool as [[guards-40](#guards-40)] makes it, and stop at the first that does not hold, finding the proofs **accepted** only where every condition holds for every translation, and otherwise **not accepted**, with that condition's reason ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
+
+| Condition, in order, `<p>` being the proof file of translation `<n>` | Reason where it does not hold |
+| --- | --- |
+| a proof system was found for the run [[guards-47](#guards-47)], which is asked once for the guard, before any translation | the cause [[guards-47](#guards-47)] gives |
+| `<p>` is kept [[guards-1](#guards-1)] | `<p>: not found — every translation needs its proofs` |
+| its text holds only printable ASCII characters and line ends [[guards-45](#guards-45)], a line ending at LF, CRLF or a lone CR | `<p>:<line>:<col>: it holds the character U+<hex>: a proof file holds only printable ASCII characters and line ends, which TLC and the proof system read alike`, at the first other character, `<hex>` as for a translation [[guards-6](#guards-6)] |
+| its text holds no `(*{`, in a comment, a string or anywhere | `<p>:<line>:<col>: a comment opened by (*{ is an instruction to a prover, which TLC's parser does not read; a proof file holds only definitions of new names, and theorems and lemmas with their proofs`, at the first |
+| its text is one module as a proof file is [[guards-45](#guards-45)], the word `MODULE` counted wherever it stands | `<p>: the word MODULE stands once in the file, in its line ---- MODULE <n>_proofs ----, after blank lines and \* comment lines alone` |
+| TLC's parser, run alone on it, ends within the time limit | `<p>: TLC's parser was stopped after <n> second[s] while it read the file` |
+| it ends with status 0, and prints no message of a fault [[guards-40](#guards-40)] and no line `Semantic errors:` or `*** Errors:` | `<p>:<line>:<col>: <the parser's message>` where its message names a place in `<p>`, `<p>: <the parser's message>` where it names `<p>` with no place or names no module, and `<p>: in the module <Module>: <the parser's message>` where it names another module; with no message, `<p>: TLC's parser found an error[: <words>]` after status 0, else `<p>: TLC's parser ended with status <n>[: <words>]`, or `was ended before it finished[: <words>]` where a signal ended it |
+| TLC's parser writes what `<p>` holds as XML, ending within the time limit | `<p>: TLC's parser was stopped after <n> second[s] while it read the file` |
+| it ends with status 0 | `<p>: TLC's parser ended with status <n> while it wrote what the file holds[: <words>]`, or `was ended before it finished while it wrote what the file holds[: <words>]` where a signal ended it |
+| the XML is of the shape the parser writes, its root module being `<n>_proofs` | `<p>: what TLC's parser wrote of it cannot be read: <cause>` |
+| each unit of the module itself, the units whose place names `<n>_proofs`, is a definition or a theorem | `<p>[:<line>:<col>]: <why>; a proof file holds only definitions of new names, and theorems and lemmas with their proofs`, at the first unit by its place, `<why>` as the next table says |
+| `KeepsRule`, and for every translation but the first `Agrees`, are among the names defined at the module's own level, its own and those of the modules it extends, each defined there by `SpexStatements_<n>` | `<p>: it does not extend SpexStatements_<n>, the statements it proves` |
+| it holds a theorem `RuleProved` | `<p>: it holds no theorem RuleProved, which proves KeepsRule` |
+| for every translation but the first, it holds a theorem `AgreementProved` | `<p>: it holds no theorem AgreementProved, which proves Agrees` |
+| the proof system, run on `<p>` and `SpexProved_<n>.tla` [[guards-44](#guards-44)], starts | `the proof system could not start: <cause>` |
+| it ends within the time limit | `<p>: the proof system was stopped after <n> second[s]` |
+| it proves both modules, as the last table says | the reason of that table's first row that holds |
+
+| A unit of the proof file | `<why>` |
+| --- | --- |
+| a constant | `it declares a constant` |
+| a variable | `it declares a variable` |
+| another name declared and not defined | `it declares a name it does not define` |
+| an `ASSUME`, `ASSUMPTION` or `AXIOM` | `it states an assumption or an axiom` |
+| an `INSTANCE`, named or not | `it instantiates a module` |
+| a `USE` or a `HIDE` | `it holds a USE or a HIDE` |
+| any other unit but a definition and a theorem | `it holds a unit TLC's parser calls <the XML's name of it>` |
+
+| What the proof system printed, on both outputs in the order written, read in this order | Reason |
+| --- | --- |
+| a line starting `[ERROR]: Could not prove or check`, the place being that of the nearest line above it starting `File `, read from its start `File "./<module>.tla", line <line>, character <col>` or `characters <col>`, with or without its `./`, and none where it does not start so | `<p>:<line>:<col>: the proof system could not prove this step` for a place in `<p>`, `<p>: the proof system could not prove this step` for none, `<p>: the proof system could not prove the statements from its theorem RuleProved` for a place in `SpexProved_<n>`, and `theorems RuleProved and AgreementProved` there for every translation but the first |
+| a line starting `Omitted proof at ` | `<p>:<line>:<col>: a proof is omitted`, or `<p>: a proof is omitted` where the place it names is not in `<p>` |
+| a line starting `Missing proof at ` | `<p>:<line>:<col>: a step has no proof`, or `<p>: a step has no proof`, alike |
+| any other line starting `[ERROR]:` or `Proof incomplete` | `<p>: the proof system did not accept it: <the line, without its [ERROR]: >` |
+| an exit status other than 0 | `<p>: the proof system did not accept it: it ended with status <n>[: <words>]`, or `it was ended before it finished[: <words>]` where a signal ended it, `<words>` being the last line it printed that is not empty, does not start with `(*` and is no line of its stack, one starting `Raised at `, `Re-raised at ` or `Called from ` |
+| for `<n>_proofs` and then `SpexProved_<n>`, no line `File "./<module>.tla", line <l>, character <c> to line <a>, character <b>:`, at any line and column, directly followed by `[INFO]: All <k> obligation[s] proved.`, `<k>` being 1 or more | `<p>: the proof system did not accept it: it did not report every obligation of <module> proved` |
+
+- the parser's message is read as [[guards-40](#guards-40)] says, and `<words>` are the first two lines Java wrote on standard error that are no line of a stack;
+- an omitted or missing proof is told whatever the proof system says of the obligations, and of the lines that tell one, the first it printed;
+- the first five conditions run no tool, so no tool runs on a proof file whose text is refused, nor on any without a proof system;
+- TLC's parser finds no file but those its folder holds, its own standard modules and those of the proof system [[guards-40](#guards-40)], so a proof file loads nothing else;
+- a reason is told with no sequence, a failed proof showing none.
+
 ### What `spex verify` tests on the code
 
 #### guards-21
@@ -727,7 +943,7 @@ When `spex verify` tests the model's steps on a copy [[guards-12](#guards-12)], 
 
 #### guards-23
 
-When the checks and tests of a guard that can be checked end, `spex verify` shall give the guard one result, the first row of this table that it found ([DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md), [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)):
+When the checks and tests of a guard that can be checked end, `spex verify` shall give the guard one result, the first row of this table that it found ([DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md), [DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md), [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)):
 
 | Result | What it establishes |
 | --- | --- |
@@ -735,12 +951,23 @@ When the checks and tests of a guard that can be checked end, `spex verify` shal
 | `Violated on the code` | the code did what the rule forbids, at a step of a permitted case [[guards-21](#guards-21)] or of the model [[guards-22](#guards-22)] |
 | `Code differs from the model` | at a step of the model the code gave an effect the model does not give and the rule does not forbid [[guards-22](#guards-22)] |
 | `Case failed` | a permitted case did not go on the code as its steps state [[guards-21](#guards-21)] |
-| `Inconclusive` | the checks could not settle: a failed check of cases [[guards-20](#guards-20)], translations that differ or were not compared [[guards-39](#guards-39)], a model not checked or one in which the rule applies at no step [[guards-38](#guards-38)], a failing binding [[guards-36](#guards-36)], a project file loaded from outside the copy [[guards-13](#guards-13)], a timeout of a command or of the copy's process [[guards-12](#guards-12)], a run of TLC stopped at the time limit while it judged the code's effects, a sequence that did not repeat, or a step of the model not tested, not reached or not judged [[guards-22](#guards-22)] |
-| `Model checked, code tested` | none of these: TLC checked every state the model reaches, complete for the declared values, and the model never gives an effect the rule forbids; every step of the model was then caused on the code once and the code gave the model's effect each time, and every permitted case went as its steps state |
+| `Inconclusive` | the checks could not settle: a failed check of cases [[guards-20](#guards-20)], translations that differ or were not compared [[guards-39](#guards-39)], a model not checked or one in which the rule applies at no step [[guards-38](#guards-38)], a failing binding [[guards-36](#guards-36)], a project file loaded from outside the copy [[guards-13](#guards-13)], a timeout of a command or of the copy's process [[guards-12](#guards-12)], a run of TLC stopped at the time limit while it judged the code's effects, a sequence that did not repeat, a step of the model not tested, not reached or not judged [[guards-22](#guards-22)], or proofs not accepted [[guards-46](#guards-46)] |
+| `Model proved, code tested` | none of these: TLC checked every state the model reaches, complete for the declared values, and the model never gives an effect the rule forbids; the proofs were accepted [[guards-46](#guards-46)], so the proof system proved that each translation's model keeps the rule and that every other translation agrees with the first, for any values the assumptions of the declaration in TLA+ allow [[guards-44](#guards-44)]; every step of the model was then caused on the code once and the code gave the model's effect each time, and every permitted case went as its steps state |
 
 - what was found stands whatever comes after it: what a copy's process observed in the sequences it caused to their end, before a failing binding, a timeout or its early end, is still compared and judged;
-- a row above `Inconclusive` is the result though something also left the checks short, which is then printed under it [[guards-26](#guards-26)], as `Case failed` is where a case failed and the run that judges the code's effects was stopped;
-- `Model checked, code tested` assumes that the declared values are the ones that matter, that what the code does next depends only on the model's state, each step being tried from one sequence, and that the binding causes and observes truly.
+- a row above `Inconclusive` is the result though something also left the checks short, which is then printed under it [[guards-26](#guards-26)], as `Case failed` is where a case failed and the run that judges the code's effects was stopped, or where the proofs were not accepted;
+- `Model proved, code tested` is no proof about the code: the code can still break the rule in a run no test made;
+- every result rests on these seven assumptions, printed under it in this order, one to a line [[guards-26](#guards-26)], each naming the means by which it is held and not what the run found, `<v>` being the version of the proof system [[guards-47](#guards-47)], and `the proof system and its solvers are sound: not checked` the fifth where the run has none:
+
+```text
+the translations say what the items say: checked by the cases, by their agreement and by a person's approval
+the declaration says what the rule is about, its sets as it states them: checked only by a person's approval
+a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+the proof system <v> and its solvers are sound: not checked
+the module reports every event truly and in order: checked in part, by each kept fault
+the tests reach the behavior that matters: not checked; the module tries each step of the model once
+```
 
 #### guards-24
 
@@ -776,10 +1003,10 @@ When `spex verify` has checked a guard, it shall find that the guard passes only
 - its inputs are approved [[guards-19](#guards-19)];
 - every translation allows each permitted case and forbids each forbidden case [[guards-20](#guards-20)];
 - it has two translations or more, and they are in agreement [[guards-39](#guards-39)], a guard with one being checked and tested in full and given its result all the same;
-- the result is `Model checked, code tested` [[guards-23](#guards-23)];
+- the result is `Model proved, code tested` [[guards-23](#guards-23)];
 - it has at least one kept fault, and every kept fault is caught [[guards-24](#guards-24)].
 
-### TLC and Java
+### Java, TLC and the proof system
 
 #### guards-9
 
@@ -806,21 +1033,69 @@ TLC 2.19 could not be kept at <path>: <cause> — download it yourself, check th
 - the download runs in a child Node with `NODE_USE_ENV_PROXY=1`, so it follows the host's proxy variables where that Node can, follows redirects, and takes 300 seconds at most;
 - only `spex verify` needs Java and the jar, and only once a guard loads: `spex approve` and the rest of the CLI do not.
 
+#### guards-47
+
+When `spex verify` finds Java and TLC for a run [[guards-9](#guards-9)], it shall find the proof system there too, once for the run, by the file that `SPEX_TLAPM` names alone, or find none, with its cause [[guards-46](#guards-46)] ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md), [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)):
+
+| Found | When, `<value>` being what `SPEX_TLAPM` holds without the spaces at its two ends | Cause |
+| --- | --- | --- |
+| no proof system | `SPEX_TLAPM` is not set, or holds nothing but spaces | `no proof system: set SPEX_TLAPM to a tlapm executable` |
+| no proof system | `<value>`, taken from the current folder, names no file | `SPEX_TLAPM names <value>, which is no file — set it to a tlapm executable` |
+| no proof system | the file, run with `--version` and then with `--where`, cannot start, ends with a status other than 0, or prints nothing on standard output | `SPEX_TLAPM (<value>) does not run as tlapm: <why> — set SPEX_TLAPM to a tlapm executable`, `<why>` being the system's message of what kept it from starting or from ending within 60 seconds, `<option> ended with status <n>[: <the last line it wrote on standard error>]`, `<option> was ended before it finished[: <that line>]` where a signal ended it, or `<option> printed nothing` |
+| no proof system | the folder `--where` names is no folder | `SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — set SPEX_TLAPM to a tlapm executable` |
+| the proof system | otherwise | — |
+
+- its version is the first line that is not empty of what `--version` prints, and the folder of its standard modules, `TLAPS.tla` among them, the first such line of what `--where` prints, each without the spaces at its two ends;
+- the file is used as it is, and the result names its version, `SPEX_TLAPM` and its solvers [[guards-26](#guards-26)];
+- its solvers are read once, from what the file prints on standard output run with `--config` and stopped after 60 seconds, as `<name> (<version>)` for each line `<name> version == "<version>"`, in the order printed, leaving out the line whose `<name>` is `SMT` and a solver already read, and none where that run cannot start, ends otherwise than with status 0 or prints no such line, which is no cause;
+- the proof system, and those three runs of it, are given Spex's own environment without any variable whose name starts with `TLAPM` in any letter case, through which `tlapm` takes options, and each run on a proof file also `TMPDIR`, `TMP` and `TEMP` naming its run's `tmp` folder [[guards-40](#guards-40)], where its solvers write.
+
 #### guards-40
 
-When `spex verify` runs TLC, it shall make each run in a folder of its own under a fresh folder `spex-verify-…` in the OS temp folder, holding the declaration in TLA+ [[guards-8](#guards-8)], the translations the run uses, the TLA+ file Spex generates for it and its `.cfg`, with this command line and the run's folder as working folder, and count the run complete only by TLC's exit status and messages, with no state left ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
+When `spex verify` runs TLC, TLC's parser or the proof system, it shall make each run of TLC and of the proof system in a folder of its own, and the two runs of TLC's parser on one proof file in one folder they share, under a fresh folder `spex-verify-…` in the OS temp folder, a run of TLC holding the declaration in TLA+ [[guards-8](#guards-8)], the translations the run uses, the TLA+ file Spex generates for it and its `.cfg`, and a run on a proof file what its table below says, with these command lines and the run's folder as working folder, and count a run of TLC complete only by TLC's exit status and messages, with no state left ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
 
 ```text
 <java> -XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -cp <jar> tlc2.TLC -tool -workers 1 -fp 0 -metadir states -userFile <Name>.user [-dump <Name>.dump] -config <Name>.cfg <Name>
+<java> -XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -DTLA-Library=<stdlib> -cp <jar> tla2sany.SANY <n>_proofs.tla
+<java> -XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -cp <jar> tla2sany.xml.XMLExporter -o -I <stdlib> <n>_proofs.tla
+<tlapm> --strict --cache-dir cache <n>_proofs.tla SpexProved_<n>.tla
 ```
+
+- the first line runs TLC, the second TLC's parser alone, the third the parser's writer of the XML of what a module holds, and the fourth the proof system;
+- `<stdlib>` is the folder of the proof system's standard modules and `<tlapm>` its program [[guards-47](#guards-47)], and `<n>` the translation whose proof file the run reads [[guards-45](#guards-45)].
 
 | Run | Folder | `<Name>`, the generated TLA+ file's | Its `.cfg` holds |
 | --- | --- | --- | --- |
-| a translation's form [[guards-42](#guards-42)] | `form-<translation>` | `SpexForm` | `CONSTANT Missing = Missing` |
-| the cases [[guards-20](#guards-20)] | `cases` | `SpexCases` | the same line |
-| the translations against each other [[guards-39](#guards-39)] | `compare` | `SpexCompare` | that line, `INIT Init`, `NEXT Next`, `INVARIANT Agree`, `CHECK_DEADLOCK FALSE` |
-| the model [[guards-38](#guards-38)], with `-dump` | `model` | `SpexModel` | that line, `INIT Init`, `NEXT Next`, `INVARIANT Declared`, `INVARIANT Kept`, `CHECK_DEADLOCK FALSE` |
-| the effects of a copy [[guards-22](#guards-22)] | `judge`, and `judge-<fault>` for a kept fault's copy | `SpexJudge` | the first line |
+| a translation's form [[guards-42](#guards-42)] | `form-<translation>` | `SpexForm` | the values lines |
+| the cases [[guards-20](#guards-20)] | `cases` | `SpexCases` | the values lines |
+| the translations against each other [[guards-39](#guards-39)] | `compare` | `SpexCompare` | the values lines, `INIT Init`, `NEXT Next`, `INVARIANT Agree`, `CHECK_DEADLOCK FALSE` |
+| the model [[guards-38](#guards-38)], with `-dump` | `model` | `SpexModel` | the values lines, `INIT Init`, `NEXT Next`, `INVARIANT Declared`, `INVARIANT Kept`, `CHECK_DEADLOCK FALSE` |
+| the effects of a copy [[guards-22](#guards-22)] | `judge`, and `judge-<fault>` for a kept fault's copy | `SpexJudge` | the values lines |
+
+| The values lines of a `.cfg`, in order | Written |
+| --- | --- |
+| `Missing` | `CONSTANT Missing = Missing` |
+| each `values` set `xyz`, in the order of `values`, none of whose declared values holds `"` or `\` | `CONSTANT Xyz = {<its declared values>}`, as `CONSTANT User = {"ann", "bob", "cy"}` |
+| each other `values` set | `CONSTANT Xyz <- SpexXyzValues` |
+| after its set's line, each set with an order | `CONSTANT XyzBefore <- SpexXyzBefore` |
+
+| Defined in each generated TLA+ file, after its `EXTENDS` line, for each `values` set in the order of `values` | Written, after an empty line |
+| --- | --- |
+| a set the values lines bind to `SpexXyzValues` | the first block below |
+| then, a set with an order | the second block below, as `user` of [[guards-8](#guards-8)] gives it, with `xyz`, `Xyz` and its declared values for `user`, `User` and `"ann", "bob", "cy"` |
+
+```tla
+\* values.xyz as the binding declares them, which a configuration file cannot write.
+SpexXyzValues == {<its declared values>}
+```
+
+```tla
+\* values.user in the order the binding declares.
+SpexUserOrder == <<"ann", "bob", "cy">>
+SpexUserBefore(x, y) ==
+  \E i, j \in 1..Len(SpexUserOrder) :
+    i < j /\ SpexUserOrder[i] = x /\ SpexUserOrder[j] = y
+```
 
 | Read | From, on standard output unless said |
 | --- | --- |
@@ -838,29 +1113,45 @@ When `spex verify` runs TLC, it shall make each run in a folder of its own under
 | printed values | the file of `-userFile` |
 | the table of the model's steps | the file of `-dump`, read only where the run was not stopped at the time limit |
 
-- `<jar>` is an absolute path and every other path is inside the run's folder, so the line runs again anywhere;
-- `java-tmp` is made empty before the run, and `states` does not exist;
-- the child's environment is Spex's own without `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` and `JDK_JAVA_OPTIONS`;
+| Run on the proof file of translation `<n>` [[guards-46](#guards-46)] | Folder | It holds before the run | Its outputs go to |
+| --- | --- | --- | --- |
+| TLC's parser, by the second line, then its writer of the XML, by the third | `proofs-<n>/parse` | `Declaration.tla`, every translation, `SpexStatements_<n>.tla` [[guards-44](#guards-44)], the proof file as `<n>_proofs.tla` and an empty `java-tmp` | standard output to `<n>_proofs.sany` and `<n>_proofs.xml`, standard error to `<n>_proofs.sany.err` and `<n>_proofs.xml.err` |
+| the proof system, by the fourth line | `proofs-<n>/prove` | the same files, `SpexProved_<n>.tla` [[guards-44](#guards-44)], and an empty `cache` and `tmp` | both outputs, in the order written, to `<n>_proofs.tlapm` |
+
+| Read of a run on a proof file | From |
+| --- | --- |
+| that TLC's parser started | a line starting `****** SANY2 Version ` in `<n>_proofs.sany`, in a run not stopped at the time limit |
+| the files the parser loaded | its lines `Parsing file <path>` |
+| the parser's message of a fault | the first of a lexical error, a parse error, each semantic error with the module, line and column it names, and an abort message, else all it printed but its lines starting `****** SANY2 Version `, `Parsing file ` and `Semantic processing of module `, a message of several lines read whole, on one line |
+| what the proof file holds | `<n>_proofs.xml`, the XML of the module |
+| what the proof system proved | `<n>_proofs.tlapm` and its exit status [[guards-46](#guards-46)] |
+
+- `<jar>`, `<stdlib>` and `<tlapm>` are absolute paths and every other path is inside the run's folder, so each line runs again anywhere;
+- `java-tmp`, `cache` and `tmp` are made empty before the first run in their folder, so the parser's writer of the XML starts with the `java-tmp` the parser left, and `states` does not exist;
+- a run of Java is given Spex's own environment without `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` and `JDK_JAVA_OPTIONS`, and the proof system the environment [[guards-47](#guards-47)] gives it;
 - there is no `VIEW` and no `-continue`;
-- `CONSTANT Missing = Missing` makes `Missing` a TLC model value [[guards-8](#guards-8)];
-- standard output goes to `<Name>.out` and standard error to `<Name>.err`;
+- `CONSTANT Missing = Missing` makes `Missing` a TLC model value [[guards-8](#guards-8)], and the other values lines give each set of the declaration in TLA+ its declared values and each order the one they are listed in, so TLC searches at the declared values alone;
+- a `.cfg` file cannot hold a value with `"` or `\`, since TLC reads its backslashes there as written, so such a set's values stand in each generated TLA+ file instead;
+- `<its declared values>` is a set's declared values as TLA+ strings [[guards-8](#guards-8)], joined by `, ` in the order the declaration lists them;
+- a run of TLC writes its standard output to `<Name>.out` and its standard error to `<Name>.err`;
 - the run is stopped at the time limit [[guards-10](#guards-10)], the process and all it started;
 - runs started together are each waited for to their end, so no run of TLC outlives the report of its guard;
 - the folder is never under the project and is removed after the run;
-- a run with nothing to judge is not made, and neither is the comparison of a guard with one translation;
+- a run with nothing to judge is not made, nor the comparison of a guard with one translation, nor a run on a proof file that [[guards-46](#guards-46)] does not reach;
 - two values TLC prints are equal where they are the same after their fields and members are sorted;
 - a record TLC prints may name a field with letters, digits and `_`, a digit first included;
-- any other ending of a run, and output that cannot be read, leaves the guard one that cannot be checked [[guards-18](#guards-18)].
+- any other ending of a run of TLC, and output of TLC that cannot be read, leaves the guard one that cannot be checked [[guards-18](#guards-18)].
 
 #### guards-41
 
-When `spex verify --keep <folder>` or `--keep=<folder>` runs, the CLI shall leave in `<folder>/<guard>/`, for each guard that reaches TLC, every file generated for each run of TLC [[guards-40](#guards-40)] with the exact command line, so that anyone can make each run again without Spex ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
+When `spex verify --keep <folder>` or `--keep=<folder>` runs, the CLI shall leave in `<folder>/<guard>/`, for each guard that reaches TLC, every file of each run of TLC, TLC's parser and the proof system [[guards-40](#guards-40)] with the exact command lines, so that anyone can make each run again without Spex ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
 
 | Left | Holds |
 | --- | --- |
 | `<folder>/<guard>/spex-verify.txt` | first the line `Kept by spex verify.` |
-| one folder for each run, named as [[guards-40](#guards-40)] names it | `Declaration.tla`, the translations used, the generated `.tla` and `.cfg`, `<Name>.out`, `<Name>.err`, `<Name>.user`, for the model `SpexModel.dump`, an empty `java-tmp/` and `command.txt` |
-| `command.txt` | two comment lines, then the command line as run, each word quoted as a shell takes it |
+| one folder for each run of TLC, named as [[guards-40](#guards-40)] names it | `Declaration.tla`, the translations used, the generated `.tla` and `.cfg`, `<Name>.out`, `<Name>.err`, `<Name>.user`, for the model `SpexModel.dump`, an empty `java-tmp/` and `command.txt` |
+| `proofs-<n>/parse`, for each proof file TLC's parser ran on, and `proofs-<n>/prove`, for each the proof system ran on | the files the folder held before its runs, the outputs of its runs, `java-tmp/`, or `cache/` and `tmp/`, left empty, and `command.txt` |
+| `command.txt` | two comment lines, then each command line as run, each word quoted as a shell takes it, the XML line ending ` > <n>_proofs.xml` |
 
 ```text
 # Run in this folder, with java-tmp empty and no states folder,
@@ -868,6 +1159,20 @@ When `spex verify --keep <folder>` or `--keep=<folder>` runs, the CLI shall leav
 /usr/bin/java -XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -cp /home/ann/.spex/tools/tla2tools-1.7.4.jar tlc2.TLC -tool -workers 1 -fp 0 -metadir states -userFile SpexModel.user -dump SpexModel.dump -config SpexModel.cfg SpexModel
 ```
 
+```text
+# Run in this folder, with java-tmp empty,
+# and without JAVA_TOOL_OPTIONS, _JAVA_OPTIONS and JDK_JAVA_OPTIONS.
+/usr/bin/java -XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -DTLA-Library=/opt/tlapm/lib/tlapm/stdlib -cp /home/ann/.spex/tools/tla2tools-1.7.4.jar tla2sany.SANY b_proofs.tla
+/usr/bin/java -XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -cp /home/ann/.spex/tools/tla2tools-1.7.4.jar tla2sany.xml.XMLExporter -o -I /opt/tlapm/lib/tlapm/stdlib b_proofs.tla > b_proofs.xml
+```
+
+```text
+# Run in this folder, with cache and tmp empty, TMPDIR set to tmp,
+# and no variable whose name starts with TLAPM.
+/opt/tlapm/bin/tlapm --strict --cache-dir cache b_proofs.tla SpexProved_b.tla
+```
+
+- these are the `command.txt` of a run of TLC on the model and of the runs on a proof file `b_proofs.tla`, in `proofs-b/parse` and `proofs-b/prove`;
 - a second run replaces `<folder>/<guard>` where `spex-verify.txt` is there;
 - for a guard that loads but for having no translation yet, `<folder>/<guard>/` holds `spex-verify.txt` and `Declaration.tla`, the declaration in TLA+ [[guards-8](#guards-8)], alone, so that it can be handed to drafters, no Java being needed, and the guard still cannot be checked [[guards-18](#guards-18)];
 - these are refused before any guard is checked [[guards-27](#guards-27)]: no folder after `--keep`, a folder that lies among the project's files, and a `<folder>/<guard>` that stands without `spex-verify.txt`;
@@ -877,7 +1182,7 @@ When `spex verify --keep <folder>` or `--keep=<folder>` runs, the CLI shall leav
 
 #### guards-26
 
-When `spex verify` has checked its guards, it shall print on standard output the heading `Protect critical behavior on every change`, a block for each guard with a blank line before it, and the count of guards that pass, printing each value of a step, an effect or an answer its own way, leaving TLC's own words to the message of a `Cannot be checked` cause [[guards-18](#guards-18)], and using in its own words none of "verified", "valid" and "proved", as in this run of the guard `lock-9` of [[guards-15](#guards-15)] in a project kept outside Git ([DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md)):
+When `spex verify` has checked its guards, it shall print on standard output the heading `Protect critical behavior on every change`, a block for each guard with a blank line before it, and the count of guards that pass, printing each value of a step, an effect or an answer its own way, leaving TLC's own words to the message of a `Cannot be checked` cause [[guards-18](#guards-18)] and the words of TLC's parser and the proof system to a reason the proofs are not accepted [[guards-46](#guards-46)], and using in its own words neither "verified" nor "valid", as in this run of the guard `lock-9` of [[guards-15](#guards-15)] in a project kept outside Git ([DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md)):
 
 ```text
 Protect critical behavior on every change
@@ -890,15 +1195,21 @@ lock-9 — checks the rule lock-3:
   Translations against each other: 2 translations, in agreement at every step TLC reached
   On the model: TLC 2.19 checked every state the model of translation a reaches: 13 states, 40 steps; the rule applied at 12 steps
     TLC's own estimate of the chance it missed a state: 8.0E-17
+  Proofs: accepted — the proof system e4d66f4 proved, for any values, that each model keeps the rule and b agrees with a
   On the code: 40 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
     the 2 permitted cases went as their steps state
-  Result: Model checked, code tested
-    assumes: the declared values are the ones that matter (user = ann, bob, cy)
-             what the code does next depends only on the model's state, each step being tried from one sequence
-             the binding causes and observes truly
-    Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), Java 21.0.13.1
+  Result: Model proved, code tested
+    assumes: the translations say what the items say: checked by the cases, by their agreement and by a person's approval
+             the declaration says what the rule is about, its sets as it states them: checked only by a person's approval
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system e4d66f4 and its solvers are sound: not checked
+             the module reports every event truly and in order: checked in part, by each kept fault
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+    Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system e4d66f4 (SPEX_TLAPM), Java 21.0.13.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 4.8.9 - 64 bit), LS4 (unknown)
     no Git revision, copied files sha256 10a99333b2f6
-    limits: 60 seconds for each run of TLC and each command
+    limits: 60 seconds for each run of a tool and each command
   Kept fault grants-twice: caught at step 2 of the permitted case "a second taker waits"
     1. take who=ann -> granted=true holder=ann waiting={}
     2. take who=bob
@@ -913,16 +1224,18 @@ lock-9 — checks the rule lock-3:
 | Line | Rule |
 | --- | --- |
 | the block's first | `<guard> — checks the rule <behavior item>:` [[guards-2](#guards-2)] |
-| the statement | the behavior item's statement [[guards-2](#guards-2)], wrapped at 100 columns and indented two spaces |
+| the sentence | the behavior item's sentence [[guards-2](#guards-2)], wrapped at 100 columns and indented two spaces |
 | `Approval:` | how the inputs stand [[guards-19](#guards-19)] |
 | `Cases, without the code:` | the check of cases [[guards-20](#guards-20)] |
 | `Translations against each other:` | how the translations compare [[guards-39](#guards-39)], or that a guard with one translation has nothing to compare it with |
 | `On the model:` | what TLC found on the model [[guards-38](#guards-38)] |
+| `Proofs:` | how the proofs stand [[guards-46](#guards-46)] |
 | `On the code:` | what the tests on the project's code found [[guards-21](#guards-21)] [[guards-22](#guards-22)], or why there were none |
-| `Result:` | the result [[guards-23](#guards-23)], and under it one line or block for each thing that left the checks short, then `assumes:` under `Model checked, code tested` alone, one assumption to a line |
-| the versions | `Spex <v>, Node <v>, TLC <v> (the pinned copy)` or `(not the pinned copy)` [[guards-9](#guards-9)], then `, Java <v>` |
+| `Result:` | the result [[guards-23](#guards-23)], and under it one line or block for each thing that left the checks short, then `assumes:` and the seven assumptions of every result [[guards-23](#guards-23)], one to a line |
+| the versions | `Spex <v>, Node <v>, TLC <v> (the pinned copy)` or `(not the pinned copy)` [[guards-9](#guards-9)], then `, the proof system <v> (SPEX_TLAPM)`, naming the variable it was found by [[guards-47](#guards-47)], or `, no proof system`, then `, Java <v>` |
+| `its solvers:` | where a proof system was found, its solvers [[guards-47](#guards-47)] joined by `, `, or `it names none` |
 | the revision | `revision <commit>`, the short Git commit of the root, with ` with changes` where Git reports a change in the copied files, or `no Git revision`, then `, copied files sha256 <12 hex>`, the first 12 hex digits of the copied files' digest [[guards-12](#guards-12)], or `, no files copied` where no copy was made |
-| `limits:` | `<n> second[s] for each run of TLC and each command` [[guards-10](#guards-10)] |
+| `limits:` | `<n> second[s] for each run of a tool and each command` [[guards-10](#guards-10)] |
 | `Kept fault <name>:` | one for each kept fault, in name order [[guards-24](#guards-24)] |
 | the last of a block | `Passes`, or `Does not pass — ` and every reason that holds [[guards-25](#guards-25)], joined by `; ` |
 | the last of the run | `<p> of <n> guards pass.` |
@@ -993,6 +1306,20 @@ lock-9 — checks the rule lock-3:
   On the model: not checked — TLC was stopped after <n> second[s]
 ```
 
+`Proofs:`, the first line for one translation, `<a>` being the first translation in name order and `<b>` to `<d>` the others:
+
+```text
+  Proofs: accepted — the proof system <v> proved, for any values, that the model keeps the rule
+  Proofs: accepted — the proof system <v> proved, for any values, that each model keeps the rule and <b> agrees with <a>
+  Proofs: accepted — the proof system <v> proved, for any values, that each model keeps the rule and <b>, <c> and <d> agree with <a>
+  Proofs: not accepted — <reason>
+  Proofs: not checked — <why>
+```
+
+- `<v>` is the proof system's version [[guards-47](#guards-47)], and the translations after the first are joined by `, ` and, before the last of them, ` and `;
+- `<reason>` is why the proofs are not accepted [[guards-46](#guards-46)], and no line stands under it;
+- `<why>` is, as on the line `On the code:`, the first that holds of the six reasons a kept fault is not tried for [[guards-24](#guards-24)].
+
 `On the code:`, where only the first violation and the first difference are printed, with all counts, and every failed case field:
 
 ```text
@@ -1027,7 +1354,7 @@ lock-9 — checks the rule lock-3:
 - the line on the permitted cases is printed only where a case was caused to its end, so not after a binding that failed before any event;
 - `, <e> not judged` is printed only where the run of TLC that judges the code's effects was stopped at the time limit, `<e>` being the steps it left [[guards-22](#guards-22)], so that `<a>` to `<e>` add up to the steps tested.
 
-Under `Result:`, each that holds, in this order, then the versions, the revision and the limits:
+Under `Result:`, each that holds, in this order, then the versions, the solvers, the revision and the limits:
 
 ```text
     the check of cases without the code failed
@@ -1045,13 +1372,13 @@ Under `Result:`, each that holds, in this order, then the versions, the revision
     a failing binding: <cause>
     a timeout: not done after <n> second[s]
     a project file loaded from outside the copy: <path>
-    assumes: the declared values are the ones that matter (<set> = <v>, <v> and <event> <param> = <a>..<b>)
-             what the code does next depends only on the model's state, each step being tried from one sequence
-             the binding causes and observes truly
+    the proofs were not accepted: <reason>
+    assumes: <the first assumption>
+             <each other assumption, one to a line>
 ```
 
-- the second and third assumptions stand under the first, 13 spaces in;
-- the parenthesis of `assumes:` lists each `values` set a param's type names, as `values` orders them, then each param's whole-number range, as the declaration orders them, joined by ` and `, and is left out where there is none.
+- `<reason>` is the one `Proofs: not accepted` gives;
+- `assumes:` stands under every result, with the assumptions of [[guards-23](#guards-23)] in their order, each after the first 13 spaces in.
 
 `Kept fault`, with the reasons of [[guards-24](#guards-24)]:
 
@@ -1105,31 +1432,32 @@ When `spex verify` or `spex approve` ends, the CLI shall exit with the status of
 
 #### guards-28
 
-While `spex verify` runs, the CLI shall write nothing in the project — no result, no copy and no generated file — but under a folder `--keep` names there, which Git ignores [[guards-41](#guards-41)], keeping each copy [[guards-12](#guards-12)] and each run of TLC [[guards-40](#guards-40)] under the OS temp folder until it ends and leaving nothing there, so that the approval record `spex approve` writes [[guards-16](#guards-16)] is the one tracked file either command leaves in the project and an earlier run decides nothing in a later one ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)).
+While `spex verify` runs, the CLI shall write nothing in the project — no result, no copy and no generated file — but under a folder `--keep` names there, which Git ignores [[guards-41](#guards-41)], keeping each copy [[guards-12](#guards-12)] and each run of TLC, TLC's parser and the proof system [[guards-40](#guards-40)] under the OS temp folder until it ends and leaving nothing there, so that the approval record `spex approve` writes [[guards-16](#guards-16)] is the one tracked file either command leaves in the project and an earlier run decides nothing in a later one ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)).
 
 ## Verification
 
 #### guards-29
 
-When the built CLI runs `spex verify`, with real TLC on the machine's Java, in a fixture project the suite writes to a temp folder — a lock one user holds while others wait, of plain `.mjs` files; its items in a package file under `specs/packages/`, a rule, an item the rule cites and a guard item with two permitted cases and a forbidden one; and an approved guard on it with a binding of three events, two translations whose states have different shapes, each case's steps and a kept fault — the integration suite shall assert:
+When the built CLI runs `spex verify`, with real TLC on the machine's Java and the proof system `SPEX_TLAPM` names for the run of the suite, where it names one, in a fixture project the suite writes to a temp folder — a lock one user holds while others wait, of plain `.mjs` files; its items in a package file under `specs/packages/`, a rule, an item the rule cites and a guard item with two permitted cases and a forbidden one; and an approved guard on it with a binding of three events, two translations whose states have different shapes, a proof file for each, each case's steps and a kept fault — the integration suite shall assert:
 
-- the command exits `0`, prints the heading, the guard's block and `1 of 1 guards pass.` and no other line, so that none of its own words is "verified", "valid" or "proved", and nothing on standard error [[guards-27](#guards-27)] [[guards-26](#guards-26)] [[guards-17](#guards-17)];
-- the block's first line names the guard by its folder and the rule its guard item cites, and under it stands the rule's statement, wrapped at 100 columns, a citation printed as `[<id>]` [[guards-1](#guards-1)] [[guards-2](#guards-2)];
-- the block then holds, in order, `Approval: approved` [[guards-19](#guards-19)], the cases line counting two translations, two permitted cases and one forbidden case [[guards-37](#guards-37)] [[guards-10](#guards-10)] [[guards-20](#guards-20)], the translations in agreement [[guards-39](#guards-39)], the model's line with TLC's version, the states, the steps and the steps at which the rule applied that the suite works out by hand, and TLC's estimate under it [[guards-6](#guards-6)] [[guards-7](#guards-7)] [[guards-38](#guards-38)], the code's line with every step of the model tested and giving the model's effect and the two permitted cases gone as their steps state [[guards-21](#guards-21)] [[guards-22](#guards-22)], the result `Model checked, code tested` with what it assumes, one assumption to a line [[guards-23](#guards-23)], the versions of Spex, Node, TLC, pinned or not, and Java [[guards-9](#guards-9)], `no Git revision` with the digest, the limits, the kept fault caught at a step of a permitted case with the model's effect and the observed one [[guards-24](#guards-24)], and `Passes` [[guards-25](#guards-25)];
+- the command exits `0`, prints the heading, the guard's block and `1 of 1 guards pass.` and no other line, so that none of its own words is "verified" or "valid", and nothing on standard error [[guards-27](#guards-27)] [[guards-26](#guards-26)] [[guards-17](#guards-17)];
+- the block's first line names the guard by its folder and the rule its guard item cites, and under it stands the rule's sentence, wrapped at 100 columns, a citation printed as `[<id>]` [[guards-1](#guards-1)] [[guards-2](#guards-2)];
+- the block then holds, in order, `Approval: approved` [[guards-19](#guards-19)], the cases line counting two translations, two permitted cases and one forbidden case [[guards-37](#guards-37)] [[guards-10](#guards-10)] [[guards-20](#guards-20)], the translations in agreement [[guards-39](#guards-39)], the model's line with TLC's version, the states, the steps and the steps at which the rule applied that the suite works out by hand, and TLC's estimate under it [[guards-6](#guards-6)] [[guards-7](#guards-7)] [[guards-38](#guards-38)], the proofs line saying that they are accepted and that the proof system, by its version, proved, for any values, that each model keeps the rule and `b` agrees with `a` [[guards-46](#guards-46)] [[guards-26](#guards-26)], the code's line with every step of the model tested and giving the model's effect and the two permitted cases gone as their steps state [[guards-21](#guards-21)] [[guards-22](#guards-22)], the result `Model proved, code tested` with its seven assumptions, one to a line, the fifth naming the proof system's version [[guards-23](#guards-23)], the versions of Spex, Node, TLC, pinned or not, the proof system with its version and `SPEX_TLAPM`, and Java [[guards-9](#guards-9)] [[guards-47](#guards-47)], under them the line of the solvers the proof system names when run with `--config`, each with its version [[guards-47](#guards-47)] [[guards-26](#guards-26)], `no Git revision` with the digest, the limits for each run of a tool and each command [[guards-10](#guards-10)], the kept fault caught at a step of a permitted case with the model's effect and the observed one [[guards-24](#guards-24)], and `Passes` [[guards-25](#guards-25)];
 - a module that returns a set in another order than declared, an event function that returns later and an event with no effect whose function returns nothing are no failing binding [[guards-3](#guards-3)] [[guards-4](#guards-4)] [[guards-5](#guards-5)];
-- with one translation, the guard named on the command line and the project in a Git repository with a copied file changed, the cases line says `the translation`, the line on translations says that there is one and nothing to compare it with, the model is checked and the code tested to the result `Model checked, code tested`, the revision line names the short commit `with changes`, the kept fault is caught, the last line is `Does not pass — only one translation`, and the exit is `1` [[guards-17](#guards-17)] [[guards-23](#guards-23)] [[guards-25](#guards-25)] [[guards-26](#guards-26)] [[guards-27](#guards-27)];
-- without an approval record the block says `Approval: not approved — no approval record` and the line that says to review and then run `spex approve`, the result is still `Model checked, code tested`, the last line is `Does not pass — not approved`, and the exit is `1` [[guards-19](#guards-19)] [[guards-23](#guards-23)] [[guards-25](#guards-25)] [[guards-27](#guards-27)];
+- with one translation, the guard named on the command line and the project in a Git repository with a copied file changed, the cases line says `the translation`, the line on translations says that there is one and nothing to compare it with, the model is checked, the proofs line says that the proof system proved that the model keeps the rule, and the code is tested to the result `Model proved, code tested`, the revision line names the short commit `with changes`, the kept fault is caught, the last line is `Does not pass — only one translation`, and the exit is `1` [[guards-17](#guards-17)] [[guards-23](#guards-23)] [[guards-25](#guards-25)] [[guards-26](#guards-26)] [[guards-27](#guards-27)];
+- without an approval record the block says `Approval: not approved — no approval record` and the line that says to review and then run `spex approve`, the result is still `Model proved, code tested`, the last line is `Does not pass — not approved`, and the exit is `1` [[guards-19](#guards-19)] [[guards-23](#guards-23)] [[guards-25](#guards-25)] [[guards-27](#guards-27)];
 - after an edit to a translation, the kept fault removed and another added, the approval line names the three under `changed`, `added` and `gone` [[guards-14](#guards-14)] [[guards-19](#guards-19)];
 - that other kept fault, whose defect the rule does not forbid, is not caught, for no effect the rule forbids in the steps tested, with the count of those that did not give the model's effect, and the last line names both reasons [[guards-24](#guards-24)] [[guards-25](#guards-25)] [[guards-26](#guards-26)];
 - a guard with no kept fault ends `Does not pass — no kept fault` [[guards-25](#guards-25)];
+- where the run of the suite names no proof system, each run above asserts the same lines but that the proofs line is `Proofs: not accepted — ` with the cause of having none, the result is `Inconclusive` with `the proofs were not accepted:` and that cause under it, the fifth assumption names no version, the versions line says `no proof system` and no line of solvers stands under it, and `the result is Inconclusive` joins the reasons of the last line, as the only one for the fixture as it is, whose run then ends `0 of 1 guards pass.` and exits `1` [[guards-46](#guards-46)] [[guards-47](#guards-47)] [[guards-23](#guards-23)] [[guards-25](#guards-25)] [[guards-26](#guards-26)] [[guards-27](#guards-27)];
 - after every run the project holds the same files with the same bytes as before it, and the OS temp folder the run was given holds nothing [[guards-28](#guards-28)] [[guards-12](#guards-12)] [[guards-40](#guards-40)].
 
 #### guards-30
 
 When the built CLI runs `spex approve` in the fixture project of [[guards-29](#guards-29)], the integration suite shall assert:
 
-- with no approval record, it prints the guard's name over the guard item's statement, the rule's ID over its statement, then each case in the item's order, though the guard file enters them in another, with its kind, its label, its plain words on joined lines without the mark that ends the entry, and under them its steps with the effect fields they state, then under `Also recorded, not printed here:` the label of every other input but the guard file, then `First approval.` and the `Approved` line, and exits `0` [[guards-16](#guards-16)] [[guards-37](#guards-37)] [[guards-10](#guards-10)] [[guards-14](#guards-14)] [[guards-27](#guards-27)];
-- the record it writes holds `format` `1` and, in sorted order, one label for each file of the binding's folder, the kept fault, the guard file, each translation, the guard item, the rule and the item the rule cites, a translation's digest being the SHA-256 of its text [[guards-15](#guards-15)] [[guards-14](#guards-14)] [[guards-2](#guards-2)];
+- with no approval record, it prints the guard's name over the guard item's sentence, the rule's ID over its sentence, then each case in the item's order, though the guard file enters them in another, with its kind, its label, its plain words on joined lines without the mark that ends the entry, and under them its steps with the effect fields they state, then under `Also recorded, not printed here:` the label of every other input but the guard file, then `First approval.` and the `Approved` line, and exits `0` [[guards-16](#guards-16)] [[guards-37](#guards-37)] [[guards-10](#guards-10)] [[guards-14](#guards-14)] [[guards-27](#guards-27)];
+- the record it writes holds `format` `1` and, in sorted order, one label for each file of the binding's folder, the kept fault, the guard file, each translation, the guard item, the rule and the item the rule cites, and none for a proof file, a translation's digest being the SHA-256 of its text [[guards-15](#guards-15)] [[guards-14](#guards-14)] [[guards-2](#guards-2)];
 - run again, it ends with the one line that nothing changed and that the record stands as it was, prints no `Approved` line, exits `0` and leaves the record's file untouched, and after an edit to a translation it names that file under `changed` and ends with the `Approved` line [[guards-16](#guards-16)] [[guards-19](#guards-19)] [[guards-27](#guards-27)];
 - with no Java on `PATH`, no `JAVA_HOME` and no `SPEX_TLC_JAR`, it still exits `0` [[guards-16](#guards-16)] [[guards-9](#guards-9)];
 - with a translation that holds `CONSTANT`, it exits `1`, says on standard error that the guard cannot be checked, with the file, the line, the column and why the word is not for a translation, and leaves the record as it was [[guards-16](#guards-16)] [[guards-6](#guards-6)] [[guards-27](#guards-27)].
@@ -1139,10 +1467,15 @@ When the built CLI runs `spex approve` in the fixture project of [[guards-29](#g
 When the built CLI runs `spex verify` in variants of the fixture project of [[guards-29](#guards-29)], each with one error that leaves the guard not checkable, the integration suite shall assert:
 
 - with `CHOOSE` in one translation and a syntax error in the other, both errors are printed and nothing else, the first with its line, its column and what to use in its place, the second with the parser's place and message [[guards-6](#guards-6)] [[guards-42](#guards-42)] [[guards-18](#guards-18)];
+- a translation that holds a `THEOREM` is the one cause, with its line, its column and that a translation states no theorem [[guards-6](#guards-6)];
+- a translation with a character outside printable ASCII in a comment, `—` or `é`, the second before a `/\` set under a list of `\/` that the proof system would group otherwise, is the one cause, with the character's place and code point [[guards-6](#guards-6)];
+- a translation with a module within it, its name on the line after `---- MODULE`, and one whose `MODULE` line follows a commented `MODULE` line, are each the one cause, with the rule of the one module [[guards-6](#guards-6)];
 - an operator left out, an operator with another number of parameters, a name the translation uses without a definition, and a translation that extends `TLC` are each one cause naming the file, the second and third with their place [[guards-6](#guards-6)] [[guards-42](#guards-42)];
 - a translation whose model asks for the first of an empty set is told with TLC's message at its line and column, the note that TLC met it on the model, and the sequence that reached it with the model's effect, and one with a definition that calls itself without end is told in TLC's words for a stack overflow, without Java's stack, under the note alone [[guards-7](#guards-7)] [[guards-38](#guards-38)] [[guards-18](#guards-18)];
 - a translation whose model gives an effect out of a declared range is told with the event, the effect in Spex's own print, the note naming the step, and the sequence, the last step without an effect, and the same effect in the second translation is told by the comparison, naming that translation [[guards-7](#guards-7)] [[guards-38](#guards-38)] [[guards-39](#guards-39)] [[guards-18](#guards-18)] [[guards-26](#guards-26)];
 - a guard file with an unknown key under `limits` or a time limit beyond the greatest allowed, a declaration with a `values` set whose name in TLA+ is taken, a translation's name with an upper-case letter, and a guard with no translation are each one cause naming the file or the folder [[guards-10](#guards-10)] [[guards-3](#guards-3)] [[guards-8](#guards-8)] [[guards-6](#guards-6)] [[guards-1](#guards-1)] [[guards-18](#guards-18)];
+- a declaration whose set is written as a list, as before, and one whose declared values are listed out of the set's order are each the one cause naming the declaration with the message of its row [[guards-3](#guards-3)] [[guards-18](#guards-18)];
+- with the set's order left out, every cause is the parser's refusal of `UserFirst` as an unknown operator, at its place in a translation [[guards-8](#guards-8)] [[guards-42](#guards-42)];
 - with no Java on `PATH` and no `JAVA_HOME`, and with `SPEX_TLC_JAR` naming no file, the one cause says what was not found and what to install or set, and with `SPEX_TLC_JAR` naming a file that holds no TLC the one cause says that Java ended before TLC started, with Java's words and what to set, and names no translation [[guards-9](#guards-9)] [[guards-40](#guards-40)] [[guards-18](#guards-18)];
 - in each, the block is the guard's name and its `Cannot be checked` lines, with no line on approval, result or passing, the run ends `0 of 1 guards pass.` and exits `1` [[guards-18](#guards-18)] [[guards-26](#guards-26)] [[guards-27](#guards-27)].
 
@@ -1151,7 +1484,7 @@ When the built CLI runs `spex verify` in variants of the fixture project of [[gu
 When the built CLI runs `spex verify` in variants of the fixture project of [[guards-29](#guards-29)], each with one change to a translation that TLC finds without the code, the integration suite shall assert:
 
 - with a second translation whose rule allows any effect, the cases line counts three cases, two translations and one failure, and under it the forbidden case is listed with that translation, its step, the first effect the rule allows and how many more [[guards-20](#guards-20)] [[guards-26](#guards-26)];
-- in that run the code is `not tested — the check of cases without the code failed`, the kept fault is not tried for the same reason, the revision line says `no files copied`, the result is `Inconclusive` with that cause and `the translations differ` under it, and the last line names both and the result [[guards-17](#guards-17)] [[guards-23](#guards-23)] [[guards-24](#guards-24)] [[guards-25](#guards-25)];
+- in that run the code is `not tested — the check of cases without the code failed`, the proofs are `not checked` and the kept fault is not tried for the same reason, the revision line says `no files copied`, the result is `Inconclusive` with that cause and `the translations differ` under it, and the last line names both and the result [[guards-17](#guards-17)] [[guards-46](#guards-46)] [[guards-26](#guards-26)] [[guards-23](#guards-23)] [[guards-24](#guards-24)] [[guards-25](#guards-25)];
 - with one translation whose model grants every take, the failures are a permitted case whose model's effect differs from a stated field, a permitted case with a forbidden step, and the rule applying at no step of a permitted case, and the result is `Conflict in the items`, the highest row found [[guards-20](#guards-20)] [[guards-38](#guards-38)] [[guards-23](#guards-23)];
 - with one translation whose rule never applies, the forbidden case fails because the rule does not apply at its last step, the model's line says the rule applied at 0 steps, and the result's causes are the failed check of cases and the rule applying at no step of the model [[guards-20](#guards-20)] [[guards-38](#guards-38)] [[guards-23](#guards-23)];
 - with a second translation that differs on whether an event is legal, on the model's effect, on whether the rule applies and on whether an effect is forbidden, each run prints the distinguishing sequence, its earlier steps with the model's effect, the question its last step puts with each translation's answer in name order, under a question on a forbidden effect the model's effect at that step, and the `not run on the code` line, which speaks of the earlier steps' effects and stands alone where the translations differ at the first step [[guards-39](#guards-39)] [[guards-26](#guards-26)];
@@ -1163,7 +1496,7 @@ When the built CLI runs `spex verify` in variants of the fixture project of [[gu
 
 When the built CLI runs `spex verify` in variants of the fixture project of [[guards-29](#guards-29)], each with one change to its code or its binding, the integration suite shall assert:
 
-- with code that grants a take of a held lock, the code's line counts the steps that gave the model's effect, an effect the rule forbids, another effect, and those not reached, one of the two permitted cases went as stated, `Violated on the code` is found at a step of a permitted case with its sequence, the model's effect, the observed effect and `forbidden by the rule`, the failed case field is listed, the result is `Violated on the code` with no `assumes` line, and the exit is `1` [[guards-21](#guards-21)] [[guards-22](#guards-22)] [[guards-23](#guards-23)] [[guards-26](#guards-26)] [[guards-27](#guards-27)];
+- with code that grants a take of a held lock, the code's line counts the steps that gave the model's effect, an effect the rule forbids, another effect, and those not reached, one of the two permitted cases went as stated, `Violated on the code` is found at a step of a permitted case with its sequence, the model's effect, the observed effect and `forbidden by the rule`, the failed case field is listed, the result is `Violated on the code` with the seven assumptions under it, as under every result, and the exit is `1` [[guards-21](#guards-21)] [[guards-22](#guards-22)] [[guards-23](#guards-23)] [[guards-26](#guards-26)] [[guards-27](#guards-27)];
 - in that run the kept fault, whose patch no longer matches the code, is not caught because the patch does not apply [[guards-11](#guards-11)] [[guards-24](#guards-24)] [[guards-25](#guards-25)];
 - with code that passes the lock to the last waiting user, `Code differs from the model` is found at the last step of a sequence with both effects and `not forbidden by the rule`, the failed case field is listed, the result is `Code differs from the model`, and the kept fault is caught all the same [[guards-22](#guards-22)] [[guards-21](#guards-21)] [[guards-23](#guards-23)] [[guards-24](#guards-24)];
 - with code that passes the lock to whoever waited first, the permitted case that tells the two apart is listed as failed with its step, field and both values, every step of the model gave the model's effect, and the result is `Case failed` [[guards-21](#guards-21)] [[guards-22](#guards-22)] [[guards-23](#guards-23)];
@@ -1181,25 +1514,30 @@ When the built CLI runs `spex verify` in variants of the fixture project of [[gu
 
 When the built CLI is given `--keep`, misused or interrupted in the fixture project of [[guards-29](#guards-29)], the integration suite shall assert:
 
-- `spex verify --keep <folder>` with a folder outside the project exits `0` and leaves `<folder>/<guard>/` with `spex-verify.txt`, which starts with its mark, and one folder for each run of TLC: the form of each translation, the cases, the comparison, the model and the judging of the kept fault's copy, none for the project's code, which gave nothing to judge [[guards-41](#guards-41)] [[guards-40](#guards-40)];
-- the model's folder holds the declaration in TLA+, the translation with the bytes it has in the project, the generated file and its `.cfg`, what TLC wrote, the dump, an empty `java-tmp` and `command.txt`, and the comparison's `.cfg` holds its five lines [[guards-41](#guards-41)] [[guards-40](#guards-40)] [[guards-8](#guards-8)];
+- `spex verify --keep <folder>` with a folder outside the project exits `0`, or `1` where the suite has no proof system, and leaves `<folder>/<guard>/` with `spex-verify.txt`, which starts with its mark, one folder for each run of TLC: the form of each translation, the cases, the comparison, the model and the judging of the kept fault's copy, none for the project's code, which gave nothing to judge, and, where the suite has a proof system [[guards-29](#guards-29)], `proofs-a` and `proofs-b` [[guards-41](#guards-41)] [[guards-40](#guards-40)];
+- `proofs-b` then holds `parse` and `prove`, `parse` the declaration in TLA+, both translations, `SpexStatements_b.tla`, the proof file with the bytes it has in the project, the parser's four outputs, an empty `java-tmp` and `command.txt`, `prove` the same files without the parser's outputs, with `SpexProved_b.tla` of the bytes [[guards-44](#guards-44)] gives, `b_proofs.tlapm`, an empty `cache` and `tmp` and `command.txt` [[guards-41](#guards-41)] [[guards-40](#guards-40)] [[guards-44](#guards-44)];
+- the parser's line of `command.txt`, run in its folder without the three Java variables, exits `0` with no message of a fault, and the proof system's line, run in its folder without the variables that start with `TLAPM` and with `TMPDIR`, `TMP` and `TEMP` naming its `tmp`, exits `0` and reports every obligation of `SpexProved_b` proved, while without a proof system nothing of the proofs is kept [[guards-41](#guards-41)] [[guards-40](#guards-40)] [[guards-47](#guards-47)];
+- the model's folder holds the declaration in TLA+, the translation with the bytes it has in the project, the generated file and its `.cfg`, what TLC wrote, the dump, an empty `java-tmp` and `command.txt`, the comparison's `.cfg` holds the values lines for `Missing`, the set `User` with its declared values and its order, then its four lines [[guards-41](#guards-41)] [[guards-40](#guards-40)] [[guards-8](#guards-8)];
 - the last line of `command.txt` is the command line of [[guards-40](#guards-40)] with the Java and the jar of the run, and run in that folder without the three Java variables it exits `0`, reports that no error was found and writes the same dump [[guards-41](#guards-41)] [[guards-40](#guards-40)];
-- for a guard with no translation, `--keep` leaves `spex-verify.txt` and the declaration in TLA+ alone, the run still saying that the guard has no translation, and that file has the bytes every run of TLC is given once a translation is there [[guards-41](#guards-41)] [[guards-8](#guards-8)] [[guards-18](#guards-18)];
-- a second run with the same folder exits `0`, a folder whose `<guard>` Spex did not keep is refused naming it, a folder inside the project is refused and not made, each refusal with exit `1`, and a folder inside the project that Git ignores by a rule naming it as a folder is taken though it is not there yet [[guards-41](#guards-41)] [[guards-27](#guards-27)] [[guards-28](#guards-28)];
+- for a guard with no translation, `--keep` leaves `spex-verify.txt` and the declaration in TLA+ alone, the run still saying that the guard has no translation, that file declares `CONSTANT User, UserBefore(_, _)` and holds no declared value, and it has the bytes every run of TLC is given once a translation is there [[guards-41](#guards-41)] [[guards-8](#guards-8)] [[guards-18](#guards-18)];
+- a second run with the same folder exits as the first, a folder whose `<guard>` Spex did not keep is refused naming it, a folder inside the project is refused and not made, each refusal with exit `1`, and a folder inside the project that Git ignores by a rule naming it as a folder is taken though it is not there yet [[guards-41](#guards-41)] [[guards-27](#guards-27)] [[guards-28](#guards-28)];
 - `spex verify` with an unknown option, `--keep` with no folder, `spex approve` with no guard, with two and with an option each exit `1` with the cause and the command's usage line on standard error and nothing on standard output, `spex verify` with a name that is no guard exits `1` with the cause naming it, and none writes a file [[guards-27](#guards-27)];
 - in a folder with no `guards/`, `spex verify` prints `No guards under guards/.` and exits `0` [[guards-17](#guards-17)];
 - on macOS and Linux, an interrupt while an event never returns exits `130` with the heading alone printed, the copy's process gone, nothing left under the OS temp folder and the project's files as they were [[guards-27](#guards-27)] [[guards-12](#guards-12)] [[guards-28](#guards-28)].
 
 #### guards-35
 
-When the CLI's guards library loads fixture guards the suite writes to temp folders — the items, the binding, the guard file, the translations and the kept faults of a guard, whole or with one fault each — the suite shall assert:
+When the CLI's guards library loads fixture guards the suite writes to temp folders — the items, the binding, the guard file, the translations, the proof files and the kept faults of a guard, whole or with one fault each — the suite shall assert:
 
 - every folder under `guards/` other than `bindings` is listed as a guard, in name order, with or without a `guard.yaml`, none where there is no `guards/`, and translations and kept faults are listed by their name without the extension [[guards-1](#guards-1)];
-- each item is read with its text, its statement and its citations, the same from a CRLF checkout, the guard item with the one behavior item it cites and what the two cite, one step only [[guards-2](#guards-2)];
+- proof files are listed with their text in name order by the name of their translation, a translation with no proof file and a guard with no `proofs/` loading, and no proof file is among the inputs [[guards-1](#guards-1)] [[guards-45](#guards-45)] [[guards-14](#guards-14)];
+- a proof file for no translation, another file in `proofs/`, a `proofs` that is no folder, and a translation named as a proof file or as a standard module of the proof system are each an error naming the path [[guards-1](#guards-1)] [[guards-6](#guards-6)] [[guards-18](#guards-18)];
+- each item is read with its text, its sentence and its citations, the same from a CRLF checkout, the guard item with the one behavior item it cites and what the two cite, one step only [[guards-2](#guards-2)];
 - an ID no item has, an ID two items have, a guard item outside Verification, and one that cites no behavior item of its file or several are each an error naming the item [[guards-2](#guards-2)] [[guards-18](#guards-18)];
 - a guard item's cases are read with their kind, label and plain words in the item's order, an entry's indented lines joined, a link as its text and one ending mark dropped, a list item that does not look like a case passed over, and each error of [[guards-37](#guards-37)], a list item that looks like a case and is not written as one among them, naming the item;
-- a declaration is read with its values, its events in declared order, its files and its commands, with or without the parts it may leave out, and one that names no files loads [[guards-3](#guards-3)];
-- a declaration with another `format`, an unknown key, no event, a value in two sets or not printable ASCII, a name that is not allowed, an unknown type, a param named `event`, a `values` set whose name in TLA+ is taken or given by another set, a path that leaves the project, is listed twice, has a `node_modules` part or is under `guards/`, also through a link, or a command that is no list of words is refused, naming the file and the error [[guards-3](#guards-3)] [[guards-8](#guards-8)] [[guards-18](#guards-18)];
+- a declaration is read with each set's declared values and order, none where it gives none, its events in declared order, its files and its commands, with or without the parts it may leave out, and one that names no files loads [[guards-3](#guards-3)];
+- any two values, declared or not, are ordered as `text` and as `{ parts: "<separator>" }` say, a separator of several characters included, and a set in no order keeps its declared values as listed [[guards-3](#guards-3)] [[guards-4](#guards-4)];
+- a declaration with another `format`, an unknown key, no event, a set written as a list or that is no mapping, declared values left out, that are no list or that are none, an unknown key in a set, an order that is no rule or holds another key, a separator that is empty or beyond ASCII, declared values out of their order, a value in two sets or not printable ASCII, a name that is not allowed, an unknown type, a param named `event`, a `values` set whose name in TLA+ is taken or given by another set, a path that leaves the project, is listed twice, has a `node_modules` part or is under `guards/`, also through a link, or a command that is no list of words is refused, naming the file and the error [[guards-3](#guards-3)] [[guards-8](#guards-8)] [[guards-18](#guards-18)];
 - a guard file is read with its binding, its time limit and each entry's steps, each case of the item getting its steps in the item's order, and one with another `format`, an unknown key, also under `limits`, a time limit that is no whole number from 1 to the greatest allowed, a case with no entry, an entry for no case, a case entered twice, a case with no step, or a step with an undeclared event, a param left out, or a param or effect field undeclared or of another type is refused, naming the file and the error [[guards-10](#guards-10)] [[guards-4](#guards-4)] [[guards-18](#guards-18)];
 - a stray file in a guard's folder, among its translations or among its kept faults, a binding with no folder or no declaration, a guard with no translation, and a translation named with an upper-case letter, as a file TLC loads or as one of Spex's own files are each an error naming the path, while a translation's text is loaded without being read for what it means [[guards-1](#guards-1)] [[guards-6](#guards-6)] [[guards-18](#guards-18)];
 - a kept fault that is no patch, that adds a file, whose change has more lines than its header says, or that names a path outside the binding's files, the binding's own module, or a path in a `node_modules` or `.git` folder is refused, and with a declaration that names no files only a path under `guards/` or in such a folder is [[guards-11](#guards-11)] [[guards-18](#guards-18)];
@@ -1220,11 +1558,57 @@ When the CLI's guards library makes copies, runs processes and runs real TLC on 
 - the machine's Java is found, a `PATH` with no Java gives the error that says what to install, a `JAVA_HOME` that holds no Java is passed over, and a Java that names version 1.8 is refused as too old [[guards-9](#guards-9)];
 - the jar `SPEX_TLC_JAR` names is taken and said not to be the pinned copy where its digest is another, a name that is no file is the error that says what to set, and the pinned release and the jar's place under the home are the ones [[guards-9](#guards-9)] states;
 - a download from a server of the suite's own, through a redirect, is kept where its digest is the pinned one with nothing beside it, and nothing is kept, with the error naming the address and what to do, where the digest is another or the server refuses [[guards-9](#guards-9)];
-- TLC parses the declaration in TLA+ generated from a declaration with every form of type and with values that hold a space, a `"` and a `\`, counts its events and effects as the suite works them out, gives a value's place and the first of a set, finds `Missing` equal to nothing, and leaves nothing in the run's `java-tmp` [[guards-8](#guards-8)] [[guards-40](#guards-40)];
+- the declaration in TLA+ of the first guard's binding is the one its translations and proofs were written over, byte for byte, and each type is written as its set of values [[guards-8](#guards-8)];
+- TLC parses the declaration in TLA+ generated from a declaration with every form of type, an ordered set and a set in no order whose values hold a space, a `"` and a `\`, bound as Spex's own files bind them, counts its events and effects as the suite works them out, gives a set's order and the first of a set, holds those values, finds `Missing` in no set and equal to nothing, and leaves nothing in the run's `java-tmp` [[guards-8](#guards-8)] [[guards-40](#guards-40)];
 - the command line holds the fixed options, with the jar's path alone outside the run's folder [[guards-40](#guards-40)];
 - the folder of `--keep` is made with its mark, one Spex marked is replaced, and any other is left alone and refused [[guards-41](#guards-41)].
+
+#### guards-48
+
+When the built CLI runs `spex verify` in the fixture project of [[guards-29](#guards-29)], whose translations `a` and `b` each have a proof file that proves its statements, and in variants of it each with one change to a proof file or to the proof system, with the proof system `SPEX_TLAPM` names for the run of the suite, the integration suite shall assert:
+
+- the proofs of the fixture are accepted, and so they are with two comment lines before the `MODULE` line of `a_proofs.tla` [[guards-45](#guards-45)] [[guards-46](#guards-46)] [[guards-44](#guards-44)];
+- after an edit to a comment of a proof file the guard is still approved and its proofs still accepted [[guards-14](#guards-14)] [[guards-19](#guards-19)];
+- in each variant of the table below, the proofs line is `Proofs: not accepted — ` and the reason of its row; in every variant above the last, the code is still tested, every step of the model giving the model's effect, and the result is `Inconclusive` [[guards-17](#guards-17)] [[guards-23](#guards-23)]; and in every variant above the last three, the reason stands under the result, no line stands under the proofs line, both permitted cases go as their steps state, the last line is `Does not pass — the result is Inconclusive` and the exit is `1` [[guards-46](#guards-46)] [[guards-26](#guards-26)] [[guards-25](#guards-25)]:
+
+| Variant, `<p>` being `guards/lock-9/proofs/a_proofs.tla` and `<q>` `guards/lock-9/proofs/b_proofs.tla` | Reason |
+| --- | --- |
+| the line `\* Café` after the `EXTENDS` line | `<p>:4:7: it holds the character U+00E9: a proof file holds only printable ASCII characters and line ends, which TLC and the proof system read alike` [[guards-46](#guards-46)] [[guards-45](#guards-45)] |
+| the line `Cheat == TRUE (*{ by (prover:"isabelle") }*)` there | `<p>:4:15: a comment opened by (*{ is an instruction to a prover, which TLC's parser does not read; a proof file holds only definitions of new names, and theorems and lemmas with their proofs` [[guards-46](#guards-46)] |
+| a file that defines its own `KeepsRule` and proves `RuleProved` of it, with a second `MODULE` line, of a module within it that extends `SpexStatements_a` | `<p>: the word MODULE stands once in the file, in its line ---- MODULE a_proofs ----, after blank lines and \* comment lines alone` [[guards-46](#guards-46)] [[guards-45](#guards-45)] |
+| before the last line, a module within the file that holds an axiom, its name on the line after `---- MODULE` | the same reason [[guards-46](#guards-46)] |
+| the line `\* ---- MODULE a_proofs ----` and an `EXTENDS` line before the `MODULE` line, and after it an axiom and a line `====` | the same reason [[guards-46](#guards-46)] |
+| the same file without the module within it, so not extending its statements | `<p>: it does not extend SpexStatements_a, the statements it proves` [[guards-46](#guards-46)] |
+| the line `AXIOM Cheat == FALSE` after the `EXTENDS` line | `<p>:4:1: it states an assumption or an axiom; a proof file holds only definitions of new names, and theorems and lemmas with their proofs` [[guards-46](#guards-46)] [[guards-45](#guards-45)] |
+| the line `CONSTANT Extra` there | `<p>:4:10: it declares a constant; a proof file holds only definitions of new names, and theorems and lemmas with their proofs` [[guards-46](#guards-46)] |
+| the line `N == INSTANCE Naturals` there | `<p>:4:1: it instantiates a module; a proof file holds only definitions of new names, and theorems and lemmas with their proofs` [[guards-46](#guards-46)] |
+| the line `RuleAt(s) == TRUE` there, a name of the statements defined again | `<p>:4:1: Operator RuleAt already defined or declared.` [[guards-46](#guards-46)] [[guards-44](#guards-44)] |
+| the theorem `RuleProved` renamed | `<p>: it holds no theorem RuleProved, which proves KeepsRule` [[guards-46](#guards-46)] [[guards-45](#guards-45)] |
+| the theorem `AgreementProved` of `b_proofs.tla` renamed | `<q>: it holds no theorem AgreementProved, which proves Agrees` [[guards-46](#guards-46)] [[guards-45](#guards-45)] |
+| `RuleProved` proving that the rule holds in every state, not `KeepsRule` | `<p>: the proof system could not prove the statements from its theorem RuleProved` [[guards-46](#guards-46)] [[guards-44](#guards-44)] |
+| a step's proof by a fact that does not give it | `<p>:10:21: the proof system could not prove this step` [[guards-46](#guards-46)] |
+| that step's proof `OMITTED` | `<p>:10:21: a proof is omitted` [[guards-46](#guards-46)] |
+| a lemma's proof left out | `<p>:6:39: a step has no proof` [[guards-46](#guards-46)] |
+| `b_proofs.tla` removed | `<q>: not found — every translation needs its proofs` [[guards-46](#guards-46)] [[guards-1](#guards-1)] |
+| `b_proofs.tla` without a definition its last step needs, and a time limit of 12 seconds, or 30 where a run of TLC reaches 12 | `<q>: the proof system was stopped after <n> seconds`, standing under the result too, the run ending well before the solvers would [[guards-46](#guards-46)] [[guards-10](#guards-10)] [[guards-40](#guards-40)] |
+| `SPEX_TLAPM` unset | `no proof system: set SPEX_TLAPM to a tlapm executable`, the versions line saying `no proof system` and the exit being `1` [[guards-47](#guards-47)] [[guards-26](#guards-26)] |
+| `SPEX_TLAPM` naming no file | `SPEX_TLAPM names <path>, which is no file — set it to a tlapm executable` [[guards-47](#guards-47)] |
+
+- a proof file for no translation and another file in `proofs/` leave the guard one that cannot be checked, with the cause of [[guards-1](#guards-1)] [[guards-18](#guards-18)];
+- where the run of the suite names no proof system, the fixture's proofs are not accepted, and each variant asserts the reason of having none in place of its own [[guards-47](#guards-47)] [[guards-46](#guards-46)].
+
+#### guards-49
+
+When the CLI's guards library finds the proof system and runs TLC's parser from the pinned jar on proof files in temp folders, the suite shall assert:
+
+- without `SPEX_TLAPM`, or with spaces alone in it, no proof system is found, with the cause of having none [[guards-47](#guards-47)];
+- given stand-in programs, it takes the version and the folder of standard modules a program prints and the solvers it lists for `--config`, each with its version, in order, without `SMT` and without a repeat, none where that option fails, and gives the cause of its row for a name that is no file, a program that ends with another status, with its last line, and one that names no folder [[guards-47](#guards-47)];
+- TLC's parser exits `0` on a name defined twice, and its message names it with its place [[guards-46](#guards-46)] [[guards-40](#guards-40)];
+- what it writes as XML gives each name a proof file sees with the module whose file defines it, through every `EXTENDS` and not through a module within it, and the names of its own theorems, and a constant, a variable, an assumption, an axiom, an instance and a `USE` are each refused with its why at its place, the first by its place [[guards-46](#guards-46)];
+- a Java that cannot start gives `TLC's parser could not start:` and its cause, and a jar that holds no parser gives `Java ended before TLC's parser started` with Java's words, each leaving the guard one that cannot be checked, and a proof system whose program is gone by the time it runs gives `the proof system could not start:` and its cause [[guards-18](#guards-18)] [[guards-46](#guards-46)].
 
 ## References
 
 [1]: https://lamport.azurewebsites.net/tla/tla.html "The TLA+ Home Page"
 [2]: https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4 "TLA+ tools v1.7.4, with TLC 2.19"
+[3]: https://github.com/tlaplus/tlapm "TLA+ Foundation — The TLA+ Proof System"

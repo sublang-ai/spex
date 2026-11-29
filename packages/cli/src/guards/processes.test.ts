@@ -95,6 +95,18 @@ renameSync(process.env.PID_FILE + ".part", process.env.PID_FILE);
 ${then}`;
 
 describe("guards-12: processes: one program, stopped with all it started", () => {
+  // guards-40
+  it("writes both outputs to one file, in the order written, where the output file is the errors file", async () => {
+    const file = join(dir, "both.txt");
+    const ran = await runProcess(
+      process.execPath,
+      ["-e", 'const { writeSync } = require("node:fs"); writeSync(1, "one\\n"); writeSync(2, "two\\n"); writeSync(1, "three\\n");'],
+      { cwd: dir, env: process.env, seconds: 60, errors: file, output: file },
+    );
+    assert.equal(ran.code, 0);
+    assert.equal(readFileSync(file, "utf8"), "one\ntwo\nthree\n");
+  });
+
   it("gives a program's status and the end of what it wrote on standard error", async () => {
     const { ran } = run('console.log("dropped"); console.error("first"); console.error("the build is broken"); process.exit(3);');
     assert.deepEqual(await ran, { code: 3, timedOut: false, errors: "first\nthe build is broken\n", failed: null });

@@ -27,6 +27,36 @@ export const OPERATORS: readonly (readonly [name: string, params: readonly strin
   ["Shall", ["s", "e", "f"]],
 ];
 
+/** The theorems a proof file holds: the one that proves the model
+ * keeps the rule, and, for every translation but the first, the one
+ * that proves it agrees with the first. */
+export const RULE_PROVED = "RuleProved";
+export const AGREEMENT_PROVED = "AgreementProved";
+
+/** Every name the statements a proof file proves, and the module that
+ * proves them from it, define (`proofs.ts`). */
+export const STATEMENT_NAMES: readonly string[] = [
+  "T", "F", "state", "first", "other",
+  "RuleInit", "RuleNext", "RuleSpec", "RuleAt", "KeepsRule",
+  "AgreeInit", "AgreeNext", "AgreeSpec", "AgreeAt", "Agrees",
+  RULE_PROVED, AGREEMENT_PROVED, "SpexKeepsRule", "SpexAgrees",
+];
+
+/** What the proof system's module TLAPS defines, which every proof
+ * file extends. */
+const TLAPS_NAMES: readonly string[] = [
+  "AllIsa", "AllIsaT", "AllProvers", "AllProversT", "AllSMT", "AllSMTT", "Auto", "AutoBlast", "AutoUSE", "Blast",
+  "CdotWrapper", "ENABLEDaxioms", "ENABLEDrewrites", "ENABLEDrules", "EnabledWrapper", "ExpandCdot", "ExpandENABLED",
+  "Force", "Isa", "IsaM", "IsaMT", "IsaT", "IsaWithSetExtensionality", "Lambdify", "LevelComparison", "PTL",
+  "PropositionalTemporalLogic", "SMT", "SMTT", "SimpleArithmetic", "Simplification", "SimplifyAndSolve", "SlowAuto",
+  "SlowBlast", "SlowForce", "SlowSimplification", "SlowSimplifyAndSolve", "SlowZenon", "SlowerAuto", "SlowerBlast",
+  "SlowerForce", "SlowerSimplification", "SlowerSimplifyAndSolve", "SlowerZenon", "SlowestAuto", "SlowestBlast",
+  "SlowestForce", "SlowestSimplification", "SlowestSimplifyAndSolve", "SlowestZenon", "Spass", "SpassT", "Trivial",
+  "VerySlowZenon", "Yices", "YicesT", "Zenon", "ZenonT", "Zipper", "ZipperT", "veriT", "veriTT",
+  "SetExtensionality", "NoSetContainsEverything", "RuleTLA1", "RuleTLA2", "RuleINV1", "RuleINV2", "RuleWF1", "RuleSF1",
+  "RuleWF2", "RuleSF2", "RuleInvImplication", "RuleStepSimulation",
+];
+
 /** Names the declaration in TLA+ may not define for a values set,
  * because TLA+, a module a translation may load, a translation or one
  * of Spex's own TLA+ files defines them. */
@@ -43,6 +73,15 @@ export const RESERVED: ReadonlySet<string> = new Set([
   // Spex's own files.
   "T", "M", "Form", "Agrees", "Applies", "Forbidden", "Same", "Difference", "Row", "Init", "Take", "Land", "Next",
   "Agree", "Declared", "Kept", "Reached", "Judge",
+  // The name the declaration in TLA+ gives a set it speaks of.
+  "S",
+  // The words of the file that gives TLC a model's values, where a
+  // set is named.
+  "INIT", "NEXT", "SPECIFICATION", "INVARIANT", "INVARIANTS", "PROPERTY", "PROPERTIES", "CONSTRAINT", "CONSTRAINTS",
+  "ACTION_CONSTRAINT", "ACTION_CONSTRAINTS", "SYMMETRY", "VIEW", "ALIAS", "POSTCONDITION", "CHECK_DEADLOCK",
+  // The statements a proof file proves, and TLAPS, which it extends.
+  ...STATEMENT_NAMES,
+  ...TLAPS_NAMES,
   // The words of TLA+.
   "ACTION", "ASSUME", "ASSUMPTION", "AXIOM", "BOOLEAN", "BY", "CASE", "CHOOSE", "CONSTANT", "CONSTANTS",
   "COROLLARY", "DEF", "DEFINE", "DEFS", "DOMAIN", "ELSE", "ENABLED", "EXCEPT", "EXTENDS", "FALSE", "HAVE", "HIDE",
@@ -56,11 +95,39 @@ export function setName(set: string): string {
   return set[0].toUpperCase() + set.slice(1);
 }
 
-/** The names the declaration in TLA+ defines for one values set: the
- * set, each value's place in it, and the first of some of them. */
+/**
+ * The names generated for one values set, whether or not it has an
+ * order, so that giving a set an order never makes its name taken:
+ * in the declaration in TLA+ the set, its order, its first member,
+ * its finite subsets and the four assumptions on them; in Spex's own
+ * files for TLC the declared values and the order between them.
+ */
 function namesOf(set: string): string[] {
   const name = setName(set);
-  return [name, `${name}Rank`, `${name}First`];
+  return [
+    name,
+    `${name}Before`,
+    `${name}First`,
+    `${name}Sets`,
+    ...assumptionNames(set),
+    ...spexNames(set),
+  ];
+}
+
+/** The four assumptions the declaration in TLA+ states of a set:
+ * Missing is not in it, and, where it is ordered, its order is a
+ * strict total order. */
+function assumptionNames(set: string): string[] {
+  const name = setName(set);
+  return [`${name}NotMissing`, `${name}BeforeIrreflexive`, `${name}BeforeTransitive`, `${name}BeforeTotal`];
+}
+
+/** The names Spex's files for TLC define for a set: its declared
+ * values, where the configuration file cannot write them, and its
+ * declared values in order with the order they give. */
+export function spexNames(set: string): [values: string, order: string, before: string] {
+  const name = setName(set);
+  return [`Spex${name}Values`, `Spex${name}Order`, `Spex${name}Before`];
 }
 
 /**
@@ -105,7 +172,9 @@ export function typeSet(type: Type): string {
     case "value":
       return setName(type.set);
     case "set":
-      return `(SUBSET ${typeSet(type.of)})`;
+      // A values set is any set, so its subsets are only its finite
+      // ones; a range of whole numbers is finite already.
+      return type.of.kind === "value" ? `${setName(type.of.set)}Sets` : `(SUBSET ${typeSet(type.of)})`;
     case "optional":
       return `(${typeSet(type.of)} \\cup {Missing})`;
   }
@@ -125,18 +194,39 @@ export function declarationModule(declaration: Declaration, binding: string): st
     "EXTENDS Integers, FiniteSets, Sequences",
     "",
     "\\* The value of a field of a type `T?` that holds nothing.",
-    "\\* Each .cfg file Spex writes makes it a value equal to nothing else.",
     "CONSTANT Missing",
   ];
-  for (const [set, members] of Object.entries(declaration.vocabulary.sets)) {
+  // Every set is a parameter, so what a proof proves holds for any
+  // values; only these assumptions are made of them. TLC is given
+  // the declared values by its configuration files.
+  const { vocabulary } = declaration;
+  for (const set of Object.keys(vocabulary.sets)) {
     const name = setName(set);
+    const [notMissing, irreflexive, transitive, total] = assumptionNames(set);
+    const before = `${name}Before`;
+    if (!Object.hasOwn(vocabulary.orders, set)) {
+      lines.push(
+        "",
+        `\\* values.${set}: any set of values, in no order the binding declares.`,
+        `CONSTANT ${name}`,
+        `ASSUME ${notMissing} == Missing \\notin ${name}`,
+        `${name}Sets == {S \\in SUBSET ${name} : IsFiniteSet(S)}`,
+      );
+      continue;
+    }
     lines.push(
       "",
-      `\\* values.${set}; each value's place in the declared order, from 1;`,
-      "\\* and the member of a nonempty set of them that comes first in that order.",
-      `${name} == {${members.map(tlaString).join(", ")}}`,
-      `${name}Rank(v) == CASE ${members.map((member, at) => `v = ${tlaString(member)} -> ${at + 1}`).join(" [] ")}`,
-      `${name}First(S) == CHOOSE x \\in S : \\A y \\in S : ${name}Rank(x) <= ${name}Rank(y)`,
+      `\\* values.${set}: any set of values, with the order the binding declares,`,
+      "\\* and the member of a nonempty finite set of them that comes first in it.",
+      `CONSTANT ${name}, ${before}(_, _)`,
+      `ASSUME ${notMissing} == Missing \\notin ${name}`,
+      `ASSUME ${irreflexive} == \\A x \\in ${name} : ~${before}(x, x)`,
+      `ASSUME ${transitive} ==`,
+      `  \\A x, y, z \\in ${name} : ${before}(x, y) /\\ ${before}(y, z) => ${before}(x, z)`,
+      `ASSUME ${total} ==`,
+      `  \\A x, y \\in ${name} : x # y => ${before}(x, y) \\/ ${before}(y, x)`,
+      `${name}Sets == {S \\in SUBSET ${name} : IsFiniteSet(S)}`,
+      `${name}First(S) == CHOOSE x \\in S : \\A y \\in S : x # y => ${before}(x, y)`,
     );
   }
   const events = Object.entries(declaration.events);
@@ -153,4 +243,21 @@ export function declarationModule(declaration: Declaration, binding: string): st
     "",
   );
   return lines.join("\n");
+}
+
+/**
+ * The name of the assumption of the declaration in TLA+ `text` that
+ * spans line `line` (from 1), or null. TLC names a false assumption
+ * only by the place of its body, which may be the line after
+ * `ASSUME <name> ==`.
+ */
+export function assumptionAt(text: string, line: number): string | null {
+  const lines = text.split("\n");
+  for (let at = line - 1; at >= 0 && at < lines.length; at -= 1) {
+    const named = /^ASSUME (\w+) ==/.exec(lines[at]);
+    if (named !== null) return named[1];
+    // A body goes on only on lines that start with two spaces.
+    if (!lines[at].startsWith("  ")) return null;
+  }
+  return null;
 }

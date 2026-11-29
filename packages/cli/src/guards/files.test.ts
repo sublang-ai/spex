@@ -19,7 +19,9 @@ import { GuardError, parseType, type Declaration } from "./types.js";
 const BINDING = `# SPDX-License-Identifier: Apache-2.0
 format: 1
 values:
-  user: [ann, bob]
+  user:
+    declared: [ann, bob]
+    order: text
 events:
   grant:
     params: { who: user }
@@ -151,6 +153,7 @@ describe("guards-3: files: binding.yaml", () => {
   it("reads values, events in declared order, files and commands", () => {
     const binding = parseBinding(BINDING);
     assert.deepEqual(binding.vocabulary.sets, { user: ["ann", "bob"] });
+    assert.deepEqual(binding.vocabulary.orders, { user: { rule: "text" } });
     assert.deepEqual(Object.keys(binding.events), ["grant", "revoke", "use"]);
     assert.deepEqual(binding.events.use, {
       params: { who: { kind: "value", set: "user" } },
@@ -173,24 +176,45 @@ describe("guards-3: files: binding.yaml", () => {
     assert.deepEqual(parseBinding("format: 1\nevents:\n  tick:\nfiles: []\n").files, []);
   });
 
-  const HEAD = "format: 1\nvalues: { user: [ann] }\n";
+  const HEAD = "format: 1\nvalues: { user: { declared: [ann] } }\n";
   const TAIL = "files: [src]\n";
   const cases: [string, string, string][] = [
     ["another format", `format: 3\nevents: { tick: }\n${TAIL}`, "format must be 1"],
     ["an unknown key", `${HEAD}events: { tick: }\n${TAIL}controls: [clock]\n`, "unknown key 'controls'"],
     ["no events", `${HEAD}${TAIL}`, "events: expected a mapping, found nothing"],
     ["an empty events", `${HEAD}events: {}\n${TAIL}`, "events: a binding declares at least one event"],
-    ["values that are no list", `format: 1\nvalues: { user: ann }\nevents: { tick: }\n${TAIL}`, `values user: expected a list of values, found "ann"`],
-    ["a value in two sets", `format: 1\nvalues: { a: [x], b: [x] }\nevents: { tick: }\n${TAIL}`, "values b: 'x' is also in values a; a value belongs to one set"],
+    ["a set that is no mapping", `format: 1\nvalues: { user: ann }\nevents: { tick: }\n${TAIL}`, `values user: expected a mapping, found "ann"`],
+    [
+      "a set written as a list, as before",
+      `format: 1\nvalues: { user: [ann] }\nevents: { tick: }\n${TAIL}`,
+      `values user: a set is written as a mapping, not a list: declared: [<the declared values>], with order: text or order: { parts: "<separator>" } where the set is ordered`,
+    ],
+    ["declared values that are no list", `format: 1\nvalues: { user: { declared: ann } }\nevents: { tick: }\n${TAIL}`, `values user: declared: expected a list of values, found "ann"`],
+    ["a set with no declared values", `format: 1\nvalues: { user: { order: text } }\nevents: { tick: }\n${TAIL}`, "values user: declared: expected a list of values, found nothing"],
+    ["an empty list of declared values", `format: 1\nvalues: { user: { declared: [] } }\nevents: { tick: }\n${TAIL}`, "values user: a set needs at least one value"],
+    ["an unknown key in a set", `format: 1\nvalues: { user: { declared: [ann], rank: [ann] } }\nevents: { tick: }\n${TAIL}`, "values user: unknown key 'rank'"],
+    ["an order that is no rule", `format: 1\nvalues: { user: { declared: [ann], order: listed } }\nevents: { tick: }\n${TAIL}`, `values user: order must be text or { parts: "<separator>" }, found "listed"`],
+    ["an order with another key", `format: 1\nvalues: { user: { declared: [ann], order: { parts: "/", by: x } } }\nevents: { tick: }\n${TAIL}`, `values user: order must be text or { parts: "<separator>" }, found {"parts":"/","by":"x"}`],
+    ["an empty separator", `format: 1\nvalues: { user: { declared: [ann], order: { parts: "" } } }\nevents: { tick: }\n${TAIL}`, `values user: order: parts must be one or more printable ASCII characters, found ""`],
+    ["a separator beyond ASCII", `format: 1\nvalues: { user: { declared: [ann], order: { parts: "\u2014" } } }\nevents: { tick: }\n${TAIL}`, `values user: order: parts must be one or more printable ASCII characters, found "\u2014"`],
+    [
+      "declared values out of their order",
+      `format: 1\nvalues: { package: { declared: [b/kit, a/kit], order: { parts: "/" } } }\nevents: { tick: }\n${TAIL}`,
+      `values package: 'b/kit' is listed before 'a/kit', which comes first in the order { parts: "/" }; list the declared values in that order`,
+    ],
+    ["a value in two sets", `format: 1\nvalues: { a: { declared: [x] }, b: { declared: [x] } }\nevents: { tick: }\n${TAIL}`, "values b: 'x' is also in values a; a value belongs to one set"],
     ["an event that is no name", `${HEAD}events: { "a b": }\n${TAIL}`, "event a b: 'a b' is not a name (a letter, then letters, digits and _)"],
     ["an unknown key in an event", `${HEAD}events: { tick: { state: {} } }\n${TAIL}`, "event tick: unknown key 'state'"],
     ["an unknown type", `${HEAD}events: { tick: { params: { at: time } } }\n${TAIL}`, `event tick: params: at: 'time' is not a type or a values name in type "time"`],
     ["a type that is not text", `${HEAD}events: { tick: { effect: { ok: [bool] } } }\n${TAIL}`, `event tick: effect: ok: write the type as text, found ["bool"]`],
     ["a param named event", `${HEAD}events: { tick: { params: { event: user } } }\n${TAIL}`, "event tick: params: 'event' names the event itself; pick another name"],
     ["an effect field that is no name", `${HEAD}events: { tick: { effect: { Ok: bool } } }\n${TAIL}`, "event tick: effect: Ok: 'Ok' is not a name (a lowercase letter, then letters and digits)"],
-    ["a values set TLA+ could not name", `format: 1\nvalues: { seq: [x] }\nevents: { tick: }\n${TAIL}`, "values: 'seq' cannot name a values set: the declaration in TLA+ would define Seq, which is taken"],
-    ["a values set whose names another takes", `format: 1\nvalues: { user: [x], userRank: [y] }\nevents: { tick: }\n${TAIL}`, "values: 'userRank' cannot name a values set: the declaration in TLA+ would define UserRank, as values user does"],
-    ["a value that is not printable ASCII", `format: 1\nvalues: { user: ["an\u00e9"] }\nevents: { tick: }\n${TAIL}`, `values user: "an\u00e9" cannot be a value (printable ASCII, no space at either end)`],
+    ["a values set TLA+ could not name", `format: 1\nvalues: { seq: { declared: [x] } }\nevents: { tick: }\n${TAIL}`, "values: 'seq' cannot name a values set: the declaration in TLA+ would define Seq, which is taken"],
+    // The set S bound in the declaration, and a word of TLC's configuration file.
+    ["a values set named s", `format: 1\nvalues: { s: { declared: [x], order: text } }\nevents: { tick: }\n${TAIL}`, "values: 's' cannot name a values set: the declaration in TLA+ would define S, which is taken"],
+    ["a values set named iNIT", `format: 1\nvalues: { iNIT: { declared: [x] } }\nevents: { tick: }\n${TAIL}`, "values: 'iNIT' cannot name a values set: the declaration in TLA+ would define INIT, which is taken"],
+    ["a values set whose names another takes", `format: 1\nvalues: { user: { declared: [x] }, userBefore: { declared: [y] } }\nevents: { tick: }\n${TAIL}`, "values: 'userBefore' cannot name a values set: the declaration in TLA+ would define UserBefore, as values user does"],
+    ["a value that is not printable ASCII", `format: 1\nvalues: { user: { declared: ["an\u00e9"] } }\nevents: { tick: }\n${TAIL}`, `values user: "an\u00e9" cannot be a value (printable ASCII, no space at either end)`],
     ["files that are no list", `${HEAD}events: { tick: }\nfiles: src\n`, "files: expected a list of paths to copy"],
     ["a path out of the project", `${HEAD}events: { tick: }\nfiles: [../other]\n`, "files: '../other' must be a path inside the project, written with '/'"],
     ["a path from the top of the disk", `${HEAD}events: { tick: }\nfiles: [/etc]\n`, "files: '/etc' must be a path inside the project, written with '/'"],
@@ -480,6 +504,24 @@ describe("guards-18: files: one whole guard", () => {
     });
   });
 
+  // guards-1, guards-14, guards-45
+  it("reads each translation's proof file, in name order, as no approval input; a translation may have none", () => {
+    const folder = "guards/entitlements-3";
+    const proofs = { [`${folder}/proofs/b_proofs.tla`]: "---- MODULE b_proofs ----\n====\n", [`${folder}/proofs/a_proofs.tla`]: "---- MODULE a_proofs ----\n====\n" };
+    withProject(proofs, (root) => {
+      const guard = loadGuard(root, "entitlements-3");
+      assert.deepEqual(guard.proofs, [
+        { name: "a", file: `${folder}/proofs/a_proofs.tla`, text: "---- MODULE a_proofs ----\n====\n" },
+        { name: "b", file: `${folder}/proofs/b_proofs.tla`, text: "---- MODULE b_proofs ----\n====\n" },
+      ]);
+      assert.ok(!Object.keys(guard.inputs).some((label) => label.includes("/proofs/")), "the proofs are no approval input");
+    });
+    withProject({ [`${folder}/proofs/b_proofs.tla`]: "x" }, (root) => {
+      assert.deepEqual(loadGuard(root, "entitlements-3").proofs.map((proof) => proof.name), ["b"], "a has none, and it loads");
+    });
+    withProject({}, (root) => assert.deepEqual(loadGuard(root, "entitlements-3").proofs, [], "no proofs folder"));
+  });
+
   it("does not read the approval record", () => {
     withProject({ "guards/entitlements-3/approval.json": "not json" }, (root) => {
       const guard = loadGuard(root, "entitlements-3");
@@ -492,7 +534,7 @@ describe("guards-18: files: one whole guard", () => {
     ["a guard file that is not there", { [`${G}/guard.yaml`]: null }, `${G}/guard.yaml: not found`],
     ["a guard file that does not parse", { [`${G}/guard.yaml`]: "format: {1\n" }, `${G}/guard.yaml: not readable as YAML — `],
     ["a guard file with an unknown key", { [`${G}/guard.yaml`]: `${GUARD}tools: []\n` }, `${G}/guard.yaml: unknown key 'tools'`],
-    ["a stray file in the guard's folder", { [`${G}/notes.md`]: "x" }, `${G}/notes.md: not part of a guard; its folder holds guard.yaml, translations/, faults/ and approval.json`],
+    ["a stray file in the guard's folder", { [`${G}/notes.md`]: "x" }, `${G}/notes.md: not part of a guard; its folder holds guard.yaml, translations/, proofs/, faults/ and approval.json`],
     ["a binding that is not there", { [`${G}/guard.yaml`]: GUARD.replace("binding: ents", "binding: api") }, "guards/bindings/api: no such binding"],
     ["a binding name that is a path", { [`${G}/guard.yaml`]: GUARD.replace("binding: ents", "binding: ../ents") }, "'../ents' cannot be a binding's name"],
     ["a binding with no declaration", { "guards/bindings/ents/binding.yaml": null }, "guards/bindings/ents/binding.yaml: not found"],
@@ -520,6 +562,12 @@ describe("guards-18: files: one whole guard", () => {
     ["a translation named with an upper-case letter", { [`${G}/translations/Ab.tla`]: TRANSLATION_A }, `${G}/translations/Ab.tla: a translation's name is a lowercase letter, then lowercase letters, digits and _`],
     ["a translation named as a file TLC loads", { [`${G}/translations/tlc.tla`]: TRANSLATION_A }, `${G}/translations/tlc.tla: 'tlc' is the name of a file TLC or Spex loads; pick another`],
     ["a translation named as one of Spex's own files", { [`${G}/translations/spexmodel.tla`]: TRANSLATION_A }, `${G}/translations/spexmodel.tla: 'spexmodel' is the name of a file TLC or Spex loads; pick another`],
+    // guards-1, guards-6
+    ["a translation named as a module of the proof system", { [`${G}/translations/tlaps.tla`]: TRANSLATION_A }, `${G}/translations/tlaps.tla: 'tlaps' is the name of a file TLC or Spex loads; pick another`],
+    ["a translation named as a proof file", { [`${G}/translations/a_proofs.tla`]: TRANSLATION_A }, `${G}/translations/a_proofs.tla: 'a_proofs' is the name of a proof file; pick another`],
+    ["a proof file for no translation", { [`${G}/proofs/c_proofs.tla`]: "x" }, `${G}/proofs/c_proofs.tla: no translation c; a proof file is named after the translation it proves`],
+    ["a stray file among the proofs", { [`${G}/proofs/a.tla`]: "x" }, `${G}/proofs/a.tla: only <name>_proofs.tla files are kept in this folder`],
+    ["proofs that are no folder", { [`${G}/proofs`]: "x" }, `${G}/proofs: expected a folder`],
     ["a kept fault that is no patch", { [`${G}/faults/always-false.patch`]: "Just words.\n" }, `${G}/faults/always-false.patch: no change found; a kept fault is a unified diff, as git diff writes it`],
     ["a stray file among the kept faults", { [`${G}/faults/README.md`]: "x" }, `${G}/faults/README.md: only <name>.patch files are kept in this folder`],
     [

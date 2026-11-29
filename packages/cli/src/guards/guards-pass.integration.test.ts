@@ -4,7 +4,9 @@
 /*
  * Guards package (guards-29), DR-243, DR-244 and DR-252: `spex verify`
  * on the fixture project of `guards-fixture.test.ts`, a guard that
- * passes and what passing takes.
+ * passes and what passing takes. Where the run of the tests has no
+ * proof system (`SPEX_TLAPM` unset), the same guard is Inconclusive for
+ * want of one, and each scenario asserts that in place of a pass.
  */
 
 import { describe, it } from "node:test";
@@ -25,9 +27,17 @@ import {
   HEADING,
   LIMITS,
   MODEL_OK,
+  NOT_PROVED,
   OTHER_FAULT,
   OTHER_FAULT_FILE,
-  PASSED,
+  PROOFS_CAUSE,
+  PROOFS_OK,
+  PROOF_B_FILE,
+  PROOF_NAMED,
+  PROOF_VERSION,
+  PROVED,
+  SOLVERS,
+  RESULT_OK,
   SPEX_VERSION,
   SRC,
   STATEMENT_SAID,
@@ -45,8 +55,8 @@ import {
 
 useFixture();
 
-describe("spex verify: the result Model checked, code tested", { concurrency: 3 }, () => {
-  it("an approved guard whose kept fault is caught passes, with every line of its block", async () => {
+describe("spex verify: the result Model proved, code tested", { concurrency: 3 }, () => {
+  it("an approved guard whose kept fault is caught passes with every line of its block, and is Inconclusive without a proof system", async () => {
     const ran = await verified();
     assert.equal(ran.stderr, "");
     assert.deepEqual(ran.lines.slice(0, 3), [
@@ -57,20 +67,26 @@ describe("spex verify: the result Model checked, code tested", { concurrency: 3 
     assert.equal(STATEMENT_SAID.length > 100, true, "the statement is wrapped");
     assert.deepEqual(ran.lines.slice(3, 7), ["  Approval: approved", CASES_OK, AGREE, MODEL_OK]);
     assert.match(ran.lines[7], /^ {4}TLC's own estimate of the chance it missed a state: \S+$/);
-    assert.deepEqual(ran.lines.slice(8, 14), [CODE_OK, CASES_ON_CODE, PASSED, ...ASSUMES]);
+    // Without a proof system the proofs are not accepted: the code is tested all the same.
+    const after = 8 + 4 + PROOFS_CAUSE.length + ASSUMES.length;
+    assert.deepEqual(ran.lines.slice(8, after), [PROOFS_OK, CODE_OK, CASES_ON_CODE, RESULT_OK, ...PROOFS_CAUSE, ...ASSUMES]);
     assert.equal(
-      ran.lines[14],
-      `    Spex ${SPEX_VERSION}, Node ${process.versions.node}, TLC ${TLC_PIN.version} (${tools.pinned ? "the pinned copy" : "not the pinned copy"}), Java ${tools.javaVersion}`,
+      ran.lines[after],
+      `    Spex ${SPEX_VERSION}, Node ${process.versions.node}, TLC ${TLC_PIN.version} (${tools.pinned ? "the pinned copy" : "not the pinned copy"}), ${PROOF_NAMED}, Java ${tools.javaVersion}`,
     );
-    assert.match(ran.lines[15], /^ {4}no Git revision, copied files sha256 [0-9a-f]{12}$/);
-    assert.equal(ran.lines[16], LIMITS);
-    assert.deepEqual(ran.lines.slice(17), [...FAULT_CAUGHT, "  Passes"]);
-    assert.equal(ran.stdout, `${HEADING}\n\n${ran.lines.join("\n")}\n\n1 of 1 guards pass.\n`);
-    assert.equal(ran.code, 0, "every guard passes: exit 0");
+    // The solvers the proof system names stand under the versions line, only where one was found.
+    assert.deepEqual(ran.lines.slice(after + 1, after + 1 + SOLVERS.length), SOLVERS);
+    const rest = after + 1 + SOLVERS.length;
+    assert.match(ran.lines[rest], /^ {4}no Git revision, copied files sha256 [0-9a-f]{12}$/);
+    assert.equal(ran.lines[rest + 1], LIMITS);
+    const verdict = PROVED ? "  Passes" : `  Does not pass — ${NOT_PROVED.join("; ")}`;
+    assert.deepEqual(ran.lines.slice(rest + 2), [...FAULT_CAUGHT, verdict]);
+    assert.equal(ran.stdout, `${HEADING}\n\n${ran.lines.join("\n")}\n\n${PROVED ? 1 : 0} of 1 guards pass.\n`);
+    assert.equal(ran.code, PROVED ? 0 : 1, PROVED ? "every guard passes: exit 0" : "an Inconclusive guard does not pass: exit 1");
   });
 
   it("a guard with one translation runs in full and does not pass, and a Git revision is named", async () => {
-    const dir = await project({ [B]: null });
+    const dir = await project({ [B]: null, [PROOF_B_FILE]: null });
     for (const args of [["init", "-q"], ["add", "-A"], ["-c", "user.email=a@b.c", "-c", "user.name=t", "commit", "-qm", "one"]]) {
       execFileSync("git", args, { cwd: dir });
     }
@@ -86,10 +102,20 @@ describe("spex verify: the result Model checked, code tested", { concurrency: 3 
     // It is checked and tested as any other guard, to its result.
     assert.equal(lineOf(lines, "  On the model:"), MODEL_OK);
     assert.equal(lineOf(lines, "  On the code:"), CODE_OK);
-    assert.equal(lineOf(lines, "  Result:"), PASSED, "the result does not rest on the number of translations");
+    assert.equal(
+      lineOf(lines, "  Proofs:"),
+      PROVED
+        ? `  Proofs: accepted — the proof system ${PROOF_VERSION} proved, for any values, that the model keeps the rule`
+        : PROOFS_OK,
+    );
+    assert.equal(lineOf(lines, "  Result:"), RESULT_OK, "the result does not rest on the number of translations");
     assert.match(lineOf(lines, "    revision"), new RegExp(`^ {4}revision ${commit} with changes, copied files sha256 [0-9a-f]{12}$`));
     assert.equal(lineOf(lines, "  Kept fault"), FAULT_CAUGHT[0]);
-    assert.equal(lines.at(-1), "  Does not pass — only one translation", "one translation is compared with nothing");
+    assert.equal(
+      lines.at(-1),
+      `  Does not pass — ${["only one translation", ...NOT_PROVED].join("; ")}`,
+      "one translation is compared with nothing",
+    );
     assert.ok(ran.stdout.endsWith("\n0 of 1 guards pass.\n"));
     assert.equal(ran.code, 1, ran.stdout);
   });
@@ -98,8 +124,8 @@ describe("spex verify: the result Model checked, code tested", { concurrency: 3 
     const fresh = await verified({}, { approve: false });
     assert.deepEqual(under(fresh.lines, "  Approval:"), [`    review the guard's items and files, then run spex approve ${GUARD}`]);
     assert.equal(lineOf(fresh.lines, "  Approval:"), "  Approval: not approved — no approval record");
-    assert.equal(lineOf(fresh.lines, "  Result:"), PASSED, "the result does not rest on the approval");
-    assert.equal(fresh.lines.at(-1), "  Does not pass — not approved");
+    assert.equal(lineOf(fresh.lines, "  Result:"), RESULT_OK, "the result does not rest on the approval");
+    assert.equal(fresh.lines.at(-1), `  Does not pass — ${["not approved", ...NOT_PROVED].join("; ")}`);
     assert.equal(fresh.code, 1);
 
     const dir = await project();
@@ -117,10 +143,10 @@ describe("spex verify: the result Model checked, code tested", { concurrency: 3 
       "  Kept fault last-waiting: not caught — the code gave no effect the rule forbids in 40 steps tested; 3 did not give the model's effect",
       "a difference from the model that the rule does not forbid catches no kept fault",
     );
-    assert.equal(lines.at(-1), "  Does not pass — not approved; kept fault last-waiting not caught");
+    assert.equal(lines.at(-1), `  Does not pass — ${["not approved", ...NOT_PROVED, "kept fault last-waiting not caught"].join("; ")}`);
 
     const none = await verified({ [FAULT_FILE]: null });
-    assert.equal(none.lines.at(-1), "  Does not pass — no kept fault");
+    assert.equal(none.lines.at(-1), `  Does not pass — ${[...NOT_PROVED, "no kept fault"].join("; ")}`);
     assert.equal(none.code, 1);
   });
 });

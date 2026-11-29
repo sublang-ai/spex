@@ -88,10 +88,24 @@ export type Value = boolean | number | string | null | Value[];
 /** Named values: an event's params or its effect. */
 export type Fields = Record<string, Value>;
 
-/** The binding's named finite sets. `home` finds a value's set and its
- * place in it; a value belongs to exactly one set. */
+/**
+ * How a values set is ordered, for any of its values (DR-244): as
+ * text, code unit by code unit with a prefix first; or split at every
+ * `separator` and compared part by part as text, a value with fewer
+ * parts first where all its parts are equal.
+ */
+export type Order = { rule: "text" } | { rule: "parts"; separator: string };
+
+/**
+ * The binding's values sets. Each set is any values; `sets` holds the
+ * ones it declares, which TLC searches with and a case's step may
+ * name. `orders` holds the order of each set that has one; a set
+ * without an entry has none. `home` finds a declared value's set and
+ * its place in the list; a value belongs to exactly one set.
+ */
 export type Vocabulary = {
   sets: Record<string, readonly string[]>;
+  orders: Record<string, Order>;
   home: ReadonlyMap<string, { set: string; rank: number }>;
 };
 
@@ -126,9 +140,40 @@ export type Case = {
   steps: Step[];
 };
 
-/** Build a vocabulary from `values` as binding.yaml writes it. */
-export function vocabulary(values: Record<string, readonly string[]>): Vocabulary {
+/**
+ * Compare two values of a set by its order: negative where `a` comes
+ * first, positive where `b` does, zero where they are the same. It
+ * reads the values alone, so it orders values a binding never
+ * declared as well as those it did.
+ */
+export function compareInOrder(order: Order, a: string, b: string): number {
+  if (order.rule === "text") return byText(a, b);
+  const x = a.split(order.separator);
+  const y = b.split(order.separator);
+  for (let at = 0; at < Math.min(x.length, y.length); at += 1) {
+    const found = byText(x[at], y[at]);
+    if (found !== 0) return found;
+  }
+  return x.length - y.length;
+}
+
+/** An order as binding.yaml writes it. */
+export function showOrder(order: Order): string {
+  return order.rule === "text" ? "text" : `{ parts: ${JSON.stringify(order.separator)} }`;
+}
+
+/**
+ * Build a vocabulary from the declared values of each set and the
+ * orders of those that have one. Where a set has an order its
+ * declared values must be listed in it, so the list is that order
+ * for TLC as well.
+ */
+export function vocabulary(
+  values: Record<string, readonly string[]>,
+  orders: Record<string, Order> = {},
+): Vocabulary {
   const sets: Record<string, readonly string[]> = {};
+  const ordered: Record<string, Order> = {};
   const home = new Map<string, { set: string; rank: number }>();
   for (const [set, members] of Object.entries(values)) {
     const fault = fieldFault(set);
@@ -158,9 +203,21 @@ export function vocabulary(values: Record<string, readonly string[]>): Vocabular
       }
       home.set(value, { set, rank });
     });
+    const order = Object.hasOwn(orders, set) ? orders[set] : undefined;
+    if (order !== undefined) {
+      for (let at = 1; at < members.length; at += 1) {
+        const [before, after] = [members[at - 1], members[at]];
+        if (compareInOrder(order, before, after) >= 0) {
+          throw new GuardError(
+            `values ${set}: '${before}' is listed before '${after}', which comes first in the order ${showOrder(order)}; list the declared values in that order`,
+          );
+        }
+      }
+      ordered[set] = order;
+    }
     sets[set] = [...members];
   }
-  return { sets, home };
+  return { sets, orders: ordered, home };
 }
 
 /** Whether `name` is one of the vocabulary's sets. */

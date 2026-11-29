@@ -16,26 +16,27 @@
 
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { declarationModule } from "./declaration.js";
+import { assumptionAt, declarationModule } from "./declaration.js";
 import type { Guard } from "./files.js";
 import {
   CASES_MODULE,
-  COMPARE_CFG,
   COMPARE_MODULE,
-  EVALUATE_CFG,
   FORM_MODULE,
   JUDGE_MODULE,
-  MODEL_CFG,
   MODEL_MODULE,
   casesModule,
+  compareCfg,
   compareModule,
+  evaluateCfg,
   formModule,
   judgeModule,
+  modelCfg,
   modelModule,
   type Observation,
 } from "./harness.js";
 import {
   callFromTla,
+  canon,
   fieldsFromTla,
   key,
   showTla,
@@ -45,6 +46,7 @@ import {
   completed,
   dumpStates,
   evalFault,
+  falseAssumption,
   javaWords,
   loadedModules,
   parseFaults,
@@ -123,10 +125,8 @@ async function tlc(
   const folder = join(shop.home, name);
   mkdirSync(folder);
   try {
-    const all: Record<string, string> = {
-      "Declaration.tla": declarationModule(guard.binding, guard.binding.name),
-      ...files,
-    };
+    const declaration = declarationModule(guard.binding, guard.binding.name);
+    const all: Record<string, string> = { "Declaration.tla": declaration, ...files };
     for (const translation of translations) all[`${translation.name}.tla`] = translation.text;
     for (const [file, text] of Object.entries(all)) writeFileSync(join(folder, file), text);
     const run = await runTlc(shop.tools, folder, module, { dump, seconds: guard.limits.seconds });
@@ -151,6 +151,16 @@ async function tlc(
     // TLC's first message is its version: without it Java never ran
     // TLC, and no translation is at fault.
     if (!run.timedOut && versionOf(run) === null) throw new GuardError(javaFault(shop.tools, run));
+    // TLC checks the declaration's assumptions at the declared values
+    // before anything else, and stops at the first that is false. No
+    // translation is at fault then, and nothing can be checked.
+    const assumption = run.timedOut ? null : falseAssumption(run);
+    if (assumption !== null && assumption.module === "Declaration") {
+      const named = assumptionAt(declaration, assumption.line);
+      throw new GuardError(
+        `${guard.binding.folder}/binding.yaml: TLC found ${named === null ? `the assumption at line ${assumption.line}` : `the assumption ${named}`} of the declaration in TLA+ false at the declared values`,
+      );
+    }
     return run;
   } finally {
     rmSync(folder, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
@@ -183,8 +193,9 @@ export function prepareKeep(keep: string, guard: string): string {
     join(folder, KEPT_FILE),
     [
       KEPT_MARK,
-      `The files spex verify generated for the guard ${guard}, one folder for each run of TLC.`,
-      "Each folder's command.txt holds the command line TLC was run with there.",
+      `The files spex verify generated for the guard ${guard}, one folder for each run of TLC,`,
+      "and for each translation's proofs one folder for TLC's parser and one for the proof system.",
+      "Each folder's command.txt holds the command lines its tools were run with there.",
       "",
     ].join("\n"),
   );
@@ -206,7 +217,9 @@ export type Cannot = { cause: string; note: string | null; steps: Shown[] };
  * the event, else the value as TLC gave it. */
 function effectWords(declaration: Declaration, event: string, effect: Tla): string {
   const fields = fieldsFromTla(declaration.events[event].effect, effect, declaration);
-  return fields === null ? showTla(effect) : showFields(fields);
+  // TLC prints a set's members in an order of its own, not one the
+  // declaration gives; in a fixed form the same effect reads the same.
+  return fields === null ? showTla(canon(effect)) : showFields(fields);
 }
 
 /** An event TLC printed, which is always a declared one. */
@@ -288,8 +301,8 @@ export async function checkForm(shop: Shop, translation: Translation): Promise<s
   if (faults.length > 0) return faults.map((fault) => `${at(fault.line, fault.col)}: ${fault.message}`);
 
   const run = await tlc(shop, `form-${name}`, FORM_MODULE, [translation], {
-    [`${FORM_MODULE}.tla`]: formModule(name),
-    [`${FORM_MODULE}.cfg`]: EVALUATE_CFG,
+    [`${FORM_MODULE}.tla`]: formModule(name, shop.guard.binding.vocabulary),
+    [`${FORM_MODULE}.cfg`]: evaluateCfg(shop.guard.binding.vocabulary),
   });
   if (run.timedOut) return [`${file}: ${stopped(shop)} while it read the file`];
   if (run.status === 150) {
@@ -354,10 +367,10 @@ export async function checkCases(shop: Shop): Promise<CasesCheck> {
   const { guard } = shop;
   const { translations, cases, binding } = guard;
   const names = translations.map((translation) => translation.name);
-  const built = casesModule(names, cases);
+  const built = casesModule(names, cases, binding.vocabulary);
   const run = await tlc(shop, "cases", CASES_MODULE, translations, {
     [`${CASES_MODULE}.tla`]: built.text,
-    [`${CASES_MODULE}.cfg`]: EVALUATE_CFG,
+    [`${CASES_MODULE}.cfg`]: evaluateCfg(binding.vocabulary),
   });
   if (run.timedOut) return { kind: "stopped", cause: `${stopped(shop)} while it evaluated the cases` };
   const fault = run.status === 0 ? null : evalFault(run);
@@ -518,8 +531,8 @@ export async function compareTranslations(shop: Shop): Promise<CompareCheck> {
   const { translations, binding } = guard;
   const names = translations.map((translation) => translation.name);
   const run = await tlc(shop, "compare", COMPARE_MODULE, translations, {
-    [`${COMPARE_MODULE}.tla`]: compareModule(names),
-    [`${COMPARE_MODULE}.cfg`]: COMPARE_CFG,
+    [`${COMPARE_MODULE}.tla`]: compareModule(names, binding.vocabulary),
+    [`${COMPARE_MODULE}.cfg`]: compareCfg(binding.vocabulary),
   });
   if (run.timedOut) return { kind: "not compared", cause: stopped(shop) };
   if (completed(run)) return { kind: "agreement" };
@@ -670,7 +683,10 @@ export async function checkModel(shop: Shop, translation: Translation): Promise<
     "model",
     MODEL_MODULE,
     [translation],
-    { [`${MODEL_MODULE}.tla`]: modelModule(translation.name), [`${MODEL_MODULE}.cfg`]: MODEL_CFG },
+    {
+      [`${MODEL_MODULE}.tla`]: modelModule(translation.name, binding.vocabulary),
+      [`${MODEL_MODULE}.cfg`]: modelCfg(binding.vocabulary),
+    },
     true,
   );
   if (run.timedOut) return { kind: "not checked", cause: stopped(shop) };
@@ -735,8 +751,8 @@ export async function judge(
   if (observed.length === 0) return { kind: "judged", forbidden: [] };
   const doing = "judging an effect the code gave";
   const run = await tlc(shop, name, JUDGE_MODULE, [translation], {
-    [`${JUDGE_MODULE}.tla`]: judgeModule(translation.name, observed),
-    [`${JUDGE_MODULE}.cfg`]: EVALUATE_CFG,
+    [`${JUDGE_MODULE}.tla`]: judgeModule(translation.name, observed, shop.guard.binding.vocabulary),
+    [`${JUDGE_MODULE}.cfg`]: evaluateCfg(shop.guard.binding.vocabulary),
   });
   if (run.timedOut) return { kind: "stopped", cause: `${stopped(shop)} while it judged the effects the code gave` };
   const fault = run.status === 0 ? null : evalFault(run);

@@ -32,10 +32,14 @@ export const TRANSLATION_NAME_RE = /^[a-z][a-z0-9_]*$/;
 export const MAY_LOAD: readonly string[] = [DECLARATION_MODULE, "Naturals", "Integers", "FiniteSets", "Sequences"];
 
 /** Names no translation may take: a file of that name would stand in
- * for a file TLC loads, on a file system that ignores case. */
+ * for a file TLC or the proof system loads, on a file system that
+ * ignores case. */
 const TAKEN_MODULES: ReadonlySet<string> = new Set([
   "declaration", "naturals", "integers", "reals", "finitesets", "sequences", "bags", "tlc", "tlcext",
   "randomization", "realtime", "toolbox",
+  // The proof system's standard modules.
+  "tlaps", "naturalsinduction", "wellfoundedinduction", "finitesettheorems", "sequencetheorems", "functiontheorems",
+  "functions", "folds", "bagstheorems",
 ]);
 
 /** Why `name` cannot name a translation, or null when it can. */
@@ -46,6 +50,8 @@ export function translationNameFault(name: string): string | null {
   if (TAKEN_MODULES.has(name) || name.startsWith("spex")) {
     return `'${name}' is the name of a file TLC or Spex loads; pick another`;
   }
+  // `<name>_proofs` names the proofs of the translation `<name>`.
+  if (name.endsWith("_proofs")) return `'${name}' is the name of a proof file; pick another`;
   return null;
 }
 
@@ -65,7 +71,11 @@ const REFUSED: readonly (readonly [word: string, why: string])[] = [
   ["ASSUME", "a translation assumes nothing"],
   ["ASSUMPTION", "a translation assumes nothing"],
   ["AXIOM", "a translation assumes nothing"],
-  ["CHOOSE", "choose among declared values with <Values>First or <Values>Rank, so no answer rests on TLC's own order"],
+  ["THEOREM", "a translation states no theorem"],
+  ["LEMMA", "a translation states no theorem"],
+  ["PROPOSITION", "a translation states no theorem"],
+  ["COROLLARY", "a translation states no theorem"],
+  ["CHOOSE", "choose among values with <Values>First, by the order the binding declares, so no answer rests on TLC's own order"],
   ["'", NEXT_STATE],
   ["ENABLED", NEXT_STATE],
   ["UNCHANGED", NEXT_STATE],
@@ -118,10 +128,51 @@ export function bare(text: string): string {
 }
 
 /** The line and column, from 1, of an offset in a text. */
-function placeOf(text: string, offset: number): { line: number; col: number } {
+export function placeOf(text: string, offset: number): { line: number; col: number } {
   const before = text.slice(0, offset);
   const line = before.split("\n").length;
   return { line, col: offset - (before.lastIndexOf("\n") + 1) + 1 };
+}
+
+/** What a file both TLC and the proof system read holds only:
+ * TLC's parser counts a column for each character and the proof
+ * system's for each byte, so a character of more than one byte moves
+ * what follows it on its line for one of them alone, and a list of
+ * `/\` or `\/` set under one another is read two ways. */
+export const ASCII_ONLY = "only printable ASCII characters and line ends, which TLC and the proof system read alike";
+
+/** Where a text first holds a character that is no printable ASCII
+ * character and no line end, with the character as `U+<hex>`, or null.
+ * `text` has its line ends as LF. */
+export function otherCharacter(text: string): { line: number; col: number; shown: string } | null {
+  const found = /[^\x20-\x7e\n]/u.exec(text);
+  if (found === null) return null;
+  const code = found[0].codePointAt(0) ?? 0;
+  return { ...placeOf(text, found.index), shown: `U+${code.toString(16).toUpperCase().padStart(4, "0")}` };
+}
+
+/** What a file of one module is refused for where it is not one. */
+export function oneModuleRule(name: string): string {
+  return `the word MODULE stands once in the file, in its line ---- MODULE ${name} ----, after blank lines and \\* comment lines alone`;
+}
+
+/**
+ * Whether a text is one module of this name and holds no other. The
+ * tools find a module by the word, wherever it stands: before a module
+ * begins they read no comment, so a commented line can open one, and a
+ * module's name may stand on the line after the word. The text is
+ * therefore read as it is, comments and strings included: one MODULE
+ * leaves no place for a second module, and nothing before its line
+ * that could open a comment for Spex alone. `text` has its line ends
+ * as LF.
+ */
+export function oneModule(text: string, name: string): boolean {
+  const words = [...text.matchAll(/\bMODULE\b/g)];
+  if (words.length !== 1) return false;
+  const lines = text.split("\n");
+  const at = placeOf(text, words[0].index).line - 1;
+  if (!new RegExp(`^ *-{4,} *MODULE +${name} *-{4,} *$`).test(lines[at])) return false;
+  return lines.slice(0, at).every((line) => /^ *(?:\\\*.*)?$/.test(line));
 }
 
 /**
@@ -137,14 +188,12 @@ export function formFaults(translation: Translation): FormFault[] {
   const code = bare(text);
   const faults: FormFault[] = [];
 
-  const heads = [...code.matchAll(/^[ \t]*-{4,}[ \t]*MODULE[ \t]+(\w+)[ \t]*-{4,}/gm)];
-  if (heads.length !== 1 || heads[0][1] !== name) {
-    faults.push({
-      line: null,
-      col: null,
-      message: `the file holds one line ---- MODULE ${name} ----, and no other MODULE line`,
-    });
+  const other = otherCharacter(text);
+  if (other !== null) {
+    faults.push({ line: other.line, col: other.col, message: `it holds the character ${other.shown}: a translation holds ${ASCII_ONLY}` });
   }
+
+  if (!oneModule(text, name)) faults.push({ line: null, col: null, message: oneModuleRule(name) });
   for (const [word, why] of REFUSED) {
     const found = (word === "'" ? /'/ : new RegExp(`\\b${word}\\b`)).exec(code);
     if (found !== null) faults.push({ ...placeOf(code, found.index), message: `${word} is not for a translation: ${why}` });

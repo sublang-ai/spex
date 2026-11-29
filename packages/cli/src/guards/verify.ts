@@ -7,7 +7,9 @@
  * DR-252: what `spex verify` does for one guard. It loads the guard
  * and compares its inputs with the approval record. Without the code,
  * TLC reads each translation alone, evaluates the cases under each, compares
- * the translations and model-checks the first one in name order. On a
+ * the translations and model-checks the first one in name order, at
+ * the declared values. Where it found nothing wrong, the proofs are
+ * checked, for any values (`proofs.ts`). On a
  * copy of the code, each permitted case and every step of the model
  * is then caused once and the effect the code gave compared with the
  * model's; TLC says of an effect that differs whether the rule
@@ -40,6 +42,7 @@ import {
 } from "./checks.js";
 import { makeCopy, makeHome, relativeToCopy, removeCopy, removeFolder, type Copy } from "./copy.js";
 import { declarationModule } from "./declaration.js";
+import { checkProofs, type ProofCheck } from "./proofs.js";
 import { NoTranslation, loadGuard, type Binding, type Fault, type Guard, type Limits } from "./files.js";
 import type { Observation } from "./harness.js";
 import type { ItemIndex } from "./items.js";
@@ -56,7 +59,6 @@ import {
   type Call,
   type Case,
   type Fields,
-  type Type,
   type Value,
 } from "./types.js";
 
@@ -67,10 +69,10 @@ export type Result =
   | "Code differs from the model"
   | "Case failed"
   | "Inconclusive"
-  | "Model checked, code tested";
+  | "Model proved, code tested";
 
 /** The result of a guard that passes. */
-export const PASSING: Result = "Model checked, code tested";
+export const PASSING: Result = "Model proved, code tested";
 
 /** An effect the code gave that is not the model's, with its
  * sequence: the steps before it with the effects observed, its own
@@ -91,7 +93,8 @@ export type Cause =
   | { kind: "binding"; cause: string }
   | { kind: "outside"; file: string }
   | { kind: "timeout"; seconds: number }
-  | { kind: "not repeated"; steps: Shown[]; last: Call; gave: string; other: string };
+  | { kind: "not repeated"; steps: Shown[]; last: Call; gave: string; other: string }
+  | { kind: "proofs"; reason: string };
 
 /** What TLC found on the model of the judging translation. */
 export type OnModel =
@@ -148,15 +151,26 @@ export type Checked = {
   /** The translation whose model was checked and judges the code. */
   judging: string;
   model: OnModel | null;
+  /** How the proofs stand, or why they were not checked. */
+  proofs: ProofCheck | { kind: "not checked"; cause: string };
   /** The tests on the code, or why there were none. */
   code: OnCode | null;
   notTested: string | null;
   result: Result;
   /** What left the checks short, in the order they print. */
   causes: Cause[];
-  /** What the passing result rests on (guards-23). */
+  /** What the result rests on (guards-23). */
   assumes: string[];
-  versions: { spex: string; node: string; tlc: string | null; pinned: boolean; java: string };
+  versions: {
+    spex: string;
+    node: string;
+    tlc: string | null;
+    pinned: boolean;
+    java: string;
+    /** The proof system found, with the variable that named it; null
+     * where none was found. */
+    proof: { version: string; solvers: string[]; variable: string | null; pinned: boolean } | null;
+  };
   revision: string;
   /** The digest of the copied files; null where no copy was made. */
   digest: string | null;
@@ -502,43 +516,25 @@ function revision(root: string, paths: readonly string[]): string {
 }
 
 /**
- * What the passing result rests on (guards-23): that the declared
- * values are the ones that matter, each `values` set a param's type
- * names and each param's whole-number range; that what the code does
- * next depends only on the model's state; and that the binding causes
- * and observes truly.
+ * What a result rests on (guards-23), as DR-244 lists it: that the
+ * translations say what the items say, that the declaration says what
+ * the rule is about, that a proof rests on nothing beyond the
+ * declaration's assumptions, that the proof system and its solvers
+ * are sound, that the module reports every event truly and in order,
+ * and that the tests reach the behavior that matters. Each is said
+ * with how it is held.
  */
-export function assumptions(binding: Binding): string[] {
-  const sets = new Set<string>();
-  const ranges: string[] = [];
-  const read = (type: Type, where: string): void => {
-    switch (type.kind) {
-      case "bool":
-        return;
-      case "int":
-        ranges.push(`${where} = ${type.min}..${type.max}`);
-        return;
-      case "value":
-        sets.add(type.set);
-        return;
-      case "set":
-      case "optional":
-        read(type.of, where);
-        return;
-    }
-  };
-  for (const [event, declared] of Object.entries(binding.events)) {
-    for (const [param, type] of Object.entries(declared.params)) read(type, `${event} ${param}`);
-  }
-  const values: string[] = [];
-  for (const [set, members] of Object.entries(binding.vocabulary.sets)) {
-    if (sets.has(set)) values.push(`${set} = ${members.join(", ")}`);
-  }
-  values.push(...new Set(ranges));
+export function assumptions(proof: Checked["versions"]["proof"]): string[] {
+  // Each line names an assumption and the means by which it is held,
+  // not what this run found: that is in the lines above it.
   return [
-    `the declared values are the ones that matter${values.length === 0 ? "" : ` (${values.join(" and ")})`}`,
-    "what the code does next depends only on the model's state, each step being tried from one sequence",
-    "the binding causes and observes truly",
+    "the translations say what the items say: checked by the cases, by their agreement and by a person's approval",
+    "the declaration says what the rule is about, its sets as it states them: checked only by a person's approval",
+    "a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files",
+    "TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII",
+    `the proof system${proof === null ? "" : ` ${proof.version}`} and its solvers are sound: not checked`,
+    "the module reports every event truly and in order: checked in part, by each kept fault",
+    "the tests reach the behavior that matters: not checked; the module tries each step of the model once",
   ];
 }
 
@@ -703,6 +699,13 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
               ? "the rule applies at no step of the model"
               : null;
 
+  // The proofs, for any values, where TLC found nothing wrong at the
+  // declared values: where it did, a statement is false or its check
+  // did not settle, and the result rests on that already. Proofs that
+  // are not accepted leave the code tested all the same.
+  const proofs: Checked["proofs"] =
+    notTested === null ? await checkProofs(shop) : { kind: "not checked", cause: notTested };
+
   // 4 and 5. The permitted cases and every step of the model, on a
   // copy.
   let digest: string | null = null;
@@ -768,6 +771,10 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
     }
   }
 
+  // Proofs not accepted leave the checks short, after what the code
+  // left short.
+  if (proofs.kind === "not accepted") causes.push({ kind: "proofs", reason: proofs.reason });
+
   // The one result, the highest row found (guards-23).
   const complete = code !== null && code.tested === code.steps && code.casesAsStated === code.cases;
   const result: Result =
@@ -784,6 +791,11 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
               : PASSING;
 
   // Whether it passes (guards-25).
+  const system = shop.tools.proof;
+  const proof =
+    system.kind === "found"
+      ? { version: system.version, solvers: system.solvers, variable: system.variable, pinned: system.pinned }
+      : null;
   const reasons: string[] = [];
   if (!approval.approved) reasons.push("not approved");
   if (casesFailed) reasons.push("the check of cases without the code failed");
@@ -820,17 +832,19 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
             collision: model.collision,
           }
         : model,
+    proofs,
     code,
     notTested,
     result,
     causes,
-    assumes: result === PASSING ? assumptions(guard.binding) : [],
+    assumes: assumptions(proof),
     versions: {
       spex: spexVersion(),
       node: process.versions.node,
       tlc: shop.version.tlc,
       pinned: shop.tools.pinned,
       java: shop.tools.javaVersion,
+      proof,
     },
     revision: revision(root, [...guard.binding.files, guard.binding.folder]),
     digest,

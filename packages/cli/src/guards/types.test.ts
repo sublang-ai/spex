@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import {
   GuardError,
   compareFields,
+  compareInOrder,
   compareValues,
   decodeFields,
   decodeValue,
@@ -57,6 +58,7 @@ describe("types: names and values sets", () => {
   it("builds a vocabulary with each value's set and place", () => {
     assert.deepEqual(vocab.sets, { user: ["cy", "ann", "bob"], plan: ["free", "paid"] });
     assert.deepEqual(vocab.home.get("ann"), { set: "user", rank: 1 });
+    assert.deepEqual(vocab.orders, {}, "no set has an order where none is given");
     assert.deepEqual(vocabulary({ odd: ['a"b', "c\\d", "e f", "acme/kit"] }).sets.odd, ['a"b', "c\\d", "e f", "acme/kit"]);
   });
 
@@ -77,6 +79,37 @@ describe("types: names and values sets", () => {
       assert.equal(message(() => vocabulary(values as Record<string, string[]>)), expected);
     });
   }
+
+  // guards-3
+  it("orders any two values by a set's order, as text or part by part", () => {
+    const text = { rule: "text" } as const;
+    const parts = { rule: "parts", separator: "/" } as const;
+    const sorted = (order: Parameters<typeof compareInOrder>[0], values: string[]): string[] =>
+      [...values].sort((a, b) => compareInOrder(order, a, b));
+    // As text: code unit by code unit, a prefix first; `-` comes before `/`.
+    assert.deepEqual(sorted(text, ["acme/kit", "acme-x/kit", "acme", "Zed", "acme/kit2"]), ["Zed", "acme", "acme-x/kit", "acme/kit", "acme/kit2"]);
+    // Part by part: <org> first, so acme/... before acme-x/...; fewer parts first where the parts are equal.
+    assert.deepEqual(sorted(parts, ["acme-x/kit", "acme/kit", "acme", "acme/kit/x", "acme/kat", "b/a"]), ["acme", "acme/kat", "acme/kit", "acme/kit/x", "acme-x/kit", "b/a"]);
+    // A separator of several characters splits at each of its occurrences.
+    assert.deepEqual(sorted({ rule: "parts", separator: "::" }, ["a::b", "a:b", "a::a::z", "a"]), ["a", "a::a::z", "a::b", "a:b"]);
+    assert.equal(compareInOrder(parts, "x/y", "x/y"), 0);
+    assert.ok(compareInOrder(text, "a", "b") < 0 && compareInOrder(text, "b", "a") > 0);
+  });
+
+  // guards-3, guards-4
+  it("keeps a set's order, and refuses declared values not listed in it", () => {
+    const ordered = vocabulary({ package: ["acme/kit", "acme-x/kit"], user: ["cy", "ann"] }, { package: { rule: "parts", separator: "/" } });
+    assert.deepEqual(ordered.orders, { package: { rule: "parts", separator: "/" } });
+    assert.deepEqual(ordered.sets.user, ["cy", "ann"], "a set in no order keeps the list as written");
+    assert.equal(
+      message(() => vocabulary({ package: ["acme-x/kit", "acme/kit"] }, { package: { rule: "parts", separator: "/" } })),
+      `values package: 'acme-x/kit' is listed before 'acme/kit', which comes first in the order { parts: "/" }; list the declared values in that order`,
+    );
+    assert.equal(
+      message(() => vocabulary({ user: ["ann", "cy", "bob"] }, { user: { rule: "text" } })),
+      "values user: 'cy' is listed before 'bob', which comes first in the order text; list the declared values in that order",
+    );
+  });
 });
 
 describe("types: a type as written", () => {

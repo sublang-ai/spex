@@ -5,7 +5,8 @@
  * Guards package, DR-244 and DR-252: TLC's table of the model's
  * steps, read from its state dump, and a shortest sequence to each
  * state. The checks themselves run TLC: the integration suite shows
- * them.
+ * them, but for one a binding.yaml cannot cause, a declaration whose
+ * assumptions are false at its declared values.
  */
 
 import { describe, it } from "node:test";
@@ -13,9 +14,10 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { KEPT_FILE, KEPT_MARK, prepareKeep, seconds, tableOf } from "./checks.js";
-import { dumpStates } from "./tlc.js";
-import { GuardError, parseType, vocabulary, type Declaration } from "./types.js";
+import { KEPT_FILE, KEPT_MARK, checkForm, prepareKeep, seconds, tableOf, type Shop } from "./checks.js";
+import type { Guard } from "./files.js";
+import { dumpStates, findTools } from "./tlc.js";
+import { GuardError, parseType, vocabulary, type Declaration, type Vocabulary } from "./types.js";
 
 const vocab = vocabulary({ user: ["ann", "bob"] });
 const declaration: Declaration = {
@@ -121,5 +123,49 @@ describe("checks: the folder of --keep", () => {
   it("counts seconds", () => {
     assert.equal(seconds(1), "1 second");
     assert.equal(seconds(300), "300 seconds");
+  });
+});
+
+// guards-18, guards-40
+describe("checks: the declaration's assumptions at the declared values", () => {
+  it("cannot check a guard whose declared values break an assumption, and names the assumption (real TLC)", async () => {
+    const tools = await findTools();
+    // No binding.yaml gives such values: a value listed twice is
+    // refused before TLC runs. Built by hand, the order it gives puts
+    // the value before itself.
+    const forged: Vocabulary = { sets: { user: ["ann", "ann"] }, orders: { user: { rule: "text" } }, home: new Map() };
+    const binding = { vocabulary: forged, events: { tick: { params: {}, effect: {} } }, name: "x", folder: "guards/bindings/x" };
+    const home = realpathSync(mkdtempSync(join(tmpdir(), "spex-guards-assume-")));
+    try {
+      const shop: Shop = {
+        tools,
+        guard: { binding, limits: { seconds: 120 } } as unknown as Guard,
+        home,
+        keep: null,
+        version: { tlc: null },
+      };
+      const text = [
+        "---- MODULE a ----",
+        "EXTENDS Declaration",
+        "Start == 0",
+        "Legal(s, e) == TRUE",
+        "Effect(s, e) == <<>>",
+        "After(s, e) == s",
+        "When(e) == FALSE",
+        "While(s, e) == FALSE",
+        "Shall(s, e, f) == TRUE",
+        "====",
+        "",
+      ].join("\n");
+      await assert.rejects(
+        checkForm(shop, { name: "a", file: "guards/g/translations/a.tla", text }),
+        (error) =>
+          error instanceof GuardError &&
+          error.message ===
+            "guards/bindings/x/binding.yaml: TLC found the assumption UserBeforeIrreflexive of the declaration in TLA+ false at the declared values",
+      );
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });

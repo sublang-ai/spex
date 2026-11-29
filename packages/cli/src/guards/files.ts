@@ -8,8 +8,9 @@
  * events with their params and effects, the files a run copies and
  * the commands that build the copy. The guard file
  * (`guards/<guard>/guard.yaml`) names the binding, fixes the time
- * limit and holds each case of the guard item again as steps. `loadGuard`
- * reads everything one guard is made of into one checked object, or
+ * limit and holds each case of the guard item again as steps. Each
+ * translation's proofs are `guards/<guard>/proofs/<name>_proofs.tla`.
+ * `loadGuard` reads everything one guard is made of into one checked object, or
  * throws a GuardError naming the file or item and the cause.
  */
 
@@ -36,6 +37,7 @@ import {
   type Case,
   type Declaration,
   type EventDeclaration,
+  type Order,
   type Step,
   type Type,
 } from "./types.js";
@@ -63,7 +65,7 @@ export type Binding = BindingDeclaration & {
   module: boolean;
 };
 
-/** The limits: the seconds each run of TLC and each command may
+/** The limits: the seconds each run of a tool and each command may
  * take. */
 export type Limits = { seconds: number };
 
@@ -73,6 +75,16 @@ export type GuardFile = { binding: string; limits: Limits; entries: { label: str
 
 /** A kept fault. */
 export type Fault = { name: string; file: string; patch: Patch };
+
+/** A translation's proofs, `guards/<guard>/proofs/<name>_proofs.tla`.
+ * No approval input: every run checks them again. */
+export type Proof = {
+  /** The translation's name. */
+  name: string;
+  /** Its file, relative to the root, with `/`. */
+  file: string;
+  text: string;
+};
 
 /** A guard that loads but for its translations: it has none yet. Its
  * declaration is there for `spex verify --keep` to leave in TLA+. */
@@ -101,6 +113,9 @@ export type Guard = {
   translations: Translation[];
   /** In name order; may be empty. */
   faults: Fault[];
+  /** In name order, each of a translation; a translation may have
+   * none. */
+  proofs: Proof[];
   /** The digest of every approval input, labels in order. */
   inputs: Inputs;
 };
@@ -128,6 +143,24 @@ function underGuards(entry: string): string {
   return `files: '${entry}' is under guards/; a binding's folder is copied by itself and is no code under test`;
 }
 
+/** A set's order as binding.yaml writes it: `text`, or
+ * `{ parts: "<separator>" }` with one or more printable ASCII
+ * characters. */
+function parseOrder(data: unknown): Order {
+  if (data === "text") return { rule: "text" };
+  const bad = (): never => {
+    throw new GuardError(`order must be text or { parts: "<separator>" }, found ${showData(data)}`);
+  };
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return bad();
+  const entry = data as Record<string, unknown>;
+  if (Object.keys(entry).length !== 1 || !Object.hasOwn(entry, "parts")) return bad();
+  const separator = entry.parts;
+  if (typeof separator !== "string" || !/^[\x20-\x7e]+$/.test(separator)) {
+    throw new GuardError(`order: parts must be one or more printable ASCII characters, found ${showData(separator)}`);
+  }
+  return { rule: "parts", separator };
+}
+
 /** Read binding.yaml's text. Errors carry no file name; the caller
  * adds it. */
 export function parseBinding(text: string): BindingDeclaration {
@@ -135,13 +168,25 @@ export function parseBinding(text: string): BindingDeclaration {
   if (top.format !== 1) throw new GuardError("format must be 1");
 
   const sets: Record<string, string[]> = {};
-  for (const [set, members] of Object.entries(within("values", () => mappingOrNone(top.values)))) {
-    if (!Array.isArray(members)) {
-      throw new GuardError(`values ${set}: expected a list of values, found ${showData(members)}`);
-    }
-    sets[set] = members as string[];
+  const orders: Record<string, Order> = {};
+  for (const [set, raw] of Object.entries(within("values", () => mappingOrNone(top.values)))) {
+    within(`values ${set}`, () => {
+      // The earlier form, a bare list, held both the set and its
+      // order; it is refused with the form that replaces it.
+      if (Array.isArray(raw)) {
+        throw new GuardError(
+          `a set is written as a mapping, not a list: declared: [<the declared values>], with order: text or order: { parts: "<separator>" } where the set is ordered`,
+        );
+      }
+      const entry = mapping(raw, ["declared", "order"]);
+      if (!Array.isArray(entry.declared)) {
+        throw new GuardError(`declared: expected a list of values, found ${showData(entry.declared)}`);
+      }
+      sets[set] = entry.declared as string[];
+      if (entry.order !== undefined) orders[set] = parseOrder(entry.order);
+    });
   }
-  const vocab = vocabulary(sets);
+  const vocab = vocabulary(sets, orders);
 
   const events: Record<string, EventDeclaration> = {};
   const declared = within("events", () => mapping(top.events));
@@ -415,9 +460,9 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
   if (!FOLDER_NAME_RE.test(name) || name === "bindings") throw new GuardError(`'${name}' cannot be a guard's name`);
   if (!isFile(abs(root, guardFile))) throw new GuardError(`${guardFile}: not found`);
   for (const entry of names(abs(root, folder))) {
-    if (!["guard.yaml", "translations", "faults", "approval.json"].includes(entry)) {
+    if (!["guard.yaml", "translations", "proofs", "faults", "approval.json"].includes(entry)) {
       throw new GuardError(
-        `${folder}/${entry}: not part of a guard; its folder holds guard.yaml, translations/, faults/ and approval.json`,
+        `${folder}/${entry}: not part of a guard; its folder holds guard.yaml, translations/, proofs/, faults/ and approval.json`,
       );
     }
   }
@@ -467,6 +512,17 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
     throw new NoTranslation(`${folder}/translations: no translation; a guard needs two or more`, declaration);
   }
 
+  // A translation's proofs are read but not digested: they are no
+  // approval input, since every run checks them again.
+  const proofs: Proof[] = namedFiles(root, `${folder}/proofs`, "_proofs.tla").map((entry) => {
+    if (!translations.some((translation) => translation.name === entry.name)) {
+      throw new GuardError(
+        `${entry.path}: no translation ${entry.name}; a proof file is named after the translation it proves`,
+      );
+    }
+    return { name: entry.name, file: entry.path, text: readFileSync(abs(root, entry.path), "utf8") };
+  });
+
   const faults: Fault[] = namedFiles(root, `${folder}/faults`, ".patch").map((entry) => {
     const patch = within(entry.path, () => {
       const parsed = parsePatch(read(entry.path));
@@ -498,6 +554,7 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
     cases,
     translations,
     faults,
+    proofs,
     inputs: sortInputs(inputs),
   };
 }
