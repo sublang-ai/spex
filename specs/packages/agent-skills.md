@@ -87,13 +87,14 @@ While the `code`, `review` or `decide` skill runs, the loading agent shall read 
 
 #### agent-skills-13
 
-When the `guard` skill is asked to protect a behavior, the loading agent shall draft a guard with the person in these five steps ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)):
+When the `guard` skill is asked to protect a behavior, the loading agent shall draft a guard with the person in these six steps ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)):
 
-1. with the person, write the rule as a behavior item, splitting a broader item where needed, and the guard item with its cases in plain words [[guards-2](guards.md#guards-2)] [[guards-37](guards.md#guards-37)], then from those items the binding's declaration [[guards-3](guards.md#guards-3)] and the guard file with its time limit and each case's steps [[guards-10](guards.md#guards-10)];
+1. with the person, write the rule as a behavior item, splitting a broader item where needed, and the guard item with its cases in plain words [[guards-2](guards.md#guards-2)] [[guards-37](guards.md#guards-37)], then from those items the binding's declaration, each `values` set a mapping of its declared values and, where the set is ordered, its order [[guards-3](guards.md#guards-3)], and the guard file with its time limit and each case's steps [[guards-10](guards.md#guards-10)];
 2. have independent agents, two at the least as a guard needs to pass [[guards-25](guards.md#guards-25)], each draft a translation, saved as `<name>.tla`, from the items, that declaration, the declaration in TLA+ [[guards-8](guards.md#guards-8)] as `spex verify --keep` leaves it for a guard with no translation yet [[guards-41](guards.md#guards-41)], and the form of a translation [[guards-6](guards.md#guards-6)] alone, before any agent reads the code;
-3. run `spex verify` [[guards-17](guards.md#guards-17)] and, where translations differ [[guards-39](guards.md#guards-39)], have the person answer the one question printed with the distinguishing sequence, add a case where a case can show the answer and reword the item where none can, as the table below says, have fresh agents draft all the translations again as in step 2, and repeat until they agree, settling a Conflict in the items [[guards-38](guards.md#guards-38)] with the person in this step too;
-4. read the code only then, to write the binding's module [[guards-5](guards.md#guards-5)] and the declaration's files and commands [[guards-3](guards.md#guards-3)], and plant a defect or restore a past one as a kept fault [[guards-11](guards.md#guards-11)];
-5. run `spex verify` [[guards-17](guards.md#guards-17)], tell the person what it found, run `spex approve` [[guards-16](guards.md#guards-16)] only when the person says so, and after any later change to an item of the guard have the translations drafted again before asking for approval.
+3. run `spex verify` [[guards-17](guards.md#guards-17)] and, where translations differ [[guards-39](guards.md#guards-39)], have the person answer the one question printed with the distinguishing sequence, add a case where a case can show the answer and reword the item where none can, as the table below says, have fresh agents draft all the translations again as in step 2, and repeat until TLC finds them to agree, settling a Conflict in the items [[guards-38](guards.md#guards-38)] with the person in this step too;
+4. have an agent write each translation's proof file [[guards-45](guards.md#guards-45)], proving the statements Spex generates for it [[guards-44](guards.md#guards-44)], and where a proof is not accepted [[guards-46](guards.md#guards-46)], declare more values so that TLC searches further or have the proof completed, changing no statement, assumption or translation to make a proof pass;
+5. read the code only then, to write the module [[guards-5](guards.md#guards-5)] and the declaration's files and commands [[guards-3](guards.md#guards-3)], and plant a defect or restore a past one as a kept fault [[guards-11](guards.md#guards-11)];
+6. run `spex verify` [[guards-17](guards.md#guards-17)], tell the person what it found, a guard whose model is proved and whose code is tested reading `Model proved, code tested` [[guards-23](guards.md#guards-23)], run `spex approve` [[guards-16](guards.md#guards-16)] only when the person says so, and after any later change to an item of the guard have the translations and their proofs drafted again before asking for approval.
 
 | Question in step 3 | What the person's answer becomes |
 | --- | --- |
@@ -109,7 +110,7 @@ When the `guard` skill is asked to protect a behavior, the loading agent shall d
 
 #### agent-skills-15
 
-The `guard` skill shall say in the `compatibility` of its `SKILL.md` that it needs the `spex` command and Java ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)).
+The `guard` skill shall say in the `compatibility` of its `SKILL.md` that it needs the `spex` command and Java, and for a passing result the proof system that `SPEX_TLAPM` names [[guards-47](guards.md#guards-47)] ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)).
 
 ## Verification
 
@@ -131,12 +132,14 @@ When the repository's `skills/` alone is scanned by the atlas, the test shall as
 
 When the repository's `skills/` alone is scanned by the atlas, the test shall assert the `guard` skill reported and what the scan reads from it [[agent-skills-13](#agent-skills-13)]:
 
-- its five steps in order: the items, the declaration and the guard file, the translations, the distinguishing sequence, the binding and the kept fault, and the check;
+- its six steps in order: the items, the declaration and the guard file, the translations, the distinguishing sequence, the proofs, the module and the kept fault, and the check;
+- its first step writing each `values` set as a mapping of its declared values and, where ordered, its order;
 - its second step naming independent agents, `<name>.tla`, the items, the declaration, the declaration in TLA+ and the form of a translation as all a drafter is given and "before any agent reads the code", and the fallback without subagents saying that the translations were not independent;
 - its third step running `spex verify`, asking the one question printed with the distinguishing sequence, naming the four questions and what each answer becomes, saying that no translation is edited, settling a Conflict in the items, and tagged as asking the user;
-- its fourth step reading the code only then and naming the binding's module;
-- `spex verify` and `spex approve` named, with `spex approve` run only when the person says so;
-- that an item's change has the translations drafted again, and its `compatibility` naming the `spex` command and Java [[agent-skills-15](#agent-skills-15)].
+- its fourth step having an agent write the proof files `<name>_proofs.tla`, naming `RuleProved` and `AgreementProved`, declaring more values or completing a proof where one is not accepted, and changing no statement, assumption or translation to make a proof pass;
+- its fifth step reading the code only then and naming the module;
+- its sixth step naming `Model proved, code tested`, `spex verify` and `spex approve`, with `spex approve` run only when the person says so;
+- that an item's change has the translations and their proofs drafted again, and its `compatibility` naming the `spex` command, Java and `SPEX_TLAPM` [[agent-skills-15](#agent-skills-15)].
 
 ## References
 

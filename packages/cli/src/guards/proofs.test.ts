@@ -6,17 +6,22 @@
  * writes, byte for byte; the check of a proof file's text; and what
  * TLC's parser, run alone from the pinned jar, says of a proof file
  * and writes of it as XML, read by Spex. The proof system's own runs
- * are in `guards-proofs.integration.test.ts`.
- * guards-44, guards-46
+ * are in `guards-proofs.integration.test.ts`; here, TLC's parser that
+ * cannot start or does not end, run on a guard's proof files.
+ * guards-44, guards-46, guards-49
  */
 
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import type { Shop } from "./checks.js";
+import { loadGuard, type Guard } from "./files.js";
+import { FILES, GUARD, PROOF_A_FILE } from "./guards-fixture.test.js";
 import { runProcess } from "./processes.js";
 import {
+  checkProofs,
   instructionAt,
   proofHolds,
   proofTextFault,
@@ -297,5 +302,99 @@ describe("proofs: TLC's parser on a proof file, from the pinned jar", () => {
       assert.equal(written.code, 0, line);
       assert.deepEqual(proofHolds(written.output, "m_proofs").refused, { line: at, col, why }, line);
     }
+  });
+});
+
+describe("proofs: TLC's parser that cannot start, or does not end", { skip: process.platform === "win32" ? "the stand-ins are POSIX shell scripts" : false }, () => {
+  let dir = "";
+  let java = "";
+  let jar = "";
+  let guard: Guard;
+  let stdlib = "";
+
+  before(async () => {
+    dir = realpathSync(mkdtempSync(join(tmpdir(), "spex-guards-proofs-runs-")));
+    java = findJava().java;
+    jar = (await findJar()).jar;
+    const root = join(dir, "project");
+    for (const [path, text] of Object.entries(FILES)) {
+      const file = join(root, ...path.split("/"));
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, text);
+    }
+    guard = loadGuard(root, GUARD);
+    stdlib = join(dir, "stdlib");
+    mkdirSync(stdlib);
+    writeFileSync(join(stdlib, "TLAPS.tla"), "---- MODULE TLAPS ----\nPTL == TRUE\nZenon == TRUE\n====\n");
+  });
+
+  after(() => {
+    if (dir !== "") rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** What checkProofs needs, with `java` and `jar` for TLC's parser, a
+   * proof system that is never reached, and the time limit `seconds`. */
+  function shop(tools: { java: string; jar: string }, seconds = 60): Shop {
+    const home = mkdtempSync(join(dir, "home-"));
+    return {
+      tools: {
+        java: tools.java,
+        javaVersion: "",
+        jar: tools.jar,
+        pinned: false,
+        proof: { kind: "found", program: "/bin/false", version: "0", stdlib, solvers: [], pinned: false, variable: null },
+      },
+      guard: { ...guard, limits: { seconds } },
+      home,
+      keep: null,
+      version: { tlc: null },
+    };
+  }
+
+  /** A stand-in for Java, a POSIX shell script. */
+  function standIn(name: string, text: string): string {
+    const file = join(dir, name);
+    writeFileSync(file, `#!/bin/sh\n${text}\n`);
+    chmodSync(file, 0o755);
+    return file;
+  }
+
+  /** Why checkProofs threw, which leaves a guard one that cannot be checked. */
+  async function thrown(run: Promise<unknown>): Promise<string> {
+    try {
+      await run;
+    } catch (error) {
+      assert.ok(error instanceof GuardError, String(error));
+      return error.message;
+    }
+    assert.fail("checkProofs did not throw");
+  }
+
+  it("a Java that cannot start, and a jar that holds no parser, each throw, so no proof is at fault", async () => {
+    const missing = join(dir, "no-such-java");
+    assert.equal(await thrown(checkProofs(shop({ java: missing, jar }))), `TLC's parser could not start: spawn ${missing} ENOENT`);
+    const empty = join(dir, "empty.jar");
+    writeFileSync(empty, "");
+    // Java's first line is in the machine's language; the class it could not find is not.
+    const ended = await thrown(checkProofs(shop({ java, jar: empty })));
+    assert.ok(ended.startsWith("Java ended before TLC's parser started: "), ended);
+    assert.ok(ended.includes("java.lang.ClassNotFoundException: tla2sany.SANY"), ended);
+  });
+
+  it("TLC's parser stopped at the time limit, while it reads the file or while it writes what it holds", async () => {
+    // Each stand-in never ends by itself: only the time limit stops it.
+    const reading = standIn("java-reading", "exec sleep 3600");
+    assert.deepEqual(await checkProofs(shop({ java: reading, jar }, 1)), {
+      kind: "not accepted",
+      reason: `${PROOF_A_FILE}: TLC's parser was stopped after 1 second while it read the file`,
+    });
+    const writing = standIn(
+      "java-writing",
+      'case " $* " in *" tla2sany.SANY "*) echo "****** SANY2 Version 2.2 of 4 March 2026";; *) exec sleep 3600;; esac',
+    );
+    assert.deepEqual(await checkProofs(shop({ java: writing, jar }, 5)), {
+      kind: "not accepted",
+      reason: `${PROOF_A_FILE}: TLC's parser was stopped after 5 seconds while it read the file`,
+    });
   });
 });

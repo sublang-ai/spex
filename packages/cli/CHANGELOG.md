@@ -18,23 +18,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `spex verify` carries out, together with the files under
   `guards/<its ID>/` that say how: the item cites one rule and lists
   permitted and forbidden cases in plain words, and the files hold each
-  case's steps, translations of the guard's items into TLA+, a kept
-  fault and a binding to the code. Each translation holds the rule and a
-  model of what the items say each event gives. `spex verify` has TLC,
+  case's steps, translations of the guard's items into TLA+, each with
+  a proof file an agent writes, a kept fault and a binding to the code.
+  A binding writes each set of values as a mapping, `declared:` with a
+  few values and, where the set is ordered, `order: text` or
+  `order: { parts: "<separator>" }`. Each translation holds the rule and
+  a model of what the items say each event gives. `spex verify` has TLC,
   the model checker of the TLA+ tools, check that every translation
   allows each permitted case and forbids each forbidden case, that the
   translations agree, and that the model never gives an effect the rule
-  forbids, in every state the model reaches. A guard needs two
-  translations or more to pass; with one it is still checked and tested
-  in full. It then tests your code on
-  a copy: it causes every step of the model once, the code must give the
-  model's effect, and the same test must catch the kept fault. A passing
-  guard reads `Model checked, code tested`, with what the result
-  assumes. It calls no language model, draws nothing at random and needs
-  Node.js 22.15 or newer and Java 11 or later; it pins TLC 2.19 and
-  downloads it on first use, or uses the copy `SPEX_TLC_JAR` names.
-  `spex verify --keep <folder>` leaves every file it gave TLC, with the
-  command lines, so each step can be run again without Spex.
+  forbids, in every state the model reaches at the declared values. The
+  TLA+ proof system then proves, for any values, that each model keeps
+  the rule and that the translations agree; Spex writes what is to be
+  proved and accepts the proofs only where its own reading, TLC's parser
+  and the proof system agree. A guard needs two translations or more to
+  pass; with one it is still checked and tested in full. It then tests
+  your code on a copy: it causes every step of the model once, the code
+  must give the model's effect, and the same test must catch the kept
+  fault. A passing guard reads `Model proved, code tested`, with the
+  seven things the result assumes. It calls no language model, draws
+  nothing at random and needs Node.js 22.15 or newer and Java 11 or
+  later; it pins TLC 2.19 and downloads it on first use, or uses the
+  copy `SPEX_TLC_JAR` names. The proof system is not downloaded: set
+  `SPEX_TLAPM` to a `tlapm` executable, without which the proofs are not
+  accepted and a guard's result is `Inconclusive`.
+  `spex verify --keep <folder>` leaves every file it gave TLC and the
+  proof system, with the command lines, so each step can be run again
+  without Spex.
 
 - `spex approve <guard>` prints the guard item's statement, the rule,
   then each case with its steps, the name of every other file and item

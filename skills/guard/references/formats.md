@@ -7,7 +7,7 @@ The form of every item and file a guard is made of, as `spex verify` and `spex a
 A guard is a test item that `spex verify` carries out, together with the files under `guards/<its ID>/` that say how.
 The item is the **guard item**, `guard.yaml` is the **guard file**, and the **rule** is the one behavior item the guard checks.
 One guard runs through this file as the worked example: the first guard of Spex itself, `environments-56`, which checks that a spec an install placed in a project keeps its path when a later install brings another package's spec of the same name.
-Its translations are not shown: [A translation](#a-translation) uses a made-up rule in their place, so that no Drafter of this guard reads one.
+Its translations and proofs are not shown: [A translation](#a-translation) and [The proofs](#the-proofs) use a made-up rule in their place, so that no Drafter of this guard reads one.
 
 ## Contents
 
@@ -18,6 +18,7 @@ Its translations are not shown: [A translation](#a-translation) uses a made-up r
 - [The declaration in TLA+](#the-declaration-in-tla)
 - [The guard file: guard.yaml](#the-guard-file-guardyaml)
 - [A translation](#a-translation)
+- [The proofs](#the-proofs)
 - [The module: binding.mjs](#the-module-bindingmjs)
 - [Kept faults](#kept-faults)
 - [The approval record](#the-approval-record)
@@ -32,17 +33,19 @@ The root is the top folder of the Git repository, or the current folder where th
 | The rule and the guard item with its cases | one spec package, `specs/packages/<package>.md` |
 | The guard file: its binding, its time limit and each case's steps | `guards/<guard>/guard.yaml` |
 | Each translation, a TLA+ file | `guards/<guard>/translations/<name>.tla` |
+| Each translation's proof file, a TLA+ file | `guards/<guard>/proofs/<name>_proofs.tla` |
 | Each kept fault | `guards/<guard>/faults/<name>.patch` |
 | The approval record, written by `spex approve` alone | `guards/<guard>/approval.json` |
 | A binding's declaration and module | `guards/bindings/<binding>/binding.yaml` and `binding.mjs` |
 
 - `<guard>` is the ID of the guard item, such as `environments-56`.
 - Every folder directly under `guards/` other than `bindings` is a guard. One with no `guard.yaml` is reported as `Cannot be checked — guards/<name>/guard.yaml: not found`, so keep no other folder there.
-- A guard's folder holds `guard.yaml`, `translations/`, `faults/` and `approval.json` and nothing else. `translations/` holds only `<name>.tla` files and `faults/` only `<name>.patch` files. Any other entry is an error, a `.DS_Store` file aside.
+- A guard's folder holds `guard.yaml`, `translations/`, `proofs/`, `faults/` and `approval.json` and nothing else. `translations/` holds only `<name>.tla` files, `proofs/` only `<name>_proofs.tla` files and `faults/` only `<name>.patch` files. Any other entry is an error, a `.DS_Store` file aside.
+- A proof file's `<name>` is the name of one of the guard's translations. One for no translation is an error: `guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; a proof file is named after the translation it proves`.
 - A binding's folder holds `binding.yaml`. It may still lack `binding.mjs` ([Before the code is read](#before-the-code-is-read)), and may hold other files the module needs; each one is approved with the guard.
 - A name of a guard, binding or kept fault is letters, digits, `.`, `_` and `-`, starting with a letter or digit. A translation's name is narrower ([A translation](#a-translation)).
 - The two YAML files hold `format: 1`. A key this file does not name is an error.
-- The translations and the kept faults are read in name order. The first translation in name order is the one whose model is checked and tested against the code.
+- The translations, their proof files and the kept faults are read in name order. The first translation in name order is the one whose model is checked and tested against the code, and the one every other translation is proved to agree with.
 
 ## The items
 
@@ -83,7 +86,7 @@ The example's rule cites `environments-41`, the item that says how an install pl
 - The label runs from the dash to the first colon. It is the case's name everywhere else, so keep it short, and give no two cases of one item the same label.
 - The rest, to the end of the entry, is the case in plain words: what happens, in order, and what is seen. One `;` or `.` at its end is dropped.
 - An item has at least one permitted and one forbidden case.
-- Use no event name, param or value notation in a case, and none of the words model, TLC, TLA+ and translation in any item: someone who reads only the specs must understand it. A name the behavior's users know, such as a package's, is plain words.
+- Use no event name, param or value notation in a case, and none of the words model, TLC, TLA+, proof and translation in any item: someone who reads only the specs must understand it. A name the behavior's users know, such as a package's, is plain words.
 - A change to a case's words changes the guard item, so it needs approval again.
 
 The example's two items, in `specs/packages/environments.md`:
@@ -119,19 +122,19 @@ A type is written as text in the declaration.
 | Type | Its values | Written in YAML or JSON as |
 | --- | --- | --- |
 | `bool` | true and false | a boolean |
-| `<a>..<b>` | the whole numbers from `a` to `b`, both included; either may be negative | a whole number in the range |
-| the name of a `values` set, such as `package` | the strings of that set | one of its strings |
+| `<a>..<b>` | the whole numbers from `a` to `b`, both included; either may be negative, and neither beyond 2147483647 either side of zero | a whole number in the range |
+| the name of a `values` set, such as `package` | any values of that set; TLC searches with its declared values | one of its declared values |
 | `set of <values name>`, `set of <a>..<b>` | every set of those | a list without repeats, in any order |
 | `<type>?` | the type's values and the missing value | the value, or `null` |
 
 - `?` is written once, at the end: `set of package?` is a set that may be missing.
 - There is no `int` word, no map, no set of sets and no set of `bool`.
 - Give an effect field room for what broken code could return. A returned value outside its declared type is a failing binding and never a violation, so a kept fault that drives a balance declared `0..100` to -1 cannot be caught.
-- Values are written this way in a step's params and effects, and in what the module is given and returns.
+- Values are written this way in a step's params and effects, and in what the module is given and returns. A step and the module speak only in declared values.
 - The name of a `values` set, a param or an effect field is a lowercase letter, then letters and digits. A param is not named `event`.
 - An event's name is a letter, then letters, digits and `_`.
-- A value of a `values` set is a string of printable ASCII, not empty, with no space at either end, and none of `none`, `true` and `false`. A value belongs to one set and is listed once.
-- A `values` set is none of `bool`, `set` and `of`. In TLA+ a set `xyz` is named `Xyz`, `XyzRank` and `XyzFirst` ([The declaration in TLA+](#the-declaration-in-tla)), and none of the three may be a name TLA+, its standard modules or Spex's generated files already use, such as `Events`, `Start`, `Nat` or `Init`: the error names the set.
+- A declared value is a string of printable ASCII, not empty, with no space at either end, and none of `none`, `true` and `false`. A value belongs to one set and is listed once.
+- A `values` set is none of `bool`, `set` and `of`. In TLA+ a set `xyz` takes the names `Xyz`, `XyzSets`, `XyzNotMissing` and, where it has an order, `XyzBefore`, `XyzFirst`, `XyzBeforeIrreflexive`, `XyzBeforeTransitive` and `XyzBeforeTotal` ([The declaration in TLA+](#the-declaration-in-tla)). None of them may be a name TLA+, its tools or Spex's generated files already use, such as `Events`, `Start`, `Nat` or `Init`: `values: 'init' cannot name a values set: the declaration in TLA+ would define Init, which is taken`.
 
 ## The declaration: binding.yaml
 
@@ -140,9 +143,13 @@ The example's declaration, `guards/bindings/installs/binding.yaml`, without its 
 ```yaml
 format: 1
 values:
-  # Listed in order of <org>, the order in which packages claim a path:
-  # the declaration in TLA+ gives it as PackageRank and PackageFirst.
-  package: [acme/kit, mid/kit, zeta/kit]
+  # Any package `<org>/<pkg>`; TLC searches with these three. Packages
+  # claim a path in order of <org>, then of <pkg>, each compared as
+  # text: the declaration in TLA+ gives that order as PackageBefore,
+  # and the first of some packages as PackageFirst.
+  package:
+    declared: [acme/kit, mid/kit, zeta/kit]
+    order: { parts: "/" }
 events:
   # One install. `selected`: the packages the lock holds. `providing`:
   # the packages whose release provides a `kit` spec. Listing a package
@@ -163,20 +170,44 @@ commands:
 
 | Key | Holds |
 | --- | --- |
-| `values` | Named finite sets of plain strings, in an order that has meaning: `XyzRank` and `XyzFirst` give it to a translation. May be left out |
+| `values` | Named sets of values, each a mapping of `declared` and, where the set is ordered, `order`. May be left out |
 | `events` | What the binding can cause, and what it can observe of each. At least one event. `params` are its named inputs and `effect` the named fields observed of it, each with a type. Either may be left out |
 | `files` | The project files a run copies. Paths that exist in the project, from the root, written with `/`, each listed once and with no `node_modules` or `.git` part. None is `guards` or under it, by name or through a link: the binding's folder is copied by itself and is no code under test. A folder is copied whole, without `node_modules` and `.git` folders. Left out until the code is read |
 | `commands` | Run in the copy, in order, to build it. Each a list of words, the program first, run without a shell with the copy as working folder. A first word of `node` runs the Node that runs `spex`. A non-zero exit is a failing binding. Each is stopped after `limits.seconds` seconds, which is a timeout. May be left out |
 
-Say in a comment beside each param and effect field what it means, in the items' words, as someone using the behavior would.
-Say in a comment what the order of a `values` set means, where the items rely on one.
+**A `values` set** is any set of values: the translations and their proofs speak of it for any values.
+`declared` lists a few of them, the **declared values**, which TLC searches with, and in which a case's steps and the module speak.
+`order` is given where the items rely on an order among the set's values, and left out where they do not:
+
+| `order` | Of any two values, `a` comes before `b` when |
+| --- | --- |
+| `text` | `a` comes before `b` compared as text, character by character |
+| `{ parts: "<separator>" }` | split at every `<separator>`, `a`'s part comes before `b`'s, compared as text, at the first place their parts differ; or, where every part of the one with fewer parts is the same as the other's at its place, `a` has fewer parts |
+
+- Text is compared by UTF-16 code unit, so `acme-x` comes before `acme/kit`: `-` comes before `/`. `{ parts: "/" }` puts `acme/kit` before `acme-x/kit`, and `text` puts them the other way.
+- The separator is one or more printable ASCII characters.
+- The declared values are listed in the set's order.
+
+Some refusals, each after `guards/bindings/<binding>/binding.yaml: `:
+
+| Written | Said as |
+| --- | --- |
+| a set as a list, `user: [ann, bob, cy]` | `values user: a set is written as a mapping, not a list: declared: [<the declared values>], with order: text or order: { parts: "<separator>" } where the set is ordered` |
+| declared values out of their order, `declared: [bob, ann, cy]` with `order: text` | `values user: 'bob' is listed before 'ann', which comes first in the order text; list the declared values in that order` |
+| an empty separator, `order: { parts: "" }` | `values user: order: parts must be one or more printable ASCII characters, found ""` |
+
+Say in a comment beside each set, param and effect field what it means, in the items' words, as someone using the behavior would.
+Say in a comment what a set's order means, where it has one.
 The Drafters are given the `values` and `events` with these comments, and a name alone can be read in more than one way.
 
-**Keep the values few.**
-TLC tries every event with every combination of its params' values, in every state the model reaches, and compares the translations on every declared effect of each.
+**Keep the declared values few.**
+TLC tries every event with every combination of its params' declared values, in every state the model reaches, and compares the translations on every declared effect of each.
 The code is then tested on every one of those steps.
 The example's three packages give 8 sets for `selected` and 8 for `providing`, so 64 installs to try in each state, each with 32 declared effects; a fourth package would make it 256 installs with 80.
-Two or three values of each kind reach the cases that matter, and the report names them as what the result assumes.
+Two or three values of each set reach the cases that matter.
+The proofs cover every other value: where one is not accepted because the statement it proves is false at values TLC did not search, declare more values so that TLC finds where, as Step 4 of the skill says.
+Adding or removing declared values leaves the declaration in TLA+ as it was, so the translations need not be drafted again for it.
+Any other change to `values` or `events` changes the declaration the Drafters were given: draft the translations again.
 
 **The copy.**
 Every run tests a copy outside the project: the `files` and the binding's folder, at the paths they have in the project.
@@ -193,8 +224,10 @@ What a worker thread, or a process the code starts, loads is not seen: where the
 ## The declaration in TLA+
 
 The **declaration in TLA+** is the file `Declaration.tla` that Spex generates from `binding.yaml`.
-Every translation is written over it.
+Every translation is written over it, and every proof rests on it.
 Spex generates it on every run and keeps it nowhere in the project, and the same declaration always gives the same text.
+It holds no declared value: each set is a constant that holds any values, and its order a constant too, with assumptions that make it a strict and total order.
+Each run of TLC gives the sets their declared values and each order the one they are listed in.
 
 To give it to the Drafters, run `spex verify --keep <folder> <guard>` before any translation is saved, with a folder outside the project.
 The run needs no Java.
@@ -208,23 +241,37 @@ For the example's declaration it is:
 EXTENDS Integers, FiniteSets, Sequences
 
 \* The value of a field of a type `T?` that holds nothing.
-\* Each .cfg file Spex writes makes it a value equal to nothing else.
 CONSTANT Missing
 
-\* values.package; each value's place in the declared order, from 1;
-\* and the member of a nonempty set of them that comes first in that order.
-Package == {"acme/kit", "mid/kit", "zeta/kit"}
-PackageRank(v) == CASE v = "acme/kit" -> 1 [] v = "mid/kit" -> 2 [] v = "zeta/kit" -> 3
-PackageFirst(S) == CHOOSE x \in S : \A y \in S : PackageRank(x) <= PackageRank(y)
+\* values.package: any set of values, with the order the binding declares,
+\* and the member of a nonempty finite set of them that comes first in it.
+CONSTANT Package, PackageBefore(_, _)
+ASSUME PackageNotMissing == Missing \notin Package
+ASSUME PackageBeforeIrreflexive == \A x \in Package : ~PackageBefore(x, x)
+ASSUME PackageBeforeTransitive ==
+  \A x, y, z \in Package : PackageBefore(x, y) /\ PackageBefore(y, z) => PackageBefore(x, z)
+ASSUME PackageBeforeTotal ==
+  \A x, y \in Package : x # y => PackageBefore(x, y) \/ PackageBefore(y, x)
+PackageSets == {S \in SUBSET Package : IsFiniteSet(S)}
+PackageFirst(S) == CHOOSE x \in S : \A y \in S : x # y => PackageBefore(x, y)
 
 \* Every event with its params: a record whose field `event` names it.
 Events ==
-  [event : {"install"}, selected : (SUBSET Package), providing : (SUBSET Package)]
+  [event : {"install"}, selected : PackageSets, providing : PackageSets]
 
 \* Every effect the event `e` is declared to give.
 Effects(e) ==
-  CASE e.event = "install" -> [standing : (Package \cup {Missing}), blocked : (SUBSET Package)]
+  CASE e.event = "install" -> [standing : (Package \cup {Missing}), blocked : PackageSets]
 ====
+```
+
+A set without an order has none of the `Before` and `First` lines:
+
+```tla
+\* values.xyz: any set of values, in no order the binding declares.
+CONSTANT Xyz
+ASSUME XyzNotMissing == Missing \notin Xyz
+XyzSets == {S \in SUBSET Xyz : IsFiniteSet(S)}
 ```
 
 [What the declaration in TLA+ defines](#what-the-declaration-in-tla-defines) says what each of its names is.
@@ -291,7 +338,7 @@ cases:
 | Key | Holds |
 | --- | --- |
 | `binding` | the name of a folder under `guards/bindings/` |
-| `limits` | `seconds` alone: the time limit in seconds, a whole number from 1 to 2147483, for each run of TLC, each of the binding's commands and the process that causes events on a copy, each separately |
+| `limits` | `seconds` alone: the time limit in seconds, a whole number from 1 to 2147483, for each run of a tool (TLC, TLC's parser or the proof system), each of the binding's commands and the process that causes events on a copy, each separately |
 | `cases` | one entry for each case of the guard item, with `case`, its label, and `steps` |
 | a step | `event`, `params` with a value for every param of the event, and `effect` with a value for each effect field the case speaks of; `effect` may be left out |
 
@@ -305,12 +352,12 @@ A case states an effect, the model gives one, the rule judges one, and a run obs
 - A case has at least one step. A forbidden case's last step is the one that must never happen, and the rule must apply at it.
 - A step states only what the case's words speak of: the example's `providing` lists only the packages its cases name.
 - An effect field a step leaves out is not compared: a permitted case's step may then give any value of it, and a forbidden case's last step forbids every declared effect that agrees with the fields it does state.
-- At the time limit the run of TLC, the command or the copy's process is stopped, and every process it started with it. That is a timeout.
+- At the time limit the run of the tool, the command or the copy's process is stopped, and every process it started with it. That is a timeout.
 - A process a command starts is stopped when that command ends: start what a sequence needs in the module's `start`, never in `commands`.
 - On macOS and Linux a process that has left the group of the one that started it, by starting a session of its own, is not stopped, at the time limit or at any other time. Where the code starts one, end it in the module's `stop`, and after a timeout check that none is left.
 
 **Choosing the limit.**
-Give `limits.seconds` room for the slowest of them: the build, one run of TLC, or the process that causes every step of the model on the copy.
+Give `limits.seconds` room for the slowest of them: the build, one run of TLC, the proof system on one proof file, or the process that causes every step of the model on the copy.
 A model that reaches no end of states is never done at any limit: correct the translation, not the limit.
 
 ## A translation
@@ -322,7 +369,8 @@ It holds two things:
 - the **model**: what the items say each event gives, as a start and, for each legal event, one effect and the state after it. The model may say only what the guard item, the rule and the items those two cite say.
 
 It is written over the **declaration in TLA+**, the file `Declaration.tla` that Spex generates from the binding's declaration.
-TLC, the model checker of the TLA+ tools, reads the file as it stands and makes every judgement on it.
+TLC, the model checker of the TLA+ tools, reads the file as it stands and checks it at the few values the declaration lists.
+The TLA+ proof system then proves what Spex states of it for any values, so the file must hold for any values of each set, not only for the listed ones.
 
 The example in this section is not the worked guard's.
 This section is what a Drafter is given, and a Drafter must never read a translation of the items it drafts from, so this file shows no translation of its worked guard.
@@ -333,9 +381,14 @@ The example here is a made-up rule on a made-up binding: a lock that one user ho
 The made-up binding's declaration:
 
 ```yaml
+format: 1
 values:
-  # Listed in the order in which waiting users are served.
-  user: [ann, bob, cy]
+  # The users of the lock. Waiting users are served in the order of
+  # their names, compared as text: the declaration in TLA+ gives that
+  # order as UserBefore, and the first of some users as UserFirst.
+  user:
+    declared: [ann, bob, cy]
+    order: text
 events:
   # `who` asks for the lock.
   take:
@@ -352,6 +405,8 @@ events:
     effect: { holder: user?, queue: 0..2 }
   # The lock is made new: nobody holds it and nobody waits.
   reset: {}
+files:
+  - src
 ```
 
 Its declaration in TLA+:
@@ -362,14 +417,19 @@ Its declaration in TLA+:
 EXTENDS Integers, FiniteSets, Sequences
 
 \* The value of a field of a type `T?` that holds nothing.
-\* Each .cfg file Spex writes makes it a value equal to nothing else.
 CONSTANT Missing
 
-\* values.user; each value's place in the declared order, from 1;
-\* and the member of a nonempty set of them that comes first in that order.
-User == {"ann", "bob", "cy"}
-UserRank(v) == CASE v = "ann" -> 1 [] v = "bob" -> 2 [] v = "cy" -> 3
-UserFirst(S) == CHOOSE x \in S : \A y \in S : UserRank(x) <= UserRank(y)
+\* values.user: any set of values, with the order the binding declares,
+\* and the member of a nonempty finite set of them that comes first in it.
+CONSTANT User, UserBefore(_, _)
+ASSUME UserNotMissing == Missing \notin User
+ASSUME UserBeforeIrreflexive == \A x \in User : ~UserBefore(x, x)
+ASSUME UserBeforeTransitive ==
+  \A x, y, z \in User : UserBefore(x, y) /\ UserBefore(y, z) => UserBefore(x, z)
+ASSUME UserBeforeTotal ==
+  \A x, y \in User : x # y => UserBefore(x, y) \/ UserBefore(y, x)
+UserSets == {S \in SUBSET User : IsFiniteSet(S)}
+UserFirst(S) == CHOOSE x \in S : \A y \in S : x # y => UserBefore(x, y)
 
 \* Every event with its params: a record whose field `event` names it.
 Events ==
@@ -381,7 +441,7 @@ Events ==
 
 \* Every effect the event `e` is declared to give.
 Effects(e) ==
-  CASE e.event = "take" -> [granted : BOOLEAN, holder : (User \cup {Missing}), waiting : (SUBSET User)]
+  CASE e.event = "take" -> [granted : BOOLEAN, holder : (User \cup {Missing}), waiting : UserSets]
     [] e.event = "leave" -> [holder : (User \cup {Missing}), queue : (0..2)]
     [] e.event = "reset" -> {<<>>}
 ====
@@ -389,14 +449,16 @@ Effects(e) ==
 
 | Name | Is |
 | --- | --- |
-| `Missing` | the value of a field of a type `T?` that holds nothing. `Missing = x` is FALSE for every other value `x`, and `Missing \in S` is FALSE for a set `S` of strings or of whole numbers, both without an error. A test of `Missing` against `SUBSET Xyz` is an error |
-| `Xyz`, for a `values` set `xyz` | the set of its values, as TLA+ strings |
-| `XyzRank(v)` | the place of the value `v` in the declared order, from 1 |
-| `XyzFirst(S)` | the member of a nonempty set `S` of those values that comes first in the declared order |
+| `Missing` | the value of a field of a type `T?` that holds nothing. `Missing = x` is FALSE for every other value `x`, and `Missing \in S` is FALSE for a set `S` of strings or of whole numbers, both without an error. A test of `Missing` against `SUBSET` of a set is an error |
+| `Xyz`, for a `values` set `xyz` | any set of values, which holds no `Missing`. TLC gives it the declared values, as strings; the proofs speak of any set |
+| `XyzBefore(x, y)`, for a set with an order | that `x` comes before `y` in the order the binding declares. It is assumed strict and total on `Xyz`, and nothing more |
+| `XyzFirst(S)`, for a set with an order | the member of a nonempty finite set `S` of those values that comes first in that order |
+| `XyzSets` | every finite set of values of `Xyz` |
 | `Events` | every event with its params. An event is a record: `e.event` is its name, a string, and `e.<param>` a param |
 | `Effects(e)` | every effect the event `e` is declared to give, each a record with every effect field. An event with no effect field has the one effect `<<>>` |
 
-A declared type is a TLA+ set: `bool` is `BOOLEAN`, `a..b` is `a..b`, a `values` set `xyz` is `Xyz`, `set of T` is `SUBSET T`, and `T?` is `T \cup {Missing}`.
+A declared type is a TLA+ set: `bool` is `BOOLEAN`, `a..b` is `(a..b)`, a `values` set `xyz` is `Xyz`, `set of xyz` is `XyzSets`, `set of a..b` is `(SUBSET (a..b))`, and `T?` is `(T \cup {Missing})`.
+The declared values are in no file a translation reads: TLC gives them to each set when it runs.
 
 ### The seven operators
 
@@ -420,15 +482,20 @@ The parameters' names are free; their number is not.
 - The rule **applies** at a step where `When(e) /\ While(s, e)`. A step's effect `f` is **forbidden** where the rule applies and `Shall(s, e, f)` is FALSE.
 - `Shall` is asked of every declared effect, not only of the model's: of an effect a case states, and of one the code gave. Write it to judge any `f \in Effects(e)`.
 - A state is `Start` or a value `After` gave; its shape is the translation's own. States of two translations are never compared, only their answers.
-- Keep in the state only what the items make a later event depend on. The model must reach finitely many states, or TLC does not end and is stopped at the time limit.
+- Keep in the state only what the items make a later event depend on. The model must reach finitely many states at the declared values, or TLC does not end and is stopped at the time limit.
+- Where the items rely on an order among values, use `XyzFirst` and `XyzBefore`: they say the same for any values.
 
 ### What a translation holds
 
-1. One opening line, `---- MODULE <name> ----`, and one closing line, `====`, with `<name>` the file's name without `.tla`. The name is a lowercase letter, then lowercase letters, digits and `_`. It is none of `declaration`, `naturals`, `integers`, `reals`, `finitesets`, `sequences`, `bags`, `tlc`, `tlcext`, `randomization`, `realtime` and `toolbox`, and does not start with `spex`.
-2. `EXTENDS Declaration` and, where needed, `Naturals`, `Integers`, `FiniteSets` and `Sequences`. `Declaration` already extends the last three. A translation loads nothing else.
-3. The seven operators.
-4. Operators of its own where it needs them, with `LET` and `RECURSIVE` if it likes, under names the declaration in TLA+ and the files it loads do not define.
-5. Above each branch, the ID of the item it translates, in a TLA+ comment. Comments, `\* …` to the end of the line and `(* … *)`, are free and are not read.
+1. Its module line, `---- MODULE <name> ----`, with four dashes or more either side, and one closing line, `====`, with `<name>` the file's name without `.tla`. Before the module line stand only blank lines and lines that start with `\*`; comment lines after it are free. The word `MODULE` stands nowhere else in the file, not even in a comment or a string.
+2. The name is a lowercase letter, then lowercase letters, digits and `_`. It does not end in `_proofs` and does not start with `spex`, and it is none of `declaration`, `naturals`, `integers`, `reals`, `finitesets`, `sequences`, `bags`, `tlc`, `tlcext`, `randomization`, `realtime`, `toolbox`, `tlaps`, `naturalsinduction`, `wellfoundedinduction`, `finitesettheorems`, `sequencetheorems`, `functiontheorems`, `functions`, `folds` and `bagstheorems`.
+3. `EXTENDS Declaration` and, where needed, `Naturals`, `Integers`, `FiniteSets` and `Sequences`. `Declaration` already extends the last three. A translation loads nothing else.
+4. The seven operators.
+5. Operators of its own where it needs them, with `LET` and `RECURSIVE` if it likes, under names the declaration in TLA+ and the files it loads do not define.
+6. Above each branch, the ID of the item it translates, in a TLA+ comment. Comments, `\* …` to the end of the line and `(* … *)`, are free and are not read.
+
+Every character of the file is printable ASCII, from space to `~`, or a line end, comments and strings included; there is no TAB.
+TLC and the proof system then read the file alike.
 
 Outside comments and strings it holds none of these:
 
@@ -438,18 +505,19 @@ Outside comments and strings it holds none of these:
 | `CONSTANT`, `CONSTANTS` | a translation declares no constant |
 | `VARIABLE`, `VARIABLES` | a translation declares no variable |
 | `ASSUME`, `ASSUMPTION`, `AXIOM` | a translation assumes nothing |
-| `CHOOSE` | choose among declared values with `XyzFirst` or `XyzRank`, so no answer rests on TLC's own order |
+| `THEOREM`, `LEMMA`, `PROPOSITION`, `COROLLARY` | a translation states no theorem |
+| `CHOOSE` | choose among values with `XyzFirst`, by the order the binding declares, so no answer rests on TLC's own order |
 | the prime `'`, `ENABLED`, `UNCHANGED` | a translation speaks of the state it is given, never of the next |
 
 TLC stops, and the guard cannot be checked, on any of these:
 
-- `XyzFirst` of an empty set or of a set that holds `Missing`, and `XyzRank` of a value not in the set;
+- `XyzFirst` of an empty set, or of a set of two members or more that holds `Missing` or a value that is not of the set;
 - a `CASE` with no true arm;
 - a comparison of values of different kinds, as a string with a number;
 - a field a record does not have;
 - a `Legal`, `When`, `While` or `Shall` that is neither TRUE nor FALSE;
 - an `Effect` that is no member of `Effects(e)`;
-- a test of `Missing` against `SUBSET Xyz`, as an `Effect` that holds `Missing` in a field of a type `set of …` without `?`;
+- a test of `Missing` against `SUBSET` of a set, as an `Effect` that holds `Missing` in a field of a type `set of …` without `?`;
 - a name the file uses and nothing defines.
 
 ### An example
@@ -518,13 +586,181 @@ Shall(s, e, f) == ~f.granted /\ f.holder = s.holder /\ e.who \in f.waiting
 
 - `When`, `While` and `Shall` read as `lock-3` does: when another user takes the lock, while a user holds it, the lock shall refuse the taker, stay with its holder and report the taker among those waiting.
 - `Legal` says what cannot happen at all: a user who holds the lock or waits for it does not take it again, and only the holder leaves. The items do not say so in as many words; this translation chose it, and its Drafter listed the choice.
-- `After` uses `UserFirst` for "the waiting user who comes first", under a comment that names `lock-4`.
+- `After` uses `UserFirst` for "the waiting user who comes first", under a comment that names `lock-4`. It names no user, so it says the same for any users.
 - `Effect` gives every field of the declared effect, read from the state after the event.
 - The state is a record of the translation's own; another translation of the same items may keep a pair, and the two agree as long as their answers do.
 
 A guard needs two translations or more.
 `spex verify` has TLC compare them at every step any of them reaches, and the guard passes only where they agree ([results.md](results.md)).
 A guard with one translation is still checked and tested in full, and does not pass: there is nothing to compare the translation with.
+
+## The proofs
+
+Each translation has a proof file, `guards/<guard>/proofs/<name>_proofs.tla`, that proves the **statements** Spex generates for it, for any values.
+An agent writes it, and no person approves it: every run of `spex verify` checks it again.
+This section is what a Prover is given.
+
+### The statements
+
+For a translation `<n>`, Spex generates the file `SpexStatements_<n>.tla`.
+These are the statements of the made-up guard's second translation, `b`, whose first in name order is `a`:
+
+```tla
+---- MODULE SpexStatements_b ----
+\* Generated by Spex. What the proofs of translation b must prove, for any values.
+EXTENDS Declaration
+T == INSTANCE b
+
+\* The model keeps the rule: in every state the model reaches, at every legal
+\* event at which the rule applies, the rule holds of the model's effect.
+VARIABLE state
+RuleInit == state = T!Start
+RuleNext == \E e \in Events : T!Legal(state, e) /\ state' = T!After(state, e)
+RuleSpec == RuleInit /\ [][RuleNext]_state
+RuleAt(s) ==
+  \A e \in Events :
+    (T!Legal(s, e) /\ T!When(e) /\ T!While(s, e)) => T!Shall(s, e, T!Effect(s, e))
+KeepsRule == RuleSpec => []RuleAt(state)
+
+\* The translation agrees with the first, a: at every step the two reach
+\* together they give the same four answers.
+F == INSTANCE a
+VARIABLES first, other
+AgreeInit == first = F!Start /\ other = T!Start
+AgreeNext ==
+  \E e \in Events :
+    /\ F!Legal(first, e) /\ T!Legal(other, e)
+    /\ first' = F!After(first, e) /\ other' = T!After(other, e)
+AgreeSpec == AgreeInit /\ [][AgreeNext]_<<first, other>>
+AgreeAt(x, y) ==
+  \A e \in Events :
+    /\ F!Legal(x, e) = T!Legal(y, e)
+    /\ F!Legal(x, e) =>
+         /\ (F!When(e) /\ F!While(x, e)) = (T!When(e) /\ T!While(y, e))
+         /\ F!Effect(x, e) = T!Effect(y, e)
+         /\ (F!When(e) /\ F!While(x, e)) =>
+              \A f \in Effects(e) : F!Shall(x, e, f) = T!Shall(y, e, f)
+Agrees == AgreeSpec => []AgreeAt(first, other)
+====
+```
+
+- `T` is the translation and `F` the first, so `T!Legal` is the translation's own `Legal`.
+- `KeepsRule`: in every state the model reaches from `Start` by legal events, at every legal event at which the rule applies, the rule holds of the model's effect.
+- `Agrees`: in every pair of states the two models reach together from their `Start`, by events legal in both, they give the same four answers for every event.
+- For the first translation the file ends after the line `KeepsRule == …`: it has nothing to agree with.
+- The statements rest on the declaration in TLA+ alone, so what is proved of them holds for any values its assumptions allow.
+
+Spex also generates `SpexProved_<n>.tla`, which proves the statements from the proof file's two theorems, so that what a proof file proves is these statements and nothing it states in their place:
+
+```tla
+---- MODULE SpexProved_b ----
+\* Generated by Spex. The statements of translation b, from its proof file.
+EXTENDS b_proofs
+THEOREM SpexKeepsRule == KeepsRule BY RuleProved
+THEOREM SpexAgrees == Agrees BY AgreementProved
+====
+```
+
+For the first translation it has no line `THEOREM SpexAgrees …`.
+
+To see a translation's statements, save its proof file as these three lines and run `spex verify --keep <folder> <guard>`, with a folder outside the project:
+
+```tla
+---- MODULE b_proofs ----
+EXTENDS SpexStatements_b, TLAPS
+====
+```
+
+The proofs are taken in name order, and the first proof file not accepted ends the check, so the run reaches a translation only once the proofs of those before it are accepted.
+It then leaves `<folder>/<guard>/proofs-<n>/parse/`, which holds `SpexStatements_<n>.tla`, `Declaration.tla`, every translation and the proof file.
+Where the proof system has run on the file, `proofs-<n>/prove/` holds `SpexProved_<n>.tla` too, and the proof system's output in `<n>_proofs.tlapm`.
+
+### What a proof file holds
+
+| Part | Rule |
+| --- | --- |
+| its text | printable ASCII characters, from space to `~`, and line ends alone, comments and strings included |
+| its module | the word `MODULE` once in the file, in a line that holds only `---- MODULE <n>_proofs ----`, with four dashes or more either side; before that line only blank lines and lines that start with `\*` |
+| what it loads | `SpexStatements_<n>`, which it extends, and through it the declaration in TLA+ and the translations; besides them only the standard modules of the TLA+ tools, as `TLAPS`, `FiniteSets` or `FiniteSetTheorems` |
+| what it holds | definitions of names that no file it loads defines, and theorems with their proofs, a `THEOREM`, `LEMMA`, `PROPOSITION` or `COROLLARY` alike; no constant, variable, assumption, axiom, instance, `USE` or `HIDE` |
+| `RuleProved` | a theorem of that name, from which the proof system proves `KeepsRule` |
+| `AgreementProved` | for every translation but the first, a theorem of that name, from which the proof system proves `Agrees` |
+| its comments | none opened by `(*{`, which the proof system reads as an instruction to a prover, and no `(*{` anywhere in its text |
+
+The proofs are **accepted** only where every proof file holds all of these, TLC's parser reads it, and the proof system proves everything in it and the statements from it: every obligation proved, no proof omitted and no step without a proof.
+A statement that does not hold for some values cannot be proved; the run does not say whether a proof failed for that or for a missing step.
+
+### An example
+
+The proof files of the made-up guard's two translations.
+Translation `b` keeps its state as a pair, `<<holder, waiting>>`, where `a` keeps a record.
+`a`'s model keeps the rule in every state, reached or not, so its proof needs no invariant:
+
+```tla
+---- MODULE a_proofs ----
+\* The proofs of translation a: its model keeps the rule, for any users.
+EXTENDS SpexStatements_a, TLAPS
+
+\* The rule holds of the model's effect in every state, reached or not.
+LEMMA RuleAnyState == \A s : RuleAt(s)
+BY DEF RuleAt, Events, T!Legal, T!When, T!While, T!Shall, T!Effect, T!After
+
+THEOREM RuleProved == KeepsRule
+<1>1. RuleAt(state) BY RuleAnyState
+<1> QED BY <1>1, PTL DEF KeepsRule
+====
+```
+
+`b`'s proof of agreement keeps an invariant, `Same`, that `a`'s record and `b`'s pair hold the same holder and the same users waiting:
+
+```tla
+---- MODULE b_proofs ----
+\* The proofs of translation b: its model keeps the rule, and it agrees with a.
+EXTENDS SpexStatements_b, TLAPS
+
+\* The rule holds of the model's effect in every state, reached or not.
+LEMMA RuleAnyState == \A s : RuleAt(s)
+BY DEF RuleAt, Events, T!Legal, T!When, T!While, T!Shall, T!Effect, T!After, T!Holder, T!Waiting
+
+THEOREM RuleProved == KeepsRule
+<1>1. RuleAt(state) BY RuleAnyState
+<1> QED BY <1>1, PTL DEF KeepsRule
+
+\* a's record and b's pair hold the same holder and the same users waiting.
+Same(x, y) == x.holder = y[1] /\ x.waiting = y[2]
+
+\* From two such states, each event leads to two such states.
+LEMMA StepSame ==
+  ASSUME NEW x, NEW y, NEW e \in Events, Same(x, y)
+  PROVE  Same(F!After(x, e), T!After(y, e))
+<1>1. F!UserFirst(x.waiting) = T!UserFirst(y[2]) BY Zenon DEF Same, F!UserFirst, T!UserFirst
+<1>2. CASE e.event = "take" BY <1>2 DEF Same, F!After, T!After, T!Holder, T!Waiting
+<1>3. CASE e.event = "leave" BY <1>1, <1>3 DEF Same, F!After, T!After, T!Holder, T!Waiting
+<1>4. CASE e.event = "reset" BY <1>4 DEF Same, F!After, T!After, F!Start, T!Start
+<1> QED BY <1>2, <1>3, <1>4 DEF Events
+
+\* At two such states, the two translations give the same four answers.
+LEMMA AgreeSame ==
+  ASSUME NEW x, NEW y, Same(x, y)
+  PROVE  AgreeAt(x, y)
+<1>1. ASSUME NEW e \in Events PROVE F!Effect(x, e) = T!Effect(y, e)
+  <2>1. Same(F!After(x, e), T!After(y, e)) BY StepSame
+  <2> QED BY <2>1, Zenon DEF Same, Events, F!Effect, T!Effect, T!Holder, F!Cardinality, T!Cardinality
+<1> QED BY <1>1 DEF AgreeAt, Same, Events, F!Legal, T!Legal, F!When, T!When, F!While, T!While,
+                   F!Shall, T!Shall, T!Holder, T!Waiting
+
+THEOREM AgreementProved == Agrees
+<1>1. AgreeInit => Same(first, other) BY DEF AgreeInit, Same, F!Start, T!Start
+<1>2. Same(first, other) /\ [AgreeNext]_<<first, other>> => Same(first, other)'
+  BY StepSame DEF AgreeNext, Same
+<1>3. Same(first, other) => AgreeAt(first, other) BY AgreeSame
+<1> QED BY <1>1, <1>2, <1>3, PTL DEF Agrees, AgreeSpec
+====
+```
+
+- A temporal statement, `KeepsRule` or `Agrees`, is proved from facts about one state or one step with `PTL`, the proof system's rule for such statements.
+- An operator of a translation is opened with `DEF T!<name>` or `DEF F!<name>`; the declaration's names, as `Events`, with `DEF` and their own names.
+- A proof needs no declared value, and must use none: it holds for any users.
 
 ## The module: binding.mjs
 
@@ -584,11 +820,12 @@ export function stop(state) {
 | `events.<event>(state, params)` | to cause one declared event with its params, and return the effect observed |
 | `stop(state)` | where exported, after each sequence, however it ended |
 
+- The module is the one way a binding drives the code: a JavaScript module that Node loads from the copy.
 - Each function may return at once or as a promise.
-- An event function returns an object with every declared effect field, each a value of its type. An event that declares no effect field may return nothing.
+- An event function is given params in declared values, and returns an object with every declared effect field, each a value of its type. An event that declares no effect field may return nothing.
 - The module runs from the copy, so it reaches the project's code by relative path alone.
 - Every sequence starts from a fresh state. A run causes each permitted case, then each step of the model after a shortest sequence to its state, and causes some sequences more than once: keep nothing between sequences outside what `start` returns, and let nothing depend on the clock, a random number or the order of a folder's listing.
-- What the code does next must depend only on the events caused since `start`. Each step of the model is tried from one sequence, and the result assumes that another sequence to the same state of the model would give the same effect.
+- What the code does next must depend only on the events caused since `start`. Each step of the model is tried from one sequence, and another sequence to the same state of the model is taken to give the same effect.
 - Where the behavior depends on a clock or a restart, make that an event the module causes.
 - The commands and the copy's process are given the OS temp-folder variables pointing inside the copy's own fresh folder, so what the module leaves under the OS temp folder goes with the copy.
 - The module reports what the code did. It never holds what should have happened.
@@ -661,9 +898,10 @@ A kept fault that only makes the code differ from the model, in a way the rule d
 | items | the guard item with its cases, the rule, and every item either cites, one step away |
 | files | `guard.yaml`, each translation, each kept fault's patch and every file under the binding's folder |
 
-Before it writes, it prints what the person is approving: the guard item's statement, the rule's statement, then each case with its kind, its plain words and under them its steps.
+The proof files are not in the record: every run checks them again, so a proof file may change without a new approval.
+Before it writes, `spex approve` prints what the person is approving: the guard item's statement, the rule's statement, then each case with its kind, its plain words and under them its steps.
 Under `Also recorded, not printed here:` it then names every other file and item of the record, one to a line.
-It checks each translation's form on its text first, and needs neither Java nor TLC.
+It checks each translation's form on its text first, and needs neither Java, nor TLC, nor the proof system.
 Where nothing changed since the last approval it leaves the record as it is and says so.
 Never write or edit the record by hand.
 `spex verify` names each item or file that has changed, been added or gone since, and the guard does not pass until it is approved again.
@@ -672,16 +910,17 @@ The code the binding's `files` name is not part of the record: the code may chan
 
 ## Before the code is read
 
-`spex verify` loads a guard whose binding has no module yet, so the translations can be drafted, compared and checked by TLC before any agent reads the code.
-Until Step 4 of the workflow:
+`spex verify` loads a guard whose binding has no module yet, so the translations can be drafted, compared and checked by TLC, and their proofs written and checked, before any agent reads the code.
+Until Step 5 of the workflow:
 
 - the binding's folder holds `binding.yaml` alone, with `values` and `events` and no `files` or `commands`;
-- the guard's folder holds `guard.yaml` and `translations/`, and no kept fault.
+- the guard's folder holds `guard.yaml`, `translations/` and, from Step 4, `proofs/`, and no kept fault.
 
 Before the first translation is saved, the guard `Cannot be checked` for having none, and `spex verify --keep` leaves the declaration in TLA+ for the Drafters ([The declaration in TLA+](#the-declaration-in-tla)).
 
-With these the report's `Cases, without the code`, `Translations against each other` and `On the model` lines are complete, and nothing of the project runs.
+With these the report's `Cases, without the code`, `Translations against each other`, `On the model` and `Proofs` lines are complete, and nothing of the project runs.
 Its `On the code` line reads `not tested`, with the cause where the checks before it fell short, and its result is `Inconclusive`: with `the translations differ` while they do, and with `a failing binding: no binding.mjs` once they agree and the model is checked.
+While a proof file is missing, the `Proofs` line reads `not accepted — guards/<guard>/proofs/<name>_proofs.tla: not found — every translation needs its proofs`.
 The block ends `Does not pass`.
-Step 4 adds the module, `files`, `commands` and the kept fault.
+Step 5 adds the module, `files`, `commands` and the kept fault.
 [results.md](results.md) explains the report.

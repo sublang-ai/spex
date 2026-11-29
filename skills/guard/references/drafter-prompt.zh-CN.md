@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=62679386dcc9434b86d56b06c5b67f6d68321daf268d54d14a88a39c19977ef3 own=8d4ec5916f631c1b9a1ce4a498cbcecf7e2882e2568f8693d252db49c4cac598 -->
+<!-- skill-atlas:source sha256=675f4a4fa3989066fb16e60335d81fc1d6d37b9e516eee5cd302476ae09ceba4 own=26213868d367d0fc7b8175289e6972cc7438c9c3fa40f1abae0170d31a26862d -->
 > 本文件是 `drafter-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Drafter 提示词
@@ -63,16 +63,20 @@ Say that an event is not legal only where it cannot happen in that state at all;
 Write `Shall` to judge every declared effect of the event, not only the one your model gives.
 Keep in the state only what the items make a later event depend on, so that the model reaches finitely many states.
 Put the ID of the item a branch translates in a TLA+ comment above it.
-Use only the declared values, events, params and effect fields, under the names the declaration in TLA+ gives them.
-Never write `CHOOSE`: choose among declared values with the declaration's `First` and `Rank` operators.
+Use only the declared sets, events, params and effect fields, under the names the declaration in TLA+ gives them.
+Each set in the declaration in TLA+ is any set of values, not only the few the declaration lists, so speak of its values by these names alone.
+Where the items rely on an order among a set's values, use the declaration's `<Set>Before(x, y)`, that `x` comes before `y`, and `<Set>First(S)`, the member of a nonempty set `S` that comes first.
+Never write `CHOOSE`: choose among values with `<Set>First`, so no answer rests on TLC's own order.
 Never write a prime, `ENABLED` or `UNCHANGED`: a translation speaks of the state it is given, never of the next.
+State no theorem, lemma, constant, variable or assumption: a translation only defines operators.
+Write the word MODULE only in the opening line, and use only printable ASCII characters, comments included.
 Extend `Declaration` and, where you need them, `Naturals`, `Integers`, `FiniteSets` and `Sequences`, and nothing else.
 
 Reply with the whole TLA+ file in one fenced block.
 After it, list in plain words each point the items left open and what you chose.
 ```
 
-主导者把围栏中的文件原样保存为 `<name>.tla`，项目要求的文件头注释行加在它的第一行之下。
+主导者把围栏中的文件原样保存为 `<name>.tla`，项目要求的文件头注释行加在它的 `---- MODULE <name> ----` 那一行之下。
 Drafter 列出的各点是给主导者看的：如果两个 Drafter 的选择不同，`spex verify` 会打印出一个把它们的转译区分开的序列。
 
 ## 改正转译的形式

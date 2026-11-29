@@ -61,16 +61,20 @@ Say that an event is not legal only where it cannot happen in that state at all;
 Write `Shall` to judge every declared effect of the event, not only the one your model gives.
 Keep in the state only what the items make a later event depend on, so that the model reaches finitely many states.
 Put the ID of the item a branch translates in a TLA+ comment above it.
-Use only the declared values, events, params and effect fields, under the names the declaration in TLA+ gives them.
-Never write `CHOOSE`: choose among declared values with the declaration's `First` and `Rank` operators.
+Use only the declared sets, events, params and effect fields, under the names the declaration in TLA+ gives them.
+Each set in the declaration in TLA+ is any set of values, not only the few the declaration lists, so speak of its values by these names alone.
+Where the items rely on an order among a set's values, use the declaration's `<Set>Before(x, y)`, that `x` comes before `y`, and `<Set>First(S)`, the member of a nonempty set `S` that comes first.
+Never write `CHOOSE`: choose among values with `<Set>First`, so no answer rests on TLC's own order.
 Never write a prime, `ENABLED` or `UNCHANGED`: a translation speaks of the state it is given, never of the next.
+State no theorem, lemma, constant, variable or assumption: a translation only defines operators.
+Write the word MODULE only in the opening line, and use only printable ASCII characters, comments included.
 Extend `Declaration` and, where you need them, `Naturals`, `Integers`, `FiniteSets` and `Sequences`, and nothing else.
 
 Reply with the whole TLA+ file in one fenced block.
 After it, list in plain words each point the items left open and what you chose.
 ```
 
-The lead saves the fenced file unchanged as `<name>.tla`, with any header comment lines the project requires under its first line.
+The lead saves the fenced file unchanged as `<name>.tla`, with any header comment lines the project requires under its line `---- MODULE <name> ----`.
 The points a Drafter lists are for the lead to read: where two Drafters chose differently, `spex verify` will print a sequence that tells their translations apart.
 
 ## Correct a translation's form

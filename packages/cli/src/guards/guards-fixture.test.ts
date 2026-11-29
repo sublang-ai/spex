@@ -653,3 +653,21 @@ export function useFixture(): void {
     if (scratch !== "") rmSync(scratch, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
 }
+
+/** What a run shows where the proofs are not accepted for `reason`:
+ * the proofs line, the code tested all the same, the result
+ * Inconclusive with the reason under it and no sequence, and the
+ * guard not passing. Without a proof system the reason is that one,
+ * unless `env` names a stand-in for it. */
+export async function notAccepted(change: Change, reason: string, env?: Record<string, string | null>): Promise<void> {
+  const ran = await verified(change, { env });
+  const said = PROVED || env?.SPEX_TLAPM ? reason : NO_PROOF_SYSTEM;
+  assert.equal(lineOf(ran.lines, "  Proofs:"), `  Proofs: not accepted — ${said}`, ran.stdout);
+  assert.deepEqual(under(ran.lines, "  Proofs:"), [], "a proof that is not accepted prints no sequence");
+  assert.equal(lineOf(ran.lines, "  On the code:"), CODE_OK, "the code is tested all the same");
+  assert.equal(lineOf(ran.lines, "    the 2 permitted"), CASES_ON_CODE);
+  assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
+  assert.equal(under(ran.lines, "  Result:")[0], `    the proofs were not accepted: ${said}`);
+  assert.equal(ran.lines.at(-1), "  Does not pass — the result is Inconclusive");
+  assert.equal(ran.code, 1);
+}

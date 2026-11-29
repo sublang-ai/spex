@@ -3604,10 +3604,12 @@ describe('the repository\'s skills', () => {
   test('what the scan reads from guard (agent-skills-14)', () => {
     const guard = byName('guard');
     assert.ok(guard, 'the guard skill is reported');
-    assert.deepEqual(guard.steps.map((st) => st.title), ['Write the items and the declaration', 'Have the translations drafted', 'Settle each distinguishing sequence', 'Write the binding and a kept fault', 'Check, then ask for approval']);
+    assert.deepEqual(guard.steps.map((st) => st.title), ['Write the items and the declaration', 'Have the translations drafted', 'Settle each distinguishing sequence', 'Have the proofs written', 'Write the module and a kept fault', 'Check, then ask for approval']);
     assert.ok(!atlas.edges.some((e) => e.from === guard.id && e.kind === 'calls'), 'guard calls no other skill');
 
-    const [, translations, sequence, binding, check] = guard.steps.map((st) => stepText(guard, st));
+    const [items, translations, sequence, proofs, binding, check] = guard.steps.map((st) => stepText(guard, st));
+    assert.match(items, /`declared:`/, 'the first step writes each values set with its declared values');
+    assert.match(items, /`order:`/, 'and, where ordered, its order');
     assert.match(translations, /\bindependent agents\b/, 'the translations come from independent agents');
     assert.match(translations, /`guards\/<guard>\/translations\/<name>\.tla`/, 'a translation is saved as <name>.tla');
     assert.match(translations, /\bis given the items, the declaration, the declaration in TLA\+ and the form of a translation, and nothing else\b/, 'a drafter is given the items, the declaration and the declaration in TLA+ and nothing else');
@@ -3623,15 +3625,24 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /\| The question printed \| The person's answer becomes \|/, 'and what each answer becomes');
     assert.match(sequence, /\bNever edit a translation\b/, 'a contradicted translation is dropped, never edited');
     assert.match(sequence, /\*\*Conflict in the items\*\* is settled in this step too, before any agent reads the code\b/, 'a Conflict in the items is settled with the person in the third step');
-    assert.match(binding, /^Only now read the code\.$/m, 'the fourth step reads the code only then');
+    assert.match(proofs, /`guards\/<guard>\/proofs\/<name>_proofs\.tla`/, 'the fourth step has the proof files written as <name>_proofs.tla');
+    assert.match(proofs, /`RuleProved`/, 'naming RuleProved');
+    assert.match(proofs, /`AgreementProved`/, 'and AgreementProved');
+    assert.match(proofs, /\bbefore any agent reads the code\b/, 'the proofs are written before any agent reads the code');
+    assert.match(proofs, /\bdeclare more values\b/, 'a false statement has more values declared');
+    assert.match(proofs, /\bhave the proof completed\b/, 'an unproved step has the proof completed');
+    assert.match(proofs, /\bChange no statement, assumption or translation to make a proof pass\b/, 'no statement, assumption or translation is changed to make a proof pass');
+    assert.match(binding, /^Only now read the code\.$/m, 'the fifth step reads the code only then');
     assert.match(binding, /\bthe module, `guards\/bindings\/<binding>\/binding\.mjs`/, 'and names the binding\'s module');
+    assert.match(check, /`Model proved, code tested`/, 'the last step names the passing result');
     assert.match(check, /`spex verify <guard>`/, 'the last step runs spex verify');
     assert.match(check, /`spex approve <guard>` only when the person says so\b/, 'spex approve runs only when the person says so');
 
     const text = fs.readFileSync(guard.file, 'utf8');
     assert.match(text, /\bWithout subagents\b[^.]*\bthe translations were not independent\b/, 'guard names the fallback without subagents');
-    assert.match(text, /\bWhen an item of the guard changes\b[^\n]*\bDraft the translations again\b[^\n]*\bbefore you ask for approval\b/, 'a changed item has the translations drafted again');
+    assert.match(text, /\bWhen an item of the guard changes\b[^\n]*\bDraft the translations and their proofs again\b[^\n]*\bbefore you ask for approval\b/, 'a changed item has the translations and their proofs drafted again');
     assert.match(String(guard.frontmatter.compatibility), /\bRequires the spex command\b/, 'the compatibility field says the skill needs the spex command');
     assert.match(String(guard.frontmatter.compatibility), /\bJava 11 or later\b/, 'and Java');
+    assert.match(String(guard.frontmatter.compatibility), /\bSPEX_TLAPM\b/, 'and the proof system SPEX_TLAPM names');
   });
 });

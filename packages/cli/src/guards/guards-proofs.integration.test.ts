@@ -11,7 +11,8 @@
  * The proofs are checked by the proof system `SPEX_TLAPM` names for
  * the run of the tests. Where it names none, every scenario asserts
  * the proofs not accepted for want of a proof system in place of the
- * reason it is about, and nothing is downloaded.
+ * reason it is about, and nothing is downloaded; but for the one that
+ * names no file, which keeps its own.
  */
 
 import { describe, it } from "node:test";
@@ -21,7 +22,6 @@ import { join } from "node:path";
 import { solversOf } from "./tlapm.js";
 import {
   CODE_OK,
-  CASES_ON_CODE,
   GUARD,
   GUARD_FILE,
   GUARD_YAML,
@@ -42,33 +42,17 @@ import {
   scratch,
   spex,
   swap,
+  tools,
   under,
   useFixture,
   verified,
   withinLimit,
   write,
   block,
-  type Change,
+  notAccepted,
 } from "./guards-fixture.test.js";
 
 useFixture();
-
-/** What a run shows where the proofs are not accepted for `reason`:
- * the proofs line, the code tested all the same, the result
- * Inconclusive with the reason under it and no sequence, and the
- * guard not passing. Without a proof system the reason is that one. */
-async function notAccepted(change: Change, reason: string): Promise<void> {
-  const ran = await verified(change);
-  const said = PROVED ? reason : NO_PROOF_SYSTEM;
-  assert.equal(lineOf(ran.lines, "  Proofs:"), `  Proofs: not accepted — ${said}`, ran.stdout);
-  assert.deepEqual(under(ran.lines, "  Proofs:"), [], "a proof that is not accepted prints no sequence");
-  assert.equal(lineOf(ran.lines, "  On the code:"), CODE_OK, "the code is tested all the same");
-  assert.equal(lineOf(ran.lines, "    the 2 permitted"), CASES_ON_CODE);
-  assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
-  assert.equal(under(ran.lines, "  Result:")[0], `    the proofs were not accepted: ${said}`);
-  assert.equal(ran.lines.at(-1), "  Does not pass — the result is Inconclusive");
-  assert.equal(ran.code, 1);
-}
 
 /** The fixture's proofs of a, with one more line after its EXTENDS. */
 function withLine(line: string): string {
@@ -214,6 +198,13 @@ describe("spex verify: the proofs of a guard's translations", { concurrency: 3 }
     await notAccepted(
       { [PROOF_A_FILE]: withLine('Cheat == TRUE (*{ by (prover:"isabelle") }*)') },
       `${PROOF_A_FILE}:4:15: a comment opened by (*{ is an instruction to a prover, which TLC's parser does not read; ${HOLDS_ONLY}`,
+    );
+  });
+
+  it("a later translation whose AgreementProved proves another statement leaves its statements unproved from both theorems", async () => {
+    await notAccepted(
+      { [PROOF_B_FILE]: swap(PROOF_B, "THEOREM AgreementProved == Agrees", "THEOREM AgreementProved == TRUE") },
+      `${PROOF_B_FILE}: the proof system could not prove the statements from its theorems RuleProved and AgreementProved`,
     );
   });
 
