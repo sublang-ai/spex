@@ -14,18 +14,20 @@ A guard proves its rule on a model and tests the real code against that model ([
 That needs the items in a form a tool can check and a way to see what the code did; a wrong translation or a probe that misreports would leave every check green.
 
 Spex has no checking engine of its own.
-It rests on TLA+ and three of its tools: the model checker TLC [[1]], the TLA+ proof system [[2]] and the community modules [[3]].
+It rests on TLA+ and two of its tools: the model checker TLC [[1]] and the TLA+ proof system [[2]].
 
 | Need | Tool | Why this one |
 | --- | --- | --- |
 | Find what is wrong, fast | TLC | It searches every state of the model at the declared values and, run breadth-first with one worker, prints the shortest sequence to an error. A failed proof prints none. |
 | Hold for any values | The proof system | TLC covers only the values declared, and an error can need one more. |
-| Match what the code did | TLC with the community modules | It reads recorded events from a file and judges each with the model's own text [[4]]. |
+| Match what the code did | TLC | Spex writes each recorded event as a TLA+ value, and TLC judges each with the model's own text [[4]]. |
 
-Trials on the first guard, run by hand with files this repository does not keep, gave the reasons in numbers.
+Trials on the first guard and on a model of a lock, run by hand with files this repository does not keep, gave the reasons in numbers.
 
 - The proof system proved the rule for any packages in about 55 lines, and the agreement of two translations in about as many, with the translations unchanged.
-- TLC, started once, judged one million recorded events in 20 to 25 seconds and flagged exactly the wrong ones.
+- TLC walked one million records of the lock through its model, from records written as TLA+ text, in 14 seconds in one run at 2.3 GB of memory, and in 27 seconds in 11 runs of 100,000 records at 471 MB; where most of the million differ, in 144 seconds in 36 runs at 948 MB. Its counts of matched, forbidden and other records were exactly the planted ones.
+- On one million records that carried the model's state with them, so that no sequence was walked, TLC took 20 to 25 seconds and flagged exactly the wrong ones.
+- A run of 100,000 records with 38 different ones stayed within a 256 MB heap, and one sequence of a million records failed within a 1 GB heap.
 - Records with package names outside the declared three showed the code ordering names differently from the model, which three names could not show, so a record may hold any values.
 - A fault that needed three installs passed one try of each step of the model, so code state the model lacks needs longer sequences.
 - The proof system reported every obligation proved for a false statement proved from an axiom its file added, for another proved from a theorem left without a proof, and for the statement of a model that breaks its rule once the proof file defined one of the statement's names again.
@@ -33,7 +35,8 @@ Trials on the first guard, run by hand with files this repository does not keep,
 Considered and declined:
 
 - proving the code itself: few languages have a model and a verifier to rely on ([DR-243](243-guards-protect-critical-behavior-on-every-change.md));
-- Lean in place of TLA+: its kernel checks proofs with less to trust, but it brings no model checker of its own, and a model checker built on it, Veil [[9]], was not tried; its unpacked toolchain is 3.1 GB, and its compiled checker took 25 seconds for the same million records, no faster than TLC;
+- Lean in place of TLA+: its kernel checks proofs with less to trust, but it brings no model checker of its own, and a model checker built on it, Veil [[9]], was not tried; its unpacked toolchain is 3.1 GB, and its compiled checker took 25 seconds for the million records that carried the model's state, no faster than TLC;
+- the JSON reader of the community modules [[3]] to hand TLC the records: each of the 27 releases tried, from January 2022 to October 2026, fails with the pinned TLC for want of a class TLC 2.19 lacks, on a file that only reads JSON, and loads only with a class of Spex's own set before it, which would be code of Spex running inside the process that judges; with such a class it walked a million records that repeat in 11 seconds at 1.5 GB and a million that mostly differ in 119 seconds at 1.7 GB, where generated text stays within 1 GB; Spex would still read every line first and write the records a second time, since the reader refuses JSON `null` and gives a list where the model compares a set; and a run could not be made again without Spex's class;
 - a checker written by hand in the code's language: it would be a second writing of the rule that nothing checks;
 - recording in production: a guard is a test, and a running system should carry none of its cost or risk;
 - a search or an expression language of Spex's own: they have no record others can trust;
@@ -132,8 +135,13 @@ Records come from two sources, and never from production.
 - **The probes.** The project's own tests run with the probes on.
 
 Every permitted case must be seen on the code, since that is what a person approved.
-Where the binding has no module, each permitted case must open a recorded sequence: its first records are the case's events with the case's params.
-Effects there that are not the ones the case states are the result Case failed, and a permitted case that opens no sequence makes the result Inconclusive.
+Where the binding has a module, a case is seen in the sequence the module caused for it.
+Where the binding has no module, each permitted case must open a recorded sequence: its first records, before any gap, are the case's events with the case's params.
+A permitted case that opens no sequence makes the result Inconclusive.
+Spex compares the records of a case with the fields the case's steps state: in the module's sequence or, without a module, in every sequence that opens with the case.
+A record that differs in a field its case states is the result Case failed and no difference from the model.
+Every translation allows the case, so such a record is never the model's effect either, and Code differs from the model, which stands above Case failed, would otherwise hide every failed case.
+An effect the rule forbids there is still Violated on the code, and an effect that is not the model's in a field the case does not state is still Code differs from the model.
 
 No tool generates tests from the code: what the project's tests reach is theirs to decide, and the result says how much of the model the records reached.
 
@@ -141,10 +149,11 @@ A probe follows three rules [[6]] [[7]].
 
 1. The model never changes to suit a probe.
 2. A probe sits where the code completes one event and only records it: it changes nothing the code does, and the model, not the probe, says what should have happened.
-3. A probe marks each sequence: a line where a test starts the code fresh, a number on each record giving its place in the sequence, and a line where the sequence ends.
+3. A probe marks each sequence: a line where a test starts the code fresh, a line for each record, and a line where the sequence ends. Every line names its sequence and its place in it, the start at 0 and the end one past the last record, so tests that run at once can share a file and a lost last record leaves a gap.
 
 A sequence is **whole** when it has its start, every place once and its end.
 Spex checks this, and a sequence that is not whole makes the result Inconclusive, never a guess.
+A line that is not as the binding declares leaves a gap at its place.
 Its records from the start to the first gap are still judged, so a violation among them stands.
 A whole sequence can still lack an event: one that happens where no probe sits, or that a probe does not write, leaves no gap.
 That every event is recorded, in the order the events took effect, stays an assumption, as it does for others who validate recorded traces against a model [[10]].
@@ -155,19 +164,32 @@ A person approves them with the binding.
 
 ### The model is the checker
 
-TLC reads the records from their file in one run and walks each sequence through the first translation.
+Spex writes the records as TLA+ values in one generated file, each different record once and each sequence as the places of its records, and TLC walks each sequence through the first translation.
+The module's sequences and the tests' take this one path, and Spex compares no effect with the model's itself.
 Nobody writes a checker: the judgement is the translation's own text.
+The file loads only the translation and the standard modules of the TLA+ tools, so anyone can run the judgement again with TLC as released.
+TLC judges in runs of bounded size, a run for each 100,000 records or 20,000 different ones, so that a run's memory does not grow with the number of sequences the tests record.
+A sequence is never cut, so one with more records is a run alone.
 
-| TLC says of a record | Result |
+| TLC says of a record, the first that holds | Result |
 | --- | --- |
+| Its event is not legal in the model's state | **Code differs from the model** |
 | Its effect is one the rule forbids | **Violated on the code** |
-| Its event is not legal, or its effect is not the model's, with the rule not broken | **Code differs from the model** |
+| Its effect is not the model's, with the rule not broken | **Code differs from the model**, or a failed case where the field that differs is one its permitted case states |
 | Its effect is the model's | The record is matched |
+
+The rule's three operators say something only of an event that is legal.
+An event that is not legal is therefore a difference: the rule is not asked of it, and it is never a violation.
 
 TLC judges a record only where every record before it in its sequence was matched, because after a record that is not matched the model no longer says where the code is.
 A sequence is judged no further than its first record that is not matched, and the records after it are counted as not judged.
 A record may hold any values, not only the declared ones.
 The order of a value outside them comes from the declaration, never from what the code reports.
+TLA+ has no order on strings, so Spex sorts the values of an ordered set by the declared order and gives TLC the list, in which one value comes before another by its place.
+Of that order TLC checks only that no value stands twice in the list, which makes it strict and total; that the list follows the declared order rests on Spex's sort.
+When TLC judges, each set of values holds its declared values and every other value the records of that copy hold, the same in every run of the copy, so a verdict does not depend on where a run was cut.
+A value in a record is printable ASCII, as a declared value is, with no backtick, since in a trial TLC read a string holding one past its closing quote, and a whole number stays in its declared range, which is its type.
+The steps the records reached are counted in the model at the declared values, and the matched records beyond that model are counted apart.
 The same test runs on a copy of the code with each kept fault, and the fault is caught only where a judged record's effect is one the rule forbids.
 A test of the project may fail there because its own assertion met the fault: its exit status says nothing of which rule failed, so it neither catches the fault nor spoils the records.
 
@@ -182,6 +204,7 @@ A result rests on what follows, and it is printed with them.
 | A proof rests on nothing beyond the declaration's assumptions. | Spex's own check of the proof files, with TLC's parser. No other tool repeats it, and in trials such a check passed proofs it should have refused, for Lean and for TLA+ alike. |
 | TLC and the proof system read a file alike. | Not checked. A translation and a proof file hold only printable ASCII characters, where the two are known to differ otherwise. |
 | The proof system and its solvers are sound. | Not checked. Each is named with its version, the solvers as the proof system names them. |
+| The order TLC is given at values outside the declared ones is the declared one. | Spex's sort, by the code that orders the declared values. TLC checks only that no value stands twice. |
 | The module and the probes report every event, truly and in order. | In part. Each kept fault must be caught through them, and a sequence that is not whole makes the result Inconclusive. Not detected: an event that no probe wrote, and an effect read from the code's own label of a thing in place of the thing. |
 | The tests reach the behavior that matters. | Not checked. The result says how much of the model the records reached. |
 
@@ -191,8 +214,8 @@ It is a safety check: it finds a forbidden effect, and it cannot establish that 
 ### What remains Spex's own
 
 Spex evaluates no TLA+ and answers none of the four questions.
-It generates the declaration in TLA+, the statements and the files that put each question to a tool; it runs the tools and reads what they print; it checks the form of the proof files, that each sequence is whole and that each permitted case opens one; it turns each record into the model's terms; and it counts.
-`spex verify --keep <folder>` leaves every generated file and the exact command of every run, so anyone can run each tool again without Spex.
+It generates the declaration in TLA+, the statements and the files that put each question to a tool; it runs the tools and reads what they print; it checks the form of the proof files, that each sequence is whole and that each permitted case opens one; it turns each record into the model's terms; it sorts the values of an ordered set, numbers the different records, compares a case's stated fields, and follows TLC's table of the model's steps to say which steps the records reached; and it counts.
+`spex verify --keep <folder>` leaves every generated file, the lines the tests wrote and the exact command of every run, so anyone can run each tool again without Spex.
 
 ### Later
 
@@ -210,6 +233,8 @@ TLC's search needs a model with finitely many states at the declared values; the
 A proof has to be written again when a translation changes, which an agent does.
 A guard whose records come from its module alone tries each step of the model once, so a fault that needs a longer sequence passes until the project's tests or a later suite reach it.
 A guard whose binding has probes alone needs, for each permitted case, a test of the project whose sequence opens with it.
+A whole-number range is a field's type for records too, so it is declared wide enough for what the tests record.
+One sequence is one run of TLC however long, so its memory grows with its length: a million records in one sequence need more than 2 GB.
 Code whose events overlap in time can be guarded only where a probe can record them in the order they took effect.
 Behavior that neither a module can drive nor a probe can see cannot be guarded.
 

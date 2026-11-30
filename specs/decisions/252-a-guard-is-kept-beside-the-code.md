@@ -17,6 +17,7 @@ The command line has no language model to call, and a project may have no IDE, r
 Considered and declined:
 
 - a guard's other files under `specs/`: the rule and the cases are already there as items, while a binding, a patch and an approval record name code and change with it;
+- every probe inside the binding's folder: Go, Rust and Java compile a test only from where their build looks, so a project in one of them could have no probe;
 - a case's steps in its item: typed events and effects are not for a reader of the specs, so the item holds the case in plain words and the guard file holds its steps under the same label;
 - a language model called from the command line: a check would depend on an agent's sign-in, and [DR-243](243-guards-protect-critical-behavior-on-every-change.md) allows no agent in a run;
 - a proof as something a person approves: a proof carries no meaning of its own, since Spex writes what it proves and closes what it may rest on, and every run checks it;
@@ -45,7 +46,10 @@ A binding has a folder of its own there.
 | Each translation's proofs | `guards/<guard>/proofs/<name>_proofs.tla` |
 | Each kept fault, as a patch | `guards/<guard>/faults/` |
 | The approval record | `guards/<guard>/approval.json` |
-| A binding: its declaration, its module and its probes | `guards/bindings/<name>/` |
+| A binding: its declaration and its module | `guards/bindings/<name>/` |
+| Each probe | A file among the files a run copies, named in the declaration |
+
+A probe stands wherever its language compiles or loads tests from: in the binding's folder or among the declared files.
 
 The **guard file** holds each case a second time, as its steps in the binding's vocabulary ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
 It names the case by its label in the guard item.
@@ -66,18 +70,25 @@ The declaration in TLA+ and the statements to prove are not stored: Spex generat
 
 ### The binding and the copy
 
-Beside its values and events, a binding's declaration names the files a run copies, the commands that build the copy, each probe, and the command that runs the project's tests with the probes on.
+Beside its values and events, a binding's declaration names the files a run copies, the commands that build the copy, each probe under the key `probes`, and under `tests` the one command that runs the project's tests with the probes on.
+A declaration has both of those keys or neither.
 Its module is JavaScript: it starts a fresh state and has one function for each event, which causes the event and returns the observed effect.
-A probe writes one line of JSON for each event and for the start and the end of each sequence, and is compiled only into tests.
+A probe writes one line of JSON for each event and for the start and the end of each sequence, and is compiled or loaded only in tests.
+It appends each line to a file of its own process in the folder the environment variable `SPEX_RECORDS` names, and writes nothing where the variable is not set, so the project's own runs of its tests are as before.
+A sequence is the lines of one file that name it, so two processes need not agree on names.
 A binding has a module, probes or both.
 A guard loads before its binding has either, so the cases, the translations and the proofs can be checked before any code is read.
 
 Every run uses a copy outside the project.
 Spex copies the declared files and the binding, applies a kept fault's patch where there is one, runs the commands, and runs the module and the tests in processes of their own.
+The tests run with `SPEX_RECORDS` naming an empty folder outside the copy, and Spex reads the lines there once the test command and all it started have ended or been stopped.
 Each command and each process is stopped at the time limit.
-A kept fault's patch changes existing files among the declared files only, never the binding.
-A binding that fails, by an error, a record outside its declaration or a failed command that builds the copy, makes the result Inconclusive and never counts as catching a kept fault.
-The command that runs the project's tests is judged by its records and not its exit status: where it fails, a violation TLC finds in the records stands, and without one the result is Inconclusive on the code and the kept fault is not caught on its copy.
+A kept fault's patch changes existing files among the declared files only, never the binding and never a probe.
+A binding that fails, by an error, a record outside its declaration, a line a probe wrote that is not as the declaration says or a failed command that builds the copy, makes the result Inconclusive and never counts as catching a kept fault.
+Such a line spoils its own sequence from its place on and no other, so what TLC finds in the other records stands.
+The command that runs the project's tests is judged by its records and not its exit status.
+Where it fails, is stopped at the time limit or cannot start, a violation, a difference or a failed case that the records give stands, with the cause under it, and without one the result is Inconclusive on the code.
+On a kept fault's copy the fault is caught where a judged record's effect is one the rule forbids, whatever the status, and is not caught otherwise.
 The declared files are the code the guard reaches, and a result names their digest.
 
 ### Approval
@@ -88,7 +99,9 @@ So a person can check that the steps say what the words say.
 It lists the other inputs by name, says what changed since the last record, and writes the approval record, one digest for each of these **inputs**.
 
 - the guard item, the rule and every item either cites directly
-- the guard file, each translation, each kept fault and every file of the binding, its probes among them
+- the guard file, each translation, each kept fault, every file of the binding's folder and each probe outside that folder, by its own path
+
+The project's tests, the lines they write and the code a probe is called from are no input.
 
 `spex verify` names each input that changed, was added or is gone, and the guard cannot pass until it is approved again.
 Spex does not try to tell a person from an agent.
@@ -109,7 +122,7 @@ To any depth the first guard would cover more than a third of this tree's items.
 5. At the declared values, TLC checks the cases under every translation, the translations against each other and the model against the rule.
 6. Spex and TLC's parser check the form of the proof files, and the proof system checks the proofs, for any values.
 7. On a copy of the project's code, the module causes each permitted case's steps and every step of the model, and the project's tests run with the probes on. Each event the module causes or a probe reports is written as a record.
-8. TLC reads the records and judges each sequence against the model, no further than its first record that is not matched.
+8. TLC judges each sequence of records, the module's and the tests', no further than its first record that is not matched.
 9. Steps 7 and 8 run again on a copy with each kept fault.
 
 Steps 4 to 9 and the result they give are those of [DR-244](244-a-guard-is-checked-on-the-implementation.md), and the pass rule is that of [DR-243](243-guards-protect-critical-behavior-on-every-change.md).
@@ -127,7 +140,6 @@ Spex pins one release of each TLA+ tool by its digest and ships none of them.
 | Tool | Pinned |
 | --- | --- |
 | TLC | TLC 2.19, the `tla2tools.jar` of TLA+ tools v1.7.4 [[1]], with SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88` |
-| The community modules | A release whose JSON reader loads with the pinned TLC, named in the `guards` package |
 | The proof system | One release for each host it supports, named in the `guards` package |
 
 For each tool Spex looks in the same order.
@@ -174,6 +186,7 @@ Measured on the code of 2026-11-29, before probes were part of a run:
 - three independently drafted translations fit the six cases and agree at every step TLC reached;
 - the model has 4 states and 256 steps, and the rule applies at 48 of them;
 - all 256 steps and the three permitted cases gave the model's effect on the code;
+- the module's 259 sequences, the three permitted cases and each of the 256 steps after a shortest sequence, hold 454 records;
 - with the kept fault, the case “a later arrival is blocked” fails at its second install, where the code gives the path to `acme/kit`, an effect the rule forbids;
 - the proof system accepts the kept proofs of the three translations, of 20, 38 and 61 lines: each model keeps the rule, and the second and third agree with the first, for any packages.
 
@@ -183,7 +196,9 @@ The result is Model proved, code tested.
 
 A project adds a guard with two commands and one skill.
 A probe can be in any language, since it only writes lines of JSON; a module is JavaScript until other kinds follow, and only has to call the code.
-The community modules and TLC are pinned as a pair: the release tried loaded with TLC 2.19 only once limited to its JSON reader.
+Judging the records needs no tool beside TLC as released.
+A probe outside the binding's folder is a file of the project that the guard's approval covers, so a change to it needs approval again.
+A kept fault changes no file named as a probe, so a probe is best kept in a file of its own.
 The proof system is a native program, so a guard's result is Inconclusive on a host its releases do not support.
 Checking guards adds no dependency to `@sublang/spex`.
 The first `spex verify` on a machine downloads the TLA+ tools, so a machine that cannot reach their releases needs them set by hand.
