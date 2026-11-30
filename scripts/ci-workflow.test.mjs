@@ -142,7 +142,16 @@ test("release-33: fast gates precede selected suites, once per row; Windows reta
   // The guards run right after the spec gates, once per change (DR-252).
   const guardsAt = steps.findIndex((step) => step.name === "Guards");
   assert.equal(guardsAt, gateAt + 1);
-  assert.equal(steps[guardsAt].run, 'SPEX_TLAPM="$(bash scripts/proof-system.sh "$RUNNER_TEMP/tlapm")" node packages/cli/dist/cli.js verify', "with the proof system's rolling build, not pinned");
+  assert.deepEqual(
+    steps[guardsAt].run.trim().split("\n"),
+    [
+      'SPEX_TLAPM="$(bash scripts/proof-system.sh "$RUNNER_TEMP/tlapm")"',
+      "export SPEX_TLAPM",
+      `printf '%s\\n' "SPEX_TLAPM=$SPEX_TLAPM" >> "$GITHUB_ENV"`,
+      "node packages/cli/dist/cli.js verify",
+    ],
+    "with the proof system's rolling build, not pinned, named to the steps after it: the CLI's guard tests of the row check proofs with it",
+  );
   assert.equal(steps[guardsAt].if, "${{ runner.os == 'Linux' && !startsWith(matrix.part, 'core') }}", "the repository's own guards run once per change, on Linux; no core part repeats the check");
   assert.equal(steps.filter((step) => /cli\.js verify/.test(step.run ?? "")).length, 1, "one step runs the guards");
   const reachAt = steps.findIndex((step) => step.name === "Tests the change reaches");

@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-11-29).
+Accepted (2026-11-25); revised (2026-11-30).
 Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
 Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md).
 
@@ -86,8 +86,8 @@ A kept fault that no longer applies to the code needs an approved replacement.
 
 `spex verify` checks every guard on every change, locally and in CI.
 It tests the code in tests alone: nothing of a guard runs in production.
-No agent or language model takes part and Spex adds nothing random, so the same approved items and files, code, versions and records give the same result unless a tool reaches a time limit.
-Where a project's own tests do not repeat, their records can differ between runs, and the result with them.
+No agent or language model takes part and Spex adds nothing random, so the same approved items and files, code and versions give the same result wherever the project's tests write the same records and end the same way, unless a tool reaches a time limit.
+Where a project's own tests do not repeat, their records or the way they end can differ between runs, and the result with them.
 It keeps no result, so no result can be out of date.
 
 Five things decide a guard's result.

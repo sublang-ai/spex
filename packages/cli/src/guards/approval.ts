@@ -45,6 +45,25 @@ export function digest(content: Buffer | string): string {
   return hash.digest("hex");
 }
 
+/**
+ * The first of `paths`, each read under `folder` at the path it has
+ * from the root, whose digest is not the one `inputs` holds under its
+ * label, or null where every one is as the inputs hold it. A file
+ * that is not there, or cannot be read, has changed.
+ */
+export function changedInput(inputs: Inputs, folder: string, paths: readonly string[]): string | null {
+  for (const path of paths) {
+    let found: string | null;
+    try {
+      found = digest(readFileSync(join(folder, ...path.split("/"))));
+    } catch {
+      found = null;
+    }
+    if (found === null || found !== inputs[fileLabel(path)]) return path;
+  }
+  return null;
+}
+
 /** The same inputs with their labels in order. */
 export function sortInputs(inputs: Inputs): Inputs {
   const sorted: Inputs = {};

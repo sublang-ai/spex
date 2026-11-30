@@ -35,7 +35,7 @@ Where a block is cut short, what is shown is a run of its lines as printed.
 
 `spex verify` checks every guard, in name order; `spex verify <guard>…` checks the ones named.
 Name order is by code unit, so `environments-100` comes before `environments-56`.
-It calls no agent and no language model, draws nothing at random and writes nothing in the project: the same files, proof files and code give the same run.
+It calls no agent and no language model, draws nothing at random and writes nothing in the project: the same files, proof files, code and versions give the same run where the project's tests write the same records and end the same way, unless a tool reaches the time limit.
 It needs Java 11 or later, from `JAVA_HOME` or else the `java` on the path, and one pinned TLC, TLC 2.19, which the first run downloads to the Spex home, checking its digest.
 Where `SPEX_TLC_JAR` names a `tla2tools.jar`, that one is used.
 For the proofs it needs the TLA+ proof system, the `tlapm` executable that `SPEX_TLAPM` names; Spex finds it in no other way.
@@ -131,6 +131,7 @@ lock-10 — checks the rule lock-3:
              a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
              TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
              the proof system e4d66f4 and its solvers are sound: not checked
+             values outside the declared ones are given to TLC in the declared order: by Spex's own sort, of which TLC checks only that no value stands twice
              the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
              the tests reach the behavior that matters: not checked; the result says how much of the model the records reached
     Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system e4d66f4 (SPEX_TLAPM), Java 21.0.13.1
@@ -229,7 +230,7 @@ Where the binding has a module and probes both, the first line is the module's, 
 | `On the code: not tested — <why>` | The checks without the code did not all hold, so no copy was made | See the line the reason names |
 | `On the code: not tested` | A failing binding or a timeout before the copy's process started: no module and no probes, no `files`, a copy that could not be made, or a command that failed or was stopped | See the cause under `Result:` |
 | `Result: <result>` | The one result for the guard, the highest row found | See [The results](#the-results) |
-| `assumes: …`, and the six lines under it | The seven things every result rests on, one to a line | Tell the person all seven: [What a passing result rests on](#what-a-passing-result-rests-on) |
+| `assumes: …`, and the lines under it | The things every result rests on, one to a line: seven, and eight where the binding has probes and a `values` set with an order | Tell the person every one: [What a passing result rests on](#what-a-passing-result-rests-on) |
 | `Spex …, Node …, TLC … (the pinned copy), the proof system … (SPEX_TLAPM), Java …` | The versions the run used. `not the pinned copy` where `SPEX_TLC_JAR` names a jar with another digest, and `no proof system` where the run had none | For another jar, tell the person: the result is by a TLC Spex does not pin |
 | `its solvers: …` | The solvers the proof system names, each with its version, or `it names none`. Printed only where the run has a proof system | Nothing |
 | `revision <commit> [with changes], copied files sha256 <digest>` | The code that was tested: the Git commit, `with changes` where a copied file differs from it, and the first 12 hex digits of the copied files' digest. Without Git the line starts `no Git revision`; where no copy was made it ends `no files copied` | Nothing |
@@ -853,7 +854,7 @@ The tests ended with another status: a test of the project failed, though every 
 - **The model is proved.** The proof system proved, for any values the declaration's assumptions allow, that each translation's model keeps the rule and that every other translation agrees with the first.
 - **The code is tested.** Through the module, every step of the model was caused on the copy once, at the declared values, from a fresh start after one shortest sequence; through the probes, the project's tests ran and every sequence they wrote was whole. TLC walked every record through the model, and each was the model's. That is testing: the module leaves out none of the model's steps, the tests reach what the line of counts says, and the code can still break the rule in a run no test made.
 
-The report's seven `assumes:` lines say what every result takes for granted, each with how it is held, and the person must hear all seven:
+The report's `assumes:` lines say what every result takes for granted, each with how it is held, and the person must hear every one:
 
 | Assumed | Means |
 | --- | --- |
@@ -862,6 +863,7 @@ The report's seven `assumes:` lines say what every result takes for granted, eac
 | `a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files` | A proof file assumes nothing and holds only what a proof file may |
 | `TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII` | The two tools are taken to read the same text the same way |
 | `the proof system <v> and its solvers are sound: not checked` | The proof system takes its solvers' answers without checking them again. The line reads `the proof system and its solvers` where the run had none |
+| `values outside the declared ones are given to TLC in the declared order: by Spex's own sort, of which TLC checks only that no value stands twice` | Printed only where the binding has probes and a `values` set with an order: a probe's line may hold a value the declaration does not list, and Spex, not TLC, works out where it stands in the order |
 | `the module reports every event truly and in order: checked in part, by each kept fault` | The module causes each event as declared and reports what the code did |
 | `the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole` | With probes alone: each probe writes every event the code completes, with what the code did. An event no probe wrote leaves no gap. With a module too, the line reads `the module and the probes report …` |
 | `the tests reach the behavior that matters: not checked; the module tries each step of the model once` | Only the declared events were tried on the code, with only the declared values, each step of the model from one sequence |

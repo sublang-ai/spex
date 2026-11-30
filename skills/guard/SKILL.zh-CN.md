@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=fce28daf977384f68848903281a6e9ba464569b38b30eca4a4674ac9a1178185 own=01adcc0a6e76affec105ca2f2bcdda8caacb90c9b7a24c6b4f6641b364ee5a6c -->
+<!-- skill-atlas:source sha256=7cbbb21c0872912f168fff688c83896bb3df136645ff310d787e496de6b58907 own=bc9a387988681c5a63076dcde549860f2e85579430ec51e4d560c3e6c9ad26ac -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -65,7 +65,8 @@ Spex 不用其他任何方式寻找证明系统，也不下载任何证明系统
 | Prover | 依据条目、TLA+ 形式的声明、各份转译和 Spex 生成的陈述，编写一份转译的证明文件 | 一个子代理，或者每份转译一个子代理，它不需要代码，也不给它代码 |
 
 没有子代理时，由你在阅读任何代码之前亲自分几遍起草转译，每一遍都仅依据同样的输入，且不重读先前的转译，并在最终报告中说明这些转译并不独立。
-如果你已经读过代码，例如从步骤 5 返回或在之后的变更中，也要说明这一点：这些转译是由读过代码的代理起草的。
+在每份这样的转译中也要说明这一点，作为它的第一行，放在它的 `MODULE` 那一行之前：`\* Not drafted independently: one agent drafted every translation of this guard.` 这一行随守卫保留，并随守卫一起被批准，所以守卫日后的读者能看到它。
+如果你已经读过代码，例如从步骤 5 返回或在之后的变更中，也要说明这一点，在你的最终报告中和那一行中都要说明，那一行于是写作 `\* Not drafted independently: one agent, which had read the code, drafted every translation of this guard.`
 没有子代理时，由你亲自编写证明文件；证明系统在每次运行时都会检查它们，所以它们不需要独立。
 
 ## 输入
@@ -243,7 +244,7 @@ TLC 找到了一个序列，在它之后，只说条目所说内容的模型给�
 - 留存缺陷 `not caught`，同时有若干步 `did not give the model's effect` 或若干条记录 `not matched`，说明它是一个规则并不禁止的缺陷。植入一个破坏规则的缺陷。
 - 绝不要为了通过而削弱用例、转译、证明的陈述或已声明的值，也绝不让探针报告模型所预期的东西。
 
-然后告诉用户它发现了什么：用平实的话说出每个用例及其类别、留存缺陷和抓住它的序列、结果及其计数，以及报告的七行 `assumes`。
+然后告诉用户它发现了什么：用平实的话说出每个用例及其类别、留存缺陷和抓住它的序列、结果及其计数，以及报告的每一行 `assumes`。
 说明哪一部分是哪一部分：TLC 在已声明的值上完整地检查了模型；证明系统对任意值证明了每个模型都遵守规则，并且各份转译一致；代码则是在已声明的值上，在模型的每一步上被测试，每一步各从一个序列出发，或者在项目测试记录的序列上被测试，报告说出了这些序列到达了模型的多少部分。
 `Model proved, code tested` 并不是关于代码的证明：在没有测试做过的某次运行中，代码仍可能破坏规则。
 绝不要说代码或守卫是 verified、valid 或 proved。

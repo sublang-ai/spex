@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-11-29).
+Accepted (2026-11-25); revised (2026-11-30).
 Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md).
 
 ## Context
@@ -141,7 +141,8 @@ A permitted case that opens no sequence makes the result Inconclusive.
 Spex compares the records of a case with the fields the case's steps state: in the module's sequence or, without a module, in every sequence that opens with the case.
 A record that differs in a field its case states is the result Case failed and no difference from the model.
 Every translation allows the case, so such a record is never the model's effect either, and Code differs from the model, which stands above Case failed, would otherwise hide every failed case.
-An effect the rule forbids there is still Violated on the code, and an effect that is not the model's in a field the case does not state is still Code differs from the model.
+An effect the rule forbids there is still Violated on the code, and an effect that holds every field the case states and is not the model's in another is still Code differs from the model.
+Spex compares only the fields a case states, never an effect with the model's, so a record that differs in a stated field is a failed case alone, whatever its other fields hold.
 
 No tool generates tests from the code: what the project's tests reach is theirs to decide, and the result says how much of the model the records reached.
 
@@ -195,7 +196,7 @@ A test of the project may fail there because its own assertion met the fault: it
 
 ### What a result assumes
 
-A result rests on what follows, and it is printed with them.
+A result rests on what follows, and it is printed with them, the one on the order only where a record can hold a value outside the declared ones: the binding has probes, and a set of its declaration has an order.
 
 | Assumption | How it is held |
 | --- | --- |

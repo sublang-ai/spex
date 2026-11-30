@@ -305,6 +305,7 @@ export const CASES_LINES = sequence("1", "a second taker waits", WAITS_RECORDS) 
 
 export const PROBES_CASES = "    the 2 permitted cases each opened a sequence and went as their steps state";
 export const PROBES_ASSUME = [
+  "             values outside the declared ones are given to TLC in the declared order: by Spex's own sort, of which TLC checks only that no value stands twice",
   "             the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole",
   "             the tests reach the behavior that matters: not checked; the result says how much of the model the records reached",
 ];

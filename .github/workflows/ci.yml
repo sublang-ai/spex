@@ -166,10 +166,17 @@ jobs:
       # above, and the proof system's rolling build, fetched by name and
       # not pinned, as the TLA+ community's own checks take it. The CLI's
       # guard tests run `spex verify` with real TLC on every row that runs
-      # the CLI's suite, Windows and macOS included.
+      # the CLI's suite, Windows and macOS included. The proof system is
+      # named to the steps after this one, so that on this row those tests
+      # check what the real proof system accepts and refuses; without it
+      # they assert only that there is none.
       - name: Guards
         if: ${{ runner.os == 'Linux' && !startsWith(matrix.part, 'core') }}
-        run: SPEX_TLAPM="$(bash scripts/proof-system.sh "$RUNNER_TEMP/tlapm")" node packages/cli/dist/cli.js verify
+        run: |
+          SPEX_TLAPM="$(bash scripts/proof-system.sh "$RUNNER_TEMP/tlapm")"
+          export SPEX_TLAPM
+          printf '%s\n' "SPEX_TLAPM=$SPEX_TLAPM" >> "$GITHUB_ENV"
+          node packages/cli/dist/cli.js verify
       - name: Require Git LFS for real transport and local Apply coverage
         if: runner.os != 'Windows' && (needs.changes.outputs.affected == 'all' || contains(needs.changes.outputs.affected, 'packages/core'))
         run: git lfs version

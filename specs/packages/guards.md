@@ -717,6 +717,7 @@ When `spex verify` tests code — the project's code, and each kept fault apart 
 - the commands, the copy's process and the test command are given the OS temp-folder variables pointing inside the fresh folder of step 1, so what they leave there goes with the copy;
 - a link that leads back to a folder holding it is not followed, and the copy cannot then be made [[guards-36](#guards-36)];
 - the digest of the copied files is one SHA-256 over the sorted relative paths and the bytes of everything step 2 copied, before any patch;
+- every copy of a run holds the same files, so that no result joins what two versions of the code did: after step 2 the copy holds each file of the binding's folder and each probe with the digest the guard's inputs hold for it [[guards-14](#guards-14)], else it cannot be made [[guards-36](#guards-36)], `<cause>` being `the project's files changed while the guard was checked: <path>` with the first such file, those of the binding's folder in sorted order before the probes outside it as declared, and a kept fault's copy has the digest of the copy of the project's code, else it cannot be made either, `<cause>` being `the project's files changed while the guard was checked`, and the fault is not tried [[guards-24](#guards-24)];
 - what the code prints takes no part in a result.
 
 #### guards-13
@@ -840,7 +841,7 @@ When `spex verify [--keep <folder>] [<guard>…]` runs, the CLI shall check ever
 - proofs that are not accepted do not keep steps 7 to 9 from running;
 - Spex's own part is to generate the declaration in TLA+ [[guards-8](#guards-8)], the TLA+ files it runs TLC on and the statements [[guards-44](#guards-44)], run TLC, TLC's parser and the proof system, check a proof file's text, and what it holds by what TLC's parser says of it, read what the proof system prints [[guards-46](#guards-46)], read the values TLC prints, count the model's states and steps from TLC's table, compare an observed effect with the fields a permitted case states, find a shortest sequence to each state from TLC's table, pick the effect a question on a forbidden effect asks about, drive the binding's module and run the project's tests, read a probe's lines by their declared types [[guards-51](#guards-51)], group them into sequences and find each whole or not [[guards-52](#guards-52)], sort the values of an ordered set and number the different records [[guards-54](#guards-54)], match a permitted case to the opening of a sequence [[guards-56](#guards-56)], and follow the matched records through TLC's table and count them [[guards-57](#guards-57)];
 - Spex evaluates no TLA+, answers none of the four questions and proves nothing;
-- the same inputs, proof files, code, records the tests write and versions give the same report, aside from a time limit reached;
+- the same inputs, proof files, code and versions give the same report where the tests write the same records and the test command ends the same way [[guards-53](#guards-53)], aside from a time limit reached;
 - with no `guards/` folder, or no guard in it, the command prints `No guards under guards/.` and exits `0`.
 
 #### guards-18
@@ -1125,7 +1126,7 @@ When the checks and tests of a guard that can be checked end, `spex verify` shal
 - what was found stands whatever comes after it: what a copy's process observed in the sequences it caused to their end, before a failing binding, a timeout or its early end, and the records the tests wrote, whatever their ending, are still compared and judged;
 - a row above `Inconclusive` is the result though something also left the checks short, which is then printed under it [[guards-26](#guards-26)], as `Case failed` is where a case failed and a run of records was stopped, or where the proofs were not accepted;
 - `Model proved, code tested` is no proof about the code: it says what the code did in the runs the tests made, and the code can still break the rule in a run no test made;
-- every result rests on these seven assumptions, printed under it in this order, one to a line [[guards-26](#guards-26)], each naming the means by which it is held and not what the run found, `<v>` being the version of the proof system [[guards-47](#guards-47)], `the proof system and its solvers are sound: not checked` the fifth where the run has none, and the sixth and seventh as the table below gives them for what the binding has [[guards-5](#guards-5)]:
+- every result rests on these assumptions, printed under it in this order, one to a line [[guards-26](#guards-26)], each naming the means by which it is held and not what the run found, `<v>` being the version of the proof system [[guards-47](#guards-47)], `the proof system and its solvers are sound: not checked` the fifth where the run has none, `<the order>` printed only where the binding has probes [[guards-5](#guards-5)] and its declaration gives a `values` set an order [[guards-3](#guards-3)], so that a record can hold a value of that set outside its declared ones [[guards-54](#guards-54)], and the last two as the table below gives them for what the binding has:
 
 ```text
 the translations say what the items say: checked by the cases, by their agreement and by a person's approval
@@ -1133,9 +1134,12 @@ the declaration says what the rule is about, its sets as it states them: checked
 a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
 TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
 the proof system <v> and its solvers are sound: not checked
+<the order>
 <the sixth>
 <the seventh>
 ```
+
+- `<the order>` is `values outside the declared ones are given to TLC in the declared order: by Spex's own sort, of which TLC checks only that no value stands twice`.
 
 | The binding has | The sixth | The seventh |
 | --- | --- | --- |
@@ -1387,7 +1391,7 @@ Where a binding has probes alone [[guards-5](#guards-5)], `spex verify` shall se
 
 - a sequence with fewer handed records than the case has steps does not open it, so a sequence that holds only the case's first two steps of four does not;
 - every sequence that opens with a case is compared, and the first differing step of each is a failed case of its own [[guards-26](#guards-26)];
-- one sequence may open more than one case;
+- one sequence may open more than one case, each compared with it alone, so that the first differing step of each is a failed case, and TLC's `"differs"` there no difference from the model, in whatever order the item lists the cases;
 - forbidden cases are not looked for on the code.
 
 #### guards-57
@@ -1646,7 +1650,7 @@ lock-9 — checks the rule lock-3:
 | `On the model:` | what TLC found on the model [[guards-38](#guards-38)] |
 | `Proofs:` | how the proofs stand [[guards-46](#guards-46)] |
 | `On the code:` | what the tests on the project's code found [[guards-21](#guards-21)] [[guards-22](#guards-22)] [[guards-53](#guards-53)], the counts of its records [[guards-57](#guards-57)], or why there were none |
-| `Result:` | the result [[guards-23](#guards-23)], and under it one line or block for each thing that left the checks short, then `assumes:` and the seven assumptions of every result [[guards-23](#guards-23)], one to a line |
+| `Result:` | the result [[guards-23](#guards-23)], and under it one line or block for each thing that left the checks short, then `assumes:` and the assumptions of every result [[guards-23](#guards-23)], one to a line |
 | the versions | `Spex <v>, Node <v>, TLC <v> (the pinned copy)` or `(not the pinned copy)` [[guards-9](#guards-9)], then `, the proof system <v> (SPEX_TLAPM)`, naming the variable it was found by [[guards-47](#guards-47)], or `, no proof system`, then `, Java <v>` |
 | `its solvers:` | where a proof system was found, its solvers [[guards-47](#guards-47)] joined by `, `, or `it names none` |
 | the revision | `revision <commit>`, the short Git commit of the root, with ` with changes` where Git reports a change in the copied files, or `no Git revision`, then `, copied files sha256 <12 hex>`, the first 12 hex digits of the copied files' digest [[guards-12](#guards-12)], or `, no files copied` where no copy was made |
@@ -1958,7 +1962,8 @@ When the built CLI runs `spex verify` in variants of the fixture project of [[gu
 - with a module that imports the project's code by a path outside the copy, the result's cause names that project file as loaded from outside the copy [[guards-13](#guards-13)] [[guards-23](#guards-23)];
 - with a command of the binding that does not end and a time limit of 12 seconds, the code is `not tested`, the result's cause is a timeout after 12 seconds, and the kept fault is not caught for the same [[guards-12](#guards-12)] [[guards-23](#guards-23)] [[guards-24](#guards-24)];
 - with one translation whose rule takes without end to say whether an effect only the code gives is forbidden, code that gives it in a state no case reaches and a time limit of 12 seconds, the code's line counts every step tested as `not judged`, its five counts adding up to the steps tested, the line of counts has every record not judged, the result is `Inconclusive` with a timeout naming the judging of the records, and the kept fault is not caught for the same [[guards-22](#guards-22)] [[guards-23](#guards-23)] [[guards-24](#guards-24)] [[guards-26](#guards-26)];
-- a command that ends with status 3 is a failing binding naming the command by its number and words, the status and the last line of its standard error [[guards-36](#guards-36)] [[guards-12](#guards-12)] [[guards-3](#guards-3)].
+- a command that ends with status 3 is a failing binding naming the command by its number and words, the status and the last line of its standard error [[guards-36](#guards-36)] [[guards-12](#guards-12)] [[guards-3](#guards-3)];
+- with a command of the binding that changes a copied file of the project once the copy of the project's code is made, every step of the model still gives the model's effect on that copy, and the kept fault is not tried, its copy not being made because the project's files changed while the guard was checked, with the exit `1` [[guards-12](#guards-12)] [[guards-24](#guards-24)] [[guards-27](#guards-27)].
 
 #### guards-34
 
@@ -2086,7 +2091,7 @@ When the built CLI runs `spex verify` with real TLC in the fixture project of [[
 
 | Variant | Asserted |
 | --- | --- |
-| as it is | exit `0`; under `On the code:` the line `the project's tests ran with the probes on:` counting the sequences, each whole, the line that the 2 permitted cases each opened a sequence and went as their steps state, and the line of counts that the suite works out by hand; `Model proved, code tested` with the sixth and seventh assumptions of probes; the kept fault caught at a record of a named sequence; `Passes` [[guards-50](#guards-50)] [[guards-52](#guards-52)] [[guards-53](#guards-53)] [[guards-54](#guards-54)] [[guards-55](#guards-55)] [[guards-56](#guards-56)] [[guards-57](#guards-57)] |
+| as it is | exit `0`; under `On the code:` the line `the project's tests ran with the probes on:` counting the sequences, each whole, the line that the 2 permitted cases each opened a sequence and went as their steps state, and the line of counts that the suite works out by hand; `Model proved, code tested` with the assumptions of probes, that of the order among them; the kept fault caught at a record of a named sequence; `Passes` [[guards-50](#guards-50)] [[guards-52](#guards-52)] [[guards-53](#guards-53)] [[guards-54](#guards-54)] [[guards-55](#guards-55)] [[guards-56](#guards-56)] [[guards-57](#guards-57)] |
 | the second binding with the first's module too | the module's line, the cases' line and the tests' line under it, and one line of counts over every record, the module's and the tests' [[guards-52](#guards-52)] [[guards-57](#guards-57)] |
 | a test with users outside the declared three | each record matched, the lock passing to the first waiting user by `text`, and `; <h> matched beyond the declared values` [[guards-51](#guards-51)] [[guards-54](#guards-54)] [[guards-57](#guards-57)] |
 | the declared order `{ parts: "/" }`, values that it orders otherwise than `text`, and code that follows it | matched: the model's first is the first by parts [[guards-54](#guards-54)] |
@@ -2102,6 +2107,7 @@ When the built CLI runs `spex verify` with real TLC in the fixture project of [[
 | a test whose name holds a line end and TLA+ text | under `--keep`, one comment line for it in `SpexRecords.tla`, and the name in the report as JSON writes it [[guards-52](#guards-52)] [[guards-54](#guards-54)] |
 | no test that opens one permitted case, or a test that opens it to its second step alone | `a permitted case was not seen on the code: "<label>"` [[guards-56](#guards-56)] |
 | a test that opens a case and reports another value of a field the case states | `Case failed`, with the field, both values and the sequence, and no `Code differs from the model` [[guards-56](#guards-56)] |
+| one sequence that opens both permitted cases, the second failing at its first step, where TLC says `"differs"`, and the first at its second | `Case failed` for each case with its step, and no `Code differs from the model` [[guards-56](#guards-56)] |
 | tests that never reach a state where the rule applies | `the rule applied at no record` [[guards-57](#guards-57)] |
 | the test command ending with status 1, every record matched | `Inconclusive`, with `the tests ended with status 1` [[guards-53](#guards-53)] |
 | the same on the kept fault's copy, a forbidden record among its records | the kept fault caught [[guards-53](#guards-53)] |
