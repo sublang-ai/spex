@@ -618,8 +618,8 @@ export class Store {
       try {
         await stageBoundedHomeSessions(store.dir);
         // A root session in another storage version waits out the groups
-        // migration whole, never split by it (storage-50).
-        if (store.legacyImported || needsGroupsMigration(store.dir)) holdEarlierHomeSessions(store.dir);
+        // migration whole, neither split nor committed by it (storage-50).
+        if (store.legacyImported || needsGroupsMigration(store.dir)) await holdEarlierHomeSessions(store.dir);
         // A `home.yaml` in format 1 takes format 2 before the groups
         // migration, which merges a late legacy import into the home as
         // it reads it; the home that migration writes for a former
@@ -636,10 +636,12 @@ export class Store {
           libraryDir: options.libraryDir ?? join(store.dir, "playbooks"),
           ...(options.prepareRepository ? { prepareRepository: options.prepareRepository } : {}),
         });
+        // Held sessions return before any current-format session is
+        // published, so none waits on another's destination (storage-50).
+        restoreEarlierHomeSessions(store.dir);
         store.migrationPending = false;
         store.openHome();
         await finishBoundedHomeSessions(store.dir, store.homeFile);
-        restoreEarlierHomeSessions(store.dir);
       } catch (error) {
         store.close();
         throw error;
