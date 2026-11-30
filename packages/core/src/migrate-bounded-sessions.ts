@@ -6,7 +6,7 @@
 // files, then publish them into the home it established, without changing
 // its code. A family is every file named for its session (DR-254).
 import { randomUUID } from "node:crypto";
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createSessionStore } from "@sublang/playbook/session-store";
 import { migrationsDir, prepareMigrationsDir } from "./app-storage.js";
@@ -95,7 +95,7 @@ function members(directory: string, id: string): string[] {
 
 /** A source family includes every owned regular file, not just what its
  * root binds today, so an unseen member cannot be silently discarded. */
-function family(directory: string, id: string, names?: string[]): Map<string, Buffer> {
+function family(directory: string, id: string): Map<string, Buffer> {
   const files = new Map<string, Buffer>();
   if (!inspect(directory)) return files;
   const walk = (path: string): void => {
@@ -109,7 +109,7 @@ function family(directory: string, id: string, names?: string[]): Map<string, Bu
       files.set(path, readFileSync(join(directory, path)));
     }
   };
-  for (const name of names ?? members(directory, id)) walk(name);
+  for (const name of members(directory, id)) walk(name);
   return files;
 }
 
@@ -174,147 +174,6 @@ function retire(directory: string, entry: ImportedSession, expected: ReadonlyMap
 }
 
 export function needsBoundedSessionImport(root: string): boolean { return pending(root).length > 0 || sourceIds(root).length > 0; }
-
-// A root family in another storage version waits out the released groups
-// migration, which would commit it into a clone or, for schema 8, split
-// it: moved whole under its source management lease, with a receipt
-// recording every file's digest before any move, then returned whole to
-// the root `sessions/` for its conversion before any session of the
-// current format is published (storage-50, DR-254).
-interface HeldSession { id: string; files: InputFile[] }
-interface HeldReceipt { format: 1; id: string; kind: "held-sessions"; sessions: HeldSession[]; complete: boolean }
-interface Held { receipt: HeldReceipt; dir: string }
-const ROOT_NAME = /^[0-9a-f-]{36}\.json$/;
-const heldDir = (item: Held): string => join(item.dir, "held");
-const saveHeld = (item: Held): void => writeApplicationFile(join(item.dir, "receipt.json"), item.receipt);
-/** A file a held family owns: its members and its sidecar. */
-const owns = (path: string, id: string): boolean => belongs(path, id) || path === `${id}.spex.json`;
-/** Every file and folder named for a session, its root first. */
-const familyNames = (directory: string, id: string): string[] =>
-  readdirSync(directory).filter((name) => owns(name, id))
-    .sort((a, b) => Number(!ROOT_NAME.test(a)) - Number(!ROOT_NAME.test(b)) || a.localeCompare(b));
-
-function held(root: string): Held[] {
-  const directory = migrationsDir(root);
-  if (!existsSync(directory)) return [];
-  inspect(root, "local/migrations");
-  const found: Held[] = [];
-  for (const id of readdirSync(directory)) {
-    if (!UUID.test(id) || !inspect(directory, `${id}/receipt.json`, false)) continue;
-    const file = join(directory, id, "receipt.json");
-    const value = readJsonFile(file);
-    if (!isObject(value) || value.kind !== "held-sessions") continue;
-    const keys = ["format", "id", "kind", "sessions", "complete"];
-    const validEntry = (entry: unknown): boolean => isObject(entry) && Object.keys(entry).length === 2 && typeof entry.id === "string" && UUID.test(entry.id) &&
-      Array.isArray(entry.files) && entry.files.length > 0 && new Set(entry.files.map((input) => isObject(input) ? input.path : input)).size === entry.files.length &&
-      entry.files.every((input) => isObject(input) && Object.keys(input).length === 2 && typeof input.path === "string" && owns(input.path, entry.id as string) &&
-        typeof input.sha256 === "string" && /^[0-9a-f]{64}$/.test(input.sha256));
-    if (Object.keys(value).length !== keys.length || keys.some((key) => !Object.hasOwn(value, key)) || value.format !== 1 || value.id !== id ||
-        typeof value.complete !== "boolean" || !Array.isArray(value.sessions) || !value.sessions.every(validEntry) ||
-        new Set(value.sessions.map((entry) => (entry as HeldSession).id)).size !== value.sessions.length) {
-      fail(file, "invalid held session receipt");
-    }
-    if (!value.complete) found.push({ receipt: value as unknown as HeldReceipt, dir: join(directory, id) });
-  }
-  return found;
-}
-
-/** The root sessions in another storage version. */
-function earlierFamilies(root: string): string[] {
-  const source = join(root, "sessions");
-  if (!inspect(root, "sessions")) return [];
-  return readdirSync(source).flatMap((name) => {
-    const id = name.slice(0, -5);
-    if (!name.endsWith(".json") || !UUID.test(id)) return [];
-    inspect(source, name, false);
-    let version: unknown;
-    try { version = (readJsonFile(join(source, name)) as { schemaVersion?: unknown } | null)?.schemaVersion; } catch { return []; }
-    return typeof version === "number" && version !== SESSION_STORAGE_VERSION ? [id] : [];
-  });
-}
-
-/** A held family's files across the directories it may lie in; a path
- * standing in two of them refuses. */
-function heldFiles(directories: string[], id: string): Map<string, Buffer> {
-  const files = new Map<string, Buffer>();
-  for (const directory of directories) {
-    if (!inspect(directory)) continue;
-    for (const [path, bytes] of family(directory, id, familyNames(directory, id))) {
-      if (files.has(path)) fail(join(directory, path), "a held session file stands twice; preserved unchanged");
-      files.set(path, bytes);
-    }
-  }
-  return files;
-}
-function verifyHeld(item: Held, entry: HeldSession, directories: string[]): void {
-  const files = heldFiles(directories, entry.id);
-  if (files.size !== entry.files.length || entry.files.some((input) => !files.has(input.path) || sha256(files.get(input.path)!) !== input.sha256)) {
-    fail(join(item.dir, "receipt.json"), "a held session's files differ from its receipt; preserved unchanged");
-  }
-}
-
-/** Before the groups migration, move each such family out of its way,
- * root first, under its management lease: a held or unverifiable lease
- * refuses before the first move. */
-export async function holdEarlierHomeSessions(root: string): Promise<void> {
-  let items = held(root);
-  const source = join(root, "sessions");
-  const recorded = (id: string): HeldSession =>
-    ({ id, files: [...family(source, id, familyNames(source, id))].map(([path, bytes]) => ({ path, sha256: sha256(bytes) })) });
-  const ids = earlierFamilies(root);
-  if (!items.length && ids.length) {
-    const id = randomUUID(); prepareMigrationsDir(root); privateDirectory(root, `local/migrations/${id}`);
-    items = [{ dir: join(migrationsDir(root), id), receipt: { format: 1, id, kind: "held-sessions", sessions: ids.map(recorded), complete: false } }];
-    saveHeld(items[0]);
-  } else if (items.length) {
-    const extra = ids.filter((id) => !items.some((item) => item.receipt.sessions.some((entry) => entry.id === id)));
-    if (extra.length) { items[0].receipt.sessions.push(...extra.map(recorded)); saveHeld(items[0]); }
-  }
-  if (!items.length || !inspect(root, "sessions")) return;
-  // Every lease first, so a held one refuses before any file moves.
-  const shared = createSessionStore({ sessionsDir: source, createSessionsDir: false });
-  await shared.prepare();
-  const leases: Awaited<ReturnType<typeof shared.acquireManagement>>[] = [];
-  try {
-    const moving = items.flatMap((item) => item.receipt.sessions.filter((entry) => familyNames(source, entry.id).length).map((entry) => ({ item, entry })));
-    for (const { entry } of moving) leases.push(await shared.acquireManagement(entry.id));
-    for (const { item, entry } of moving) {
-      privateDirectory(item.dir, "held");
-      verifyHeld(item, entry, [source, heldDir(item)]);
-    }
-    for (const lease of leases) await lease.assertOwner();
-    for (const { item, entry } of moving) {
-      for (const name of familyNames(source, entry.id)) {
-        inspect(source, name, lstatSync(join(source, name)).isDirectory());
-        renameSync(join(source, name), join(heldDir(item), name));
-      }
-    }
-  } finally { for (const lease of leases) await lease.release(); }
-}
-
-/** Right after the groups migration, return every held family whole to
- * the root `sessions/`, root last, once its files across both places
- * match the receipt; a taken place or a changed file refuses. */
-export function restoreEarlierHomeSessions(root: string): void {
-  for (const item of held(root)) {
-    const source = join(root, "sessions");
-    if (inspect(item.dir, "held")) {
-      privateDirectory(root, "sessions");
-      for (const entry of item.receipt.sessions) verifyHeld(item, entry, [source, heldDir(item)]);
-      const names = readdirSync(heldDir(item)).sort((a, b) => Number(ROOT_NAME.test(a)) - Number(ROOT_NAME.test(b)) || a.localeCompare(b));
-      for (const name of names) {
-        if (!item.receipt.sessions.some((entry) => owns(name, entry.id))) fail(join(heldDir(item), name), "a held file belongs to no held session; preserved unchanged");
-        inspect(heldDir(item), name, lstatSync(join(heldDir(item), name)).isDirectory());
-        if (lstatSync(join(source, name), { throwIfNoEntry: false })) fail(join(source, name), "a held session file's place is taken; preserved unchanged");
-        renameSync(join(heldDir(item), name), join(source, name));
-      }
-      rmdirSync(heldDir(item));
-    } else for (const entry of item.receipt.sessions) verifyHeld(item, entry, [source]);
-    item.receipt.complete = true; saveHeld(item);
-  }
-}
-
-export function needsHeldSessionRestore(root: string): boolean { return held(root).length > 0; }
 
 /** Retained source bytes are durable before the released migration is
  * allowed to see the remaining root sessions. */
