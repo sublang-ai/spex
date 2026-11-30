@@ -46,9 +46,10 @@ function starter(options: string, wait: boolean): Record<string, string> {
 import { spawn } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { once } from "node:events";
+import { fileURLToPath } from "node:url";
 
 test("starts a process", async () => {
-  const child = spawn(process.execPath, [new URL("./later.cjs", import.meta.url).pathname, process.env.SPEX_RECORDS, "${wait ? 0 : 60000}"], { stdio: "ignore", ${options} });
+  const child = spawn(process.execPath, [fileURLToPath(new URL("./later.cjs", import.meta.url)), process.env.SPEX_RECORDS, "${wait ? 0 : 60000}"], { stdio: "ignore", ${options} });
   appendFileSync(process.env.LEFT_PIDS, \`\${child.pid}\\n\`);
   ${wait ? 'await once(child, "exit");' : "child.unref();"}
 });
