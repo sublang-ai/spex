@@ -13,11 +13,12 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import * as nodeModule from "node:module";
-import { dirname, join, resolve, sep } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { resolveBase } from "../resolve-base.js";
 import { compareApproval, readApproval, writeApproval } from "./approval.js";
 import { KEPT_FILE } from "./checks.js";
-import { removeCopies } from "./copy.js";
+import { inside, removeCopies } from "./copy.js";
 import { listGuards, loadGuard, type Guard } from "./files.js";
 import { readItems, type ItemIndex } from "./items.js";
 import { stopProcesses } from "./processes.js";
@@ -48,12 +49,30 @@ function realPath(path: string): string {
 }
 
 /**
+ * Why the OS temp folder cannot hold a run's copies and generated
+ * files, or null: it lies in the project, where a run writes nothing
+ * and where a copied folder could hold the copy being made of it
+ * (guards-28).
+ */
+function tempFault(root: string): string | null {
+  let temp: string;
+  try {
+    temp = realpathSync.native(tmpdir());
+    if (!inside(realpathSync.native(root), temp)) return null;
+  } catch {
+    // A temp folder that is not there fails by itself where it is used.
+    return null;
+  }
+  return `the OS temp folder ${temp} lies in the project \u2014 point TMPDIR, or TEMP and TMP on Windows, at a folder outside it`;
+}
+
+/**
  * Why `--keep <folder>` cannot be used, or null: the folder lies
  * among the project's files, unless Git ignores it there.
  */
 function keepFault(root: string, keep: string): string | null {
   const base = realpathSync.native(root);
-  if (keep !== base && !keep.startsWith(base + sep)) return null;
+  if (!inside(base, keep)) return null;
   try {
     if (keep !== base) {
       // Asked about as a folder: Git matches a rule such as `kept/`
@@ -135,6 +154,11 @@ export async function verify(words: string[]): Promise<number> {
   if (names.length === 0) {
     sayNoGuards();
     return 0;
+  }
+  const temp = tempFault(root);
+  if (temp !== null) {
+    refuse("verify", temp);
+    return 1;
   }
 
   // A signal stops the copy's processes with all they started, removes

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=92b90a1366d6d60a547b0081ec4dfba9a2fc8df5c7f22a36f11767c548d3bd33 own=520b593a568225566a1532a780ac9085ffc7e9fdec8cc1724c9183aaccf06f7f -->
+<!-- skill-atlas:source sha256=ad0b87ff4e5362cc0fddbd9041f34f43a0d2ace2588ffa6e0094efb7ef31e567 own=17ad8299e3b1fe72703bb0910881c7fb4b9785df93eeeb8a7d9d8a93110ad7eb -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -219,7 +219,7 @@ TLC 会在模型到达的每个状态下，用每个事件的参数的已声明�
 对 `values` 或 `events` 的其他任何改动都会改变交给 Drafter 的声明：要重新起草转译。
 
 **副本。**
-每次运行测试的都是项目之外的一个副本：`files` 和绑定的文件夹，放在它们在项目中的路径上，探针也在其中，链接只在项目之内才被跟随。
+每次运行测试的都是项目之外的一个副本：`files` 和绑定的文件夹，放在它们在项目中的路径上，探针也在其中，链接只在项目之内才被跟随，每个文件保留自己的权限模式。
 副本使用项目已安装的依赖：凡是项目中有 `node_modules` 文件夹的地方，无论在根目录、在被复制路径的上层文件夹还是在被复制的文件夹里，副本都在同一位置放一个指向它的链接。
 因此 `files` 必须列出模块或测试直接或通过其他文件加载的一切背后的项目文件。
 如果代码需要构建，`files` 列出源文件和构建所读取的文件，`commands` 在副本中构建它们，模块则导入这次构建在副本中写出的内容。

@@ -227,13 +227,14 @@ Where the binding has a module and probes both, the first line is the module's, 
 | `<r> records in <q> sequences: <a> matched, <b> not judged; the rule applied at <c>; they reached <d> of the model's <e> steps` | What TLC found of every record, the module's and the tests': each was matched, the model's effect at a legal event. `<b>` counts the records after a sequence was cut short. The rule applied at `<c>` records. The matched records reached `<d>` of the model's steps at the declared values | Where the tests reach few steps, tell the person: the tests reach that much of the model, and the code is not tested beyond it |
 | `<r> records in <q> sequences: <a> matched, <f> gave an effect the rule forbids, <g> not the model's, <b> not judged; …` | Printed where a record was not matched. `<f>` is the records whose effect the rule forbids, `<g>` those whose effect is not the model's or whose event the model does not find legal; the four counts add up to `<r>` | See the result |
 | `…; <h> matched beyond the declared values` | At the end of either line: `<h>` matched records stood at values outside the declared ones, so no step of the model holds them | Nothing |
+| `<r> records in <q> sequences, as translation <t> judges them: …` | Either line, where another translation judged a sequence otherwise, applied the rule at another number of its records or did not judge one, and the line `On the code: <n> steps tested, …` says the same before its colon: the counts are the first translation's alone, so `<f> gave an effect the rule forbids` there is not a finding of all translations | See the cause under `Result:` |
 | `On the code: not tested — <why>` | The checks without the code did not all hold, so no copy was made | See the line the reason names |
 | `On the code: not tested` | A failing binding or a timeout before the copy's process started: no module and no probes, no `files`, a copy that could not be made, or a command that failed or was stopped | See the cause under `Result:` |
 | `Result: <result>` | The one result for the guard, the highest row found | See [The results](#the-results) |
 | `assumes: …`, and the lines under it | The things every result rests on, one to a line: seven, and eight where the binding has probes and a `values` set with an order | Tell the person every one: [What a passing result rests on](#what-a-passing-result-rests-on) |
 | `Spex …, Node …, TLC … (the pinned copy), the proof system … (SPEX_TLAPM), Java …` | The versions the run used. `not the pinned copy` where `SPEX_TLC_JAR` names a jar with another digest, and `no proof system` where the run had none | For another jar, tell the person: the result is by a TLC Spex does not pin |
 | `its solvers: …` | The solvers the proof system names, each with its version, or `it names none`. Printed only where the run has a proof system | Nothing |
-| `revision <commit> [with changes], copied files sha256 <digest>` | The code that was tested: the Git commit, `with changes` where a copied file differs from it, and the first 12 hex digits of the copied files' digest. Without Git the line starts `no Git revision`; where no copy was made it ends `no files copied` | Nothing |
+| `revision <commit> [with changes], copied files sha256 <digest>` | The code that was tested: the Git commit, `with changes` where a copied file, or what a link among them led to elsewhere in the project, differs from it, and the first 12 hex digits of the copied files' digest. Without Git the line starts `no Git revision`; where no copy was made it ends `no files copied` | Nothing |
 | `limits: <n> seconds for each run of a tool and each command` | The time limit of the guard file | Nothing |
 | `Kept fault <name>: caught at step <k> of …`, `caught at record <k> of the sequence <name>` | On the copy with the fault, the code gave an effect the rule forbids; the sequence follows, with the model's effect and the observed effect at its last step | Nothing |
 | `Kept fault <name>: not tried — <reason>`, `not caught — <reason>` | The guard did not catch that fault | See [Why a kept fault is not tried or not caught](#why-a-kept-fault-is-not-tried-or-not-caught) |
@@ -636,6 +637,7 @@ Where the binding has probes, it is found at a record of a sequence the tests wr
 ```
 
 The records before it are printed with the effects the code gave, the 20 nearest where there are more, and the record after it is `not judged`.
+Where another translation that judged the sequence gives another effect at that record, `the model gives` reads `the model of translation <t> gives`.
 
 The code breaks the rule on that sequence.
 Show the person the sequence in plain words.
@@ -749,7 +751,7 @@ The causes are printed under `Result: Inconclusive`, and under a higher result t
 | `a sequence of records is not whole: <name>: <why>[, and <n> more]` | A sequence the tests wrote lacks a line or holds one too many, so the records after the gap were not judged. `<why>` is the first that holds: `it has no start`, `its start is written twice`, `place 0 is written twice`, `its start cannot be read`, `place <k> is missing`, `place <k> is written twice`, `place <k> cannot be read`, `place <k> is a second start`, `a line stands after its end`, `it has no end` | Mend the probe: each sequence's places count from its start at 0, one more on each record, and its end one past the last. A sequence with no end is often a test that stopped before its tear-down, or a process that ended while it wrote |
 | `a permitted case was not seen on the code: "<label>"` | With probes alone, no sequence of the tests opens with the case's steps | Name or write the test that makes the code fresh and opens with the case |
 | `the rule applied at no record` | TLC judged every record, and at none did the rule apply | The tests do not reach what the rule speaks of: write a test that does |
-| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | The proofs were not accepted, so the translations were compared only at the declared values, and the records hold a value outside them. Every translation then judged the records, and of the sequence `<name>` they say different things, each translation's `<answer>` being `every record matched`, `record <k> forbidden by the rule`, `record <k> not the model's` or `record <k> not legal`. No violation or difference from the model is taken from that sequence, and no kept fault is caught by it | The sequence tells two readings apart. Settle it with the person as a difference between translations is settled, by a case or a reworded item, with all the translations drafted again (Step 3 of the skill). Or declare the outside value, so that TLC's own comparison of the translations finds the difference |
+| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | The proofs were not accepted, so the translations were compared only at the declared values, and the records hold a value outside them. Every translation then judged the records, and of the sequence `<name>` they say different things, each translation's `<answer>` being `every record matched`, `record <k> forbidden by the rule`, `record <k> not the model's` or `record <k> not legal`. No violation or difference from the model is taken from that sequence, and no kept fault is caught by it. Under the line the sequence is printed to the record at which the translations part, with the effect the code gave there and each translation's answer | The sequence tells two readings apart: with the printed record, the code's effect and the answers, settle it with the person as a difference between translations is settled, by a case or a reworded item, with all the translations drafted again (Step 3 of the skill). Or declare the outside value, so that TLC's own comparison of the translations finds the difference |
 | `a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <name>` | Where the records are judged under every translation, as in the row above, a run of translation `<name>` took longer than the limit. What the first translation found in a sequence that run did not judge is not taken | As for a run of the first translation: declare fewer values or raise `limits.seconds` |
 | `TLC ran out of memory while it judged the records under translation <name>` | The same, where a run of translation `<name>` needed more memory than Java gave it | As for a run of the first translation: have the tests write shorter sequences, or give Java more memory with the person |
 
@@ -850,6 +852,17 @@ The tests ended with another status: a test of the project failed, though every 
     the tests ended with status 1
 ```
 
+The translations judge a sequence of records differently: the user `zed` is no declared value, and at the record where they part `a` finds the code's effect forbidden by the rule and `b` finds it only not the model's:
+
+```text
+    the translations judge a sequence of records differently: "TestFourth" (4711.jsonl, seq "3"): a: record 2 forbidden by the rule; b: record 2 not the model's, and 1 more
+      1. take who=ann -> granted=true holder=ann waiting={}
+      2. take who=zed
+         the code gave   granted=true holder=ann waiting={zed}
+         a: forbidden by the rule, its model giving granted=false holder=ann waiting={zed}
+         b: not the model's, its model giving granted=false holder=ann waiting={zed}
+```
+
 ## What a passing result rests on
 
 `Model proved, code tested` is three things, and say which is which:
@@ -913,7 +926,7 @@ The fault made the project's own test fail as well: the status is named, and doe
 | `not caught — the binding failed: <cause>` | With the kept fault, a command or the module failed | Where the cause names a value outside its declared type, the declaration is too narrow for what broken code returns: widen it and draft the translations again. Otherwise choose a kept fault that leaves the code building and running, and changes only what it does |
 | `not caught — a timeout: not done after <n> seconds`, `a timeout: the tests were not done after <n> seconds`, `TLC was stopped after <n> seconds while it judged the records`, `TLC ran out of memory while it judged the records` | With the kept fault, a command, the copy's process, the test command or TLC was stopped | Choose a kept fault that does not hang the code |
 | `not caught — a project file was loaded from outside the copy: <path>` | With the kept fault, the module reached a project file that `files` does not name | Add it to `files` |
-| `not caught — the translations judge a sequence of records differently: …`, `TLC was stopped after <n> second[s] while it judged the records under translation <name>`, `TLC ran out of memory while it judged the records under translation <name>` | With the kept fault, not every translation that judged the records found the forbidden effect: they judge a sequence differently, or another translation's run was stopped before it judged it | See the same causes under [Why a result is Inconclusive](#why-a-result-is-inconclusive) |
+| `not caught — the translations judge a sequence of records differently: …`, `TLC was stopped after <n> second[s] while it judged the records under translation <name>`, `TLC ran out of memory while it judged the records under translation <name>` | With the kept fault, not every translation that judged the records found the forbidden effect: they judge a sequence differently, or another translation's run was stopped before it judged it. The sequence they judge differently is printed under the line, as under `Result:` | See the same causes under [Why a result is Inconclusive](#why-a-result-is-inconclusive) |
 
 A patch that names a path outside the binding's `files`, or that is no unified diff of the kind allowed, is not one of these: the guard is `Cannot be checked` ([formats.md](formats.md)).
 
@@ -1004,7 +1017,7 @@ That is where Step 2 takes the file it gives the Drafters ([formats.md](formats.
 | Case | Exit status |
 | --- | --- |
 | Every guard it checked passes, or `No guards under guards/.` | `0` |
-| A guard does not pass or cannot be checked; a name that is no guard; an unknown option; a `--keep` folder it cannot use; a Node older than 22.15 | `1` |
+| A guard does not pass or cannot be checked; a name that is no guard; an unknown option; a `--keep` folder it cannot use; the OS temp folder in the project, `spex verify: the OS temp folder <path> lies in the project — point TMPDIR, or TEMP and TMP on Windows, at a folder outside it`; a Node older than 22.15 | `1` |
 | An interrupt (SIGINT) | `130` |
 | A quit (SIGQUIT) | `131` |
 | A request to end (SIGTERM); a hangup (SIGHUP) | `143`; `129` |

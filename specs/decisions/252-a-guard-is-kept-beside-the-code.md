@@ -98,6 +98,8 @@ The declared files are the code the guard reaches, and a result names their dige
 Every copy of a run holds the same copied files: the binding's folder and the probes as the approval compared them, with no file more, and each kept fault's copy what the copy of the code held.
 A copy that holds others is not made, so no result joins what two versions of the code did, and without a copy of the project's code no kept fault is tried.
 A link that leads out of the project is not followed, so that a copy holds nothing a fresh checkout would lack.
+A copied file keeps its mode, so that the code in a copy meets its files as the project keeps them, and a kept fault's patch is written to a read-only file all the same.
+A run is refused where the OS temp folder lies in the project, since a copy made there would lie inside the project it copies.
 The project's installed dependencies are linked and not copied, so they are not held from one copy to the next.
 
 ### Approval

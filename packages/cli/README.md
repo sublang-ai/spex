@@ -917,6 +917,11 @@ as in
 ```
 
 and names a violation or a difference at a record of a named sequence.
+Where the translations judge a recorded sequence differently, the
+report prints that sequence to the record at which they part, with
+each translation's answer there, and marks the line of counts, and
+that of the steps tested, `as translation <t> judges them`: the first
+translation's alone.
 A sequence that is not whole, a line the probe wrote that does not match
 the declaration, a permitted case no sequence opens with, and tests that
 end with another status than `0` each leave the result `Inconclusive`

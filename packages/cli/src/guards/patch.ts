@@ -10,7 +10,7 @@
  * endings.
  */
 
-import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { GuardError } from "./types.js";
 
@@ -251,6 +251,17 @@ export function applyPatch(folder: string, patch: Patch): PatchOutcome {
       results.push({ file, text: result.text });
     }
   }
-  for (const result of results) writeFileSync(result.file, result.text);
+  for (const result of results) {
+    // A file the project keeps read-only is written all the same and
+    // left read-only: the copy's code meets it as the project has it.
+    const mode = statSync(result.file).mode & 0o777;
+    const locked = (mode & 0o200) === 0;
+    if (locked) chmodSync(result.file, mode | 0o200);
+    try {
+      writeFileSync(result.file, result.text);
+    } finally {
+      if (locked) chmodSync(result.file, mode);
+    }
+  }
   return { applies: true, changed };
 }

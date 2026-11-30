@@ -18,11 +18,14 @@
 
 import { createHash } from "node:crypto";
 import {
+  chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  readlinkSync,
   realpathSync,
   rmSync,
   statSync,
@@ -30,7 +33,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, sep } from "node:path";
+import { dirname, join, parse, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { byText } from "./types.js";
 
@@ -47,10 +50,16 @@ export type Copy = {
    * names to the project's tests: a probe writes its lines there. */
   records: string;
   /** One SHA-256 over the sorted relative paths and the bytes of
-   * everything copied, before any patch. */
+   * everything copied, with whether its owner may execute each file,
+   * before any patch. */
   digest: string;
   /** Every file copied, by its path from the root, in order. */
   files: readonly string[];
+  /** Where a link led and each link met on the way to a copied entry,
+   * by its path from the root, in order: these decide what was copied
+   * and may be no part of the declared paths, so Git is asked about
+   * them too (guards-26). */
+  linked: readonly string[];
 };
 
 /** Entries that never go into a copy, whatever they are: the
@@ -150,6 +159,44 @@ function above(path: string): string[] {
 }
 
 /**
+ * Add to `linked` every link met on the way from the project's real
+ * path `base` to `path`, one above it and one that a link's own text
+ * passes through among them, each by its real place in the project:
+ * each decides what is copied, and may be no part of a declared path.
+ */
+function linksOn(base: string, path: string, linked: Set<string>): void {
+  // `at` holds no link: each one met is replaced by where it leads.
+  let at = base;
+  let rest = path.split("/");
+  // No more links than a system follows before it calls them a loop.
+  for (let hops = 0; rest.length > 0 && hops <= 40; ) {
+    const part = rest.shift() as string;
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      at = dirname(at);
+      continue;
+    }
+    const next = join(at, part);
+    let target: string;
+    try {
+      if (!lstatSync(next).isSymbolicLink()) {
+        at = next;
+        continue;
+      }
+      target = readlinkSync(next);
+    } catch {
+      // Not there, or not to be read: the copy itself says so.
+      return;
+    }
+    hops += 1;
+    if (inside(base, next)) linked.add(relative(base, next).split(sep).join("/"));
+    const start = parse(target).root;
+    rest = [...target.slice(start.length).split(sep === "/" ? "/" : /[\\/]/), ...rest];
+    if (start !== "") at = start;
+  }
+}
+
+/**
  * Copy `path` (a file or a folder, relative to the root) from the
  * project into the copy. `files` gathers every file copied and
  * `folders` every folder walked; `held` is the chain of real folders
@@ -157,44 +204,66 @@ function above(path: string): string[] {
  * for ever. `base` is the project's real path: a link is followed
  * only where it leads, so an entry that leads out of the project is
  * refused, and a copy holds nothing a fresh checkout would lack.
+ * `expected` is the real path the entry has where no link is met on
+ * the way to it; where it has another, a link led there, and `linked`
+ * gathers the place and every link met on the way. `leave` is the
+ * real path of a folder left out wherever it is met, or null: the one
+ * `--keep` names, which holds what this run writes and no file of the
+ * project's.
  */
 function copyEntry(
   root: string,
   base: string,
   folder: string,
   path: string,
+  expected: string,
   files: Set<string>,
   folders: Set<string>,
+  linked: Set<string>,
   held: readonly string[],
+  leave: string | null,
 ): void {
   const from = abs(root, path);
   const to = abs(folder, path);
   const stat = statSync(from);
   const real = realpathSync.native(from);
+  if (real === leave) return;
   if (!inside(base, real)) throw new Error(`${path} leads out of the project`);
+  if (real !== expected) {
+    linksOn(base, path, linked);
+    linked.add(relative(base, real).split(sep).join("/"));
+  }
   if (stat.isDirectory()) {
     if (held.includes(real)) throw new Error(`${path} links back to a folder that holds it`);
     folders.add(path);
     mkdirSync(to, { recursive: true });
     for (const name of readdirSync(from).sort(byText)) {
       if (leftOut(name)) continue;
-      copyEntry(root, base, folder, `${path}/${name}`, files, folders, [...held, real]);
+      copyEntry(root, base, folder, `${path}/${name}`, join(real, name), files, folders, linked, [...held, real], leave);
     }
   } else if (stat.isFile()) {
+    // A file an earlier declared path already brought is copied once.
+    if (files.has(path)) return;
     mkdirSync(dirname(to), { recursive: true });
-    // The file's mode, and its owner may write it: a kept fault's
-    // patch changes the copy of a file the project keeps read-only.
-    writeFileSync(to, readFileSync(from), { mode: (stat.mode & 0o777) | 0o200 });
+    // The file's own mode, whatever the mask of this process: the code
+    // in a copy meets its files as the project keeps them, a read-only
+    // one read-only.
+    writeFileSync(to, readFileSync(from), { mode: stat.mode & 0o777 });
+    chmodSync(to, stat.mode & 0o777);
     files.add(path);
   }
 }
 
-/** One SHA-256 over each path and its bytes, paths in order. */
+/** One SHA-256 over each path and its bytes, paths in order, with a
+ * mark for a file its owner may execute: the one thing of a file's
+ * mode that changes what running the code does and that Git keeps. */
 function digestOf(folder: string, files: readonly string[]): string {
   const hash = createHash("sha256");
   for (const path of files) {
-    const bytes = readFileSync(abs(folder, path));
+    const file = abs(folder, path);
+    const bytes = readFileSync(file);
     hash.update(`${path}\0${bytes.length}\0`);
+    if ((statSync(file).mode & 0o100) !== 0) hash.update("x\0");
     hash.update(bytes);
   }
   return hash.digest("hex");
@@ -205,9 +274,10 @@ function digestOf(folder: string, files: readonly string[]): string {
  * fresh folder under the OS temp folder (guards-12, steps 1 to 3).
  * Every folder of the copy whose project counterpart holds a
  * `node_modules` gets a link to it, as does the root and each folder
- * above a copied path. An error leaves no folder behind.
+ * above a copied path. The folder whose real path is `leave` is left
+ * out. An error leaves no folder behind.
  */
-export function makeCopy(root: string, paths: readonly string[]): Copy {
+export function makeCopy(root: string, paths: readonly string[], leave: string | null = null): Copy {
   const home = realpathSync.native(mkdtempSync(join(tmpdir(), "spex-guard-")));
   live.add(home);
   if (!hooked) {
@@ -223,10 +293,11 @@ export function makeCopy(root: string, paths: readonly string[]): Copy {
     mkdirSync(records);
     const files = new Set<string>();
     const folders = new Set<string>();
+    const linked = new Set<string>();
     const base = realpathSync.native(root);
     for (const path of paths) {
       for (const parent of above(path)) folders.add(parent);
-      copyEntry(root, base, folder, path, files, folders, []);
+      copyEntry(root, base, folder, path, join(base, ...path.split("/")), files, folders, linked, [], leave);
     }
     for (const path of folders) {
       const modules = join(abs(root, path), "node_modules");
@@ -236,7 +307,7 @@ export function makeCopy(root: string, paths: readonly string[]): Copy {
       symlinkSync(modules, join(abs(folder, path), "node_modules"), "junction");
     }
     const copied = [...files].sort(byText);
-    return { home, folder, scratch, records, digest: digestOf(folder, copied), files: copied };
+    return { home, folder, scratch, records, digest: digestOf(folder, copied), files: copied, linked: [...linked].sort(byText) };
   } catch (error) {
     removeHome(home);
     throw new Error(relativeToCopy(error instanceof Error ? error.message : String(error), home));

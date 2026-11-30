@@ -14,7 +14,7 @@ import { seconds, type Cannot, type Comparison, type Shown } from "./checks.js";
 import type { Guard } from "./files.js";
 import { TLC_PIN } from "./tlc.js";
 import { showFields, showValue, type Call, type Fields } from "./types.js";
-import type { Cause, Checked, Finding, GuardReport, OnCode } from "./verify.js";
+import type { Cause, Checked, Dispute, Finding, GuardReport, OnCode } from "./verify.js";
 
 /** The widest a wrapped line may be. */
 const WIDTH = 100;
@@ -97,11 +97,28 @@ function findingLines(found: Finding, indent: string, forbidden: boolean): strin
     found.model === null
       ? ["the model does not find the event legal here", `the code gave   ${effectWords(found.gave)}`]
       : [
-          `the model gives ${effectWords(found.model)}`,
+          `${found.by === null ? "the model" : `the model of translation ${found.by}`} gives ${effectWords(found.model)}`,
           `the code gave   ${effectWords(found.gave)}`,
           forbidden ? "forbidden by the rule" : "not forbidden by the rule",
         ];
   return [...lines, ...sequenceLines([...found.steps, { call: found.last, effect: null }], indent, note, found.earlier + 1)];
+}
+
+/** A sequence the translations judge differently (guards-61): the
+ * records all matched, the record at which they part with the effect
+ * the code gave, and under it what each translation says of it. */
+function disputeLines(shown: Dispute, indent: string): string[] {
+  const lines = shown.earlier === 0 ? [] : [`${indent}(${counted(shown.earlier, "earlier record")}, each matched)`];
+  const note = [
+    `the code gave   ${effectWords(shown.gave)}`,
+    ...shown.answers.map((one) => {
+      if (one.said === "matched") return `${one.translation}: the model's effect`;
+      if (one.said === "not legal") return `${one.translation}: its model does not find the event legal here`;
+      const words = one.said === "forbidden" ? "forbidden by the rule" : "not the model's";
+      return `${one.translation}: ${words}, its model giving ${effectWords(one.model ?? "")}`;
+    }),
+  ];
+  return [...lines, ...sequenceLines([...shown.steps, { call: shown.last, effect: null }], indent, note, shown.earlier + 1)];
 }
 
 /** Where a finding was met: the number of its record in a sequence of
@@ -278,7 +295,8 @@ function countsLine(counts: OnCode["counts"]): string {
       ? `${counts.matched} matched, ${counts.notJudged} not judged`
       : `${counts.matched} matched, ${counts.forbidden} gave an effect the rule forbids, ${counts.differs} not the model's, ${counts.notJudged} not judged`;
   const beyond = counts.beyond === 0 ? "" : `; ${counts.beyond} matched beyond the declared values`;
-  return `    ${counted(counts.records, "record")} in ${counted(counts.sequences, "sequence")}: ${judged}; the rule applied at ${counts.applied}; they reached ${counts.reached} of the model's ${counted(counts.steps, "step")}${beyond}`;
+  const by = counts.by === null ? "" : `, as translation ${counts.by} judges them`;
+  return `    ${counted(counts.records, "record")} in ${counted(counts.sequences, "sequence")}${by}: ${judged}; the rule applied at ${counts.applied}; they reached ${counts.reached} of the model's ${counted(counts.steps, "step")}${beyond}`;
 }
 
 /** What the tests on the copy found (guards-21, guards-22, guards-57). */
@@ -311,7 +329,7 @@ function codeLines(report: Checked): string[] {
     lines.push(
       code.tested === 0
         ? `${opening} ${tested} tested`
-        : `${opening} ${tested} tested, ${code.tested === 1 ? "" : "each "}after a shortest sequence from a fresh start: ${gave}`,
+        : `${opening} ${tested} tested, ${code.tested === 1 ? "" : "each "}after a shortest sequence from a fresh start${code.counts.by === null ? "" : `, as translation ${code.counts.by} judges them`}: ${gave}`,
     );
     // The cases' line only where a case was caused: a binding that
     // failed before any event shows nothing of how a case goes.
@@ -366,6 +384,8 @@ function causeLines(found: Cause): string[] {
       return [`${indent}a timeout: not done after ${seconds(found.seconds)}`];
     case "said":
       return [`${indent}${found.text}`];
+    case "judged differently":
+      return [`${indent}${found.text}`, ...disputeLines(found.shown, `${indent}  `)];
     case "proofs":
       return [`${indent}the proofs were not accepted: ${found.reason}`];
     case "not repeated":
@@ -416,6 +436,7 @@ function faultLines(report: Checked): string[] {
   for (const fault of report.faults) {
     if (fault.caught === null) {
       lines.push(`  Kept fault ${fault.name}: not ${fault.tried ? "caught" : "tried"} — ${fault.reason}`);
+      if (fault.dispute != null) lines.push(...disputeLines(fault.dispute, "    "));
       continue;
     }
     lines.push(`  Kept fault ${fault.name}: caught ${metWords(fault.caught)}`);

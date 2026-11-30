@@ -23,7 +23,7 @@
 
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { changedInput, compareApproval, readApproval, type ApprovalState } from "./approval.js";
 import {
@@ -77,7 +77,7 @@ import {
   type Sequence,
 } from "./records.js";
 import type { Job, Line } from "./runner.js";
-import { canon, showTla, type Tla } from "./tla.js";
+import { canon, key, showTla, type Tla } from "./tla.js";
 import type { Tools } from "./tlc.js";
 import type { Translation } from "./translation.js";
 import {
@@ -125,7 +125,23 @@ export type Finding = {
   last: Call;
   model: string | null;
   gave: string;
+  /** The translation whose model's effect `model` is, where another
+   * translation that judged the sequence gives another there; null
+   * where every translation that judged it gives this one. */
+  by: string | null;
 };
+
+/** What one translation says of the record at which the translations
+ * part: it is matched, or it is the first this translation does not
+ * match, with its model's effect there, or null where its model does
+ * not find the event legal. */
+export type Answer = { translation: string; said: Judged["said"]; model: string | null };
+
+/** A sequence of records the translations judge differently, as a
+ * report shows it (guards-61): the records every translation matched,
+ * the nearest of them, the record at which they part with the effect
+ * the code gave, and each translation's answer there. */
+export type Dispute = { earlier: number; steps: Shown[]; last: Call; gave: string; answers: Answer[] };
 
 /** A stated effect field of a permitted case the code did not give;
  * `sequence` names the tests' sequence it opened, or is null where
@@ -144,6 +160,7 @@ export type Cause =
   | { kind: "timeout"; seconds: number }
   | { kind: "not repeated"; steps: Shown[]; last: Call; gave: string; other: string }
   | { kind: "said"; text: string }
+  | { kind: "judged differently"; text: string; shown: Dispute }
   | { kind: "proofs"; reason: string };
 
 /** What TLC found on the model of the judging translation. */
@@ -170,6 +187,11 @@ export type Counts = {
   steps: number;
   /** The matched records beyond the declared values. */
   beyond: number;
+  /** The translation these counts are as judged by, where another
+   * translation judged a sequence otherwise, applied the rule at
+   * another number of its records or did not judge one, so that they
+   * are no finding of all; null where they are. */
+  by: string | null;
 };
 
 /** What the tests on the unpatched copy found. */
@@ -207,7 +229,15 @@ export type OnCode = {
 /** One kept fault: caught, with the forbidden record's sequence, or
  * not, with why. `tried` is false where no copy was made for it, so
  * its patch was never tried. */
-export type FaultCheck = { name: string; tried: boolean; caught: Finding | null; reason: string | null };
+export type FaultCheck = {
+  name: string;
+  tried: boolean;
+  caught: Finding | null;
+  reason: string | null;
+  /** The sequence the reason names, where the translations judge it
+   * differently. */
+  dispute?: Dispute | null;
+};
 
 /** How a guard's inputs stand; `unreadable` is why its record could
  * not be read. */
@@ -384,14 +414,16 @@ async function runCopy(
   sequences: Call[][],
   fault: Fault | null,
   held: string | null,
-): Promise<{ digest: string | null; run: CopyRun }> {
+): Promise<{ digest: string | null; run: CopyRun; revision?: string }> {
   const { guard } = shop;
   const { binding, limits } = guard;
   const lacks = lacking(binding);
   if (lacks !== null) return { digest: null, run: { kind: "binding", cause: lacks } };
   let copy: Copy;
   try {
-    copy = makeCopy(guard.root, [...binding.files, binding.folder]);
+    // What this run keeps is no file of the project's: a folder of
+    // `--keep` that lies in a copied folder is left out of the copy.
+    copy = makeCopy(guard.root, [...binding.files, binding.folder], shop.keep === null ? null : realpathSync.native(dirname(shop.keep)));
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error);
     return { digest: null, run: { kind: "binding", cause: `the copy could not be made: ${cause}` } };
@@ -410,7 +442,11 @@ async function runCopy(
     const cause = `the copy could not be made: the project's files changed while the guard was checked${moved}`;
     return { digest: null, run: { kind: "binding", cause } };
   }
-  const done = (run: CopyRun) => ({ digest: copy.digest, run });
+  // The revision is read with the copy of the project's code, so that
+  // it names what was copied: the declared paths, and each place a
+  // link among them led to, whose files Git lists elsewhere (guards-26).
+  const revised = fault === null ? { revision: revision(guard.root, [...binding.files, binding.folder, ...copy.linked]) } : {};
+  const done = (run: CopyRun) => ({ digest: copy.digest, run, ...revised });
   // No cause names the copy's fresh folder: a path into the copy is
   // told relative to it, so two runs tell the same cause (guards-36).
   const told = (cause: string): string => relativeToCopy(cause, copy.home);
@@ -594,6 +630,8 @@ type Assessed = {
    * one in, or null: the first sequence the translations judge
    * differently, or what stopped another translation's run (guards-61). */
   unsettled: string | null;
+  /** The first sequence the translations judge differently, or null. */
+  dispute: Dispute | null;
   /** The sequences, for what `--keep` leaves. */
   sequences: Sequence[];
 };
@@ -682,11 +720,22 @@ async function assess(
   const stoppedOthers: Cause[] = [];
   // For a sequence a stopped run left unjudged, that run's cause.
   const unjudgedBy = new Map<number, Cause>();
+  // What each translation that judged a sequence said of it, in name
+  // order, and the sequences of which they say otherwise.
+  const answered = new Map<number, { translation: string; judged: Judged }[]>();
+  const differs = new Set<number>();
+  let firstDiffering: number | undefined;
+  // Whether another translation applies the rule at another number of
+  // a sequence's records: the count of those is then the first's alone.
+  let appliedOtherwise = false;
+  // The sequences all judge alike but for the model's effect where
+  // the first does not match: that effect is then the first's alone.
+  const modelOfFirst = new Set<number>();
   if (others.length > 0 && book.homes.size > 0) {
     const upTo = judged.indexOf(null);
     const again = upTo < 0 ? sequences : sequences.slice(0, upTo);
     const said: string[][] = again.map((_, k) => [`${judging.name}: ${saidOf(judged[k] as Judged)}`]);
-    const differs = new Set<number>();
+    again.forEach((_, k) => answered.set(k, [{ translation: judging.name, judged: judged[k] as Judged }]));
     for (const other of again.length === 0 ? [] : others) {
       const second = await judgeRecords(shop, `${name}@${other.name}`, other, again, book);
       if (second.kind === "cannot") return { cannot: second.cannot };
@@ -707,10 +756,14 @@ async function assess(
           return;
         }
         said[k].push(`${other.name}: ${saidOf(answer)}`);
+        answered.get(k)?.push({ translation: other.name, judged: answer });
+        if (answer.applied !== first.applied) appliedOtherwise = true;
         if (answer.matched !== first.matched || answer.said !== first.said) differs.add(k);
+        else if (key(answer.model ?? "") !== key(first.model ?? "")) modelOfFirst.add(k);
       });
     }
     for (const k of [...differs].sort((a, b) => a - b)) {
+      firstDiffering ??= k;
       unsure.add(k);
       differing.push(`${sequences[k].name}: ${said[k].join("; ")}`);
     }
@@ -722,7 +775,9 @@ async function assess(
   const effectShown = (call: Call, effect: Fields): string => showFields(arrangedFields(events[call.event].effect, effect, places));
   const modelShown = (call: Call, model: Tla | null): string => {
     const declared = events[call.event].effect;
-    if (Object.keys(declared).length === 0) return "";
+    // An event with no effect field has the one effect `<<>>`: any
+    // other value of the model is shown as TLC printed it.
+    if (Object.keys(declared).length === 0) return model === null || key(model) === key({ t: [] }) ? "" : showTla(canon(model));
     const record = model !== null && typeof model === "object" && "r" in model ? model.r : null;
     const fields: Fields = {};
     for (const field of Object.keys(declared)) {
@@ -794,6 +849,7 @@ async function assess(
     reached: 0,
     steps: table.rows.length,
     beyond: 0,
+    by: null,
   };
   const code: OnCode = {
     kind,
@@ -833,6 +889,31 @@ async function assess(
       last: callShown(record.call),
       model: answer.said === "not legal" ? null : modelShown(record.call, answer.model),
       gave: effectShown(record.call, record.effect),
+      by: modelOfFirst.has(k) ? judging.name : null,
+    };
+  };
+  // A sequence the translations judge differently, to the record at
+  // which they part: the first that some translation does not match.
+  const disputeOf = (k: number): Dispute => {
+    const sequence = sequences[k];
+    const each = answered.get(k) ?? [];
+    const at = Math.min(...each.map((one) => one.judged.matched));
+    const before = sequence.handed.slice(0, at);
+    const earlier = Math.max(0, before.length - MOST_SHOWN);
+    const record = book.records[sequence.handed[at]];
+    return {
+      earlier,
+      steps: before.slice(earlier).map((number) => {
+        const one = book.records[number];
+        return { call: callShown(one.call), effect: effectShown(one.call, one.effect) };
+      }),
+      last: callShown(record.call),
+      gave: effectShown(record.call, record.effect),
+      answers: each.map(({ translation, judged: one }) => ({
+        translation,
+        said: one.matched > at ? "matched" : one.said,
+        model: one.matched > at || one.said === "not legal" ? null : modelShown(record.call, one.model),
+      })),
     };
   };
   sequences.forEach((sequence, k) => {
@@ -920,13 +1001,15 @@ async function assess(
     differing.length === 0
       ? null
       : `the translations judge a sequence of records differently: ${differing[0]}${differing.length > 1 ? `, and ${differing.length - 1} more` : ""}`;
-  if (differently !== null) causes.push({ kind: "said", text: differently });
+  const dispute = firstDiffering === undefined ? null : disputeOf(firstDiffering);
+  if (differently !== null && dispute !== null) causes.push({ kind: "judged differently", text: differently, shown: dispute });
+  counts.by = unsure.size > 0 || appliedOtherwise ? judging.name : null;
   // Why no forbidden record stands, for a kept fault: the sequences
   // judged differently, else the run that left the first translation's
   // forbidden record unjudged.
   const left = unsettledAt === undefined ? undefined : unjudgedBy.get(unsettledAt);
   const unsettled = differently ?? (left === undefined ? null : left.kind === "stopped" ? left.cause : left.kind === "said" ? left.text : null);
-  return { code, notRepeated, causes, halted, unsettled, sequences };
+  return { code, notRepeated, causes, halted, unsettled, dispute, sequences };
 }
 
 /** What `--keep` leaves of one copy's sequences: one line for each,
@@ -1243,9 +1326,9 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
   // records too (guards-61).
   const others = proofs.kind === "accepted" ? [] : translations.slice(1);
 
-  // The revision is read with the copy of the project's code, which is
-  // made next, so that it names what was copied (guards-26).
-  const revised = revision(root, [...guard.binding.files, guard.binding.folder]);
+  // The revision as the copy of the project's code read it; null
+  // where no copy was made, and it is then read at the end.
+  let revised: string | null = null;
 
   // 4 and 5. The permitted cases and every step of the model, and the
   // project's tests, on a copy; TLC judges their records.
@@ -1265,6 +1348,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
     ];
     const copied = await runCopy(shop, sequences, null, null);
     digest = copied.digest;
+    revised = copied.revision ?? null;
     if (copied.run.kind === "binding") causes.push({ kind: "binding", cause: copied.run.cause });
     else if (copied.run.kind === "timeout") causes.push({ kind: "timeout", seconds: limits.seconds });
     else if (copied.run.kind === "done") {
@@ -1303,7 +1387,10 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
         if (shop.keep !== null) keepSequences(shop.keep, folder, assessed, made);
         const found = assessed.code.violation;
         if (found !== null) faults.push({ name: fault.name, tried: true, caught: found, reason: null });
-        else notCaught(faultReason(guard, made, assessed));
+        else {
+          const reason = faultReason(guard, made, assessed);
+          faults.push({ name: fault.name, tried: true, caught: null, reason, dispute: reason === assessed.unsettled ? assessed.dispute : null });
+        }
       }
     }
   }
@@ -1386,7 +1473,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
       java: shop.tools.javaVersion,
       proof,
     },
-    revision: revised,
+    revision: revised ?? revision(root, [...guard.binding.files, guard.binding.folder]),
     digest,
     limits,
     faults,

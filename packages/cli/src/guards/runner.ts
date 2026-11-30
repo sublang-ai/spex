@@ -22,6 +22,7 @@ import * as nodeModule from "node:module";
 import { appendFileSync, readFileSync, realpathSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { inside } from "./copy.js";
 import {
   GuardError,
   decodeFields,
@@ -80,10 +81,6 @@ function words(error: unknown): string {
 // ---------------------------------------------------------------
 
 const outside: string[] = [];
-
-function inside(folder: string, path: string): boolean {
-  return path === folder || path.startsWith(folder + sep);
-}
 
 function watchModules(root: string, copy: string): void {
   nodeModule.registerHooks({

@@ -108,7 +108,7 @@ The proof system then checks two statements, for any values and not only the dec
 - Every other translation gives the same four answers as the first, at every step.
 
 That the model's effect is one the declaration holds is part of neither statement: TLC checks it at the declared values.
-Beyond them an effect outside the declaration is no record's, so it shows as a difference from the model and never as a matched record.
+Beyond them an effect outside the declaration is no record's, so no record is ever matched by it: the record is a violation where the rule forbids the record's effect, else a difference where TLC can compare the two, and where it cannot the guard cannot be checked.
 
 Spex writes the statements, and the only assumptions under them are those the declaration in TLA+ states of its sets, such as that a declared order is total.
 An agent writes the proofs, which are text nobody has to trust: the proof system checks them on every run.
@@ -188,7 +188,8 @@ An event that is not legal is therefore a difference: the rule is not asked of i
 TLC compares the translations at the declared values, and a record may hold others.
 Where the proofs are not accepted and a copy's records hold a value outside the declared ones, every other translation judges the same sequences in runs of its own, and a violation, a difference or a caught fault stands only in a sequence of which all say the same.
 Otherwise the name that sorts first would decide what the code is said to have done.
-Where they say otherwise no finding is taken from that sequence, and it is printed with what each translation says of it: a sequence of the code's own that tells two readings apart.
+Where they say otherwise no finding is taken from that sequence, and it is printed to the record at which they part, with the effect the code gave and what each translation says of it: a sequence of the code's own that tells two readings apart.
+The counts of that copy are the first translation's, and are printed as such wherever another translation says otherwise of a sequence, applies the rule at another number of its records or did not judge one.
 
 TLC judges a record only where every record before it in its sequence was matched, because after a record that is not matched the model no longer says where the code is.
 A sequence is judged no further than its first record that is not matched, and the records after it are counted as not judged.
