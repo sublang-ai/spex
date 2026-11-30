@@ -167,6 +167,7 @@ Every run of a tool has a fresh folder outside the project, which only the two r
 The CLI's tests of guards use the real tools and the machine's Java, and a missing Java fails them by name.
 They check the proofs with the proof system `SPEX_TLAPM` names for their run, and where it names none they assert the proofs not accepted for want of one.
 CI restores TLC through its download caches ([DR-228](228-ci-keeps-its-downloads.md)), and each run of the guards in CI or before a push fetches the proof system's rolling build for the host, again only where the release holds a newer file.
+Several working folders share one kept copy and may check at once, so a fetch unpacks each build in a folder of its own and removes none until a day after a newer one replaced it.
 This repository runs `spex verify` on its own guards in its pull-request checks and before a push.
 In CI that is one step on Linux alone, because once per change is enough.
 The proof system that step fetched is named to the steps after it, so the CLI's tests of guards on that row check what the real proof system accepts and refuses on every change that reaches them.
