@@ -65,8 +65,38 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     assert.ok(readFileSync(join(folder, KEPT_FILE), "utf8").startsWith(`${KEPT_MARK}\n`));
     assert.deepEqual(
       readdirSync(folder).sort(),
-      ["cases", "compare", "form-a", "form-b", "judge-grants-twice", "model", KEPT_FILE, ...(PROVED ? ["proofs-a", "proofs-b"] : [])].sort(),
+      [
+        "cases",
+        "compare",
+        "form-a",
+        "form-b",
+        "model",
+        "records",
+        "records-grants-twice",
+        "sequences.txt",
+        "sequences-grants-twice.txt",
+        KEPT_FILE,
+        ...(PROVED ? ["proofs-a", "proofs-b"] : []),
+      ].sort(),
     );
+    // TLC judged the module's records in one run, from SpexRecords alone; no folder judge.
+    assert.deepEqual(readdirSync(join(folder, "records")).sort(), [
+      "Declaration.tla",
+      "SpexRecords.cfg",
+      "SpexRecords.err",
+      "SpexRecords.out",
+      "SpexRecords.tla",
+      "SpexRecords.user",
+      "a.tla",
+      "command.txt",
+      "java-tmp",
+    ]);
+    assert.equal(read(folder, "records/SpexRecords.cfg"), "CONSTANT Missing = Missing\n");
+    const listed = read(folder, "sequences.txt").split("\n");
+    assert.equal(listed.length, 43, "one line for each of the 42 sequences, and none for a test command");
+    assert.equal(listed[0], `records 1: the module, the permitted case "${WAITS}": whole; 2 records, 2 handed to TLC`);
+    assert.equal(listed[41], "records 42: the module, step 40 of the model: whole; 4 records, 4 handed to TLC");
+    assert.ok(read(folder, "records/SpexRecords.tla").includes(`  \\* 1: the module, the permitted case "${WAITS}"\n  <<1, 2>>,`));
     assert.deepEqual(readdirSync(join(folder, "model")).sort(), [
       "Declaration.tla",
       "SpexModel.cfg",

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=5c320e87ff79f7d819882ab978318c5e5e183b9f698c59c14822e823e240299f own=c964616386b9a4f8f2278e1004d6d54fa73dfda225b77c7912c8febe36688867 -->
+<!-- skill-atlas:source sha256=0f57afb5d8f0e2d1abc94c227149c43fbc57020b1b51a46ba9f27913feb9c876 own=1e61ca2ea721181193692c435be68f2b6d43f5639739fce6910705a0aa4c8da1 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -22,6 +22,7 @@
 - [转译](#转译)
 - [证明](#证明)
 - [模块：binding.mjs](#模块bindingmjs)
+- [探针](#探针)
 - [留存缺陷](#留存缺陷)
 - [批准记录](#批准记录)
 - [阅读代码之前](#阅读代码之前)
@@ -39,12 +40,13 @@
 | 每个留存缺陷 | `guards/<guard>/faults/<name>.patch` |
 | 批准记录，只由 `spex approve` 写入 | `guards/<guard>/approval.json` |
 | 绑定的声明和模块 | `guards/bindings/<binding>/binding.yaml` 和 `binding.mjs` |
+| 绑定的探针 | 它的声明中 `probes` 所指名的路径：在绑定的文件夹中，或者在一次运行所复制的文件之中，项目的测试从哪里构建就放在哪里 |
 
 - `<guard>` 是守卫条目的 ID，例如 `environments-56`。
 - 直接位于 `guards/` 下、除 `bindings` 之外的每个文件夹都是一个守卫。没有 `guard.yaml` 的文件夹会被报告为 `Cannot be checked — guards/<name>/guard.yaml: not found`，所以不要在那里放别的文件夹。
 - 守卫的文件夹只放 `guard.yaml`、`translations/`、`proofs/`、`faults/` 和 `approval.json`，不放别的东西。`translations/` 只放 `<name>.tla` 文件，`proofs/` 只放 `<name>_proofs.tla` 文件，`faults/` 只放 `<name>.patch` 文件。除 `.DS_Store` 文件之外，任何其他条目都是错误。
 - 证明文件的 `<name>` 是该守卫某份转译的名字。不对应任何转译的证明文件是错误：`guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; a proof file is named after the translation it proves`。
-- 绑定的文件夹里有 `binding.yaml`。它可以暂时没有 `binding.mjs`（见[阅读代码之前](#阅读代码之前)），也可以放模块需要的其他文件；每一个都随守卫一起被批准。
+- 绑定的文件夹里有 `binding.yaml`。它可以没有 `binding.mjs`：在阅读代码之前（见[阅读代码之前](#阅读代码之前)），以及在绑定只有探针时一直如此（见[探针](#探针)）。它也可以放模块需要的其他文件；每一个都随守卫一起被批准。
 - 守卫、绑定或留存缺陷的名字由字母、数字、`.`、`_` 和 `-` 组成，以字母或数字开头。转译的名字限制更严（见[转译](#转译)）。
 - 两个 YAML 文件都写有 `format: 1`。本文件没有提到的键是错误。
 - 转译、它们的证明文件和留存缺陷按名字顺序读取。名字顺序中的第一份转译，就是其模型被检查并用来测试代码的那一份，也是其他每份转译都要被证明与之一致的那一份。
@@ -131,8 +133,8 @@ When `spex verify` checks installs into a project in which several packages prov
 
 - `?` 只写一次，写在末尾：`set of package?` 是一个可以缺失的集合。
 - 没有 `int` 这个词，没有映射，没有集合的集合，也没有 `bool` 的集合。
-- 给效果字段留出余地，容纳出错的代码可能返回的东西。返回值超出其声明的类型算作绑定失败，绝不算违反，所以把声明为 `0..100` 的余额弄成 -1 的留存缺陷无法被抓住。
-- 一步的参数和效果中的值，以及模块接收和返回的值，都这样书写。一步和模块只使用已声明的值。
+- 给效果字段留出余地，容纳出错的代码可能返回的东西。返回值超出其声明的类型算作绑定失败，绝不算违反，所以把声明为 `0..100` 的余额弄成 -1 的留存缺陷无法被抓住。探针写下的带有这种值的记录会被拒绝，所以要把范围声明得足够宽，容纳测试所记录的东西。
+- 一步的参数和效果中的值、模块接收和返回的值，以及探针各行中的值，都这样书写。一步和模块只使用已声明的值；探针的行可以带有集合的任意值（见[探针](#探针)）。
 - `values` 集合、参数或效果字段的名字是一个小写字母，后跟字母和数字。参数不能叫 `event`。
 - 事件的名字是一个字母，后跟字母、数字和 `_`。
 - 已声明的值是由可打印 ASCII 字符组成的字符串，不为空，两端没有空格，也不是 `none`、`true` 或 `false`。一个值只属于一个集合，只列出一次。
@@ -176,6 +178,8 @@ commands:
 | `events` | 绑定能引发什么，以及能从每个事件观察到什么。至少一个事件。`params` 是它的具名输入，`effect` 是从它观察到的具名字段，各带一个类型。两者都可以省略 |
 | `files` | 一次运行会复制的项目文件。项目中存在的路径，从根目录算起，用 `/` 书写，每个只列一次，且不含 `node_modules` 或 `.git` 这一段。任何一项都不能是 `guards` 或位于其下，无论是按名字还是经由链接：绑定的文件夹会单独复制，不是被测代码。文件夹会整个复制，但不含 `node_modules` 和 `.git` 文件夹。在阅读代码之前省略 |
 | `commands` | 在副本中依次运行，用来构建它。每条命令是一个词的列表，程序在前，不经 shell 运行，以副本为工作文件夹。第一个词为 `node` 时，运行的是运行 `spex` 的那个 Node。非零退出状态算作绑定失败。每条命令在 `limits.seconds` 秒后被停止，这算作超时。可以省略 |
+| `probes` | 每个探针：一个装着写下这些行的代码的文件，只在测试中编译或加载。一个包含一个或多个路径的列表，从根目录算起，用 `/` 书写，每个都是绑定文件夹中或 `files` 之中的一个文件。与 `tests` 同时出现，或者省略（见[探针](#探针)） |
+| `tests` | 在探针开启的情况下运行项目测试的命令，写法与 `commands` 的一项相同。与 `probes` 同时出现，或者省略 |
 
 **一个 `values` 集合**是任意值的集合：各份转译及其证明对它的任意值都成立。
 `declared` 列出其中的几个，即**已声明的值**，TLC 用它们搜索，用例的各步和模块也用它们表达。
@@ -197,6 +201,9 @@ commands:
 | 把集合写成列表，`user: [ann, bob, cy]` | `values user: a set is written as a mapping, not a list: declared: [<the declared values>], with order: text or order: { parts: "<separator>" } where the set is ordered` |
 | 已声明的值没有按顺序列出，`declared: [bob, ann, cy]` 加上 `order: text` | `values user: 'bob' is listed before 'ann', which comes first in the order text; list the declared values in that order` |
 | 空的分隔符，`order: { parts: "" }` | `values user: order: parts must be one or more printable ASCII characters, found ""` |
+| 在被复制的文件之外的探针，`probes: [tools/probe.mjs]` | `probes: 'tools/probe.mjs' is not copied: list it under files, or keep it in the binding's folder` |
+| 有 `probes` 而没有 `tests` | `probes: a binding with probes names the command that runs the project's tests with them on, as tests: [<program>, <word>, …]` |
+| 有 `tests` 而没有 `probes` | `tests: a binding with a test command names each probe, as probes: [<path>, …]` |
 
 在每个集合、参数和效果字段旁加一条注释，用条目的说法、按使用该行为的人的理解说明它的含义。
 如果某个集合有顺序，就在注释中说明这个顺序的含义。
@@ -212,16 +219,16 @@ TLC 会在模型到达的每个状态下，用每个事件的参数的已声明�
 对 `values` 或 `events` 的其他任何改动都会改变交给 Drafter 的声明：要重新起草转译。
 
 **副本。**
-每次运行测试的都是项目之外的一个副本：`files` 和绑定的文件夹，放在它们在项目中的路径上。
+每次运行测试的都是项目之外的一个副本：`files` 和绑定的文件夹，放在它们在项目中的路径上，探针也在其中。
 副本使用项目已安装的依赖：凡是项目中有 `node_modules` 文件夹的地方，无论在根目录、在被复制路径的上层文件夹还是在被复制的文件夹里，副本都在同一位置放一个指向它的链接。
-因此 `files` 必须列出模块直接或通过其他文件加载的一切背后的项目文件。
+因此 `files` 必须列出模块或测试直接或通过其他文件加载的一切背后的项目文件。
 如果代码需要构建，`files` 列出源文件和构建所读取的文件，`commands` 在副本中构建它们，模块则导入这次构建在副本中写出的内容。
 绝不要在 `files` 中列出构建产物：那样运行测试的是上一次的构建而不是代码，并且源文件中的留存缺陷不会改变模块加载的任何东西。
 也绝不要列出 `guards` 或其下的路径：这在守卫加载时是错误。
 
 从副本之外加载项目文件的运行结果是 `Inconclusive`，并指出该文件。
 能看到的只是在副本进程的主线程中通过 `import`、`require` 或 `import.meta.resolve` 解析的文件。
-工作线程或代码启动的进程加载了什么是看不到的：如果代码使用其中任何一种，你要自己检查它只读取副本。
+工作线程、代码启动的进程或测试命令加载了什么是看不到的：如果代码或测试使用其中任何一种，你要自己检查它们只读取副本。
 
 ## TLA+ 形式的声明
 
@@ -340,7 +347,7 @@ cases:
 | 键 | 内容 |
 | --- | --- |
 | `binding` | `guards/bindings/` 下某个文件夹的名字 |
-| `limits` | 只有 `seconds`：以秒计的时间限度，一个从 1 到 2147483 的整数，分别适用于一个工具（TLC、TLC 的解析器或证明系统）的每次运行、绑定的每条命令以及在副本上引发事件的进程 |
+| `limits` | 只有 `seconds`：以秒计的时间限度，一个从 1 到 2147483 的整数，分别适用于一个工具（TLC、TLC 的解析器或证明系统）的每次运行、绑定的每条命令、在副本上引发事件的进程以及测试命令 |
 | `cases` | 守卫条目的每个用例一项，带有 `case`（它的标签）和 `steps` |
 | 一步 | `event`；`params`，为事件的每个参数给出一个值；`effect`，为该用例谈到的每个效果字段给出一个值；`effect` 可以省略 |
 
@@ -359,7 +366,7 @@ cases:
 - 在 macOS 和 Linux 上，通过开启自己的会话而离开了启动者所在进程组的进程不会被停止，无论是在时间限度时还是在其他任何时候。如果代码会启动这样的进程，就在模块的 `stop` 中结束它，并在超时之后检查没有留下这样的进程。
 
 **选择限度。**
-给 `limits.seconds` 留出余地，容纳其中最慢的那一项：构建、TLC 的一次运行、证明系统对一个证明文件的运行，或者在副本上引发模型每一步的进程。
+给 `limits.seconds` 留出余地，容纳其中最慢的那一项：构建、TLC 的一次运行、证明系统对一个证明文件的运行、在副本上引发模型每一步的进程，或者测试命令。
 到达的状态没有尽头的模型，在任何限度下都做不完：要改正的是转译，而不是限度。
 
 ## 转译
@@ -831,14 +838,178 @@ export function stop(state) {
 - 如果行为依赖时钟或重启，就把它做成模块引发的一个事件。
 - 各条命令和副本的进程得到的操作系统临时文件夹变量指向副本自己那个全新文件夹的内部，所以模块留在操作系统临时文件夹下的东西会随副本一起消失。
 - 模块报告代码做了什么。它从不保存本应发生什么。
-- **绑定失败**是指：绑定的文件夹里没有 `binding.mjs`、声明没有列出任何 `files`、副本无法建立、某条命令无法启动或以非零状态结束、模块无法加载、缺少 `start` 或某个事件函数、`stop` 不是函数、函数抛出异常、返回值不是已声明的效果，或者进程在引发完每个序列之前结束。它使结果成为 `Inconclusive`，并且永远不算抓住了留存缺陷。它的原因所指名的副本内的路径，按相对于副本的路径打印，例如 `src/lock.mjs`，绝不带上副本自己的临时文件夹。
+- **绑定失败**是指：绑定的文件夹里没有 `binding.mjs` 且声明中没有 `tests`（`no binding.mjs and no tests`）、声明没有列出任何 `files`、副本无法建立、某条命令无法启动或以非零状态结束、模块无法加载、缺少 `start` 或某个事件函数、`stop` 不是函数、函数抛出异常、返回值不是已声明的效果，或者进程在引发完每个序列之前结束。它使结果成为 `Inconclusive`，并且永远不算抓住了留存缺陷。它的原因所指名的副本内的路径，按相对于副本的路径打印，例如 `src/lock.mjs`，绝不带上副本自己的临时文件夹。
+
+## 探针
+
+如果事件无法从一个进程、通过项目已有的接口引发，例如代码用的是另一种语言，或者行为只能经由项目自己的测试到达，绑定就用**探针**代替模块。
+探针是一个用代码的语言写成的小文件，只在测试中编译或加载，代码每完成一个事件，它就写下一行。
+`spex verify` 在副本上开启探针运行项目的测试，读取测试写下的行，并让 TLC 让每个**记录序列**走过模型。
+绑定可以有模块、探针，或者两者都有；两者都有时，由模块引发允许的用例，测试的序列与模块自己的序列一起被判定。
+
+| `binding.mjs` | `tests` | 绑定拥有 | 允许的用例在哪里看到 |
+| --- | --- | --- | --- |
+| 有 | 无 | 模块 | 经由模块 |
+| 无 | 有 | 探针 | 在以该用例开头的测试序列中 |
+| 有 | 有 | 两者 | 经由模块 |
+| 无 | 无 | 都没有 | 绑定失败，`no binding.mjs and no tests` |
+
+### 三种行
+
+```json
+{"spex":"start","seq":"7","n":0,"test":"a second taker waits"}
+{"spex":"record","seq":"7","n":1,"event":"take","params":{"who":"ann"},"effect":{"granted":true,"holder":"ann","waiting":[]}}
+{"spex":"end","seq":"7","n":2}
+```
+
+| 键 | 出现在 | 值 |
+| --- | --- | --- |
+| `spex` | 每一行 | `"start"`、`"record"` 或 `"end"` |
+| `seq` | 每一行 | 序列：一个 1 到 200 个字符的字符串，在它的所有行上都相同，且不出现在同一文件中其他序列的任何行上 |
+| `n` | 每一行 | 该行的位置：开始行为 `0`，第一条记录为 `1`，之后每条记录加一，结束行比最后一条记录多一 |
+| `test` | 开始行，可选 | 给人看的字符串：让代码全新开始的那个测试 |
+| `event` | 记录行 | 一个已声明事件的名字 |
+| `params` | 记录行 | 每个已声明参数各一个值，不多不少；事件没有声明参数时可以省略 |
+| `effect` | 记录行 | 每个已声明效果字段各一个值，不多不少；事件没有声明效果字段时可以省略 |
+
+- 一行不带其他键，键可以按任意顺序出现。
+- 文件中各行的顺序不被读取：只有 `seq` 和 `n` 决定一行的位置。
+- 值的写法见[类型和值](#类型和值)，但 `values` 集合的值可以是任何能作为值的字符串，而不只是已声明的值：可打印 ASCII，不为空，两端没有空格，并且不是 `none`、`true` 或 `false`。整数保持在它声明的范围内。
+- 开始行写在测试让代码全新开始、处于模型起始状态的地方；结束行写在测试的收尾处。
+
+### 这些行写到哪里
+
+| 问题 | 回答 |
+| --- | --- |
+| 写到哪里 | `SPEX_RECORDS` 指名的文件夹：一个绝对路径，测试开始时为空，测试启动的每个进程都继承它 |
+| 探针何时开启 | 当 `SPEX_RECORDS` 已设置且不为空时；否则它什么也不写，所以项目自己运行测试时一切照旧 |
+| 写进哪个文件 | 每个进程一个，直接放在那个文件夹里，命名为 `<name>.jsonl`；通常是 `<pid>.jsonl` |
+| 怎样写 | 每行用一次写入整行追加：一个 JSON 对象，UTF-8，以 LF 结尾 |
+| 一个进程中同时运行的测试 | 它们共用这个文件；探针为每个序列各保持一个计数器，在语言会运行线程时，用一把锁同时保护计数器和写入 |
+| 两个进程 | 各有自己的文件，并且各自都可以从 1 开始给序列编号：一个序列是一个文件中的一个 `seq` |
+
+### 序列，以及它何时完整
+
+一个**序列**是一个文件中共用同一个 `seq` 的那些行。
+当位置 0 上是它唯一的开始行、最高位置上是它唯一的结束行、其间每个位置上都是一条未被拒绝的记录时，它是**完整的**。
+不完整的序列会在报告中被指名并说明原因，例如 `place 2 is missing` 或 `it has no end`；它在第一个缺口之前的记录会被判定（没有开始行时一条也不判定），结果是 `Inconclusive`，除非找到了更靠上的结果。
+无法读取或不符合声明的行被**拒绝**，以其文件和行号指名（见 [results.md](results.zh-CN.md)）；它从自己的位置起破坏它所在的序列，不影响其他序列。
+用序列的测试给它命名：报告把它称为 `"<test>" (<file>, seq "<seq>")`。
+
+### 十行的探针
+
+用 JavaScript，即下面那个绑定的探针：
+
+```js
+import { appendFileSync } from "node:fs";
+import { join } from "node:path";
+const folder = process.env.SPEX_RECORDS;
+const places = new Map();
+export function line(spex, seq, rest = {}) {
+  if (!folder) return;
+  const n = (places.get(seq) ?? -1) + 1;
+  places.set(seq, n);
+  appendFileSync(join(folder, `${process.pid}.jsonl`), `${JSON.stringify({ spex, seq, n, ...rest })}\n`);
+}
+```
+
+用 Python，测试可能在线程中运行：
+
+```python
+import json, os, threading
+_dir, _lock, _n = os.environ.get("SPEX_RECORDS"), threading.Lock(), {}
+def line(kind, seq, **rest):
+    if not _dir: return
+    with _lock:
+        _n[seq] = n = _n.get(seq, -1) + 1
+        with open(os.path.join(_dir, "%d.jsonl" % os.getpid()), "a", encoding="utf-8") as f:
+            f.write(json.dumps({"spex": kind, "seq": seq, "n": n, **rest}) + "\n")
+```
+
+两者都以 `line("start", seq, test=…)`、`line("record", seq, event=…, params=…, effect=…)` 和 `line("end", seq)` 的方式调用，JavaScript 版本用一个对象传其余部分。
+用 Python 写的同一把锁，配上放在 `py/probe.py` 的这个探针、`files: [py]` 和 `tests: [python3, py/test_lock.py]`，与下面的 JavaScript 版本通过同一个守卫。
+
+### 只有探针的绑定
+
+[转译](#转译)中那把虚构的锁，由第二个守卫条目 `lock-10` 经由项目的测试来检查，它与 `lock-9` 的写法相同，只多了 `through the project's tests`，绑定为 `lock-tests`。
+它的声明 `guards/bindings/lock-tests/binding.yaml` 带有与绑定 `lock` 相同的 `values` 和 `events`，然后是：
+
+```yaml
+files: [src, test]
+probes: [test/lock-probe.mjs, test/probed.mjs]
+tests: [node, --test, 'test/*.test.mjs']
+```
+
+`test/lock-probe.mjs` 就是上面那个十行的探针。
+`test/probed.mjs` 给每个测试一把全新的锁，它的获取和离开构成一个序列，每个效果都从锁本身读取：
+
+```js
+import { create, leave, take } from "../src/lock.mjs";
+import { line } from "./lock-probe.mjs";
+
+let sequences = 0;
+
+// A fresh lock for the test t: its takes and leaves are one sequence.
+export function probed(t) {
+  const lock = create();
+  const seq = String(++sequences);
+  line("start", seq, { test: t.name });
+  t.after(() => line("end", seq));
+  return {
+    take(who) {
+      const granted = take(lock, who);
+      line("record", seq, { event: "take", params: { who }, effect: { granted, holder: lock.holder, waiting: [...lock.waiting] } });
+      return granted;
+    },
+    leave(who) {
+      leave(lock);
+      line("record", seq, { event: "leave", params: { who }, effect: { holder: lock.holder, queue: lock.waiting.length } });
+      return lock.holder;
+    },
+  };
+}
+```
+
+项目的测试 `test/lock.test.mjs`，每个允许的用例一个，另加一个：
+
+```js
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { probed } from "./probed.mjs";
+
+test("a second taker waits", (t) => {
+  const lock = probed(t);
+  assert.equal(lock.take("ann"), true);
+  assert.equal(lock.take("bob"), false);
+});
+
+test("the first waiting user is next", (t) => {
+  const lock = probed(t);
+  lock.take("ann");
+  lock.take("cy");
+  lock.take("bob");
+  assert.equal(lock.leave("ann"), "bob");
+});
+
+test("a lock left free", (t) => {
+  const lock = probed(t);
+  lock.take("bob");
+  lock.leave("bob");
+  assert.equal(lock.take("cy"), true);
+});
+```
+
+- 前两个测试各自以一个允许用例的各步开头，所以每个用例都能被看到。测试只在某个序列中途才到达的用例，看不到。
+- 写下这些行的两个文件都是探针：留存缺陷不能改动其中任何一个，并且每一个都按其路径随守卫一起被批准。
+- 测试自己的代码 `test/lock.test.mjs` 不是批准的输入：测试可以自由改变，报告的计数会说出它们到达模型的多少部分。
+- 探针不改变锁所做的任何事，也不带任何预期结果。
 
 ## 留存缺陷
 
 留存缺陷是一份 `git diff` 所写形式的统一 diff，放在 `guards/<guard>/faults/<name>.patch` 中。
 
-- 它的路径从根目录算起。它指名的每个路径都是绑定的 `files` 之一或位于其中某一项之下，且不含 `node_modules` 或 `.git` 这一段：留存缺陷在一次运行所复制的代码中植入毛病，绝不在绑定里，也不在已安装的依赖里。
-- 任何其他路径在守卫加载时都是错误：`Cannot be checked — guards/<guard>/faults/<name>.patch: <path> is not among the binding's files`。
+- 它的路径从根目录算起。它指名的每个路径都是绑定的 `files` 之一或位于其中某一项之下，且不含 `node_modules` 或 `.git` 这一段，也不是探针：留存缺陷在一次运行所复制的代码中植入毛病，绝不在绑定里，不在探针里，也不在已安装的依赖里。
+- 任何其他路径在守卫加载时都是错误：`Cannot be checked — guards/<guard>/faults/<name>.patch: <path> is not among the binding's files`，对探针则是 `… <path> is a probe of the binding; a kept fault changes the code, never the binding`。
 - 它改动已存在的文本文件。不是统一 diff 的补丁，新增、删除或重命名文件的补丁，或者某个改动块的行数多于其头部所记数目的补丁，在守卫加载时是错误，并指出文件，除非其中根本没有改动，还指出行号。
 - 第一个 `diff --git` 或 `--- ` 行之前的文字是它的说明，供人阅读；报告以文件名称呼留存缺陷。
 - `spex` 自己把它应用到副本上，不用 Git：每个改动块放在它写明的行上，否则放在其上下文行和被删除的行能匹配的最近位置，两处同样近时取靠前的一处。应用补丁绝不会写入副本之外的文件。
@@ -888,7 +1059,7 @@ diff --git a/packages/cli/src/lib/environment/exports.ts b/packages/cli/src/lib/
 没有 Git 时，按上面的形式手写 diff。
 
 留存缺陷必须让代码仍能构建、绑定仍能工作：它改变的是代码做什么，而不是代码能否运行。
-它必须让代码用已声明的值，在模型的某一步或某个允许用例的某一步上，给出一个规则禁止的效果。
+它必须让代码用已声明的值，在模型的某一步、某个允许用例的某一步，或测试写下的某条记录上，给出一个规则禁止的效果。
 只是让代码以规则并不禁止的方式不同于模型的留存缺陷，不会被抓住。
 
 ## 批准记录
@@ -898,7 +1069,7 @@ diff --git a/packages/cli/src/lib/environment/exports.ts b/packages/cli/src/lib/
 | 被批准的 | 具体是 |
 | --- | --- |
 | 条目 | 带着用例的守卫条目、规则，以及两者直接引用的每一个条目 |
-| 文件 | `guard.yaml`、每份转译、每个留存缺陷的补丁，以及绑定文件夹下的每个文件 |
+| 文件 | `guard.yaml`、每份转译、每个留存缺陷的补丁、绑定文件夹下的每个文件，以及文件夹之外的每个探针 |
 
 证明文件不在记录中：每次运行都会重新检查它们，所以证明文件可以改变而无需重新批准。
 写入之前，`spex approve` 会打印用户正在批准的内容：守卫条目的语句、规则的语句，然后是每个用例及其类别、它的平实文字，以及文字之下它的各步。
@@ -908,21 +1079,21 @@ diff --git a/packages/cli/src/lib/environment/exports.ts b/packages/cli/src/lib/
 绝不要手工编写或编辑这份记录。
 此后 `spex verify` 会指出每一个已改变、新增或消失的条目或文件，在重新获得批准之前守卫不会通过。
 无法按其写法读取的记录（例如合并冲突之后）使守卫成为 `not approved — <path>: <cause>`；`spex approve` 会说明这一点并替换它。
-绑定的 `files` 所指的代码不属于该记录：代码可以自由改变，而守卫会测试它。
+绑定的 `files` 所指的代码不属于该记录（探针除外），项目的测试也不属于：代码和测试可以自由改变，而守卫会测试代码。
 
 ## 阅读代码之前
 
 绑定还没有模块时，`spex verify` 也能加载守卫，所以可以在任何代理阅读代码之前起草、比较转译，让 TLC 检查它们，并编写和检查它们的证明。
 在工作流程的步骤 5 之前：
 
-- 绑定的文件夹里只有 `binding.yaml`，其中有 `values` 和 `events`，没有 `files` 或 `commands`；
+- 绑定的文件夹里只有 `binding.yaml`，其中有 `values` 和 `events`，没有 `files`、`commands`、`probes` 或 `tests`；
 - 守卫的文件夹里有 `guard.yaml`、`translations/`，以及从步骤 4 起的 `proofs/`，没有留存缺陷。
 
 在保存第一份转译之前，守卫因为没有转译而 `Cannot be checked`，而 `spex verify --keep` 会留下 TLA+ 形式的声明，供各个 Drafter 使用（见 [TLA+ 形式的声明](#tla-形式的声明)）。
 
 有了这些，报告的 `Cases, without the code`、`Translations against each other`、`On the model` 和 `Proofs` 四行是完整的，并且项目中的任何东西都不会运行。
-它的 `On the code` 一行显示 `not tested`，在它之前的检查有缺口时还带有原因，它的结果是 `Inconclusive`：转译不一致时带有 `the translations differ`，转译一致且模型已检查之后带有 `a failing binding: no binding.mjs`。
+它的 `On the code` 一行显示 `not tested`，在它之前的检查有缺口时还带有原因，它的结果是 `Inconclusive`：转译不一致时带有 `the translations differ`，转译一致且模型已检查之后带有 `a failing binding: no binding.mjs and no tests`。
 缺少某个证明文件时，`Proofs` 一行显示 `not accepted — guards/<guard>/proofs/<name>_proofs.tla: not found — every translation needs its proofs`。
 区块以 `Does not pass` 结束。
-步骤 5 加上模块、`files`、`commands` 和留存缺陷。
+步骤 5 加上模块或探针、`files`、`commands`，有探针时还有 `probes` 和 `tests`，以及留存缺陷。
 [results.md](results.zh-CN.md) 解释这份报告。

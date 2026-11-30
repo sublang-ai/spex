@@ -11,12 +11,16 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { KEPT_FILE, KEPT_MARK, checkForm, prepareKeep, seconds, tableOf, type Shop } from "./checks.js";
+import { KEPT_FILE, KEPT_MARK, checkForm, judgeRecords, prepareKeep, runFolder, seconds, tableOf, type Shop } from "./checks.js";
 import type { Guard } from "./files.js";
-import { dumpStates, findTools } from "./tlc.js";
+import { TRANSLATION_A } from "./guards-fixture.test.js";
+import { HAND_4711, HAND_4712, LOCK, LOCK_PARTS, ORDER_W1, line, withRecords } from "./records-fixture.test.js";
+import { moduleSequence, newBook, readRecords, type Book, type Sequence } from "./records.js";
+import { parseTla } from "./tla.js";
+import { dumpStates, findTools, type Tools } from "./tlc.js";
 import { GuardError, parseType, vocabulary, type Declaration, type Vocabulary } from "./types.js";
 
 const vocab = vocabulary({ user: ["ann", "bob"] });
@@ -167,5 +171,149 @@ describe("checks: the declaration's assumptions at the declared values", () => {
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
+  });
+});
+
+// guards-54, guards-55
+describe("checks: TLC judges the records (real TLC)", () => {
+  const translation = { name: "a", file: "guards/lock-9/translations/a.tla", text: TRANSLATION_A };
+  let found: Tools | undefined;
+
+  /** Judge `files` of records for the lock, its own `home` and `keep`
+   * folders taken away after. */
+  async function judged(
+    files: Record<string, string>,
+    options: { declaration?: typeof LOCK; text?: string; most?: { records: number; different: number }; module?: (book: Book) => Sequence[] } = {},
+  ) {
+    found ??= await findTools();
+    const declaration = options.declaration ?? LOCK;
+    const book = newBook(declaration);
+    const sequences = [...(options.module?.(book) ?? [])];
+    const read = await withRecords(files, (folder) => readRecords(folder, book));
+    sequences.push(...read.sequences);
+    const home = realpathSync(mkdtempSync(join(tmpdir(), "spex-guards-judge-")));
+    const keep = realpathSync(mkdtempSync(join(tmpdir(), "spex-guards-kept-")));
+    try {
+      const shop: Shop = {
+        tools: found,
+        guard: { binding: { ...declaration, name: "lock", folder: "guards/bindings/lock" }, limits: { seconds: 120 } } as unknown as Guard,
+        home,
+        keep,
+        version: { tlc: null },
+      };
+      const check = await judgeRecords(shop, "records", { ...translation, text: options.text ?? TRANSLATION_A }, sequences, book, options.most);
+      // What --keep left of each run, read before the folder goes.
+      const folders = readdirSync(keep).sort();
+      const texts = new Map<string, string>();
+      for (const folder of folders) {
+        for (const file of readdirSync(join(keep, folder))) {
+          if (/\.(tla|cfg|user|txt)$/.test(file)) texts.set(`${folder}/${file}`, readFileSync(join(keep, folder, file), "utf8"));
+        }
+      }
+      const kept = (name: string, file: string): string => texts.get(`${name}/${file}`) ?? assert.fail(`kept ${name}/${file}`);
+      return { check, sequences, kept, folders, left: readdirSync(home) };
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+      rmSync(keep, { recursive: true, force: true });
+    }
+  }
+
+  it("walks every sequence of the hand-written lines and prints what it found for each, as the design gives", async () => {
+    const { check, kept, folders, left } = await judged({ "4711.jsonl": HAND_4711, "4712.jsonl": HAND_4712 });
+    assert.equal(check.kind, "judged");
+    if (check.kind !== "judged") return;
+    assert.deepEqual(
+      kept("records", "SpexRecords.user").trimEnd().split("\n"),
+      [
+        '<<"sequence", 1, <<4, 2, "matched", Missing>>>>',
+        '<<"sequence", 2, <<5, 2, "matched", Missing>>>>',
+        '<<"sequence", 3, <<2, 2, "forbidden", [granted |-> FALSE, holder |-> "ann", waiting |-> {"bob", "cy"}]>>>>',
+        '<<"sequence", 4, <<1, 0, "differs", [queue |-> 0, holder |-> Missing]>>>>',
+        '<<"sequence", 5, <<1, 0, "matched", Missing>>>>',
+        '<<"sequence", 6, <<1, 0, "not legal", Missing>>>>',
+        '<<"sequence", 7, <<1, 0, "matched", Missing>>>>',
+        '<<"sequence", 8, <<1, 0, "matched", Missing>>>>',
+      ],
+    );
+    assert.deepEqual(check.judged, [
+      { matched: 4, applied: 2, said: "matched", model: null },
+      { matched: 5, applied: 2, said: "matched", model: null },
+      { matched: 2, applied: 2, said: "forbidden", model: parseTla('[granted |-> FALSE, holder |-> "ann", waiting |-> {"bob", "cy"}]') },
+      { matched: 1, applied: 0, said: "differs", model: parseTla("[queue |-> 0, holder |-> Missing]") },
+      { matched: 1, applied: 0, said: "matched", model: null },
+      { matched: 1, applied: 0, said: "not legal", model: null },
+      { matched: 1, applied: 0, said: "matched", model: null },
+      { matched: 1, applied: 0, said: "matched", model: null },
+    ]);
+    assert.equal(check.halted, null);
+    assert.equal(check.runs, 1);
+    assert.deepEqual(folders, ["records"]);
+    assert.deepEqual(left, []);
+  });
+
+  it("judges by the declared order a value outside the declared ones", async () => {
+    const { check } = await judged({ "w1.jsonl": ORDER_W1 }, { declaration: LOCK_PARTS });
+    assert.ok(check.kind === "judged");
+    assert.deepEqual(check.judged.map((one) => one && [one.matched, one.said]), [[4, "matched"], [3, "differs"]]);
+  });
+
+  it("reads a name with a line end and TLA+ text as one comment line, and odd values as strings", async () => {
+    const odd = ['a"b', "c\\d", "(*e", "f\\*g"];
+    const records = [
+      line({ spex: "start", seq: "1", n: 0, test: "Odd\nASSUME FALSE (* x \\* y" }),
+      ...odd.map((who, at) =>
+        line({ spex: "record", seq: "1", n: at + 1, event: "take", params: { who }, effect: { granted: at === 0, holder: odd[0], waiting: odd.slice(1, at + 1) } }),
+      ),
+      line({ spex: "end", seq: "1", n: 5 }),
+    ];
+    const { check, kept } = await judged({ "1.jsonl": `${records.join("\n")}\n` });
+    assert.ok(check.kind === "judged");
+    assert.deepEqual(check.judged, [{ matched: 4, applied: 3, said: "matched", model: null }]);
+    assert.ok(kept("records", "SpexRecords.tla").includes('  \\* 1: "Odd\\nASSUME FALSE (* x \\\\* y" (1.jsonl, seq "1")\n'));
+  });
+
+  it("judges the module's sequences in the same file, before the tests'", async () => {
+    const take = (who: string) => ({ event: "take", params: { who } });
+    const { check } = await judged(
+      { "1.jsonl": HAND_4711 },
+      {
+        module: (book) => [
+          moduleSequence(book, "the module, step 1 of the model", [take("ann"), take("bob")], [
+            { granted: true, holder: "ann", waiting: [] },
+            { granted: true, holder: "ann", waiting: ["bob"] },
+          ]),
+        ],
+      },
+    );
+    assert.ok(check.kind === "judged");
+    assert.deepEqual(check.judged.map((one) => one && [one.matched, one.said]), [[1, "forbidden"], [4, "matched"], [5, "matched"], [2, "forbidden"], [1, "differs"]]);
+  });
+
+  it("runs TLC one run after another in records, records~2, …, with the values of the whole copy", async () => {
+    const { check, folders, kept } = await judged({ "4711.jsonl": HAND_4711, "4712.jsonl": HAND_4712 }, { most: { records: 9, different: 100 } });
+    assert.ok(check.kind === "judged");
+    // 4 and 5 records; 4, 4 and 1; 2, 1 and 1.
+    assert.equal(check.runs, 3);
+    assert.deepEqual(folders, ["records", "records~2", "records~3"]);
+    assert.equal(runFolder("records-grants-twice", 2), "records-grants-twice~2");
+    assert.deepEqual(check.judged.map((one) => one && one.said), ["matched", "matched", "forbidden", "differs", "matched", "not legal", "matched", "matched"]);
+    for (const folder of folders) {
+      const text = kept(folder, "SpexRecords.tla");
+      assert.ok(text.includes('  "Al", "ann", "bob", "cy", "zed"\n'), folder);
+      assert.match(text, /^\\\* Sequences \d to \d of 8\.$/m);
+    }
+    assert.equal(kept("records~2", "SpexRecords.cfg"), "CONSTANT Missing = Missing\n");
+    assert.ok(kept("records", "command.txt").includes("SpexRecords"));
+  });
+
+  it("cannot check the guard where TLC cannot evaluate a record, and names the sequence after the last it printed", async () => {
+    const text = TRANSLATION_A.replace('CASE e.event = "take"  -> e.who # s.holder', 'CASE e.event = "take"  -> (IF e.who = "zed" THEN 1 \\div 0 = 0 ELSE TRUE) /\\ e.who # s.holder');
+    const { check } = await judged({ "4711.jsonl": HAND_4711 }, { text });
+    assert.equal(check.kind, "cannot");
+    if (check.kind !== "cannot") return;
+    assert.equal(check.sequence, 1);
+    assert.equal(check.cannot[0].note, "TLC met it judging the records of this sequence");
+    assert.ok(check.cannot[0].cause.startsWith("guards/lock-9/translations/a.tla"), check.cannot[0].cause);
+    assert.equal(check.cannot[0].steps[0].call.params.who, "zed");
   });
 });

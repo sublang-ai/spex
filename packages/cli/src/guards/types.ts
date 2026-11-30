@@ -162,6 +162,18 @@ export function showOrder(order: Order): string {
   return order.rule === "text" ? "text" : `{ parts: ${JSON.stringify(order.separator)} }`;
 }
 
+/** Why a string cannot be a value of a values set, or null where it
+ * can: it is printable ASCII, not empty, with no space at either end,
+ * and not `none`, `true` or `false`. */
+export function valueFault(value: string): string | null {
+  if (value === "none" || value === "true" || value === "false") return `'${value}' cannot be a value`;
+  if (value === "" || value !== value.trim() || !/^[\x20-\x7e]*$/.test(value)) {
+    return `${JSON.stringify(value)} cannot be a value (printable ASCII, no space at either end)`;
+  }
+  if (value.includes("`")) return `${JSON.stringify(value)} cannot be a value (no backtick: TLC does not read one in a string as written)`;
+  return null;
+}
+
 /**
  * Build a vocabulary from the declared values of each set and the
  * orders of those that have one. Where a set has an order its
@@ -185,14 +197,8 @@ export function vocabulary(
       if (typeof value !== "string") {
         throw new GuardError(`${where}: a value is a plain string, found ${showData(value)}`);
       }
-      if (value === "none" || value === "true" || value === "false") {
-        throw new GuardError(`${where}: '${value}' cannot be a value`);
-      }
-      if (value === "" || value !== value.trim() || !/^[\x20-\x7e]*$/.test(value)) {
-        throw new GuardError(
-          `${where}: ${JSON.stringify(value)} cannot be a value (printable ASCII, no space at either end)`,
-        );
-      }
+      const fault = valueFault(value);
+      if (fault !== null) throw new GuardError(`${where}: ${fault}`);
       const other = home.get(value);
       if (other !== undefined) {
         throw new GuardError(

@@ -38,7 +38,15 @@ describe("spex verify: a binding that leaves the tests on the code short", { con
     assert.equal(lineOf(throws.lines, "  Result:"), "  Result: Inconclusive", throws.stdout);
     assert.deepEqual(under(throws.lines, "  Result:")[0], "    a failing binding: leave threw: the queue is full");
     assert.equal(lineOf(throws.lines, "  On the code:"), "  On the code: 0 of 40 steps tested", "the second permitted case met it");
-    assert.deepEqual(under(throws.lines, "  On the code:"), ["    1 of 2 permitted cases went as their steps state"], "the first permitted case was caused");
+    assert.deepEqual(
+      under(throws.lines, "  On the code:"),
+      [
+        "    1 of 2 permitted cases went as their steps state",
+        // The first case's two takes, each the model's; the rule applies at bob's.
+        "    2 records in 1 sequence: 2 matched, 0 not judged; the rule applied at 1; they reached 2 of the model's 40 steps",
+      ],
+      "the first permitted case was caused, and TLC judged its records",
+    );
     assert.equal(lineOf(throws.lines, "  Kept fault"), "  Kept fault grants-twice: caught at step 2 of the permitted case \"a second taker waits\"", "what a copy showed before it failed stands");
   });
 
@@ -54,7 +62,7 @@ describe("spex verify: a binding that leaves the tests on the code short", { con
     });
     assert.deepEqual(under(early.lines, "  Result:")[0], "    a failing binding: leave threw: no way out", early.stdout);
     assert.equal(lineOf(early.lines, "  On the code:"), "  On the code: 0 of 40 steps tested");
-    assert.deepEqual(under(early.lines, "  On the code:"), [], "no case was caused, so nothing is said of how the cases went");
+    assert.deepEqual(under(early.lines, "  On the code:"), ["    0 records in 0 sequences: 0 matched, 0 not judged; the rule applied at 0; they reached 0 of the model's 40 steps"], "no case was caused, so nothing is said of how the cases went");
     assert.equal(lineOf(early.lines, "  Kept fault"), "  Kept fault grants-twice: not caught — the binding failed: leave threw: no way out");
   });
 
@@ -69,7 +77,7 @@ describe("spex verify: a binding that leaves the tests on the code short", { con
     assert.match(cause, /guards[\\/]bindings[\\/]lock[\\/]binding\.mjs$/, "and the module that asked for it");
     assert.ok(!first.stdout.includes("spex-guard-"), `no line names the copy's fresh folder: ${first.stdout}`);
     assert.equal(lineOf(lines, "  On the code:"), "  On the code: 0 of 40 steps tested");
-    assert.deepEqual(under(lines, "  On the code:"), [], "the binding failed before any event");
+    assert.deepEqual(under(lines, "  On the code:"), ["    0 records in 0 sequences: 0 matched, 0 not judged; the rule applied at 0; they reached 0 of the model's 40 steps"], "the binding failed before any event");
     assert.equal(lineOf(lines, "  Kept fault"), `  Kept fault grants-twice: not caught — the binding failed: ${cause.slice("    a failing binding: ".length)}`);
     const second = await spex(dir, ["verify"]);
     assert.equal(second.stdout, first.stdout, "the same inputs give the same report");
@@ -80,7 +88,7 @@ describe("spex verify: a binding that leaves the tests on the code short", { con
     assert.deepEqual(under(undeclared.lines, "  Result:")[0], "    a failing binding: leave returned what is not its declared effect: queue: expected 0..2, found 8");
   });
 
-  it("a sequence that gives another effect when caused again is Inconclusive, with both effects", async () => {
+  it("a sequence that gives another effect when caused again is told with both effects, and TLC finds the other effect", async () => {
     // From its thirtieth start on, the binding reports the first take otherwise.
     const drifting = swap(
       swap(BINDING_MJS, "export function start() {", "let starts = 0;\n\nexport function start() {\n  starts += 1;"),
@@ -88,7 +96,9 @@ describe("spex verify: a binding that leaves the tests on the code short", { con
       "    const all = starts >= 30 && state.lock.waiting.length === 0 ? [who] : [...state.lock.waiting].reverse();\n    return { granted, holder: state.lock.holder, waiting: all };",
     );
     const again = await verified({ [MODULE]: drifting });
-    assert.equal(lineOf(again.lines, "  Result:"), "  Result: Inconclusive", again.stdout);
+    // TLC walks every record: the first take that is not the model's is a difference.
+    assert.equal(lineOf(again.lines, "  Result:"), "  Result: Code differs from the model", again.stdout);
+    assert.match(lineOf(again.lines, "    Code differs from the model"), /^ {4}Code differs from the model — found at step 1 of this sequence$/);
     const cause = under(again.lines, "  Result:");
     assert.equal(cause[0], "    a sequence did not repeat: caused again, its last step gave another effect");
     assert.match(cause[1], /^ {6}1\. take who=(ann|bob|cy)$/);

@@ -100,7 +100,8 @@ export function setName(set: string): string {
  * order, so that giving a set an order never makes its name taken:
  * in the declaration in TLA+ the set, its order, its first member,
  * its finite subsets and the four assumptions on them; in Spex's own
- * files for TLC the declared values and the order between them.
+ * files for TLC the values, the order between them, the place of each
+ * value in it and the assumptions on them.
  */
 function namesOf(set: string): string[] {
   const name = setName(set);
@@ -111,6 +112,7 @@ function namesOf(set: string): string[] {
     `${name}Sets`,
     ...assumptionNames(set),
     ...spexNames(set),
+    ...recordsNames(set),
   ];
 }
 
@@ -128,6 +130,14 @@ function assumptionNames(set: string): string[] {
 export function spexNames(set: string): [values: string, order: string, before: string] {
   const name = setName(set);
   return [`Spex${name}Values`, `Spex${name}Order`, `Spex${name}Before`];
+}
+
+/** The names the file that judges the records (`SpexRecords`) defines
+ * for a set beside those of `spexNames`: the place of each value in
+ * its order, and the two assumptions TLC checks of the values. */
+export function recordsNames(set: string): [place: string, once: string, notMissing: string] {
+  const name = setName(set);
+  return [`Spex${name}Place`, `Spex${name}Once`, `Spex${name}NotMissing`];
 }
 
 /**

@@ -9,7 +9,8 @@
  * printed: a translation alone (guards-42), the cases under each
  * translation (guards-20), the translations against each other
  * (guards-39), the model against the rule (guards-38), and the
- * effects the code gave (guards-22). Spex evaluates no TLA+ here and
+ * records of the code, the module's and the tests' (guards-22,
+ * guards-54, guards-55). Spex evaluates no TLA+ here and
  * answers none of the four questions: it compares printed values for
  * equality and puts TLC's answers into words.
  */
@@ -22,18 +23,19 @@ import {
   CASES_MODULE,
   COMPARE_MODULE,
   FORM_MODULE,
-  JUDGE_MODULE,
   MODEL_MODULE,
   casesModule,
   compareCfg,
   compareModule,
   evaluateCfg,
   formModule,
-  judgeModule,
   modelCfg,
   modelModule,
-  type Observation,
+  RECORDS_MODULE,
+  recordsCfg,
+  recordsModule,
 } from "./harness.js";
+import { MOST_DIFFERENT, MOST_RECORDS, copyValues, runsOf, type Book, type Judged, type Sequence } from "./records.js";
 import {
   callFromTla,
   canon,
@@ -195,6 +197,8 @@ export function prepareKeep(keep: string, guard: string): string {
       KEPT_MARK,
       `The files spex verify generated for the guard ${guard}, one folder for each run of TLC,`,
       "and for each translation's proofs one folder for TLC's parser and one for the proof system.",
+      "lines/ holds the files of records the tests wrote, as they wrote them, and sequences.txt",
+      "names each sequence with its run; lines-<fault>/ and sequences-<fault>.txt are a kept fault's.",
       "Each folder's command.txt holds the command lines its tools were run with there.",
       "",
     ].join("\n"),
@@ -729,59 +733,141 @@ export async function checkModel(shop: Shop, translation: Translation): Promise<
 }
 
 // ---------------------------------------------------------------
-// 4. Judging effects the code gave (guards-22)
+// 4. Judging the records of the code (guards-54, guards-55)
 // ---------------------------------------------------------------
 
-export type JudgeCheck =
-  /** For each observation, in order: whether the rule forbids it. */
-  | { kind: "judged"; forbidden: boolean[] }
-  | { kind: "stopped"; cause: string }
-  | { kind: "cannot"; cannot: Cannot[] };
+/** Why TLC judged no record of a run or of a later one: stopped at the
+ * time limit, or out of memory. `cause` is said after `a timeout: `
+ * for the first, as it stands for the second. */
+export type Halted = { kind: "timeout" | "memory"; cause: string };
+
+export type RecordsCheck =
+  | {
+      kind: "judged";
+      /** For each sequence, in order: what TLC printed for it, or null
+       * where its run was not judged. */
+      judged: (Judged | null)[];
+      /** The run that was stopped, or null where every run ended. */
+      halted: Halted | null;
+      /** How many runs were made. */
+      runs: number;
+    }
+  | {
+      kind: "cannot";
+      cannot: Cannot[];
+      /** The sequence at fault, by its place in the sequences. */
+      sequence: number;
+    };
+
+/** The folder of the `k`-th run of `name`, from 1: `name`, then
+ * `name~2`, `name~3`. */
+export function runFolder(name: string, k: number): string {
+  return k === 1 ? name : `${name}~${k}`;
+}
+
+/** Whether TLC ran out of memory: Java's `OutOfMemoryError` in one of
+ * its messages or on standard error, or its message 1001. */
+function outOfMemory(run: TlcRun): boolean {
+  return (
+    run.messages.some((message) => message.code === 1001 || message.text.includes("java.lang.OutOfMemoryError")) ||
+    run.errors.includes("java.lang.OutOfMemoryError")
+  );
+}
+
+/** A sequence's handed records as shown, each with the effect the code
+ * gave. */
+function sequenceSteps(sequence: Sequence, book: Book): Shown[] {
+  return sequence.handed.map((record) => {
+    const { call, effect } = book.records[record];
+    return { call, effect: Object.keys(effect).length === 0 ? null : showFields(effect) };
+  });
+}
 
 /**
- * Ask TLC, in one run, whether the rule forbids each effect the code
- * gave that is not the model's. `name` names the run's folder.
+ * Have TLC judge every sequence of one copy, the module's and the
+ * tests', one run after another in the folders `name`, `name~2`, …,
+ * each from its own `SpexRecords.tla` with the copy's values. TLC
+ * walks each sequence through `translation`'s model no further than
+ * its first record that is not matched, and prints what it found.
  */
-export async function judge(
+export async function judgeRecords(
   shop: Shop,
   name: string,
   translation: Translation,
-  observed: readonly Observation[],
-): Promise<JudgeCheck> {
-  if (observed.length === 0) return { kind: "judged", forbidden: [] };
-  const doing = "judging an effect the code gave";
-  const run = await tlc(shop, name, JUDGE_MODULE, [translation], {
-    [`${JUDGE_MODULE}.tla`]: judgeModule(translation.name, observed, shop.guard.binding.vocabulary),
-    [`${JUDGE_MODULE}.cfg`]: evaluateCfg(shop.guard.binding.vocabulary),
-  });
-  if (run.timedOut) return { kind: "stopped", cause: `${stopped(shop)} while it judged the effects the code gave` };
-  const fault = run.status === 0 ? null : evalFault(run);
-  if (fault !== null) {
-    // The effect TLC could not judge is the one after the last it answered for.
-    const one = observed[printedSoFar(run)];
-    return {
-      kind: "cannot",
-      cannot: [
-        {
-          cause: `${placed(translation, fault)}: ${fault.message}`,
-          note: "TLC met it judging the effect the code gave at the last step of this sequence",
-          steps:
-            one === undefined
-              ? []
-              : [...one.before.map((call) => ({ call, effect: null })), { call: one.call, effect: showFields(one.effect) }],
-        },
-      ],
-    };
+  sequences: readonly Sequence[],
+  book: Book,
+  most: { records: number; different: number } = { records: MOST_RECORDS, different: MOST_DIFFERENT },
+): Promise<RecordsCheck> {
+  const { vocabulary } = shop.guard.binding;
+  const doing = "judging the records";
+  const values = copyValues(book);
+  const runs = runsOf(sequences, most.records, most.different);
+  const judged: (Judged | null)[] = sequences.map(() => null);
+  for (const [at, part] of runs.entries()) {
+    const run = await tlc(shop, runFolder(name, at + 1), RECORDS_MODULE, [translation], {
+      [`${RECORDS_MODULE}.tla`]: recordsModule(translation.name, vocabulary, sequences, part, values, runs.length, book),
+      [`${RECORDS_MODULE}.cfg`]: recordsCfg(),
+    });
+    if (run.timedOut) {
+      return { kind: "judged", judged, halted: { kind: "timeout", cause: `${stopped(shop)} while it judged the records` }, runs: at + 1 };
+    }
+    if (outOfMemory(run)) {
+      return { kind: "judged", judged, halted: { kind: "memory", cause: "TLC ran out of memory while it judged the records" }, runs: at + 1 };
+    }
+    if (run.status !== 0 && run.messages.some((message) => message.code === 2105)) {
+      // The sequence TLC could not walk is the one after the last it printed.
+      const fault = evalFault(run) as EvalFault;
+      const so = printedSoFar(run);
+      const k = part.from + Math.max(so, 0);
+      if (so < 0 || k >= part.to) throw unexpected(run, doing);
+      return {
+        kind: "cannot",
+        cannot: [
+          {
+            cause: `${placed(translation, fault)}: ${fault.message}`,
+            note: "TLC met it judging the records of this sequence",
+            steps: sequenceSteps(sequences[k], book),
+          },
+        ],
+        sequence: k,
+      };
+    }
+    if (run.status !== 0 || !statsOf(run).complete) throw unexpected(run, doing);
+    const answers = printed(run);
+    if (answers.length !== part.to - part.from) throw unexpected(run, doing);
+    for (const [k, answer] of answers.entries()) {
+      const [what, number, tuple] = typeof answer === "object" && "t" in answer ? answer.t : [];
+      const [matched, applied, said, model] = typeof tuple === "object" && "t" in tuple ? tuple.t : [];
+      const ok =
+        what === "sequence" && number === k + 1 && typeof matched === "number" && typeof applied === "number" &&
+        typeof said === "string" && model !== undefined;
+      if (!ok) throw unexpected(run, doing);
+      const at = part.from + k;
+      const sequence = sequences[at];
+      if (said === "not declared") {
+        return {
+          kind: "cannot",
+          cannot: [
+            {
+              cause: `TLC finds record ${matched + 1} of the sequence ${sequence.name} outside the declaration in TLA+, which Spex read as inside it`,
+              note: null,
+              steps: sequenceSteps(sequence, book).slice(0, matched + 1),
+            },
+          ],
+          sequence: at,
+        };
+      }
+      if (!["matched", "forbidden", "differs", "not legal"].includes(said)) throw unexpected(run, doing);
+      // TLC stops a walk only at a record that is not matched.
+      const handed = sequence.handed.length;
+      if (said === "matched" ? matched !== handed : matched >= handed) throw unexpected(run, doing);
+      judged[at] = {
+        matched,
+        applied,
+        said: said as Judged["said"],
+        model: typeof model === "object" && "m" in model && model.m === "Missing" ? null : model,
+      };
+    }
   }
-  if (run.status !== 0) throw unexpected(run, doing);
-  const answers = printed(run);
-  if (answers.length !== observed.length) throw unexpected(run, doing);
-  return {
-    kind: "judged",
-    forbidden: answers.map((answer, at) => {
-      const [what, number, forbidden] = typeof answer === "object" && "t" in answer ? answer.t : [];
-      if (what !== "judge" || number !== at + 1 || typeof forbidden !== "boolean") throw unexpected(run, doing);
-      return forbidden;
-    }),
-  };
+  return { kind: "judged", judged, halted: null, runs: runs.length };
 }

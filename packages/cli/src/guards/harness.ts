@@ -5,13 +5,14 @@
  * Guards package, DR-244 and DR-252: the TLA+ files Spex writes
  * around a guard's translations, and their configuration files. Each
  * is fixed text with the translations' names, the cases' steps or the
- * effects the code gave written in. TLC makes every judgement from
+ * records of the code written in. TLC makes every judgement from
  * them; nothing here evaluates TLA+.
  */
 
-import { setName, spexNames } from "./declaration.js";
+import { recordsNames, setName, spexNames } from "./declaration.js";
+import type { Book, Run, Sequence, SetValues } from "./records.js";
 import { callToTla, fieldsToTla, tlaString, tlaText } from "./tla.js";
-import type { Call, Case, Fields, Vocabulary } from "./types.js";
+import { showOrder, type Call, type Case, type Fields, type Vocabulary } from "./types.js";
 
 // ---------------------------------------------------------------
 // The declared values
@@ -360,36 +361,154 @@ Kept == step # Missing => ~Forbidden(step.from, step.event, step.effect)
 }
 
 // ---------------------------------------------------------------
-// 4. Judging an effect the code gave
+// 4. Judging the records of the code
 // ---------------------------------------------------------------
 
-export const JUDGE_MODULE = "SpexJudge";
+export const RECORDS_MODULE = "SpexRecords";
 
-/** One effect the code gave that is not the model's: the events
- * caused before it from a fresh start, its own event, and the effect. */
-export type Observation = { before: readonly Call[]; call: Call; effect: Fields };
+/** The configuration of the file that judges the records: `Missing`
+ * alone, since every value stands in the TLA+ file. */
+export function recordsCfg(): string {
+  return "CONSTANT Missing = Missing\n";
+}
 
-export function judgeModule(name: string, observed: readonly Observation[], vocabulary: Vocabulary): string {
-  const lines = observed.map((one, at) => {
-    const before = `<<${one.before.map((call) => tlaText(callToTla(call))).join(", ")}>>`;
-    return `ASSUME PrintT(<<"judge", ${at + 1}, Judge(${before}, ${tlaText(callToTla(one.call))}, ${tlaText(fieldsToTla(one.effect))})>>)`;
+/** A name for a `\*` comment: every character outside printable ASCII
+ * written `?`. */
+function commentText(text: string): string {
+  return text.replace(/[^\x20-\x7e]/g, "?");
+}
+
+/** What follows the sequences in every file that judges records. */
+const WALK = `Applies(s, e) == M!When(e) /\\ M!While(s, e)
+
+\\* What the model says of one record, the event e with the effect f, in the state s:
+\\* the first of these that holds.
+Said(s, e, f) ==
+  IF e \\notin M!Events \\/ f \\notin M!Effects(e) THEN "not declared"
+  ELSE IF ~M!Legal(s, e) THEN "not legal"
+  ELSE IF Applies(s, e) /\\ ~M!Shall(s, e, f) THEN "forbidden"
+  ELSE IF f # M!Effect(s, e) THEN "differs"
+  ELSE "matched"
+
+\\* A walk: w.state is the model's state, w.matched records were matched, the rule applied
+\\* at w.applied records, w.said is what the model says of the last record judged, and
+\\* w.model is the model's effect there where that record is not matched and its event is legal.
+\\* One record more, r, with what the model says of it, said.
+Step(w, r, said) ==
+  [ state   |-> IF said = "matched" THEN M!After(w.state, r[1]) ELSE w.state,
+    matched |-> IF said = "matched" THEN w.matched + 1 ELSE w.matched,
+    applied |-> IF said \\in {"matched", "forbidden", "differs"} /\\ Applies(w.state, r[1])
+                THEN w.applied + 1 ELSE w.applied,
+    said    |-> said,
+    model   |-> IF said \\in {"forbidden", "differs"} THEN M!Effect(w.state, r[1]) ELSE Missing ]
+
+One(w, r) == Step(w, r, Said(w.state, r[1], r[2]))
+
+\\* The records lo to hi of the sequence q, in order, no further than the first that is
+\\* not matched: the first half, then the second from where the first ended. A sequence
+\\* is halved so that TLC's evaluation stays shallow however long it is.
+RECURSIVE Walk(_, _, _, _)
+Walk(q, lo, hi, w) ==
+  IF lo > hi \\/ w.said # "matched" THEN w
+  ELSE IF lo = hi THEN One(w, SpexRecord[q[lo]])
+  ELSE Walk(q, (lo + hi) \\div 2 + 1, hi, Walk(q, lo, (lo + hi) \\div 2, w))
+
+\\* One sequence from the model's start: how many of its records were matched, at how many
+\\* the rule applied, what the model says of the first not matched, and the model's effect there.
+Judged(q) ==
+  LET w == Walk(q, 1, Len(q), [state |-> M!Start, matched |-> 0, applied |-> 0, said |-> "matched", model |-> Missing])
+  IN <<w.matched, w.applied, w.said, w.model>>
+
+\\* TLC walks each sequence in turn and prints what it found, under the sequence's number.
+ASSUME \\A k \\in 1..Len(SpexSequence) : PrintT(<<"sequence", k, Judged(SpexSequence[k])>>)`;
+
+/**
+ * The file that judges one run's sequences (guards-54): each set over
+ * the copy's values, the translation instantiated over them, each
+ * different record of the run once, each sequence as the places of its
+ * handed records, and the walk. `runs` is how many runs the copy has.
+ */
+export function recordsModule(
+  translation: string,
+  vocabulary: Vocabulary,
+  sequences: readonly Sequence[],
+  run: Run,
+  values: Readonly<Record<string, SetValues>>,
+  runs: number,
+  book: Book,
+): string {
+  const out: string[] = [
+    `---- MODULE ${RECORDS_MODULE} ----`,
+    `\\* Generated by Spex. The records of the code, each sequence walked through the model of translation ${translation}.`,
+    ...(runs === 1 ? [] : [`\\* Sequences ${run.from + 1} to ${run.to} of ${sequences.length}.`]),
+    "EXTENDS Integers, FiniteSets, Sequences, TLC",
+    "",
+    "\\* The value of a field of a type `T?` that holds nothing.",
+    "CONSTANT Missing",
+  ];
+  const withs: string[] = [];
+  for (const set of Object.keys(vocabulary.sets)) {
+    const name = setName(set);
+    const [valuesName, orderName, beforeName] = spexNames(set);
+    const [placeName, onceName, notMissingName] = recordsNames(set);
+    const { values: all, others } = values[set];
+    const rows: string[] = [];
+    for (let at = 0; at < all.length; at += 8) rows.push(`  ${all.slice(at, at + 8).map(tlaString).join(", ")}`);
+    const more =
+      others === 0 ? "its declared values" : `its declared values and the ${others} other${others === 1 ? "" : "s"} the records hold`;
+    const order = Object.hasOwn(vocabulary.orders, set) ? vocabulary.orders[set] : undefined;
+    if (order === undefined) {
+      out.push(
+        "",
+        `\\* values.${set}: ${more}.`,
+        `${valuesName} == {`,
+        rows.join(",\n"),
+        "}",
+        `ASSUME ${notMissingName} == Missing \\notin ${valuesName}`,
+      );
+      withs.push(`${name} <- ${valuesName}`);
+      continue;
+    }
+    out.push(
+      "",
+      `\\* values.${set}: ${more},`,
+      `\\* in the order the binding declares, ${showOrder(order)}. One value comes before another where its`,
+      "\\* place in this list is lower: a strict total order, since TLC finds no value twice in it.",
+      `${orderName} == <<`,
+      rows.join(",\n"),
+      ">>",
+      `${valuesName} == {${orderName}[i] : i \\in 1..Len(${orderName})}`,
+      `ASSUME ${onceName} == Cardinality(${valuesName}) = Len(${orderName})`,
+      `ASSUME ${notMissingName} == Missing \\notin ${valuesName}`,
+      `${placeName} ==`,
+      `  [x \\in ${valuesName} |-> CHOOSE i \\in 1..Len(${orderName}) : ${orderName}[i] = x]`,
+      `${beforeName}(x, y) == ${placeName}[x] < ${placeName}[y]`,
+    );
+    withs.push(`${name} <- ${valuesName}`, `${name}Before <- ${beforeName}`);
+  }
+  out.push(
+    "",
+    `\\* The model and the rule: translation ${translation}, over those values.`,
+    `M == INSTANCE ${translation}${withs.length === 0 ? "" : ` WITH ${withs.join(", ")}`}`,
+    "",
+    "\\* Each different record, once: its event with its params, then the effect the code gave.",
+    "SpexRecord == <<",
+  );
+  const texts = [...run.index.keys()].map((record) => book.records[record].text);
+  texts.forEach((text, at) => {
+    out.push(`  ${text}${at === texts.length - 1 ? "" : ","}${(at + 1) % 10 === 0 ? `  \\* ${at + 1}` : ""}`);
   });
-  return `---- MODULE ${JUDGE_MODULE} ----
-\\* Generated by Spex. What the rule says of effects the code gave.
-EXTENDS Declaration, TLC${valuesText(vocabulary)}
-
-M == INSTANCE ${name}
-
-\\* The model's state after the first n of a sequence of events.
-RECURSIVE Reached(_, _)
-Reached(events, n) == IF n = 0 THEN M!Start ELSE M!After(Reached(events, n - 1), events[n])
-
-Forbidden(s, e, f) == M!When(e) /\\ M!While(s, e) /\\ ~M!Shall(s, e, f)
-
-\\* Whether the rule forbids the event e to give the effect f after a sequence of events.
-Judge(events, e, f) == Forbidden(Reached(events, Len(events)), e, f)
-
-${lines.join("\n")}
-====
-`;
+  out.push(">>", "", "\\* Each sequence, from a fresh start: its records in order, each by its place in SpexRecord.", "SpexSequence == <<");
+  for (let at = run.from; at < run.to; at += 1) {
+    const sequence = sequences[at];
+    const places = sequence.handed.map((record) => run.index.get(record) as number);
+    const rows: string[] = [];
+    for (let k = 0; k < places.length; k += 24) rows.push(places.slice(k, k + 24).join(", "));
+    out.push(
+      `  \\* ${at - run.from + 1}: ${commentText(sequence.name)}${sequence.why === null ? "" : `; not whole: ${sequence.why}`}`,
+      `  <<${rows.join(",\n    ")}>>${at === run.to - 1 ? "" : ","}`,
+    );
+  }
+  out.push(">>", "", WALK, "====", "");
+  return out.join("\n");
 }

@@ -114,6 +114,7 @@ describe("tla: writing TLA+ text", () => {
   it("refuses a string TLA+ cannot hold", () => {
     assert.equal(tlaString('say "hi" \\ bye'), '"say \\"hi\\" \\\\ bye"');
     assert.throws(() => tlaString("café"), GuardError);
+    assert.throws(() => tlaString("a`b"), GuardError, "TLC reads a string with a backtick past its closing quote");
     assert.throws(() => tlaString("a\nb"), GuardError);
   });
 });

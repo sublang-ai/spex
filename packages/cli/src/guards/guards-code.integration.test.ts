@@ -34,6 +34,7 @@ describe("spex verify: the tests on a copy of the code", { concurrency: 3 }, () 
       [
         "  On the code: 40 steps tested, each after a shortest sequence from a fresh start: 10 gave the model's effect, 6 an effect the rule forbids, 0 another effect, 24 not reached",
         "    1 of 2 permitted cases went as their steps state",
+        "    112 records in 42 sequences: 48 matched, 32 gave an effect the rule forbids, 0 not the model's, 32 not judged; the rule applied at 32; they reached 10 of the model's 40 steps",
         `    Violated on the code — found at step 2 of the permitted case "${WAITS}"`,
         "      1. take who=ann -> granted=true holder=ann waiting={}",
         "      2. take who=bob",
@@ -63,6 +64,9 @@ describe("spex verify: the tests on a copy of the code", { concurrency: 3 }, () 
       [
         "  On the code: 40 steps tested, each after a shortest sequence from a fresh start: 37 gave the model's effect, 0 an effect the rule forbids, 3 another effect, 0 not reached",
         "    1 of 2 permitted cases went as their steps state",
+        // The three steps that give another effect, and the case's fourth step: a failed
+        // case, still not the model's.
+        "    112 records in 42 sequences: 108 matched, 0 gave an effect the rule forbids, 4 not the model's, 0 not judged; the rule applied at 45; they reached 37 of the model's 40 steps",
         "    Code differs from the model — found at step 4 of this sequence",
         "      1. take who=ann -> granted=true holder=ann waiting={}",
         "      2. take who=bob -> granted=false holder=ann waiting={bob}",
@@ -93,6 +97,8 @@ describe("spex verify: the tests on a copy of the code", { concurrency: 3 }, () 
       [
         "  On the code: 40 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect",
         "    1 of 2 permitted cases went as their steps state",
+        // The case's fourth record is not the model's: a failed case, and no difference.
+        "    112 records in 42 sequences: 111 matched, 0 gave an effect the rule forbids, 1 not the model's, 0 not judged; the rule applied at 45; they reached 40 of the model's 40 steps",
         `    Case failed — case "${NEXT}", step 4, field holder: stated bob, observed cy`,
       ],
       ran.stdout,

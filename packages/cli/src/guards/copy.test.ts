@@ -68,7 +68,11 @@ describe("guards-12: copy: the files a run copies", () => {
     assert.ok(existsSync(join(copy.folder, "guards", "bindings", "x", "binding.mjs")), "[guards-12] the binding's folder is copied");
     assert.equal(existsSync(join(copy.folder, "other")), false, "[guards-12] nothing else is");
     assert.deepEqual(readdirSync(copy.scratch), [], "the copy's own temp folder starts empty");
+    assert.deepEqual(readdirSync(copy.records), [], "[guards-12] the folder of records starts empty");
+    assert.equal(join(copy.records, ".."), copy.home, "[guards-12] it stands beside the copy, outside it");
+    const home = copy.home;
     removeCopy(copy);
+    assert.equal(existsSync(home), false, "[guards-12] and goes with it");
   });
 
   it("leaves out every node_modules and .git folder, and links the project's node_modules instead", () => {

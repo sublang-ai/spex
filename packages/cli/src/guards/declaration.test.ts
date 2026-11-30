@@ -117,7 +117,7 @@ describe("declaration: the declaration in TLA+", () => {
         `values: 'user${name}' cannot name a values set: the declaration in TLA+ would define User${name}, as values user does`,
       );
     }
-    for (const name of ["Values", "Order", "Before"]) {
+    for (const name of ["Values", "Order", "Before", "Place", "Once", "NotMissing"]) {
       assert.equal(
         refuse({ user: ["a"], [`spexUser${name}`]: ["b"] }),
         `values: 'spexUser${name}' cannot name a values set: the declaration in TLA+ would define SpexUser${name}, as values user does`,

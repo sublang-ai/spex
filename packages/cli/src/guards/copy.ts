@@ -7,7 +7,9 @@
  * binding's `files` and the binding's own folder at the paths they
  * have in the project, links followed, every `node_modules` and
  * `.git` folder left out, and the project's `node_modules` folders
- * linked in so the copy uses the installed dependencies.
+ * linked in so the copy uses the installed dependencies. Beside the
+ * copy, outside it, stand its temp folder and the empty folder of
+ * records a probe writes into.
  *
  * Nothing is written in the project. Every folder made here is
  * removed when its checks end, and whatever is left is removed when
@@ -41,6 +43,9 @@ export type Copy = {
   /** An empty folder given to the copy's processes as their temp
    * folder, so what they leave there goes with the copy. */
   scratch: string;
+  /** An empty folder beside the copy, outside it, that SPEX_RECORDS
+   * names to the project's tests: a probe writes its lines there. */
+  records: string;
   /** One SHA-256 over the sorted relative paths and the bytes of
    * everything copied, before any patch. */
   digest: string;
@@ -188,8 +193,10 @@ export function makeCopy(root: string, paths: readonly string[]): Copy {
   try {
     const folder = join(home, "copy");
     const scratch = join(home, "tmp");
+    const records = join(home, "records");
     mkdirSync(folder);
     mkdirSync(scratch);
+    mkdirSync(records);
     const files = new Set<string>();
     const folders = new Set<string>();
     for (const path of paths) {
@@ -203,7 +210,7 @@ export function makeCopy(root: string, paths: readonly string[]): Copy {
       // A junction on Windows, which needs no special right.
       symlinkSync(modules, join(abs(folder, path), "node_modules"), "junction");
     }
-    return { home, folder, scratch, digest: digestOf(folder, [...files].sort(byText)) };
+    return { home, folder, scratch, records, digest: digestOf(folder, [...files].sort(byText)) };
   } catch (error) {
     removeHome(home);
     throw new Error(relativeToCopy(error instanceof Error ? error.message : String(error), home));

@@ -93,7 +93,7 @@ When the `guard` skill is asked to protect a behavior, the loading agent shall d
 2. have independent agents, two at the least as a guard needs to pass [[guards-25](guards.md#guards-25)], each draft a translation, saved as `<name>.tla`, from the items, that declaration, the declaration in TLA+ [[guards-8](guards.md#guards-8)] as `spex verify --keep` leaves it for a guard with no translation yet [[guards-41](guards.md#guards-41)], and the form of a translation [[guards-6](guards.md#guards-6)] alone, before any agent reads the code;
 3. run `spex verify` [[guards-17](guards.md#guards-17)] and, where translations differ [[guards-39](guards.md#guards-39)], have the person answer the one question printed with the distinguishing sequence, add a case where a case can show the answer and reword the item where none can, as the table below says, have fresh agents draft all the translations again as in step 2, and repeat until TLC finds them to agree, settling a Conflict in the items [[guards-38](guards.md#guards-38)] with the person in this step too;
 4. have an agent write each translation's proof file [[guards-45](guards.md#guards-45)], proving the statements Spex generates for it [[guards-44](guards.md#guards-44)], and where a proof is not accepted [[guards-46](guards.md#guards-46)], declare more values so that TLC searches further or have the proof completed, changing no statement, assumption or translation to make a proof pass;
-5. read the code only then, to write the module [[guards-5](guards.md#guards-5)] and the declaration's files and commands [[guards-3](guards.md#guards-3)], and plant a defect or restore a past one as a kept fault [[guards-11](guards.md#guards-11)];
+5. read the code only then, to write the module [[guards-5](guards.md#guards-5)] where every event can be caused from one process through an interface the project has, else probes in the code's language that write the lines of each sequence [[guards-50](guards.md#guards-50)] and nothing where `SPEX_RECORDS` is not set, with a test for each permitted case whose sequence opens with the case's steps [[guards-56](guards.md#guards-56)], then the declaration's files, commands, probes and tests [[guards-3](guards.md#guards-3)], and plant a defect or restore a past one as a kept fault that changes the code and no probe [[guards-11](guards.md#guards-11)];
 6. run `spex verify` [[guards-17](guards.md#guards-17)], tell the person what it found, a guard whose model is proved and whose code is tested reading `Model proved, code tested` [[guards-23](guards.md#guards-23)], run `spex approve` [[guards-16](guards.md#guards-16)] only when the person says so, and after any later change to an item of the guard have the translations and their proofs drafted again before asking for approval.
 
 | Question in step 3 | What the person's answer becomes |
@@ -105,6 +105,7 @@ When the `guard` skill is asked to protect a behavior, the loading agent shall d
 
 - a case is added as its plain words in the guard item [[guards-37](guards.md#guards-37)] and its steps in the guard file [[guards-10](guards.md#guards-10)], and every translation the answer contradicts then fails the check of cases [[guards-20](guards.md#guards-20)];
 - no translation is edited to agree;
+- a probe is mended where a sequence is not whole or a line is refused [[guards-51](guards.md#guards-51)] [[guards-52](guards.md#guards-52)], and never made to report what the model expects;
 - without subagents, the loading agent drafts the translations in separate passes from the same inputs alone, and says in its result that the translations were not independent;
 - the prompts it relays and the forms of the files it writes stand under its `references/` [[agent-skills-2](#agent-skills-2)].
 
@@ -132,12 +133,12 @@ When the repository's `skills/` alone is scanned by the atlas, the test shall as
 
 When the repository's `skills/` alone is scanned by the atlas, the test shall assert the `guard` skill reported and what the scan reads from it [[agent-skills-13](#agent-skills-13)]:
 
-- its six steps in order: the items, the declaration and the guard file, the translations, the distinguishing sequence, the proofs, the module and the kept fault, and the check;
+- its six steps in order: the items, the declaration and the guard file, the translations, the distinguishing sequence, the proofs, the module or the probes and the kept fault, and the check;
 - its first step writing each `values` set as a mapping of its declared values and, where ordered, its order;
 - its second step naming independent agents, `<name>.tla`, the items, the declaration, the declaration in TLA+ and the form of a translation as all a drafter is given and "before any agent reads the code", and the fallback without subagents saying that the translations were not independent;
 - its third step running `spex verify`, asking the one question printed with the distinguishing sequence, naming the four questions and what each answer becomes, saying that no translation is edited, settling a Conflict in the items, and tagged as asking the user;
 - its fourth step having an agent write the proof files `<name>_proofs.tla`, naming `RuleProved` and `AgreementProved`, declaring more values or completing a proof where one is not accepted, and changing no statement, assumption or translation to make a proof pass;
-- its fifth step reading the code only then and naming the module;
+- its fifth step reading the code only then, naming the module, and probes where the events cannot be caused from one process, writing nothing where `SPEX_RECORDS` is not set, a test for each permitted case whose sequence opens with it, the keys `probes` and `tests`, a kept fault that changes no probe, and a probe mended, never made to report what the model expects;
 - its sixth step naming `Model proved, code tested`, `spex verify` and `spex approve`, with `spex approve` run only when the person says so;
 - that an item's change has the translations and their proofs drafted again, and its `compatibility` naming the `spex` command, Java and `SPEX_TLAPM` [[agent-skills-15](#agent-skills-15)].
 

@@ -184,9 +184,13 @@ gives. `spex verify` has TLC, the model checker of the TLA+ tools, check
 that model completely for the values the guard declares, and the TLA+
 proof system prove, for any values, that the model keeps the rule and
 that the translations agree, from proofs an agent writes beside each
-translation. It then tests your real code on a copy: it causes every
-step of the model once, and your code must give the model's effect each
-time. A passing guard reads `Model proved, code tested`: the model is
+translation. It then tests your real code on a copy: through a
+JavaScript module it causes every step of the model once, or through
+probes, small files of your tests in your code's own language, it runs
+your tests and reads what the probes recorded. TLC walks every sequence
+of records through the model, and your code must give the model's
+effect at each; the report says how much of the model the records
+reached. A passing guard reads `Model proved, code tested`: the model is
 proved, your code is tested, and the report's `assumes` lines say what
 that result rests on.
 

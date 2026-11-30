@@ -389,6 +389,15 @@ export const AGREE = "  Translations against each other: 2 translations, in agre
 export const MODEL_OK = `  On the model: TLC ${TLC_PIN.version} checked every state the model of translation a reaches: ${STATES} states, ${STEPS} steps; the rule applied at ${APPLIED} steps`;
 export const CODE_OK = `  On the code: ${STEPS} steps tested, each after a shortest sequence from a fresh start: each gave the model's effect`;
 export const CASES_ON_CODE = "    the 2 permitted cases went as their steps state";
+/** The records of the fixture's module, worked out by hand. Each of
+ * the 40 steps comes after a shortest sequence: from the free lock 4
+ * steps of 1 record; from a held lock with no one waiting 3 x 4 steps
+ * of 2 records; with one waiting 6 x 3 steps of 3 records; with two
+ * waiting 3 x 2 steps of 4 records: 4 + 24 + 54 + 24 = 106 records,
+ * and 112 in 42 sequences with the two cases' 2 and 4. The rule
+ * applies at a take of a held lock: 6 + 24 + 12 = 42 in those
+ * sequences, 1 and 2 in the cases: 45. Every step is reached. */
+export const RECORDS_OK = `    112 records in 42 sequences: 112 matched, 0 not judged; the rule applied at 45; they reached ${STEPS} of the model's ${STEPS} steps`;
 export const PASSED = "  Result: Model proved, code tested";
 
 /** The proof system the tests run with: the one `SPEX_TLAPM` names,
