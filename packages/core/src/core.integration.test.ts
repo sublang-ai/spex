@@ -6686,8 +6686,8 @@ test("core-service-60: an external replay append is announced without rewriting 
   execFileSync("git", ["init", "-q", projectDir]);
   const { sessionsDir } = pairedHome(join(dir, "state"), projectDir);
   const configPath = join(dir, "playbook.config.yaml"); writeFileSync(configPath, VALID_CONFIG);
-  const service = await CoreService.start({ token: "test", configPath, dataDir: join(dir, "state"), env: {}, home: join(dir, "home"), watchConfig: true });
-  const client = new Client(service.port()); await client.open();
+  let service = await CoreService.start({ token: "test", configPath, dataDir: join(dir, "state"), env: {}, home: join(dir, "home"), watchConfig: true });
+  let client = new Client(service.port()); await client.open();
   t.after(async () => { client.close(); await service.stop(); rmSync(dir, { recursive: true, force: true }); });
   await client.expectOk("project.register", { path: projectDir });
   const shared = createSessionStore({ sessionsDir });
@@ -6728,6 +6728,14 @@ test("core-service-60: an external replay append is announced without rewriting 
   const damaged = (await client.expectOk("session.list", {})).find((entry) => entry.id === id);
   assert.ok(damaged, "a readable root still associates damaged recovery with its session");
   assert.equal(damaged.continuable, undefined);
+  // A cold start reads the same association from the root alone.
+  client.close(); await service.stop();
+  service = await CoreService.start({ token: "test", configPath, dataDir: join(dir, "state"), env: {}, home: join(dir, "home"), watchConfig: true });
+  client = new Client(service.port()); await client.open();
+  const restarted = (await client.expectOk("session.list", {})).find((entry) => entry.id === id);
+  assert.ok(restarted, "after a restart the root still associates damaged recovery with its session");
+  assert.equal(restarted.continuable, undefined);
+  assert.equal(restarted.title, start.turn.prompt, "its readable history stays readable");
   const diagnostics = await client.expectOk("storage.diagnostics", {});
   assert.ok(diagnostics.some((entry) => entry.file.endsWith(`${id}.json`) && entry.blocking));
   await client.expectOk("session.delete", { sessionId: id });
