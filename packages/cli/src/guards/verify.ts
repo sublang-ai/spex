@@ -275,7 +275,9 @@ export function passes(report: GuardReport): boolean {
 
 /** Run one program in a copy: its working folder the copy, its temp
  * folder the copy's own, stopped at the time limit with all it
- * started (guards-12). `more` adds to its environment. */
+ * started (guards-12). `more` adds to its environment. The copy's
+ * fresh folder, which its temp folder names, marks every process the
+ * program starts, so that on Linux one that left its group is found. */
 function runIn(copy: Copy, program: string, args: string[], limit: number, more: NodeJS.ProcessEnv = {}): Promise<Ran> {
   return runProcess(program, args, {
     cwd: copy.folder,
@@ -284,6 +286,7 @@ function runIn(copy: Copy, program: string, args: string[], limit: number, more:
     // What the code prints takes no part in a result; its errors are
     // kept only to say why a process ended early.
     errors: join(copy.home, "errors.txt"),
+    mark: copy.home,
   });
 }
 
@@ -304,6 +307,8 @@ type TestsRan = {
   timedOut: boolean;
   /** `: <cause>`, or empty, told relative to the copy. */
   because: string;
+  /** It ended by itself and left a process running (guards-53). */
+  left: boolean;
   seconds: number;
 };
 
@@ -455,6 +460,7 @@ async function runCopy(
         code: ran.code,
         timedOut: ran.timedOut,
         because: told(becauseOf(ran.errors)),
+        left: ran.left,
         seconds: (Date.now() - began) / 1000,
       };
       if (ran.failed === null) {
@@ -768,6 +774,7 @@ async function assess(
     } else if (tests.code !== 0) {
       causes.push({ kind: "said", text: `the tests ended with status ${tests.code}${tests.because}` });
     }
+    if (tests.left) causes.push({ kind: "said", text: "the tests left processes running when they ended" });
   }
   if (read !== null) {
     const [one, ...more] = read.refused;
@@ -1019,10 +1026,12 @@ function faultReason(guard: Guard, made: Extract<CopyRun, { kind: "done" }>, ass
       : tests.code === null
         ? "; the tests were ended before they finished"
         : `; the tests ended with status ${tests.code}`;
+  const left = tests?.left ? "; the tests left processes running when they ended" : "";
   return (
     `the code gave no effect the rule forbids in ${judged} ${judged === 1 ? "record" : "records"} judged` +
     (counts.differs === 0 ? "" : `; ${counts.differs} not matched`) +
-    status
+    status +
+    left
   );
 }
 

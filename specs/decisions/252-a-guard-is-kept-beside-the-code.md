@@ -84,8 +84,10 @@ A guard loads before its binding has either, so the cases, the translations and 
 
 Every run uses a copy outside the project.
 Spex copies the declared files and the binding, applies a kept fault's patch where there is one, runs the commands, and runs the module and the tests in processes of their own.
-The tests run with `SPEX_RECORDS` naming an empty folder outside the copy, and Spex reads the lines there once the test command and all it started have ended or been stopped.
+The tests run with `SPEX_RECORDS` naming an empty folder outside the copy, and Spex reads the lines there once the test command has ended and every process it left running that Spex can find has been stopped.
 Each command and each process is stopped at the time limit.
+Tests that leave a process running when they end make the result Inconclusive on the code, whatever their status: stopping it may have cut off records it had yet to write, so the records no longer show all the tests did.
+Spex finds such a process by its process group, and on Linux also by the copy's folder in its environment, which finds one that started a session of its own; it cannot find one that left the group on macOS, one that also cleared that folder from its environment on Linux, or one left on Windows by a command that ended by itself, and it claims nothing about such a process.
 A kept fault's patch changes existing files among the declared files only, never the binding and never a probe, whether it names the probe by its path, through a link or by a name that differs only in case, so a fault is caught only by what the code does.
 A binding that fails, by an error, a record outside its declaration, a line a probe wrote that is not as the declaration says or a failed command that builds the copy, makes the result Inconclusive and never counts as catching a kept fault.
 Such a line spoils its own sequence from its place on and no other, so what TLC finds in the other records stands.
