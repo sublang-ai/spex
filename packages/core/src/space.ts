@@ -4431,6 +4431,7 @@ class RepositorySync {
 
   async tree(path?: string): Promise<{ path: string; entries: SpaceEntry[] }> {
     const { rel, abs } = this.confine(path, false);
+    if (this.hidden(rel)) throw new CoreError("not_found", noFolderAt(rel));
     let stat;
     try { stat = statSync(abs); } catch { throw new CoreError("not_found", noFolderAt(rel)); }
     if (!stat.isDirectory()) {
@@ -4445,7 +4446,6 @@ class RepositorySync {
             comment: "Refusal: the records the explorer shows are no folder",
           }));
     }
-    if (this.hidden(rel)) throw new CoreError("not_found", noFolderAt(rel));
     const dirents = readdirSync(abs, { withFileTypes: true }).filter((dirent) => !this.hidden(rel ? `${rel}/${dirent.name}` : dirent.name));
     const marks = await this.sharingMarks(rel, dirents.filter((d) => d.name !== ".git").map((d) => ({ name: d.name, directory: d.isDirectory() })));
     const entries: SpaceEntry[] = [];
