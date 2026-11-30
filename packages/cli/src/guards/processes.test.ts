@@ -109,8 +109,8 @@ describe("guards-12: processes: one program, stopped with all it started", () =>
 
   it("gives a program's status and the end of what it wrote on standard error", async () => {
     const { ran } = run('console.log("dropped"); console.error("first"); console.error("the build is broken"); process.exit(3);');
-    assert.deepEqual(await ran, { code: 3, timedOut: false, errors: "first\nthe build is broken\n", failed: null });
-    assert.deepEqual(await run("").ran, { code: 0, timedOut: false, errors: "", failed: null });
+    assert.deepEqual(await ran, { code: 3, timedOut: false, errors: "first\nthe build is broken\n", failed: null, left: false });
+    assert.deepEqual(await run("").ran, { code: 0, timedOut: false, errors: "", failed: null, left: false });
   });
 
   it("keeps what a program wrote on standard output in the file named for it", async () => {
@@ -122,7 +122,7 @@ describe("guards-12: processes: one program, stopped with all it started", () =>
       errors: join(dir, "errors-output.txt"),
       output,
     });
-    assert.deepEqual(ran, { code: 0, timedOut: false, errors: "aside\n", failed: null });
+    assert.deepEqual(ran, { code: 0, timedOut: false, errors: "aside\n", failed: null, left: false });
     assert.equal(readFileSync(output, "utf8"), "first\nsecond\n");
   });
 
@@ -149,12 +149,41 @@ describe("guards-12: processes: one program, stopped with all it started", () =>
     const ended = await ran;
     assert.equal(ended.code, 0, "the program ended by itself, and the run did not wait for what holds its output");
     assert.equal(ended.timedOut, false);
+    assert.equal(ended.left, process.platform !== "win32", "it says a process was left, except on Windows, which cannot see one");
     if (process.platform !== "win32") await untilGone(await pidIn(pidFile));
   });
 
+  it("says nothing was left where the program waited for what it started", async () => {
+    const ended = await run('require("node:child_process").spawnSync(process.execPath, ["-e", ""]);').ran;
+    assert.equal(ended.code, 0);
+    assert.equal(ended.left, false);
+  });
+
+  it(
+    "on Linux, finds by its mark and stops a process that left the group",
+    { skip: process.platform !== "linux" && "only Linux shows another process's environment" },
+    async () => {
+      made += 1;
+      const pidFile = join(dir, `pid-${made}`);
+      const mark = join(dir, `mark-${made}`);
+      const code = leaves("").replace('{ stdio: "inherit" }', '{ stdio: "ignore", detached: true }');
+      const ended = await runProcess(process.execPath, ["-e", code], {
+        cwd: dir,
+        env: { ...process.env, PID_FILE: pidFile, MARKED: mark },
+        seconds: 60,
+        errors: join(dir, `errors-${made}.txt`),
+        mark,
+      });
+      assert.equal(ended.left, true);
+      await untilGone(await pidIn(pidFile));
+    },
+  );
+
   it("stops at the time limit a process the program started", async () => {
     const { ran, pidFile } = run(leaves("setInterval(() => {}, 1000);"), 1);
-    assert.equal((await ran).timedOut, true);
+    const ended = await ran;
+    assert.equal(ended.timedOut, true);
+    assert.equal(ended.left, false, "at the limit it is stopped, not counted as left");
     await untilGone(await pidIn(pidFile));
   });
 
