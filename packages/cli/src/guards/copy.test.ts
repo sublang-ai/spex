@@ -23,9 +23,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { makeCopy, makeHome, relativeToCopy, removeCopies, removeFolder, removeCopy } from "./copy.js";
+import { inside, makeCopy, makeHome, relativeToCopy, removeCopies, removeFolder, removeCopy } from "./copy.js";
 
 const made: string[] = [];
 
@@ -165,15 +165,13 @@ describe("guards-12: copy: the files a run copies", () => {
     removeCopy(copy);
   });
 
-  it("keeps each copied file's mode and lets its owner write it", { skip: process.platform === "win32" }, () => {
+  it("keeps each copied file's mode, a read-only file read-only", { skip: process.platform === "win32" }, () => {
     const root = projectOf(FILES);
     chmodSync(join(root, "pkg", "src", "a.mjs"), 0o444);
     chmodSync(join(root, "pkg", "src", "deep", "b.mjs"), 0o755);
     const copy = makeCopy(root, ["pkg/src"]);
-    // A new file's mode is cut by the mask of the process that makes it.
-    const allowed = 0o777 & ~process.umask();
-    assert.equal(statSync(join(copy.folder, "pkg", "src", "a.mjs")).mode & 0o777, 0o644 & allowed, "[guards-12] a read-only file is made writable by its owner");
-    assert.equal(statSync(join(copy.folder, "pkg", "src", "deep", "b.mjs")).mode & 0o777, 0o755 & allowed, "[guards-12] an executable file stays executable");
+    assert.equal(statSync(join(copy.folder, "pkg", "src", "a.mjs")).mode & 0o777, 0o444, "[guards-12] a read-only file stays read-only");
+    assert.equal(statSync(join(copy.folder, "pkg", "src", "deep", "b.mjs")).mode & 0o777, 0o755, "[guards-12] an executable file stays executable");
     removeCopy(copy);
   });
 
@@ -190,6 +188,120 @@ describe("guards-12: copy: the files a run copies", () => {
     const dependency = makeCopy(projectOf({ ...FILES, "node_modules/dep/index.js": "other\n" }), ["pkg/src", "pkg/package.json"]);
     assert.equal(dependency.digest, first.digest, "[guards-12] what is linked, not copied, is no part of it");
     for (const copy of [first, again, edited, renamed, dependency]) removeCopy(copy);
+  });
+
+  it("marks in the digest each file its owner may execute", { skip: process.platform === "win32" }, () => {
+    const paths = ["pkg/src", "pkg/package.json"];
+    const plain = makeCopy(projectOf(FILES), paths);
+    const executable = projectOf(FILES);
+    chmodSync(join(executable, "pkg", "src", "a.mjs"), 0o755);
+    const marked = makeCopy(executable, paths);
+    assert.notEqual(marked.digest, plain.digest, "[guards-12] the same bytes with one file executable give another digest");
+    const again = projectOf(FILES);
+    chmodSync(join(again, "pkg", "src", "a.mjs"), 0o755);
+    const same = makeCopy(again, paths);
+    assert.equal(same.digest, marked.digest, "[guards-12] the same bytes and modes give the same digest");
+    for (const copy of [plain, marked, same]) removeCopy(copy);
+  });
+
+  it("lists where a link led and the link, by their paths from the root, and nothing where no link is met", { skip: process.platform === "win32" }, () => {
+    const none = makeCopy(projectOf(FILES), ["pkg/src", "pkg/package.json"]);
+    assert.deepEqual(none.linked, [], "[guards-26] a copy with no link lists none");
+    removeCopy(none);
+    const root = projectOf(FILES);
+    symlinkSync(join(root, "other", "skipped.txt"), join(root, "pkg", "src", "linked.txt"));
+    const file = makeCopy(root, ["pkg/src"]);
+    assert.deepEqual(file.linked, ["other/skipped.txt", "pkg/src/linked.txt"], "[guards-26] a link to a file lists that file, and the link");
+    removeCopy(file);
+    const folderRoot = projectOf({ ...FILES, "other/deep/more.txt": "more\n" });
+    symlinkSync(join(folderRoot, "other"), join(folderRoot, "pkg", "src", "linked"));
+    const folder = makeCopy(folderRoot, ["pkg/src"]);
+    assert.deepEqual(folder.linked, ["other", "pkg/src/linked"], "[guards-26] a link to a folder lists that folder and the link, not each file under it");
+    removeCopy(folder);
+  });
+
+  it("lists a link that stands above a declared path, and where it led", { skip: process.platform === "win32" }, () => {
+    const root = projectOf({ "real/src/a.mjs": "export const a = 1;\n" });
+    symlinkSync(join(root, "real"), join(root, "alias"));
+    const copy = makeCopy(root, ["alias/src"]);
+    assert.deepEqual(copy.files, ["alias/src/a.mjs"], "[guards-12] the file is copied at the declared path");
+    assert.deepEqual(copy.linked, ["alias", "real/src"], "[guards-26] the link above the declared path is listed, as is where it led");
+    removeCopy(copy);
+  });
+
+  it("leaves out the folder it is told to, wherever a copied folder holds it", () => {
+    const root = projectOf({ ...FILES, "pkg/src/.kept/g/spex-verify.txt": "Kept by spex verify.\n" });
+    const copy = makeCopy(root, ["pkg/src"], join(root, "pkg", "src", ".kept"));
+    assert.deepEqual(copy.files, ["pkg/src/a.mjs", "pkg/src/deep/b.mjs"], "[guards-12] no file of the folder is copied");
+    assert.equal(existsSync(join(copy.folder, "pkg", "src", ".kept")), false);
+    const all = makeCopy(root, ["pkg/src"]);
+    assert.notEqual(all.digest, copy.digest, "[guards-12] and the digest is over what was copied");
+    removeCopy(copy);
+    removeCopy(all);
+  });
+
+  it("lists each link met on the way to where a link led: one its target passes through, and a link to a link", { skip: process.platform === "win32" }, () => {
+    const root = projectOf({ "c/file.mjs": "export const c = 1;\n", "src/own.mjs": "export {};\n", "a/keep.txt": "", "x/keep.txt": "" });
+    symlinkSync(join("..", "c"), join(root, "a", "b"));
+    symlinkSync(join("..", "a", "b", "file.mjs"), join(root, "src", "through.mjs"));
+    symlinkSync(join("..", "c", "file.mjs"), join(root, "x", "second"));
+    symlinkSync(join("..", "x", "second"), join(root, "src", "chained.mjs"));
+    const copy = makeCopy(root, ["src"]);
+    assert.deepEqual(copy.files, ["src/chained.mjs", "src/own.mjs", "src/through.mjs"]);
+    // Pointing `a/b` or `x/second` elsewhere changes what is copied, and neither is under `src`.
+    assert.deepEqual(copy.linked, ["a/b", "c/file.mjs", "src/chained.mjs", "src/through.mjs", "x/second"], "[guards-26] every link met and the place they led to");
+    removeCopy(copy);
+  });
+
+  for (const [order, paths] of [
+    ["the folder first", ["pkg/src", "pkg/src/a.mjs"]],
+    ["the file first", ["pkg/src/a.mjs", "pkg/src"]],
+  ] as const) {
+    it(`copies once a read-only file two declared paths reach, ${order}`, { skip: process.platform === "win32" }, () => {
+      const root = projectOf(FILES);
+      chmodSync(join(root, "pkg", "src", "a.mjs"), 0o444);
+      const copy = makeCopy(root, paths);
+      assert.deepEqual(copy.files, ["pkg/src/a.mjs", "pkg/src/deep/b.mjs"], "[guards-12] the file is listed once");
+      assert.equal(statSync(join(copy.folder, "pkg", "src", "a.mjs")).mode & 0o777, 0o444, "[guards-12] and stays read-only");
+      assert.equal(readFileSync(join(copy.folder, "pkg", "src", "a.mjs"), "utf8"), FILES["pkg/src/a.mjs"]);
+      removeCopy(copy);
+    });
+  }
+
+  it("copies the file a link leads to once with the folder that holds it, read-only", { skip: process.platform === "win32" }, () => {
+    const root = projectOf(FILES);
+    chmodSync(join(root, "pkg", "src", "a.mjs"), 0o444);
+    // The link leads to a file of a declared folder, from a declared folder of its own.
+    symlinkSync(join(root, "pkg", "src", "a.mjs"), join(root, "pkg", "src", "deep", "a-link.mjs"));
+    const copy = makeCopy(root, ["pkg/src", "pkg/src/deep"]);
+    assert.deepEqual(copy.files, ["pkg/src/a.mjs", "pkg/src/deep/a-link.mjs", "pkg/src/deep/b.mjs"], "[guards-12] each file is listed once");
+    for (const path of ["a.mjs", "deep/a-link.mjs"]) {
+      assert.equal(statSync(join(copy.folder, "pkg", "src", ...path.split("/"))).mode & 0o777, 0o444, `[guards-12] ${path} stays read-only`);
+    }
+    removeCopy(copy);
+  });
+
+  it("keeps a copied file's mode exactly, whatever the mask of the process", { skip: process.platform === "win32" }, () => {
+    const root = projectOf(FILES);
+    chmodSync(join(root, "pkg", "src", "a.mjs"), 0o664);
+    const mask = process.umask(0o077);
+    try {
+      const copy = makeCopy(root, ["pkg/src"]);
+      assert.equal(statSync(join(copy.folder, "pkg", "src", "a.mjs")).mode & 0o777, 0o664, "[guards-12] the mask takes nothing from the mode");
+      removeCopy(copy);
+    } finally {
+      process.umask(mask);
+    }
+  });
+
+  it("tells whether a real path is a folder or under it", () => {
+    // Paths with the host's separator: on POSIX "/a/b", "/a/b/c" and "/a/bc".
+    const ab = `${sep}a${sep}b`;
+    assert.equal(inside(ab, ab), true, "the folder itself");
+    assert.equal(inside(ab, `${ab}${sep}c`), true, "a path under it");
+    assert.equal(inside(ab, `${ab}c`), false, "a name that only starts the same");
+    assert.equal(inside(sep, `${sep}x`), true, "under a root that ends in the separator");
+    assert.equal(inside(sep, sep), true, "the root itself");
   });
 
   it("tells a path into a copy relative to the copy, as a path and as a file URL", () => {

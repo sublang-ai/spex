@@ -10,7 +10,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { applyPatch, applyToText, parsePatch } from "./patch.js";
@@ -326,6 +326,18 @@ describe("guards-11: patch: applying to a folder", () => {
       assert.equal(readFileSync(join(dir, "src/a.txt"), "utf8"), TEN_PATCHED);
       assert.equal(readFileSync(join(dir, "b.txt"), "utf8"), "new\n");
       assert.equal(readFileSync(join(dir, "c.txt"), "utf8"), "kept\n");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("writes a file its owner may not write and leaves it read-only", { skip: process.platform === "win32" }, () => {
+    const dir = folder({ "src/a.txt": TEN });
+    try {
+      chmodSync(join(dir, "src/a.txt"), 0o444);
+      assert.deepEqual(applyPatch(dir, parsePatch(TWO_HUNKS)), { applies: true, changed: true });
+      assert.equal(readFileSync(join(dir, "src/a.txt"), "utf8"), TEN_PATCHED, "the change is written");
+      assert.equal(statSync(join(dir, "src/a.txt")).mode & 0o777, 0o444, "and the file keeps its mode");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

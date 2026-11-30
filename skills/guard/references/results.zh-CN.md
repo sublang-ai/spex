@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=e820d69865af195f3f49e56b3eea800e30a9a0e08fac05bfb29e5722c0327483 own=544bc99a508687cd1427209903583b8e164887ca399f846d6909b1099a01291d -->
+<!-- skill-atlas:source sha256=b2c71bb60f07312f8763b2da7ef266785400a5478e4eec323520c81f1c198968 own=1650d95acf2b7ded30721e8531ea3e8615a63dd51609220495e97ae35afba3dc -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -229,13 +229,14 @@ lock-10 — checks the rule lock-3:
 | `<r> records in <q> sequences: <a> matched, <b> not judged; the rule applied at <c>; they reached <d> of the model's <e> steps` | TLC 对每条记录（模块的和测试的）的发现：每条都匹配，即在合法事件上给出模型的效果。`<b>` 计的是序列被截断之后的记录。规则在 `<c>` 条记录上适用。匹配的记录在已声明的值上到达了模型的 `<d>` 步 | 测试到达的步数很少时，告诉用户：测试到达的就是模型的这么多，超出的部分代码没有被测试 |
 | `<r> records in <q> sequences: <a> matched, <f> gave an effect the rule forbids, <g> not the model's, <b> not judged; …` | 有记录不匹配时打印。`<f>` 是效果被规则禁止的记录，`<g>` 是效果不是模型的效果、或事件被模型认为不合法的记录；四项计数加起来等于 `<r>` | 看结果 |
 | `…; <h> matched beyond the declared values` | 出现在两种写法的末尾：有 `<h>` 条匹配的记录位于已声明值之外的值上，所以模型的任何一步都不包含它们 | 无 |
+| `<r> records in <q> sequences, as translation <t> judges them: …` | 两种写法之一，出现在另一份转译对某个序列判定不同、在该序列中规则适用的记录数不同或没有判定某个序列时，`On the code: <n> steps tested, …` 一行也在冒号前这样写：计数只是第一份转译的，所以其中的 `<f> gave an effect the rule forbids` 并不是所有转译共同的发现 | 看 `Result:` 下的原因 |
 | `On the code: not tested — <why>` | 不用代码的检查没有全部成立，所以没有建立副本 | 看这个原因所指的那一行 |
 | `On the code: not tested` | 在副本的进程启动之前绑定失败或超时：既没有模块也没有探针、没有 `files`、副本无法建立，或者某条命令失败或被停止 | 看 `Result:` 之下的原因 |
 | `Result: <result>` | 守卫的那一个结果，即找到的最靠上的一行 | 见[各种结果](#各种结果) |
 | `assumes: …` 以及它下面的各行 | 每个结果都依赖的各件事，每行一件：七件，绑定有探针并且有一个带顺序的 `values` 集合时为八件 | 把每一件都告诉用户：[通过的结果依赖什么](#通过的结果依赖什么) |
 | `Spex …, Node …, TLC … (the pinned copy), the proof system … (SPEX_TLAPM), Java …` | 这次运行使用的版本。如果 `SPEX_TLC_JAR` 指名的 jar 摘要不同，则是 `not the pinned copy`；如果这次运行没有证明系统，则是 `no proof system` | 对于另一个 jar，告诉用户：这个结果出自一个 Spex 没有锁定的 TLC |
 | `its solvers: …` | 证明系统指名的求解器，各带版本，或者 `it names none`。只在这次运行有证明系统时打印 | 无 |
-| `revision <commit> [with changes], copied files sha256 <digest>` | 被测试的代码：Git 提交；如果某个被复制的文件与该提交不同，带有 `with changes`；以及被复制文件摘要的前 12 位十六进制数字。没有 Git 时这一行以 `no Git revision` 开头；没有建立副本时以 `no files copied` 结尾 | 无 |
+| `revision <commit> [with changes], copied files sha256 <digest>` | 被测试的代码：Git 提交；如果某个被复制的文件，或其中某个链接在项目别处指向的内容，与该提交不同，带有 `with changes`；以及被复制文件摘要的前 12 位十六进制数字。没有 Git 时这一行以 `no Git revision` 开头；没有建立副本时以 `no files copied` 结尾 | 无 |
 | `limits: <n> seconds for each run of a tool and each command` | 守卫文件的时间限度 | 无 |
 | `Kept fault <name>: caught at step <k> of …`、`caught at record <k> of the sequence <name>` | 在带有该缺陷的副本上，代码给出了一个规则禁止的效果；后面跟着那个序列，在它的最后一步有模型的效果和观察到的效果 | 无 |
 | `Kept fault <name>: not tried — <reason>`、`not caught — <reason>` | 守卫没有抓住那个缺陷 | 见[留存缺陷为什么没有被尝试或没有被抓住](#留存缺陷为什么没有被尝试或没有被抓住) |
@@ -638,6 +639,7 @@ lock-9
 ```
 
 它之前的记录连同代码给出的效果一起打印，更多时打印最近的 20 条，它之后的记录为 `not judged`。
+如果另一份判定了该序列的转译在那条记录上给出另一个效果，`the model gives` 写作 `the model of translation <t> gives`。
 
 代码在那个序列上破坏了规则。
 用平实的话把这个序列展示给用户。
@@ -751,7 +753,7 @@ lock-9
 | `a sequence of records is not whole: <name>: <why>[, and <n> more]` | 测试写下的某个序列缺了一行或多了一行，所以缺口之后的记录没有被判定。`<why>` 是第一个成立的：`it has no start`、`its start is written twice`、`place 0 is written twice`、`its start cannot be read`、`place <k> is missing`、`place <k> is written twice`、`place <k> cannot be read`、`place <k> is a second start`、`a line stands after its end`、`it has no end` | 修补探针：每个序列的位置从开始行的 0 数起，每条记录加一，结束行比最后一条记录多一。没有结束行的序列，往往是测试在收尾之前就停了，或者进程在写入时结束了 |
 | `a permitted case was not seen on the code: "<label>"` | 只有探针时，测试中没有哪个序列以该用例的各步开头 | 指名或编写那个让代码全新开始、并以该用例开头的测试 |
 | `the rule applied at no record` | TLC 判定了每条记录，规则在任何一条上都不适用 | 测试到不了规则所说的情形：编写一个到得了的测试 |
-| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | 证明未被接受，所以各份转译只在已声明的值上相互比较过，而记录中含有这些值之外的值。于是每份转译都判定了这些记录，而对序列 `<name>` 它们说法不同，每份转译的 `<answer>` 是 `every record matched`、`record <k> forbidden by the rule`、`record <k> not the model's` 或 `record <k> not legal`。不从这个序列中得出任何违反或与模型的不同，也没有留存缺陷因它而被抓住 | 这个序列区分了两种读法。像解决转译之间的不同那样与用户一起解决它：通过一个用例或一个改写的条目，并重新起草全部转译（本技能的步骤 3）。或者声明那个之外的值，好让 TLC 自己对转译的比较找到这处不同 |
+| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | 证明未被接受，所以各份转译只在已声明的值上相互比较过，而记录中含有这些值之外的值。于是每份转译都判定了这些记录，而对序列 `<name>` 它们说法不同，每份转译的 `<answer>` 是 `every record matched`、`record <k> forbidden by the rule`、`record <k> not the model's` 或 `record <k> not legal`。不从这个序列中得出任何违反或与模型的不同，也没有留存缺陷因它而被抓住。这一行之下打印出这个序列，直到各份转译开始分歧的那条记录，并带有代码在那里给出的效果和每份转译的回答 | 这个序列区分了两种读法：凭打印出的那条记录、代码的效果和各个回答，像解决转译之间的不同那样与用户一起解决它：通过一个用例或一个改写的条目，并重新起草全部转译（本技能的步骤 3）。或者声明那个之外的值，好让 TLC 自己对转译的比较找到这处不同 |
 | `a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <name>` | 在每份转译都判定记录的情况下（如上一行），转译 `<name>` 的某次运行花的时间超过了限度。对于那次运行没有判定的序列，第一份转译在其中找到的东西不被采用 | 与第一份转译的运行一样：声明更少的值，或调高 `limits.seconds` |
 | `TLC ran out of memory while it judged the records under translation <name>` | 同上，只是转译 `<name>` 的某次运行需要的内存超过了 Java 给它的 | 与第一份转译的运行一样：让测试写下更短的序列，或者与用户一起给 Java 更多内存 |
 
@@ -852,6 +854,17 @@ lock-9
     the tests ended with status 1
 ```
 
+各份转译对一个记录序列的判定不同：用户 `zed` 不是已声明的值，在它们开始分歧的那条记录上，`a` 认为代码的效果被规则禁止，而 `b` 只认为它不是模型的效果：
+
+```text
+    the translations judge a sequence of records differently: "TestFourth" (4711.jsonl, seq "3"): a: record 2 forbidden by the rule; b: record 2 not the model's, and 1 more
+      1. take who=ann -> granted=true holder=ann waiting={}
+      2. take who=zed
+         the code gave   granted=true holder=ann waiting={zed}
+         a: forbidden by the rule, its model giving granted=false holder=ann waiting={zed}
+         b: not the model's, its model giving granted=false holder=ann waiting={zed}
+```
+
 ## 通过的结果依赖什么
 
 `Model proved, code tested` 是三件事，要说清哪件是哪件：
@@ -915,7 +928,7 @@ lock-9
 | `not caught — the binding failed: <cause>` | 带着这个留存缺陷，某条命令或模块失败了 | 如果原因指出某个值超出了它声明的类型，说明声明对出错的代码返回的东西来说太窄了：放宽它，并重新起草转译。否则选一个让代码仍能构建和运行、只改变它做什么的留存缺陷 |
 | `not caught — a timeout: not done after <n> seconds`、`a timeout: the tests were not done after <n> seconds`、`TLC was stopped after <n> seconds while it judged the records`、`TLC ran out of memory while it judged the records` | 带着这个留存缺陷，某条命令、副本的进程、测试命令或 TLC 被停止了 | 选一个不会让代码挂起的留存缺陷 |
 | `not caught — a project file was loaded from outside the copy: <path>` | 带着这个留存缺陷，模块访问了 `files` 没有列出的项目文件 | 把它加进 `files` |
-| `not caught — the translations judge a sequence of records differently: …`、`TLC was stopped after <n> second[s] while it judged the records under translation <name>`、`TLC ran out of memory while it judged the records under translation <name>` | 带着这个留存缺陷，并非每份判定了记录的转译都找到了被禁止的效果：它们对某个序列的判定不同，或者另一份转译的运行在判定它之前被停止了 | 见[结果为什么是 Inconclusive](#结果为什么是-inconclusive)下的同样原因 |
+| `not caught — the translations judge a sequence of records differently: …`、`TLC was stopped after <n> second[s] while it judged the records under translation <name>`、`TLC ran out of memory while it judged the records under translation <name>` | 带着这个留存缺陷，并非每份判定了记录的转译都找到了被禁止的效果：它们对某个序列的判定不同，或者另一份转译的运行在判定它之前被停止了。它们判定不同的序列打印在这一行之下，与 `Result:` 下的一样 | 见[结果为什么是 Inconclusive](#结果为什么是-inconclusive)下的同样原因 |
 
 指名了绑定的 `files` 之外的路径的补丁，或者不是所允许的那种统一 diff 的补丁，不属于以上情况：守卫是 `Cannot be checked`（见 [formats.md](formats.zh-CN.md)）。
 
@@ -1006,7 +1019,7 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 | 情形 | 退出状态 |
 | --- | --- |
 | 它检查的每个守卫都通过，或者 `No guards under guards/.` | `0` |
-| 某个守卫不通过或无法被检查；不是守卫的名字；未知的选项；它无法使用的 `--keep` 文件夹；早于 22.15 的 Node | `1` |
+| 某个守卫不通过或无法被检查；不是守卫的名字；未知的选项；它无法使用的 `--keep` 文件夹；操作系统临时文件夹位于项目之中，`spex verify: the OS temp folder <path> lies in the project — point TMPDIR, or TEMP and TMP on Windows, at a folder outside it`；早于 22.15 的 Node | `1` |
 | 中断（SIGINT） | `130` |
 | 退出（SIGQUIT） | `131` |
 | 结束请求（SIGTERM）；挂断（SIGHUP） | `143`；`129` |

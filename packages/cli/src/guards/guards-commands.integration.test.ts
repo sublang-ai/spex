@@ -11,7 +11,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { KEPT_FILE, KEPT_MARK, quoted } from "./checks.js";
@@ -168,6 +168,14 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     const ignored = await spex(dir, ["verify", "--keep", "kept"]);
     assert.equal(ignored.stderr, "");
     assert.ok(existsSync(join(dir, "kept", GUARD, KEPT_FILE)), ignored.stdout);
+    // One that Git ignores inside a copied folder is left out of every copy: what the run keeps
+    // there between the copy of the code and the kept fault's is no change of the project's files.
+    write(dir, ".gitignore", "kept/\nsrc/.kept/\n");
+    const within = await spex(dir, ["verify", "--keep", "src/.kept"]);
+    assert.equal(within.stderr, "");
+    assert.equal(within.code, passing, within.stdout);
+    assert.ok(existsSync(join(dir, "src", ".kept", GUARD, "records", "SpexRecords.tla")), within.stdout);
+    assert.ok(lineOf(block(within.stdout), "  Kept fault").startsWith("  Kept fault grants-twice: caught "), within.stdout);
     const tracked = await spex(dir, ["verify", "--keep", "src/left"]);
     assert.equal(tracked.code, 1, "one it does not ignore is refused still");
     assert.equal(existsSync(join(dir, "src", "left")), false);
@@ -369,6 +377,31 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     const ran = await spex(none, ["verify"]);
     assert.equal(ran.stdout, "No guards under guards/.\n");
     assert.equal(ran.code, 0);
+  });
+
+  it("spex verify refuses to run with the OS temp folder in the project, writing nothing", async () => {
+    const dir = await project();
+    const temp = join(dir, "tmp-inside");
+    mkdirSync(temp);
+    const files = filesOf(dir);
+    const ran = await spex(dir, ["verify"], { env: { TMPDIR: temp, TEMP: temp, TMP: temp } });
+    assert.equal(ran.code, 1);
+    assert.equal(ran.stdout, "");
+    assert.equal(
+      ran.stderr,
+      `spex verify: the OS temp folder ${realpathSync.native(temp)} lies in the project — point TMPDIR, or TEMP and TMP on Windows, at a folder outside it\n`,
+    );
+    assert.deepEqual(filesOf(dir), files, "nothing is written");
+    assert.deepEqual(readdirSync(temp), [], "not even in the temp folder");
+
+    // It is asked once the guards are listed: a project with none says so.
+    const none = join(scratch, "no-guards-temp");
+    mkdirSync(join(none, "tmp-inside"), { recursive: true });
+    const inside = join(none, "tmp-inside");
+    const listed = await spex(none, ["verify"], { env: { TMPDIR: inside, TEMP: inside, TMP: inside } });
+    assert.equal(listed.stdout, "No guards under guards/.\n");
+    assert.equal(listed.stderr, "");
+    assert.equal(listed.code, 0);
   });
 
   it("an interrupt stops the run with status 130, its processes gone and nothing left", { skip: process.platform === "win32" }, async () => {

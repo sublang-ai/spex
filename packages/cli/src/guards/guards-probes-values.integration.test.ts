@@ -14,6 +14,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { CODE, PROOFS_CAUSE, SRC, TRANSLATION_B, scratch, swap, useFixture } from "./guards-fixture.test.js";
 import {
+  BOTH,
   CASES_LINES,
   PBINDING_YAML,
   PDECLARATION,
@@ -25,7 +26,9 @@ import {
   causes,
   keptFault,
   onCode,
+  plimit,
   probesVerified,
+  probesWithinLimit,
   replay,
   resultLine,
   sequence,
@@ -139,9 +142,99 @@ test("new users", (t) => {
     assert.ok(!ran.stdout.includes("Code differs from the model"), "nor a difference: the first translation alone found the record forbidden");
     assert.deepEqual(onCode(ran.lines).slice(0, 2), ["  On the code: the project's tests ran with the probes on: 4 sequences of records, each whole", PROBES_CASES]);
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Inconclusive");
-    assert.ok(causes(ran.lines).includes(`    ${differently}`), ran.stdout);
-    assert.deepEqual(keptFault(ran.lines), [`  Kept fault grants-twice: not caught — ${differently}`]);
+    // The counts are the first translation's, and say so: no record is found forbidden by all.
+    assert.ok(onCode(ran.lines)[2].startsWith("    10 records in 4 sequences, as translation a judges them: 8 matched, 2 gave an effect the rule forbids, "), ran.stdout);
+    // Under the cause, the sequence to the record at which they part, with each translation's answer.
+    const parted = [
+      "1. take who=ann -> granted=true holder=ann waiting={}",
+      "2. take who=zed",
+      "   the code gave   granted=true holder=ann waiting={zed}",
+      "   a: forbidden by the rule, its model giving granted=false holder=ann waiting={zed}",
+      "   b: not the model's, its model giving granted=false holder=ann waiting={zed}",
+    ];
+    const found = causes(ran.lines);
+    const at = found.indexOf(`    ${differently}`);
+    assert.ok(at >= 0, ran.stdout);
+    assert.deepEqual(found.slice(at + 1, at + 1 + parted.length), parted.map((line) => `      ${line}`));
+    assert.deepEqual(keptFault(ran.lines), [`  Kept fault grants-twice: not caught — ${differently}`, ...parted.map((line) => `    ${line}`)]);
     assert.ok(existsSync(join(keep, PGUARD, "records@b", "SpexRecords.tla")), "the other translation's run is kept in a folder of its own");
+    assert.equal(ran.code, 1);
+  });
+
+  it("the same translations, on the binding with a module too: the line on the steps tested says whose counts it holds", async () => {
+    const other = swap(TRANSLATION_B, "While(s, e) == Holder(s) # Missing /\\ Holder(s) # e.who", 'While(s, e) == Holder(s) # Missing /\\ Holder(s) # e.who /\\ e.who # "zed"');
+    const fourth = sequence("3", "TestFourth", [take("ann", true, "ann", []), take("zed", true, "ann", ["zed"])]);
+    const ran = await probesVerified(replay({ "4711.jsonl": CASES_LINES + fourth }, { ...BOTH, [`guards/${PGUARD}/translations/b.tla`]: other }));
+    // The module's sequences and the tests' are judged together, the steps counted from the
+    // first translation's answers as the records are (guards-61).
+    const first = ran.lines.find((line) => line.startsWith("  On the code:")) ?? "";
+    assert.ok(first.startsWith("  On the code: 40 steps tested, each after a shortest sequence from a fresh start, as translation a judges them: "), ran.stdout);
+    assert.ok(onCode(ran.lines).some((line) => / records in \d+ sequences, as translation a judges them: /.test(line)), ran.stdout);
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Inconclusive");
+    assert.equal(ran.code, 1);
+  });
+
+  it("the same translations, and code that rightly makes the fourth user wait: every record matched, the count of where the rule applied told as the first's", async () => {
+    // b's rule applies to no take by zed, a's to this one: no sequence is judged differently,
+    // and yet the rule applied at one record more under a than under b (guards-61).
+    const other = swap(TRANSLATION_B, "While(s, e) == Holder(s) # Missing /\\ Holder(s) # e.who", 'While(s, e) == Holder(s) # Missing /\\ Holder(s) # e.who /\\ e.who # "zed"');
+    const fourth = sequence("3", "TestFourth", [take("ann", true, "ann", []), take("zed", false, "ann", ["zed"])]);
+    const ran = await probesVerified(replay({ "4711.jsonl": CASES_LINES + fourth }, { [`guards/${PGUARD}/translations/b.tla`]: other }));
+    assert.equal(
+      onCode(ran.lines)[2],
+      "    8 records in 3 sequences, as translation a judges them: 8 matched, 0 not judged; the rule applied at 4; they reached 5 of the model's 40 steps; 1 matched beyond the declared values",
+      ran.stdout,
+    );
+    assert.ok(!ran.stdout.includes("judge a sequence of records differently"), ran.stdout);
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Model proved, code tested"));
+    assert.deepEqual(causes(ran.lines), PROOFS_CAUSE);
+  });
+
+  it("translations that find a fourth user's record forbidden, their models giving different effects there: the finding names the first's model", async () => {
+    // b's model leaves a waiting zed out. Both find the granted take forbidden at record 2,
+    // so the finding stands, and the model's effect it prints is a's alone (guards-61).
+    const other = swap(TRANSLATION_B, "ELSE <<Holder(s), Waiting(s) \\cup {e.who}>>)", 'ELSE <<Holder(s), IF e.who = "zed" THEN Waiting(s) ELSE Waiting(s) \\cup {e.who}>>)');
+    const fourth = sequence("3", "TestFourth", [take("ann", true, "ann", []), take("zed", true, "ann", ["zed"])]);
+    const ran = await probesVerified(replay({ "4711.jsonl": CASES_LINES + fourth }, { [`guards/${PGUARD}/translations/b.tla`]: other }));
+    const shown = [
+      "1. take who=ann -> granted=true holder=ann waiting={}",
+      "2. take who=zed",
+      "   the model of translation a gives granted=false holder=ann waiting={zed}",
+      "   the code gave   granted=true holder=ann waiting={zed}",
+      "   forbidden by the rule",
+    ];
+    assert.deepEqual(onCode(ran.lines).slice(2), [
+      // No translation says otherwise of a sequence: the counts are every translation's.
+      "    8 records in 3 sequences: 7 matched, 1 gave an effect the rule forbids, 0 not the model's, 0 not judged; the rule applied at 4; they reached 5 of the model's 40 steps",
+      '    Violated on the code — found at record 2 of the sequence "TestFourth" (4711.jsonl, seq "3")',
+      ...shown.map((line) => `      ${line}`),
+    ], ran.stdout);
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Violated on the code");
+    assert.ok(!ran.stdout.includes("judge a sequence of records differently"), ran.stdout);
+    // The kept fault's copy replays the same lines: caught there, and printed alike.
+    assert.deepEqual(keptFault(ran.lines), ['  Kept fault grants-twice: caught at record 2 of the sequence "TestFourth" (4711.jsonl, seq "3")', ...shown.map((line) => `    ${line}`)]);
+    assert.equal(ran.code, 1);
+  });
+
+  it("another translation's run stopped at the time limit: the first's finding does not stand, and the counts are told as the first's", async () => {
+    // b takes without end to say whether a take by zed is forbidden: its run of the records is
+    // stopped, so it judged no sequence, and what a found alone is not told as found (guards-61).
+    const slow = swap(
+      TRANSLATION_B,
+      "Shall(s, e, f) == ~f.granted /\\ f.holder = Holder(s) /\\ e.who \\in f.waiting",
+      'Shall(s, e, f) ==\n  IF e.who = "zed"\n  THEN \\A x \\in SUBSET (1..40) : x # {41}\n  ELSE ~f.granted /\\ f.holder = Holder(s) /\\ e.who \\in f.waiting',
+    );
+    const fourth = sequence("3", "TestFourth", [take("ann", true, "ann", []), take("zed", true, "ann", ["zed"])]);
+    const { ran, seconds } = await probesWithinLimit(
+      (limit) => replay({ "4711.jsonl": CASES_LINES + fourth }, { [`guards/${PGUARD}/translations/b.tla`]: slow, ...plimit(limit) }),
+      /TLC was stopped after \d+ seconds? while it (read the file|evaluated the cases|judged the records$)|not checked — TLC was stopped|a timeout: not done after/,
+    );
+    const stopped = `a timeout: TLC was stopped after ${seconds} seconds while it judged the records under translation b`;
+    assert.ok(!ran.stdout.includes("Violated on the code"), ran.stdout);
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Inconclusive");
+    assert.ok(onCode(ran.lines)[2].startsWith("    8 records in 3 sequences, as translation a judges them: 7 matched, 1 gave an effect the rule forbids, "), ran.stdout);
+    assert.ok(causes(ran.lines).includes(`    ${stopped}`), ran.stdout);
+    assert.deepEqual(keptFault(ran.lines), [`  Kept fault grants-twice: not caught — ${stopped.slice("a timeout: ".length)}`]);
     assert.equal(ran.code, 1);
   });
 
