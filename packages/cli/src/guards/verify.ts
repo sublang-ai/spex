@@ -398,7 +398,7 @@ async function runCopy(
     const short: Cause[] = [];
     if (binding.module) {
       const job: Job = {
-        root: realpathSync(guard.root),
+        root: realpathSync.native(guard.root),
         copy: copy.folder,
         result: join(copy.home, "result.jsonl"),
         module: `${binding.folder}/binding.mjs`,

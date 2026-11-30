@@ -12,6 +12,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   BINDING_MJS,
   BINDING_YAML,
@@ -108,7 +109,7 @@ describe("spex verify: a binding that leaves the tests on the code short", { con
 
   it("a project file loaded from outside the copy is named, and a command that fails is a failing binding", async () => {
     const dir = await project();
-    write(dir, MODULE, swap(BINDING_MJS, '"../../../src/lock.mjs"', `${JSON.stringify(join(dir, "src", "lock.mjs"))}`));
+    write(dir, MODULE, swap(BINDING_MJS, '"../../../src/lock.mjs"', JSON.stringify(pathToFileURL(join(dir, "src", "lock.mjs")).href)));
     const outside = await spex(dir, ["verify"]);
     assert.deepEqual(under(block(outside.stdout), "  Result:")[0], "    a project file loaded from outside the copy: src/lock.mjs");
 

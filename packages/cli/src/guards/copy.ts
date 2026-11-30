@@ -83,7 +83,7 @@ export function removeCopy(copy: Copy): void {
  * It is removed with the copies, however the process exits.
  */
 export function makeHome(): string {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), "spex-verify-")));
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), "spex-verify-")));
   live.add(home);
   if (!hooked) {
     hooked = true;
@@ -184,7 +184,7 @@ function digestOf(folder: string, files: readonly string[]): string {
  * above a copied path. An error leaves no folder behind.
  */
 export function makeCopy(root: string, paths: readonly string[]): Copy {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), "spex-guard-")));
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), "spex-guard-")));
   live.add(home);
   if (!hooked) {
     hooked = true;
