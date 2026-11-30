@@ -58,6 +58,7 @@ Amends [DR-045](045-unified-session-storage.md), [DR-144](144-bounded-session-st
 ### Imports
 
 - The import of sessions arriving in the home's root `sessions/` takes Playbook's current format, schema 9, moving each session's files whole as before; an earlier-format session there waits for conversion.
+  On a former home's first start, one the released groups migration would split, as schema 8's replay descriptor and chunks, waits out that migration whole and returns to the root `sessions/`.
 - The startup import of the former XDG session store and the desktop sidecar import are removed.
   So are the `session-import` and `session-folder-required` codes only they produced, and the folder task's folding of dependent imports.
 - The files those two imports read stay where they are, unchanged.

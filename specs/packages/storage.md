@@ -245,13 +245,13 @@ While source writers are stopped, before admitting writers, when the home holds 
 
 1. Under each source session's management lease, validate its whole bundle through Playbook, retain every file named for the session — its root, replay segments, blob parts, assets and local hints — under `local/migrations/<id>/inputs/<sessionId>/`, and record `{format: 1, id, kind: 'bounded-sessions', sessions: [{id, cwd, files: [{path, sha256}], retained, staged, repository?, complete}], complete}` in `receipt.json` before removing the source's files.
 2. Verify the receipt's state transitions, every retained file's digest, its unchanged `cwd` and shared bundle validation before retiring source files; a changed source member or a file added since retention refuses without deleting that change, and a retry accepts only remaining source members whose bytes still equal the retained ones.
-3. Run the existing groups migration [[storage-9](#storage-9)] over the remaining inputs, then select the clone whose working-folder path or recorded alias equals the session's unchanged `cwd`, or the global records repository where no pair matches [[storage-2](#storage-2)].
+3. Where the groups migration [[storage-9](#storage-9)] will run, first move each root family in another storage version that it would split — one with a file beside its root, records, attachments, hints and sidecar, as schema 8's replay descriptor and chunks — whole under `local/migrations/<id>/held/`, its root first, recording `{format: 1, id, kind: 'held-sessions', sessions: [sessionId], complete}` before any move; run that migration over the remaining inputs, return each held family to the root `sessions/` with its root last, refusing where a file already stands there, and mark the receipt complete; then select the clone whose working-folder path or recorded alias equals the session's unchanged `cwd`, or the global records repository where no pair matches [[storage-2](#storage-2)].
 4. Under the destination session's management lease, refuse a missing clone, unsafe parent or divergent existing family; otherwise copy the retained files with the root last, keeping hints local and all directories and files private [[storage-1](#storage-1)].
 5. Validate the destination through Playbook before marking that session and then the receipt complete; a restart verifies retained bytes and resumes identical partial output without overwriting a divergent destination [[storage-12](#storage-12)].
 
 - a held or unverifiable source or destination lease refuses before that family's retirement or publication;
-- the stage contacts no instance, rewrites no session bytes or working directory, and does not import or remove another session's files;
-- a session there in an earlier storage format stays in place until Playbook's conversion command converts it.
+- the stage contacts no instance, rewrites no session bytes or working directory, and does not import or remove another session's files, nor a file a family does not own, such as a temporary file a writer left, which stays with its folder;
+- a session there in an earlier storage format stays in place, whole, until Playbook's conversion command converts it.
 
 ### storage-24
 
@@ -522,7 +522,7 @@ When an integration suite merges two real Git branches of the global records rep
 
 ### storage-47
 
-When integration tests import CLI sessions through a real home open and shared store, they shall verify a former home and an established home receiving a later default-location session, complete root/replay/blob/asset transfer with unchanged semantic recovery and hints retained locally, held source and destination leases leaving their families unchanged, retry after interrupted destination publication, and refusal of inconsistent receipts, divergent destination bytes and unsafe parents without overwriting them, and an earlier-format session left in place [[storage-50](#storage-50)].
+When integration tests import CLI sessions through a real home open and shared store, they shall verify a former home and an established home receiving a later default-location session, complete root/replay/blob/asset transfer with unchanged semantic recovery and hints retained locally, held source and destination leases leaving their families unchanged, retry after interrupted destination publication, and refusal of inconsistent receipts, divergent destination bytes and unsafe parents without overwriting them, an earlier-format session left in place, a former home's schema 8 family waiting out the groups migration whole in the root `sessions/`, and a temporary file left in a family's folder staying there while the family imports [[storage-50](#storage-50)].
 
 ### storage-28
 

@@ -6,7 +6,7 @@
 // files, then publish them into the home it established, without changing
 // its code. A family is every file named for its session (DR-254).
 import { randomUUID } from "node:crypto";
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createSessionStore } from "@sublang/playbook/session-store";
 import { migrationsDir, prepareMigrationsDir } from "./app-storage.js";
@@ -159,19 +159,123 @@ function retire(directory: string, entry: ImportedSession, expected: ReadonlyMap
   const current = checkSubset(directory, entry.id, expected);
   const paths = [...current.keys()].sort((a, b) => Number(a === `${entry.id}.json`) - Number(b === `${entry.id}.json`));
   for (const path of paths) { inspect(directory, path, false); rmSync(join(directory, path)); }
-  // Remove only empty verified directories; never recurse through a late file.
+  // Remove only empty verified directories; never recurse through a late
+  // file. A file the family does not own, such as a temporary one a writer
+  // left, stays with its folder (storage-50).
   const removeEmpty = (path: string): void => {
     if (!inspect(directory, path)) return;
     for (const name of readdirSync(join(directory, path))) {
       const child = `${path}/${name}`;
       if (lstatSync(join(directory, child)).isDirectory()) removeEmpty(child);
     }
-    rmdirSync(join(directory, path));
+    if (readdirSync(join(directory, path)).length === 0) rmdirSync(join(directory, path));
   };
   for (const name of members(directory, entry.id)) if (lstatSync(join(directory, name)).isDirectory()) removeEmpty(name);
 }
 
 export function needsBoundedSessionImport(root: string): boolean { return pending(root).length > 0 || sourceIds(root).length > 0; }
+
+// A root family in another storage version that the released groups
+// migration would split — one with a file beside the root, records,
+// attachments, hints and sidecar it carries, as schema 8's replay
+// descriptor and chunks — waits out that migration under a receipt, then
+// returns whole to the root `sessions/` for its conversion (storage-50,
+// DR-254).
+interface HeldReceipt { format: 1; id: string; kind: "held-sessions"; sessions: string[]; complete: boolean }
+interface Held { receipt: HeldReceipt; dir: string }
+const CARRIED = [".json", ".records.jsonl", ".assets", ".hints.json", ".spex.json"];
+const ROOT_NAME = /^[0-9a-f-]{36}\.json$/;
+const heldDir = (item: Held): string => join(item.dir, "held");
+const saveHeld = (item: Held): void => writeApplicationFile(join(item.dir, "receipt.json"), item.receipt);
+/** Every file and folder named for a session, its sidecar among them. */
+const familyNames = (directory: string, id: string): string[] =>
+  readdirSync(directory).filter((name) => belongs(name, id) || name === `${id}.spex.json`)
+    .sort((a, b) => Number(!ROOT_NAME.test(a)) - Number(!ROOT_NAME.test(b)) || a.localeCompare(b));
+
+function held(root: string): Held[] {
+  const directory = migrationsDir(root);
+  if (!existsSync(directory)) return [];
+  inspect(root, "local/migrations");
+  const found: Held[] = [];
+  for (const id of readdirSync(directory)) {
+    if (!UUID.test(id) || !inspect(directory, `${id}/receipt.json`, false)) continue;
+    const file = join(directory, id, "receipt.json");
+    const value = readJsonFile(file);
+    if (!isObject(value) || value.kind !== "held-sessions") continue;
+    const keys = ["format", "id", "kind", "sessions", "complete"];
+    if (Object.keys(value).length !== keys.length || keys.some((key) => !Object.hasOwn(value, key)) || value.format !== 1 || value.id !== id ||
+        typeof value.complete !== "boolean" || !Array.isArray(value.sessions) ||
+        value.sessions.some((entry) => typeof entry !== "string" || !UUID.test(entry)) || new Set(value.sessions).size !== value.sessions.length) {
+      fail(file, "invalid held session receipt");
+    }
+    if (!value.complete) found.push({ receipt: value as unknown as HeldReceipt, dir: join(directory, id) });
+  }
+  return found;
+}
+
+/** The root families in another storage version the groups migration
+ * would split. */
+function splitFamilies(root: string): string[] {
+  const source = join(root, "sessions");
+  if (!inspect(root, "sessions")) return [];
+  return readdirSync(source).flatMap((name) => {
+    const id = name.slice(0, -5);
+    if (!name.endsWith(".json") || !UUID.test(id)) return [];
+    inspect(source, name, false);
+    let version: unknown;
+    try { version = (readJsonFile(join(source, name)) as { schemaVersion?: unknown } | null)?.schemaVersion; } catch { return []; }
+    if (version === SESSION_STORAGE_VERSION) return [];
+    return familyNames(source, id).some((member) => !CARRIED.some((suffix) => member === `${id}${suffix}`)) ? [id] : [];
+  });
+}
+
+/** Before the groups migration, move each family it would split out of
+ * its way, root first, under a receipt written before any move. */
+export function holdEarlierHomeSessions(root: string): void {
+  let items = held(root);
+  const ids = splitFamilies(root);
+  if (!items.length && ids.length) {
+    const id = randomUUID(); prepareMigrationsDir(root); privateDirectory(root, `local/migrations/${id}`);
+    items = [{ dir: join(migrationsDir(root), id), receipt: { format: 1, id, kind: "held-sessions", sessions: ids, complete: false } }];
+    saveHeld(items[0]);
+  } else if (items.length && ids.some((id) => !items[0].receipt.sessions.includes(id))) {
+    items[0].receipt.sessions.push(...ids.filter((id) => !items[0].receipt.sessions.includes(id)));
+    saveHeld(items[0]);
+  }
+  const source = join(root, "sessions");
+  for (const item of items) {
+    privateDirectory(item.dir, "held");
+    if (!inspect(root, "sessions")) continue;
+    for (const id of item.receipt.sessions) {
+      for (const name of familyNames(source, id)) {
+        inspect(source, name, lstatSync(join(source, name)).isDirectory());
+        if (lstatSync(join(heldDir(item), name), { throwIfNoEntry: false })) fail(join(heldDir(item), name), "held session file already stands; preserved unchanged");
+        renameSync(join(source, name), join(heldDir(item), name));
+      }
+    }
+  }
+}
+
+/** After the groups migration, return every held family to the root
+ * `sessions/`, root last; a taken place refuses, overwriting nothing. */
+export function restoreEarlierHomeSessions(root: string): void {
+  for (const item of held(root)) {
+    if (inspect(item.dir, "held")) {
+      privateDirectory(root, "sessions");
+      const source = join(root, "sessions");
+      const names = readdirSync(heldDir(item)).sort((a, b) => Number(ROOT_NAME.test(a)) - Number(ROOT_NAME.test(b)) || a.localeCompare(b));
+      for (const name of names) {
+        inspect(heldDir(item), name, lstatSync(join(heldDir(item), name)).isDirectory());
+        if (lstatSync(join(source, name), { throwIfNoEntry: false })) fail(join(source, name), "a held session file's place is taken; preserved unchanged");
+        renameSync(join(heldDir(item), name), join(source, name));
+      }
+      rmdirSync(heldDir(item));
+    }
+    item.receipt.complete = true; saveHeld(item);
+  }
+}
+
+export function needsHeldSessionRestore(root: string): boolean { return held(root).length > 0; }
 
 /** Retained source bytes are durable before the released migration is
  * allowed to see the remaining root sessions. */
