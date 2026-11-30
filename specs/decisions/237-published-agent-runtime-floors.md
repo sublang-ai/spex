@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-14); revised (2026-11-26).
+Accepted (2026-11-14); revised (2026-11-30).
 Amends [DR-019](019-inline-agent-configuration.md), [DR-084](084-the-block-is-the-whole-compiler-agent.md), [DR-093](093-a-players-subagent-model.md), [DR-095](095-a-subagents-effort-and-the-agents-own-model.md), [DR-205](205-agent-cards-read-alike.md).
 
 ## Context
@@ -36,7 +36,7 @@ It removes Captain and player pins and replaces a binding's primary pin with Pro
 
 ### Runtime and compiler
 
-The core requires `@sublang/cligent` `^0.39.0` and its model-discovery export.
+The core requires `@sublang/cligent` `^0.40.0` and its model-discovery export.
 Where the app supplies the agent block, the bundled compiler receives the configured subagent model beside the primary, and the independent Ultracode setting, directly; an explicitly disabled child remains disabled in the compiled selection.
 
 ### Subagent selection

@@ -844,11 +844,6 @@ msgstr "每个角色一个 Player、一条命令和一个意图"
 msgid "A reply is needed. Answer or ask Captain to explain."
 msgstr "需要回复。请回答，或请 Captain 解释。"
 
-#. a folder requirement not associated with an actionable recovery card
-#: src/components/SpaceRepairs.tsx
-msgid "A saved conversation needs a project folder"
-msgstr "已保存的会话需要项目文件夹"
-
 #: src/state/dashboard.ts
 msgid "A session failed"
 msgstr "有会话失败"
@@ -1228,11 +1223,6 @@ msgstr "有智能体失败"
 #: src/components/SpaceRepairs.tsx
 msgid "An existing project was found in this folder."
 msgstr "此文件夹中有一个现有项目。"
-
-#. this version could not read an older saved conversation
-#: src/components/SpaceRepairs.tsx
-msgid "An older conversation can’t be opened"
-msgstr "无法打开一段旧会话"
 
 #. additional saved conversations beyond the preview; every conversation is included in the folder choice
 #: src/components/SpaceRepairs.tsx
@@ -2693,8 +2683,7 @@ msgstr "丢弃中…"
 
 #. act: close the error strip
 #. close the error strip above the composer
-#. move this folder task or saved-file notice to Dismissed without deleting saved work
-#. move this folder task or saved-file notice to Dismissed without deleting saved work
+#. move this folder task to Dismissed without deleting saved work
 #. put this outcome card away
 #. put this outcome card away
 #: src/components/ApprovalInbox.tsx
@@ -2710,7 +2699,7 @@ msgstr "忽略"
 msgid "Dismiss error"
 msgstr "忽略错误"
 
-#. collapsed folder choices and saved-file notices that no longer contribute to the warning count
+#. collapsed folder choices that no longer contribute to the warning count
 #: src/components/SpaceRepairs.tsx
 msgid "Dismissed ({count})"
 msgstr "已忽略（{count}）"
@@ -4551,11 +4540,6 @@ msgstr "没有可停止的操作"
 msgid "Nothing was written: {message} — {named}"
 msgstr "未写入任何内容：{message} — {named}"
 
-#. confirms only the warning was dismissed, never its original saved file
-#: src/components/SpaceRepairs.tsx
-msgid "Notice dismissed. The saved file is kept."
-msgstr "已忽略提示。原始文件仍会保留。"
-
 #: src/components/SettingsSurface.tsx
 msgid "Notifications"
 msgstr "通知"
@@ -5819,7 +5803,6 @@ msgstr "审阅已提交改动"
 
 #. stored-data notices that do not offer a project folder choice
 #. stored-data notices that do not offer a project folder choice
-#. stored-data notices that do not offer a project folder choice
 #: src/components/SpaceRepairs.tsx
 msgid "Review notices"
 msgstr "查看提示"
@@ -6252,8 +6235,7 @@ msgstr "显示更早的 {rest} 条中的 {count} 条"
 msgid "Show {shown} of {total} earlier entries"
 msgstr "显示更早的 {total} 条中的 {shown} 条"
 
-#. restore a dismissed folder task or saved-file notice to active review
-#. restore a dismissed folder task or saved-file notice to active review
+#. restore a dismissed folder task to active review
 #: src/components/SpaceRepairs.tsx
 msgid "Show again"
 msgstr "重新显示"
@@ -6310,8 +6292,7 @@ msgstr "展开 {step} 执行的内容"
 msgid "Show which roles"
 msgstr "查看是哪些角色"
 
-#. a dismissed folder task or notice is active and counted again
-#. a dismissed folder task or notice is active and counted again
+#. a dismissed folder task is active and counted again
 #: src/components/SpaceRepairs.tsx
 msgid "Shown again."
 msgstr "已重新显示。"
@@ -6468,8 +6449,8 @@ msgstr "来源：GitHub 未连接 · {records, plural, other {# 条未完成记�
 msgid "Sources: Loading GitHub… · {records, plural, one {# open record} other {# open records}}"
 msgstr "来源：正在加载 GitHub… · {records, plural, other {# 条未完成记录}}"
 
-#. the Space surface for personal projects and records
 #. the Space destination: personal projects and records
+#. the Space surface for personal projects and records
 #. the accessible name of the sign-in card's chooser of Spaces
 #: src/components/NavRail.tsx
 #: src/components/SpaceDirectory.tsx
@@ -6555,11 +6536,6 @@ msgstr "Spex 无法在 <0>{path}</0> 创建初始配置 — 请确认该文件�
 #: src/components/DraftConversation.tsx
 msgid "Spex could not read this block — {reason}"
 msgstr "Spex 无法读取此代码块 — {reason}"
-
-#. the failed old-conversation import preserves its original file
-#: src/components/SpaceRepairs.tsx
-msgid "Spex could not read this saved conversation. The original file is still saved."
-msgstr "Spex 无法读取这段会话，原始文件仍然保留。"
 
 #: src/state/store.ts
 msgid "Spex could not read what this would publish."

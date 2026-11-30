@@ -7,7 +7,7 @@
 
 Accepted (2026-09-05).
 Amends [DR-036](036-file-state-store.md), [DR-037](037-playbook-12-adoption.md), [DR-038](038-history-is-done-work.md).
-Amended by [DR-047](047-explicit-session-recovery.md), [DR-050](050-shared-storage-cutover.md), [DR-057](057-space-surface.md), [DR-097](097-media-and-browser-tools-across-hosts.md), [DR-103](103-the-home-and-its-groups.md), [DR-104](104-spec-package-format-and-client-environments.md), [DR-108](108-the-root-lease-names-the-machine.md), [DR-111](111-the-core-coordinates-as-git-does.md), [DR-144](144-bounded-session-storage.md).
+Amended by [DR-047](047-explicit-session-recovery.md), [DR-057](057-space-surface.md), [DR-097](097-media-and-browser-tools-across-hosts.md), [DR-103](103-the-home-and-its-groups.md), [DR-104](104-spec-package-format-and-client-environments.md), [DR-108](108-the-root-lease-names-the-machine.md), [DR-111](111-the-core-coordinates-as-git-does.md), [DR-144](144-bounded-session-storage.md), [DR-254](254-sessions-are-a-manifest-and-a-replay-log.md).
 
 ## Context
 
@@ -40,12 +40,11 @@ Amended by [DR-047](047-explicit-session-recovery.md), [DR-050](050-shared-stora
 - Retain recovery journals, snapshots and effect evidence independently of replay; defer ledger compaction.
 - Derive summaries, usage and graph activity from records; determine liveness from leases and runtime.
 - History remains readable and deletable without executable modules or supported checkpoints; older writers preserve unknown versions unchanged.
-- At migration, stop old writers, convert sidecars to manifests once, retain originals and retire sidecar writers. Both interfaces write sessions into the home's records layout ([DR-103](103-the-home-and-its-groups.md)).
-- CLI schemas 2–5 and incompatible desktop checkpoints remain history only.
+- Both interfaces write sessions into the home's records layout ([DR-103](103-the-home-and-its-groups.md)).
 
 ### Portability
 
-- Before Git tracking, Playbook converts supported CLI manifests and desktop sidecars to validated bundles without provider tokens in recovery fields. Legacy tokens cannot prove checkpoint continuity and are not reused as hints; originals remain ignored. Git history starts after migration.
+- Tracked bundles carry no provider tokens in recovery fields. Legacy tokens cannot prove checkpoint continuity and are not reused as hints; the originals a conversion keeps remain ignored.
 - Both interfaces record `cwd`; CLI needs no registry access. Spex resolves it through the home's local working-folder bindings and rescans after registration or rebinding. Aliases associate history with projects but do not authorize execution at changed paths.
 - Assume each recorded `cwd` identifies one project across devices; unresolved or conflicting bindings require explicit selection. Rebinding preserves the project's identity and assigns the local path.
 - Only Playbook-defined relocation may change checkpoint paths; never substitute paths inside opaque snapshots or effect receipts. Unsupported relocation permits history only.
@@ -89,7 +88,7 @@ Amended by [DR-047](047-explicit-session-recovery.md), [DR-050](050-shared-stora
 ### Deletion
 
 - Every listed session is deletable from the app, one the CLI wrote included, at the user's explicit request behind the inline confirm, worded to say the terminal's history goes with it.
-- Under the session lease, delete replay, local hints, active legacy sidecar and derived state, then the manifest last. Interrupted cleanup is retryable; incomplete bundles cannot continue.
+- Under the session lease, delete replay, blobs, local hints and derived state, then the manifest last. Interrupted cleanup is retryable; incomplete bundles cannot continue.
 - Active or unprovable ownership blocks deletion, refused as busy with the holder named. Retain retired lease directories against delayed reclaimers.
 - A session that vanishes from the store while the app runs leaves the listing.
 - Git records deletions; delete-versus-modify requires whole-session selection. No application tombstones or conflict copies.
