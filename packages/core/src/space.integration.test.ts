@@ -590,6 +590,8 @@ test("space-39: local changes of every unit kind list in order, incoming units a
   const earlier = randomUUID();
   writeFileSync(join(clone, "sessions", `${earlier}.json`), JSON.stringify({ schemaVersion: 7, kind: "captain-session", sessionId: earlier, cwd: home.projectDir, createdAt: "2026-09-05T00:00:00.000Z", updatedAt: "2026-09-05T00:00:00.000Z", state: "history-only", reason: "earlier", contextSeq: null, replay: { seq: 0, sha256: "0".repeat(64), incomplete: false } }));
   writeFileSync(join(clone, "sessions", `${earlier}.records.jsonl`), "");
+  mkdirSync(join(clone, "sessions", `${earlier}.assets`));
+  writeFileSync(join(clone, "sessions", `${earlier}.assets`, "attachment.txt"), "attachment\n");
   await home.service["syncForeignSessions"]();
   writeFileSync(join(clone, "README.md"), "# Demo\n");
   writeFileSync(join(clone, "big.log"), Array.from({ length: 3_500 }, (_, i) => `line ${String(i).padStart(6, "0")} ${"x".repeat(80)}`).join("\n") + "\n");
@@ -667,6 +669,15 @@ test("space-39: local changes of every unit kind list in order, incoming units a
   assert.equal(sidecar?.sync, "local");
   assert.equal(sessions.entries.some((e) => e.name.startsWith(`${earlier}.`)), false, "an earlier-format session is not shown");
   assert.equal(root.entries.some((e) => e.path === ".legacy-sessions"), false, "nor are the originals a conversion kept");
+  // A folder or file of them asked for by its path is absent as well.
+  for (const path of [`sessions/${earlier}.assets`, ".legacy-sessions", ".legacy-sessions/sessions"]) {
+    const listed = await home.client.command("space.tree", { repository: key, path });
+    assert.ok(!listed.ok && listed.error.code === "not_found", `${path}: ${JSON.stringify(listed)}`);
+  }
+  for (const path of [`sessions/${earlier}.assets/attachment.txt`, `sessions/${earlier}.records.jsonl`]) {
+    const read = await home.client.command("space.read", { repository: key, path });
+    assert.ok(!read.ok && read.error.code === "not_found", `${path}: ${JSON.stringify(read)}`);
+  }
   const intents = await home.client.expectOk("space.tree", { repository: key, path: "intents" });
   const intentEntry = intents.entries.find((e) => e.name === `${intent.id}.json`);
   assert.equal(intentEntry?.family, "intent");
