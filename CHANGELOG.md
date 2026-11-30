@@ -590,7 +590,7 @@ source; run source with `npm ci` and `npm start` (desktop) or
   runtime on your `PATH`, such as an OpenCode CLI before 1.18.29, reads
   not ready with the command that upgrades it.
   **Upgrade every host that shares your Spex home together, and snapshot
-  the home first** ([DR-050](specs/decisions/050-shared-storage-cutover.md)):
+  the home first** ([DR-144](specs/decisions/144-bounded-session-storage.md)):
   once this build saves a session, an older host — a `playbook` CLI
   sharing the home, or another device syncing it through Space — may
   not open it. Playbook 16 or older opens none of this build's

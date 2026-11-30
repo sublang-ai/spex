@@ -7,7 +7,7 @@
 
 Accepted (2026-11-02).
 Amends [DR-194](194-saved-work-is-a-choice-not-setup-debt.md).
-Amended by [DR-214](214-project-navigation-and-contextual-recovery.md).
+Amended by [DR-214](214-project-navigation-and-contextual-recovery.md), [DR-254](254-sessions-are-a-manifest-and-a-replay-log.md).
 
 ## Context
 
@@ -26,7 +26,7 @@ Keeping dismissed rows among active warnings makes the remaining count hard to u
 - A dismissed folder reminder retains its conversations and folder actions; Show again restores either kind of item to the active list and warning count.
 - An ordinary visit to Files & history ([DR-214](214-project-navigation-and-contextual-recovery.md)) starts with Dismissed collapsed.
 - Dismissal is a preference of the core's own home, surviving restart without modifying source files, recovering a conversation or changing execution restrictions.
-- Only a verified, nonblocking standalone older-conversation import or upgrade failure can offer notice dismissal; blocking and unclassified diagnostics remain visible.
+- Only a verified, nonblocking standalone notice of an earlier-format conversation can offer notice dismissal; blocking and unclassified diagnostics remain visible.
 - A dismissal names the exact reported failure and source-file identity/version; a changed source or failure counts afresh, and an unknown or stale request is refused.
 - A failed dismissal remains visible with its error; a successful dismissal confirms preservation, and dismissed-only review remains reachable at zero.
 
