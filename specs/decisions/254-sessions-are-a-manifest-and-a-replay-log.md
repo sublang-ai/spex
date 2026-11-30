@@ -10,7 +10,7 @@ Amends [DR-045](045-unified-session-storage.md), [DR-050](050-shared-storage-cut
 
 ## Context
 
-- Playbook's DR-111, accepted for its next major release, stores a session as `<id>.json`, the whole manifest replaced atomically, beside append-only replay segments in `<id>.replay/`, with values past the per-file bound in `<id>.blobs/` and attachments in `<id>.assets/` as before [[1]].
+- Playbook's DR-111, released in Playbook 20.0.0, stores a session as `<id>.json`, the whole manifest replaced atomically, beside append-only replay segments in `<id>.replay/`, with values past the per-file bound in `<id>.blobs/` and attachments in `<id>.assets/` as before [[1]].
 - Its run time reads only that format, schema 9:
   - a session in schema 7 (one manifest) or schema 8 (chunks) is listed as unsupported and left unchanged;
   - `playbook sessions upgrade [<dir>] [--recursive] [--dry-run]`, run by hand, converts them and keeps the originals in `.legacy-sessions/` beside the sessions folder;
@@ -66,8 +66,7 @@ Amends [DR-045](045-unified-session-storage.md), [DR-050](050-shared-storage-cut
 
 ### Adoption
 
-- Under [DR-241](241-reviewable-builtin-gears.md), the floors rise to Playbook `^20.0.0` and the first slc release accepting it, and the built-ins stage at Playbook's version, only once both are published.
-- Until then the change is verified against Playbook's main branch, installed into Spex's dependencies as a built copy.
+- Spex adopts Playbook 20.0.0 and slc 0.24.0, the first slc release accepting it, under [DR-241](241-reviewable-builtin-gears.md): the floors rise to Playbook `^20.0.0` and slc `^0.24.0`, and the built-ins stage at 20.0.0.
 
 Considered and declined:
 
