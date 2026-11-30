@@ -6703,12 +6703,17 @@ test("core-service-60: an external replay append is announced without rewriting 
   const before = readFileSync(root);
   assert.equal(JSON.parse(before.toString()).schemaVersion, 9);
   assert.ok(existsSync(join(sessionsDir, `${id}.replay`, FIRST_SEGMENT)), "the history is the session's replay log");
+  // A file Playbook ignores beside the segments, sorting after them, is
+  // never taken for the segment the writer appends to.
+  const stray = join(sessionsDir, `${id}.replay`, "notes.jsonl");
+  writeFileSync(stray, "{}\n", { mode: 0o600 });
   const start = { type: "turn_started", turnId: 1, timestamp: 1000, turn: { id: 1, prompt: "Appended to the replay log" } };
   const finish = { type: "turn_finished", turnId: 1, timestamp: 1001 };
   await external.lease.append(start);
   await external.lease.append(finish);
   assert.ok((await shared.readHistory(id)).entries.some((entry) => (entry.record as { type?: string }).type === "turn_finished"));
   await client.waitFor((m) => m.type === "record" && m.sessionId === id && m.record.type === "turn_finished");
+  rmSync(stray);
   assert.deepEqual(readFileSync(root), before, "the replay log alone announces newly readable records");
   assert.equal(client.records("session").filter((entry) => entry.sessionId === id && entry.record.type === "turn_started").length, 1);
   const listed = (await client.expectOk("session.list", {})).find((entry) => entry.id === id);
