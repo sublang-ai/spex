@@ -1111,6 +1111,44 @@ test("storage-17: a clone's Git rules ignore a session Playbook has yet to accep
   } finally { store.close(); dispose(); }
 });
 
+test("core-service-10: a listed session whose root an earlier format replaces leaves the listing with its older-conversation notice", async () => {
+  const { home, key, clone, project, sessionId, dispose } = await setup();
+  const store = new Store({ machineIdentity, dir: home, env: gitEnv });
+  try {
+    await store.initializeSessions();
+    assert.deepEqual(store.listSessions().map(({ id }) => id), [sessionId]);
+    // An earlier revision checked out over it: a schema 7 root and its stream.
+    const records = `${JSON.stringify({ v: 1, seq: 1, record: { futureKind: "earlier" } })}\n`;
+    for (const folder of ["replay", "blobs"]) rmSync(join(clone, "sessions", `${sessionId}.${folder}`), { recursive: true, force: true });
+    writeFileSync(join(clone, "sessions", `${sessionId}.json`), JSON.stringify({ schemaVersion: 7, kind: "captain-session", sessionId, cwd: project.path, createdAt: "2026-09-05T00:00:00.000Z", updatedAt: "2026-09-05T00:00:00.000Z", state: "history-only", reason: "earlier", contextSeq: null, replay: { seq: 1, sha256: sha256(records), incomplete: false } }));
+    writeFileSync(join(clone, "sessions", `${sessionId}.records.jsonl`), records);
+    assert.deepEqual(await store.adoptForeignSessions(key), [{ id: sessionId, appended: [], unlistedProjectId: key }]);
+    assert.deepEqual(store.listSessions(), [], "the session leaves the listing");
+    assert.deepEqual(store.getRecords(sessionId), [], "and its history is no longer served");
+    const notice = store.sessionDiagnostics().find((entry) => entry.file.endsWith(`${sessionId}.json`));
+    assert.equal(notice?.code, "session-upgrade"); assert.equal(notice?.blocking, false);
+    assert.ok(store.untrackedSessionPaths(key).includes(`sessions/${sessionId}.json`), "and stays out of sync");
+  } finally { store.close(); dispose(); }
+});
+
+test("storage-12: an earlier-format root past the per-file bound reads as an older conversation, retained locally", async () => {
+  const { home, clone, project, dispose } = await setup();
+  const id = randomUUID();
+  const records = `${JSON.stringify({ v: 1, seq: 1, record: { futureKind: "earlier" } })}\n`;
+  writeFileSync(join(clone, "sessions", `${id}.json`), JSON.stringify({ schemaVersion: 7, kind: "captain-session", sessionId: id, cwd: project.path, createdAt: "2026-09-05T00:00:00.000Z", updatedAt: "2026-09-05T00:00:00.000Z", state: "history-only", reason: `large ${"x".repeat(9 * 1024 * 1024)}`, contextSeq: null, replay: { seq: 1, sha256: sha256(records), incomplete: false } }), { mode: 0o600 });
+  writeFileSync(join(clone, "sessions", `${id}.records.jsonl`), records, { mode: 0o600 });
+  try {
+    assert.ok((await validateStorageTree(clone)).some((entry) => entry.file === `sessions/${id}.json` && !entry.blocking && entry.reason.includes("retained locally")));
+    const store = new Store({ machineIdentity, dir: home, env: gitEnv });
+    try {
+      await store.initializeSessions();
+      const notice = store.sessionDiagnostics().find((entry) => entry.file.endsWith(`${id}.json`));
+      assert.equal(notice?.code, "session-upgrade", "Playbook's own refusal names its version");
+      assert.equal(notice?.blocking, false);
+    } finally { store.close(); }
+  } finally { dispose(); }
+});
+
 test("storage-16: a config naming a playbook the environment lacks stays a nonblocking diagnostic whatever language the core speaks", async () => {
   const { home, dispose } = await setup();
   const own = Home.load(home);

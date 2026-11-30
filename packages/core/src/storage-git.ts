@@ -84,13 +84,22 @@ export function sessionStorageVersion(sessionsDir: string, id: string): number |
   return typeof version === "number" && Number.isSafeInteger(version) ? version : undefined;
 }
 
-/** The earlier storage format a session's root names — schema 7 or 8, or
- * a schema 2–6 record — which Playbook no longer reads and which its
- * conversion command, or an earlier release, converts (DR-254). */
-export function earlierSessionFormat(sessionsDir: string, id: string): number | undefined {
-  const version = sessionStorageVersion(sessionsDir, id);
-  return version !== undefined && version >= 2 && version <= 8 ? version : undefined;
+/** The storage version a refused Playbook read names: the one Playbook's
+ * own unsupported-storage error carries, which covers a root past the
+ * per-file bound, else the one the root names (DR-254). */
+export function refusedStorageVersion(error: unknown, sessionsDir: string, id: string): number | undefined {
+  for (let cause: unknown = error, depth = 0; cause instanceof Error && depth < 4; cause = cause.cause, depth += 1) {
+    const version = (cause as { storageVersion?: unknown }).storageVersion;
+    if (typeof version === "number" && Number.isSafeInteger(version)) return version;
+  }
+  return sessionStorageVersion(sessionsDir, id);
 }
+
+/** Whether a storage version is an earlier format — schema 7 or 8, or a
+ * schema 2–6 record — which Playbook no longer reads and which its
+ * conversion command, or an earlier release, converts (DR-254). */
+export const isEarlierStorageVersion = (version: number | undefined): version is number =>
+  version !== undefined && version >= 2 && version <= 8;
 
 /** No spec package folder: what a caller naming none passes. */
 const NO_PACKAGES: ReadonlySet<string> = new Set();
@@ -386,7 +395,7 @@ export async function validateStorageTree(dir_: string, options: ValidateStorage
       catch (error) {
         // A root of another storage version — earlier, or a later
         // Playbook's — is unsupported here; any other failure is damage.
-        const version = sessionStorageVersion(sessionsDir, id);
+        const version = refusedStorageVersion(error, sessionsDir, id);
         if (version === undefined || version === SESSION_STORAGE_VERSION) throw error;
         unsupported(version);
         continue;

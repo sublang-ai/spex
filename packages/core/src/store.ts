@@ -47,7 +47,7 @@ import { folderRemote, needsGroupsMigration, migrateFormerHome } from "./migrate
 import { environmentReceipt } from "./migrate-environment.js";
 import { needsBoundedSessionImport, stageBoundedHomeSessions, finishBoundedHomeSessions, holdEarlierHomeSessions, needsHeldSessionRestore, restoreEarlierHomeSessions } from "./migrate-bounded-sessions.js";
 import { deferredMoves, migrateInstances, needsInstancesMigration, rekeyDeferred, settleDeferred, type DeferredMove } from "./migrate-instances.js";
-import { earlierSessionFormat, gitEnvironment, initializeClone, SESSION_STORAGE_VERSION, sessionStorageVersion } from "./storage-git.js";
+import { gitEnvironment, initializeClone, isEarlierStorageVersion, refusedStorageVersion, SESSION_STORAGE_VERSION } from "./storage-git.js";
 import { canonicalOrigin, instanceFolder, isInstanceFolder } from "@sublang/spex/instance";
 import { SEED_PREF, seedConfig, type SeedCredentials, type SeedHome, type SeedRecord } from "./config.js";
 import { createRequire } from "node:module";
@@ -1214,29 +1214,38 @@ export class Store {
       if (!currentRead()) return;
       reason = error instanceof Error ? error.message : String(error);
       excludeFromSync = true;
+      // The version Playbook refused, which it names even for a root past
+      // the per-file bound (DR-254).
+      const version = refusedStorageVersion(error, shared.sessionsDir, id);
       // An earlier format waits for Playbook's conversion command: a
       // notice, with its files unchanged and the session unread (DR-254).
-      if (earlierSessionFormat(shared.sessionsDir, id) !== undefined) {
+      // A session read before — an earlier root since checked out over it
+      // — leaves the listing and its history (core-service-10).
+      if (isEarlierStorageVersion(version)) {
         problem = { file: join(shared.sessionsDir, `${id}.json`), reason, blocking: false, code: "session-upgrade" };
+        const prior = this.sessions.get(id);
+        if (prior && !prior.live) this.unlistSession(id);
         publishReadStatus();
-        return;
+        return prior && !prior.live ? { id, appended: [], unlistedProjectId: prior.projectId } : undefined;
       }
       // A later Playbook's storage version is unsupported here, never damage.
-      const version = sessionStorageVersion(shared.sessionsDir, id);
       const unsupported = version !== undefined && version !== SESSION_STORAGE_VERSION;
       problem = {file:join(shared.sessionsDir, `${id}.json`), reason, blocking: !unsupported && !/unsupported.*version|version.*unsupported/i.test(reason)};
       // Unknown versions remain opaque and readable; these fields only
       // associate history, never authorize recovery or rewrite the file.
       let raw: Record<string, unknown> | undefined;
-      // A bounded root keeps association fields readable even when a
-      // referenced recovery chunk is damaged. These fields associate
-      // history only; shared validation remains execution authority.
+      // A root keeps association fields readable even when a blob part it
+      // names is damaged: schema 9 under its `manifest`, another version
+      // perhaps at its top. These fields associate history only, never
+      // recovery; shared validation remains execution authority.
       try {
         const read = readSessionFile(join(shared.sessionsDir, `${id}.json`));
         raw = read !== undefined && read !== "absent" ? JSON.parse(read.bytes.toString("utf8")) as Record<string, unknown> : undefined;
       } catch { publishReadStatus(); return; }
-      if (!raw || raw.sessionId !== id || typeof raw.cwd !== "string") { publishReadStatus(); return; }
-      manifest = raw as unknown as SessionManifest;
+      const logical = raw && typeof raw.manifest === "object" && raw.manifest !== null && !Array.isArray(raw.manifest)
+        ? raw.manifest as Record<string, unknown> : raw;
+      if (!raw || !logical || raw.sessionId !== id || typeof logical.cwd !== "string") { publishReadStatus(); return; }
+      manifest = { sessionId: id, cwd: logical.cwd, createdAt: logical.createdAt, updatedAt: logical.updatedAt } as unknown as SessionManifest;
       try {
         const history = await shared.readHistory(id);
         if (!currentRead()) return;
@@ -2078,16 +2087,22 @@ export class Store {
 
   /** Every in-memory trace of a session, gone. */
   private dropSession(id: string): void {
+    this.unlistSession(id);
+    this.sessionProblems.delete(id);
+    this.untrackedSessions.delete(id);
+    this.changePrefs((prefs) => [prefs.delete(`viewed:${id}`), prefs.delete(agentSettingsKey(id)), prefs.delete(parkedRunKey(id))].some(Boolean));
+  }
+
+  /** Forget a session's listing and history, keeping its diagnostic,
+   * its exclusion from Git and its preferences. */
+  private unlistSession(id: string): void {
     this.sessions.delete(id);
     this.sessionReads.delete(id);
     this.continuationChecks.delete(id);
     this.continuationRefusals.delete(id);
-    this.sessionProblems.delete(id);
-    this.untrackedSessions.delete(id);
     this.records.delete(id);
     this.turns.delete(id);
     this.usage.delete(id);
-    this.changePrefs((prefs) => [prefs.delete(`viewed:${id}`), prefs.delete(agentSettingsKey(id)), prefs.delete(parkedRunKey(id))].some(Boolean));
   }
 
   /** Local runtime liveness is never restored from stored history. */
