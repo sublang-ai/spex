@@ -719,6 +719,23 @@ describe("guards-18: files: one whole guard", () => {
     });
   });
 
+  it("refuses a kept fault naming a probe by a link to it, or by a path with a `.` part", { skip: process.platform === "win32" }, () => {
+    const declared = `${BINDING}probes: [src/ents.mjs]\ntests: [node]\n`;
+    withProject({ [PROBED]: declared, [`${G}/faults/always-false.patch`]: FAULT.replaceAll("src/ents.mjs", "src/alias.mjs") }, (root) => {
+      symlinkSync("ents.mjs", join(root, "src", "alias.mjs"));
+      assert.equal(
+        message(() => loadGuard(root, "entitlements-3")),
+        `${G}/faults/always-false.patch: src/alias.mjs is a probe of the binding; a kept fault changes the code, never the binding`,
+      );
+    });
+    withProject({ [PROBED]: declared, [`${G}/faults/always-false.patch`]: FAULT.replaceAll("src/ents.mjs", "src/./ents.mjs") }, (root) => {
+      assert.equal(
+        message(() => loadGuard(root, "entitlements-3")),
+        `${G}/faults/always-false.patch: src/./ents.mjs is a probe of the binding; a kept fault changes the code, never the binding`,
+      );
+    });
+  });
+
   it("takes a kept fault naming one of the binding's files, or a file under one", () => {
     const onListed = "--- a/package.json\n+++ b/package.json\n@@ -1 +1 @@\n-{ \"type\": \"module\" }\n+{}\n";
     const onMissing = FAULT.replaceAll("src/ents.mjs", "src/deep/gone.mjs");
