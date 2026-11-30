@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-11-29).
+Accepted (2026-11-25); revised (2026-11-30).
 Amends [DR-145](145-merge-on-green.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md).
 
 ## Context
@@ -24,7 +24,8 @@ Considered and declined:
 - an approval record written by an agent on its own: approval is a person's act, so the skill runs `spex approve` only when the person says so;
 - checking the code where it stands: a build older than its sources would be checked as if it were current;
 - a stored result that lets a run skip a guard: to be trusted it would have to name every installed dependency and tool, and CI stores none;
-- tool versions in the approval: Java is the machine's and the TLA+ tools are pinned by the version of Spex, so a record would hold on one machine and fail on another with nothing to review.
+- a pinned proof system: its maintainers publish only a rolling build, replaced under the same name, whose last fixed release dates from 2022, and the TLA+ community's own checks fetch that build by name [[2]] [[3]], so a pin would mean hosting a copy of Spex's own or proving against tools upstream no longer checks;
+- tool versions in the approval: Java is the machine's, TLC is pinned by the version of Spex and the proof system follows its rolling build, so a record would hold on one machine and fail on another with nothing to review.
 
 ## Decision
 
@@ -135,14 +136,14 @@ A kept fault whose patch no longer applies, or changes none of the copied files,
 
 `spex verify` alone needs Java 11 or later, from `JAVA_HOME` or else the `java` on the path.
 
-Spex pins one release of each TLA+ tool by its digest and ships none of them.
+Spex ships none of the TLA+ tools.
 
-| Tool | Pinned |
+| Tool | Where it comes from |
 | --- | --- |
-| TLC | TLC 2.19, the `tla2tools.jar` of TLA+ tools v1.7.4 [[1]], with SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88` |
-| The proof system | One release for each host it supports, named in the `guards` package |
+| TLC | Pinned: TLC 2.19, the `tla2tools.jar` of TLA+ tools v1.7.4 [[1]], with SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88` |
+| The proof system | Not pinned: the `tlapm` the variable `SPEX_TLAPM` names, which a result names by the version it reports; the one to take, and the one this repository's checks fetch, is the rolling `1.6.0-pre` build for the host [[2]], taken by name, as the TLA+ community's own checks take it [[3]] |
 
-For each tool Spex looks in the same order.
+For TLC Spex looks in this order.
 
 | Where Spex looks, in order | What it does |
 | --- | --- |
@@ -155,7 +156,7 @@ Without a proof system it can use, the proofs are not accepted, the result is In
 Every run of a tool has a fresh folder outside the project, which only the two runs of TLC's parser on one proof file share, uses fixed options, and takes no option from the environment.
 
 The CLI's tests of guards use the real tools and the machine's Java, and a missing Java fails them by name.
-CI restores the pinned tools through its download caches ([DR-228](228-ci-keeps-its-downloads.md)).
+CI restores TLC through its download caches ([DR-228](228-ci-keeps-its-downloads.md)), and each run of the guards in CI or before a push fetches the proof system's rolling build for the host, again only where the release holds a newer file.
 This repository runs `spex verify` on its own guards in its pull-request checks and before a push.
 In CI that is one step on Linux alone, because once per change is enough.
 
@@ -199,9 +200,10 @@ A probe can be in any language, since it only writes lines of JSON; a module is 
 Judging the records needs no tool beside TLC as released.
 A probe outside the binding's folder is a file of the project that the guard's approval covers, so a change to it needs approval again.
 A kept fault changes no file named as a probe, so a probe is best kept in a file of its own.
-The proof system is a native program, so a guard's result is Inconclusive on a host its releases do not support.
+The proof system is a native program, so a guard's result is Inconclusive on a host its rolling build does not run on, today any but Linux on x86-64 with glibc 2.42 or later and macOS on Apple silicon, unless `SPEX_TLAPM` names one built for it.
+A result can change when upstream replaces the rolling build, and it names the proof system's version so the change is seen.
 Checking guards adds no dependency to `@sublang/spex`.
-The first `spex verify` on a machine downloads the TLA+ tools, so a machine that cannot reach their releases needs them set by hand.
+The first `spex verify` on a machine downloads TLC, so a machine that cannot reach its release needs it set by hand, as the proof system always is.
 An approval rests on the project's review, and a project that merges without one has only the record's history.
 A guard that passed can fail later only because an input, the code, a test or a version changed, a test that does not repeat gave other records, or a slower machine reached a time limit, the guard's or a solver's.
 The IDE, and what [DR-243](243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](244-a-guard-is-checked-on-the-implementation.md) leave for later, follow on the same stored form.
@@ -209,3 +211,5 @@ The IDE, and what [DR-243](243-guards-protect-critical-behavior-on-every-change.
 ## References
 
 [1]: https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar "TLA+ tools v1.7.4 — tla2tools.jar"
+[2]: https://github.com/tlaplus/tlapm/releases/tag/1.6.0-pre "TLA+ proof system — the 1.6.0 rolling pre-release"
+[3]: https://github.com/tlaplus/CommunityModules/blob/master/.github/workflows/main.yml "TLA+ Community Modules — CI workflow verifying TLAPS proofs with the rolling 1.6.0-pre build"

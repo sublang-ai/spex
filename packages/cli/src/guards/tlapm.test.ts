@@ -95,7 +95,7 @@ File "./SpexProved_a.tla", line 1, character 1 to line 5, character 4:
 `;
 
 describe("tlapm: finding the proof system", () => {
-  it("finds none without SPEX_TLAPM, since no release is pinned yet, and says what to set", () => {
+  it("finds none without SPEX_TLAPM, since no release is pinned, and says what to set", () => {
     assert.deepEqual(TLAPM_PINS, {});
     assert.deepEqual(findProofSystem({}), { kind: "none", cause: "no proof system: set SPEX_TLAPM to a tlapm executable" });
     assert.deepEqual(findProofSystem({ SPEX_TLAPM: "  " }), { kind: "none", cause: "no proof system: set SPEX_TLAPM to a tlapm executable" });

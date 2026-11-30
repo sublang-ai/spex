@@ -607,6 +607,11 @@ names its version and the solvers it runs. Without it the report reads
 `Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable`,
 the result is `Inconclusive` and the guard does not pass;
 the rest is still checked and your code is still tested.
+Spex pins no release of TLAPM. Its maintainers publish a rolling build,
+[1.6.0-pre](https://github.com/tlaplus/tlapm/releases/tag/1.6.0-pre),
+for Linux on x86-64 (glibc 2.42 or later) and macOS on Apple silicon,
+and the TLA+ community's own checks use it, so that is the one to take.
+A result can change when that build is replaced; it names the version.
 
 Both commands read `specs/` and `guards/` at the top level of the Git
 work tree, else in the current folder. `spex verify` writes nothing in
