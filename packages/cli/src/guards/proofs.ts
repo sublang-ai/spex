@@ -276,13 +276,13 @@ export type ProofCheck =
  * alone on `<module>.tla`, with the proof system's standard modules
  * on its library path. */
 export function sanyArgs(jar: string, stdlib: string, module: string): string[] {
-  return ["-XX:+UseParallelGC", "-Djava.io.tmpdir=java-tmp", `-DTLA-Library=${stdlib}`, "-cp", jar, "tla2sany.SANY", `${module}.tla`];
+  return ["-XX:+UseParallelGC", "-XX:-UsePerfData", "-Djava.io.tmpdir=java-tmp", `-DTLA-Library=${stdlib}`, "-cp", jar, "tla2sany.SANY", `${module}.tla`];
 }
 
 /** The words of the command line after `java` that write the XML of
  * `<module>.tla`, written to standard output. */
 export function xmlArgs(jar: string, stdlib: string, module: string): string[] {
-  return ["-XX:+UseParallelGC", "-Djava.io.tmpdir=java-tmp", "-cp", jar, "tla2sany.xml.XMLExporter", "-o", "-I", stdlib, `${module}.tla`];
+  return ["-XX:+UseParallelGC", "-XX:-UsePerfData", "-Djava.io.tmpdir=java-tmp", "-cp", jar, "tla2sany.xml.XMLExporter", "-o", "-I", stdlib, `${module}.tla`];
 }
 
 /** The most of a tool's output this reads: more than any proof file's

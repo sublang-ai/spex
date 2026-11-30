@@ -120,7 +120,7 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     // is one word still.
     const command = read(folder, "model/command.txt").trim().split("\n").at(-1) as string;
     const words = [tools.java, ...tlcArgs(tools.jar, "SpexModel", true)];
-    assert.equal(words.slice(1).join(" "), `-XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -cp ${tools.jar} tlc2.TLC -tool -workers 1 -fp 0 -metadir states -userFile SpexModel.user -dump SpexModel.dump -config SpexModel.cfg SpexModel`);
+    assert.equal(words.slice(1).join(" "), `-XX:+UseParallelGC -XX:-UsePerfData -Djava.io.tmpdir=java-tmp -cp ${tools.jar} tlc2.TLC -tool -workers 1 -fp 0 -metadir states -userFile SpexModel.user -dump SpexModel.dump -config SpexModel.cfg SpexModel`);
     assert.equal(command, words.map(quoted).join(" "));
     assert.equal(quoted("/opt/java 21/bin/java"), "'/opt/java 21/bin/java'");
     assert.equal(quoted("C:\\tools\\tla2tools.jar"), "'C:\\tools\\tla2tools.jar'");

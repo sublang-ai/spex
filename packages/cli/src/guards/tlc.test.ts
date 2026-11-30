@@ -336,7 +336,7 @@ describe("tlc: reading what TLC printed", () => {
   });
 
   it("writes the command line with fixed options, every path but the jar's inside the run's folder", () => {
-    assert.deepEqual(tlcArgs("/opt/tla2tools.jar", "SpexModel", true).join(" "), "-XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -cp /opt/tla2tools.jar tlc2.TLC -tool -workers 1 -fp 0 -metadir states -userFile SpexModel.user -dump SpexModel.dump -config SpexModel.cfg SpexModel");
+    assert.deepEqual(tlcArgs("/opt/tla2tools.jar", "SpexModel", true).join(" "), "-XX:+UseParallelGC -XX:-UsePerfData -Djava.io.tmpdir=java-tmp -cp /opt/tla2tools.jar tlc2.TLC -tool -workers 1 -fp 0 -metadir states -userFile SpexModel.user -dump SpexModel.dump -config SpexModel.cfg SpexModel");
     assert.ok(!tlcArgs("/opt/tla2tools.jar", "SpexCases", false).includes("-dump"));
   });
 });
