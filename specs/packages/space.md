@@ -899,7 +899,7 @@ The core shall build each `space.tree` level by reading one directory of the clo
 | other | Not a Spex file |
 
 - a path in an ignored family of the catalog is marked ignored whatever Git reports [[storage-1](storage.md#storage-1)];
-- a session in an earlier storage format, every file named for it, and `.legacy-sessions/` are left out of the listing, ignored as if absent ([DR-254](../decisions/254-sessions-are-a-manifest-and-a-replay-log.md));
+- a session in an earlier storage format, every file named for it, and `.legacy-sessions/` are left out of the listing, and a `space.tree` or `space.read` of one of their paths or one under them answers not found, ignored as if absent ([DR-254](../decisions/254-sessions-are-a-manifest-and-a-replay-log.md));
 - `space.read` refuses a path resolving outside the clone or through a symlink, withholds provider hints, and caps text at 256 KB or 2,000 lines on complete lines.
 
 #### space-117
@@ -957,7 +957,7 @@ When an integration suite writes local changes of every unit kind into a clone, 
 
 - the local list carries a titled session as new, an intent by its title, an authoring session, "Settings changed" with a diff, "Code remote changed" and "Sync rules updated", in the kinds' order, and in a clone holding `spex.yaml` with `spex.lock` "Spec packages changed" with a diff in its place [[space-7](#space-7)] [[space-34](#space-34)]; a spec package's folder reads as one row of its own, labelled with the folder ending `/`, its every file among its paths [[space-7](#space-7)] [[space-33](#space-33)];
 - after a peer pushes, `space.fetch` lists the incoming units the same way with conflicts marked and ahead and behind counted, a host without `spex` reads empty, and `space.diff` returns a patch for Settings on each side and refuses a session and an intent unit [[space-8](#space-8)] [[space-10](#space-10)];
-- `space.tree` maps every catalog path to its family and sharing mark with session and intent owners, reads an empty directory of a tracked kind as not yet shared, reports `.git` closed, `.spex/` as staying here, a spec package's folder and a file under it as spec package and a stray file as not a Spex file, leaves out a session in an earlier storage format and `.legacy-sessions/`, and neither follows nor lists through a planted symlink; `space.read` pretty-prints JSON, returns YAML, Markdown and JSONL text, cuts a long log on a line, withholds a hints file, and refuses `../` [[space-23](#space-23)] [[space-24](#space-24)] [[space-35](#space-35)].
+- `space.tree` maps every catalog path to its family and sharing mark with session and intent owners, reads an empty directory of a tracked kind as not yet shared, reports `.git` closed, `.spex/` as staying here, a spec package's folder and a file under it as spec package and a stray file as not a Spex file, leaves out a session in an earlier storage format and `.legacy-sessions/`, answering not found for a path in them, and neither follows nor lists through a planted symlink; `space.read` pretty-prints JSON, returns YAML, Markdown and JSONL text, cuts a long log on a line, withholds a hints file, and refuses `../` [[space-23](#space-23)] [[space-24](#space-24)] [[space-35](#space-35)].
 
 #### space-130
 

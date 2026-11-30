@@ -4442,20 +4442,22 @@ class RepositorySync {
             comment: "Refusal: the records the explorer shows are no folder",
           }));
     }
-    // A session in an earlier storage format, and the earlier files
-    // Playbook's conversion kept, are ignored as if absent (DR-254).
-    const hidden = (name: string): boolean => {
-      if (rel === "") return name === ".legacy-sessions";
-      if (rel !== "sessions") return false;
-      const id = /^([0-9a-f-]{36})\./.exec(name)?.[1];
-      return id !== undefined && this.host.store.isEarlierSession(id);
-    };
-    const dirents = readdirSync(abs, { withFileTypes: true }).filter((dirent) => !hidden(dirent.name));
+    if (this.hidden(rel)) throw new CoreError("not_found", noFolderAt(rel));
+    const dirents = readdirSync(abs, { withFileTypes: true }).filter((dirent) => !this.hidden(rel ? `${rel}/${dirent.name}` : dirent.name));
     const marks = await this.sharingMarks(rel, dirents.filter((d) => d.name !== ".git").map((d) => ({ name: d.name, directory: d.isDirectory() })));
     const entries: SpaceEntry[] = [];
     const sorted = [...dirents].sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name));
     for (const dirent of sorted) entries.push(this.entry(rel, dirent, marks));
     return { path: rel, entries };
+  }
+
+  /** Whether a path of the clone is, or lies in, what the explorer leaves
+   * out as if absent: a session in an earlier storage format and the
+   * earlier files Playbook's conversion kept (DR-254). */
+  private hidden(rel: string): boolean {
+    if (rel === ".legacy-sessions" || rel.startsWith(".legacy-sessions/")) return true;
+    const id = /^sessions\/([0-9a-f-]{36})\./.exec(rel)?.[1];
+    return id !== undefined && this.host.store.isEarlierSession(id);
   }
 
   private entry(parent: string, dirent: Dirent, marks: Awaited<ReturnType<RepositorySync["sharingMarks"]>>): SpaceEntry {
@@ -4531,6 +4533,7 @@ class RepositorySync {
 
   async read(path: string): Promise<SpaceReadResult> {
     const { rel, abs } = this.confine(path, true);
+    if (this.hidden(rel)) throw new CoreError("not_found", noFileAt(rel));
     let stat;
     try { stat = statSync(abs); } catch { throw new CoreError("not_found", noFileAt(rel)); }
     if (!stat.isFile()) {
