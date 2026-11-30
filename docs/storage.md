@@ -163,13 +163,14 @@ Unsaved drafts and access tokens are not portable session state.
 ### Converting earlier sessions
 
 This release reads sessions only in Playbook 20's format, schema 9.
-A session saved by an earlier release — schema 8 chunks or a schema 7 manifest — is listed as an older conversation that cannot be opened, and its files stay as they are.
+A session saved by an earlier release — schema 8 chunks, a schema 7 manifest, or an older schema 2–6 record — is listed as an older conversation that cannot be opened, and its files stay as they are.
 A clone that tracks one cannot sync until it is converted.
 On each device that shares the home:
 
 1. Quit Spex, and every other app, server or Playbook CLI using the home.
-2. Upgrade them all to releases on Playbook 20.
-3. Convert the home's sessions, its root `sessions/` and every clone's, with Node.js 20.6 or later:
+2. Snapshot the home, for example by copying the whole folder elsewhere, while nothing writes to it.
+3. Upgrade them all to releases on Playbook 20.
+4. Convert the home's sessions, its root `sessions/` and every clone's, with Node.js 20.6 or later:
 
    ```sh
    npx @sublang/playbook@20 sessions upgrade --recursive ~/.spex --dry-run
@@ -179,7 +180,8 @@ On each device that shares the home:
    Use your `SPEX_HOME` in place of `~/.spex` where you set one.
    The first command lists what it would convert; the second converts each session after checking that its manifest and replay are unchanged, and keeps the former files in the clone's `.legacy-sessions/`, which never syncs.
    A session another writer holds is skipped; run the command again once it is free.
-4. Start Spex and sync.
+   A schema 2–6 record is skipped too: it converts only after an earlier Spex release, which migrates it when it opens the home, so open the home once with that release, with its project's folder paired, then run the command again.
+5. Start Spex and sync.
 
 Conversion does not rewrite old Git commits or remove oversized blobs from prior history.
 

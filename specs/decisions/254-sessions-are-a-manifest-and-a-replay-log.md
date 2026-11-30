@@ -6,7 +6,7 @@
 ## Status
 
 Accepted (2026-11-30).
-Amends [DR-045](045-unified-session-storage.md), [DR-144](144-bounded-session-storage.md), [DR-189](189-repairs-explain-the-next-step.md), [DR-194](194-saved-work-is-a-choice-not-setup-debt.md), [DR-197](197-dismiss-reminders-without-losing-history.md).
+Amends [DR-037](037-playbook-12-adoption.md), [DR-045](045-unified-session-storage.md), [DR-144](144-bounded-session-storage.md), [DR-189](189-repairs-explain-the-next-step.md), [DR-194](194-saved-work-is-a-choice-not-setup-debt.md), [DR-197](197-dismiss-reminders-without-losing-history.md).
 
 ## Context
 
@@ -40,7 +40,7 @@ Amends [DR-045](045-unified-session-storage.md), [DR-144](144-bounded-session-st
 
 - Spex reads what its Playbook reads.
 - A session whose root Playbook refuses in an earlier format — schema 7 or 8, or a schema 2–6 record — stands as a nonblocking `session-upgrade` notice, the existing older-conversation notice, with its files unchanged.
-  Spex does not open, continue, delete or convert it.
+  Spex does not open, list, continue, delete or convert it, so a record beside no replay stream no longer lists from its Boss journal ([DR-037](037-playbook-12-adoption.md)); one listed before leaves the listing.
 - A desktop sidecar is no longer read; its files stay unchanged.
 - A root naming a later Playbook's storage version is unsupported likewise, never damage.
 - Sync keeps its rule for unsupported sessions: a tracked one refuses the candidate, naming it; an untracked one stays local.
@@ -51,9 +51,10 @@ Amends [DR-045](045-unified-session-storage.md), [DR-144](144-bounded-session-st
 - Spex adds no command, startup step or detection for conversion.
 - Its documentation tells the reader, on each device sharing the home:
   1. quit Spex and every other host using the home;
-  2. upgrade them all to releases on the same Playbook major;
-  3. run `npx @sublang/playbook@<major> sessions upgrade --recursive "<home>"`, which needs Node.js 20.6 or later and converts the home's root `sessions/` and every clone's;
-  4. start Spex and sync.
+  2. snapshot the home, as [DR-144](144-bounded-session-storage.md) requires before a new writer saves;
+  3. upgrade them all to releases on the same Playbook major;
+  4. run `npx @sublang/playbook@<major> sessions upgrade --recursive "<home>"`, which needs Node.js 20.6 or later and converts the home's root `sessions/` and every clone's, a schema 2–6 record only once an earlier Spex release has migrated it;
+  5. start Spex and sync.
 
 ### Imports
 
