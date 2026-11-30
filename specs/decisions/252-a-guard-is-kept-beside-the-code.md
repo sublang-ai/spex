@@ -18,6 +18,7 @@ Considered and declined:
 
 - a guard's other files under `specs/`: the rule and the cases are already there as items, while a binding, a patch and an approval record name code and change with it;
 - every probe inside the binding's folder: Go, Rust and Java compile a test only from where their build looks, so a project in one of them could have no probe;
+- a kept fault free to change any copied file but a probe that writes the lines, the files it changes named for the approver: a patch to a helper of the tests alone could have them report an effect the rule forbids, and the fault would read as caught though the code never changed, leaving the approver's eye the one check;
 - a case's steps in its item: typed events and effects are not for a reader of the specs, so the item holds the case in plain words and the guard file holds its steps under the same label;
 - a language model called from the command line: a check would depend on an agent's sign-in, and [DR-243](243-guards-protect-critical-behavior-on-every-change.md) allows no agent in a run;
 - a proof as something a person approves: a proof carries no meaning of its own, since Spex writes what it proves and closes what it may rest on, and every run checks it;
@@ -48,7 +49,7 @@ A binding has a folder of its own there.
 | Each kept fault, as a patch | `guards/<guard>/faults/` |
 | The approval record | `guards/<guard>/approval.json` |
 | A binding: its declaration and its module | `guards/bindings/<name>/` |
-| Each probe | A file among the files a run copies, named in the declaration |
+| Each probe, every file whose code writes a line or works out what one holds | A file among the files a run copies, named in the declaration |
 
 A probe stands wherever its language compiles or loads tests from: in the binding's folder or among the declared files.
 
@@ -75,6 +76,7 @@ Beside its values and events, a binding's declaration names the files a run copi
 A declaration has both of those keys or neither.
 Its module is JavaScript: it starts a fresh state and has one function for each event, which causes the event and returns the observed effect.
 A probe writes one line of JSON for each event and for the start and the end of each sequence, and is compiled or loaded only in tests.
+Every file whose code writes a line or works out what one holds is a probe, such as a helper the tests call to cause an event and record it; a test that only calls the probes, with the values each event is caused with, is none.
 It appends each line to a file of its own process in the folder the environment variable `SPEX_RECORDS` names, and writes nothing where the variable is not set, so the project's own runs of its tests are as before.
 A sequence is the lines of one file that name it, so two processes need not agree on names.
 A binding has a module, probes or both.
@@ -84,7 +86,7 @@ Every run uses a copy outside the project.
 Spex copies the declared files and the binding, applies a kept fault's patch where there is one, runs the commands, and runs the module and the tests in processes of their own.
 The tests run with `SPEX_RECORDS` naming an empty folder outside the copy, and Spex reads the lines there once the test command and all it started have ended or been stopped.
 Each command and each process is stopped at the time limit.
-A kept fault's patch changes existing files among the declared files only, never the binding and never a probe.
+A kept fault's patch changes existing files among the declared files only, never the binding and never a probe, whether it names the probe by its path, through a link or by a name that differs only in case, so a fault is caught only by what the code does.
 A binding that fails, by an error, a record outside its declaration, a line a probe wrote that is not as the declaration says or a failed command that builds the copy, makes the result Inconclusive and never counts as catching a kept fault.
 Such a line spoils its own sequence from its place on and no other, so what TLC finds in the other records stands.
 The command that runs the project's tests is judged by its records and not its exit status.
@@ -102,7 +104,7 @@ It lists the other inputs by name, says what changed since the last record, and 
 - the guard item, the rule and every item either cites directly
 - the guard file, each translation, each kept fault, every file of the binding's folder and each probe outside that folder, by its own path
 
-The project's tests, the lines they write and the code a probe is called from are no input.
+The project's tests, their probes aside, and the lines they write are no input.
 
 `spex verify` names each input that changed, was added or is gone, and the guard cannot pass until it is approved again.
 Spex does not try to tell a person from an agent.
@@ -199,7 +201,7 @@ A project adds a guard with two commands and one skill.
 A probe can be in any language, since it only writes lines of JSON; a module is JavaScript until other kinds follow, and only has to call the code.
 Judging the records needs no tool beside TLC as released.
 A probe outside the binding's folder is a file of the project that the guard's approval covers, so a change to it needs approval again.
-A kept fault changes no file named as a probe, so a probe is best kept in a file of its own.
+A kept fault changes no file named as a probe, so a probe is best kept in a file of its own, and a helper that holds the code's instance leaves the tests free to change without approval.
 The proof system is a native program, so a guard's result is Inconclusive on a host its rolling build does not run on, today any but Linux on x86-64 with glibc 2.42 or later and macOS on Apple silicon, unless `SPEX_TLAPM` names one built for it.
 A result can change when upstream replaces the rolling build, and it names the proof system's version so the change is seen.
 Checking guards adds no dependency to `@sublang/spex`.
