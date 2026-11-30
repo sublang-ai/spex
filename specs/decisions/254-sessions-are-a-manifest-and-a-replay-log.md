@@ -47,7 +47,8 @@ Amends [DR-037](037-playbook-12-adoption.md), [DR-045](045-unified-session-stora
 - Spex reads what its Playbook reads.
 - A session whose root Playbook refuses in an earlier format — schema 7 or 8, or a schema 2–6 record — is ignored as if absent: not listed, read, reported or shown in the explorer, its files unchanged.
   Spex does not open, continue, delete or convert it, so a record beside no replay stream no longer lists from its Boss journal ([DR-037](037-playbook-12-adoption.md)); one listed before leaves the listing.
-- A Save takes every file of such a session out of Git, so the session leaves the repository while its files stay on every device; an untracked one stays out of Git.
+- A Save takes every file of such a session out of Git, so the session leaves the repository while its files stay on every device syncing through Spex; an untracked one stays out of Git.
+  A clone merged by hand with Git loses them at that merge, as Git deletes what the other side removed, so the storage Git guide tells its reader to copy or convert them first.
 - A desktop sidecar is no longer read; its files stay unchanged.
 - A root naming a later Playbook's storage version is unsupported, never damage: a tracked one refuses the candidate, naming it, and an untracked one stays local.
 - `.legacy-sessions/` is ignored in every clone, an ignored family of the catalog left out of the explorer.
