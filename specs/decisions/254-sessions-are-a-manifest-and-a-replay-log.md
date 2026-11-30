@@ -5,8 +5,8 @@
 
 ## Status
 
-Proposed (2026-11-26).
-Amends [DR-045](045-unified-session-storage.md), [DR-050](050-shared-storage-cutover.md), [DR-144](144-bounded-session-storage.md), [DR-189](189-repairs-explain-the-next-step.md), [DR-194](194-saved-work-is-a-choice-not-setup-debt.md), [DR-197](197-dismiss-reminders-without-losing-history.md).
+Accepted (2026-11-30).
+Amends [DR-045](045-unified-session-storage.md), [DR-144](144-bounded-session-storage.md), [DR-189](189-repairs-explain-the-next-step.md), [DR-194](194-saved-work-is-a-choice-not-setup-debt.md), [DR-197](197-dismiss-reminders-without-losing-history.md).
 
 ## Context
 
@@ -18,7 +18,8 @@ Amends [DR-045](045-unified-session-storage.md), [DR-050](050-shared-storage-cut
 - On a long trial session, the schema 8 store held 9,451 files and the new one 9.
   On Windows, a warm validation fell from 20 s to 0.6 s, acquiring a session from 81 s to 1.5 s, and a cold `git add -A` from 52 s to 3 s [[2]].
 - Spex names the schema 8 files in its sync units, write order, explorer families, Git rules, scans and session fingerprint.
-- Two imports rely on what Playbook removes: the former XDG session store at startup ([DR-050](050-shared-storage-cutover.md)) and desktop sidecars ([DR-045](045-unified-session-storage.md)).
+- Two imports rely on what Playbook removes: the former XDG session store at startup and desktop sidecars ([DR-045](045-unified-session-storage.md)).
+- One malformed session or intent log must not disable unrelated work.
 - A third import moves schema 8 sessions that the Playbook CLI writes to its default, the home's root `sessions/`, into the matching clone at open ([DR-144](144-bounded-session-storage.md)); after the upgrade the CLI writes schema 9 there.
 - The owner wants no conversion code kept in Spex; documenting Playbook's command is enough.
 
@@ -62,7 +63,7 @@ Amends [DR-045](045-unified-session-storage.md), [DR-050](050-shared-storage-cut
 - The files those two imports read stay where they are, unchanged.
   A home still holding them, or an import receipt an earlier release left incomplete, is opened once by an earlier Spex release, and is then converted.
 - The released groups migration of the former home layout is unchanged.
-- Invalid data still blocks only the operations that depend on it, keeping startup and unrelated valid projects available; on acceptance this decision, the last in force of [DR-050](050-shared-storage-cutover.md), moves here and DR-050 is deleted.
+- Invalid data blocks only the operations that depend on it, its diagnostics and lease-checked deletion preserved, keeping startup and unrelated valid projects available.
 
 ### Adoption
 
