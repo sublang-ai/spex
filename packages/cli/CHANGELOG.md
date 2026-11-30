@@ -38,7 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fault. Where a JavaScript module cannot drive the code, a binding
   names `probes` instead, small files of your tests in any language
   that write one JSON line for each event the code completes to a file
-  of their process in the folder `SPEX_RECORDS` names, and `tests`, the
+  of their process in the folder `SPEX_RECORDS` names, every file that
+  writes a line or works out what one holds among them, which no kept
+  fault may change, and `tests`, the
   command that runs your tests with them on. `spex verify` runs that
   command on the copy, groups the lines into sequences, and has TLC walk
   every sequence, the module's and the tests', through the model from
