@@ -45,7 +45,7 @@ import { defaultOwnName, Home, repositoryNameFor, splitKey, WORKSPACE_DEPTH } fr
 import { filedIn, formerPlacementPrefKey, placementPrefKey, readPlacementFiles, readPlacements } from "./placements.js";
 import { folderRemote, needsGroupsMigration, migrateFormerHome } from "./migrate-home.js";
 import { environmentReceipt } from "./migrate-environment.js";
-import { needsBoundedSessionImport, stageBoundedHomeSessions, finishBoundedHomeSessions } from "./migrate-bounded-sessions.js";
+import { needsBoundedSessionImport, stageBoundedHomeSessions, finishBoundedHomeSessions, holdEarlierHomeSessions, needsHeldSessionRestore, restoreEarlierHomeSessions } from "./migrate-bounded-sessions.js";
 import { deferredMoves, migrateInstances, needsInstancesMigration, rekeyDeferred, settleDeferred, type DeferredMove } from "./migrate-instances.js";
 import { earlierSessionFormat, gitEnvironment, initializeClone, SESSION_STORAGE_VERSION, sessionStorageVersion } from "./storage-git.js";
 import { canonicalOrigin, instanceFolder, isInstanceFolder } from "@sublang/spex/instance";
@@ -595,7 +595,7 @@ export class Store {
       this.legacyImported = imported;
       this.meta.version = META_VERSION;
       writeAtomic(this.metaFile(), JSON.stringify(this.meta));
-      if (imported || needsGroupsMigration(this.dir) || needsInstancesMigration(this.dir) || needsBoundedSessionImport(this.dir)) {
+      if (imported || needsGroupsMigration(this.dir) || needsInstancesMigration(this.dir) || needsBoundedSessionImport(this.dir) || needsHeldSessionRestore(this.dir)) {
         // English, deliberately: a caller's programming failure.
         if (!options.deferMigration) throw new Error(`${this.dir} holds the former layout; open it with Store.open to migrate`);
         this.migrationPending = true;
@@ -617,6 +617,9 @@ export class Store {
     if (store.migrationPending) {
       try {
         await stageBoundedHomeSessions(store.dir);
+        // A root session in another storage version waits out the groups
+        // migration whole, never split by it (storage-50).
+        if (store.legacyImported || needsGroupsMigration(store.dir)) holdEarlierHomeSessions(store.dir);
         // A `home.yaml` in format 1 takes format 2 before the groups
         // migration, which merges a late legacy import into the home as
         // it reads it; the home that migration writes for a former
@@ -636,6 +639,7 @@ export class Store {
         store.migrationPending = false;
         store.openHome();
         await finishBoundedHomeSessions(store.dir, store.homeFile);
+        restoreEarlierHomeSessions(store.dir);
       } catch (error) {
         store.close();
         throw error;
