@@ -670,7 +670,7 @@ test("space-39: local changes of every unit kind list in order, incoming units a
   assert.equal(sessions.entries.some((e) => e.name.startsWith(`${earlier}.`)), false, "an earlier-format session is not shown");
   assert.equal(root.entries.some((e) => e.path === ".legacy-sessions"), false, "nor are the originals a conversion kept");
   // A folder or file of them asked for by its path is absent as well.
-  for (const path of [`sessions/${earlier}.assets`, ".legacy-sessions", ".legacy-sessions/sessions"]) {
+  for (const path of [`sessions/${earlier}.assets`, `sessions/${earlier}.json`, ".legacy-sessions", ".legacy-sessions/sessions"]) {
     const listed = await home.client.command("space.tree", { repository: key, path });
     assert.ok(!listed.ok && listed.error.code === "not_found", `${path}: ${JSON.stringify(listed)}`);
   }
