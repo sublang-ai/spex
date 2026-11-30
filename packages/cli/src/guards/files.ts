@@ -2,49 +2,65 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package, DR-252: a guard's files. A binding's declaration
+ * Guards package (guards-1, guards-3, guards-10, guards-18), DR-252:
+ * a guard's files. A binding's declaration
  * (`guards/bindings/<name>/binding.yaml`) names the values, the
  * events with their params and effects, the files a run copies and
  * the commands that build the copy. The guard file
- * (`guards/<assertion>/guard.yaml`) names the binding, the bounds and
- * each example's sequence. `loadGuard` reads everything one guard is
- * made of into one checked object, or throws a GuardError naming the
- * file or item and the cause.
+ * (`guards/<guard>/guard.yaml`) names the binding, fixes the time
+ * limit and holds each case of the guard item again as steps. Each
+ * translation's proofs are `guards/<guard>/proofs/<name>_proofs.tla`.
+ * `loadGuard` reads everything one guard is made of into one checked object, or
+ * throws a GuardError naming the file or item and the cause.
  */
 
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import { digest, fileLabel, itemLabel, sortInputs, type Inputs } from "./approval.js";
-import { guardItems, readItems, type GuardItems, type ItemIndex } from "./items.js";
+import { guardItems, readItems, type GuardItems, type ItemCase, type ItemIndex } from "./items.js";
+import { checkNames } from "./declaration.js";
 import { parsePatch, type Patch } from "./patch.js";
-import { Unstated, checkExample, parseReading, type Reading } from "./reading.js";
+import { translationNameFault, type Translation } from "./translation.js";
 import {
   GuardError,
   byText,
   decodeFields,
-  isValuesSet,
+  eventFault,
+  fieldFault,
   mapping,
   mappingOrNone,
-  nameFault,
   parseType,
   parseYaml,
   showData,
   vocabulary,
   within,
+  type Case,
   type Declaration,
   type EventDeclaration,
-  type Example,
+  type Order,
   type Step,
   type Type,
 } from "./types.js";
 
 /** What binding.yaml declares. */
 export type BindingDeclaration = Declaration & {
-  /** Project files and folders a run copies, relative to the root. */
+  /** Project files and folders a run copies, relative to the root.
+   * Empty where the declaration names none: no copy can then be made
+   * (guards-36). */
   files: string[];
   /** Commands run in the copy, in order, each an argv list. */
   commands: string[][];
+  /** Each probe, a file relative to the root written with `/`, in the
+   * declaration's order; empty where it names none. */
+  probes: string[];
+  /** The command that runs the project's tests with the probes on, as
+   * an argv list; null where it names none. */
+  tests: string[] | null;
 };
+
+/** What a binding has to cause or record the events: a module, probes
+ * with the test command, both, or neither. */
+export type BindingKind = "module" | "probes" | "both" | "neither";
 
 /** A binding as loaded from its folder. */
 export type Binding = BindingDeclaration & {
@@ -53,53 +69,81 @@ export type Binding = BindingDeclaration & {
   folder: string;
   /** Every file under the folder, relative to the root, in order. */
   folderFiles: string[];
+  /** The folder holds a `binding.mjs`. Without one the guard still
+   * loads, and the checks on the code find a failing binding
+   * (guards-36). */
+  module: boolean;
+  /** By its module and its test command. */
+  kind: BindingKind;
 };
 
-/** The bounds of the sampled check. */
-export type Sample = { sequences: number; events: number; seed: number; seconds: number };
+/** The limits: the seconds each run of a tool and each command may
+ * take. */
+export type Limits = { seconds: number };
 
-/** What guard.yaml holds. */
-export type GuardFile = { binding: string; sample: Sample; examples: Example[] };
+/** What guard.yaml holds: `entries` are its `cases` as written, in
+ * the file's order. */
+export type GuardFile = { binding: string; limits: Limits; entries: { label: string; steps: Step[] }[] };
 
-/** A kept fault. `title` is the first line of the patch's description. */
-export type Fault = { name: string; file: string; title: string; patch: Patch };
+/** A kept fault. */
+export type Fault = { name: string; file: string; patch: Patch };
+
+/** A translation's proofs, `guards/<guard>/proofs/<name>_proofs.tla`.
+ * No approval input: every run checks them again. */
+export type Proof = {
+  /** The translation's name. */
+  name: string;
+  /** Its file, relative to the root, with `/`. */
+  file: string;
+  text: string;
+};
+
+/** A guard that loads but for its translations: it has none yet. Its
+ * declaration is there for `spex verify --keep` to leave in TLA+. */
+export class NoTranslation extends GuardError {
+  constructor(
+    message: string,
+    readonly binding: Binding,
+  ) {
+    super(message);
+  }
+}
 
 /** Everything one guard is made of, loaded and checked. */
 export type Guard = {
-  /** The assertion item's ID, which is also the folder's name. */
+  /** The guard item's ID, which is also the folder's name. */
   name: string;
   root: string;
   /** `guards/<name>`. */
   folder: string;
   items: GuardItems;
   binding: Binding;
-  sample: Sample;
-  /** In guard.yaml's order; `items.examples` follows the same order. */
-  examples: Example[];
-  /** In name order; at least one. */
-  readings: Reading[];
+  limits: Limits;
+  /** The guard item's cases with their steps, in the item's order. */
+  cases: Case[];
+  /** In name order; at least one, and two or more for the guard to pass. */
+  translations: Translation[];
   /** In name order; may be empty. */
   faults: Fault[];
+  /** In name order, each of a translation; a translation may have
+   * none. */
+  proofs: Proof[];
   /** The digest of every approval input, labels in order. */
   inputs: Inputs;
 };
 
 const FOLDER_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-const MOST_SEED = 2147483647;
 
 // ---------------------------------------------------------------
 // binding.yaml
 // ---------------------------------------------------------------
 
-function typedFields(raw: unknown, vocab: ReturnType<typeof vocabulary>, isParam: boolean): Record<string, Type> {
+function typedFields(raw: unknown, vocab: ReturnType<typeof vocabulary>): Record<string, Type> {
   const fields: Record<string, Type> = {};
   for (const [name, type] of Object.entries(mappingOrNone(raw))) {
     within(name, () => {
-      const fault = nameFault(name);
+      const fault = fieldFault(name);
       if (fault !== null) throw new GuardError(fault);
-      if (isParam && isValuesSet(vocab, name)) {
-        throw new GuardError("this is also a values name; pick another");
-      }
       fields[name] = parseType(type, vocab);
     });
   }
@@ -111,41 +155,75 @@ function underGuards(entry: string): string {
   return `files: '${entry}' is under guards/; a binding's folder is copied by itself and is no code under test`;
 }
 
+/** A set's order as binding.yaml writes it: `text`, or
+ * `{ parts: "<separator>" }` with one or more printable ASCII
+ * characters. */
+function parseOrder(data: unknown): Order {
+  if (data === "text") return { rule: "text" };
+  const bad = (): never => {
+    throw new GuardError(`order must be text or { parts: "<separator>" }, found ${showData(data)}`);
+  };
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return bad();
+  const entry = data as Record<string, unknown>;
+  if (Object.keys(entry).length !== 1 || !Object.hasOwn(entry, "parts")) return bad();
+  const separator = entry.parts;
+  if (typeof separator !== "string" || !/^[\x20-\x7e]+$/.test(separator)) {
+    throw new GuardError(`order: parts must be one or more printable ASCII characters, found ${showData(separator)}`);
+  }
+  return { rule: "parts", separator };
+}
+
 /** Read binding.yaml's text. Errors carry no file name; the caller
  * adds it. */
 export function parseBinding(text: string): BindingDeclaration {
-  const top = mapping(parseYaml(text), ["format", "values", "events", "files", "commands"]);
+  const top = mapping(parseYaml(text), ["format", "values", "events", "files", "commands", "probes", "tests"]);
   if (top.format !== 1) throw new GuardError("format must be 1");
 
   const sets: Record<string, string[]> = {};
-  for (const [set, members] of Object.entries(within("values", () => mappingOrNone(top.values)))) {
-    if (!Array.isArray(members)) {
-      throw new GuardError(`values ${set}: expected a list of values, found ${showData(members)}`);
-    }
-    sets[set] = members as string[];
+  const orders: Record<string, Order> = {};
+  for (const [set, raw] of Object.entries(within("values", () => mappingOrNone(top.values)))) {
+    within(`values ${set}`, () => {
+      // The earlier form, a bare list, held both the set and its
+      // order; it is refused with the form that replaces it.
+      if (Array.isArray(raw)) {
+        throw new GuardError(
+          `a set is written as a mapping, not a list: declared: [<the declared values>], with order: text or order: { parts: "<separator>" } where the set is ordered`,
+        );
+      }
+      const entry = mapping(raw, ["declared", "order"]);
+      if (!Array.isArray(entry.declared)) {
+        throw new GuardError(`declared: expected a list of values, found ${showData(entry.declared)}`);
+      }
+      sets[set] = entry.declared as string[];
+      if (entry.order !== undefined) orders[set] = parseOrder(entry.order);
+    });
   }
-  const vocab = vocabulary(sets);
+  const vocab = vocabulary(sets, orders);
 
   const events: Record<string, EventDeclaration> = {};
   const declared = within("events", () => mapping(top.events));
   for (const [event, raw] of Object.entries(declared)) {
     within(`event ${event}`, () => {
-      const fault = nameFault(event);
+      const fault = eventFault(event);
       if (fault !== null) throw new GuardError(fault);
       const entry = mappingOrNone(raw, ["params", "effect"]);
       events[event] = {
-        params: within("params", () => typedFields(entry.params, vocab, true)),
-        effect: within("effect", () => typedFields(entry.effect, vocab, false)),
+        params: within("params", () => typedFields(entry.params, vocab)),
+        effect: within("effect", () => typedFields(entry.effect, vocab)),
       };
     });
   }
   if (Object.keys(events).length === 0) throw new GuardError("events: a binding declares at least one event");
+  // The names the declaration in TLA+ would define must be free.
+  checkNames({ vocabulary: vocab, events });
 
-  if (!Array.isArray(top.files) || top.files.length === 0) {
-    throw new GuardError("files: expected a list of one or more paths to copy");
+  // A declaration may name no files: it loads, and no copy can then
+  // be made (guards-36).
+  if (top.files !== undefined && top.files !== null && !Array.isArray(top.files)) {
+    throw new GuardError("files: expected a list of paths to copy");
   }
   const files: string[] = [];
-  for (const raw of top.files as unknown[]) {
+  for (const raw of (top.files ?? []) as unknown[]) {
     if (typeof raw !== "string") throw new GuardError(`files: expected a path, found ${showData(raw)}`);
     const path = raw.replace(/^(\.\/)+/, "").replace(/\/+$/, "");
     const parts = path.split("/");
@@ -179,7 +257,63 @@ export function parseBinding(text: string): BindingDeclaration {
       commands.push(raw as string[]);
     }
   }
-  return { vocabulary: vocab, events, files, commands };
+
+  const probes = parseProbes(top.probes);
+  const tests = parseTests(top.tests);
+  if (probes.length > 0 && tests === null) {
+    throw new GuardError(
+      "probes: a binding with probes names the command that runs the project's tests with them on, as tests: [<program>, <word>, …]",
+    );
+  }
+  if (tests !== null && probes.length === 0) {
+    throw new GuardError("tests: a binding with a test command names each probe, as probes: [<path>, …]");
+  }
+  return { vocabulary: vocab, events, files, commands, probes, tests };
+}
+
+/** `probes`: one path or more, each inside the project and written
+ * with `/`, each once; none where the key is left out. */
+function parseProbes(data: unknown): string[] {
+  if (data === undefined) return [];
+  if (!Array.isArray(data) || data.length === 0 || !data.every((path) => typeof path === "string")) {
+    throw new GuardError(`probes: expected a list of one path or more, found ${showData(data)}`);
+  }
+  const probes: string[] = [];
+  for (const path of data as string[]) {
+    const parts = path.split("/");
+    const outside =
+      path.startsWith("/") || /^[A-Za-z]:/.test(path) || path.includes("\\") ||
+      parts.some((part) => ["", ".", "..", "node_modules", ".git"].includes(part));
+    if (outside) throw new GuardError(`probes: '${path}' must be a path inside the project, written with '/'`);
+    if (probes.includes(path)) throw new GuardError(`probes: '${path}' is listed twice`);
+    probes.push(path);
+  }
+  return probes;
+}
+
+/** `tests`: one command as an entry of `commands` is written; null
+ * where the key is left out. */
+function parseTests(data: unknown): string[] | null {
+  if (data === undefined) return null;
+  const ok = Array.isArray(data) && data.length > 0 && data.every((word) => typeof word === "string") && data[0] !== "";
+  if (!ok) {
+    throw new GuardError(`tests: expected one command, a list of one word or more, the program first, found ${showData(data)}`);
+  }
+  return data as string[];
+}
+
+/** Why a probe of the binding in `folder` cannot be one, or null: it
+ * is no file, is not copied, or is the binding's own declaration or
+ * module. */
+function probeFault(root: string, folder: string, files: readonly string[], path: string): string | null {
+  if (!isFile(abs(root, path))) return `probes: '${path}' is no file of the project`;
+  if (!path.startsWith(`${folder}/`) && !amongFiles(files, path)) {
+    return `probes: '${path}' is not copied: list it under files, or keep it in the binding's folder`;
+  }
+  if (path === `${folder}/binding.yaml` || path === `${folder}/binding.mjs`) {
+    return `probes: '${path}' is the binding's declaration or its module`;
+  }
+  return null;
 }
 
 function abs(root: string, path: string): string {
@@ -218,7 +352,8 @@ function filesUnder(root: string, folder: string): string[] {
 
 /**
  * Load the binding `guards/bindings/<name>` and digest every file in
- * its folder. Every error is a GuardError starting with the file.
+ * its folder. A folder with no `binding.mjs` still loads. Every error
+ * is a GuardError starting with the file.
  */
 export function loadBinding(root: string, name: string): { binding: Binding; inputs: Inputs } {
   const folder = `guards/bindings/${name}`;
@@ -226,7 +361,6 @@ export function loadBinding(root: string, name: string): { binding: Binding; inp
   if (!isDir(abs(root, folder))) throw new GuardError(`${folder}: no such binding`);
   const declarationFile = `${folder}/binding.yaml`;
   if (!isFile(abs(root, declarationFile))) throw new GuardError(`${declarationFile}: not found`);
-  if (!isFile(abs(root, `${folder}/binding.mjs`))) throw new GuardError(`${folder}/binding.mjs: not found`);
 
   const folderFiles = filesUnder(root, folder);
   const inputs: Inputs = {};
@@ -246,65 +380,69 @@ export function loadBinding(root: string, name: string): { binding: Binding; inp
       const real = realpathSync.native(abs(root, path));
       if (real === guards || real.startsWith(guards + sep)) throw new GuardError(underGuards(path));
     }
+    for (const path of parsed.probes) {
+      const fault = probeFault(root, folder, parsed.files, path);
+      if (fault !== null) throw new GuardError(fault);
+    }
     return parsed;
   });
-  return { binding: { ...declaration, name, folder, folderFiles }, inputs };
+  // A probe outside the binding's folder is an input by its own path.
+  for (const path of declaration.probes) {
+    if (!path.startsWith(`${folder}/`)) inputs[fileLabel(path)] = digest(readFileSync(abs(root, path)));
+  }
+  const module = isFile(abs(root, `${folder}/binding.mjs`));
+  const tested = declaration.tests !== null;
+  const kind: BindingKind = module ? (tested ? "both" : "module") : tested ? "probes" : "neither";
+  return { binding: { ...declaration, name, folder, folderFiles, module, kind }, inputs };
 }
 
 // ---------------------------------------------------------------
 // guard.yaml
 // ---------------------------------------------------------------
 
-function count(raw: unknown, name: string, least: number, most: number = Number.MAX_SAFE_INTEGER): number {
-  if (typeof raw !== "number" || !Number.isSafeInteger(raw) || raw < least || raw > most) {
-    throw new GuardError(
-      `sample.${name} must be a whole number${least === 0 ? `, 0 to ${most}` : ", 1 or more"}, found ${showData(raw)}`,
-    );
+/** The most seconds a time limit can be: the longest a timer of Node
+ * runs, 2147483647 ms. */
+const MOST_SECONDS = 2147483;
+
+function limit(raw: unknown, name: string): number {
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1 || raw > MOST_SECONDS) {
+    throw new GuardError(`limits.${name} must be a whole number from 1 to ${MOST_SECONDS}, found ${showData(raw)}`);
   }
   return raw;
 }
 
 /**
- * Read guard.yaml's text. `declarationOf` gives the declaration of
- * the binding the file names, against which every example step is
- * decoded: every param stated, the stated effect fields of the right
- * type. Errors carry no file name; the caller adds it.
+ * Read guard.yaml's text (guards-10). `declarationOf` gives the
+ * declaration of the binding the file names, against which every step
+ * is decoded: every param stated, the stated effect fields of the
+ * right type. A label entered twice is an error here; whether every
+ * entry is a case of the guard item is `caseSteps`'s to say. Errors
+ * carry no file name; the caller adds it.
  */
 export function parseGuardFile(text: string, declarationOf: (binding: string) => Declaration): GuardFile {
-  const top = mapping(parseYaml(text), ["format", "binding", "sample", "examples"]);
+  const top = mapping(parseYaml(text), ["format", "binding", "limits", "cases"]);
   if (top.format !== 1) throw new GuardError("format must be 1");
   if (typeof top.binding !== "string") {
     throw new GuardError(`binding must be a binding's name, found ${showData(top.binding)}`);
   }
-  const bounds = within("sample", () => mapping(top.sample, ["sequences", "events", "seed", "seconds"]));
-  const sample: Sample = {
-    sequences: count(bounds.sequences, "sequences", 1),
-    events: count(bounds.events, "events", 1),
-    seed: count(bounds.seed, "seed", 0, MOST_SEED),
-    seconds: count(bounds.seconds, "seconds", 1),
-  };
+  const written = within("limits", () => mapping(top.limits, ["seconds"]));
+  const limits: Limits = { seconds: limit(written.seconds, "seconds") };
   const declaration = declarationOf(top.binding);
 
-  if (!Array.isArray(top.examples)) throw new GuardError("examples must be a list");
-  const examples: Example[] = [];
-  for (const [index, raw] of (top.examples as unknown[]).entries()) {
-    const entry = within(`example ${index + 1}`, () => mapping(raw, ["item", "kind", "steps"]));
-    if (typeof entry.item !== "string" || entry.item === "") {
-      throw new GuardError(`example ${index + 1}: item must be a spec item's ID, found ${showData(entry.item)}`);
+  if (!Array.isArray(top.cases)) throw new GuardError("cases must be a list");
+  const entries: GuardFile["entries"] = [];
+  for (const [index, raw] of (top.cases as unknown[]).entries()) {
+    const entry = within(`cases entry ${index + 1}`, () => mapping(raw, ["case", "steps"]));
+    if (typeof entry.case !== "string" || entry.case.trim() === "") {
+      throw new GuardError(
+        `cases entry ${index + 1}: case must be the label of a case of the guard item, found ${showData(entry.case)}`,
+      );
     }
-    const item = entry.item;
-    within(`example ${item}`, () => {
-      if (examples.some((example) => example.item === item)) throw new GuardError("listed twice");
-      if (entry.kind !== "permitted" && entry.kind !== "forbidden") {
-        throw new GuardError(`kind must be permitted or forbidden, found ${showData(entry.kind)}`);
-      }
+    const label = entry.case;
+    if (entries.some((other) => other.label === label)) throw new GuardError(`a case entered twice: ${label}`);
+    within(`case '${label}'`, () => {
       if (!Array.isArray(entry.steps) || entry.steps.length === 0) {
         throw new GuardError("steps must be a list of one or more steps");
-      }
-      if (entry.steps.length > sample.events) {
-        throw new GuardError(
-          `it has ${entry.steps.length} steps, more than sample.events allows (${sample.events})`,
-        );
       }
       const steps: Step[] = (entry.steps as unknown[]).map((rawStep, at) =>
         within(`step ${at + 1}`, () => {
@@ -322,15 +460,29 @@ export function parseGuardFile(text: string, declarationOf: (binding: string) =>
           };
         }),
       );
-      examples.push({ item, kind: entry.kind, steps });
+      entries.push({ label, steps });
     });
   }
-  for (const kind of ["forbidden", "permitted"] as const) {
-    if (!examples.some((example) => example.kind === kind)) {
-      throw new GuardError(`no ${kind} example; a guard needs at least one`);
+  return { binding: top.binding, limits, entries };
+}
+
+/**
+ * Each case of the guard item with its steps from the guard file, in
+ * the item's order (guards-10). A case with no entry, and an entry
+ * for no case, is a GuardError naming the label; the caller adds the
+ * file.
+ */
+export function caseSteps(cases: readonly ItemCase[], entries: GuardFile["entries"]): Case[] {
+  for (const entry of entries) {
+    if (!cases.some((known) => known.label === entry.label)) {
+      throw new GuardError(`an entry for no case: ${entry.label}`);
     }
   }
-  return { binding: top.binding, sample, examples };
+  return cases.map((known) => {
+    const entry = entries.find((other) => other.label === known.label);
+    if (entry === undefined) throw new GuardError(`a case with no entry: ${known.label}`);
+    return { label: known.label, kind: known.kind, words: known.words, steps: entry.steps };
+  });
 }
 
 // ---------------------------------------------------------------
@@ -355,23 +507,28 @@ function amongFiles(files: readonly string[], path: string): boolean {
   return files.some((file) => path === file || path.startsWith(`${file}/`));
 }
 
+/** The `<name><suffix>` files of a folder, in name order: by the name
+ * without its extension, so `a` comes before `a-b` (guards-1). */
 function namedFiles(root: string, folder: string, suffix: string): { name: string; path: string }[] {
   if (!existsSync(abs(root, folder))) return [];
   if (!isDir(abs(root, folder))) throw new GuardError(`${folder}: expected a folder`);
-  return names(abs(root, folder)).map((entry) => {
-    const path = `${folder}/${entry}`;
-    const name = entry.slice(0, -suffix.length);
-    if (!entry.endsWith(suffix) || !FOLDER_NAME_RE.test(name) || !isFile(abs(root, path))) {
-      throw new GuardError(`${path}: only <name>${suffix} files are kept in this folder`);
-    }
-    return { name, path };
-  });
+  return names(abs(root, folder))
+    .map((entry) => {
+      const path = `${folder}/${entry}`;
+      const name = entry.slice(0, -suffix.length);
+      if (!entry.endsWith(suffix) || !FOLDER_NAME_RE.test(name) || !isFile(abs(root, path))) {
+        throw new GuardError(`${path}: only <name>${suffix} files are kept in this folder`);
+      }
+      return { name, path };
+    })
+    .sort((a, b) => byText(a.name, b.name));
 }
 
 /**
  * Load one guard: its items, guard file, binding declaration,
- * readings and kept faults, each checked, with the digest of every
- * approval input. `index` is the tree's items where the caller has
+ * translations and kept faults, each checked but a translation's
+ * text, which is TLC's to read, with the digest of
+ * every approval input. `index` is the tree's items where the caller has
  * read them already. Every error is a GuardError naming the file or
  * item and the cause; the approval record is not read here.
  */
@@ -381,9 +538,9 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
   if (!FOLDER_NAME_RE.test(name) || name === "bindings") throw new GuardError(`'${name}' cannot be a guard's name`);
   if (!isFile(abs(root, guardFile))) throw new GuardError(`${guardFile}: not found`);
   for (const entry of names(abs(root, folder))) {
-    if (!["guard.yaml", "readings", "faults", "approval.json"].includes(entry)) {
+    if (!["guard.yaml", "translations", "proofs", "faults", "approval.json"].includes(entry)) {
       throw new GuardError(
-        `${folder}/${entry}: not part of a guard; its folder holds guard.yaml, readings/, faults/ and approval.json`,
+        `${folder}/${entry}: not part of a guard; its folder holds guard.yaml, translations/, proofs/, faults/ and approval.json`,
       );
     }
   }
@@ -418,15 +575,40 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
   if (binding === undefined) throw new GuardError(`${guardFile}: no binding`);
   const declaration: Binding = binding;
 
-  const items = guardItems(index ?? readItems(root), name, file.examples.map((example) => example.item));
-  for (const item of [items.assertion, items.behavior, ...items.examples, ...items.cited]) {
+  const items = guardItems(index ?? readItems(root), name);
+  for (const item of [items.guard, items.behavior, ...items.cited]) {
     inputs[itemLabel(item.id)] = digest(item.text);
   }
+  const cases = within(guardFile, () => caseSteps(items.cases, file.entries));
 
-  const readings = namedFiles(root, `${folder}/readings`, ".yaml").map((entry) =>
-    parseReading(read(entry.path), entry.name, entry.path, declaration),
-  );
-  if (readings.length === 0) throw new GuardError(`${folder}/readings: no reading; a guard needs at least one`);
+  const translations: Translation[] = namedFiles(root, `${folder}/translations`, ".tla").map((entry) => {
+    const fault = translationNameFault(entry.name);
+    if (fault !== null) throw new GuardError(`${entry.path}: ${fault}`);
+    return { name: entry.name, file: entry.path, text: read(entry.path) };
+  });
+  if (translations.length === 0) {
+    throw new NoTranslation(`${folder}/translations: no translation; a guard needs two or more`, declaration);
+  }
+
+  // A translation's proofs are read but not digested: they are no
+  // approval input, since every run checks them again.
+  const proofs: Proof[] = namedFiles(root, `${folder}/proofs`, "_proofs.tla").map((entry) => {
+    if (!translations.some((translation) => translation.name === entry.name)) {
+      throw new GuardError(
+        `${entry.path}: no translation ${entry.name}; a proof file is named after the translation it proves`,
+      );
+    }
+    return { name: entry.name, file: entry.path, text: readFileSync(abs(root, entry.path), "utf8") };
+  });
+
+  // A probe is every file that writes a line or works out what one
+  // holds (guards-50), so no kept fault may change one: by its own
+  // path, by a link to it, or by a name that differs only in case
+  // where the file system ignores case, each compared by real path.
+  const probes = new Set(declaration.probes.map((path) => realpathSync.native(abs(root, path))));
+  const isProbe = (path: string): boolean =>
+    declaration.probes.includes(path) ||
+    (existsSync(abs(root, path)) && probes.has(realpathSync.native(abs(root, path))));
 
   const faults: Fault[] = namedFiles(root, `${folder}/faults`, ".patch").map((entry) => {
     const patch = within(entry.path, () => {
@@ -434,32 +616,25 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
       // A kept fault is a defect in the code a run copies, never in
       // the binding or in an installed dependency. No entry of `files`
       // is under guards/; a path there is refused here all the same.
+      // Where the declaration names no files yet, it loads (guards-3)
+      // and the failing binding says so; only what holds of any path
+      // is then checked here.
       for (const changed of parsed.files) {
-        if (changed.path.split("/")[0] === "guards" || !amongFiles(declaration.files, changed.path)) {
+        if (isProbe(changed.path)) {
+          throw new GuardError(
+            `${changed.path} is a probe of the binding; a kept fault changes the code, never the binding`,
+          );
+        }
+        const parts = changed.path.split("/");
+        const never = parts[0] === "guards" || parts.includes("node_modules") || parts.includes(".git");
+        if (never || (declaration.files.length > 0 && !amongFiles(declaration.files, changed.path))) {
           throw new GuardError(`${changed.path} is not among the binding's files`);
         }
       }
       return parsed;
     });
-    return { name: entry.name, file: entry.path, title: patch.title, patch };
+    return { name: entry.name, file: entry.path, patch };
   });
-
-  // An example may leave out effect fields, but none a reading reads.
-  // Every step short of a field is named at once, each by the first
-  // reading that reads it.
-  const unstated = new Map<string, string>();
-  for (const example of file.examples) {
-    for (const reading of readings) {
-      try {
-        checkExample(reading, example);
-      } catch (error) {
-        if (!(error instanceof Unstated)) throw error;
-        const place = `${error.example} ${error.step} ${error.fields.join(" ")}`;
-        if (!unstated.has(place)) unstated.set(place, error.message);
-      }
-    }
-  }
-  if (unstated.size > 0) throw new GuardError(`${guardFile}: ${[...unstated.values()].join("; ")}`);
 
   return {
     name,
@@ -467,10 +642,11 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
     folder,
     items,
     binding: declaration,
-    sample: file.sample,
-    examples: file.examples,
-    readings,
+    limits: file.limits,
+    cases,
+    translations,
     faults,
+    proofs,
     inputs: sortInputs(inputs),
   };
 }

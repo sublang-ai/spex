@@ -7,17 +7,25 @@
  * process is stopped at the time limit, and whatever it started is
  * stopped with it: at the limit, when it ends, and when the run is
  * interrupted. The run never waits for what such a process prints:
- * standard error goes to a file, read once the process has ended.
+ * standard error goes to a file, read once the process has ended, and
+ * standard output is dropped or goes to a file the caller names.
+ *
+ * When a process ends by itself, what it left running is noted
+ * before it is stopped, so that the caller can say so.
  *
  * On POSIX a process leads a group of its own and the whole group is
- * killed; a process that has left that group, by starting a session
- * of its own, is not stopped. On Windows `taskkill /T /F` stops a process with all it
- * started; it finds them only while the process itself still runs,
- * so what a process left behind when it ended by itself stays.
+ * killed. A process that has left that group, by starting a session
+ * of its own, is found only on Linux, and only where an entry of its
+ * environment holds the run's mark: `/proc` shows every process's
+ * group and environment. On macOS it is neither found nor stopped.
+ * On Windows `taskkill /T /F` stops a process with all it started; it
+ * finds them only while the process itself still runs, so what a
+ * process left behind when it ended by itself is neither found nor
+ * stopped.
  */
 
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { closeSync, fstatSync, openSync, readSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readFileSync, readSync, readdirSync } from "node:fs";
 
 /** How one process ended. */
 export type Ran = {
@@ -29,6 +37,9 @@ export type Ran = {
   errors: string;
   /** Why it could not start, where it could not. */
   failed: string | null;
+  /** It ended by itself and left a process it started running, which
+   * was then stopped. Always false on Windows, which cannot see one. */
+  left: boolean;
 };
 
 /** What `runProcess` needs beside the program and its words. */
@@ -39,17 +50,87 @@ export type RunOptions = {
   seconds: number;
   /** A file to hold what the process writes on standard error. */
   errors: string;
+  /** A file to hold what it writes on standard output; dropped where
+   * none is named. Where it is `errors`, both go to that one file in
+   * the order written. */
+  output?: string;
+  /** Text that an entry of the environment of every process the run
+   * starts holds, as a path in `env` that no other process names. On
+   * Linux a process that holds it is the run's, though it left the
+   * group. */
+  mark?: string;
 };
 
 /** The most of a process's standard error that is read back. */
 const MOST_ERRORS = 8000;
 
-const running = new Set<ChildProcess>();
+/** Each process running, with its mark. */
+const running = new Map<ChildProcess, string | undefined>();
 let hooked = false;
+
+/**
+ * On Linux, the processes other than this one that are not ended
+ * and are of the group `group` or hold `mark` in an entry of their
+ * environment; null where `/proc` cannot be read. A process that has
+ * ended and is not yet collected is not counted.
+ */
+function linuxMembers(group: number, mark: string | undefined): number[] | null {
+  if (process.platform !== "linux") return null;
+  let names: string[];
+  try {
+    names = readdirSync("/proc");
+  } catch {
+    return null;
+  }
+  const found: number[] = [];
+  for (const name of names) {
+    if (!/^\d+$/.test(name)) continue;
+    const pid = Number(name);
+    if (pid === process.pid) continue;
+    let fields: string[];
+    try {
+      // After the name, which is in brackets: the state, the parent,
+      // the group.
+      const stat = readFileSync(`/proc/${name}/stat`, "utf8");
+      fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+    } catch {
+      continue;
+    }
+    if (fields[0] === "Z" || fields[0] === "X" || fields[0] === "x") continue;
+    if (Number(fields[2]) === group) {
+      found.push(pid);
+      continue;
+    }
+    if (mark === undefined) continue;
+    try {
+      if (readFileSync(`/proc/${name}/environ`, "latin1").split("\0").some((entry) => entry.includes(mark))) {
+        found.push(pid);
+      }
+    } catch {
+      // Another user's process, or one that has just ended.
+    }
+  }
+  return found;
+}
+
+/** Whether a process of the group `group`, or on Linux one that holds
+ * `mark`, still runs. Never on Windows, which cannot see one. */
+function anyLeft(group: number, mark: string | undefined): boolean {
+  if (process.platform === "win32") return false;
+  const members = linuxMembers(group, mark);
+  if (members !== null) return members.length > 0;
+  try {
+    process.kill(-group, 0);
+    return true;
+  } catch (error) {
+    // EPERM: a process of the group runs as another user.
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
 
 /** Stop one process and every process it started. `ended` says the
  * process itself is gone already. */
-function stop(child: ChildProcess, ended: boolean): void {
+function stop(child: ChildProcess, ended: boolean, mark: string | undefined): void {
   if (child.pid === undefined) return;
   if (process.platform === "win32") {
     if (!ended) {
@@ -57,17 +138,28 @@ function stop(child: ChildProcess, ended: boolean): void {
     }
     return;
   }
-  try {
-    process.kill(-child.pid, "SIGKILL");
-  } catch {
-    // Nothing of the group is left.
+  const kill = (target: number): void => {
+    try {
+      process.kill(target, "SIGKILL");
+    } catch {
+      // Nothing of it is left.
+    }
+  };
+  kill(-child.pid);
+  if (mark === undefined) return;
+  // A process found by its mark may start another as it is stopped:
+  // look again until none is found, a few times at most.
+  for (let round = 0; round < 5; round += 1) {
+    const members = linuxMembers(child.pid, mark);
+    if (members === null || members.length === 0) return;
+    for (const pid of members) kill(pid);
   }
 }
 
 /** Stop every process still running, with all they started. Safe to
  * call at any time; it waits for nothing. */
 export function stopProcesses(): void {
-  for (const child of running) stop(child, false);
+  for (const [child, mark] of running) stop(child, false, mark);
 }
 
 function endOf(file: string): string {
@@ -89,8 +181,10 @@ function endOf(file: string): string {
 
 /**
  * Run one program to its end or to the time limit, whichever comes
- * first. What it prints on standard output is dropped. When it ends,
- * however it ends, every process it started is stopped too.
+ * first. What it prints on standard output is dropped, or kept in the
+ * file `output` names. When it ends, however it ends, every process
+ * it started that can be found is stopped too; where it ended by
+ * itself, `left` says whether one was still running.
  */
 export function runProcess(program: string, args: readonly string[], options: RunOptions): Promise<Ran> {
   if (!hooked) {
@@ -99,29 +193,33 @@ export function runProcess(program: string, args: readonly string[], options: Ru
   }
   return new Promise((resolve) => {
     const errors = openSync(options.errors, "w");
+    const output =
+      options.output === undefined ? null : options.output === options.errors ? errors : openSync(options.output, "w");
     let child: ChildProcess;
     try {
       child = spawn(program, [...args], {
         cwd: options.cwd,
         env: options.env,
         // No pipe: a process left behind cannot hold one open.
-        stdio: ["ignore", "ignore", errors],
+        stdio: ["ignore", output ?? "ignore", errors],
         // A group of its own on POSIX, so the whole group can be stopped.
         detached: process.platform !== "win32",
         windowsHide: true,
       });
     } catch (error) {
-      resolve({ code: null, timedOut: false, errors: "", failed: error instanceof Error ? error.message : String(error) });
+      resolve({ code: null, timedOut: false, errors: "", failed: error instanceof Error ? error.message : String(error), left: false });
       return;
     } finally {
       closeSync(errors);
+      if (output !== null && output !== errors) closeSync(output);
     }
-    running.add(child);
+    const { mark } = options;
+    running.set(child, mark);
     let timedOut = false;
     let settled = false;
     const timer = setTimeout(() => {
       timedOut = true;
-      stop(child, false);
+      stop(child, false, mark);
       child.kill("SIGKILL");
     }, options.seconds * 1000);
     const settle = (code: number | null, failed: string | null): void => {
@@ -129,8 +227,10 @@ export function runProcess(program: string, args: readonly string[], options: Ru
       settled = true;
       clearTimeout(timer);
       running.delete(child);
-      stop(child, true);
-      resolve({ code, timedOut, errors: endOf(options.errors), failed });
+      // What it left running, seen before it is stopped.
+      const left = !timedOut && failed === null && child.pid !== undefined && anyLeft(child.pid, mark);
+      stop(child, true, mark);
+      resolve({ code, timedOut, errors: endOf(options.errors), failed, left });
     };
     child.on("error", (error) => {
       // Only a process that never started ends here.

@@ -163,14 +163,38 @@ ships Agent Skills for any coding agent: `skill-atlas` maps the skills
 you have installed — which call which, what each step reads, writes,
 runs and asks — and lets you sort them into pipeline phases on a local
 page; `code`, `review` and `decide` carry the built-in playbooks'
-procedure as plain skills; `guard` drafts a guard with you — one
-assertion about a behavior, its examples and a kept fault it must
-catch — for `spex verify` to check on every change. Each ships in
+procedure as plain skills; `guard` drafts a guard with you — one rule
+about a behavior, its permitted and forbidden cases in plain words,
+translations of them into TLA+, their proofs, the module or the probes
+that reach your code, and a kept fault it must catch — for `spex verify` to check on every change. Each ships in
 English and Simplified Chinese, and the atlas's page shows a skill in
-the reader's language wherever it has a translation.
+the reader's language wherever the skill ships in it.
 Install one with
 `npx skills add sublang-ai/spex --skill skill-atlas`
 ([about the skills](docs/skills.md)).
+
+**Guards protect a behavior you cannot afford to break.** A guard is a
+test item that `spex verify` carries out, together with the files under
+`guards/<its ID>/` that say how. The item lists permitted and forbidden
+cases of one rule in plain words, and two or more translations, drafted
+independently and compared, write the guard's items in TLA+ as the rule
+and a model of what the items say each event gives.
+`spex verify` rests on tools people already trust: TLC, the TLA+ model
+checker, checks the model at the values the guard declares; the TLA+
+proof system proves, for any values, that the model keeps the rule and
+that the translations agree; and then your real code is tested against
+that model, through a JavaScript module that drives it, or through
+probes, small files of your own tests in your code's language, that
+record each event while your tests run, so TLC judges every recorded
+sequence and the report says how much of the model your tests reached.
+`spex approve <guard>` records your approval of what a guard
+means. A passing guard reads `Model proved, code tested`: the rule is
+proved on the model, not on your code, which is only tested, and the
+report lists what the result assumes.
+`spex verify` needs Java 11 or later and a proof system, a `tlapm`
+executable named by `SPEX_TLAPM`, which Spex does not download; without
+it a guard's result is `Inconclusive`. Nothing else in Spex needs either
+([guards in the CLI guide](packages/cli/README.md#guards-protect-critical-behavior-on-every-change)).
 
 **Playbooks come in packages.** A project's `spex.yaml` lists the
 packages it adds — specs with the skills and playbooks made from them —
@@ -313,8 +337,10 @@ permissions, workflow questions, Codex's access-to-Spex prompt, and OS grants.
 For development: `npm ci`, `npm run build`, then `npm run test:affected` runs
 the suites reached by your changes, including untracked files. Run
 `npm run prepush` before pushing for build, type, catalog, spec and guard
-checks. Pull requests use the same affected-suite selection; full platform
-checks, browser journeys and native browser acceptance gate
+checks. The guard check and the CLI's guard tests run TLC, so they need
+Java 11 or later, and the TLA+ proof system named by `SPEX_TLAPM` for the
+proofs to be checked. Pull requests use the same affected-suite selection;
+full platform checks, browser journeys and native browser acceptance gate
 app releases or run on explicit request. There are no nightly checks or
 duplicate runs after merging. CLI releases validate the CLI across platforms.
 For a focused browser investigation, `npm run e2e` drives the served UI in

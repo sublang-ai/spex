@@ -7,7 +7,9 @@
  * binding's `files` and the binding's own folder at the paths they
  * have in the project, links followed, every `node_modules` and
  * `.git` folder left out, and the project's `node_modules` folders
- * linked in so the copy uses the installed dependencies.
+ * linked in so the copy uses the installed dependencies. Beside the
+ * copy, outside it, stand its temp folder and the empty folder of
+ * records a probe writes into.
  *
  * Nothing is written in the project. Every folder made here is
  * removed when its checks end, and whatever is left is removed when
@@ -28,7 +30,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { byText } from "./types.js";
 
 /** One copy and the folders made beside it. */
@@ -40,6 +43,9 @@ export type Copy = {
   /** An empty folder given to the copy's processes as their temp
    * folder, so what they leave there goes with the copy. */
   scratch: string;
+  /** An empty folder beside the copy, outside it, that SPEX_RECORDS
+   * names to the project's tests: a probe writes its lines there. */
+  records: string;
   /** One SHA-256 over the sorted relative paths and the bytes of
    * everything copied, before any patch. */
   digest: string;
@@ -69,6 +75,46 @@ function removeHome(home: string): void {
 /** Remove one copy. */
 export function removeCopy(copy: Copy): void {
   removeHome(copy.home);
+}
+
+/**
+ * A fresh folder under the OS temp folder for what a run writes
+ * beside its copies: the TLA+ files it generates and what TLC leaves.
+ * It is removed with the copies, however the process exits.
+ */
+export function makeHome(): string {
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), "spex-verify-")));
+  live.add(home);
+  if (!hooked) {
+    hooked = true;
+    process.on("exit", removeCopies);
+  }
+  return home;
+}
+
+/** Remove a folder `makeHome` made. */
+export function removeFolder(home: string): void {
+  removeHome(home);
+}
+
+/**
+ * `text` with every path into a copy told relative to the copy's
+ * folder, as a path or as a `file:` URL: `src/lock.mjs` for a copied
+ * file, `.` for the folder itself and `../tmp/…` for what lies in the
+ * copy's temp folder. `home` is the copy's fresh folder, whose name is
+ * new in every run, so a cause told this way is the same in every run
+ * (guards-36).
+ */
+export function relativeToCopy(text: string, home: string): string {
+  const folder = join(home, "copy");
+  const swap = (told: string, prefix: string, slash: string, inside: string, alone: string): string =>
+    told.split(prefix + slash).join(inside).split(prefix).join(alone);
+  let told = text;
+  told = swap(told, pathToFileURL(folder).href, "/", "", ".");
+  told = swap(told, folder, sep, "", ".");
+  told = swap(told, pathToFileURL(home).href, "/", "../", "..");
+  told = swap(told, home, sep, `..${sep}`, "..");
+  return told;
 }
 
 function abs(base: string, path: string): string {
@@ -138,7 +184,7 @@ function digestOf(folder: string, files: readonly string[]): string {
  * above a copied path. An error leaves no folder behind.
  */
 export function makeCopy(root: string, paths: readonly string[]): Copy {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), "spex-guard-")));
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), "spex-guard-")));
   live.add(home);
   if (!hooked) {
     hooked = true;
@@ -147,8 +193,10 @@ export function makeCopy(root: string, paths: readonly string[]): Copy {
   try {
     const folder = join(home, "copy");
     const scratch = join(home, "tmp");
+    const records = join(home, "records");
     mkdirSync(folder);
     mkdirSync(scratch);
+    mkdirSync(records);
     const files = new Set<string>();
     const folders = new Set<string>();
     for (const path of paths) {
@@ -162,9 +210,9 @@ export function makeCopy(root: string, paths: readonly string[]): Copy {
       // A junction on Windows, which needs no special right.
       symlinkSync(modules, join(abs(folder, path), "node_modules"), "junction");
     }
-    return { home, folder, scratch, digest: digestOf(folder, [...files].sort(byText)) };
+    return { home, folder, scratch, records, digest: digestOf(folder, [...files].sort(byText)) };
   } catch (error) {
     removeHome(home);
-    throw error;
+    throw new Error(relativeToCopy(error instanceof Error ? error.message : String(error), home));
   }
 }

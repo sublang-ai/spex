@@ -133,9 +133,10 @@ export interface ExportReport {
   /** Spec packages an exported artifact of which is not here: not
    * installed, or a path source missing where its path resolves. */
   missing: string[];
-  /** Each provided spec of a project's root with where it stands, in
-   * name order (environments-41); none where the root is no working
-   * folder, as the global records repository. */
+  /** Each provided spec of a project's root with where it stands
+   * (environments-41), by the whole `<org>/<pkg>` name as the lock
+   * lists its packages; none where the root is no working folder, as
+   * the global records repository. */
   specs: SpecPlacement[];
 }
 
@@ -524,6 +525,16 @@ function specsByBasename(root: string): Map<string, string[]> {
   return out;
 }
 
+/** Two `<org>/<pkg>` names by `<org>`, then by `<pkg>`, each compared
+ * as a string: the order in which packages of one `<pkg>` claim its
+ * path (environments-41). */
+function byOrgThenPkg(a: string, b: string): number {
+  const [orgA, pkgA] = a.split("/") as [string, string];
+  const [orgB, pkgB] = b.split("/") as [string, string];
+  if (orgA !== orgB) return orgA < orgB ? -1 : 1;
+  return pkgA < pkgB ? -1 : pkgA > pkgB ? 1 : 0;
+}
+
 /** A record's waiting counts as a report lists them. */
 function waitingList(waiting: Record<string, number>): { name: string; count: number }[] {
   return Object.keys(waiting).sort().map((name) => ({ name, count: waiting[name]! }));
@@ -611,7 +622,7 @@ interface SpecPlan {
  *
  * 1. each spec claims `specs/packages/<pkg>.md`: the package whose copy
  *    stands there — by the record, or by the marker line, as on a fresh
- *    clone — takes it, else the first in name order, and a later one is
+ *    clone — takes it, else the first by `<org>`, and a later one is
  *    blocked, as is one whose path a copy of a package whose files are
  *    not here holds, by the record or the marker line alike;
  * 2. a recorded copy its package no longer places there — removed, no
@@ -639,7 +650,12 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
   const record: Record<string, PlacedSpec> = {};
   const placements: SpecPlacement[] = [];
   const writes: SpecPlan["writes"] = [];
-  const byName = (a: { name: string }, b: { name: string }): number => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+  // Name order for a claim is by `<org>`, then by `<pkg>` (environments-41),
+  // never by the whole name: `-` sorts before `/`, so `a-b/kit` would
+  // come before `a/kit`, though org `a` is before org `a-b`. The kept
+  // fault of the guard environments-55 patches the claim below as it
+  // is written.
+  const byName = (a: { name: string }, b: { name: string }): number => byOrgThenPkg(a.name, b.name);
   const ordered = [...sources].sort(byName);
   const names = new Set(ordered.map((source) => source.name));
   // A copy `remove` took leaves nothing standing at its path.
@@ -734,7 +750,9 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
     record[source.name] = { path, version: source.version, sha256: spec.sha256, waiting: spec.waiting };
     placements.push({ name: source.name, path, state: "placed", waiting: waitingList(spec.waiting) });
   }
-  return { placements: placements.sort(byName), writes, record };
+  // The report lists names as the lock does, by the whole name.
+  placements.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return { placements, writes, record };
 }
 
 /** Place the provided specs of a root holding `specs/` (environments-41)

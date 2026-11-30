@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// The binding `exports` (DR-252): installs into a scratch project through
+// The binding `installs` (DR-252): installs into a scratch project through
 // the library's exportEnvironment, as built in the copy. Three packages
 // each hold a spec `kit`, so all three want specs/packages/kit.md
 // (environments-41). It reports what the install did and holds no
@@ -15,12 +15,14 @@ import { exportEnvironment } from '../../../packages/cli/dist/lib/environment/ex
 
 const PACKAGES = ['acme/kit', 'mid/kit', 'zeta/kit'];
 const MARKER = /^<!-- Placed by Spex from (\S+) \S+; an edit makes this file yours\. -->$/;
+// The line of a release's spec that names its package, as `release` writes it.
+const BODY = /^The kit of (\S+) \S+\.$/m;
 
 // A fresh project for one sequence: a root holding specs/, under the OS
 // temp folder. The empty .git folder keeps an install from writing the
 // exclude file of a repository above the temp folder.
 export function start() {
-  const root = mkdtempSync(join(tmpdir(), 'spex-guard-exports-'));
+  const root = mkdtempSync(join(tmpdir(), 'spex-guard-installs-'));
   mkdirSync(join(root, 'specs', 'packages'), { recursive: true });
   mkdirSync(join(root, '.git'));
   return { root };
@@ -63,6 +65,7 @@ function release(root, name, provides) {
 export const events = {
   // One install: the lock holds the selected packages, each at the
   // release that provides its spec or at the one that does not.
+  // Listing a package in `providing` that is not selected changes nothing.
   async install({ root }, { selected, providing }) {
     const packages = {};
     for (const name of PACKAGES) {
@@ -77,13 +80,16 @@ export const events = {
       agents: [],
     });
     return {
-      placed: standing(root),
+      standing: standing(root),
       blocked: report.specs.filter((spec) => spec.state === 'blocked').map((spec) => spec.name),
     };
   },
 };
 
-// Whose copy stands at specs/packages/kit.md, by its first line.
+// Whose copy stands at specs/packages/kit.md: the package its first line
+// names, where the body under that line is that package's spec. A first
+// line over another package's body is no package's copy, so it is an
+// error and never a reported effect.
 function standing(root) {
   let text;
   try {
@@ -94,6 +100,10 @@ function standing(root) {
   }
   const match = MARKER.exec(text.split('\n', 1)[0]);
   if (match === null) throw new Error('specs/packages/kit.md stands with no line naming its package');
+  const body = BODY.exec(text);
+  if (body === null || body[1] !== match[1]) {
+    throw new Error(`specs/packages/kit.md names ${match[1]} on its first line over the spec of ${body === null ? 'no package' : body[1]}`);
+  }
   return match[1];
 }
 
