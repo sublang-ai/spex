@@ -339,10 +339,11 @@ test.describe("exploring", () => {
     await hints.click();
     await expect(preview.getByTestId("space-preview-withheld")).toContainText("May hold provider tokens — not shown");
     await expect(preview.getByTestId("space-preview-text")).toHaveCount(0);
-    // The tree is one focus stop; arrow keys move within it.
-    await manifest.focus();
+    // The tree is one focus stop; arrow keys move within it, from the
+    // hints file down to the manifest file listed after it.
+    await hints.focus();
     await page.keyboard.press("ArrowDown");
-    await expect(records).toBeFocused();
+    await expect(manifest).toBeFocused();
     expect(await tree.locator('[role="treeitem"][tabindex="0"]').count()).toBe(1);
 
     // "Stays on this computer" names the eight families with their
