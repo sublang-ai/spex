@@ -14,6 +14,10 @@
 import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+/** A replay segment as Playbook names it, by its first sequence; any
+ * other file in the folder is one Playbook ignores (Playbook DR-111). */
+export const SEGMENT_NAME = /^[0-9]{12}\.jsonl$/;
+
 export interface ReplayTailsOptions {
   /** The sessions another host's writer holds now, with the sessions
    * folder of the clone that holds each. */
@@ -29,7 +33,7 @@ export interface ReplayTailsOptions {
 function tail(sessionsDir: string, id: string): string {
   const folder = join(sessionsDir, `${id}.replay`);
   try {
-    const newest = readdirSync(folder).filter((name) => name.endsWith(".jsonl")).sort().at(-1);
+    const newest = readdirSync(folder).filter((name) => SEGMENT_NAME.test(name)).sort().at(-1);
     if (newest === undefined) return "!empty";
     const stat = lstatSync(join(folder, newest), { bigint: true });
     return `${newest}:${stat.ino}:${stat.size}:${stat.mtimeNs}`;

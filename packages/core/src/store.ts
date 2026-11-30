@@ -46,6 +46,7 @@ import { filedIn, formerPlacementPrefKey, placementPrefKey, readPlacementFiles, 
 import { folderRemote, needsGroupsMigration, migrateFormerHome } from "./migrate-home.js";
 import { environmentReceipt } from "./migrate-environment.js";
 import { needsBoundedSessionImport, stageBoundedHomeSessions, finishBoundedHomeSessions } from "./migrate-bounded-sessions.js";
+import { SEGMENT_NAME } from "./replay-tails.js";
 import { deferredMoves, migrateInstances, needsInstancesMigration, rekeyDeferred, settleDeferred, type DeferredMove } from "./migrate-instances.js";
 import { gitEnvironment, initializeClone, isEarlierStorageVersion, refusedStorageVersion, SESSION_STORAGE_VERSION } from "./storage-git.js";
 import { canonicalOrigin, instanceFolder, isInstanceFolder } from "@sublang/spex/instance";
@@ -476,7 +477,7 @@ function sessionFilesDigest(sessionsDir: string, id: string): string | undefined
     hash.update(`\0${name}\0${stood}`);
   }
   let segments: string[] = [];
-  try { segments = readdirSync(join(sessionsDir, `${id}.replay`)).filter((name) => name.endsWith(".jsonl")).sort(); }
+  try { segments = readdirSync(join(sessionsDir, `${id}.replay`)).filter((name) => SEGMENT_NAME.test(name)).sort(); }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") return undefined; }
   const newest = segments.at(-1);
   if (newest !== undefined) {
