@@ -76,7 +76,7 @@ export function findJava(env: NodeJS.ProcessEnv = process.env): { java: string; 
     const named = join(home, "bin", process.platform === "win32" ? "java.exe" : "java");
     if (existsSync(named)) java = named;
   }
-  const ran = spawnSync(java, ["-version"], { env: javaEnv(env), encoding: "utf8", timeout: 60_000, windowsHide: true });
+  const ran = spawnSync(java, ["-XX:-UsePerfData", "-version"], { env: javaEnv(env), encoding: "utf8", timeout: 60_000, windowsHide: true });
   if (ran.error !== undefined || ran.status !== 0) {
     throw new GuardError(`Java was not found: ${NEEDS_JAVA} — install one, or set JAVA_HOME to one`);
   }
@@ -230,6 +230,7 @@ export type TlcRun = {
 export function tlcArgs(jar: string, module: string, dump: boolean): string[] {
   return [
     "-XX:+UseParallelGC",
+    "-XX:-UsePerfData",
     "-Djava.io.tmpdir=java-tmp",
     "-cp",
     jar,

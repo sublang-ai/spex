@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=f0265723c01b0982f7ef22b7057da519fb36fc292bf03fbb22b9476550c505ca own=80276ed31e7c56f473e6ade6b26c3dba0f6d5f742a1c5198554662c3585c2501 -->
+<!-- skill-atlas:source sha256=94a653a70f8850713280dd25d57e5d1444c257eb1a2e1d6a6be73eb24cfd2f4d own=83cdb6efc8d2ecaa682d6bc1be3b665b67319ccf2f787fc70ac04297207ae6dd -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -963,7 +963,7 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 ```text
 # Run in this folder, with java-tmp empty and no states folder,
 # and without JAVA_TOOL_OPTIONS, _JAVA_OPTIONS and JDK_JAVA_OPTIONS.
-<java> -XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -cp <jar> tlc2.TLC -tool -workers 1 -fp 0 -metadir states -userFile SpexModel.user -dump SpexModel.dump -config SpexModel.cfg SpexModel
+<java> -XX:+UseParallelGC -XX:-UsePerfData -Djava.io.tmpdir=java-tmp -cp <jar> tlc2.TLC -tool -workers 1 -fp 0 -metadir states -userFile SpexModel.user -dump SpexModel.dump -config SpexModel.cfg SpexModel
 ```
 
 对记录那次运行的：
@@ -971,7 +971,7 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 ```text
 # Run in this folder, with java-tmp empty and no states folder,
 # and without JAVA_TOOL_OPTIONS, _JAVA_OPTIONS and JDK_JAVA_OPTIONS.
-<java> -XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -cp <jar> tlc2.TLC -tool -workers 1 -fp 0 -metadir states -userFile SpexRecords.user -config SpexRecords.cfg SpexRecords
+<java> -XX:+UseParallelGC -XX:-UsePerfData -Djava.io.tmpdir=java-tmp -cp <jar> tlc2.TLC -tool -workers 1 -fp 0 -metadir states -userFile SpexRecords.user -config SpexRecords.cfg SpexRecords
 ```
 
 证明系统在 `a_proofs.tla` 上那次运行的：

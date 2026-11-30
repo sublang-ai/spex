@@ -1422,7 +1422,7 @@ When `spex verify` first needs TLC in a run, it shall find Java and the one TLC 
 
 | Needed | Found |
 | --- | --- |
-| Java | `$JAVA_HOME/bin/java`, `java.exe` on Windows, where `JAVA_HOME` is set and that file exists, else `java` on `PATH`; `java -version` must run and name a version of 11 or later, `1.8…` counting as 8 |
+| Java | `$JAVA_HOME/bin/java`, `java.exe` on Windows, where `JAVA_HOME` is set and that file exists, else `java` on `PATH`; `java -XX:-UsePerfData -version` must run and name a version of 11 or later, `1.8…` counting as 8, Java being given `-XX:-UsePerfData` at every run so that it writes no folder of its own under the OS temp folder |
 | the jar | first the file `SPEX_TLC_JAR` names, where it is set; else `tools/tla2tools-1.7.4.jar` under the Spex home [[storage-1](storage.md#storage-1)], where its SHA-256 is the pinned one; else one download of the pinned release to that path, kept only where its SHA-256 is the pinned one |
 | the pin | TLC 2.19, the `tla2tools.jar` of TLA+ tools v1.7.4 [[2]], at `https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar`, sha256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88` |
 
@@ -1463,9 +1463,9 @@ When `spex verify` finds Java and TLC for a run [[guards-9](#guards-9)], it shal
 When `spex verify` runs TLC, TLC's parser or the proof system, it shall make each run of TLC and of the proof system in a folder of its own, and the two runs of TLC's parser on one proof file in one folder they share, under a fresh folder `spex-verify-…` in the OS temp folder, a run of TLC holding the declaration in TLA+ [[guards-8](#guards-8)], the translations the run uses, the TLA+ file Spex generates for it and its `.cfg`, and a run on a proof file what its table below says, with these command lines and the run's folder as working folder, and count a run of TLC complete only by TLC's exit status and messages, with no state left ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
 
 ```text
-<java> -XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -cp <jar> tlc2.TLC -tool -workers 1 -fp 0 -metadir states -userFile <Name>.user [-dump <Name>.dump] -config <Name>.cfg <Name>
-<java> -XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -DTLA-Library=<stdlib> -cp <jar> tla2sany.SANY <n>_proofs.tla
-<java> -XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -cp <jar> tla2sany.xml.XMLExporter -o -I <stdlib> <n>_proofs.tla
+<java> -XX:+UseParallelGC -XX:-UsePerfData -Djava.io.tmpdir=java-tmp -cp <jar> tlc2.TLC -tool -workers 1 -fp 0 -metadir states -userFile <Name>.user [-dump <Name>.dump] -config <Name>.cfg <Name>
+<java> -XX:+UseParallelGC -XX:-UsePerfData -Djava.io.tmpdir=java-tmp -DTLA-Library=<stdlib> -cp <jar> tla2sany.SANY <n>_proofs.tla
+<java> -XX:+UseParallelGC -XX:-UsePerfData -Djava.io.tmpdir=java-tmp -cp <jar> tla2sany.xml.XMLExporter -o -I <stdlib> <n>_proofs.tla
 <tlapm> --strict --cache-dir cache <n>_proofs.tla SpexProved_<n>.tla
 ```
 
@@ -1567,14 +1567,14 @@ When `spex verify --keep <folder>` or `--keep=<folder>` runs, the CLI shall leav
 ```text
 # Run in this folder, with java-tmp empty and no states folder,
 # and without JAVA_TOOL_OPTIONS, _JAVA_OPTIONS and JDK_JAVA_OPTIONS.
-/usr/bin/java -XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -cp /home/ann/.spex/tools/tla2tools-1.7.4.jar tlc2.TLC -tool -workers 1 -fp 0 -metadir states -userFile SpexModel.user -dump SpexModel.dump -config SpexModel.cfg SpexModel
+/usr/bin/java -XX:+UseParallelGC -XX:-UsePerfData -Djava.io.tmpdir=java-tmp -cp /home/ann/.spex/tools/tla2tools-1.7.4.jar tlc2.TLC -tool -workers 1 -fp 0 -metadir states -userFile SpexModel.user -dump SpexModel.dump -config SpexModel.cfg SpexModel
 ```
 
 ```text
 # Run in this folder, with java-tmp empty,
 # and without JAVA_TOOL_OPTIONS, _JAVA_OPTIONS and JDK_JAVA_OPTIONS.
-/usr/bin/java -XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -DTLA-Library=/opt/tlapm/lib/tlapm/stdlib -cp /home/ann/.spex/tools/tla2tools-1.7.4.jar tla2sany.SANY b_proofs.tla
-/usr/bin/java -XX:+UseParallelGC -Djava.io.tmpdir=java-tmp -cp /home/ann/.spex/tools/tla2tools-1.7.4.jar tla2sany.xml.XMLExporter -o -I /opt/tlapm/lib/tlapm/stdlib b_proofs.tla > b_proofs.xml
+/usr/bin/java -XX:+UseParallelGC -XX:-UsePerfData -Djava.io.tmpdir=java-tmp -DTLA-Library=/opt/tlapm/lib/tlapm/stdlib -cp /home/ann/.spex/tools/tla2tools-1.7.4.jar tla2sany.SANY b_proofs.tla
+/usr/bin/java -XX:+UseParallelGC -XX:-UsePerfData -Djava.io.tmpdir=java-tmp -cp /home/ann/.spex/tools/tla2tools-1.7.4.jar tla2sany.xml.XMLExporter -o -I /opt/tlapm/lib/tlapm/stdlib b_proofs.tla > b_proofs.xml
 ```
 
 ```text
