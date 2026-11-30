@@ -24,6 +24,7 @@ import {
   tlaString,
   tlaText,
   toTla,
+  type Tla,
 } from "./tla.js";
 import { GuardError, parseType, vocabulary, type Declaration } from "./types.js";
 
@@ -100,6 +101,24 @@ describe("tla: reading what TLC printed", () => {
     assert.throws(() => parseTla('"a" "b"'), Unreadable);
     assert.throws(() => parseTla('"never ends'), Unreadable);
     assert.throws(() => parseState("state = 1"), Unreadable);
+  });
+});
+
+describe("tla: a record's fields, whatever their names", () => {
+  it("keeps a field named __proto__, so two values that differ in it stay two", () => {
+    // TLC prints a function over strings as a record: a declared value
+    // or a state's field may be named as a property every object has.
+    const held = parseTla('[__proto__ |-> 1, a |-> 2]');
+    assert.equal(tlaText(held), "[__proto__ |-> 1, a |-> 2]");
+    assert.notEqual(key(held), key(parseTla("[a |-> 2]")));
+    assert.notEqual(key(held), key(parseTla("[__proto__ |-> 3, a |-> 2]")));
+    assert.equal(key(parseTla("[a |-> 2, __proto__ |-> 1]")), key(held), "in any order of its fields");
+    assert.equal(showTla(held), "{__proto__: 1, a: 2}");
+    assert.deepEqual(Object.keys((parseState('/\\ state = [constructor |-> 1, __proto__ |-> [__proto__ |-> 2]]').state as { r: Record<string, Tla> }).r), ["__proto__", "constructor"]);
+  });
+
+  it("reads no record with such a field as a declared effect", () => {
+    assert.equal(fieldsFromTla({}, parseTla("[__proto__ |-> 1]"), declaration), null);
   });
 });
 

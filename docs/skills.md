@@ -161,8 +161,8 @@ That file shows no translation of the first guard, so that no Drafter of it read
 Every report in `references/results.md` is real output of `spex verify` and `spex approve` for that made-up guard, and for a second guard on the same lock whose binding has probes alone, a probe of ten lines and three tests run by `node --test`; with the Python probe of `references/formats.md`, the same lock written in Python and its tests run by `python3`, the second guard passes too.
 The first guard's own three translations were drafted in TLA+ by independent Drafters, from its items, its declaration and the declaration in TLA+ alone.
 The result in the table above was reached with them and the proofs kept beside them: TLC's check of the model is complete for the three declared packages, the proof system proved the rule on each model and the agreement of the translations for any packages, and the code was tested on every step of the model.
-Approval in this repository is the owner's act, with `spex approve`, and has not been given.
-Until it is, `spex verify` here prints the same result under `Approval: not approved — no approval record`, ends the guard's block `Does not pass — not approved`, or `Does not pass — not approved; the result is Inconclusive` without a proof system, and exits `1`.
+Approval in this repository is the owner's act, with `spex approve`, and its record is committed as `guards/environments-56/approval.json`.
+With it, `spex verify` here prints the same result under `Approval: approved`, ends the guard's block `Passes` and exits `0`, or, without a proof system, ends it `Does not pass — the result is Inconclusive` and exits `1`.
 
 ## Limits
 

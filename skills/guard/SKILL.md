@@ -63,7 +63,8 @@ The **person** is the user you work with: they know the behavior, settle every q
 | Prover | Writes one translation's proof file from the items, the declaration in TLA+, the translations and the statements Spex generates | One subagent, or one for each translation, which needs no code and is given none |
 
 Without subagents, draft the translations yourself in separate passes before you read any code, each from the same inputs alone and without rereading an earlier one, and say in your final report that the translations were not independent.
-Where you have already read the code, as on a return from Step 5 or a later change, say that too: the translations were then drafted by an agent that had read the code.
+Say it in each such translation too, as its first line, before its `MODULE` line: `\* Not drafted independently: one agent drafted every translation of this guard.` The line stays with the guard and is approved with it, so a later reader of the guard sees it.
+Where you have already read the code, as on a return from Step 5 or a later change, say that too, in your final report and in that line, which then reads `\* Not drafted independently: one agent, which had read the code, drafted every translation of this guard.`
 Without subagents, write the proof files yourself; the proof system checks them on every run, so they need no independence.
 
 ## Input
@@ -241,7 +242,7 @@ Run `spex verify <guard>` until its report shows all of these:
 - A kept fault `not caught` with steps that `did not give the model's effect`, or records `not matched`, is a defect the rule does not forbid. Plant one that breaks the rule.
 - Never weaken a case, a translation, a proof's statement or the declared values to get a pass, and never make a probe report what the model expects.
 
-Then tell the person what it found: each case in plain words with its kind, the kept fault and the sequence that caught it, the result with its counts, and the report's seven `assumes` lines.
+Then tell the person what it found: each case in plain words with its kind, the kept fault and the sequence that caught it, the result with its counts, and every one of the report's `assumes` lines.
 Say which part is which: TLC checked the model completely at the declared values; the proof system proved, for any values, that each model keeps the rule and that the translations agree; the code was tested on every step of the model at the declared values, each from one sequence, or on the sequences the project's tests recorded, of which the report says how much of the model they reached.
 `Model proved, code tested` is no proof about the code: the code can still break the rule in a run no test made.
 Never say that the code or the guard is verified, valid or proved.

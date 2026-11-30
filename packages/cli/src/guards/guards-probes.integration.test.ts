@@ -74,7 +74,7 @@ describe("spex verify: a binding with probes", { concurrency: 3 }, () => {
     );
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Model proved, code tested"));
     assert.deepEqual(causes(ran.lines), PROOFS_CAUSE);
-    // guards-23 — the sixth and seventh assumptions of probes.
+    // guards-23 — the assumptions of probes, that of the order among them.
     assert.deepEqual(
       ran.lines.filter((line) => line.startsWith("    assumes:") || line.startsWith("             ")),
       [...ASSUMES.slice(0, 5), ...PROBES_ASSUME],
@@ -103,6 +103,7 @@ describe("spex verify: a binding with probes", { concurrency: 3 }, () => {
       ran.lines.filter((line) => line.startsWith("    assumes:") || line.startsWith("             ")),
       [
         ...ASSUMES.slice(0, 5),
+        PROBES_ASSUME[0],
         "             the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole",
         ASSUMES[6],
       ],

@@ -355,7 +355,7 @@ A case states an effect, the model gives one, the rule judges one, and a run obs
 - `case` is the label exactly as the item writes it, character for character. A case's kind is read from the item and never written here.
 - Every case of the item has one entry and every entry names a case of the item. A case with no entry, an entry for no case, and a label entered twice are each an error that names the label, and the guard is `Cannot be checked`.
 - The entries may stand in any order; the report and `spex approve` print the cases in the item's order.
-- `limits.seconds` is required, and there is nothing else to set: a run draws nothing at random, and the same files and code give the same run.
+- `limits.seconds` is required, and there is nothing else to set: a run draws nothing at random, and the same files, code and versions give the same run where the project's tests write the same records and end the same way, unless a tool reaches the time limit.
 - A case has at least one step. A forbidden case's last step is the one that must never happen, and the rule must apply at it.
 - A step states only what the case's words speak of: the example's `providing` lists only the packages its cases name.
 - An effect field a step leaves out is not compared: a permitted case's step may then give any value of it, and a forbidden case's last step forbids every declared effect that agrees with the fields it does state.

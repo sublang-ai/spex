@@ -95,6 +95,8 @@ The command that runs the project's tests is judged by its records and not its e
 Where it fails, is stopped at the time limit or cannot start, a violation, a difference or a failed case that the records give stands, with the cause under it, and without one the result is Inconclusive on the code.
 On a kept fault's copy the fault is caught where a judged record's effect is one the rule forbids, whatever the status, and is not caught otherwise.
 The declared files are the code the guard reaches, and a result names their digest.
+Every copy of a run holds the same files: the binding's folder and the probes as the approval compared them, and each kept fault's copy what the copy of the code held.
+A copy that holds others is not made, so no result joins what two versions of the code did.
 
 ### Approval
 
@@ -160,16 +162,18 @@ Without a proof system it can use, the proofs are not accepted, the result is In
 Every run of a tool has a fresh folder outside the project, which only the two runs of TLC's parser on one proof file share, uses fixed options, and takes no option from the environment.
 
 The CLI's tests of guards use the real tools and the machine's Java, and a missing Java fails them by name.
+They check the proofs with the proof system `SPEX_TLAPM` names for their run, and where it names none they assert the proofs not accepted for want of one.
 CI restores TLC through its download caches ([DR-228](228-ci-keeps-its-downloads.md)), and each run of the guards in CI or before a push fetches the proof system's rolling build for the host, again only where the release holds a newer file.
 This repository runs `spex verify` on its own guards in its pull-request checks and before a push.
 In CI that is one step on Linux alone, because once per change is enough.
+The proof system that step fetched is named to the steps after it, so the CLI's tests of guards on that row check what the real proof system accepts and refuses on every change that reaches them.
 
 ### Drafting
 
 One shipped skill, `guard`, drafts a guard with a person.
 
 1. With the person, it writes the rule as a behavior item, splitting a broader item where needed, and the guard item with its cases in plain words. From those items it writes the binding's declaration and the guard file, with its time limit and each case's steps.
-2. It has independent agents, two at the least, each draft a translation before any agent reads the code. A drafter is given the items, the declaration, the declaration in TLA+ and the form of a translation, and nothing else.
+2. It has independent agents, two at the least, each draft a translation before any agent reads the code. A drafter is given the items, the declaration, the declaration in TLA+ and the form of a translation, and nothing else. An agent that can start no other drafts each translation itself, in a pass of its own, and says in a comment at the head of each that they were not drafted independently, and that their drafter had read the code where it had; the comment is part of an approved input, so whoever reads the guard later sees it.
 3. It runs `spex verify` and settles each difference, and each Conflict in the items, with the person as [DR-244](244-a-guard-is-checked-on-the-implementation.md) says, until TLC finds the translations to agree.
 4. It has an agent write the proofs. Where one is not accepted, it declares more values so that TLC searches further, or has the proof completed, and it changes no statement, assumption or translation to make a proof pass.
 5. Only then does it read the code, to write the module or the probes, the files and the commands, and to plant a defect or restore a past one as a kept fault.
@@ -209,7 +213,7 @@ A result can change when upstream replaces the rolling build, and it names the p
 Checking guards adds no dependency to `@sublang/spex`.
 The first `spex verify` on a machine downloads TLC, so a machine that cannot reach its release needs it set by hand, as the proof system always is.
 An approval rests on the project's review, and a project that merges without one has only the record's history.
-A guard that passed can fail later only because an input, the code, a test or a version changed, a test that does not repeat gave other records, or a slower machine reached a time limit, the guard's or a solver's.
+A guard that passed can fail later only because an input, the code, a test or a version changed, a test that does not repeat gave other records or ended another way, or a slower machine reached a time limit, the guard's or a solver's.
 The IDE, and what [DR-243](243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](244-a-guard-is-checked-on-the-implementation.md) leave for later, follow on the same stored form.
 
 ## References

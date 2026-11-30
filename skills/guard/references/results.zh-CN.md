@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=4593c12d469c07671d43ab70db3f1a7de44de63afc99ef5ceb08067975d8515c own=9d25ca63fd9d76b5ad1617d80bb72d2220faf7fbb21ab8d759aba8213213e9dc -->
+<!-- skill-atlas:source sha256=3faf5a2f7db5f64cb15ae39d2f95c6cc8609e971dcddbb9b7417dadae7a34d63 own=5f12e0d433e239d101a27e8f6c4fcc3f02f9a8b4096e5da40fca0843e1d7da40 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -37,7 +37,7 @@
 
 `spex verify` 按名字顺序检查每一个守卫；`spex verify <guard>…` 检查被指名的那些。
 名字顺序按码元比较，所以 `environments-100` 排在 `environments-56` 之前。
-它不调用任何代理和语言模型，不随机抽取任何东西，也不在项目中写入任何东西：相同的文件、证明文件和代码给出相同的运行。
+它不调用任何代理和语言模型，不随机抽取任何东西，也不在项目中写入任何东西：相同的文件、证明文件、代码和版本给出相同的运行，只要项目的测试写下相同的记录并以相同的方式结束，除非某个工具达到时间限制。
 它需要 Java 11 或更高版本，取自 `JAVA_HOME`，否则取路径上的 `java`，还需要它锁定的那一个 TLC，即 TLC 2.19；第一次运行会把它下载到 Spex 主目录，并检查其摘要。
 如果 `SPEX_TLC_JAR` 指名了一个 `tla2tools.jar`，就使用那一个。
 为了证明，它需要 TLA+ 证明系统，即 `SPEX_TLAPM` 指名的那个 `tlapm` 可执行文件；Spex 不用其他任何方式寻找它。
@@ -133,6 +133,7 @@ lock-10 — checks the rule lock-3:
              a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
              TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
              the proof system e4d66f4 and its solvers are sound: not checked
+             values outside the declared ones are given to TLC in the declared order: by Spex's own sort, of which TLC checks only that no value stands twice
              the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
              the tests reach the behavior that matters: not checked; the result says how much of the model the records reached
     Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system e4d66f4 (SPEX_TLAPM), Java 21.0.13.1
@@ -231,7 +232,7 @@ lock-10 — checks the rule lock-3:
 | `On the code: not tested — <why>` | 不用代码的检查没有全部成立，所以没有建立副本 | 看这个原因所指的那一行 |
 | `On the code: not tested` | 在副本的进程启动之前绑定失败或超时：既没有模块也没有探针、没有 `files`、副本无法建立，或者某条命令失败或被停止 | 看 `Result:` 之下的原因 |
 | `Result: <result>` | 守卫的那一个结果，即找到的最靠上的一行 | 见[各种结果](#各种结果) |
-| `assumes: …` 以及它下面的六行 | 每个结果都依赖的七件事，每行一件 | 把七件都告诉用户：[通过的结果依赖什么](#通过的结果依赖什么) |
+| `assumes: …` 以及它下面的各行 | 每个结果都依赖的各件事，每行一件：七件，绑定有探针并且有一个带顺序的 `values` 集合时为八件 | 把每一件都告诉用户：[通过的结果依赖什么](#通过的结果依赖什么) |
 | `Spex …, Node …, TLC … (the pinned copy), the proof system … (SPEX_TLAPM), Java …` | 这次运行使用的版本。如果 `SPEX_TLC_JAR` 指名的 jar 摘要不同，则是 `not the pinned copy`；如果这次运行没有证明系统，则是 `no proof system` | 对于另一个 jar，告诉用户：这个结果出自一个 Spex 没有锁定的 TLC |
 | `its solvers: …` | 证明系统指名的求解器，各带版本，或者 `it names none`。只在这次运行有证明系统时打印 | 无 |
 | `revision <commit> [with changes], copied files sha256 <digest>` | 被测试的代码：Git 提交；如果某个被复制的文件与该提交不同，带有 `with changes`；以及被复制文件摘要的前 12 位十六进制数字。没有 Git 时这一行以 `no Git revision` 开头；没有建立副本时以 `no files copied` 结尾 | 无 |
@@ -855,7 +856,7 @@ lock-9
 - **模型是被证明的。** 证明系统对声明的假定所允许的任意值，证明了每份转译的模型都遵守规则，并且其他每份转译都与第一份一致。
 - **代码是被测试的。** 经由模块，模型的每一步都在已声明的值上、在副本上引发了一次，从一个全新的起点、经一个最短序列之后；经由探针，项目的测试运行了，它们写下的每个序列都是完整的。TLC 让每条记录走过模型，每条都是模型的效果。这是测试：模块不遗漏模型的任何一步，测试到达的是计数行所说的部分，在没有测试做过的某次运行中，代码仍可能破坏规则。
 
-报告的七行 `assumes:` 说明每个结果都把什么当作理所当然，各自带有它是如何被把住的，七项都必须让用户听到：
+报告的各行 `assumes:` 说明每个结果都把什么当作理所当然，各自带有它是如何被把住的，每一项都必须让用户听到：
 
 | 假定 | 含义 |
 | --- | --- |
@@ -864,6 +865,7 @@ lock-9
 | `a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files` | 证明文件不作任何假定，只含有证明文件可以含有的东西 |
 | `TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII` | 认为这两个工具以同样的方式读取同样的文本 |
 | `the proof system <v> and its solvers are sound: not checked` | 证明系统采纳它的求解器的回答，而不再检查它们。如果这次运行没有证明系统，这一行写作 `the proof system and its solvers` |
+| `values outside the declared ones are given to TLC in the declared order: by Spex's own sort, of which TLC checks only that no value stands twice` | 只在绑定有探针并且有一个带顺序的 `values` 集合时打印：探针的一行可能含有声明没有列出的值，由 Spex 而不是 TLC 算出它在顺序中的位置 |
 | `the module reports every event truly and in order: checked in part, by each kept fault` | 模块按声明引发每个事件，并报告代码实际做的事 |
 | `the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole` | 只有探针时：每个探针都写下代码完成的每个事件，以及代码实际做的事。没有探针写下的事件不会留下缺口。同时有模块时，这一行写作 `the module and the probes report …` |
 | `the tests reach the behavior that matters: not checked; the module tries each step of the model once` | 在代码上只尝试了已声明的事件，只用了已声明的值，模型的每一步都只从一个序列出发 |

@@ -25,7 +25,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { compareApproval, readApproval, type ApprovalState } from "./approval.js";
+import { changedInput, compareApproval, readApproval, type ApprovalState } from "./approval.js";
 import {
   checkCases,
   checkForm,
@@ -359,11 +359,18 @@ function keepLines(from: string, keep: string, folder: string): void {
  * binding has a module, and the test command where it has one, read
  * the lines the tests wrote, and remove the copy. A binding that lacks
  * its module and its tests, or its files, gets no copy.
+ *
+ * Every copy of a run holds the same files, so that no result joins
+ * what two versions of the code did (guards-12): the binding's folder
+ * and the probes as the guard's inputs were read, and, where `held` is
+ * the digest of the copy of the project's code, the files that copy
+ * held. A copy that holds others is not made.
  */
 async function runCopy(
   shop: Shop,
   sequences: Call[][],
   fault: Fault | null,
+  held: string | null,
 ): Promise<{ digest: string | null; run: CopyRun }> {
   const { guard } = shop;
   const { binding, limits } = guard;
@@ -375,6 +382,14 @@ async function runCopy(
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error);
     return { digest: null, run: { kind: "binding", cause: `the copy could not be made: ${cause}` } };
+  }
+  const outside = binding.probes.filter((path) => !path.startsWith(`${binding.folder}/`));
+  const input = changedInput(guard.inputs, copy.folder, [...binding.folderFiles, ...outside]);
+  const moved = input !== null ? `: ${input}` : held !== null && copy.digest !== held ? "" : null;
+  if (moved !== null) {
+    removeCopy(copy);
+    const cause = `the copy could not be made: the project's files changed while the guard was checked${moved}`;
+    return { digest: null, run: { kind: "binding", cause } };
   }
   const done = (run: CopyRun) => ({ digest: copy.digest, run });
   // No cause names the copy's fresh folder: a path into the copy is
@@ -631,7 +646,9 @@ async function assess(
   // The permitted cases: the module's own sequences where it has a
   // module, else every sequence of the tests that opens with one. A
   // record that differs in a field its step states is a failed case.
-  const failedAt = new Map<number, number>();
+  // One sequence of the tests may open several cases, so it may hold a
+  // failed step of each: every one is kept, whichever case is listed first.
+  const failedAt = new Map<number, Set<number>>();
   const failed: CaseEffect[] = [];
   const causes: Cause[] = [];
   let casesCaused = 0;
@@ -639,7 +656,7 @@ async function assess(
   const failure = (entry: Case, k: number, sequence: string | null): boolean => {
     const found = stepFailure(entry.steps, sequences[k].handed, book);
     if (found === null) return false;
-    failedAt.set(k, failedAt.get(k) ?? found.step);
+    failedAt.set(k, (failedAt.get(k) ?? new Set<number>()).add(found.step));
     const declared = events[entry.steps[found.step - 1].event].effect;
     for (const one of found.differences) {
       failed.push({
@@ -754,7 +771,7 @@ async function assess(
       counts.differs += 1;
       // A record that differs in a field its case's step states is a
       // failed case, and no difference from the model.
-      if (answer.said === "differs" && failedAt.get(k) === answer.matched + 1) return;
+      if (answer.said === "differs" && failedAt.get(k)?.has(answer.matched + 1)) return;
       code.difference ??= findingOf(k, answer);
     }
   });
@@ -871,12 +888,15 @@ function revision(root: string, paths: readonly string[]): string {
  * translations say what the items say, that the declaration says what
  * the rule is about, that a proof rests on nothing beyond the
  * declaration's assumptions, that the proof system and its solvers
- * are sound, that the module and the probes report every event truly
- * and in order, and that the tests reach the behavior that matters.
- * Each is said with how it is held; the last two by what the binding
- * has.
+ * are sound, that values outside the declared ones are given to TLC
+ * in the declared order, that the module and the probes report every
+ * event truly and in order, and that the tests reach the behavior that
+ * matters. Each is said with how it is held; the last two by what the
+ * binding has, and the one on the order only where a record can hold
+ * such a value of a set with an order: the binding has probes, and
+ * `ordered` says its declaration gives a set an order.
  */
-export function assumptions(proof: Checked["versions"]["proof"], kind: BindingKind = "module"): string[] {
+export function assumptions(proof: Checked["versions"]["proof"], kind: BindingKind = "module", ordered = false): string[] {
   // Each line names an assumption and the means by which it is held,
   // not what this run found: that is in the lines above it.
   const reports =
@@ -895,6 +915,9 @@ export function assumptions(proof: Checked["versions"]["proof"], kind: BindingKi
     "a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files",
     "TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII",
     `the proof system${proof === null ? "" : ` ${proof.version}`} and its solvers are sound: not checked`,
+    ...(ordered && (kind === "probes" || kind === "both")
+      ? ["values outside the declared ones are given to TLC in the declared order: by Spex's own sort, of which TLC checks only that no value stands twice"]
+      : []),
     reports,
     reach,
   ];
@@ -1120,7 +1143,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
       ...permitted.map((entry) => entry.steps.map((step) => ({ event: step.event, params: step.params }))),
       ...inOrder(table).map(({ row, path }) => [...path.map((step) => step.call), row.call]),
     ];
-    const copied = await runCopy(shop, sequences, null);
+    const copied = await runCopy(shop, sequences, null, null);
     digest = copied.digest;
     if (copied.run.kind === "binding") causes.push({ kind: "binding", cause: copied.run.cause });
     else if (copied.run.kind === "timeout") causes.push({ kind: "timeout", seconds: limits.seconds });
@@ -1136,7 +1159,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
     // 6. The same on a copy with each kept fault. A fault is caught
     // only where TLC found a record the rule forbids.
     for (const fault of guard.faults) {
-      const patched = await runCopy(shop, sequences, fault);
+      const patched = await runCopy(shop, sequences, fault, digest);
       const notCaught = (reason: string): void => {
         faults.push({ name: fault.name, tried: true, caught: null, reason });
       };
@@ -1228,7 +1251,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
     notTested,
     result,
     causes,
-    assumes: assumptions(proof, guard.binding.kind),
+    assumes: assumptions(proof, guard.binding.kind, Object.keys(guard.binding.vocabulary.orders).length > 0),
     versions: {
       spex: spexVersion(),
       node: process.versions.node,

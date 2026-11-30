@@ -10,10 +10,11 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { PROOFS_CAUSE, useFixture } from "./guards-fixture.test.js";
+import { GUARD_YAML, PROOFS_CAUSE, swap, useFixture } from "./guards-fixture.test.js";
 import {
   CASES_LINES,
   NEXT_RECORDS,
+  PGUARD_FILE,
   PROBES_CASES,
   TESTS,
   TESTS_MJS,
@@ -141,6 +142,34 @@ test("the holder takes again", (t) => {
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Case failed");
     assert.deepEqual(causes(ran.lines), PROOFS_CAUSE);
     assert.equal(ran.lines.at(-1), verdict("Case failed", ["kept fault grants-twice not caught"]));
+  });
+
+  it("a sequence that opens two cases, the second failing at an earlier step than the first, is Case failed for both, and no difference", async () => {
+    // The second permitted case entered so that one sequence opens both: bob takes before cy,
+    // and its first step states the holder, which the first case's first step does not.
+    const guardFile = swap(
+      swap(GUARD_YAML, "binding: lock\n", "binding: lock-tests\n"),
+      "      - { event: take, params: { who: ann } }\n      - { event: take, params: { who: cy } }\n      - { event: take, params: { who: bob } }\n",
+      "      - { event: take, params: { who: ann }, effect: { holder: ann } }\n      - { event: take, params: { who: bob } }\n      - { event: take, params: { who: cy } }\n",
+    );
+    // Record 1 is not the model's in its holder, which the second case states at its step 1;
+    // record 2 grants bob's take, which the first case states refused at its step 2.
+    const both = sequence("1", "TestBoth", [take("ann", true, null, []), take("bob", true, "ann", ["bob"]), take("cy", false, "ann", ["bob", "cy"]), leave("ann", "bob", 1)]);
+    const ran = await probesVerified(replay({ "4711.jsonl": both }, { [PGUARD_FILE]: guardFile }));
+    assert.deepEqual(
+      onCode(ran.lines),
+      [
+        "  On the code: the project's tests ran with the probes on: 1 sequence of records, whole",
+        "    0 of 2 permitted cases opened a sequence and went as their steps state",
+        // TLC stops at record 1, which is a failed case of the second case alone.
+        "    4 records in 1 sequence: 0 matched, 0 gave an effect the rule forbids, 1 not the model's, 3 not judged; the rule applied at 0; they reached 0 of the model's 40 steps",
+        'Case failed — case "a second taker waits", step 2, field granted: stated false, observed true, in the sequence "TestBoth" (4711.jsonl, seq "1")',
+        'Case failed — case "the first waiting user is next", step 1, field holder: stated ann, observed none, in the sequence "TestBoth" (4711.jsonl, seq "1")',
+      ].map((line) => (line.startsWith("Case failed") ? `    ${line}` : line)),
+      ran.stdout,
+    );
+    assert.ok(!ran.stdout.includes("Code differs from the model"), "no difference from the model");
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Case failed");
   });
 
   it("tests that never reach a state where the rule applies: the rule applied at no record", async () => {

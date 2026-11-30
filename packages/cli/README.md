@@ -545,10 +545,11 @@ checker, checks a model of the rule at the values the guard declares;
 the TLA+ proof system proves the rule on that model for any values; and
 your code is then tested against the model, through a JavaScript module
 that drives it or through probes that record what it does while your
-own tests run. No agent
-and no language model takes part in a run and nothing is drawn at
-random, so the same files and code give the same run. It needs no app
-and no account.
+own tests run. No agent and no language model takes part in a run and
+nothing is drawn at random, so the same files, code and tool versions
+give the same run wherever your tests write the same records and end the
+same way, unless a tool reaches the time limit. It needs no app and no
+account.
 
 The guard item cites one behavior item, the rule, and lists cases in
 plain words, each marked permitted or forbidden: something the code does
@@ -760,9 +761,13 @@ line names `no proof system` and has no `its solvers:` line under it,
 and the guard's block ends `Does not pass — the result is Inconclusive`.
 The tests on the code and the kept fault go as above.
 
-In this repository itself the guard is not approved yet: approval is the
-owner's act and has not been given. Until it is, the same run here reads
-`Approval: not approved — no approval record`, ends the guard's block
+In this repository itself the guard is approved: the owner's approval is
+committed as `guards/environments-56/approval.json`, so the run here
+ends the guard's block `Passes`, counts `1 of 1 guards pass.` and exits
+`0`, or, without a proof system, ends it
+`Does not pass — the result is Inconclusive` and exits `1`. A guard
+with no approval record reads
+`Approval: not approved — no approval record` instead, ends its block
 `Does not pass — not approved`, or
 `Does not pass — not approved; the result is Inconclusive` without a
 proof system, counts `0 of 1 guards pass.` and exits `1`. The checks and
@@ -786,8 +791,8 @@ values. The code is tested: through the module every step of the model
 is caused on your code once, nothing drawn at random; through the
 probes your own tests choose what runs, and the report says how many of
 the model's steps they reached. Spex does not explore your code's own
-states, and your code can still break the rule in a run no test made. The result rests on the seven `assumes` lines the report
-prints under it:
+states, and your code can still break the rule in a run no test made.
+The result rests on the `assumes` lines the report prints under it:
 
 - the translations say what the items say, which the cases, the
   agreement of the translations and your approval check;
@@ -800,6 +805,9 @@ prints under it:
   are known to differ otherwise;
 - the proof system and its solvers are sound, which is not checked: the
   report names each with its version;
+- where the binding has probes and a `values` set with an order, values
+  outside the declared ones are given to TLC in the declared order, by
+  Spex's own sort: TLC checks only that no value stands twice;
 - the module reports every event truly and in order, which each kept
   fault checks in part; for probes, the probes do, which each kept fault
   and each sequence being whole check in part;
