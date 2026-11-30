@@ -323,12 +323,7 @@ While saved-work diagnostics exist, the Space surface shall offer a review that 
 
 #### space-121
 
-While an unfolded storage diagnostic other than a pending merge stands, the Space surface shall describe what saved work is unavailable, using the core's optional code rather than matching its reason [[core-service-86](core-service.md#core-service-86)], with original file and reason inside collapsed Technical details ([DR-194](../decisions/194-saved-work-is-a-choice-not-setup-debt.md)):
-
-| Case | Meaning shown |
-| --- | --- |
-| `session-upgrade` | an older conversation cannot be opened; Spex could not read it and the original file is preserved |
-| absent or unknown code | saved data cannot be used, with technical details available without inventing a cause or recovery |
+While an unfolded storage diagnostic other than a pending merge stands, the Space surface shall say that saved data cannot be used, without matching its reason or inventing a cause or recovery [[core-service-86](core-service.md#core-service-86)], with original file and reason inside collapsed Technical details ([DR-194](../decisions/194-saved-work-is-a-choice-not-setup-debt.md)):
 
 - no instruction asks the person to share details through an unspecified support route, and nonblocking impact is not repeated on every row;
 - technical paths and reasons wrap without widening the surface.
@@ -337,8 +332,8 @@ While an unfolded storage diagnostic other than a pending merge stands, the Spac
 
 When the reader changes an optional item's dismissal, the Space surface shall move that item between active review and one collapsed Dismissed section only after the core confirms the change ([DR-197](../decisions/197-dismiss-reminders-without-losing-history.md)):
 
-- folder reminders offer Dismiss through their existing local acknowledgement [[space-54](#space-54)], and nonblocking standalone older-conversation notices offer Dismiss only where the core supplies the matching capability [[core-service-148](core-service.md#core-service-148)];
-- Dismissed shows its own item count, grouping folder reminders and notices outside the active sections and warning count; each item offers Show again, which restores its active count, while folder reminders retain their conversation and folder actions;
+- folder reminders offer Dismiss through their existing local acknowledgement [[space-54](#space-54)]; no other diagnostic offers it;
+- Dismissed shows its own item count, grouping folder reminders outside the active sections and warning count; each item offers Show again, which restores its active count, while folder reminders retain their conversation and folder actions;
 - an ordinary Files & history visit starts with Dismissed collapsed, the control remaining available when its contents alone stand at zero pending notices [[space-1](#space-1)]; a saved-conversation reader's Back to Space action [[run-view-33](run-view.md#run-view-33)] reveals dismissed folder items;
 - a successful dismissal confirms that the original saved work is kept, visibly and through the live region, with a dismissed folder task naming Dismissed within Space → Files & history as its return path ([DR-214](../decisions/214-project-navigation-and-contextual-recovery.md)); a refusal keeps the item, its count and an adjacent error, and pending commands disable repeated actions;
 - keyboard focus remains on a useful review control after the acted-on item moves, and technical details remain available inside either list [[space-121](#space-121)].
@@ -426,6 +421,7 @@ When a sync is admitted, the core shall save, then run the other steps for each 
 - the code remote refresh changes only `remote`, atomically and only when different, preserving the project’s name and format; it writes no credential [[space-5](#space-5)];
 - only a paired existing working folder that is its Git work-tree root supplies the remote; absent or non-root folders and records without a project file leave it unchanged;
 - an absent `origin` writes `null`, while a failed Git read or invalid remote stops Save without replacing the project file; reads and checks alone never refresh it.
+- Save takes every path of a session in an earlier storage format out of the staged tree, so the session leaves Git while its files stay where they are [[storage-17](storage.md#storage-17)] ([DR-254](../decisions/254-sessions-are-a-manifest-and-a-replay-log.md)).
 
 #### space-133
 
@@ -889,7 +885,7 @@ The core shall build each `space.tree` level by reading one directory of the clo
 | Path | Family |
 | --- | --- |
 | `sessions/<uuid>.json` / `.replay/` / `.blobs/` / `.hints.json` / `.assets/` | session manifest / session records / session chunks / provider hints / session attachments ([DR-254](../decisions/254-sessions-are-a-manifest-and-a-replay-log.md)) |
-| `sessions/<uuid>.spex.json`, `.legacy-sessions/` | legacy session sidecar |
+| `sessions/<uuid>.spex.json` | legacy session sidecar |
 | `.lock*`, `sessions/.<uuid>.lock*`, `.spex-apply.json` | lease; sync repair marker |
 | `intents/<uuid>.json`, `intents/<uuid>.assets/` | intent; intent attachments |
 | `authoring/<uuid>.json` / `.records.jsonl` / `.assets/` | authoring session; its records; its attachments |
@@ -903,6 +899,7 @@ The core shall build each `space.tree` level by reading one directory of the clo
 | other | Not a Spex file |
 
 - a path in an ignored family of the catalog is marked ignored whatever Git reports [[storage-1](storage.md#storage-1)];
+- a session in an earlier storage format, every file named for it, and `.legacy-sessions/` are left out of the listing, ignored as if absent ([DR-254](../decisions/254-sessions-are-a-manifest-and-a-replay-log.md));
 - `space.read` refuses a path resolving outside the clone or through a symlink, withholds provider hints, and caps text at 256 KB or 2,000 lines on complete lines.
 
 #### space-117
@@ -947,6 +944,7 @@ When an integration suite runs two real cores on two scratch homes sharing one s
 - a session another process holds through an Apply that writes only an incoming intent stops nothing; held while the Apply would write it, beside an incoming intent dispatched to that session's newer turn, it stops the sync naming it with no merge commit, the marker kept and the intent not yet written; still held across a restart, the startup repair stands as a blocking issue and a Retry stops naming the session with the marker kept, and after its release the next Retry finishes both units into the recorded merge, which the ledger then lists [[space-19](#space-19)] [[space-15](#space-15)] [[space-67](#space-67)] [[space-20](#space-20)];
 - a selection half applied — the host's replay of a session both sides changed landed, its manifest not — whose startup repair a session lease held elsewhere refused, standing as a blocking diagnostic of that session's file, admits the Sync asked once the lease is released, which finishes the recorded merge with the host's manifest and replay and leaves no issue [[space-11](#space-11)] [[space-67](#space-67)];
 - two Syncs sent together over a marker a released lease left are both accepted as one operation, with one merge of the recorded sides on the Save commit, the marker gone, and no state broadcast from the first send to that sync's end naming the marker as an issue [[space-67](#space-67)] [[space-21](#space-21)];
+- a session an earlier release saved and synced in schema 7, with its attachment, is neither listed nor reported, and the next sync's Save takes it out of Git and the pushed tree while every one of its files stays in place [[space-12](#space-12)];
 - the stand-in renaming the repository moves the clone on the next sync, every pair rewritten and its key changed in the state [[space-60](#space-60)];
 - the stand-in archiving the repository turns it read-only with the host's reason, a sync bringing the peer's new session without pushing and the core's new session kept with its mark; the stand-in withdrawing access to the repository turns it unreachable on the next read with the clone intact [[space-61](#space-61)] [[space-15](#space-15)] [[space-50](#space-50)];
 - a stand-in whose Git transport answers 401 stops "reauth" and a sleeping one stops "timeout" within a test-shortened limit, each carrying its guidance [[space-15](#space-15)] [[space-32](#space-32)];
@@ -959,7 +957,7 @@ When an integration suite writes local changes of every unit kind into a clone, 
 
 - the local list carries a titled session as new, an intent by its title, an authoring session, "Settings changed" with a diff, "Code remote changed" and "Sync rules updated", in the kinds' order, and in a clone holding `spex.yaml` with `spex.lock` "Spec packages changed" with a diff in its place [[space-7](#space-7)] [[space-34](#space-34)]; a spec package's folder reads as one row of its own, labelled with the folder ending `/`, its every file among its paths [[space-7](#space-7)] [[space-33](#space-33)];
 - after a peer pushes, `space.fetch` lists the incoming units the same way with conflicts marked and ahead and behind counted, a host without `spex` reads empty, and `space.diff` returns a patch for Settings on each side and refuses a session and an intent unit [[space-8](#space-8)] [[space-10](#space-10)];
-- `space.tree` maps every catalog path to its family and sharing mark with session and intent owners, reads an empty directory of a tracked kind as not yet shared, reports `.git` closed, `.spex/` as staying here, a spec package's folder and a file under it as spec package and a stray file as not a Spex file, and neither follows nor lists through a planted symlink; `space.read` pretty-prints JSON, returns YAML, Markdown and JSONL text, cuts a long log on a line, withholds a hints file, and refuses `../` [[space-23](#space-23)] [[space-24](#space-24)] [[space-35](#space-35)].
+- `space.tree` maps every catalog path to its family and sharing mark with session and intent owners, reads an empty directory of a tracked kind as not yet shared, reports `.git` closed, `.spex/` as staying here, a spec package's folder and a file under it as spec package and a stray file as not a Spex file, leaves out a session in an earlier storage format and `.legacy-sessions/`, and neither follows nor lists through a planted symlink; `space.read` pretty-prints JSON, returns YAML, Markdown and JSONL text, cuts a long log on a line, withholds a hints file, and refuses `../` [[space-23](#space-23)] [[space-24](#space-24)] [[space-35](#space-35)].
 
 #### space-130
 
@@ -1264,8 +1262,8 @@ Where the Space surface renders over a controlled command connection reporting f
 - opening an identified conversation shows its saved transcript with no registered project or folder choice, starts no turn and sends no folder change; previews without an identity remain text and a removed session's stale preview stays on Space with a Refresh instruction [[space-46](#space-46)];
 - Locate folder opens the selected group's existing-folder editor, explains why files are needed and that none are created or downloaded, starts empty when the recorded folder is unusable, keeps the candidate on refusal and sends only that group's confirmed choice, leaving the other groups unchanged and Cancel and Escape sending nothing [[space-47](#space-47)];
 - Dismiss lowers the count once and preserves unrelated active notices [[space-49](#space-49)], confirms preservation and names Dismissed within Space → Files & history, where all-dismissed folder tasks remain reachable at zero after a remount and reconnect without a registered project or sign-in [[space-124](#space-124)] [[space-55](#space-55)], and a saved-folder outcome does not claim all imports succeeded [[space-48](#space-48)];
-- upgrade and unknown-code diagnostics show only their supported meanings, with technical evidence collapsed and expandable [[space-121](#space-121)];
-- eligible older-history notices offer dismissal separately from folder instructions; successful Dismiss and Show again move only their item between active review and collapsed Dismissed and update the count, failures retain the item with an error, blocking and unknown diagnostics offer no dismissal, an ordinary Files & history visit leaves Dismissed collapsed, and return from a saved conversation reveals its dismissed folder choices in Files & history [[space-124](#space-124)].
+- diagnostics show only that saved data cannot be used, with technical evidence collapsed and expandable [[space-121](#space-121)];
+- diagnostics and blocking repairs offer no dismissal, an ordinary Files & history visit leaves Dismissed collapsed, and return from a saved conversation reveals its dismissed folder choices in Files & history [[space-124](#space-124)].
 
 #### space-129
 

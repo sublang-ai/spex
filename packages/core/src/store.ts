@@ -552,6 +552,9 @@ export class Store {
   /** Current execution refusals are a read model, never session files. */
   private readonly continuationRefusals = new Map<string, string>();
   private readonly untrackedSessions = new Set<string>();
+  /** Sessions in an earlier storage format, ignored as if absent: never
+   * listed, read or reported, kept out of Git (DR-254). */
+  private readonly earlierSessions = new Set<string>();
   private readonly localSessions = new Set<string>();
   /** Each session's last continuation check (core-service-159). */
   private readonly continuationChecks = new Map<string, ContinuationCheck>();
@@ -1171,8 +1174,10 @@ export class Store {
     let excludeFromSync: boolean | undefined;
     // Publish one observation only while it still describes this location
     // (storage-48), including failures whose fallback could not be read.
+    let earlier = false;
     const publishReadStatus = (): boolean => {
       if (!currentRead()) return false;
+      if (earlier) this.earlierSessions.add(id); else this.earlierSessions.delete(id);
       if (excludeFromSync === true) this.untrackedSessions.add(id);
       else if (excludeFromSync === false) this.untrackedSessions.delete(id);
       if (problem) this.sessionProblems.set(id, problem);
@@ -1213,12 +1218,12 @@ export class Store {
       // The version Playbook refused, which it names even for a root past
       // the per-file bound (DR-254).
       const version = refusedStorageVersion(error, shared.sessionsDir, id);
-      // An earlier format waits for Playbook's conversion command: a
-      // notice, with its files unchanged and the session unread (DR-254).
-      // A session read before — an earlier root since checked out over it
-      // — leaves the listing and its history (core-service-10).
+      // An earlier format is ignored as if absent: unread, unreported and
+      // kept out of Git, its files unchanged (DR-254). A session read
+      // before — an earlier root since checked out over it — leaves the
+      // listing and its history (core-service-10).
       if (isEarlierStorageVersion(version)) {
-        problem = { file: join(shared.sessionsDir, `${id}.json`), reason, blocking: false, code: "session-upgrade" };
+        earlier = true;
         const prior = this.sessions.get(id);
         if (prior && !prior.live) this.unlistSession(id);
         publishReadStatus();
@@ -1364,14 +1369,29 @@ export class Store {
    * attachments among them, as Git paths relative to the clone, so its
    * rules keep them out of Git (storage-17). */
   untrackedSessionPaths(key: string): string[] {
+    return this.sessionPaths(key, this.untrackedSessions);
+  }
+
+  /** The files of one clone's sessions in an earlier storage format, as
+   * Git paths relative to the clone: a Save takes them out of Git, their
+   * files unchanged (storage-17, DR-254). */
+  earlierSessionPaths(key: string): string[] {
+    return this.sessionPaths(key, this.earlierSessions);
+  }
+
+  /** Whether a session's root is in an earlier storage format, ignored as
+   * if absent (DR-254). */
+  isEarlierSession(id: string): boolean { return this.earlierSessions.has(id); }
+
+  private sessionPaths(key: string, ids: ReadonlySet<string>): string[] {
     const repository = this.repository(key);
     if (!repository) return [];
     const directory = relative(repository.dir, repository.sessionsDir);
     if (directory.startsWith("..") || isAbsolute(directory)) return [];
     const prefix = directory.split(sep).join("/");
-    return [...this.untrackedSessions]
+    return [...ids]
       .filter((id) => this.sessionLocations.get(id) === key)
-      .flatMap((id) => [...new Set([`${id}.json`, ...sessionEntries(repository.sessionsDir, id)])].map((name) => `${prefix}/${name}`));
+      .flatMap((id) => sessionEntries(repository.sessionsDir, id).map((name) => `${prefix}/${name}`));
   }
 
   /** Reserve local admission before any asynchronous host/scan work; a
@@ -2086,6 +2106,7 @@ export class Store {
     this.unlistSession(id);
     this.sessionProblems.delete(id);
     this.untrackedSessions.delete(id);
+    this.earlierSessions.delete(id);
     this.changePrefs((prefs) => [prefs.delete(`viewed:${id}`), prefs.delete(agentSettingsKey(id)), prefs.delete(parkedRunKey(id))].some(Boolean));
   }
 

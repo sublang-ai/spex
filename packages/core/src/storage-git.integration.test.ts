@@ -1111,7 +1111,7 @@ test("storage-17: a clone's Git rules ignore a session Playbook has yet to accep
   } finally { store.close(); dispose(); }
 });
 
-test("core-service-10: a listed session whose root an earlier format replaces leaves the listing with its older-conversation notice", async () => {
+test("core-service-10: a listed session whose root an earlier format replaces leaves the listing, ignored as if absent", async () => {
   const { home, key, clone, project, sessionId, dispose } = await setup();
   const store = new Store({ machineIdentity, dir: home, env: gitEnv });
   try {
@@ -1125,26 +1125,26 @@ test("core-service-10: a listed session whose root an earlier format replaces le
     assert.deepEqual(await store.adoptForeignSessions(key), [{ id: sessionId, appended: [], unlistedProjectId: key }]);
     assert.deepEqual(store.listSessions(), [], "the session leaves the listing");
     assert.deepEqual(store.getRecords(sessionId), [], "and its history is no longer served");
-    const notice = store.sessionDiagnostics().find((entry) => entry.file.endsWith(`${sessionId}.json`));
-    assert.equal(notice?.code, "session-upgrade"); assert.equal(notice?.blocking, false);
-    assert.ok(store.untrackedSessionPaths(key).includes(`sessions/${sessionId}.json`), "and stays out of sync");
+    assert.equal(store.sessionDiagnostics().some((entry) => entry.file.endsWith(`${sessionId}.json`)), false, "with no notice");
+    assert.ok(store.isEarlierSession(sessionId));
+    assert.deepEqual(store.earlierSessionPaths(key).sort(), [`sessions/${sessionId}.json`, `sessions/${sessionId}.records.jsonl`], "a Save takes its files out of Git");
+    assert.ok(store.untrackedSessionPaths(key).includes(`sessions/${sessionId}.json`), "and the rules keep them out");
   } finally { store.close(); dispose(); }
 });
 
-test("storage-12: an earlier-format root past the per-file bound reads as an older conversation, retained locally", async () => {
+test("storage-12: an earlier-format root past the per-file bound is ignored as an earlier format, not damage", async () => {
   const { home, clone, project, dispose } = await setup();
   const id = randomUUID();
   const records = `${JSON.stringify({ v: 1, seq: 1, record: { futureKind: "earlier" } })}\n`;
   writeFileSync(join(clone, "sessions", `${id}.json`), JSON.stringify({ schemaVersion: 7, kind: "captain-session", sessionId: id, cwd: project.path, createdAt: "2026-09-05T00:00:00.000Z", updatedAt: "2026-09-05T00:00:00.000Z", state: "history-only", reason: `large ${"x".repeat(9 * 1024 * 1024)}`, contextSeq: null, replay: { seq: 1, sha256: sha256(records), incomplete: false } }), { mode: 0o600 });
   writeFileSync(join(clone, "sessions", `${id}.records.jsonl`), records, { mode: 0o600 });
   try {
-    assert.ok((await validateStorageTree(clone)).some((entry) => entry.file === `sessions/${id}.json` && !entry.blocking && entry.reason.includes("retained locally")));
+    assert.equal((await validateStorageTree(clone)).some((entry) => entry.file === `sessions/${id}.json`), false, "the working tree validates with nothing reported");
     const store = new Store({ machineIdentity, dir: home, env: gitEnv });
     try {
       await store.initializeSessions();
-      const notice = store.sessionDiagnostics().find((entry) => entry.file.endsWith(`${id}.json`));
-      assert.equal(notice?.code, "session-upgrade", "Playbook's own refusal names its version");
-      assert.equal(notice?.blocking, false);
+      assert.ok(store.isEarlierSession(id), "Playbook's own refusal names its version");
+      assert.equal(store.sessionDiagnostics().some((entry) => entry.file.endsWith(`${id}.json`)), false);
     } finally { store.close(); }
   } finally { dispose(); }
 });

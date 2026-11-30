@@ -198,8 +198,8 @@ function RepairRow({ repair, disabled, canDismiss, focusSeq, onResolved, onDismi
         </button>}
       {canDismiss ? <button type="button" data-testid="space-repair-decline" className={LINK} disabled={disabled || busy} onClick={() => void defer()}>
           {declined
-            ? i18n._({ id: "Show again", comment: "restore a dismissed folder task or saved-file notice to active review" })
-            : i18n._({ id: "Dismiss", comment: "move this folder task or saved-file notice to Dismissed without deleting saved work" })}
+            ? i18n._({ id: "Show again", comment: "restore a dismissed folder task to active review" })
+            : i18n._({ id: "Dismiss", comment: "move this folder task to Dismissed without deleting saved work" })}
         </button> : null}
       {refusalLine}
     </div>
@@ -364,68 +364,16 @@ function RepairOutcomeRow({
 
 type IssueEntry = SpaceState["diagnostics"][number];
 
-/** Only the core's explicit capability permits dismissing a notice. */
-const dismissibleNotice = (entry: IssueEntry): boolean =>
-  !entry.blocking && !entry.repair && entry.notice !== undefined && entry.code === "session-upgrade";
-const dismissedNotice = (entry: IssueEntry): boolean =>
-  dismissibleNotice(entry) && entry.notice?.dismissed !== undefined;
-
 /** Known operations supply the cause; error prose never selects a remedy. */
-function DiagnosticRow({ entry, disabled, focusSeq, onNoticeChanged, onPendingChange }: {
-  entry: IssueEntry;
-  disabled: boolean;
-  focusSeq?: number;
-  onNoticeChanged(key: string, dismissed: boolean): void;
-  onPendingChange(key: string, pending: boolean): void;
-}) {
-  const store = useAppStore;
-  const dismiss = store((state) => state.spaceNoticeDismiss);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const actionRef = useRef<HTMLButtonElement>(null);
-  const dismissed = dismissedNotice(entry);
-  useEffect(() => {
-    onPendingChange(`notice:${entry.file}`, busy);
-    return () => onPendingChange(`notice:${entry.file}`, false);
-  }, [busy, entry.file, onPendingChange]);
-  useEffect(() => {
-    if (focusSeq !== undefined) actionRef.current?.focus();
-  }, [focusSeq]);
-  const changeNotice = async (): Promise<void> => {
-    if (!entry.notice || busy || disabled) return;
-    setBusy(true);
-    setError(undefined);
-    try {
-      await dismiss(entry.notice.key, !dismissed);
-      onNoticeChanged(entry.notice.key, !dismissed);
-    } catch (cause) {
-      setError((cause as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const olderSession = entry.code === "session-upgrade";
-  const summary = olderSession
-    ? i18n._({ id: "An older conversation can’t be opened", comment: "this version could not read an older saved conversation" })
-    : i18n._({ id: "Saved data needs attention", comment: "a stored file could not be used; the technical cause is in Details" });
+function DiagnosticRow({ entry }: { entry: IssueEntry }) {
   return (
     <li data-testid="space-diagnostic" className="flex min-w-0 flex-col gap-3 py-4 first:pt-0 last:pb-0">
-      <h3 className="font-medium">{summary}</h3>
-      <p className="text-sm text-neutral-600 dark:text-neutral-400">{olderSession
-        ? i18n._({ id: "Spex could not read this saved conversation. The original file is still saved.", comment: "the failed old-conversation import preserves its original file" })
-        : i18n._({ id: "Spex could not use this saved file.", comment: "generic storage failure without guessing a remedy from technical text" })}</p>
+      <h3 className="font-medium">{i18n._({ id: "Saved data needs attention", comment: "a stored file could not be used; the technical cause is in Details" })}</h3>
+      <p className="text-sm text-neutral-600 dark:text-neutral-400">{i18n._({ id: "Spex could not use this saved file.", comment: "generic storage failure without guessing a remedy from technical text" })}</p>
       {entry.blocking ? <p data-testid="space-diagnostic-impact" className="text-xs text-amber-800 dark:text-amber-200">
         {i18n._({ id: "This must be resolved before using the affected data.", comment: "the problem blocks operations depending on this data, not all work" })}
       </p> : null}
       <TechnicalDetails entries={[entry]} />
-      {dismissibleNotice(entry) ? <div className="flex flex-wrap items-center gap-2">
-        <button ref={actionRef} type="button" data-testid="space-notice-dismiss" className={LINK} disabled={disabled || busy} onClick={() => void changeNotice()}>
-          {dismissed
-            ? i18n._({ id: "Show again", comment: "restore a dismissed folder task or saved-file notice to active review" })
-            : i18n._({ id: "Dismiss", comment: "move this folder task or saved-file notice to Dismissed without deleting saved work" })}
-        </button>
-        {error ? <p role="alert" className={`text-xs ${ALERT_INK}`}>{error}</p> : null}
-      </div> : null}
     </li>
   );
 }
@@ -514,8 +462,6 @@ export function IssuesList({
   // immediate attention. Deferred tasks remain available.
   const fresh = groups.diagnostics.filter((entry) => entry.repair);
   const notices = groups.diagnostics.filter((entry) => !entry.repair);
-  const activeNotices = notices.filter((entry) => !dismissedNotice(entry));
-  const dismissedNotices = notices.filter(dismissedNotice);
   const rows = new Map<string, { outcomeKey: string } | { entry: IssueEntry }>();
   for (const entry of fresh) {
     rows.set(
@@ -535,7 +481,7 @@ export function IssuesList({
     return "outcomeKey" in row || row.entry.blocking || row.entry.repair?.declined === undefined;
   });
   const dismissedRepairs = placed.filter((id) => !activeRepairs.includes(id));
-  const dismissedCount = dismissedRepairs.length + dismissedNotices.length;
+  const dismissedCount = dismissedRepairs.length;
   const nextLayout = [...layout.current, ...arrived];
   // What a resolution reads when its act lands: the store has often
   // re-read the state by then, the repair's row already gone.
@@ -577,13 +523,7 @@ export function IssuesList({
     else setFocusTo((was) => ({ id: outcomeRowId(key), seq: (was?.seq ?? 0) + 1 }));
     confirmDismissal(dismissed
       ? i18n._({ id: "Moved to Dismissed in Space → Files & history. Your conversations are kept.", comment: "confirms preservation and names the return path for a dismissed folder task" })
-      : i18n._({ id: "Shown again.", comment: "a dismissed folder task or notice is active and counted again" }));
-  };
-  const onNoticeChanged = (key: string, dismissed: boolean): void => {
-    setNoticeFocus((was) => ({ key, dismissed, seq: (was?.seq ?? 0) + 1 }));
-    confirmDismissal(dismissed
-      ? i18n._({ id: "Notice dismissed. The saved file is kept.", comment: "confirms only the warning was dismissed, never its original saved file" })
-      : i18n._({ id: "Shown again.", comment: "a dismissed folder task or notice is active and counted again" }));
+      : i18n._({ id: "Shown again.", comment: "a dismissed folder task is active and counted again" }));
   };
 
   if (!listOpen) return null;
@@ -593,7 +533,7 @@ export function IssuesList({
   const hasHistory = introTasks.some((entry) => (entry.repair?.sessions ?? 0) > 0);
   const readable = introTasks.some((entry) => entry.repair?.conversations?.some((conversation) => conversation.id));
   const repairsBlocking = fresh.some((entry) => entry.blocking);
-  const noticesBlocking = activeNotices.some((entry) => entry.blocking);
+  const noticesBlocking = notices.some((entry) => entry.blocking);
   const repairTitle = repairsBlocking
     ? i18n._({ id: "Needs attention", comment: "saved data currently blocks an operation" })
     : folderTasks.length > 0
@@ -602,7 +542,7 @@ export function IssuesList({
   const noticeTitle = noticesBlocking
     ? i18n._({ id: "Needs attention", comment: "saved data currently blocks an operation" })
     : i18n._({ id: "Review notices", comment: "stored-data notices that do not offer a project folder choice" });
-  const title = activeNotices.length > 0 || activeRepairs.length === 0 ? noticeTitle : repairTitle;
+  const title = notices.length > 0 || activeRepairs.length === 0 ? noticeTitle : repairTitle;
   const panelClass = (needsAttention: boolean): string =>
     `flex min-w-0 flex-col gap-4 rounded-lg border p-4 ${needsAttention
       ? "border-amber-300 dark:border-amber-700"
@@ -624,12 +564,10 @@ export function IssuesList({
     ? <li key={issueRowId(entry)} title={entry.file}>
       {i18n._({ id: "Finish or abort the merge in your terminal", comment: "a Git merge started in a terminal is pending in a project's records" })}
     </li>
-    : <DiagnosticRow key={entry.notice?.key ?? issueRowId(entry)} entry={entry} disabled={!connected}
-      focusSeq={!noticeFocus?.dismissed && noticeFocus?.key === entry.notice?.key ? noticeFocus?.seq : undefined}
-      onNoticeChanged={onNoticeChanged} onPendingChange={pendingChange} />;
+    : <DiagnosticRow key={issueRowId(entry)} entry={entry} />;
   const listClass = "flex min-w-0 flex-col divide-y divide-neutral-200 dark:divide-neutral-800";
   const closeControl = <PanelCloseButton data-testid="space-issues-close" disabled={pending.size > 0} onClick={onClose} />;
-  const onlyDismissed = activeRepairs.length === 0 && activeNotices.length === 0 && dismissedCount > 0;
+  const onlyDismissed = activeRepairs.length === 0 && notices.length === 0 && dismissedCount > 0;
   return (
     <section data-testid="space-issues-list" aria-label={title} className="flex min-w-0 flex-col gap-4 text-sm"
       onKeyDown={(event) => {
@@ -647,12 +585,12 @@ export function IssuesList({
         </div>
         <ul className={listClass}>{activeRepairs.map(renderRepair)}</ul>
       </div> : null}
-      {activeNotices.length > 0 ? <div data-testid="space-notice-review" className={panelClass(noticesBlocking)}>
+      {notices.length > 0 ? <div data-testid="space-notice-review" className={panelClass(noticesBlocking)}>
         <div className="flex items-start justify-between gap-3">
           <h2 data-testid={activeRepairs.length > 0 ? undefined : "space-issues-heading"} className={`min-w-0 break-words font-medium ${noticesBlocking ? "text-amber-800 dark:text-amber-200" : ""}`}>{noticeTitle}</h2>
           {activeRepairs.length === 0 ? closeControl : null}
         </div>
-        <ul data-testid="space-active-notices" className={listClass}>{activeNotices.map(renderNotice)}</ul>
+        <ul data-testid="space-active-notices" className={listClass}>{notices.map(renderNotice)}</ul>
       </div> : null}
       {dismissalNote ? <p data-testid="space-deferred-notice" className="text-sm text-neutral-500">{dismissalNote}</p> : null}
       {dismissedCount > 0 ? <div className="relative min-w-0">
@@ -661,16 +599,12 @@ export function IssuesList({
         open={dismissedOpen} onToggle={(event) => setDismissedOpen(event.currentTarget.open)}>
         <summary ref={dismissedSummaryRef} className={`cursor-pointer font-medium text-neutral-500 ${onlyDismissed ? "pr-8" : ""}`}>{i18n._({
           id: "Dismissed ({count})", values: { count: dismissedCount },
-          comment: "collapsed folder choices and saved-file notices that no longer contribute to the warning count",
+          comment: "collapsed folder choices that no longer contribute to the warning count",
         })}</summary>
         <div className="mt-4 flex min-w-0 flex-col gap-4">
           {dismissedRepairs.length > 0 ? <div data-testid="space-dismissed-folders" className="flex min-w-0 flex-col gap-4">
             {activeFolderTasks.length === 0 ? introduction : null}
             <ul className={listClass}>{dismissedRepairs.map(renderRepair)}</ul>
-          </div> : null}
-          {dismissedNotices.length > 0 ? <div data-testid="space-dismissed-notices" className="flex min-w-0 flex-col gap-4">
-            {dismissedRepairs.length > 0 ? <h3 className="font-medium">{i18n._({ id: "Review notices", comment: "stored-data notices that do not offer a project folder choice" })}</h3> : null}
-            <ul className={listClass}>{dismissedNotices.map(renderNotice)}</ul>
           </div> : null}
         </div>
         </details>
