@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 // The repository-system audit of the merge gate (release-33, DR-145).
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -233,6 +233,96 @@ test("release-33: each journey shard runs its third of the journeys and keeps it
   const report = steps.find((step) => typeof step.uses === "string" && step.uses.startsWith("actions/upload-artifact@"));
   assert.ok(report && report.if === "failure()", "a failed shard keeps its report");
   assert.equal(report.with.name, "journey-report-${{ matrix.os }}-${{ matrix.shard }}", "one artifact name per shard");
+});
+
+// The rolling build has a file for these hosts alone; on any other the script says so and ends.
+const PROOF_HOST = (process.platform === "linux" && process.arch === "x64") || (process.platform === "darwin" && process.arch === "arm64");
+
+test("release-33: fetches of the proof system that run at once each keep a whole one (release-35)", { skip: !PROOF_HOST && "the rolling build has no file for this host" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "spex-proof-system-"));
+  try {
+    const script = join(root, "scripts/proof-system.sh");
+    const dest = join(dir, "kept builds");
+    const remote = join(dir, "remote.tar.gz");
+    // A release that holds one file, a proof system that says which build it is.
+    const publish = (build, seconds) => {
+      const tree = join(dir, `tree-${build}`);
+      mkdirSync(join(tree, "tlapm", "bin"), { recursive: true });
+      writeFileSync(join(tree, "tlapm", "bin", "tlapm"), `#!/bin/sh\necho "build ${build}"\n`);
+      chmodSync(join(tree, "tlapm", "bin", "tlapm"), 0o755);
+      execFileSync("tar", ["-czf", remote, "-C", tree, "tlapm"]);
+      utimesSync(remote, seconds, seconds);
+    };
+    // A stand-in for curl: it takes its time, then gives the file where it is newer than the one kept.
+    const bin = join(dir, "bin");
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, "curl"),
+      [
+        "#!/usr/bin/env bash",
+        'out=""; kept=""',
+        'while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; -z) kept="$2"; shift ;; esac; shift; done',
+        'if [ -n "$kept" ] && [ -f "$kept" ] && [ ! "$REMOTE" -nt "$kept" ]; then exit 0; fi',
+        "sleep 0.4",
+        'cp -p "$REMOTE" "$out"',
+        "",
+      ].join("\n"),
+    );
+    chmodSync(join(bin, "curl"), 0o755);
+    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, REMOTE: remote };
+    const fetch = () =>
+      new Promise((done, fail) => {
+        execFile("bash", [script, dest], { env, encoding: "utf8" }, (error, stdout, stderr) => (error ? fail(new Error(`${error.message}\n${stderr}`)) : done(stdout.trim())));
+      });
+    // Every run is waited for, so a failed one is told by its own words and nothing is left running.
+    const all = async (runs) => {
+      const ended = await Promise.allSettled(runs);
+      for (const run of ended) if (run.status === "rejected") throw run.reason;
+      return ended.map((run) => run.value);
+    };
+    const says = (tlapm) => execFileSync(tlapm, ["--version"], { encoding: "utf8" }).trim();
+    const builds = () => readdirSync(join(dest, "builds")).sort();
+    const now = Math.floor(Date.now() / 1000);
+
+    // Three first fetches at once: each prints a proof system that is whole and runs.
+    publish(1, now - 3600);
+    const first = await all([fetch(), fetch(), fetch()]);
+    for (const tlapm of first) assert.equal(says(tlapm), "build 1", `a whole proof system at ${tlapm}`);
+    assert.deepEqual(readdirSync(dest).filter((name) => name.startsWith("fetch.")), [], "no run leaves its download behind");
+    const current = () => join(dest, "builds", readFileSync(join(dest, "current"), "utf8").trim(), "tlapm", "bin", "tlapm");
+    assert.ok(first.includes(current()), "the build named is one a run unpacked whole");
+
+    // With nothing newer in the release, a run unpacks nothing and prints the build named.
+    const before = builds();
+    assert.equal(await fetch(), current());
+    assert.deepEqual(builds(), before);
+
+    // A newer file in the release: runs at once each get the new build, and a run that
+    // is still proving with the earlier one keeps it.
+    // The build named has stood for days by then: its day starts when it is replaced.
+    const days = new Date((now - 3 * 86400) * 1000);
+    const named = join(dest, "builds", readFileSync(join(dest, "current"), "utf8").trim());
+    utimesSync(named, days, days);
+    publish(2, now - 60);
+    const second = await all([fetch(), fetch()]);
+    for (const tlapm of second) assert.equal(says(tlapm), "build 2");
+    assert.equal(says(join(named, "tlapm", "bin", "tlapm")), "build 1", "the build replaced still stands, for a run that is proving with it");
+
+    // An hour later it stands yet, on a host whose find counts days either way.
+    const hour = new Date((now - 3600) * 1000);
+    utimesSync(named, hour, hour);
+    await fetch();
+    assert.equal(says(join(named, "tlapm", "bin", "tlapm")), "build 1", "a build replaced an hour ago is kept");
+
+    // A day after it was replaced a build goes; the one named stays, however old.
+    for (const name of builds()) utimesSync(join(dest, "builds", name), days, days);
+    const kept = await fetch();
+    assert.equal(kept, current());
+    assert.equal(says(kept), "build 2");
+    assert.deepEqual(builds(), [readFileSync(join(dest, "current"), "utf8").trim()], "only the build named is left");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("release-33: the pre-push check refuses a conflict marker (release-35)", () => {
