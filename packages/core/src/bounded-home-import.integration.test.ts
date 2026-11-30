@@ -12,7 +12,7 @@ import { createSessionStore } from "@sublang/playbook/session-store";
 import { createAssetStore } from "@sublang/playbook/session-assets";
 import { Store } from "./store.js";
 import { Home } from "./home.js";
-import { finishBoundedHomeSessions, holdEarlierHomeSessions, stageBoundedHomeSessions } from "./migrate-bounded-sessions.js";
+import { finishBoundedHomeSessions, stageBoundedHomeSessions } from "./migrate-bounded-sessions.js";
 import { reserveStorageHome } from "./storage-git.js";
 import { sha256 } from "@sublang/spex/files";
 import { seedHistorySession } from "./testing/demo.js";
@@ -217,84 +217,6 @@ test("storage-47: an earlier-format session in the root sessions folder waits in
     const file = join(f.home, "local", "migrations", entry, "receipt.json");
     return existsSync(file) && JSON.parse(readFileSync(file, "utf8")).kind === "bounded-sessions";
   }), false, "no import receipt is written for it");
-});
-
-/** Earlier-format families in a home's root `sessions/`: a schema 8 one
- * as Playbook 19 left it — root, replay descriptor, chunk, attachment and
- * hints — and a schema 7 one, a manifest and its record stream. */
-function earlierFamilies(sessionsDir: string): { schema8: string; schema7: string; files: Map<string, string> } {
-  mkdirSync(sessionsDir, { recursive: true, mode: 0o700 });
-  const schema8 = randomUUID(); const schema7 = randomUUID();
-  const stream = `${JSON.stringify({ v: 1, seq: 1, record: { type: "turn_started", turnId: 1, timestamp: 1000, turn: { id: 1, prompt: "Earlier" } } })}\n`;
-  const files = new Map<string, string>([
-    [`${schema8}.json`, JSON.stringify({ schemaVersion: 8, kind: "captain-session-storage", sessionId: schema8 })],
-    [`${schema8}.replay.json`, JSON.stringify({ schemaVersion: 1, kind: "captain-session-replay", sessionId: schema8 })],
-    [`${schema8}.chunks/${"a".repeat(64)}`, "chunk\n"],
-    [`${schema8}.assets/${"b".repeat(64)}`, "attachment\n"],
-    [`${schema8}.hints.json`, "{}\n"],
-    [`${schema7}.json`, JSON.stringify({ schemaVersion: 7, kind: "captain-session", sessionId: schema7, cwd: "/earlier", createdAt: "2026-09-05T00:00:00.000Z", updatedAt: "2026-09-05T00:00:00.000Z", state: "history-only", reason: "earlier", contextSeq: null, replay: { seq: 1, sha256: sha256(Buffer.from(stream)), incomplete: false } })],
-    [`${schema7}.records.jsonl`, stream],
-  ]);
-  for (const [path, bytes] of files) {
-    mkdirSync(dirname(join(sessionsDir, path)), { recursive: true, mode: 0o700 });
-    writeFileSync(join(sessionsDir, path), bytes, { mode: 0o600 });
-  }
-  return { schema8, schema7, files };
-}
-function heldReceipts(home: string): { sessions: { id: string }[]; complete: boolean }[] {
-  return readdirSync(join(home, "local", "migrations")).map((entry) => join(home, "local", "migrations", entry, "receipt.json"))
-    .filter((file) => existsSync(file)).map((file) => JSON.parse(readFileSync(file, "utf8"))).filter((receipt) => receipt.kind === "held-sessions");
-}
-
-test("storage-47: a former home's earlier-format families wait out the groups migration whole in the root sessions folder, out of Git", async (t) => {
-  const f = fixture(); t.after(() => rmSync(f.root, { recursive: true, force: true }));
-  const sessionsDir = join(f.home, "sessions");
-  const { schema8, schema7, files } = earlierFamilies(sessionsDir);
-  const store = await Store.open({ dir: f.home, own: "tester", machineIdentity, env });
-  t.after(() => store.close());
-  assert.ok(existsSync(join(f.home, "home.yaml")), "the groups migration established the home");
-  for (const [path, bytes] of files) assert.equal(readFileSync(join(sessionsDir, path), "utf8"), bytes, `${path} waits in the root sessions folder`);
-  const clone = store.home.clonePath(store.home.own());
-  for (const id of [schema8, schema7]) assert.equal(existsSync(join(clone, "sessions", `${id}.json`)), false, "the migration carried none of it");
-  const committed = execFileSync("git", ["-C", clone, "ls-tree", "-r", "--name-only", "HEAD"], { env, encoding: "utf8" });
-  assert.equal(committed.includes(schema8) || committed.includes(schema7), false, "nor committed any of it");
-  assert.deepEqual(heldReceipts(f.home).map(({ sessions, complete }) => ({ ids: sessions.map(({ id }) => id).sort(), complete })),
-    [{ ids: [schema8, schema7].sort(), complete: true }]);
-});
-
-test("storage-47: a held source lease refuses a former home's open before any earlier-format file moves", async (t) => {
-  const f = fixture(); t.after(() => rmSync(f.root, { recursive: true, force: true }));
-  const sessionsDir = join(f.home, "sessions");
-  const { schema8, files } = earlierFamilies(sessionsDir);
-  const shared = createSessionStore({ sessionsDir, createSessionsDir: false }); await shared.prepare();
-  const lease = await shared.acquireManagement(schema8);
-  try {
-    await assert.rejects(() => Store.open({ dir: f.home, own: "tester", machineIdentity, env }), /lease|owner|active|held/i);
-    await lease.assertOwner();
-    for (const [path, bytes] of files) assert.equal(readFileSync(join(sessionsDir, path), "utf8"), bytes, `${path} stays where it was`);
-  } finally { await lease.release(); }
-});
-
-test("storage-47: held families return only once their files match the receipt, and a later open finishes", async (t) => {
-  const f = fixture(); t.after(() => rmSync(f.root, { recursive: true, force: true }));
-  established(f.home, f.cwd);
-  const sessionsDir = join(f.home, "sessions");
-  const { schema8, files } = earlierFamilies(sessionsDir);
-  await holdEarlierHomeSessions(f.home);
-  const [held] = heldReceipts(f.home);
-  const heldDir = join(f.home, "local", "migrations", readdirSync(join(f.home, "local", "migrations")).find((entry) =>
-    existsSync(join(f.home, "local", "migrations", entry, "held")))!, "held");
-  const chunk = `${schema8}.chunks/${"a".repeat(64)}`;
-  rmSync(join(heldDir, chunk));
-  await assert.rejects(() => Store.open({ dir: f.home, own: "tester", machineIdentity, env }), /differ from its receipt/);
-  assert.equal(heldReceipts(f.home)[0].complete, false);
-  assert.equal(existsSync(join(sessionsDir, `${schema8}.json`)), false, "no root returns without its files");
-  writeFileSync(join(heldDir, chunk), files.get(chunk)!, { mode: 0o600 });
-  const store = await Store.open({ dir: f.home, own: "tester", machineIdentity, env });
-  t.after(() => store.close());
-  for (const [path, bytes] of files) assert.equal(readFileSync(join(sessionsDir, path), "utf8"), bytes, `${path} is back`);
-  assert.equal(heldReceipts(f.home)[0].complete, true);
-  assert.deepEqual(held.sessions.map(({ id }) => id).length, 2);
 });
 
 test("storage-47: a temporary file a writer left in a session's folder stays there while the family imports", async (t) => {
