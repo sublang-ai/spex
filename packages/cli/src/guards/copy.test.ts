@@ -22,7 +22,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { makeCopy, removeCopies, removeCopy } from "./copy.js";
+import { pathToFileURL } from "node:url";
+import { makeCopy, makeHome, relativeToCopy, removeCopies, removeFolder, removeCopy } from "./copy.js";
 
 const made: string[] = [];
 
@@ -59,7 +60,7 @@ describe("guards-12: copy: the files a run copies", () => {
   it("copies each path to the place it has in the project, under the OS temp folder", () => {
     const root = projectOf(FILES);
     const copy = makeCopy(root, ["pkg/src", "pkg/package.json", "guards/bindings/x"]);
-    assert.ok(copy.folder.startsWith(realpathSync(tmpdir())), "[guards-12] the copy is under the OS temp folder");
+    assert.ok(copy.folder.startsWith(realpathSync.native(tmpdir())), "[guards-12] the copy is under the OS temp folder");
     assert.ok(!copy.folder.startsWith(root), "[guards-12] and outside the project");
     assert.equal(readFileSync(join(copy.folder, "pkg", "src", "a.mjs"), "utf8"), FILES["pkg/src/a.mjs"]);
     assert.equal(readFileSync(join(copy.folder, "pkg", "src", "deep", "b.mjs"), "utf8"), FILES["pkg/src/deep/b.mjs"]);
@@ -67,7 +68,11 @@ describe("guards-12: copy: the files a run copies", () => {
     assert.ok(existsSync(join(copy.folder, "guards", "bindings", "x", "binding.mjs")), "[guards-12] the binding's folder is copied");
     assert.equal(existsSync(join(copy.folder, "other")), false, "[guards-12] nothing else is");
     assert.deepEqual(readdirSync(copy.scratch), [], "the copy's own temp folder starts empty");
+    assert.deepEqual(readdirSync(copy.records), [], "[guards-12] the folder of records starts empty");
+    assert.equal(join(copy.records, ".."), copy.home, "[guards-12] it stands beside the copy, outside it");
+    const home = copy.home;
     removeCopy(copy);
+    assert.equal(existsSync(home), false, "[guards-12] and goes with it");
   });
 
   it("leaves out every node_modules and .git folder, and links the project's node_modules instead", () => {
@@ -115,6 +120,21 @@ describe("guards-12: copy: the files a run copies", () => {
     assert.equal(dependency.digest, first.digest, "[guards-12] what is linked, not copied, is no part of it");
     for (const copy of [first, again, edited, renamed, dependency]) removeCopy(copy);
   });
+
+  it("tells a path into a copy relative to the copy, as a path and as a file URL", () => {
+    const copy = makeCopy(projectOf(FILES), ["pkg/src"]);
+    const file = join(copy.folder, "pkg", "src", "a.mjs");
+    const left = join(copy.scratch, "left.txt");
+    assert.equal(
+      relativeToCopy(`Cannot find module '${file}' imported from ${pathToFileURL(join(copy.folder, "binding.mjs")).href}`, copy.home),
+      `Cannot find module '${join("pkg", "src", "a.mjs")}' imported from binding.mjs`,
+      "[guards-36] a copied file is named by the path it has in the project",
+    );
+    assert.equal(relativeToCopy(`no such folder ${copy.folder}`, copy.home), "no such folder .", "[guards-36] the copy's folder itself is .");
+    assert.equal(relativeToCopy(`cannot open ${left}`, copy.home), `cannot open ${join("..", "tmp", "left.txt")}`, "[guards-36] what lies in the copy's temp folder is beside it");
+    assert.equal(relativeToCopy("the queue is full", copy.home), "the queue is full", "a cause that names no path stays as it is");
+    removeCopy(copy);
+  });
 });
 
 describe("guards-28: copy: removing a copy", () => {
@@ -136,5 +156,15 @@ describe("guards-28: copy: removing a copy", () => {
     removeCopies();
     for (const copy of copies) assert.equal(existsSync(copy.home), false, "[guards-28] no copy outlives its run");
     assert.ok(existsSync(join(root, "node_modules", "dep", "index.js")), "[guards-28] the project's dependencies stay");
+  });
+  it("makes a folder for what a run writes beside its copies, removed alone or with them", () => {
+    const [one, two] = [makeHome(), makeHome()];
+    assert.ok(existsSync(one) && existsSync(two) && one !== two);
+    assert.ok(one.startsWith(realpathSync.native(tmpdir())), "under the OS temp folder");
+    writeFileSync(join(one, "SpexModel.tla"), "x");
+    removeFolder(one);
+    assert.equal(existsSync(one), false);
+    removeCopies();
+    assert.equal(existsSync(two), false, "[guards-28] no folder outlives its run");
   });
 });

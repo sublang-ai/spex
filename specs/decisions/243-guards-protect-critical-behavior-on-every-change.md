@@ -5,99 +5,144 @@
 
 ## Status
 
-Accepted (2026-11-25).
+Accepted (2026-11-25); revised (2026-11-29).
 Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
 Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md).
 
 ## Context
 
 Agents can change code faster than people can review it.
-Teams have caught defects by testing production code against a few important properties [[1]] [[2]].
-A weak property can survive every test, especially when the agent writing it has already seen the faulty code [[3]].
-Tools such as Kiro already use a solver and concrete examples to help people settle requirements before coding [[4]].
+A project needs a few critical rules of its specs to stay true of its code on every change.
+
+A proof about code itself needs a formal model of the language or the machine the code runs on, and a verifier built on it, as the proofs of compiled binaries in [[1]] have.
+Few languages have both in a state a team can rely on.
+For most code there is none, or a young one: a verifier for annotated TypeScript proves a translation of the code, and its authors advise testing beside it [[2]].
+Nor will a team rewrite or restructure working code to suit a prover; it accepts at most annotations and code compiled only into tests.
+
+A guard therefore asks nothing of the code's language.
+The rule is proved on a small model of the behavior, the real code is tested against that model, and a result names each part.
+The code only has to be callable from a test, or able to report what it did.
+Teams that guard production systems by checking a model and testing the real code against it set this apart from full verification, as lightweight formal methods [[3]] or smart casual verification [[4]].
+They state its limit plainly: “A theorem about a model is not a theorem about the C++ implementation” [[5]].
+
+A project's specs already hold the two things a guard needs.
+A behavior item states one requirement.
+A test item, in the same package's Verification section, says how that requirement is tested.
+
+This record and the two beside it follow one guard as their example: the first guard, which is on Spex's own code.
+Two installed packages may each provide a spec named `kit`, and only one copy can stand at `specs/packages/kit.md`.
+The rule is that the copy already standing there keeps the path.
+
+Considered and declined:
+
+- calling a result “verified”, or any one-word verdict: only the model is proved and the code is only tested, and a verdict would hide which is which and how far each reached;
+- a new kind of item for a rule or for a case: a reader of the specs already knows behavior items and test items, and a guard's cases are read in one test item;
+- the typed form of a case in its item: events and their effects are for the guard's author, and a reader of the spec judges a case in plain words;
+- several rules under one guard: a failure would not say which rule broke, and a person would approve cases without knowing which rule each belongs to.
 
 ## Decision
 
-Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md): the CLI gains `spex verify`.
-[DR-244](244-a-guard-is-checked-on-the-implementation.md) decides how Spex checks a guard, and [DR-252](252-a-guard-is-kept-beside-the-code.md) sets the first stage: where a guard is kept, how approval is recorded and what fast-check alone establishes.
+`spex verify` extends the command line of [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
+This record decides what a guard is, what a person approves, and what a result and a pass mean.
+[DR-244](244-a-guard-is-checked-on-the-implementation.md) decides how a guard is checked, and [DR-252](252-a-guard-is-kept-beside-the-code.md) where one is kept.
+
+### What a guard is
+
+A **guard** is a test item that `spex verify` carries out, together with the files under `guards/<its ID>/` that say how.
+The item is the **guard item**.
+It stands in a package's Verification section, beside the test items that hand-written tests carry out.
+It cites one behavior item of the same package, the **rule**, which is what the guard checks.
+A guard is named by its guard item's ID.
+
+The guard item holds a list of **cases**.
+A case is one short story in plain words, marked `permitted` or `forbidden`: something the code does and the rule allows, or something the code must never do.
+A permitted case may sit where the rule does not apply; the code must still do what the case states.
+Every guard has at least one permitted case and one forbidden case.
+
+The first guard is the item `environments-56`, and its rule is the item `environments-55`.
+Of its six cases three are permitted, such as “a later arrival is blocked”, and three forbidden, such as “a later arrival takes the path”.
+
+An item holding several requirements is split before it is guarded, so the guard's one citation says exactly what is protected; the first guard's rule was split this way.
+A guard's other files are kept under `guards/` ([DR-252](252-a-guard-is-kept-beside-the-code.md)) and checked as [DR-244](244-a-guard-is-checked-on-the-implementation.md) decides.
+Its model may say only what the guard item, the rule and the items those cite say.
 
 ### What a person approves
 
-A **guard** checks one property on every affected change, has demonstrated that it catches a fault in the code, and requires a person's approval to change.
-A GEARS test item states that property and cites the behavior item it protects.
-Several guards can cover different properties of the same item.
-Spex presents selective formal verification as “protect critical behavior on every change” and names the assertion each guard checks.
+A person approves a guard's meaning by reading its cases, and `spex approve` records the approval ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
+The items' words can be read in more than one way.
+Where TLC finds two readings to disagree at the declared values, Spex prints the shortest sequence of events that tells them apart with the one question its last step puts, and the person answers it ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
+Where they agree at those values and the proof of their agreement is not accepted, there is no sequence to print and the result is Inconclusive.
+A person also approves the removal of a guard.
 
-A person approves the guard's meaning through GEARS examples alone, so anyone who knows the behavior can review it without learning the derived notation.
-Each guard needs at least one approved permitted example and one approved forbidden example.
-Each example is a GEARS test item that belongs to that guard and cites its behavior item.
-One permitted example must show the protected behavior happening.
-If plausible readings disagree, the person decides by example and records the intended meaning and any assumptions in the items.
+### A guard must catch a fault
 
-To qualify, the guard must pass its checks on the project's code and report a violation of its assertion on a copy with a planted fault or a restored past defect.
-The faulted copy supplies evidence only about the guard's ability to detect that fault.
-Spex keeps each fault and must catch it as a violation of the same assertion whenever an input changes, including project code.
-A fault that no longer applies needs an approved replacement.
+A guard that cannot fail protects nothing.
+Each guard therefore has at least one **kept fault**: a small change to the code that plants a defect, or restores a past one, that breaks the rule.
+On every run Spex applies each kept fault to a copy of the code, and the guard must find the rule broken there.
+A kept fault is evidence only that the guard can catch that fault.
+A kept fault that no longer applies to the code needs an approved replacement.
 
 ### What runs on a change
 
-`spex verify` runs locally and in CI for every guard a change reaches, or for all guards if its reach is uncertain.
-The following inputs determine a guard's result.
+`spex verify` checks every guard on every change, locally and in CI.
+It tests the code in tests alone: nothing of a guard runs in production.
+No agent or language model takes part and Spex adds nothing random, so the same approved items and files, code, versions and records give the same result unless a tool reaches a time limit.
+Where a project's own tests do not repeat, their records can differ between runs, and the result with them.
+It keeps no result, so no result can be out of date.
 
-- its assertion, behavior item, examples, assumptions, kept faults and every item its meaning depends on through citations
-- the derived check, the binding that connects it to the code, and the code it reaches
-- the tools, translations, required checks, bounds and settings
-- the evidence read, its source and its selection rule
+Five things decide a guard's result.
 
-Changing any input immediately makes the previous result stale, even while a rerun is pending.
-A person approves guard removal and input changes, except for changes to project code and fresh evidence from an approved source and selection rule.
+| What | Who approves a change to it |
+| --- | --- |
+| The guard item, the rule and the items those cite | A person |
+| The guard file with each case's steps, the translations, the kept faults and the binding's files, its probes among them | A person |
+| The proofs | No one: they are checked on every run |
+| The project's code and its tests, with the records the tests give | No one |
+| The versions of Spex, Node, Java and the TLA+ tools | No one |
 
-Each run checks that the derivation accepts every permitted example and rejects every forbidden one.
-It also runs each permitted example on the code, checking the stated effect where the binding controls its conditions and what the assertion requires elsewhere.
-If the example meant to demonstrate the behavior fails to show it, the result is a disagreement under controlled conditions and inconclusive otherwise.
-An observed effect that the assertion forbids on the project's code always takes precedence.
+A guard cannot pass while a change that needs approval has none.
+The rest needs none, because every run checks the model, the proofs, the code and every kept fault again with what it has.
 
 ### What a result means
 
-Spex omits a generic “verified” verdict because it hides what was checked and how far the evidence reaches.
-Each result names its tool and version, code revision, bounds and assumptions.
-Model and implementation results are reported separately.
+Spex gives no one-word verdict on the code and never prints “verified” or “valid”.
+It presents guards as “protect critical behavior on every change”, names each guard with the rule it checks, and reports what was proved and what was tested.
+Each result names the versions it ran on, the code revision and the digest of the files it copied, the time limit, how many records of the code were matched and how many were not judged, at how many the rule applied, and how much of the model the records reached.
 
 | Result | What it establishes |
 | --- | --- |
-| Violated on the implementation | A live or recorded run of the project's code exhibited a forbidden effect. |
-| Disagreement with the model | The code produced an effect the assertion permits but the model excludes, or missed the required demonstration under controlled conditions. |
-| Conflict in the items | The items contradict each other or leave a required decision open. |
-| Violated in the model | The model allows a forbidden sequence that has yet to be observed on the code. |
-| Sampled on the implementation | The sample covered at least one applicable case on the code. Every case was checked and none violated the assertion. |
-| Checked within bounds | The tool completed the full search within the stated scope and found no violation or rule conflict. |
-| Proved under assumptions | A named prover established the assertion for the stated target and assumptions. |
-| Inconclusive | The evidence cannot settle the check, including when it times out. |
+| Conflict in the items | A sequence exists after which the items, as translated, require an effect the rule forbids. |
+| Violated on the code | In a test, the code did what the rule forbids. |
+| Code differs from the model | In a test, the code did what the model does not give, without breaking the rule. |
+| Case failed | A permitted case, caused or recorded on the code, did not go as its steps state. |
+| Inconclusive | The check could not settle, as when time ran out, the translations differ, a proof is not accepted, a binding failed, a sequence of records is not whole, a permitted case was not seen on the code, or the rule applied in no record. |
+| Model proved, code tested | The rule is proved on the model for any values, from the declaration's assumptions alone. Every permitted case went as stated on the code, and every record of what the code did in its tests is what the model gives. |
 
-A guard passes only when it meets all three conditions.
+Spex reports one result for a guard: of the rows it found, the one nearest the top.
+Model proved, code tested is not a proof about the code: the code can still break the rule in a run no test made.
 
-- Every required check finishes at its required bounds or wider, with current results of **Sampled on the implementation**, **Checked within bounds** or **Proved under assumptions**.
-- At least one required result covers the implementation, and the guard still catches every kept fault.
-- No blocking violation remains open.
+A guard passes only when all of these hold.
 
-A violation from a required check blocks, as does a violation any check observes on the project's code at the revision being checked.
-All other optional results are advisory.
+- Its approval is current.
+- Every translation allows each permitted case and forbids each forbidden case.
+- It has two translations or more, and they agree.
+- Its result is **Model proved, code tested**.
+- It has at least one kept fault, and it catches every one.
 
-A rerun can settle an inconclusive check.
-A violation keeps its item ID, initial conditions, actions, observed effect and local replay command even after closure.
-Spex closes it automatically only when a code change or an approved change to the guard corrects the failure and a controlled replay of the original sequence confirms it.
-Only a person can close an uncontrolled finding or a misreport demonstrated by a corrected check on the original evidence.
+The cases catch a translation that misreads what they show, and only the comparison of translations drafted independently finds a misreading that no case shows.
+A conflict, a violation or a difference is printed with the sequence of events that reaches it.
 
 ## Consequences
 
-A project can start with one approval, billing or entitlement rule through one interface, without complete specs, an IDE, a running Spex app or an account.
-Retries and competing owners follow once the project can control the timing they depend on.
-The adoption measure is the effort to add a second guard through the same interface.
-Examples and kept faults give reviewers evidence of what a guard catches, within the limits of the assertion they approved.
+A project in any language can start with one approval, billing or entitlement rule, without complete specs, an IDE, a running Spex app or an account.
+A reader of the specs meets nothing new: a guard item is a test item and a case is an entry in its list.
+What a guard says about the code is only as wide as the tests that produced its records.
+A record of each violation, and a way to close one, follow later.
 
 ## References
 
-[1]: https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3 "Bornholt et al. — Using Lightweight Formal Methods to Validate a Key-Value Storage Node in Amazon S3"
-[2]: https://arxiv.org/abs/2407.01688 "How We Built Cedar: A Verification-Guided Approach"
-[3]: https://arxiv.org/abs/2610.32053 "Wang et al. — Are LLM-Generated Formal Specifications Faithful to Their Requirements?"
-[4]: https://kiro.dev/blog/deep-spec-analysis/ "Kiro — Requirements analysis: catching requirement bugs before they become code"
+[1]: https://www.anthropic.com/research/formal-verification "Anthropic — LLMs are making formal software verification feasible at a much larger scale"
+[2]: https://midspiral.com/blog/lemmascript-a-verification-toolchain-for-typescript/ "Amin — LemmaScript: A Verification Toolchain for TypeScript via Dafny"
+[3]: https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3 "Bornholt et al. — Using Lightweight Formal Methods to Validate a Key-Value Storage Node in Amazon S3"
+[4]: https://www.usenix.org/conference/nsdi25/presentation/howard "Howard et al. — Smart Casual Verification of the Confidential Consortium Framework"
+[5]: https://github.com/microsoft/CCF/blob/main/doc/architecture/verification.rst "Microsoft CCF — Formal Verification and Trace Validation"

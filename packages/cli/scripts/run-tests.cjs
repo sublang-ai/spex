@@ -27,10 +27,13 @@ if (files.length === 0) {
 // --test-timeout turns a hung test into a named failure, and the exit
 // guard does the same for a file that outlives its tests; no
 // --test-force-exit, which loses the results a file has not yet reported
-// (DR-253). The packed-command integration file starts many native CLI
-// processes; Windows private-storage checks make its cumulative run exceed
-// three minutes on native hosts.
-const timeoutMs = process.platform === "win32" ? 600000 : 180000;
+// (DR-253). Ten minutes a file on every host: the packed-command
+// integration file starts many native CLI processes, which Windows
+// private-storage checks slow past three minutes, and the guards' files
+// run real TLC and the proof system side by side, which on a loaded
+// runner took the slowest of them and the packed-command file past three
+// minutes on Linux too.
+const timeoutMs = 600000;
 const guard = pathToFileURL(join(__dirname, "test-exit-guard.mjs")).href;
 execFileSync(
   process.execPath,
