@@ -128,7 +128,7 @@ export async function verify(words: string[]): Promise<number> {
     }
     const taken = names.find((name) => existsSync(join(keep as string, name)) && !existsSync(join(keep as string, name, KEPT_FILE)));
     if (taken !== undefined) {
-      refuse("verify", `--keep ${kept}: ${join(keep, taken)} was not kept by spex verify \u2014 remove it, or name another folder`);
+      refuse("verify", `--keep ${kept}: ${join(resolve(kept), taken)} was not kept by spex verify \u2014 remove it, or name another folder`);
       return 1;
     }
   }

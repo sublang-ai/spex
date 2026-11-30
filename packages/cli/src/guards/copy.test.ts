@@ -60,7 +60,7 @@ describe("guards-12: copy: the files a run copies", () => {
   it("copies each path to the place it has in the project, under the OS temp folder", () => {
     const root = projectOf(FILES);
     const copy = makeCopy(root, ["pkg/src", "pkg/package.json", "guards/bindings/x"]);
-    assert.ok(copy.folder.startsWith(realpathSync(tmpdir())), "[guards-12] the copy is under the OS temp folder");
+    assert.ok(copy.folder.startsWith(realpathSync.native(tmpdir())), "[guards-12] the copy is under the OS temp folder");
     assert.ok(!copy.folder.startsWith(root), "[guards-12] and outside the project");
     assert.equal(readFileSync(join(copy.folder, "pkg", "src", "a.mjs"), "utf8"), FILES["pkg/src/a.mjs"]);
     assert.equal(readFileSync(join(copy.folder, "pkg", "src", "deep", "b.mjs"), "utf8"), FILES["pkg/src/deep/b.mjs"]);
@@ -160,7 +160,7 @@ describe("guards-28: copy: removing a copy", () => {
   it("makes a folder for what a run writes beside its copies, removed alone or with them", () => {
     const [one, two] = [makeHome(), makeHome()];
     assert.ok(existsSync(one) && existsSync(two) && one !== two);
-    assert.ok(one.startsWith(realpathSync(tmpdir())), "under the OS temp folder");
+    assert.ok(one.startsWith(realpathSync.native(tmpdir())), "under the OS temp folder");
     writeFileSync(join(one, "SpexModel.tla"), "x");
     removeFolder(one);
     assert.equal(existsSync(one), false);
