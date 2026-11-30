@@ -12,7 +12,7 @@ A guard checks one **behavior item**, the **rule**, on every change, has shown t
 A **case** is one entry of the guard item's list, in plain words, **permitted** or **forbidden**: something the code does and the rule allows, or something the code must never do.
 A guard's items hold plain words alone; the typed form of its cases and its translations are kept under `guards/`.
 A **binding** connects Spex to the code through an interface the project already uses: its **declaration** names the sets of values, each **event** the code can be seen to do with its **params**, the values an event is caused with, and the **effect** observed of it.
-A binding has a **module**, the file `binding.mjs`, that causes the events, **probes**, files of the project's tests that write a line for each event the code completes, or both.
+A binding has a **module**, the file `binding.mjs`, that causes the events, **probes**, the files of the project's tests whose code writes a line for each event the code completes or works out what a line holds, or both.
 A set of values holds any values, and the declaration lists a few of each as its **declared values**, the ones TLC searches the model with and a case's steps and the module speak in; a probe's line may hold any value of a set.
 A set's **order**, where the declaration gives it one, is a rule that puts any two of its values one before the other.
 A **translation** is the guard's items written in TLA+ [[1]], one TLA+ file: the rule, and the model.
@@ -122,7 +122,7 @@ Each binding shall declare, in its `binding.yaml`, what it can cause and observe
 | `events` | each event by name, with `params`, the named values it is caused with and their types, and `effect`, the named fields observed of it and their types |
 | `files` | the project files a run copies, a list of paths, each relative to the root and written with `/`, a folder copied whole |
 | `commands` | the commands that build the copy, run in order, each a list of one word or more, the program first, run without a shell [[guards-12](#guards-12)] |
-| `probes` | each probe, a file that holds the code writing the lines [[guards-50](#guards-50)], compiled or loaded only in tests: a list of one path or more, each relative to the root and written with `/` |
+| `probes` | each probe, a file holding code that writes a line or works out what one holds [[guards-50](#guards-50)], compiled or loaded only in tests: a list of one path or more, each relative to the root and written with `/` |
 | `tests` | the command that runs the project's tests with the probes on [[guards-53](#guards-53)], one command as an entry of `commands` is written |
 
 | Key of a `values` set | Holds |
@@ -288,6 +288,7 @@ Where `SPEX_RECORDS` is set and not empty, each probe shall write a line for eac
 - the order of lines in a file is not read: `seq` and `n` alone place a line;
 - the end's place is one past the last record's, so a record lost before the end leaves a gap [[guards-52](#guards-52)];
 - a test writes the start where it makes the code fresh, in the state the model starts in, keeps the `seq` with the instance it made, and writes the end in its tear-down;
+- every file holding code that writes a line or works out what one holds is a probe the declaration names [[guards-3](#guards-3)], such as a helper the tests call to cause an event and record it, and so is a test that gives a probe what the code returned or causes an event other than through a probe, while a test that only calls the probes, with the values each event is caused with, is none;
 - a process ended while it writes leaves its last line without a line end, and that sequence without its end [[guards-51](#guards-51)].
 
 #### guards-51
@@ -682,7 +683,7 @@ Each kept fault shall be a patch that the CLI applies itself, without Git, to a 
 - the first folder of each of a change's two file names is dropped where it is one character long, as in `a/` and `b/`, `i/` and `w/`, `c/` and `o/` or `1/` and `2/`, and the two names are then equal;
 - each path it names is one of the binding's `files` [[guards-3](#guards-3)] or under one of them, so that no kept fault changes a binding, is no probe of the binding, and has no `node_modules` or `.git` part;
 - a path that is not among the files is an error when the guard loads, `guards/<guard>/faults/<name>.patch: <path> is not among the binding's files` [[guards-18](#guards-18)];
-- a path that is a probe is an error when the guard loads, `guards/<guard>/faults/<name>.patch: <path> is a probe of the binding; a kept fault changes the code, never the binding` [[guards-18](#guards-18)];
+- a path that is a probe, or leads to one, links followed and names compared as the file system compares them, is an error when the guard loads, `guards/<guard>/faults/<name>.patch: <path> is a probe of the binding; a kept fault changes the code, never the binding` [[guards-18](#guards-18)], so that a kept fault is caught only by what the code does [[guards-50](#guards-50)];
 - where the declaration names no `files`, which is no error [[guards-3](#guards-3)], only a path that is `guards` or under it, or that has a `node_modules` or `.git` part, is that error, so that the guard still loads;
 - a patch that is no such diff, that adds, removes or renames a file, or whose hunk has more lines than its header's counts say, is an error when the guard loads, naming the file and, unless it holds no change at all, the line;
 - text before the first line that starts `diff --git` or `--- ` is its description and no part of the diff;
@@ -765,7 +766,7 @@ When the CLI reads a guard's inputs, for `spex approve` and for `spex verify` al
 
 - a digest is taken over the text with LF line endings, and over the bytes as they are where a file is not UTF-8 text;
 - the guard item's text holds its cases, so a change to a case's plain words changes that item's digest;
-- the approval record is no input, nor is a proof file [[guards-45](#guards-45)], which every run checks again [[guards-46](#guards-46)], nor the code the binding's `files` name but its probes, nor the project's tests and the lines they write.
+- the approval record is no input, nor is a proof file [[guards-45](#guards-45)], which every run checks again [[guards-46](#guards-46)], nor the code and the project's tests that the binding's `files` name, its probes aside, nor the lines the tests write.
 
 #### guards-15
 
@@ -1987,7 +1988,7 @@ When the CLI's guards library loads fixture guards the suite writes to temp fold
 - a declaration with another `format`, an unknown key, no event, a set written as a list or that is no mapping, declared values left out, that are no list or that are none, an unknown key in a set, an order that is no rule or holds another key, a separator that is empty or beyond ASCII, declared values out of their order, a value in two sets, not printable ASCII or holding a backtick, a name that is not allowed, an unknown type, a param named `event`, a `values` set whose name in TLA+ is taken or given by another set, a path that leaves the project, is listed twice, has a `node_modules` part or is under `guards/`, also through a link, or a command that is no list of words is refused, naming the file and the error [[guards-3](#guards-3)] [[guards-8](#guards-8)] [[guards-18](#guards-18)];
 - a guard file is read with its binding, its time limit and each entry's steps, each case of the item getting its steps in the item's order, and one with another `format`, an unknown key, also under `limits`, a time limit that is no whole number from 1 to the greatest allowed, a case with no entry, an entry for no case, a case entered twice, a case with no step, or a step with an undeclared event, a param left out, or a param or effect field undeclared or of another type is refused, naming the file and the error [[guards-10](#guards-10)] [[guards-4](#guards-4)] [[guards-18](#guards-18)];
 - a stray file in a guard's folder, among its translations or among its kept faults, a binding with no folder or no declaration, a guard with no translation, and a translation named with an upper-case letter, as a file TLC loads or as one of Spex's own files are each an error naming the path, while a translation's text is loaded without being read for what it means [[guards-1](#guards-1)] [[guards-6](#guards-6)] [[guards-18](#guards-18)];
-- a kept fault that is no patch, that adds a file, whose change has more lines than its header says, or that names a path outside the binding's files, the binding's own module, or a path in a `node_modules` or `.git` folder is refused, and with a declaration that names no files only a path under `guards/` or in such a folder is [[guards-11](#guards-11)] [[guards-18](#guards-18)];
+- a kept fault that is no patch, that adds a file, whose change has more lines than its header says, or that names a path outside the binding's files, the binding's own module, a probe, also through a link or by a path with a `.` part, or a path in a `node_modules` or `.git` folder is refused, and with a declaration that names no files only a path under `guards/` or in such a folder is [[guards-11](#guards-11)] [[guards-18](#guards-18)];
 - a patch applied to a folder changes every file it names, a change found at its stated line or at the nearest place that matches, a CRLF file keeping its line endings, and it does not apply, writing nothing, where a file is not there, is not text or is reached through a link out of the folder, or a change matches nowhere, and changes nothing where every file stays as it was [[guards-11](#guards-11)];
 - a guard whose binding's folder holds no `binding.mjs` loads [[guards-36](#guards-36)];
 - the inputs hold one digest for each item and file of the guard, the same on every load and from a CRLF checkout, only the changed input's digest changing, one word of a case's plain words changing the guard item's, and loading writes nothing into the project and does not read the approval record [[guards-14](#guards-14)] [[guards-28](#guards-28)];
@@ -2078,7 +2079,7 @@ When the CLI's guards library finds the proof system, runs TLC's parser from the
 
 #### guards-58
 
-When the built CLI runs `spex verify` with real TLC in the fixture project of [[guards-29](#guards-29)], beside whose guard stands an approved guard on a second binding that has probes alone — a probe of plain `.mjs` in `test/` that writes the three lines, a test for each permitted case run by `node --test`, `files: [src, test]` — and in variants of it each with the change of its row, the integration suite shall assert, in each, the words of its row:
+When the built CLI runs `spex verify` with real TLC in the fixture project of [[guards-29](#guards-29)], beside whose guard stands an approved guard on a second binding that has probes alone — a probe of plain `.mjs` in `test/` that writes the three lines and a helper there that causes each event and records it, both named under `probes`, a test for each permitted case that calls the helper alone, run by `node --test`, `files: [src, test]` — and in variants of it each with the change of its row, the integration suite shall assert, in each, the words of its row:
 
 | Variant | Asserted |
 | --- | --- |
@@ -2105,6 +2106,8 @@ When the built CLI runs `spex verify` with real TLC in the fixture project of [[
 | a test command that names a program that is not there; one that never ends, at a time limit of 12 seconds; one that writes no line | the cause of each, `Inconclusive`; what was written before the limit judged; nothing left under the OS temp folder [[guards-53](#guards-53)] |
 | one sequence of 5,000 records | matched to its end [[guards-54](#guards-54)] |
 | 25,000 different records in 110,000 | under `--keep`, the runs `records`, `records~2` and on; one line of counts; the same report as one run would give [[guards-54](#guards-54)] [[guards-57](#guards-57)] |
+| a kept fault that changes the helper alone, to record a refused take as granted, and one that changes it by a path that is a link to it | `Cannot be checked — guards/lock-10/faults/grants-twice.patch: <path> is a probe of the binding; a kept fault changes the code, never the binding`, `<path>` being the path the patch names; exit `1` [[guards-11](#guards-11)] [[guards-50](#guards-50)] |
+| the helper changed after approval | `spex approve` listing `file test/probed.mjs` among its inputs, then `Approval: not approved — changed: file test/probed.mjs` [[guards-14](#guards-14)] |
 | `--keep` | `lines/` with each file byte for byte, `sequences.txt` with a line for each sequence, and the last line of `command.txt` of `records` run again giving the same `SpexRecords.user` [[guards-50](#guards-50)] [[guards-52](#guards-52)] [[guards-54](#guards-54)] |
 
 #### guards-59

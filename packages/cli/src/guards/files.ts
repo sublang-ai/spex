@@ -601,6 +601,15 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
     return { name: entry.name, file: entry.path, text: readFileSync(abs(root, entry.path), "utf8") };
   });
 
+  // A probe is every file that writes a line or works out what one
+  // holds (guards-50), so no kept fault may change one: by its own
+  // path, by a link to it, or by a name that differs only in case
+  // where the file system ignores case, each compared by real path.
+  const probes = new Set(declaration.probes.map((path) => realpathSync.native(abs(root, path))));
+  const isProbe = (path: string): boolean =>
+    declaration.probes.includes(path) ||
+    (existsSync(abs(root, path)) && probes.has(realpathSync.native(abs(root, path))));
+
   const faults: Fault[] = namedFiles(root, `${folder}/faults`, ".patch").map((entry) => {
     const patch = within(entry.path, () => {
       const parsed = parsePatch(read(entry.path));
@@ -611,7 +620,7 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
       // and the failing binding says so; only what holds of any path
       // is then checked here.
       for (const changed of parsed.files) {
-        if (declaration.probes.includes(changed.path)) {
+        if (isProbe(changed.path)) {
           throw new GuardError(
             `${changed.path} is a probe of the binding; a kept fault changes the code, never the binding`,
           );
