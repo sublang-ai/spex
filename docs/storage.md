@@ -181,6 +181,7 @@ On each device that shares the home:
    The first command lists what it would convert; the second converts each session after checking that its manifest and replay are unchanged, and keeps the former files in the clone's `.legacy-sessions/`, which never syncs.
    A session another writer holds is skipped; run the command again once it is free.
    A schema 2–6 record is skipped too: it converts only after an earlier Spex release, which migrates it when it opens the home, so open the home once with that release, with its project's folder paired, then run the command again.
+   Such a record lies in a clone: the Playbook CLI has written the home's root `sessions/` only in schema 7 or later.
 5. Start Spex and sync.
 
 Conversion does not rewrite old Git commits or remove oversized blobs from prior history.
