@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=675f4a4fa3989066fb16e60335d81fc1d6d37b9e516eee5cd302476ae09ceba4 own=26213868d367d0fc7b8175289e6972cc7438c9c3fa40f1abae0170d31a26862d -->
+<!-- skill-atlas:source sha256=ec9a5b8974ba86ef60077febbab511b7ea32061b8b0ed045a3f8a37b57fb5eac own=aff28a7916afeea093acd568128f07d8446ec4b21dd3692e9af6ab230a5b8795 -->
 > 本文件是 `drafter-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Drafter 提示词
@@ -65,6 +65,7 @@ Keep in the state only what the items make a later event depend on, so that the 
 Put the ID of the item a branch translates in a TLA+ comment above it.
 Use only the declared sets, events, params and effect fields, under the names the declaration in TLA+ gives them.
 Each set in the declaration in TLA+ is any set of values, not only the few the declaration lists, so speak of its values by these names alone.
+A set is a type, not a list of who takes part: give the same answers whatever other values a set holds, and keep who or what takes part in the state, from the events that say so; never ask something of a whole set, as whether every one of its values has done something or whether an unused one is left.
 Where the items rely on an order among a set's values, use the declaration's `<Set>Before(x, y)`, that `x` comes before `y`, and `<Set>First(S)`, the member of a nonempty set `S` that comes first.
 Never write `CHOOSE`: choose among values with `<Set>First`, so no answer rests on TLC's own order.
 Never write a prime, `ENABLED` or `UNCHANGED`: a translation speaks of the state it is given, never of the next.

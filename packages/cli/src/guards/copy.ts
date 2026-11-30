@@ -49,10 +49,28 @@ export type Copy = {
   /** One SHA-256 over the sorted relative paths and the bytes of
    * everything copied, before any patch. */
   digest: string;
+  /** Every file copied, by its path from the root, in order. */
+  files: readonly string[];
 };
 
-/** Folders that never go into a copy. */
-const LEFT_OUT: ReadonlySet<string> = new Set(["node_modules", ".git"]);
+/** Entries that never go into a copy, whatever they are: the
+ * project's installed dependencies and its Git folder, which a copy
+ * links or leaves, and the file a Mac leaves in a folder it showed. */
+const LEFT_OUT: ReadonlySet<string> = new Set(["node_modules", ".git", ".DS_Store"]);
+
+/** Whether an entry of this name is left out of every copy. A guard's
+ * inputs leave out the same entries of a binding's folder, so that a
+ * copy holds exactly the files the inputs name (guards-12, guards-14). */
+export function leftOut(name: string): boolean {
+  return LEFT_OUT.has(name);
+}
+
+/** Whether the real path `real` is `base` or under it. Both are given
+ * as `realpathSync.native` gives them, which on Windows is the long
+ * name on either side. */
+export function inside(base: string, real: string): boolean {
+  return real === base || real.startsWith(base.endsWith(sep) ? base : base + sep);
+}
 
 const live = new Set<string>();
 let hooked = false;
@@ -136,10 +154,13 @@ function above(path: string): string[] {
  * project into the copy. `files` gathers every file copied and
  * `folders` every folder walked; `held` is the chain of real folders
  * being walked, so a link back into it is refused and not followed
- * for ever.
+ * for ever. `base` is the project's real path: a link is followed
+ * only where it leads, so an entry that leads out of the project is
+ * refused, and a copy holds nothing a fresh checkout would lack.
  */
 function copyEntry(
   root: string,
+  base: string,
   folder: string,
   path: string,
   files: Set<string>,
@@ -149,18 +170,21 @@ function copyEntry(
   const from = abs(root, path);
   const to = abs(folder, path);
   const stat = statSync(from);
+  const real = realpathSync.native(from);
+  if (!inside(base, real)) throw new Error(`${path} leads out of the project`);
   if (stat.isDirectory()) {
-    const real = realpathSync(from);
     if (held.includes(real)) throw new Error(`${path} links back to a folder that holds it`);
     folders.add(path);
     mkdirSync(to, { recursive: true });
     for (const name of readdirSync(from).sort(byText)) {
-      if (LEFT_OUT.has(name)) continue;
-      copyEntry(root, folder, `${path}/${name}`, files, folders, [...held, real]);
+      if (leftOut(name)) continue;
+      copyEntry(root, base, folder, `${path}/${name}`, files, folders, [...held, real]);
     }
   } else if (stat.isFile()) {
     mkdirSync(dirname(to), { recursive: true });
-    writeFileSync(to, readFileSync(from), { mode: stat.mode & 0o777 });
+    // The file's mode, and its owner may write it: a kept fault's
+    // patch changes the copy of a file the project keeps read-only.
+    writeFileSync(to, readFileSync(from), { mode: (stat.mode & 0o777) | 0o200 });
     files.add(path);
   }
 }
@@ -199,9 +223,10 @@ export function makeCopy(root: string, paths: readonly string[]): Copy {
     mkdirSync(records);
     const files = new Set<string>();
     const folders = new Set<string>();
+    const base = realpathSync.native(root);
     for (const path of paths) {
       for (const parent of above(path)) folders.add(parent);
-      copyEntry(root, folder, path, files, folders, []);
+      copyEntry(root, base, folder, path, files, folders, []);
     }
     for (const path of folders) {
       const modules = join(abs(root, path), "node_modules");
@@ -210,7 +235,8 @@ export function makeCopy(root: string, paths: readonly string[]): Copy {
       // A junction on Windows, which needs no special right.
       symlinkSync(modules, join(abs(folder, path), "node_modules"), "junction");
     }
-    return { home, folder, scratch, records, digest: digestOf(folder, [...files].sort(byText)) };
+    const copied = [...files].sort(byText);
+    return { home, folder, scratch, records, digest: digestOf(folder, copied), files: copied };
   } catch (error) {
     removeHome(home);
     throw new Error(relativeToCopy(error instanceof Error ? error.message : String(error), home));

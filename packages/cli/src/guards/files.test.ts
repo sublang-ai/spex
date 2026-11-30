@@ -736,6 +736,62 @@ describe("guards-18: files: one whole guard", () => {
     });
   });
 
+  /** `work` with a folder outside the project holding `outside.txt`. */
+  function withOutside(work: (outside: string) => void): void {
+    const outside = fixture({ "outside.txt": "not the project's\n" });
+    try {
+      work(outside);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  }
+
+  it("refuses an entry of files that leads out of the project through a link", { skip: process.platform === "win32" }, () => {
+    withOutside((outside) => {
+      withProject({ [PROBED]: BINDING.replace("  - src\n", "  - src\n  - vendor\n") }, (root) => {
+        symlinkSync(outside, join(root, "vendor"), "dir");
+        assert.equal(message(() => loadGuard(root, "entitlements-3")), `${PROBED}: files: 'vendor' leads out of the project`);
+      });
+    });
+  });
+
+  it("refuses a probe that leads out of the project through a link", { skip: process.platform === "win32" }, () => {
+    withOutside((outside) => {
+      withProject({ [PROBED]: `${BINDING}probes: [src/probe.mjs]\ntests: [node]\n` }, (root) => {
+        symlinkSync(join(outside, "outside.txt"), join(root, "src", "probe.mjs"));
+        assert.equal(message(() => loadGuard(root, "entitlements-3")), `${PROBED}: probes: 'src/probe.mjs' leads out of the project`);
+      });
+    });
+  });
+
+  it("refuses an entry of the binding's folder that leads out of the project", { skip: process.platform === "win32" }, () => {
+    withOutside((outside) => {
+      withProject({}, (root) => {
+        symlinkSync(join(outside, "outside.txt"), join(root, "guards", "bindings", "ents", "lib", "outside.txt"));
+        assert.equal(
+          message(() => loadGuard(root, "entitlements-3")),
+          "guards/bindings/ents/lib/outside.txt leads out of the project",
+        );
+        assert.equal(message(() => loadBinding(root, "ents")), "guards/bindings/ents/lib/outside.txt leads out of the project");
+      });
+    });
+  });
+
+  it("leaves a file named .git or .DS_Store in the binding's folder out of its files and the guard's inputs", () => {
+    withProject({ "guards/bindings/ents/.git": "gitdir: elsewhere\n", "guards/bindings/ents/lib/.DS_Store": "mac\n" }, (root) => {
+      const guard = loadGuard(root, "entitlements-3");
+      assert.deepEqual(guard.binding.folderFiles, [
+        "guards/bindings/ents/binding.mjs",
+        "guards/bindings/ents/binding.yaml",
+        "guards/bindings/ents/lib/helper.mjs",
+      ]);
+      const labels = Object.keys(guard.inputs);
+      assert.ok(!labels.includes("file guards/bindings/ents/.git"), "a .git file is no input");
+      assert.ok(!labels.includes("file guards/bindings/ents/lib/.DS_Store"), "a .DS_Store is no input");
+      assert.deepEqual(guard.inputs, withProject({}, (clean) => loadGuard(clean, "entitlements-3").inputs), "the inputs are those of the folder without them");
+    });
+  });
+
   it("takes a kept fault naming one of the binding's files, or a file under one", () => {
     const onListed = "--- a/package.json\n+++ b/package.json\n@@ -1 +1 @@\n-{ \"type\": \"module\" }\n+{}\n";
     const onMissing = FAULT.replaceAll("src/ents.mjs", "src/deep/gone.mjs");

@@ -10,10 +10,14 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { CODE, PROOFS_CAUSE, SRC, swap, useFixture } from "./guards-fixture.test.js";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { CODE, PROOFS_CAUSE, SRC, TRANSLATION_B, scratch, swap, useFixture } from "./guards-fixture.test.js";
 import {
+  CASES_LINES,
   PBINDING_YAML,
   PDECLARATION,
+  PGUARD,
   PROBES_CASES,
   TESTS,
   TESTS_MJS,
@@ -22,7 +26,10 @@ import {
   keptFault,
   onCode,
   probesVerified,
+  replay,
   resultLine,
+  sequence,
+  take,
   verdict,
 } from "./guards-probes-fixture.test.js";
 
@@ -115,6 +122,26 @@ test("new users", (t) => {
     );
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Code differs from the model");
     assert.equal(ran.lines.at(-1), verdict("Code differs from the model"));
+    assert.equal(ran.code, 1);
+  });
+
+  it("translations that agree at the declared users and judge a fourth user's record differently: no finding stands", async () => {
+    // b applies the rule to no take by zed. TLC compares the two at ann, bob and cy alone, and
+    // b's proof of agreement cannot be accepted, so both judge the records (guards-61).
+    const other = swap(TRANSLATION_B, "While(s, e) == Holder(s) # Missing /\\ Holder(s) # e.who", 'While(s, e) == Holder(s) # Missing /\\ Holder(s) # e.who /\\ e.who # "zed"');
+    const fourth = sequence("3", "TestFourth", [take("ann", true, "ann", []), take("zed", true, "ann", ["zed"])]);
+    const keep = join(scratch, "kept-judged-differently");
+    const again = sequence("4", "TestFourthAgain", [take("ann", true, "ann", []), take("zed", true, "ann", ["zed"])]);
+    const ran = await probesVerified(replay({ "4711.jsonl": CASES_LINES + fourth + again }, { [`guards/${PGUARD}/translations/b.tla`]: other }), { keep });
+    // The first such sequence is told, with the count of the others.
+    const differently = 'the translations judge a sequence of records differently: "TestFourth" (4711.jsonl, seq "3"): a: record 2 forbidden by the rule; b: record 2 not the model\'s, and 1 more';
+    assert.ok(!ran.stdout.includes("Violated on the code"), ran.stdout);
+    assert.ok(!ran.stdout.includes("Code differs from the model"), "nor a difference: the first translation alone found the record forbidden");
+    assert.deepEqual(onCode(ran.lines).slice(0, 2), ["  On the code: the project's tests ran with the probes on: 4 sequences of records, each whole", PROBES_CASES]);
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Inconclusive");
+    assert.ok(causes(ran.lines).includes(`    ${differently}`), ran.stdout);
+    assert.deepEqual(keptFault(ran.lines), [`  Kept fault grants-twice: not caught — ${differently}`]);
+    assert.ok(existsSync(join(keep, PGUARD, "records@b", "SpexRecords.tla")), "the other translation's run is kept in a folder of its own");
     assert.equal(ran.code, 1);
   });
 

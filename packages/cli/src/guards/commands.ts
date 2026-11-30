@@ -25,7 +25,7 @@ import { refuse, refuseUse, sayApproved, sayCount, sayGuard, sayHeading, sayNoGu
 import { findTools, type Tools } from "./tlc.js";
 import { formFaults } from "./translation.js";
 import { GuardError } from "./types.js";
-import { checkGuard, passes } from "./verify.js";
+import { UNEXPECTED, checkGuard, passes, type GuardReport } from "./verify.js";
 
 /** The first option among a command's words, if any. */
 function optionIn(args: readonly string[]): string | undefined {
@@ -161,7 +161,15 @@ export async function verify(words: string[]): Promise<number> {
     sayHeading();
     let passing = 0;
     for (const name of names) {
-      const report = await checkGuard(root, name, { index, tools, keep });
+      // One guard's check is no other's: an error Spex did not expect
+      // while it checked this one leaves this one not checked, and the
+      // guards after it are checked all the same (guards-17).
+      let report: GuardReport;
+      try {
+        report = await checkGuard(root, name, { index, tools, keep });
+      } catch (error) {
+        report = { name, cannot: [{ cause: `${UNEXPECTED}${causeOf(error)}`, note: null, steps: [] }] };
+      }
       if (passes(report)) passing += 1;
       sayGuard(report);
     }
