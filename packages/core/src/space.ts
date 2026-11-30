@@ -3670,8 +3670,11 @@ class RepositorySync {
     await this.git.ok(["add", "-A", "--", "."]);
     // A session in an earlier storage format leaves Git, its files where
     // they are: ignored as if absent (storage-17, DR-254).
+    // Its paths go through stdin: a long history outgrows a command line.
     const earlier = this.host.store.earlierSessionPaths(this.key);
-    if (earlier.length) await this.git.ok(["rm", "--cached", "-r", "-q", "--ignore-unmatch", "--", ...earlier]);
+    if (earlier.length) {
+      await this.git.ok(["rm", "--cached", "-r", "-q", "--ignore-unmatch", "--pathspec-from-file=-", "--pathspec-file-nul"], { input: earlier.join("\0") });
+    }
     const staged = (await this.git.ok(["diff", "--cached", "--name-only", "-z"])).split("\0").filter(Boolean);
     const leak = staged.find((p) => !portable(p));
     if (leak) {
