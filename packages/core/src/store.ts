@@ -1355,16 +1355,18 @@ export class Store {
     return undefined;
   }
 
-  /** The session files of one clone Playbook has yet to accept, relative
-   * to the clone, so its rules keep them out of Git (storage-17). */
+  /** The session files of one clone Playbook has yet to accept, its
+   * attachments among them, as Git paths relative to the clone, so its
+   * rules keep them out of Git (storage-17). */
   untrackedSessionPaths(key: string): string[] {
     const repository = this.repository(key);
     if (!repository) return [];
     const directory = relative(repository.dir, repository.sessionsDir);
     if (directory.startsWith("..") || isAbsolute(directory)) return [];
+    const prefix = directory.split(sep).join("/");
     return [...this.untrackedSessions]
       .filter((id) => this.sessionLocations.get(id) === key)
-      .flatMap((id) => [...new Set([`${id}.json`, ...sessionEntries(repository.sessionsDir, id)])].filter((name) => name !== `${id}.assets`).map((name) => join(directory, name)));
+      .flatMap((id) => [...new Set([`${id}.json`, ...sessionEntries(repository.sessionsDir, id)])].map((name) => `${prefix}/${name}`));
   }
 
   /** Reserve local admission before any asynchronous host/scan work; a

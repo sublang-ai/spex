@@ -1086,12 +1086,18 @@ test("storage-17: a clone's Git rules ignore a session Playbook has yet to accep
   writeFileSync(file, authored + readFileSync(file, "utf8"));
   const manifestFile = join(clone, "sessions", `${sessionId}.json`); const valid = readFileSync(manifestFile);
   const future = { ...JSON.parse(valid.toString()), schemaVersion: 99 }; writeFileSync(manifestFile, JSON.stringify(future));
+  // Its attachments too: staged alone, they would leave a root missing.
+  const assetsDir = join(clone, "sessions", `${sessionId}.assets`); mkdirSync(assetsDir, { mode: 0o700 });
+  writeFileSync(join(assetsDir, "attachment.bin"), "attachment\n", { mode: 0o600 });
   const store = new Store({ machineIdentity, dir: home, env: gitEnv });
   try {
     await store.initializeSessions(); prepareStorageGitFiles(clone, store.untrackedSessionPaths(key));
-    assert.deepEqual(store.untrackedSessionPaths(key).sort(), [`sessions/${sessionId}.json`, `sessions/${sessionId}.replay`]);
+    assert.deepEqual(store.untrackedSessionPaths(key).sort(), [`sessions/${sessionId}.assets`, `sessions/${sessionId}.json`, `sessions/${sessionId}.replay`],
+      "Git paths, `/`-separated on every platform");
     assert.equal(git(clone, "check-ignore", "--no-index", `sessions/${sessionId}.replay/${FIRST_SEGMENT}`), `sessions/${sessionId}.replay/${FIRST_SEGMENT}`);
     assert.equal(git(clone, "check-ignore", "--no-index", `sessions/${sessionId}.json`), `sessions/${sessionId}.json`);
+    assert.equal(git(clone, "check-ignore", "--no-index", `sessions/${sessionId}.assets/attachment.bin`), `sessions/${sessionId}.assets/attachment.bin`);
+    rmSync(assetsDir, { recursive: true });
     writeFileSync(manifestFile, valid); await store.initializeSessions();
     prepareStorageGitFiles(clone, store.untrackedSessionPaths(key));
     assert.deepEqual(store.untrackedSessionPaths(key), []);
