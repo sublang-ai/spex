@@ -5,7 +5,7 @@
  * Guards package (guards-32, guards-33), DR-244 and DR-252: `spex
  * verify` on variants of the fixture project of
  * `guards-fixture.test.ts` in which one thing reaches the time limit:
- * the model's check, the run of TLC that judges the code's effects,
+ * the model's check, the run of TLC that judges the code's records,
  * and a command of the binding. Each scenario waits for the limit, so
  * they are kept in a file of their own, apart from the suites whose
  * runs would slow the others they wait beside.
@@ -69,7 +69,7 @@ describe("spex verify: what reaches the time limit", { concurrency: 3 }, () => {
     assert.equal(lineOf(ran.lines, "    limits:"), `    limits: ${seconds} seconds for each run of a tool and each command`);
   });
 
-  it("where the run of TLC that judges the code's effects is stopped, the steps it left are counted as not judged", async () => {
+  it("where the run of TLC that judges the code's records is stopped, every record of that run is counted as not judged", async () => {
     // The rule takes without end to say whether a refused take that moves the lock is
     // forbidden. No case and no step of the model asks that; the code does, where cy
     // takes the lock bob holds, which no case reaches.
@@ -89,21 +89,22 @@ describe("spex verify: what reaches the time limit", { concurrency: 3 }, () => {
       (limit) => ({ [A]: slow, [B]: null, [PROOF_B_FILE]: null, [SRC]: moves, [GUARD_FILE]: swap(GUARD_YAML, "seconds: 60", `seconds: ${limit}`) }),
       /TLC was stopped after \d+ seconds? while it (read the file|evaluated the cases)|not checked — TLC was stopped|a timeout: not done after/,
     );
-    // The two takes by cy of the lock bob holds, with no one or with ann waiting, are not
-    // judged; the five steps after them are not reached; and the counts add up to 40.
+    // One run of TLC walks every sequence: stopped there, no record of it is judged. The
+    // cases' stated fields are Spex's to compare, and went as stated.
     assert.deepEqual(
       [lineOf(ran.lines, "  On the code:"), ...under(ran.lines, "  On the code:")],
       [
-        "  On the code: 40 steps tested, each after a shortest sequence from a fresh start: 33 gave the model's effect, 0 an effect the rule forbids, 0 another effect, 5 not reached, 2 not judged",
+        "  On the code: 40 steps tested, each after a shortest sequence from a fresh start: 0 gave the model's effect, 0 an effect the rule forbids, 0 another effect, 0 not reached, 40 not judged",
         "    the 2 permitted cases went as their steps state",
+        "    112 records in 42 sequences: 0 matched, 112 not judged; the rule applied at 0; they reached 0 of the model's 40 steps",
       ],
       ran.stdout,
     );
     assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive", "no higher row was found without them");
-    assert.deepEqual(under(ran.lines, "  Result:")[0], `    a timeout: TLC was stopped after ${seconds} seconds while it judged the effects the code gave`);
+    assert.deepEqual(under(ran.lines, "  Result:")[0], `    a timeout: TLC was stopped after ${seconds} seconds while it judged the records`);
     assert.equal(
       lineOf(ran.lines, "  Kept fault"),
-      `  Kept fault grants-twice: not caught — TLC was stopped after ${seconds} seconds while it judged the effects the code gave`,
+      `  Kept fault grants-twice: not caught — TLC was stopped after ${seconds} seconds while it judged the records`,
     );
     assert.equal(ran.lines.at(-1), "  Does not pass — only one translation; the result is Inconclusive; kept fault grants-twice not caught");
     assert.equal(ran.code, 1);

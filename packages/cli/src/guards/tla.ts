@@ -239,6 +239,7 @@ export function tlaString(text: string): string {
   if (!/^[\x20-\x7e]*$/.test(text)) {
     throw new GuardError(`a TLA+ string holds printable ASCII only: ${JSON.stringify(text)}`);
   }
+  if (text.includes("`")) throw new GuardError(`a TLA+ string holds no backtick: ${JSON.stringify(text)}`);
   return `"${text.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 

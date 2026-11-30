@@ -35,8 +35,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pass; with one it is still checked and tested in full. It then tests
   your code on a copy: it causes every step of the model once, the code
   must give the model's effect, and the same test must catch the kept
-  fault. A passing guard reads `Model proved, code tested`, with the
-  seven things the result assumes. It calls no language model, draws
+  fault. Where a JavaScript module cannot drive the code, a binding
+  names `probes` instead, small files of your tests in any language
+  that write one JSON line for each event the code completes to a file
+  of their process in the folder `SPEX_RECORDS` names, and `tests`, the
+  command that runs your tests with them on. `spex verify` runs that
+  command on the copy, groups the lines into sequences, and has TLC walk
+  every sequence, the module's and the tests', through the model from
+  one generated `SpexRecords.tla`; a permitted case is seen where a
+  sequence opens with its steps. The report counts the records, those
+  matched and those not judged, and how many of the model's steps they
+  reached, and names a sequence that is not whole, a line that does not
+  match the declaration, a permitted case not seen and tests that ended
+  with another status. A passing guard reads `Model proved, code
+  tested`, with the seven things the result assumes. It calls no language model, draws
   nothing at random and needs Node.js 22.15 or newer and Java 11 or
   later; it pins TLC 2.19 and downloads it on first use, or uses the
   copy `SPEX_TLC_JAR` names. The proof system is not downloaded: set

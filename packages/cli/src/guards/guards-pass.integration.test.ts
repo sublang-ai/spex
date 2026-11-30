@@ -21,6 +21,7 @@ import {
   CASES_ON_CODE,
   CODE,
   CODE_OK,
+  RECORDS_OK,
   FAULT_CAUGHT,
   FAULT_FILE,
   GUARD,
@@ -68,8 +69,8 @@ describe("spex verify: the result Model proved, code tested", { concurrency: 3 }
     assert.deepEqual(ran.lines.slice(3, 7), ["  Approval: approved", CASES_OK, AGREE, MODEL_OK]);
     assert.match(ran.lines[7], /^ {4}TLC's own estimate of the chance it missed a state: \S+$/);
     // Without a proof system the proofs are not accepted: the code is tested all the same.
-    const after = 8 + 4 + PROOFS_CAUSE.length + ASSUMES.length;
-    assert.deepEqual(ran.lines.slice(8, after), [PROOFS_OK, CODE_OK, CASES_ON_CODE, RESULT_OK, ...PROOFS_CAUSE, ...ASSUMES]);
+    const after = 8 + 5 + PROOFS_CAUSE.length + ASSUMES.length;
+    assert.deepEqual(ran.lines.slice(8, after), [PROOFS_OK, CODE_OK, CASES_ON_CODE, RECORDS_OK, RESULT_OK, ...PROOFS_CAUSE, ...ASSUMES]);
     assert.equal(
       ran.lines[after],
       `    Spex ${SPEX_VERSION}, Node ${process.versions.node}, TLC ${TLC_PIN.version} (${tools.pinned ? "the pinned copy" : "not the pinned copy"}), ${PROOF_NAMED}, Java ${tools.javaVersion}`,

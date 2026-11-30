@@ -543,7 +543,9 @@ tests you write. Spex has no checking engine of its own for this: the
 judging is done by TLA+ tools people already trust. TLC, the model
 checker, checks a model of the rule at the values the guard declares;
 the TLA+ proof system proves the rule on that model for any values; and
-your code is then tested against the model. No agent
+your code is then tested against the model, through a JavaScript module
+that drives it or through probes that record what it does while your
+own tests run. No agent
 and no language model takes part in a run and nothing is drawn at
 random, so the same files and code give the same run. It needs no app
 and no account.
@@ -578,7 +580,7 @@ A guard is named by the ID of its guard item. Its items live in
 | Each translation's proofs, which an agent writes and no person approves | `guards/<guard>/proofs/<name>_proofs.tla` |
 | Each kept fault: a patch to files the binding copies that makes the code do what the rule forbids, which the guard must catch | `guards/<guard>/faults/` |
 | The approval record | `guards/<guard>/approval.json` |
-| A binding: its sets of values, each a mapping of a few declared values with, where the set is ordered, its order; the events it can cause in your code and the effects it can observe; and the JavaScript module that causes them | `guards/bindings/<name>/` |
+| A binding: its sets of values, each a mapping of a few declared values with, where the set is ordered, its order; the events it can cause in your code and the effects it can observe; and the JavaScript module that causes them, or the probes that record them, files of your tests in any language, with the command that runs your tests | `guards/bindings/<name>/`; each probe there or among the files the binding copies |
 
 Every folder directly under `guards/` other than `bindings` is a guard.
 
@@ -647,15 +649,21 @@ For any values, by the proof system:
 On a copy of the files the binding names, in a temporary folder, which
 is testing:
 
-6. causes each permitted case's steps and compares each effect a step
-   states;
-7. causes every step of the model once: a fresh start, a shortest
-   sequence to its state, then its event. The effect your code gives
-   must equal the model's. Where it differs, TLC says whether the rule
-   forbids it; a step TLC is stopped at the time limit before judging
-   is counted as not judged;
-8. does 6 and 7 again on a copy with each kept fault, which is caught
-   only where your code then gives an effect the rule forbids.
+6. through the module, where the binding has one, causes each permitted
+   case's steps and compares each effect a step states, then causes
+   every step of the model once: a fresh start, a shortest sequence to
+   its state, then its event;
+7. through the probes, where it has them, runs your tests with
+   `SPEX_RECORDS` naming an empty folder, reads the lines the probes
+   wrote there into sequences, finds each whole or not, and finds each
+   permitted case at the opening of a sequence;
+8. has TLC walk every sequence of records, the module's and the
+   tests', from the model's start through the model, each no further
+   than its first record that is not the model's: an effect the rule
+   forbids, another effect, or an event the model does not find legal.
+   The records after it are counted as not judged;
+9. does 6 to 8 again on a copy with each kept fault, which is caught
+   only where TLC finds a judged record whose effect the rule forbids.
 
 A step is one event with its params and an effect: stated in a case,
 given by the model, judged by the rule, observed on the code. An event
@@ -663,8 +671,8 @@ is legal where the event can happen in this state at all, as a refund
 cannot before a charge. An event that is not legal is not tried on the
 code; it is never a violation. The guard file sets one limit,
 `limits.seconds`, which stops each run of a tool — TLC, TLC's parser or
-the proof system — and each of the binding's commands, along with every
-process they started.
+the proof system — each of the binding's commands and its test
+command, along with every process they started.
 
 A translation is drafted from the items and the binding's declaration
 alone, before its drafter sees your code, and two or more are drafted
@@ -711,6 +719,7 @@ environments-56 — checks the rule environments-55:
   Proofs: accepted — the proof system e4d66f4 proved, for any values, that each model keeps the rule and b and c agree with a
   On the code: 256 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
     the 3 permitted cases went as their steps state
+    454 records in 259 sequences: 454 matched, 0 not judged; the rule applied at 49; they reached 256 of the model's 256 steps
   Result: Model proved, code tested
     assumes: the translations say what the items say: checked by the cases, by their agreement and by a person's approval
              the declaration says what the rule is about, its sets as it states them: checked only by a person's approval
@@ -721,7 +730,7 @@ environments-56 — checks the rule environments-55:
              the tests reach the behavior that matters: not checked; the module tries each step of the model once
     Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system e4d66f4 (SPEX_TLAPM), Java 21.0.13.1
     its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 4.8.9 - 64 bit), LS4 (unknown)
-    no Git revision, copied files sha256 25630843ca63
+    no Git revision, copied files sha256 53bd929f4599
     limits: 300 seconds for each run of a tool and each command
   Kept fault first-by-org: caught at step 2 of the permitted case "a later arrival is blocked"
     1. install selected={zeta/kit} providing={zeta/kit} -> standing=zeta/kit blocked={}
@@ -732,6 +741,11 @@ environments-56 — checks the rule environments-55:
   Passes
 
 1 of 1 guards pass.
+exit 0
+
+real	0m33.066s
+user	0m29.454s
+sys	0m6.153s
 ```
 
 Run without `SPEX_TLAPM`, the same guard reads
@@ -757,16 +771,17 @@ A guard gets one result, the highest row found:
 | `Violated on the code` | The code did what the rule forbids. The sequence that shows it is printed. |
 | `Code differs from the model` | The code gave an effect the model does not give and the rule does not forbid. The rule was not seen broken, and the check cannot go on from there. |
 | `Case failed` | A permitted case did not go on the code as its steps state. |
-| `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without your code, the translations differ, the rule applied at no step, a sequence did not repeat, the binding failed, or the proofs were not accepted. |
-| `Model proved, code tested` | TLC checked every state the model reaches, complete for the declared values, and the model never gives an effect the rule forbids. The proofs were accepted, so the proof system proved, for any values, that each translation's model keeps the rule and that every other translation agrees with the first. Every step of the model was then caused on the code once and the code gave the model's effect each time, and every permitted case went as its steps state. |
+| `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without your code, the translations differ, the rule applied at no step, a sequence did not repeat or was not whole, a permitted case was not seen, your tests failed, the binding failed, or the proofs were not accepted. |
+| `Model proved, code tested` | TLC checked every state the model reaches, complete for the declared values, and the model never gives an effect the rule forbids. The proofs were accepted, so the proof system proved, for any values, that each translation's model keeps the rule and that every other translation agrees with the first. On the code, every step of the model was caused once through the module, or every sequence your tests recorded was whole, every record was the model's, and every permitted case went as its steps state. |
 
 Spex gives no one-word verdict on your code. `Model proved, code
 tested` is two things. The model is proved: TLC checks it at the
 declared values, and the proof system proves the rule on it for any
-values. The code is tested: every step of the model is caused on your
-code once, nothing drawn at random, but Spex does not explore your
-code's own states, and your code can still break the rule in a run no
-test made. The result rests on the seven `assumes` lines the report
+values. The code is tested: through the module every step of the model
+is caused on your code once, nothing drawn at random; through the
+probes your own tests choose what runs, and the report says how many of
+the model's steps they reached. Spex does not explore your code's own
+states, and your code can still break the rule in a run no test made. The result rests on the seven `assumes` lines the report
 prints under it:
 
 - the translations say what the items say, which the cases, the
@@ -781,18 +796,23 @@ prints under it:
 - the proof system and its solvers are sound, which is not checked: the
   report names each with its version;
 - the module reports every event truly and in order, which each kept
-  fault checks in part;
+  fault checks in part; for probes, the probes do, which each kept fault
+  and each sequence being whole check in part;
 - the tests reach the behavior that matters, which is not checked: the
   module tries each step of the model once, so code that keeps something
-  the model does not could behave differently after a longer sequence.
+  the model does not could behave differently after a longer sequence;
+  for probes alone, the result says how much of the model the records
+  reached.
 
 The translation says what the items mean; the cases you approved are
 what tie it to the items' words. Where the same sequence gives another
-effect when caused a second time, the result is `Inconclusive`.
+effect when caused a second time through the module, the report says
+so under the result, which is `Inconclusive` unless TLC found a record
+that is not the model's.
 
 Spex sees a project file loaded from outside the copy only in the main
-thread of the check's process, not in worker threads or in processes
-your code starts. Where the binding fails, the cause names a file of the
+thread of the check's process, not in worker threads, in processes
+your code starts or in your tests. Where the binding fails, the cause names a file of the
 copy by its path in the copy, so two runs print the same report.
 
 A guard passes only when all of these hold:
@@ -815,7 +835,12 @@ folders.
 in TLA+ that Spex generates from the binding, the translations, the
 TLA+ file and configuration of each run of TLC, TLC's output, the files
 and output of each run of TLC's parser and the proof system on a proof
-file, and the exact command line of each run. Anyone can then run each step again
+file, the exact command line of each run, and, where the binding has
+probes, each file of lines your tests wrote, byte for byte, with
+`sequences.txt`, which lists each sequence and whether it is whole.
+TLC judges the records in runs of `records`, `records~2` and on, from a
+generated `SpexRecords.tla` that holds each record as a TLA+ value.
+Anyone can then run each step again
 with the standard TLA+ tools, without Spex. The folder must lie outside
 your project, or be one Git ignores. For a guard that has no translation
 yet, the run needs no Java and leaves `spex-verify.txt` and the
@@ -830,15 +855,58 @@ needs no Java. Commit the record, so an approval shows as a change in
 review. After a change to an item, the
 guard file, a translation, a kept fault or the binding, `spex verify`
 names what changed and the guard cannot pass until you approve it again.
-Changes to your code need no approval.
+Changes to your code need no approval, nor do changes to your tests; a
+change to a probe does.
 
 Draft a guard with the `guard` skill
 (`npx skills add sublang-ai/spex --skill guard`), then ask your agent to
 guard a behavior; an agent also writes the proofs. Where a proof is not
 accepted, declare more values so that TLC searches further, or have the
 proof completed; no statement, assumption or translation is changed to
-make a proof pass. A binding is a JavaScript module, so a guard reaches
-only code such a module can drive.
+make a proof pass.
+
+A binding's module is JavaScript, so it reaches only code such a module
+can drive. For other code, and for behavior only your tests reach, a
+binding has probes in place of the module: small files of your tests,
+in your code's own language, that write one JSON line for each event
+the code completes, and nothing where `SPEX_RECORDS` is not set. Its
+declaration names them and the command that runs your tests:
+
+```yaml
+files: [src, test]
+probes: [test/lock-probe.mjs, test/probed.mjs]
+tests: [node, --test, 'test/*.test.mjs']
+```
+
+A probe writes a start where a test makes the code fresh, a record for
+each event with its params and the effect the code gave, and an end in
+the test's tear-down, each line with its sequence and its place:
+
+```json
+{"spex":"start","seq":"7","n":0,"test":"a second taker waits"}
+{"spex":"record","seq":"7","n":1,"event":"take","params":{"who":"ann"},"effect":{"granted":true,"holder":"ann","waiting":[]}}
+{"spex":"end","seq":"7","n":2}
+```
+
+Each process writes a file of its own, `<pid>.jsonl`, in that folder.
+A permitted case is seen in a sequence of your tests that opens with
+the case's steps. The report then counts what TLC found of the records,
+as in
+
+```text
+  On the code: the project's tests ran with the probes on: 3 sequences of records, each whole
+    the 2 permitted cases each opened a sequence and went as their steps state
+    9 records in 3 sequences: 9 matched, 0 not judged; the rule applied at 3; they reached 8 of the model's 40 steps
+```
+
+and names a violation or a difference at a record of a named sequence.
+A sequence that is not whole, a line the probe wrote that does not match
+the declaration, a permitted case no sequence opens with, and tests that
+end with another status than `0` each leave the result `Inconclusive`
+unless a higher one was found, with the cause under it. The tests' records are what was tested: the
+result says nothing of a run your tests did not make. The `guard`
+skill's `references/formats.md` gives a probe in ten lines in
+JavaScript and in Python.
 
 ## Upgrading from an earlier release
 

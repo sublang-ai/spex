@@ -165,8 +165,8 @@ runs and asks — and lets you sort them into pipeline phases on a local
 page; `code`, `review` and `decide` carry the built-in playbooks'
 procedure as plain skills; `guard` drafts a guard with you — one rule
 about a behavior, its permitted and forbidden cases in plain words,
-translations of them into TLA+, their proofs and a kept fault it must
-catch — for `spex verify` to check on every change. Each ships in
+translations of them into TLA+, their proofs, the module or the probes
+that reach your code, and a kept fault it must catch — for `spex verify` to check on every change. Each ships in
 English and Simplified Chinese, and the atlas's page shows a skill in
 the reader's language wherever the skill ships in it.
 Install one with
@@ -183,7 +183,11 @@ and a model of what the items say each event gives.
 checker, checks the model at the values the guard declares; the TLA+
 proof system proves, for any values, that the model keeps the rule and
 that the translations agree; and then your real code is tested against
-that model. `spex approve <guard>` records your approval of what a guard
+that model, through a JavaScript module that drives it, or through
+probes, small files of your own tests in your code's language, that
+record each event while your tests run, so TLC judges every recorded
+sequence and the report says how much of the model your tests reached.
+`spex approve <guard>` records your approval of what a guard
 means. A passing guard reads `Model proved, code tested`: the rule is
 proved on the model, not on your code, which is only tested, and the
 report lists what the result assumes.

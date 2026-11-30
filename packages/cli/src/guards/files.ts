@@ -50,7 +50,17 @@ export type BindingDeclaration = Declaration & {
   files: string[];
   /** Commands run in the copy, in order, each an argv list. */
   commands: string[][];
+  /** Each probe, a file relative to the root written with `/`, in the
+   * declaration's order; empty where it names none. */
+  probes: string[];
+  /** The command that runs the project's tests with the probes on, as
+   * an argv list; null where it names none. */
+  tests: string[] | null;
 };
+
+/** What a binding has to cause or record the events: a module, probes
+ * with the test command, both, or neither. */
+export type BindingKind = "module" | "probes" | "both" | "neither";
 
 /** A binding as loaded from its folder. */
 export type Binding = BindingDeclaration & {
@@ -63,6 +73,8 @@ export type Binding = BindingDeclaration & {
    * loads, and the checks on the code find a failing binding
    * (guards-36). */
   module: boolean;
+  /** By its module and its test command. */
+  kind: BindingKind;
 };
 
 /** The limits: the seconds each run of a tool and each command may
@@ -164,7 +176,7 @@ function parseOrder(data: unknown): Order {
 /** Read binding.yaml's text. Errors carry no file name; the caller
  * adds it. */
 export function parseBinding(text: string): BindingDeclaration {
-  const top = mapping(parseYaml(text), ["format", "values", "events", "files", "commands"]);
+  const top = mapping(parseYaml(text), ["format", "values", "events", "files", "commands", "probes", "tests"]);
   if (top.format !== 1) throw new GuardError("format must be 1");
 
   const sets: Record<string, string[]> = {};
@@ -245,7 +257,63 @@ export function parseBinding(text: string): BindingDeclaration {
       commands.push(raw as string[]);
     }
   }
-  return { vocabulary: vocab, events, files, commands };
+
+  const probes = parseProbes(top.probes);
+  const tests = parseTests(top.tests);
+  if (probes.length > 0 && tests === null) {
+    throw new GuardError(
+      "probes: a binding with probes names the command that runs the project's tests with them on, as tests: [<program>, <word>, …]",
+    );
+  }
+  if (tests !== null && probes.length === 0) {
+    throw new GuardError("tests: a binding with a test command names each probe, as probes: [<path>, …]");
+  }
+  return { vocabulary: vocab, events, files, commands, probes, tests };
+}
+
+/** `probes`: one path or more, each inside the project and written
+ * with `/`, each once; none where the key is left out. */
+function parseProbes(data: unknown): string[] {
+  if (data === undefined) return [];
+  if (!Array.isArray(data) || data.length === 0 || !data.every((path) => typeof path === "string")) {
+    throw new GuardError(`probes: expected a list of one path or more, found ${showData(data)}`);
+  }
+  const probes: string[] = [];
+  for (const path of data as string[]) {
+    const parts = path.split("/");
+    const outside =
+      path.startsWith("/") || /^[A-Za-z]:/.test(path) || path.includes("\\") ||
+      parts.some((part) => ["", ".", "..", "node_modules", ".git"].includes(part));
+    if (outside) throw new GuardError(`probes: '${path}' must be a path inside the project, written with '/'`);
+    if (probes.includes(path)) throw new GuardError(`probes: '${path}' is listed twice`);
+    probes.push(path);
+  }
+  return probes;
+}
+
+/** `tests`: one command as an entry of `commands` is written; null
+ * where the key is left out. */
+function parseTests(data: unknown): string[] | null {
+  if (data === undefined) return null;
+  const ok = Array.isArray(data) && data.length > 0 && data.every((word) => typeof word === "string") && data[0] !== "";
+  if (!ok) {
+    throw new GuardError(`tests: expected one command, a list of one word or more, the program first, found ${showData(data)}`);
+  }
+  return data as string[];
+}
+
+/** Why a probe of the binding in `folder` cannot be one, or null: it
+ * is no file, is not copied, or is the binding's own declaration or
+ * module. */
+function probeFault(root: string, folder: string, files: readonly string[], path: string): string | null {
+  if (!isFile(abs(root, path))) return `probes: '${path}' is no file of the project`;
+  if (!path.startsWith(`${folder}/`) && !amongFiles(files, path)) {
+    return `probes: '${path}' is not copied: list it under files, or keep it in the binding's folder`;
+  }
+  if (path === `${folder}/binding.yaml` || path === `${folder}/binding.mjs`) {
+    return `probes: '${path}' is the binding's declaration or its module`;
+  }
+  return null;
 }
 
 function abs(root: string, path: string): string {
@@ -312,10 +380,20 @@ export function loadBinding(root: string, name: string): { binding: Binding; inp
       const real = realpathSync.native(abs(root, path));
       if (real === guards || real.startsWith(guards + sep)) throw new GuardError(underGuards(path));
     }
+    for (const path of parsed.probes) {
+      const fault = probeFault(root, folder, parsed.files, path);
+      if (fault !== null) throw new GuardError(fault);
+    }
     return parsed;
   });
+  // A probe outside the binding's folder is an input by its own path.
+  for (const path of declaration.probes) {
+    if (!path.startsWith(`${folder}/`)) inputs[fileLabel(path)] = digest(readFileSync(abs(root, path)));
+  }
   const module = isFile(abs(root, `${folder}/binding.mjs`));
-  return { binding: { ...declaration, name, folder, folderFiles, module }, inputs };
+  const tested = declaration.tests !== null;
+  const kind: BindingKind = module ? (tested ? "both" : "module") : tested ? "probes" : "neither";
+  return { binding: { ...declaration, name, folder, folderFiles, module, kind }, inputs };
 }
 
 // ---------------------------------------------------------------
@@ -533,6 +611,11 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
       // and the failing binding says so; only what holds of any path
       // is then checked here.
       for (const changed of parsed.files) {
+        if (declaration.probes.includes(changed.path)) {
+          throw new GuardError(
+            `${changed.path} is a probe of the binding; a kept fault changes the code, never the binding`,
+          );
+        }
         const parts = changed.path.split("/");
         const never = parts[0] === "guards" || parts.includes("node_modules") || parts.includes(".git");
         if (never || (declaration.files.length > 0 && !amongFiles(declaration.files, changed.path))) {

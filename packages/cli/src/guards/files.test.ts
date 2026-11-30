@@ -171,6 +171,14 @@ describe("guards-3: files: binding.yaml", () => {
     assert.deepEqual(binding.commands, []);
   });
 
+  it("reads the probes and the test command, and none where the declaration names none", () => {
+    const binding = parseBinding(`${BINDING}probes: [src/probe.mjs, guards/bindings/ents/probe.py]\ntests: [node, --test, test]\n`);
+    assert.deepEqual(binding.probes, ["src/probe.mjs", "guards/bindings/ents/probe.py"]);
+    assert.deepEqual(binding.tests, ["node", "--test", "test"]);
+    assert.deepEqual(parseBinding(BINDING).probes, []);
+    assert.equal(parseBinding(BINDING).tests, null);
+  });
+
   it("takes a declaration that names no files", () => {
     assert.deepEqual(parseBinding("format: 1\nevents:\n  tick:\n").files, []);
     assert.deepEqual(parseBinding("format: 1\nevents:\n  tick:\nfiles: []\n").files, []);
@@ -215,6 +223,7 @@ describe("guards-3: files: binding.yaml", () => {
     ["a values set named iNIT", `format: 1\nvalues: { iNIT: { declared: [x] } }\nevents: { tick: }\n${TAIL}`, "values: 'iNIT' cannot name a values set: the declaration in TLA+ would define INIT, which is taken"],
     ["a values set whose names another takes", `format: 1\nvalues: { user: { declared: [x] }, userBefore: { declared: [y] } }\nevents: { tick: }\n${TAIL}`, "values: 'userBefore' cannot name a values set: the declaration in TLA+ would define UserBefore, as values user does"],
     ["a value that is not printable ASCII", `format: 1\nvalues: { user: { declared: ["an\u00e9"] } }\nevents: { tick: }\n${TAIL}`, `values user: "an\u00e9" cannot be a value (printable ASCII, no space at either end)`],
+    ["a value holding a backtick", `format: 1\nvalues: { user: { declared: ["a\`b"] } }\nevents: { tick: }\n${TAIL}`, 'values user: "a`b" cannot be a value (no backtick: TLC does not read one in a string as written)'],
     ["files that are no list", `${HEAD}events: { tick: }\nfiles: src\n`, "files: expected a list of paths to copy"],
     ["a path out of the project", `${HEAD}events: { tick: }\nfiles: [../other]\n`, "files: '../other' must be a path inside the project, written with '/'"],
     ["a path from the top of the disk", `${HEAD}events: { tick: }\nfiles: [/etc]\n`, "files: '/etc' must be a path inside the project, written with '/'"],
@@ -235,6 +244,28 @@ describe("guards-3: files: binding.yaml", () => {
     ["a path that is no text", `${HEAD}events: { tick: }\nfiles: [1]\n`, "files: expected a path, found 1"],
     ["a command that is one string", `${HEAD}events: { tick: }\n${TAIL}commands: [npm run build]\n`, `commands: command 1 must be a list of words, the program first, found "npm run build"`],
     ["an empty command", `${HEAD}events: { tick: }\n${TAIL}commands: [[node], []]\n`, "commands: command 2 must be a list of words, the program first, found []"],
+    // guards-3: probes and tests
+    ["probes that are no list", `${HEAD}events: { tick: }\n${TAIL}probes: test/probe.mjs\ntests: [node]\n`, 'probes: expected a list of one path or more, found "test/probe.mjs"'],
+    ["an empty list of probes", `${HEAD}events: { tick: }\n${TAIL}probes: []\ntests: [node]\n`, "probes: expected a list of one path or more, found []"],
+    ["a probe that is no text", `${HEAD}events: { tick: }\n${TAIL}probes: [1]\ntests: [node]\n`, "probes: expected a list of one path or more, found [1]"],
+    ["probes written as nothing", `${HEAD}events: { tick: }\n${TAIL}probes:\ntests: [node]\n`, "probes: expected a list of one path or more, found null"],
+    ...["/etc/probe", "C:/probe", "test\\probe.mjs", "./test/probe.mjs", "test/../probe.mjs", "test//probe.mjs", "test/", "node_modules/p.mjs", "src/.git/p"].map(
+      (path): [string, string, string] => [
+        `the probe path ${path}`,
+        `${HEAD}events: { tick: }\n${TAIL}probes: ['${path}']\ntests: [node]\n`,
+        `probes: '${path}' must be a path inside the project, written with '/'`,
+      ],
+    ),
+    ["a probe listed twice", `${HEAD}events: { tick: }\n${TAIL}probes: [test/p.mjs, test/p.mjs]\ntests: [node]\n`, "probes: 'test/p.mjs' is listed twice"],
+    ["a test command that is one string", `${HEAD}events: { tick: }\n${TAIL}probes: [test/p.mjs]\ntests: npm test\n`, 'tests: expected one command, a list of one word or more, the program first, found "npm test"'],
+    ["an empty test command", `${HEAD}events: { tick: }\n${TAIL}probes: [test/p.mjs]\ntests: []\n`, "tests: expected one command, a list of one word or more, the program first, found []"],
+    ["a test command with no program", `${HEAD}events: { tick: }\n${TAIL}probes: [test/p.mjs]\ntests: ["", x]\n`, 'tests: expected one command, a list of one word or more, the program first, found ["","x"]'],
+    [
+      "probes without a test command",
+      `${HEAD}events: { tick: }\n${TAIL}probes: [test/p.mjs]\n`,
+      "probes: a binding with probes names the command that runs the project's tests with them on, as tests: [<program>, <word>, \u2026]",
+    ],
+    ["a test command without probes", `${HEAD}events: { tick: }\n${TAIL}tests: [node, --test]\n`, "tests: a binding with a test command names each probe, as probes: [<path>, \u2026]"],
   ];
   for (const [name, text, expected] of cases) {
     it(`refuses ${name}`, () => {
@@ -444,6 +475,37 @@ describe("guards-18: files: one whole guard", () => {
     );
   });
 
+  // guards-5, guards-14
+  it("gives a binding its kind by its module and its test command", () => {
+    const probed = `${BINDING}probes: [src/probe.mjs]\ntests: [node, --test]\n`;
+    const kinds = [
+      [{}, "module"],
+      [{ "guards/bindings/ents/binding.yaml": probed, "src/probe.mjs": "x" }, "both"],
+      [{ "guards/bindings/ents/binding.yaml": probed, "src/probe.mjs": "x", "guards/bindings/ents/binding.mjs": null }, "probes"],
+      [{ "guards/bindings/ents/binding.mjs": null }, "neither"],
+    ] as const;
+    for (const [changes, kind] of kinds) {
+      withProject(changes, (root) => {
+        const guard = loadGuard(root, "entitlements-3");
+        assert.equal(guard.binding.kind, kind);
+        assert.equal(guard.binding.module, kind === "module" || kind === "both");
+      });
+    }
+  });
+
+  it("makes each probe outside the binding's folder an input by its own path, and one inside it an input as before", () => {
+    const probed = `${BINDING}probes: [src/probe.mjs, guards/bindings/ents/lib/helper.mjs]\ntests: [node]\n`;
+    withProject({ "guards/bindings/ents/binding.yaml": probed, "src/probe.mjs": "probe\n" }, (root) => {
+      const { inputs } = loadGuard(root, "entitlements-3");
+      assert.equal(inputs["file src/probe.mjs"], digest("probe\n"));
+      assert.ok(Object.hasOwn(inputs, "file guards/bindings/ents/lib/helper.mjs"));
+      const labels = Object.keys(inputs);
+      assert.deepEqual(labels, [...labels].sort());
+      // Another file of the copied ones is no input.
+      assert.ok(!Object.hasOwn(inputs, "file src/ents.mjs"));
+    });
+  });
+
   it("loads a guard whose binding's folder holds no binding.mjs", () => {
     withProject({ "guards/bindings/ents/binding.mjs": null }, (root) => {
       const guard = loadGuard(root, "entitlements-3");
@@ -530,6 +592,7 @@ describe("guards-18: files: one whole guard", () => {
   });
 
   const G = "guards/entitlements-3";
+  const PROBED = "guards/bindings/ents/binding.yaml";
   const cases: [string, Record<string, string | null>, string][] = [
     ["a guard file that is not there", { [`${G}/guard.yaml`]: null }, `${G}/guard.yaml: not found`],
     ["a guard file that does not parse", { [`${G}/guard.yaml`]: "format: {1\n" }, `${G}/guard.yaml: not readable as YAML — `],
@@ -604,6 +667,34 @@ describe("guards-18: files: one whole guard", () => {
       "a kept fault naming a file in a .git folder",
       { [`${G}/faults/always-false.patch`]: FAULT.replaceAll("src/ents.mjs", "src/.git/config") },
       `${G}/faults/always-false.patch: src/.git/config is not among the binding's files`,
+    ],
+    // guards-3: probes the project does not hold as the declaration says
+    ["a probe that is no file", { [PROBED]: `${BINDING}probes: [src/gone.mjs]\ntests: [node]\n` }, `${PROBED}: probes: 'src/gone.mjs' is no file of the project`],
+    ["a probe that is a folder", { [PROBED]: `${BINDING}probes: [src]\ntests: [node]\n` }, `${PROBED}: probes: 'src' is no file of the project`],
+    [
+      "a probe that is not copied",
+      { [PROBED]: `${BINDING}probes: [test/probe.mjs]\ntests: [node]\n`, "test/probe.mjs": "x" },
+      `${PROBED}: probes: 'test/probe.mjs' is not copied: list it under files, or keep it in the binding's folder`,
+    ],
+    [
+      "a probe in another binding's folder",
+      { [PROBED]: `${BINDING}probes: [guards/bindings/other/probe.mjs]\ntests: [node]\n`, "guards/bindings/other/probe.mjs": "x" },
+      `${PROBED}: probes: 'guards/bindings/other/probe.mjs' is not copied: list it under files, or keep it in the binding's folder`,
+    ],
+    [
+      "the binding's declaration as a probe",
+      { [PROBED]: `${BINDING}probes: [${PROBED}]\ntests: [node]\n` },
+      `${PROBED}: probes: '${PROBED}' is the binding's declaration or its module`,
+    ],
+    [
+      "the binding's module as a probe",
+      { [PROBED]: `${BINDING}probes: [guards/bindings/ents/binding.mjs]\ntests: [node]\n` },
+      `${PROBED}: probes: 'guards/bindings/ents/binding.mjs' is the binding's declaration or its module`,
+    ],
+    [
+      "a kept fault naming a probe",
+      { [PROBED]: `${BINDING}probes: [src/ents.mjs]\ntests: [node]\n` },
+      `${G}/faults/always-false.patch: src/ents.mjs is a probe of the binding; a kept fault changes the code, never the binding`,
     ],
     ["a name that is a path", {}, "'../x' cannot be a guard's name"],
   ];

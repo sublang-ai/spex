@@ -14,7 +14,7 @@ import { seconds, type Cannot, type Comparison, type Shown } from "./checks.js";
 import type { Guard } from "./files.js";
 import { TLC_PIN } from "./tlc.js";
 import { showFields, showValue, type Call, type Fields } from "./types.js";
-import type { Cause, Checked, Finding, GuardReport } from "./verify.js";
+import type { Cause, Checked, Finding, GuardReport, OnCode } from "./verify.js";
 
 /** The widest a wrapped line may be. */
 const WIDTH = 100;
@@ -77,28 +77,39 @@ function effectWords(effect: string): string {
   return effect === "" ? "{}" : effect;
 }
 
-/** The lines of a sequence, each step numbered from 1, with `note`
- * under the last one, three spaces deeper than the step. */
-function sequenceLines(steps: readonly Shown[], indent: string, note: readonly string[] = []): string[] {
-  const lines = steps.map((step, index) => indent + stepLine(index + 1, step.call, step.effect));
+/** The lines of a sequence, each step numbered from `from`, 1 where
+ * it is not given, with `note` under the last one, three spaces deeper
+ * than the step. */
+function sequenceLines(steps: readonly Shown[], indent: string, note: readonly string[] = [], from = 1): string[] {
+  const lines = steps.map((step, index) => indent + stepLine(from + index, step.call, step.effect));
   for (const line of note) lines.push(`${indent}   ${line}`);
   return lines;
 }
 
-/** A finding's sequence: the steps before it, its own step, then the
- * model's effect, the code's and what the rule says of it. */
+/** A finding's sequence: the records before it, the nearest under the
+ * count of the others, its own record, then the model's effect, the
+ * code's and what the rule says of it; where the model does not find
+ * the event legal, that, and the code's effect alone. */
 function findingLines(found: Finding, indent: string, forbidden: boolean): string[] {
-  return sequenceLines([...found.steps, { call: found.last, effect: null }], indent, [
-    `the model gives ${effectWords(found.model)}`,
-    `the code gave   ${effectWords(found.gave)}`,
-    forbidden ? "forbidden by the rule" : "not forbidden by the rule",
-  ]);
+  const lines =
+    found.earlier === 0 ? [] : [`${indent}(${counted(found.earlier, "earlier record")}, each matched)`];
+  const note =
+    found.model === null
+      ? ["the model does not find the event legal here", `the code gave   ${effectWords(found.gave)}`]
+      : [
+          `the model gives ${effectWords(found.model)}`,
+          `the code gave   ${effectWords(found.gave)}`,
+          forbidden ? "forbidden by the rule" : "not forbidden by the rule",
+        ];
+  return [...lines, ...sequenceLines([...found.steps, { call: found.last, effect: null }], indent, note, found.earlier + 1)];
 }
 
-/** Where a finding was met: the number of its step, in the sequence
- * shown under it or in a permitted case. */
+/** Where a finding was met: the number of its record in a sequence of
+ * the tests, or of its step in the sequence shown under it or in a
+ * permitted case the module caused. */
 function metWords(found: Finding): string {
-  const step = `at step ${found.steps.length + 1} of`;
+  if (found.sequence !== null) return `at record ${found.at} of the sequence ${found.sequence}`;
+  const step = `at step ${found.at} of`;
   return found.case === null ? `${step} this sequence` : `${step} the ${caseWords("permitted", found.case)}`;
 }
 
@@ -250,35 +261,70 @@ function proofsLines(report: Checked): string[] {
   return [`${opening} accepted — ${system} proved, for any values, that ${what}`];
 }
 
-/** What the tests on the copy found (guards-21, guards-22). */
+/** How many sequences the project's tests wrote, and how many are
+ * whole. */
+function testsWords(tests: { sequences: number; whole: number }): string {
+  const opening = "the project's tests ran with the probes on:";
+  if (tests.sequences === 0) return `${opening} no sequence of records`;
+  const whole =
+    tests.whole === tests.sequences ? (tests.sequences === 1 ? "whole" : "each whole") : `${tests.whole} whole`;
+  return `${opening} ${counted(tests.sequences, "sequence")} of records, ${whole}`;
+}
+
+/** The records of a copy, as TLC judged them (guards-57). */
+function countsLine(counts: OnCode["counts"]): string {
+  const judged =
+    counts.forbidden + counts.differs === 0
+      ? `${counts.matched} matched, ${counts.notJudged} not judged`
+      : `${counts.matched} matched, ${counts.forbidden} gave an effect the rule forbids, ${counts.differs} not the model's, ${counts.notJudged} not judged`;
+  const beyond = counts.beyond === 0 ? "" : `; ${counts.beyond} matched beyond the declared values`;
+  return `    ${counted(counts.records, "record")} in ${counted(counts.sequences, "sequence")}: ${judged}; the rule applied at ${counts.applied}; they reached ${counts.reached} of the model's ${counted(counts.steps, "step")}${beyond}`;
+}
+
+/** What the tests on the copy found (guards-21, guards-22, guards-57). */
 function codeLines(report: Checked): string[] {
   const { code } = report;
   const opening = "  On the code:";
   if (code === null) return [`${opening} not tested${report.notTested === null ? "" : ` — ${report.notTested}`}`];
-  const tested =
-    code.tested === code.steps ? counted(code.steps, "step") : `${code.tested} of ${counted(code.steps, "step")}`;
-  const gave =
-    code.same === code.tested
-      ? code.tested === 1
-        ? "it gave the model's effect"
-        : "each gave the model's effect"
-      : `${code.same} gave the model's effect, ${code.forbidden} an effect the rule forbids, ${code.differs} another effect, ${code.notReached} not reached${
-          code.notJudged === 0 ? "" : `, ${code.notJudged} not judged`
-        }`;
-  const lines = [
-    code.tested === 0
-      ? `${opening} ${tested} tested`
-      : `${opening} ${tested} tested, ${code.tested === 1 ? "" : "each "}after a shortest sequence from a fresh start: ${gave}`,
-  ];
-  // The cases' line only where a case was caused: a binding that
-  // failed before any event shows nothing of how a case goes.
-  if (code.casesCaused > 0) {
+  const lines: string[] = [];
+  const their = code.cases === 1 ? "its" : "their";
+  if (code.kind === "probes") {
+    lines.push(`${opening} ${testsWords(code.tests ?? { sequences: 0, whole: 0 })}`);
+    if (code.cases > 0) {
+      lines.push(
+        code.casesAsStated === code.cases
+          ? `    the ${counted(code.cases, "permitted case")} each opened a sequence and went as ${their} steps state`
+          : `    ${code.casesAsStated} of ${counted(code.cases, "permitted case")} opened a sequence and went as ${their} steps state`,
+      );
+    }
+  } else {
+    const tested =
+      code.tested === code.steps ? counted(code.steps, "step") : `${code.tested} of ${counted(code.steps, "step")}`;
+    const gave =
+      code.same === code.tested
+        ? code.tested === 1
+          ? "it gave the model's effect"
+          : "each gave the model's effect"
+        : `${code.same} gave the model's effect, ${code.forbidden} an effect the rule forbids, ${code.differs} another effect, ${code.notReached} not reached${
+            code.notJudged === 0 ? "" : `, ${code.notJudged} not judged`
+          }`;
     lines.push(
-      code.casesAsStated === code.cases
-        ? `    the ${counted(code.cases, "permitted case")} went as ${code.cases === 1 ? "its" : "their"} steps state`
-        : `    ${code.casesAsStated} of ${counted(code.cases, "permitted case")} went as ${code.cases === 1 ? "its" : "their"} steps state`,
+      code.tested === 0
+        ? `${opening} ${tested} tested`
+        : `${opening} ${tested} tested, ${code.tested === 1 ? "" : "each "}after a shortest sequence from a fresh start: ${gave}`,
     );
+    // The cases' line only where a case was caused: a binding that
+    // failed before any event shows nothing of how a case goes.
+    if (code.casesCaused > 0) {
+      lines.push(
+        code.casesAsStated === code.cases
+          ? `    the ${counted(code.cases, "permitted case")} went as ${their} steps state`
+          : `    ${code.casesAsStated} of ${counted(code.cases, "permitted case")} went as ${their} steps state`,
+      );
+    }
+    if (code.tests !== null) lines.push(`    ${testsWords(code.tests)}`);
   }
+  lines.push(countsLine(code.counts));
   if (code.violation !== null) {
     lines.push(`    Violated on the code — found ${metWords(code.violation)}`, ...findingLines(code.violation, "      ", true));
   }
@@ -292,7 +338,7 @@ function codeLines(report: Checked): string[] {
     lines.push(
       `    Case failed — ${caseWords(null, found.case)}, step ${found.step}, field ${found.field}: stated ${showValue(
         found.stated,
-      )}, observed ${showValue(found.observed)}`,
+      )}, observed ${showValue(found.observed)}${found.sequence === null ? "" : `, in the sequence ${found.sequence}`}`,
     );
   }
   return lines;
@@ -318,6 +364,8 @@ function causeLines(found: Cause): string[] {
       return [`${indent}a project file loaded from outside the copy: ${found.file}`];
     case "timeout":
       return [`${indent}a timeout: not done after ${seconds(found.seconds)}`];
+    case "said":
+      return [`${indent}${found.text}`];
     case "proofs":
       return [`${indent}the proofs were not accepted: ${found.reason}`];
     case "not repeated":

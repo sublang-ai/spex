@@ -71,6 +71,7 @@ describe("types: names and values sets", () => {
     ["a value with a space at its end", { user: ["ann "] }, `values user: "ann " cannot be a value (printable ASCII, no space at either end)`],
     ["a value with a line break", { user: ["a\nb"] }, `values user: "a\\nb" cannot be a value (printable ASCII, no space at either end)`],
     ["a value beyond ASCII", { user: ["安"] }, `values user: "安" cannot be a value (printable ASCII, no space at either end)`],
+    ["a value holding a backtick", { user: ["a`b"] }, 'values user: "a`b" cannot be a value (no backtick: TLC does not read one in a string as written)'],
     ["a value twice", { user: ["ann", "ann"] }, "values user: 'ann' is listed twice"],
     ["a value in two sets", { user: ["ann"], admin: ["ann"] }, "values admin: 'ann' is also in values user; a value belongs to one set"],
   ];

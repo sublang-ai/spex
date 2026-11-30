@@ -20,6 +20,7 @@ Its translations and proofs are not shown: [A translation](#a-translation) and [
 - [A translation](#a-translation)
 - [The proofs](#the-proofs)
 - [The module: binding.mjs](#the-module-bindingmjs)
+- [The probes](#the-probes)
 - [Kept faults](#kept-faults)
 - [The approval record](#the-approval-record)
 - [Before the code is read](#before-the-code-is-read)
@@ -37,12 +38,13 @@ The root is the top folder of the Git repository, or the current folder where th
 | Each kept fault | `guards/<guard>/faults/<name>.patch` |
 | The approval record, written by `spex approve` alone | `guards/<guard>/approval.json` |
 | A binding's declaration and module | `guards/bindings/<binding>/binding.yaml` and `binding.mjs` |
+| A binding's probes | the paths its declaration's `probes` names: in the binding's folder, or among the files a run copies, wherever the project's tests are built from |
 
 - `<guard>` is the ID of the guard item, such as `environments-56`.
 - Every folder directly under `guards/` other than `bindings` is a guard. One with no `guard.yaml` is reported as `Cannot be checked — guards/<name>/guard.yaml: not found`, so keep no other folder there.
 - A guard's folder holds `guard.yaml`, `translations/`, `proofs/`, `faults/` and `approval.json` and nothing else. `translations/` holds only `<name>.tla` files, `proofs/` only `<name>_proofs.tla` files and `faults/` only `<name>.patch` files. Any other entry is an error, a `.DS_Store` file aside.
 - A proof file's `<name>` is the name of one of the guard's translations. One for no translation is an error: `guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; a proof file is named after the translation it proves`.
-- A binding's folder holds `binding.yaml`. It may still lack `binding.mjs` ([Before the code is read](#before-the-code-is-read)), and may hold other files the module needs; each one is approved with the guard.
+- A binding's folder holds `binding.yaml`. It may lack `binding.mjs`: before the code is read ([Before the code is read](#before-the-code-is-read)), and for good where the binding has probes alone ([The probes](#the-probes)). It may hold other files the module needs; each one is approved with the guard.
 - A name of a guard, binding or kept fault is letters, digits, `.`, `_` and `-`, starting with a letter or digit. A translation's name is narrower ([A translation](#a-translation)).
 - The two YAML files hold `format: 1`. A key this file does not name is an error.
 - The translations, their proof files and the kept faults are read in name order. The first translation in name order is the one whose model is checked and tested against the code, and the one every other translation is proved to agree with.
@@ -129,8 +131,8 @@ A type is written as text in the declaration.
 
 - `?` is written once, at the end: `set of package?` is a set that may be missing.
 - There is no `int` word, no map, no set of sets and no set of `bool`.
-- Give an effect field room for what broken code could return. A returned value outside its declared type is a failing binding and never a violation, so a kept fault that drives a balance declared `0..100` to -1 cannot be caught.
-- Values are written this way in a step's params and effects, and in what the module is given and returns. A step and the module speak only in declared values.
+- Give an effect field room for what broken code could return. A returned value outside its declared type is a failing binding and never a violation, so a kept fault that drives a balance declared `0..100` to -1 cannot be caught. A probe's record with such a value is refused, so declare a range wide enough for what the tests record.
+- Values are written this way in a step's params and effects, in what the module is given and returns, and in a probe's lines. A step and the module speak only in declared values; a probe's line may hold any value of a set ([The probes](#the-probes)).
 - The name of a `values` set, a param or an effect field is a lowercase letter, then letters and digits. A param is not named `event`.
 - An event's name is a letter, then letters, digits and `_`.
 - A declared value is a string of printable ASCII, not empty, with no space at either end, and none of `none`, `true` and `false`. A value belongs to one set and is listed once.
@@ -174,6 +176,8 @@ commands:
 | `events` | What the binding can cause, and what it can observe of each. At least one event. `params` are its named inputs and `effect` the named fields observed of it, each with a type. Either may be left out |
 | `files` | The project files a run copies. Paths that exist in the project, from the root, written with `/`, each listed once and with no `node_modules` or `.git` part. None is `guards` or under it, by name or through a link: the binding's folder is copied by itself and is no code under test. A folder is copied whole, without `node_modules` and `.git` folders. Left out until the code is read |
 | `commands` | Run in the copy, in order, to build it. Each a list of words, the program first, run without a shell with the copy as working folder. A first word of `node` runs the Node that runs `spex`. A non-zero exit is a failing binding. Each is stopped after `limits.seconds` seconds, which is a timeout. May be left out |
+| `probes` | Each probe: a file that holds the code writing the lines, compiled or loaded only in tests. A list of one path or more, from the root, written with `/`, each a file in the binding's folder or among `files`. Stands with `tests`, or is left out ([The probes](#the-probes)) |
+| `tests` | The command that runs the project's tests with the probes on, written as an entry of `commands` is. Stands with `probes`, or is left out |
 
 **A `values` set** is any set of values: the translations and their proofs speak of it for any values.
 `declared` lists a few of them, the **declared values**, which TLC searches with, and in which a case's steps and the module speak.
@@ -195,6 +199,9 @@ Some refusals, each after `guards/bindings/<binding>/binding.yaml: `:
 | a set as a list, `user: [ann, bob, cy]` | `values user: a set is written as a mapping, not a list: declared: [<the declared values>], with order: text or order: { parts: "<separator>" } where the set is ordered` |
 | declared values out of their order, `declared: [bob, ann, cy]` with `order: text` | `values user: 'bob' is listed before 'ann', which comes first in the order text; list the declared values in that order` |
 | an empty separator, `order: { parts: "" }` | `values user: order: parts must be one or more printable ASCII characters, found ""` |
+| a probe outside the copied files, `probes: [tools/probe.mjs]` | `probes: 'tools/probe.mjs' is not copied: list it under files, or keep it in the binding's folder` |
+| `probes` without `tests` | `probes: a binding with probes names the command that runs the project's tests with them on, as tests: [<program>, <word>, …]` |
+| `tests` without `probes` | `tests: a binding with a test command names each probe, as probes: [<path>, …]` |
 
 Say in a comment beside each set, param and effect field what it means, in the items' words, as someone using the behavior would.
 Say in a comment what a set's order means, where it has one.
@@ -210,16 +217,16 @@ Adding or removing declared values leaves the declaration in TLA+ as it was, so 
 Any other change to `values` or `events` changes the declaration the Drafters were given: draft the translations again.
 
 **The copy.**
-Every run tests a copy outside the project: the `files` and the binding's folder, at the paths they have in the project.
+Every run tests a copy outside the project: the `files` and the binding's folder, at the paths they have in the project, the probes among them.
 The copy uses the project's installed dependencies: wherever the project holds a `node_modules` folder, at the root, in a folder above a copied path or in a copied folder, the copy has a link to it at the same place.
-`files` must therefore name the project files behind everything the module loads, directly or through another file.
+`files` must therefore name the project files behind everything the module or the tests load, directly or through another file.
 Where the code is built, `files` names the sources and what the build reads, `commands` build them in the copy, and the module imports what that build wrote there.
 Never name built output in `files`: the run would test the last build and not the code, and a kept fault in a source would change nothing the module loads.
 Never name `guards` or a path under it either: that is an error when the guard loads.
 
 A run that loads a project file from outside the copy is `Inconclusive` and names the file.
 This is seen for files resolved in the main thread of the copy's process, by `import`, `require` or `import.meta.resolve`.
-What a worker thread, or a process the code starts, loads is not seen: where the code uses either, check yourself that it reads the copy alone.
+What a worker thread, a process the code starts, or the test command loads is not seen: where the code or the tests use any of them, check yourself that they read the copy alone.
 
 ## The declaration in TLA+
 
@@ -338,7 +345,7 @@ cases:
 | Key | Holds |
 | --- | --- |
 | `binding` | the name of a folder under `guards/bindings/` |
-| `limits` | `seconds` alone: the time limit in seconds, a whole number from 1 to 2147483, for each run of a tool (TLC, TLC's parser or the proof system), each of the binding's commands and the process that causes events on a copy, each separately |
+| `limits` | `seconds` alone: the time limit in seconds, a whole number from 1 to 2147483, for each run of a tool (TLC, TLC's parser or the proof system), each of the binding's commands, the process that causes events on a copy and the test command, each separately |
 | `cases` | one entry for each case of the guard item, with `case`, its label, and `steps` |
 | a step | `event`, `params` with a value for every param of the event, and `effect` with a value for each effect field the case speaks of; `effect` may be left out |
 
@@ -357,7 +364,7 @@ A case states an effect, the model gives one, the rule judges one, and a run obs
 - On macOS and Linux a process that has left the group of the one that started it, by starting a session of its own, is not stopped, at the time limit or at any other time. Where the code starts one, end it in the module's `stop`, and after a timeout check that none is left.
 
 **Choosing the limit.**
-Give `limits.seconds` room for the slowest of them: the build, one run of TLC, the proof system on one proof file, or the process that causes every step of the model on the copy.
+Give `limits.seconds` room for the slowest of them: the build, one run of TLC, the proof system on one proof file, the process that causes every step of the model on the copy, or the test command.
 A model that reaches no end of states is never done at any limit: correct the translation, not the limit.
 
 ## A translation
@@ -829,14 +836,178 @@ export function stop(state) {
 - Where the behavior depends on a clock or a restart, make that an event the module causes.
 - The commands and the copy's process are given the OS temp-folder variables pointing inside the copy's own fresh folder, so what the module leaves under the OS temp folder goes with the copy.
 - The module reports what the code did. It never holds what should have happened.
-- A **failing binding** is a binding's folder with no `binding.mjs`, a declaration that names no `files`, a copy that cannot be made, a command that cannot start or ends with a non-zero status, a module that does not load, a missing `start` or event function, a `stop` that is no function, a function that throws, a returned value that is not the declared effect, or a process that ends before every sequence was caused. It makes the result `Inconclusive` and never counts as catching a kept fault. A path its cause names inside the copy is printed relative to the copy, as `src/lock.mjs`, never with the copy's own temporary folder.
+- A **failing binding** is a binding's folder with no `binding.mjs` and a declaration with no `tests` (`no binding.mjs and no tests`), a declaration that names no `files`, a copy that cannot be made, a command that cannot start or ends with a non-zero status, a module that does not load, a missing `start` or event function, a `stop` that is no function, a function that throws, a returned value that is not the declared effect, or a process that ends before every sequence was caused. It makes the result `Inconclusive` and never counts as catching a kept fault. A path its cause names inside the copy is printed relative to the copy, as `src/lock.mjs`, never with the copy's own temporary folder.
+
+## The probes
+
+Where the events cannot be caused from one process through an interface the project has, as in code of another language or behavior reached only through the project's own tests, a binding has **probes** in place of the module.
+A probe is a small file in the code's language, compiled or loaded only in tests, that writes one line for each event the code completes.
+`spex verify` runs the project's tests on the copy with the probes on, reads the lines they wrote and has TLC walk each **sequence of records** through the model.
+A binding may have the module, probes, or both; with both, the module causes the permitted cases and the tests' sequences are judged beside its own.
+
+| `binding.mjs` | `tests` | The binding has | Permitted cases are seen |
+| --- | --- | --- | --- |
+| yes | no | a module | through the module |
+| no | yes | probes | in a sequence of the tests that opens with the case |
+| yes | yes | both | through the module |
+| no | no | neither | a failing binding, `no binding.mjs and no tests` |
+
+### The three lines
+
+```json
+{"spex":"start","seq":"7","n":0,"test":"a second taker waits"}
+{"spex":"record","seq":"7","n":1,"event":"take","params":{"who":"ann"},"effect":{"granted":true,"holder":"ann","waiting":[]}}
+{"spex":"end","seq":"7","n":2}
+```
+
+| Key | In | Value |
+| --- | --- | --- |
+| `spex` | every line | `"start"`, `"record"` or `"end"` |
+| `seq` | every line | the sequence: a string of 1 to 200 characters, the same on all its lines and on no other sequence's line in the same file |
+| `n` | every line | the line's place: `0` on the start, `1` on the first record, one more on each record after it, and one more than the last record's on the end |
+| `test` | a start, optional | a string for people: the test that made the fresh start |
+| `event` | a record | a declared event's name |
+| `params` | a record | a value for every declared param and no other; may be left out where the event declares none |
+| `effect` | a record | a value for every declared effect field and no other; may be left out where the event declares none |
+
+- A line holds no other key, and keys may stand in any order.
+- The order of lines in a file is not read: `seq` and `n` alone place a line.
+- A value is written as in [Types and values](#types-and-values), but a value of a `values` set may be any string that can be a value, not only a declared one: printable ASCII, not empty, no space at either end, and none of `none`, `true` and `false`. A whole number stays in its declared range.
+- A start stands where a test makes the code fresh, in the state the model starts in; the end in the test's tear-down.
+
+### Where the lines go
+
+| Question | Answer |
+| --- | --- |
+| Where | the folder `SPEX_RECORDS` names: an absolute path, empty when the tests start, which every process the tests start inherits |
+| When a probe is on | when `SPEX_RECORDS` is set and not empty; otherwise it writes nothing, so the project's own runs of its tests are as before |
+| Which file | one for each process, directly in that folder, named `<name>.jsonl`; `<pid>.jsonl` is the usual one |
+| How | each line appended whole by one write: one JSON object, UTF-8, ended by LF |
+| Tests that run at once in one process | they share the file; the probe keeps one counter for each sequence, and guards counter and write with one lock where the language runs threads |
+| Two processes | each has its own file, and each may number its sequences from 1: a sequence is one `seq` of one file |
+
+### A sequence, and when it is whole
+
+A **sequence** is the lines of one file that share a `seq`.
+It is **whole** where place 0 holds its one start, its highest place its one end, and every place between one record that is not refused.
+A sequence that is not whole is named in the report with why, as `place 2 is missing` or `it has no end`; its records before the first gap are judged, none where it has no start, and the result is `Inconclusive` unless a higher one was found.
+A line that cannot be read, or that does not match the declaration, is **refused**, named by its file and line ([results.md](results.md)); it spoils its own sequence from its place on, and no other.
+Name a sequence by its test: the report names it as `"<test>" (<file>, seq "<seq>")`.
+
+### A probe in ten lines
+
+In JavaScript, the probe of the binding below:
+
+```js
+import { appendFileSync } from "node:fs";
+import { join } from "node:path";
+const folder = process.env.SPEX_RECORDS;
+const places = new Map();
+export function line(spex, seq, rest = {}) {
+  if (!folder) return;
+  const n = (places.get(seq) ?? -1) + 1;
+  places.set(seq, n);
+  appendFileSync(join(folder, `${process.pid}.jsonl`), `${JSON.stringify({ spex, seq, n, ...rest })}\n`);
+}
+```
+
+In Python, where tests may run in threads:
+
+```python
+import json, os, threading
+_dir, _lock, _n = os.environ.get("SPEX_RECORDS"), threading.Lock(), {}
+def line(kind, seq, **rest):
+    if not _dir: return
+    with _lock:
+        _n[seq] = n = _n.get(seq, -1) + 1
+        with open(os.path.join(_dir, "%d.jsonl" % os.getpid()), "a", encoding="utf-8") as f:
+            f.write(json.dumps({"spex": kind, "seq": seq, "n": n, **rest}) + "\n")
+```
+
+Each is called as `line("start", seq, test=…)`, `line("record", seq, event=…, params=…, effect=…)` and `line("end", seq)`, the JavaScript one with an object for the rest.
+The same lock written in Python, with this probe in `py/probe.py`, `files: [py]` and `tests: [python3, py/test_lock.py]`, passes the same guard as the JavaScript one below.
+
+### A binding with probes alone
+
+The made-up lock of [A translation](#a-translation), checked through the project's tests by a second guard item, `lock-10`, which reads as `lock-9` does but for `through the project's tests`, on the binding `lock-tests`.
+Its declaration, `guards/bindings/lock-tests/binding.yaml`, holds the same `values` and `events` as the binding `lock`, then:
+
+```yaml
+files: [src, test]
+probes: [test/lock-probe.mjs, test/probed.mjs]
+tests: [node, --test, 'test/*.test.mjs']
+```
+
+`test/lock-probe.mjs` is the ten-line probe above.
+`test/probed.mjs` gives each test a fresh lock whose takes and leaves are one sequence, reading each effect from the lock itself:
+
+```js
+import { create, leave, take } from "../src/lock.mjs";
+import { line } from "./lock-probe.mjs";
+
+let sequences = 0;
+
+// A fresh lock for the test t: its takes and leaves are one sequence.
+export function probed(t) {
+  const lock = create();
+  const seq = String(++sequences);
+  line("start", seq, { test: t.name });
+  t.after(() => line("end", seq));
+  return {
+    take(who) {
+      const granted = take(lock, who);
+      line("record", seq, { event: "take", params: { who }, effect: { granted, holder: lock.holder, waiting: [...lock.waiting] } });
+      return granted;
+    },
+    leave(who) {
+      leave(lock);
+      line("record", seq, { event: "leave", params: { who }, effect: { holder: lock.holder, queue: lock.waiting.length } });
+      return lock.holder;
+    },
+  };
+}
+```
+
+The project's tests, `test/lock.test.mjs`, one for each permitted case and one more:
+
+```js
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { probed } from "./probed.mjs";
+
+test("a second taker waits", (t) => {
+  const lock = probed(t);
+  assert.equal(lock.take("ann"), true);
+  assert.equal(lock.take("bob"), false);
+});
+
+test("the first waiting user is next", (t) => {
+  const lock = probed(t);
+  lock.take("ann");
+  lock.take("cy");
+  lock.take("bob");
+  assert.equal(lock.leave("ann"), "bob");
+});
+
+test("a lock left free", (t) => {
+  const lock = probed(t);
+  lock.take("bob");
+  lock.leave("bob");
+  assert.equal(lock.take("cy"), true);
+});
+```
+
+- The first two tests each open with a permitted case's steps, so each case is seen. A case the tests reach only in the middle of a sequence is not seen.
+- Both files that write lines are probes: a kept fault may change neither, and each is approved with the guard by its path.
+- The tests' own code, `test/lock.test.mjs`, is no input of the approval: tests may change freely, and the report's counts say how much of the model they reach.
+- The probe changes nothing the lock does and holds no expected outcome.
 
 ## Kept faults
 
 A kept fault is a unified diff as `git diff` writes it, in `guards/<guard>/faults/<name>.patch`.
 
-- Its paths are from the root. Each path it names is one of the binding's `files` or under one of them, with no `node_modules` or `.git` part: a kept fault plants a defect in the code a run copies, never in the binding or in an installed dependency.
-- Any other path is an error when the guard loads: `Cannot be checked — guards/<guard>/faults/<name>.patch: <path> is not among the binding's files`.
+- Its paths are from the root. Each path it names is one of the binding's `files` or under one of them, with no `node_modules` or `.git` part, and no probe: a kept fault plants a defect in the code a run copies, never in the binding, a probe or an installed dependency.
+- Any other path is an error when the guard loads: `Cannot be checked — guards/<guard>/faults/<name>.patch: <path> is not among the binding's files`, or, for a probe, `… <path> is a probe of the binding; a kept fault changes the code, never the binding`.
 - It changes text files that exist. A patch that is no unified diff, that adds, removes or renames a file, or whose hunk has more lines than its header's counts say, is an error when the guard loads, naming the file and, unless it holds no change at all, the line.
 - Text before the first `diff --git` or `--- ` line is its description, for people; the report names a kept fault by its file's name.
 - `spex` applies it itself, without Git, to a copy: each hunk at the line it states, else at the nearest place where its context lines and removed lines match, the earlier of two equally near. Applying it never writes to a file outside the copy.
@@ -886,7 +1057,7 @@ A patch that applies at other lines than it states needs no change.
 Without Git, write the diff by hand in the form above.
 
 A kept fault must leave the code building and the binding working: it changes what the code does, not whether it runs.
-It must make the code give an effect the rule forbids, with the declared values, at a step of the model or of a permitted case.
+It must make the code give an effect the rule forbids, with the declared values, at a step of the model or of a permitted case, or at a record the tests write.
 A kept fault that only makes the code differ from the model, in a way the rule does not forbid, is not caught.
 
 ## The approval record
@@ -896,7 +1067,7 @@ A kept fault that only makes the code differ from the model, in a way the rule d
 | Approved | Which |
 | --- | --- |
 | items | the guard item with its cases, the rule, and every item either cites, one step away |
-| files | `guard.yaml`, each translation, each kept fault's patch and every file under the binding's folder |
+| files | `guard.yaml`, each translation, each kept fault's patch, every file under the binding's folder, and each probe outside it |
 
 The proof files are not in the record: every run checks them again, so a proof file may change without a new approval.
 Before it writes, `spex approve` prints what the person is approving: the guard item's statement, the rule's statement, then each case with its kind, its plain words and under them its steps.
@@ -906,21 +1077,21 @@ Where nothing changed since the last approval it leaves the record as it is and 
 Never write or edit the record by hand.
 `spex verify` names each item or file that has changed, been added or gone since, and the guard does not pass until it is approved again.
 A record that cannot be read as written, as after a merge conflict, leaves the guard `not approved — <path>: <cause>`; `spex approve` says so and replaces it.
-The code the binding's `files` name is not part of the record: the code may change freely, and the guard tests it.
+The code the binding's `files` name is not part of the record, its probes aside, nor are the project's tests: the code and the tests may change freely, and the guard tests the code.
 
 ## Before the code is read
 
 `spex verify` loads a guard whose binding has no module yet, so the translations can be drafted, compared and checked by TLC, and their proofs written and checked, before any agent reads the code.
 Until Step 5 of the workflow:
 
-- the binding's folder holds `binding.yaml` alone, with `values` and `events` and no `files` or `commands`;
+- the binding's folder holds `binding.yaml` alone, with `values` and `events` and no `files`, `commands`, `probes` or `tests`;
 - the guard's folder holds `guard.yaml`, `translations/` and, from Step 4, `proofs/`, and no kept fault.
 
 Before the first translation is saved, the guard `Cannot be checked` for having none, and `spex verify --keep` leaves the declaration in TLA+ for the Drafters ([The declaration in TLA+](#the-declaration-in-tla)).
 
 With these the report's `Cases, without the code`, `Translations against each other`, `On the model` and `Proofs` lines are complete, and nothing of the project runs.
-Its `On the code` line reads `not tested`, with the cause where the checks before it fell short, and its result is `Inconclusive`: with `the translations differ` while they do, and with `a failing binding: no binding.mjs` once they agree and the model is checked.
+Its `On the code` line reads `not tested`, with the cause where the checks before it fell short, and its result is `Inconclusive`: with `the translations differ` while they do, and with `a failing binding: no binding.mjs and no tests` once they agree and the model is checked.
 While a proof file is missing, the `Proofs` line reads `not accepted — guards/<guard>/proofs/<name>_proofs.tla: not found — every translation needs its proofs`.
 The block ends `Does not pass`.
-Step 5 adds the module, `files`, `commands` and the kept fault.
+Step 5 adds the module or the probes, `files`, `commands`, `probes` and `tests` where there are probes, and the kept fault.
 [results.md](results.md) explains the report.
