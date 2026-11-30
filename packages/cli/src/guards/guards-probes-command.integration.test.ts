@@ -22,6 +22,7 @@ import {
   PROBE,
   PROBES_CASES,
   PROBE_MJS,
+  PROBES_LINE,
   TESTS_LINE,
   causes,
   keptFault,
@@ -102,9 +103,9 @@ setInterval(() => {}, 1000);
     const file = `${PDECLARATION}: `;
     const rows: [Record<string, string | null>, string][] = [
       [declared(`${TESTS_LINE}\n`, ""), `${file}probes: a binding with probes names the command that runs the project's tests with them on, as tests: [<program>, <word>, …]`],
-      [declared(`probes: [${PROBE}]\n`, ""), `${file}tests: a binding with a test command names each probe, as probes: [<path>, …]`],
-      [{ ...declared(`probes: [${PROBE}]`, "probes: [extra/probe.mjs]"), "extra/probe.mjs": PROBE_MJS }, `${file}probes: 'extra/probe.mjs' is not copied: list it under files, or keep it in the binding's folder`],
-      [{ ...declared(`probes: [${PROBE}]`, `probes: [${PMODULE}]`), [PMODULE]: BINDING_MJS }, `${file}probes: '${PMODULE}' is the binding's declaration or its module`],
+      [declared(`${PROBES_LINE}\n`, ""), `${file}tests: a binding with a test command names each probe, as probes: [<path>, …]`],
+      [{ ...declared(PROBES_LINE, "probes: [extra/probe.mjs]"), "extra/probe.mjs": PROBE_MJS }, `${file}probes: 'extra/probe.mjs' is not copied: list it under files, or keep it in the binding's folder`],
+      [{ ...declared(PROBES_LINE, `probes: [${PMODULE}]`), [PMODULE]: BINDING_MJS }, `${file}probes: '${PMODULE}' is the binding's declaration or its module`],
       [
         {
           [PFAULT_FILE]: `The probe writes nothing.

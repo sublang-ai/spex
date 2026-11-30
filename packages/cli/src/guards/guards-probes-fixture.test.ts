@@ -6,8 +6,10 @@
  * suites on probes and records share. Beside the fixture's guard of
  * `guards-fixture.test.ts` stands a second guard, lock-10, on a
  * second binding, `lock-tests`, that has probes alone: a probe of
- * plain `.mjs` in `test/` that writes the three lines, and a test for
- * each permitted case, run by `node --test`, with `files: [src, test]`.
+ * plain `.mjs` in `test/` that writes the three lines and the helper
+ * the tests call, which causes each event and records it, both named
+ * under `probes`, and a test for each permitted case, run by
+ * `node --test`, with `files: [src, test]`.
  * Each scenario checks lock-10 alone, in a folder of its own.
  *
  * Where a probe's misbehavior is the subject, the test command is
@@ -55,6 +57,9 @@ export const PDECLARATION = `${PBINDING}/binding.yaml`;
 export const PMODULE = `${PBINDING}/binding.mjs`;
 export const PROBE = "test/lock-probe.mjs";
 export const TESTS = "test/lock.test.mjs";
+/** The helper the tests call: it causes each event and records it,
+ * so it is a probe too (guards-50). */
+export const HELPER = "test/probed.mjs";
 export const REPLAY = "test/replay.mjs";
 export const PGUARD_FILE = `guards/${PGUARD}/guard.yaml`;
 export const PFAULT_FILE = `guards/${PGUARD}/faults/grants-twice.patch`;
@@ -76,7 +81,10 @@ When \`spex verify\` checks the lock through the project's tests, it shall find 
 /** The test command of the second binding. */
 export const TESTS_LINE = "tests: [node, --test, 'test/*.test.mjs']";
 
-export const PBINDING_YAML = swap(BINDING_YAML, "files:\n  - src\n", `files: [src, test]\nprobes: [${PROBE}]\n${TESTS_LINE}\n`);
+/** The second binding's probes: the probe and the helper. */
+export const PROBES_LINE = `probes: [${PROBE}, ${HELPER}]`;
+
+export const PBINDING_YAML = swap(BINDING_YAML, "files:\n  - src\n", `files: [src, test]\n${PROBES_LINE}\n${TESTS_LINE}\n`);
 
 /** The probe: where SPEX_RECORDS names a folder, each sequence's lines
  * go to this process's file there; otherwise it writes nothing. */
@@ -169,7 +177,7 @@ export const PFILES: Readonly<Record<string, string>> = {
   [SPEC_FILE]: PSPEC,
   [PDECLARATION]: PBINDING_YAML,
   [PROBE]: PROBE_MJS,
-  "test/probed.mjs": PROBED,
+  [HELPER]: PROBED,
   [TESTS]: TESTS_MJS,
   [PGUARD_FILE]: swap(GUARD_YAML, "binding: lock\n", "binding: lock-tests\n"),
   [`guards/${PGUARD}/translations/a.tla`]: TRANSLATION_A,

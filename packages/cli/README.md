@@ -874,8 +874,11 @@ A binding's module is JavaScript, so it reaches only code such a module
 can drive. For other code, and for behavior only your tests reach, a
 binding has probes in place of the module: small files of your tests,
 in your code's own language, that write one JSON line for each event
-the code completes, and nothing where `SPEX_RECORDS` is not set. Its
-declaration names them and the command that runs your tests:
+the code completes, and nothing where `SPEX_RECORDS` is not set. Every
+file whose code writes a line or works out what one holds is a probe,
+so a helper your tests call to cause an event and record it is one, and
+no kept fault may change a probe. The binding's declaration names them
+and the command that runs your tests:
 
 ```yaml
 files: [src, test]
