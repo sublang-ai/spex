@@ -17,7 +17,13 @@ npx @sublang/spex lint
 # The root build type-checks every workspace, compiles the catalogs and
 # runs their checks — what the first CI minute does.
 npm run -s build > /dev/null
-# The guards run on the CLI just built, as CI runs them.
+# The guards run on the CLI just built, as CI runs them, with the proof
+# system SPEX_TLAPM names or else its rolling build, kept in the user's
+# cache folder and fetched again only once the release holds a newer one.
+if [ -z "${SPEX_TLAPM:-}" ]; then
+  SPEX_TLAPM="$(bash scripts/proof-system.sh "${XDG_CACHE_HOME:-$HOME/.cache}/spex/tlapm")"
+  export SPEX_TLAPM
+fi
 node packages/cli/dist/cli.js verify
 npm run -s typecheck -w e2e
 echo "prepush: clean"

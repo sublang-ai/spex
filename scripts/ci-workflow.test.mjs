@@ -119,6 +119,10 @@ test("release-33: classification chooses the exact full channel and keeps shared
   assert.equal(gates.if, "steps.classify.outputs.docs-only == 'true'");
   assert.match(gates.run, /npm run build -w packages\/cli/);
   assert.match(gates.run, /node scripts\/affected-tests\.mjs --base "origin\/\$BASE" --run/);
+  assert.ok(
+    gates.run.indexOf('SPEX_TLAPM="$(bash scripts/proof-system.sh "$RUNNER_TEMP/tlapm")"') < gates.run.indexOf("node scripts/affected-tests.mjs"),
+    "its spex verify has the proof system's rolling build (DR-252)",
+  );
   assert.equal(gates.env.BASE, "${{ github.base_ref || 'main' }}");
   assert.equal(workflow.jobs.test.needs, "changes");
   assert.equal(workflow.jobs.test.if, SUITE_CONDITION);
@@ -138,7 +142,7 @@ test("release-33: fast gates precede selected suites, once per row; Windows reta
   // The guards run right after the spec gates, once per change (DR-252).
   const guardsAt = steps.findIndex((step) => step.name === "Guards");
   assert.equal(guardsAt, gateAt + 1);
-  assert.equal(steps[guardsAt].run, "node packages/cli/dist/cli.js verify");
+  assert.equal(steps[guardsAt].run, 'SPEX_TLAPM="$(bash scripts/proof-system.sh "$RUNNER_TEMP/tlapm")" node packages/cli/dist/cli.js verify', "with the proof system's rolling build, not pinned");
   assert.equal(steps[guardsAt].if, "${{ runner.os == 'Linux' && !startsWith(matrix.part, 'core') }}", "the repository's own guards run once per change, on Linux; no core part repeats the check");
   assert.equal(steps.filter((step) => /cli\.js verify/.test(step.run ?? "")).length, 1, "one step runs the guards");
   const reachAt = steps.findIndex((step) => step.name === "Tests the change reaches");
@@ -241,6 +245,8 @@ test("release-33: the pre-push check runs the guards on the CLI its build made (
   const guardsAt = lines.indexOf("node packages/cli/dist/cli.js verify");
   assert.ok(buildAt > lines.indexOf("npx @sublang/spex lint"), "the build follows the spec lint");
   assert.ok(guardsAt > buildAt, "the guards run after the build");
+  const fetchAt = lines.findIndex((line) => line.includes("bash scripts/proof-system.sh"));
+  assert.ok(fetchAt > buildAt && fetchAt < guardsAt, "the proof system is fetched where SPEX_TLAPM names none, before the guards run");
   assert.ok(lines.indexOf('echo "prepush: clean"') > guardsAt);
   assert.ok(lines.includes("set -euo pipefail"), "a guard that does not pass ends the check");
 });
@@ -838,4 +844,13 @@ test("release-33: the core's parts deal its test files largest first, every file
   for (const shard of ["4/3", "0/3", "3", "a/b"]) assert.equal(run(shard).status, 2, shard);
   // The core's own suite runs through this runner.
   assert.match(JSON.parse(readFileSync(join(root, "packages/core/package.json"), "utf8")).scripts.test, /node scripts\/run-tests\.cjs$/);
+});
+
+test("release-33: the proof system for the guards is the rolling build, by name and not pinned (DR-252)", () => {
+  const script = readFileSync(join(root, "scripts/proof-system.sh"), "utf8");
+  assert.match(script, /https:\/\/github\.com\/tlaplus\/tlapm\/releases\/download\/1\.6\.0-pre\/\$asset/);
+  assert.match(script, /Linux-x86_64\) asset=tlapm-1\.6\.0-pre-x86_64-linux-gnu\.tar\.gz/);
+  assert.match(script, /Darwin-arm64\) asset=tlapm-1\.6\.0-pre-arm64-darwin\.tar\.gz/);
+  assert.doesNotMatch(script, /sha256|shasum/i, "no digest is checked");
+  assert.match(script, /-z "\$tar"/, "a kept file is fetched again only where the release holds a newer one");
 });

@@ -38,9 +38,9 @@ export const TLAPM_VARIABLE = "SPEX_TLAPM";
 
 /**
  * The releases Spex pins, by host (`<platform>-<arch>` as Node names
- * them). None is pinned yet: a host finds the proof system only
- * through the variable. A pin, with its download, is added here and
- * in `PLACES`, and nothing else changes shape.
+ * them). None is pinned (DR-252): the proof system's maintainers
+ * publish a rolling build, replaced under one name, so a host finds it
+ * through the variable alone and a result names the version it reports.
  */
 export const TLAPM_PINS: Readonly<Record<string, { version: string; url: string; sha256: string }>> = {};
 
@@ -139,9 +139,8 @@ const fromVariable: Place = (env) => {
   return proofSystemAt(program, `${TLAPM_VARIABLE} (${named})`, TLAPM_VARIABLE, false, env);
 };
 
-/** Where Spex looks for the proof system, in order, as it looks for
- * the TLC jar (DR-252): the variable, then, once a release is pinned
- * for the host, its copy under the Spex home, then its download. */
+/** Where Spex looks for the proof system (DR-252): the variable alone,
+ * since no release is pinned to keep under the Spex home. */
 const PLACES: readonly Place[] = [fromVariable];
 
 /** Find the proof system. It never throws: without one the proofs
