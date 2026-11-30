@@ -164,7 +164,7 @@ Unsaved drafts and access tokens are not portable session state.
 
 This release reads sessions only in Playbook 20's format, schema 9.
 A session saved by an earlier release — schema 8 chunks, a schema 7 manifest, or an older schema 2–6 record — is not shown in the app, and its files stay as they are.
-The next sync takes a synced one out of the clone's Git; its files stay on every device.
+The next sync takes a synced one out of the clone's Git; its files stay on every device that syncs through the app, while a clone merged by hand with Git loses them, as the [storage Git guide](storage-git.md) warns.
 To get such a session's history back, convert it, on each device that shares the home:
 
 1. Quit Spex, and every other app, server or Playbook CLI using the home.

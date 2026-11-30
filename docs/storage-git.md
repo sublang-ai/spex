@@ -27,6 +27,8 @@ umask 077
 git config --get-regexp '^remote\..*\.url$'
 ```
 
+A session in an earlier storage format is one the app's sync takes out of Git, keeping its files on every device that syncs through the app; Git's own merge of that change deletes them from this clone. Before the `git merge` below, copy the clone's files of any earlier-format session you want to keep, or convert them first, as [Converting earlier sessions](storage.md#converting-earlier-sessions) describes.
+
 Start with the first placement:
 
 ```sh
@@ -53,7 +55,6 @@ Omit choices for entries that changed on only one side or agree. `select` applie
 A session's other files precede its replacement root; obsolete files leave after that root is published, while deletion removes the manifest last.
 A replay segment or blob part added while selection waits for its lease counts as a changed session and refuses replacement.
 A session in an earlier storage format cannot be selected: convert it first, as [Converting earlier sessions](storage.md#converting-earlier-sessions) describes.
-The app's sync takes such a session out of Git and keeps its files on every device that syncs through the app; Git's own merge of that change deletes them from this clone. Before `git merge`, copy the clone's files of any earlier-format session you want to keep, or convert them first.
 
 Where Git answers that the branch is already up to date, there is nothing to select or commit; push and go on.
 
