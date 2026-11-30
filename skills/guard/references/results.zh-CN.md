@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=94a653a70f8850713280dd25d57e5d1444c257eb1a2e1d6a6be73eb24cfd2f4d own=83cdb6efc8d2ecaa682d6bc1be3b665b67319ccf2f787fc70ac04297207ae6dd -->
+<!-- skill-atlas:source sha256=4593c12d469c07671d43ab70db3f1a7de44de63afc99ef5ceb08067975d8515c own=9d25ca63fd9d76b5ad1617d80bb72d2220faf7fbb21ab8d759aba8213213e9dc -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -736,7 +736,7 @@ lock-9
 | `the translations differ` | 打印出了一个区分序列，没有哪份转译来评判代码 | 见[区分序列](#区分序列) |
 | `the translations were not compared: TLC was stopped after <n> seconds` | 比较它们花的时间超过了限度 | 声明更少的值；如果这次比较确实有理由很大，就调高 `limits.seconds`。如果某份转译的模型到达的状态没有尽头，把这一点转给它的 Drafter |
 | `a timeout: TLC was stopped after <n> seconds while it evaluated the cases`、`… while it checked the model`、`… while it judged the records` | TLC 的某次运行花的时间超过了限度。如果是判定记录的那次运行，它的记录和之后各次运行的记录都不被判定，计数把它们称为 `not judged` | 对于模型：随每个事件增长的状态（比如计数或日志）会让模型没有尽头。把它转给第一份转译的 Drafter；不要为此调高限度。否则声明更少的值，或调高 `limits.seconds` |
-| `a timeout: not done after <n> seconds` | 某条命令或副本的进程在 `limits.seconds` 时被停止，它启动的每个进程也随之停止；但在 macOS 和 Linux 上，通过开启自己的会话而离开了它的进程组的进程除外 | 在命令、模块或代码中找出什么很慢或永不返回。只有在代码确实有理由很慢时才调高 `seconds` |
+| `a timeout: not done after <n> seconds` | 某条命令或副本的进程在 `limits.seconds` 时被停止，它启动的、Spex 能找到的每个进程也随之停止：它进程组里的进程，以及在 Linux 上开启了自己的会话、但环境中仍带有副本文件夹的进程 | 在命令、模块或代码中找出什么很慢或永不返回。只有在代码确实有理由很慢时才调高 `seconds` |
 | `TLC ran out of memory while it judged the records` | TLC 对记录的某次运行需要的内存超过了 Java 给它的，例如一个有一百万条记录的序列 | 让测试写下更短的序列，或者与用户一起给 Java 更多内存 |
 | `the rule applied at no step of the model` | TLC 把模型检查到底了，而规则在任何状态下都不适用 | 已声明的值或事件到不了规则所说的情形。与用户一起看看声明；改动它的集合或事件就意味着重新起草转译 |
 | `a failing binding: <cause>` | 绑定既缺少模块也缺少探针（`no binding.mjs and no tests`）或缺少 `files`（`the declaration names no files`）、副本无法建立、某条命令或测试命令无法启动、某条命令以非零状态结束、模块无法加载或缺少某个导出、某个函数抛出了异常、返回值不是已声明的效果、副本的进程在引发完每个序列之前结束、某个探针写下了被拒绝的行、记录文件夹中有一个不是 `<name>.jsonl` 文件的条目，或者测试一个序列也没写。原因所指名的副本内的路径是相对于副本的 | 在步骤 5 之前，`no binding.mjs and no tests` 在预料之中。否则改正模块、探针、`files`、`commands` 或 `tests`。如果原因指出某个值超出了它声明的类型，声明可能太窄了：改动它的集合或事件就意味着重新起草转译 |
@@ -744,6 +744,7 @@ lock-9
 | `a sequence did not repeat: caused again, its last step gave another effect` | 经由模块，从全新的起点引发同样的事件，给出了两个效果；两个都会打印出来，标为 `first` 和 `again`。TLC 会判定这两条记录，所以它之上的结果往往是 `Code differs from the model` | 找出模块或代码把什么从一个序列留到了下一个序列，或者什么依赖时钟、随机数或列出条目的顺序。改正模块；如果这是代码自身的行为，就把它的起因做成一个事件，或者告诉用户这个行为无法用这种方式测试 |
 | `the proofs were not accepted: <reason>` | 某个证明文件未被接受 | 见[证明为什么不被接受](#证明为什么不被接受) |
 | `the tests ended with status <n>[: <cause>]`、`the tests were ended before they finished[: <cause>]` | 测试命令失败了，或者被一个信号结束，`<cause>` 是它标准错误的最后一行。它的记录照样被判定 | 项目的某个测试失败了：展示给用户。即使每条记录都匹配，结果仍是 `Inconclusive` |
+| `the tests left processes running when they ended` | 测试命令结束时（无论状态如何），它启动的某个进程仍在运行。Spex 在读取记录行之前停止了该进程，所以它还没写的内容都缺失了。Spex 只能看到测试命令进程组里的这类进程，或在 Linux 上环境中带有副本文件夹的进程；在 macOS 上开启了自己会话的进程，以及在 Windows 上的任何这类进程，都看不到 | 找出启动了进程却不等它结束的测试或测试框架，例如服务器、工作进程或监视进程，让它在测试结束前等待该进程结束或将其停止 |
 | `a timeout: the tests were not done after <n> seconds` | 测试命令在 `limits.seconds` 时被停止，它启动的一切也随之停止。到那时写下的行都被判定了 | 找出永不结束的那个测试；只有在测试套件确实有理由很慢时才调高 `seconds` |
 | `a sequence of records is not whole: <name>: <why>[, and <n> more]` | 测试写下的某个序列缺了一行或多了一行，所以缺口之后的记录没有被判定。`<why>` 是第一个成立的：`it has no start`、`its start is written twice`、`place 0 is written twice`、`its start cannot be read`、`place <k> is missing`、`place <k> is written twice`、`place <k> cannot be read`、`place <k> is a second start`、`a line stands after its end`、`it has no end` | 修补探针：每个序列的位置从开始行的 0 数起，每条记录加一，结束行比最后一条记录多一。没有结束行的序列，往往是测试在收尾之前就停了，或者进程在写入时结束了 |
 | `a permitted case was not seen on the code: "<label>"` | 只有探针时，测试中没有哪个序列以该用例的各步开头 | 指名或编写那个让代码全新开始、并以该用例开头的测试 |
@@ -902,7 +903,7 @@ lock-9
 | --- | --- | --- |
 | `not tried — the check of cases without the code failed`、`the translations differ`、`the translations were not compared`、`the model conflicts with the rule`、`the model was not checked`、`the rule applies at no step of the model` | 不用代码的检查没有全部成立，所以没有建立副本 | 看这个原因所指的那一行 |
 | `not tried — the binding failed: <cause>` | 绑定在副本建立之前就失败了：它既没有模块也没有探针（如步骤 5 之前）、它的声明没有列出任何 `files`，或者副本无法建立 | 在步骤 5 之前，无。否则改正原因指出的东西 |
-| `not caught — the code gave no effect the rule forbids in <n> steps tested`，有些步不同时还带有 `; <k> did not give the model's effect`；有探针时为 `… in <n> records judged`，成立时还带有 `; <m> not matched` 和 `; the tests ended with status <s>` | 带着这个留存缺陷，被判定的记录都没有给出规则禁止的效果 | 如果有些步不同于模型，这个留存缺陷植入的就是规则并不禁止的毛病：植入一个破坏这条规则的毛病。如果没有任何一步不同，这个留存缺陷没有改变已声明的事件和值所能到达的任何东西：植入一个它们到得了的毛病，或者声明更多的值 |
+| `not caught — the code gave no effect the rule forbids in <n> steps tested`，有些步不同时还带有 `; <k> did not give the model's effect`；有探针时为 `… in <n> records judged`，成立时还带有 `; <m> not matched`、`; the tests ended with status <s>` 和 `; the tests left processes running when they ended` | 带着这个留存缺陷，被判定的记录都没有给出规则禁止的效果 | 如果有些步不同于模型，这个留存缺陷植入的就是规则并不禁止的毛病：植入一个破坏这条规则的毛病。如果没有任何一步不同，这个留存缺陷没有改变已声明的事件和值所能到达的任何东西：植入一个它们到得了的毛病，或者声明更多的值 |
 | `not caught — the patch does not apply: <cause>` | 它指名的某个文件没有被复制或不是文本，或者某个改动块在任何地方都匹配不上：代码已经变动 | 针对现在的代码，为同一个缺陷写一个替代品。它需要用户的批准 |
 | `not caught — the patch changes nothing` | 打上补丁之后，每个被复制的文件都与原来一样 | 写一个能改变代码所做之事的补丁 |
 | `not caught — the binding failed: <cause>` | 带着这个留存缺陷，某条命令或模块失败了 | 如果原因指出某个值超出了它声明的类型，说明声明对出错的代码返回的东西来说太窄了：放宽它，并重新起草转译。否则选一个让代码仍能构建和运行、只改变它做什么的留存缺陷 |
