@@ -18,6 +18,7 @@ import { basename, join } from "node:path";
 import { createSessionStore } from "@sublang/playbook/session-store";
 import { WebSocket } from "ws";
 import { seedHistorySession } from "./testing/demo.js";
+import { FIRST_SEGMENT } from "./testing/session-storage.js";
 import { Home } from "./home.js";
 import type { SpaceHost } from "./space.js";
 import type { Command, SpaceState, ServerMessage } from "./protocol.js";
@@ -102,7 +103,7 @@ test("space-37: a working folder added pairs with a local-only spex repository w
   assert.ok((await home.client.expectOk("session.list", {})).some((session) => session.id === sessionId), "saved sessions remain listed with no code remote");
   assert.ok((await home.client.expectOk("history.get", { sessionId })).records.length > 0, "saved session history remains readable with no code remote");
   const tracked = git(clone, "ls-files").split("\n");
-  assert.ok(tracked.includes(`sessions/${sessionId}.json`) && tracked.includes(`sessions/${sessionId}.replay.json`));
+  assert.ok(tracked.includes(`sessions/${sessionId}.json`) && tracked.includes(`sessions/${sessionId}.replay/${FIRST_SEGMENT}`));
   // The environment's lock is the one tracked `.lock` (storage-1).
   for (const file of tracked.filter((path) => path !== "spex.lock")) assert.doesNotMatch(file, /\.hints\.json$|\.lock|^\.spex-/, `must not track ${file}`);
   assert.equal(prefsOf(home.dataDir)[`viewed:${sessionId}`], 1, "the viewed marker stays in this device's preferences");
@@ -578,6 +579,20 @@ test("space-39: local changes of every unit kind list in order, incoming units a
   mkdirSync(join(clone, "intents", `${intent.id}.assets`), { recursive: true });
   symlinkSync(home.projectDir, join(clone, "link"));
   writeFileSync(join(clone, "sessions", `${sessionId}.hints.json`), "{}");
+  // A record past the per-file bound is kept in blob parts; a desktop
+  // sidecar is a legacy file that stays here, while a session in an
+  // earlier format and the originals Playbook's conversion keeps are
+  // ignored as if absent (DR-254).
+  const large = await seedHistorySession(join(clone, "sessions"), home.projectDir, turnRecords(`Large ${"x".repeat(9 * 1024 * 1024)}`, 1));
+  writeFileSync(join(clone, "sessions", `${sessionId}.spex.json`), "{}");
+  mkdirSync(join(clone, ".legacy-sessions", "sessions"), { recursive: true });
+  writeFileSync(join(clone, ".legacy-sessions", "sessions", `${randomUUID()}.json`), "{}");
+  const earlier = randomUUID();
+  writeFileSync(join(clone, "sessions", `${earlier}.json`), JSON.stringify({ schemaVersion: 7, kind: "captain-session", sessionId: earlier, cwd: home.projectDir, createdAt: "2026-09-05T00:00:00.000Z", updatedAt: "2026-09-05T00:00:00.000Z", state: "history-only", reason: "earlier", contextSeq: null, replay: { seq: 0, sha256: "0".repeat(64), incomplete: false } }));
+  writeFileSync(join(clone, "sessions", `${earlier}.records.jsonl`), "");
+  mkdirSync(join(clone, "sessions", `${earlier}.assets`));
+  writeFileSync(join(clone, "sessions", `${earlier}.assets`, "attachment.txt"), "attachment\n");
+  await home.service["syncForeignSessions"]();
   writeFileSync(join(clone, "README.md"), "# Demo\n");
   writeFileSync(join(clone, "big.log"), Array.from({ length: 3_500 }, (_, i) => `line ${String(i).padStart(6, "0")} ${"x".repeat(80)}`).join("\n") + "\n");
   const root = await home.client.expectOk("space.tree", { repository: key });
@@ -634,15 +649,35 @@ test("space-39: local changes of every unit kind list in order, incoming units a
   assert.equal(hints?.family, "provider hints");
   assert.equal(hints?.sync, "local");
   assert.equal(hints?.preview, "withheld");
-  const records = sessions.entries.find((e) => e.name === `${sessionId}.replay.json`);
+  const records = sessions.entries.find((e) => e.name === `${sessionId}.replay`);
+  assert.equal(records?.kind, "dir");
   assert.equal(records?.family, "session records");
-  const chunks = sessions.entries.find((e) => e.name === `${sessionId}.chunks`);
-  assert.equal(chunks?.family, "session chunks");
-  assert.deepEqual(chunks?.owner, { sessionId, title: "Fix the login redirect" });
-  const chunkFiles = await home.client.expectOk("space.tree", { repository: key, path: `sessions/${sessionId}.chunks` });
-  assert.ok(chunkFiles.entries.length > 0);
-  assert.ok(chunkFiles.entries.every((entry) => entry.family === "session chunks" && entry.owner?.sessionId === sessionId));
-  assert.ok((records?.size ?? 0) > 0 && typeof records?.mtime === "number");
+  assert.deepEqual(records?.owner, { sessionId, title: "Fix the login redirect" });
+  const segments = await home.client.expectOk("space.tree", { repository: key, path: `sessions/${sessionId}.replay` });
+  assert.ok(segments.entries.some((entry) => entry.name === FIRST_SEGMENT));
+  assert.ok(segments.entries.every((entry) => entry.family === "session records" && entry.owner?.sessionId === sessionId));
+  const segment = segments.entries.find((entry) => entry.name === FIRST_SEGMENT);
+  assert.ok((segment?.size ?? 0) > 0 && typeof segment?.mtime === "number");
+  const blobs = sessions.entries.find((e) => e.name === `${large}.blobs`);
+  assert.equal(blobs?.family, "session chunks");
+  assert.equal(blobs?.owner?.sessionId, large);
+  const blobFiles = await home.client.expectOk("space.tree", { repository: key, path: `sessions/${large}.blobs` });
+  assert.ok(blobFiles.entries.length > 0);
+  assert.ok(blobFiles.entries.every((entry) => entry.family === "session chunks" && entry.owner?.sessionId === large));
+  const sidecar = sessions.entries.find((e) => e.name === `${sessionId}.spex.json`);
+  assert.equal(sidecar?.family, "legacy session sidecar");
+  assert.equal(sidecar?.sync, "local");
+  assert.equal(sessions.entries.some((e) => e.name.startsWith(`${earlier}.`)), false, "an earlier-format session is not shown");
+  assert.equal(root.entries.some((e) => e.path === ".legacy-sessions"), false, "nor are the originals a conversion kept");
+  // A folder or file of them asked for by its path is absent as well.
+  for (const path of [`sessions/${earlier}.assets`, `sessions/${earlier}.json`, ".legacy-sessions", ".legacy-sessions/sessions"]) {
+    const listed = await home.client.command("space.tree", { repository: key, path });
+    assert.ok(!listed.ok && listed.error.code === "not_found", `${path}: ${JSON.stringify(listed)}`);
+  }
+  for (const path of [`sessions/${earlier}.assets/attachment.txt`, `sessions/${earlier}.records.jsonl`]) {
+    const read = await home.client.command("space.read", { repository: key, path });
+    assert.ok(!read.ok && read.error.code === "not_found", `${path}: ${JSON.stringify(read)}`);
+  }
   const intents = await home.client.expectOk("space.tree", { repository: key, path: "intents" });
   const intentEntry = intents.entries.find((e) => e.name === `${intent.id}.json`);
   assert.equal(intentEntry?.family, "intent");
@@ -663,7 +698,7 @@ test("space-39: local changes of every unit kind list in order, incoming units a
   assert.ok(yaml.kind === "text" && yaml.text === PROJECT_CONFIG);
   const markdown = await home.client.expectOk("space.read", { repository: key, path: "README.md" });
   assert.ok(markdown.kind === "text" && markdown.text === "# Demo\n" && markdown.lines === 1);
-  const stream = await home.client.expectOk("space.read", { repository: key, path: `sessions/${sessionId}.replay.json` });
+  const stream = await home.client.expectOk("space.read", { repository: key, path: `sessions/${sessionId}.replay/${FIRST_SEGMENT}` });
   assert.ok(stream.kind === "text" && stream.lines >= 2 && stream.text.split("\n")[0].startsWith("{"));
   const cut = await home.client.expectOk("space.read", { repository: key, path: "big.log" });
   assert.ok(cut.kind === "text" && cut.truncated && cut.lines <= 2_000 && cut.text.endsWith("\n") && Buffer.byteLength(cut.text) <= 256 * 1024);
@@ -703,7 +738,7 @@ test("space-130: overlapping reads share one recomputation, and a session's file
   // The session's files: one batch, never a child per file (space-32), and
   // the shared recomputation read none of them again (space-33).
   const sessionFiles = git(clone, "ls-files", "--others", "--exclude-standard", "--", "sessions").split("\n").filter((file) => file && !file.includes(".assets/"));
-  assert.ok(sessionFiles.some((file) => file.includes(".chunks/")), sessionFiles.join("\n"));
+  assert.ok(sessionFiles.some((file) => file.includes(".replay/")), sessionFiles.join("\n"));
   const oids = new Set(git(clone, "hash-object", "--", ...sessionFiles).split("\n"));
   assert.deepEqual(calls("cat-file blob").filter((line) => oids.has(line.split(" ").at(-1)!)), [], "no session file read alone");
   assert.equal(calls("cat-file --batch").length, before.batches + 1, "one batch across the three reads");
@@ -804,205 +839,4 @@ test("space-51: deferred folder review survives restart and changed checks, with
   assert.equal(listed?.projectId, key);
   const history = await home.client.expectOk("history.get", { sessionId });
   assert.ok(history.records.some((r) => r.record.type === "turn_started"));
-});
-
-test("core-service-149: dismissing an older-conversation notice preserves its source and survives restart without hiding changed failures", async (t) => {
-  const userHome = mkdtempSync(join(scratch, "notice-home-"));
-  const dataDir = join(userHome, ".spex");
-  const stateDir = join(userHome, "state");
-  const legacyDir = join(stateDir, "playbook", "sessions");
-  mkdirSync(legacyDir, { recursive: true });
-  const source = join(legacyDir, `${randomUUID()}.json`);
-  const otherSource = join(legacyDir, `${randomUUID()}.json`);
-  const original = JSON.stringify({ schemaVersion: 1, title: "An earlier conversation" });
-  writeFileSync(source, original, { mode: 0o600 });
-  writeFileSync(otherSource, original, { mode: 0o600 });
-  const options = { dataDir, project: false, env: { HOME: userHome, XDG_STATE_HOME: stateDir }, extra: { home: userHome } };
-  let home = await startHome("notice", options);
-  t.after(() => home.stop());
-  const { key: projectKey } = await addFolder(home, gitFolder("notice-project"));
-  await home.stop();
-  const unpaired = Home.load(dataDir); unpaired.unpair(projectKey); unpaired.save();
-  home = await startHome("notice-unpaired", options);
-  const noticeIn = (state: SpaceState, file = source) => state.diagnostics.find((entry) => entry.file === file);
-  const all = await home.client.expectOk("space.get", {});
-  const folderTask = all.diagnostics.find((entry) => entry.repair?.repository === projectKey)?.repair;
-  assert.ok(folderTask);
-  const before = await home.client.expectOk("space.repair.decline", { repair: folderTask.key, declined: true });
-  assert.equal(before.issues, all.issues - 1, "dismissing the folder task leaves both independent notices counted");
-  const notice = noticeIn(before);
-  assert.equal(notice?.code, "session-import");
-  assert.equal(notice.blocking, false);
-  assert.match(notice.reason, /unsupported legacy schema 1/);
-  assert.ok(notice.notice?.key);
-  assert.equal(notice.notice.dismissed, undefined);
-  const key = notice.notice.key;
-  assert.deepEqual((await home.client.expectOk("storage.diagnostics", {})).find((entry) => entry.file === source)?.notice, { key }, "the diagnostics command exposes the same dismissal capability");
-  const status = git(ownClone(dataDir), "status", "--porcelain");
-  const observed: SpaceState[] = [];
-  const observe = async () => {
-    const socket = new WebSocket(`ws://127.0.0.1:${home.service.port()}/?token=test`);
-    socket.on("message", (bytes) => {
-      const message = JSON.parse(String(bytes)) as ServerMessage;
-      if (message.type === "space.state") observed.push(message.state);
-    });
-    await new Promise<void>((resolve, reject) => { socket.once("open", resolve); socket.once("error", reject); });
-    return socket;
-  };
-  let observer = await observe();
-  t.after(() => observer.close());
-  const waitObserved = async (check: (state: SpaceState) => boolean) => {
-    const deadline = Date.now() + 5_000;
-    while (!observed.some(check) && Date.now() < deadline) await sleep(10);
-    assert.ok(observed.some(check), "another connected reader receives the updated dismissal and count");
-  };
-  const dismissed = await home.client.expectOk("space.notice.dismiss", { notice: key, dismissed: true });
-  const dismissedAt = noticeIn(dismissed)?.notice?.dismissed;
-  assert.equal(typeof dismissedAt, "number");
-  assert.equal(dismissed.issues, before.issues - 1, "only the chosen notice leaves the count");
-  await waitObserved((state) => state.issues === dismissed.issues && noticeIn(state)?.notice?.dismissed === dismissedAt);
-  assert.equal(noticeIn(dismissed, otherSource)?.notice?.dismissed, undefined, "the other unsupported conversation still counts");
-  assert.equal(readFileSync(source, "utf8"), original, "dismissal does not convert or delete the old conversation");
-  assert.equal(readFileSync(otherSource, "utf8"), original);
-  assert.equal(git(ownClone(dataDir), "status", "--porcelain"), status, "dismissal changes no tracked data");
-  assert.deepEqual(prefsOf(dataDir)[`space:notice:${key}`], { dismissed: dismissedAt });
-  assert.deepEqual((await home.client.expectOk("storage.diagnostics", {})).find((entry) => entry.file === source)?.notice, { key, dismissed: dismissedAt }, "both diagnostic surfaces report the stored answer");
-  assert.equal((await home.client.expectOk("space.get", {})).issues, dismissed.issues, "a fresh read preserves dismissal");
-
-  observer.close();
-  await home.stop();
-  home = await startHome("notice-restart", options);
-  observed.length = 0;
-  observer = await observe();
-  const restarted = await home.client.expectOk("space.get", {});
-  assert.deepEqual(noticeIn(restarted)?.notice, { key, dismissed: dismissedAt });
-  assert.equal(typeof restarted.diagnostics.find((entry) => entry.repair?.key === folderTask.key)?.repair?.declined, "number");
-  assert.equal(restarted.issues, dismissed.issues);
-  assert.equal(readFileSync(source, "utf8"), original, "restart retains the unsupported source unchanged");
-  const restored = await home.client.expectOk("space.notice.dismiss", { notice: key, dismissed: false });
-  assert.equal(restored.issues, before.issues, "Show again restores exactly this notice to the count");
-  assert.equal(noticeIn(restored)?.notice?.dismissed, undefined);
-  await waitObserved((state) => state.issues === before.issues && noticeIn(state)?.notice?.key === key && noticeIn(state)?.notice?.dismissed === undefined);
-  assert.equal(prefsOf(dataDir)[`space:notice:${key}`], undefined);
-  await home.client.expectError("space.notice.dismiss", { notice: "unknown-notice", dismissed: true }, "invalid_request");
-  await home.client.expectOk("space.notice.dismiss", { notice: key, dismissed: true });
-
-  // The same source path can now hold different work. The old answer
-  // must neither hide it nor authorize a stale dismissal command.
-  writeFileSync(source, JSON.stringify({ schemaVersion: 1, title: "Different earlier work" }));
-  const changed = await home.client.expectOk("space.get", {});
-  const changedKey = noticeIn(changed)?.notice?.key;
-  assert.ok(changedKey && changedKey !== key);
-  assert.equal(noticeIn(changed)?.notice?.dismissed, undefined);
-  assert.equal(changed.issues, before.issues);
-  await home.client.expectError("space.notice.dismiss", { notice: key, dismissed: true }, "invalid_request");
-  await home.client.expectError("space.notice.dismiss", { notice: key, dismissed: false }, "invalid_request");
-
-  // A linked source is not a verified regular source, even when it
-  // points to the same bytes. It cannot retain a dismissible identity.
-  const aside = `${source}.retained`;
-  renameSync(source, aside);
-  symlinkSync(aside, source);
-  try {
-    const linked = await home.client.expectOk("space.get", {});
-    assert.equal(noticeIn(linked)?.notice, undefined);
-    assert.equal(linked.issues, before.issues);
-    await home.client.expectError("space.notice.dismiss", { notice: changedKey, dismissed: true }, "invalid_request");
-  } finally {
-    rmSync(source);
-    renameSync(aside, source);
-  }
-
-  // Unrelated malformed storage and an actual blocker remain outside
-  // the dismissal contract, even while a prior dismissal is stored.
-  const projectFile = join(ownClone(dataDir), "project.json");
-  writeFileSync(projectFile, "{}");
-  const unsupported = await home.client.expectOk("space.get", {});
-  assert.equal(noticeIn(unsupported, projectFile)?.notice, undefined);
-  assert.ok(noticeIn(unsupported, projectFile));
-  await home.client.expectError("space.notice.dismiss", { notice: projectFile, dismissed: true }, "invalid_request");
-  const homeFile = join(dataDir, "home.yaml");
-  const homeBytes = readFileSync(homeFile);
-  writeFileSync(homeFile, "format: invalid\n");
-  try {
-    const blocked = await home.client.expectOk("space.get", {});
-    assert.ok(blocked.diagnostics.some((entry) => entry.blocking));
-    assert.ok(blocked.diagnostics.filter((entry) => entry.blocking).every((entry) => !entry.notice));
-    await home.client.expectError("space.notice.dismiss", { notice: homeFile, dismissed: true }, "invalid_request");
-  } finally {
-    writeFileSync(homeFile, homeBytes);
-  }
-});
-
-test("core-service-149: overlapping notice answers cannot publish stale counts or source capabilities", async (t) => {
-  const userHome = mkdtempSync(join(scratch, "overlapping-notices-"));
-  const stateDir = join(userHome, "state");
-  const legacyDir = join(stateDir, "playbook", "sessions");
-  mkdirSync(legacyDir, { recursive: true });
-  const sources = [join(legacyDir, `${randomUUID()}.json`), join(legacyDir, `${randomUUID()}.json`)];
-  const original = JSON.stringify({ schemaVersion: 1 });
-  for (const source of sources) writeFileSync(source, original, { mode: 0o600 });
-  const home = await startHome("overlapping-notices", { dataDir: join(userHome, ".spex"), project: false,
-    env: { HOME: userHome, XDG_STATE_HOME: stateDir }, extra: { home: userHome } });
-  t.after(() => home.stop());
-  const before = await home.client.expectOk("space.get", {});
-  const keys = sources.map((file) => {
-    const key = before.diagnostics.find((entry) => entry.file === file)?.notice?.key;
-    assert.ok(key);
-    return key;
-  });
-  // Hold a real Space read after it has captured its diagnostic facts;
-  // all commands, preferences and broadcasts still use the real core.
-  const host = (home.service as unknown as { space: { host: SpaceHost } }).space.host;
-  const checkRepairs = host.checkRepairs;
-  let waiting: { enter(): void; released: Promise<void> } | undefined;
-  const releases: (() => void)[] = [];
-  t.after(() => { for (const release of releases) release(); host.checkRepairs = checkRepairs; });
-  host.checkRepairs = async (diagnostics) => {
-    const hold = waiting;
-    waiting = undefined;
-    const checked = await checkRepairs(diagnostics);
-    if (hold) { hold.enter(); await hold.released; }
-    return checked;
-  };
-  const holdNextRead = () => {
-    let entered = false;
-    let release!: () => void;
-    const released = new Promise<void>((resolve) => { release = resolve; });
-    waiting = { enter: () => { entered = true; }, released };
-    releases.push(release);
-    return { release, async entered() {
-      const deadline = Date.now() + 5_000;
-      while (!entered && Date.now() < deadline) await sleep(10);
-      assert.ok(entered, "the first command reached its held diagnostic read");
-    } };
-  };
-  for (const dismissed of [true, false]) {
-    const hold = holdNextRead();
-    const earlier = home.client.expectOk("space.notice.dismiss", { notice: keys[0]!, dismissed });
-    await hold.entered();
-    const later = await home.client.expectOk("space.notice.dismiss", { notice: keys[1]!, dismissed });
-    const expectedCount = before.issues - (dismissed ? 2 : 0);
-    assert.equal(later.issues, expectedCount);
-    const from = home.client.mark();
-    hold.release();
-    const finishedLast = await earlier;
-    assert.equal(finishedLast.issues, expectedCount, "finishing an older read does not undo either answer");
-    const broadcasts = home.client.messages.slice(from).filter((message) => message.type === "space.state");
-    assert.ok(broadcasts.length > 0, "the held command broadcasts after the newer answer");
-    for (const message of broadcasts) {
-      assert.equal(message.state.issues, expectedCount);
-      for (const key of keys) assert.equal(message.state.diagnostics.find((entry) => entry.notice?.key === key)?.notice?.dismissed !== undefined, dismissed);
-    }
-  }
-  for (const source of sources) assert.equal(readFileSync(source, "utf8"), original);
-  const hold = holdNextRead();
-  const earlier = home.client.expectOk("space.get", {});
-  await hold.entered();
-  writeFileSync(sources[0]!, `${original}\n`);
-  hold.release();
-  const changed = await earlier;
-  const changedNotice = changed.diagnostics.find((entry) => entry.file === sources[0])?.notice;
-  assert.ok(changedNotice?.key && changedNotice.key !== keys[0], "a source changed during the read receives a fresh capability");
-  assert.equal(changedNotice.dismissed, undefined);
 });

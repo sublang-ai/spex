@@ -86,7 +86,6 @@ describe("SPACE: re-reads on events, never on a timer (space-2)", () => {
     { command: "space.signout", invoke: () => useAppStore.getState().spaceSignOut(ORIGIN) },
     { command: "space.forget", invoke: () => useAppStore.getState().spaceForget(ORIGIN) },
     { command: "space.repair.decline", invoke: () => useAppStore.getState().spaceRepairDecline("repair", true) },
-    { command: "space.notice.dismiss", invoke: () => useAppStore.getState().spaceNoticeDismiss("notice", true) },
   ])("space-106: $command keeps a newer broadcast over its delayed reply and applies a current reply", async ({ command, invoke }) => {
     const old = repoState({ sync: { phase: "running", op: "sync", step: "push", since: NOW, cancelable: true } });
     const done = repoState({ sync: { phase: "done", at: NOW, sent: 1, received: 0, pushed: true } });
@@ -271,7 +270,6 @@ describe("SPACE: what needs fixing (space-1, space-46..space-56)", () => {
     fireEvent.click(issues);
     fireEvent.keyDown(screen.getByTestId("space-issues-close"), { key: "Escape" });
     expect(screen.queryByTestId("space-issues-list")).toBeNull();
-    expect(calls("space.notice.dismiss")).toHaveLength(0);
   });
 
   test("closing blocking review preserves its warning and a new blocker reopens it", async () => {
@@ -290,50 +288,30 @@ describe("SPACE: what needs fixing (space-1, space-46..space-56)", () => {
     deliver(repoState({}, { diagnostics: [diagnostic, { ...diagnostic, file: "/records/new.yaml" }] }));
     expect(screen.getByTestId("space-issues-heading").textContent).toBe("Needs attention");
     expect(review.textContent).toBe("⚠Files & history (2)");
-    expect(calls("space.notice.dismiss")).toHaveLength(0);
     expect(calls("space.repair.decline")).toHaveLength(0);
   });
 
-  test.each(["en", "zh"] as const)("storage diagnostics in %s explain the next step by code and disclose technical details only on request", async (language) => {
+  test.each(["en", "zh"] as const)("storage diagnostics in %s explain the next step and disclose technical details only on request", async (language) => {
     activateLanguage(language);
     const words = {
-      heading: `⚠${i18n._("Files & history ({count})", { count: 5 })}`,
-      older: i18n._("An older conversation can’t be opened"),
-      folder: i18n._("A saved conversation needs a project folder"),
+      heading: `⚠${i18n._("Files & history ({count})", { count: 2 })}`,
       generic: i18n._("Saved data needs attention"),
-      preserved: i18n._("Spex could not read this saved conversation. The original file is still saved."),
       repair: i18n._("Spex could not use this saved file."),
       blocking: i18n._("This must be resolved before using the affected data."),
       details: i18n._("Technical details"),
     };
     const diagnostics: SpaceState["diagnostics"] = [
-      { code: "session-import", file: "/old/sessions/one.json", reason: "unsupported legacy schema 1", blocking: false },
-      { code: "session-upgrade", file: "/records/sessions/two.spex.json", reason: "旧版会话无法转换", blocking: false },
-      { code: "session-folder-required", file: "/records/sessions/three.spex.json", reason: "invalid sidecar or missing cwd", blocking: false },
-      // The same technical text must not choose a session repair when
-      // the producer supplied no known classification.
+      // Technical text never chooses a remedy.
       { file: "/records/home.yaml", reason: "unsupported legacy schema 1", blocking: true },
-      { code: "future-diagnostic" as SpaceState["diagnostics"][number]["code"], file: "/records/other.json", reason: "<script>diagnostic text</script>", blocking: false },
+      { file: "/records/other.json", reason: "<script>diagnostic text</script>", blocking: false },
     ];
     await renderSpace(repoState({}, { diagnostics }), { open: false });
     expect(screen.getByTestId("space-issues").textContent).toBe(words.heading);
     expect(screen.getByTestId("space-issues").getAttribute("aria-expanded")).toBe("true");
     const rows = screen.getAllByTestId("space-diagnostic");
     expect(rows).toHaveLength(diagnostics.length);
-    const summaries = [
-      words.older,
-      words.older,
-      words.folder,
-      words.generic,
-      words.generic,
-    ];
-    const guidance = [
-      words.preserved,
-      words.preserved,
-      words.preserved,
-      words.repair,
-      words.repair,
-    ];
+    const summaries = [words.generic, words.generic];
+    const guidance = [words.repair, words.repair];
     for (const [index, row] of rows.entries()) {
       const entry = diagnostics[index]!;
       expect(within(row).getByText(summaries[index]!).closest("details")).toBeNull();
@@ -408,7 +386,6 @@ describe("SPACE: what needs fixing (space-1, space-46..space-56)", () => {
         { updatedAt: NOW - 86_400_000 },
         {},
       ],
-      details: [{ file: "/records/older.spex.json", reason: "legacy session needs a cwd" }],
     });
     await renderSpace(repoState({}, { diagnostics: [{ file: "workspace/slalph/slalph-spex", reason: "no working folder", blocking: false, repair }] }), { open: false });
     const review = screen.getByRole("button", { name: "Files & history — 1 notice" });
@@ -436,7 +413,6 @@ describe("SPACE: what needs fixing (space-1, space-46..space-56)", () => {
     const details = row.querySelector("details")!;
     expect(details.open).toBe(false);
     expect(within(row).getByText("This is not the main folder of a Git project.").closest("details")).toBe(details);
-    expect(within(row).getByText("legacy session needs a cwd").closest("details")).toBe(details);
     fireEvent.click(within(row).getByRole("button", { name: "Locate folder…" }));
     const field = within(row).getByLabelText("Project folder on this computer") as HTMLInputElement;
     expect(field.value).toBe("");
@@ -720,110 +696,12 @@ describe("SPACE: what needs fixing (space-1, space-46..space-56)", () => {
     expect(calls("project.rebind")).toHaveLength(0);
   });
 
-  test("folder choices and supported notices share Dismissed, persist across visits, and show again independently", async () => {
-    let folderDismissed = false;
-    let noticeDismissed = false;
-    let releaseNotice!: (state: SpaceState) => void;
-    const firstNoticeReply = new Promise<SpaceState>((resolve) => { releaseNotice = resolve; });
-    let holdNotice = true;
-    const report = (): SpaceState => repoState({}, { diagnostics: [
-      { file: "/records/infra", reason: "no working folder", blocking: false,
-        repair: unpaired({ ...(folderDismissed ? { declined: NOW } : {}) }) },
-      { file: "/older/session.json", reason: "unsupported legacy schema 1", code: "session-import", blocking: false,
-        notice: { key: "old-file", ...(noticeDismissed ? { dismissed: NOW } : {}) } },
-    ] });
-    commandMock.mockImplementation(async (type: string, fields: Record<string, unknown> = {}) => {
-      if (type === "space.notice.dismiss") {
-        noticeDismissed = Boolean(fields.dismissed);
-        if (holdNotice) { holdNotice = false; return firstNoticeReply; }
-        return home.current = report();
-      }
-      if (type === "space.repair.decline") {
-        folderDismissed = Boolean(fields.declined);
-        return home.current = report();
-      }
-      return answer(type, fields);
-    });
-    const initial = await renderSpace(report(), { open: false });
-    // A conversation return before anything is dismissed is consumed
-    // once; a later dismissal must not expand the new section.
-    initial.view.rerender(<SpaceSurface onOpenSession={initial.onOpenSession} onOpenProject={initial.onOpenProject} reviewRequest={10} />);
-    expect(screen.getByTestId("space-issues").textContent).toBe("⚠Files & history (2)");
-    expect(within(screen.getByTestId("space-folder-review")).queryByTestId("space-diagnostic")).toBeNull();
-    expect(screen.getByTestId("space-notice-review").textContent).not.toContain("To work on a project");
-    const dismissNotice = screen.getByTestId("space-notice-dismiss") as HTMLButtonElement;
-    fireEvent.click(dismissNotice);
-    expect(dismissNotice.disabled).toBe(true);
-    expect(screen.getByTestId("space-issues").textContent).toBe("⚠Files & history (2)");
-    expect(screen.queryByTestId("space-dismissed")).toBeNull();
-    expect(live()).not.toContain("Notice dismissed");
-    await act(async () => { home.current = report(); releaseNotice(home.current); });
-    await waitFor(() => expect(screen.getByTestId("space-issues").textContent).toBe("⚠Files & history (1)"));
-    expect(live()).toBe("Notice dismissed. The saved file is kept.");
-    expect((screen.getByTestId("space-dismissed") as HTMLDetailsElement).open).toBe(false);
-    expect(screen.queryByTestId("space-notice-review")).toBeNull();
-    expect(screen.getByTestId("space-dismissed-notices").textContent).toContain("/older/session.json");
-
-    initial.view.unmount();
-    await renderSpace(report(), { open: false });
-    expect(screen.queryByTestId("space-issues-list")).toBeNull();
-    fireEvent.click(screen.getByTestId("space-issues"));
-    expect((screen.getByTestId("space-dismissed") as HTMLDetailsElement).open).toBe(false);
-    fireEvent.click(within(screen.getByTestId("space-folder-review")).getByRole("button", { name: "Dismiss" }));
-    await waitFor(() => expect(screen.getByTestId("space-issues").textContent).toBe("Files & history"));
-    const dismissed = screen.getByTestId("space-dismissed") as HTMLDetailsElement;
-    const summary = dismissed.querySelector("summary")!;
-    expect(summary.textContent).toBe("Dismissed (2)");
-    expect(dismissed.open).toBe(false);
-    expect(screen.queryByTestId("space-folder-review")).toBeNull();
-    expect(screen.queryByTestId("space-active-notices")).toBeNull();
-    expect(dismissed.textContent).not.toContain("For later");
-    await waitFor(() => expect(document.activeElement).toBe(summary));
-    fireEvent.click(summary);
-    fireEvent.click(within(screen.getByTestId("space-dismissed-notices")).getByRole("button", { name: "Show again" }));
-    await waitFor(() => expect(screen.getByTestId("space-issues").textContent).toBe("⚠Files & history (1)"));
-    expect(summary.textContent).toBe("Dismissed (1)");
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("space-notice-dismiss")));
-    expect(live()).toBe("Shown again.");
-    fireEvent.click(within(screen.getByTestId("space-dismissed-folders")).getByRole("button", { name: "Show again" }));
-    await waitFor(() => expect(screen.queryByTestId("space-dismissed")).toBeNull());
-    expect(screen.getByTestId("space-issues").textContent).toBe("⚠Files & history (2)");
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("space-repair-use")));
-    expect(calls("space.notice.dismiss")).toEqual([{ notice: "old-file", dismissed: true }, { notice: "old-file", dismissed: false }]);
-    expect(calls("space.repair.decline")).toEqual([
-      { repair: "jane/infra-spex|/code/infra", declined: true },
-      { repair: "jane/infra-spex|/code/infra", declined: false },
-    ]);
-    expect(calls("project.rebind")).toHaveLength(0);
-  });
-
-  test.each([false, true])("a refused notice change keeps its original count and placement (dismissed: %s)", async (dismissed) => {
-    commandMock.mockImplementation(async (type: string, fields: Record<string, unknown> = {}) => {
-      if (type === "space.notice.dismiss") throw new Error("This notice has changed. Refresh to review it.");
-      return answer(type, fields);
-    });
-    await renderSpace(repoState({}, { diagnostics: [{
-      file: "/old/session.json", reason: "unsupported format", code: "session-upgrade", blocking: false,
-      notice: { key: "notice", ...(dismissed ? { dismissed: NOW } : {}) },
-    }] }), { open: false });
-    fireEvent.click(screen.getByTestId("space-issues"));
-    if (dismissed) fireEvent.click(screen.getByTestId("space-dismissed").querySelector("summary")!);
-    const control = screen.getByTestId("space-notice-dismiss") as HTMLButtonElement;
-    fireEvent.click(control);
-    await screen.findByText("This notice has changed. Refresh to review it.");
-    expect(control.disabled).toBe(false);
-    expect(screen.getByTestId("space-issues").textContent).toBe(dismissed ? "Files & history" : "⚠Files & history (1)");
-    expect(screen.queryByTestId("space-active-notices") === null).toBe(dismissed);
-    expect(live()).toBe("");
-    expect(screen.queryByTestId("space-deferred-notice")).toBeNull();
-  });
-
-  test("unknown, unsupported and blocking diagnostics have no dismissal control, including an old declined blocker", async () => {
+  test("diagnostics and a blocking repair have no dismissal control, including an old declined blocker", async () => {
     const diagnostics: SpaceState["diagnostics"] = [
-      { file: "/old/no-capability.json", reason: "unsupported format", code: "session-import", blocking: false },
-      { file: "/unknown.json", reason: "unsupported legacy schema 1", blocking: false, notice: { key: "unknown", dismissed: NOW } },
-      { file: "/folder.json", reason: "missing folder", code: "session-folder-required", blocking: false, notice: { key: "folder" } },
-      { file: "/blocked.json", reason: "blocked import", code: "session-upgrade", blocking: true, notice: { key: "blocked", dismissed: NOW } },
+      { file: "/old/no-capability.json", reason: "unsupported format", blocking: false },
+      { file: "/unknown.json", reason: "unsupported legacy schema 1", blocking: false },
+      { file: "/folder.json", reason: "missing folder", blocking: false },
+      { file: "/blocked.json", reason: "blocked import", blocking: true },
       { file: "/blocked-repair", reason: "blocked folder", blocking: true, repair: unpaired({ declined: NOW }) },
     ];
     await renderSpace(repoState({}, { diagnostics, issues: 5 }), { open: false });

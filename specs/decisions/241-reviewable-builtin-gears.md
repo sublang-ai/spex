@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-16) on the owner's direction to release the latest built-in GEARS and select the app's shipped release automatically; revised (2026-11-26).
+Accepted (2026-11-16) on the owner's direction to release the latest built-in GEARS and select the app's shipped release automatically; revised (2026-11-30).
 Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md).
 
 ## Context
@@ -22,7 +22,7 @@ Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-165](16
 
 ### Floors
 
-- All Playbook consumers — the core, both shells and root acceptance tooling — require `@sublang/playbook` `^19.0.0`, and both shells require `@sublang/slc` `^0.22.0`; the core's Cligent floor is [DR-237](237-published-agent-runtime-floors.md)'s.
+- All Playbook consumers — the core, both shells and root acceptance tooling — require `@sublang/playbook` `^20.0.0`, and both shells require `@sublang/slc` `^0.24.0`; the core's Cligent floor is [DR-237](237-published-agent-runtime-floors.md)'s.
 - The dependency lock keeps the app and compiler on the same installed engine under [DR-167](167-the-compiler-shares-the-apps-engine.md).
 
 ### Adopting a runtime release
@@ -38,7 +38,7 @@ Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-165](16
 
 ### The shipped built-ins
 
-- The built-in playbooks stage as `sublang/playbooks` at the installed Playbook's version, 19.0.0, from the published Playbook package.
+- The built-in playbooks stage as `sublang/playbooks` at the installed Playbook's version, 20.0.0, from the published Playbook package.
 - At startup, the app advances an existing registry request for `sublang/playbooks` in the global environment to a caret on the verified release it ships and selects that release, keeping a request or locked release already newer and leaving an equal locked release unchanged.
 - This selection follows the app's shipped release, not the registry's latest release, and preserves other packages' requests and locked resolutions.
 - Removal stands; path and Git sources and project environments retain their explicit selections.

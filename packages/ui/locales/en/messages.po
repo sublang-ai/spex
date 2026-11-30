@@ -844,11 +844,6 @@ msgstr "A player per role, a command and an intent"
 msgid "A reply is needed. Answer or ask Captain to explain."
 msgstr "A reply is needed. Answer or ask Captain to explain."
 
-#. a folder requirement not associated with an actionable recovery card
-#: src/components/SpaceRepairs.tsx
-msgid "A saved conversation needs a project folder"
-msgstr "A saved conversation needs a project folder"
-
 #: src/state/dashboard.ts
 msgid "A session failed"
 msgstr "A session failed"
@@ -1228,11 +1223,6 @@ msgstr "An agent failed"
 #: src/components/SpaceRepairs.tsx
 msgid "An existing project was found in this folder."
 msgstr "An existing project was found in this folder."
-
-#. this version could not read an older saved conversation
-#: src/components/SpaceRepairs.tsx
-msgid "An older conversation can’t be opened"
-msgstr "An older conversation can’t be opened"
 
 #. additional saved conversations beyond the preview; every conversation is included in the folder choice
 #: src/components/SpaceRepairs.tsx
@@ -2693,8 +2683,7 @@ msgstr "Discarding…"
 
 #. act: close the error strip
 #. close the error strip above the composer
-#. move this folder task or saved-file notice to Dismissed without deleting saved work
-#. move this folder task or saved-file notice to Dismissed without deleting saved work
+#. move this folder task to Dismissed without deleting saved work
 #. put this outcome card away
 #. put this outcome card away
 #: src/components/ApprovalInbox.tsx
@@ -2710,7 +2699,7 @@ msgstr "Dismiss"
 msgid "Dismiss error"
 msgstr "Dismiss error"
 
-#. collapsed folder choices and saved-file notices that no longer contribute to the warning count
+#. collapsed folder choices that no longer contribute to the warning count
 #: src/components/SpaceRepairs.tsx
 msgid "Dismissed ({count})"
 msgstr "Dismissed ({count})"
@@ -4551,11 +4540,6 @@ msgstr "Nothing to stop"
 msgid "Nothing was written: {message} — {named}"
 msgstr "Nothing was written: {message} — {named}"
 
-#. confirms only the warning was dismissed, never its original saved file
-#: src/components/SpaceRepairs.tsx
-msgid "Notice dismissed. The saved file is kept."
-msgstr "Notice dismissed. The saved file is kept."
-
 #: src/components/SettingsSurface.tsx
 msgid "Notifications"
 msgstr "Notifications"
@@ -5819,7 +5803,6 @@ msgstr "review committed changes"
 
 #. stored-data notices that do not offer a project folder choice
 #. stored-data notices that do not offer a project folder choice
-#. stored-data notices that do not offer a project folder choice
 #: src/components/SpaceRepairs.tsx
 msgid "Review notices"
 msgstr "Review notices"
@@ -6252,8 +6235,7 @@ msgstr "Show {count} of {rest} earlier entries"
 msgid "Show {shown} of {total} earlier entries"
 msgstr "Show {shown} of {total} earlier entries"
 
-#. restore a dismissed folder task or saved-file notice to active review
-#. restore a dismissed folder task or saved-file notice to active review
+#. restore a dismissed folder task to active review
 #: src/components/SpaceRepairs.tsx
 msgid "Show again"
 msgstr "Show again"
@@ -6310,8 +6292,7 @@ msgstr "Show what {step} ran"
 msgid "Show which roles"
 msgstr "Show which roles"
 
-#. a dismissed folder task or notice is active and counted again
-#. a dismissed folder task or notice is active and counted again
+#. a dismissed folder task is active and counted again
 #: src/components/SpaceRepairs.tsx
 msgid "Shown again."
 msgstr "Shown again."
@@ -6468,8 +6449,8 @@ msgstr "Sources: GitHub not connected · {records, plural, one {# open record} o
 msgid "Sources: Loading GitHub… · {records, plural, one {# open record} other {# open records}}"
 msgstr "Sources: Loading GitHub… · {records, plural, one {# open record} other {# open records}}"
 
-#. the Space surface for personal projects and records
 #. the Space destination: personal projects and records
+#. the Space surface for personal projects and records
 #. the accessible name of the sign-in card's chooser of Spaces
 #: src/components/NavRail.tsx
 #: src/components/SpaceDirectory.tsx
@@ -6555,11 +6536,6 @@ msgstr "Spex could not create a starter config at <0>{path}</0> — check the fo
 #: src/components/DraftConversation.tsx
 msgid "Spex could not read this block — {reason}"
 msgstr "Spex could not read this block — {reason}"
-
-#. the failed old-conversation import preserves its original file
-#: src/components/SpaceRepairs.tsx
-msgid "Spex could not read this saved conversation. The original file is still saved."
-msgstr "Spex could not read this saved conversation. The original file is still saved."
 
 #: src/state/store.ts
 msgid "Spex could not read what this would publish."

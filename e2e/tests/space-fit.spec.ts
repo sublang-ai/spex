@@ -287,10 +287,16 @@ test.describe("fit", () => {
     expect(await preview.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0);
     const box = (await preview.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.wheel(0, 10_000);
-    await expect.poll(() => preview.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop), "the preview's file end is reachable").toBeLessThanOrEqual(1);
-    await page.mouse.wheel(0, -10_000);
-    await expect.poll(() => preview.evaluate((element) => element.scrollTop), "the preview header is reachable again").toBe(0);
+    // A session's manifest file can run past one turn of the wheel at
+    // this width, so the wheel turns until each end is reached.
+    await expect.poll(async () => {
+      await page.mouse.wheel(0, 10_000);
+      return preview.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop);
+    }, "the preview's file end is reachable").toBeLessThanOrEqual(1);
+    await expect.poll(async () => {
+      await page.mouse.wheel(0, -10_000);
+      return preview.evaluate((element) => element.scrollTop);
+    }, "the preview header is reachable again").toBe(0);
   });
 });
 

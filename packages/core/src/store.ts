@@ -40,14 +40,15 @@ import {
   type ProjectFile, type StorageDiagnostic,
 } from "./app-storage.js";
 import { occupied } from "./clone-moves.js";
-import { discardTree, makePrivateDirectory, moveFolder, readJsonFile, removeTree, StorageFormatError, VersionConflictError, writeApplicationFile } from "@sublang/spex/files";
+import { discardTree, makePrivateDirectory, moveFolder, portable, readJsonFile, removeTree, StorageFormatError, VersionConflictError, writeApplicationFile } from "@sublang/spex/files";
 import { defaultOwnName, Home, repositoryNameFor, splitKey, WORKSPACE_DEPTH } from "./home.js";
 import { filedIn, formerPlacementPrefKey, placementPrefKey, readPlacementFiles, readPlacements } from "./placements.js";
 import { folderRemote, needsGroupsMigration, migrateFormerHome } from "./migrate-home.js";
 import { environmentReceipt } from "./migrate-environment.js";
 import { needsBoundedSessionImport, stageBoundedHomeSessions, finishBoundedHomeSessions } from "./migrate-bounded-sessions.js";
+import { SEGMENT_NAME } from "./replay-tails.js";
 import { deferredMoves, migrateInstances, needsInstancesMigration, rekeyDeferred, settleDeferred, type DeferredMove } from "./migrate-instances.js";
-import { gitEnvironment, initializeClone } from "./storage-git.js";
+import { gitEnvironment, initializeClone, isEarlierStorageVersion, refusedStorageVersion, SESSION_STORAGE_VERSION } from "./storage-git.js";
 import { canonicalOrigin, instanceFolder, isInstanceFolder } from "@sublang/spex/instance";
 import { SEED_PREF, seedConfig, type SeedCredentials, type SeedHome, type SeedRecord } from "./config.js";
 import { createRequire } from "node:module";
@@ -385,59 +386,6 @@ function legacyImportMarker(legacyDbPath: string): string {
   return `${legacyDbPath}.imported`;
 }
 
-/**
- * JSONL as a reader that owns nothing: the complete newline-terminated
- * prefix is the readable content, damage is tolerated by stopping at
- * it, and the file is never mutated — the contract a lease-free reader
- * of another host's stream must honor (DR-036).
- */
-function readRecordsPrefix(file: string, retainSequenceGaps = false): { records: StoredRecord[]; incompleteAfterSeq?: number } {
-  if (!existsSync(file)) return { records: [] };
-  const lines = readFileSync(file, "utf8").split("\n");
-  // A parseable last line is still uncommitted until its newline lands.
-  const unterminated = lines.pop() !== "";
-  const records: StoredRecord[] = [];
-  let lastSeq = 0;
-  let incompleteAfterSeq: number | undefined;
-  const markIncomplete = (): void => { incompleteAfterSeq ??= lastSeq; };
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    try {
-      const value: unknown = JSON.parse(trimmed);
-      const entry = value as Partial<StoredRecord> & { v?: unknown };
-      if (
-        !entry || typeof entry !== "object" ||
-        entry.v !== 1 || typeof entry.seq !== "number" ||
-        !Number.isSafeInteger(entry.seq) || entry.seq <= lastSeq ||
-        Object.keys(entry).some((key) => !["v", "seq", "role", "record"].includes(key)) ||
-        (entry.role !== undefined && typeof entry.role !== "string") ||
-        !entry.record || typeof entry.record !== "object" ||
-        Array.isArray(entry.record)
-      ) {
-        markIncomplete();
-        break;
-      }
-      if (entry.seq !== lastSeq + 1) {
-        markIncomplete();
-        // Legacy native imports can have gaps. Their later increasing
-        // records stay readable, but never certify safe continuation.
-        if (!retainSequenceGaps) break;
-      }
-      // Payloads are opaque in v1; only their presenters require a
-      // type and timestamp. Unknown records still consume a sequence.
-      const { v: _v, ...kept } = entry;
-      records.push(kept as StoredRecord);
-      lastSeq = entry.seq;
-    } catch {
-      markIncomplete();
-      break;
-    }
-  }
-  if (unterminated) markIncomplete();
-  return { records, ...(incompleteAfterSeq !== undefined ? { incompleteAfterSeq } : {}) };
-}
-
 function usageTotals(entries: UsageEntry[]): UsageTotals {
   const sources = new Set<string>();
   const totals = { inputTokens: 0, outputTokens: 0, toolUses: 0, totalCostUsd: 0 };
@@ -470,8 +418,8 @@ function forgeCacheFileOf(dir: string): string { return join(dir, "local", "forg
 /** A session file opens without following a link or waiting on a pipe
  * or device; a flag the platform lacks is left out. */
 const OPEN_SESSION_FILE = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0) | (fsConstants.O_NONBLOCK ?? 0);
-/** The most a session's record or replay descriptor is read for its
- * fingerprint: either is a few hundred bytes in a bounded root. */
+/** The most a session's root is read for its fingerprint: its whole
+ * manifest, past which Playbook moves values into blob parts. */
 const FINGERPRINT_LIMIT = 16 * 1024 * 1024;
 
 /** A session file read only where it is a regular file — never through a
@@ -501,37 +449,51 @@ function readSessionFile(path: string, limit = Infinity): { bytes: Buffer; stamp
 }
 
 /** What a session's files in `sessionsDir` stand at, as one digest; none
- * where its record is not a regular file, or its replay descriptor
- * stands and is none, so such a session never stands unchanged
- * (core-service-159). The record and the replay descriptor count by
- * their bytes — each names the content it stands on by hash — and by
- * the file holding them, so a record put back as it once stood is a
- * change all the same; a former stream by its size and time; the folders
- * of its chunks and assets by their time, which a file leaving either
- * changes. */
+ * where its root is not a regular file, or a folder named for it is not
+ * a folder, so such a session never stands unchanged (core-service-159).
+ * The root counts by its bytes — they bind the sealed replay segments and
+ * blob parts by hash — and by the file holding it, so a root put back as
+ * it once stood is a change all the same; its replay, blob and
+ * attachment folders by their time, which a file joining or leaving one
+ * changes; and its newest replay segment, the one appended to past the
+ * root's binding, by its size and time (DR-254). */
 function sessionFilesDigest(sessionsDir: string, id: string): string | undefined {
   const hash = createHash("sha256");
-  for (const name of [`${id}.json`, `${id}.replay.json`]) {
-    const read = readSessionFile(join(sessionsDir, name), FINGERPRINT_LIMIT);
-    if (read === undefined || (read === "absent" && name === `${id}.json`)) return undefined;
-    hash.update(`\0${name}\0`);
-    if (read === "absent") hash.update("!ENOENT");
-    else hash.update(read.stamp).update("\0").update(read.bytes);
-  }
-  for (const name of [`${id}.records.jsonl`, `${id}.chunks`, `${id}.assets`]) {
-    let stood: string;
+  const root = readSessionFile(join(sessionsDir, `${id}.json`), FINGERPRINT_LIMIT);
+  if (root === undefined || root === "absent") return undefined;
+  hash.update(`\0${id}.json\0`).update(root.stamp).update("\0").update(root.bytes);
+  const stamp = (path: string, directory: boolean): string | undefined => {
     try {
-      const stat = lstatSync(join(sessionsDir, name), { bigint: true });
-      if (stat.isDirectory()) stood = `${stat.mtimeNs}`;
-      else if (stat.isFile()) stood = `${stat.ino}:${stat.size}:${stat.mtimeNs}`;
-      else return undefined;
+      const stat = lstatSync(path, { bigint: true });
+      if (directory ? !stat.isDirectory() : !stat.isFile()) return undefined;
+      return directory ? `${stat.mtimeNs}` : `${stat.ino}:${stat.size}:${stat.mtimeNs}`;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") return undefined;
-      stood = "!ENOENT";
+      return (error as NodeJS.ErrnoException).code === "ENOENT" ? "!ENOENT" : undefined;
     }
+  };
+  for (const name of [`${id}.replay`, `${id}.blobs`, `${id}.assets`]) {
+    const stood = stamp(join(sessionsDir, name), true);
+    if (stood === undefined) return undefined;
     hash.update(`\0${name}\0${stood}`);
   }
+  let segments: string[] = [];
+  try { segments = readdirSync(join(sessionsDir, `${id}.replay`)).filter((name) => SEGMENT_NAME.test(name)).sort(); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") return undefined; }
+  const newest = segments.at(-1);
+  if (newest !== undefined) {
+    const stood = stamp(join(sessionsDir, `${id}.replay`, newest), false);
+    if (stood === undefined) return undefined;
+    hash.update(`\0${newest}\0${stood}`);
+  }
   return hash.digest("hex");
+}
+
+/** The portable files and folders in `sessionsDir` named for a session,
+ * whatever Playbook's format: none of its hints, leases or temporary
+ * files (DR-254). */
+function sessionEntries(sessionsDir: string, id: string): string[] {
+  try { return readdirSync(sessionsDir).filter((name) => name.startsWith(`${id}.`) && portable(`sessions/${name}`)).sort(); }
+  catch { return []; }
 }
 
 /** A clone's record, the files it holds named once (storage-1). */
@@ -591,6 +553,9 @@ export class Store {
   /** Current execution refusals are a read model, never session files. */
   private readonly continuationRefusals = new Map<string, string>();
   private readonly untrackedSessions = new Set<string>();
+  /** Sessions in an earlier storage format, ignored as if absent: never
+   * listed, read or reported, kept out of Git (DR-254). */
+  private readonly earlierSessions = new Set<string>();
   private readonly localSessions = new Set<string>();
   /** Each session's last continuation check (core-service-159). */
   private readonly continuationChecks = new Map<string, ContinuationCheck>();
@@ -1087,76 +1052,14 @@ export class Store {
     return this.sessionLocations.get(sessionId);
   }
 
-  /** Migrate each clone's legacy session files through Playbook and
-   * index every session (core-service-60). */
+  /** Prepare each clone's session store and index every session
+   * (core-service-60): Playbook tightens what it may before reading. */
   async initializeSessions(): Promise<void> {
-    for (const repository of this.repositories.values()) {
-      await this.migrateLegacySessions(repository);
+    for (const repository of [...this.repositories.values()]) {
+      if (this.repositories.get(repository.key) !== repository) continue;
+      await repository.store.prepare();
     }
     await this.adoptForeignSessions();
-  }
-
-  /** Retry only the selected project's older files after its folder is
-   * saved. The service's ordinary scan indexes and broadcasts the result. */
-  async retryLegacySessions(key: string): Promise<void> {
-    await this.migrateLegacySessions(this.requireRepository(key));
-  }
-
-  private async migrateLegacySessions(repository: SpexRepository): Promise<void> {
-    const shared = repository.store;
-    await shared.prepare();
-    if (this.repositories.get(repository.key) !== repository) return;
-    const sessionsDir = repository.sessionsDir;
-    const cwd = this.homeFile.folderOf(repository.key)?.path;
-    let filenames: string[];
-    try { filenames = readdirSync(sessionsDir); }
-    catch (error) {
-      // An existing clone may have no sessions yet. Reading or rebinding
-      // it makes neither that directory nor a vanished clone (storage-2).
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
-      throw error;
-    }
-    for (const filename of filenames) {
-      if (this.repositories.get(repository.key) !== repository) break;
-      const sidecar = filename.endsWith(".spex.json");
-      if (!sidecar && !/^[0-9a-f-]{36}\.json$/.test(filename)) continue;
-      const id = filename.slice(0, -(sidecar ? ".spex.json" : ".json").length);
-      if (this.localSessions.has(id) || this.sessions.get(id)?.live) continue;
-      const sourcePath = join(sessionsDir, filename);
-      try {
-        if (!sidecar && (await shared.readManifest(id)).schemaVersion === 7) continue;
-        const source = readJson<Record<string, unknown>>(sourcePath);
-        if (!source) continue;
-        if (sidecar && !this.sessions.has(id)) this.loadSidecar(repository, id, source);
-        await shared.migrate(id, { sourcePath, ...(cwd ? { cwd } : {}) });
-        if (this.sessionProblems.get(id)?.file === sourcePath) this.sessionProblems.delete(id);
-      } catch (error) {
-        this.sessionLocations.set(id, repository.key);
-        this.untrackedSessions.add(id);
-        this.sessionProblems.set(id, {
-          file: sourcePath, reason: String(error), blocking: false,
-          // A sidecar needs the project's paired folder to import.
-          // Its error also covers invalid metadata, so report the
-          // known missing prerequisite without parsing that wording.
-          ...(sidecar ? cwd && isAbsolute(cwd) && resolve(cwd) === cwd
-            ? { code: "session-upgrade" as const }
-            : { code: "session-folder-required" as const, repository: repository.key } : {}),
-        });
-      }
-    }
-  }
-
-  /** A legacy import's staged session, read before Playbook converts it. */
-  private loadSidecar(repository: SpexRepository, id: string, source: Record<string, unknown>): void {
-    const meta = source as unknown as SessionMeta;
-    if (meta.id !== id || !Array.isArray(meta.players) || !Array.isArray(meta.initialVisible)) return;
-    this.sessionLocations.set(id, repository.key);
-    this.sessions.set(id, { ...meta, projectId: repository.key, live: false });
-    const { records: stored, incompleteAfterSeq } = readRecordsPrefix(join(repository.sessionsDir, `${id}.records.jsonl`), true);
-    const loaded = this.sessions.get(id)!;
-    if (incompleteAfterSeq !== undefined) loaded.streamIncompleteAfterSeq = Math.min(loaded.streamIncompleteAfterSeq ?? incompleteAfterSeq, incompleteAfterSeq);
-    this.records.set(id, stored);
-    for (const entry of stored) this.foldRecord(id, entry.record);
   }
 
   /**
@@ -1272,8 +1175,10 @@ export class Store {
     let excludeFromSync: boolean | undefined;
     // Publish one observation only while it still describes this location
     // (storage-48), including failures whose fallback could not be read.
+    let earlier = false;
     const publishReadStatus = (): boolean => {
       if (!currentRead()) return false;
+      if (earlier) this.earlierSessions.add(id); else this.earlierSessions.delete(id);
       if (excludeFromSync === true) this.untrackedSessions.add(id);
       else if (excludeFromSync === false) this.untrackedSessions.delete(id);
       if (problem) this.sessionProblems.set(id, problem);
@@ -1301,26 +1206,48 @@ export class Store {
         i18n._({ id: "; ", comment: "Separates reasons listed in one message" }),
       ) || undefined;
       recoveryReason = reason === undefined && manifest.state === "uncertain";
-      if (checked.history.incomplete || checked.history.pendingTail || (manifest.schemaVersion === 7 && manifest.replay.incomplete)) {
+      // An unfinished final record is an append not yet made — still in
+      // progress, or one Playbook's next lease truncates — withheld, never
+      // damage (DR-254).
+      if (checked.history.incomplete || (manifest.schemaVersion === 7 && manifest.replay.incomplete)) {
         incompleteAfterSeq = Math.min(checked.history.lastReadableSeq, manifest.schemaVersion === 7 ? manifest.replay.seq : checked.history.lastReadableSeq);
       }
     } catch (error) {
       if (!currentRead()) return;
       reason = error instanceof Error ? error.message : String(error);
       excludeFromSync = true;
-      problem = {file:join(shared.sessionsDir, `${id}.json`), reason, blocking: !/unsupported.*version|version.*unsupported/i.test(reason)};
+      // The version Playbook refused, which it names even for a root past
+      // the per-file bound (DR-254).
+      const version = refusedStorageVersion(error, shared.sessionsDir, id);
+      // An earlier format is ignored as if absent: unread, unreported and
+      // kept out of Git, its files unchanged (DR-254). A session read
+      // before — an earlier root since checked out over it — leaves the
+      // listing and its history (core-service-10).
+      if (isEarlierStorageVersion(version)) {
+        earlier = true;
+        const prior = this.sessions.get(id);
+        if (prior && !prior.live) this.unlistSession(id);
+        publishReadStatus();
+        return prior && !prior.live ? { id, appended: [], unlistedProjectId: prior.projectId } : undefined;
+      }
+      // A later Playbook's storage version is unsupported here, never damage.
+      const unsupported = version !== undefined && version !== SESSION_STORAGE_VERSION;
+      problem = {file:join(shared.sessionsDir, `${id}.json`), reason, blocking: !unsupported && !/unsupported.*version|version.*unsupported/i.test(reason)};
       // Unknown versions remain opaque and readable; these fields only
       // associate history, never authorize recovery or rewrite the file.
       let raw: Record<string, unknown> | undefined;
-      // A bounded root keeps association fields readable even when a
-      // referenced recovery chunk is damaged. These fields associate
-      // history only; shared validation remains execution authority.
+      // A root keeps association fields readable even when a blob part it
+      // names is damaged: schema 9 under its `manifest`, another version
+      // perhaps at its top. These fields associate history only, never
+      // recovery; shared validation remains execution authority.
       try {
         const read = readSessionFile(join(shared.sessionsDir, `${id}.json`));
         raw = read !== undefined && read !== "absent" ? JSON.parse(read.bytes.toString("utf8")) as Record<string, unknown> : undefined;
       } catch { publishReadStatus(); return; }
-      if (!raw || raw.sessionId !== id || typeof raw.cwd !== "string") { publishReadStatus(); return; }
-      manifest = raw as unknown as SessionManifest;
+      const logical = raw && typeof raw.manifest === "object" && raw.manifest !== null && !Array.isArray(raw.manifest)
+        ? raw.manifest as Record<string, unknown> : raw;
+      if (!raw || !logical || raw.sessionId !== id || typeof logical.cwd !== "string") { publishReadStatus(); return; }
+      manifest = { sessionId: id, cwd: logical.cwd, createdAt: logical.createdAt, updatedAt: logical.updatedAt } as unknown as SessionManifest;
       try {
         const history = await shared.readHistory(id);
         if (!currentRead()) return;
@@ -1435,20 +1362,37 @@ export class Store {
     if (!problem || existsSync(problem.file)) return problem;
     this.sessionProblems.delete(id);
     const dir = dirname(problem.file);
-    if (!this.sessions.has(id) && !existsSync(join(dir, `${id}.json`)) && !existsSync(join(dir, `${id}.records.jsonl`)) && !existsSync(join(dir, `${id}.replay.json`)) && !existsSync(join(dir, `${id}.chunks`))) this.untrackedSessions.delete(id);
+    if (!this.sessions.has(id) && sessionEntries(dir, id).length === 0) this.untrackedSessions.delete(id);
     return undefined;
   }
 
-  /** The session files of one clone Playbook has yet to accept, relative
-   * to the clone, so its rules keep them out of Git (storage-17). */
+  /** The session files of one clone Playbook has yet to accept, its
+   * attachments among them, as Git paths relative to the clone, so its
+   * rules keep them out of Git (storage-17). */
   untrackedSessionPaths(key: string): string[] {
+    return this.sessionPaths(key, this.untrackedSessions);
+  }
+
+  /** The files of one clone's sessions in an earlier storage format, as
+   * Git paths relative to the clone: a Save takes them out of Git, their
+   * files unchanged (storage-17, DR-254). */
+  earlierSessionPaths(key: string): string[] {
+    return this.sessionPaths(key, this.earlierSessions);
+  }
+
+  /** Whether a session's root is in an earlier storage format, ignored as
+   * if absent (DR-254). */
+  isEarlierSession(id: string): boolean { return this.earlierSessions.has(id); }
+
+  private sessionPaths(key: string, ids: ReadonlySet<string>): string[] {
     const repository = this.repository(key);
     if (!repository) return [];
     const directory = relative(repository.dir, repository.sessionsDir);
     if (directory.startsWith("..") || isAbsolute(directory)) return [];
-    return [...this.untrackedSessions]
+    const prefix = directory.split(sep).join("/");
+    return [...ids]
       .filter((id) => this.sessionLocations.get(id) === key)
-      .flatMap((id) => [join(directory, `${id}.json`), join(directory, `${id}.records.jsonl`), ...[`${id}.replay.json`, `${id}.chunks`].filter((name) => existsSync(join(repository.sessionsDir, name))).map((name) => join(directory, name))]);
+      .flatMap((id) => sessionEntries(repository.sessionsDir, id).map((name) => `${prefix}/${name}`));
   }
 
   /** Reserve local admission before any asynchronous host/scan work; a
@@ -2160,16 +2104,23 @@ export class Store {
 
   /** Every in-memory trace of a session, gone. */
   private dropSession(id: string): void {
+    this.unlistSession(id);
+    this.sessionProblems.delete(id);
+    this.untrackedSessions.delete(id);
+    this.earlierSessions.delete(id);
+    this.changePrefs((prefs) => [prefs.delete(`viewed:${id}`), prefs.delete(agentSettingsKey(id)), prefs.delete(parkedRunKey(id))].some(Boolean));
+  }
+
+  /** Forget a session's listing and history, keeping its diagnostic,
+   * its exclusion from Git and its preferences. */
+  private unlistSession(id: string): void {
     this.sessions.delete(id);
     this.sessionReads.delete(id);
     this.continuationChecks.delete(id);
     this.continuationRefusals.delete(id);
-    this.sessionProblems.delete(id);
-    this.untrackedSessions.delete(id);
     this.records.delete(id);
     this.turns.delete(id);
     this.usage.delete(id);
-    this.changePrefs((prefs) => [prefs.delete(`viewed:${id}`), prefs.delete(agentSettingsKey(id)), prefs.delete(parkedRunKey(id))].some(Boolean));
   }
 
   /** Local runtime liveness is never restored from stored history. */
