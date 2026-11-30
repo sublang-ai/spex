@@ -707,7 +707,7 @@ The `packages/core` workspace package shall build as a headless Node package tha
 
 The core package shall define the WebSocket protocol — message schemas, protocol version, and TypeScript message types — in one module and export it from a dedicated entry point free of Node-only runtime imports, so the UI package consumes the protocol from that one entry point and never redefines it:
 
-- When the protocol changes incompatibly, the version carried by the hello message [[core-service-1](#core-service-1)] is bumped; the personal Space and single-core protocol is version 35 ([DR-246](../decisions/246-remove-groups-and-team-servers-from-the-clients.md)).
+- When the protocol changes incompatibly, the version carried by the hello message [[core-service-1](#core-service-1)] is bumped; the protocol without older-conversation notices is version 36 ([DR-254](../decisions/254-sessions-are-a-manifest-and-a-replay-log.md)).
 - A closed vocabulary a client must hold against the runtime's own — the embedded runtime's failure-code list — is re-exported here unchanged rather than copied into a client ([DR-241](../decisions/241-reviewable-builtin-gears.md)).
 
 #### core-service-13
