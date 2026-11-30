@@ -176,7 +176,7 @@ commands:
 | `events` | What the binding can cause, and what it can observe of each. At least one event. `params` are its named inputs and `effect` the named fields observed of it, each with a type. Either may be left out |
 | `files` | The project files a run copies. Paths that exist in the project, from the root, written with `/`, each listed once and with no `node_modules` or `.git` part. None is `guards` or under it, by name or through a link: the binding's folder is copied by itself and is no code under test. A folder is copied whole, without `node_modules` and `.git` folders. Left out until the code is read |
 | `commands` | Run in the copy, in order, to build it. Each a list of words, the program first, run without a shell with the copy as working folder. A first word of `node` runs the Node that runs `spex`. A non-zero exit is a failing binding. Each is stopped after `limits.seconds` seconds, which is a timeout. May be left out |
-| `probes` | Each probe: a file that holds the code writing the lines, compiled or loaded only in tests. A list of one path or more, from the root, written with `/`, each a file in the binding's folder or among `files`. Stands with `tests`, or is left out ([The probes](#the-probes)) |
+| `probes` | Each probe: a file holding code that writes a line or works out what one holds, as a helper the tests call to cause an event and record it does, compiled or loaded only in tests. A list of one path or more, from the root, written with `/`, each a file in the binding's folder or among `files`. Stands with `tests`, or is left out ([The probes](#the-probes)) |
 | `tests` | The command that runs the project's tests with the probes on, written as an entry of `commands` is. Stands with `probes`, or is left out |
 
 **A `values` set** is any set of values: the translations and their proofs speak of it for any values.
@@ -842,6 +842,9 @@ export function stop(state) {
 
 Where the events cannot be caused from one process through an interface the project has, as in code of another language or behavior reached only through the project's own tests, a binding has **probes** in place of the module.
 A probe is a small file in the code's language, compiled or loaded only in tests, that writes one line for each event the code completes.
+Every file whose code writes a line or works out what one holds is a probe, and the declaration names each: a helper the tests call to cause an event and record it is one.
+A test that only calls the probes, with the values each event is caused with, is none; a test that gives a probe what the code returned, or causes an event other than through a probe, is one.
+So keep the code's instance inside the helper, and the tests stay free to change.
 `spex verify` runs the project's tests on the copy with the probes on, reads the lines they wrote and has TLC walk each **sequence of records** through the model.
 A binding may have the module, probes, or both; with both, the module causes the permitted cases and the tests' sequences are judged beside its own.
 
@@ -998,7 +1001,8 @@ test("a lock left free", (t) => {
 ```
 
 - The first two tests each open with a permitted case's steps, so each case is seen. A case the tests reach only in the middle of a sequence is not seen.
-- Both files that write lines are probes: a kept fault may change neither, and each is approved with the guard by its path.
+- Both files take part in writing the lines, so both are probes: a kept fault may change neither, and each is approved with the guard by its path. A kept fault that changed `test/probed.mjs` alone could have the tests report a take as granted while the lock refuses it.
+- `test/probed.mjs` holds the lock, so a test can cause an event only through it, and `test/lock.test.mjs` is no probe.
 - The tests' own code, `test/lock.test.mjs`, is no input of the approval: tests may change freely, and the report's counts say how much of the model they reach.
 - The probe changes nothing the lock does and holds no expected outcome.
 
@@ -1006,7 +1010,7 @@ test("a lock left free", (t) => {
 
 A kept fault is a unified diff as `git diff` writes it, in `guards/<guard>/faults/<name>.patch`.
 
-- Its paths are from the root. Each path it names is one of the binding's `files` or under one of them, with no `node_modules` or `.git` part, and no probe: a kept fault plants a defect in the code a run copies, never in the binding, a probe or an installed dependency.
+- Its paths are from the root. Each path it names is one of the binding's `files` or under one of them, with no `node_modules` or `.git` part, and no probe, by its path, through a link or by a name that differs only in case: a kept fault plants a defect in the code a run copies, never in the binding, a probe or an installed dependency.
 - Any other path is an error when the guard loads: `Cannot be checked — guards/<guard>/faults/<name>.patch: <path> is not among the binding's files`, or, for a probe, `… <path> is a probe of the binding; a kept fault changes the code, never the binding`.
 - It changes text files that exist. A patch that is no unified diff, that adds, removes or renames a file, or whose hunk has more lines than its header's counts say, is an error when the guard loads, naming the file and, unless it holds no change at all, the line.
 - Text before the first `diff --git` or `--- ` line is its description, for people; the report names a kept fault by its file's name.

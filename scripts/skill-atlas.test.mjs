@@ -3639,7 +3639,8 @@ describe('the repository\'s skills', () => {
     assert.match(binding, /\bFor each permitted case, name the test whose sequence opens with the case's steps, or write it\b/, 'a test for each permitted case opens its sequence');
     assert.match(binding, /`probes`/, 'naming the key probes');
     assert.match(binding, /`tests`/, 'and the key tests');
-    assert.match(binding, /\band no probe: it changes the code, never the binding\b/, 'a kept fault changes no probe');
+    assert.match(binding, /\bEvery file whose code writes a line or works out what one holds is a probe: a helper the tests call to cause an event and record it is one\b/, 'every file that writes a line or works out what one holds is a probe');
+    assert.match(binding, /\band no probe, by its path or through a link: it changes the code, never the binding\b/, 'a kept fault changes no probe');
     assert.match(binding, /\bMend a probe\b[^\n]*\bnever make a probe report what the model expects\b/, 'a probe is mended, never made to report what the model expects');
     assert.match(check, /`Model proved, code tested`/, 'the last step names the passing result');
     assert.match(check, /`spex verify <guard>`/, 'the last step runs spex verify');
