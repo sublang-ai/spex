@@ -89,7 +89,7 @@ Considered and declined:
 ## Consequences
 
 - A long session is a few tracked paths instead of thousands, so Save, Compare and staging cost follow its bytes.
-- After the upgrade, an earlier session is invisible until converted; its files stay on each device, out of Git from the next Save.
+- After the upgrade, an earlier session is invisible until converted; its files stay on each device syncing through Spex, out of Git from the next Save.
 - A device without Node.js 20.6 cannot run the documented conversion.
 - A home still holding inputs of the removed imports needs an earlier release first.
 - Spex keeps the root `sessions/` import, now for schema 9.
