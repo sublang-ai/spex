@@ -261,6 +261,10 @@ const DECLARATION_FILE = "Declaration.tla";
 /** The most records a finding prints before the one it is about. */
 const MOST_SHOWN = 20;
 
+/** What begins the cause of a guard that an error Spex did not expect
+ * left not checked (guards-18). */
+export const UNEXPECTED = "an error Spex did not expect: ";
+
 /** One guard's part of the report. */
 export type GuardReport = { name: string; cannot: Cannot[] } | Checked;
 
@@ -330,6 +334,9 @@ type CopyRun =
       tests: TestsRan | null;
       /** The lines the tests wrote, or null where none were read. */
       read: RecordsRead | null;
+      /** Why the folder of records could not be read, or null: none of
+       * its lines is then read. */
+      unread: string | null;
       /** The copy's different records. */
       book: Book;
     };
@@ -351,6 +358,12 @@ function keepLines(from: string, keep: string, folder: string): void {
     const path = join(from, file);
     if (/^.+\.jsonl$/.test(file) && lstatSync(path).isFile()) copyFileSync(path, join(to, file));
   }
+}
+
+/** The system's own word for what kept a file or folder from being
+ * read, as `ENOENT: no such file or directory, scandir '…'`. */
+function systemCause(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /**
@@ -383,8 +396,14 @@ async function runCopy(
     const cause = error instanceof Error ? error.message : String(error);
     return { digest: null, run: { kind: "binding", cause: `the copy could not be made: ${cause}` } };
   }
-  const outside = binding.probes.filter((path) => !path.startsWith(`${binding.folder}/`));
-  const input = changedInput(guard.inputs, copy.folder, [...binding.folderFiles, ...outside]);
+  // The binding's folder as the copy holds it and as the inputs list
+  // it: a file the inputs do not name is a change too, so that no
+  // helper added since the inputs were read enters a copy.
+  const within = `${binding.folder}/`;
+  const copied = copy.files.filter((path) => path.startsWith(within));
+  const listed = [...new Set([...binding.folderFiles, ...copied])].sort(byText);
+  const outside = binding.probes.filter((path) => !path.startsWith(within));
+  const input = changedInput(guard.inputs, copy.folder, [...listed, ...outside]);
   const moved = input !== null ? `: ${input}` : held !== null && copy.digest !== held ? "" : null;
   if (moved !== null) {
     removeCopy(copy);
@@ -461,9 +480,10 @@ async function runCopy(
 
     // The project's tests with the probes on, where the binding names
     // them and the module, if any, caused every sequence (guards-53).
-    const book = newBook(binding);
+    let book = newBook(binding);
     let tests: TestsRan | null = null;
     let read: RecordsRead | null = null;
+    let unread: string | null = null;
     if (binding.tests !== null && short.length === 0) {
       const words = binding.tests;
       const program = words[0] === "node" ? process.execPath : words[0];
@@ -479,11 +499,23 @@ async function runCopy(
         seconds: (Date.now() - began) / 1000,
       };
       if (ran.failed === null) {
-        read = await readRecords(copy.records, book);
-        if (shop.keep !== null) keepLines(copy.records, shop.keep, fault === null ? "lines" : `lines-${fault.name}`);
+        // What the tests left may be past reading: a folder they
+        // removed, a file they closed to its reader. That is the
+        // binding's failure and no error of the run (guards-36): none
+        // of the lines is read, so no half-read file counts.
+        try {
+          read = await readRecords(copy.records, book);
+        } catch (error) {
+          // Only what the system refused: any other error is Spex's own.
+          if (typeof (error as NodeJS.ErrnoException | null)?.code !== "string" || error instanceof GuardError) throw error;
+          unread = told(systemCause(error));
+          book = newBook(binding);
+          read = { sequences: [], refused: [], strays: [] };
+        }
+        if (unread === null && shop.keep !== null) keepLines(copy.records, shop.keep, fault === null ? "lines" : `lines-${fault.name}`);
       }
     }
-    return done({ kind: "done", observed, short, tests, read, book });
+    return done({ kind: "done", observed, short, tests, read, unread, book });
   } finally {
     removeCopy(copy);
   }
@@ -558,14 +590,26 @@ type Assessed = {
   causes: Cause[];
   /** Why TLC judged no record of a run, or null. */
   halted: Halted | null;
+  /** Why no finding stands in a sequence the first translation found
+   * one in, or null: the first sequence the translations judge
+   * differently, or what stopped another translation's run (guards-61). */
+  unsettled: string | null;
   /** The sequences, for what `--keep` leaves. */
   sequences: Sequence[];
 };
+
+/** What a translation says of one sequence, in a report's words. */
+function saidOf(answer: Judged): string {
+  if (answer.said === "matched") return "every record matched";
+  const what = answer.said === "forbidden" ? "forbidden by the rule" : answer.said === "differs" ? "not the model's" : "not legal";
+  return `record ${answer.matched + 1} ${what}`;
+}
 
 async function assess(
   shop: Shop,
   name: string,
   judging: Translation,
+  others: readonly Translation[],
   permitted: readonly Case[],
   table: Table,
   run: Extract<CopyRun, { kind: "done" }>,
@@ -625,6 +669,52 @@ async function assess(
   const check = await judgeRecords(shop, name, judging, sequences, book);
   if (check.kind === "cannot") return { cannot: check.cannot };
   const { judged, halted } = check;
+
+  // TLC compared the translations at the declared values alone. Where
+  // their agreement is not proved for any values, `others` holds every
+  // translation after the first, and where the copy's records hold a
+  // value outside the declared ones, each of them judges the same
+  // sequences in runs of its own. A finding stands only in a sequence
+  // every translation judges alike, so that no result and no caught
+  // fault rests on which translation is first in name order (guards-61).
+  const unsure = new Set<number>();
+  const differing: string[] = [];
+  const stoppedOthers: Cause[] = [];
+  // For a sequence a stopped run left unjudged, that run's cause.
+  const unjudgedBy = new Map<number, Cause>();
+  if (others.length > 0 && book.homes.size > 0) {
+    const upTo = judged.indexOf(null);
+    const again = upTo < 0 ? sequences : sequences.slice(0, upTo);
+    const said: string[][] = again.map((_, k) => [`${judging.name}: ${saidOf(judged[k] as Judged)}`]);
+    const differs = new Set<number>();
+    for (const other of again.length === 0 ? [] : others) {
+      const second = await judgeRecords(shop, `${name}@${other.name}`, other, again, book);
+      if (second.kind === "cannot") return { cannot: second.cannot };
+      const halt = second.halted;
+      const stoppedHere: Cause | null =
+        halt === null
+          ? null
+          : halt.kind === "timeout"
+            ? { kind: "stopped", cause: `${halt.cause} under translation ${other.name}` }
+            : { kind: "said", text: `${halt.cause} under translation ${other.name}` };
+      if (stoppedHere !== null) stoppedOthers.push(stoppedHere);
+      again.forEach((_, k) => {
+        const first = judged[k] as Judged;
+        const answer = second.judged[k];
+        if (answer === null) {
+          unsure.add(k);
+          if (stoppedHere !== null && !unjudgedBy.has(k)) unjudgedBy.set(k, stoppedHere);
+          return;
+        }
+        said[k].push(`${other.name}: ${saidOf(answer)}`);
+        if (answer.matched !== first.matched || answer.said !== first.said) differs.add(k);
+      });
+    }
+    for (const k of [...differs].sort((a, b) => a - b)) {
+      unsure.add(k);
+      differing.push(`${sequences[k].name}: ${said[k].join("; ")}`);
+    }
+  }
 
   const places = placesOf(book);
   const { events } = binding;
@@ -723,6 +813,8 @@ async function assess(
     difference: null,
     failed,
   };
+  // The first sequence whose forbidden record does not stand.
+  let unsettledAt: number | undefined;
   const findingOf = (k: number, answer: Judged): Finding => {
     const sequence = sequences[k];
     const source = sources[k];
@@ -766,13 +858,14 @@ async function assess(
     }
     if (answer.said === "forbidden") {
       counts.forbidden += 1;
-      code.violation ??= findingOf(k, answer);
+      if (unsure.has(k)) unsettledAt ??= k;
+      else code.violation ??= findingOf(k, answer);
     } else if (answer.said !== "matched") {
       counts.differs += 1;
       // A record that differs in a field its case's step states is a
       // failed case, and no difference from the model.
       if (answer.said === "differs" && failedAt.get(k)?.has(answer.matched + 1)) return;
-      code.difference ??= findingOf(k, answer);
+      if (!unsure.has(k)) code.difference ??= findingOf(k, answer);
     }
   });
   const reached = reach(table, sequences, judged, book);
@@ -800,7 +893,9 @@ async function assess(
       causes.push({ kind: "binding", cause: `a probe wrote what is no line of the binding: ${one.file}:${one.line}: ${one.cause}${others}` });
     }
     for (const stray of read.strays) causes.push({ kind: "binding", cause: `${printedName(stray)} in the folder of records is no file of records` });
-    if (read.sequences.length === 0 && !tests?.timedOut) {
+    if (run.unread !== null) {
+      causes.push({ kind: "binding", cause: `the folder of records could not be read: ${run.unread}` });
+    } else if (read.sequences.length === 0 && !tests?.timedOut) {
       causes.push({
         kind: "binding",
         cause: "the tests wrote no sequence of records: a probe appends its lines to a file <name>.jsonl in the folder SPEX_RECORDS names",
@@ -818,7 +913,20 @@ async function assess(
   } else if (counts.applied === 0 && counts.matched + counts.forbidden + counts.differs > 0) {
     causes.push({ kind: "said", text: "the rule applied at no record" });
   }
-  return { code, notRepeated, causes, halted, sequences };
+  // What the other translations left unsettled (guards-61): a run
+  // stopped at the time limit before one out of memory, as listed.
+  causes.push(...stoppedOthers.filter((one) => one.kind === "stopped"), ...stoppedOthers.filter((one) => one.kind !== "stopped"));
+  const differently =
+    differing.length === 0
+      ? null
+      : `the translations judge a sequence of records differently: ${differing[0]}${differing.length > 1 ? `, and ${differing.length - 1} more` : ""}`;
+  if (differently !== null) causes.push({ kind: "said", text: differently });
+  // Why no forbidden record stands, for a kept fault: the sequences
+  // judged differently, else the run that left the first translation's
+  // forbidden record unjudged.
+  const left = unsettledAt === undefined ? undefined : unjudgedBy.get(unsettledAt);
+  const unsettled = differently ?? (left === undefined ? null : left.kind === "stopped" ? left.cause : left.kind === "said" ? left.text : null);
+  return { code, notRepeated, causes, halted, unsettled, sequences };
 }
 
 /** What `--keep` leaves of one copy's sequences: one line for each,
@@ -972,7 +1080,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
         return cannot(failure.message);
       }
     }
-    return cannot(said(error));
+    return cannot(error instanceof GuardError ? error.message : `${UNEXPECTED}${said(error)}`);
   }
 
   // 2. The inputs against the approval record.
@@ -1026,6 +1134,9 @@ async function together<T extends readonly unknown[]>(runs: T): Promise<{ -reado
  * that holds in the order of the run's steps (guards-24). */
 function faultReason(guard: Guard, made: Extract<CopyRun, { kind: "done" }>, assessed: Assessed): string {
   const { limits, binding } = guard;
+  // No record's effect is forbidden under every translation: the
+  // first translation found one, or another did (guards-61).
+  if (assessed.unsettled !== null) return assessed.unsettled;
   if (made.short.length > 0) return shortReason(made.short[0], limits);
   const { tests } = made;
   if (tests?.failed != null) return `the binding failed: the test command (${tests.words.join(" ")}) could not start: ${tests.failed}`;
@@ -1127,6 +1238,15 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
   const proofs: Checked["proofs"] =
     notTested === null ? await checkProofs(shop) : { kind: "not checked", cause: notTested };
 
+  // Where the proofs are accepted the translations agree for any
+  // values; where they are not, every other translation judges the
+  // records too (guards-61).
+  const others = proofs.kind === "accepted" ? [] : translations.slice(1);
+
+  // The revision is read with the copy of the project's code, which is
+  // made next, so that it names what was copied (guards-26).
+  const revised = revision(root, [...guard.binding.files, guard.binding.folder]);
+
   // 4 and 5. The permitted cases and every step of the model, and the
   // project's tests, on a copy; TLC judges their records.
   let digest: string | null = null;
@@ -1148,7 +1268,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
     if (copied.run.kind === "binding") causes.push({ kind: "binding", cause: copied.run.cause });
     else if (copied.run.kind === "timeout") causes.push({ kind: "timeout", seconds: limits.seconds });
     else if (copied.run.kind === "done") {
-      const assessed = await assess(shop, "records", judging, permitted, table, copied.run);
+      const assessed = await assess(shop, "records", judging, others, permitted, table, copied.run);
       if ("cannot" in assessed) return { name, cannot: assessed.cannot };
       if (shop.keep !== null) keepSequences(shop.keep, "records", assessed, copied.run);
       code = assessed.code;
@@ -1157,8 +1277,14 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
     }
 
     // 6. The same on a copy with each kept fault. A fault is caught
-    // only where TLC found a record the rule forbids.
-    for (const fault of guard.faults) {
+    // only where TLC found a record the rule forbids. Without a copy of
+    // the project's code there is no digest to hold a fault's copy to,
+    // so no fault is tried (guards-24).
+    const without = digest === null && copied.run.kind === "binding" ? copied.run.cause : null;
+    for (const fault of without === null ? [] : guard.faults) {
+      faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${without}` });
+    }
+    for (const fault of without === null ? guard.faults : []) {
       const patched = await runCopy(shop, sequences, fault, digest);
       const notCaught = (reason: string): void => {
         faults.push({ name: fault.name, tried: true, caught: null, reason });
@@ -1172,7 +1298,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
       else if (made.kind === "timeout") notCaught(`a timeout: not done after ${seconds(limits.seconds)}`);
       else {
         const folder = `records-${fault.name}`;
-        const assessed = await assess(shop, folder, judging, permitted, table, made);
+        const assessed = await assess(shop, folder, judging, others, permitted, table, made);
         if ("cannot" in assessed) return { name, cannot: assessed.cannot };
         if (shop.keep !== null) keepSequences(shop.keep, folder, assessed, made);
         const found = assessed.code.violation;
@@ -1260,7 +1386,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
       java: shop.tools.javaVersion,
       proof,
     },
-    revision: revision(root, [...guard.binding.files, guard.binding.folder]),
+    revision: revised,
     digest,
     limits,
     faults,

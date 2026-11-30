@@ -89,14 +89,16 @@ Each command and each process is stopped at the time limit.
 Tests that leave a process running when they end make the result Inconclusive on the code, whatever their status: stopping it may have cut off records it had yet to write, so the records no longer show all the tests did.
 Spex finds such a process by its process group, and on Linux also by the copy's folder in its environment, which finds one that started a session of its own; it cannot find one that left the group on macOS, one that also cleared that folder from its environment on Linux, or one left on Windows by a command that ended by itself, and it claims nothing about such a process.
 A kept fault's patch changes existing files among the declared files only, never the binding and never a probe, whether it names the probe by its path, through a link or by a name that differs only in case, so a fault is caught only by what the code does.
-A binding that fails, by an error, a record outside its declaration, a line a probe wrote that is not as the declaration says or a failed command that builds the copy, makes the result Inconclusive and never counts as catching a kept fault.
+A binding that fails, by an error, a record outside its declaration, a line a probe wrote that is not as the declaration says, a folder of records that cannot be read or a failed command that builds the copy, makes the result Inconclusive and never counts as catching a kept fault.
 Such a line spoils its own sequence from its place on and no other, so what TLC finds in the other records stands.
 The command that runs the project's tests is judged by its records and not its exit status.
 Where it fails, is stopped at the time limit or cannot start, a violation, a difference or a failed case that the records give stands, with the cause under it, and without one the result is Inconclusive on the code.
 On a kept fault's copy the fault is caught where a judged record's effect is one the rule forbids, whatever the status, and is not caught otherwise.
 The declared files are the code the guard reaches, and a result names their digest.
-Every copy of a run holds the same files: the binding's folder and the probes as the approval compared them, and each kept fault's copy what the copy of the code held.
-A copy that holds others is not made, so no result joins what two versions of the code did.
+Every copy of a run holds the same copied files: the binding's folder and the probes as the approval compared them, with no file more, and each kept fault's copy what the copy of the code held.
+A copy that holds others is not made, so no result joins what two versions of the code did, and without a copy of the project's code no kept fault is tried.
+A link that leads out of the project is not followed, so that a copy holds nothing a fresh checkout would lack.
+The project's installed dependencies are linked and not copied, so they are not held from one copy to the next.
 
 ### Approval
 
@@ -121,6 +123,7 @@ To any depth the first guard would cover more than a third of this tree's items.
 ### What a run does
 
 `spex verify` checks every guard, or the ones it is given.
+An error Spex did not expect while it checks one guard leaves that guard not checked, and the others are checked all the same.
 
 1. It loads the guard's files and items, and a guard with an error in them cannot be checked and does not pass.
 2. It compares the inputs with the approval record.
@@ -129,7 +132,7 @@ To any depth the first guard would cover more than a third of this tree's items.
 5. At the declared values, TLC checks the cases under every translation, the translations against each other and the model against the rule.
 6. Spex and TLC's parser check the form of the proof files, and the proof system checks the proofs, for any values.
 7. On a copy of the project's code, the module causes each permitted case's steps and every step of the model, and the project's tests run with the probes on. Each event the module causes or a probe reports is written as a record.
-8. TLC judges each sequence of records, the module's and the tests', no further than its first record that is not matched.
+8. TLC judges each sequence of records, the module's and the tests', no further than its first record that is not matched, under every translation where their agreement is not proved and a record holds a value outside the declared ones.
 9. Steps 7 and 8 run again on a copy with each kept fault.
 
 Steps 4 to 9 and the result they give are those of [DR-244](244-a-guard-is-checked-on-the-implementation.md), and the pass rule is that of [DR-243](243-guards-protect-critical-behavior-on-every-change.md).
@@ -213,7 +216,7 @@ A result can change when upstream replaces the rolling build, and it names the p
 Checking guards adds no dependency to `@sublang/spex`.
 The first `spex verify` on a machine downloads TLC, so a machine that cannot reach its release needs it set by hand, as the proof system always is.
 An approval rests on the project's review, and a project that merges without one has only the record's history.
-A guard that passed can fail later only because an input, the code, a test or a version changed, a test that does not repeat gave other records or ended another way, or a slower machine reached a time limit, the guard's or a solver's.
+A guard that passed can fail later only because an input, the code, a test or a version changed, code or a test that does not repeat gave other records or ended another way, or a slower machine reached a time limit, the guard's or a solver's.
 The IDE, and what [DR-243](243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](244-a-guard-is-checked-on-the-implementation.md) leave for later, follow on the same stored form.
 
 ## References

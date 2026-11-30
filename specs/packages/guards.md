@@ -28,10 +28,11 @@ A **sequence** is steps in order from a fresh start.
 A **record** is one observed step: an event with its params and the effect the code gave, as the module observed it or as a probe wrote it on a line.
 A **sequence of records** is the records of one sequence the module caused, or of the lines of one file of the tests that share a sequence's name; it is **whole** where it has its one start and its one end and every place between holds one record that is read.
 A probe's line is **refused** where it names its sequence and its place but cannot be read as a line of the binding.
-A **run of records** is one run of TLC that judges sequences of records, each walked through the model of the first translation from its `Start`.
+A **run of records** is one run of TLC that judges sequences of records, each walked through the model of one translation from its `Start`: the first's, and each other's where every translation judges.
 A translation answers four questions about a step, compared in this order: whether its event is legal, what the model's effect is, whether the rule applies, and whether an effect is forbidden.
 **TLC** [[2]] is the model checker of the TLA+ tools, named with its version in every result.
 Translations are read in name order, and the first is the one whose model TLC checks and the code is tested against.
+Where their agreement is not proved and a copy's records hold a value outside the declared ones, every other translation judges the records too, and a finding stands only in a sequence of which all say the same.
 **TLC's parser** is the parser of the TLA+ tools, which TLC runs and which also runs alone.
 A translation's **statements** are what its proofs must show for any values, which Spex generates: that its model keeps the rule and, for every translation but the first, that it gives the same four answers as the first.
 A **proof file** holds a translation's proofs of its statements; an agent writes it, and no person approves it, since every run checks it again.
@@ -42,7 +43,7 @@ A **kept fault** is a patch that plants a defect the guard must catch.
 A **copy** is the code a run tests, made outside the project.
 The **time limit** is the seconds each run of a tool — TLC, TLC's parser or the proof system — each command and a copy's process may take.
 An **input** is an item or file whose digest the **approval record** holds, and a **result** is what the checks and tests established.
-An **error** is what leaves a guard one that cannot be checked, which is no result: something wrong in its files or items, a Java or a TLC that cannot be had, a TLC's parser that Java does not run, or something TLC cannot read or evaluate in a translation.
+An **error** is what leaves a guard one that cannot be checked, which is no result: something wrong in its files or items, a Java or a TLC that cannot be had, a TLC's parser that Java does not run, something TLC cannot read or evaluate in a translation, or an error Spex did not expect while it checked the guard.
 What a proof file is refused for is a reason its guard's proofs are not accepted, and no error.
 Without the code, `spex verify` has TLC check the model, complete at the declared values, and the proof system prove the statements, for any values, not only the declared ones; what it does on a copy of the code is testing.
 **Name order**, and every order this package calls sorted, is by UTF-16 code unit, so `environments-100` comes before `environments-55`.
@@ -75,7 +76,7 @@ Where a project keeps guards, the CLI shall read them from `guards/` at the proj
 - a proof file's `<name>` is the name of one of the guard's translations, a translation with none being told where its proofs are checked [[guards-46](#guards-46)];
 - these are errors that name the path: a proof file for no translation, as `guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; a proof file is named after the translation it proves`, any other file in `proofs/`, as `<path>: only <name>_proofs.tla files are kept in this folder`, its `<name>` printed as it stands, and a `proofs` that is no folder, as `guards/<guard>/proofs: expected a folder`;
 - a folder under `guards/` with no `guard.yaml` is still a guard, one that cannot be checked [[guards-18](#guards-18)];
-- a binding's folder holds `binding.yaml`, may lack `binding.mjs` where the declaration names `tests` [[guards-5](#guards-5)], and else may still lack it [[guards-36](#guards-36)], and may hold other files, each an input [[guards-14](#guards-14)].
+- a binding's folder holds `binding.yaml`, may lack `binding.mjs` where the declaration names `tests` [[guards-5](#guards-5)], and else may still lack it [[guards-36](#guards-36)], and may hold other files, each an input [[guards-14](#guards-14)], no entry of it leading out of the project, links followed, which is an error naming the entry, `<path> leads out of the project`.
 
 #### guards-2
 
@@ -151,7 +152,7 @@ Each binding shall declare, in its `binding.yaml`, what it can cause and observe
 - where a set has an order, each of its declared values is listed before every one the order puts after it;
 - the name of a `values` set, a param or an effect field is a lowercase letter followed by letters and digits, and an event's name is a letter followed by letters, digits and `_`;
 - no param is named `event`, and the names a `values` set takes in the declaration in TLA+ are free [[guards-8](#guards-8)];
-- each path of `files` is listed once, exists in the project, stays inside it and has no `node_modules` or `.git` part;
+- each path of `files` is listed once, exists in the project, stays inside it, links followed, and has no `node_modules` or `.git` part, a path that leads out of the project being refused as `files: '<path>' leads out of the project`;
 - no path of `files` is `guards` or under it, links followed, the binding's folder being copied by itself [[guards-12](#guards-12)] and no code under test, and such an entry is an error naming the file and the entry;
 - a `values` set is refused as below, after the file's name, `<set>` being its name, `<value>` a declared value, `<a>` and `<b>` two declared values listed one after the other, `<data>` what the file holds there as JSON, cut to its first 77 characters and `...` where it is longer than 80, or `nothing` where it holds none, and `<order>` the order as its row above writes it, the separator as JSON writes a string, while `<the declared values>` and `<separator>` are printed as they stand:
 
@@ -182,6 +183,7 @@ Each binding shall declare, in its `binding.yaml`, what it can cause and observe
 | a path that is absolute, holds `\`, or has an empty, `.`, `..`, `node_modules` or `.git` part | `probes: '<path>' must be a path inside the project, written with '/'` |
 | a path listed twice | `probes: '<path>' is listed twice` |
 | a path that is no file | `probes: '<path>' is no file of the project` |
+| a path that leads out of the project, links followed | `probes: '<path>' leads out of the project` |
 | a path neither under the binding's folder nor one of `files` or under one | `probes: '<path>' is not copied: list it under files, or keep it in the binding's folder` |
 | the binding's `binding.yaml` or `binding.mjs` | `probes: '<path>' is the binding's declaration or its module` |
 | `tests` that is no list of one string or more | `tests: expected one command, a list of one word or more, the program first, found <data>` |
@@ -243,9 +245,10 @@ When a binding lacks what a test on the code needs, or its command, its module, 
 | the test command | it cannot start [[guards-53](#guards-53)] | `the test command (<words>) could not start: <cause>` |
 | a probe's line | it has no sequence or no place, or is refused [[guards-51](#guards-51)] | `a probe wrote what is no line of the binding: <file>:<line>: <cause>[, and <n> more line[s]]`, the first such line in the order of files and lines with the count of the others |
 | the folder of records | an entry of it is no file named `<name>.jsonl` [[guards-51](#guards-51)] | `<entry> in the folder of records is no file of records`, the entry's name as JSON writes a string where it holds a character other than printable ASCII |
-| the tests | they end, and no sequence was written [[guards-53](#guards-53)] | `the tests wrote no sequence of records: a probe appends its lines to a file <name>.jsonl in the folder SPEX_RECORDS names` |
+| the folder of records | it cannot be listed, or a file of it cannot be read to its end | `the folder of records could not be read: <cause>`, `<cause>` being the system's own words for it with a path under the run's fresh folder told from the copy, and nothing of the folder is then read or told [[guards-51](#guards-51)] |
+| the tests | they end, the folder of records was read, and no sequence was written [[guards-53](#guards-53)] | `the tests wrote no sequence of records: a probe appends its lines to a file <name>.jsonl in the folder SPEX_RECORDS names` |
 
-- each of the rows from the first to that of the copy's process ends the tests on that copy, and each of the last four ends nothing: the module's records and every sequence the tests wrote are judged all the same;
+- each of the rows from the first to that of the copy's process ends the tests on that copy, and each of the last five ends nothing: the module's records and every sequence read are judged all the same;
 - the first two are found, in that order, before any copy is made, and no copy is then made, so that a guard's translations can be checked before its module is written;
 - the cause given for a command or process that ended early is the last line of its standard error that is neither a `Node.js v…` line nor a stack line starting with `at `;
 - a path a cause names inside the copy's fresh folder [[guards-12](#guards-12)], as a path or as a `file:` URL, is printed relative to the copy, as `src/lock.mjs` for a copied file, so that the cause is the same in every run;
@@ -325,6 +328,7 @@ When `spex verify` reads a copy's folder of records [[guards-12](#guards-12)], i
 - an event's name, a param's and a field's are looked up among the declared ones alone, so a name every object has, as `constructor`, is an event the binding does not declare;
 - a value of a `values` set outside its declared values is no fault, and the record is taken with it [[guards-54](#guards-54)];
 - an entry that is no file named `<name>.jsonl` is not read, and each line of either table is a cause of a failing binding [[guards-36](#guards-36)];
+- where the folder cannot be listed, or a file of it cannot be read to its end, no line of the folder is read into a sequence and no entry or line of it is told, which is one cause of a failing binding [[guards-36](#guards-36)];
 - every other line stands: a line of either table spoils its own sequence from its place on [[guards-52](#guards-52)], and no other.
 
 #### guards-52
@@ -435,6 +439,7 @@ XyzSets == {S \in SUBSET Xyz : IsFiniteSet(S)}
 ```
 
 - each set's lines follow an empty line, and no declared value and no order is written in the file: every run but a run of records gives each set its declared values and each order the one its declared values are listed in [[guards-40](#guards-40)], a run of records gives each its values and order [[guards-54](#guards-54)], and the assumptions are all the file assumes of them;
+- so a proof can use of `Missing` only that it is in no `values` set: that `Missing` is neither `TRUE` nor `FALSE`, no whole number and no set, and that two `values` sets share no value, hold in every run of TLC [[guards-40](#guards-40)] and are assumed in no proof, so a statement that needs one of them is not proved [[guards-46](#guards-46)], and a rule that needs an optional truth value or number present says so as membership in its type, as `f.flag \in BOOLEAN`, which TLC finds FALSE of `Missing` and which needs no such assumption;
 - an event is a flat record, so `e.event` is its name and `e.<param>` a param;
 - `Missing` is the value of a field of a type `<type>?` that holds nothing, and every `.cfg` file makes it a value equal to nothing else [[guards-40](#guards-40)], so `Missing = x` is FALSE for every other `x`, without an error;
 - a `values` set takes, with or without an order, the names `Xyz`, `XyzBefore`, `XyzFirst`, `XyzSets`, `XyzNotMissing`, `XyzBeforeIrreflexive`, `XyzBeforeTransitive`, `XyzBeforeTotal`, and in Spex's own files `SpexXyzValues`, `SpexXyzOrder`, `SpexXyzBefore`, `SpexXyzPlace`, `SpexXyzOnce` and `SpexXyzNotMissing` [[guards-40](#guards-40)] [[guards-54](#guards-54)];
@@ -518,10 +523,11 @@ Each translation's seven operators shall say, in values of the declaration in TL
 - a state is `Start` or a value `After` gave, its shape is the translation's own, and the states of two translations are never compared, only their answers;
 - the rule **applies** at a step where `When(e) /\ While(s, e)`, and the effect `f` is **forbidden** there where `~Shall(s, e, f)`;
 - the model reaches finitely many states at the declared values, or TLC does not end and is stopped at the time limit [[guards-38](#guards-38)];
+- a `values` set is a type and no list of who takes part, so a translation gives the same four answers at a step whatever values a set holds beyond those the step's state, event and effect hold: TLC judges every sequence of a copy over all the values the copy's records hold [[guards-54](#guards-54)], who or what takes part is read from the events into the state, and no tool checks this;
 - TLC stops, and the guard cannot be checked [[guards-18](#guards-18)], at an expression it cannot evaluate: `XyzFirst` of an empty set or of a set of two members or more holding `Missing` or a value that is no declared value, a `CASE` with no true arm, a comparison of values of different kinds, a field a record does not have, a test of `Missing` against `SUBSET` of a set, as `Missing \in SUBSET User`, or a `Legal`, `When`, `While` or `Shall` that is not TRUE or FALSE;
 - `XyzFirst` of a set of one member gives that member, whatever it is, `Missing` or a value that is no declared value included, without an error;
 - `Missing = x` is FALSE for every other value `x`, and `Missing \in S` is FALSE for a set `S` of strings or of whole numbers, both without an error;
-- an `Effect` that is no member of `Effects(e)` also leaves the guard one that cannot be checked [[guards-18](#guards-18)];
+- an `Effect` that is no member of `Effects(e)` also leaves the guard one that cannot be checked [[guards-18](#guards-18)], which TLC finds at the declared values alone [[guards-38](#guards-38)]: the statements a proof proves do not hold it [[guards-44](#guards-44)], and beyond the declared values such an effect is no record's [[guards-55](#guards-55)], so it shows as a difference from the model;
 - an `Effect` that holds `Missing` in a field of a type `set of …` without `?` makes TLC test `Missing` against `SUBSET` of a set, so its error is in TLC's words;
 - as an example, this translation `a` writes two items of a lock over the declaration of [[guards-8](#guards-8)]: the rule `lock-3`, "While a user holds the lock, when another user takes it, the lock shall stay with its holder, refuse the taker and report the taker among those waiting, as [lock-4] orders them", and `lock-4`, "When the holder leaves, the lock shall pass to the waiting user who comes first among ann, bob and cy".
 
@@ -627,6 +633,7 @@ THEOREM SpexAgrees == Agrees BY AgreementProved
 - `KeepsRule` says that in every state the model reaches from `Start` by legal events, at every legal event at which the rule applies, the rule holds of the model's effect;
 - `Agrees` says that in every pair of states the two models reach from their `Start`, by events legal in both, they give the same four answers for every event;
 - the statements rest on the declaration in TLA+ alone, every `values` set a parameter of it [[guards-8](#guards-8)], so what is proved of them holds for any values its assumptions allow;
+- neither statement says that the model's effect is a declared effect, which TLC checks at the declared values [[guards-38](#guards-38)] and nothing proves for any values;
 - `SpexProved_<n>` proves `KeepsRule` from the proof file's theorem `RuleProved`, and `Agrees` from its `AgreementProved`, so that what a proof file proves is these statements and nothing it states itself in their place;
 - each line ends with LF, the last being `====`;
 - the names the two files define are among the reserved names [[guards-8](#guards-8)].
@@ -700,7 +707,7 @@ Each kept fault shall be a patch that the CLI applies itself, without Git, to a 
 When `spex verify` tests code — the project's code, and each kept fault apart — it shall make a copy outside the project, cause its events through the module in a process of its own, run the project's tests with the probes on, or both, as the binding has them [[guards-5](#guards-5)], by these steps ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)):
 
 1. make a fresh folder `spex-guard-…` under the OS temp folder, holding the copy and, beside it and outside it, an empty folder `records`;
-2. copy each of the binding's `files` [[guards-3](#guards-3)] and the binding's folder to the paths they have in the project, the probes among them, following links and leaving out every `node_modules` and `.git` folder;
+2. copy each of the binding's `files` [[guards-3](#guards-3)] and the binding's folder to the paths they have in the project, the probes among them, following links, leaving out every entry of a copied folder named `node_modules`, `.git` or `.DS_Store`, and giving each file its mode with its owner's right to write it;
 3. wherever the project holds a `node_modules` folder — at the root, in a folder above a copied path or in a copied folder — put a link to it at the same place in the copy, so that the copy uses the project's installed dependencies;
 4. apply the kept fault's patch, where the copy is a kept fault's [[guards-11](#guards-11)];
 5. run the binding's `commands` in order, with the copy as the working folder, a command whose first word is `node` running the Node that runs Spex, and each stopped at the time limit [[guards-10](#guards-10)];
@@ -715,9 +722,10 @@ When `spex verify` tests code — the project's code, and each kept fault apart 
 - it cannot find, and so neither stops nor names in any cause: on macOS a process that has left the group; on Linux one that has left it and holds that path in no entry of its environment; on Windows any process left running when the command ended by itself; such a process can outlive the run, and what it writes outside the fresh folder stays;
 - `spex verify` does not wait for what such a process still prints or holds open;
 - the commands, the copy's process and the test command are given the OS temp-folder variables pointing inside the fresh folder of step 1, so what they leave there goes with the copy;
-- a link that leads back to a folder holding it is not followed, and the copy cannot then be made [[guards-36](#guards-36)];
+- a link that leads back to a folder holding it, or out of the project, is not followed, and the copy cannot then be made [[guards-36](#guards-36)], `<cause>` being `<path> links back to a folder that holds it` or `<path> leads out of the project`, so that a copy holds nothing a fresh checkout would lack, a link written as an absolute path to a place inside the project aside;
 - the digest of the copied files is one SHA-256 over the sorted relative paths and the bytes of everything step 2 copied, before any patch;
-- every copy of a run holds the same files, so that no result joins what two versions of the code did: after step 2 the copy holds each file of the binding's folder and each probe with the digest the guard's inputs hold for it [[guards-14](#guards-14)], else it cannot be made [[guards-36](#guards-36)], `<cause>` being `the project's files changed while the guard was checked: <path>` with the first such file, those of the binding's folder in sorted order before the probes outside it as declared, and a kept fault's copy has the digest of the copy of the project's code, else it cannot be made either, `<cause>` being `the project's files changed while the guard was checked`, and the fault is not tried [[guards-24](#guards-24)];
+- every copy of a run holds the same copied files, so that no result joins what two versions of them did: after step 2 the files the copy holds of the binding's folder are exactly those the guard's inputs name, and each of them and each probe has the digest the inputs hold for it [[guards-14](#guards-14)], else the copy cannot be made [[guards-36](#guards-36)], `<cause>` being `the project's files changed while the guard was checked: <path>` with the first such file, those of the binding's folder, the inputs' and the copy's together, in sorted order before the probes outside it as declared, and a kept fault's copy has the digest of the copy of the project's code, else it cannot be made either, `<cause>` being `the project's files changed while the guard was checked`, and the fault is not tried [[guards-24](#guards-24)];
+- that holds of what step 2 copies alone: the project's `node_modules`, which a copy links, what the commands write in a copy, and the programs a copy runs are not held from one copy to the next;
 - what the code prints takes no part in a result.
 
 #### guards-13
@@ -748,7 +756,8 @@ Where a binding names `tests` [[guards-3](#guards-3)], when `spex verify` runs t
 | is ended by a signal | the same, the cause being `the tests were ended before they finished[: <cause>]` | the same, the reason ending `; the tests were ended before they finished` |
 | is stopped at the limit | the lines written so far are judged, and the cause is `a timeout: the tests were not done after <n> second[s]` | the same; caught only by a forbidden effect among the records judged |
 | ends, with any status or by a signal, leaving a process it started running | its records are judged all the same, and the cause is `the tests left processes running when they ended`, after any cause of its status | caught where a judged record's effect is forbidden; else not caught, the reason ending `; the tests left processes running when they ended` |
-| ends, and no sequence was written | a failing binding, `the tests wrote no sequence of records: a probe appends its lines to a file <name>.jsonl in the folder SPEX_RECORDS names` [[guards-36](#guards-36)] | not caught for that cause |
+| ends, and the folder of records cannot be read | a failing binding, `the folder of records could not be read: <cause>` [[guards-36](#guards-36)]; the module's records are still judged | not caught for that cause, unless a module's record caught it [[guards-24](#guards-24)] |
+| ends, the folder of records is read, and no sequence was written | a failing binding, `the tests wrote no sequence of records: a probe appends its lines to a file <name>.jsonl in the folder SPEX_RECORDS names` [[guards-36](#guards-36)]; the module's records are still judged | not caught for that cause, unless a module's record caught it [[guards-24](#guards-24)] |
 
 - `<words>` are the command's words as a command's are given in a failing binding [[guards-36](#guards-36)], and `<cause>` the last line of its standard error;
 - a process left running is one `spex verify` can find [[guards-12](#guards-12)] that still runs when the test command ends, on Linux one that has ended and is not yet collected not counted; it is then stopped, so a sequence it had yet to write is never written;
@@ -765,7 +774,7 @@ When the CLI reads a guard's inputs, for `spex approve` and for `spex verify` al
 | Label | Input |
 | --- | --- |
 | `item <id>` | the text [[guards-2](#guards-2)] of the guard item, the behavior item and each cited item |
-| `file <path>` | `guard.yaml`, each translation, each kept fault's patch, every file under the binding's folder outside a `node_modules` or `.git` folder, and each probe outside the binding's folder [[guards-3](#guards-3)], by its path from the root with forward slashes |
+| `file <path>` | `guard.yaml`, each translation, each kept fault's patch, every file under the binding's folder but the entries a copy leaves out [[guards-12](#guards-12)], and each probe outside the binding's folder [[guards-3](#guards-3)], by its path from the root with forward slashes |
 
 - a digest is taken over the text with LF line endings, and over the bytes as they are where a file is not UTF-8 text;
 - the guard item's text holds its cases, so a change to a case's plain words changes that item's digest;
@@ -831,7 +840,7 @@ When `spex verify [--keep <folder>] [<guard>…]` runs, the CLI shall check ever
 | 5 | without the code, by three runs of TLC started together: the cases under every translation [[guards-20](#guards-20)], the translations against each other [[guards-39](#guards-39)] and the model of the first translation in name order [[guards-38](#guards-38)] |
 | 6 | check the proofs of every translation, for any values [[guards-46](#guards-46)] |
 | 7 | on a copy of the project's code [[guards-12](#guards-12)], test each permitted case [[guards-21](#guards-21)] and every step of the model [[guards-22](#guards-22)] through the module, and run the project's tests with the probes on [[guards-53](#guards-53)], as the binding has them |
-| 8 | have TLC judge every sequence of records of that copy, the module's and then the tests', run after run [[guards-54](#guards-54)] [[guards-55](#guards-55)], and follow the matched records through TLC's table of the model's steps [[guards-57](#guards-57)] |
+| 8 | have TLC judge every sequence of records of that copy, the module's and then the tests', run after run [[guards-54](#guards-54)] [[guards-55](#guards-55)], with every other translation too where [[guards-61](#guards-61)] has them judge, and follow the matched records through TLC's table of the model's steps [[guards-57](#guards-57)] |
 | 9 | make the same tests and the same judging on a copy with each kept fault [[guards-24](#guards-24)] |
 
 - a guard whose step 1, 3 or 4 finds an error, in whose translation TLC meets one at a later step, or on one of whose proof files TLC's parser does not run [[guards-46](#guards-46)], cannot be checked and gets no result [[guards-18](#guards-18)];
@@ -839,21 +848,22 @@ When `spex verify [--keep <folder>] [<guard>…]` runs, the CLI shall check ever
 - steps 6 to 9 run only where step 5 found every case as marked under every translation, the translations in agreement or the guard with one translation, which is checked and tested as any other though it cannot pass [[guards-25](#guards-25)], the model checked to its end with no conflict, and the rule applying at some step of it;
 - otherwise the proofs are not checked and the code is not tested, both for the first of the reasons [[guards-24](#guards-24)] lists;
 - proofs that are not accepted do not keep steps 7 to 9 from running;
-- Spex's own part is to generate the declaration in TLA+ [[guards-8](#guards-8)], the TLA+ files it runs TLC on and the statements [[guards-44](#guards-44)], run TLC, TLC's parser and the proof system, check a proof file's text, and what it holds by what TLC's parser says of it, read what the proof system prints [[guards-46](#guards-46)], read the values TLC prints, count the model's states and steps from TLC's table, compare an observed effect with the fields a permitted case states, find a shortest sequence to each state from TLC's table, pick the effect a question on a forbidden effect asks about, drive the binding's module and run the project's tests, read a probe's lines by their declared types [[guards-51](#guards-51)], group them into sequences and find each whole or not [[guards-52](#guards-52)], sort the values of an ordered set and number the different records [[guards-54](#guards-54)], match a permitted case to the opening of a sequence [[guards-56](#guards-56)], and follow the matched records through TLC's table and count them [[guards-57](#guards-57)];
+- Spex's own part is to generate the declaration in TLA+ [[guards-8](#guards-8)], the TLA+ files it runs TLC on and the statements [[guards-44](#guards-44)], run TLC, TLC's parser and the proof system, check a proof file's text, and what it holds by what TLC's parser says of it, read what the proof system prints [[guards-46](#guards-46)], read the values TLC prints, count the model's states and steps from TLC's table, compare an observed effect with the fields a permitted case states, find a shortest sequence to each state from TLC's table, pick the effect a question on a forbidden effect asks about, drive the binding's module and run the project's tests, read a probe's lines by their declared types [[guards-51](#guards-51)], group them into sequences and find each whole or not [[guards-52](#guards-52)], sort the values of an ordered set and number the different records [[guards-54](#guards-54)], match a permitted case to the opening of a sequence [[guards-56](#guards-56)], compare what TLC printed of a sequence under each translation [[guards-61](#guards-61)], and follow the matched records through TLC's table and count them [[guards-57](#guards-57)];
 - Spex evaluates no TLA+, answers none of the four questions and proves nothing;
-- the same inputs, proof files, code and versions give the same report where the tests write the same records and the test command ends the same way [[guards-53](#guards-53)], aside from a time limit reached;
+- the same inputs, proof files, code and versions give the same report where the code gives the same records, the effects the module observes [[guards-22](#guards-22)] and the lines the tests write [[guards-50](#guards-50)], and the test command ends the same way [[guards-53](#guards-53)], aside from a time limit reached;
+- an error Spex did not expect while it checks one guard leaves that guard one that cannot be checked [[guards-18](#guards-18)], and the guards after it are checked all the same;
 - with no `guards/` folder, or no guard in it, the command prints `No guards under guards/.` and exits `0`.
 
 #### guards-18
 
-When a guard's files or items hold an error, Java or TLC cannot be had, TLC cannot read or evaluate a translation or finds a record outside the declaration in TLA+, or Java does not run TLC's parser on a proof file, the CLI shall find that the guard **cannot be checked**, `spex verify` printing the guard's name, one `Cannot be checked — <cause>` line for each cause and no result, and `spex approve` failing with a cause it finds without TLC [[guards-16](#guards-16)]:
+When a guard's files or items hold an error, Java or TLC cannot be had, TLC cannot read or evaluate a translation or finds a record outside the declaration in TLA+, Java does not run TLC's parser on a proof file, or Spex meets an error it did not expect while it checks the guard, the CLI shall find that the guard **cannot be checked**, `spex verify` printing the guard's name, one `Cannot be checked — <cause>` line for each cause and no result, and `spex approve` failing with a cause it finds without TLC [[guards-16](#guards-16)]:
 
 | Error | Where it is defined |
 | --- | --- |
 | a folder with no `guard.yaml`, as `guards/<name>/guard.yaml: not found`, a name that is not allowed, or an entry a guard's folder may not hold | [[guards-1](#guards-1)] |
 | a binding the guard file names that has no folder, or whose folder holds no `binding.yaml` | [[guards-1](#guards-1)] |
 | a file that cannot be read as this package writes it: one that is not YAML, holds another `format`, or holds a key this package does not name, the error naming the file and the key | [[guards-3](#guards-3)] [[guards-10](#guards-10)] |
-| a path of a binding's `files` that may not be listed, `probes` or `tests` refused, or a `values` set whose names in TLA+ are taken | [[guards-3](#guards-3)] [[guards-8](#guards-8)] |
+| a path of a binding's `files` that may not be listed, `probes` or `tests` refused, an entry of the binding's folder that leads out of the project, or a `values` set whose names in TLA+ are taken | [[guards-1](#guards-1)] [[guards-3](#guards-3)] [[guards-8](#guards-8)] |
 | an item missing or out of place | [[guards-2](#guards-2)] |
 | a case of the guard item that cannot be read, a list item that looks like a case and is not written as one, or an item without a permitted or a forbidden case | [[guards-37](#guards-37)] |
 | a case with no entry in the guard file, an entry for no case, or a case entered twice | [[guards-10](#guards-10)] |
@@ -866,6 +876,7 @@ When a guard's files or items hold an error, Java or TLC cannot be had, TLC cann
 | an expression of a translation TLC cannot evaluate, or a model's effect that is no declared effect | [[guards-7](#guards-7)] |
 | a table of the model's steps that cannot be read | [[guards-38](#guards-38)] |
 | a record TLC finds outside the declaration in TLA+ | [[guards-55](#guards-55)] |
+| an error Spex did not expect while it checked the guard | [[guards-17](#guards-17)] |
 | a run in which Java ends before TLC starts, or a run of TLC that ends in no way this package names | [[guards-40](#guards-40)] |
 | a run of TLC's parser on a proof file that cannot start, or in which Java ends before the parser starts | [[guards-46](#guards-46)] |
 
@@ -891,6 +902,7 @@ When a guard's files or items hold an error, Java or TLC cannot be had, TLC cann
 | `Java ended with status <n> before TLC started[: <words>][ — SPEX_TLC_JAR names <jar>, which is not the pinned tla2tools.jar: set it to a tla2tools.jar, or unset it for Spex to download TLC 2.19]`, or the same after `Java was ended before TLC started` | a run in which Java ended, or was ended by a signal, without running TLC |
 | `TLC ended with status <n> <doing>[: <words>]`, or `TLC was ended <doing>[: <words>]` | a run that ended in no way this package names |
 | `TLC could not start: <cause>` | a run that could not start |
+| `an error Spex did not expect: <message>` | an error in Spex's own check of this guard for which this package names no cause, `<message>` being the error's own words, which may name a folder of the run |
 | `TLC's parser could not start: <cause>`, or `Java ended before TLC's parser started[: <words>]` | a run of TLC's parser on a proof file that could not start, or in which Java wrote no line of the parser's [[guards-40](#guards-40)] [[guards-46](#guards-46)] |
 
 | Note | Under it |
@@ -1123,7 +1135,7 @@ When the checks and tests of a guard that can be checked end, `spex verify` shal
 | `Inconclusive` | the checks could not settle: a failed check of cases [[guards-20](#guards-20)], translations that differ or were not compared [[guards-39](#guards-39)], a model not checked or one in which the rule applies at no step [[guards-38](#guards-38)], a failing binding [[guards-36](#guards-36)], a project file loaded from outside the copy [[guards-13](#guards-13)], a timeout of a command or of the copy's process [[guards-12](#guards-12)], tests that ended with another status than 0, were ended before they finished, were not done at the time limit or left processes running when they ended [[guards-53](#guards-53)], a run of records stopped at the time limit or out of memory [[guards-55](#guards-55)], a sequence that did not repeat, a step of the model not tested, not reached or not judged [[guards-22](#guards-22)], a sequence of records that is not whole [[guards-52](#guards-52)], a permitted case not seen on the code [[guards-56](#guards-56)], a record not judged, the rule applying at no record [[guards-57](#guards-57)], or proofs not accepted [[guards-46](#guards-46)] |
 | `Model proved, code tested` | none of these: TLC checked every state the model reaches, complete for the declared values, and the model never gives an effect the rule forbids; the proofs were accepted [[guards-46](#guards-46)], so the proof system proved that each translation's model keeps the rule and that every other translation agrees with the first, for any values the assumptions of the declaration in TLA+ allow [[guards-44](#guards-44)]; on the code, every step of the model was caused once through the module where the binding has one, and every sequence of the tests was whole where it has probes, every record of them matched the model, the rule applied at one record or more, and every permitted case went as its steps state |
 
-- what was found stands whatever comes after it: what a copy's process observed in the sequences it caused to their end, before a failing binding, a timeout or its early end, and the records the tests wrote, whatever their ending, are still compared and judged;
+- what was found stands whatever comes after it: what a copy's process observed in the sequences it caused to their end, before a failing binding, a timeout or its early end, and the records the tests wrote, whatever their ending, are still compared and judged, a finding standing only in a sequence of which every translation that judges it says the same [[guards-61](#guards-61)];
 - a row above `Inconclusive` is the result though something also left the checks short, which is then printed under it [[guards-26](#guards-26)], as `Case failed` is where a case failed and a run of records was stopped, or where the proofs were not accepted;
 - `Model proved, code tested` is no proof about the code: it says what the code did in the runs the tests made, and the code can still break the rule in a run no test made;
 - every result rests on these assumptions, printed under it in this order, one to a line [[guards-26](#guards-26)], each naming the means by which it is held and not what the run found, `<v>` being the version of the proof system [[guards-47](#guards-47)], `the proof system and its solvers are sound: not checked` the fifth where the run has none, `<the order>` printed only where the binding has probes [[guards-5](#guards-5)] and its declaration gives a `values` set an order [[guards-3](#guards-3)], so that a record can hold a value of that set outside its declared ones [[guards-54](#guards-54)], and the last two as the table below gives them for what the binding has:
@@ -1159,18 +1171,19 @@ When `spex verify` checks a kept fault, it shall make the tests of [[guards-21](
 | not tried | `the model conflicts with the rule` | the result is `Conflict in the items` [[guards-38](#guards-38)] |
 | not tried | `the model was not checked` | its check was stopped at the time limit [[guards-38](#guards-38)] |
 | not tried | `the rule applies at no step of the model` | as [[guards-38](#guards-38)] says |
-| not tried | `the binding failed: <cause>` | a failing binding that leaves no copy made: one found before any copy, or a copy that cannot be made [[guards-36](#guards-36)] |
+| not tried | `the binding failed: <cause>` | a failing binding that leaves no copy made, the fault's or that of the project's code, without whose digest no fault's copy is made [[guards-12](#guards-12)]: one found before any copy, or a copy that cannot be made [[guards-36](#guards-36)] |
 | not caught | `the patch does not apply: <cause>` | as [[guards-11](#guards-11)] says |
 | not caught | `the patch changes nothing` | as [[guards-11](#guards-11)] says |
 | not caught | `the binding failed: <cause>` | a command of the binding fails [[guards-36](#guards-36)] |
 | not caught | `a timeout: not done after <n> second[s]` | a command is stopped at the time limit |
-| caught | — | TLC says the rule forbids the effect of a record of the copy, the module's or the tests' |
-| not caught | `TLC was stopped after <n> second[s] while it judged the records` | a run of records is stopped at the time limit |
-| not caught | `TLC ran out of memory while it judged the records` | a run of records runs out of memory [[guards-55](#guards-55)] |
+| caught | — | TLC says the rule forbids the effect of a record of the copy, the module's or the tests', under every translation that judges its sequence [[guards-61](#guards-61)] |
+| not caught | the cause [[guards-61](#guards-61)] gives, without its `a timeout: ` | TLC says so under no translation or under some alone: the translations judge a sequence of records differently, or another translation's run was stopped with a forbidden effect not yet judged by it |
 | not caught | `the binding failed: <cause>`, `a timeout: not done after <n> second[s]`, or `a project file was loaded from outside the copy: <path>` | the copy's process ended before every sequence was caused, for that cause |
 | not caught | `the binding failed: the test command (<words>) could not start: <cause>` | the test command cannot start [[guards-53](#guards-53)] |
 | not caught | `a timeout: the tests were not done after <n> second[s]` | the test command is stopped at the time limit [[guards-53](#guards-53)] |
 | not caught | `the binding failed: <cause>`, the cause being one of a probe's line, the folder of records or no sequence written [[guards-36](#guards-36)] | the tests' records give that cause |
+| not caught | `TLC was stopped after <n> second[s] while it judged the records` | a run of records is stopped at the time limit |
+| not caught | `TLC ran out of memory while it judged the records` | a run of records runs out of memory [[guards-55](#guards-55)] |
 | not caught | `the code gave no effect the rule forbids in <n> record[s] judged[; <m> not matched][; the tests ended with status <s>][; the tests left processes running when they ended]`, the status part being `; the tests were ended before they finished` where a signal ended them | the binding has probes, `<m>` being the records judged that TLC did not find matched, `<s>` the test command's status where it is not 0, and the last part standing where the tests left processes running [[guards-53](#guards-53)] |
 | not caught | `the code gave no effect the rule forbids in <n> step[s] tested[; <n> did not give the model's effect]` | the binding has a module alone, and every sequence was caused |
 
@@ -1193,7 +1206,7 @@ When `spex verify` has checked a guard, it shall find that the guard passes only
 
 #### guards-54
 
-When `spex verify` has the sequences of records of a copy [[guards-52](#guards-52)], it shall have TLC judge them in runs of records, one after another, each run of TLC [[guards-40](#guards-40)] on a file `SpexRecords.tla` of its own that it generates by the rules below from the declaration [[guards-3](#guards-3)], the first translation in name order and the run's sequences, the same sequences always giving the same bytes, as the eight sequences of two files of lines that tests of the lock of [[guards-8](#guards-8)] wrote, under translation `a` of [[guards-7](#guards-7)], give this file ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
+When `spex verify` has the sequences of records of a copy [[guards-52](#guards-52)], it shall have TLC judge them in runs of records, one after another, each run of TLC [[guards-40](#guards-40)] on a file `SpexRecords.tla` of its own that it generates by the rules below from the declaration [[guards-3](#guards-3)], the translation that judges, the first in name order but in the runs [[guards-61](#guards-61)] adds, and the run's sequences, the same sequences always giving the same bytes, as the eight sequences of two files of lines that tests of the lock of [[guards-8](#guards-8)] wrote, under translation `a` of [[guards-7](#guards-7)], give this file ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
 
 ```tla
 ---- MODULE SpexRecords ----
@@ -1333,6 +1346,7 @@ ASSUME SpexXyzNotMissing == Missing \notin SpexXyzValues
 | their order | the place in `SpexXyzOrder`, sorted by the declared order [[guards-3](#guards-3)] as the declared values are, and never what a record's effect says came first |
 | what TLC checks of them | `SpexXyzOnce` and `SpexXyzNotMissing`: that the list holds no value twice and not `Missing`, so the order is a strict total order on the set |
 | what TLC does not check | the declaration's own assumptions at these values, since the translation is instantiated and not extended: they follow from the order's form, which a person reads |
+| what a translation owes these values | the same four answers at a step whatever other values a set holds [[guards-7](#guards-7)], which no tool checks |
 
 | Bound of a run of records | Value |
 | --- | --- |
@@ -1421,6 +1435,23 @@ When TLC has judged a copy's runs of records [[guards-55](#guards-55)], `spex ve
 - a record not judged, and `<c>` of 0, each leave the result `Inconclusive` unless a row above it was found [[guards-23](#guards-23)];
 - the walk looks up the table and evaluates nothing, and no result rests on it.
 
+#### guards-61
+
+Where a guard has two translations or more, while its proofs are not accepted [[guards-46](#guards-46)] and a copy's records hold a value outside the declared ones [[guards-54](#guards-54)], when TLC has judged that copy's sequences with the first translation [[guards-55](#guards-55)], `spex verify` shall have TLC judge the same sequences with every other translation in name order, each in runs of its own, and let a violation, a difference from the model and a caught fault stand only in a sequence of which every translation says the same ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
+
+| Found of a sequence | Gives |
+| --- | --- |
+| every translation gives it the same `<matched>` and `<said>` | what the first translation found in it stands |
+| a translation gives it another | no violation and no difference from the model is found in it and no kept fault is caught by it [[guards-24](#guards-24)], and the cause `the translations judge a sequence of records differently: <name>: <t>: <answer>; …[, and <n> more]` leaves the result `Inconclusive` unless a row above it was found [[guards-23](#guards-23)] |
+| another translation's run is stopped at the time limit, or runs out of memory, before it judged the sequence | the same, with the cause `a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <t>`, or `TLC ran out of memory while it judged the records under translation <t>` |
+| TLC cannot evaluate another translation at one of its records | the guard cannot be checked [[guards-18](#guards-18)] |
+
+- TLC compared the translations at the declared values alone [[guards-39](#guards-39)], and with one value outside them every sequence of the copy is judged over other values than those [[guards-54](#guards-54)], so which translation is first in name order would otherwise decide what the code is said to have done;
+- where the proofs are accepted the translations give the same four answers for any values [[guards-44](#guards-44)], and where no record holds a value outside the declared ones they give the same of every record TLC judges, so no other translation judges the records then;
+- the other translations judge every sequence the first one judged, cut into runs and numbered as those sequences were for it [[guards-54](#guards-54)], in the folders [[guards-40](#guards-40)] names;
+- `<name>` is the sequence's name [[guards-52](#guards-52)], `<t>` a translation's name, and `<answer>` is `every record matched`, or `record <k> forbidden by the rule`, `record <k> not the model's` or `record <k> not legal`, `<k>` being `<matched>` + 1 of that translation's line [[guards-55](#guards-55)], each translation named in name order, and of the sequences judged differently the first is told, in the order of sequences, with the count of the others;
+- the counts [[guards-57](#guards-57)], the model's effect a finding prints and a failed case [[guards-56](#guards-56)] stay as the first translation and the case's steps give them.
+
 ### Java, TLC and the proof system
 
 #### guards-9
@@ -1485,7 +1516,7 @@ When `spex verify` runs TLC, TLC's parser or the proof system, it shall make eac
 | the cases [[guards-20](#guards-20)] | `cases` | `SpexCases` | the values lines |
 | the translations against each other [[guards-39](#guards-39)] | `compare` | `SpexCompare` | the values lines, `INIT Init`, `NEXT Next`, `INVARIANT Agree`, `CHECK_DEADLOCK FALSE` |
 | the model [[guards-38](#guards-38)], with `-dump` | `model` | `SpexModel` | the values lines, `INIT Init`, `NEXT Next`, `INVARIANT Declared`, `INVARIANT Kept`, `CHECK_DEADLOCK FALSE` |
-| the records of a copy [[guards-54](#guards-54)], one run after another | `records`, then `records~2`, `records~3` and on, and `records-<fault>`, `records-<fault>~2` and on for a kept fault's copy | `SpexRecords` | `CONSTANT Missing = Missing` alone |
+| the records of a copy [[guards-54](#guards-54)], one run after another | `records`, then `records~2`, `records~3` and on, and `records-<fault>`, `records-<fault>~2` and on for a kept fault's copy, and, for the runs of another translation [[guards-61](#guards-61)], the same names with `@<translation>` after `records` or `records-<fault>`, as `records@b`, `records@b~2` and `records-<fault>@b` | `SpexRecords` | `CONSTANT Missing = Missing` alone |
 
 | The values lines of a `.cfg`, in order | Written |
 | --- | --- |
@@ -1653,7 +1684,7 @@ lock-9 — checks the rule lock-3:
 | `Result:` | the result [[guards-23](#guards-23)], and under it one line or block for each thing that left the checks short, then `assumes:` and the assumptions of every result [[guards-23](#guards-23)], one to a line |
 | the versions | `Spex <v>, Node <v>, TLC <v> (the pinned copy)` or `(not the pinned copy)` [[guards-9](#guards-9)], then `, the proof system <v> (SPEX_TLAPM)`, naming the variable it was found by [[guards-47](#guards-47)], or `, no proof system`, then `, Java <v>` |
 | `its solvers:` | where a proof system was found, its solvers [[guards-47](#guards-47)] joined by `, `, or `it names none` |
-| the revision | `revision <commit>`, the short Git commit of the root, with ` with changes` where Git reports a change in the copied files, or `no Git revision`, then `, copied files sha256 <12 hex>`, the first 12 hex digits of the copied files' digest [[guards-12](#guards-12)], or `, no files copied` where no copy was made |
+| the revision | `revision <commit>`, the short Git commit of the root, with ` with changes` where Git reports a change in the copied files, both read just before the copy of the project's code is made, or `no Git revision`, then `, copied files sha256 <12 hex>`, the first 12 hex digits of the copied files' digest [[guards-12](#guards-12)], or `, no files copied` where no copy was made |
 | `limits:` | `<n> second[s] for each run of a tool and each command` [[guards-10](#guards-10)] |
 | `Kept fault <name>:` | one for each kept fault, in name order [[guards-24](#guards-24)] |
 | the last of a block | `Passes`, or `Does not pass — ` and every reason that holds [[guards-25](#guards-25)], joined by `; ` |
@@ -1806,8 +1837,6 @@ Under `Result:`, each that holds, in this order, then the versions, the solvers,
     the translations were not compared: TLC was stopped after <n> second[s]
     a timeout: TLC was stopped after <n> second[s] while it checked the model
     the rule applied at no step of the model
-    a timeout: TLC was stopped after <n> second[s] while it judged the records
-    TLC ran out of memory while it judged the records
     a sequence did not repeat: caused again, its last step gave another effect
       <step line>
       <k>. <event> <params>
@@ -1822,7 +1851,12 @@ Under `Result:`, each that holds, in this order, then the versions, the solvers,
     the tests left processes running when they ended
     a sequence of records is not whole: <name>: <why>[, and <n> more]
     a permitted case was not seen on the code: "<label>"
+    a timeout: TLC was stopped after <n> second[s] while it judged the records
+    TLC ran out of memory while it judged the records
     the rule applied at no record
+    a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <name>
+    TLC ran out of memory while it judged the records under translation <name>
+    the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]
     the proofs were not accepted: <reason>
     assumes: <the first assumption>
              <each other assumption, one to a line>
@@ -1830,6 +1864,8 @@ Under `Result:`, each that holds, in this order, then the versions, the solvers,
 
 - the causes of `a failing binding:` are those of [[guards-36](#guards-36)], and of the lines a probe wrote and the sequences that are not whole the first is told, in the order of files and lines and in the order of sequences, with the count of the others [[guards-52](#guards-52)];
 - the tests' endings are those of [[guards-53](#guards-53)], and `the rule applied at no record` counts the module's records and the tests' together [[guards-57](#guards-57)];
+- the three lines on the records under another translation are those of [[guards-61](#guards-61)], `<answer>` being what a translation says of the sequence;
+- a `a failing binding:` line stands where its cause arose: one of the binding, the copy or the copy's process before the lines on the tests, and one of the test command or of what it left in the folder of records with them, after any line on how the tests ended;
 - `<reason>` is the one `Proofs: not accepted` gives;
 - `assumes:` stands under every result, with the assumptions of [[guards-23](#guards-23)] in their order, each after the first 13 spaces in.
 
@@ -1963,7 +1999,9 @@ When the built CLI runs `spex verify` in variants of the fixture project of [[gu
 - with a command of the binding that does not end and a time limit of 12 seconds, the code is `not tested`, the result's cause is a timeout after 12 seconds, and the kept fault is not caught for the same [[guards-12](#guards-12)] [[guards-23](#guards-23)] [[guards-24](#guards-24)];
 - with one translation whose rule takes without end to say whether an effect only the code gives is forbidden, code that gives it in a state no case reaches and a time limit of 12 seconds, the code's line counts every step tested as `not judged`, its five counts adding up to the steps tested, the line of counts has every record not judged, the result is `Inconclusive` with a timeout naming the judging of the records, and the kept fault is not caught for the same [[guards-22](#guards-22)] [[guards-23](#guards-23)] [[guards-24](#guards-24)] [[guards-26](#guards-26)];
 - a command that ends with status 3 is a failing binding naming the command by its number and words, the status and the last line of its standard error [[guards-36](#guards-36)] [[guards-12](#guards-12)] [[guards-3](#guards-3)];
-- with a command of the binding that changes a copied file of the project once the copy of the project's code is made, every step of the model still gives the model's effect on that copy, and the kept fault is not tried, its copy not being made because the project's files changed while the guard was checked, with the exit `1` [[guards-12](#guards-12)] [[guards-24](#guards-24)] [[guards-27](#guards-27)].
+- with a command of the binding that changes a copied file of the project once the copy of the project's code is made, every step of the model still gives the model's effect on that copy, and the kept fault is not tried, its copy not being made because the project's files changed while the guard was checked, with the exit `1` [[guards-12](#guards-12)] [[guards-24](#guards-24)] [[guards-27](#guards-27)];
+- on macOS and Linux, with a stand-in for the proof system that writes a file into the binding's folder when it is asked its version, the copy of the project's code is not made, the cause naming that file as changed while the guard was checked, and the kept fault is not tried for the same cause [[guards-12](#guards-12)] [[guards-24](#guards-24)] [[guards-36](#guards-36)];
+- with two guards named, the first of whose modules makes a folder where its process writes what it observed, the first guard's block is its name and one `Cannot be checked — an error Spex did not expect:` line, and the second guard is checked and printed after it [[guards-17](#guards-17)] [[guards-18](#guards-18)].
 
 #### guards-34
 
@@ -1993,12 +2031,13 @@ When the CLI's guards library loads fixture guards the suite writes to temp fold
 - a guard item's cases are read with their kind, label and plain words in the item's order, an entry's indented lines joined, a link as its text and one ending mark dropped, a list item that does not look like a case passed over, and each error of [[guards-37](#guards-37)], a list item that looks like a case and is not written as one among them, naming the item;
 - a declaration is read with each set's declared values and order, none where it gives none, its events in declared order, its files and its commands, with or without the parts it may leave out, and one that names no files loads [[guards-3](#guards-3)];
 - any two values, declared or not, are ordered as `text` and as `{ parts: "<separator>" }` say, a separator of several characters included, and a set in no order keeps its declared values as listed [[guards-3](#guards-3)] [[guards-4](#guards-4)];
-- a declaration with another `format`, an unknown key, no event, a set written as a list or that is no mapping, declared values left out, that are no list or that are none, an unknown key in a set, an order that is no rule or holds another key, a separator that is empty or beyond ASCII, declared values out of their order, a value in two sets, not printable ASCII or holding a backtick, a name that is not allowed, an unknown type, a param named `event`, a `values` set whose name in TLA+ is taken or given by another set, a path that leaves the project, is listed twice, has a `node_modules` part or is under `guards/`, also through a link, or a command that is no list of words is refused, naming the file and the error [[guards-3](#guards-3)] [[guards-8](#guards-8)] [[guards-18](#guards-18)];
+- a declaration with another `format`, an unknown key, no event, a set written as a list or that is no mapping, declared values left out, that are no list or that are none, an unknown key in a set, an order that is no rule or holds another key, a separator that is empty or beyond ASCII, declared values out of their order, a value in two sets, not printable ASCII or holding a backtick, a name that is not allowed, an unknown type, a param named `event`, a `values` set whose name in TLA+ is taken or given by another set, a path that leaves the project, is listed twice, has a `node_modules` part, is under `guards/`, also through a link, or leads out of the project through a link, or a command that is no list of words is refused, naming the file and the error [[guards-3](#guards-3)] [[guards-8](#guards-8)] [[guards-18](#guards-18)];
 - a guard file is read with its binding, its time limit and each entry's steps, each case of the item getting its steps in the item's order, and one with another `format`, an unknown key, also under `limits`, a time limit that is no whole number from 1 to the greatest allowed, a case with no entry, an entry for no case, a case entered twice, a case with no step, or a step with an undeclared event, a param left out, or a param or effect field undeclared or of another type is refused, naming the file and the error [[guards-10](#guards-10)] [[guards-4](#guards-4)] [[guards-18](#guards-18)];
 - a stray file in a guard's folder, among its translations or among its kept faults, a binding with no folder or no declaration, a guard with no translation, and a translation named with an upper-case letter, as a file TLC loads or as one of Spex's own files are each an error naming the path, while a translation's text is loaded without being read for what it means [[guards-1](#guards-1)] [[guards-6](#guards-6)] [[guards-18](#guards-18)];
 - a kept fault that is no patch, that adds a file, whose change has more lines than its header says, or that names a path outside the binding's files, the binding's own module, a probe, also through a link or by a path with a `.` part, or a path in a `node_modules` or `.git` folder is refused, and with a declaration that names no files only a path under `guards/` or in such a folder is [[guards-11](#guards-11)] [[guards-18](#guards-18)];
 - a patch applied to a folder changes every file it names, a change found at its stated line or at the nearest place that matches, a CRLF file keeping its line endings, and it does not apply, writing nothing, where a file is not there, is not text or is reached through a link out of the folder, or a change matches nowhere, and changes nothing where every file stays as it was [[guards-11](#guards-11)];
 - a guard whose binding's folder holds no `binding.mjs` loads [[guards-36](#guards-36)];
+- a probe and an entry of the binding's folder that lead out of the project through a link are each refused, naming the path, and a file named `.git` or `.DS_Store` in the binding's folder is listed among neither its files nor the inputs [[guards-1](#guards-1)] [[guards-3](#guards-3)] [[guards-14](#guards-14)];
 - the inputs hold one digest for each item and file of the guard, the same on every load and from a CRLF checkout, only the changed input's digest changing, one word of a case's plain words changing the guard item's, and loading writes nothing into the project and does not read the approval record [[guards-14](#guards-14)] [[guards-28](#guards-28)];
 - an approval record is written with sorted keys, a two-space indent and a final newline, read back as written, refused where it is not as [[guards-15](#guards-15)] writes it, and compared with the inputs as approved, as having no record, or by what changed, was added and is gone [[guards-15](#guards-15)] [[guards-19](#guards-19)].
 
@@ -2006,7 +2045,7 @@ When the CLI's guards library loads fixture guards the suite writes to temp fold
 
 When the CLI's guards library makes copies, runs processes and runs real TLC on the machine's Java in temp folders, the suite shall assert:
 
-- a copy holds each path at the place it has in the project, under the OS temp folder, leaves out every `node_modules` and `.git` folder and links the project's `node_modules` instead, follows a link to a file and to a folder, refuses a link back to a folder that holds it and leaves no folder behind, and has one digest over the sorted paths and the bytes copied [[guards-12](#guards-12)];
+- a copy holds each path at the place it has in the project, under the OS temp folder, leaves out every entry named `node_modules`, `.git` or `.DS_Store` and links the project's `node_modules` instead, follows a link to a file and to a folder, also from a root reached through a link, refuses a link back to a folder that holds it and a link that leads out of the project and leaves no folder behind, gives a file its mode with its owner's right to write it, lists the files it copied, and has one digest over the sorted paths and the bytes copied [[guards-12](#guards-12)];
 - a path into a copy, written as a path or as a `file:` URL, is told relative to the copy [[guards-36](#guards-36)];
 - removing a copy leaves the project, its `node_modules` included, as it was, and every copy and every folder made for the runs of TLC still standing is removed at once [[guards-28](#guards-28)];
 - a process gives its status and the end of what it wrote on standard error, is stopped at the time limit with what it started, and is not waited for where it left a process running, which is stopped too [[guards-12](#guards-12)];
@@ -2112,6 +2151,8 @@ When the built CLI runs `spex verify` with real TLC in the fixture project of [[
 | the test command ending with status 1, every record matched | `Inconclusive`, with `the tests ended with status 1` [[guards-53](#guards-53)] |
 | the same on the kept fault's copy, a forbidden record among its records | the kept fault caught [[guards-53](#guards-53)] |
 | tests that fail on the kept fault's copy by their own assertion, with no forbidden record | not caught, the reason naming the count of records judged and the status [[guards-53](#guards-53)] [[guards-57](#guards-57)] |
+| a test command that removes the folder `SPEX_RECORDS` names | `a failing binding: the folder of records could not be read:` with the system's words, and no cause that the tests wrote no sequence [[guards-36](#guards-36)] [[guards-53](#guards-53)] |
+| on a run whose proofs are not accepted, a second translation that agrees with the first at the declared users and applies the rule to no take by a fourth, and a test in which the code grants that user's take of a held lock | no `Violated on the code` and no `Code differs from the model`; `Inconclusive` with `the translations judge a sequence of records differently:`, the sequence and each translation's answer; the kept fault not caught for the same [[guards-24](#guards-24)]; under `--keep`, the folder `records@b` [[guards-61](#guards-61)] [[guards-40](#guards-40)] |
 | a test command that names a program that is not there; one that never ends, at a time limit of 12 seconds; one that writes no line | the cause of each, `Inconclusive`; what was written before the limit judged; nothing left under the OS temp folder [[guards-53](#guards-53)] |
 | a test that starts a process and waits for it, which writes a whole sequence | that sequence read among the others, and no cause of a process left running [[guards-53](#guards-53)] |
 | on macOS and Linux, a test that starts a process of its group, which would write a whole sequence a minute later, and ends with status 0 without waiting for it | every record matched, `Inconclusive` with `the tests left processes running when they ended`, the kept fault caught by a forbidden record, and the process no longer running once `spex verify` has ended [[guards-53](#guards-53)] [[guards-12](#guards-12)] |

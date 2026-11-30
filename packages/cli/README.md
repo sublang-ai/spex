@@ -547,9 +547,9 @@ your code is then tested against the model, through a JavaScript module
 that drives it or through probes that record what it does while your
 own tests run. No agent and no language model takes part in a run and
 nothing is drawn at random, so the same files, code and tool versions
-give the same run wherever your tests write the same records and end the
-same way, unless a tool reaches the time limit. It needs no app and no
-account.
+give the same run wherever your code gives the same records, through
+the module and in your tests, and your tests end the same way, unless a
+tool reaches the time limit. It needs no app and no account.
 
 The guard item cites one behavior item, the rule, and lists cases in
 plain words, each marked permitted or forbidden: something the code does
@@ -781,7 +781,7 @@ A guard gets one result, the highest row found:
 | `Violated on the code` | The code did what the rule forbids. The sequence that shows it is printed. |
 | `Code differs from the model` | The code gave an effect the model does not give and the rule does not forbid. The rule was not seen broken, and the check cannot go on from there. |
 | `Case failed` | A permitted case did not go on the code as its steps state. |
-| `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without your code, the translations differ, the rule applied at no step, a sequence did not repeat or was not whole, a permitted case was not seen, your tests failed, the binding failed, or the proofs were not accepted. |
+| `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without your code, the translations differ, the rule applied at no step, a sequence did not repeat or was not whole, a permitted case was not seen, your tests failed, the binding failed, the translations judge a recorded sequence differently, or the proofs were not accepted. |
 | `Model proved, code tested` | TLC checked every state the model reaches, complete for the declared values, and the model never gives an effect the rule forbids. The proofs were accepted, so the proof system proved, for any values, that each translation's model keeps the rule and that every other translation agrees with the first. On the code, every step of the model was caused once through the module, or every sequence your tests recorded was whole, every record was the model's, and every permitted case went as its steps state. |
 
 Spex gives no one-word verdict on your code. `Model proved, code
@@ -852,7 +852,8 @@ file, the exact command line of each run, and, where the binding has
 probes, each file of lines your tests wrote, byte for byte, with
 `sequences.txt`, which lists each sequence and whether it is whole.
 TLC judges the records in runs of `records`, `records~2` and on, from a
-generated `SpexRecords.tla` that holds each record as a TLA+ value.
+generated `SpexRecords.tla` that holds each record as a TLA+ value, and
+in `records@b` and on where another translation, `b`, judges them too.
 Anyone can then run each step again
 with the standard TLA+ tools, without Spex. The folder must lie outside
 your project, or be one Git ignores. For a guard that has no translation
