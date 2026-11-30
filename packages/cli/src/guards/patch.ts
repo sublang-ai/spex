@@ -223,7 +223,7 @@ export type PatchOutcome = { applies: true; changed: boolean } | { applies: fals
  */
 export function applyPatch(folder: string, patch: Patch): PatchOutcome {
   const results: { file: string; text: string }[] = [];
-  const inside = realpathSync(folder) + sep;
+  const inside = realpathSync.native(folder) + sep;
   let changed = false;
   for (const entry of patch.files) {
     const file = join(folder, ...entry.path.split("/"));
@@ -231,7 +231,7 @@ export function applyPatch(folder: string, patch: Patch): PatchOutcome {
       return { applies: false, cause: `${entry.path} is not among the copied files` };
     }
     // A link in the folder may lead out of it; nothing is written there.
-    if (!realpathSync(file).startsWith(inside)) {
+    if (!realpathSync.native(file).startsWith(inside)) {
       return { applies: false, cause: `${entry.path} is outside the copy` };
     }
     const bytes = readFileSync(file);

@@ -92,7 +92,7 @@ function watchModules(root: string, copy: string): void {
       if (resolved.url.startsWith("file:")) {
         let path = fileURLToPath(resolved.url);
         try {
-          path = realpathSync(path);
+          path = realpathSync.native(path);
         } catch {
           // A path that is not there fails on its own when loaded.
         }

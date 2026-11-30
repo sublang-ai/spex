@@ -44,7 +44,7 @@ function realPath(path: string): string {
     rest.unshift(known.slice(dirname(known).length).replace(/^[\\/]/, ""));
     known = dirname(known);
   }
-  return join(realpathSync(known), ...rest);
+  return join(realpathSync.native(known), ...rest);
 }
 
 /**
@@ -52,7 +52,7 @@ function realPath(path: string): string {
  * among the project's files, unless Git ignores it there.
  */
 function keepFault(root: string, keep: string): string | null {
-  const base = realpathSync(root);
+  const base = realpathSync.native(root);
   if (keep !== base && !keep.startsWith(base + sep)) return null;
   try {
     if (keep !== base) {
