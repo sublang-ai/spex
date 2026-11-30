@@ -20,7 +20,7 @@ Older-session import failures exposed paths and implementation terms without gui
 - Amends [DR-065](065-repairs-the-reader-answers.md) and [DR-172](172-surfaces-a-fresh-user-reads.md) in repair wording and storage-failure presentation, without changing folder pairing, dismissal or data preservation.
 - A recorded folder checked as absent is named as not found; an unknown check claims no absence.
 - A recorded folder that exists but is not a project root asks for the project's Git folder, not its parent.
-- The core identifies a session in an earlier storage format at the operation that reports it, with a code saying it waits for conversion; the interface never infers a cause from technical error prose.
+- The interface never infers a cause from technical error prose.
 - Every remaining storage diagnostic shows a plain summary and next step, with its file and original reason inside collapsed Technical details; no automatic recovery or corruption is claimed.
 
 ## Consequences

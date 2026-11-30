@@ -3433,8 +3433,7 @@ test("core-service-60: sessions another host wrote are served, bound to their pr
   const sessions = await client.expectOk("session.list", {});
   const ids = sessions.map((s: SessionInfo) => s.id);
   assert.equal(ids.includes(journaled), false, "an earlier-format record is not listed");
-  const journalNotice = (await client.expectOk("storage.diagnostics", {})).find((entry) => entry.file === journaledRoot);
-  assert.ok(journalNotice && journalNotice.code === "session-upgrade" && !journalNotice.blocking, JSON.stringify(journalNotice));
+  assert.equal((await client.expectOk("storage.diagnostics", {})).some((entry) => entry.file === journaledRoot), false, "nor reported");
   const journalHistory = await client.command("history.get", { sessionId: journaled });
   assert.ok(!journalHistory.ok && journalHistory.error.code === "not_found", "nor is it read");
   assert.equal(readFileSync(journaledRoot, "utf8"), journaledBytes);
@@ -5767,8 +5766,7 @@ test("core-service-86: an earlier-format session, a sidecar and an unreadable fo
   service=await CoreService.start({token:"test",dataDir:harness.dataDir,configPath:join(harness.dir,"playbook.config.yaml"),env:{},home:join(harness.dir,"home"),watchConfig:false,adapterImports:fakeAdapterImports({}).imports});
   client=new Client(service.port()); await client.open();
   const diagnostics=await client.expectOk("storage.diagnostics",{});
-  const notice=diagnostics.find((entry)=>entry.file===earlier.root);
-  assert.ok(notice&&notice.reason.length>0&&notice.code==="session-upgrade"&&!notice.blocking,"an earlier-format session is a nonblocking older-conversation notice");
+  assert.equal(diagnostics.some((entry)=>entry.file===earlier.root),false,"an earlier-format session is ignored as if absent, with no notice");
   assert.equal(diagnostics.some((entry)=>entry.file===sidecar),false,"a sidecar is no longer read");
   assert.ok(diagnostics.some((entry)=>entry.file===cache&&!entry.blocking));
   const listed=await client.expectOk("session.list",{});
@@ -5834,7 +5832,7 @@ test("core-service-86: saved conversations of an unpaired clone share one folder
   assert.deepEqual(parseYaml(readFileSync(homePath, "utf8")).folders, [], "reading saved history does not bind a folder");
   const blocked = { file: "blocking.json", reason: "requires repair", blocking: true };
   assert.ok(foldDiagnostics([...diagnostics, blocked]).includes(blocked), "blocking damage never disappears into a folder task");
-  const independent = { file: "other.json", reason: "unsupported format", blocking: false, code: "session-upgrade" as const };
+  const independent = { file: "other.json", reason: "unsupported format", blocking: false };
   assert.ok(foldDiagnostics([...diagnostics, independent]).includes(independent), "another failure remains its own task even for the same repository");
   assert.deepEqual(foldDiagnostics(diagnostics), diagnostics, "folding a folded list changes nothing");
   const refusedFolder = await client.command("project.rebind", { projectId: key, path: root });
@@ -5852,7 +5850,7 @@ test("core-service-86: saved conversations of an unpaired clone share one folder
   for (const entry of older) assert.ok((await client.expectOk("session.list", {})).some((session) => session.id === entry.id));
 });
 
-test("storage-15: repeated startup reports an earlier-format session without lease residue or change", async (t) => {
+test("storage-15: repeated startup ignores an earlier-format session without lease residue or change", async (t) => {
   const root=scratchDir("spex-earlier-refusal-");
   const home=join(root,"home");const dataDir=join(home,".spex");
   // A config file directly under the home's config/ is the former layout
@@ -5870,7 +5868,8 @@ test("storage-15: repeated startup reports an earlier-format session without lea
   const guards=()=>readdirSync(sessionsDir).filter((name)=>name.startsWith(`.${earlier.id}.lock`)).sort();
   for(let restart=0;restart<3;restart++){
     service=await CoreService.start(options);client=new Client(service.port());await client.open();
-    assert.ok((await client.expectOk("storage.diagnostics",{})).some((entry)=>entry.file===earlier.root&&entry.code==="session-upgrade"));
+    assert.equal((await client.expectOk("storage.diagnostics",{})).some((entry)=>entry.file===earlier.root),false);
+    assert.equal((await client.expectOk("session.list",{})).some((session)=>session.id===earlier.id),false);
     assert.equal(readFileSync(earlier.root,"utf8"),earlier.bytes.root);assert.equal(readFileSync(earlier.stream,"utf8"),earlier.bytes.stream);assert.deepEqual(guards(),[]);
     client.close();await service.stop();
   }

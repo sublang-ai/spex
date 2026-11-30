@@ -1565,7 +1565,6 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("space.tree"), id, repository: repositoryKeySchema, path: z.string().optional() }).strict(),
   z.object({ type: z.literal("space.read"), id, repository: repositoryKeySchema, path: z.string().min(1) }).strict(),
   z.object({ type: z.literal("space.repair.decline"), id, repair: z.string().min(1), declined: z.boolean() }).strict(),
-  z.object({ type: z.literal("space.notice.dismiss"), id, notice: z.string().min(1), dismissed: z.boolean() }).strict(),
   // Authoring sessions (DR-058, core-service-96): each in the spex
   // repository of the project `projectId` names; one activity per
   // session, Boss messages queue while a turn or compile runs.
@@ -1772,7 +1771,6 @@ export interface CommandResults {
   "space.tree": { path: string; entries: SpaceEntry[] };
   "space.read": SpaceReadResult;
   "space.repair.decline": SpaceState;
-  "space.notice.dismiss": SpaceState;
   "draft.list": DraftInfo[];
   /** The org and license a new playbook of the project starts from,
    * null where no license is derived (playbook-library-103). */
@@ -2050,19 +2048,12 @@ export interface BuiltinPlaybookInfo {
 // Personal records and projects (space-30, DR-246)
 // ---------------------------------------------------------------------------
 
-/** A stored-file problem, with optional facts for human guidance. The
- * code describes the operation that failed, never a parsed reason. */
+/** A stored-file problem, with optional facts for human guidance. */
 export interface StorageDiagnostic {
   file: string;
   reason: string;
   blocking: boolean;
   repair?: DiagnosticRepair;
-  /** A nonblocking older-conversation notice the reader can dismiss on
-   * this device. Its opaque identity changes with its source or cause. */
-  notice?: { key: string; dismissed?: number };
-  /** A session in an earlier storage format, waiting for Playbook's
-   * conversion (DR-254). */
-  code?: "session-upgrade";
 }
 
 /** What a folder on this device would repair (space-46): a spex

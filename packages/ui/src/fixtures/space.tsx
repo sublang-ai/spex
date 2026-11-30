@@ -262,7 +262,7 @@ export function base(over: HomeOver = {}, repos: RepositoryState[] = [repo()]): 
     repositories: [OWN_REPO, ...repos],
     diagnostics: [],
     ...home,
-    issues: home.issues ?? home.diagnostics?.filter((entry) => !entry.repair?.declined && !entry.notice?.dismissed).length ?? 0,
+    issues: home.issues ?? home.diagnostics?.filter((entry) => !entry.repair?.declined).length ?? 0,
   };
 }
 
@@ -360,7 +360,6 @@ export async function answer(type: string, fields: Record<string, unknown> = {})
   switch (type) {
     case "space.get":
     case "space.repair.decline":
-    case "space.notice.dismiss":
     case "space.signout":
     case "space.forget":
       return home.current;

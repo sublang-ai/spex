@@ -22,6 +22,7 @@ Amends [DR-037](037-playbook-12-adoption.md), [DR-045](045-unified-session-stora
 - One malformed session or intent log must not disable unrelated work.
 - A third import moves schema 8 sessions that the Playbook CLI writes to its default, the home's root `sessions/`, into the matching clone at open ([DR-144](144-bounded-session-storage.md)); after the upgrade the CLI writes schema 9 there.
 - The owner wants no conversion code kept in Spex; documenting Playbook's command is enough.
+- Spex has few users, and the owner wants compatibility with earlier homes and formats kept as simple as possible, so no code accumulates for them.
 
 ## Decision
 
@@ -36,24 +37,29 @@ Amends [DR-037](037-playbook-12-adoption.md), [DR-045](045-unified-session-stora
   No watch of `sessions/` reports an append inside a replay folder, so while another host's writer holds a session, Spex looks at its newest segment on a short interval, opening nothing.
 - An unfinished final record is an append not yet made, withheld without marking the replay incomplete.
 
+### Compatibility scope
+
+- A home in the former layout, without `home.yaml`, is not supported beyond the released migration that exists; no mechanism is added for it.
+- Earlier session formats get the simplest handling below, and no other.
+
 ### Earlier formats
 
 - Spex reads what its Playbook reads.
-- A session whose root Playbook refuses in an earlier format — schema 7 or 8, or a schema 2–6 record — stands as a nonblocking `session-upgrade` notice, the existing older-conversation notice, with its files unchanged.
-  Spex does not open, list, continue, delete or convert it, so a record beside no replay stream no longer lists from its Boss journal ([DR-037](037-playbook-12-adoption.md)); one listed before leaves the listing.
+- A session whose root Playbook refuses in an earlier format — schema 7 or 8, or a schema 2–6 record — is ignored as if absent: not listed, read, reported or shown in the explorer, its files unchanged.
+  Spex does not open, continue, delete or convert it, so a record beside no replay stream no longer lists from its Boss journal ([DR-037](037-playbook-12-adoption.md)); one listed before leaves the listing.
+- A Save takes every file of such a session out of Git, so the session leaves the repository while its files stay on every device; an untracked one stays out of Git.
 - A desktop sidecar is no longer read; its files stay unchanged.
-- A root naming a later Playbook's storage version is unsupported likewise, never damage.
-- Sync keeps its rule for unsupported sessions: a tracked one refuses the candidate, naming it; an untracked one stays local.
-- `.legacy-sessions/` is ignored in every clone and is an ignored family of the catalog.
+- A root naming a later Playbook's storage version is unsupported, never damage: a tracked one refuses the candidate, naming it, and an untracked one stays local.
+- `.legacy-sessions/` is ignored in every clone, an ignored family of the catalog left out of the explorer.
 
 ### Conversion is documented, not built
 
 - Spex adds no command, startup step or detection for conversion.
-- Its documentation tells the reader, on each device sharing the home:
+- Its documentation tells a reader who wants an earlier session's history back, on each device sharing the home:
   1. quit Spex and every other host using the home;
   2. snapshot the home, as [DR-144](144-bounded-session-storage.md) requires before a new writer saves;
   3. upgrade them all to releases on the same Playbook major;
-  4. run `npx @sublang/playbook@<major> sessions upgrade --recursive "<home>"`, which needs Node.js 20.6 or later and converts the home's root `sessions/` and every clone's, a schema 2–6 record only once an earlier Spex release has migrated it;
+  4. run `npx @sublang/playbook@<major> sessions upgrade --recursive "<home>"`, which needs Node.js 20.6 or later and converts the home's root `sessions/` and every clone's;
   5. start Spex and sync.
 
 ### Imports
@@ -74,13 +80,15 @@ Considered and declined:
 
 - a `spex` command wrapping the converter, or converting at startup: more Spex code to keep, and a startup conversion cannot see another device or host writing the same sessions;
 - syncing unconverted sessions as opaque files: it keeps the retired layout's names in the sync code for files no runtime reads;
+- an older-conversation notice, or refusing sync while a clone tracks an earlier session: both keep earlier formats in view and in code for sessions no runtime reads;
+- deleting an earlier session's files when it leaves Git: another device would lose its copy at its next sync, with no way left to convert it;
 - porting the removed imports onto the converter: Playbook offers no conversion API, and their inputs predate the current home layout;
 - removing the root `sessions/` import: sessions the Playbook CLI runs would no longer reach Spex.
 
 ## Consequences
 
 - A long session is a few tracked paths instead of thousands, so Save, Compare and staging cost follow its bytes.
-- After the upgrade, an earlier session cannot be read until converted, and a clone tracking one cannot sync until it is.
+- After the upgrade, an earlier session is invisible until converted; its files stay on each device, out of Git from the next Save.
 - A device without Node.js 20.6 cannot run the documented conversion.
 - A home still holding inputs of the removed imports needs an earlier release first.
 - Spex keeps the root `sessions/` import, now for schema 9.

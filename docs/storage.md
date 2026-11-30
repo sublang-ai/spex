@@ -163,9 +163,9 @@ Unsaved drafts and access tokens are not portable session state.
 ### Converting earlier sessions
 
 This release reads sessions only in Playbook 20's format, schema 9.
-A session saved by an earlier release — schema 8 chunks, a schema 7 manifest, or an older schema 2–6 record — is listed as an older conversation that cannot be opened, and its files stay as they are.
-A clone that tracks one cannot sync until it is converted.
-On each device that shares the home:
+A session saved by an earlier release — schema 8 chunks, a schema 7 manifest, or an older schema 2–6 record — is not shown in the app, and its files stay as they are.
+The next sync takes a synced one out of the clone's Git; its files stay on every device.
+To get such a session's history back, convert it, on each device that shares the home:
 
 1. Quit Spex, and every other app, server or Playbook CLI using the home.
 2. Snapshot the home, for example by copying the whole folder elsewhere, while nothing writes to it.
@@ -180,9 +180,7 @@ On each device that shares the home:
    Use your `SPEX_HOME` in place of `~/.spex` where you set one.
    The first command lists what it would convert; the second converts each session after checking that its manifest and replay are unchanged, and keeps the former files in the clone's `.legacy-sessions/`, which never syncs.
    A session another writer holds is skipped; run the command again once it is free.
-   A schema 2–6 record is skipped too, and needs an earlier release's migration before the command runs again.
-   In a clone, open the home once with an earlier Spex release, with the project's folder paired, which migrates it.
-   In the home's root `sessions/`, which by default the Playbook CLI has written only in schema 7 or later but an older CLI configured with `sessions: ~/.spex/sessions` wrote in schema 6, migrate each with the earlier CLI: `npx @sublang/playbook@19 migrate-session <id>`.
+   A schema 2–6 record is skipped and stays hidden.
 5. Start Spex and sync.
 
 Conversion does not rewrite old Git commits or remove oversized blobs from prior history.

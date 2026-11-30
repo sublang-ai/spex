@@ -1158,30 +1158,11 @@ function authoringTitle(bytes: Buffer | undefined): string | undefined {
  * with blocking damage always counted. Resolved findings are already
  * gone because the core stops reporting them. */
 function countIssues(diagnostics: StorageDiagnostic[]): number {
-  return diagnostics.filter((entry) => entry.blocking ||
-    (entry.repair?.declined === undefined && entry.notice?.dismissed === undefined)).length;
+  return diagnostics.filter((entry) => entry.blocking || entry.repair?.declined === undefined).length;
 }
 
 /** One repair's record in this device's preferences (space-54). */
 const repairPref = (key: string): string => `space:repair:${key}`;
-const noticePref = (key: string): string => `space:notice:${key}`;
-
-/** A dismissal belongs to this exact reported failure and the source
- * file version, never to a path forever. Stat only: no conversation
- * contents or linked file are opened to prepare the review. A source
- * that cannot be verified remains visible but cannot be dismissed. */
-function noticeKey(entry: StorageDiagnostic): string | undefined {
-  if (entry.blocking || entry.repair ||
-    entry.code !== "session-upgrade") return;
-  try {
-    const source = lstatSync(entry.file, { bigint: true });
-    if (!source.isFile()) return;
-    return sha256(JSON.stringify([
-      entry.file, entry.code, entry.reason,
-      ...[source.dev, source.ino, source.mode, source.size, source.mtimeNs, source.ctimeNs].map(String),
-    ]));
-  } catch { return; }
-}
 /** A placement's last completed sync as the preferences record it
  * (space-22, storage-5): `{at, sent, received}`, else none. */
 function lastSyncIn(stored: unknown): { at: number; sent: number; received: number } | null {
@@ -3687,6 +3668,10 @@ class RepositorySync {
     await this.refreshCodeRemote();
     await this.writeUnheldPlacements();
     await this.git.ok(["add", "-A", "--", "."]);
+    // A session in an earlier storage format leaves Git, its files where
+    // they are: ignored as if absent (storage-17, DR-254).
+    const earlier = this.host.store.earlierSessionPaths(this.key);
+    if (earlier.length) await this.git.ok(["rm", "--cached", "-r", "-q", "--ignore-unmatch", "--", ...earlier]);
     const staged = (await this.git.ok(["diff", "--cached", "--name-only", "-z"])).split("\0").filter(Boolean);
     const leak = staged.find((p) => !portable(p));
     if (leak) {
@@ -4457,7 +4442,15 @@ class RepositorySync {
             comment: "Refusal: the records the explorer shows are no folder",
           }));
     }
-    const dirents = readdirSync(abs, { withFileTypes: true });
+    // A session in an earlier storage format, and the earlier files
+    // Playbook's conversion kept, are ignored as if absent (DR-254).
+    const hidden = (name: string): boolean => {
+      if (rel === "") return name === ".legacy-sessions";
+      if (rel !== "sessions") return false;
+      const id = /^([0-9a-f-]{36})\./.exec(name)?.[1];
+      return id !== undefined && this.host.store.isEarlierSession(id);
+    };
+    const dirents = readdirSync(abs, { withFileTypes: true }).filter((dirent) => !hidden(dirent.name));
     const marks = await this.sharingMarks(rel, dirents.filter((d) => d.name !== ".git").map((d) => ({ name: d.name, directory: d.isDirectory() })));
     const entries: SpaceEntry[] = [];
     const sorted = [...dirents].sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name));
@@ -7814,19 +7807,9 @@ export class SpaceManager {
       // These fields are derived now, never inherited from an earlier
       // read that waited while another command or source file changed.
       const entry = { ...reported };
-      delete entry.notice;
-      if (entry.repair) {
-        entry.repair = { ...entry.repair };
-        delete entry.repair.declined;
-      }
-      if (!entry.repair) {
-        const key = noticeKey(entry);
-        if (key === undefined) return entry;
-        const stored = this.host.store.getPref<{ dismissed?: unknown }>(noticePref(key));
-        const dismissed = stored && typeof stored.dismissed === "number" && Number.isFinite(stored.dismissed)
-          ? stored.dismissed : undefined;
-        return { ...entry, notice: { key, ...(dismissed === undefined ? {} : { dismissed }) } };
-      }
+      if (!entry.repair) return entry;
+      entry.repair = { ...entry.repair };
+      delete entry.repair.declined;
       const stored = this.host.store.getPref<{ declined?: unknown }>(repairPref(entry.repair.key));
       const declined = stored && typeof stored.declined === "number" ? stored.declined : undefined;
       return declined === undefined ? entry : { ...entry, repair: { ...entry.repair, declined } };
@@ -7870,24 +7853,6 @@ export class SpaceManager {
     if (declined) this.host.store.setPref(repairPref(repair), { declined: Date.now() });
     else this.host.store.deletePref(repairPref(repair));
     return this.state();
-  }
-
-  /** Dismiss only a currently offered nonblocking notice. Re-reading
-   * its source identity here refuses a choice made against stale facts;
-   * the preference changes no saved conversation (core-service-148). */
-  async dismissNotice(notice: string, dismissed: boolean): Promise<SpaceState> {
-    const known = this.storageDiagnostics().some((entry) => entry.notice?.key === notice);
-    if (!known) {
-      throw new CoreError("invalid_request", i18n._({
-        id: "This notice has changed. Refresh to review it.",
-        comment: "Refusal when a dismissal names no currently dismissible saved-conversation notice",
-      }));
-    }
-    if (dismissed) this.host.store.setPref(noticePref(notice), { dismissed: Date.now() });
-    else this.host.store.deletePref(noticePref(notice));
-    const state = await this.state();
-    this.host.broadcast(state);
-    return state;
   }
 
   /** The Space state (space-30), every repository recomputed. */

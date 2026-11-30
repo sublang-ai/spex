@@ -264,7 +264,7 @@ When a rescan replaces an indexed session's history, the core shall publish `ses
 When a client sends `project.rebind` with `projectId`, local `path`, optional recorded `aliases` and optional Git `revision`, the core shall apply the existing-identity binding rules [[storage-6](storage.md#storage-6)] after verifying that the path is a repository root and the project has no live session — no turn in flight ([DR-051](../decisions/051-runtime-held-for-a-turn.md)):
 
 - an invalid folder refusal names the exact candidate and explains that an existing Git project folder is required and none is created;
-- after pairing, the serialized session rescan publishes that repository's sessions [[core-service-60](#core-service-60)], an earlier-format session's notice standing with its source files [[storage-12](storage.md#storage-12)] ([DR-194](../decisions/194-saved-work-is-a-choice-not-setup-debt.md), [DR-254](../decisions/254-sessions-are-a-manifest-and-a-replay-log.md)).
+- after pairing, the serialized session rescan publishes that repository's sessions [[core-service-60](#core-service-60)], an earlier-format session staying ignored with its source files [[storage-12](storage.md#storage-12)] ([DR-194](../decisions/194-saved-work-is-a-choice-not-setup-debt.md), [DR-254](../decisions/254-sessions-are-a-manifest-and-a-replay-log.md)).
 
 #### core-service-86
 
@@ -273,20 +273,8 @@ When a client sends `storage.diagnostics`, the core shall report each unresolved
 - after verified migration, damaged application or session files do not refuse startup; affected commands return `invalid_request` with the failing file and reason, while unrelated operations remain available;
 - a diagnostic a local folder would repair carries that repair's own facts — the project it names with that project's registered name, the working directories recorded for it, how many sessions record them, what the core found about each folder it names, and the one folder it proposes where exactly one qualifies [[space-53](space.md#space-53)] — so a client offers the repair, and its proposal, from the data rather than from the reason's wording;
 - a diagnostic no local folder repairs carries none, and a project is named by its registered name rather than by its identifier wherever a repair names it.
-- a session whose root Playbook refuses in an earlier storage format [[core-service-10](#core-service-10)] carries optional code `session-upgrade`, assigned at the reporting operation from the root's storage version without classifying the reason's prose; the code changes neither preservation nor blocking ([DR-189](../decisions/189-repairs-explain-the-next-step.md), [DR-254](../decisions/254-sessions-are-a-manifest-and-a-replay-log.md)).
 - a folder repair carries a project name only from valid project metadata and previews of at most three most-recent saved conversations, titled by a single-line excerpt of at most 120 characters from the session listing’s title [[core-service-32](#core-service-32)] and carrying its real session identity for opening history [[core-service-10](#core-service-10)] and a known saved timestamp where one exists, without fabricating dates or project names ([DR-195](../decisions/195-read-saved-conversations-before-locating-files.md));
-- an eligible older-conversation notice carries `notice: {key, dismissed?}`, the opaque identity and optional dismissal timestamp of its acknowledgement [[core-service-148](#core-service-148)]; all other diagnostics carry no dismissal capability.
-
-#### core-service-148
-
-When a client sends `space.notice.dismiss` with a notice key and a boolean `dismissed`, the core shall update only that home's preference for the currently reported eligible notice and return and broadcast the updated Space state [[space-1](space.md#space-1)] ([DR-197](../decisions/197-dismiss-reminders-without-losing-history.md)):
-
-- eligibility requires a standalone, nonblocking `session-upgrade` diagnostic with no folder repair and a verified regular source file; eligibility never follows reason-text matching;
-- the opaque key binds the reported file, code and reason to its verified file identity and version, stable across restart while those facts remain the same; changed facts produce a new undismissed notice, and an unverifiable source supplies no dismissal capability;
-- true records a dismissal timestamp in the home's local preferences [[storage-5](storage.md#storage-5)], false removes it, and only an undismissed notice contributes to the pending count;
-- a published state reflects the latest acknowledgements at publication, so overlapping commands or delayed reads cannot restore an older dismissal or count;
-- both operations preserve the source files and the existing limits on reading, execution and recovery [[core-service-86](#core-service-86)]; dismissal acknowledges no other notice or folder task;
-- an unknown, stale, ineligible or blocking notice is refused without writing a preference.
+- no diagnostic carries a dismissal capability, and none reports a session in an earlier storage format, which is ignored as if absent [[core-service-10](#core-service-10)].
 
 ### Boss Turns
 
@@ -606,7 +594,7 @@ The core service shall persist and replay sessions through Playbook's hydrated m
 - valid opaque v1 records, including unknown/headerless objects, remain in sequence/digest accounting; unsupported presentation is skipped without damage;
 - record-write failure preserves live presentation and durable recovery, marks the manifest's replay incomplete and refuses later continuation [[core-service-73](#core-service-73)]; a restart cannot clear the marker merely because the retained bytes parse;
 - a reader serves the valid complete prefix with the damaged boundary reported, without altering files during a read;
-- a session whose root Playbook refuses in an earlier storage format — schema 7 or 8, or a schema 2–6 record, its version the one Playbook's refusal names — is neither listed nor read, one listed before leaving the listing with its history: it stands as a nonblocking diagnostic [[core-service-86](#core-service-86)] with its files unchanged until Playbook's conversion command converts it, a schema 2–6 record once an earlier release has migrated it [[1]] ([DR-254](../decisions/254-sessions-are-a-manifest-and-a-replay-log.md));
+- a session whose root Playbook refuses in an earlier storage format — schema 7 or 8, or a schema 2–6 record, its version the one Playbook's refusal names — is ignored as if absent: neither listed, read nor reported, one listed before leaving the listing with its history, and its files unchanged [[1]] ([DR-254](../decisions/254-sessions-are-a-manifest-and-a-replay-log.md));
 - token-free presentation includes synthesized visible failures [[core-service-30](#core-service-30)]; provider hints never enter the portable stream or manifest;
 - historical participants, settings, bindings and graphs come from stored context [[core-service-80](#core-service-80)], not today's installed modules.
 
@@ -1021,7 +1009,7 @@ Where a session has completed a Boss turn, the test suite shall stop the core se
 - Where the stream file becomes unappendable mid-session, the suite shall assert the fail-soft contract of [[core-service-10](#core-service-10)]: the record is still served from memory, the listing marks the stream incomplete after the last durable sequence and carries no `agentActiveMs`, and both facts survive a restart [[core-service-102](#core-service-102)].
 - Where a native stream is damaged before restart, the suite shall assert its valid history remains readable, its persisted incomplete marker keeps any earlier boundary [[core-service-10](#core-service-10)], and a Boss submission refuses continuation without appending to the damaged stream [[core-service-73](#core-service-73)].
 - With opaque v1 objects interspersed, restart preserves records, sequences, later turn, usage, and active-time folds and stream bytes without marking incompleteness [[core-service-10](#core-service-10)] [[core-service-102](#core-service-102)].
-- Where an earlier revision's schema 7 root replaces a listed session's root, the suite shall assert a rescan drops the session from the listing and its history while its nonblocking `session-upgrade` notice stands and keeps it out of sync [[core-service-10](#core-service-10)].
+- Where an earlier revision's schema 7 root replaces a listed session's root, the suite shall assert a rescan drops the session from the listing and its history with nothing reported, its files kept out of Git [[core-service-10](#core-service-10)].
 - Where the shell names a legacy SQLite store holding sessions and intents, beside a legacy library directory the shared config's `from` paths point into, the suite shall assert the one-time import of [[core-service-64](#core-service-64)]: the rows serve identically from the file state but for the sessions, staged as desktop sidecars and not served, the library relocates with its `from` paths rewritten and comments kept, the legacy store file is untouched but marked `<store>.imported` beside itself, a second startup imports nothing twice, a state root created later against the marked store imports nothing, an unreadable store stays unmarked for a later retry, and a store whose directory refuses the mark imports once per root all the same.
 
 #### core-service-62
@@ -1062,11 +1050,7 @@ Where fixture sessions another host wrote [[core-service-60](#core-service-60)] 
 
 #### core-service-88
 
-When an integration suite changes stored history and folder pairs through a running core, it shall verify removal and restoration of a recorded-path alias and the repository's sessions published after a folder is saved, without restarting [[core-service-85](#core-service-85)], diagnostics preserving unresolved files, exposing bounded recognizable conversation previews with session identities and distinguishing an earlier-format session by its code from a missing project folder's repair [[core-service-86](#core-service-86)], history readable by a preview's session identity before any folder pairing [[core-service-10](#core-service-10)], and history-replacement notification before the updated summary [[core-service-87](#core-service-87)].
-
-#### core-service-149
-
-When an integration suite dismisses an earlier-format session's notice through a real core, it shall assert that the notice leaves the pending count while its original bytes and unrelated diagnostics remain, dismissal survives a core restart, showing it again restores its count, a source-file change receives a new undismissed key, stale, unknown or ineligible requests write no preference, and overlapping delayed state reads publish the latest acknowledgements without restoring an older count [[core-service-148](#core-service-148)], with the capability and stored dismissal reported through the diagnostics protocol [[core-service-86](#core-service-86)].
+When an integration suite changes stored history and folder pairs through a running core, it shall verify removal and restoration of a recorded-path alias and the repository's sessions published after a folder is saved, without restarting [[core-service-85](#core-service-85)], diagnostics preserving unresolved files, exposing bounded recognizable conversation previews with session identities and keeping another failure apart from a missing project folder's repair [[core-service-86](#core-service-86)], history readable by a preview's session identity before any folder pairing [[core-service-10](#core-service-10)], and history-replacement notification before the updated summary [[core-service-87](#core-service-87)].
 
 #### core-service-77
 

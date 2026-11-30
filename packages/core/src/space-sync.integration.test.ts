@@ -733,3 +733,36 @@ test("space-38: Save refuses an orphan replay or blob folder before committing o
   rmSync(join(clone, "sessions", `${large}.json`)); rmSync(join(clone, "sessions", `${large}.replay`), { recursive: true });
   await refused(join(clone, "sessions", `${large}.blobs`));
 });
+
+test("space-38: Save takes a tracked earlier-format session out of Git and leaves its files where they are", async (t) => {
+  const remote = bareRepo();
+  const home = await startHome("earlier-session-save"); t.after(() => home.stop());
+  const { key, clone } = await addFolder(home, home.projectDir);
+  await home.client.expectOk("space.remote.set", { repository: key, url: remote });
+  assert.equal((await home.client.settle("space.sync", { repository: key })).sync.phase, "done");
+  // A schema 7 session an earlier release saved and synced: its root, its
+  // record stream and an attachment, tracked in the clone's Git.
+  const id = randomUUID();
+  const stream = `${JSON.stringify({ v: 1, seq: 1, record: { type: "turn_started", turnId: 1, timestamp: 1000, turn: { id: 1, prompt: "Earlier" } } })}\n`;
+  const files = new Map<string, string>([
+    [`${id}.json`, JSON.stringify({ schemaVersion: 7, kind: "captain-session", sessionId: id, cwd: home.projectDir, createdAt: "2026-09-05T00:00:00.000Z", updatedAt: "2026-09-05T00:00:00.000Z", state: "history-only", reason: "earlier", contextSeq: null, replay: { seq: 1, sha256: "0".repeat(64), incomplete: false } })],
+    [`${id}.records.jsonl`, stream],
+    [`${id}.assets/attachment.bin`, "attachment\n"],
+  ]);
+  for (const [path, bytes] of files) {
+    mkdirSync(join(clone, "sessions", ...path.split("/").slice(0, -1)), { recursive: true, mode: 0o700 });
+    writeFileSync(join(clone, "sessions", path), bytes, { mode: 0o600 });
+  }
+  git(clone, "add", "-f", "--", "sessions");
+  git(clone, "commit", "-qm", "An earlier release's session");
+  git(clone, "push", "-q", "origin", "HEAD:spex");
+  await home.service["syncForeignSessions"]();
+  assert.equal((await home.client.expectOk("session.list", {})).some((session) => session.id === id), false, "the session is ignored as if absent");
+  assert.equal((await home.client.expectOk("storage.diagnostics", {})).some((entry) => entry.file.includes(id)), false, "with no notice");
+  const synced = await home.client.settle("space.sync", { repository: key });
+  assert.equal(synced.sync.phase, "done", JSON.stringify(synced.sync));
+  assert.equal(git(clone, "ls-files", "--", "sessions").includes(id), false, "the session left Git");
+  assert.equal(git(remote, "ls-tree", "-r", "--name-only", "spex").includes(id), false, "and the pushed tree");
+  for (const [path, bytes] of files) assert.equal(readFileSync(join(clone, "sessions", path), "utf8"), bytes, `${path} stays where it is`);
+  assert.equal((await home.client.settle("space.sync", { repository: key })).sync.phase, "done", "a later sync has nothing of it to send");
+});

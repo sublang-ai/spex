@@ -383,12 +383,16 @@ export async function validateStorageTree(dir_: string, options: ValidateStorage
         validationPath(dir, `sessions/${id}.assets`, "directory");
       };
       checkBundle();
-      // An unsupported session stays where it is: a tracked one cannot be
-      // selected, an untracked one is retained locally (DR-254).
-      const unsupported = (version: unknown): void => {
-        const tracked = options.selectedSessionIds?.has(id) ?? (existsSync(join(dir, ".git")) && git(dir, ["ls-files", "--", `sessions/${file}`]).length > 0);
+      // An unsupported session stays where it is and cannot be selected.
+      // An earlier format is ignored as if absent, which a Save takes out
+      // of Git; a later Playbook's, tracked, refuses, and untracked is
+      // retained locally (DR-254).
+      const unsupported = (version: number): void => {
+        const earlier = isEarlierStorageVersion(version);
+        const tracked = options.selectedSessionIds?.has(id) ??
+          (!earlier && existsSync(join(dir, ".git")) && git(dir, ["ls-files", "--", `sessions/${file}`]).length > 0);
         if (tracked) throw new StorageFormatError(file, "unsupported session version cannot be selected as portable data");
-        diagnostics.push({ file: `sessions/${file}`, reason: `unsupported session version ${version}; retained locally`, blocking: false });
+        if (!earlier) diagnostics.push({ file: `sessions/${file}`, reason: `unsupported session version ${version}; retained locally`, blocking: false });
       };
       let result: Awaited<ReturnType<typeof store.validate>>;
       try { result = await store.validate(id); }
