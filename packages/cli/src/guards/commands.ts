@@ -10,7 +10,7 @@
  * `spex lint` does.
  */
 
-import { lstatSync, readlinkSync, realpathSync } from "node:fs";
+import { lstatSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -36,13 +36,25 @@ function causeOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** Whether nothing stands at `path`. A path below a file has nothing
+ * there either: one system says so and another calls it no folder,
+ * and both are taken alike, so that a run refuses the same on each. */
+function absent(path: string): boolean {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false }) === undefined;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException | null)?.code === "ENOTDIR") return true;
+    throw error;
+  }
+}
+
 /** A path with every link in the part of it that exists followed, a
  * link that leads to a place that is not there yet too: where it
  * would be written is where it leads. */
 function realPath(path: string, hops = 0): string {
   let known = resolve(path);
   const rest: string[] = [];
-  while (lstatSync(known, { throwIfNoEntry: false }) === undefined && dirname(known) !== known) {
+  while (absent(known) && dirname(known) !== known) {
     rest.unshift(known.slice(dirname(known).length).replace(/^[\\/]/, ""));
     known = dirname(known);
   }
@@ -50,7 +62,7 @@ function realPath(path: string, hops = 0): string {
     return join(realpathSync.native(known), ...rest);
   } catch (error) {
     // No more links than a system follows before it calls them a loop.
-    if (hops >= 40 || lstatSync(known, { throwIfNoEntry: false })?.isSymbolicLink() !== true) throw error;
+    if (hops >= 40 || absent(known) || !lstatSync(known).isSymbolicLink()) throw error;
     return join(realPath(resolve(dirname(known), readlinkSync(known)), hops + 1), ...rest);
   }
 }
@@ -81,7 +93,12 @@ function tempFault(root: string): string | null {
  * (guards-28).
  */
 function keepFault(root: string, keep: string): string | null {
-  return inside(realpathSync.native(root), keep) ? "the folder lies in the project \u2014 name a folder outside it" : null;
+  if (inside(realpathSync.native(root), keep)) return "the folder lies in the project \u2014 name a folder outside it";
+  // Nothing is kept in a file: the folder, or the part of its path
+  // that is there, is a folder.
+  let standing = keep;
+  while (absent(standing) && dirname(standing) !== standing) standing = dirname(standing);
+  return statSync(standing).isDirectory() ? null : `${standing} is no folder`;
 }
 
 /**
@@ -132,13 +149,14 @@ export async function verify(words: string[]): Promise<number> {
   const names = args.length > 0 ? args : known;
   let keep: string | null = null;
   if (kept !== undefined) {
+    let fault: string | null;
     try {
       keep = realPath(kept);
+      fault = keepFault(root, keep);
     } catch (error) {
       refuse("verify", `--keep ${kept}: ${causeOf(error)}`);
       return 1;
     }
-    const fault = keepFault(root, keep);
     if (fault !== null) {
       refuse("verify", `--keep ${kept}: ${fault}`);
       return 1;
@@ -152,9 +170,9 @@ export async function verify(words: string[]): Promise<number> {
     let taken: string | undefined;
     try {
       holds = names.find((name) => inside(realPath(join(keep as string, name)), base));
-      taken = names.find((name) => lstatSync(join(keep as string, name), { throwIfNoEntry: false }) !== undefined && !keptBySpex(join(keep as string, name)));
+      taken = names.find((name) => !absent(join(keep as string, name)) && !keptBySpex(join(keep as string, name)));
     } catch (error) {
-      // The folder is a file, or lies where this user may not look.
+      // The folder lies where this user may not look.
       refuse("verify", `--keep ${kept}: ${causeOf(error)}`);
       return 1;
     }

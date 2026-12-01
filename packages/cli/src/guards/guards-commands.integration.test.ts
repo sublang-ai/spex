@@ -187,21 +187,24 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
       await refusedInside(later);
       assert.equal(existsSync(join(dir, "not-yet")), false, "nothing is made where that link leads");
     }
-    // A folder that is a file is refused with what the system said, and not with an error of Spex's own.
+    // A folder that is a file, or lies below one, is refused naming the file, in the same
+    // words on every system, and with no error of Spex's own.
     const file = join(scratch, "kept-file");
     write(scratch, "kept-file", "notes\n");
-    const aFile = await spex(dir, ["verify", "--keep", file]);
-    assert.equal(aFile.code, 1);
-    assert.ok(aFile.stderr.startsWith(`spex verify: --keep ${file}: `) && aFile.stderr.trimEnd().split("\n").length === 1, aFile.stderr);
-    assert.equal(aFile.stdout, "");
+    for (const named of [file, join(file, "below")]) {
+      const ran = await spex(dir, ["verify", "--keep", named]);
+      assert.equal(ran.stderr, `spex verify: --keep ${named}: ${realpathSync.native(file)} is no folder\n`, "[guards-41]");
+      assert.equal(ran.code, 1);
+      assert.equal(ran.stdout, "");
+    }
     assert.equal(readFileSync(file, "utf8"), "notes\n");
     // The project in a folder named as its guard: `<folder>/<guard>` of its parent is the
     // project itself, which a run would be given to replace.
     const named = join(scratch, "holds", GUARD);
     mkdirSync(dirname(named), { recursive: true });
     cpSync(dir, named, { recursive: true });
-    const holds = await spex(named, ["verify", "--keep", ".."]);
-    assert.equal(holds.stderr, `spex verify: --keep ..: ${named} holds the project — name another folder\n`, "[guards-28]");
+    const holds = await spex(named, ["verify", "--keep", dirname(named)]);
+    assert.equal(holds.stderr, `spex verify: --keep ${dirname(named)}: ${named} holds the project — name another folder\n`, "[guards-28]");
     assert.equal(holds.code, 1);
     assert.ok(existsSync(join(named, "guards", GUARD, "guard.yaml")), "the project stands as it was");
   });
