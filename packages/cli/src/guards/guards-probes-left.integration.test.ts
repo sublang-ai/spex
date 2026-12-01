@@ -32,12 +32,24 @@ const LINUX = process.platform === "linux";
 /** What the started process runs: after the delay its second word
  * gives, a whole sequence of its own written into the folder its
  * first names. It first makes the file its third word names: the
- * process then runs this script, and no longer needs the file of it. */
+ * process then runs this script, and no longer needs the file of it.
+ * One that waits stays after its delay, whether or not the folder was
+ * still there to write into, until it is stopped: the test that left
+ * it, or Spex, stops it, however long the run took. It ends by itself
+ * only after a quarter of an hour, longer than any test may run, so
+ * that none outlives a suite that was itself stopped. */
 const LATER = `const { appendFileSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 const [folder, delay, up] = process.argv.slice(2);
 writeFileSync(up, "");
-setTimeout(() => appendFileSync(join(folder, "late.jsonl"), '{"spex":"start","seq":"1","n":0}\\n{"spex":"end","seq":"1","n":1}\\n'), Number(delay));
+setTimeout(() => {
+  try {
+    appendFileSync(join(folder, "late.jsonl"), '{"spex":"start","seq":"1","n":0}\\n{"spex":"end","seq":"1","n":1}\\n');
+  } catch (error) {
+    if (Number(delay) === 0) throw error;
+  }
+}, Number(delay));
+if (Number(delay) > 0) setTimeout(() => {}, 900000);
 `;
 
 /** A test that starts `test/later.cjs` with the spawn options

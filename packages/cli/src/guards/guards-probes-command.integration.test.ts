@@ -75,7 +75,8 @@ setInterval(() => {}, 1000);
 `;
     const { ran, seconds } = await probesWithinLimit(
       (limit) => ({ ...declared(TESTS_LINE, "tests: [node, test/hang.mjs]"), ...plimit(limit), "test/hang.mjs": hang }),
-      /TLC was stopped|while it judged/,
+      // Any run of a tool that reaches the limit, those on the proofs where there is a proof system.
+      /TLC was stopped|TLC's parser was stopped|the proof system was stopped|while it judged/,
       { env: { HANG_PIDS: pids } },
     );
     assert.deepEqual(

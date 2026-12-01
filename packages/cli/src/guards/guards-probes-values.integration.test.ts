@@ -12,7 +12,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { CODE, PROOFS_CAUSE, SRC, TRANSLATION_B, scratch, swap, useFixture } from "./guards-fixture.test.js";
+import { CODE, NO_PROOF_SYSTEM, PROOFS_CAUSE, PROVED, SRC, TRANSLATION_A, TRANSLATION_B, scratch, swap, useFixture } from "./guards-fixture.test.js";
 import {
   BOTH,
   CASES_LINES,
@@ -186,8 +186,14 @@ test("new users", (t) => {
       ran.stdout,
     );
     assert.ok(!ran.stdout.includes("judge a sequence of records differently"), ran.stdout);
-    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Model proved, code tested"));
-    assert.deepEqual(causes(ran.lines), PROOFS_CAUSE);
+    // With or without a proof system the proofs are not accepted: b's proof states that b
+    // applies the rule where a does, which is false of zed, so a proof system refuses it.
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Inconclusive");
+    const found = causes(ran.lines);
+    assert.equal(found.length, 1, ran.stdout);
+    assert.ok(found[0].startsWith("    the proofs were not accepted: "), ran.stdout);
+    const unavailable = found[0] === `    the proofs were not accepted: ${NO_PROOF_SYSTEM}`;
+    assert.equal(unavailable, !PROVED, "a proof refused is told apart from a proof system that is not there");
   });
 
   it("translations that find a fourth user's record forbidden, their models giving different effects there: the finding names the first's model", async () => {
@@ -216,6 +222,43 @@ test("new users", (t) => {
     assert.equal(ran.code, 1);
   });
 
+  it("translations whose models give a fourth user's take a field the declaration lacks: the model's value is shown whole", async () => {
+    // Both translations add a field `extra` to the effect of a take by zed, alike, so neither
+    // finds the code's record the model's: the finding stands, and the model's value it prints
+    // keeps the field the declared ones would leave out.
+    const extraA = swap(
+      TRANSLATION_A,
+      "  CASE e.event = \"take\" ->\n         [granted |-> s.holder = Missing, holder |-> After(s, e).holder, waiting |-> After(s, e).waiting]",
+      "  CASE e.event = \"take\" ->\n         IF e.who = \"zed\"\n         THEN [granted |-> s.holder = Missing, holder |-> After(s, e).holder, waiting |-> After(s, e).waiting, extra |-> TRUE]\n         ELSE [granted |-> s.holder = Missing, holder |-> After(s, e).holder, waiting |-> After(s, e).waiting]",
+    );
+    const extraB = swap(
+      TRANSLATION_B,
+      "IF e.event = \"take\" THEN [granted |-> Holder(s) = Missing, holder |-> n[1], waiting |-> n[2]]",
+      "IF e.event = \"take\" THEN (IF e.who = \"zed\" THEN [granted |-> Holder(s) = Missing, holder |-> n[1], waiting |-> n[2], extra |-> TRUE] ELSE [granted |-> Holder(s) = Missing, holder |-> n[1], waiting |-> n[2]])",
+    );
+    const fourth = sequence("3", "TestFourth", [take("ann", true, "ann", []), take("zed", false, "ann", ["zed"])]);
+    const ran = await probesVerified(
+      replay({ "4711.jsonl": CASES_LINES + fourth }, { [`guards/${PGUARD}/translations/a.tla`]: extraA, [`guards/${PGUARD}/translations/b.tla`]: extraB }),
+    );
+    // The two models give the same value, so the line names no translation.
+    const shown = [
+      "1. take who=ann -> granted=true holder=ann waiting={}",
+      "2. take who=zed",
+      "   the model gives {extra: true, granted: false, holder: ann, waiting: {zed}}",
+      "   the code gave   granted=false holder=ann waiting={zed}",
+      "   not forbidden by the rule",
+    ];
+    assert.deepEqual(onCode(ran.lines).slice(2), [
+      "    8 records in 3 sequences: 7 matched, 0 gave an effect the rule forbids, 1 not the model's, 0 not judged; the rule applied at 4; they reached 5 of the model's 40 steps",
+      '    Code differs from the model — found at record 2 of the sequence "TestFourth" (4711.jsonl, seq "3")',
+      ...shown.map((line) => `      ${line}`),
+    ], ran.stdout);
+    // Whatever the proofs, a difference on the code is the result.
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Code differs from the model");
+    assert.ok(!ran.stdout.includes("judge a sequence of records differently"), ran.stdout);
+    assert.equal(ran.code, 1);
+  });
+
   it("another translation's run stopped at the time limit: the first's finding does not stand, and the counts are told as the first's", async () => {
     // b takes without end to say whether a take by zed is forbidden: its run of the records is
     // stopped, so it judged no sequence, and what a found alone is not told as found (guards-61).
@@ -227,7 +270,8 @@ test("new users", (t) => {
     const fourth = sequence("3", "TestFourth", [take("ann", true, "ann", []), take("zed", true, "ann", ["zed"])]);
     const { ran, seconds } = await probesWithinLimit(
       (limit) => replay({ "4711.jsonl": CASES_LINES + fourth }, { [`guards/${PGUARD}/translations/b.tla`]: slow, ...plimit(limit) }),
-      /TLC was stopped after \d+ seconds? while it (read the file|evaluated the cases|judged the records$)|not checked — TLC was stopped|a timeout: not done after/,
+      // Any other run of TLC that reaches the limit, the comparison of the two translations among them.
+      /TLC was stopped after \d+ seconds? while it (read the file|evaluated the cases|judged the records$)|not (checked|compared) — TLC was stopped|a timeout: not done after/,
     );
     const stopped = `a timeout: TLC was stopped after ${seconds} seconds while it judged the records under translation b`;
     assert.ok(!ran.stdout.includes("Violated on the code"), ran.stdout);

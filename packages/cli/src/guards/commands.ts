@@ -17,8 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { resolveBase } from "../resolve-base.js";
 import { compareApproval, readApproval, writeApproval } from "./approval.js";
-import { KEPT_FILE } from "./checks.js";
-import { inside, removeCopies } from "./copy.js";
+import { inside, keptBySpex, removeCopies } from "./copy.js";
 import { listGuards, loadGuard, type Guard } from "./files.js";
 import { readItems, type ItemIndex } from "./items.js";
 import { stopProcesses } from "./processes.js";
@@ -68,11 +67,20 @@ function tempFault(root: string): string | null {
 
 /**
  * Why `--keep <folder>` cannot be used, or null: the folder lies
- * among the project's files, unless Git ignores it there.
+ * among the project's files, unless Git ignores it there, or under
+ * `guards/`, where every folder is a guard or holds the bindings and
+ * every file of one is an input a person approves.
  */
 function keepFault(root: string, keep: string): string | null {
   const base = realpathSync.native(root);
   if (!inside(base, keep)) return null;
+  let guards: string | null = null;
+  try {
+    guards = realpathSync.native(join(base, "guards"));
+  } catch {
+    // No guards folder: nothing of one to keep clear of.
+  }
+  if (guards !== null && inside(guards, keep)) return "the folder lies under guards/ \u2014 name a folder outside it";
   try {
     if (keep !== base) {
       // Asked about as a folder: Git matches a rule such as `kept/`
@@ -145,7 +153,7 @@ export async function verify(words: string[]): Promise<number> {
       refuse("verify", `--keep ${kept}: ${fault}`);
       return 1;
     }
-    const taken = names.find((name) => existsSync(join(keep as string, name)) && !existsSync(join(keep as string, name, KEPT_FILE)));
+    const taken = names.find((name) => existsSync(join(keep as string, name)) && !keptBySpex(join(keep as string, name)));
     if (taken !== undefined) {
       refuse("verify", `--keep ${kept}: ${join(resolve(kept), taken)} was not kept by spex verify \u2014 remove it, or name another folder`);
       return 1;

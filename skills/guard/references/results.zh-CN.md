@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=b2c71bb60f07312f8763b2da7ef266785400a5478e4eec323520c81f1c198968 own=1650d95acf2b7ded30721e8531ea3e8615a63dd51609220495e97ae35afba3dc -->
+<!-- skill-atlas:source sha256=ef750aeff5fe3f622abca52205023009a027219a7aafb3b697676923c03161dc own=66df190c0bfe76efc8ebcad18e78750faa56f7b03362831aec0e6e7b9b229e70 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -1006,7 +1006,7 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 
 `<java>`、`<jar>` 和 `<tlapm>` 代表这台机器上的绝对路径。
 这样任何人都可以不用 Spex 重新运行每一步，并阅读这些工具评判的那些文件。
-这个文件夹必须在项目之外，或者是 Git 忽略的文件夹：`spex verify` 不在项目的文件之中写入任何东西。
+这个文件夹必须在项目之外，或者是 Git 忽略的文件夹，并且绝不能在 `guards/` 之下：`spex verify` 不在项目的文件之中写入任何东西，之后的运行也不会复制或批准它保留下来的内容。
 第二次运行会替换 `<folder>/<guard>`；同名而不是 `spex verify` 建立的文件夹会被拒绝。
 用户想看检查了什么时，把它提供给他们。
 

@@ -17,7 +17,7 @@
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import { digest, fileLabel, itemLabel, sortInputs, type Inputs } from "./approval.js";
-import { inside, leftOut } from "./copy.js";
+import { inside, keptBySpex, leftOut } from "./copy.js";
 import { guardItems, readItems, type GuardItems, type ItemCase, type ItemIndex } from "./items.js";
 import { checkNames } from "./declaration.js";
 import { parsePatch, type Patch } from "./patch.js";
@@ -350,8 +350,8 @@ function filesUnder(root: string, base: string, folder: string): string[] {
     if (existsSync(abs(root, path)) && !inside(base, realpathSync.native(abs(root, path)))) {
       throw new GuardError(`${path} leads out of the project`);
     }
-    if (isDir(abs(root, path))) found.push(...filesUnder(root, base, path));
-    else found.push(path);
+    if (!isDir(abs(root, path))) found.push(path);
+    else if (!keptBySpex(abs(root, path))) found.push(...filesUnder(root, base, path));
   }
   return found.sort(byText);
 }

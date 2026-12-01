@@ -325,6 +325,67 @@ test("release-33: fetches of the proof system that run at once each keep a whole
   }
 });
 
+test("release-33: a newer proof system starts the day of the build it replaces alone (release-35)", { skip: !PROOF_HOST && "the rolling build has no file for this host" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "spex-proof-system-"));
+  try {
+    const script = join(root, "scripts/proof-system.sh");
+    const dest = join(dir, "kept builds");
+    const remote = join(dir, "remote.tar.gz");
+    const publish = (build, seconds) => {
+      const tree = join(dir, `tree-${build}`);
+      mkdirSync(join(tree, "tlapm", "bin"), { recursive: true });
+      writeFileSync(join(tree, "tlapm", "bin", "tlapm"), `#!/bin/sh\necho "build ${build}"\n`);
+      chmodSync(join(tree, "tlapm", "bin", "tlapm"), 0o755);
+      execFileSync("tar", ["-czf", remote, "-C", tree, "tlapm"]);
+      utimesSync(remote, seconds, seconds);
+    };
+    // A stand-in for curl that gives the file where it is newer than the one kept.
+    const bin = join(dir, "bin");
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, "curl"),
+      [
+        "#!/usr/bin/env bash",
+        'out=""; kept=""',
+        'while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; -z) kept="$2"; shift ;; esac; shift; done',
+        'if [ -n "$kept" ] && [ -f "$kept" ] && [ ! "$REMOTE" -nt "$kept" ]; then exit 0; fi',
+        'cp -p "$REMOTE" "$out"',
+        "",
+      ].join("\n"),
+    );
+    chmodSync(join(bin, "curl"), 0o755);
+    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, REMOTE: remote };
+    const fetch = () => execFileSync("bash", [script, dest], { env, encoding: "utf8" }).trim();
+    const named = () => readFileSync(join(dest, "current"), "utf8").trim();
+    const says = (tlapm) => execFileSync(tlapm, ["--version"], { encoding: "utf8" }).trim();
+    const builds = () => readdirSync(join(dest, "builds")).sort();
+    const now = Math.floor(Date.now() / 1000);
+
+    // Every fetch finds a newer release: A, then B replacing A, then C replacing B.
+    publish("A", now - 3 * 3600);
+    fetch();
+    const a = named();
+    publish("B", now - 2 * 3600);
+    fetch();
+    const b = named();
+    assert.notEqual(b, a);
+    // A's day started when B replaced it; that day is now over. Nothing else is aged.
+    const days = new Date((now - 2 * 86400) * 1000);
+    utimesSync(join(dest, "builds", a), days, days);
+    publish("C", now - 3600);
+    const printed = fetch();
+    const c = named();
+    assert.ok(c !== a && c !== b, "C is a build of its own");
+    assert.equal(printed, join(dest, "builds", c, "tlapm", "bin", "tlapm"), "the path printed is C's");
+    assert.equal(says(printed), "build C");
+    assert.ok(!existsSync(join(dest, "builds", a)), "A, whose day was over, goes: a newer fetch gives it no new day");
+    assert.equal(says(join(dest, "builds", b, "tlapm", "bin", "tlapm")), "build B", "B, replaced only now, stands");
+    assert.deepEqual(builds(), [b, c].sort());
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("release-33: the pre-push check refuses a conflict marker (release-35)", () => {
   const dir = mkdtempSync(join(tmpdir(), "spex-prepush-"));
   execFileSync("git", ["init", "-q", dir]);

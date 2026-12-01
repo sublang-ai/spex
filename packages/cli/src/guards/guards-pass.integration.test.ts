@@ -168,6 +168,33 @@ describe("spex verify: the result Model proved, code tested", { concurrency: 3 }
     assert.equal(lineOf(block(changed.stdout), "  Result:"), RESULT_OK, "and the approval still holds");
   });
 
+  it("the Git revision reads each declared path as the name of a file, never a pattern", async () => {
+    // routes/[id].mjs is declared; routes/i.mjs, which [id] would match as a pattern, is tracked but not.
+    const declared = swap(BINDING_YAML, "  - src\n", "  - src\n  - routes/[id].mjs\n");
+    const dir = await project(
+      { [DECLARATION]: declared, "routes/[id].mjs": "export const id = 1;\n", "routes/i.mjs": "export const i = 1;\n" },
+      { approve: false },
+    );
+    const approved = await spex(dir, ["approve", GUARD]);
+    assert.equal(approved.code, 0, approved.stderr);
+    for (const args of [["init", "-q"], ["add", "-A"], ["-c", "user.email=a@b.c", "-c", "user.name=t", "commit", "-qm", "one"]]) {
+      execFileSync("git", args, { cwd: dir });
+    }
+    const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
+    const clean = await spex(dir, ["verify", GUARD]);
+    assert.match(lineOf(block(clean.stdout), "    revision"), new RegExp(`^ {4}revision ${commit}, copied files sha256 [0-9a-f]{12}$`), clean.stdout);
+    write(dir, "routes/i.mjs", "export const i = 2;\n");
+    const other = await spex(dir, ["verify", GUARD]);
+    assert.equal(lineOf(block(other.stdout), "    revision"), lineOf(block(clean.stdout), "    revision"), "a file the pattern would match is no copied file");
+    write(dir, "routes/[id].mjs", "export const id = 2;\n");
+    const changed = await spex(dir, ["verify", GUARD]);
+    assert.match(
+      lineOf(block(changed.stdout), "    revision"),
+      new RegExp(`^ {4}revision ${commit} with changes, copied files sha256 [0-9a-f]{12}$`),
+      changed.stdout,
+    );
+  });
+
   it("without an approval, with a changed input, without a kept fault or with one not caught it does not pass", async () => {
     const fresh = await verified({}, { approve: false });
     assert.deepEqual(under(fresh.lines, "  Approval:"), [`    review the guard's items and files, then run spex approve ${GUARD}`]);

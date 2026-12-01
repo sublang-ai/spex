@@ -1004,7 +1004,7 @@ That of the proof system's run on `a_proofs.tla`:
 
 `<java>`, `<jar>` and `<tlapm>` stand for the absolute paths of this machine.
 So anyone can run each step again without Spex, and read the files the tools judged.
-The folder must lie outside the project, or be one Git ignores: `spex verify` writes nothing among the project's files.
+The folder must lie outside the project, or be one Git ignores, and never under `guards/`: `spex verify` writes nothing among the project's files, and no later run copies or approves what it kept.
 A second run replaces `<folder>/<guard>`; a folder of that name that `spex verify` did not make is refused.
 Offer it to the person where they want to see what was checked.
 

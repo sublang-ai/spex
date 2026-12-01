@@ -217,7 +217,7 @@ Adding or removing declared values leaves the declaration in TLA+ as it was, so 
 Any other change to `values` or `events` changes the declaration the Drafters were given: draft the translations again.
 
 **The copy.**
-Every run tests a copy outside the project: the `files` and the binding's folder, at the paths they have in the project, the probes among them, links followed only inside the project, each file keeping its mode.
+Every run tests a copy outside the project: the `files` and the binding's folder, at the paths they have in the project, the probes among them, links followed only inside the project, each file and folder keeping its mode, and no folder `--keep` wrote copied.
 The copy uses the project's installed dependencies: wherever the project holds a `node_modules` folder, at the root, in a folder above a copied path or in a copied folder, the copy has a link to it at the same place.
 `files` must therefore name the project files behind everything the module or the tests load, directly or through another file.
 Where the code is built, `files` names the sources and what the build reads, `commands` build them in the copy, and the module imports what that build wrote there.
@@ -524,9 +524,13 @@ TLC stops, and the guard cannot be checked, on any of these:
 - a comparison of values of different kinds, as a string with a number;
 - a field a record does not have;
 - a `Legal`, `When`, `While` or `Shall` that is neither TRUE nor FALSE;
-- an `Effect` that is no member of `Effects(e)`;
+- an `Effect` that is no member of `Effects(e)`, at the declared values, where TLC checks every step of the model;
 - a test of `Missing` against `SUBSET` of a set, as an `Effect` that holds `Missing` in a field of a type `set of …` without `?`;
 - a name the file uses and nothing defines.
+
+Beyond the declared values, where the project's tests record other values, TLC does not check that an `Effect` is a member of `Effects(e)`.
+Such an effect matches no record.
+The record is then a violation where the rule forbids the effect the code gave, else a difference from the model where TLC can compare the two effects, and where it cannot the guard cannot be checked.
 
 ### An example
 
