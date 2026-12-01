@@ -10,14 +10,14 @@
  * `spex lint` does.
  */
 
-import { execFileSync } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
+import { lstatSync, readlinkSync, realpathSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { resolveBase } from "../resolve-base.js";
 import { compareApproval, readApproval, writeApproval } from "./approval.js";
-import { inside, keptBySpex, removeCopies } from "./copy.js";
+import { keptBySpex } from "./checks.js";
+import { inside, removeCopies } from "./copy.js";
 import { listGuards, loadGuard, type Guard } from "./files.js";
 import { readItems, type ItemIndex } from "./items.js";
 import { stopProcesses } from "./processes.js";
@@ -36,15 +36,23 @@ function causeOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** A path with every link in the part of it that exists followed. */
-function realPath(path: string): string {
+/** A path with every link in the part of it that exists followed, a
+ * link that leads to a place that is not there yet too: where it
+ * would be written is where it leads. */
+function realPath(path: string, hops = 0): string {
   let known = resolve(path);
   const rest: string[] = [];
-  while (!existsSync(known) && dirname(known) !== known) {
+  while (lstatSync(known, { throwIfNoEntry: false }) === undefined && dirname(known) !== known) {
     rest.unshift(known.slice(dirname(known).length).replace(/^[\\/]/, ""));
     known = dirname(known);
   }
-  return join(realpathSync.native(known), ...rest);
+  try {
+    return join(realpathSync.native(known), ...rest);
+  } catch (error) {
+    // No more links than a system follows before it calls them a loop.
+    if (hops >= 40 || lstatSync(known, { throwIfNoEntry: false })?.isSymbolicLink() !== true) throw error;
+    return join(realPath(resolve(dirname(known), readlinkSync(known)), hops + 1), ...rest);
+  }
 }
 
 /**
@@ -66,32 +74,14 @@ function tempFault(root: string): string | null {
 }
 
 /**
- * Why `--keep <folder>` cannot be used, or null: the folder lies
- * among the project's files, unless Git ignores it there, or under
- * `guards/`, where every folder is a guard or holds the bindings and
- * every file of one is an input a person approves.
+ * Why `--keep <folder>` cannot be used, or null: the folder, links
+ * followed, lies in the project. What a run generates is kept outside
+ * it alone, ignored by Git or not, so that no guard, of this run or of
+ * a later one, meets it among the files it copies or approves
+ * (guards-28).
  */
 function keepFault(root: string, keep: string): string | null {
-  const base = realpathSync.native(root);
-  if (!inside(base, keep)) return null;
-  let guards: string | null = null;
-  try {
-    guards = realpathSync.native(join(base, "guards"));
-  } catch {
-    // No guards folder: nothing of one to keep clear of.
-  }
-  if (guards !== null && inside(guards, keep)) return "the folder lies under guards/ \u2014 name a folder outside it";
-  try {
-    if (keep !== base) {
-      // Asked about as a folder: Git matches a rule such as `kept/`
-      // against a path that is not there yet only where it ends in `/`.
-      execFileSync("git", ["--no-optional-locks", "-C", base, "check-ignore", "-q", `${keep}/`], { stdio: "ignore" });
-      return null;
-    }
-  } catch {
-    // Git does not ignore it, or there is no Git to ask.
-  }
-  return "the folder lies among the project's files \u2014 name a folder outside the project, or one Git ignores";
+  return inside(realpathSync.native(root), keep) ? "the folder lies in the project \u2014 name a folder outside it" : null;
 }
 
 /**
@@ -153,7 +143,25 @@ export async function verify(words: string[]): Promise<number> {
       refuse("verify", `--keep ${kept}: ${fault}`);
       return 1;
     }
-    const taken = names.find((name) => existsSync(join(keep as string, name)) && !keptBySpex(join(keep as string, name)));
+    // What a run writes is `<folder>/<guard>`: a guard named as a
+    // folder that holds the project would be given the project itself.
+    // Links are followed, and the name is as the file system keeps it:
+    // one that ignores case holds the project under another spelling.
+    const base = realpathSync.native(root);
+    let holds: string | undefined;
+    let taken: string | undefined;
+    try {
+      holds = names.find((name) => inside(realPath(join(keep as string, name)), base));
+      taken = names.find((name) => lstatSync(join(keep as string, name), { throwIfNoEntry: false }) !== undefined && !keptBySpex(join(keep as string, name)));
+    } catch (error) {
+      // The folder is a file, or lies where this user may not look.
+      refuse("verify", `--keep ${kept}: ${causeOf(error)}`);
+      return 1;
+    }
+    if (holds !== undefined) {
+      refuse("verify", `--keep ${kept}: ${join(resolve(kept), holds)} holds the project \u2014 name another folder`);
+      return 1;
+    }
     if (taken !== undefined) {
       refuse("verify", `--keep ${kept}: ${join(resolve(kept), taken)} was not kept by spex verify \u2014 remove it, or name another folder`);
       return 1;

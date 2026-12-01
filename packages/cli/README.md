@@ -856,8 +856,10 @@ generated `SpexRecords.tla` that holds each record as a TLA+ value, and
 in `records@b` and on where another translation, `b`, judges them too.
 Anyone can then run each step again
 with the standard TLA+ tools, without Spex. The folder must lie outside
-your project, or be one Git ignores, and never under `guards/`; no later
-run copies what it kept. For a guard that has no translation
+your project, whether or not Git ignores a folder inside it: a guard
+copies the folders its binding names as they stand, and would test
+kept output as code. If an earlier version left kept output in an
+ignored folder of your project, move or remove it once. For a guard that has no translation
 yet, the run needs no Java and leaves `spex-verify.txt` and the
 declaration in TLA+, `Declaration.tla`, in `<folder>/<guard>/`, for the
 drafters to write over.

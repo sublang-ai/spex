@@ -217,7 +217,7 @@ Adding or removing declared values leaves the declaration in TLA+ as it was, so 
 Any other change to `values` or `events` changes the declaration the Drafters were given: draft the translations again.
 
 **The copy.**
-Every run tests a copy outside the project: the `files` and the binding's folder, at the paths they have in the project, the probes among them, links followed only inside the project, each file and folder keeping its mode, and no folder `--keep` wrote copied.
+Every run tests a copy outside the project: the `files` and the binding's folder, at the paths they have in the project, the probes among them, links followed only inside the project, each file and folder keeping its mode, the folders above a declared file too.
 The copy uses the project's installed dependencies: wherever the project holds a `node_modules` folder, at the root, in a folder above a copied path or in a copied folder, the copy has a link to it at the same place.
 `files` must therefore name the project files behind everything the module or the tests load, directly or through another file.
 Where the code is built, `files` names the sources and what the build reads, `commands` build them in the copy, and the module imports what that build wrote there.

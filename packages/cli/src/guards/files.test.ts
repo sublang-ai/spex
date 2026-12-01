@@ -13,7 +13,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { digest } from "./approval.js";
-import { KEPT_FILE, KEPT_MARK } from "./copy.js";
+import { KEPT_FILE, KEPT_MARK } from "./checks.js";
 import { caseSteps, listGuards, loadBinding, loadGuard, parseBinding, parseGuardFile } from "./files.js";
 import { GuardError, parseType, type Declaration } from "./types.js";
 
@@ -793,24 +793,24 @@ describe("guards-18: files: one whole guard", () => {
     });
   });
 
-  it("leaves a folder `--keep` wrote in the binding's folder out of its files and the guard's inputs, known by its mark", () => {
+  it("lists a folder `--keep` wrote in the binding's folder among its files and the guard's inputs, the mark leaving nothing out", () => {
     withProject(
       {
         [`guards/bindings/ents/kept/entitlements-3/${KEPT_FILE}`]: `${KEPT_MARK}\n`,
         "guards/bindings/ents/kept/entitlements-3/sequences.tla": "kept\n",
-        [`guards/bindings/ents/look-alike/${KEPT_FILE}`]: "not the mark\n",
       },
       (root) => {
         const guard = loadGuard(root, "entitlements-3");
         assert.deepEqual(guard.binding.folderFiles, [
           "guards/bindings/ents/binding.mjs",
           "guards/bindings/ents/binding.yaml",
+          "guards/bindings/ents/kept/entitlements-3/sequences.tla",
+          `guards/bindings/ents/kept/entitlements-3/${KEPT_FILE}`,
           "guards/bindings/ents/lib/helper.mjs",
-          `guards/bindings/ents/look-alike/${KEPT_FILE}`,
-        ], "[guards-12] no file of the marked folder is listed; a folder whose file lacks the mark is");
+        ], "[guards-12] every file of the marked folder is listed as any other");
         const labels = Object.keys(guard.inputs);
-        assert.ok(!labels.some((label) => label.includes("/kept/")), "[guards-12] no file of the marked folder is an input");
-        assert.ok(labels.includes(`file guards/bindings/ents/look-alike/${KEPT_FILE}`), "a file without the mark is an input as any");
+        assert.ok(labels.includes(`file guards/bindings/ents/kept/entitlements-3/${KEPT_FILE}`), "[guards-12] the mark is an input as any file");
+        assert.ok(labels.includes("file guards/bindings/ents/kept/entitlements-3/sequences.tla"), "[guards-12] and so is the file beside it");
         assert.deepEqual(loadBinding(root, "ents").binding.folderFiles, guard.binding.folderFiles, "the binding loaded on its own lists the same");
       },
     );

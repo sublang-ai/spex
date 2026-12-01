@@ -2,7 +2,7 @@
 // The repository-system audit of the merge gate (release-33, DR-145).
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync, mkdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -381,6 +381,87 @@ test("release-33: a newer proof system starts the day of the build it replaces a
     assert.ok(!existsSync(join(dest, "builds", a)), "A, whose day was over, goes: a newer fetch gives it no new day");
     assert.equal(says(join(dest, "builds", b, "tlapm", "bin", "tlapm")), "build B", "B, replaced only now, stands");
     assert.deepEqual(builds(), [b, c].sort());
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("release-33: a newer proof system starts the day of the build named when it is published, which another fetch may have named meanwhile (release-35)", { skip: !PROOF_HOST && "the rolling build has no file for this host" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "spex-proof-system-"));
+  try {
+    const script = join(root, "scripts/proof-system.sh");
+    const dest = join(dir, "kept builds");
+    const remote = join(dir, "remote.tar.gz");
+    const publish = (build, seconds) => {
+      const tree = join(dir, `tree-${build}`);
+      mkdirSync(join(tree, "tlapm", "bin"), { recursive: true });
+      writeFileSync(join(tree, "tlapm", "bin", "tlapm"), `#!/bin/sh\necho "build ${build}"\n`);
+      chmodSync(join(tree, "tlapm", "bin", "tlapm"), 0o755);
+      execFileSync("tar", ["-czf", remote, "-C", tree, "tlapm"]);
+      utimesSync(remote, seconds, seconds);
+    };
+    const now = Math.floor(Date.now() / 1000);
+    const days = new Date((now - 2 * 86400) * 1000);
+    // A file whose time is two days ago, for the stand-in to give a folder that time with `touch -r`.
+    const old = join(dir, "two-days-ago");
+    writeFileSync(old, "");
+    utimesSync(old, days, days);
+    // A stand-in for curl that gives the file where it is newer than the one kept. Where
+    // $OTHER names a build, it first does what another fetch would have done after this run
+    // read `current` and before it publishes: it unpacks that build, ages it and names it.
+    const bin = join(dir, "bin");
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, "curl"),
+      [
+        "#!/usr/bin/env bash",
+        'out=""; kept=""',
+        'while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; -z) kept="$2"; shift ;; esac; shift; done',
+        'if [ -n "$kept" ] && [ -f "$kept" ] && [ ! "$REMOTE" -nt "$kept" ]; then exit 0; fi',
+        'if [ -n "${OTHER:-}" ]; then',
+        '  dest="$(dirname "$(dirname "$out")")"',
+        '  other="$dest/builds/$OTHER"',
+        '  mkdir -p "$other/tlapm/bin"',
+        '  printf \'#!/bin/sh\\necho "build C"\\n\' > "$other/tlapm/bin/tlapm"',
+        '  chmod 755 "$other/tlapm/bin/tlapm"',
+        '  cp -p "$REMOTE" "$other/$(basename "$out")"',
+        '  touch -r "$OLD" "$other"',
+        '  printf \'%s\\n\' "$OTHER" > "$dest/current"',
+        "fi",
+        'cp -p "$REMOTE" "$out"',
+        "",
+      ].join("\n"),
+    );
+    chmodSync(join(bin, "curl"), 0o755);
+    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, REMOTE: remote, OLD: old };
+    const fetch = (more = {}) => execFileSync("bash", [script, dest], { env: { ...env, ...more }, encoding: "utf8" }).trim();
+    const named = () => readFileSync(join(dest, "current"), "utf8").trim();
+    const says = (tlapm) => execFileSync(tlapm, ["--version"], { encoding: "utf8" }).trim();
+    const builds = () => readdirSync(join(dest, "builds")).sort();
+
+    // A, replaced long ago by C, which another fetch named while this one was on its way:
+    // this run starts from A, and C is the build B replaces.
+    publish("A", now - 3 * 3600);
+    fetch();
+    const a = named();
+    utimesSync(join(dest, "builds", a), days, days);
+    publish("B", now - 3600);
+    const c = "build.Cother";
+    const printed = fetch({ OTHER: c });
+    const b = named();
+    assert.ok(b !== a && b !== c, "B is a build of its own");
+    assert.equal(printed, join(dest, "builds", b, "tlapm", "bin", "tlapm"), "the path printed is B's");
+    assert.equal(says(printed), "build B", "current names B");
+    assert.equal(says(join(dest, "builds", c, "tlapm", "bin", "tlapm")), "build C", "C, named when B was published, is the build B replaced: its day starts then, though its folder was old");
+    assert.ok(!existsSync(join(dest, "builds", a)), "A, replaced long ago, goes: the build this run started from gets no new day");
+    assert.deepEqual(builds(), [b, c].sort());
+
+    // `current` naming a build that is gone: the next fetch makes nothing of that name.
+    writeFileSync(join(dest, "current"), "build.Gone00\n");
+    publish("D", now - 60);
+    fetch();
+    assert.ok(!existsSync(join(dest, "builds", "build.Gone00")), "no file stands for the build that was gone");
+    assert.ok(builds().every((name) => statSync(join(dest, "builds", name)).isDirectory()));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

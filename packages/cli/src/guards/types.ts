@@ -471,7 +471,21 @@ export function compareFields(declared: Record<string, Type>, a: Fields, b: Fiel
 export function showValue(value: Value): string {
   if (value === null) return "none";
   if (Array.isArray(value)) return `{${value.map(showValue).join(", ")}}`;
-  return String(value);
+  return typeof value === "string" ? showText(value) : String(value);
+}
+
+/**
+ * A string as a report prints it: itself where it can be read as
+ * nothing else, and as JSON writes it where it is empty, holds white
+ * space or a mark the printed forms are built of, or reads as another
+ * value, so that a string never prints as another value does: the set
+ * of `"ann, zed"` is `{"ann, zed"}`, and the string `true` is `"true"`.
+ */
+export function showText(text: string): string {
+  // A number prints as JavaScript writes it, so a string is read as one
+  // exactly where it is what some number prints as.
+  const other = text === "true" || text === "false" || text === "none" || String(Number(text)) === text;
+  return /^[^\s,{}<>=:"]+$/.test(text) && !other ? text : JSON.stringify(text);
 }
 
 /** Named values on one line: `selected={zeta/kit} providing={}`. */

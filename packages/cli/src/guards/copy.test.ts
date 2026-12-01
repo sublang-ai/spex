@@ -8,6 +8,7 @@
 
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -25,7 +26,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { KEPT_FILE, KEPT_MARK, inside, makeCopy, makeHome, relativeToCopy, removeCopies, removeFolder, removeCopy } from "./copy.js";
+import { KEPT_FILE, KEPT_MARK } from "./checks.js";
+import { inside, makeCopy, makeHome, relativeToCopy, removeCopies, removeFolder, removeCopy } from "./copy.js";
 
 const made: string[] = [];
 
@@ -229,36 +231,33 @@ describe("guards-12: copy: the files a run copies", () => {
     removeCopy(copy);
   });
 
-  it("leaves out a folder `--keep` wrote, known by its mark, wherever a copied folder holds it", () => {
+  it("copies a folder `--keep` wrote like any other folder: the mark leaves nothing out", () => {
     const root = projectOf({
       ...FILES,
       [`pkg/src/out/g/${KEPT_FILE}`]: `${KEPT_MARK}\nguard g\n`,
       "pkg/src/out/g/sequences.tla": "kept\n",
       "pkg/src/out/notes.txt": "the project's own\n",
-      [`pkg/src/look-alike/${KEPT_FILE}`]: `Not ${KEPT_MARK}\n`,
+      [`kept/g/${KEPT_FILE}`]: `${KEPT_MARK}\n`,
+      "kept/g/x.txt": "x\n",
+      [`kept/g/in/${KEPT_FILE}`]: `${KEPT_MARK}\n`,
     });
-    const copy = makeCopy(root, ["pkg/src"]);
+    const copy = makeCopy(root, ["pkg/src", "kept/g"]);
     assert.deepEqual(
       copy.files,
-      ["pkg/src/a.mjs", "pkg/src/deep/b.mjs", `pkg/src/look-alike/${KEPT_FILE}`, "pkg/src/out/notes.txt"],
-      "[guards-12] no file of the marked folder is copied; the file beside it and a folder whose file lacks the mark are",
+      [
+        `kept/g/in/${KEPT_FILE}`,
+        `kept/g/${KEPT_FILE}`,
+        "kept/g/x.txt",
+        "pkg/src/a.mjs",
+        "pkg/src/deep/b.mjs",
+        "pkg/src/out/g/sequences.tla",
+        `pkg/src/out/g/${KEPT_FILE}`,
+        "pkg/src/out/notes.txt",
+      ],
+      "[guards-12] every file of a marked folder is copied and listed, in a copied folder or declared itself",
     );
-    assert.equal(existsSync(join(copy.folder, "pkg", "src", "out", "g")), false, "[guards-12] the marked folder is not in the copy");
-    assert.equal(readFileSync(join(copy.folder, "pkg", "src", "out", "notes.txt"), "utf8"), "the project's own\n");
-    assert.equal(readFileSync(join(copy.folder, "pkg", "src", "look-alike", KEPT_FILE), "utf8"), `Not ${KEPT_MARK}\n`, "[guards-12] a file that does not start with the mark marks nothing");
-    const plain = makeCopy(
-      projectOf({ ...FILES, "pkg/src/out/notes.txt": "the project's own\n", [`pkg/src/look-alike/${KEPT_FILE}`]: `Not ${KEPT_MARK}\n` }),
-      ["pkg/src"],
-    );
-    assert.equal(copy.digest, plain.digest, "[guards-12] and the digest is over what was copied");
-    removeCopy(copy);
-    removeCopy(plain);
-  });
-
-  it("copies a declared folder whatever it holds, the mark too: only a folder met in a copied one is left out", () => {
-    const root = projectOf({ ...FILES, [`kept/g/${KEPT_FILE}`]: `${KEPT_MARK}\n`, "kept/g/x.txt": "x\n", [`kept/g/in/${KEPT_FILE}`]: `${KEPT_MARK}\n` });
-    const copy = makeCopy(root, ["pkg/src", "kept/g"]);
-    assert.deepEqual(copy.files, [`kept/g/${KEPT_FILE}`, "kept/g/x.txt", "pkg/src/a.mjs", "pkg/src/deep/b.mjs"], "[guards-12] a declared path is copied, and a marked folder in it is not");
+    assert.equal(readFileSync(join(copy.folder, "pkg", "src", "out", "g", KEPT_FILE), "utf8"), `${KEPT_MARK}\nguard g\n`, "[guards-12] the mark is copied as any file");
+    assert.equal(readFileSync(join(copy.folder, "pkg", "src", "out", "g", "sequences.tla"), "utf8"), "kept\n");
     removeCopy(copy);
   });
 
@@ -336,6 +335,44 @@ describe("guards-12: copy: the files a run copies", () => {
     }
   });
 
+  it("gives each folder above a declared path and the copy's root the mode of the project's folder", { skip: process.platform === "win32" }, () => {
+    const root = projectOf({ "lib/b.mjs": "export const b = 2;\n", "lib/other.mjs": "not copied\n" });
+    chmodSync(join(root, "lib"), 0o555);
+    chmodSync(root, 0o750);
+    try {
+      const copy = makeCopy(root, ["lib/b.mjs"]);
+      assert.equal(statSync(join(copy.folder, "lib")).mode & 0o777, 0o555, "[guards-12] the folder above a declared file takes the project's mode");
+      assert.equal(readFileSync(join(copy.folder, "lib", "b.mjs"), "utf8"), "export const b = 2;\n", "[guards-12] and holds the declared file");
+      assert.deepEqual(readdirSync(join(copy.folder, "lib")).filter((name) => name !== "node_modules"), ["b.mjs"], "[guards-12] and nothing else of the project's");
+      assert.equal(statSync(copy.folder).mode & 0o777, 0o750, "[guards-12] the copy's root takes the project root's mode");
+      const home = copy.home;
+      removeCopy(copy);
+      assert.equal(existsSync(home), false, "[guards-28] a copy whose folders are read-only is removed whole");
+    } finally {
+      // The suite removes the project with rmSync, which a read-only folder stops for any user but root.
+      chmodSync(root, 0o755);
+      chmodSync(join(root, "lib"), 0o755);
+    }
+  });
+
+  it("changes the state, not the digest, where only a folder above a declared path changes its mode", { skip: process.platform === "win32" }, () => {
+    const root = projectOf({ "lib/b.mjs": "export const b = 2;\n" });
+    chmodSync(join(root, "lib"), 0o755);
+    const open = makeCopy(root, ["lib/b.mjs"]);
+    chmodSync(join(root, "lib"), 0o555);
+    try {
+      const locked = makeCopy(root, ["lib/b.mjs"]);
+      assert.equal(locked.digest, open.digest, "[guards-12] a folder's mode is no part of the digest");
+      assert.notEqual(locked.state, open.state, "[guards-12] but the changed mode of a folder above a declared path changes the state");
+      const home = locked.home;
+      removeCopy(locked);
+      assert.equal(existsSync(home), false, "[guards-28] and the copy is removed whole");
+    } finally {
+      chmodSync(join(root, "lib"), 0o755);
+    }
+    removeCopy(open);
+  });
+
   it("takes one state over the digest and the mode of every file and folder copied", { skip: process.platform === "win32" }, () => {
     const paths = ["pkg/src", "pkg/package.json"];
     const first = makeCopy(projectOf(FILES), paths);
@@ -372,6 +409,15 @@ describe("guards-12: copy: the files a run copies", () => {
     assert.equal(inside(ab, `${ab}c`), false, "a name that only starts the same");
     assert.equal(inside(sep, `${sep}x`), true, "under a root that ends in the separator");
     assert.equal(inside(sep, sep), true, "the root itself");
+  });
+
+  it("leaves out a declared entry that is neither a file nor a folder, the folders above it standing", { skip: process.platform === "win32" }, () => {
+    const root = projectOf({ "run/deep/keep.txt": "" });
+    execFileSync("mkfifo", [join(root, "run", "deep", "pipe")]);
+    const copy = makeCopy(root, ["run/deep/pipe"]);
+    assert.deepEqual(copy.files, [], "[guards-12] the entry is no file to copy");
+    assert.deepEqual(readdirSync(join(copy.folder, "run", "deep")), [], "[guards-12] and the folders above it are made all the same");
+    removeCopy(copy);
   });
 
   it("tells a path into a copy relative to the copy, as a path and as a file URL", () => {

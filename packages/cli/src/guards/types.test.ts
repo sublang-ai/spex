@@ -222,6 +222,30 @@ describe("types: values", () => {
     assert.equal(showFields({ who: "ann", ok: false, seats: null, held: [] }), "who=ann ok=false seats=none held={}");
     assert.equal(showFields({}), "");
   });
+
+  it("prints a string quoted where it could be read as another value", () => {
+    // The set of one string and the set of two print apart.
+    assert.equal(showValue(["ann, zed"]), '{"ann, zed"}');
+    assert.equal(showValue(["ann", "zed"]), "{ann, zed}");
+    // A string that reads as a boolean, a number or no value is quoted; the value itself is not.
+    assert.equal(showValue("true"), '"true"');
+    assert.equal(showValue(true), "true");
+    assert.equal(showValue("false"), '"false"');
+    assert.equal(showValue("7"), '"7"');
+    assert.equal(showValue(7), "7");
+    assert.equal(showValue("-1.5"), '"-1.5"');
+    assert.equal(showValue("none"), '"none"');
+    assert.equal(showValue(null), "none");
+    assert.equal(showValue(""), '""');
+    // White space and the marks the printed forms are built of.
+    assert.equal(showValue("ann zed"), '"ann zed"');
+    assert.equal(showValue("a\tb"), '"a\\tb"');
+    for (const mark of [",", "{", "}", "<", ">", "=", ":"]) assert.equal(showValue(`a${mark}b`), `"a${mark}b"`);
+    assert.equal(showValue('say "hi"'), '"say \\"hi\\""');
+    // Strings that read as nothing else stay bare.
+    for (const bare of ["x-b/k", "zeta/kit", "ann", "7a", "true2"]) assert.equal(showValue(bare), bare);
+    assert.equal(showFields({ who: "ann zed", seats: "7", held: ["a=b"] }), 'who="ann zed" seats="7" held={"a=b"}');
+  });
 });
 
 describe("types: YAML and errors", () => {

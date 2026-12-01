@@ -601,10 +601,13 @@ export const SHORT_LIMITS = [12, 30];
 export async function withinLimit(
   change: (seconds: number) => Change,
   other: RegExp,
-): Promise<{ ran: Awaited<ReturnType<typeof verified>>; seconds: number }> {
+): Promise<{ ran: Awaited<ReturnType<typeof verified>>; seconds: number; elapsed: number }> {
   for (const seconds of SHORT_LIMITS) {
+    // The time of the run that is returned alone: one tried before it
+    // with the shorter limit is no part of what the scenario shows.
+    const started = Date.now();
     const ran = await verified(change(seconds));
-    if (seconds === SHORT_LIMITS.at(-1) || !ran.lines.some((line) => other.test(line))) return { ran, seconds };
+    if (seconds === SHORT_LIMITS.at(-1) || !ran.lines.some((line) => other.test(line))) return { ran, seconds, elapsed: Date.now() - started };
   }
   throw new Error("no time limit to try");
 }

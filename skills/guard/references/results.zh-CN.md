@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=ef750aeff5fe3f622abca52205023009a027219a7aafb3b697676923c03161dc own=66df190c0bfe76efc8ebcad18e78750faa56f7b03362831aec0e6e7b9b229e70 -->
+<!-- skill-atlas:source sha256=a363495588534adfc701c17718c0958fef1adf1116d08d89aede8ab9139f0ae5 own=9fac3bf62c91797415c3e39c53657ba5dfd82c86efe6462644ca501ce65863c1 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -248,6 +248,7 @@ lock-10 — checks the rule lock-3:
 它是哪一个效果取决于所在的位置：区分序列和冲突中是模型的效果，代码上的序列中是观察到的效果，`spex approve` 打印的内容中是写明的效果。
 没有效果可显示的一步没有 `->`。
 集合打印为 `{a, b}`，缺失值打印为 `none`。
+字符串照原样打印；在可能被读成别的东西时，则按 JSON 的写法加引号打印：它为空、含有空格或 `,{}<>=:"` 之一，或者读起来像 `true`、`false`、`none` 或一个数字。
 计数为一时，报告写 `case`、`translation`、`failure`、`state`、`step`、`record`、`sequence` 和 `second`。
 
 ## 无法被检查的守卫
@@ -1006,7 +1007,8 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 
 `<java>`、`<jar>` 和 `<tlapm>` 代表这台机器上的绝对路径。
 这样任何人都可以不用 Spex 重新运行每一步，并阅读这些工具评判的那些文件。
-这个文件夹必须在项目之外，或者是 Git 忽略的文件夹，并且绝不能在 `guards/` 之下：`spex verify` 不在项目的文件之中写入任何东西，之后的运行也不会复制或批准它保留下来的内容。
+这个文件夹必须在项目之外，不论 Git 是否忽略项目内的某个文件夹：`spex verify` 不在项目中写入任何东西，而守卫会原样复制其绑定所列的文件夹。
+如果旧版本曾把保留的输出留在项目内某个被忽略的文件夹里，请把它移走或删除一次。
 第二次运行会替换 `<folder>/<guard>`；同名而不是 `spex verify` 建立的文件夹会被拒绝。
 用户想看检查了什么时，把它提供给他们。
 

@@ -166,4 +166,16 @@ describe("tla: values of declared types", () => {
     assert.equal(showTla(parseTla('[holder |-> Missing, queue |-> 5, w |-> {"a"}, t |-> <<1, TRUE>>]')), "{holder: none, queue: 5, t: <1, true>, w: {a}}");
     assert.equal(showTla(parseTla('("a" :> 2)')), "{a: 2}");
   });
+
+  it("prints a string quoted where it could be read as another value, in a set and in a record", () => {
+    assert.equal(showTla(parseTla('{"ann, zed"}')), '{"ann, zed"}');
+    assert.equal(showTla(parseTla('{"ann", "zed"}')), "{ann, zed}");
+    assert.equal(showTla(parseTla('{"true", TRUE}')), '{"true", true}');
+    assert.equal(showTla(parseTla('[a |-> "7", b |-> 7, c |-> "none", d |-> Missing, e |-> "", f |-> "x y", g |-> "zeta/kit"]')), '{a: "7", b: 7, c: "none", d: none, e: "", f: "x y", g: zeta/kit}');
+    assert.equal(showTla(parseTla('<<"x-b/k", "a:b">>')), '<x-b/k, "a:b">');
+    // A record is a function over strings: its names print as the strings they are.
+    assert.equal(showTla({ r: { "2": true } }), '{"2": true}');
+    assert.equal(showTla({ f: [[2, true]] }), "{2: true}");
+    assert.equal(showTla("ann"), "ann");
+  });
 });

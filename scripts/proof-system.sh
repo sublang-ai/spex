@@ -47,16 +47,23 @@ work="$(mktemp -d "$dest/fetch.XXXXXX")"
 unpacking=""
 trap 'drop "$work" ${unpacking:+"$unpacking"}' EXIT
 
-# The build `current` names, where it names one that is whole.
-current=""
-if [ -f "$dest/current" ]; then
-  current="$(head -n 1 "$dest/current" 2>/dev/null || true)"
+# The build `current` names now, or nothing where it names none.
+named() {
+  local name=""
+  if [ -f "$dest/current" ]; then
+    name="$(head -n 1 "$dest/current" 2>/dev/null || true)"
+  fi
+  case "$name" in
+    build.*/*) ;;
+    build.*) printf '%s' "$name" ;;
+  esac
+}
+
+# The build to use, where `current` names one that is whole.
+current="$(named)"
+if [ -n "$current" ] && [ ! -x "$dest/builds/$current/tlapm/bin/tlapm" ]; then
+  current=""
 fi
-case "$current" in
-  build.*/* | "") current="" ;;
-  build.*) [ -x "$dest/builds/$current/tlapm/bin/tlapm" ] || current="" ;;
-  *) current="" ;;
-esac
 
 # The file is fetched where the release holds a newer one than the file
 # the named build came from, or where no build is named. curl reads no
@@ -82,10 +89,14 @@ if [ -s "$work/$asset" ]; then
   touch "$unpacking"
   # The build this one replaces is replaced as of now: its day starts
   # here, before the new one is named, so it is never both replaced
-  # and old. A build replaced earlier keeps the day it was given then,
-  # so that each goes in its turn however often a newer one is fetched.
+  # and old. It is the build `current` names at this moment, which
+  # another fetch may have named since this run began: the one this
+  # run started from was then given its day by that fetch. A build
+  # replaced earlier keeps the day it was given then, so that each
+  # goes in its turn however often a newer one is fetched.
   build="$unpacking"
-  if [ -n "$current" ]; then touch "$dest/builds/$current" 2>/dev/null || true; fi
+  replaced="$(named)"
+  if [ -n "$replaced" ] && [ -d "$dest/builds/$replaced" ]; then touch "$dest/builds/$replaced" 2>/dev/null || true; fi
   # The build is named by one rename, so `current` is never half
   # written. From the line before it the build stands: a run stopped
   # there leaves a whole build that no run uses, which goes in a day.

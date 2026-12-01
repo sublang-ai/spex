@@ -98,9 +98,11 @@ The declared files are the code the guard reaches, and a result names their dige
 Every copy of a run holds the same copied files: the binding's folder and the probes as the approval compared them, with no file more, and each kept fault's copy what the copy of the code held.
 A copy that holds others is not made, so no result joins what two versions of the code did, and without a copy of the project's code no kept fault is tried.
 A link that leads out of the project is not followed, so that a copy holds nothing a fresh checkout would lack.
-A copied file and a copied folder keep their modes, so that the code in a copy meets its files as the project keeps them, and a kept fault's patch is written to a read-only file all the same.
+A copied file keeps its mode, and so does every folder of a copy that stands for a folder of the project, the root and each folder above a declared file among them, so that the code in a copy meets its files as the project keeps them, and a kept fault's patch is written to a read-only file all the same.
+A copy keeps nothing else of a file or a folder: not its times, its owner, nor a link as a link.
 A kept fault's copy is held to the modes of the copy of the code as well as to its bytes, so that no fault is caught by a mode changed between the two.
-What `--keep` wrote is known by its mark in whatever run it is met, is copied by none, and is never written under `guards/`, where every folder is a guard or holds the bindings and every file of a binding's folder is an input.
+What `--keep` leaves is written outside the project alone, whether or not Git ignores a folder inside it: no rule that tells kept output from the project's files among them left every file of the project in a copy and every kept file out.
+Its mark decides only which folder a later run may replace.
 A run is refused where the OS temp folder lies in the project, since a copy made there would lie inside the project it copies.
 The project's installed dependencies are linked and not copied, so they are not held from one copy to the next.
 
@@ -171,7 +173,7 @@ Every run of a tool has a fresh folder outside the project, which only the two r
 The CLI's tests of guards use the real tools and the machine's Java, and a missing Java fails them by name.
 They check the proofs with the proof system `SPEX_TLAPM` names for their run, and where it names none they assert the proofs not accepted for want of one.
 CI restores TLC through its download caches ([DR-228](228-ci-keeps-its-downloads.md)), and each run of the guards in CI or before a push fetches the proof system's rolling build for the host, again only where the release holds a newer file.
-Several working folders share one kept copy and may check at once, so a fetch unpacks each build in a folder of its own and removes none until a day after a newer one replaced it.
+Several working folders share one kept copy and may check at once, so a fetch unpacks each build in a folder of its own and removes none until a day after a newer one replaced it, the day of a build starting when the fetch that replaces it names its own.
 This repository runs `spex verify` on its own guards in its pull-request checks and before a push.
 In CI that is one step on Linux alone, because once per change is enough.
 The proof system that step fetched is named to the steps after it, so the CLI's tests of guards on that row check what the real proof system accepts and refuses on every change that reaches them.

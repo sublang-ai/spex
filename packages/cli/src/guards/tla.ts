@@ -24,6 +24,7 @@ import {
   type Fields,
   type Type,
   type Value,
+  showText,
 } from "./types.js";
 
 export type Tla =
@@ -333,13 +334,14 @@ export function callFromTla(value: Tla, declaration: Declaration): Call | null {
 /** A TLA+ value as a report prints it where it is no value of a
  * declared type: `none`, `{a, b}`, `<a, b>`, `{k: v}`. */
 export function showTla(value: Tla): string {
+  if (typeof value === "string") return showText(value);
   if (typeof value !== "object") return String(value);
   if ("m" in value) return value.m === "Missing" ? "none" : value.m;
   if ("s" in value) return `{${value.s.map(showTla).join(", ")}}`;
   if ("t" in value) return `<${value.t.map(showTla).join(", ")}>`;
   if ("r" in value) {
     return `{${Object.entries(value.r)
-      .map(([name, field]) => `${name}: ${showTla(field)}`)
+      .map(([name, field]) => `${showText(name)}: ${showTla(field)}`)
       .join(", ")}}`;
   }
   return `{${value.f.map(([k, v]) => `${showTla(k)}: ${showTla(v)}`).join(", ")}}`;
