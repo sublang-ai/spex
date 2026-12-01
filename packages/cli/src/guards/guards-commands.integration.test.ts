@@ -176,9 +176,24 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     assert.equal(within.code, passing, within.stdout);
     assert.ok(existsSync(join(dir, "src", ".kept", GUARD, "records", "SpexRecords.tla")), within.stdout);
     assert.ok(lineOf(block(within.stdout), "  Kept fault").startsWith("  Kept fault grants-twice: caught "), within.stdout);
+    // A later run that names no --keep does not copy what an earlier one kept there: it copies
+    // the same files as the run that wrote it.
+    const copied = (stdout: string): string | undefined =>
+      block(stdout).find((line) => / copied files sha256 [0-9a-f]{12}$/.test(line))?.slice(-12);
+    const later = await spex(dir, ["verify"]);
+    assert.equal(later.code, within.code, later.stdout);
+    assert.ok(existsSync(join(dir, "src", ".kept", GUARD, KEPT_FILE)), "what was kept is still there");
+    assert.match(copied(within.stdout) ?? "", /^[0-9a-f]{12}$/, within.stdout);
+    assert.equal(copied(later.stdout), copied(within.stdout), later.stdout);
     const tracked = await spex(dir, ["verify", "--keep", "src/left"]);
     assert.equal(tracked.code, 1, "one it does not ignore is refused still");
     assert.equal(existsSync(join(dir, "src", "left")), false);
+    // A folder under guards/ is refused, though Git ignores it: every file there is an input.
+    write(dir, ".gitignore", "kept/\nsrc/.kept/\nguards/kept/\n");
+    const guarded = await spex(dir, ["verify", "--keep", "guards/kept"]);
+    assert.equal(guarded.stderr, "spex verify: --keep guards/kept: the folder lies under guards/ — name a folder outside it\n");
+    assert.equal(guarded.code, 1);
+    assert.equal(existsSync(join(dir, "guards", "kept")), false);
   });
 
   // guards-40, guards-41

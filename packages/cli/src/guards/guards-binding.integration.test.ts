@@ -56,6 +56,24 @@ describe("spex verify: a binding that leaves the tests on the code short", { con
     assert.equal(ran.code, 1);
   });
 
+  it("a copied file whose mode alone changes while the guard is checked: the kept fault is not tried", async () => {
+    const dir = await project();
+    // The bytes stay, so the digest of the copied files does: the kept fault's copy is held to
+    // the modes of the copy of the code too, or a fault could be caught by a file that may now
+    // be written.
+    const lock = `require("node:fs").chmodSync(${JSON.stringify(join(dir, "src", "lock.mjs"))}, 0o444)`;
+    write(dir, DECLARATION, `${BINDING_YAML}commands:\n  - ["node", "-e", ${JSON.stringify(lock)}]\n`);
+    assert.equal((await spex(dir, ["approve", GUARD])).code, 0, "the guard is approved with its command");
+    const ran = await spex(dir, ["verify"]);
+    const lines = block(ran.stdout);
+    assert.equal(lineOf(lines, "  On the code:"), CODE_OK, ran.stdout);
+    assert.equal(
+      lineOf(lines, "  Kept fault"),
+      "  Kept fault grants-twice: not tried — the binding failed: the copy could not be made: the project's files changed while the guard was checked",
+    );
+    assert.equal(ran.code, 1);
+  });
+
   it("an event function that throws is a failing binding, and what a copy showed before it stands", async () => {
     const throws = await verified({ [MODULE]: swap(BINDING_MJS, "    leave(state.lock);", '    if (state.lock.waiting.length === 2) throw new Error("the queue is full");\n    leave(state.lock);') });
     assert.equal(lineOf(throws.lines, "  Result:"), "  Result: Inconclusive", throws.stdout);

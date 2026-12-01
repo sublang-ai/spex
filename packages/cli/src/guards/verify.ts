@@ -23,7 +23,7 @@
 
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { changedInput, compareApproval, readApproval, type ApprovalState } from "./approval.js";
 import {
@@ -406,7 +406,7 @@ function systemCause(error: unknown): string {
  * Every copy of a run holds the same files, so that no result joins
  * what two versions of the code did (guards-12): the binding's folder
  * and the probes as the guard's inputs were read, and, where `held` is
- * the digest of the copy of the project's code, the files that copy
+ * the state of the copy of the project's code, the files that copy
  * held. A copy that holds others is not made.
  */
 async function runCopy(
@@ -414,16 +414,14 @@ async function runCopy(
   sequences: Call[][],
   fault: Fault | null,
   held: string | null,
-): Promise<{ digest: string | null; run: CopyRun; revision?: string }> {
+): Promise<{ digest: string | null; state?: string; run: CopyRun; revision?: string }> {
   const { guard } = shop;
   const { binding, limits } = guard;
   const lacks = lacking(binding);
   if (lacks !== null) return { digest: null, run: { kind: "binding", cause: lacks } };
   let copy: Copy;
   try {
-    // What this run keeps is no file of the project's: a folder of
-    // `--keep` that lies in a copied folder is left out of the copy.
-    copy = makeCopy(guard.root, [...binding.files, binding.folder], shop.keep === null ? null : realpathSync.native(dirname(shop.keep)));
+    copy = makeCopy(guard.root, [...binding.files, binding.folder]);
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error);
     return { digest: null, run: { kind: "binding", cause: `the copy could not be made: ${cause}` } };
@@ -436,7 +434,7 @@ async function runCopy(
   const listed = [...new Set([...binding.folderFiles, ...copied])].sort(byText);
   const outside = binding.probes.filter((path) => !path.startsWith(within));
   const input = changedInput(guard.inputs, copy.folder, [...listed, ...outside]);
-  const moved = input !== null ? `: ${input}` : held !== null && copy.digest !== held ? "" : null;
+  const moved = input !== null ? `: ${input}` : held !== null && copy.state !== held ? "" : null;
   if (moved !== null) {
     removeCopy(copy);
     const cause = `the copy could not be made: the project's files changed while the guard was checked${moved}`;
@@ -446,7 +444,7 @@ async function runCopy(
   // it names what was copied: the declared paths, and each place a
   // link among them led to, whose files Git lists elsewhere (guards-26).
   const revised = fault === null ? { revision: revision(guard.root, [...binding.files, binding.folder, ...copy.linked]) } : {};
-  const done = (run: CopyRun) => ({ digest: copy.digest, run, ...revised });
+  const done = (run: CopyRun) => ({ digest: copy.digest, state: copy.state, run, ...revised });
   // No cause names the copy's fresh folder: a path into the copy is
   // told relative to it, so two runs tell the same cause (guards-36).
   const told = (cause: string): string => relativeToCopy(cause, copy.home);
@@ -779,10 +777,14 @@ async function assess(
     // other value of the model is shown as TLC printed it.
     if (Object.keys(declared).length === 0) return model === null || key(model) === key({ t: [] }) ? "" : showTla(canon(model));
     const record = model !== null && typeof model === "object" && "r" in model ? model.r : null;
+    const whole = (): string => (model === null ? "" : showTla(canon(model)));
+    // A record of other fields than the declared ones is shown whole:
+    // a field left out could be all that parts it from the code's.
+    if (record === null || Object.keys(record).length !== Object.keys(declared).length) return whole();
     const fields: Fields = {};
     for (const field of Object.keys(declared)) {
-      const value = record === null || !Object.hasOwn(record, field) ? undefined : valueOfTla(record[field]);
-      if (value === undefined) return model === null ? "" : showTla(canon(model));
+      const value = Object.hasOwn(record, field) ? valueOfTla(record[field]) : undefined;
+      if (value === undefined) return whole();
       fields[field] = value;
     }
     return effectShown(call, fields);
@@ -1058,9 +1060,11 @@ function spexVersion(): string {
 /** The short Git commit of the root, `with changes` where Git reports
  * a change in the copied files, or that there is none. */
 function revision(root: string, paths: readonly string[]): string {
-  // --no-optional-locks keeps Git from writing anything into .git.
+  // --no-optional-locks keeps Git from writing anything into .git, and
+  // a path is the name of a file, never a pattern: `[id].ts` is not
+  // `i.ts`.
   const git = (args: string[]): string =>
-    execFileSync("git", ["--no-optional-locks", "-C", root, ...args], {
+    execFileSync("git", ["--no-optional-locks", "--literal-pathspecs", "-C", root, ...args], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     });
@@ -1369,7 +1373,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
       faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${without}` });
     }
     for (const fault of without === null ? guard.faults : []) {
-      const patched = await runCopy(shop, sequences, fault, digest);
+      const patched = await runCopy(shop, sequences, fault, copied.state ?? null);
       const notCaught = (reason: string): void => {
         faults.push({ name: fault.name, tried: true, caught: null, reason });
       };

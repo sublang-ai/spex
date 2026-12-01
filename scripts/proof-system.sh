@@ -80,12 +80,12 @@ if [ -s "$work/$asset" ]; then
   mv -f "$work/$asset" "$unpacking/$asset"
   # A build's own time is when it was unpacked, whatever the file says.
   touch "$unpacking"
-  # Every other build is replaced as of now: its day starts here,
-  # before the new one is named, so none is ever both replaced and old.
+  # The build this one replaces is replaced as of now: its day starts
+  # here, before the new one is named, so it is never both replaced
+  # and old. A build replaced earlier keeps the day it was given then,
+  # so that each goes in its turn however often a newer one is fetched.
   build="$unpacking"
-  for other in "$dest"/builds/build.*; do
-    if [ "$other" != "$build" ] && [ -d "$other" ]; then touch "$other" 2>/dev/null || true; fi
-  done
+  if [ -n "$current" ]; then touch "$dest/builds/$current" 2>/dev/null || true; fi
   # The build is named by one rename, so `current` is never half
   # written. From the line before it the build stands: a run stopped
   # there leaves a whole build that no run uses, which goes in a day.

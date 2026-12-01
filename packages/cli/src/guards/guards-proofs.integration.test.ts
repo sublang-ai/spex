@@ -250,7 +250,8 @@ describe("spex verify: a proof system that reaches the time limit", () => {
     const started = Date.now();
     const { ran, seconds } = await withinLimit(
       (limit) => ({ [PROOF_B_FILE]: slow, [GUARD_FILE]: swap(GUARD_YAML, "seconds: 60", `seconds: ${limit}`) }),
-      /TLC was stopped|TLC's parser was stopped|a timeout:/,
+      // Also the proof system on a's proofs, which it is given first.
+      /TLC was stopped|TLC's parser was stopped|a timeout:|a_proofs\.tla: the proof system was stopped/,
     );
     const said = PROVED ? `${PROOF_B_FILE}: the proof system was stopped after ${seconds} seconds` : NO_PROOF_SYSTEM;
     assert.equal(lineOf(ran.lines, "  Proofs:"), `  Proofs: not accepted — ${said}`, ran.stdout);

@@ -53,6 +53,12 @@ export type Copy = {
    * everything copied, with whether its owner may execute each file,
    * before any patch. */
   digest: string;
+  /** One SHA-256 over that digest and the mode of every file and
+   * folder copied: what a kept fault's copy is held to, so that a
+   * mode changed since the copy of the code was made is a change, as
+   * changed bytes are. It is told nowhere: all of a mode but the
+   * owner's right to execute differs from one checkout to the next. */
+  state: string;
   /** Every file copied, by its path from the root, in order. */
   files: readonly string[];
   /** Where a link led and each link met on the way to a copied entry,
@@ -91,11 +97,28 @@ export function removeCopies(): void {
 
 function removeHome(home: string): void {
   live.delete(home);
+  // A linked node_modules is unlinked, never followed.
+  const remove = (): void => rmSync(home, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   try {
-    // A linked node_modules is unlinked, never followed.
-    rmSync(home, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    remove();
   } catch {
-    // Nothing more can be done for a temp folder that will not go.
+    try {
+      // A copied folder keeps the project's mode, and one its owner
+      // may not write cannot be emptied until he may.
+      unlock(home);
+      remove();
+    } catch {
+      // Nothing more can be done for a temp folder that will not go.
+    }
+  }
+}
+
+/** Give the owner every right in `dir` and in each folder under it,
+ * links not followed. */
+function unlock(dir: string): void {
+  chmodSync(dir, 0o700);
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) unlock(join(dir, entry.name));
   }
 }
 
@@ -158,6 +181,26 @@ function above(path: string): string[] {
   return parts.map((_, index) => parts.slice(0, index).join("/"));
 }
 
+/** The first line of the file that marks a folder `--keep` wrote. */
+export const KEPT_MARK = "Kept by spex verify.";
+
+/** The name of that file in `<folder>/<guard>`. */
+export const KEPT_FILE = "spex-verify.txt";
+
+/**
+ * Whether `dir` is a folder `spex verify --keep` wrote for a guard:
+ * it holds the file that marks one. What a run generated is no file
+ * of the project's, in whatever run it is met, so no copy holds such
+ * a folder and no list of a binding's files names one (guards-12).
+ */
+export function keptBySpex(dir: string): boolean {
+  try {
+    return readFileSync(join(dir, KEPT_FILE), "utf8").startsWith(KEPT_MARK);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Add to `linked` every link met on the way from the project's real
  * path `base` to `path`, one above it and one that a link's own text
@@ -206,10 +249,8 @@ function linksOn(base: string, path: string, linked: Set<string>): void {
  * refused, and a copy holds nothing a fresh checkout would lack.
  * `expected` is the real path the entry has where no link is met on
  * the way to it; where it has another, a link led there, and `linked`
- * gathers the place and every link met on the way. `leave` is the
- * real path of a folder left out wherever it is met, or null: the one
- * `--keep` names, which holds what this run writes and no file of the
- * project's.
+ * gathers the place and every link met on the way. `modes` gathers
+ * the mode of each folder copied, given to it once the copy is whole.
  */
 function copyEntry(
   root: string,
@@ -221,13 +262,12 @@ function copyEntry(
   folders: Set<string>,
   linked: Set<string>,
   held: readonly string[],
-  leave: string | null,
+  modes: Map<string, number>,
 ): void {
   const from = abs(root, path);
   const to = abs(folder, path);
   const stat = statSync(from);
   const real = realpathSync.native(from);
-  if (real === leave) return;
   if (!inside(base, real)) throw new Error(`${path} leads out of the project`);
   if (real !== expected) {
     linksOn(base, path, linked);
@@ -235,11 +275,15 @@ function copyEntry(
   }
   if (stat.isDirectory()) {
     if (held.includes(real)) throw new Error(`${path} links back to a folder that holds it`);
+    // A folder met in a copied one: a declared path is copied whatever
+    // it holds, as the list of a binding's files takes its folder.
+    if (held.length > 0 && keptBySpex(from)) return;
     folders.add(path);
+    modes.set(path, stat.mode & 0o777);
     mkdirSync(to, { recursive: true });
     for (const name of readdirSync(from).sort(byText)) {
       if (leftOut(name)) continue;
-      copyEntry(root, base, folder, `${path}/${name}`, join(real, name), files, folders, linked, [...held, real], leave);
+      copyEntry(root, base, folder, `${path}/${name}`, join(real, name), files, folders, linked, [...held, real], modes);
     }
   } else if (stat.isFile()) {
     // A file an earlier declared path already brought is copied once.
@@ -269,15 +313,25 @@ function digestOf(folder: string, files: readonly string[]): string {
   return hash.digest("hex");
 }
 
+/** One SHA-256 over the digest of the copied files and the mode of
+ * each file and each folder copied. */
+function stateOf(folder: string, digest: string, files: readonly string[], folders: readonly (readonly [string, number])[]): string {
+  const hash = createHash("sha256");
+  hash.update(`${digest}\0`);
+  for (const path of files) hash.update(`${path}\0${statSync(abs(folder, path)).mode & 0o777}\0`);
+  for (const [path, mode] of folders) hash.update(`${path}/\0${mode}\0`);
+  return hash.digest("hex");
+}
+
 /**
  * Make a copy of `paths` (files and folders relative to `root`) in a
  * fresh folder under the OS temp folder (guards-12, steps 1 to 3).
  * Every folder of the copy whose project counterpart holds a
  * `node_modules` gets a link to it, as does the root and each folder
- * above a copied path. The folder whose real path is `leave` is left
- * out. An error leaves no folder behind.
+ * above a copied path. A folder `--keep` wrote is left out. An error
+ * leaves no folder behind.
  */
-export function makeCopy(root: string, paths: readonly string[], leave: string | null = null): Copy {
+export function makeCopy(root: string, paths: readonly string[]): Copy {
   const home = realpathSync.native(mkdtempSync(join(tmpdir(), "spex-guard-")));
   live.add(home);
   if (!hooked) {
@@ -294,10 +348,11 @@ export function makeCopy(root: string, paths: readonly string[], leave: string |
     const files = new Set<string>();
     const folders = new Set<string>();
     const linked = new Set<string>();
+    const modes = new Map<string, number>();
     const base = realpathSync.native(root);
     for (const path of paths) {
       for (const parent of above(path)) folders.add(parent);
-      copyEntry(root, base, folder, path, join(base, ...path.split("/")), files, folders, linked, [], leave);
+      copyEntry(root, base, folder, path, join(base, ...path.split("/")), files, folders, linked, [], modes);
     }
     for (const path of folders) {
       const modules = join(abs(root, path), "node_modules");
@@ -307,7 +362,12 @@ export function makeCopy(root: string, paths: readonly string[], leave: string |
       symlinkSync(modules, join(abs(folder, path), "node_modules"), "junction");
     }
     const copied = [...files].sort(byText);
-    return { home, folder, scratch, records, digest: digestOf(folder, copied), files: copied, linked: [...linked].sort(byText) };
+    const digest = digestOf(folder, copied);
+    // Each copied folder's own mode, a folder after those it holds:
+    // nothing more is written into one its owner may not write.
+    const within = [...modes].sort(([a], [b]) => b.split("/").length - a.split("/").length || byText(a, b));
+    for (const [path, mode] of within) chmodSync(abs(folder, path), mode);
+    return { home, folder, scratch, records, digest, state: stateOf(folder, digest, copied, within), files: copied, linked: [...linked].sort(byText) };
   } catch (error) {
     removeHome(home);
     throw new Error(relativeToCopy(error instanceof Error ? error.message : String(error), home));

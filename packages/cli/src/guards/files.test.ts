@@ -13,6 +13,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { digest } from "./approval.js";
+import { KEPT_FILE, KEPT_MARK } from "./copy.js";
 import { caseSteps, listGuards, loadBinding, loadGuard, parseBinding, parseGuardFile } from "./files.js";
 import { GuardError, parseType, type Declaration } from "./types.js";
 
@@ -790,6 +791,29 @@ describe("guards-18: files: one whole guard", () => {
       assert.ok(!labels.includes("file guards/bindings/ents/lib/.DS_Store"), "a .DS_Store is no input");
       assert.deepEqual(guard.inputs, withProject({}, (clean) => loadGuard(clean, "entitlements-3").inputs), "the inputs are those of the folder without them");
     });
+  });
+
+  it("leaves a folder `--keep` wrote in the binding's folder out of its files and the guard's inputs, known by its mark", () => {
+    withProject(
+      {
+        [`guards/bindings/ents/kept/entitlements-3/${KEPT_FILE}`]: `${KEPT_MARK}\n`,
+        "guards/bindings/ents/kept/entitlements-3/sequences.tla": "kept\n",
+        [`guards/bindings/ents/look-alike/${KEPT_FILE}`]: "not the mark\n",
+      },
+      (root) => {
+        const guard = loadGuard(root, "entitlements-3");
+        assert.deepEqual(guard.binding.folderFiles, [
+          "guards/bindings/ents/binding.mjs",
+          "guards/bindings/ents/binding.yaml",
+          "guards/bindings/ents/lib/helper.mjs",
+          `guards/bindings/ents/look-alike/${KEPT_FILE}`,
+        ], "[guards-12] no file of the marked folder is listed; a folder whose file lacks the mark is");
+        const labels = Object.keys(guard.inputs);
+        assert.ok(!labels.some((label) => label.includes("/kept/")), "[guards-12] no file of the marked folder is an input");
+        assert.ok(labels.includes(`file guards/bindings/ents/look-alike/${KEPT_FILE}`), "a file without the mark is an input as any");
+        assert.deepEqual(loadBinding(root, "ents").binding.folderFiles, guard.binding.folderFiles, "the binding loaded on its own lists the same");
+      },
+    );
   });
 
   it("takes a kept fault naming one of the binding's files, or a file under one", () => {

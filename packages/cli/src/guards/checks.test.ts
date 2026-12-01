@@ -119,6 +119,10 @@ describe("checks: the folder of --keep", () => {
           error.message === `--keep: ${join(keep, "mine")} was not kept by spex verify — remove it, or name another folder`,
       );
       assert.equal(readFileSync(join(keep, "mine", "notes.txt"), "utf8"), "x");
+      // A file of that name without the mark makes no folder Spex's to replace.
+      writeFileSync(join(keep, "mine", KEPT_FILE), "my own notes\n");
+      assert.throws(() => prepareKeep(keep, "mine"), GuardError);
+      assert.equal(readFileSync(join(keep, "mine", "notes.txt"), "utf8"), "x");
     } finally {
       rmSync(keep, { recursive: true, force: true });
     }
@@ -249,6 +253,20 @@ describe("checks: TLC judges the records (real TLC)", () => {
     assert.equal(check.runs, 1);
     assert.deepEqual(folders, ["records"]);
     assert.deepEqual(left, []);
+  });
+
+  it("keeps a model's effect that is the missing value, where the record is not the model's", async () => {
+    // Beyond the declared values no check keeps an `Effect` among the declared effects: this
+    // one gives the missing value for a leave while a user the declaration does not name waits.
+    const text = TRANSLATION_A.replace('Effect(s, e) ==\n  CASE e.event = "take" ->', 'Effect(s, e) ==\n  CASE e.event = "leave" /\\ "x/k" \\in s.waiting -> Missing\n    [] e.event = "take" ->');
+    assert.notEqual(text, TRANSLATION_A);
+    const { check } = await judged({ "w1.jsonl": ORDER_W1 }, { declaration: LOCK_PARTS, text });
+    assert.ok(check.kind === "judged", JSON.stringify(check));
+    // The fourth record of each sequence is that leave: not the model's, whose effect is told.
+    assert.deepEqual(check.judged, [
+      { matched: 3, applied: 2, said: "differs", model: parseTla("Missing") },
+      { matched: 3, applied: 2, said: "differs", model: parseTla("Missing") },
+    ]);
   });
 
   it("judges by the declared order a value outside the declared ones", async () => {

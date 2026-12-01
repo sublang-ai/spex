@@ -17,6 +17,7 @@
 
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { KEPT_FILE, KEPT_MARK, keptBySpex } from "./copy.js";
 import { assumptionAt, declarationModule } from "./declaration.js";
 import type { Guard } from "./files.js";
 import {
@@ -98,11 +99,7 @@ export type Shop = {
   version: { tlc: string | null };
 };
 
-/** The first line of the file that marks a folder `--keep` wrote. */
-export const KEPT_MARK = "Kept by spex verify.";
-
-/** The name of that file in `<folder>/<guard>`. */
-export const KEPT_FILE = "spex-verify.txt";
+export { KEPT_FILE, KEPT_MARK };
 
 /** A word of a command line as a POSIX shell takes it. */
 export function quoted(word: string): string {
@@ -185,7 +182,7 @@ function javaFault(tools: Tools, run: TlcRun): string {
 export function prepareKeep(keep: string, guard: string): string {
   const folder = join(keep, guard);
   if (existsSync(folder)) {
-    if (!existsSync(join(folder, KEPT_FILE))) {
+    if (!keptBySpex(folder)) {
       throw new GuardError(`--keep: ${folder} was not kept by spex verify — remove it, or name another folder`);
     }
     rmSync(folder, { recursive: true, force: true });
@@ -865,7 +862,10 @@ export async function judgeRecords(
         matched,
         applied,
         said: said as Judged["said"],
-        model: typeof model === "object" && "m" in model && model.m === "Missing" ? null : model,
+        // `Missing` stands for no effect where the record matched or the
+        // event is not legal; of a record that did not match it is the
+        // model's own effect, and is kept as that.
+        model: said === "forbidden" || said === "differs" ? model : null,
       };
     }
   }
