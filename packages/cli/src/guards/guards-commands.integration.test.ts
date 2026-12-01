@@ -11,7 +11,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, symlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { KEPT_FILE, KEPT_MARK, quoted } from "./checks.js";
@@ -157,43 +157,53 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     const refused = await spex(dir, ["verify", "--keep", foreign]);
     assert.equal(refused.code, 1);
     assert.equal(refused.stderr, `spex verify: --keep ${foreign}: ${join(foreign, GUARD)} was not kept by spex verify — remove it, or name another folder\n`);
-    const inside = await spex(dir, ["verify", "--keep", "kept"]);
-    assert.equal(inside.stderr, "spex verify: --keep kept: the folder lies among the project's files — name a folder outside the project, or one Git ignores\n");
-    assert.equal(inside.code, 1);
-    assert.equal(existsSync(join(dir, "kept")), false);
-
-    // A folder Git ignores is taken, though it is not there yet and the rule names it as a folder.
+    // A folder in the project is refused, wherever it lies and though it is not there yet:
+    // what a run generates is kept outside the project alone.
+    const refusedInside = async (named: string): Promise<void> => {
+      const ran = await spex(dir, ["verify", "--keep", named]);
+      assert.equal(ran.stderr, `spex verify: --keep ${named}: the folder lies in the project — name a folder outside it\n`, `[guards-28] ${named}`);
+      assert.equal(ran.code, 1);
+    };
+    for (const named of ["kept", "src/left", "guards/kept"]) {
+      await refusedInside(named);
+      assert.equal(existsSync(join(dir, ...named.split("/"))), false, `nothing is made at ${named}`);
+    }
+    // One that Git ignores is refused the same: ignoring it no longer admits it.
     execFileSync("git", ["init", "-q"], { cwd: dir });
-    write(dir, ".gitignore", "kept/\n");
-    const ignored = await spex(dir, ["verify", "--keep", "kept"]);
-    assert.equal(ignored.stderr, "");
-    assert.ok(existsSync(join(dir, "kept", GUARD, KEPT_FILE)), ignored.stdout);
-    // One that Git ignores inside a copied folder is left out of every copy: what the run keeps
-    // there between the copy of the code and the kept fault's is no change of the project's files.
-    write(dir, ".gitignore", "kept/\nsrc/.kept/\n");
-    const within = await spex(dir, ["verify", "--keep", "src/.kept"]);
-    assert.equal(within.stderr, "");
-    assert.equal(within.code, passing, within.stdout);
-    assert.ok(existsSync(join(dir, "src", ".kept", GUARD, "records", "SpexRecords.tla")), within.stdout);
-    assert.ok(lineOf(block(within.stdout), "  Kept fault").startsWith("  Kept fault grants-twice: caught "), within.stdout);
-    // A later run that names no --keep does not copy what an earlier one kept there: it copies
-    // the same files as the run that wrote it.
-    const copied = (stdout: string): string | undefined =>
-      block(stdout).find((line) => / copied files sha256 [0-9a-f]{12}$/.test(line))?.slice(-12);
-    const later = await spex(dir, ["verify"]);
-    assert.equal(later.code, within.code, later.stdout);
-    assert.ok(existsSync(join(dir, "src", ".kept", GUARD, KEPT_FILE)), "what was kept is still there");
-    assert.match(copied(within.stdout) ?? "", /^[0-9a-f]{12}$/, within.stdout);
-    assert.equal(copied(later.stdout), copied(within.stdout), later.stdout);
-    const tracked = await spex(dir, ["verify", "--keep", "src/left"]);
-    assert.equal(tracked.code, 1, "one it does not ignore is refused still");
-    assert.equal(existsSync(join(dir, "src", "left")), false);
-    // A folder under guards/ is refused, though Git ignores it: every file there is an input.
-    write(dir, ".gitignore", "kept/\nsrc/.kept/\nguards/kept/\n");
-    const guarded = await spex(dir, ["verify", "--keep", "guards/kept"]);
-    assert.equal(guarded.stderr, "spex verify: --keep guards/kept: the folder lies under guards/ — name a folder outside it\n");
-    assert.equal(guarded.code, 1);
-    assert.equal(existsSync(join(dir, "guards", "kept")), false);
+    write(dir, ".gitignore", "kept/\nguards/kept/\n");
+    for (const named of ["kept", "guards/kept"]) {
+      await refusedInside(named);
+      assert.equal(existsSync(join(dir, ...named.split("/"))), false, `nothing is made at ${named}`);
+    }
+    // A folder named outside the project that is a link to one in it lies in the project.
+    if (process.platform !== "win32") {
+      const link = join(scratch, "kept-link");
+      symlinkSync(join(dir, "src"), link, "dir");
+      await refusedInside(link);
+      assert.equal(existsSync(join(dir, "src", GUARD)), false, "nothing is made where the link leads");
+      // So does one that is a link to a place in it that is not there yet.
+      const later = join(scratch, "kept-link-later");
+      symlinkSync(join(dir, "not-yet"), later, "dir");
+      await refusedInside(later);
+      assert.equal(existsSync(join(dir, "not-yet")), false, "nothing is made where that link leads");
+    }
+    // A folder that is a file is refused with what the system said, and not with an error of Spex's own.
+    const file = join(scratch, "kept-file");
+    write(scratch, "kept-file", "notes\n");
+    const aFile = await spex(dir, ["verify", "--keep", file]);
+    assert.equal(aFile.code, 1);
+    assert.ok(aFile.stderr.startsWith(`spex verify: --keep ${file}: `) && aFile.stderr.trimEnd().split("\n").length === 1, aFile.stderr);
+    assert.equal(aFile.stdout, "");
+    assert.equal(readFileSync(file, "utf8"), "notes\n");
+    // The project in a folder named as its guard: `<folder>/<guard>` of its parent is the
+    // project itself, which a run would be given to replace.
+    const named = join(scratch, "holds", GUARD);
+    mkdirSync(dirname(named), { recursive: true });
+    cpSync(dir, named, { recursive: true });
+    const holds = await spex(named, ["verify", "--keep", ".."]);
+    assert.equal(holds.stderr, `spex verify: --keep ..: ${named} holds the project — name another folder\n`, "[guards-28]");
+    assert.equal(holds.code, 1);
+    assert.ok(existsSync(join(named, "guards", GUARD, "guard.yaml")), "the project stands as it was");
   });
 
   // guards-40, guards-41

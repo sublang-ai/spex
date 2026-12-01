@@ -194,6 +194,11 @@ test("new users", (t) => {
     assert.ok(found[0].startsWith("    the proofs were not accepted: "), ran.stdout);
     const unavailable = found[0] === `    the proofs were not accepted: ${NO_PROOF_SYSTEM}`;
     assert.equal(unavailable, !PROVED, "a proof refused is told apart from a proof system that is not there");
+    if (PROVED) {
+      // The proof system got as far as b's proofs and did not prove them: a's proofs, or a
+      // tool stopped before b's, would name another file or another tool.
+      assert.match(found[0], /^ {4}the proofs were not accepted: guards\/lock-10\/proofs\/b_proofs\.tla(:\d+:\d+)?: the proof system (could not prove|was stopped after) /);
+    }
   });
 
   it("translations that find a fourth user's record forbidden, their models giving different effects there: the finding names the first's model", async () => {
@@ -280,6 +285,22 @@ test("new users", (t) => {
     assert.ok(causes(ran.lines).includes(`    ${stopped}`), ran.stdout);
     assert.deepEqual(keptFault(ran.lines), [`  Kept fault grants-twice: not caught — ${stopped.slice("a timeout: ".length)}`]);
     assert.equal(ran.code, 1);
+  });
+
+  it("a user whose name holds a comma and a space is printed in quotes, so that one user never reads as two", async () => {
+    const quoted = sequence("3", "TestQuoted", [take("ann", true, "ann", []), take("bo, cy", false, "ann", ["bo, cy"]), take("zed", true, "ann", ["bo, cy", "zed"])]);
+    const ran = await probesVerified(replay({ "4711.jsonl": CASES_LINES + quoted }));
+    // guards-26 — the set of the one user "bo, cy" is not the set of the users bo and cy.
+    assert.deepEqual(onCode(ran.lines).slice(3), [
+      '    Violated on the code — found at record 3 of the sequence "TestQuoted" (4711.jsonl, seq "3")',
+      "      1. take who=ann -> granted=true holder=ann waiting={}",
+      '      2. take who="bo, cy" -> granted=false holder=ann waiting={"bo, cy"}',
+      "      3. take who=zed",
+      '         the model gives granted=false holder=ann waiting={"bo, cy", zed}',
+      '         the code gave   granted=true holder=ann waiting={"bo, cy", zed}',
+      "         forbidden by the rule",
+    ], ran.stdout);
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Violated on the code");
   });
 
   it("code that grants a held lock, seen only at a test's third record, is Violated on the code there", async () => {

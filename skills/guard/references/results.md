@@ -246,6 +246,7 @@ A sequence the tests wrote is named `"<test>" (<file>, seq "<seq>")`, the test a
 Which effect it is depends on the place: the model's in a distinguishing sequence and in a conflict, the observed one in a sequence on the code, the stated one in what `spex approve` prints.
 A step with no effect to show has no `->`.
 A set prints as `{a, b}` and the missing value as `none`.
+A string prints as itself, and in quotes, as JSON writes it, where it could be read as something else: where it is empty, holds a space or one of `,{}<>=:"`, or reads as `true`, `false`, `none` or a number.
 After a count of one the report writes `case`, `translation`, `failure`, `state`, `step`, `record`, `sequence` and `second`.
 
 ## A guard that cannot be checked
@@ -1004,7 +1005,8 @@ That of the proof system's run on `a_proofs.tla`:
 
 `<java>`, `<jar>` and `<tlapm>` stand for the absolute paths of this machine.
 So anyone can run each step again without Spex, and read the files the tools judged.
-The folder must lie outside the project, or be one Git ignores, and never under `guards/`: `spex verify` writes nothing among the project's files, and no later run copies or approves what it kept.
+The folder must lie outside the project, whether or not Git ignores a folder inside it: `spex verify` writes nothing in the project, and a guard copies the folders its binding names as they stand.
+If an earlier version left kept output in an ignored folder of the project, move or remove it once.
 A second run replaces `<folder>/<guard>`; a folder of that name that `spex verify` did not make is refused.
 Offer it to the person where they want to see what was checked.
 

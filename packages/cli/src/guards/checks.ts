@@ -15,9 +15,8 @@
  * equality and puts TLC's answers into words.
  */
 
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { KEPT_FILE, KEPT_MARK, keptBySpex } from "./copy.js";
 import { assumptionAt, declarationModule } from "./declaration.js";
 import type { Guard } from "./files.js";
 import {
@@ -99,7 +98,27 @@ export type Shop = {
   version: { tlc: string | null };
 };
 
-export { KEPT_FILE, KEPT_MARK };
+/** The first line of the file that marks a folder `--keep` wrote. */
+export const KEPT_MARK = "Kept by spex verify.";
+
+/** The name of that file in `<folder>/<guard>`. */
+export const KEPT_FILE = "spex-verify.txt";
+
+/**
+ * Whether `dir` is a folder `spex verify --keep` wrote for a guard, so
+ * that a later run may replace it: a folder, no link to one, holding
+ * the file that marks one, a file and no link, whose first line is
+ * the mark and nothing more. The mark decides this alone: no copy and
+ * no list of a guard's files looks for it (guards-41).
+ */
+export function keptBySpex(dir: string): boolean {
+  try {
+    if (!lstatSync(dir).isDirectory() || !lstatSync(join(dir, KEPT_FILE)).isFile()) return false;
+    return readFileSync(join(dir, KEPT_FILE), "utf8").split(/\r?\n/, 1)[0] === KEPT_MARK;
+  } catch {
+    return false;
+  }
+}
 
 /** A word of a command line as a POSIX shell takes it. */
 export function quoted(word: string): string {
@@ -181,7 +200,8 @@ function javaFault(tools: Tools, run: TlcRun): string {
  * mark. One that stands without the mark is not Spex's to replace. */
 export function prepareKeep(keep: string, guard: string): string {
   const folder = join(keep, guard);
-  if (existsSync(folder)) {
+  // Whatever stands there, a link that leads nowhere too.
+  if (lstatSync(folder, { throwIfNoEntry: false }) !== undefined) {
     if (!keptBySpex(folder)) {
       throw new GuardError(`--keep: ${folder} was not kept by spex verify — remove it, or name another folder`);
     }

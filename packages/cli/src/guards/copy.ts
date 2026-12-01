@@ -181,26 +181,6 @@ function above(path: string): string[] {
   return parts.map((_, index) => parts.slice(0, index).join("/"));
 }
 
-/** The first line of the file that marks a folder `--keep` wrote. */
-export const KEPT_MARK = "Kept by spex verify.";
-
-/** The name of that file in `<folder>/<guard>`. */
-export const KEPT_FILE = "spex-verify.txt";
-
-/**
- * Whether `dir` is a folder `spex verify --keep` wrote for a guard:
- * it holds the file that marks one. What a run generated is no file
- * of the project's, in whatever run it is met, so no copy holds such
- * a folder and no list of a binding's files names one (guards-12).
- */
-export function keptBySpex(dir: string): boolean {
-  try {
-    return readFileSync(join(dir, KEPT_FILE), "utf8").startsWith(KEPT_MARK);
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Add to `linked` every link met on the way from the project's real
  * path `base` to `path`, one above it and one that a link's own text
@@ -275,9 +255,6 @@ function copyEntry(
   }
   if (stat.isDirectory()) {
     if (held.includes(real)) throw new Error(`${path} links back to a folder that holds it`);
-    // A folder met in a copied one: a declared path is copied whatever
-    // it holds, as the list of a binding's files takes its folder.
-    if (held.length > 0 && keptBySpex(from)) return;
     folders.add(path);
     modes.set(path, stat.mode & 0o777);
     mkdirSync(to, { recursive: true });
@@ -328,8 +305,7 @@ function stateOf(folder: string, digest: string, files: readonly string[], folde
  * fresh folder under the OS temp folder (guards-12, steps 1 to 3).
  * Every folder of the copy whose project counterpart holds a
  * `node_modules` gets a link to it, as does the root and each folder
- * above a copied path. A folder `--keep` wrote is left out. An error
- * leaves no folder behind.
+ * above a copied path. An error leaves no folder behind.
  */
 export function makeCopy(root: string, paths: readonly string[]): Copy {
   const home = realpathSync.native(mkdtempSync(join(tmpdir(), "spex-guard-")));
@@ -351,7 +327,17 @@ export function makeCopy(root: string, paths: readonly string[]): Copy {
     const modes = new Map<string, number>();
     const base = realpathSync.native(root);
     for (const path of paths) {
-      for (const parent of above(path)) folders.add(parent);
+      for (const parent of above(path)) {
+        folders.add(parent);
+        // The root and each folder above a declared path stand for a
+        // folder of the project too, and take its mode as a copied
+        // folder does: code may write beside a declared file only
+        // where the project lets it.
+        if (!modes.has(parent)) modes.set(parent, statSync(abs(root, parent)).mode & 0o777);
+        // It stands in the copy whatever the declared path is: one
+        // that is neither a file nor a folder is left out below it.
+        mkdirSync(abs(folder, parent), { recursive: true });
+      }
       copyEntry(root, base, folder, path, join(base, ...path.split("/")), files, folders, linked, [], modes);
     }
     for (const path of folders) {
@@ -363,9 +349,11 @@ export function makeCopy(root: string, paths: readonly string[]): Copy {
     }
     const copied = [...files].sort(byText);
     const digest = digestOf(folder, copied);
-    // Each copied folder's own mode, a folder after those it holds:
+    // The mode of each folder of the copy that stands for one of the
+    // project, a folder after those it holds and the root last:
     // nothing more is written into one its owner may not write.
-    const within = [...modes].sort(([a], [b]) => b.split("/").length - a.split("/").length || byText(a, b));
+    const depth = (path: string): number => (path === "" ? 0 : path.split("/").length);
+    const within = [...modes].sort(([a], [b]) => depth(b) - depth(a) || byText(a, b));
     for (const [path, mode] of within) chmodSync(abs(folder, path), mode);
     return { home, folder, scratch, records, digest, state: stateOf(folder, digest, copied, within), files: copied, linked: [...linked].sort(byText) };
   } catch (error) {
