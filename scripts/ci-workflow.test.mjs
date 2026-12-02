@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 // The repository-system audit of the merge gate (release-33, DR-145).
 import assert from "node:assert/strict";
-import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -473,8 +473,12 @@ test("release-33: a newer proof system starts the day of the build named when it
 // that a fetch takes for one replaced, goes with that fetch. A fetch run with ROLE=first stops at
 // that rename, says so in `at-rename` and goes on once `go` is there; one that waits its turn says
 // so in `waiting` and waits for `go` and then for the turn to be down or the first fetch to have
-// ended, or not at all with NO_WAIT, so that no step is as long as a clock says. Where $OTHER names a build, the stand-in for curl first does what another fetch
-// would have done meanwhile: it gives the build named its day and names that one, two days old.
+// ended, or not at all with NO_WAIT, so that no step is as long as a clock says. With PAUSE=made
+// the stand-in for mkdir makes the turn, says so in `paused` and waits for `go` before it ends;
+// with PAUSE=release the stand-in for rmdir does so before it takes the turn down: either is
+// stopped by a signal there as mkdir or rmdir would be. Where $OTHER names a build, the stand-in
+// for curl first does what another fetch would have done meanwhile: it gives the build named its
+// day and names that one, two days old.
 const namingFixture = () => {
   const dir = mkdtempSync(join(tmpdir(), "spex-proof-system-"));
   const dest = join(dir, "kept builds");
@@ -527,6 +531,17 @@ const namingFixture = () => {
     'while [ -d "$MARKS" ] && [ ! -e "$MARKS/go" ]; do PATH="$REAL" sleep 0.05; done',
     'while [ -d "$MARKS" ] && [ -d "$TURN" ] && [ ! -e "$MARKS/first-ended" ]; do PATH="$REAL" sleep 0.05; done',
   ]);
+  for (const [name, pause] of [["mkdir", "made"], ["rmdir", "release"]]) {
+    stand(name, [
+      `if [ "\${PAUSE:-}" = ${pause} ] && [ "\${@: -1}" = "$TURN" ]; then`,
+      ...(name === "mkdir" ? [`  PATH="$REAL" mkdir "$@" || exit`] : []),
+      '  : > "$MARKS/paused"',
+      '  while [ -d "$MARKS" ] && [ ! -e "$MARKS/go" ]; do PATH="$REAL" sleep 0.05; done',
+      ...(name === "mkdir" ? ["  exit 0"] : []),
+      "fi",
+      `PATH="$REAL" exec ${name} "$@"`,
+    ]);
+  }
   const turn = join(dest, "turn");
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, REAL: process.env.PATH, REMOTE: remote, OLD: old, MARKS: marks, TURN: turn };
   return {
@@ -552,18 +567,31 @@ const namingFixture = () => {
     says: (tlapm) => execFileSync(tlapm, ["--version"], { encoding: "utf8" }).trim(),
     builds: () => readdirSync(join(dest, "builds")).sort(),
     left: () => readdirSync(dest).filter((name) => name !== "builds" && name !== "current"),
+    // Wait for what a step shows of itself. A step that shows nothing within the limit has failed:
+    // the wait ends with its name, so that the test goes on to stop what it started.
+    until: async (met, step) => {
+      const limit = Date.now() + 60_000;
+      while (!met()) {
+        if (Date.now() > limit) throw new Error(`${step}: nothing came of it within a minute`);
+        await new Promise((next) => setTimeout(next, 20));
+      }
+    },
+    // Let go of every fetch that waits on the test, so that none outlives it.
+    release: () => {
+      for (const mark of ["go", "first-ended"]) writeFileSync(join(marks, mark), "");
+    },
   };
 };
 
 test("release-33: fetches of the proof system take turns, a turn never taken from the fetch that holds it, and each gives the build it replaces a whole day (release-35)", { skip: !PROOF_HOST && "the rolling build has no file for this host" }, async () => {
-  const { dir, dest, marks, now, days, env, turn, script, publish, named, tlapm, says, builds, left } = namingFixture();
+  const { dir, dest, marks, now, days, env, turn, script, publish, named, tlapm, says, builds, left, until, release } = namingFixture();
   const runs = [];
   try {
-    const fetch = (role) => {
+    const fetch = (role, more = {}) => {
       const run = { ended: false };
       runs.push(run);
       run.printed = new Promise((done, fail) => {
-        execFile("bash", [script, dest], { env: { ...env, ROLE: role }, encoding: "utf8" }, (error, stdout, stderr) => {
+        execFile("bash", [script, dest], { env: { ...env, ROLE: role, ...more }, encoding: "utf8" }, (error, stdout, stderr) => {
           run.ended = true;
           if (role === "first") writeFileSync(join(marks, "first-ended"), "");
           if (error) fail(new Error(`${error.message}\n${stderr}`));
@@ -573,20 +601,20 @@ test("release-33: fetches of the proof system take turns, a turn never taken fro
       run.printed.catch(() => {});
       return run;
     };
-    const until = async (met) => {
-      while (!met()) await new Promise((next) => setTimeout(next, 20));
-    };
+    const waiting = () => existsSync(join(marks, "waiting"));
 
-    // The build both fetches start from.
+    // The build both fetches start from, by a fetch that has no turn to wait for.
     publish(1, now - 3600);
-    await fetch("").printed;
+    await fetch("", { NO_WAIT: "1" }).printed;
     const start = named();
+    assert.deepEqual(left(), [], "the fetch left no turn");
 
     // A newer file in the release. The first fetch is stopped at the rename that names its build,
     // in its turn, after it read `current` and gave the build named there its day.
     publish(2, now - 60);
     const first = fetch("first");
-    await until(() => existsSync(join(marks, "at-rename")) || first.ended);
+    await until(() => existsSync(join(marks, "at-rename")) || first.ended || waiting(), "the first fetch on its way to its rename");
+    assert.ok(!waiting(), "the first fetch found no turn standing");
     assert.ok(!first.ended, "the first fetch stands at its rename");
     assert.equal(named(), start, "which names nothing yet");
     // It stands there for long: its turn and the day it gave are two days old, and it is no less
@@ -596,7 +624,7 @@ test("release-33: fetches of the proof system take turns, a turn never taken fro
     // The second comes to name its own meanwhile: it waits, where a fetch that took the turn
     // would read the same `current`, name its build, and leave it to be replaced without a day.
     const second = fetch("");
-    await until(() => existsSync(join(marks, "waiting")) || second.ended);
+    await until(() => waiting() || second.ended, "the second fetch on its way to its turn");
     assert.ok(!second.ended, "the second fetch takes no turn from the first, however long that one has stood");
     assert.equal(named(), start);
     assert.ok(existsSync(turn), "the first fetch's turn stands");
@@ -614,8 +642,7 @@ test("release-33: fetches of the proof system take turns, a turn never taken fro
     assert.equal(builds().length, 3);
     assert.deepEqual(left(), [], "no turn and no download is left");
   } finally {
-    // A fetch still stopped at its rename goes on, so that none outlives the test.
-    writeFileSync(join(marks, "go"), "");
+    release();
     await Promise.allSettled(runs.map((run) => run.printed));
     rmSync(dir, { recursive: true, force: true });
   }
@@ -681,6 +708,54 @@ test("release-33: a fetch of the proof system that finds nothing newer gives the
     assert.deepEqual(left(), []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("release-33: a fetch of the proof system that is interrupted, every process of it, as it makes its turn, names its build or takes its turn down leaves no turn and no build half named (release-35)", { skip: !PROOF_HOST && "the rolling build has no file for this host" }, async () => {
+  // As it makes its turn or names its build the fetch has work of its turn to do: it does it and
+  // then ends as the signal says. As it takes its turn down it has printed its answer: it ends as
+  // it would have.
+  const cases = [
+    { at: "its turn is made", stands: { PAUSE: "made" }, mark: "paused", status: 130 },
+    { at: "its build is named", stands: { ROLE: "first" }, mark: "at-rename", status: 130 },
+    { at: "its turn is taken down", stands: { PAUSE: "release" }, mark: "paused", status: 0 },
+  ];
+  for (const { at, stands, mark, status } of cases) {
+    const { dir, dest, marks, now, env, turn, script, publish, named, tlapm, says, left, until, release } = namingFixture();
+    const ended = [];
+    try {
+      const quick = () => spawnSync("bash", [script, dest], { env: { ...env, NO_WAIT: "1" }, encoding: "utf8" });
+      publish(1, now - 3600);
+      assert.equal(quick().status, 0);
+      assert.deepEqual(left(), [], "the fetch before left no turn");
+      publish(2, now - 60);
+
+      // The fetch runs in a process group of its own, as one a terminal started does.
+      const run = { code: undefined, stdout: "", stderr: "" };
+      const child = spawn("bash", [script, dest], { env: { ...env, ...stands }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+      child.stdout.on("data", (text) => (run.stdout += text));
+      child.stderr.on("data", (text) => (run.stderr += text));
+      ended.push(new Promise((done) => child.on("close", (code, signal) => done((run.code = code ?? signal)))));
+      await until(() => existsSync(join(marks, mark)) || run.code !== undefined, `the fetch on its way to where ${at}`);
+      assert.equal(run.code, undefined, run.stderr);
+      assert.ok(existsSync(turn), "the fetch holds its turn");
+      // The signal a key at the terminal sends: to every process of the fetch at once.
+      process.kill(-child.pid, "SIGINT");
+      release();
+      await until(() => run.code !== undefined, "the interrupted fetch on its way to its end");
+
+      assert.equal(run.code, status, `${at}: ${run.stderr}`);
+      assert.deepEqual(left(), [], `no turn is left by a fetch interrupted where ${at}`);
+      assert.equal(says(tlapm(named())), "build 2", `${at}: the turn was not broken off, and the build the fetch unpacked is named, whole`);
+      assert.equal(run.stdout.trim(), status === 0 ? tlapm(named()) : "");
+      const next = quick();
+      assert.equal(next.status, 0, next.stderr);
+      assert.equal(next.stdout.trim(), tlapm(named()), "the next fetch has its turn");
+    } finally {
+      release();
+      await Promise.all(ended);
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 });
 
