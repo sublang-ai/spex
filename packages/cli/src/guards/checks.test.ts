@@ -11,7 +11,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { KEPT_FILE, KEPT_MARK, checkForm, judgeRecords, prepareKeep, runFolder, seconds, tableOf, type Shop } from "./checks.js";
@@ -119,8 +119,67 @@ describe("checks: the folder of --keep", () => {
           error.message === `--keep: ${join(keep, "mine")} was not kept by spex verify — remove it, or name another folder`,
       );
       assert.equal(readFileSync(join(keep, "mine", "notes.txt"), "utf8"), "x");
+      // A file of that name without the mark makes no folder Spex's to replace.
+      writeFileSync(join(keep, "mine", KEPT_FILE), "my own notes\n");
+      assert.throws(() => prepareKeep(keep, "mine"), GuardError);
+      assert.equal(readFileSync(join(keep, "mine", "notes.txt"), "utf8"), "x");
+      // The mark is the whole first line: one that goes on past it marks nothing.
+      for (const first of [`${KEPT_MARK} And more`, `${KEPT_MARK}x`]) {
+        writeFileSync(join(keep, "mine", KEPT_FILE), `${first}\nmy own notes\n`);
+        assert.throws(() => prepareKeep(keep, "mine"), GuardError, `[guards-41] a first line ${JSON.stringify(first)} is not the mark`);
+        assert.equal(readFileSync(join(keep, "mine", "notes.txt"), "utf8"), "x");
+        assert.equal(readFileSync(join(keep, "mine", KEPT_FILE), "utf8"), `${first}\nmy own notes\n`);
+      }
+      // A Windows line end after the mark is still the mark.
+      writeFileSync(join(keep, "mine", KEPT_FILE), `${KEPT_MARK}\r\nmore\r\n`);
+      prepareKeep(keep, "mine");
+      assert.equal(existsSync(join(keep, "mine", "notes.txt")), false, "[guards-41] a marked folder with a CRLF line end is replaced");
+      assert.ok(readFileSync(join(keep, "mine", KEPT_FILE), "utf8").startsWith(`${KEPT_MARK}\n`));
     } finally {
       rmSync(keep, { recursive: true, force: true });
+    }
+  });
+
+  it("replaces no link: not one at the guard's folder, not one for its mark", { skip: process.platform === "win32" }, () => {
+    const keep = realpathSync(mkdtempSync(join(tmpdir(), "spex-guards-keep-")));
+    const elsewhere = realpathSync(mkdtempSync(join(tmpdir(), "spex-guards-elsewhere-")));
+    try {
+      const refused = (guard: string): void => {
+        assert.throws(
+          () => prepareKeep(keep, guard),
+          (error) =>
+            error instanceof GuardError &&
+            error.message === `--keep: ${join(keep, guard)} was not kept by spex verify — remove it, or name another folder`,
+        );
+      };
+      // A folder elsewhere that Spex marked, and a file there that holds the mark.
+      const marked = prepareKeep(elsewhere, "lock-9");
+      writeFileSync(join(marked, "notes.txt"), "x");
+      writeFileSync(join(elsewhere, "mark.txt"), `${KEPT_MARK}\n`);
+
+      // The mark file a link to a file that holds the mark.
+      mkdirSync(join(keep, "linked-mark"));
+      writeFileSync(join(keep, "linked-mark", "notes.txt"), "x");
+      symlinkSync(join(elsewhere, "mark.txt"), join(keep, "linked-mark", KEPT_FILE));
+      refused("linked-mark");
+      assert.equal(readFileSync(join(keep, "linked-mark", "notes.txt"), "utf8"), "x", "[guards-41] the folder is left as it was");
+      assert.equal(lstatSync(join(keep, "linked-mark", KEPT_FILE)).isSymbolicLink(), true);
+
+      // The guard's folder a link to a marked folder elsewhere.
+      symlinkSync(marked, join(keep, "linked"));
+      refused("linked");
+      assert.equal(lstatSync(join(keep, "linked")).isSymbolicLink(), true, "[guards-41] the link is left as it was");
+      assert.equal(readFileSync(join(marked, "notes.txt"), "utf8"), "x", "[guards-41] the folder it leads to is untouched");
+      assert.ok(readFileSync(join(marked, KEPT_FILE), "utf8").startsWith(`${KEPT_MARK}\n`));
+
+      // A link that leads nowhere.
+      symlinkSync(join(elsewhere, "gone"), join(keep, "dangling"));
+      refused("dangling");
+      assert.equal(lstatSync(join(keep, "dangling")).isSymbolicLink(), true, "[guards-41] the dangling link is left as it was");
+      assert.equal(existsSync(join(elsewhere, "gone")), false, "[guards-41] nothing is made where it leads");
+    } finally {
+      rmSync(keep, { recursive: true, force: true });
+      rmSync(elsewhere, { recursive: true, force: true });
     }
   });
 
@@ -249,6 +308,20 @@ describe("checks: TLC judges the records (real TLC)", () => {
     assert.equal(check.runs, 1);
     assert.deepEqual(folders, ["records"]);
     assert.deepEqual(left, []);
+  });
+
+  it("keeps a model's effect that is the missing value, where the record is not the model's", async () => {
+    // Beyond the declared values no check keeps an `Effect` among the declared effects: this
+    // one gives the missing value for a leave while a user the declaration does not name waits.
+    const text = TRANSLATION_A.replace('Effect(s, e) ==\n  CASE e.event = "take" ->', 'Effect(s, e) ==\n  CASE e.event = "leave" /\\ "x/k" \\in s.waiting -> Missing\n    [] e.event = "take" ->');
+    assert.notEqual(text, TRANSLATION_A);
+    const { check } = await judged({ "w1.jsonl": ORDER_W1 }, { declaration: LOCK_PARTS, text });
+    assert.ok(check.kind === "judged", JSON.stringify(check));
+    // The fourth record of each sequence is that leave: not the model's, whose effect is told.
+    assert.deepEqual(check.judged, [
+      { matched: 3, applied: 2, said: "differs", model: parseTla("Missing") },
+      { matched: 3, applied: 2, said: "differs", model: parseTla("Missing") },
+    ]);
   });
 
   it("judges by the declared order a value outside the declared ones", async () => {

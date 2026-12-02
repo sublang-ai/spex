@@ -15,12 +15,16 @@
  */
 
 import { describe, it } from "node:test";
+import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
+  BINDING,
   PROOF_A,
   PROOF_A_FILE,
+  block,
   cannot,
+  lineOf,
   project,
   scratch,
   spex,
@@ -61,7 +65,7 @@ let made = 0;
  * runs `prove` where tlapm would prove. `tlaps` replaces that TLAPS.tla
  * and `config` what it does for `--config`.
  */
-function standIn(prove: string, options: { tlaps?: string; config?: string } = {}): string {
+function standIn(prove: string, options: { tlaps?: string; config?: string; version?: string } = {}): string {
   made += 1;
   const folder = join(scratch, `stand-in-${made}`);
   const stdlib = join(folder, "stdlib");
@@ -71,7 +75,7 @@ function standIn(prove: string, options: { tlaps?: string; config?: string } = {
     join(folder, "tlapm"),
     [
       'case "$1" in',
-      '  --version) echo "1.6.0";;',
+      `  --version) ${options.version ?? ""} echo "1.6.0";;`,
       `  --where) echo ${shellWord(stdlib)};;`,
       `  --config) ${options.config ?? 'echo \'zenon version == "0.8.4"\''};;`,
       `  *) ${prove};;`,
@@ -111,6 +115,24 @@ describe(
   "spex verify: a proof system or a parser that misbehaves",
   { concurrency: 3, skip: process.platform === "win32" ? "the stand-ins are POSIX shell scripts" : false },
   () => {
+    it("a file added to the binding's folder while the guard is checked: no copy is made, and no kept fault is tried", async () => {
+      const dir = await project();
+      // The proof system is asked its version once the guard's inputs are read and before any
+      // copy is made: this stand-in then writes a helper beside the module, which no input names.
+      const helper = `${BINDING}/helper.mjs`;
+      const tlapm = standIn("exit 1", { version: `echo 'export const added = 1;' > ${shellWord(join(dir, helper))};` });
+      const ran = await spex(dir, ["verify"], { env: { SPEX_TLAPM: tlapm } });
+      const lines = block(ran.stdout);
+      const cause = `the copy could not be made: the project's files changed while the guard was checked: ${helper}`;
+      assert.equal(lineOf(lines, "  Approval:"), "  Approval: approved", ran.stdout);
+      assert.equal(lineOf(lines, "  On the code:"), "  On the code: not tested");
+      assert.ok(lines.includes(`    a failing binding: ${cause}`), ran.stdout);
+      // The helper stays for the whole run, so a fault's own copy would meet it too: this line
+      // holds with or without the rule that no fault is tried without a copy of the code.
+      assert.equal(lineOf(lines, "  Kept fault"), `  Kept fault grants-twice: not tried — the binding failed: ${cause}`, "a fault's copy would meet the same change");
+      assert.equal(ran.code, 1);
+    });
+
     it("a step the proof system names no place for, and words it does not accept, leave the proofs not accepted", async () => {
       await notAccepted({}, `${PROOF_A_FILE}: the proof system could not prove this step`, {
         SPEX_TLAPM: standIn('echo "[ERROR]: Could not prove or check:"; echo "  TRUE"; exit 1'),

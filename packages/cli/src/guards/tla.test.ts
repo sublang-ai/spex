@@ -24,6 +24,7 @@ import {
   tlaString,
   tlaText,
   toTla,
+  type Tla,
 } from "./tla.js";
 import { GuardError, parseType, vocabulary, type Declaration } from "./types.js";
 
@@ -103,6 +104,24 @@ describe("tla: reading what TLC printed", () => {
   });
 });
 
+describe("tla: a record's fields, whatever their names", () => {
+  it("keeps a field named __proto__, so two values that differ in it stay two", () => {
+    // TLC prints a function over strings as a record: a declared value
+    // or a state's field may be named as a property every object has.
+    const held = parseTla('[__proto__ |-> 1, a |-> 2]');
+    assert.equal(tlaText(held), "[__proto__ |-> 1, a |-> 2]");
+    assert.notEqual(key(held), key(parseTla("[a |-> 2]")));
+    assert.notEqual(key(held), key(parseTla("[__proto__ |-> 3, a |-> 2]")));
+    assert.equal(key(parseTla("[a |-> 2, __proto__ |-> 1]")), key(held), "in any order of its fields");
+    assert.equal(showTla(held), "{__proto__: 1, a: 2}");
+    assert.deepEqual(Object.keys((parseState('/\\ state = [constructor |-> 1, __proto__ |-> [__proto__ |-> 2]]').state as { r: Record<string, Tla> }).r), ["__proto__", "constructor"]);
+  });
+
+  it("reads no record with such a field as a declared effect", () => {
+    assert.equal(fieldsFromTla({}, parseTla("[__proto__ |-> 1]"), declaration), null);
+  });
+});
+
 describe("tla: writing TLA+ text", () => {
   it("writes a value TLC reads back as the same value", () => {
     const values = ['"a\\"b\\\\c d"', "12", "TRUE", "Missing", '{"a", "b"}', '<<"a", 1>>', '[a |-> {"x"}, b |-> 1]', '("a" :> 2 @@ "b" :> 1)', "<<>>"];
@@ -146,5 +165,17 @@ describe("tla: values of declared types", () => {
   it("prints a value of no declared type in Spex's own way", () => {
     assert.equal(showTla(parseTla('[holder |-> Missing, queue |-> 5, w |-> {"a"}, t |-> <<1, TRUE>>]')), "{holder: none, queue: 5, t: <1, true>, w: {a}}");
     assert.equal(showTla(parseTla('("a" :> 2)')), "{a: 2}");
+  });
+
+  it("prints a string quoted where it could be read as another value, in a set and in a record", () => {
+    assert.equal(showTla(parseTla('{"ann, zed"}')), '{"ann, zed"}');
+    assert.equal(showTla(parseTla('{"ann", "zed"}')), "{ann, zed}");
+    assert.equal(showTla(parseTla('{"true", TRUE}')), '{"true", true}');
+    assert.equal(showTla(parseTla('[a |-> "7", b |-> 7, c |-> "none", d |-> Missing, e |-> "", f |-> "x y", g |-> "zeta/kit"]')), '{a: "7", b: 7, c: "none", d: none, e: "", f: "x y", g: zeta/kit}');
+    assert.equal(showTla(parseTla('<<"x-b/k", "a:b">>')), '<x-b/k, "a:b">');
+    // A record is a function over strings: its names print as the strings they are.
+    assert.equal(showTla({ r: { "2": true } }), '{"2": true}');
+    assert.equal(showTla({ f: [[2, true]] }), "{2: true}");
+    assert.equal(showTla("ann"), "ann");
   });
 });

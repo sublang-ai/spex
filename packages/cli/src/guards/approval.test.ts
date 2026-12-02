@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import {
   approvalPath,
   approvalText,
+  changedInput,
   compareApproval,
   digest,
   fileLabel,
@@ -118,6 +119,28 @@ describe("guards-19: approval: comparing with the record", () => {
     const lf = { "item e-1": digest("### e-1\n\nIt shall hold.") };
     const crlf = { "item e-1": digest(Buffer.from("### e-1\r\n\r\nIt shall hold.")) };
     assert.equal(compareApproval(crlf, lf).approved, true);
+  });
+});
+
+describe("approval: the inputs a copy holds", () => {
+  it("names the first file whose digest is not the input's, and none where each is as read", () => {
+    const folder = mkdtempSync(join(realpathSync(tmpdir()), "spex-approval-"));
+    try {
+      mkdirSync(join(folder, "guards", "bindings", "lock"), { recursive: true });
+      mkdirSync(join(folder, "test"));
+      const [module, probe] = ["guards/bindings/lock/binding.mjs", "test/probe.mjs"];
+      writeFileSync(join(folder, module), "export const a = 1;\n");
+      writeFileSync(join(folder, probe), "export const b = 2;\r\n");
+      const inputs = { [fileLabel(module)]: digest("export const a = 1;\n"), [fileLabel(probe)]: digest("export const b = 2;\n") };
+      assert.equal(changedInput(inputs, folder, [module, probe]), null, "line endings aside");
+      writeFileSync(join(folder, probe), "export const b = 3;\n");
+      assert.equal(changedInput(inputs, folder, [module, probe]), probe);
+      rmSync(join(folder, module));
+      assert.equal(changedInput(inputs, folder, [module, probe]), module, "a file that is gone has changed");
+      assert.equal(changedInput({}, folder, [probe]), probe, "and so has one the inputs do not hold");
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });
 

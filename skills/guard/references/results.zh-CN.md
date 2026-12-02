@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=4593c12d469c07671d43ab70db3f1a7de44de63afc99ef5ceb08067975d8515c own=9d25ca63fd9d76b5ad1617d80bb72d2220faf7fbb21ab8d759aba8213213e9dc -->
+<!-- skill-atlas:source sha256=a363495588534adfc701c17718c0958fef1adf1116d08d89aede8ab9139f0ae5 own=9fac3bf62c91797415c3e39c53657ba5dfd82c86efe6462644ca501ce65863c1 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -37,7 +37,7 @@
 
 `spex verify` 按名字顺序检查每一个守卫；`spex verify <guard>…` 检查被指名的那些。
 名字顺序按码元比较，所以 `environments-100` 排在 `environments-56` 之前。
-它不调用任何代理和语言模型，不随机抽取任何东西，也不在项目中写入任何东西：相同的文件、证明文件和代码给出相同的运行。
+它不调用任何代理和语言模型，不随机抽取任何东西，也不在项目中写入任何东西：相同的文件、证明文件、代码和版本给出相同的运行，只要代码给出相同的记录，无论经由模块还是在项目的测试中，且这些测试以相同的方式结束，除非某个工具达到时间限制。
 它需要 Java 11 或更高版本，取自 `JAVA_HOME`，否则取路径上的 `java`，还需要它锁定的那一个 TLC，即 TLC 2.19；第一次运行会把它下载到 Spex 主目录，并检查其摘要。
 如果 `SPEX_TLC_JAR` 指名了一个 `tla2tools.jar`，就使用那一个。
 为了证明，它需要 TLA+ 证明系统，即 `SPEX_TLAPM` 指名的那个 `tlapm` 可执行文件；Spex 不用其他任何方式寻找它。
@@ -133,6 +133,7 @@ lock-10 — checks the rule lock-3:
              a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
              TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
              the proof system e4d66f4 and its solvers are sound: not checked
+             values outside the declared ones are given to TLC in the declared order: by Spex's own sort, of which TLC checks only that no value stands twice
              the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
              the tests reach the behavior that matters: not checked; the result says how much of the model the records reached
     Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system e4d66f4 (SPEX_TLAPM), Java 21.0.13.1
@@ -228,13 +229,14 @@ lock-10 — checks the rule lock-3:
 | `<r> records in <q> sequences: <a> matched, <b> not judged; the rule applied at <c>; they reached <d> of the model's <e> steps` | TLC 对每条记录（模块的和测试的）的发现：每条都匹配，即在合法事件上给出模型的效果。`<b>` 计的是序列被截断之后的记录。规则在 `<c>` 条记录上适用。匹配的记录在已声明的值上到达了模型的 `<d>` 步 | 测试到达的步数很少时，告诉用户：测试到达的就是模型的这么多，超出的部分代码没有被测试 |
 | `<r> records in <q> sequences: <a> matched, <f> gave an effect the rule forbids, <g> not the model's, <b> not judged; …` | 有记录不匹配时打印。`<f>` 是效果被规则禁止的记录，`<g>` 是效果不是模型的效果、或事件被模型认为不合法的记录；四项计数加起来等于 `<r>` | 看结果 |
 | `…; <h> matched beyond the declared values` | 出现在两种写法的末尾：有 `<h>` 条匹配的记录位于已声明值之外的值上，所以模型的任何一步都不包含它们 | 无 |
+| `<r> records in <q> sequences, as translation <t> judges them: …` | 两种写法之一，出现在另一份转译对某个序列判定不同、在该序列中规则适用的记录数不同或没有判定某个序列时，`On the code: <n> steps tested, …` 一行也在冒号前这样写：计数只是第一份转译的，所以其中的 `<f> gave an effect the rule forbids` 并不是所有转译共同的发现 | 看 `Result:` 下的原因 |
 | `On the code: not tested — <why>` | 不用代码的检查没有全部成立，所以没有建立副本 | 看这个原因所指的那一行 |
 | `On the code: not tested` | 在副本的进程启动之前绑定失败或超时：既没有模块也没有探针、没有 `files`、副本无法建立，或者某条命令失败或被停止 | 看 `Result:` 之下的原因 |
 | `Result: <result>` | 守卫的那一个结果，即找到的最靠上的一行 | 见[各种结果](#各种结果) |
-| `assumes: …` 以及它下面的六行 | 每个结果都依赖的七件事，每行一件 | 把七件都告诉用户：[通过的结果依赖什么](#通过的结果依赖什么) |
+| `assumes: …` 以及它下面的各行 | 每个结果都依赖的各件事，每行一件：七件，绑定有探针并且有一个带顺序的 `values` 集合时为八件 | 把每一件都告诉用户：[通过的结果依赖什么](#通过的结果依赖什么) |
 | `Spex …, Node …, TLC … (the pinned copy), the proof system … (SPEX_TLAPM), Java …` | 这次运行使用的版本。如果 `SPEX_TLC_JAR` 指名的 jar 摘要不同，则是 `not the pinned copy`；如果这次运行没有证明系统，则是 `no proof system` | 对于另一个 jar，告诉用户：这个结果出自一个 Spex 没有锁定的 TLC |
 | `its solvers: …` | 证明系统指名的求解器，各带版本，或者 `it names none`。只在这次运行有证明系统时打印 | 无 |
-| `revision <commit> [with changes], copied files sha256 <digest>` | 被测试的代码：Git 提交；如果某个被复制的文件与该提交不同，带有 `with changes`；以及被复制文件摘要的前 12 位十六进制数字。没有 Git 时这一行以 `no Git revision` 开头；没有建立副本时以 `no files copied` 结尾 | 无 |
+| `revision <commit> [with changes], copied files sha256 <digest>` | 被测试的代码：Git 提交；如果某个被复制的文件，或其中某个链接在项目别处指向的内容，与该提交不同，带有 `with changes`；以及被复制文件摘要的前 12 位十六进制数字。没有 Git 时这一行以 `no Git revision` 开头；没有建立副本时以 `no files copied` 结尾 | 无 |
 | `limits: <n> seconds for each run of a tool and each command` | 守卫文件的时间限度 | 无 |
 | `Kept fault <name>: caught at step <k> of …`、`caught at record <k> of the sequence <name>` | 在带有该缺陷的副本上，代码给出了一个规则禁止的效果；后面跟着那个序列，在它的最后一步有模型的效果和观察到的效果 | 无 |
 | `Kept fault <name>: not tried — <reason>`、`not caught — <reason>` | 守卫没有抓住那个缺陷 | 见[留存缺陷为什么没有被尝试或没有被抓住](#留存缺陷为什么没有被尝试或没有被抓住) |
@@ -246,6 +248,7 @@ lock-10 — checks the rule lock-3:
 它是哪一个效果取决于所在的位置：区分序列和冲突中是模型的效果，代码上的序列中是观察到的效果，`spex approve` 打印的内容中是写明的效果。
 没有效果可显示的一步没有 `->`。
 集合打印为 `{a, b}`，缺失值打印为 `none`。
+字符串照原样打印；在可能被读成别的东西时，则按 JSON 的写法加引号打印：它为空、含有空格或 `,{}<>=:"` 之一，或者读起来像 `true`、`false`、`none` 或一个数字。
 计数为一时，报告写 `case`、`translation`、`failure`、`state`、`step`、`record`、`sequence` 和 `second`。
 
 ## 无法被检查的守卫
@@ -299,6 +302,7 @@ lock-9
 | `guards/bindings/<binding>/binding.yaml: probes: …`、`tests: …`、`guards/<guard>/faults/<name>.patch: <path> is a probe of the binding; …` | 某个探针没有被复制或不是文件，有 `probes` 而没有 `tests` 或者相反，或者某个留存缺陷改动了探针 | 按这一行所说改正声明；留存缺陷改变的是代码，绝不是探针 |
 | `guards/bindings/<binding>/binding.yaml: the declaration in TLA+ does not parse: <message>` | Spex 自己生成的文件被拒绝了 | 把它连同消息报告给用户：这是 Spex 的错误，不是守卫的错误 |
 | `TLC finds record <k> of the sequence <name> outside the declaration in TLA+, which Spex read as inside it` | Spex 交给 TLC 的一条记录不在 TLA+ 形式的声明之内 | 报告给用户：这是 Spex 的错误，不是守卫的错误 |
+| `an error Spex did not expect: <message>` | Spex 自己检查这一个守卫时出的错误。其他守卫照样被检查 | 连同消息报告给用户：这是 Spex 的错误，不是守卫的错误 |
 | `Java was not found: …`、`Java <version> is too old: …` | `spex verify` 运行 TLC，而 TLC 需要 Java 11 或更高版本 | 请用户安装一个，或把 `JAVA_HOME` 设为一个 |
 | `SPEX_TLC_JAR names <value>, which is no file — …` | 这个变量指名的不是文件 | 把它设为一个 `tla2tools.jar`，或取消它 |
 | `TLC 2.19 could not be downloaded from <url>: <cause> — …`、`what <url> gave is not TLC 2.19: …`、`TLC 2.19 could not be kept at <path>: …` | 无法取得锁定的 TLC | 请用户下载这一行指名的文件，按这一行给出的值核对它的 sha256，并把 `SPEX_TLC_JAR` 设为它 |
@@ -636,6 +640,7 @@ lock-9
 ```
 
 它之前的记录连同代码给出的效果一起打印，更多时打印最近的 20 条，它之后的记录为 `not judged`。
+如果另一份判定了该序列的转译在那条记录上给出另一个效果，`the model gives` 写作 `the model of translation <t> gives`。
 
 代码在那个序列上破坏了规则。
 用平实的话把这个序列展示给用户。
@@ -739,7 +744,7 @@ lock-9
 | `a timeout: not done after <n> seconds` | 某条命令或副本的进程在 `limits.seconds` 时被停止，它启动的、Spex 能找到的每个进程也随之停止：它进程组里的进程，以及在 Linux 上开启了自己的会话、但环境中仍带有副本文件夹的进程 | 在命令、模块或代码中找出什么很慢或永不返回。只有在代码确实有理由很慢时才调高 `seconds` |
 | `TLC ran out of memory while it judged the records` | TLC 对记录的某次运行需要的内存超过了 Java 给它的，例如一个有一百万条记录的序列 | 让测试写下更短的序列，或者与用户一起给 Java 更多内存 |
 | `the rule applied at no step of the model` | TLC 把模型检查到底了，而规则在任何状态下都不适用 | 已声明的值或事件到不了规则所说的情形。与用户一起看看声明；改动它的集合或事件就意味着重新起草转译 |
-| `a failing binding: <cause>` | 绑定既缺少模块也缺少探针（`no binding.mjs and no tests`）或缺少 `files`（`the declaration names no files`）、副本无法建立、某条命令或测试命令无法启动、某条命令以非零状态结束、模块无法加载或缺少某个导出、某个函数抛出了异常、返回值不是已声明的效果、副本的进程在引发完每个序列之前结束、某个探针写下了被拒绝的行、记录文件夹中有一个不是 `<name>.jsonl` 文件的条目，或者测试一个序列也没写。原因所指名的副本内的路径是相对于副本的 | 在步骤 5 之前，`no binding.mjs and no tests` 在预料之中。否则改正模块、探针、`files`、`commands` 或 `tests`。如果原因指出某个值超出了它声明的类型，声明可能太窄了：改动它的集合或事件就意味着重新起草转译 |
+| `a failing binding: <cause>` | 绑定既缺少模块也缺少探针（`no binding.mjs and no tests`）或缺少 `files`（`the declaration names no files`）、副本无法建立（例如 `the project's files changed while the guard was checked[: <path>]` 或 `<path> leads out of the project`）、某条命令或测试命令无法启动、某条命令以非零状态结束、模块无法加载或缺少某个导出、某个函数抛出了异常、返回值不是已声明的效果、副本的进程在引发完每个序列之前结束、某个探针写下了被拒绝的行、记录文件夹中有一个不是 `<name>.jsonl` 文件的条目、`the folder of records could not be read: <cause>`，或者测试一个序列也没写。原因所指名的副本内的路径是相对于副本的。项目的文件发生了变化，是指自守卫加载以来，绑定文件夹中的某个文件或某个探针被改动、被添加或已不在，或者在留存缺陷的副本建立之前，被复制的文件发生了变化。路径通到项目之外，是因为某个链接离开了项目。记录文件夹无法读取，是指测试删除了 `SPEX_RECORDS` 指名的文件夹，或让其中某个文件无法读取，于是它们写下的行一行也没有被读取 | 在步骤 5 之前，`no binding.mjs and no tests` 在预料之中。如果项目的文件发生了变化，等没有东西在编辑项目时再运行一次。如果某个路径通到项目之外，就把文件放在项目之内。如果记录文件夹无法读取，就修补测试。否则改正模块、探针、`files`、`commands` 或 `tests`。如果原因指出某个值超出了它声明的类型，声明可能太窄了：改动它的集合或事件就意味着重新起草转译 |
 | `a project file loaded from outside the copy: <path>` | 模块或它加载的代码访问了 `files` 没有列出的项目文件。这只在副本进程的主线程中看得到 | 把它加进 `files` |
 | `a sequence did not repeat: caused again, its last step gave another effect` | 经由模块，从全新的起点引发同样的事件，给出了两个效果；两个都会打印出来，标为 `first` 和 `again`。TLC 会判定这两条记录，所以它之上的结果往往是 `Code differs from the model` | 找出模块或代码把什么从一个序列留到了下一个序列，或者什么依赖时钟、随机数或列出条目的顺序。改正模块；如果这是代码自身的行为，就把它的起因做成一个事件，或者告诉用户这个行为无法用这种方式测试 |
 | `the proofs were not accepted: <reason>` | 某个证明文件未被接受 | 见[证明为什么不被接受](#证明为什么不被接受) |
@@ -749,6 +754,9 @@ lock-9
 | `a sequence of records is not whole: <name>: <why>[, and <n> more]` | 测试写下的某个序列缺了一行或多了一行，所以缺口之后的记录没有被判定。`<why>` 是第一个成立的：`it has no start`、`its start is written twice`、`place 0 is written twice`、`its start cannot be read`、`place <k> is missing`、`place <k> is written twice`、`place <k> cannot be read`、`place <k> is a second start`、`a line stands after its end`、`it has no end` | 修补探针：每个序列的位置从开始行的 0 数起，每条记录加一，结束行比最后一条记录多一。没有结束行的序列，往往是测试在收尾之前就停了，或者进程在写入时结束了 |
 | `a permitted case was not seen on the code: "<label>"` | 只有探针时，测试中没有哪个序列以该用例的各步开头 | 指名或编写那个让代码全新开始、并以该用例开头的测试 |
 | `the rule applied at no record` | TLC 判定了每条记录，规则在任何一条上都不适用 | 测试到不了规则所说的情形：编写一个到得了的测试 |
+| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | 证明未被接受，所以各份转译只在已声明的值上相互比较过，而记录中含有这些值之外的值。于是每份转译都判定了这些记录，而对序列 `<name>` 它们说法不同，每份转译的 `<answer>` 是 `every record matched`、`record <k> forbidden by the rule`、`record <k> not the model's` 或 `record <k> not legal`。不从这个序列中得出任何违反或与模型的不同，也没有留存缺陷因它而被抓住。这一行之下打印出这个序列，直到各份转译开始分歧的那条记录，并带有代码在那里给出的效果和每份转译的回答 | 这个序列区分了两种读法：凭打印出的那条记录、代码的效果和各个回答，像解决转译之间的不同那样与用户一起解决它：通过一个用例或一个改写的条目，并重新起草全部转译（本技能的步骤 3）。或者声明那个之外的值，好让 TLC 自己对转译的比较找到这处不同 |
+| `a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <name>` | 在每份转译都判定记录的情况下（如上一行），转译 `<name>` 的某次运行花的时间超过了限度。对于那次运行没有判定的序列，第一份转译在其中找到的东西不被采用 | 与第一份转译的运行一样：声明更少的值，或调高 `limits.seconds` |
+| `TLC ran out of memory while it judged the records under translation <name>` | 同上，只是转译 `<name>` 的某次运行需要的内存超过了 Java 给它的 | 与第一份转译的运行一样：让测试写下更短的序列，或者与用户一起给 Java 更多内存 |
 
 一个失败的绑定：
 
@@ -847,6 +855,17 @@ lock-9
     the tests ended with status 1
 ```
 
+各份转译对一个记录序列的判定不同：用户 `zed` 不是已声明的值，在它们开始分歧的那条记录上，`a` 认为代码的效果被规则禁止，而 `b` 只认为它不是模型的效果：
+
+```text
+    the translations judge a sequence of records differently: "TestFourth" (4711.jsonl, seq "3"): a: record 2 forbidden by the rule; b: record 2 not the model's, and 1 more
+      1. take who=ann -> granted=true holder=ann waiting={}
+      2. take who=zed
+         the code gave   granted=true holder=ann waiting={zed}
+         a: forbidden by the rule, its model giving granted=false holder=ann waiting={zed}
+         b: not the model's, its model giving granted=false holder=ann waiting={zed}
+```
+
 ## 通过的结果依赖什么
 
 `Model proved, code tested` 是三件事，要说清哪件是哪件：
@@ -855,15 +874,16 @@ lock-9
 - **模型是被证明的。** 证明系统对声明的假定所允许的任意值，证明了每份转译的模型都遵守规则，并且其他每份转译都与第一份一致。
 - **代码是被测试的。** 经由模块，模型的每一步都在已声明的值上、在副本上引发了一次，从一个全新的起点、经一个最短序列之后；经由探针，项目的测试运行了，它们写下的每个序列都是完整的。TLC 让每条记录走过模型，每条都是模型的效果。这是测试：模块不遗漏模型的任何一步，测试到达的是计数行所说的部分，在没有测试做过的某次运行中，代码仍可能破坏规则。
 
-报告的七行 `assumes:` 说明每个结果都把什么当作理所当然，各自带有它是如何被把住的，七项都必须让用户听到：
+报告的各行 `assumes:` 说明每个结果都把什么当作理所当然，各自带有它是如何被把住的，每一项都必须让用户听到：
 
 | 假定 | 含义 |
 | --- | --- |
-| `the translations say what the items say: checked by the cases, by their agreement and by a person's approval` | 转译是从条目读出来的；用例、分别起草的各份转译之间的一致，以及批准，把它们与条目的文字联系在一起 |
+| `the translations say what the items say: checked by the cases, by their agreement and by a person's approval` | 转译是从条目读出来的；用例、分别起草的各份转译之间的一致，以及批准，把它们与条目的文字联系在一起。如果全部转译由同一个代理起草，每份都在第一行说明这一点，这时它们的一致说明得更少 |
 | `the declaration says what the rule is about, its sets as it states them: checked only by a person's approval` | 每份转译都写在同一份声明之上，所以没有哪份转译能显示出声明遗漏了什么：声明缺少的事件或集合不会被检查 |
 | `a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files` | 证明文件不作任何假定，只含有证明文件可以含有的东西 |
 | `TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII` | 认为这两个工具以同样的方式读取同样的文本 |
 | `the proof system <v> and its solvers are sound: not checked` | 证明系统采纳它的求解器的回答，而不再检查它们。如果这次运行没有证明系统，这一行写作 `the proof system and its solvers` |
+| `values outside the declared ones are given to TLC in the declared order: by Spex's own sort, of which TLC checks only that no value stands twice` | 只在绑定有探针并且有一个带顺序的 `values` 集合时打印：探针的一行可能含有声明没有列出的值，由 Spex 而不是 TLC 算出它在顺序中的位置 |
 | `the module reports every event truly and in order: checked in part, by each kept fault` | 模块按声明引发每个事件，并报告代码实际做的事 |
 | `the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole` | 只有探针时：每个探针都写下代码完成的每个事件，以及代码实际做的事。没有探针写下的事件不会留下缺口。同时有模块时，这一行写作 `the module and the probes report …` |
 | `the tests reach the behavior that matters: not checked; the module tries each step of the model once` | 在代码上只尝试了已声明的事件，只用了已声明的值，模型的每一步都只从一个序列出发 |
@@ -902,13 +922,14 @@ lock-9
 | `Kept fault <name>:` 之后打印的内容 | 含义 | 接下来做什么 |
 | --- | --- | --- |
 | `not tried — the check of cases without the code failed`、`the translations differ`、`the translations were not compared`、`the model conflicts with the rule`、`the model was not checked`、`the rule applies at no step of the model` | 不用代码的检查没有全部成立，所以没有建立副本 | 看这个原因所指的那一行 |
-| `not tried — the binding failed: <cause>` | 绑定在副本建立之前就失败了：它既没有模块也没有探针（如步骤 5 之前）、它的声明没有列出任何 `files`，或者副本无法建立 | 在步骤 5 之前，无。否则改正原因指出的东西 |
+| `not tried — the binding failed: <cause>` | 绑定在副本建立之前就失败了：它既没有模块也没有探针（如步骤 5 之前）、它的声明没有列出任何 `files`，或者副本无法建立，无论是这个缺陷的副本还是项目代码的副本，没有后者就不尝试任何留存缺陷 | 在步骤 5 之前，无。否则改正原因指出的东西 |
 | `not caught — the code gave no effect the rule forbids in <n> steps tested`，有些步不同时还带有 `; <k> did not give the model's effect`；有探针时为 `… in <n> records judged`，成立时还带有 `; <m> not matched`、`; the tests ended with status <s>` 和 `; the tests left processes running when they ended` | 带着这个留存缺陷，被判定的记录都没有给出规则禁止的效果 | 如果有些步不同于模型，这个留存缺陷植入的就是规则并不禁止的毛病：植入一个破坏这条规则的毛病。如果没有任何一步不同，这个留存缺陷没有改变已声明的事件和值所能到达的任何东西：植入一个它们到得了的毛病，或者声明更多的值 |
 | `not caught — the patch does not apply: <cause>` | 它指名的某个文件没有被复制或不是文本，或者某个改动块在任何地方都匹配不上：代码已经变动 | 针对现在的代码，为同一个缺陷写一个替代品。它需要用户的批准 |
 | `not caught — the patch changes nothing` | 打上补丁之后，每个被复制的文件都与原来一样 | 写一个能改变代码所做之事的补丁 |
 | `not caught — the binding failed: <cause>` | 带着这个留存缺陷，某条命令或模块失败了 | 如果原因指出某个值超出了它声明的类型，说明声明对出错的代码返回的东西来说太窄了：放宽它，并重新起草转译。否则选一个让代码仍能构建和运行、只改变它做什么的留存缺陷 |
 | `not caught — a timeout: not done after <n> seconds`、`a timeout: the tests were not done after <n> seconds`、`TLC was stopped after <n> seconds while it judged the records`、`TLC ran out of memory while it judged the records` | 带着这个留存缺陷，某条命令、副本的进程、测试命令或 TLC 被停止了 | 选一个不会让代码挂起的留存缺陷 |
 | `not caught — a project file was loaded from outside the copy: <path>` | 带着这个留存缺陷，模块访问了 `files` 没有列出的项目文件 | 把它加进 `files` |
+| `not caught — the translations judge a sequence of records differently: …`、`TLC was stopped after <n> second[s] while it judged the records under translation <name>`、`TLC ran out of memory while it judged the records under translation <name>` | 带着这个留存缺陷，并非每份判定了记录的转译都找到了被禁止的效果：它们对某个序列的判定不同，或者另一份转译的运行在判定它之前被停止了。它们判定不同的序列打印在这一行之下，与 `Result:` 下的一样 | 见[结果为什么是 Inconclusive](#结果为什么是-inconclusive)下的同样原因 |
 
 指名了绑定的 `files` 之外的路径的补丁，或者不是所允许的那种统一 diff 的补丁，不属于以上情况：守卫是 `Cannot be checked`（见 [formats.md](formats.zh-CN.md)）。
 
@@ -947,6 +968,7 @@ lock-9
 | `proofs-<n>/parse` | TLC 的解析器读取转译 `<n>` 的证明文件，带有 `SpexStatements_<n>.tla`、`Declaration.tla` 和每份转译 |
 | `proofs-<n>/prove` | 证明系统处理那个证明文件，带有 `SpexProved_<n>.tla`，它的输出在 `<n>_proofs.tlapm` 中 |
 
+如果另一份转译也判定了记录，它的各次运行保留在运行名字后面加上 `@<translation>` 的文件夹中，如 `records@b` 和 `records-<fault>@b`。
 只有检查到达了的证明文件才有 `proofs-<n>` 文件夹：按名字顺序直到第一个未被接受的那一个为止。
 在这些文件夹旁边，`sequences.txt` 和 `sequences-<fault>.txt` 列出每个序列，带有它所在的运行、它在那里的编号、它的名字、它是否完整、它的记录数和交给 TLC 的记录数，然后是每个被拒绝的行，以及测试命令和它的状态与秒数：
 
@@ -985,7 +1007,8 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 
 `<java>`、`<jar>` 和 `<tlapm>` 代表这台机器上的绝对路径。
 这样任何人都可以不用 Spex 重新运行每一步，并阅读这些工具评判的那些文件。
-这个文件夹必须在项目之外，或者是 Git 忽略的文件夹：`spex verify` 不在项目的文件之中写入任何东西。
+这个文件夹必须在项目之外，不论 Git 是否忽略项目内的某个文件夹：`spex verify` 不在项目中写入任何东西，而守卫会原样复制其绑定所列的文件夹。
+如果旧版本曾把保留的输出留在项目内某个被忽略的文件夹里，请把它移走或删除一次。
 第二次运行会替换 `<folder>/<guard>`；同名而不是 `spex verify` 建立的文件夹会被拒绝。
 用户想看检查了什么时，把它提供给他们。
 
@@ -998,7 +1021,7 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 | 情形 | 退出状态 |
 | --- | --- |
 | 它检查的每个守卫都通过，或者 `No guards under guards/.` | `0` |
-| 某个守卫不通过或无法被检查；不是守卫的名字；未知的选项；它无法使用的 `--keep` 文件夹；早于 22.15 的 Node | `1` |
+| 某个守卫不通过或无法被检查；不是守卫的名字；未知的选项；它无法使用的 `--keep` 文件夹；操作系统临时文件夹位于项目之中，`spex verify: the OS temp folder <path> lies in the project — point TMPDIR, or TEMP and TMP on Windows, at a folder outside it`；早于 22.15 的 Node | `1` |
 | 中断（SIGINT） | `130` |
 | 退出（SIGQUIT） | `131` |
 | 结束请求（SIGTERM）；挂断（SIGHUP） | `143`；`129` |

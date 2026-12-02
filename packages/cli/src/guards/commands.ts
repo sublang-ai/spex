@@ -10,14 +10,14 @@
  * `spex lint` does.
  */
 
-import { execFileSync } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
+import { lstatSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import * as nodeModule from "node:module";
-import { dirname, join, resolve, sep } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { resolveBase } from "../resolve-base.js";
 import { compareApproval, readApproval, writeApproval } from "./approval.js";
-import { KEPT_FILE } from "./checks.js";
-import { removeCopies } from "./copy.js";
+import { keptBySpex } from "./checks.js";
+import { inside, removeCopies } from "./copy.js";
 import { listGuards, loadGuard, type Guard } from "./files.js";
 import { readItems, type ItemIndex } from "./items.js";
 import { stopProcesses } from "./processes.js";
@@ -25,7 +25,7 @@ import { refuse, refuseUse, sayApproved, sayCount, sayGuard, sayHeading, sayNoGu
 import { findTools, type Tools } from "./tlc.js";
 import { formFaults } from "./translation.js";
 import { GuardError } from "./types.js";
-import { checkGuard, passes } from "./verify.js";
+import { UNEXPECTED, checkGuard, passes, type GuardReport } from "./verify.js";
 
 /** The first option among a command's words, if any. */
 function optionIn(args: readonly string[]): string | undefined {
@@ -36,35 +36,69 @@ function causeOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** A path with every link in the part of it that exists followed. */
-function realPath(path: string): string {
+/** Whether nothing stands at `path`. A path below a file has nothing
+ * there either: one system says so and another calls it no folder,
+ * and both are taken alike, so that a run refuses the same on each. */
+function absent(path: string): boolean {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false }) === undefined;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException | null)?.code === "ENOTDIR") return true;
+    throw error;
+  }
+}
+
+/** A path with every link in the part of it that exists followed, a
+ * link that leads to a place that is not there yet too: where it
+ * would be written is where it leads. */
+function realPath(path: string, hops = 0): string {
   let known = resolve(path);
   const rest: string[] = [];
-  while (!existsSync(known) && dirname(known) !== known) {
+  while (absent(known) && dirname(known) !== known) {
     rest.unshift(known.slice(dirname(known).length).replace(/^[\\/]/, ""));
     known = dirname(known);
   }
-  return join(realpathSync.native(known), ...rest);
+  try {
+    return join(realpathSync.native(known), ...rest);
+  } catch (error) {
+    // No more links than a system follows before it calls them a loop.
+    if (hops >= 40 || absent(known) || !lstatSync(known).isSymbolicLink()) throw error;
+    return join(realPath(resolve(dirname(known), readlinkSync(known)), hops + 1), ...rest);
+  }
 }
 
 /**
- * Why `--keep <folder>` cannot be used, or null: the folder lies
- * among the project's files, unless Git ignores it there.
+ * Why the OS temp folder cannot hold a run's copies and generated
+ * files, or null: it lies in the project, where a run writes nothing
+ * and where a copied folder could hold the copy being made of it
+ * (guards-28).
+ */
+function tempFault(root: string): string | null {
+  let temp: string;
+  try {
+    temp = realpathSync.native(tmpdir());
+    if (!inside(realpathSync.native(root), temp)) return null;
+  } catch {
+    // A temp folder that is not there fails by itself where it is used.
+    return null;
+  }
+  return `the OS temp folder ${temp} lies in the project \u2014 point TMPDIR, or TEMP and TMP on Windows, at a folder outside it`;
+}
+
+/**
+ * Why `--keep <folder>` cannot be used, or null: the folder, links
+ * followed, lies in the project. What a run generates is kept outside
+ * it alone, ignored by Git or not, so that no guard, of this run or of
+ * a later one, meets it among the files it copies or approves
+ * (guards-28).
  */
 function keepFault(root: string, keep: string): string | null {
-  const base = realpathSync.native(root);
-  if (keep !== base && !keep.startsWith(base + sep)) return null;
-  try {
-    if (keep !== base) {
-      // Asked about as a folder: Git matches a rule such as `kept/`
-      // against a path that is not there yet only where it ends in `/`.
-      execFileSync("git", ["--no-optional-locks", "-C", base, "check-ignore", "-q", `${keep}/`], { stdio: "ignore" });
-      return null;
-    }
-  } catch {
-    // Git does not ignore it, or there is no Git to ask.
-  }
-  return "the folder lies among the project's files \u2014 name a folder outside the project, or one Git ignores";
+  if (inside(realpathSync.native(root), keep)) return "the folder lies in the project \u2014 name a folder outside it";
+  // Nothing is kept in a file: the folder, or the part of its path
+  // that is there, is a folder.
+  let standing = keep;
+  while (absent(standing) && dirname(standing) !== standing) standing = dirname(standing);
+  return statSync(standing).isDirectory() ? null : `${standing} is no folder`;
 }
 
 /**
@@ -115,18 +149,37 @@ export async function verify(words: string[]): Promise<number> {
   const names = args.length > 0 ? args : known;
   let keep: string | null = null;
   if (kept !== undefined) {
+    let fault: string | null;
     try {
       keep = realPath(kept);
+      fault = keepFault(root, keep);
     } catch (error) {
       refuse("verify", `--keep ${kept}: ${causeOf(error)}`);
       return 1;
     }
-    const fault = keepFault(root, keep);
     if (fault !== null) {
       refuse("verify", `--keep ${kept}: ${fault}`);
       return 1;
     }
-    const taken = names.find((name) => existsSync(join(keep as string, name)) && !existsSync(join(keep as string, name, KEPT_FILE)));
+    // What a run writes is `<folder>/<guard>`: a guard named as a
+    // folder that holds the project would be given the project itself.
+    // Links are followed, and the name is as the file system keeps it:
+    // one that ignores case holds the project under another spelling.
+    const base = realpathSync.native(root);
+    let holds: string | undefined;
+    let taken: string | undefined;
+    try {
+      holds = names.find((name) => inside(realPath(join(keep as string, name)), base));
+      taken = names.find((name) => !absent(join(keep as string, name)) && !keptBySpex(join(keep as string, name)));
+    } catch (error) {
+      // The folder lies where this user may not look.
+      refuse("verify", `--keep ${kept}: ${causeOf(error)}`);
+      return 1;
+    }
+    if (holds !== undefined) {
+      refuse("verify", `--keep ${kept}: ${join(resolve(kept), holds)} holds the project \u2014 name another folder`);
+      return 1;
+    }
     if (taken !== undefined) {
       refuse("verify", `--keep ${kept}: ${join(resolve(kept), taken)} was not kept by spex verify \u2014 remove it, or name another folder`);
       return 1;
@@ -135,6 +188,11 @@ export async function verify(words: string[]): Promise<number> {
   if (names.length === 0) {
     sayNoGuards();
     return 0;
+  }
+  const temp = tempFault(root);
+  if (temp !== null) {
+    refuse("verify", temp);
+    return 1;
   }
 
   // A signal stops the copy's processes with all they started, removes
@@ -161,7 +219,15 @@ export async function verify(words: string[]): Promise<number> {
     sayHeading();
     let passing = 0;
     for (const name of names) {
-      const report = await checkGuard(root, name, { index, tools, keep });
+      // One guard's check is no other's: an error Spex did not expect
+      // while it checked this one leaves this one not checked, and the
+      // guards after it are checked all the same (guards-17).
+      let report: GuardReport;
+      try {
+        report = await checkGuard(root, name, { index, tools, keep });
+      } catch (error) {
+        report = { name, cannot: [{ cause: `${UNEXPECTED}${causeOf(error)}`, note: null, steps: [] }] };
+      }
       if (passes(report)) passing += 1;
       sayGuard(report);
     }

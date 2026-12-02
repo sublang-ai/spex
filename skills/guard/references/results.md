@@ -35,7 +35,7 @@ Where a block is cut short, what is shown is a run of its lines as printed.
 
 `spex verify` checks every guard, in name order; `spex verify <guard>…` checks the ones named.
 Name order is by code unit, so `environments-100` comes before `environments-56`.
-It calls no agent and no language model, draws nothing at random and writes nothing in the project: the same files, proof files and code give the same run.
+It calls no agent and no language model, draws nothing at random and writes nothing in the project: the same files, proof files, code and versions give the same run where the code gives the same records, through the module and in the project's tests, and those tests end the same way, unless a tool reaches the time limit.
 It needs Java 11 or later, from `JAVA_HOME` or else the `java` on the path, and one pinned TLC, TLC 2.19, which the first run downloads to the Spex home, checking its digest.
 Where `SPEX_TLC_JAR` names a `tla2tools.jar`, that one is used.
 For the proofs it needs the TLA+ proof system, the `tlapm` executable that `SPEX_TLAPM` names; Spex finds it in no other way.
@@ -131,6 +131,7 @@ lock-10 — checks the rule lock-3:
              a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
              TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
              the proof system e4d66f4 and its solvers are sound: not checked
+             values outside the declared ones are given to TLC in the declared order: by Spex's own sort, of which TLC checks only that no value stands twice
              the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
              the tests reach the behavior that matters: not checked; the result says how much of the model the records reached
     Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system e4d66f4 (SPEX_TLAPM), Java 21.0.13.1
@@ -226,13 +227,14 @@ Where the binding has a module and probes both, the first line is the module's, 
 | `<r> records in <q> sequences: <a> matched, <b> not judged; the rule applied at <c>; they reached <d> of the model's <e> steps` | What TLC found of every record, the module's and the tests': each was matched, the model's effect at a legal event. `<b>` counts the records after a sequence was cut short. The rule applied at `<c>` records. The matched records reached `<d>` of the model's steps at the declared values | Where the tests reach few steps, tell the person: the tests reach that much of the model, and the code is not tested beyond it |
 | `<r> records in <q> sequences: <a> matched, <f> gave an effect the rule forbids, <g> not the model's, <b> not judged; …` | Printed where a record was not matched. `<f>` is the records whose effect the rule forbids, `<g>` those whose effect is not the model's or whose event the model does not find legal; the four counts add up to `<r>` | See the result |
 | `…; <h> matched beyond the declared values` | At the end of either line: `<h>` matched records stood at values outside the declared ones, so no step of the model holds them | Nothing |
+| `<r> records in <q> sequences, as translation <t> judges them: …` | Either line, where another translation judged a sequence otherwise, applied the rule at another number of its records or did not judge one, and the line `On the code: <n> steps tested, …` says the same before its colon: the counts are the first translation's alone, so `<f> gave an effect the rule forbids` there is not a finding of all translations | See the cause under `Result:` |
 | `On the code: not tested — <why>` | The checks without the code did not all hold, so no copy was made | See the line the reason names |
 | `On the code: not tested` | A failing binding or a timeout before the copy's process started: no module and no probes, no `files`, a copy that could not be made, or a command that failed or was stopped | See the cause under `Result:` |
 | `Result: <result>` | The one result for the guard, the highest row found | See [The results](#the-results) |
-| `assumes: …`, and the six lines under it | The seven things every result rests on, one to a line | Tell the person all seven: [What a passing result rests on](#what-a-passing-result-rests-on) |
+| `assumes: …`, and the lines under it | The things every result rests on, one to a line: seven, and eight where the binding has probes and a `values` set with an order | Tell the person every one: [What a passing result rests on](#what-a-passing-result-rests-on) |
 | `Spex …, Node …, TLC … (the pinned copy), the proof system … (SPEX_TLAPM), Java …` | The versions the run used. `not the pinned copy` where `SPEX_TLC_JAR` names a jar with another digest, and `no proof system` where the run had none | For another jar, tell the person: the result is by a TLC Spex does not pin |
 | `its solvers: …` | The solvers the proof system names, each with its version, or `it names none`. Printed only where the run has a proof system | Nothing |
-| `revision <commit> [with changes], copied files sha256 <digest>` | The code that was tested: the Git commit, `with changes` where a copied file differs from it, and the first 12 hex digits of the copied files' digest. Without Git the line starts `no Git revision`; where no copy was made it ends `no files copied` | Nothing |
+| `revision <commit> [with changes], copied files sha256 <digest>` | The code that was tested: the Git commit, `with changes` where a copied file, or what a link among them led to elsewhere in the project, differs from it, and the first 12 hex digits of the copied files' digest. Without Git the line starts `no Git revision`; where no copy was made it ends `no files copied` | Nothing |
 | `limits: <n> seconds for each run of a tool and each command` | The time limit of the guard file | Nothing |
 | `Kept fault <name>: caught at step <k> of …`, `caught at record <k> of the sequence <name>` | On the copy with the fault, the code gave an effect the rule forbids; the sequence follows, with the model's effect and the observed effect at its last step | Nothing |
 | `Kept fault <name>: not tried — <reason>`, `not caught — <reason>` | The guard did not catch that fault | See [Why a kept fault is not tried or not caught](#why-a-kept-fault-is-not-tried-or-not-caught) |
@@ -244,6 +246,7 @@ A sequence the tests wrote is named `"<test>" (<file>, seq "<seq>")`, the test a
 Which effect it is depends on the place: the model's in a distinguishing sequence and in a conflict, the observed one in a sequence on the code, the stated one in what `spex approve` prints.
 A step with no effect to show has no `->`.
 A set prints as `{a, b}` and the missing value as `none`.
+A string prints as itself, and in quotes, as JSON writes it, where it could be read as something else: where it is empty, holds a space or one of `,{}<>=:"`, or reads as `true`, `false`, `none` or a number.
 After a count of one the report writes `case`, `translation`, `failure`, `state`, `step`, `record`, `sequence` and `second`.
 
 ## A guard that cannot be checked
@@ -297,6 +300,7 @@ lock-9
 | `guards/bindings/<binding>/binding.yaml: probes: …`, `tests: …`, `guards/<guard>/faults/<name>.patch: <path> is a probe of the binding; …` | A probe that is not copied or not a file, `probes` without `tests` or the other way, or a kept fault that changes a probe | Correct the declaration as the line says; a kept fault changes the code, never a probe |
 | `guards/bindings/<binding>/binding.yaml: the declaration in TLA+ does not parse: <message>` | Spex's own generated file was refused | Report it to the person with the message: it is an error in Spex, not in the guard |
 | `TLC finds record <k> of the sequence <name> outside the declaration in TLA+, which Spex read as inside it` | Spex handed TLC a record the declaration in TLA+ does not hold | Report it to the person: it is an error in Spex, not in the guard |
+| `an error Spex did not expect: <message>` | An error in Spex's own check of this one guard. The other guards are checked all the same | Report it to the person with the message: it is an error in Spex, not in the guard |
 | `Java was not found: …`, `Java <version> is too old: …` | `spex verify` runs TLC, which needs Java 11 or later | Have the person install one, or set `JAVA_HOME` to one |
 | `SPEX_TLC_JAR names <value>, which is no file — …` | The variable names no file | Set it to a `tla2tools.jar`, or unset it |
 | `TLC 2.19 could not be downloaded from <url>: <cause> — …`, `what <url> gave is not TLC 2.19: …`, `TLC 2.19 could not be kept at <path>: …` | The pinned TLC could not be had | Have the person download the file the line names, check its sha256 against the one the line gives, and set `SPEX_TLC_JAR` to it |
@@ -634,6 +638,7 @@ Where the binding has probes, it is found at a record of a sequence the tests wr
 ```
 
 The records before it are printed with the effects the code gave, the 20 nearest where there are more, and the record after it is `not judged`.
+Where another translation that judged the sequence gives another effect at that record, `the model gives` reads `the model of translation <t> gives`.
 
 The code breaks the rule on that sequence.
 Show the person the sequence in plain words.
@@ -737,7 +742,7 @@ The causes are printed under `Result: Inconclusive`, and under a higher result t
 | `a timeout: not done after <n> seconds` | A command, or the copy's process, was stopped at `limits.seconds`, and every process it started that Spex can find with it: those of its group, and on Linux also one that started a session of its own but still holds the copy's folder in its environment | Find what is slow or never returns in the commands, the module or the code. Raise `seconds` only where the code is slow for good reason |
 | `TLC ran out of memory while it judged the records` | A run of TLC on the records needed more memory than Java gave it, as for one sequence of a million records | Have the tests write shorter sequences, or give Java more memory with the person |
 | `the rule applied at no step of the model` | TLC checked the model to its end, and in no state did the rule apply | The declared values or events cannot reach what the rule speaks of. Look at the declaration with the person; a change to its sets or events means drafting the translations again |
-| `a failing binding: <cause>` | The binding lacks both its module and its probes (`no binding.mjs and no tests`) or its `files` (`the declaration names no files`), the copy could not be made, a command or the test command could not start, a command ended with a non-zero status, the module did not load or lacks an export, a function threw, a returned value is not the declared effect, the copy's process ended before every sequence was caused, a probe wrote a line that is refused, the folder of records holds an entry that is no `<name>.jsonl` file, or the tests wrote no sequence. A path the cause names inside the copy is relative to the copy | Before Step 5, `no binding.mjs and no tests` is expected. Otherwise correct the module, the probe, `files`, `commands` or `tests`. Where the cause names a value outside its declared type, the declaration may be too narrow: changing its sets or events means drafting the translations again |
+| `a failing binding: <cause>` | The binding lacks both its module and its probes (`no binding.mjs and no tests`) or its `files` (`the declaration names no files`), the copy could not be made, as where `the project's files changed while the guard was checked[: <path>]` or `<path> leads out of the project`, a command or the test command could not start, a command ended with a non-zero status, the module did not load or lacks an export, a function threw, a returned value is not the declared effect, the copy's process ended before every sequence was caused, a probe wrote a line that is refused, the folder of records holds an entry that is no `<name>.jsonl` file, `the folder of records could not be read: <cause>`, or the tests wrote no sequence. A path the cause names inside the copy is relative to the copy. The project's files changed where a file of the binding's folder or a probe changed, was added or is gone since the guard was loaded, or the copied files changed before a kept fault's copy was made. A path leads out of the project through a link that leaves it. The folder of records could not be read where the tests removed the folder `SPEX_RECORDS` names or left a file of it unreadable, and none of their lines was read | Before Step 5, `no binding.mjs and no tests` is expected. Where the project's files changed, run again once nothing is editing the project. Where a path leads out of the project, keep the file in the project. Where the folder of records could not be read, mend the tests. Otherwise correct the module, the probe, `files`, `commands` or `tests`. Where the cause names a value outside its declared type, the declaration may be too narrow: changing its sets or events means drafting the translations again |
 | `a project file loaded from outside the copy: <path>` | The module, or code it loads, reached a project file that `files` does not name. This is seen in the main thread of the copy's process alone | Add it to `files` |
 | `a sequence did not repeat: caused again, its last step gave another effect` | Through the module, the same events from a fresh start gave two effects; both are printed, as `first` and `again`. TLC judges both records, so the result above it is often `Code differs from the model` | Find what the module or the code keeps from one sequence to the next, or what depends on the clock, a random number or the order of a listing. Correct the module; where it is the code's own behavior, make its cause an event, or tell the person the behavior cannot be tested this way |
 | `the proofs were not accepted: <reason>` | A proof file was not accepted | See [Why the proofs are not accepted](#why-the-proofs-are-not-accepted) |
@@ -747,6 +752,9 @@ The causes are printed under `Result: Inconclusive`, and under a higher result t
 | `a sequence of records is not whole: <name>: <why>[, and <n> more]` | A sequence the tests wrote lacks a line or holds one too many, so the records after the gap were not judged. `<why>` is the first that holds: `it has no start`, `its start is written twice`, `place 0 is written twice`, `its start cannot be read`, `place <k> is missing`, `place <k> is written twice`, `place <k> cannot be read`, `place <k> is a second start`, `a line stands after its end`, `it has no end` | Mend the probe: each sequence's places count from its start at 0, one more on each record, and its end one past the last. A sequence with no end is often a test that stopped before its tear-down, or a process that ended while it wrote |
 | `a permitted case was not seen on the code: "<label>"` | With probes alone, no sequence of the tests opens with the case's steps | Name or write the test that makes the code fresh and opens with the case |
 | `the rule applied at no record` | TLC judged every record, and at none did the rule apply | The tests do not reach what the rule speaks of: write a test that does |
+| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | The proofs were not accepted, so the translations were compared only at the declared values, and the records hold a value outside them. Every translation then judged the records, and of the sequence `<name>` they say different things, each translation's `<answer>` being `every record matched`, `record <k> forbidden by the rule`, `record <k> not the model's` or `record <k> not legal`. No violation or difference from the model is taken from that sequence, and no kept fault is caught by it. Under the line the sequence is printed to the record at which the translations part, with the effect the code gave there and each translation's answer | The sequence tells two readings apart: with the printed record, the code's effect and the answers, settle it with the person as a difference between translations is settled, by a case or a reworded item, with all the translations drafted again (Step 3 of the skill). Or declare the outside value, so that TLC's own comparison of the translations finds the difference |
+| `a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <name>` | Where the records are judged under every translation, as in the row above, a run of translation `<name>` took longer than the limit. What the first translation found in a sequence that run did not judge is not taken | As for a run of the first translation: declare fewer values or raise `limits.seconds` |
+| `TLC ran out of memory while it judged the records under translation <name>` | The same, where a run of translation `<name>` needed more memory than Java gave it | As for a run of the first translation: have the tests write shorter sequences, or give Java more memory with the person |
 
 A failing binding:
 
@@ -845,6 +853,17 @@ The tests ended with another status: a test of the project failed, though every 
     the tests ended with status 1
 ```
 
+The translations judge a sequence of records differently: the user `zed` is no declared value, and at the record where they part `a` finds the code's effect forbidden by the rule and `b` finds it only not the model's:
+
+```text
+    the translations judge a sequence of records differently: "TestFourth" (4711.jsonl, seq "3"): a: record 2 forbidden by the rule; b: record 2 not the model's, and 1 more
+      1. take who=ann -> granted=true holder=ann waiting={}
+      2. take who=zed
+         the code gave   granted=true holder=ann waiting={zed}
+         a: forbidden by the rule, its model giving granted=false holder=ann waiting={zed}
+         b: not the model's, its model giving granted=false holder=ann waiting={zed}
+```
+
 ## What a passing result rests on
 
 `Model proved, code tested` is three things, and say which is which:
@@ -853,15 +872,16 @@ The tests ended with another status: a test of the project failed, though every 
 - **The model is proved.** The proof system proved, for any values the declaration's assumptions allow, that each translation's model keeps the rule and that every other translation agrees with the first.
 - **The code is tested.** Through the module, every step of the model was caused on the copy once, at the declared values, from a fresh start after one shortest sequence; through the probes, the project's tests ran and every sequence they wrote was whole. TLC walked every record through the model, and each was the model's. That is testing: the module leaves out none of the model's steps, the tests reach what the line of counts says, and the code can still break the rule in a run no test made.
 
-The report's seven `assumes:` lines say what every result takes for granted, each with how it is held, and the person must hear all seven:
+The report's `assumes:` lines say what every result takes for granted, each with how it is held, and the person must hear every one:
 
 | Assumed | Means |
 | --- | --- |
-| `the translations say what the items say: checked by the cases, by their agreement and by a person's approval` | The translations are read from the items; the cases, the agreement of translations drafted apart, and the approval tie them to the items' words |
+| `the translations say what the items say: checked by the cases, by their agreement and by a person's approval` | The translations are read from the items; the cases, the agreement of translations drafted apart, and the approval tie them to the items' words. Where one agent drafted every translation, each says so in its first line, and their agreement then shows less |
 | `the declaration says what the rule is about, its sets as it states them: checked only by a person's approval` | Every translation is written over the same declaration, so none can show what it leaves out: an event or a set it lacks is not checked |
 | `a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files` | A proof file assumes nothing and holds only what a proof file may |
 | `TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII` | The two tools are taken to read the same text the same way |
 | `the proof system <v> and its solvers are sound: not checked` | The proof system takes its solvers' answers without checking them again. The line reads `the proof system and its solvers` where the run had none |
+| `values outside the declared ones are given to TLC in the declared order: by Spex's own sort, of which TLC checks only that no value stands twice` | Printed only where the binding has probes and a `values` set with an order: a probe's line may hold a value the declaration does not list, and Spex, not TLC, works out where it stands in the order |
 | `the module reports every event truly and in order: checked in part, by each kept fault` | The module causes each event as declared and reports what the code did |
 | `the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole` | With probes alone: each probe writes every event the code completes, with what the code did. An event no probe wrote leaves no gap. With a module too, the line reads `the module and the probes report …` |
 | `the tests reach the behavior that matters: not checked; the module tries each step of the model once` | Only the declared events were tried on the code, with only the declared values, each step of the model from one sequence |
@@ -900,13 +920,14 @@ The fault made the project's own test fail as well: the status is named, and doe
 | Printed after `Kept fault <name>:` | Means | Do next |
 | --- | --- | --- |
 | `not tried — the check of cases without the code failed`, `the translations differ`, `the translations were not compared`, `the model conflicts with the rule`, `the model was not checked`, `the rule applies at no step of the model` | The checks without the code did not all hold, so no copy was made | See the line the reason names |
-| `not tried — the binding failed: <cause>` | The binding failed before a copy stood: it has no module and no probes, as before Step 5, its declaration names no `files`, or the copy could not be made | Before Step 5, nothing. Otherwise correct what the cause names |
+| `not tried — the binding failed: <cause>` | The binding failed before a copy stood: it has no module and no probes, as before Step 5, its declaration names no `files`, or the copy could not be made, the fault's or that of the project's code, without which no kept fault is tried | Before Step 5, nothing. Otherwise correct what the cause names |
 | `not caught — the code gave no effect the rule forbids in <n> steps tested`, with `; <k> did not give the model's effect` where some differed; with probes, `… in <n> records judged`, with `; <m> not matched`, `; the tests ended with status <s>` and `; the tests left processes running when they ended` where they hold | With the kept fault, no record judged gave an effect the rule forbids | Where steps differed from the model, the kept fault plants a defect the rule does not forbid: plant one that breaks this rule. Where none differed, the kept fault changes nothing the declared events and values reach: plant a defect they reach, or declare more values |
 | `not caught — the patch does not apply: <cause>` | A file it names was not copied or is not text, or a hunk matches nowhere: the code has moved | Write a replacement for the same defect on today's code. It needs the person's approval |
 | `not caught — the patch changes nothing` | After the patch every copied file is as it was | Write a patch that changes what the code does |
 | `not caught — the binding failed: <cause>` | With the kept fault, a command or the module failed | Where the cause names a value outside its declared type, the declaration is too narrow for what broken code returns: widen it and draft the translations again. Otherwise choose a kept fault that leaves the code building and running, and changes only what it does |
 | `not caught — a timeout: not done after <n> seconds`, `a timeout: the tests were not done after <n> seconds`, `TLC was stopped after <n> seconds while it judged the records`, `TLC ran out of memory while it judged the records` | With the kept fault, a command, the copy's process, the test command or TLC was stopped | Choose a kept fault that does not hang the code |
 | `not caught — a project file was loaded from outside the copy: <path>` | With the kept fault, the module reached a project file that `files` does not name | Add it to `files` |
+| `not caught — the translations judge a sequence of records differently: …`, `TLC was stopped after <n> second[s] while it judged the records under translation <name>`, `TLC ran out of memory while it judged the records under translation <name>` | With the kept fault, not every translation that judged the records found the forbidden effect: they judge a sequence differently, or another translation's run was stopped before it judged it. The sequence they judge differently is printed under the line, as under `Result:` | See the same causes under [Why a result is Inconclusive](#why-a-result-is-inconclusive) |
 
 A patch that names a path outside the binding's `files`, or that is no unified diff of the kind allowed, is not one of these: the guard is `Cannot be checked` ([formats.md](formats.md)).
 
@@ -945,6 +966,7 @@ A guard passes only where all of these hold:
 | `proofs-<n>/parse` | TLC's parser on translation `<n>`'s proof file, with `SpexStatements_<n>.tla`, `Declaration.tla` and every translation |
 | `proofs-<n>/prove` | the proof system on that proof file, with `SpexProved_<n>.tla` and its output in `<n>_proofs.tlapm` |
 
+Where another translation judged the records, its runs are kept in folders named with `@<translation>` after the run's name, as `records@b` and `records-<fault>@b`.
 A `proofs-<n>` folder is there only for the proof files the check reached: those in name order up to the first not accepted.
 Beside the folders, `sequences.txt` and `sequences-<fault>.txt` list each sequence with its run, its number there, its name, whether it is whole, its records and those handed to TLC, then each refused line and the test command with its status and seconds:
 
@@ -983,7 +1005,8 @@ That of the proof system's run on `a_proofs.tla`:
 
 `<java>`, `<jar>` and `<tlapm>` stand for the absolute paths of this machine.
 So anyone can run each step again without Spex, and read the files the tools judged.
-The folder must lie outside the project, or be one Git ignores: `spex verify` writes nothing among the project's files.
+The folder must lie outside the project, whether or not Git ignores a folder inside it: `spex verify` writes nothing in the project, and a guard copies the folders its binding names as they stand.
+If an earlier version left kept output in an ignored folder of the project, move or remove it once.
 A second run replaces `<folder>/<guard>`; a folder of that name that `spex verify` did not make is refused.
 Offer it to the person where they want to see what was checked.
 
@@ -996,7 +1019,7 @@ That is where Step 2 takes the file it gives the Drafters ([formats.md](formats.
 | Case | Exit status |
 | --- | --- |
 | Every guard it checked passes, or `No guards under guards/.` | `0` |
-| A guard does not pass or cannot be checked; a name that is no guard; an unknown option; a `--keep` folder it cannot use; a Node older than 22.15 | `1` |
+| A guard does not pass or cannot be checked; a name that is no guard; an unknown option; a `--keep` folder it cannot use; the OS temp folder in the project, `spex verify: the OS temp folder <path> lies in the project — point TMPDIR, or TEMP and TMP on Windows, at a folder outside it`; a Node older than 22.15 | `1` |
 | An interrupt (SIGINT) | `130` |
 | A quit (SIGQUIT) | `131` |
 | A request to end (SIGTERM); a hangup (SIGHUP) | `143`; `129` |

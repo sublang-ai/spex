@@ -24,6 +24,7 @@ import {
   type Fields,
   type Type,
   type Value,
+  showText,
 } from "./types.js";
 
 export type Tla =
@@ -38,6 +39,15 @@ export type Tla =
 
 /** The value of a field of a type `T?` that holds nothing. */
 export const MISSING: Tla = { m: "Missing" };
+
+/** Give a record a field. TLC prints a function over strings as a
+ * record, so a field's name can be any value a binding declares or a
+ * translation writes, `__proto__` among them, which a plain assignment
+ * would lose: the field is defined as the record's own, whatever its
+ * name, so two values that differ in it stay two. */
+function put<T>(record: Record<string, T>, name: string, value: T): void {
+  Object.defineProperty(record, name, { value, enumerable: true, writable: true, configurable: true });
+}
 
 function byKey(a: Tla, b: Tla): number {
   const x = JSON.stringify(a);
@@ -59,7 +69,7 @@ export function canon(value: Tla): Tla {
     const names = Object.keys(value.r).sort();
     if (names.length === 0) return { t: [] };
     const fields: Record<string, Tla> = {};
-    for (const name of names) fields[name] = canon(value.r[name]);
+    for (const name of names) put(fields, name, canon(value.r[name]));
     return { r: fields };
   }
   if (value.f.length === 0) return { t: [] };
@@ -153,7 +163,7 @@ class Reader {
       do {
         const name = this.word(/[A-Za-z0-9_]+/y);
         this.need("|->");
-        fields[name] = this.value();
+        put(fields, name, this.value());
       } while (this.take(","));
       this.need("]");
       return { r: fields };
@@ -294,7 +304,7 @@ function toData(value: Tla): unknown {
   if ("t" in value) return value.t.length === 0 ? {} : undefined;
   if ("r" in value) {
     const record: Record<string, unknown> = {};
-    for (const [name, field] of Object.entries(value.r)) record[name] = toData(field);
+    for (const [name, field] of Object.entries(value.r)) put(record, name, toData(field));
     return record;
   }
   return undefined;
@@ -324,13 +334,14 @@ export function callFromTla(value: Tla, declaration: Declaration): Call | null {
 /** A TLA+ value as a report prints it where it is no value of a
  * declared type: `none`, `{a, b}`, `<a, b>`, `{k: v}`. */
 export function showTla(value: Tla): string {
+  if (typeof value === "string") return showText(value);
   if (typeof value !== "object") return String(value);
   if ("m" in value) return value.m === "Missing" ? "none" : value.m;
   if ("s" in value) return `{${value.s.map(showTla).join(", ")}}`;
   if ("t" in value) return `<${value.t.map(showTla).join(", ")}>`;
   if ("r" in value) {
     return `{${Object.entries(value.r)
-      .map(([name, field]) => `${name}: ${showTla(field)}`)
+      .map(([name, field]) => `${showText(name)}: ${showTla(field)}`)
       .join(", ")}}`;
   }
   return `{${value.f.map(([k, v]) => `${showTla(k)}: ${showTla(v)}`).join(", ")}}`;

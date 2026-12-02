@@ -17,6 +17,7 @@
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import { digest, fileLabel, itemLabel, sortInputs, type Inputs } from "./approval.js";
+import { inside, leftOut } from "./copy.js";
 import { guardItems, readItems, type GuardItems, type ItemCase, type ItemIndex } from "./items.js";
 import { checkNames } from "./declaration.js";
 import { parsePatch, type Patch } from "./patch.js";
@@ -303,10 +304,11 @@ function parseTests(data: unknown): string[] | null {
 }
 
 /** Why a probe of the binding in `folder` cannot be one, or null: it
- * is no file, is not copied, or is the binding's own declaration or
- * module. */
-function probeFault(root: string, folder: string, files: readonly string[], path: string): string | null {
+ * is no file, leads out of the project, whose real path is `base`, is
+ * not copied, or is the binding's own declaration or module. */
+function probeFault(root: string, base: string, folder: string, files: readonly string[], path: string): string | null {
   if (!isFile(abs(root, path))) return `probes: '${path}' is no file of the project`;
+  if (!inside(base, realpathSync.native(abs(root, path)))) return `probes: '${path}' leads out of the project`;
   if (!path.startsWith(`${folder}/`) && !amongFiles(files, path)) {
     return `probes: '${path}' is not copied: list it under files, or keep it in the binding's folder`;
   }
@@ -336,16 +338,20 @@ function isFile(path: string): boolean {
 }
 
 /** Every file under `folder` (relative to the root), in order,
- * leaving out `node_modules` and `.git` folders as a copy does. */
-function filesUnder(root: string, folder: string): string[] {
+ * leaving out the entries a copy leaves out, whatever they are, so
+ * that a copy holds exactly these files of the folder. An entry that
+ * leads out of the project, whose real path is `base`, is refused as
+ * a copy refuses it (guards-3). */
+function filesUnder(root: string, base: string, folder: string): string[] {
   const found: string[] = [];
   for (const name of names(abs(root, folder))) {
+    if (leftOut(name)) continue;
     const path = `${folder}/${name}`;
-    if (isDir(abs(root, path))) {
-      if (name !== "node_modules" && name !== ".git") found.push(...filesUnder(root, path));
-    } else {
-      found.push(path);
+    if (existsSync(abs(root, path)) && !inside(base, realpathSync.native(abs(root, path)))) {
+      throw new GuardError(`${path} leads out of the project`);
     }
+    if (isDir(abs(root, path))) found.push(...filesUnder(root, base, path));
+    else found.push(path);
   }
   return found.sort(byText);
 }
@@ -362,7 +368,8 @@ export function loadBinding(root: string, name: string): { binding: Binding; inp
   const declarationFile = `${folder}/binding.yaml`;
   if (!isFile(abs(root, declarationFile))) throw new GuardError(`${declarationFile}: not found`);
 
-  const folderFiles = filesUnder(root, folder);
+  const base = realpathSync.native(root);
+  const folderFiles = filesUnder(root, base, folder);
   const inputs: Inputs = {};
   let text = "";
   for (const path of folderFiles) {
@@ -379,9 +386,12 @@ export function loadBinding(root: string, name: string): { binding: Binding; inp
       if (!existsSync(abs(root, path))) throw new GuardError(`files: '${path}' is not in the project`);
       const real = realpathSync.native(abs(root, path));
       if (real === guards || real.startsWith(guards + sep)) throw new GuardError(underGuards(path));
+      // A link is followed only where it leads: a path that leads out
+      // of the project names files a fresh checkout would lack.
+      if (!inside(base, real)) throw new GuardError(`files: '${path}' leads out of the project`);
     }
     for (const path of parsed.probes) {
-      const fault = probeFault(root, folder, parsed.files, path);
+      const fault = probeFault(root, base, folder, parsed.files, path);
       if (fault !== null) throw new GuardError(fault);
     }
     return parsed;
@@ -390,7 +400,8 @@ export function loadBinding(root: string, name: string): { binding: Binding; inp
   for (const path of declaration.probes) {
     if (!path.startsWith(`${folder}/`)) inputs[fileLabel(path)] = digest(readFileSync(abs(root, path)));
   }
-  const module = isFile(abs(root, `${folder}/binding.mjs`));
+  // One listing decides what the binding has and what its inputs are.
+  const module = folderFiles.includes(`${folder}/binding.mjs`);
   const tested = declaration.tests !== null;
   const kind: BindingKind = module ? (tested ? "both" : "module") : tested ? "probes" : "neither";
   return { binding: { ...declaration, name, folder, folderFiles, module, kind }, inputs };

@@ -12,23 +12,27 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BINDING_MJS, PROOFS_CAUSE, gone, scratch, swap, useFixture } from "./guards-fixture.test.js";
+import { BINDING_MJS, GUARD, MODULE, PROOFS_CAUSE, block, gone, scratch, spex, swap, useFixture } from "./guards-fixture.test.js";
 import {
   CASES_LINES,
   PBINDING_YAML,
   PDECLARATION,
   PFAULT_FILE,
+  PGUARD,
   PMODULE,
   PROBE,
   PROBES_CASES,
   PROBE_MJS,
   PROBES_LINE,
   TESTS_LINE,
+  TEST_ENV,
   causes,
   keptFault,
   onCode,
+  pblock,
   plimit,
   probesCannot,
+  probesProject,
   probesVerified,
   probesWithinLimit,
   resultLine,
@@ -71,7 +75,8 @@ setInterval(() => {}, 1000);
 `;
     const { ran, seconds } = await probesWithinLimit(
       (limit) => ({ ...declared(TESTS_LINE, "tests: [node, test/hang.mjs]"), ...plimit(limit), "test/hang.mjs": hang }),
-      /TLC was stopped|while it judged/,
+      // Any run of a tool that reaches the limit, those on the proofs where there is a proof system.
+      /TLC was stopped|TLC's parser was stopped|the proof system was stopped|while it judged/,
       { env: { HANG_PIDS: pids } },
     );
     assert.deepEqual(
@@ -97,6 +102,34 @@ setInterval(() => {}, 1000);
     assert.deepEqual(onCode(ran.lines), NOTHING, ran.stdout);
     assert.deepEqual(causes(ran.lines), [`    a failing binding: ${cause}`, ...UNSEEN, ...PROOFS_CAUSE]);
     assert.deepEqual(keptFault(ran.lines), [`  Kept fault grants-twice: not caught — the binding failed: ${cause}`]);
+  });
+
+  it("a test command that removes the folder of records: a failing binding, and no word that the tests wrote nothing", async () => {
+    const remove = "require('node:fs').rmSync(process.env.SPEX_RECORDS, { recursive: true })";
+    const ran = await probesVerified(declared(TESTS_LINE, `tests: ["node", "-e", ${JSON.stringify(remove)}]`));
+    assert.deepEqual(onCode(ran.lines), NOTHING, ran.stdout);
+    const found = causes(ran.lines);
+    assert.ok(found[0].startsWith("    a failing binding: the folder of records could not be read: ENOENT"), ran.stdout);
+    assert.ok(!ran.stdout.includes("wrote no sequence of records"), "what the tests wrote is not known");
+    assert.ok(!/spex-guard-/.test(ran.stdout), "the cause names no folder of the run");
+    assert.deepEqual(found.slice(1), [...UNSEEN, ...PROOFS_CAUSE]);
+    assert.ok(keptFault(ran.lines)[0].startsWith("  Kept fault grants-twice: not caught — the binding failed: the folder of records could not be read: ENOENT"));
+    assert.equal(ran.code, 1);
+  });
+
+  it("an error Spex did not expect in one guard leaves that guard not checked, and the next is checked all the same", async () => {
+    // The first guard's module makes a folder where its process writes what it observed, which
+    // no cause of this package covers.
+    const broken = `import { mkdirSync, rmSync } from "node:fs";\nrmSync("../result.jsonl", { force: true });\nmkdirSync("../result.jsonl");\n${BINDING_MJS}`;
+    const dir = await probesProject({ [MODULE]: broken });
+    const ran = await spex(dir, ["verify", GUARD, PGUARD], { env: TEST_ENV });
+    const first = block(ran.stdout);
+    assert.equal(first.length, 2, ran.stdout);
+    assert.ok(first[1].startsWith("  Cannot be checked — an error Spex did not expect: "), ran.stdout);
+    const second = pblock(ran.stdout);
+    assert.ok(second.some((line) => line.startsWith("  Result:")), "the guard after it is checked and printed");
+    assert.equal(ran.stdout.trimEnd().split("\n").at(-1), `${second.at(-1) === "  Passes" ? 1 : 0} of 2 guards pass.`);
+    assert.equal(ran.code, 1);
   });
 
   it("probes and a test command a declaration or a patch may not hold: each refused by its words, the guard cannot be checked", async () => {

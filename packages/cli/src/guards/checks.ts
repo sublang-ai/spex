@@ -15,7 +15,7 @@
  * equality and puts TLC's answers into words.
  */
 
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { assumptionAt, declarationModule } from "./declaration.js";
 import type { Guard } from "./files.js";
@@ -104,6 +104,22 @@ export const KEPT_MARK = "Kept by spex verify.";
 /** The name of that file in `<folder>/<guard>`. */
 export const KEPT_FILE = "spex-verify.txt";
 
+/**
+ * Whether `dir` is a folder `spex verify --keep` wrote for a guard, so
+ * that a later run may replace it: a folder, no link to one, holding
+ * the file that marks one, a file and no link, whose first line is
+ * the mark and nothing more. The mark decides this alone: no copy and
+ * no list of a guard's files looks for it (guards-41).
+ */
+export function keptBySpex(dir: string): boolean {
+  try {
+    if (!lstatSync(dir).isDirectory() || !lstatSync(join(dir, KEPT_FILE)).isFile()) return false;
+    return readFileSync(join(dir, KEPT_FILE), "utf8").split(/\r?\n/, 1)[0] === KEPT_MARK;
+  } catch {
+    return false;
+  }
+}
+
 /** A word of a command line as a POSIX shell takes it. */
 export function quoted(word: string): string {
   return /^[A-Za-z0-9_@%+=:,./-]+$/.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`;
@@ -184,8 +200,9 @@ function javaFault(tools: Tools, run: TlcRun): string {
  * mark. One that stands without the mark is not Spex's to replace. */
 export function prepareKeep(keep: string, guard: string): string {
   const folder = join(keep, guard);
-  if (existsSync(folder)) {
-    if (!existsSync(join(folder, KEPT_FILE))) {
+  // Whatever stands there, a link that leads nowhere too.
+  if (lstatSync(folder, { throwIfNoEntry: false }) !== undefined) {
+    if (!keptBySpex(folder)) {
       throw new GuardError(`--keep: ${folder} was not kept by spex verify — remove it, or name another folder`);
     }
     rmSync(folder, { recursive: true, force: true });
@@ -865,7 +882,10 @@ export async function judgeRecords(
         matched,
         applied,
         said: said as Judged["said"],
-        model: typeof model === "object" && "m" in model && model.m === "Missing" ? null : model,
+        // `Missing` stands for no effect where the record matched or the
+        // event is not legal; of a record that did not match it is the
+        // model's own effect, and is kept as that.
+        model: said === "forbidden" || said === "differs" ? model : null,
       };
     }
   }

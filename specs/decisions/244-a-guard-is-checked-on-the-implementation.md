@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-11-29).
+Accepted (2026-11-25); revised (2026-11-30).
 Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md).
 
 ## Context
@@ -107,6 +107,9 @@ The proof system then checks two statements, for any values and not only the dec
 - In every state the model reaches, for every legal event at which the rule applies, the rule holds of the model's effect.
 - Every other translation gives the same four answers as the first, at every step.
 
+That the model's effect is one the declaration holds is part of neither statement: TLC checks it at the declared values.
+Beyond them an effect outside the declaration is no record's, so no record is ever matched by it: the record is a violation where the rule forbids the record's effect, else a difference where TLC can compare the two, and where it cannot the guard cannot be checked.
+
 Spex writes the statements, and the only assumptions under them are those the declaration in TLA+ states of its sets, such as that a declared order is total.
 An agent writes the proofs, which are text nobody has to trust: the proof system checks them on every run.
 
@@ -141,7 +144,8 @@ A permitted case that opens no sequence makes the result Inconclusive.
 Spex compares the records of a case with the fields the case's steps state: in the module's sequence or, without a module, in every sequence that opens with the case.
 A record that differs in a field its case states is the result Case failed and no difference from the model.
 Every translation allows the case, so such a record is never the model's effect either, and Code differs from the model, which stands above Case failed, would otherwise hide every failed case.
-An effect the rule forbids there is still Violated on the code, and an effect that is not the model's in a field the case does not state is still Code differs from the model.
+An effect the rule forbids there is still Violated on the code, and an effect that holds every field the case states and is not the model's in another is still Code differs from the model.
+Spex compares only the fields a case states, never an effect with the model's, so a record that differs in a stated field is a failed case alone, whatever its other fields hold.
 
 No tool generates tests from the code: what the project's tests reach is theirs to decide, and the result says how much of the model the records reached.
 
@@ -181,6 +185,12 @@ A sequence is never cut, so one with more records is a run alone.
 The rule's three operators say something only of an event that is legal.
 An event that is not legal is therefore a difference: the rule is not asked of it, and it is never a violation.
 
+TLC compares the translations at the declared values, and a record may hold others.
+Where the proofs are not accepted and a copy's records hold a value outside the declared ones, every other translation judges the same sequences in runs of its own, and a violation, a difference or a caught fault stands only in a sequence of which all say the same.
+Otherwise the name that sorts first would decide what the code is said to have done.
+Where they say otherwise no finding is taken from that sequence, and it is printed to the record at which they part, with the effect the code gave and what each translation says of it: a sequence of the code's own that tells two readings apart.
+The counts of that copy are the first translation's, and are printed as such wherever another translation says otherwise of a sequence, applies the rule at another number of its records or did not judge one.
+
 TLC judges a record only where every record before it in its sequence was matched, because after a record that is not matched the model no longer says where the code is.
 A sequence is judged no further than its first record that is not matched, and the records after it are counted as not judged.
 A record may hold any values, not only the declared ones.
@@ -188,6 +198,8 @@ The order of a value outside them comes from the declaration, never from what th
 TLA+ has no order on strings, so Spex sorts the values of an ordered set by the declared order and gives TLC the list, in which one value comes before another by its place.
 Of that order TLC checks only that no value stands twice in the list, which makes it strict and total; that the list follows the declared order rests on Spex's sort.
 When TLC judges, each set of values holds its declared values and every other value the records of that copy hold, the same in every run of the copy, so a verdict does not depend on where a run was cut.
+A set of values is therefore a type and no list of who takes part: a translation must answer the same at a step whatever other values a set holds, and a model that asks something of a whole set, as whether an unused ID is left, changes its answer with what another test records.
+Who or what takes part belongs in the model's state, from the events that say so, and no tool checks that a translation keeps to this.
 A value in a record is printable ASCII, as a declared value is, with no backtick, since in a trial TLC read a string holding one past its closing quote, and a whole number stays in its declared range, which is its type.
 The steps the records reached are counted in the model at the declared values, and the matched records beyond that model are counted apart.
 The same test runs on a copy of the code with each kept fault, and the fault is caught only where a judged record's effect is one the rule forbids.
@@ -195,11 +207,11 @@ A test of the project may fail there because its own assertion met the fault: it
 
 ### What a result assumes
 
-A result rests on what follows, and it is printed with them.
+A result rests on what follows, and it is printed with them, the one on the order only where a record can hold a value outside the declared ones: the binding has probes, and a set of its declaration has an order.
 
 | Assumption | How it is held |
 | --- | --- |
-| The translation says what the items say. | Every translation fits the cases, two or more drafted independently agree, and a person approves the cases. |
+| The translation says what the items say. | Every translation fits the cases, two or more drafted independently agree, and a person approves the cases. Where one agent drafted every translation, which each then says in its first line ([DR-252](252-a-guard-is-kept-beside-the-code.md)), their agreement shows only that one drafter read the items the same way each time. Not checked: that no answer of a translation rests on which other values a set holds. |
 | The declaration says what the rule is about: its effect shows what the rule protects, and its sets are as it states them. | A person approves the declaration. Not checked otherwise: every translation is written over the same declaration, so none can show what it leaves out. |
 | A proof rests on nothing beyond the declaration's assumptions. | Spex's own check of the proof files, with TLC's parser. No other tool repeats it, and in trials such a check passed proofs it should have refused, for Lean and for TLA+ alike. |
 | TLC and the proof system read a file alike. | Not checked. A translation and a proof file hold only printable ASCII characters, where the two are known to differ otherwise. |
@@ -214,7 +226,7 @@ It is a safety check: it finds a forbidden effect, and it cannot establish that 
 ### What remains Spex's own
 
 Spex evaluates no TLA+ and answers none of the four questions.
-It generates the declaration in TLA+, the statements and the files that put each question to a tool; it runs the tools and reads what they print; it checks the form of the proof files, that each sequence is whole and that each permitted case opens one; it turns each record into the model's terms; it sorts the values of an ordered set, numbers the different records, compares a case's stated fields, and follows TLC's table of the model's steps to say which steps the records reached; and it counts.
+It generates the declaration in TLA+, the statements and the files that put each question to a tool; it runs the tools and reads what they print; it checks the form of the proof files, that each sequence is whole and that each permitted case opens one; it turns each record into the model's terms; it sorts the values of an ordered set, numbers the different records, compares a case's stated fields and what TLC printed of a sequence under each translation, and follows TLC's table of the model's steps to say which steps the records reached; and it counts.
 `spex verify --keep <folder>` leaves every generated file, the lines the tests wrote and the exact command of every run, so anyone can run each tool again without Spex.
 
 ### Later
@@ -234,6 +246,7 @@ A proof has to be written again when a translation changes, which an agent does.
 A guard whose records come from its module alone tries each step of the model once, so a fault that needs a longer sequence passes until the project's tests or a later suite reach it.
 A guard whose binding has probes alone needs, for each permitted case, a test of the project whose sequence opens with it.
 A whole-number range is a field's type for records too, so it is declared wide enough for what the tests record.
+The declaration in TLA+ assumes of the missing value only that it is in no set of values, so a proof cannot use that it is no truth value, number or set, nor that two sets share no value, though TLC finds each so: a rule that needs one of these says it another way, as that a field is a truth value, or its proof is not accepted.
 One sequence is one run of TLC however long, so its memory grows with its length: a million records in one sequence need more than 2 GB.
 Code whose events overlap in time can be guarded only where a probe can record them in the order they took effect.
 Behavior that neither a module can drive nor a probe can see cannot be guarded.
