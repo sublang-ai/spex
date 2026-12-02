@@ -45,27 +45,6 @@ drop() {
   rm -rf "$@" 2>/dev/null || true
 }
 
-# Run a command that the signals which stop a run do not reach. A key
-# pressed at the terminal sends its signal to every process of the run
-# at once, the command it is waiting for among them. A signal that
-# arrives before the command is deaf to it ends the attempt with the
-# signal's status and the command not begun, so it is made again:
-# none of the commands run here gives such a status of its own.
-deaf() {
-  local status
-  while :; do
-    status=0
-    (
-      trap '' HUP INT TERM
-      exec "$@"
-    ) || status=$?
-    case "$status" in
-      129 | 130 | 143) ;;
-      *) return "$status" ;;
-    esac
-  done
-}
-
 # This run's own download, and the build it is unpacking, if any: both
 # go when the run ends before the build is named. Its turn goes first,
 # where it holds one: a run takes its turn down here and nowhere else,
@@ -75,21 +54,22 @@ unpacking=""
 turn="$dest/turn"
 held=""
 leave() {
-  if [ -n "$held" ]; then deaf rmdir "$turn" 2>/dev/null || true; fi
+  if [ -n "$held" ]; then
+    rmdir "$turn" 2>/dev/null || true
+    held=""
+  fi
   drop "$work" ${unpacking:+"$unpacking"}
 }
 trap leave EXIT
 
 # Put in `named` the build `current` names now, or nothing where it
-# names none. The shell reads the file itself, so that no signal finds
-# a process to stop in the reading; a read that a signal broke off is
-# made again.
+# names none.
 named=""
 read_current() {
   local line=""
   named=""
   if [ -f "$dest/current" ]; then
-    until IFS= read -r line 2>/dev/null < "$dest/current" || [ "$?" -le 128 ]; do :; done
+    IFS= read -r line 2>/dev/null < "$dest/current" || true
   fi
   case "$line" in
     build.*/*) ;;
@@ -141,18 +121,24 @@ fi
 # that is held up is not a run that is gone. A run that ends takes its
 # turn down with it; one killed outright leaves it standing, and a run
 # that has no turn after a minute ends and names it, for a person to
-# remove. A signal that would end the run is kept from here until the
-# run ends, or ends a run that is still waiting for a turn, and no
-# command of the turn hears it: a run is not stopped between making
-# the turn and knowing that it holds it, in the middle of what a turn
-# is for, or as it takes the turn down.
-stop=""
-trap 'stop=129' HUP
-trap 'stop=130' INT
-trap 'stop=143' TERM
+# remove.
+#
+# From making its turn until it ends, the run ignores the signals that
+# would stop it: HUP, INT, QUIT and TERM. A key pressed at the terminal
+# sends its signal to every process of the run at once, and a command
+# stopped as it made the turn, named the build or took the turn down
+# would leave the turn standing or the build half named. A process
+# starts out ignoring what the one that started it ignores, so no
+# command of the turn is stopped either, at any moment of it; the run
+# sets no handler for them, under which bash's own child processes are
+# not safe in their first instant. The turn's work is short, and the
+# run ends with it. While it waits for a turn the run is stopped as
+# ever, but for the instant of each try.
 tries=0
-until deaf mkdir "$turn" 2>/dev/null; do
-  if [ -n "$stop" ]; then exit "$stop"; fi
+while :; do
+  trap '' HUP INT QUIT TERM
+  if mkdir "$turn" 2>/dev/null; then break; fi
+  trap - HUP INT QUIT TERM
   tries=$((tries + 1))
   if [ "$tries" -gt 60 ]; then
     echo "proof-system: $turn is held by a run that is naming a build or removing builds: remove it where no run is fetching" >&2
@@ -164,10 +150,17 @@ held=1
 
 # A build that is replaced is replaced as of now: its day starts here.
 retire() {
-  if [ -n "$1" ] && [ -d "$dest/builds/$1" ]; then deaf touch "$dest/builds/$1" 2>/dev/null || true; fi
+  if [ -n "$1" ] && [ -d "$dest/builds/$1" ]; then touch "$dest/builds/$1" 2>/dev/null || true; fi
 }
 
 if [ -n "$unpacking" ]; then
+  # What this run unpacked is looked at again, now that no run can
+  # remove it: a run that stood for a day before its turn may have had
+  # its build removed as one a stopped run left, and names none.
+  if [ ! -x "$unpacking/tlapm/bin/tlapm" ] || [ ! -f "$unpacking/$asset" ]; then
+    echo "proof-system: the build this run unpacked was removed while the run stood: run it again" >&2
+    exit 1
+  fi
   # The build this one replaces is the build `current` names at this
   # moment, which another fetch may have named since this run began:
   # the one this run started from was then given its day by that
@@ -186,7 +179,7 @@ if [ -n "$unpacking" ]; then
   # there leaves a whole build that no run uses, which goes in a day.
   printf '%s\n' "${unpacking##*/}" > "$work/current"
   unpacking=""
-  deaf mv -f "$work/current" "$dest/current"
+  mv -f "$work/current" "$dest/current"
   retire "$replaced"
 fi
 
@@ -200,18 +193,10 @@ fi
 # Remove what no run can still be using: a build replaced more than a
 # day ago, and what a run that was stopped left of its download. The
 # build named now is none of them, however old. The day is counted in
-# minutes, which GNU and BSD find count alike. A signal that arrives
-# before this is deaf to it leaves the removing to the next run.
-(
-  trap '' HUP INT TERM
-  {
-    find "$dest/builds" -mindepth 1 -maxdepth 1 -type d -name 'build.*' ! -name "$current" -mmin +1440 -print0
-    find "$dest" -mindepth 1 -maxdepth 1 -type d -name 'fetch.*' -mmin +1440 -print0
-  } 2>/dev/null | while IFS= read -r -d '' old; do drop "$old"; done
-) || true
-
-# A signal kept meanwhile ends the run now, and its turn goes down as
-# the run ends.
-if [ -n "$stop" ]; then exit "$stop"; fi
+# minutes, which GNU and BSD find count alike.
+{
+  find "$dest/builds" -mindepth 1 -maxdepth 1 -type d -name 'build.*' ! -name "$current" -mmin +1440 -print0
+  find "$dest" -mindepth 1 -maxdepth 1 -type d -name 'fetch.*' -mmin +1440 -print0
+} 2>/dev/null | while IFS= read -r -d '' old; do drop "$old"; done || true
 
 printf '%s\n' "$dest/builds/$current/tlapm/bin/tlapm"
