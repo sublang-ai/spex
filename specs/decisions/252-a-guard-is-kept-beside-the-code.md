@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-11-30).
+Accepted (2026-11-25); revised (2026-12-02).
 Amends [DR-145](145-merge-on-green.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md).
 
 ## Context
@@ -172,7 +172,7 @@ Every run of a tool has a fresh folder outside the project, which only the two r
 
 The CLI's tests of guards use the real tools and the machine's Java, and a missing Java fails them by name.
 They check the proofs with the proof system `SPEX_TLAPM` names for their run, and where it names none they assert the proofs not accepted for want of one.
-CI restores TLC through its download caches ([DR-228](228-ci-keeps-its-downloads.md)), and each run of the guards in CI or before a push fetches the proof system's rolling build for the host, again only where the release holds a newer file.
+CI restores TLC through its download caches ([DR-228](228-ci-keeps-its-downloads.md)), and each run of the guards in CI, and the one before a push where `SPEX_TLAPM` names no proof system, fetches the proof system's rolling build for the host, again only where the release holds a newer file.
 Several working folders share one kept copy and may check at once, so a fetch unpacks each build in a folder of its own and removes none until a day after a newer one replaced it, the day of a build starting when the fetch that replaces it names its own.
 This repository runs `spex verify` on its own guards in its pull-request checks and before a push.
 In CI that is one step on Linux alone, because once per change is enough.
