@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=076c1167b090605fac2256c40f75cc6ac620d06ec2012e3c4f4c978a25cdaa14 own=82f764fa2943f8fc62020dac4fdc5da895db6a09dc41ebe9071a29f6e6b179fa -->
+<!-- skill-atlas:source sha256=9c11947664531c4cb4ac9516760ba091c32a6c4e49e9c2adb037571fc7859465 own=8be61ecaf2c8745b20e9bde2814bd8d65756b71def10a35e4355d86a605bc564 -->
 > 本文件是 `prover-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Prover 提示词
@@ -58,6 +58,7 @@ Write the proof file of translation <name>: one TLA+ file in the form quoted, op
 
 The statements quoted are Spex's: they say that the model of translation <name> keeps the rule in every state it reaches, and, unless <name> is <first>, that <name> gives the same four answers as <first> at every step the two take together.
 They rest only on what the declaration in TLA+ assumes of its sets, so prove them for any values: no step of a proof may rest on the few values TLC searched with, which are not in these files.
+Of Missing the declaration assumes only that it is in no values set: no step may use that Missing differs from TRUE, FALSE, a number or a set, or that two values sets share no value. Where a statement needs one of these, do not prove it: say so, and name the operator of the translation that would have to say it another way, as membership in the field's type.
 
 Use only what the form allows:
 - extend `SpexStatements_<name>`, and besides it only standard modules of the TLA+ tools, such as `TLAPS`, `FiniteSets` or `FiniteSetTheorems`;

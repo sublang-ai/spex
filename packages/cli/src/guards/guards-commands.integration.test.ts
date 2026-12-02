@@ -11,7 +11,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, symlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { KEPT_FILE, KEPT_MARK, quoted } from "./checks.js";
@@ -157,20 +157,56 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     const refused = await spex(dir, ["verify", "--keep", foreign]);
     assert.equal(refused.code, 1);
     assert.equal(refused.stderr, `spex verify: --keep ${foreign}: ${join(foreign, GUARD)} was not kept by spex verify — remove it, or name another folder\n`);
-    const inside = await spex(dir, ["verify", "--keep", "kept"]);
-    assert.equal(inside.stderr, "spex verify: --keep kept: the folder lies among the project's files — name a folder outside the project, or one Git ignores\n");
-    assert.equal(inside.code, 1);
-    assert.equal(existsSync(join(dir, "kept")), false);
-
-    // A folder Git ignores is taken, though it is not there yet and the rule names it as a folder.
+    // A folder in the project is refused, wherever it lies and though it is not there yet:
+    // what a run generates is kept outside the project alone.
+    const refusedInside = async (named: string): Promise<void> => {
+      const ran = await spex(dir, ["verify", "--keep", named]);
+      assert.equal(ran.stderr, `spex verify: --keep ${named}: the folder lies in the project — name a folder outside it\n`, `[guards-28] ${named}`);
+      assert.equal(ran.code, 1);
+    };
+    for (const named of ["kept", "src/left", "guards/kept"]) {
+      await refusedInside(named);
+      assert.equal(existsSync(join(dir, ...named.split("/"))), false, `nothing is made at ${named}`);
+    }
+    // One that Git ignores is refused the same: ignoring it no longer admits it.
     execFileSync("git", ["init", "-q"], { cwd: dir });
-    write(dir, ".gitignore", "kept/\n");
-    const ignored = await spex(dir, ["verify", "--keep", "kept"]);
-    assert.equal(ignored.stderr, "");
-    assert.ok(existsSync(join(dir, "kept", GUARD, KEPT_FILE)), ignored.stdout);
-    const tracked = await spex(dir, ["verify", "--keep", "src/left"]);
-    assert.equal(tracked.code, 1, "one it does not ignore is refused still");
-    assert.equal(existsSync(join(dir, "src", "left")), false);
+    write(dir, ".gitignore", "kept/\nguards/kept/\n");
+    for (const named of ["kept", "guards/kept"]) {
+      await refusedInside(named);
+      assert.equal(existsSync(join(dir, ...named.split("/"))), false, `nothing is made at ${named}`);
+    }
+    // A folder named outside the project that is a link to one in it lies in the project.
+    if (process.platform !== "win32") {
+      const link = join(scratch, "kept-link");
+      symlinkSync(join(dir, "src"), link, "dir");
+      await refusedInside(link);
+      assert.equal(existsSync(join(dir, "src", GUARD)), false, "nothing is made where the link leads");
+      // So does one that is a link to a place in it that is not there yet.
+      const later = join(scratch, "kept-link-later");
+      symlinkSync(join(dir, "not-yet"), later, "dir");
+      await refusedInside(later);
+      assert.equal(existsSync(join(dir, "not-yet")), false, "nothing is made where that link leads");
+    }
+    // A folder that is a file, or lies below one, is refused naming the file, in the same
+    // words on every system, and with no error of Spex's own.
+    const file = join(scratch, "kept-file");
+    write(scratch, "kept-file", "notes\n");
+    for (const named of [file, join(file, "below")]) {
+      const ran = await spex(dir, ["verify", "--keep", named]);
+      assert.equal(ran.stderr, `spex verify: --keep ${named}: ${realpathSync.native(file)} is no folder\n`, "[guards-41]");
+      assert.equal(ran.code, 1);
+      assert.equal(ran.stdout, "");
+    }
+    assert.equal(readFileSync(file, "utf8"), "notes\n");
+    // The project in a folder named as its guard: `<folder>/<guard>` of its parent is the
+    // project itself, which a run would be given to replace.
+    const named = join(scratch, "holds", GUARD);
+    mkdirSync(dirname(named), { recursive: true });
+    cpSync(dir, named, { recursive: true });
+    const holds = await spex(named, ["verify", "--keep", dirname(named)]);
+    assert.equal(holds.stderr, `spex verify: --keep ${dirname(named)}: ${named} holds the project — name another folder\n`, "[guards-28]");
+    assert.equal(holds.code, 1);
+    assert.ok(existsSync(join(named, "guards", GUARD, "guard.yaml")), "the project stands as it was");
   });
 
   // guards-40, guards-41
@@ -369,6 +405,31 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     const ran = await spex(none, ["verify"]);
     assert.equal(ran.stdout, "No guards under guards/.\n");
     assert.equal(ran.code, 0);
+  });
+
+  it("spex verify refuses to run with the OS temp folder in the project, writing nothing", async () => {
+    const dir = await project();
+    const temp = join(dir, "tmp-inside");
+    mkdirSync(temp);
+    const files = filesOf(dir);
+    const ran = await spex(dir, ["verify"], { env: { TMPDIR: temp, TEMP: temp, TMP: temp } });
+    assert.equal(ran.code, 1);
+    assert.equal(ran.stdout, "");
+    assert.equal(
+      ran.stderr,
+      `spex verify: the OS temp folder ${realpathSync.native(temp)} lies in the project — point TMPDIR, or TEMP and TMP on Windows, at a folder outside it\n`,
+    );
+    assert.deepEqual(filesOf(dir), files, "nothing is written");
+    assert.deepEqual(readdirSync(temp), [], "not even in the temp folder");
+
+    // It is asked once the guards are listed: a project with none says so.
+    const none = join(scratch, "no-guards-temp");
+    mkdirSync(join(none, "tmp-inside"), { recursive: true });
+    const inside = join(none, "tmp-inside");
+    const listed = await spex(none, ["verify"], { env: { TMPDIR: inside, TEMP: inside, TMP: inside } });
+    assert.equal(listed.stdout, "No guards under guards/.\n");
+    assert.equal(listed.stderr, "");
+    assert.equal(listed.code, 0);
   });
 
   it("an interrupt stops the run with status 130, its processes gone and nothing left", { skip: process.platform === "win32" }, async () => {

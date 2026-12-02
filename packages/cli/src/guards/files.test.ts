@@ -13,6 +13,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { digest } from "./approval.js";
+import { KEPT_FILE, KEPT_MARK } from "./checks.js";
 import { caseSteps, listGuards, loadBinding, loadGuard, parseBinding, parseGuardFile } from "./files.js";
 import { GuardError, parseType, type Declaration } from "./types.js";
 
@@ -734,6 +735,85 @@ describe("guards-18: files: one whole guard", () => {
         `${G}/faults/always-false.patch: src/./ents.mjs is a probe of the binding; a kept fault changes the code, never the binding`,
       );
     });
+  });
+
+  /** `work` with a folder outside the project holding `outside.txt`. */
+  function withOutside(work: (outside: string) => void): void {
+    const outside = fixture({ "outside.txt": "not the project's\n" });
+    try {
+      work(outside);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  }
+
+  it("refuses an entry of files that leads out of the project through a link", { skip: process.platform === "win32" }, () => {
+    withOutside((outside) => {
+      withProject({ [PROBED]: BINDING.replace("  - src\n", "  - src\n  - vendor\n") }, (root) => {
+        symlinkSync(outside, join(root, "vendor"), "dir");
+        assert.equal(message(() => loadGuard(root, "entitlements-3")), `${PROBED}: files: 'vendor' leads out of the project`);
+      });
+    });
+  });
+
+  it("refuses a probe that leads out of the project through a link", { skip: process.platform === "win32" }, () => {
+    withOutside((outside) => {
+      withProject({ [PROBED]: `${BINDING}probes: [src/probe.mjs]\ntests: [node]\n` }, (root) => {
+        symlinkSync(join(outside, "outside.txt"), join(root, "src", "probe.mjs"));
+        assert.equal(message(() => loadGuard(root, "entitlements-3")), `${PROBED}: probes: 'src/probe.mjs' leads out of the project`);
+      });
+    });
+  });
+
+  it("refuses an entry of the binding's folder that leads out of the project", { skip: process.platform === "win32" }, () => {
+    withOutside((outside) => {
+      withProject({}, (root) => {
+        symlinkSync(join(outside, "outside.txt"), join(root, "guards", "bindings", "ents", "lib", "outside.txt"));
+        assert.equal(
+          message(() => loadGuard(root, "entitlements-3")),
+          "guards/bindings/ents/lib/outside.txt leads out of the project",
+        );
+        assert.equal(message(() => loadBinding(root, "ents")), "guards/bindings/ents/lib/outside.txt leads out of the project");
+      });
+    });
+  });
+
+  it("leaves a file named .git or .DS_Store in the binding's folder out of its files and the guard's inputs", () => {
+    withProject({ "guards/bindings/ents/.git": "gitdir: elsewhere\n", "guards/bindings/ents/lib/.DS_Store": "mac\n" }, (root) => {
+      const guard = loadGuard(root, "entitlements-3");
+      assert.deepEqual(guard.binding.folderFiles, [
+        "guards/bindings/ents/binding.mjs",
+        "guards/bindings/ents/binding.yaml",
+        "guards/bindings/ents/lib/helper.mjs",
+      ]);
+      const labels = Object.keys(guard.inputs);
+      assert.ok(!labels.includes("file guards/bindings/ents/.git"), "a .git file is no input");
+      assert.ok(!labels.includes("file guards/bindings/ents/lib/.DS_Store"), "a .DS_Store is no input");
+      assert.deepEqual(guard.inputs, withProject({}, (clean) => loadGuard(clean, "entitlements-3").inputs), "the inputs are those of the folder without them");
+    });
+  });
+
+  it("lists a folder `--keep` wrote in the binding's folder among its files and the guard's inputs, the mark leaving nothing out", () => {
+    withProject(
+      {
+        [`guards/bindings/ents/kept/entitlements-3/${KEPT_FILE}`]: `${KEPT_MARK}\n`,
+        "guards/bindings/ents/kept/entitlements-3/sequences.tla": "kept\n",
+      },
+      (root) => {
+        const guard = loadGuard(root, "entitlements-3");
+        assert.deepEqual(guard.binding.folderFiles, [
+          "guards/bindings/ents/binding.mjs",
+          "guards/bindings/ents/binding.yaml",
+          "guards/bindings/ents/kept/entitlements-3/sequences.tla",
+          `guards/bindings/ents/kept/entitlements-3/${KEPT_FILE}`,
+          "guards/bindings/ents/lib/helper.mjs",
+        ], "[guards-12] every file of the marked folder is listed as any other");
+        const labels = Object.keys(guard.inputs);
+        assert.ok(labels.includes(`file guards/bindings/ents/kept/entitlements-3/${KEPT_FILE}`), "[guards-12] the mark is an input as any file");
+        assert.ok(labels.includes("file guards/bindings/ents/kept/entitlements-3/sequences.tla"), "[guards-12] and so is the file beside it");
+        assert.deepEqual(loadBinding(root, "ents").binding.folderFiles, guard.binding.folderFiles, "the binding loaded on its own lists the same");
+      },
+    );
   });
 
   it("takes a kept fault naming one of the binding's files, or a file under one", () => {

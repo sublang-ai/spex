@@ -106,7 +106,7 @@ When the `guard` skill is asked to protect a behavior, the loading agent shall d
 - a case is added as its plain words in the guard item [[guards-37](guards.md#guards-37)] and its steps in the guard file [[guards-10](guards.md#guards-10)], and every translation the answer contradicts then fails the check of cases [[guards-20](guards.md#guards-20)];
 - no translation is edited to agree;
 - a probe is mended where a sequence is not whole or a line is refused [[guards-51](guards.md#guards-51)] [[guards-52](guards.md#guards-52)], and never made to report what the model expects;
-- without subagents, the loading agent drafts the translations in separate passes from the same inputs alone, and says in its result that the translations were not independent;
+- without subagents, the loading agent drafts the translations in separate passes from the same inputs alone, says in its result that the translations were not independent, and writes as the first line of each, before its `MODULE` line [[guards-6](guards.md#guards-6)], a `\*` comment that says so and, where it had read the code, that their drafter had, so that the note is approved with the guard [[guards-14](guards.md#guards-14)];
 - the prompts it relays and the forms of the files it writes stand under its `references/` [[agent-skills-2](#agent-skills-2)].
 
 #### agent-skills-15

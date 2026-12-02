@@ -31,27 +31,45 @@ const LINUX = process.platform === "linux";
 
 /** What the started process runs: after the delay its second word
  * gives, a whole sequence of its own written into the folder its
- * first names. */
-const LATER = `const { appendFileSync } = require("node:fs");
+ * first names. It first makes the file its third word names: the
+ * process then runs this script, and no longer needs the file of it.
+ * One that waits stays after its delay, whether or not the folder was
+ * still there to write into, until it is stopped: the test that left
+ * it, or Spex, stops it, however long the run took. It ends by itself
+ * only after a quarter of an hour, longer than any test may run, so
+ * that none outlives a suite that was itself stopped. */
+const LATER = `const { appendFileSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
-const [folder, delay] = process.argv.slice(2);
-setTimeout(() => appendFileSync(join(folder, "late.jsonl"), '{"spex":"start","seq":"1","n":0}\\n{"spex":"end","seq":"1","n":1}\\n'), Number(delay));
+const [folder, delay, up] = process.argv.slice(2);
+writeFileSync(up, "");
+setTimeout(() => {
+  try {
+    appendFileSync(join(folder, "late.jsonl"), '{"spex":"start","seq":"1","n":0}\\n{"spex":"end","seq":"1","n":1}\\n');
+  } catch (error) {
+    if (Number(delay) === 0) throw error;
+  }
+}, Number(delay));
+if (Number(delay) > 0) setTimeout(() => {}, 900000);
 `;
 
 /** A test that starts `test/later.cjs` with the spawn options
  * `options`, and waits for it, which then writes at once, or leaves it
- * to write a minute later. */
+ * to write a minute later, once the process runs its script: the copy
+ * that holds the script is removed when the tests end, and a process
+ * that had not read it by then would end at once. */
 function starter(options: string, wait: boolean): Record<string, string> {
   const test = `import { test } from "node:test";
 import { spawn } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
 import { once } from "node:events";
+import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 test("starts a process", async () => {
-  const child = spawn(process.execPath, [fileURLToPath(new URL("./later.cjs", import.meta.url)), process.env.SPEX_RECORDS, "${wait ? 0 : 60000}"], { stdio: "ignore", ${options} });
+  const up = \`\${process.env.LEFT_PIDS}.\${process.pid}.up\`;
+  const child = spawn(process.execPath, [fileURLToPath(new URL("./later.cjs", import.meta.url)), process.env.SPEX_RECORDS, "${wait ? 0 : 60000}", up], { stdio: "ignore", ${options} });
   appendFileSync(process.env.LEFT_PIDS, \`\${child.pid}\\n\`);
-  ${wait ? 'await once(child, "exit");' : "child.unref();"}
+  ${wait ? 'await once(child, "exit");' : "child.unref();\n  while (!existsSync(up)) await pause(10);"}
 });
 `;
   return { "test/left.test.mjs": test, "test/later.cjs": LATER };

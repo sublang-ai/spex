@@ -545,10 +545,11 @@ checker, checks a model of the rule at the values the guard declares;
 the TLA+ proof system proves the rule on that model for any values; and
 your code is then tested against the model, through a JavaScript module
 that drives it or through probes that record what it does while your
-own tests run. No agent
-and no language model takes part in a run and nothing is drawn at
-random, so the same files and code give the same run. It needs no app
-and no account.
+own tests run. No agent and no language model takes part in a run and
+nothing is drawn at random, so the same files, code and tool versions
+give the same run wherever your code gives the same records, through
+the module and in your tests, and your tests end the same way, unless a
+tool reaches the time limit. It needs no app and no account.
 
 The guard item cites one behavior item, the rule, and lists cases in
 plain words, each marked permitted or forbidden: something the code does
@@ -760,9 +761,13 @@ line names `no proof system` and has no `its solvers:` line under it,
 and the guard's block ends `Does not pass — the result is Inconclusive`.
 The tests on the code and the kept fault go as above.
 
-In this repository itself the guard is not approved yet: approval is the
-owner's act and has not been given. Until it is, the same run here reads
-`Approval: not approved — no approval record`, ends the guard's block
+In this repository itself the guard is approved: the owner's approval is
+committed as `guards/environments-56/approval.json`, so the run here
+ends the guard's block `Passes`, counts `1 of 1 guards pass.` and exits
+`0`, or, without a proof system, ends it
+`Does not pass — the result is Inconclusive` and exits `1`. A guard
+with no approval record reads
+`Approval: not approved — no approval record` instead, ends its block
 `Does not pass — not approved`, or
 `Does not pass — not approved; the result is Inconclusive` without a
 proof system, counts `0 of 1 guards pass.` and exits `1`. The checks and
@@ -776,7 +781,7 @@ A guard gets one result, the highest row found:
 | `Violated on the code` | The code did what the rule forbids. The sequence that shows it is printed. |
 | `Code differs from the model` | The code gave an effect the model does not give and the rule does not forbid. The rule was not seen broken, and the check cannot go on from there. |
 | `Case failed` | A permitted case did not go on the code as its steps state. |
-| `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without your code, the translations differ, the rule applied at no step, a sequence did not repeat or was not whole, a permitted case was not seen, your tests failed, the binding failed, or the proofs were not accepted. |
+| `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without your code, the translations differ, the rule applied at no step, a sequence did not repeat or was not whole, a permitted case was not seen, your tests failed, the binding failed, the translations judge a recorded sequence differently, or the proofs were not accepted. |
 | `Model proved, code tested` | TLC checked every state the model reaches, complete for the declared values, and the model never gives an effect the rule forbids. The proofs were accepted, so the proof system proved, for any values, that each translation's model keeps the rule and that every other translation agrees with the first. On the code, every step of the model was caused once through the module, or every sequence your tests recorded was whole, every record was the model's, and every permitted case went as its steps state. |
 
 Spex gives no one-word verdict on your code. `Model proved, code
@@ -786,8 +791,8 @@ values. The code is tested: through the module every step of the model
 is caused on your code once, nothing drawn at random; through the
 probes your own tests choose what runs, and the report says how many of
 the model's steps they reached. Spex does not explore your code's own
-states, and your code can still break the rule in a run no test made. The result rests on the seven `assumes` lines the report
-prints under it:
+states, and your code can still break the rule in a run no test made.
+The result rests on the `assumes` lines the report prints under it:
 
 - the translations say what the items say, which the cases, the
   agreement of the translations and your approval check;
@@ -800,6 +805,9 @@ prints under it:
   are known to differ otherwise;
 - the proof system and its solvers are sound, which is not checked: the
   report names each with its version;
+- where the binding has probes and a `values` set with an order, values
+  outside the declared ones are given to TLC in the declared order, by
+  Spex's own sort: TLC checks only that no value stands twice;
 - the module reports every event truly and in order, which each kept
   fault checks in part; for probes, the probes do, which each kept fault
   and each sequence being whole check in part;
@@ -844,10 +852,14 @@ file, the exact command line of each run, and, where the binding has
 probes, each file of lines your tests wrote, byte for byte, with
 `sequences.txt`, which lists each sequence and whether it is whole.
 TLC judges the records in runs of `records`, `records~2` and on, from a
-generated `SpexRecords.tla` that holds each record as a TLA+ value.
+generated `SpexRecords.tla` that holds each record as a TLA+ value, and
+in `records@b` and on where another translation, `b`, judges them too.
 Anyone can then run each step again
 with the standard TLA+ tools, without Spex. The folder must lie outside
-your project, or be one Git ignores. For a guard that has no translation
+your project, whether or not Git ignores a folder inside it: a guard
+copies the folders its binding names as they stand, and would test
+kept output as code. If an earlier version left kept output in an
+ignored folder of your project, move or remove it once. For a guard that has no translation
 yet, the run needs no Java and leaves `spex-verify.txt` and the
 declaration in TLA+, `Declaration.tla`, in `<folder>/<guard>/`, for the
 drafters to write over.
@@ -908,6 +920,11 @@ as in
 ```
 
 and names a violation or a difference at a record of a named sequence.
+Where the translations judge a recorded sequence differently, the
+report prints that sequence to the record at which they part, with
+each translation's answer there, and marks the line of counts, and
+that of the steps tested, `as translation <t> judges them`: the first
+translation's alone.
 A sequence that is not whole, a line the probe wrote that does not match
 the declaration, a permitted case no sequence opens with, and tests that
 end with another status than `0` each leave the result `Inconclusive`

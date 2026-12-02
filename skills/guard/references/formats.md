@@ -174,9 +174,9 @@ commands:
 | --- | --- |
 | `values` | Named sets of values, each a mapping of `declared` and, where the set is ordered, `order`. May be left out |
 | `events` | What the binding can cause, and what it can observe of each. At least one event. `params` are its named inputs and `effect` the named fields observed of it, each with a type. Either may be left out |
-| `files` | The project files a run copies. Paths that exist in the project, from the root, written with `/`, each listed once and with no `node_modules` or `.git` part. None is `guards` or under it, by name or through a link: the binding's folder is copied by itself and is no code under test. A folder is copied whole, without `node_modules` and `.git` folders. Left out until the code is read |
+| `files` | The project files a run copies. Paths that exist in the project, from the root, written with `/`, each listed once and with no `node_modules` or `.git` part. None is `guards` or under it, by name or through a link: the binding's folder is copied by itself and is no code under test. A path that leads out of the project, links followed, is refused: `files: '<path>' leads out of the project`. A folder is copied whole, without any entry named `node_modules`, `.git` or `.DS_Store`. Left out until the code is read |
 | `commands` | Run in the copy, in order, to build it. Each a list of words, the program first, run without a shell with the copy as working folder. A first word of `node` runs the Node that runs `spex`. A non-zero exit is a failing binding. Each is stopped after `limits.seconds` seconds, which is a timeout. May be left out |
-| `probes` | Each probe: a file holding code that writes a line or works out what one holds, as a helper the tests call to cause an event and record it does, compiled or loaded only in tests. A list of one path or more, from the root, written with `/`, each a file in the binding's folder or among `files`. Stands with `tests`, or is left out ([The probes](#the-probes)) |
+| `probes` | Each probe: a file holding code that writes a line or works out what one holds, as a helper the tests call to cause an event and record it does, compiled or loaded only in tests. A list of one path or more, from the root, written with `/`, each a file in the binding's folder or among `files`. A path that leads out of the project, links followed, is refused: `probes: '<path>' leads out of the project`. Stands with `tests`, or is left out ([The probes](#the-probes)) |
 | `tests` | The command that runs the project's tests with the probes on, written as an entry of `commands` is. Stands with `probes`, or is left out |
 
 **A `values` set** is any set of values: the translations and their proofs speak of it for any values.
@@ -217,7 +217,7 @@ Adding or removing declared values leaves the declaration in TLA+ as it was, so 
 Any other change to `values` or `events` changes the declaration the Drafters were given: draft the translations again.
 
 **The copy.**
-Every run tests a copy outside the project: the `files` and the binding's folder, at the paths they have in the project, the probes among them.
+Every run tests a copy outside the project: the `files` and the binding's folder, at the paths they have in the project, the probes among them, links followed only inside the project, each file and folder keeping its mode, the folders above a declared file too.
 The copy uses the project's installed dependencies: wherever the project holds a `node_modules` folder, at the root, in a folder above a copied path or in a copied folder, the copy has a link to it at the same place.
 `files` must therefore name the project files behind everything the module or the tests load, directly or through another file.
 Where the code is built, `files` names the sources and what the build reads, `commands` build them in the copy, and the module imports what that build wrote there.
@@ -355,7 +355,7 @@ A case states an effect, the model gives one, the rule judges one, and a run obs
 - `case` is the label exactly as the item writes it, character for character. A case's kind is read from the item and never written here.
 - Every case of the item has one entry and every entry names a case of the item. A case with no entry, an entry for no case, and a label entered twice are each an error that names the label, and the guard is `Cannot be checked`.
 - The entries may stand in any order; the report and `spex approve` print the cases in the item's order.
-- `limits.seconds` is required, and there is nothing else to set: a run draws nothing at random, and the same files and code give the same run.
+- `limits.seconds` is required, and there is nothing else to set: a run draws nothing at random, and the same files, code and versions give the same run where the code gives the same records, through the module and in the project's tests, and those tests end the same way, unless a tool reaches the time limit.
 - A case has at least one step. A forbidden case's last step is the one that must never happen, and the rule must apply at it.
 - A step states only what the case's words speak of: the example's `providing` lists only the packages its cases name.
 - An effect field a step leaves out is not compared: a permitted case's step may then give any value of it, and a forbidden case's last step forbids every declared effect that agrees with the fields it does state.
@@ -456,7 +456,7 @@ Effects(e) ==
 
 | Name | Is |
 | --- | --- |
-| `Missing` | the value of a field of a type `T?` that holds nothing. `Missing = x` is FALSE for every other value `x`, and `Missing \in S` is FALSE for a set `S` of strings or of whole numbers, both without an error. A test of `Missing` against `SUBSET` of a set is an error |
+| `Missing` | the value of a field of a type `T?` that holds nothing. `Missing = x` is FALSE for every other value `x`, and `Missing \in S` is FALSE for a set `S` of strings or of whole numbers, both without an error. A test of `Missing` against `SUBSET` of a set is an error. To say that an optional truth value or number is present, write membership in its type, as `f.flag \in BOOLEAN`: a proof cannot use that `Missing` differs from `TRUE`, `FALSE` or a number |
 | `Xyz`, for a `values` set `xyz` | any set of values, which holds no `Missing`. TLC gives it the declared values, as strings; the proofs speak of any set |
 | `XyzBefore(x, y)`, for a set with an order | that `x` comes before `y` in the order the binding declares. It is assumed strict and total on `Xyz`, and nothing more |
 | `XyzFirst(S)`, for a set with an order | the member of a nonempty finite set `S` of those values that comes first in that order |
@@ -491,6 +491,7 @@ The parameters' names are free; their number is not.
 - A state is `Start` or a value `After` gave; its shape is the translation's own. States of two translations are never compared, only their answers.
 - Keep in the state only what the items make a later event depend on. The model must reach finitely many states at the declared values, or TLC does not end and is stopped at the time limit.
 - Where the items rely on an order among values, use `XyzFirst` and `XyzBefore`: they say the same for any values.
+- A `values` set is a type, not a list of who takes part: a translation gives the same answers at a step whatever other values a set holds, since TLC judges every sequence a run records over all the values that run's records hold. Keep who or what takes part in the state, from the events that say so.
 
 ### What a translation holds
 
@@ -523,9 +524,13 @@ TLC stops, and the guard cannot be checked, on any of these:
 - a comparison of values of different kinds, as a string with a number;
 - a field a record does not have;
 - a `Legal`, `When`, `While` or `Shall` that is neither TRUE nor FALSE;
-- an `Effect` that is no member of `Effects(e)`;
+- an `Effect` that is no member of `Effects(e)`, at the declared values, where TLC checks every step of the model;
 - a test of `Missing` against `SUBSET` of a set, as an `Effect` that holds `Missing` in a field of a type `set of …` without `?`;
 - a name the file uses and nothing defines.
+
+Beyond the declared values, where the project's tests record other values, TLC does not check that an `Effect` is a member of `Effects(e)`.
+Such an effect matches no record.
+The record is then a violation where the rule forbids the effect the code gave, else a difference from the model where TLC can compare the two effects, and where it cannot the guard cannot be checked.
 
 ### An example
 

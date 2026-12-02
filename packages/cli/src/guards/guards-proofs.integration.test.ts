@@ -247,10 +247,10 @@ describe("spex verify: a proof system that reaches the time limit", () => {
       "<2> QED BY <2>1 DEF Same, Events, F!Effect, T!Effect, T!Holder",
     );
     // Only the proof system is to reach the limit: no run of TLC, no command, no run of the code.
-    const started = Date.now();
-    const { ran, seconds } = await withinLimit(
+    const { ran, seconds, elapsed } = await withinLimit(
       (limit) => ({ [PROOF_B_FILE]: slow, [GUARD_FILE]: swap(GUARD_YAML, "seconds: 60", `seconds: ${limit}`) }),
-      /TLC was stopped|TLC's parser was stopped|a timeout:/,
+      // Also the proof system on a's proofs, which it is given first.
+      /TLC was stopped|TLC's parser was stopped|a timeout:|a_proofs\.tla: the proof system was stopped/,
     );
     const said = PROVED ? `${PROOF_B_FILE}: the proof system was stopped after ${seconds} seconds` : NO_PROOF_SYSTEM;
     assert.equal(lineOf(ran.lines, "  Proofs:"), `  Proofs: not accepted — ${said}`, ran.stdout);
@@ -258,6 +258,6 @@ describe("spex verify: a proof system that reaches the time limit", () => {
     assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
     assert.equal(under(ran.lines, "  Result:")[0], `    the proofs were not accepted: ${said}`);
     // The run ends at the limit, not when the solvers would: what the proof system started is stopped with it.
-    assert.ok(Date.now() - started < 150_000, `${GUARD} is done well before its solvers would be`);
+    assert.ok(elapsed < 150_000, `${GUARD} is done well before its solvers would be: ${elapsed} ms for the run with the limit of ${seconds} seconds`);
   });
 });

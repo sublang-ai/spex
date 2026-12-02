@@ -12,15 +12,19 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { rmSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
 import { TLC_PIN } from "./tlc.js";
 import {
   AGREE,
   ASSUMES,
   B,
+  BINDING_YAML,
   CASES_OK,
   CASES_ON_CODE,
   CODE,
   CODE_OK,
+  DECLARATION,
   RECORDS_OK,
   FAULT_CAUGHT,
   FAULT_FILE,
@@ -47,6 +51,7 @@ import {
   lineOf,
   project,
   spex,
+  swap,
   tools,
   under,
   useFixture,
@@ -119,6 +124,75 @@ describe("spex verify: the result Model proved, code tested", { concurrency: 3 }
     );
     assert.ok(ran.stdout.endsWith("\n0 of 1 guards pass.\n"));
     assert.equal(ran.code, 1, ran.stdout);
+  });
+
+  it("the Git revision counts a change where a link among the copied files leads", { skip: process.platform === "win32" }, async () => {
+    // src/shared.mjs, among the declared files, is a tracked link to lib/shared.mjs, which is not.
+    const dir = await project({ "lib/shared.mjs": "export const shared = 1;\n" });
+    symlinkSync(join("..", "lib", "shared.mjs"), join(dir, "src", "shared.mjs"));
+    for (const args of [["init", "-q"], ["add", "-A"], ["-c", "user.email=a@b.c", "-c", "user.name=t", "commit", "-qm", "one"]]) {
+      execFileSync("git", args, { cwd: dir });
+    }
+    const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
+    const clean = await spex(dir, ["verify", GUARD]);
+    assert.match(lineOf(block(clean.stdout), "    revision"), new RegExp(`^ {4}revision ${commit}, copied files sha256 [0-9a-f]{12}$`), clean.stdout);
+    write(dir, "lib/shared.mjs", "export const shared = 2;\n");
+    const changed = await spex(dir, ["verify", GUARD]);
+    assert.match(
+      lineOf(block(changed.stdout), "    revision"),
+      new RegExp(`^ {4}revision ${commit} with changes, copied files sha256 [0-9a-f]{12}$`),
+      changed.stdout,
+    );
+  });
+
+  it("the Git revision counts a change of a link that stands above a declared path", { skip: process.platform === "win32" }, async () => {
+    // alias/lock.mjs, among the declared files, is reached through alias, a tracked link to src;
+    // same/ holds the same bytes, so the link can lead there with the copy unchanged.
+    const declared = swap(BINDING_YAML, "  - src\n", "  - src\n  - alias/lock.mjs\n");
+    const dir = await project({ [DECLARATION]: declared, "same/lock.mjs": CODE }, { approve: false });
+    symlinkSync("src", join(dir, "alias"));
+    const approved = await spex(dir, ["approve", GUARD]);
+    assert.equal(approved.code, 0, approved.stderr);
+    for (const args of [["init", "-q"], ["add", "-A"], ["-c", "user.email=a@b.c", "-c", "user.name=t", "commit", "-qm", "one"]]) {
+      execFileSync("git", args, { cwd: dir });
+    }
+    const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
+    const clean = await spex(dir, ["verify", GUARD]);
+    const cleanLine = lineOf(block(clean.stdout), "    revision");
+    assert.match(cleanLine, new RegExp(`^ {4}revision ${commit}, copied files sha256 [0-9a-f]{12}$`), clean.stdout);
+    rmSync(join(dir, "alias"));
+    symlinkSync("same", join(dir, "alias"));
+    const changed = await spex(dir, ["verify", GUARD]);
+    const changedLine = lineOf(block(changed.stdout), "    revision");
+    assert.equal(changedLine, cleanLine.replace(`revision ${commit},`, `revision ${commit} with changes,`), "the copied bytes are the same");
+    assert.equal(lineOf(block(changed.stdout), "  Result:"), RESULT_OK, "and the approval still holds");
+  });
+
+  it("the Git revision reads each declared path as the name of a file, never a pattern", async () => {
+    // routes/[id].mjs is declared; routes/i.mjs, which [id] would match as a pattern, is tracked but not.
+    const declared = swap(BINDING_YAML, "  - src\n", "  - src\n  - routes/[id].mjs\n");
+    const dir = await project(
+      { [DECLARATION]: declared, "routes/[id].mjs": "export const id = 1;\n", "routes/i.mjs": "export const i = 1;\n" },
+      { approve: false },
+    );
+    const approved = await spex(dir, ["approve", GUARD]);
+    assert.equal(approved.code, 0, approved.stderr);
+    for (const args of [["init", "-q"], ["add", "-A"], ["-c", "user.email=a@b.c", "-c", "user.name=t", "commit", "-qm", "one"]]) {
+      execFileSync("git", args, { cwd: dir });
+    }
+    const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
+    const clean = await spex(dir, ["verify", GUARD]);
+    assert.match(lineOf(block(clean.stdout), "    revision"), new RegExp(`^ {4}revision ${commit}, copied files sha256 [0-9a-f]{12}$`), clean.stdout);
+    write(dir, "routes/i.mjs", "export const i = 2;\n");
+    const other = await spex(dir, ["verify", GUARD]);
+    assert.equal(lineOf(block(other.stdout), "    revision"), lineOf(block(clean.stdout), "    revision"), "a file the pattern would match is no copied file");
+    write(dir, "routes/[id].mjs", "export const id = 2;\n");
+    const changed = await spex(dir, ["verify", GUARD]);
+    assert.match(
+      lineOf(block(changed.stdout), "    revision"),
+      new RegExp(`^ {4}revision ${commit} with changes, copied files sha256 [0-9a-f]{12}$`),
+      changed.stdout,
+    );
   });
 
   it("without an approval, with a changed input, without a kept fault or with one not caught it does not pass", async () => {

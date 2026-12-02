@@ -50,12 +50,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reached, and names a sequence that is not whole, a line that does not
   match the declaration, a permitted case not seen and tests that ended
   with another status. A passing guard reads `Model proved, code
-  tested`, with the seven things the result assumes. It calls no language model, draws
-  nothing at random and needs Node.js 22.15 or newer and Java 11 or
-  later; it pins TLC 2.19 and downloads it on first use, or uses the
-  copy `SPEX_TLC_JAR` names. The proof system is not downloaded: set
-  `SPEX_TLAPM` to a `tlapm` executable, without which the proofs are not
-  accepted and a guard's result is `Inconclusive`.
+  tested`, with the things the result assumes. It calls no language
+  model, draws nothing at random and needs Node.js 22.15 or newer and
+  Java 11 or later; it pins TLC 2.19 and downloads it on first use, or
+  uses the copy `SPEX_TLC_JAR` names. The proof system is not
+  downloaded: set `SPEX_TLAPM` to a `tlapm` executable, without which the
+  proofs are not accepted and a guard's result is `Inconclusive`.
   `spex verify --keep <folder>` leaves every file it gave TLC and the
   proof system, with the command lines, so each step can be run again
   without Spex.
