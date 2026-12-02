@@ -9,15 +9,18 @@
 #
 # Several working folders share one folder here, and their checks may
 # run at once (release-35). So a run downloads and unpacks in folders of
-# its own, a build is named in `current` only once it is whole, and no
-# build is removed until a day after a newer one replaced it: a run that
-# is proving keeps its proof system.
+# its own, a build is named in `current` only once it is whole, runs
+# name their builds one at a time, and no build is removed until a day
+# after a newer one replaced it: a run that is proving keeps its proof
+# system.
 #
 #   <folder>/builds/build.*    one build each: `tlapm/` unpacked, and the
 #                              file it came from, kept to compare with
 #                              the release
 #   <folder>/current           the name of the build to use
 #   <folder>/fetch.*           one run's download, gone when it ends
+#   <folder>/naming            the turn of the run that is naming its
+#                              build, gone when it has
 #
 # A `tlapm/` and a file that an earlier form of this script left in the
 # folder are not touched: a working folder still on that form may be
@@ -42,10 +45,17 @@ drop() {
 }
 
 # This run's own download, and the build it is unpacking, if any: both
-# go when the run ends before the build is named.
+# go when the run ends before the build is named. So does its turn to
+# name a build, where the run ends while it holds that.
 work="$(mktemp -d "$dest/fetch.XXXXXX")"
 unpacking=""
-trap 'drop "$work" ${unpacking:+"$unpacking"}' EXIT
+turn="$dest/naming"
+held=""
+leave() {
+  drop "$work" ${unpacking:+"$unpacking"}
+  if [ -n "$held" ]; then rmdir "$turn" 2>/dev/null || true; fi
+}
+trap leave EXIT
 
 # The build `current` names now, or nothing where it names none.
 named() {
@@ -87,6 +97,29 @@ if [ -s "$work/$asset" ]; then
   mv -f "$work/$asset" "$unpacking/$asset"
   # A build's own time is when it was unpacked, whatever the file says.
   touch "$unpacking"
+  # Runs name their builds one at a time. Reading `current`, giving the
+  # build it names its day and naming a new one are three steps: a run
+  # that read while another was between them would give the day to a
+  # build already replaced, and none to the one it replaces. The turn
+  # is a folder, which mkdir makes for one run alone, held for those
+  # three steps. A run killed in them, which cleans nothing up, leaves
+  # it standing, so a turn that has stood a minute is no run's and is
+  # taken down: the steps take no time. Two runs that take one down at
+  # the same instant may both go on, as may a run whose turn was taken
+  # down while it was held up: they then name as runs did before there
+  # were turns. A run that has no turn after three minutes ends.
+  build="$unpacking"
+  tries=0
+  until mkdir "$turn" 2>/dev/null; do
+    tries=$((tries + 1))
+    if [ "$tries" -gt 180 ]; then
+      echo "proof-system: $turn stands in the way of naming a build: remove it where no run is fetching" >&2
+      exit 1
+    fi
+    if [ -n "$(find "$turn" -maxdepth 0 -type d -mmin +1 2>/dev/null)" ] && rmdir "$turn" 2>/dev/null; then continue; fi
+    sleep 1
+  done
+  held=1
   # The build this one replaces is replaced as of now: its day starts
   # here, before the new one is named, so it is never both replaced
   # and old. It is the build `current` names at this moment, which
@@ -94,7 +127,6 @@ if [ -s "$work/$asset" ]; then
   # run started from was then given its day by that fetch. A build
   # replaced earlier keeps the day it was given then, so that each
   # goes in its turn however often a newer one is fetched.
-  build="$unpacking"
   replaced="$(named)"
   if [ -n "$replaced" ] && [ -d "$dest/builds/$replaced" ]; then touch "$dest/builds/$replaced" 2>/dev/null || true; fi
   # The build is named by one rename, so `current` is never half
@@ -104,6 +136,8 @@ if [ -s "$work/$asset" ]; then
   printf '%s\n' "$current" > "$work/current"
   unpacking=""
   mv -f "$work/current" "$dest/current"
+  held=""
+  rmdir "$turn" 2>/dev/null || true
 elif [ -z "$current" ]; then
   echo "proof-system: the release gave no file for $asset" >&2
   exit 1
