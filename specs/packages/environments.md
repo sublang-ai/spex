@@ -208,8 +208,8 @@ When an environment is installed or the global lock applied by a sync, the core 
 When an install runs in a project's environment, the core shall place each provided spec as `specs/packages/<pkg>.md` under a root holding `specs/` — one comment line `<!-- Placed by Spex from <org>/<pkg> <version>; an edit makes this file yours. -->`, a blank line, then the release's spec file in its chosen language, written with LF line endings, with its citations rewritten for the tree — recording in the placement record, `<root>/.spex/placed.json` beside the install record, the path written, the release's `<org>/<pkg>` and version and the written bytes' SHA-256, and leave the file the reader's to commit with the code [[environments-26](#environments-26)] ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)):
 
 - an address `spex:<org>/<pkg>#<id>` [[environments-42](#environments-42)] whose package's spec stands in this `specs/` becomes the relative link to that file's anchor; one whose package's spec does not is removed with its brackets, the phrase it annotated kept, and the install reports each such package with the count of links waiting for it; a same-file citation and a relative link to `meta.md` stay; the placed files are derived again whenever the set of placed specs changes, so a package added later makes its links appear;
-- a file at that path whose bytes equal the derivation is this package's copy, recorded as such with or without an earlier record, so a fresh clone installs to no diff; one whose bytes equal the hash last recorded is rewritten by the derivation; any other is edited: the install leaves it standing, places nothing over it and reports it with the newer release's version waiting under `.spex/`;
-- a copy whose package the lock no longer holds, or whose release no longer provides its spec, leaves, unless edited, when it stays as the project's own and the install reports so;
+- a file at that path whose bytes equal the derivation is this package's copy, recorded as such with or without an earlier record, so a fresh clone installs to no diff; one whose bytes equal the hash last recorded is rewritten by the derivation; any other is edited and stands [[environments-57](#environments-57)], reported with the newer release's version waiting under `.spex/`;
+- a copy whose package the lock no longer holds, or whose release no longer provides its spec, leaves, unless edited, when it stands as the project's own [[environments-57](#environments-57)] and the install reports so;
 - a file of that basename under `specs/` that is neither the derivation nor this package's copy by the record or its marker line blocks the placement, reported naming the file; of the selected packages whose releases provide a `<pkg>` spec, where no copy of theirs stands there, the first by `<org>` is placed and each other reported blocked, and where one's copy stands there the standing copy's rule decides [[environments-55](#environments-55)];
 - a root holding no `specs/` places no spec, reported naming `spex scaffold`;
 - `specs/` holds no address: a placed file's links are relative or absent, as the project's own files' are.
@@ -217,6 +217,10 @@ When an install runs in a project's environment, the core shall place each provi
 #### environments-55
 
 While a package's copy stands at `specs/packages/<pkg>.md` [[environments-41](#environments-41)], with that package still selected and its release still providing the spec, when an install runs in a project's environment, the core shall leave that copy in place as that package's and report exactly the other selected packages whose releases provide a `<pkg>` spec as blocked at that path ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
+
+#### environments-57
+
+While a file stands at `specs/packages/<pkg>.md` whose bytes are neither the derivation an install would place there nor the bytes the placement record last recorded for that path [[environments-41](#environments-41)], when an install runs in the project's environment, the core shall leave that file's bytes as they are, placing nothing over the file and not removing it, whether or not the lock holds the package, its release provides the spec or a placement record stands ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
 
 #### environments-42
 
@@ -598,6 +602,21 @@ When `spex verify` checks installs into a project in which several packages prov
 - forbidden — a package not selected is reported blocked: the same two installs, ending with `zeta/kit`'s copy still standing and `acme/kit` and `mid/kit` reported blocked;
 - permitted — a copy no longer selected leaves: an install selects `zeta/kit` alone and its copy stands, and a second selects `acme/kit` alone, each release providing a `kit` spec; `acme/kit`'s copy stands and no package is reported blocked;
 - permitted — a copy no longer provided leaves: an install selects `zeta/kit` alone and its copy stands, and a second selects `acme/kit` too, when only `acme/kit`'s release still provides a `kit` spec; `acme/kit`'s copy stands and no package is reported blocked.
+
+#### environments-58
+
+When `spex verify` checks installs into a project whose lock holds `acme/kit` at one version or another or not at all, between which the reader writes the file at `specs/packages/kit.md` and the placement record goes, it shall find that the code keeps the rule that an edited spec stands [[environments-57](#environments-57)] at every step it tries, reading the rule by these cases:
+
+- permitted — an edit survives an update: an install places the `kit` spec of `acme/kit` 1.0.0, the reader writes text of their own into the file, and an install runs with the lock at 2.0.0; the reader's text still stands;
+- forbidden — an update overwrites an edit: the same three steps, ending with 2.0.0's spec standing at the path;
+- forbidden — an update removes an edit: the same three steps, ending with no file at the path;
+- permitted — an edit survives its package's removal: an install places 1.0.0's spec, the reader writes text of their own into the file, and an install runs whose lock no longer holds `acme/kit`; the reader's text still stands;
+- forbidden — a removal takes an edit with it: the same three steps, ending with no file at the path;
+- forbidden — an edit is lost without the placement record: an install places 1.0.0's spec, the reader writes text of their own into the file, the placement record goes, as in a fresh clone, and an install runs with the lock at 2.0.0, ending with 2.0.0's spec standing at the path;
+- permitted — a clone's older copy is kept: an install places 1.0.0's spec, the placement record goes, as in a fresh clone, and an install runs with the lock at 2.0.0; 1.0.0's spec still stands;
+- permitted — a reader's own file blocks the placement: before any install the reader writes a file of their own at the path, and an install runs with the lock at 1.0.0; the reader's file still stands;
+- permitted — an untouched copy follows its release: an install places 1.0.0's spec and an install runs with the lock at 2.0.0; 2.0.0's spec stands at the path;
+- permitted — an untouched copy leaves with its package: an install places 1.0.0's spec and an install runs whose lock no longer holds `acme/kit`; no file stands at the path.
 
 ## References
 
