@@ -57,6 +57,26 @@ cases:
       - event: install
         params: { holds: null, providing: false }
         effect: { derived: null, kept: null }
+  - case: an edit survives its release dropping the spec
+    steps:
+      - event: install
+        params: { holds: 1.0.0, providing: true }
+        effect: { derived: 1.0.0 }
+      - event: write
+        params: { to: note-a }
+      - event: install
+        params: { holds: 2.0.0, providing: false }
+        effect: { derived: null, kept: note-a }
+  - case: a dropped spec takes an edit with it
+    steps:
+      - event: install
+        params: { holds: 1.0.0, providing: true }
+        effect: { derived: 1.0.0 }
+      - event: write
+        params: { to: note-a }
+      - event: install
+        params: { holds: 2.0.0, providing: false }
+        effect: { derived: null, kept: null }
   - case: an edit is lost without the placement record
     steps:
       - event: install
@@ -101,4 +121,12 @@ cases:
         effect: { derived: 1.0.0 }
       - event: install
         params: { holds: null, providing: false }
+        effect: { derived: null, kept: null }
+  - case: an untouched copy leaves when its release drops the spec
+    steps:
+      - event: install
+        params: { holds: 1.0.0, providing: true }
+        effect: { derived: 1.0.0 }
+      - event: install
+        params: { holds: 2.0.0, providing: false }
         effect: { derived: null, kept: null }
