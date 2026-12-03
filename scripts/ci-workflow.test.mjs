@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 // The repository-system audit of the merge gate (release-33, DR-145).
 import assert from "node:assert/strict";
-import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -238,10 +238,48 @@ test("release-33: each journey shard runs its third of the journeys and keeps it
 // The rolling build has a file for these hosts alone; on any other the script says so and ends.
 const PROOF_HOST = (process.platform === "linux" && process.arch === "x64") || (process.platform === "darwin" && process.arch === "arm64");
 
+// Every run of the installer in these tests is one the test can end. It runs in a process group
+// of its own, as one a terminal started does; `within` waits for its end, and where it has not
+// ended by then kills it with every process of it and fails with the step's name, so that neither
+// a fetch that hangs nor a command of it outlives the test.
+const installer = (dest, env) => {
+  const run = { code: undefined, stdout: "", stderr: "" };
+  run.child = spawn("bash", [join(root, "scripts/proof-system.sh"), dest], { env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+  run.child.stdout.on("data", (text) => (run.stdout += text));
+  run.child.stderr.on("data", (text) => (run.stderr += text));
+  run.ended = new Promise((done) =>
+    run.child.on("close", (code, signal) => {
+      run.code = code ?? signal;
+      done(run);
+    }),
+  );
+  run.signal = (signal) => {
+    try {
+      process.kill(-run.child.pid, signal);
+    } catch {}
+  };
+  run.within = async (step = "a fetch of the proof system", limit = 60_000) => {
+    let timer;
+    const late = new Promise((done) => (timer = setTimeout(() => done("late"), limit)));
+    const first = await Promise.race([run.ended, late]);
+    clearTimeout(timer);
+    if (first !== "late") return run;
+    run.signal("SIGKILL");
+    await run.ended;
+    throw new Error(`${step}: not ended within ${limit / 1000} seconds, and killed with every process of it\n${run.stderr}`);
+  };
+  return run;
+};
+// A fetch run to its end, which gives what it printed; one that fails is told by its own words.
+const fetched = async (dest, env) => {
+  const run = await installer(dest, env).within();
+  if (run.code !== 0) throw new Error(`a fetch of the proof system ended with ${run.code}\n${run.stderr}`);
+  return run.stdout.trim();
+};
+
 test("release-33: fetches of the proof system that run at once each keep a whole one (release-35)", { skip: !PROOF_HOST && "the rolling build has no file for this host" }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "spex-proof-system-"));
   try {
-    const script = join(root, "scripts/proof-system.sh");
     const dest = join(dir, "kept builds");
     const remote = join(dir, "remote.tar.gz");
     // A release that holds one file, a proof system that says which build it is.
@@ -270,10 +308,7 @@ test("release-33: fetches of the proof system that run at once each keep a whole
     );
     chmodSync(join(bin, "curl"), 0o755);
     const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, REMOTE: remote };
-    const fetch = () =>
-      new Promise((done, fail) => {
-        execFile("bash", [script, dest], { env, encoding: "utf8" }, (error, stdout, stderr) => (error ? fail(new Error(`${error.message}\n${stderr}`)) : done(stdout.trim())));
-      });
+    const fetch = () => fetched(dest, env);
     // Every run is waited for, so a failed one is told by its own words and nothing is left running.
     const all = async (runs) => {
       const ended = await Promise.allSettled(runs);
@@ -325,10 +360,9 @@ test("release-33: fetches of the proof system that run at once each keep a whole
   }
 });
 
-test("release-33: a newer proof system starts the day of the build it replaces alone (release-35)", { skip: !PROOF_HOST && "the rolling build has no file for this host" }, () => {
+test("release-33: a newer proof system starts the day of the build it replaces alone (release-35)", { skip: !PROOF_HOST && "the rolling build has no file for this host" }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "spex-proof-system-"));
   try {
-    const script = join(root, "scripts/proof-system.sh");
     const dest = join(dir, "kept builds");
     const remote = join(dir, "remote.tar.gz");
     const publish = (build, seconds) => {
@@ -355,7 +389,7 @@ test("release-33: a newer proof system starts the day of the build it replaces a
     );
     chmodSync(join(bin, "curl"), 0o755);
     const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, REMOTE: remote };
-    const fetch = () => execFileSync("bash", [script, dest], { env, encoding: "utf8" }).trim();
+    const fetch = () => fetched(dest, env);
     const named = () => readFileSync(join(dest, "current"), "utf8").trim();
     const says = (tlapm) => execFileSync(tlapm, ["--version"], { encoding: "utf8" }).trim();
     const builds = () => readdirSync(join(dest, "builds")).sort();
@@ -363,17 +397,17 @@ test("release-33: a newer proof system starts the day of the build it replaces a
 
     // Every fetch finds a newer release: A, then B replacing A, then C replacing B.
     publish("A", now - 3 * 3600);
-    fetch();
+    await fetch();
     const a = named();
     publish("B", now - 2 * 3600);
-    fetch();
+    await fetch();
     const b = named();
     assert.notEqual(b, a);
     // A's day started when B replaced it; that day is now over. Nothing else is aged.
     const days = new Date((now - 2 * 86400) * 1000);
     utimesSync(join(dest, "builds", a), days, days);
     publish("C", now - 3600);
-    const printed = fetch();
+    const printed = await fetch();
     const c = named();
     assert.ok(c !== a && c !== b, "C is a build of its own");
     assert.equal(printed, join(dest, "builds", c, "tlapm", "bin", "tlapm"), "the path printed is C's");
@@ -386,10 +420,9 @@ test("release-33: a newer proof system starts the day of the build it replaces a
   }
 });
 
-test("release-33: a newer proof system starts the day of the build named when it is published, which another fetch may have named meanwhile (release-35)", { skip: !PROOF_HOST && "the rolling build has no file for this host" }, () => {
+test("release-33: a newer proof system starts the day of the build named when it is published, which another fetch may have named meanwhile (release-35)", { skip: !PROOF_HOST && "the rolling build has no file for this host" }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "spex-proof-system-"));
   try {
-    const script = join(root, "scripts/proof-system.sh");
     const dest = join(dir, "kept builds");
     const remote = join(dir, "remote.tar.gz");
     const publish = (build, seconds) => {
@@ -434,7 +467,7 @@ test("release-33: a newer proof system starts the day of the build named when it
     );
     chmodSync(join(bin, "curl"), 0o755);
     const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, REMOTE: remote, OLD: old };
-    const fetch = (more = {}) => execFileSync("bash", [script, dest], { env: { ...env, ...more }, encoding: "utf8" }).trim();
+    const fetch = (more = {}) => fetched(dest, { ...env, ...more });
     const named = () => readFileSync(join(dest, "current"), "utf8").trim();
     const says = (tlapm) => execFileSync(tlapm, ["--version"], { encoding: "utf8" }).trim();
     const builds = () => readdirSync(join(dest, "builds")).sort();
@@ -442,12 +475,12 @@ test("release-33: a newer proof system starts the day of the build named when it
     // A, replaced long ago by C, which another fetch named while this one was on its way:
     // this run starts from A, and C is the build B replaces.
     publish("A", now - 3 * 3600);
-    fetch();
+    await fetch();
     const a = named();
     utimesSync(join(dest, "builds", a), days, days);
     publish("B", now - 3600);
     const c = "build.Cother";
-    const printed = fetch({ OTHER: c });
+    const printed = await fetch({ OTHER: c });
     const b = named();
     assert.ok(b !== a && b !== c, "B is a build of its own");
     assert.equal(printed, join(dest, "builds", b, "tlapm", "bin", "tlapm"), "the path printed is B's");
@@ -459,7 +492,7 @@ test("release-33: a newer proof system starts the day of the build named when it
     // `current` naming a build that is gone: the next fetch makes nothing of that name.
     writeFileSync(join(dest, "current"), "build.Gone00\n");
     publish("D", now - 60);
-    fetch();
+    await fetch();
     assert.ok(!existsSync(join(dest, "builds", "build.Gone00")), "no file stands for the build that was gone");
     assert.ok(builds().every((name) => statSync(join(dest, "builds", name)).isDirectory()));
   } finally {
@@ -549,7 +582,6 @@ const namingFixture = () => {
     'PATH="$REAL" exec rmdir "$@"',
   ]);
   const turn = join(dest, "turn");
-  const script = join(root, "scripts/proof-system.sh");
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, REAL: process.env.PATH, REMOTE: remote, OLD: old, MARKS: marks, TURN: turn };
   const started = [];
   // Let go of every fetch that waits on the test.
@@ -583,38 +615,26 @@ const namingFixture = () => {
       execFileSync("tar", ["-czf", remote, "-C", tree, "tlapm"]);
       utimesSync(remote, seconds, seconds);
     },
-    // A fetch that has no turn to wait for, run to its end: one that goes on past the limit is
-    // killed, and its status says so.
-    fetch: (more = {}) => spawnSync("bash", [script, dest], { env: { ...env, NO_WAIT: "1", ...more }, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" }),
-    // A fetch started in a process group of its own, as one a terminal started is, for the test to
-    // watch and, where it does not end, to kill with every process of it.
+    // A fetch started for the test to watch.
     start: (more = {}) => {
-      const run = { code: undefined, stdout: "", stderr: "" };
-      run.child = spawn("bash", [script, dest], { env: { ...env, ...more }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
-      run.child.stdout.on("data", (text) => (run.stdout += text));
-      run.child.stderr.on("data", (text) => (run.stderr += text));
-      run.ended = new Promise((done) =>
-        run.child.on("close", (code, signal) => {
-          run.code = code ?? signal;
-          if (more.ROLE === "first" && existsSync(marks)) writeFileSync(join(marks, "first-ended"), "");
-          done(run);
-        }),
-      );
-      run.signal = (signal) => process.kill(-run.child.pid, signal);
+      const run = installer(dest, { ...env, ...more });
+      if (more.ROLE === "first") run.ended.then(() => existsSync(marks) && writeFileSync(join(marks, "first-ended"), ""));
       started.push(run);
       return run;
+    },
+    // A fetch that has no turn to wait for, run to its end.
+    fetch: async (more = {}) => {
+      const run = installer(dest, { ...env, NO_WAIT: "1", ...more });
+      started.push(run);
+      await run.within();
+      return { status: run.code, stdout: run.stdout, stderr: run.stderr };
     },
     // End the test: every fetch it started is let go, one that does not end in ten seconds is
     // killed with every process of it, and the folder goes.
     stop: async () => {
       release();
       await until(() => started.every((run) => run.code !== undefined), "the fetches on their way to their ends", 10_000).catch(() => {});
-      for (const run of started) {
-        if (run.code !== undefined) continue;
-        try {
-          run.signal("SIGKILL");
-        } catch {}
-      }
+      for (const run of started) if (run.code === undefined) run.signal("SIGKILL");
       await Promise.all(started.map((run) => run.ended));
       rmSync(dir, { recursive: true, force: true });
     },
@@ -634,7 +654,7 @@ test("release-33: fetches of the proof system take turns, a turn never taken fro
 
     // The build both fetches start from.
     publish(1, now - 3600);
-    assert.equal(fetch().status, 0);
+    assert.equal((await fetch()).status, 0);
     const begun = named();
     assert.deepEqual(left(), [], "the fetch left no turn");
 
@@ -681,7 +701,7 @@ test("release-33: a fetch of the proof system that gets no turn ends and names w
   const { marks, now, days, turn, publish, fetch, stop, named, tlapm, says, builds, left } = namingFixture();
   try {
     publish(1, now - 3600);
-    assert.equal(fetch().status, 0);
+    assert.equal((await fetch()).status, 0);
     const begun = named();
     const before = builds();
 
@@ -692,7 +712,7 @@ test("release-33: a fetch of the proof system that gets no turn ends and names w
       rmSync(join(marks, "waiting"), { force: true });
       obstacle();
       if (at === 1) publish(2, now - 60);
-      const refused = fetch();
+      const refused = await fetch();
       assert.equal(refused.status, 1, refused.error?.message);
       assert.ok(refused.stderr.includes(`proof-system: ${turn} is held by a run that is naming a build or removing builds`), refused.stderr);
       assert.equal(refused.stdout, "");
@@ -704,7 +724,7 @@ test("release-33: a fetch of the proof system that gets no turn ends and names w
 
     // Once a person removed it, the next fetch names its build and leaves no turn.
     rmSync(turn, { recursive: true });
-    const next = fetch();
+    const next = await fetch();
     assert.equal(next.status, 0, next.stderr);
     assert.equal(says(next.stdout.trim()), "build 2");
     assert.equal(next.stdout.trim(), tlapm(named()));
@@ -719,7 +739,7 @@ test("release-33: a fetch of the proof system that finds nothing newer gives the
   const { now, publish, fetch, stop, named, tlapm, says, builds, left } = namingFixture();
   try {
     publish(1, now - 3600);
-    const first = fetch();
+    const first = await fetch();
     assert.equal(first.status, 0, first.stderr);
     assert.equal(says(first.stdout.trim()), "build 1");
     const begun = named();
@@ -727,7 +747,7 @@ test("release-33: a fetch of the proof system that finds nothing newer gives the
     // Nothing newer in the release for this fetch, which read `current` when another named a build
     // of its own: that build is the one named when the fetch has its turn, two days old or not.
     const other = "build.Bother";
-    const second = fetch({ OTHER: other });
+    const second = await fetch({ OTHER: other });
     assert.equal(second.status, 0, second.stderr);
     assert.equal(named(), other);
     assert.equal(second.stdout.trim(), tlapm(other), "the fetch gives the build named last");
@@ -744,7 +764,7 @@ test("release-33: a fetch of the proof system whose unpacked build was removed w
   const { dest, marks, now, until, release, publish, fetch, start, stop, named, tlapm, says, builds, left } = namingFixture();
   try {
     publish(1, now - 3600);
-    assert.equal(fetch().status, 0);
+    assert.equal((await fetch()).status, 0);
     const begun = named();
 
     // The fetch stands before its turn with a build unpacked, long enough for another to take that
@@ -766,7 +786,7 @@ test("release-33: a fetch of the proof system whose unpacked build was removed w
     assert.equal(says(tlapm(begun)), "build 1");
     assert.deepEqual(builds(), [begun]);
     assert.deepEqual(left(), [], "no turn and no download is left");
-    const next = fetch();
+    const next = await fetch();
     assert.equal(next.status, 0, next.stderr);
     assert.equal(says(next.stdout.trim()), "build 2", "the fetch run again names its build");
   } finally {
@@ -788,7 +808,7 @@ test("release-33: a fetch of the proof system that is signalled, every process o
       const where = `${signal} where ${at}`;
       try {
         publish(1, now - 3600);
-        assert.equal(fetch().status, 0);
+        assert.equal((await fetch()).status, 0);
         assert.deepEqual(left(), [], "the fetch before left no turn");
         publish(2, now - 60);
 
@@ -804,7 +824,7 @@ test("release-33: a fetch of the proof system that is signalled, every process o
         assert.deepEqual(left(), [], `no turn is left after ${where}`);
         assert.equal(says(tlapm(named())), "build 2", `${where}: the turn was not broken off, and the build the fetch unpacked is named, whole`);
         assert.equal(run.stdout.trim(), tlapm(named()), `${where}: the fetch gives its answer`);
-        const next = fetch();
+        const next = await fetch();
         assert.equal(next.status, 0, next.stderr);
         assert.equal(next.stdout.trim(), tlapm(named()), "the next fetch has its turn");
       } finally {
