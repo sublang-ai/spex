@@ -121,7 +121,8 @@ fi
 # that is held up is not a run that is gone. A run that ends takes its
 # turn down with it; one killed outright leaves it standing, and a run
 # that has no turn after a minute ends and names it, for a person to
-# remove.
+# remove once the run that made it has ended. One that is suspended
+# has not: it goes on with its turn when it is taken up again.
 #
 # From making its turn until it ends, the run ignores the signals that
 # would stop it: HUP, INT, QUIT and TERM. A key pressed at the terminal
@@ -141,7 +142,7 @@ while :; do
   trap - HUP INT QUIT TERM
   tries=$((tries + 1))
   if [ "$tries" -gt 60 ]; then
-    echo "proof-system: $turn is held by a run that is naming a build or removing builds: remove it where no run is fetching" >&2
+    echo "proof-system: $turn is held by a run that is naming a build or removing builds: remove it only once that run has ended, for one that is suspended goes on with its turn" >&2
     exit 1
   fi
   sleep 1
