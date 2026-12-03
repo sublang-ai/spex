@@ -14,13 +14,13 @@ Protect, on every change, the rule that an install never overwrites or removes a
 ## Deliverables
 
 - [x] The rule as a behavior item of its own, split from the item that says how an install places a spec, which cites it [[environments-57](../packages/environments.md#environments-57)].
-- [x] The guard item with its cases [[environments-58](../packages/environments.md#environments-58)], and under `guards/` the `placed-spec` binding and the guard's folder with its guard file, translations, proofs and kept fault.
+- [x] The guard item with its cases [[environments-58](../packages/environments.md#environments-58)], and under `guards/` the `placed-spec` binding and the guard's folder with its guard file, translations, proofs and kept faults.
 - [x] The first guard's translations and proofs drafted again from the changed item it cites, its binding, cases and kept fault as they were.
 - [ ] Both guards' approval records, written with `spex approve` at the owner's word and by no agent on its own.
 
 ## Tasks
 
-1. The items, the binding's declaration and the guard file; the translations of both guards by independent drafters, compared by TLC, and their proofs; the module and a kept fault for the new guard; `spex lint` clean and `spex verify` reporting both guards short of approval alone.
+1. The items, the binding's declaration and the guard file; the translations of both guards by independent drafters, compared by TLC, and their proofs; the module and the kept faults for the new guard; `spex lint` clean and `spex verify` reporting both guards short of approval alone.
 
 ## Verification
 

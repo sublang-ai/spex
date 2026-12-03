@@ -605,18 +605,21 @@ When `spex verify` checks installs into a project in which several packages prov
 
 #### environments-58
 
-When `spex verify` checks installs into a project whose lock holds `acme/kit` at one version or another or not at all, between which the reader writes the file at `specs/packages/kit.md` and the placement record goes, it shall find that the code keeps the rule that an edited spec stands [[environments-57](#environments-57)] at every step it tries, reading the rule by these cases:
+When `spex verify` checks installs into a project whose lock holds `acme/kit` at one version or another, its release providing a `kit` spec or not, or holds no such package, between which the reader writes the file at `specs/packages/kit.md` and the placement record goes, it shall find that the code keeps the rule that an edited spec stands [[environments-57](#environments-57)] at every step it tries, reading the rule by these cases:
 
 - permitted — an edit survives an update: an install places the `kit` spec of `acme/kit` 1.0.0, the reader writes text of their own into the file, and an install runs with the lock at 2.0.0; the reader's text still stands;
 - forbidden — an update overwrites an edit: the same three steps, ending with 2.0.0's spec standing at the path;
 - forbidden — an update removes an edit: the same three steps, ending with no file at the path;
 - permitted — an edit survives its package's removal: an install places 1.0.0's spec, the reader writes text of their own into the file, and an install runs whose lock no longer holds `acme/kit`; the reader's text still stands;
 - forbidden — a removal takes an edit with it: the same three steps, ending with no file at the path;
+- permitted — an edit survives its release dropping the spec: an install places 1.0.0's spec, the reader writes text of their own into the file, and an install runs with the lock at 2.0.0, whose release provides no `kit` spec; the reader's text still stands;
+- forbidden — a dropped spec takes an edit with it: the same three steps, ending with no file at the path;
 - forbidden — an edit is lost without the placement record: an install places 1.0.0's spec, the reader writes text of their own into the file, the placement record goes, as in a fresh clone, and an install runs with the lock at 2.0.0, ending with 2.0.0's spec standing at the path;
 - permitted — a clone's older copy is kept: an install places 1.0.0's spec, the placement record goes, as in a fresh clone, and an install runs with the lock at 2.0.0; 1.0.0's spec still stands;
 - permitted — a reader's own file blocks the placement: before any install the reader writes a file of their own at the path, and an install runs with the lock at 1.0.0; the reader's file still stands;
 - permitted — an untouched copy follows its release: an install places 1.0.0's spec and an install runs with the lock at 2.0.0; 2.0.0's spec stands at the path;
-- permitted — an untouched copy leaves with its package: an install places 1.0.0's spec and an install runs whose lock no longer holds `acme/kit`; no file stands at the path.
+- permitted — an untouched copy leaves with its package: an install places 1.0.0's spec and an install runs whose lock no longer holds `acme/kit`; no file stands at the path;
+- permitted — an untouched copy leaves when its release drops the spec: an install places 1.0.0's spec and an install runs with the lock at 2.0.0, whose release provides no `kit` spec; no file stands at the path.
 
 ## References
 
