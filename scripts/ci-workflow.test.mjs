@@ -253,10 +253,15 @@ const installer = (dest, env) => {
       done(run);
     }),
   );
-  run.signal = (signal) => {
+  // A signal a test sends is part of what it tests, so one that is not sent fails the test.
+  run.signal = (signal) => process.kill(-run.child.pid, signal);
+  // The end of a run that must not outlive its test: here alone, processes already gone are no failure.
+  run.kill = () => {
     try {
-      process.kill(-run.child.pid, signal);
-    } catch {}
+      run.signal("SIGKILL");
+    } catch (error) {
+      if (error.code !== "ESRCH") throw error;
+    }
   };
   run.within = async (step = "a fetch of the proof system", limit = 60_000) => {
     let timer;
@@ -264,7 +269,7 @@ const installer = (dest, env) => {
     const first = await Promise.race([run.ended, late]);
     clearTimeout(timer);
     if (first !== "late") return run;
-    run.signal("SIGKILL");
+    run.kill();
     await run.ended;
     throw new Error(`${step}: not ended within ${limit / 1000} seconds, and killed with every process of it\n${run.stderr}`);
   };
@@ -634,7 +639,7 @@ const namingFixture = () => {
     stop: async () => {
       release();
       await until(() => started.every((run) => run.code !== undefined), "the fetches on their way to their ends", 10_000).catch(() => {});
-      for (const run of started) if (run.code === undefined) run.signal("SIGKILL");
+      for (const run of started) if (run.code === undefined) run.kill();
       await Promise.all(started.map((run) => run.ended));
       rmSync(dir, { recursive: true, force: true });
     },
