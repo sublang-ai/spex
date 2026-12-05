@@ -10,7 +10,6 @@ const { readdirSync, statSync } = require("fs");
 const { join, relative } = require("path");
 const { execFileSync } = require("child_process");
 const { availableParallelism } = require("os");
-const { pathToFileURL } = require("url");
 
 const pattern = process.argv[2] || "\\.test\\.js$";
 const regex = new RegExp(pattern);
@@ -77,13 +76,12 @@ if (files.length === 0) {
 // suite takes about five times what it takes on Linux, and the space-host
 // file, whose creation cases hold 2 s re-reads by design, passed 600 s
 // there once the restarted core's case joined it.
-const guard = pathToFileURL(join(root, "..", "cli", "scripts", "test-exit-guard.mjs")).href;
 execFileSync(
   process.execPath,
   [
     "--test",
     "--test-timeout=1200000",
-    `--import=${guard}`,
+    "--import=@sublang/spex/testing/exit-guard",
     `--test-concurrency=${concurrency}`,
     ...files,
   ],

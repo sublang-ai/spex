@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// Exports (environments-6, environments-8, environments-9,
-// environments-14, environments-16, environments-30, environments-41,
-// DR-104, DR-124, DR-174). Only what a release provides is
+// Exports (environments-6, environments-8, environments-64, environments-16, environments-30, environments-41, DR-104, DR-124, DR-174). Only what a release provides is
 // placed, a support artifact installed and placed nowhere: each provided
 // skill is copied — its `name` rewritten where aliased — and one skill
 // is generated per provided playbook, into `<root>/.spex/skills/<name>/`;
@@ -61,14 +59,14 @@ import { isPathSource, resolutionVersion, type Lock, type Resolution } from "./l
 import { placedMarker, readPlacedMarker } from "./marker.js";
 import { placedRecordPath, readPlacedRecord, serializePlacedRecord, writePlacedRecord, type PlacedSpec } from "./placed-record.js";
 
-/** The built-in spec package's name (environments-11). */
+/** The built-in spec package's name. */
 export const BUILTIN_PACKAGE_NAME = "sublang/playbooks";
 
 /** The manifest an export leaves in each agent folder it writes. */
 export const EXPORTS_MANIFEST = ".spex-exports.json";
 
 /** A managed block of a working folder's `info/exclude`: the exports,
- * or the engine links a compile provisions (playbook-library-12). */
+ * or the engine links a compile provisions. */
 export type ExcludeBlock = "exports" | "engine links";
 
 const excludeBegin = (block: string): string => `# >>> spex ${block} (managed by Spex; do not edit)`;
@@ -96,7 +94,7 @@ export interface ExportOptions {
 }
 
 /** Where a provided spec stands under a project's `specs/`
- * (environments-41, environments-14): placed at its path; edited there,
+ * (environments-41, environments-64): placed at its path; edited there,
  * the package's copy by its marker line or the record, so left as the
  * reader's — as is an edited copy its package no longer places, the
  * project's own now; blocked by a file of its basename under `specs/`
@@ -813,7 +811,7 @@ function lockedSpecs(root: string, lock: Lock, pathRoot: string | null): { sourc
 /**
  * Where each provided spec of a lock stands under a project's root, read
  * from the files, their marker lines and the install record as a
- * placement finds them, writing nothing (environments-14,
+ * placement finds them, writing nothing (environments-64,
  * environments-41), so `spex list` and an install agree: waiting for
  * `specs/` where the root holds none; else placed, edited or blocked as
  * an install reports it. A spec whose package's files are not here as
@@ -996,7 +994,7 @@ export function playbookModuleCandidates(folder: string, id: string): string[] {
   ];
 }
 
-/** Each exported playbook's module location (environments-9): the
+/** Each exported playbook's module location (environments-8): the
  * installed artifact under the root's `.spex/packages/`, or a path
  * source's where its path resolves, `pathRoot` being the folder its path
  * is relative to. Keyed by the exported name. */
@@ -1042,7 +1040,7 @@ export type LaunchModules =
   | { ok: true; modules: Map<string, ModuleLocation & { repository: string }> }
   | { ok: false; errors: { playbook: string; repository: string }[] };
 
-/** The modules a session hands the launcher (environments-9): each
+/** The modules a session hands the launcher (environments-8): each
  * enabled playbook from the project's environment, else the global
  * environment; one no environment exports is a config error naming the
  * playbook and the spex repository whose environment lacks it. */

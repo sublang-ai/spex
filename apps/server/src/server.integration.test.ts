@@ -35,7 +35,7 @@ import { fileURLToPath } from "node:url";
 import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { WebSocket } from "ws";
 import { moduleDirectoriesAbove } from "@sublang/spex-core";
-import { fakeAdapterImports, startStandinHost } from "@sublang/spex-core/testing";
+import { fakeAdapterImports, installedSpexBin, startStandinHost } from "@sublang/spex-core/testing";
 
 import {
   parseArgs,
@@ -124,7 +124,7 @@ function rawRequest(
   });
 }
 
-test("the server scaffolds with the checkout's own CLI on its own Node (SERVER-SHELL-7)", async () => {
+test("the server scaffolds with the installed CLI on its own Node (SERVER-SHELL-7)", async () => {
   const calls: { command: string; args: string[]; cwd?: string; env?: Record<string, string> }[] = [];
   const running = await startServer(
     tempOptions({
@@ -161,7 +161,7 @@ test("the server scaffolds with the checkout's own CLI on its own Node (SERVER-S
     assert.deepEqual(calls, [
       {
         command: process.execPath,
-        args: [resolve(here, "..", "..", "..", "packages", "cli", "dist", "cli.js"), "scaffold", "--lang", "en", project],
+        args: [installedSpexBin(), "scaffold", "--lang", "en", project],
         cwd: project,
         env: undefined,
       },

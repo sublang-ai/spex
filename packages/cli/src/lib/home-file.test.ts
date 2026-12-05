@@ -31,7 +31,8 @@ test("home file: a home is made where none stands, and each instance change is o
   assert.deepEqual(parse(readFileSync(file, "utf8")), first);
   assert.deepEqual(accountAt(first), ada);
 
-  const named = updateHomeFile(root, (home) => withDisplayName(home, "https://spex.pub", "Spex Space"));
+  const named = updateHomeFile(root, (home) => withDisplayName(home, "https://spex.pub", "Spex Space"), { env: { SPEX_HOST_URL: "https://other.example" } });
+  assert.equal(readHomeFile(root)?.origin, "https://spex.pub", "[git-host-42] changing the setting preserves the home’s creation origin");
   assert.equal(defaultInstanceOf(named).displayName, "Spex Space");
   const out = updateHomeFile(root, (home) => withSignOut(home));
   assert.equal(accountAt(out), null);

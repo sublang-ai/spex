@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// `spex list`, or `spex ls` (cli-6, environments-14): the packages of
+// `spex list`, or `spex ls` (cli-6, environments-64): the packages of
 // this folder as its files stand, in a project's Packages tab's words
 // (DR-172) — the folder and its registry by name; each package added,
 // with its version or folder; each package installed, with its version,

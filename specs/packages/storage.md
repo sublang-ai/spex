@@ -21,7 +21,7 @@ Playbook owns session files and recovery [[1]]; a **session bundle** consists of
 
 The store shall persist core-owned data in Spex home using these locations:
 
-- Spex home defaults to `~/.spex`; a nonempty `SPEX_HOME` selects another directory.
+- The data root is the shared Spex home [[storage-63](#storage-63)].
 
 | Path | Contents | Git |
 | --- | --- | --- |
@@ -42,8 +42,6 @@ The store shall persist core-owned data in Spex home using these locations:
 | `<clone>/local/`, `<clone>/.spex-uploads/`, `<clone>/.spex-apply.json` | Playbook's own migration receipts, which may hold provider tokens; upload staging; the sync repair marker | Ignored |
 | `<clone>/.legacy-sessions/` | the earlier-format files of sessions Playbook's conversion command converted [[1]] ([DR-254](../decisions/254-sessions-are-a-manifest-and-a-replay-log.md)) | Ignored |
 | `home.yaml` | this device, the origin the home was created with, each instance it has signed in to with its account, the personal records folder name, and each working folder with its spex repository [[storage-2](#storage-2)] | — |
-| `store/`, `cache/` | the cache of verified spec package bytes that installs copy from, and fetched archives and metadata [[environments-7](environments.md#environments-7)] | — |
-| `tools/` | the pinned TLC jar, `tla2tools-1.7.4.jar`, that `spex verify` downloads once and keeps where its digest is the pinned one [[guards-9](guards.md#guards-9)] | — |
 | `local/prefs.json` | core preferences and viewed markers [[storage-5](#storage-5)] | — |
 | `local/credentials.yaml` | each instance's app token [[storage-19](#storage-19)] | — |
 | `local/migrations/` | migration receipts and retained inputs [[storage-9](#storage-9)] [[storage-30](#storage-30)] | — |
@@ -54,6 +52,18 @@ The store shall persist core-owned data in Spex home using these locations:
 - `local/` never leaves the device, and its credentials file is created owner-only [[storage-57](#storage-57)].
 - An instance's folder is `@<host>`, `<host>` being its origin's host [[storage-2](#storage-2)] followed, where its origin names a port or its scheme is `http`, by `_<port>` with the port the origin names, else `80`.
 
+### storage-63
+
+When a caller uses shared package, account or guard storage, Spex shall use a nonempty `SPEX_HOME` as its root, otherwise `~/.spex`, locating its files below that root:
+
+| Path | Contents | Git |
+| --- | --- | --- |
+| `store/`, `cache/` | the cache of verified spec package bytes that installs copy from, and fetched archives and metadata [[environments-7](environments.md#environments-7)] | — |
+| `tools/` | the pinned TLC jar, `tla2tools-1.7.4.jar`, that `spex verify` downloads once and keeps where its digest is the pinned one [[guards-9](guards.md#guards-9)] | — |
+| `home.yaml` | Space origins and accounts plus the other home fields read from the same file [[storage-2](#storage-2)] | — |
+| `local/credentials.yaml` | purpose-scoped credentials [[storage-19](#storage-19)] | — |
+| `local/registry-accounts.json` | public registry account metadata [[storage-51](#storage-51)] | — |
+
 ### storage-2
 
 The home file shall encode `home.yaml` as exactly `{format, device, origin, instances, own, folders}`:
@@ -61,18 +71,26 @@ The home file shall encode `home.yaml` as exactly `{format, device, origin, inst
 | Field | Content |
 | --- | --- |
 | `format` | 2 at creation, advancing to 3 when the first Git address is saved and staying at 3 thereafter; `gitOrigin` is allowed only in format 3 |
-| `device` | a canonical lowercase UUID minted once for this device, keying what is acknowledged per device [[storage-5](#storage-5)] |
+| `device` | a canonical lowercase UUID minted once for this device |
 | `origin` | the origin of the instance the home was created with [[git-host-1](git-host.md#git-host-1)], kept as it is thereafter |
-| `instances` | an array of `{origin, clientId, account, displayName?, signedOut?, gitOrigin?}`, one per instance the home has signed in to and not forgotten [[space-82](space.md#space-82)], in the order they were added: its origin, the public client id `spex`, `{id, login, displayName}` of the account as that instance reported them, the instance's display name as its last read named it, and `signedOut` true once its credential was removed while its entry is kept, and `gitOrigin` the last HTTP(S) Git address the Space reported, including its base path and without credentials, query or fragment, kept across sign-out and sign-in so the core can recognize the Space without a new read [[git-host-5](git-host.md#git-host-5)] [[git-host-4](git-host.md#git-host-4)] [[git-host-10](git-host.md#git-host-10)] |
-| `own` | the name of the home’s personal records folder under `workspace/`, initialized from the local account and updated at the first Space sign-in [[space-59](space.md#space-59)] |
+| `instances` | an array of `{origin, clientId, account, displayName?, signedOut?, gitOrigin?}`, one per instance the home has signed in to and retains, in the order they were added: its origin, the public client id `spex`, `{id, login, displayName}` of the account as that instance reported them, the instance's display name as its last read named it, and `signedOut` true once its credential was removed while its entry is kept, and `gitOrigin` the last HTTP(S) Git address the Space reported, including its base path and without credentials, query or fragment, kept across sign-out and sign-in |
+| `own` | the name of the home’s personal records folder under `workspace/`, initialized from the local account and updated at the first Space sign-in |
 | `folders` | an array of `{path, repository, aliases?}`: a normalized absolute working folder, the key of its spex repository, and optional former working directories recorded in its sessions |
 
-- an instance is recorded by its URL's origin — the scheme, the host in lowercase, and the port where it is not the scheme's default — and a URL with a path beyond `/`, a query or a user, a scheme other than `https` or `http`, `http` on a host that is not loopback, or a host holding `_` or a character outside a key segment's is refused, as is a new origin whose folder [[storage-1](#storage-1)] equals a listed instance's, no two entries sharing an origin;
+- an instance is recorded by its URL's origin — the scheme, the host in lowercase, and the port where it is not the scheme's default — and a URL with a path beyond `/`, a query or a user, a scheme other than `https` or `http`, `http` on a host that is not loopback, or a host holding `_` or a character outside a key segment's is refused, as is a new origin whose folder (the origin's host prefixed with `@`, followed by `_<port>` for an explicit port or HTTP, defaulting to 80 for HTTP) equals a listed instance's, no two entries sharing an origin;
 - the home's **default instance** is the first entry of `instances`, or `origin` while `instances` is empty;
 - each path and each repository key appears at most once; a key names a clone under `workspace/`, so the global records repository is paired like a project's;
+- each change the library makes applies to the file as it reads at that instant, read, changed and written in one step, so a change an editor made since stands ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md));
+
+### storage-64
+
+When the core reads or changes the home's Space accounts and registered folders, it shall reconcile the home file [[storage-2](#storage-2)] with the available local clones, reading their current state on demand:
+
+- at the first Space sign-in the core adopts the normalized personal records folder name and carries its clones and sessions to that folder [[space-59](space.md#space-59)], keeping them available after restart;
+- a successful Space description saves its Git address even if the account read fails, and the saved address identifies that Space across sign-out and restart before another Space read [[git-host-5](git-host.md#git-host-5)];
+
 - a folder whose clone is missing, and a clone no folder pairs, are reported as diagnostics [[storage-12](#storage-12)] without deleting either;
 - the store reads `home.yaml` and the clones under `workspace/` as they stand when a command needs them, with no reload; a read creates no folder, a session's open making its clone's `sessions/` where missing, never the clone, `session.create` refused `not_found` where that clone is gone before or during its open, and a clone gone since it was read is absent and refused where a command names it, the global records repository being made only when the store opens ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md));
-- each change the core makes applies to the file as it reads at that instant, read, changed and written in one step, so a change an editor made since stands ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md));
 - a `home.yaml` that will not read, or that was deleted after it was read, is reported as blocking and refuses every write that needs it, a deleted one as changed meanwhile, the file neither written over nor recreated from memory until it reads again; meanwhile reads answer with no pairs, never pairs from an earlier reading, and with this device's id as last read, one damaged when the store opens taking an id minted for that run, so no command acts in a working folder through a pair the file no longer holds, and the pairs and id read from the file once it reads again.
 
 ### storage-3
@@ -381,7 +399,7 @@ The core shall write Spex-owned files as the one process holding the Spex home l
 
 ### storage-57
 
-The store shall create `local/`, each file an item names owner-only and, on Windows, the home's root owner-only, and admit an existing entry whatever its permissions, checking them only where an item names the private-storage check ([DR-223](../decisions/223-windows-storage-checks-what-macos-checks.md)):
+The shared file library shall create `local/`, each file an item names owner-only and, on Windows, the home's root owner-only, and admit an existing entry whatever its permissions, checking them only where an item names the private-storage check ([DR-223](../decisions/223-windows-storage-checks-what-macos-checks.md)):
 
 | | POSIX | Windows |
 | --- | --- | --- |
@@ -414,13 +432,21 @@ When a session read completes after its clone's location has changed [[storage-3
 
 ### storage-51
 
-The registry account metadata store shall keep only each registry's canonical origin, display name and public account identity in owner-only `local/registry-accounts.json`, with registry credentials exclusively in their purpose-scoped slots [[storage-19](#storage-19)], never creating or modifying a Space entry in `home.yaml` ([DR-168](../decisions/168-independent-package-registry.md)).
+The shared registry account metadata store shall keep only each registry's canonical origin, display name and public account identity in owner-only `local/registry-accounts.json`, with registry credentials exclusively in their purpose-scoped slots [[storage-19](#storage-19)], never creating or modifying a Space entry in `home.yaml` ([DR-168](../decisions/168-independent-package-registry.md)).
 
 ## Verification
 
 ### storage-52
 
-When a real-core integration suite signs in to a registry and a Space at one origin and restarts the core, it shall verify independent credential slots and purpose-scoped removal [[storage-19](#storage-19)], public registry metadata without any credential and no registry-created Space entry [[storage-51](#storage-51)].
+When a real-core integration suite signs in to a registry and a Space at one origin and restarts the core, it shall verify that the core reads the current home on restart [[storage-64](#storage-64)], including independent credential slots and purpose-scoped removal [[storage-19](#storage-19)], public registry metadata without any credential and no registry-created Space entry [[storage-51](#storage-51)].
+
+### storage-65
+
+When an integration suite creates a scratch home through the published package, signs in at a registry and a Space at one origin and changes one credential, it shall verify the shared files from disk:
+
+- the selected home holds the account and package paths under the specified root [[storage-63](#storage-63)], the home file preserves the creation origin and its other entries on a Space account change [[storage-2](#storage-2)], and the public registry metadata holds no secret [[storage-51](#storage-51)];
+- each credential is stored under the proper slot, a replaced pair survives a stale write, and an unknown credential format stays byte-identical [[storage-19](#storage-19)];
+- the credential file is readable only by the admitted principals on the platform [[storage-57](#storage-57)].
 
 
 ### storage-49
@@ -572,8 +598,8 @@ Where real cores pair working Git folders with project records, the integration 
 
 When an integration suite signs a real core on a scratch home with a project in to the stand-in Git host as a login holding capitals, as one holding `.`, as one holding `_`, as one ending `-spex` and as one with no letter or digit, it shall verify for each:
 
-- `home.yaml`'s `own` the login in lowercase kebab-case, its trailing `-spex` dropped, or `me` for the last, naming the folder under `workspace/` that holds the global records repository and the project's [[storage-2](#storage-2)];
-- the project and its session still listed after the core restarts [[storage-2](#storage-2)].
+- `home.yaml`'s `own` the login in lowercase kebab-case, its trailing `-spex` dropped, or `me` for the last, naming the folder under `workspace/` that holds the global records repository and the project's [[storage-2](#storage-2)] [[storage-64](#storage-64)];
+- the project and its session still listed after the core restarts [[storage-64](#storage-64)].
 
 ### storage-58
 
@@ -608,8 +634,8 @@ When the integration suite starts a real core again on a format-1 home whose pro
 
 When a real core learns a Space’s Git address, the integration suite shall verify its persistence in the home file:
 
-- a successful Space description advances a format-2 home to format 3 and saves the address even when the account read fails [[storage-2](#storage-2)];
-- after sign-out and restart, the home still supplies the saved address before any Space read [[storage-2](#storage-2)].
+- a successful Space description advances a format-2 home to format 3 and saves the address even when the account read fails [[storage-2](#storage-2)] [[storage-64](#storage-64)];
+- after sign-out and restart, the home still supplies the saved address before any Space read [[storage-64](#storage-64)].
 
 ## References
 

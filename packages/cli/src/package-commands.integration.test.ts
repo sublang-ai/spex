@@ -29,6 +29,7 @@ import { fileCredentialStore } from "./lib/git-host.js";
 import { makeRelease, startStandinRegistry, type ReleaseFixture, type StandinRegistry } from "./testing/index.js";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const repoRoot = existsSync(join(ROOT, "specs")) ? ROOT : resolve(ROOT, "../..");
 const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "spex-package-commands-")));
 const HOME = join(SCRATCH, "home");
 /** A home signed in at the stand-in, which is not its default instance. */
@@ -214,7 +215,7 @@ after(async () => {
 });
 
 test("cli-15: --help prints the usage, add and scaffold their lines and options, --version the installed version, each writing nothing", async () => {
-  const spec = readFileSync(resolve(ROOT, "..", "..", "specs", "packages", "cli.md"), "utf8").replace(/\r\n/g, "\n");
+  const spec = readFileSync(join(repoRoot, "specs", "packages", "cli.md"), "utf8").replace(/\r\n/g, "\n");
   const usage = /```text\n([\s\S]*?)\n```/.exec(spec.slice(spec.indexOf("#### cli-21")))?.[1];
   assert.ok(usage, "cli-21 holds the usage block");
   const installed = (JSON.parse(readFileSync(join(CLI, "..", "..", "package.json"), "utf8")) as { version: string }).version;
@@ -653,7 +654,7 @@ test("cli-15: a package's spec is placed in specs/ under its marker line, its li
 
 test("cli-15: the built-in spec package a lock holds installs from this device's seed", async () => {
   // The home's store and cache hold the app's seed of sublang/playbooks;
-  // no registry serves it (environments-7, environments-11).
+  // no registry serves it (environments-7).
   const home = join(SCRATCH, "seeded-home");
   mkdirSync(home, { recursive: true });
   copyFileSync(join(HOME, "home.yaml"), join(home, "home.yaml"));
@@ -690,7 +691,7 @@ test("cli-15: a lock recording the app's built-in at a checksum no registry serv
   // The files as the app wrote them on a device of its own: the lock
   // records sublang/playbooks resolved from that device's seed, at the
   // checksum of the archive it packed there, which no registry serves;
-  // this home holds no seed (environments-7, environments-11).
+  // this home holds no seed (environments-7).
   const digest = (text: string): string => createHash("sha256").update(text).digest("hex");
   const locked = (name: string, version: string, id: string, paths: string[]): Resolution => ({
     source: { registry: registry.url, version, checksum: digest(`the archive of ${name} ${version} packed elsewhere`) },

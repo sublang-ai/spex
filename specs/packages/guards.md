@@ -1465,7 +1465,7 @@ When `spex verify` first needs TLC in a run, it shall find Java and the one TLC 
 | Needed | Found |
 | --- | --- |
 | Java | `$JAVA_HOME/bin/java`, `java.exe` on Windows, where `JAVA_HOME` is set and that file exists, else `java` on `PATH`; `java -XX:-UsePerfData -version` must run and name a version of 11 or later, `1.8…` counting as 8, Java being given `-XX:-UsePerfData` at every run so that it writes no folder of its own under the OS temp folder |
-| the jar | first the file `SPEX_TLC_JAR` names, where it is set; else `tools/tla2tools-1.7.4.jar` under the Spex home [[storage-1](storage.md#storage-1)], where its SHA-256 is the pinned one; else one download of the pinned release to that path, kept only where its SHA-256 is the pinned one |
+| the jar | first the file `SPEX_TLC_JAR` names, where it is set; else `tools/tla2tools-1.7.4.jar` under the Spex home [[storage-63](storage.md#storage-63)], where its SHA-256 is the pinned one; else one download of the pinned release to that path, kept only where its SHA-256 is the pinned one |
 | the pin | TLC 2.19, the `tla2tools.jar` of TLA+ tools v1.7.4 [[2]], at `https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar`, sha256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88` |
 
 ```text

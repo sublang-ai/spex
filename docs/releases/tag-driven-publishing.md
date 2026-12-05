@@ -11,7 +11,8 @@ The workflow definition must already exist at that revision.
 | --- | --- |
 | `app-vX.Y.Z` | Mac arm64 DMG and Windows x64 installer |
 | `app-vX.Y.Z-beta.N` (`N >= 1`) | Same downloads, GitHub pre-release |
-| `cli-vX.Y.Z` | `@sublang/spex@X.Y.Z` on npm |
+| `cli-vX.Y.Z` | `@sublang/spex@X.Y.Z` on npm under `latest` |
+| `cli-vX.Y.Z-beta.N` | CLI prerelease on npm under `next` and on GitHub |
 
 For example, substituting a real unused version and intended revision:
 
@@ -33,6 +34,21 @@ An existing exact-version changelog section supplies curated notes. Otherwise CI
 generates the commit range since the previous published same-channel ancestor,
 with source/compare links. Stale `[Unreleased]` text, drafts and unpublished tags
 are not release notes or release boundaries. Historical changelogs stay intact.
+
+A stable CLI release compares against the previous stable CLI. The first app
+release in `sublang-ai/spex-ide` takes its predecessor from the published app
+releases in `sublang-ai/spex`.
+
+### Promoting a breaking CLI release
+
+Publish the CLI beta, then adopt its exact registry version in a pull request
+from a branch in `sublang-ai/spex-ide`. On that branch's final head, dispatch
+`ci.yml` with `full=true` and `channel=app`. After the run passes, merge the
+adoption PR. Tag the same CLI commit as the beta for the stable release.
+The stable CLI workflow checks the published beta tag, the merged IDE PR head,
+and its successful full CI verdict carrying the verified CLI version. Run full validation again after a change to
+the PR head. For the first split, the CLI beta can seed the IDE repository and
+its adoption PR before promotion.
 
 The actual npm tarball, archived app version and native product metadata must
 match the tag; CI publishes the exact inspected archive/downloads. Existing

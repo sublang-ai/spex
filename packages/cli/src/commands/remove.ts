@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// `spex remove <org>/<pkg>`, or `spex rm` (cli-3, environments-15): take
+// `spex remove <org>/<pkg>`, or `spex rm` (cli-3, environments-65): take
 // the package out of `spex.yaml`, resolve, install and export what
 // remains, and print each package removed, an edited copy of its spec
 // left in `specs/` as the project's own and read as edited, in the words

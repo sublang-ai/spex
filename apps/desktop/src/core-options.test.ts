@@ -12,14 +12,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { moduleDirectoriesAbove } from "@sublang/spex-core";
+import { installedSpexBin } from "@sublang/spex-core/testing";
 
 import { desktopCoreOptions } from "./core-options.js";
-
-const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 test("the desktop's core signs in through the browser and runs Git's helper on the app's Electron", () => {
   const electron = "/Applications/Spex.app/Contents/MacOS/Spex";
@@ -41,13 +40,13 @@ test("the desktop's core signs in through the browser and runs Git's helper on t
   assert.deepEqual(options.systemLanguages, ["zh-Hans-CN", "en-US"]);
   // app-shell-33: the compiler's runtime is the same Electron, over the
   // module directories above the shell's own module, and the scaffold
-  // is the checkout's own CLI on it.
+  // is the installed CLI on it.
   assert.deepEqual(options.compileRuntime, {
     execPath: electron,
     electron: true,
     modulePaths: moduleDirectoriesAbove(import.meta.url),
   });
-  assert.deepEqual(options.scaffoldCommand, [electron, join(packageRoot, "..", "..", "packages", "cli", "dist", "cli.js")]);
+  assert.deepEqual(options.scaffoldCommand, [electron, installedSpexBin()]);
   assert.deepEqual(options.scaffoldEnv, { ELECTRON_RUN_AS_NODE: "1" });
   // app-shell-39: the core's stop signals none of this process's
   // children, Electron's helpers among them; the shell bounds its exit.

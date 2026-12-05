@@ -695,6 +695,10 @@ The core service shall expose independent registry commands `registry.get`, `reg
 
 ## Internal Behavior
 
+#### core-service-162
+
+The core shall consume the installed `@sublang/spex` package-manager library through its declared exports and keep no copy of its modules ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
+
 ### Package Layout
 
 #### core-service-11
@@ -831,6 +835,10 @@ The core package shall run each `compile.run` as its own toolchain process with 
 The readiness report of [[core-service-9](#core-service-9)] shall be keyed by adapter: the core package shall resolve every configured position — the captain and each referenced session player, whether an inline agent block or a scalar adapter id, under the same resolution rule as the launcher [[core-service-16](#core-service-16)] — to its adapter and emit exactly one entry per distinct adapter listing those positions, `claude` and `codex` always among them [[core-service-9](#core-service-9)], so that no referenced adapter's unmet requirement is hidden by deduplication and a hand-written scalar still surfaces its adapter's requirements before the first turn fails.
 
 ## Verification
+
+#### core-service-163
+
+When the core suite inspects its manifest and sources against the installed library, it shall verify that the core declares and imports the published package and keeps no copy of the library modules [[core-service-162](#core-service-162)].
 
 ### core-service-144
 

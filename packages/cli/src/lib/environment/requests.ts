@@ -92,7 +92,7 @@ export function isInsidePath(path: string): boolean {
 const REQUEST_FIELDS = new Set(["version", "path", "git", "rev", "select", "alias"]);
 
 /** Every reason a request for a name is refused (environments-2,
- * environments-15): a bad name, no or several sources, a malformed
+ * environments-65): a bad name, no or several sources, a malformed
  * requirement, a path that is not relative or leads out of the folder
  * it is relative to, a bad select or alias. */
 export function requestIssues(name: string, request: unknown): Issue[] {
@@ -392,7 +392,7 @@ export async function editRequests(
   return { requests, text, digest: requestsDigest(text) };
 }
 
-/** Set one package's request, or remove it with null (environments-15). */
+/** Set one package's request, or remove it with null (environments-65). */
 export async function setRequest(file: string, name: string, request: Request | null): Promise<{ requests: Requests; text: string; digest: string }> {
   if (request !== null) {
     const issues = requestIssues(name, request);

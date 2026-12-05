@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// `spex login [--registry <url> | --space <url>] [--force]` (cli-10,
-// git-host-3, DR-168): sign this computer in by the device flow at this
+// `spex login [--registry <url> | --space <url>] [--force]` (cli-10, git-host-40, DR-168): sign this computer in by the device flow at this
 // folder's registry for its packages, or at the registry or Space named.
 // A registry sign-in keeps its app token alone and caches the registry's
 // display name (cli-22); a Space sign-in records the Space in
@@ -98,7 +97,7 @@ export const login: Command = async (args, interrupt) => {
   const described = scope === "registry"
     ? describedRegistryName(origin).then((displayName) => ({ displayName }))
     : client.describe().catch(() => null);
-  // At a listed instance, only its entry's account (git-host-2): read in
+  // At a listed instance, only its entry's account: read in
   // the turn that would store the token, so another stores nothing.
   const admit = (account: HostAccount): HostError | null => {
     if (scope === "registry") return null;

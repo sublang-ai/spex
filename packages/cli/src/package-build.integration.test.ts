@@ -4,9 +4,8 @@
 // The packed `@sublang/spex` (cli-19): installed into a scratch prefix
 // from `npm pack`, it carries no agent SDK, Cligent, Playbook or
 // compiler; the scaffold's files and the library's modules resolve by
-// name from the installed package; the core's sources import the
-// library from the workspace package and hold no copy of its modules;
-// and the CLI's install of a playbook artifact, from the registry or by
+// name from the installed package; and the CLI's install of a playbook
+// artifact, from the registry or by
 // path, leaves its folder without engine links.
 
 import { after, before, test } from "node:test";
@@ -23,7 +22,6 @@ import { ENGINE_LINKS_EXCLUDE, publishRelease, RegistryClient } from "./lib/envi
 import { makeRelease, startStandinRegistry, type ReleaseFixture, type StandinRegistry } from "./testing/index.js";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const CORE_SRC = resolve(ROOT, "..", "core", "src");
 const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "spex-package-build-")));
 const HOME = join(SCRATCH, "home");
 
@@ -120,49 +118,19 @@ test("cli-19: the scaffold's files and the library's modules resolve by name fro
     'for (const name of ["environment", "files", "instance", "git-host", "home-file", "words", "testing"]) {',
     "  out[name] = Object.keys(await import(`@sublang/spex/${name}`)).length;",
     "}",
+    'out.guard = Object.keys(await import("@sublang/spex/testing/exit-guard"));',
     "console.log(JSON.stringify(out));",
   ].join("\n"));
   const result = spawnSync(process.execPath, [probe], { cwd: SCRATCH, encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
   const out = JSON.parse(result.stdout);
+  assert.deepEqual(out.guard, [], "the installed test-runner preload is a side-effect-only module");
   for (const name of ["@sublang/spex/scaffold/specs/meta.md", "@sublang/spex/scaffold/i18n/zh/specs/meta.md"]) {
     assert.ok(!relative(join(MODULES, "@sublang", "spex"), out[name].file).startsWith(".."), `[cli-14] ${name} resolves inside the installed package`);
     assert.match(out[name].text, /^Authoring language: /m, `[cli-14] ${name} is the scaffold's spec of specs`);
   }
   for (const name of ["environment", "files", "instance", "git-host", "home-file", "words", "testing"]) {
     assert.ok(out[name] > 0, `[cli-14] @sublang/spex/${name} exports its module`);
-  }
-});
-
-/** Every TypeScript source under a folder, tests aside. */
-function sources(dir: string): string[] {
-  return readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".ts") && !/\.test\.ts$/.test(entry.name) && !entry.name.endsWith(".d.ts"))
-    .map((entry) => join(entry.parentPath, entry.name));
-}
-
-test("cli-19: the core imports the library from the workspace package and holds no copy of its modules", () => {
-  const core = JSON.parse(readFileSync(join(CORE_SRC, "..", "package.json"), "utf8"));
-  assert.ok(core.dependencies?.["@sublang/spex"] !== undefined, "[cli-14] the core depends on @sublang/spex");
-  const coreSources = sources(CORE_SRC).map((file) => ({ file, text: readFileSync(file, "utf8") }));
-  assert.ok(coreSources.some(({ text }) => /from "@sublang\/spex\/environment"/.test(text)), "[cli-14] the core imports @sublang/spex/environment");
-  for (const { file, text } of coreSources) {
-    // No reach into the CLI's sources or build by path.
-    assert.doesNotMatch(text, /from "(?:\.\.\/)+(?:cli|packages\/cli)\/|from "[^"]*\/cli\/(?:src|dist)\//, `[cli-14] ${relative(CORE_SRC, file)} imports the library by path`);
-  }
-  // A module's copy declares its exported functions and classes: no core
-  // source declares half or more of any library module's.
-  const declared = (text: string, exported: boolean): Set<string> =>
-    new Set([...text.matchAll(exported ? /^export (?:async )?(?:function|class) (\w+)/gm : /^(?:export )?(?:async )?(?:function|class) (\w+)/gm)].map((match) => match[1]!));
-  const library = [...sources(join(ROOT, "src", "lib")), ...sources(join(ROOT, "src", "testing"))];
-  for (const module of library) {
-    const names = declared(readFileSync(module, "utf8"), true);
-    if (names.size < 2) continue;
-    for (const { file, text } of coreSources) {
-      const shared = [...declared(text, false)].filter((name) => names.has(name));
-      assert.ok(shared.length < Math.max(2, Math.ceil(names.size / 2)),
-        `[cli-14] ${relative(CORE_SRC, file)} declares ${shared.join(", ")} of ${relative(ROOT, module)}`);
-    }
   }
 });
 

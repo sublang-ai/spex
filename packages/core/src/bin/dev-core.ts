@@ -15,6 +15,8 @@ import { join } from "node:path";
 
 import { removeTree } from "@sublang/spex/files";
 
+import { moduleDirectoriesAbove } from "../compile.js";
+import { suppliedScaffold } from "../forge.js";
 import { CoreService, type CoreServiceOptions } from "../service.js";
 import {
   DEMO_CONFIG,
@@ -29,7 +31,11 @@ const portArg = args.find((arg) => arg.startsWith("--port="));
 const port = portArg ? Number(portArg.split("=")[1]) : 8137;
 
 async function main(): Promise<void> {
-  const options: CoreServiceOptions = { port, token: process.env.SPEX_TOKEN ?? "dev" };
+  const options: CoreServiceOptions = {
+    port,
+    token: process.env.SPEX_TOKEN ?? "dev",
+    ...suppliedScaffold({ execPath: process.execPath, electron: false, modulePaths: moduleDirectoriesAbove(import.meta.url) }),
+  };
   // The fake mode's scratch home, removed when the core stops.
   let scratch: string | undefined;
 

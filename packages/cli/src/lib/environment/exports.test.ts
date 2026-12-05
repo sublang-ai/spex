@@ -105,7 +105,7 @@ const placedText = (name: string, version: string, text: string): string => `${p
 test("environments-41: a provided spec is placed in specs/packages/ under its marker line with its links rewritten and recorded, derived again when the set of placed specs changes", async () => {
   const root = scratchRoot(true);
   const tools = specRelease(root, "acme/tools", "1.0.0", ["acme/other", "acme/absent"]);
-  assert.deepEqual(readSpecPlacements(root, lockOf({ "acme/tools": tools })), [], "[environments-14] a copy not written yet is left out");
+  assert.deepEqual(readSpecPlacements(root, lockOf({ "acme/tools": tools })), [], "[environments-64] a copy not written yet is left out");
   const report = await place(root, { "acme/tools": tools });
   assert.deepEqual(report.specs, [placement("acme/tools", "placed", [{ name: "acme/absent", count: 1 }, { name: "acme/other", count: 1 }])], "[environments-41] placed, each package its links wait for counted");
   const text = read(root, "specs/packages/tools.md");
@@ -140,7 +140,7 @@ test("environments-41: a provided spec is placed in specs/packages/ under its ma
   const moved = read(root, "specs/packages/tools.md");
   assert.equal(moved, placedText("acme/tools", "1.1.0", specText("tools", [], " Now newer.").replace("shall stand.", "shall stand [[other-1](other.md#other-1)].")), "[environments-41] an unedited copy follows its release, its marker naming the new version");
   assert.deepEqual(readPlacedRecord(root)?.specs["acme/tools"], { path: "specs/packages/tools.md", version: "1.1.0", sha256: sha256(moved), waiting: {} }, "[environments-41] the new version recorded");
-  assert.deepEqual(readSpecPlacements(root, lockOf({ "acme/other": other, "acme/tools": newer })), [placement("acme/other", "placed"), placement("acme/tools", "placed")], "[environments-14] each read placed from the files and the record");
+  assert.deepEqual(readSpecPlacements(root, lockOf({ "acme/other": other, "acme/tools": newer })), [placement("acme/other", "placed"), placement("acme/tools", "placed")], "[environments-64] each read placed from the files and the record");
 });
 
 test("environments-41: an edited copy stands across a re-placement, reported edited with its record kept and the newer release's version waiting", async () => {
@@ -150,7 +150,7 @@ test("environments-41: an edited copy stands across a re-placement, reported edi
   const edited = `${read(root, "specs/packages/tools.md")}\nThe reader's own line.\n`;
   writeFileSync(join(root, "specs", "packages", "tools.md"), edited);
   const lock = { "acme/tools": specRelease(root, "acme/tools", "1.1.0", [], " Now newer.") };
-  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), [placement("acme/tools", "edited", [], "1.1.0")], "[environments-14] read edited before any placement, the newer version waiting");
+  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), [placement("acme/tools", "edited", [], "1.1.0")], "[environments-64] read edited before any placement, the newer version waiting");
   const report = await place(root, lock);
   assert.deepEqual(report.specs, [placement("acme/tools", "edited", [], "1.1.0")], "[environments-41] reported edited, naming the version that waits");
   assert.equal(read(root, "specs/packages/tools.md"), edited, "[environments-41] the edited copy left standing, nothing placed over it");
@@ -159,7 +159,7 @@ test("environments-41: an edited copy stands across a re-placement, reported edi
 
   // Back at the version its marker names: edited, nothing waiting.
   const same = { "acme/tools": specRelease(root, "acme/tools", "1.0.0") };
-  assert.deepEqual(readSpecPlacements(root, lockOf(same)), [placement("acme/tools", "edited")], "[environments-14] read edited, no version waiting");
+  assert.deepEqual(readSpecPlacements(root, lockOf(same)), [placement("acme/tools", "edited")], "[environments-64] read edited, no version waiting");
   assert.deepEqual((await place(root, same)).specs, [placement("acme/tools", "edited")], "[environments-41] an edit of the same version waits for nothing");
   assert.equal(read(root, "specs/packages/tools.md"), edited);
 });
@@ -172,7 +172,7 @@ test("environments-41: a recorded copy whose marker line the reader removed is e
   writeFileSync(join(root, "specs", "packages", "tools.md"), unmarked);
   const lock = { "acme/tools": specRelease(root, "acme/tools", "1.1.0", [], " Now newer.") };
   const expected = [placement("acme/tools", "edited", [], "1.1.0")];
-  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), expected, "[environments-14] read edited, the record vouching for the path, the newer version waiting by the record");
+  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), expected, "[environments-64] read edited, the record vouching for the path, the newer version waiting by the record");
   assert.deepEqual((await place(root, lock)).specs, expected, "[environments-41] the package's copy by the record: edited, not blocked");
   assert.equal(read(root, "specs/packages/tools.md"), unmarked, "[environments-41] left standing");
   assert.deepEqual(readPlacedRecord(root), recorded, "[environments-41] its record kept, so the install still knows the file as this package's");
@@ -183,7 +183,7 @@ test("environments-41: a file of the basename in a collection under specs/ block
   mkdirSync(join(root, "specs", "packages", "core"), { recursive: true });
   writeFileSync(join(root, "specs", "packages", "core", "tools.md"), "# tools: the project's own\n");
   const lock = { "acme/tools": specRelease(root, "acme/tools", "1.0.0") };
-  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), [placement("acme/tools", "blocked")], "[environments-14] read blocked");
+  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), [placement("acme/tools", "blocked")], "[environments-64] read blocked");
   const report = await place(root, lock);
   assert.deepEqual(report.specs, [placement("acme/tools", "blocked")], "[environments-41] blocked, reported");
   assert.equal(existsSync(join(root, "specs", "packages", "tools.md")), false, "[environments-41] no second file of one basename under specs/");
@@ -207,7 +207,7 @@ test("environments-41: on a fresh clone a committed copy of a package whose file
   writeFileSync(join(root, "specs", "packages", "tools.md"), committedTools);
   writeFileSync(join(root, "specs", "packages", "other.md"), committedOther);
   const lock = { "acme/other": other, "acme/tools": tools };
-  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), [placement("acme/other", "placed")], "[environments-14] read placed, its link's package standing by its marker line");
+  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), [placement("acme/other", "placed")], "[environments-64] read placed, its link's package standing by its marker line");
   const stamps = [stamp(join(root, "specs", "packages", "tools.md")), stamp(join(root, "specs", "packages", "other.md"))];
   const report = await place(root, lock);
   assert.deepEqual(report.specs, [placement("acme/other", "placed")], "[environments-41] the copy citing it is the derivation, not edited");
@@ -232,7 +232,7 @@ test("environments-41: a copy is the package's by its marker line — a committe
     "acme/tools": specRelease(root, "acme/tools", "1.1.0", [], " Now newer."),
   };
   const expected = [placement("acme/kit", "blocked"), placement("acme/plain", "blocked"), placement("acme/tools", "edited", [], "1.1.0")];
-  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), expected, "[environments-14] read as an install finds them");
+  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), expected, "[environments-64] read as an install finds them");
   const report = await place(root, lock);
   assert.deepEqual(report.specs, expected, "[environments-41] the marked copy edited with the newer release's version waiting; the unmarked file and another package's copy each blocking");
   assert.equal(read(root, "specs/packages/tools.md"), edited, "[environments-41] the edited copy left standing");
@@ -295,14 +295,14 @@ test("environments-41: a file of the name blocks the placement — the project's
   assert.match(read(root, "specs/packages/tools.md"), /shall stand \[\[kit-1\]\(kit\.md#kit-1\)\]\./, "[environments-41] a blocked package's links wait, a placed one's resolve");
   const recorded = readPlacedRecord(root)!;
   assert.deepEqual(Object.keys(recorded.specs), ["acme/kit", "acme/tools"], "[environments-41] a blocked spec is not recorded");
-  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), report.specs, "[environments-14] each read back as the placement reported it");
+  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), report.specs, "[environments-64] each read back as the placement reported it");
 
   // A clone of committed copies: the files stand, the record does not;
   // each holding the derivation is adopted and recorded, nothing
   // rewritten.
   rmSync(placedRecordPath(root));
   const kit = stamp(join(root, "specs", "packages", "kit.md"));
-  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), report.specs, "[environments-14] committed copies read as placed with no record");
+  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), report.specs, "[environments-64] committed copies read as placed with no record");
   const again = await place(root, lock);
   assert.deepEqual(again.specs, report.specs, "[environments-41] committed copies taken as placed");
   assert.equal(stamp(join(root, "specs", "packages", "kit.md")), kit, "[environments-41] and not rewritten");
@@ -339,13 +339,13 @@ test("environments-41: of two packages of one <pkg> with no copy standing, the f
   const first = specRelease(root, "a/kit", "1.0.0");
   const second = specRelease(root, "a-b/kit", "1.0.0", [], " The second.");
   const lock = { "a-b/kit": second, "a/kit": first };
-  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), [placement("a-b/kit", "blocked")], "[environments-14] read before the install as the install will report it, the copy not written yet left out");
+  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), [placement("a-b/kit", "blocked")], "[environments-64] read before the install as the install will report it, the copy not written yet left out");
   const report = await place(root, lock);
   assert.equal(read(root, "specs/packages/kit.md"), placedText("a/kit", "1.0.0", specText("kit")), "[environments-41] the copy of the first by <org>, a");
   // The report lists names as the lock does, by the whole name.
   assert.deepEqual(report.specs, [placement("a-b/kit", "blocked"), placement("a/kit", "placed")], "[environments-41] a/kit placed and a-b/kit reported blocked");
   assert.deepEqual(Object.keys(readPlacedRecord(root)!.specs), ["a/kit"], "[environments-41] the blocked spec not recorded");
-  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), report.specs, "[environments-14] each read back as the placement reported it");
+  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), report.specs, "[environments-64] each read back as the placement reported it");
   // A fresh clone on which nothing was placed yet decides alike.
   const clone = scratchRoot(true);
   const cloned = { "a-b/kit": specRelease(clone, "a-b/kit", "1.0.0", [], " The second."), "a/kit": specRelease(clone, "a/kit", "1.0.0") };
@@ -362,11 +362,11 @@ test("environments-43: a copy committed at a newer release's version reads as th
   const newer = placedText("acme/tools", "1.1.0", specText("tools", [], " Now newer."));
   writeFileSync(join(root, "specs", "packages", "tools.md"), newer);
   const pulled = { ...older, source: { ...older.source, version: "1.1.0" } } as Resolution;
-  assert.deepEqual(readSpecPlacements(root, lockOf({ "acme/tools": pulled })), [], "[environments-14] left out while the files under .spex/ are not the release the lock locks");
+  assert.deepEqual(readSpecPlacements(root, lockOf({ "acme/tools": pulled })), [], "[environments-64] left out while the files under .spex/ are not the release the lock locks");
 
   // Installed: the copy is the derivation of the release now there.
   const installed = { "acme/tools": specRelease(root, "acme/tools", "1.1.0", [], " Now newer.") };
-  assert.deepEqual(readSpecPlacements(root, lockOf(installed)), [placement("acme/tools", "placed")], "[environments-14] read placed, not edited");
+  assert.deepEqual(readSpecPlacements(root, lockOf(installed)), [placement("acme/tools", "placed")], "[environments-64] read placed, not edited");
   const file = join(root, "specs", "packages", "tools.md");
   const before = stamp(file);
   const report = await place(root, installed);

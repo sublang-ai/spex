@@ -43,9 +43,10 @@ Where the specs-scaffold option is backed by the spex scaffold generator [[scaff
 
 #### projects-31
 
-When the create flow scaffolds a project [[projects-3](#projects-3)], the core shall run the scaffold command the shell named when starting it — the app's own copy of the scaffold CLI on the shell's own executable, under the variables that executable runs as Node with — or, with none named, the registry's `npx --yes @sublang/spex`, with `scaffold`, its language arguments, and the project path appended, in the project directory ([DR-096](../decisions/096-the-app-supplies-the-scaffold.md)):
+When the create flow scaffolds a project [[projects-3](#projects-3)], the core shall run the scaffold command the shell named when starting it — the installed `@sublang/spex` on the shell's own executable, under the variables that executable runs as Node with — with `scaffold`, its language arguments, and the project path appended, in the project directory ([DR-096](../decisions/096-the-app-supplies-the-scaffold.md)):
 
-- Scaffold exiting non-zero: the failure names the command that ran and its output, and, for the registry's, that the app's own CLI was not supplied.
+- If the shell could not resolve an entry, the core refuses project creation naming `@sublang/spex` without starting a scaffold process.
+- A scaffold failure names the command that ran and its output.
 - Language: `project.create` accepts an optional `scaffoldLanguage` of `en` or `zh`, passed as `--lang` to the scaffold; with none named, the core uses its own resolved interface language [[localization-2](localization.md#localization-2)] ([DR-100](../decisions/100-new-project-specs-follow-the-readers-language.md)).
 
 #### projects-34
@@ -63,6 +64,7 @@ When the create flow's initial commit fails [[projects-3](#projects-3)], the pal
 
 When the user invokes an Academy-example action ([DR-015](../decisions/015-reference-content.md), [DR-140](../decisions/140-reopen-the-removed-academy-example.md)), Spex shall make that project current, seeding the bundled corpus into a new or empty directory with one Git commit, or registering the unregistered existing repository if its root history identifies a prior Spex Academy seed:
 
+- The bundled example's `specs/meta.md` carries the same spec items as the scaffold shipped by the app's installed `@sublang/spex` ([DR-255](../decisions/255-two-repositories-spex-and-spex-ide.md)).
 - Existing seeded Academy: no corpus is copied over its current files or Git history.
 - Other nonempty target: the action reports the refusal and registers nothing.
 - Target already registered: the core's `conflict` names the registered path as a detail of the refusal, apart from its words, and the palette makes that project current.
@@ -279,7 +281,7 @@ Where the core starts with a scaffold command and its variables under a command 
 
 - Command exiting zero: the runner ran that command with `scaffold`, `--lang` and the resolved language, and the project path appended, in the project directory, under those variables, and the project is registered [[projects-31](#projects-31)].
 - Command exiting non-zero: the refusal names that command and its output, and the project is not registered [[projects-31](#projects-31)].
-- No command named: the runner ran `npx --yes @sublang/spex`, and its failure names that command and that the app's own CLI was not supplied [[projects-31](#projects-31)].
+- No command named: the core refused project creation naming `@sublang/spex`, the runner started no scaffold command, and no project was registered [[projects-31](#projects-31)].
 
 ### Forge Coverage
 
@@ -392,6 +394,10 @@ Where the browser journey harness ([DR-039](../decisions/039-browser-acceptance-
 - the Overview tab shows the repository's branch, a records line reading "Records" with its standing and no `-spex` name [[projects-4](#projects-4)], and, for a project with no `origin` remote, the setup guidance naming that condition in GitHub terms [[projects-4](#projects-4)] [[projects-7](#projects-7)] [[projects-25](#projects-25)];
 - confirming removal in the Overview, its second confirmation reading "⟨count⟩ records never reached a Space. Remove anyway?", forgets the project, clears it from the sidebar, and leaves the directory in place [[projects-9](#projects-9)];
 - in a 400-pixel-tall window, a path the palette refuses shows its message inside the window, the palette's own box ending inside it [[projects-30](#projects-30)].
+
+#### projects-49
+
+When the test suite reads the bundled Academy example's and the repository's `specs/meta.md`, it shall compare the IDs and texts of their items against the English scaffold resolved from the installed `@sublang/spex` [[projects-27](#projects-27)].
 
 ## References
 

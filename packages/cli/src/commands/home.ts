@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// The home the package commands act on (cli-1, storage-1, storage-2):
+// The home the package commands act on (cli-1, storage-63, storage-2):
 // `SPEX_HOME` where set, else `~/.spex`. The CLI reads `home.yaml` with
 // the library, checking no pairing — the app checks its own — and
 // writes it only where a command records something; it never reads or
@@ -123,14 +123,14 @@ export function credentialsOf(dir: string, origin: string, scope: AuthScope = "s
   return fileCredentialStore(dir, origin, scope);
 }
 
-/** The client of one instance, signing in as this device (git-host-3). */
+/** The client of one instance, signing in as this device (git-host-40). */
 export function clientOf(origin: string, credentials: CredentialStore, onSignedOut?: () => void, scope: AuthScope = "space"): GitHostClient {
   let device = "this device";
   try { device = hostname() || device; } catch { /* the label's fallback */ }
   return new GitHostClient({ url: origin, scope, label: `spex on ${device}`, credentials, ...(onSignedOut ? { onSignedOut } : {}) });
 }
 
-/** A host's answer in the CLI's words (git-host-11, cli-13): what the
+/** A host's answer in the CLI's words (cli-13): what the
  * Space or registry said, its own words as the detail, and what to do —
  * `again`, the command that tries once more — never a secret. An answer
  * of no known kind, such as a page that is not there, comes from an

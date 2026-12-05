@@ -12,7 +12,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
-const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const REPO = existsSync(join(packageRoot, "skills")) ? packageRoot : resolve(packageRoot, "../..");
 const SKILL = join(REPO, "skills", "skill-atlas");
 const CLI = join(SKILL, "scripts", "atlas.mjs");
 const SERVER_START_TIMEOUT_MS = 15_000; // a scan of ten fixture skills takes well under a second
@@ -103,6 +104,7 @@ test.beforeAll(async () => {
   tmp = mkdtempSync(join(tmpdir(), "skill-atlas-e2e-"));
   project = join(tmp, "project");
   state = join(tmp, "state");
+  execFileSync("git", ["init", "-q", project]);
   buildFixture(project);
   mkdirSync(state, { recursive: true });
   writeFileSync(join(state, "annotations.json"), JSON.stringify(ANNOTATIONS));

@@ -5,7 +5,7 @@
 
 ## Status
 
-Harness correction and verification complete; independent review and integration pending (2026-10-25).
+Completed. Commit `39c5888a` integrated the watchdog correction with independent review and it shipped in [beta.17](https://github.com/sublang-ai/spex/releases/tag/app-v0.9.0-beta.17).
 
 ## Intent
 
@@ -32,4 +32,4 @@ The archived sync reached done with received history, no push and unchanged remo
 The shortened transport still stopped as timeout within its unchanged less-than-12-second assertion; the full transport case duration includes setup and its other checks.
 These results validate the assertions on the changed candidate, not a performance guarantee or an unchanged-CI retry.
 Required prepush passed: spec lint reported zero errors and one core-service-41 advisory, all workspace builds and e2e type checking completed.
-Independent review and integration remain pending; no commit or push is claimed.
+The original harness measurements preceded the independent review and integration recorded above.

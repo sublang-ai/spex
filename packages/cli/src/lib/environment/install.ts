@@ -10,8 +10,7 @@
 // package is fetched from the first of the registries asked that serves
 // its release at the locked version and checksum (DR-127); the built-in
 // spec package is served first from this device's seed where its files
-// carry the lock's digests, whatever archive checksum the lock records
-// (environments-11). Where no seed and no registry serves the built-in,
+// carry the lock's digests, whatever archive checksum the lock records. Where no seed and no registry serves the built-in,
 // a host shipping no seed, as the command line, may leave it out as not
 // installed, absent from the tree and its record, for the app's next use
 // to install from its seed, while the rest installs; any other spec
@@ -23,14 +22,13 @@
 // (DR-111). A path source copies nothing and is reported missing where
 // the folder its path resolves to lacks it; the global environment's path source
 // must hold only what its clone's sync carries, checked before anything
-// is installed or linked (environments-32); a stale lock installs
+// is installed or linked; a stale lock installs
 // nothing new.
 // No code runs: what an install adds to the release files is the host's
 // engine preparation where the host supplies an engine — the app's core
 // gives each playbook artifact folder its engine links, a path source's
 // in the working folder too, and bundles again a registry module bundled
-// carrying its own engine, so every playbook runs on the app's engine
-// (playbook-library-46). With no engine, as from the command line,
+// carrying its own engine, so every playbook runs on the app's engine. With no engine, as from the command line,
 // nothing is prepared and nothing is linked (DR-165).
 
 import { randomUUID } from "node:crypto";
@@ -62,7 +60,7 @@ import { gunzip, readTar } from "./tar.js";
 import { ensureSpexDir, installedDir } from "./layout.js";
 
 /** Where a working folder's Git is told to ignore every playbook
- * artifact folder's engine links (playbook-library-12): a release-layout
+ * artifact folder's engine links: a release-layout
  * `playbooks/<language>/<id>/` folder anywhere in it. */
 export const ENGINE_LINKS_EXCLUDE = "**/playbooks/*/*/node_modules/";
 
@@ -94,7 +92,7 @@ export interface InstallOptions {
    * (environments-7): the first serving its release at the locked
    * version and checksum serves them. `[registry]` where omitted. */
   registries?: (source: RegistrySourceLock) => readonly RegistrySource[];
-  /** This device's seed of the built-in spec package (environments-11),
+  /** This device's seed of the built-in spec package,
    * asked first for its locked release: it serves where it holds the
    * locked version with each locked file at the lock's digest, whatever
    * archive checksum the lock records (environments-7). */
@@ -111,7 +109,7 @@ export interface InstallOptions {
    * where this device has none. */
   pathRoot: string | null;
   /** Whether `pathRoot` is the global records repository, whose path sources
-   * hold only what its sync carries (environments-32). */
+   * hold only what its sync carries. */
   confined?: boolean;
   /** `spex.yaml`'s text; read from the root when omitted. */
   requestsText?: string | null;
@@ -132,7 +130,7 @@ export interface InstallReport {
   /** True when the installed files already matched the lock. */
   unchanged: boolean;
   /** Registry modules left carrying the engine they were bundled with,
-   * each with why (playbook-library-46). */
+   * each with why. */
   engineKept: { module: string; reason: string }[];
   /** The built-in spec package, where this install left it out as not
    * installed, no seed and no registry serving it (environments-7);
@@ -146,7 +144,7 @@ export class InstallError extends Error {
     message: string,
     readonly cause?: unknown,
     /** The folder the global records repository refuses, with its reason, for a
-     * host to phrase (environments-32). */
+     * host to phrase. */
     readonly confined?: { path: string; issue: OwnPathIssue },
   ) {
     super(message);
@@ -240,7 +238,7 @@ function treeMatches(target: string, lock: Lock, record: Record<string, unknown>
 
 /** The registry and Git packages the install record holds as the lock
  * locks them, whether or not every file still stands: one recorded here
- * that `installedPackages` lacks has files missing (environments-14). */
+ * that `installedPackages` lacks has files missing (environments-64). */
 export function recordedPackages(root: string, lock: Lock): Set<string> {
   const record = readInstallRecord(installedDir(root));
   const out = new Set<string>();
@@ -477,7 +475,7 @@ function playbookFolders(root: string, resolution: Resolution): { id: string; fo
 }
 
 /** Prepare every playbook artifact folder under `target` to run on the
- * app's engine (playbook-library-46), collecting the modules kept as
+ * app's engine, collecting the modules kept as
  * they are; each is named at `named`'s spelling of its folder. A tree
  * standing installed already is `tolerant`: a folder it cannot prepare
  * is logged and left, since the install itself places nothing. */
@@ -515,8 +513,7 @@ function pathSourcePlaybooks(lock: Lock, pathRoot: string | null): string[] {
 
 /** The engine links of a path source's playbook folders are ignored by
  * the Git of the working folder or of the global records repository holding
- * them before any is made, so a sync never carries one
- * (playbook-library-46, DR-125): the global records repository failing to list
+ * them before any is made, so a sync never carries one: the global records repository failing to list
  * them fails the install, which makes none; a working folder's failure
  * is logged and its folders are linked anyway, its Git being the
  * reader's alone. */
@@ -540,7 +537,7 @@ function linkPathSources(folders: readonly string[], engine: InstallEngine): voi
 }
 
 /** Refuse the global environment's path source holding what its clone's sync
- * drops or refuses (environments-32), before anything is installed or
+ * drops or refuses, before anything is installed or
  * linked: a folder this device lacks is reported missing instead. */
 async function assertConfined(lock: Lock, pathRoot: string): Promise<void> {
   for (const name of Object.keys(lock.packages).sort()) {
@@ -696,7 +693,7 @@ export interface PrepareOptions {
   lock: Lock;
   /** The folder a path source's path is relative to (environments-2). */
   pathRoot: string | null;
-  /** Whether `pathRoot` is the global records repository (environments-32). */
+  /** Whether `pathRoot` is the global records repository. */
   confined?: boolean;
   engine: InstallEngine;
 }
@@ -704,7 +701,7 @@ export interface PrepareOptions {
 /**
  * Prepare an environment's playbook artifact folders to run on the
  * host's engine at a use that hands the launcher module locations
- * (environments-7, environments-9, playbook-library-46): each installed
+ * (environments-7, environments-8): each installed
  * as the lock locks it, and each path source's where its path resolves,
  * so a playbook another host installed — the command line prepares
  * none — runs. Nothing here fails the use: a folder that cannot be
@@ -720,7 +717,7 @@ export async function prepareEnvironment(options: PrepareOptions): Promise<Insta
   const playbooks = pathSourcePlaybooks(lock, pathRoot);
   try {
     // The global environment's path sources are confined as an install confines
-    // them (environments-32): one refused takes no link, nothing linked
+    // them: one refused takes no link, nothing linked
     // outside what the clone syncs.
     if (options.confined === true && pathRoot !== null) await assertConfined(lock, pathRoot);
     excludeEngineLinks(pathRoot, playbooks, options.confined === true);

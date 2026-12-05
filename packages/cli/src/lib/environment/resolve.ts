@@ -68,7 +68,7 @@ export interface ResolveInput {
    * where this device has none. */
   pathRoot: string | null;
   /** Whether `pathRoot` is the global records repository, whose requests by
-   * path name only a folder that syncs with it (environments-32). */
+   * path name only a folder that syncs with it. */
   confined?: boolean;
   git: GitSource;
   /** The credential for a Git repository, where one applies. */
@@ -88,7 +88,7 @@ export type ResolveErrorKind = "no_working_folder" | "path_outside" | "path_conf
  * the request's folder or Git repository at its revision; whether the
  * folder itself is missing; the package a folder holds in place of the
  * one asked; the issues of a `meta.yaml` that does not read; and the
- * reason the global records repository refuses a folder (environments-32). */
+ * reason the global records repository refuses a folder. */
 export interface ResolveErrorDetail {
   path?: string;
   git?: string;
@@ -150,8 +150,7 @@ function selectionHolds(selection: readonly Selection[], artifacts: Candidate["a
   });
 }
 
-/** A path the global records repository refuses, in the library's words
- * (environments-32), with its reason for a host to phrase. */
+/** A path the global records repository refuses, in the library's words, with its reason for a host to phrase. */
 function confinedError(name: string, path: string, issue: OwnPathIssue): ResolveError {
   return new ResolveError("path_confined", name, ownPathMessage(name, path, issue), { path, confined: issue });
 }

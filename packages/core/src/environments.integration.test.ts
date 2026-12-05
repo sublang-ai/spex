@@ -15,7 +15,7 @@ import { appendFileSync, chmodSync, cpSync, existsSync, lstatSync, mkdirSync, re
 import { createServer, request as httpRequest } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, isAbsolute, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { WebSocket } from "ws";
 import { parse as parseYaml, parseDocument, stringify as stringifyYaml } from "yaml";
 
@@ -30,6 +30,7 @@ import { fileVersion } from "@sublang/spex/files";
 import { fileCredentialStore } from "@sublang/spex/git-host";
 import { builtinPackage } from "./builtins.js";
 import type { Command, CommandResults, EnvironmentState, ServerMessage } from "./protocol.js";
+import { installedSpexBin } from "./testing/installed-spex.js";
 import { authoringScript } from "./testing/authoring.js";
 import { fakeAdapterImports, type FakeScript } from "./testing/fake-adapter.js";
 import { createScriptedCaptain } from "./testing/scripted-captain.js";
@@ -971,8 +972,7 @@ test("environments-24: a playbook authored in a project compiles, is requested b
 // environments-22: a spec package's spec placed through a real core
 // ---------------------------------------------------------------------------
 
-/** The command line this checkout builds, which scaffolds a `specs/`. */
-const SPEX_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "cli", "dist", "cli.js");
+const SPEX_CLI = installedSpexBin();
 
 test("environments-22 through a real core: a spec-only spec package requested from the registry places its spec in the project's specs/ and into no agent folder, places the global copy as a generated skill in the user home, and leaves once removed", { timeout: 180_000 }, async (t) => {
   const registry = await startStandinRegistry({ dir: scratchDir("spex-env-spec-registry-") });

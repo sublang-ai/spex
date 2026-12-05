@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { checkToolchain, moduleDirectoriesAbove, suppliedScaffold } from "@sublang/spex-core";
+import { installedSpexBin } from "@sublang/spex-core/testing";
 
 /** Every scratch directory a test here makes, removed once the file's
  * tests end. */
@@ -48,6 +49,7 @@ test("the desktop declares the compiler and its host engine beside the agent SDK
     "@opencode-ai/sdk",
     "@sublang/slc",
     "@sublang/playbook",
+    "@sublang/spex",
   ]) {
     assert.ok(manifest.dependencies[name], `${name} declared`);
   }
@@ -105,7 +107,7 @@ test(
 );
 
 test(
-  "the desktop scaffolds with the checkout's own CLI on its Electron as Node (app-shell-33)",
+  "the desktop scaffolds with the installed CLI on its Electron as Node (app-shell-33)",
   { skip: electron && existsSync(electron) ? false : "needs the Electron binary" },
   () => {
     const scaffold = suppliedScaffold({
@@ -114,7 +116,7 @@ test(
       modulePaths: moduleDirectoriesAbove(import.meta.url),
     });
     assert.ok(scaffold, "the scaffold CLI resolves from the desktop's module tree");
-    const cli = join(packageRoot, "..", "..", "packages", "cli", "dist", "cli.js");
+    const cli = installedSpexBin();
     assert.deepEqual(scaffold.scaffoldCommand, [electron, cli]);
     assert.deepEqual(scaffold.scaffoldEnv, { ELECTRON_RUN_AS_NODE: "1" });
     // That command really scaffolds: the CLI on Electron as Node.

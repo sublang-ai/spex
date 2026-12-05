@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 // `spex add <org>/<pkg>[@<version>]` and `spex add <org>/<pkg> --path
-// <folder>` (cli-2, environments-15): write the package into
+// <folder>` (cli-2, environments-65): write the package into
 // `spex.yaml` — made explicitly naming the public registry where the
 // root holds none — then resolve, install and export, printing each
 // package added or updated, where its spec stands in `specs/` with the
@@ -42,7 +42,7 @@ function editRefusal(env: Environment, error: unknown): Refusal | null {
 }
 
 /** Write one package into the environment's `spex.yaml`
- * (environments-15): a file made new explicitly names the public
+ * (environments-65): a file made new explicitly names the public
  * registry (environments-2); comments and key order stay; a file changed
  * meanwhile is refused. */
 export async function writeRequest(env: Environment, name: string, request: Request, made: boolean): Promise<void> {

@@ -107,8 +107,19 @@ test("release-28: CLI notes use their own title/version and invalid forms are re
   assert.match(body, /CLI change/);
   assert.match(body, /npm install -g @sublang\/spex@5\.0\.1/);
   assert.doesNotMatch(body, /Desktop downloads|Stale|Curated/);
-  for (const tag of ["app-v01.2.3", "app-v1.2.3-beta.0", "app-v1.2.3-rc.1", "app-v1.2.3+build", "cli-v1.2.3-beta.1"]) assert.throws(() => parseTag(tag), /Invalid release tag/);
+  for (const tag of ["app-v01.2.3", "app-v1.2.3-beta.0", "app-v1.2.3-rc.1", "app-v1.2.3+build", "cli-v1.2.3-beta.0"]) assert.throws(() => parseTag(tag), /Invalid release tag/);
   assert.throws(() => releaseNotes({ changelog: "## [Unreleased]\n- stale", release, repository }), /need a version section or generated/);
   const crlf = changelog.replaceAll("\n", "\r\n");
   assert.match(releaseNotes({ changelog: crlf, release: parseTag("app-v1.2.3"), repository }), /Curated fix/);
+});
+
+
+test("stable CLI notes include changes present in a beta promoted at the same commit", t => {
+  const { root, git, commit } = fixture(t);
+  commit("old stable"); git("tag", "cli-v6.0.0");
+  commit("change the CLI contract"); git("tag", "cli-v7.0.0-beta.1"); git("tag", "cli-v7.0.0");
+  const notes = generatedChanges(root, parseTag("cli-v7.0.0"), repository,
+    [published("cli-v6.0.0", "01"), published("cli-v7.0.0-beta.1", "02")]);
+  assert.match(notes, /change the CLI contract/);
+  assert.match(notes, /compare\/cli-v6\.0\.0\.\.\.cli-v7\.0\.0/);
 });

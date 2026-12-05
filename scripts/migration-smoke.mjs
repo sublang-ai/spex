@@ -16,7 +16,7 @@
 //
 // --self-check runs every hermetic stage plus the gates on both a
 // known-bad tree (the unmigrated fixture must FAIL) and a
-// known-good tree (demo/ must PASS) without launching any agent.
+// known-good tree (the project specs must PASS) without launching any agent.
 
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -401,12 +401,12 @@ try {
     }
     say(`post-gates correctly flag the unmigrated fixture (${bad.length} problems)`);
 
-    // ...and known-good: the migrated demo corpus passes lint,
+    // ...and known-good: the project’s own specs pass lint,
     // proving the mechanical gate itself works.
-    at("self-check: lint must pass demo/");
-    const lint = capture(spexBin, ["lint", join(root, "demo")]);
+    at("self-check: lint must pass the project specs");
+    const lint = capture(spexBin, ["lint", root]);
     if (lint.status !== 0) {
-      throw new Error(`spex lint fails on demo/:\n${lint.output}`);
+      throw new Error(`spex lint fails on the project specs:\n${lint.output}`);
     }
     say("self-check ok");
   } else {

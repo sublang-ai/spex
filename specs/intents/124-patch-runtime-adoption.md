@@ -5,7 +5,7 @@
 
 ## Status
 
-Verified candidate (2026-10-25); consumer gates passed, with independent review, integration and app release still pending.
+Completed. The reviewed runtime patches were integrated in `39c5888a`, the notes in `3f5fcc7c`, and the [beta.17 app release](https://github.com/sublang-ai/spex/releases/tag/app-v0.9.0-beta.17) was published on 2026-10-27.
 
 ## Intent
 
@@ -32,4 +32,4 @@ Eight selected existing consumer cases passed with one file worker: offline buil
 No full local suite, model call or live installed-app acceptance was run.
 The app release separately requires exact committed-main CI and `npm run smoke -- --live` from the final installed candidate.
 An existing environment's explicit Update and effective CODE source/module verification remain separate from npm dependency adoption.
-No source-app publication or replacement of an installed desktop is claimed.
+The candidate verification preceded the publication recorded above.

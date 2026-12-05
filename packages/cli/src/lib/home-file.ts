@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// The home file's encoding and its instances (storage-2, DR-103, DR-127,
+// The home file's encoding and its instances (storage-2, DR-127,
 // DR-165): `home.yaml` names this device, the origin the home was
 // created with, every instance it has signed in to with its account,
 // the personal records folder's name, and each working folder paired with its
@@ -104,7 +104,7 @@ export function isSpaceGitOrigin(value: unknown): value is string {
 }
 
 /** Format 3 adds the saved Git address. Format 1 still requires the
- * instances migration (storage-30). */
+ * instances migration (storage-2). */
 function homeFormat(value: Record<string, unknown>, file: string): void {
   need(value.format !== 1, file, words().homeBeforeInstances());
   knownFormat(value, file, [2, 3]);
@@ -254,7 +254,7 @@ export function withSignIn(home: HomeFile, origin: string, account: HomeAccount,
 }
 
 /** The home after the credential at an instance went while its account
- * is kept (git-host-4, git-host-10): it reads signed out until its next
+ * is kept (git-host-31): it reads signed out until its next
  * sign-in. The default instance's where no origin is named; unchanged
  * where none is listed or signed in. */
 export function withSignOut(home: HomeFile, origin?: string): HomeFile {

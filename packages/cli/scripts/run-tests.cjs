@@ -8,7 +8,6 @@
 const { readdirSync } = require("fs");
 const { join } = require("path");
 const { execFileSync } = require("child_process");
-const { pathToFileURL } = require("url");
 
 const pattern = process.argv[2] || "\\.test\\.js$";
 const regex = new RegExp(pattern);
@@ -34,9 +33,8 @@ if (files.length === 0) {
 // runner took the slowest of them and the packed-command file past three
 // minutes on Linux too.
 const timeoutMs = 600000;
-const guard = pathToFileURL(join(__dirname, "test-exit-guard.mjs")).href;
 execFileSync(
   process.execPath,
-  ["--test", `--test-timeout=${timeoutMs}`, `--import=${guard}`, ...files],
+  ["--test", `--test-timeout=${timeoutMs}`, "--import=@sublang/spex/testing/exit-guard", ...files],
   { stdio: "inherit" },
 );

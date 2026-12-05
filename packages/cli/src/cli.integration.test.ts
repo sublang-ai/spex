@@ -31,6 +31,7 @@ const CLI = resolve(
   "cli.js",
 );
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const repoRoot = existsSync(join(ROOT, "specs")) ? ROOT : resolve(ROOT, "../..");
 const PRE_LOCALIZATION_META = resolve(
   ROOT,
   "src",
@@ -193,7 +194,7 @@ function assertMigrationPrompt(stdout: string): void {
 
 /** The usage block cli-21 writes, read from the spec itself. */
 function specUsage(): string {
-  const spec = readFileSync(resolve(ROOT, "..", "..", "specs", "packages", "cli.md"), "utf-8").replace(/\r\n/g, "\n");
+  const spec = readFileSync(join(repoRoot, "specs", "packages", "cli.md"), "utf-8").replace(/\r\n/g, "\n");
   const item = spec.slice(spec.indexOf("#### cli-21"));
   const block = /```text\n([\s\S]*?)\n```/.exec(item);
   assert.ok(block, "cli-21 holds the usage block");
@@ -1654,17 +1655,8 @@ describe("CLI integration", () => {
     );
   });
 
-  // Dogfood: this repository's own specs tree lints clean. Skipped
-  // when the monorepo specs are absent (standalone package checkout).
-  // KNOWN RED: the normative bundled DR-000 carries five old-form
-  // citations (three with dead anchors) pending human approval to fix.
-  it("repo specs lint clean", (t) => {
-    const repoSpecs = resolve(ROOT, "..", "..", "specs");
-    if (!existsSync(repoSpecs)) {
-      t.skip("monorepo specs/ not present");
-      return;
-    }
-    const result = run(["lint", resolve(ROOT, "..", "..")]);
+  it("repo specs lint clean", () => {
+    const result = run(["lint", repoRoot]);
     assert.equal(result.exitCode, 0, result.stdout);
   });
 });

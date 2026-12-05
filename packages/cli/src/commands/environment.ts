@@ -345,7 +345,7 @@ export class Environment {
   }
 
   /** The built-in spec package as this device's seed holds it
-   * (environments-7, environments-11): what the app seeded into the
+   * (environments-7): what the app seeded into the
    * shared store, read from `cache/builtins/`; the command line ships
    * none of its own. */
   seed(): RegistrySource {
