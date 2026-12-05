@@ -242,7 +242,7 @@ export interface RegistryClientOptions {
   /** Told the token a call presented when the registry refused it with
    * one of `SIGN_OUT_CODES`, before that call fails (environments-12):
    * awaited; where it throws — the token no longer the registry's stored
-   * one (git-host-4) — the call fails with what it threw in place of the
+   * one — the call fails with what it threw in place of the
    * registry's words, still `unauthenticated`. */
   refused?: (token: string, code: string) => void | Promise<void>;
   fetch?: typeof fetch;
@@ -330,7 +330,7 @@ export class RegistryClient implements RegistrySource {
     if (response.status === 404) throw new RegistryError("not_found", name, `${about}not at ${host}, or private`, code, undefined, answered);
     if (response.status === 410) throw new RegistryError("not_found", name, `${about}withdrawn at ${host}`, code ?? "suppressed", undefined, answered);
     if (response.status === 401) {
-      // A refusal answers the token this call presented (git-host-4); a
+      // A refusal answers the token this call presented; a
       // hook that throws says why the call fails instead.
       if (token && code !== undefined && SIGN_OUT_CODES.includes(code) && this.refused) {
         try {

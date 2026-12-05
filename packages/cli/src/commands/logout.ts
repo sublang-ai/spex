@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// `spex logout [--registry <url> | --space <url>]` (cli-11, git-host-10,
-// DR-168): revoke this computer's sign-in for one purpose alone — this
+// `spex logout [--registry <url> | --space <url>]` (cli-11, git-host-31, DR-168): revoke this computer's sign-in for one purpose alone — this
 // folder's registry for its packages by default, or the registry or
 // Space named — and, for a Space, in the turn its pair is removed, mark
 // its entry signed out in `home.yaml`, keeping the entry and every other
@@ -48,7 +47,7 @@ export const logout: Command = async (args) => {
   const client = clientOf(entry.origin, credentialsOf(dir, entry.origin));
   let marked: Error | null = null;
   try {
-    // The pair's removal and the entry's mark are one step (git-host-10).
+    // The pair's removal and the entry's mark are one step (git-host-31).
     await client.signOut(() => {
       try { updateHomeFile(dir, (current) => withSignOut(current, entry.origin)); }
       catch (error) { marked = error as Error; }

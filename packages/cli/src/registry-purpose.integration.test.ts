@@ -12,7 +12,7 @@ import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { makeRelease, startStandinRegistry } from "./testing/index.js";
-import { fileCredentialStore, GitHostClient } from "./lib/git-host.js";
+import { fileCredentialStore, GitHostClient, HostError } from "./lib/git-host.js";
 import { environmentRegistry, ensureBuiltinRequest, installRegistryOrder, parseLock, prepareBuiltinEnvironment, rehomeBuiltinLock, parseRequests, PUBLIC_REGISTRY_ORIGIN, publishRelease, RegistryClient, requestsDigest, serializeLock } from "./lib/environment/index.js";
 
 const CLI = fileURLToPath(new URL("./cli.js", import.meta.url));
@@ -35,6 +35,9 @@ test("real CLI and shared clients isolate registry purpose at the same origin", 
   let next = 0;
   let rejectRegistry = false;
   let replaceRegistryOnRead = false;
+  let deviceRefusal: "access_denied" | "expired_token" | undefined;
+  const gitOrigin = "https://git.example";
+  const credentialExpiry = new Date(Date.now() + 60_000).toISOString();
   const grants = new Map<string, { scope: string; refresh: string }>();
   const codes = new Map<string, string>();
   const server = createServer(async (req, res) => {
@@ -61,6 +64,7 @@ test("real CLI and shared clients isolate registry purpose at the same origin", 
     }
     if (path === "/api/v1/auth/device") { const code = `code-${++next}`; codes.set(code, body.scope); return answer({ device_code: code, user_code: code, verification_uri: `${origin}/device`, expires_in: 60, interval: 0.001 }); }
     if (path === "/api/v1/auth/token") {
+      if (deviceRefusal && codes.has(body.device_code)) return answer({ error: deviceRefusal }, 400);
       const scope = body.scope;
       const previous = body.grant_type === "refresh_token" ? [...grants.values()].find((grant) => grant.refresh === body.refresh_token) : null;
       if (body.grant_type === "refresh_token" ? previous?.scope !== scope : codes.get(body.device_code) !== scope) return answer({ error: "invalid_grant" }, 401);
@@ -74,6 +78,10 @@ test("real CLI and shared clients isolate registry purpose at the same origin", 
       const scope = path.includes("whoami") ? "registry" : "space";
       if (grants.get(bearer!)?.scope !== scope || (scope === "registry" && rejectRegistry)) return answer({ error: { code: "invalid_token" } }, 401);
       return answer(account);
+    }
+    if (path === "/api/v1/host/credential") {
+      if (grants.get(bearer!)?.scope !== "space" || body.origin !== gitOrigin) return answer({ error: { code: "bad_request" } }, 400);
+      return answer({ username: "git-user", secret: "git-credential", expires_at: credentialExpiry });
     }
     if (path.startsWith("/api/v1/search?")) { assert.equal(bearer, undefined); return answer({ results: [] }); }
     return answer({ error: { code: "not_found" } }, 404);
@@ -146,6 +154,19 @@ test("real CLI and shared clients isolate registry purpose at the same origin", 
     assert.deepEqual(await space.read(), spacePair);
     assert.equal(readFileSync(join(home, "home.yaml"), "utf8"), storedHome);
     rejectRegistry = false;
+    for (const [code, cause] of [["access_denied", "denied"], ["expired_token", "expired"]] as const) {
+      deviceRefusal = code;
+      const flow = await client.startDeviceSignIn();
+      await assert.rejects(flow.done, (error: unknown) => error instanceof HostError && error.cause === cause);
+      assert.equal(await registry.read(), null, "[git-host-40] failed device sign-in stores nothing");
+      assert.deepEqual(await space.read(), spacePair);
+    }
+    deviceRefusal = undefined;
+    const signedInSpace = new GitHostClient({ url: origin, label: "Spex", credentials: space });
+    assert.deepEqual(await signedInSpace.credential(gitOrigin), {
+      username: "git-user", secret: "git-credential", expiresAt: Date.parse(credentialExpiry),
+    }, "[git-host-41] the transport receives the credential for the selected Git origin");
+    await assert.rejects(signedInSpace.credential("https://other.example"), (error: unknown) => error instanceof HostError && error.kind === "bad_request");
     assert.equal((await cli(home, work, "login")).code, 0);
     const logout = await cli(home, work, "logout");
     assert.equal(logout.code, 0, logout.out);

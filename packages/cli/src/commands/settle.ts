@@ -93,7 +93,7 @@ export function staleReasons(root: string, lock: Lock, requestsText: string | nu
   return staleness.stale ? staleness.reasons : null;
 }
 
-// -- Git locators as a reader is shown them (environments-29, DR-120) ---------
+// -- Git locators as a reader is shown them (DR-120) ---------
 
 /** Whether a Git locator is a folder of this computer: a path, or a
  * file URL. */

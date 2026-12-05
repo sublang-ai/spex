@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// The marker a placed spec opens with (environments-41, lint-9,
-// spec-view-10, DR-174): one comment line naming the spec package and
+// The marker a placed spec opens with (environments-41, lint-9, DR-174): one comment line naming the spec package and
 // the version the install derived the file from, so a reader, the
 // linter and the spec view know a placed spec from the project's own
 // without the install record, which a fresh clone lacks.

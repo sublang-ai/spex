@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// The built-in spec package (environments-11, DR-104): the playbooks
+// The built-in spec package (DR-104): the playbooks
 // Playbook ships, staged at build as `sublang/playbooks` at Playbook's
 // version under `assets/builtins/<version>/`, seeded into the store at
 // start with a release index under `cache/builtins/`, and served as a
@@ -57,8 +57,7 @@ function recordFile(cacheDir: string, version: string): string {
   return join(cacheDir, "builtins", `${version}.json`);
 }
 
-/** Seed a built-in release into the store and record its index
- * (environments-11). Idempotent; an older seeded release stays. */
+/** Seed a built-in release into the store and record its index. Idempotent; an older seeded release stays. */
 export async function seedBuiltinPackage(store: ContentStore, cacheDir: string, pkg: BuiltinPackage): Promise<BuiltinRelease> {
   // Seeded already, its files whole in the store: nothing to do.
   const seeded = readRecord(recordFile(cacheDir, pkg.version));
@@ -118,7 +117,7 @@ export interface BuiltinSourceOptions {
 
 const PUBLISHED_AT = "1970-01-01T00:00:00.000Z";
 
-/** The seeded built-in releases as a registry source (environments-11):
+/** The seeded built-in releases as a registry source:
  * no network, `sublang/playbooks` only. */
 export function builtinRegistrySource(options: BuiltinSourceOptions): RegistrySource {
   const { store, cacheDir } = options;
@@ -244,7 +243,7 @@ export function builtinRegistrySource(options: BuiltinSourceOptions): RegistrySo
 
 /**
  * Whether this device's seed serves a lock's release of the built-in spec
- * package (environments-7, environments-11): it holds the locked version
+ * package (environments-7): it holds the locked version
  * and each locked file at the digest the lock records for it. The
  * archive's checksum is not compared: each device packs its own archive
  * from its seed, so another device's lock of the same files may record
@@ -341,7 +340,7 @@ function builtinResolution(pkg: BuiltinPackage, registryUrl: string): Lock["pack
 }
 
 /**
- * A new environment at its root (environments-11, storage-6): the global
+ * A new environment at its root: the global
  * records repository, or a project's working folder at its pairing.
  * `spex.yaml` requests the built-in spec package where it does not —
  * with `space` naming the environment's instance where one is given, the
@@ -372,7 +371,7 @@ export function prepareBuiltinEnvironment(root: string, pkg: BuiltinPackage, reg
 
 /**
  * Move an environment's built-in lock to `registryUrl` where it is
- * still the one a pairing prepared (environments-11, DR-127): `spex.yaml`
+ * still the one a pairing prepared (DR-127): `spex.yaml`
  * requesting the built-in spec package alone, and `spex.lock` exactly
  * the built-in lock at the registry it records — another than
  * `registryUrl`, or that one while `spex.yaml` does not name `space`.
@@ -431,8 +430,7 @@ export function rehomeBuiltinLock(root: string, pkg: BuiltinPackage, registryUrl
 
 /**
  * Request the built-in spec package at a caret requirement in an
- * environment's `spex.yaml` at its root where it is not requested
- * (environments-11, storage-6): written synchronously, so a clone's
+ * environment's `spex.yaml` at its root where it is not requested: written synchronously, so a clone's
  * first commit already holds it; comments and key order of an existing
  * file are kept, and the file is written under the version read, so a
  * file changed meanwhile is refused as a conflict (DR-111). Where `space` is given and the file
@@ -465,12 +463,12 @@ export function ensureBuiltinRequest(root: string, version: string, space: strin
 }
 
 /**
- * A new project's environment at its pairing (storage-6, DR-176): where
+ * A new project's environment at its pairing (DR-176): where
  * the working folder holds no `spex.yaml`, one naming the public
  * registry as every new file does (environments-38), `space` where the
- * project's spex repository is placed at an instance (DR-170), and
+ * project's spex repository is placed at an instance, and
  * requesting nothing — the built-in spec package is a global package,
- * never a project's request (environments-11). Created exclusively, so a
+ * never a project's request. Created exclusively, so a
  * file written meanwhile stands; a root that does not exist is left as
  * it is. Returns whether it wrote.
  */
