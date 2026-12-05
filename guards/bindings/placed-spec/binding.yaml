@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# Installs into a project whose one package, `acme/kit`, provides a spec
+# `kit`, with the reader writing the file at specs/packages/kit.md and
+# the placement record going between them.
+format: 1
+values:
+  # Any version of `acme/kit`; TLC searches with these two. Each
+  # version's release gives a derivation of its own: the bytes an
+  # install places at specs/packages/kit.md from that release. The
+  # items rely on no order among versions.
+  version:
+    declared: [1.0.0, 2.0.0]
+  # Any text of the reader's own; TLC searches with these two. No text
+  # of the reader's is a derivation of any release.
+  text:
+    declared: [note-a, note-b]
+events:
+  # One install. `holds`: the version of `acme/kit` the lock holds, or
+  # none where the lock holds no such package. `providing`: whether the
+  # release the lock holds provides a `kit` spec; it changes nothing
+  # where the lock holds no such package.
+  install:
+    params: { holds: version?, providing: bool }
+    # What stands at specs/packages/kit.md afterwards. `derived`: the
+    # version whose derivation the file's bytes are, or none. `kept`:
+    # the reader's text the file holds, or none. Both are none where no
+    # file stands at the path, and at most one is not.
+    effect: { derived: version?, kept: text? }
+  # The reader writes `to` at specs/packages/kit.md: into the file that
+  # stands there, in place of what it held below its first line, or as
+  # a new file where none stands. Afterwards the file's bytes are the
+  # reader's text `to`.
+  write:
+    params: { to: text }
+  # The placement record goes, as in a fresh clone of the project,
+  # which holds its committed files and no placement record. The file
+  # at specs/packages/kit.md, if any, is left as it is.
+  forget: {}
+files:
+  - packages/cli/src
+  - packages/cli/tsconfig.json
+  - packages/cli/package.json
+commands:
+  # The library's TypeScript build, into packages/cli/dist of the copy.
+  - [node, node_modules/typescript/bin/tsc, -p, packages/cli]
