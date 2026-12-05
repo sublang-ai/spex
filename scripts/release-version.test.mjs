@@ -146,7 +146,7 @@ test("breaking stable CLI promotion needs a same-source published beta adopted u
   const job = { name: "checks", conclusion: "success", steps: [step] };
   const input = {
     release: parseTag("cli-v7.0.0"), releases, commitFor: () => sha,
-    runsSince: () => [{ id: 1, head_sha: sha, head_branch: "adopt", event: "workflow_dispatch", conclusion: "success", head_repository: { full_name: ide } }],
+    runsSince: () => [{ id: 1, name: "CI", head_sha: sha, head_branch: "adopt", event: "workflow_dispatch", conclusion: "success", head_repository: { full_name: ide } }],
     jobsFor: () => [job],
     pullsFor: () => [{ base: { ref: "main", repo: { full_name: ide } }, head: { sha }, merged_at: "2026-12-06T00:00:00Z" }],
   };
@@ -154,6 +154,7 @@ test("breaking stable CLI promotion needs a same-source published beta adopted u
   assert.throws(() => verifyPromotion({ ...input, commitFor: tag => tag.includes("beta") ? "another" : sha }), /on the same commit/);
   for (const wrong of [
     { pullsFor: () => [] },
+    { runsSince: () => [{ ...input.runsSince()[0], name: "Other" }] },
     { jobsFor: () => [{ ...job, conclusion: "failure" }] },
     { jobsFor: () => [{ ...job, steps: [] }] },
     { jobsFor: () => [{ ...job, steps: [{ ...step, conclusion: "skipped" }] }] },

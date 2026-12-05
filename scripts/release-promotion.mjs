@@ -31,7 +31,7 @@ export function verifyPromotion({ release, releases, commitFor, runsSince, jobsF
   if (!beta.length) throw new Error(`${release.tag} needs a published ${release.base}-beta.N on the same commit`);
   const since = beta.map(item => item.publishedAt).sort()[0];
   for (const run of runsSince(since)) {
-    if (run.conclusion !== "success" || run.event !== "workflow_dispatch" || run.head_repository?.full_name !== ide) continue;
+    if (run.name !== "CI" || run.conclusion !== "success" || run.event !== "workflow_dispatch" || run.head_repository?.full_name !== ide) continue;
     const pulls = pullsFor(run.head_branch);
     if (!pulls.some(pr => pr.merged_at && pr.base.repo.full_name === ide && pr.base.ref === "main" && pr.head.sha === run.head_sha)) continue;
     if (validatedBeta(jobsFor(run.id), beta)) return;
@@ -49,7 +49,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       verifyPromotion({
         release, releases: pages(`repos/${repo}/releases?per_page=100`),
         commitFor: tag => execFileSync("git", ["rev-parse", "--verify", `refs/tags/${tag}^{commit}`], { encoding: "utf8" }).trim(),
-        runsSince: since => pages(`repos/${ide}/actions/workflows/ci.yml/runs?event=workflow_dispatch&status=success&per_page=100&created=${encodeURIComponent(">=" + since)}`, "workflow_runs"),
+        runsSince: since => pages(`repos/${ide}/actions/runs?event=workflow_dispatch&status=success&per_page=100&created=${encodeURIComponent(">=" + since)}`, "workflow_runs"),
         jobsFor: id => pages(`repos/${ide}/actions/runs/${id}/jobs?per_page=100`, "jobs"),
         pullsFor: branch => pages(`repos/${ide}/pulls?state=closed&base=main&head=${encodeURIComponent(ide.split("/")[0] + ":" + branch)}&per_page=100`),
       });
