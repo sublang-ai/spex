@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify and approve (npx @sublang/spex where it is not installed) on Node 22.15 or newer, Java 11 or later for spex verify, whose first run downloads its pinned TLC, and for a passing result the TLA+ proof system, a tlapm executable that SPEX_TLAPM names; without it the result is Inconclusive. The code must be one a JavaScript module can drive, or have tests that a probe in its own language can record from. Independent translations need an agent that can run subagents. Git is needed only to restore a past defect.
 metadata:
   author: sublang-ai
-  version: "2.1.0"
+  version: "2.1.1"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->

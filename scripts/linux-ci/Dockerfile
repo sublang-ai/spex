@@ -16,4 +16,3 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 RUN git config --global user.name "CI parity" && git config --global user.email "ci@example.invalid"
 WORKDIR /work
-ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1

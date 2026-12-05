@@ -22,9 +22,9 @@ events:
     # `blocked`: the packages the install reported blocked.
     effect: { standing: package?, blocked: set of package }
 files:
-  - packages/cli/src
-  - packages/cli/tsconfig.json
-  - packages/cli/package.json
+  - src
+  - tsconfig.json
+  - package.json
 commands:
-  # The library's TypeScript build, into packages/cli/dist of the copy.
-  - [node, node_modules/typescript/bin/tsc, -p, packages/cli]
+  # The library's TypeScript build, into dist of the copy.
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]

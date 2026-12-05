@@ -202,8 +202,8 @@ Where `copyTemplates()` is called, it shall recursively copy files from the bund
 
 Where `getScaffoldDir()` resolves the bundled scaffold path, it shall navigate from the `dist/` output directory up to the package root and return the `scaffold/` directory path:
 
-- In this repository the bundle's source of truth is the top-level `scaffold/` directory — CLI implementation detail, kept outside both the package sources and `specs/`.
-- The package build stages it into `packages/cli/scaffold/` (gitignored) so the npm `files` entry can ship it; the resolver and tests read the staged copy.
+- The bundle ships directly from the package root’s `scaffold/` directory.
+- The npm package ships the repository's `scaffold/` directory directly; the resolver and tests read the same directory.
 
 #### scaffold-37
 

@@ -9,7 +9,7 @@ Done
 
 ## Intent
 
-Convert the repo to the npm-workspaces monorepo decided in [DR-002](../decisions/002-desktop-app-architecture.md), moving the `@sublang/spex` scaffold CLI to `packages/cli` while keeping its npm identity and `v*` release flow intact.
+Convert the repo to the npm-workspaces monorepo decided in DR-002, moving the `@sublang/spex` scaffold CLI to `packages/cli` while keeping its npm identity and `v*` release flow intact.
 
 ## Deliverables
 
