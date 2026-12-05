@@ -20,12 +20,17 @@ export function prepareVersion(root, release) {
   const lockPath = join(root, "package-lock.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   const lock = JSON.parse(readFileSync(lockPath, "utf8"));
-  if (manifest.name !== "@sublang/spex" || lock.packages?.[""]?.name !== manifest.name) {
+  if (![2, 3].includes(lock.lockfileVersion)) throw new Error("Unsupported package-lock.json version");
+  const lockedPackage = lock.packages?.[""];
+  if (manifest.name !== "@sublang/spex" || lock.name !== manifest.name || lockedPackage?.name !== manifest.name) {
     throw new Error("Expected @sublang/spex and its locked root package");
+  }
+  if ([manifest.version, lock.version, lockedPackage.version].some(value => typeof value !== "string" || !value.trim())) {
+    throw new Error("Missing package or lockfile version");
   }
   manifest.version = release.version;
   lock.version = release.version;
-  lock.packages[""].version = release.version;
+  lockedPackage.version = release.version;
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
   writeFileSync(lockPath, JSON.stringify(lock, null, 2) + "\n");
   verifyVersion(root, release);

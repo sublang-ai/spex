@@ -1017,5 +1017,29 @@ test("release-45: release validation uses the tagged source; only a tag push pub
   assert.match(publish.run, /npm publish "\$TARBALL".*--provenance --access public --ignore-scripts/);
   assert.match(publish.if, /github.event_name == 'push'/);
   assert.equal(steps.find(step => step.uses?.startsWith("softprops/action-gh-release@")).if, publish.if);
-  assert.ok(steps.findIndex(step => step.id === "packed") < steps.indexOf(publish));
+  assert.deepEqual(workflow.jobs.release.permissions, { contents: "write", "id-token": "write" });
+  assert.equal(workflow.jobs.validate.if, undefined);
+  const ci = parse(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"));
+  for (const job of [workflow.jobs.prepare, workflow.jobs.release, ci.jobs.test]) {
+    const checkouts = job.steps.filter(step => step.uses?.startsWith("actions/checkout@"));
+    assert.equal(checkouts.length, 1);
+    assert.equal(checkouts[0].with?.ref, undefined, "checkout must use the triggering revision");
+    assert.equal(checkouts[0].with?.["fetch-depth"], 0, "the package audit needs the tag history");
+  }
+  const commands = steps.filter(step => step.run).map(step => step.run);
+  const requiredCommands = [
+    "node scripts/release-version.mjs prepare --channel=cli",
+    "npm ci",
+    "npm run build",
+    "npm pack --ignore-scripts --json > packed.json",
+    "node scripts/release-artifacts.mjs npm --pack=packed.json",
+    publish.run,
+  ];
+  assert.deepEqual(commands.filter(command => requiredCommands.includes(command)), requiredCommands,
+    "prepare, build, pack and verify this exact tarball before publishing it");
+  assert.equal(steps.find(step => step.id === "packed")?.run, requiredCommands[4]);
+  assert.equal(publish.env.TARBALL, "${{ steps.packed.outputs.tarball }}");
+  assert.equal(commands.some(command => /\bnpm (test|run test|run smoke)/.test(command)), false);
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  assert.equal(manifest.scripts.prepublishOnly, "npm run build && npm test");
 });

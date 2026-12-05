@@ -49,12 +49,31 @@ test("release-46: tag-only preparation changes exactly the channel's version met
 test("release-46: malformed tags/channel mismatches fail before changing files", t => {
   const root = fixture(t);
   const before = readFileSync(join(root, "package-lock.json"));
-  for (const tag of ["app-v01.2.3", "app-v1.2", "app-v1.2.3-beta.0", "app-v1.2.3-beta.01", "app-v1.2.3-rc.1", "cli-v1.2.3-beta.0", "app-v1.2.3+meta", "app-v1.2.3\nBAD=1", "app-v1.2.3\n", "../v1.2.3"]) {
+  for (const tag of ["cli-v01.2.3", "cli-v1.2", "cli-v1.2.3-beta.0", "cli-v1.2.3-beta.01", "cli-v1.2.3-rc.1", "app-v1.2.3", "cli-v1.2.3+meta", "cli-v1.2.3\nBAD=1", "cli-v1.2.3\n", "../v1.2.3"]) {
     assert.throws(() => parseTag(tag), /Invalid release tag/);
     assert.notEqual(spawnSync(process.execPath, [script, "prepare", `--root=${root}`, `--tag=${tag}`]).status, 0);
   }
   assert.notEqual(spawnSync(process.execPath, [script, "prepare", `--root=${root}`, "--tag=cli-v1.2.3", "--channel=app"]).status, 0);
   assert.deepEqual(readFileSync(join(root, "package-lock.json")), before);
+  const release = parseTag("cli-v1.2.3");
+  for (const breakMetadata of [
+    (manifest, _lock) => { delete manifest.version; },
+    (_manifest, lock) => { delete lock.version; },
+    (_manifest, lock) => { delete lock.packages[""].version; },
+    (_manifest, lock) => { lock.lockfileVersion = 1; },
+  ]) {
+    const incomplete = fixture(t);
+    const manifestPath = join(incomplete, "package.json");
+    const lockPath = join(incomplete, "package-lock.json");
+    const manifest = load(manifestPath);
+    const lock = load(lockPath);
+    breakMetadata(manifest, lock);
+    json(manifestPath, manifest);
+    json(lockPath, lock);
+    const before = [readFileSync(manifestPath), readFileSync(lockPath)];
+    assert.throws(() => prepareVersion(incomplete, release), /Missing|Unsupported/);
+    assert.deepEqual([readFileSync(manifestPath), readFileSync(lockPath)], before);
+  }
   const lock = load(join(root, "package-lock.json"));
   delete lock.packages[""];
   json(join(root, "package-lock.json"), lock);
