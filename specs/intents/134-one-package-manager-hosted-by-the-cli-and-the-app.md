@@ -5,7 +5,7 @@
 
 ## Status
 
-In progress (2026-10-29); held for the owner's review after task 5 (2026-10-30): the public manual and the release wait on that review and on the decoupling of Space management from package management.
+Completed. The [public package manual](https://github.com/sublang-ai/spex.space/pull/54) merged and [CLI 5.0.0](https://github.com/sublang-ai/spex/releases/tag/cli-v5.0.0) was published on 2026-11-03.
 
 ## Intent
 
@@ -19,7 +19,7 @@ Make the `spex` command line the package manager, complete without a running app
 - [x] The command line's verbs with their integration suites against the stand-in registry and host, the attached client, endpoint file and old groups removed [[cli-2](../packages/cli.md#cli-2)] [[cli-9](../packages/cli.md#cli-9)] [[cli-10](../packages/cli.md#cli-10)] [[cli-15](../packages/cli.md#cli-15)].
 - [x] `spex-packages/<org>/<pkg>/` in the authoring session, the Add-from-folder placeholder, Publish by name on the Enable tab and the environment rows, and the browser journeys [[environments-10](../packages/environments.md#environments-10)] [[playbook-library-70](../packages/playbook-library.md#playbook-library-70)] [[playbook-library-93](../packages/playbook-library.md#playbook-library-93)].
 - [x] The getting-started guide, the CLI README and both changelogs.
-- [ ] The manual at the public Space, whose pull request is open, and CLI 5.0.0 released — held for the owner's review.
+- [x] Public Space package manual merged and CLI 5.0.0 released.
 
 ## Tasks
 
