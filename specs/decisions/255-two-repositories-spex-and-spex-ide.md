@@ -66,6 +66,9 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
   The registry-only gate checks the copy the core and the shells resolve: one version, from the npm registry.
   Playbook's and the compiler's own copies are theirs, and the gate does not count them.
 - The public surface of `@sublang/spex` is its executable and its declared exports; a change that breaks either is a major version.
+- The two also meet in a project's folder, where the one library runs at two versions.
+  `spex.yaml` and `spex.lock` are what they share, and each version refuses a format of them it does not know.
+  Everything under `.spex/` is derived from those two, as in a fresh clone, and no version keeps another's: one that finds an install record it did not write installs the tree again, losing any edit made inside it, and a placed spec no record vouches for is left standing as the project's own.
 - Neither repository names a file of the other by path.
   What the app's tests need from the CLI ships in its `testing` export: the stand-in registry and the test runners' exit guard.
 - Each shell names as its scaffold command the installed `@sublang/spex` entry on its own executable.
@@ -76,7 +79,8 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
 
 - `spex` keeps the `cli-v*` channel and `spex-ide` the `app-v*` channel, each deriving its version from its tag.
 - The CLI gains prereleases: a `cli-vX.Y.Z-beta.N` tag publishes to npm under the `next` tag, never `latest`, and as a GitHub pre-release.
-- `spex-ide` adopts a CLI release by a pull request that changes its range and lock.
+  A stable release's notes list the changes since the stable release before it, whatever prereleases lie between.
+- `spex-ide` adopts a CLI release by a pull request that changes its range and lock and moves its spec references to that release's tag, whose checks find every item they name there.
 - A CLI release that breaks the executable or an export is published first as a prerelease.
   `spex-ide` adopts that on a pull request that passes the app's full validation, because a pull request's selected checks run neither the journeys nor the packaged desktop.
   The stable tag then names the commit that prerelease named.
@@ -110,17 +114,18 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
   A record that concerns only the other side is removed; one that concerns both is rewritten to what applies.
   Numbers up to this record's are never reused in either repository; each numbers its later records from 256, and a later number names a decision in its own repository only.
 - This record is kept in both.
-- The one guard binds CLI code and stays in `spex`; its binding names the new paths, so a person approves it again.
+- The one guard binds CLI code and stays in `spex`.
+  A person approves it again in each change that alters what its approval records: where step 1 rewords the items it checks, and at step 5, where its binding and its kept fault name the new paths.
 - Intent records under way are finished or closed before the division.
 
 ### Order
 
-1. In this repository, remove every path by which one side names a file of the other, and rewrite the spec items so that each states one side's requirement and none that `spex` keeps cites one that `spex-ide` keeps.
+1. In this repository, remove every path by which one side names a file of the other, and rewrite the spec items so that each states one side's requirement and none that `spex` keeps cites one that `spex-ide` keeps; a person approves the guard again where that rewords its items.
 2. Prove the boundary.
    From a tree without `packages/cli`, against a packed `@sublang/spex` tarball, the app side builds, passes its suites and a browser journey, creates a project from each shell and launches the packaged desktop.
    Each side's spec tree, cut from the one tree with its own map, passes the spec lint on its own.
 3. Publish that CLI release.
-4. Copy the history to `spex-ide`, remove the CLI side there, leaving the spec tree and the decision records that are its own, take the published release, and check that every item its references name exists at that release's tag.
+4. Copy the history to `spex-ide`, remove the CLI side there, leaving the spec tree and the decision records that are its own, and adopt the published release.
 5. In `spex`, remove the app side, leaving the spec tree and the decision records that are its own, move the package to the root and approve the guard again.
 
 ### Declined
