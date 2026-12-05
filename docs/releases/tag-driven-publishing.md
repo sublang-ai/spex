@@ -46,8 +46,7 @@ from a branch in `sublang-ai/spex-ide`. On that branch's final head, dispatch
 `ci.yml` with `full=true` and `channel=app`. After the run passes, merge the
 adoption PR. Tag the same CLI commit as the beta for the stable release.
 The stable CLI workflow checks the published beta tag, the merged IDE PR head,
-its lock for the core and both shells, and the successful full run with browser
-journeys and packaged-desktop jobs. Run full validation again after a change to
+and its successful full CI verdict carrying the verified CLI version. Run full validation again after a change to
 the PR head. For the first split, the CLI beta can seed the IDE repository and
 its adoption PR before promotion.
 

@@ -7,32 +7,17 @@ import { fileURLToPath } from "node:url";
 import { parseTag } from "./release-version.mjs";
 
 const ide = "sublang-ai/spex-ide";
-const hosts = ["packages/core", "apps/desktop", "apps/server"];
-
-// A full CI run's verdict already requires every matrix row. The two
-// app-only jobs distinguish it from a green selected or CLI-only run.
-function fullAppJobs(jobs) {
-  return jobs.some(job => job.name === "checks" && job.conclusion === "success") &&
-    ["journeys", "desktop-browser"].every(group =>
-      jobs.some(job => job.conclusion === "success" && job.name.startsWith(group + " (")));
-}
-
-function adopted(lock, candidate) {
-  return hosts.every(host => {
-    for (const parent of [host, host.split("/")[0], ""]) {
-      const path = [parent, "node_modules/@sublang/spex"].filter(Boolean).join("/");
-      const entry = lock.packages?.[path];
-      if (entry) return !entry.link && entry.version === candidate.version &&
-        entry.resolved === `https://registry.npmjs.org/@sublang/spex/-/spex-${candidate.version}.tgz` &&
-        /^sha(?:256|384|512)-[A-Za-z0-9+/]+={0,2}$/.test(entry.integrity ?? "");
-    }
-    return false;
-  });
+// Only the full-validation verdict of the consuming repository can stamp
+// a release as adopted. Its stamp names the version verified by that run.
+function validatedBeta(jobs, candidates) {
+  const verdict = jobs.find(job => job.name === "checks" && job.conclusion === "success");
+  return candidates.some(({ tag }) => verdict?.steps?.some(step =>
+    step.name === `Validated CLI ${tag}` && step.conclusion === "success"));
 }
 
 /** Stable major promotions use the already published beta from this
  * commit, adopted on a merged PR whose head passed full IDE validation. */
-export function verifyPromotion({ release, releases, commitFor, runsSince, jobsFor, pullsFor, lockAt }) {
+export function verifyPromotion({ release, releases, commitFor, runsSince, jobsFor, pullsFor }) {
   if (release.channel !== "cli" || release.beta) return;
   const published = releases.filter(item => !item.draft && item.published_at && /^cli-v/.test(item.tag_name))
     .map(item => ({ ...parseTag(item.tag_name), publishedAt: item.published_at }));
@@ -49,9 +34,7 @@ export function verifyPromotion({ release, releases, commitFor, runsSince, jobsF
     if (run.conclusion !== "success" || run.event !== "workflow_dispatch" || run.head_repository?.full_name !== ide) continue;
     const pulls = pullsFor(run.head_branch);
     if (!pulls.some(pr => pr.merged_at && pr.base.repo.full_name === ide && pr.base.ref === "main" && pr.head.sha === run.head_sha)) continue;
-    if (!fullAppJobs(jobsFor(run.id))) continue;
-    const lock = lockAt(run.head_sha);
-    if (beta.some(candidate => adopted(lock, candidate))) return;
+    if (validatedBeta(jobsFor(run.id), beta)) return;
   }
   throw new Error(`${release.tag} needs a merged adoption PR in ${ide} whose head passed full app CI with a published beta from this commit`);
 }
@@ -69,7 +52,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         runsSince: since => pages(`repos/${ide}/actions/workflows/ci.yml/runs?event=workflow_dispatch&status=success&per_page=100&created=${encodeURIComponent(">=" + since)}`, "workflow_runs"),
         jobsFor: id => pages(`repos/${ide}/actions/runs/${id}/jobs?per_page=100`, "jobs"),
         pullsFor: branch => pages(`repos/${ide}/pulls?state=closed&base=main&head=${encodeURIComponent(ide.split("/")[0] + ":" + branch)}&per_page=100`),
-        lockAt: sha => JSON.parse(api("-H", "Accept: application/vnd.github.raw+json", `repos/${ide}/contents/package-lock.json?ref=${sha}`)),
       });
     }
   } catch (error) { console.error(error.message); process.exitCode = 1; }

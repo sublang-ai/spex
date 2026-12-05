@@ -142,21 +142,22 @@ test("breaking stable CLI promotion needs a same-source published beta adopted u
   const ide = "sublang-ai/spex-ide";
   const releases = ["cli-v6.0.0", "cli-v7.0.0-beta.1"].map(tag_name => ({ tag_name, published_at: "2026-12-05T00:00:00Z" }));
   const sha = "a".repeat(40);
-  const candidate = "7.0.0-beta.1";
-  const entry = { version: candidate, resolved: `https://registry.npmjs.org/@sublang/spex/-/spex-${candidate}.tgz`, integrity: "sha512-YQ==" };
-  const jobs = ["checks", "journeys (ubuntu-latest, 1)", "desktop-browser (ubuntu-latest)"].map(name => ({ name, conclusion: "success" }));
+  const step = { name: "Validated CLI cli-v7.0.0-beta.1", conclusion: "success" };
+  const job = { name: "checks", conclusion: "success", steps: [step] };
   const input = {
     release: parseTag("cli-v7.0.0"), releases, commitFor: () => sha,
     runsSince: () => [{ id: 1, head_sha: sha, head_branch: "adopt", event: "workflow_dispatch", conclusion: "success", head_repository: { full_name: ide } }],
-    jobsFor: () => jobs,
+    jobsFor: () => [job],
     pullsFor: () => [{ base: { ref: "main", repo: { full_name: ide } }, head: { sha }, merged_at: "2026-12-06T00:00:00Z" }],
-    lockAt: () => ({ packages: { "node_modules/@sublang/spex": entry } }),
   };
   verifyPromotion(input);
   assert.throws(() => verifyPromotion({ ...input, commitFor: tag => tag.includes("beta") ? "another" : sha }), /on the same commit/);
   for (const wrong of [
-    { pullsFor: () => [] }, { jobsFor: () => jobs.slice(0, 1) },
-    { lockAt: () => ({ packages: { "node_modules/@sublang/spex": entry, "apps/server/node_modules/@sublang/spex": { ...entry, version: "6.0.0" } } }) },
+    { pullsFor: () => [] },
+    { jobsFor: () => [{ ...job, conclusion: "failure" }] },
+    { jobsFor: () => [{ ...job, steps: [] }] },
+    { jobsFor: () => [{ ...job, steps: [{ ...step, conclusion: "skipped" }] }] },
+    { jobsFor: () => [{ ...job, steps: [{ ...step, name: "Validated CLI cli-v7.0.0-beta.2" }] }] },
   ]) assert.throws(() => verifyPromotion({ ...input, ...wrong }), /needs a merged adoption PR/);
   verifyPromotion({ ...input, release: parseTag("cli-v6.1.0"), pullsFor: () => [] });
 });
