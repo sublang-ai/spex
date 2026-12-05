@@ -588,9 +588,10 @@ test("space-100, space-15, space-16, space-31: Stop during the first's Check, a 
   steps = recordSteps(home, key, { first, second });
   const locked = await home.client.settle("space.sync", { repository: key }, 30_000);
   assert.ok(locked.sync.phase === "stopped" && locked.sync.step === "check" && locked.sync.cause === "git", JSON.stringify(locked.sync));
-  assert.match(locked.sync.message, /cannot lock ref/i);
   assert.ok(locked.sync.message.includes(`refs/remotes/${hostFolder(first)}/spex`), locked.sync.message);
-  assert.match(locked.sync.message, /File exists/i);
+  // Git reports either the lock file or the reference as already existing.
+  const staleLockDiagnostic = /cannot lock ref[\s\S]*\bfile exists\b|fetching ref [^\n]+ failed: reference already exists/i;
+  assert.match(locked.sync.message, staleLockDiagnostic);
   assert.ok(locked.sync.message.split("\n").filter(Boolean).length <= 3, locked.sync.message);
   notAtSecond(steps);
   rmSync(lock);
@@ -625,8 +626,7 @@ test("space-100, space-15, space-16, space-31: Stop during the first's Check, a 
   };
   const nested = await home.client.settle("space.sync", { repository: key }, 30_000);
   assert.ok(nested.sync.phase === "stopped" && nested.sync.step === "save" && nested.sync.cause === "git", JSON.stringify(nested.sync));
-  assert.match(nested.sync.message, /cannot lock ref/i);
-  assert.match(nested.sync.message, /File exists/i);
+  assert.match(nested.sync.message, staleLockDiagnostic);
   assert.ok(nested.sync.message.includes(`refs/remotes/${hostFolder(first)}/spex`), nested.sync.message);
   assert.ok(gitAdvice, "the failed Git command supplied its diagnostic tail");
   assert.ok(nested.sync.message.endsWith(gitAdvice), nested.sync.message);
