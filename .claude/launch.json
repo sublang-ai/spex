@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "skill-atlas",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["skills/skill-atlas/scripts/atlas.mjs", "serve", "--no-open", "--port", "4317", "--state", ".skill-atlas-dev"],
+      "port": 4317
+    }
+  ]
+}
