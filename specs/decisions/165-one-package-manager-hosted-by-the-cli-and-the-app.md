@@ -7,7 +7,7 @@
 
 Accepted (2026-10-29).
 Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-113](113-a-projects-environment-lives-in-its-working-folder.md), [DR-124](124-skills-reach-every-agent.md), [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-130](130-playbook-17-11-0-cligent-0-36-0-slc-0-19-0-adoption.md), [DR-151](151-publish-local-spec-packages.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md).
-Amended by [DR-168](168-independent-package-registry.md), [DR-170](170-space-is-written-at-every-pairing.md), [DR-172](172-surfaces-a-fresh-user-reads.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-241](241-reviewable-builtin-gears.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-246](246-remove-groups-and-team-servers-from-the-clients.md), [DR-251](251-installs-copy-from-the-store.md), [DR-252](252-a-guard-is-kept-beside-the-code.md).
+Amended by [DR-168](168-independent-package-registry.md), [DR-170](170-space-is-written-at-every-pairing.md), [DR-172](172-surfaces-a-fresh-user-reads.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-241](241-reviewable-builtin-gears.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-246](246-remove-groups-and-team-servers-from-the-clients.md), [DR-251](251-installs-copy-from-the-store.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
 
 ## Context
 
@@ -33,7 +33,7 @@ The app's engine, which installed playbook artifacts link to, is the app's alone
 ### One library, two hosts
 
 The package manager is one library inside the published `@sublang/spex` package: the format, requests and the lock, resolution, the store and installs, exports, the registry client, publishing, the registry and Space sign-ins with their credentials, and the home's Spaces.
-The `spex` executable is its first host and the app's core its second, importing it from the workspace; no copy of it lives in the core.
+The `spex` executable is its first host and the app's core its second, importing it through the public exports of its installed npm package; no copy of it lives in the core.
 The CLI starts no core, needs none running and discovers none; the app needs no `spex` executable.
 Reader-facing words stay each host's own: the CLI speaks English, the core its catalog.
 
@@ -92,8 +92,8 @@ Both hosts read an environment from its files at each use, so what one wrote the
 
 ## Consequences
 
-- The environment module, the versioned-file and origin helpers, the registry client, the sign-in client with its credential store and the home's Space entries move from the core into `packages/cli` and are exported from `@sublang/spex`; the core depends on the workspace package and keeps its orchestration, progress, broadcasts and words.
-- The stand-in registry moves with the library for the CLI's own tests and ships as its `testing` export for the core's tests and the browser journeys; the stand-in host stays in the core and serves the CLI's sign-in tests through the core's testing export.
+- The core imports the library from the published package and keeps its orchestration, progress, broadcasts and words.
+- The stand-in registry ships in the package’s testing exports for the core’s tests and browser journeys. The CLI exercises its sign-in client against a fixture in its own suite.
 - `@sublang/spex` declares its exports: the library's modules, `testing`, the scaffold's files by path and `package.json`; any other deep import, such as `dist/`, stops resolving.
 - `specs/packages/cli.md` is new; `attached-cli.md` is removed; `environments.md`, `playbook-library.md`, `storage.md`, `core-service.md` and `server-shell.md` lose the attached client, the endpoint file and the clone-relative installed tree.
 - Existing homes migrate by use: the app's next install of an environment writes `.spex/` at its root and removes the former `<clone>/packages/` and `<clone>/skills/`.

@@ -6,6 +6,7 @@
 ## Status
 
 Accepted (2026-11-26) on the owner's request.
+Amended by [DR-255](255-two-repositories-spex-and-spex-ide.md).
 
 ## Context
 
@@ -27,7 +28,7 @@ Accepted (2026-11-26) on the owner's request.
   A file that holds nothing exits by itself and never meets the guard.
 - The wait starts when the file's tests finish, so its own closing hooks have those 60 seconds.
 - The per-test timeout stands as it is: a test that does not finish fails by its name.
-- The guard is kept with the CLI's runner and the core's runner preloads the same file.
+- The CLI publishes its guard as `@sublang/spex/testing/exit-guard`. The core’s test runner preloads that export of the installed package.
 - The Windows core suites that CI runs without the core's runner are unchanged.
 
 ## Consequences

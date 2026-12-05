@@ -6,7 +6,7 @@
 ## Status
 
 Accepted.
-Amended by [DR-019](019-inline-agent-configuration.md), [DR-040](040-source-only-app-releases.md), [DR-051](051-runtime-held-for-a-turn.md), [DR-056](056-release-naming.md), [DR-178](178-native-windows-private-storage.md), [DR-246](246-remove-groups-and-team-servers-from-the-clients.md).
+Amended by [DR-019](019-inline-agent-configuration.md), [DR-040](040-source-only-app-releases.md), [DR-051](051-runtime-held-for-a-turn.md), [DR-056](056-release-naming.md), [DR-178](178-native-windows-private-storage.md), [DR-246](246-remove-groups-and-team-servers-from-the-clients.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
 
 ## Context
 
@@ -62,28 +62,17 @@ Spex
     └── Existing stack — cligent adapters and runtime, playbook captain shell, slc compiler
 ```
 
-### Monorepo and release preservation
+### Repositories and releases
 
-- The repo converts to npm workspaces:
-
-| Path | Package | Published |
-| --- | --- | --- |
-| `packages/cli` | `@sublang/spex` (existing scaffold CLI) | npm, unchanged identity |
-| `packages/core` | `@sublang/spex-core` | private for now |
-| `packages/ui` | `@sublang/spex-ui` | private |
-| `apps/desktop` | Spex Electron app | GitHub Releases |
-
-- The root `package.json` becomes a private workspace root; `specs/` stays at the repo root and covers all packages.
-- The CLI keeps its npm identity, bin, files whitelist, tests, and `CHANGELOG.md` (which moves with it to `packages/cli/`).
-- The release workflow builds, validates, version-checks, and publishes the CLI from `packages/cli`.
-- CLI and app releases use distinct tag namespaces, `cli-v*` and `app-v*`, with published legacy `v*` CLI tags kept ([DR-056](056-release-naming.md)), so their cadences stay independent.
+- The app's npm workspaces [[2]] hold the private core, protocol-only UI and two shells in `spex-ide`. Each shell starts the core.
+- The `spex` repository publishes the CLI and library as `@sublang/spex`. The app consumes that package from npm. Each repository keeps its own specs and tag channel ([DR-255](255-two-repositories-spex-and-spex-ide.md)).
 
 ## Consequences
 
 - The UI is portable by construction; the cloud web app is a deployment task, not a rewrite.
 - Everything the panes show comes from one observer stream, so tmux-play and Spex render the same truth — tmux-play remains a faithful verification twin.
 - Electron adds ~120 MB download weight; accepted for v1 in exchange for zero-glue reuse of the Node ecosystem (cligent, playbook, agent SDKs).
-- Two release channels live in one npm-workspaces [[2]] repo; tag namespaces (`cli-v*` vs `app-v*`) and workspace-scoped workflows must stay disjoint.
+- The CLI and app release independently from their respective repositories.
 - Native binaries spawned by agent SDKs constrain Electron packaging (asar unpacking); handled in the shell layer.
 
 ## References

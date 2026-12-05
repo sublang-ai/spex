@@ -33,6 +33,8 @@ When developing a release's changes, the developer/agent shall document notable 
 
 When assembling release notes, the release workflow shall use a non-empty exact-version changelog section if present, otherwise generate notes from commits since the most recently published same-channel ancestor release, linking the source commit and comparison range, without reusing `[Unreleased]` or treating draft releases and unpublished tags as release boundaries ([DR-220](../decisions/220-tags-own-release-versions.md)):
 
+- a stable CLI release takes its changes since the preceding stable CLI release, including changes first published in an intervening beta;
+- the first app release from `spex-ide` takes the last app release published from `spex` as its predecessor;
 - without a published ancestor it identifies the first release on that channel's history and its source commit;
 - with no new source commits it explicitly reports the empty range;
 - an exact-version section is optional, and existing historical sections remain unchanged.
@@ -45,7 +47,7 @@ Changelog entries shall be grouped under these headings (in order): `Added`, `Ch
 
 #### release-7
 
-CLI releases shall be triggered by pushing a git tag matching the pattern `cli-vMAJOR.MINOR.PATCH` (e.g., `cli-v3.1.0`) ([DR-056](../decisions/056-release-naming.md)).
+CLI releases shall be triggered by pushing a git tag matching `cli-vMAJOR.MINOR.PATCH` or `cli-vMAJOR.MINOR.PATCH-beta.N` ([DR-056](../decisions/056-release-naming.md)).
 
 #### release-8
 
@@ -69,7 +71,7 @@ When the release workflow publishes a scoped package, it shall use `--access pub
 
 When the release workflow completes publishing, it shall create a GitHub release with the prepared notes [[release-5](#release-5)] and the channel's title ([DR-056](../decisions/056-release-naming.md)):
 
-- CLI: `Spex CLI vMAJOR.MINOR.PATCH`.
+- CLI: `Spex CLI vMAJOR.MINOR.PATCH` for a stable release, `Spex CLI vMAJOR.MINOR.PATCH-beta.N` for a GitHub prerelease published under npm’s `next` tag.
 - App: `Spex App vMAJOR.MINOR.PATCH`; a beta ([DR-087](../decisions/087-beta-app-releases.md)): `Spex App vMAJOR.MINOR.PATCH-beta.N`, created as a pre-release.
 - An app release's notes point their repository-relative links at the tagged tree, so a record cited from the changelog opens from the release page.
 
@@ -86,7 +88,7 @@ When a release tag is pushed, its release workflow shall require a successful re
 
 Where the repo hosts multiple release channels ([DR-002](../decisions/002-desktop-app-architecture.md)), release tags shall use disjoint namespaces per channel ([DR-056](../decisions/056-release-naming.md)):
 
-- tags matching `cli-vMAJOR.MINOR.PATCH` release only the `@sublang/spex` package from `packages/cli`;
+- `cli-vMAJOR.MINOR.PATCH` and `cli-vMAJOR.MINOR.PATCH-beta.N` release only `@sublang/spex`;
 - tags matching `app-vMAJOR.MINOR.PATCH` release the app — source instructions for both shells and native desktop downloads [[release-39](#release-39)] ([DR-184](../decisions/184-native-desktop-tag-packages.md));
 - tags matching `app-vMAJOR.MINOR.PATCH-beta.N`, `N` counting from 1 within one version, release a beta of the app with the same downloads and source instructions, marked pre-release ([DR-087](../decisions/087-beta-app-releases.md)); a tag carrying any other pre-release identifier is refused;
 - historical `vMAJOR.MINOR.PATCH` CLI tags remain valid release-history evidence; published tags and their URLs are preserved when titles are normalized.
@@ -252,7 +254,7 @@ The CI workflow shall offer validation for pull requests targeting `main`, reusa
 | `scripts/affected-tests.mjs`, `scripts/affected-tests.test.mjs`, `scripts/ci-verdict.mjs`, `scripts/ci-workflow.test.mjs`, `scripts/app-release-workflow.test.mjs`, `scripts/prepush.sh`, `scripts/merge-on-green.sh`, `scripts/test-linux.sh`, `scripts/linux-ci/Dockerfile` | Script tests alone |
 | `scripts/release-notes.mjs`, `scripts/release-notes.test.mjs`, `scripts/smoke.mjs`, `scripts/smoke.test.mjs`, `scripts/install-smoke.mjs`, `scripts/cli-smoke.mjs`, `scripts/desktop-smoke.mjs`, `scripts/migration-smoke.mjs` | Script tests alone |
 | `scripts/desktop-runner.test.mjs`, `scripts/source-launch.integration.test.mjs`, `scripts/live-output.test.mjs`, `scripts/inspection-browser-cache.test.mjs`, `scripts/inspection-evidence.test.mjs`, `scripts/skill-atlas.test.mjs` | Script tests alone |
-| every path under `skills/skill-atlas/` | `e2e` |
+| every path under `skills/skill-atlas/` | `packages/cli` |
 | every other path under `skills/` | Script tests alone |
 | every path under `guards/` | Script tests alone |
 | `scripts/start-desktop.mjs`, `scripts/desktop-runner.mjs` | `apps/desktop` |
@@ -323,9 +325,23 @@ When the cache seed is triggered by a push to `main` changing the lockfile, the 
 When a root build, continuous integration or pre-push validation checks the app installation, the dependency gate shall reject it unless its lock and installed tree satisfy the shared-runtime contract ([DR-167](../decisions/167-the-compiler-shares-the-apps-engine.md)):
 
 - the lock and physical tree each hold exactly one installed package for each of `@sublang/playbook`, `@sublang/cligent` and `xstate`, with installed versions and dependency declarations matching the lock;
+- the core and both shells declare and resolve one registry installation of `@sublang/spex`, locked with integrity; ordinary dependencies of the compiler and Playbook on their own Spex versions are outside this check;
 - the compiler declares Playbook as a required peer satisfied by that installed engine, and npm's dependency validation accepts the declared ranges under strict peer checking;
 - resolving the shared packages from each shell, the core, the compiler and Playbook reaches the same respective physical installations;
 - violations name the package and conflicting locations or declarations and exit unsuccessfully, including duplicates whose versions and ABI declarations agree.
+
+### CLI Publication and App Adoption
+
+#### release-52
+
+When a CLI change breaks the executable or a declared export, the release shall use a new major version and a prerelease checked by the app's full validation before the stable tag names that same commit ([DR-255](../decisions/255-two-repositories-spex-and-spex-ide.md)).
+
+#### release-53
+
+When the app adopts a CLI release, the adoption pull request shall update its range, integrity-locked installation and numbered spec references to the release tag, verifying each cited item at that tag, subject to the release channel ([DR-255](../decisions/255-two-repositories-spex-and-spex-ide.md)):
+
+- A stable app release locks a stable CLI version.
+- A beta app release may lock a prerelease.
 
 ## Verification
 
@@ -337,7 +353,8 @@ When the dependency integration suite checks the installed app and isolated inst
 
 - the clean locked application passes from both shells, the core and compiler;
 - a duplicate shared package, a stale installed version or declaration, a missing or incompatible Playbook peer, and a compiler resolving another engine each fail;
-- duplicates with the same version and ABI still fail.
+- duplicates with the same version and ABI still fail;
+- divergent Spex resolutions from the core or shells, a non-registry source or missing integrity fail, while Spex installations private to the compiler or Playbook are allowed.
 
 ### Release Checks
 

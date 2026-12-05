@@ -7,7 +7,7 @@
 
 Accepted (2026-11-02).
 Amends [DR-145](145-merge-on-green.md).
-Amended by [DR-199](199-release-gated-full-validation.md), [DR-229](229-the-cores-suite-in-four-parts.md).
+Amended by [DR-199](199-release-gated-full-validation.md), [DR-229](229-the-cores-suite-in-four-parts.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
 
 ## Context
 
@@ -23,8 +23,8 @@ Amended by [DR-199](199-release-gated-full-validation.md), [DR-229](229-the-core
 ## Decision
 
 - Amends [DR-145](145-merge-on-green.md) in what a pull request's suites run: the suites its change reaches, on one Linux Node and no macOS row.
-- One script, `scripts/affected-tests.mjs`, reads the changed paths and the workspaces' internal dependency graph and names the reach of a change: a path under `docs/` or `specs/`, or a Markdown file outside every workspace, is documentation and reaches nothing; a path in a workspace, its Markdown included, reaches that workspace and, transitively, every workspace depending on it; any other path reaches everything; documentation alone is a change of documentation and nothing else.
-- A classifier job names the reach on every pull request beside documentation alone: documentation alone runs the CLI's own tests and the spec lint and no suite; otherwise the test job runs the scripts' tests and the suites of the reached workspaces.
+- In `spex-ide`, `scripts/affected-tests.mjs` reads changed paths and declared workspace dependencies. Documentation outside workspaces reaches no suite, a workspace change reaches its dependents transitively, and unclassified changes reach every workspace.
+- The app’s classifier selects its own suites. Documentation alone runs the installed CLI’s spec lint. In `spex`, every pull request builds and tests its only package, lints the specs and runs `spex verify`.
 - A pull request's Linux test job runs on Node 22 alone.
 - The journeys run in three shards, each a job.
 - `npm run test:affected` runs the same selection for the working tree against `main`, so the developer and the agents run before a push only what their change reaches.

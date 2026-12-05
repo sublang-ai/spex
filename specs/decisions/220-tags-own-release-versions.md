@@ -7,7 +7,7 @@
 
 Accepted (2026-11-03) on the owner's request.
 Amends [DR-040](040-source-only-app-releases.md), [DR-087](087-beta-app-releases.md), [DR-184](184-native-desktop-tag-packages.md), [DR-199](199-release-gated-full-validation.md).
-Amended by [DR-246](246-remove-groups-and-team-servers-from-the-clients.md).
+Amended by [DR-246](246-remove-groups-and-team-servers-from-the-clients.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
 
 ## Context
 
@@ -18,10 +18,10 @@ Tag workflows already own validation, native packaging and publication, but sour
 ## Decision
 
 - Amends [DR-040](040-source-only-app-releases.md), [DR-087](087-beta-app-releases.md) and [DR-184](184-native-desktop-tag-packages.md) in version and notes preparation, and [DR-199](199-release-gated-full-validation.md) only in deterministic metadata preparation before full validation.
-- Keep disjoint `app-vX.Y.Z[-beta.N]` and stable `cli-vX.Y.Z` channels, deriving the released version exclusively from the tag.
-- Before installation, prepare only that channel's workspace manifest and lockfile version fields in every validation/build checkout. Preserve dependencies and development defaults in Git; do not commit or push generated metadata.
+- Each repository derives its release version from its own channel tag, `app-vX.Y.Z[-beta.N]` or `cli-vX.Y.Z[-beta.N]`. The CLI publishes betas under npm’s `next` tag and marks them as GitHub prereleases.
+- Before installation, prepare only the releasing package manifests and matching lockfile versions. Preserve dependencies and development defaults in Git.
 - Validate and package the same tagged source plus that deterministic version metadata. Preserve full channel validation, OIDC/provenance, both native builds, strict packaged compilation and signed/notarized Mac distribution.
-- Prefer existing exact-version curated notes; otherwise use commits since the most recent published same-channel ancestor with source and comparison links. Exclude drafts/unpublished tags and stale `[Unreleased]`; describe first or empty ranges explicitly.
+- Prefer existing exact-version curated notes. Generate notes from published same-channel ancestors with source and comparison links. For a stable CLI release start at the preceding stable release. For the first app release from `spex-ide`, use the last release published from `spex`. Exclude drafts, unpublished tags and stale unreleased notes. Describe first and empty ranges explicitly.
 - Inspect the actual npm tarball, archived app manifest and native installer/app metadata against the tag, publishing the exact checked tarball and downloads.
 - Allow explicit branch dispatch to exercise the same build/validation jobs using a runner-local candidate tag, retaining artifacts without publishing or pushing tags; publication effects require an actual channel-tag push.
 - Refuse existing releases/npm versions and failed registry lookups. Never overwrite published versions or mutate old tags.
