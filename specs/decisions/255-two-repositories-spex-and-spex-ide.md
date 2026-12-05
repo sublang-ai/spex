@@ -67,8 +67,8 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
   Playbook's and the compiler's own copies are theirs, and the gate does not count them.
 - The public surface of `@sublang/spex` is its executable and its declared exports; a change that breaks either is a major version.
 - The two also meet in a project's folder, where the one library runs at two versions.
-  `spex.yaml` and `spex.lock` are what they share, and each version refuses a format of them it does not know.
-  Everything under `.spex/` is derived from those two, as in a fresh clone, and no version keeps another's: one that finds an install record it did not write installs the tree again, losing any edit made inside it, and a placed spec no record vouches for is left standing as the project's own.
+  `spex.yaml` and `spex.lock` are the package inputs they share, and a version refuses one whose format is newer than it knows.
+  What either leaves under `.spex/` and in `specs/`, the other takes by its contents, never by which host wrote it: an install keeps a tree whose record and files match the lock and replaces any other [[environments-7](../packages/environments.md#environments-7)], and a placed spec is its package's or the project's by its bytes and the placement record [[environments-41](../packages/environments.md#environments-41)].
 - Neither repository names a file of the other by path.
   What the app's tests need from the CLI ships in its `testing` export: the stand-in registry and the test runners' exit guard.
 - Each shell names as its scaffold command the installed `@sublang/spex` entry on its own executable.
