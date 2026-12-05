@@ -86,7 +86,7 @@ It also installs a managed specs section in the instruction file of each
 chosen agent: `CLAUDE.md`, `AGENTS.md`, or `GEMINI.md`
 ([scaffold-5](https://github.com/sublang-ai/spex/blob/main/specs/packages/scaffold.md#scaffold-5)).
 `spex lint` checks layout, sections, IDs, citations, records, and the map
-([lint-3](specs/packages/lint.md#lint-3)).
+([lint-3](https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/lint.md#lint-3)).
 `--update` needs a clean `specs/` tree, refreshes Spex-owned files, and
 prints an agent prompt for the judgment work, including migration of a
 spex 0.x tree ([scaffold-11](https://github.com/sublang-ai/spex/blob/main/specs/packages/scaffold.md#scaffold-11),
@@ -342,6 +342,27 @@ duplicate runs after merging.
 For a focused browser investigation, `npm run e2e` drives the served UI in
 Chromium (after a one-time `npx playwright install chromium`). Maintainers use the
 [release smoke checklist](docs/release-smoke.md).
+
+### Try a local CLI change
+
+With dependencies installed in both checkouts, run these commands from
+`spex-ide`. The example assumes the CLI checkout is at `../spex`. It packs
+your working tree, then gives the temporary package the CLI version selected
+by the IDE's `npm ci` so that its workspaces use your changes.
+
+```sh
+stage=$(mktemp -d)
+cli_version=$(cd packages/core && node -p "require('@sublang/spex/package.json').version")
+(cd ../spex && npm run build && npm pack --silent --pack-destination "$stage")
+tar -xzf "$stage"/*.tgz -C "$stage"
+(cd "$stage/package" && npm pkg set "version=$cli_version" && npm pack --silent --pack-destination "$stage")
+npm install --no-save "$stage/sublang-spex-$cli_version.tgz"
+npm run check:dependencies
+```
+
+`--no-save` keeps the manifests and lockfile intact while npm reads the
+locked dependency tree. Run `npm ci` in the IDE checkout to restore the
+published CLI.
 
 Contributions are welcome through
 [issues](https://github.com/sublang-ai/spex-ide/issues),
