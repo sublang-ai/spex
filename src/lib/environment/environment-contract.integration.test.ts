@@ -19,6 +19,7 @@ import {
   readlinkSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -250,13 +251,24 @@ test("environments-19: the format accepts a whole release and refuses each broke
   assert.deepEqual(Object.keys(release.manifest.artifacts).sort(), ["brief", "build", "lint", "viewer", "widgets"]);
   assert.equal(release.manifest.artifacts.widgets!.generatedBy?.agent, "claude");
   assert.deepEqual(release.files.map((file) => file.path), Object.keys(widgetsFiles()).concat("meta.yaml").sort());
-  assert.equal(release.files.find((file) => file.path === "skills/en/lint/scripts/run.sh")!.executable, true);
+  if (process.platform !== "win32") {
+    assert.equal(release.files.find((file) => file.path === "skills/en/lint/scripts/run.sh")!.executable, true);
+  }
   assert.equal(release.files.find((file) => file.path === "skills/en/lint/SKILL.md")!.executable, false);
   const languages = artifactLanguages(release.manifest, release.files);
   assert.deepEqual(languages.brief, ["en", "zh-Hans"]);
   assert.deepEqual(languages.widgets, ["en", "zh-Hans"]);
   assert.deepEqual(languages.viewer, []);
 
+  let fileLinks = true;
+  if (process.platform === "win32") {
+    try { symlinkSync("meta.yaml", join(accepted, "link-probe"), "file"); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+      fileLinks = false;
+    }
+  }
+  const nonportable = ["a:b.md", "aux.md", "notes."];
   const cases: { label: string; rule: string; change: (manifest: Record<string, unknown>, files: Record<string, ReleaseFixture>) => void }[] = [
     { label: "a manifest without format 2", rule: "format", change: (manifest) => { manifest.format = 1; } },
     { label: "an unknown field", rule: "field", change: (manifest) => { manifest.colour = "red"; } },
@@ -265,10 +277,6 @@ test("environments-19: the format accepts a whole release and refuses each broke
     { label: "a skill whose SKILL.md name differs from its id", rule: "skill-md", change: (_manifest, files) => { files["skills/en/lint/SKILL.md"] = skillText("linter"); } },
     { label: "a skill and a playbook sharing an id", rule: "shared-id", change: (_manifest, files) => { files["playbooks/en/lint/lint.md"] = "# lint\n"; } },
     { label: "a translation whose item ids differ", rule: "translation", change: (_manifest, files) => { files["specs/zh-Hans/widgets.md"] = SPEC_ZH.replace("### widgets-2", "### widgets-9"); } },
-    { label: "a non-portable path", rule: "path", change: (_manifest, files) => { files["skills/en/lint/a:b.md"] = "colon\n"; } },
-    { label: "a Windows device name", rule: "path", change: (_manifest, files) => { files["skills/en/lint/aux.md"] = "device\n"; } },
-    { label: "a trailing dot", rule: "path", change: (_manifest, files) => { files["skills/en/lint/notes."] = "dot\n"; } },
-    { label: "a link", rule: "link", change: (_manifest, files) => { files["skills/en/lint/link.md"] = { symlink: "SKILL.md" }; } },
     { label: "a playbook id that is no Agent Skills name", rule: "skill-name", change: (manifest, files) => {
       (manifest.artifacts as Record<string, unknown>).Build_It = { kind: "playbook", language: "en" };
       files["playbooks/en/Build_It/Build_It.md"] = "# Build\n";
@@ -281,6 +289,14 @@ test("environments-19: the format accepts a whole release and refuses each broke
       files["applets/viewer/pages/index.html"] = "<!doctype html>\n";
     } },
   ];
+  if (process.platform !== "win32") {
+    for (const name of nonportable) {
+      cases.push({ label: name, rule: "path", change: (_manifest, files) => { files[`skills/en/lint/${name}`] = "invalid name\n"; } });
+    }
+  }
+  if (fileLinks) {
+    cases.push({ label: "a link", rule: "link", change: (_manifest, files) => { files["skills/en/lint/link.md"] = { symlink: "SKILL.md" }; } });
+  }
   for (const { label, rule, change } of cases) {
     const manifest = widgetsManifest();
     const files = widgetsFiles();
@@ -295,6 +311,7 @@ test("environments-19: the format accepts a whole release and refuses each broke
   // An applet's missing entry is refused naming the applet, a link
   // standing in its place too (environments-1).
   for (const entry of [undefined, { symlink: "other.html" }] as const) {
+    if (entry && !fileLinks) continue;
     const files = widgetsFiles();
     delete files["applets/viewer/index.html"];
     files["applets/viewer/other.html"] = "<!doctype html>\n";
@@ -316,10 +333,15 @@ test("environments-19: the format accepts a whole release and refuses each broke
     { path: "skills/en/tip/SKILL.md", executable: false, data: Buffer.from(skillText("tip")) },
     { path: "skills/en/tip/A.md", executable: false, data: Buffer.from("a") },
     { path: "skills/en/tip/a.md", executable: false, data: Buffer.from("b") },
+    // Archives can express these names even on a host whose filesystem cannot.
+    ...nonportable.map(name => ({ path: `skills/en/tip/${name}`, executable: false, data: Buffer.from("invalid name") })),
   ]);
   await assert.rejects(client.publish("acme/collide", "1.0.0", colliding), (error: unknown) => {
     assert.ok(error instanceof RegistryError && error.kind === "rejected" && error.code === "invalid_artifact");
-    assert.ok((error.details as { rule: string }[]).some((issue) => issue.rule === "path"));
+    const pathIssues = (error.details as { rule: string; path: string }[]).filter(issue => issue.rule === "path");
+    for (const name of ["a.md", ...nonportable]) {
+      assert.ok(pathIssues.some(issue => issue.path === `skills/en/tip/${name}`), name);
+    }
     return true;
   });
   // A dependency carrying the retired `mode` is refused by name.
@@ -529,13 +551,19 @@ test("environments-20: the lock is exactly its encoding, and a second home insta
 });
 
 test("environments-21: files land with bytes and flags as copies from a store keeping each once, verified, atomic, collected", async () => {
-  await publish(manifestOf("acme/kit", "1.0.0", { tidy: { kind: "skill", language: "en" } }), {
-    ...skillFiles("tidy"),
+  // A registry archive carries an executable flag on every host, including
+  // Windows, where a file's mode cannot express that bit.
+  const kitFiles: Record<string, string> = {
+    "meta.yaml": JSON.stringify(manifestOf("acme/kit", "1.0.0", { tidy: { kind: "skill", language: "en" } })),
+    "skills/en/tidy/SKILL.md": skillText("tidy"),
     "skills/en/tidy/same-a.txt": "same bytes\n",
     "skills/en/tidy/same-b.txt": "same bytes\n",
-    "skills/en/tidy/same-x.sh": { data: "same bytes\n", executable: true },
+    "skills/en/tidy/same-x.sh": "same bytes\n",
     "skills/en/tidy/other.txt": "other\n",
-  });
+  };
+  await client.publish("acme/kit", "1.0.0", packFiles("kit", Object.entries(kitFiles).map(([path, text]) => ({
+    path, data: Buffer.from(text), executable: path.endsWith("/same-x.sh"),
+  }))));
   await publish(manifestOf("acme/kit", "1.1.0", { tidy: { kind: "skill", language: "en" } }), { ...skillFiles("tidy", "en", "newer"), "skills/en/tidy/same-a.txt": "same bytes\n" });
   await publish(manifestOf("acme/peer", "1.0.0", { peer: { kind: "skill", language: "en" } }), { ...skillFiles("peer"), "skills/en/peer/same.txt": "same bytes\n" });
   const home = makeHome("me/kit-spex");
@@ -554,7 +582,8 @@ test("environments-21: files land with bytes and flags as copies from a store ke
   for (const file of lock.packages["acme/kit"]!.files) {
     const installed = join(root, ...file.path.split("/"));
     assert.equal(sha256Hex(readFileSync(installed)), file.sha256, file.path);
-    assert.equal((statSync(installed).mode & 0o100) !== 0, file.executable, file.path);
+    assert.equal(file.executable, file.path.endsWith("/same-x.sh"), file.path);
+    if (process.platform !== "win32") assert.equal((statSync(installed).mode & 0o100) !== 0, file.executable, file.path);
   }
   // Each distinct file once in the store, read-only, whichever paths
   // and executable flags select it; each installed file an ordinary
@@ -564,12 +593,13 @@ test("environments-21: files land with bytes and flags as copies from a store ke
   assert.deepEqual(new Set(home.store.keys()), distinct);
   assert.equal(existsSync(join(home.store.root, "x")), false, "no executable copy apart");
   const stored = statSync(home.store.pathOf(same));
-  assert.equal(stored.mode & 0o777, 0o444, "a stored file is read-only");
+  const modeMask = process.platform === "win32" ? 0o600 : 0o777;
+  assert.equal(stored.mode & modeMask, 0o444 & modeMask, "a stored file is read-only");
   for (const [name, mode] of [["same-a.txt", 0o644], ["same-b.txt", 0o644], ["same-x.sh", 0o755]] as const) {
     const installed = statSync(join(root, "skills/en/tidy", name));
     assert.notEqual(installed.ino, stored.ino, `${name} is a copy, no link into the store`);
     assert.equal(installed.nlink, 1, `${name} shares its bytes with no other file`);
-    assert.equal(installed.mode & 0o777, mode, `${name} is an ordinary writable file`);
+    assert.equal(installed.mode & modeMask, mode & modeMask, `${name} is an ordinary writable file`);
   }
 
   // A wrong digest installs nothing and is reported.
