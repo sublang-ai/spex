@@ -78,6 +78,7 @@ export function checkPublishedRuntimes(root, appTag) {
   const workspaceCli = existsSync(cliManifest) && json(cliManifest).name === SPEX &&
     lock.packages["packages/cli"]?.name === SPEX;
   const selections = new Set();
+  const sources = new Map();
   for (const host of APP_HOSTS) {
     const { path, entry } = lockedAppCli(lock, host);
     if (workspaceCli && entry.link && entry.resolved === "packages/cli") {
@@ -90,11 +91,17 @@ export function checkPublishedRuntimes(root, appTag) {
         range !== lock.packages[host]?.dependencies?.[SPEX]) {
       errors.push(`${host}: declare ${SPEX} at a registry version range matching the lockfile`);
     }
+    selections.add(entry.version);
+    sources.set(path, entry);
+  }
+  for (const [path, entry] of sources) {
     if (!registryEntry(SPEX, entry)) errors.push(`${path}: ${SPEX} needs a checksum-locked npm registry package`);
     if (appTag && !appTag.includes("-beta.") && entry.version?.includes("-")) {
-      errors.push(`${host}: stable app releases require a stable CLI, found ${entry.version}`);
+      errors.push(`${path}: stable app releases require a stable CLI, found ${entry.version}`);
     }
-    selections.add(entry.version);
+  }
+  if (new Set([...sources.values()].map(entry => entry.integrity)).size > 1) {
+    errors.push(`core and both shells must lock identical ${SPEX} bytes`);
   }
   if (selections.size !== 1) errors.push(`core and both shells must select one ${SPEX} version`);
   versions[SPEX] = [...selections][0];

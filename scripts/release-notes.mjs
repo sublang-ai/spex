@@ -102,7 +102,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (release.channel === "app" && repository === "sublang-ai/spex-ide" && !releases.some(item => !item.draft && item.published_at && item.tag_name.startsWith("app-v"))) {
       history.push(...listReleases("sublang-ai/spex"));
     }
-    await requireUnpublished(release, { releases, ...(options.registry ? { registry: options.registry } : {}) });
+    await requireUnpublished(release, { releases: history, ...(options.registry ? { registry: options.registry } : {}) });
     const generated = generatedChanges(root, release, repository, history);
     let changelog = "";
     try { changelog = readFileSync(join(root, release.channel === "app" ? "" : packagePaths(release, JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")))[0], "CHANGELOG.md"), "utf8"); }
