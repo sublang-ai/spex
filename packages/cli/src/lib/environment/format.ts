@@ -657,18 +657,18 @@ export async function readRelease(dir: string): Promise<Release> {
 }
 
 /** The manifest fields the registry requires of a release it takes,
- * which reading a release leaves optional (environments-10). */
+ * which reading a release leaves optional (environments-59). */
 const PUBLISH_FIELDS = ["description", "license"] as const;
 
 /** Every field the registry requires to publish that the manifest
- * lacks, named as the registry names it (environments-10). */
+ * lacks, named as the registry names it (environments-59). */
 export function publishIssues(manifest: Manifest): Issue[] {
   return PUBLISH_FIELDS
     .filter((field) => manifest[field] === undefined)
     .map((field) => ({ path: "meta.yaml", rule: "field", message: `missing required field "${field}"` }));
 }
 
-/** Read a release folder as publishing takes it (environments-10):
+/** Read a release folder as publishing takes it (environments-59):
  * every release check, then the fields the registry requires. */
 export async function readPublishableRelease(dir: string): Promise<Release> {
   const release = await readRelease(dir);

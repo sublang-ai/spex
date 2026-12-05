@@ -71,13 +71,13 @@ When a package command runs, the CLI shall read and write the selected environme
 
 #### cli-2
 
-When `spex add <org>/<pkg>[@<version>]` or `spex add <org>/<pkg> --path <folder>` runs, the CLI shall write the request into `spex.yaml` [[environments-58](environments.md#environments-58)], made explicitly naming the public registry as `registry` where the root holds none [[environments-2](environments.md#environments-2)] — a registry request at the version requirement given, else a caret requirement at the newest version the registry lists that is no prerelease and is neither yanked nor suppressed, or a path request at `<folder>` relative to the root — then resolve, install and place [[environments-5](environments.md#environments-5)] [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package the lock gained or moved with its version and where its placements went, a provided spec's line as [[cli-6](#cli-6)] reads it:
+When `spex add <org>/<pkg>[@<version>]` or `spex add <org>/<pkg> --path <folder>` runs, the CLI shall write the request into `spex.yaml` [[environments-65](environments.md#environments-65)], made explicitly naming the public registry as `registry` where the root holds none [[environments-2](environments.md#environments-2)] — a registry request at the version requirement given, else a caret requirement at the newest version the registry lists that is no prerelease and is neither yanked nor suppressed, or a path request at `<folder>` relative to the root — then resolve, install and place [[environments-5](environments.md#environments-5)] [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package the lock gained or moved with its version and where its placements went, a provided spec's line as [[cli-6](#cli-6)] reads it:
 
 - a name that is not `<org>/<pkg>`, a malformed version requirement, a version and a path together, a path leading out of the root, a folder holding no `meta.yaml` of that package, and a package the registry does not list to this device each refuse the command before any write, naming the rule and what to do, the last as [[cli-13](#cli-13)] words it.
 
 #### cli-3
 
-When `spex remove <org>/<pkg>` or its alias `spex rm` runs, the CLI shall drop the request from `spex.yaml` [[environments-58](environments.md#environments-58)], resolve, install and place [[environments-5](environments.md#environments-5)] [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package the lock lost, refusing before any write a name `spex.yaml` does not request, the built-in package removable as any other ([DR-176](../decisions/176-global-playbooks-and-a-placed-playbook-runs.md)).
+When `spex remove <org>/<pkg>` or its alias `spex rm` runs, the CLI shall drop the request from `spex.yaml` [[environments-65](environments.md#environments-65)], resolve, install and place [[environments-5](environments.md#environments-5)] [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package the lock lost, refusing before any write a name `spex.yaml` does not request, the built-in package removable as any other ([DR-176](../decisions/176-global-playbooks-and-a-placed-playbook-runs.md)).
 
 #### cli-4
 
@@ -93,7 +93,7 @@ When `spex update` runs, the CLI shall resolve again from `spex.yaml` [[environm
 
 #### cli-6
 
-When `spex list` or its alias `spex ls` runs, the CLI shall print the environment as its files stand [[environments-57](environments.md#environments-57)], in the words of a project's Packages tab ([DR-172](../decisions/172-surfaces-a-fresh-user-reads.md)):
+When `spex list` or its alias `spex ls` runs, the CLI shall print the environment as its files stand [[environments-64](environments.md#environments-64)], in the words of a project's Packages tab ([DR-172](../decisions/172-surfaces-a-fresh-user-reads.md)):
 
 | Part | Printed |
 | --- | --- |

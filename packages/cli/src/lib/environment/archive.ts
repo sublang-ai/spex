@@ -82,7 +82,7 @@ export function unpackRelease(tgz: Uint8Array, pkg: string): UnpackedRelease {
 }
 
 /** Explicit metadata for a publication snapshot; the local package keeps
- * its own identity and license (environments-10). */
+ * its own identity and license (environments-59). */
 export interface PublicationFields { org: string; license: string }
 
 /** Capture and validate the exact bytes a publication will upload. No file
@@ -116,7 +116,7 @@ export async function preparePublication(dir: string, publication?: PublicationF
   return { source, manifest: checked.manifest, files: checked.files, archive };
 }
 
-/** Publish a release folder as it is (environments-10), uploading the
+/** Publish a release folder as it is (environments-59), uploading the
  * same captured bytes that passed validation. */
 export async function publishRelease(registry: RegistrySource, dir: string): Promise<{ name: string; version: string; checksum: string }> {
   const { manifest, archive } = await preparePublication(dir);

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 // Exports (environments-6, environments-8, environments-9,
-// environments-14, environments-16, environments-30, environments-41,
+// environments-64, environments-16, environments-30, environments-41,
 // DR-104, DR-124, DR-174). Only what a release provides is
 // placed, a support artifact installed and placed nowhere: each provided
 // skill is copied — its `name` rewritten where aliased — and one skill
@@ -96,7 +96,7 @@ export interface ExportOptions {
 }
 
 /** Where a provided spec stands under a project's `specs/`
- * (environments-41, environments-14): placed at its path; edited there,
+ * (environments-41, environments-64): placed at its path; edited there,
  * the package's copy by its marker line or the record, so left as the
  * reader's — as is an edited copy its package no longer places, the
  * project's own now; blocked by a file of its basename under `specs/`
@@ -813,7 +813,7 @@ function lockedSpecs(root: string, lock: Lock, pathRoot: string | null): { sourc
 /**
  * Where each provided spec of a lock stands under a project's root, read
  * from the files, their marker lines and the install record as a
- * placement finds them, writing nothing (environments-14,
+ * placement finds them, writing nothing (environments-64,
  * environments-41), so `spex list` and an install agree: waiting for
  * `specs/` where the root holds none; else placed, edited or blocked as
  * an install reports it. A spec whose package's files are not here as

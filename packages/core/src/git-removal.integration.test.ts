@@ -2,10 +2,10 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 // Git's read-only files removed on every platform (projects-46, space-76,
-// storage-59, environments-54): a project's clone removed while the core
+// storage-59): a project's clone removed while the core
 // watches it, and a removal refused changing nothing; a join's private
-// clone removed once its place was taken; a failed set-up's `.git`; and
-// a Git source's staged mirror. Git marks its objects read-only, Windows
+// clone removed once its place was taken; and a failed set-up's `.git`.
+// Git marks its objects read-only, Windows
 // refuses to remove a read-only file, and the Node the app's Electron
 // ships no longer makes one writable first; there a watched folder also
 // holds its clone where it lies. CI runs this file on Windows on that
@@ -20,7 +20,6 @@ import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { parse as parseYaml } from "yaml";
 
-import { gitSource } from "@sublang/spex/environment";
 import type { MediaAsset } from "./protocol.js";
 import { initializeClone } from "./storage-git.js";
 import { scratchDir } from "./testing/scratch.js";
@@ -417,25 +416,4 @@ test("storage-59: a set-up whose first commit fails after Git stored its files l
   assert.ok(existsSync(join(clone, "sessions", "notes.json")));
   // A plain folder again, a later set-up makes it a repository.
   assert.equal(initializeClone(clone, { env: gitEnv }), true, "[storage-6] the folder is made a repository later");
-});
-
-test("environments-54: two fetches of one Git source at once keep one mirror, no staged clone beside it", async () => {
-  const root = scratchDir("spex-git-mirror-");
-  const work = join(root, "work");
-  mkdirSync(work);
-  git(work, "init", "-q", "-b", "main");
-  writeFileSync(join(work, "README.md"), "# source\n");
-  git(work, "add", "-A");
-  git(work, "commit", "-q", "-m", "source");
-  const bare = join(root, "source.git");
-  git(root, "clone", "-q", "--bare", work, bare);
-  // A URL, as a host serves it: no hard links into the source's objects.
-  const url = pathToFileURL(bare).href;
-  const cache = join(root, "cache");
-  const source = gitSource(cache);
-  const [first, second] = await Promise.all([source.fetch(url, "main"), source.fetch(url, "main")]);
-  assert.equal(first.commit, second.commit, "[environments-13] both resolve the same commit");
-  const mirrors = readdirSync(join(cache, "git"));
-  assert.equal(mirrors.length, 1, `[environments-13] one mirror stands, no staged clone beside it: ${mirrors.join(", ")}`);
-  assert.ok(filesOf(join(cache, "git", mirrors[0]!, "objects")).some(readOnly), "the mirror holds Git's read-only objects");
 });

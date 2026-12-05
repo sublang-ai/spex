@@ -52,7 +52,7 @@ The store shall persist core-owned data in Spex home using these locations:
 - `local/` never leaves the device, and its credentials file is created owner-only [[storage-57](#storage-57)].
 - An instance's folder is `@<host>`, `<host>` being its origin's host [[storage-2](#storage-2)] followed, where its origin names a port or its scheme is `http`, by `_<port>` with the port the origin names, else `80`.
 
-#### storage-63
+### storage-63
 
 When a caller uses shared package, account or guard storage, Spex shall use a nonempty `SPEX_HOME` as its root, otherwise `~/.spex`, locating its files below that root:
 
@@ -82,9 +82,12 @@ The home file shall encode `home.yaml` as exactly `{format, device, origin, inst
 - each path and each repository key appears at most once; a key names a clone under `workspace/`, so the global records repository is paired like a project's;
 - each change the library makes applies to the file as it reads at that instant, read, changed and written in one step, so a change an editor made since stands ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md));
 
-#### storage-64
+### storage-64
 
-When the core needs the home's registered folders, it shall reconcile the home file [[storage-2](#storage-2)] with the available local clones, reading their current state on demand:
+When the core reads or changes the home's Space accounts and registered folders, it shall reconcile the home file [[storage-2](#storage-2)] with the available local clones, reading their current state on demand:
+
+- at the first Space sign-in the core adopts the normalized personal records folder name and carries its clones and sessions to that folder [[space-59](space.md#space-59)], keeping them available after restart;
+- a successful Space description saves its Git address even if the account read fails, and the saved address identifies that Space across sign-out and restart before another Space read [[git-host-5](git-host.md#git-host-5)];
 
 - a folder whose clone is missing, and a clone no folder pairs, are reported as diagnostics [[storage-12](#storage-12)] without deleting either;
 - the store reads `home.yaml` and the clones under `workspace/` as they stand when a command needs them, with no reload; a read creates no folder, a session's open making its clone's `sessions/` where missing, never the clone, `session.create` refused `not_found` where that clone is gone before or during its open, and a clone gone since it was read is absent and refused where a command names it, the global records repository being made only when the store opens ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md));
@@ -437,7 +440,7 @@ The shared registry account metadata store shall keep only each registry's canon
 
 When a real-core integration suite signs in to a registry and a Space at one origin and restarts the core, it shall verify that the core reads the current home on restart [[storage-64](#storage-64)], including independent credential slots and purpose-scoped removal [[storage-19](#storage-19)], public registry metadata without any credential and no registry-created Space entry [[storage-51](#storage-51)].
 
-#### storage-65
+### storage-65
 
 When an integration suite creates a scratch home through the published package, signs in at a registry and a Space at one origin and changes one credential, it shall verify the shared files from disk:
 
@@ -595,8 +598,8 @@ Where real cores pair working Git folders with project records, the integration 
 
 When an integration suite signs a real core on a scratch home with a project in to the stand-in Git host as a login holding capitals, as one holding `.`, as one holding `_`, as one ending `-spex` and as one with no letter or digit, it shall verify for each:
 
-- `home.yaml`'s `own` the login in lowercase kebab-case, its trailing `-spex` dropped, or `me` for the last, naming the folder under `workspace/` that holds the global records repository and the project's [[storage-2](#storage-2)];
-- the project and its session still listed after the core restarts [[storage-2](#storage-2)].
+- `home.yaml`'s `own` the login in lowercase kebab-case, its trailing `-spex` dropped, or `me` for the last, naming the folder under `workspace/` that holds the global records repository and the project's [[storage-2](#storage-2)] [[storage-64](#storage-64)];
+- the project and its session still listed after the core restarts [[storage-64](#storage-64)].
 
 ### storage-58
 
@@ -631,8 +634,8 @@ When the integration suite starts a real core again on a format-1 home whose pro
 
 When a real core learns a Space’s Git address, the integration suite shall verify its persistence in the home file:
 
-- a successful Space description advances a format-2 home to format 3 and saves the address even when the account read fails [[storage-2](#storage-2)];
-- after sign-out and restart, the home still supplies the saved address before any Space read [[storage-2](#storage-2)].
+- a successful Space description advances a format-2 home to format 3 and saves the address even when the account read fails [[storage-2](#storage-2)] [[storage-64](#storage-64)];
+- after sign-out and restart, the home still supplies the saved address before any Space read [[storage-64](#storage-64)].
 
 ## References
 

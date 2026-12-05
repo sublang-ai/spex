@@ -240,7 +240,7 @@ function treeMatches(target: string, lock: Lock, record: Record<string, unknown>
 
 /** The registry and Git packages the install record holds as the lock
  * locks them, whether or not every file still stands: one recorded here
- * that `installedPackages` lacks has files missing (environments-14). */
+ * that `installedPackages` lacks has files missing (environments-64). */
 export function recordedPackages(root: string, lock: Lock): Set<string> {
   const record = readInstallRecord(installedDir(root));
   const out = new Set<string>();

@@ -68,7 +68,7 @@ export const publish: Command = async (args) => {
   if (!isPackageName(name)) throw new Refusal(packageNameRefusal(name));
 
   // The folder: the one spex.yaml adds that name from, else
-  // spex-packages/<org>/<pkg>/ under the root (environments-10).
+  // spex-packages/<org>/<pkg>/ under the root (environments-59).
   const request = read?.requests.packages[name];
   const path = request !== undefined && isPathRequest(request) ? request.path : `spex-packages/${name}`;
   const folder = resolve(env.root, path);

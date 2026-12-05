@@ -335,7 +335,7 @@ export function exportedIn(root: string, folder: string): string[] {
 }
 
 /** Whether a package's files stand as the lock records them
- * (environments-14): `installed`; `not installed`; or `files missing`
+ * (environments-64): `installed`; `not installed`; or `files missing`
  * where the install placed it, or its folder is not at its path. */
 export type PackageState = "installed" | "not installed" | "files missing";
 
