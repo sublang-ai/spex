@@ -30,11 +30,11 @@ While a project is already registered for a path, when the user confirms that sa
 
 #### projects-3
 
-Where the specs-scaffold option is backed by the spex scaffold generator [[scaffold-1](scaffold.md#scaffold-1)], when the user submits the project palette's create action with a path and the scaffold option on or off, the palette shall:
+Where the specs-scaffold option is backed by the spex scaffold generator [[2]], when the user submits the project palette's create action with a path and the scaffold option on or off, the palette shall:
 
 1. create the project directory under the parent directory,
 2. initialize a git repository in it,
-3. generate the spex specs scaffold in it with the scaffold command [[projects-31](#projects-31)] when the scaffold option is on, in the creating page's resolved interface language [[localization-2](localization.md#localization-2)] using the scaffold's localized templates [[scaffold-28](scaffold.md#scaffold-28)] — the scaffold pinning the creator's git identity as the project's copyright holder [[scaffold-58](scaffold.md#scaffold-58)] — and generate no scaffold when it is off,
+3. generate the spex specs scaffold in it with the scaffold command [[projects-31](#projects-31)] when the scaffold option is on, in the creating page's resolved interface language [[localization-2](localization.md#localization-2)] using the scaffold's localized templates [[3]] — the scaffold pinning the creator's git identity as the project's copyright holder [[4]] — and generate no scaffold when it is off,
 4. create an initial commit containing the generated files, or an empty initial commit when scaffolding is off, and
 5. pair the project with a spex repository as Add does [[projects-1](#projects-1)] and make it the workspace's current project.
 
@@ -96,7 +96,7 @@ While a project is the workspace's current project, the Overview tab shall show 
 
 #### projects-36
 
-When a client sends `project.status`, the core shall reply with the project's locally collected repository state [[projects-11](#projects-11)], carrying `originUrl` only once the home's default instance [[storage-2](storage.md#storage-2)] and each instance it lists have reported Git origins, including those saved from earlier reads [[git-host-5](git-host.md#git-host-5)], and the code's remote lies outside every one of them, with any HTTP(S) user removed ([DR-120](../decisions/120-the-instance-is-the-space.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)).
+When a client sends `project.status`, the core shall reply with the project's locally collected repository state [[projects-11](#projects-11)], carrying `originUrl` only once the home's default instance [[5]] and each instance it lists have reported Git origins, including those saved from earlier reads [[git-host-5](git-host.md#git-host-5)], and the code's remote lies outside every one of them, with any HTTP(S) user removed ([DR-120](../decisions/120-the-instance-is-the-space.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)).
 
 ### Forge Binding
 
@@ -118,7 +118,7 @@ Where a project has no GitHub binding, or the gh CLI is not installed or not aut
 | Unmet condition | Guidance |
 | --- | --- |
 | no `origin` remote | "No GitHub remote — run git remote add origin … to see issues and PRs", the command a value the catalog never translates [[core-service-145](core-service.md#core-service-145)] |
-| an unbound `origin` remote under the reported Git origin [[git-host-5](git-host.md#git-host-5)] of the project's instance — its spex repository's [[storage-31](storage.md#storage-31)], or the home's default instance [[storage-2](storage.md#storage-2)] where it has none | "Issues and PRs come from GitHub · Code: ⟨Space⟩", ⟨Space⟩ being that instance's display name |
+| an unbound `origin` remote under the reported Git origin [[git-host-5](git-host.md#git-host-5)] of the project's instance — its spex repository's [[storage-31](storage.md#storage-31)], or the home's default instance [[5]] where it has none | "Issues and PRs come from GitHub · Code: ⟨Space⟩", ⟨Space⟩ being that instance's display name |
 | any other unbound `origin` remote while the home's default instance or a listed instance lacks a current or saved report of its Git origin [[git-host-5](git-host.md#git-host-5)], or under another instance's reported Git origin | "Issues and PRs come from GitHub" |
 | any other `origin` remote not on GitHub | "Issues and PRs come from GitHub · Code: ⟨host⟩", ⟨host⟩ being the remote's host name in its URL or scp-like form, or a local remote as written, and never a credential its URL carries |
 | gh not installed | names that gh is not installed |
@@ -136,7 +136,7 @@ When the user picks a project from the palette or opens one of its sessions from
 
 #### projects-9
 
-When the user confirms removal in the Overview tab, the workspace shall forget the working folder, delete its spex repository's clone and clear it from the sidebar, leaving the working folder, its files — its `spex.yaml`, `spex.lock`, `.gitattributes` and the specs an install placed among them, the code's own [[environments-26](environments.md#environments-26)] — and its git state on disk unmodified apart from the placed skills Spex removes with their exclude entries [[environments-8](environments.md#environments-8)], and nothing at any instance changed ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-128](../decisions/128-a-spex-repository-placed-at-several-instances.md), [DR-172](../decisions/172-surfaces-a-fresh-user-reads.md)):
+When the user confirms removal in the Overview tab, the workspace shall forget the working folder, delete its spex repository's clone and clear it from the sidebar, leaving the working folder, its files — its `spex.yaml`, `spex.lock`, `.gitattributes` and the specs an install placed among them, the code's own [[6]] — and its git state on disk unmodified apart from the placed skills Spex removes with their exclude entries [[7]], and nothing at any instance changed ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-128](../decisions/128-a-spex-repository-placed-at-several-instances.md), [DR-172](../decisions/172-surfaces-a-fresh-user-reads.md)):
 
 - While anything in the clone has reached no placement — a local-only spex repository, or a unit no placement's `spex` holds, as the clone last fetched or pushed it or at their last shared commit [[space-12](space.md#space-12)] — a second confirmation reads "⟨count⟩ records never reached a Space. Remove anyway?", counting those units; a removal refused for any other conflict, as when the records changed meanwhile, states the refusal for a retry and asks no second confirmation.
 
@@ -192,11 +192,11 @@ While the project palette is open, the palette shall stand inside the window at 
 
 #### projects-10
 
-Where the core manages projects, the home file shall pair each working folder with its spex repository's key [[storage-2](storage.md#storage-2)], the key being the clone's path under `workspace/` and no identity Spex mints [[storage-6](storage.md#storage-6)] ([DR-103](../decisions/103-the-home-and-its-groups.md)):
+Where the core manages projects, the home file shall pair each working folder with its spex repository's key [[5]], the key being the clone's path under `workspace/` and no identity Spex mints [[storage-6](storage.md#storage-6)] ([DR-103](../decisions/103-the-home-and-its-groups.md)):
 
 - removing a project forgets the pair and deletes the clone; the working folder remains;
-- the removal is one step at its instant: every session of the clone held under Playbook's management lease — a lease another writer holds refusing it `busy` — then, with nothing awaited, a session that appeared meanwhile or a clone moved or replaced since refusing it as changed meanwhile, as a home file that no longer reads does [[storage-2](storage.md#storage-2)], the clone set aside and the pair forgotten; it waits for no other work ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md));
-- the clone is set aside by one rename to a sibling `.removed-<uuid>`, named apart from the clone's own name so that a clone of the longest name a folder takes still moves, and which, beginning with `.`, workspace scans skip, the core's own reading of the clone's sessions [[core-service-60](core-service.md#core-service-60)] and config [[core-service-2](core-service.md#core-service-2)] paused across the rename and each of its tries and resumed where the clone stays, and the attachments it reads within the clone closed, none opened there across its tries [[media-20](media.md#media-20)]; a rename refused — on Windows, while a file or folder of the clone is held open, the removal tried again, whole, up to twenty times 50 ms apart first, what no placement holds read again for the second confirmation [[projects-9](#projects-9)], and counted again, before its count is shown or the removal commits, where what that count read — the records, the placements and what they hold — changed since — refuses the removal with its cause and changes nothing, the pair, the clone and its sessions standing as they were, and a write of the home file failing, or finding the file changed since the core read it [[storage-2](storage.md#storage-2)], puts the clone back the same way and refuses the removal, a changed file as a conflict to retry, tried no more;
+- the removal is one step at its instant: every session of the clone held under Playbook's management lease — a lease another writer holds refusing it `busy` — then, with nothing awaited, a session that appeared meanwhile or a clone moved or replaced since refusing it as changed meanwhile, as a home file that no longer reads does [[5]], the clone set aside and the pair forgotten; it waits for no other work ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md));
+- the clone is set aside by one rename to a sibling `.removed-<uuid>`, named apart from the clone's own name so that a clone of the longest name a folder takes still moves, and which, beginning with `.`, workspace scans skip, the core's own reading of the clone's sessions [[core-service-60](core-service.md#core-service-60)] and config [[core-service-2](core-service.md#core-service-2)] paused across the rename and each of its tries and resumed where the clone stays, and the attachments it reads within the clone closed, none opened there across its tries [[media-20](media.md#media-20)]; a rename refused — on Windows, while a file or folder of the clone is held open, the removal tried again, whole, up to twenty times 50 ms apart first, what no placement holds read again for the second confirmation [[projects-9](#projects-9)], and counted again, before its count is shown or the removal commits, where what that count read — the records, the placements and what they hold — changed since — refuses the removal with its cause and changes nothing, the pair, the clone and its sessions standing as they were, and a write of the home file failing, or finding the file changed since the core read it [[5]], puts the clone back the same way and refuses the removal, a changed file as a conflict to retry, tried no more;
 - the set-aside clone is then deleted on every platform, Windows included, Git's read-only objects among its files; this deletion, and the clearing of the removed sessions' preferences, failing records a diagnostic naming its cause, the project removed and its sessions' removal announced;
 - a clone no pair names, and a pair whose clone is missing, are reported as repairs without automatic pairing.
 
@@ -402,3 +402,9 @@ When the test suite reads the bundled Academy example's and the repository's `sp
 ## References
 
 [1]: https://cli.github.com/manual/ "GitHub CLI manual"
+[2]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/scaffold.md#scaffold-1 "Spex scaffold-1"
+[3]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/scaffold.md#scaffold-28 "Spex scaffold-28"
+[4]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/scaffold.md#scaffold-58 "Spex scaffold-58"
+[5]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/storage.md#storage-2 "Spex storage-2"
+[6]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-26 "Spex environments-26"
+[7]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-8 "Spex environments-8"

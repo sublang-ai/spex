@@ -18,13 +18,9 @@ That detour obscures which account grants publishing rights.
 
 ## Decision
 
+Use the registry-scoped account and organization management URL wherever the IDE offers registry publication guidance.
+
 This decision amends [DR-200](200-publishing-names-need-registry-authority.md) in the namespace-management destination used by authoring, export and publication guidance.
-
-Namespace-management guidance from the IDE, core and CLI uses the selected registry's `/account/orgs?scope=registry` URL.
-The explicit query selects the registry account page; it does not change registry configuration, credentials, namespace authorization or API requests.
-
-Visitor guides use the same destination and distinguish registry namespaces from Space accounts.
-Their command examples and interface labels follow the current CLI and IDE, including installed playbooks.
 
 ## Consequences
 

@@ -6,7 +6,7 @@
 ## Intent
 
 This package defines the Space surface and personal project record synchronization ([DR-246](../decisions/246-remove-groups-and-team-servers-from-the-clients.md)).
-A Space **instance** is a Spex Space service the home has signed in to, listed in `home.yaml` by its origin with its account, its display name and its sign-out mark, the first it lists, or the origin the home was created with while it lists none, being the home's **default instance** [[storage-2](storage.md#storage-2)] ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)); your **namespace** at an instance is where it lists spex repositories under your login there.
+A Space **instance** is a Spex Space service the home has signed in to, listed in `home.yaml` by its origin with its account, its display name and its sign-out mark, the first it lists, or the origin the home was created with while it lists none, being the home's **default instance** [[1]] ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)); your **namespace** at an instance is where it lists spex repositories under your login there.
 A **spex repository** holds global or project records on its `spex` branch and is identified locally by its clone’s path under `workspace/` [[storage-1](storage.md#storage-1)].
 The core performs every Git operation and every call to an instance; the surface renders the core's state and runs neither itself.
 
@@ -16,7 +16,7 @@ The core performs every Git operation and every call to an instance; the surface
 
 #### space-1
 
-While the IDE is connected, Space shall show local projects and one flat list of personal projects for each account listed by the home [[storage-2](storage.md#storage-2)] ([DR-246](../decisions/246-remove-groups-and-team-servers-from-the-clients.md)):
+While the IDE is connected, Space shall show local projects and one flat list of personal projects for each account listed by the home [[1]] ([DR-246](../decisions/246-remove-groups-and-team-servers-from-the-clients.md)):
 
 - each project appears under its own Space, including while that Space is signed out [[space-6](#space-6)]; for a clone, the store determines its instance [[storage-31](storage.md#storage-31)], and clones with no instance appear under “This computer”;
 - each Space uses its display name with its signed-in login, sign-in state, and its latest Refresh activity;
@@ -83,7 +83,7 @@ The Space surface shall offer the sign-in at an instance in one card titled "Sig
 
 #### space-115
 
-When the reader opens the sign-in card [[space-3](#space-3)], the surface shall offer one chooser listing each Space of the public registry's directory [[environments-39](environments.md#environments-39)] by its display name, its sign-in providers as icons, each titled "Accepts ⟨provider⟩ accounts" and none a control, then a last entry "Other Space…" revealing in its place a field captioned "Space address", preselecting the default instance's entry [[storage-2](storage.md#storage-2)], or "Other Space…" with the field holding that instance's origin where the directory lists none such, and standing as the field alone, holding that origin, where the directory cannot be read, no directory entry establishing credential trust ([DR-168](../decisions/168-independent-package-registry.md), [DR-172](../decisions/172-surfaces-a-fresh-user-reads.md)):
+When the reader opens the sign-in card [[space-3](#space-3)], the surface shall offer one chooser listing each Space of the public registry's directory [[2]] by its display name, its sign-in providers as icons, each titled "Accepts ⟨provider⟩ accounts" and none a control, then a last entry "Other Space…" revealing in its place a field captioned "Space address", preselecting the default instance's entry [[1]], or "Other Space…" with the field holding that instance's origin where the directory lists none such, and standing as the field alone, holding that origin, where the directory cannot be read, no directory entry establishing credential trust ([DR-168](../decisions/168-independent-package-registry.md), [DR-172](../decisions/172-surfaces-a-fresh-user-reads.md)):
 
 - the reader's own pick of "Other Space…" shows the field empty with the placeholder `https://…`.
 
@@ -103,7 +103,7 @@ When a working folder's remote is read for `project.json` [[storage-3](storage.m
 
 #### space-136
 
-When classifying a records URL, the core shall match it against each listed or default Space’s last reported Git address [[storage-2](storage.md#storage-2)], using the service origin until its Git address is known and treating an unmatched address as external:
+When classifying a records URL, the core shall match it against each listed or default Space’s last reported Git address [[1]], using the service origin until its Git address is known and treating an unmatched address as external:
 
 - match HTTP(S) by normalized origin and path segments;
 - match `ssh://` and Git’s SCP-style SSH addresses by normalized hostname and path segments, regardless of SSH username and port.
@@ -124,7 +124,7 @@ When the reader activates Sign out on a signed-in instance's heading, the core s
 
 #### space-82
 
-When the reader selects Remove from this list for a signed-out Space, the core shall remove its entry from the home [[storage-2](storage.md#storage-2)] after following placements another signed-in Space still identifies as personal [[space-60](#space-60)], refusing while a clone or placement still depends on that Space:
+When the reader selects Remove from this list for a signed-out Space, the core shall remove its entry from the home [[1]] after following placements another signed-in Space still identifies as personal [[space-60](#space-60)], refusing while a clone or placement still depends on that Space:
 
 - a failed ownership read at the Space a placement would follow refuses Forget with that Space’s reported failure and keeps the failed placement;
 - the global records repository keeps its local folder; the core follows another signed-in Space listing the same personal repository, or drops only the forgotten Space’s global records remote.
@@ -137,13 +137,13 @@ The project's records panel shall share the project's row background and thin in
 
 #### space-59
 
-While the home’s personal records folder bears this device's user name, as it does until the home's first sign-in [[storage-2](storage.md#storage-2)], when a sign-in sets the home up [[space-4](#space-4)] for a login at that instance whose folder name — the login in lowercase kebab-case, every run of characters other than `a`–`z` and `0`–`9` one hyphen and none leading or trailing, without any trailing `-spex`, or `me` where nothing remains — is other than that name, the core shall rename the folder under `workspace/` to that folder name and its spex repository `<folder name>-spex`, rewriting every pair that names it [[storage-2](storage.md#storage-2)] in the same step, and where that instance already holds `<folder name>-spex` in your namespace pushed from another device, shall join the two histories, every unit on both sides being one choice [[space-13](#space-13)] ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-221](../decisions/221-your-own-groups-folder-is-a-lowercase-name-checked-before-it-moves.md)):
+While the home’s personal records folder bears this device's user name, as it does until the home's first sign-in [[1]], when a sign-in sets the home up [[space-4](#space-4)] for a login at that instance whose folder name — the login in lowercase kebab-case, every run of characters other than `a`–`z` and `0`–`9` one hyphen and none leading or trailing, without any trailing `-spex`, or `me` where nothing remains — is other than that name, the core shall rename the folder under `workspace/` to that folder name and its spex repository `<folder name>-spex`, rewriting every pair that names it [[1]] in the same step, and where that instance already holds `<folder name>-spex` in your namespace pushed from another device, shall join the two histories, every unit on both sides being one choice [[space-13](#space-13)] ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-221](../decisions/221-your-own-groups-folder-is-a-lowercase-name-checked-before-it-moves.md)):
 
 - the rename is one step at its instant — every clone beneath moved by one rename and every pair rewritten, with nothing awaited between — refusing nothing beneath the folder [[space-21](#space-21)];
 - what the core holds open within the clones — its reading of their sessions [[core-service-60](core-service.md#core-service-60)] and config [[core-service-2](core-service.md#core-service-2)], and the attachments it reads there [[media-22](media.md#media-22)] — is let go of across the step on every platform and taken up again where each clone then lies, what that reading would have reported meanwhile read once; where something else holds a file or folder of a clone open, as Windows then refuses its rename, the step is tried again, whole — the clones beneath read again, one that came meanwhile let go of too, and a sign-in signed out or replaced meanwhile moving nothing — up to twenty times 50 ms apart, and still held moves nothing, the next set-up asking again;
 - where the clone of personal records on this device provably holds only its unchanged generated bootstrap — no session, intent or authoring session, its exact tree, beside the placement files the core writes [[storage-36](storage.md#storage-36)], still the bootstrap the core recorded when it generated the starter configuration and environment in an empty clone, and no history beyond that bootstrap and this join's Saves — the join takes the host's side for every unit without asking, so a second device starts from what the first pushed; authored changes carried by a Save, preexisting or relocated files, migration and missing bootstrap proof use the ordinary comparison and choices for differing shared units [[space-13](#space-13)], the proof retained across a restart and rename ([DR-103](../decisions/103-the-home-and-its-groups.md));
 - the rename moves nothing, leaving every clone, pair and session where it was for the next set-up to ask again, where any clone's destination is already taken — by another folder, by the clone itself under another spelling of its folder, or by a folder on its path below `workspace/` that stands spelled otherwise — or where any clone beneath holds a session lease `sessions/.<id>.lock` other than a Playbook session-lease record whose `hostname` and `pid` read as a dead owner of this machine by steps 3 and 4 of the root lease's rule [[storage-26](storage.md#storage-26)], such a lease moving with the clone ([DR-108](../decisions/108-the-root-lease-names-the-machine.md));
-- the rename moves nothing, likewise, where `home.yaml` does not read [[storage-2](storage.md#storage-2)] or would not stand with every pair rewritten and the new folder name written, checked before any clone moves;
+- the rename moves nothing, likewise, where `home.yaml` does not read [[1]] or would not stand with every pair rewritten and the new folder name written, checked before any clone moves;
 - where a clone's move fails after others moved, or the write of `home.yaml` fails after the last, the clones already moved go back, last first, each only onto a path that stands empty, and `home.yaml` stands as it was, the next set-up asking again ([DR-221](../decisions/221-your-own-groups-folder-is-a-lowercase-name-checked-before-it-moves.md)).
 
 #### space-60
@@ -156,7 +156,7 @@ When a sync of a spex repository reaches a placement's Check step [[space-12](#s
 - the global records repository keeps its location as its placements follow, each changing only its remote and placement file;
 - what the core holds open within the clone is let go of across the move and taken up again where the clone then lies, before resuming work; where something else holds a file or folder of the clone open, as Windows then refuses its rename, the move is tried again, whole, up to twenty times 50 ms apart, and still held stops that placement with nothing moved, naming the project as in use, with Retry [[space-15](#space-15)];
 - the move stops that placement, the clone, its pairs and its sessions left where they were, where the destination is taken by anything but the clone itself under the same namespace folder — which a rename changing only the case of the repository's own name moves onto — or a folder on its path below `workspace/` stands spelled otherwise, or where the clone holds a session lease under it, naming that session with Retry [[space-15](#space-15)];
-- the move, and a pick's [[storage-35](storage.md#storage-35)], is checked against `home.yaml` before the clone moves, and moves nothing where `home.yaml` does not read [[storage-2](storage.md#storage-2)] or would not stand with its pairs rewritten, and a write of `home.yaml` that fails after the clone moved moves it back where that path stands empty or, after a case-only rename where the filesystem folds case, names the clone itself ([DR-221](../decisions/221-your-own-groups-folder-is-a-lowercase-name-checked-before-it-moves.md)).
+- the move, and a pick's [[storage-35](storage.md#storage-35)], is checked against `home.yaml` before the clone moves, and moves nothing where `home.yaml` does not read [[1]] or would not stand with its pairs rewritten, and a write of `home.yaml` that fails after the clone moved moves it back where that path stands empty or, after a case-only rename where the filesystem folds case, names the clone itself ([DR-221](../decisions/221-your-own-groups-folder-is-a-lowercase-name-checked-before-it-moves.md)).
 
 #### space-61
 
@@ -245,7 +245,7 @@ When the core reports the home's diagnostics, it shall fold every diagnostic a f
 
 | Repair | Raised by | Presented as |
 | --- | --- | --- |
-| a spex repository with no working folder here | a clone under `workspace/` that no pair names [[storage-2](storage.md#storage-2)] | a separate group headed by the project name from valid metadata with a folder icon, otherwise Earlier conversations, with its saved-conversation count; no storage-derived name or project/group composite |
+| a spex repository with no working folder here | a clone under `workspace/` that no pair names [[1]] | a separate group headed by the project name from valid metadata with a folder icon, otherwise Earlier conversations, with its saved-conversation count; no storage-derived name or project/group composite |
 | a working folder whose clone is missing | a pair naming a clone that is not under `workspace/` | the named folder whose saved records are unavailable |
 
 - blocking and unrelated diagnostics stay separate from a folder task;
@@ -547,7 +547,7 @@ When a sync's Apply step runs at a placement, the core shall build the candidate
 When a sync's Apply step has changed the working tree — by merge or fast-forward, by the units it wrote before a changed unit refused its write [[space-19](#space-19)], or by a repair [[space-67](#space-67)] — the core shall re-validate [[storage-12](storage.md#storage-12)] and re-index the clone before the sync pushes, restarts or stops, so every view reflects the working tree without a restart:
 
 - a session whose bundle changed is announced with its history replaced [[core-service-87](core-service.md#core-service-87)], a new one served and a deleted one forgotten as the shared store's arrivals and departures are [[core-service-60](core-service.md#core-service-60)] [[core-service-76](core-service.md#core-service-76)], and the project's ledger is announced changed [[core-service-51](core-service.md#core-service-51)];
-- the intents, the global environment and the preferences are re-read, and the configuration reloads through its ordinary reload [[core-service-2](core-service.md#core-service-2)], that environment's placements refreshed [[environments-8](environments.md#environments-8)];
+- the intents, the global environment and the preferences are re-read, and the configuration reloads through its ordinary reload [[core-service-2](core-service.md#core-service-2)], that environment's placements refreshed [[3]];
 - before partial-write refresh, inspect the live record and settings families without following links; an unsafe parent defers validation and re-indexing, reports the path with instructions to restore the folder then Retry, and preserves the repair marker and written bytes [[space-19](#space-19)];
 - a diagnostic found here is reported under issues and undoes nothing; it refuses no later sync, whose Save validates the staged files and names any still invalid [[space-15](#space-15)], and a Save whose staged files validate clears it.
 
@@ -692,7 +692,7 @@ The core shall expose the Space surface through these commands and messages, eac
 | --- | --- | --- | --- |
 | `space.get` | — | `SpaceState` [[space-30](#space-30)] | — |
 | `space.refresh` | — | `{ accepted: true }` | `invalid_request` (no instance signed in) |
-| `space.signin.start` | `{ url, reportCompletion? }` — the instance's URL as the reader gave it, held by its origin [[storage-2](storage.md#storage-2)] | `{ flow: "browser", url } \| { flow: "device", userCode, verificationUri, expiresAt, interval }` | `busy` (a sign-in in flight at any instance), `invalid_request` (a URL the origin rule refuses, naming the rule [[git-host-2](git-host.md#git-host-2)]) |
+| `space.signin.start` | `{ url, reportCompletion? }` — the instance's URL as the reader gave it, held by its origin [[1]] | `{ flow: "browser", url } \| { flow: "device", userCode, verificationUri, expiresAt, interval }` | `busy` (a sign-in in flight at any instance), `invalid_request` (a URL the origin rule refuses, naming the rule [[git-host-2](git-host.md#git-host-2)]) |
 | `space.signin.cancel` | `{ startId? }`, matched as [[space-109](#space-109)] states | `{ stopped: boolean }` | — |
 | `space.signout` | `{ instance }` | `SpaceState` | `invalid_request` (signed out), `conflict` (the stored sign-in changed meanwhile [[git-host-10](git-host.md#git-host-10)]) |
 | `space.forget` | `{ instance }` | `SpaceState` | `invalid_request` (signed in; a clone still of that instance or a placement still at it, naming each such spex repository or the session refusing its follow [[space-82](#space-82)]) |
@@ -904,7 +904,7 @@ The core shall build each `space.tree` level by reading one directory of the clo
 
 #### space-117
 
-When a project's placement selects a Space, the core shall name that Space as the environment's collaboration and Git-broker preference while preserving its explicit registry selection [[environments-38](environments.md#environments-38)] and all existing locked package pins and source provenance, advancing only a lock digest that matched the manifest before this Space-only edit and leaving an already-stale, malformed or unreadable lock unchanged ([DR-168](../decisions/168-independent-package-registry.md)).
+When a project's placement selects a Space, the core shall name that Space as the environment's collaboration and Git-broker preference while preserving its explicit registry selection [[4]] and all existing locked package pins and source provenance, advancing only a lock digest that matched the manifest before this Space-only edit and leaving an already-stale, malformed or unreadable lock unchanged ([DR-168](../decisions/168-independent-package-registry.md)).
 
 ## Verification
 
@@ -1273,3 +1273,10 @@ Where a real core pairs a working Git repository with records at a stand-in inst
 - changing and removing `origin` update that metadata on later syncs [[space-12](#space-12)];
 - a credential-bearing remote refuses Save and leaves the previous project file unchanged [[space-12](#space-12)];
 - reads alone and an unavailable or non-root paired folder leave the metadata unchanged [[space-12](#space-12)].
+
+## References
+
+[1]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/storage.md#storage-2 "Spex storage-2"
+[2]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-39 "Spex environments-39"
+[3]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-8 "Spex environments-8"
+[4]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-38 "Spex environments-38"

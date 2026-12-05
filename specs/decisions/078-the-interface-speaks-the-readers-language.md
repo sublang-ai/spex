@@ -13,7 +13,7 @@ Amended by [DR-079](079-the-core-speaks-the-homes-language.md), [DR-172](172-sur
 
 - The owner asked for a Simplified Chinese interface on both shells, kept simple and open for a human to review and adjust every translation.
 - Every word the interface shows is an English literal in the renderer's source — fifty-odd components and a few phrase tables — and the desktop shell composes its own notifications and dialogs in its main process; nothing in either shell asks which language the reader reads.
-- The scaffold already writes a `zh` specs tree ([DR-001](001-scaffold-localization.md)), so a Chinese author writes specs in Chinese and runs the app in English.
+- The scaffold already writes a `zh` specs tree (the “Scaffold Localization” decision), so a Chinese author writes specs in Chinese and runs the app in English.
 - Both shells render one UI bundle ([DR-002](002-desktop-app-architecture.md), [DR-033](033-remote-gui-serving.md)): a served page's languages are the browser's and a desktop window's are the OS's, while a Spex home has one reader, whose choice should reach every page of it and the desktop's own notifications.
 - Moments and clock times already format in the browser's locale; ages, durations and counts are hand-built English; the fit law counts characters ([DR-041](041-chrome-that-fits.md)), and a Chinese character is about twice as wide as a Latin one.
 - The settled practice for an application interface: the English text is the message's identity, placeholders and plurals are ICU MessageFormat, each language is one gettext catalog that every translator's tool opens, and a build refuses an incomplete language.
@@ -25,7 +25,7 @@ Amended by [DR-079](079-the-core-speaks-the-homes-language.md), [DR-172](172-sur
 
 - **One source, rendered per language.** Interface text is authored in English and spec items state it in English; a translation renders the same text in another offered language, and every rule about interface text — its budget, its phrasing law, its literal words, its accessible name — holds for the rendered text in each offered language.
   A character budget counts the English text; its translation fits the control the English text fits.
-- **Offered languages: `en` and `zh`**, the codes [DR-001](001-scaffold-localization.md) fixed, `zh` meaning Simplified Chinese; a specs tree's authoring language and the reader's interface language stay two choices.
+- **Offered languages: `en` and `zh`**, the codes the “Scaffold Localization” decision fixed, `zh` meaning Simplified Chinese; a specs tree's authoring language and the reader's interface language stay two choices.
   A language is offered only whole: a build fails when any message lacks its translation, so no page mixes languages.
 - **One choice per home.** The interface language is a preference of the Spex home, kept with the core's own preferences: an offered language, or none, meaning the reader's system.
   Settings offers System, English and 简体中文; the choice reaches every page of the home and the desktop shell's own notifications and dialogs.

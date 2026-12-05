@@ -24,16 +24,7 @@ Amended by [DR-128](128-a-spex-repository-placed-at-several-instances.md), [DR-1
 
 ## Decision
 
-- Amends [DR-008](008-native-shell-bridge.md): the desktop's browser opener opens a sign-in URL at any instance being signed in to.
-
-### Instances by their origin
-
-- An instance is recorded by its origin: the scheme, the host in lowercase, and the port where it is not the scheme's default. A URL with a path, a query or a user, `http` on a host that is not loopback, a host holding `_` or a character outside a key segment's, or an origin whose folder equals a listed instance's, is refused. One entry stands per origin.
-- `home.yaml` lists every instance the home has signed in to, each with its client, its account, its display name as last read, and its sign-out mark, and records the origin the home was created with, from the URL the core's environment names or the new-home default ([DR-150](150-spex-space-product-and-destination.md)).
-  The home's **default instance** is the first entry in its list, or the recorded origin while the list is empty.
-  An entry is added when a sign-in stores its token; the sign-in card takes the origin, prefilled with the default instance; a sign-in to a listed instance signs its entry in again, and as another account is refused.
-  Sign out is per instance and keeps its entry; "Remove from this list" removes a signed-out entry while no clone is keyed under it, the global records repository's remote there renamed to a signed-in instance that lists the same host repository, else dropped; a home with no entry is as it was before any sign-in.
-- The core keeps one client per instance; at most one sign-in runs at a time across them.
+The core resolves a project placement and its account independently for each Space, supports reading several in one home and migrates single-instance records.
 
 ### Reading each instance
 
@@ -74,26 +65,10 @@ Amended by [DR-128](128-a-spex-repository-placed-at-several-instances.md), [DR-1
   Each move is one rename, refused while a session lease beneath names a live writer; such a clone keeps its key and remote, is named in the receipt as the instance's, and syncs only after its move, which the next sync or the next start makes, whichever comes first.
 - Nothing at any instance changes, so each device migrates on its own at its next start; an older Spex refuses a format-2 home, and there is no way back.
 
-### Considered and declined
-
-- A home per instance: the person's sessions and global records split by instance, and one project held at both would be two projects.
-- Keys without the instance, the path alone: `acme` at two instances would share one folder and one key.
-- The instance in the key only where a home holds more than one: a key that changes at the second sign-in.
-- The URL as typed as an instance's identity: one instance twice, under two spellings.
-- Your namespace's repositories under the personal records folder: a second instance's namespace would collide with the first's.
-- A Spex-minted stable id in place of path keys: [DR-103](103-the-home-and-its-groups.md) declined a second identity beside the host's.
-- A global records repository per instance: one home has one global records repository; it reaches each instance as a placement ([DR-128](128-a-spex-repository-placed-at-several-instances.md)).
-- A clone's instance read from its remote: a clone may have no remote at its instance for a while, and its folder is where the reader finds it.
-- A folder prefix a path may hold: it would collide with a path of that name; `@` begins no segment of a path the host answers.
-- Sorting the migration's clones by the instance's Git origin: the core does not hold it at a start, while every clone the host created or joined records an id.
-- A signed-out-by-host value in `home.yaml`: older Spex would refuse the home.
-
 ## Consequences
 
-- A home may be signed in to the internal and the production instance at once, which is how a person moves between them: sign in to the second, place each project there ([DR-128](128-a-spex-repository-placed-at-several-instances.md)) or let a repository both list follow it, remove the first's placements, remove the first from the list.
 - A restarted app shows each instance's personal projects without a Refresh, contacting each signed-in instance as soon as any surface first asks for the Space state.
 - These specs change: `storage` for the tree, `home.yaml` format 2 with its default instance, the key form, the clone's instance and the migration; `git-host` for a client per instance, sign-in by origin, reads per instance, the credential by the clone's instance, the follow and the stand-in run as several instances, two of them over one Git backend; `space` for the headings, the personal projects per instance, choosing a Space, the rows a signed-out instance keeps reachable and the instance each command names; `projects` for pairing; `core-service` for an intent's author; `app-shell` for opening the browser at any instance being signed in to; the storage Git tool's documented command-line steps for the remote's name.
-- Acceptance checks: two stand-in instances over one Git backend listing one repository in a namespace as one row, keyed under the first, following the second once the first is signed out, and the global records repository syncing with the second once the first is removed from the list; a local-only project synced to the second instance pushing through that instance; a clone outside the personal records folder with a remote the reader named migrated under its instance's folder; sign-out of one instance leaving the other's rows reachable, and a refused credential signing out its instance alone, named with its account; a signed-in start reading both on the first ask for the Space state, with one failing; a one-instance home migrated with its clones moved and their pairs and preferences following, the global records repository keeping its folder with its remote renamed, the local-only clones untouched, and a clone under a live session lease synced by its old path and moved at a later start; removal from the list refused while a clone is keyed under the instance.
 
 ## References
 

@@ -36,4 +36,8 @@ Close the v1 build: verify the real Playbook Captain shell through the Spex pipe
 ## Verification
 
 - Root build/test green including the real-shell test.
-- README accurately describes the current feature set ([[release-14](../packages/release.md#release-14)] spirit for the app).
+- README accurately describes the current feature set ([[1]] spirit for the app).
+
+## References
+
+[1]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/release.md#release-14 "Spex release-14"

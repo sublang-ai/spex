@@ -6,11 +6,11 @@
 ## Status
 
 Accepted (2026-11-25); revised (2026-12-02).
-Amends [DR-145](145-merge-on-green.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md).
+Amends [DR-145](145-merge-on-green.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md).
 
 ## Context
 
-[DR-243](243-guards-protect-critical-behavior-on-every-change.md) says what a guard is, and [DR-244](244-a-guard-is-checked-on-the-implementation.md) says how one is checked.
+the “Guards Protect Critical Behavior on Every Change” decision says what a guard is, and the “A Guard Proves Its Rule on a Model and Tests the Code Against It” decision says how one is checked.
 They leave open where a project keeps a guard, how a person's approval is recorded, where the tools come from, who drafts the translations and which guard comes first.
 The command line has no language model to call, and a project may have no IDE, running app or account.
 
@@ -20,7 +20,7 @@ Considered and declined:
 - every probe inside the binding's folder: Go, Rust and Java compile a test only from where their build looks, so a project in one of them could have no probe;
 - a kept fault free to change any copied file but a probe that writes the lines, the files it changes named for the approver: a patch to a helper of the tests alone could have them report an effect the rule forbids, and the fault would read as caught though the code never changed, leaving the approver's eye the one check;
 - a case's steps in its item: typed events and effects are not for a reader of the specs, so the item holds the case in plain words and the guard file holds its steps under the same label;
-- a language model called from the command line: a check would depend on an agent's sign-in, and [DR-243](243-guards-protect-critical-behavior-on-every-change.md) allows no agent in a run;
+- a language model called from the command line: a check would depend on an agent's sign-in, and the “Guards Protect Critical Behavior on Every Change” decision allows no agent in a run;
 - a proof as something a person approves: a proof carries no meaning of its own, since Spex writes what it proves and closes what it may rest on, and every run checks it;
 - an approval record written by an agent on its own: approval is a person's act, so the skill runs `spex approve` only when the person says so;
 - checking the code where it stands: a build older than its sources would be checked as if it were current;
@@ -30,9 +30,9 @@ Considered and declined:
 
 ## Decision
 
-This record is the first stage of [DR-243](243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](244-a-guard-is-checked-on-the-implementation.md): the command line and one skill, no IDE.
+This record is the first stage of the “Guards Protect Critical Behavior on Every Change” decision and the “A Guard Proves Its Rule on a Model and Tests the Code Against It” decision: the command line and one skill, no IDE.
 It extends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md) with `spex approve`.
-It amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md) in what a shipped skill may need: the `guard` skill needs the `spex` command, Java and, for its proofs, the proof system.
+It amends the “Skills Shipped From the Repository, and an Atlas of Them” decision in what a shipped skill may need: the `guard` skill needs the `spex` command, Java and, for its proofs, the proof system.
 It extends [DR-145](145-merge-on-green.md) and [DR-199](199-release-gated-full-validation.md) with `spex verify` in this repository's checks.
 
 ### Where a guard is kept
@@ -53,7 +53,7 @@ A binding has a folder of its own there.
 
 A probe stands wherever its language compiles or loads tests from: in the binding's folder or among the declared files.
 
-The **guard file** holds each case a second time, as its steps in the binding's vocabulary ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
+The **guard file** holds each case a second time, as its steps in the binding's vocabulary (the “A Guard Proves Its Rule on a Model and Tests the Code Against It” decision).
 It names the case by its label in the guard item.
 Whether the case is permitted or forbidden is read from the item and never repeated.
 Spex checks this mapping whenever it loads a guard: every case of the item has exactly one entry of steps, and every entry names a case of the item.
@@ -67,7 +67,7 @@ The `guards` package holds the exact form of each file.
 A translation is stored as one `.tla` file, and its name in TLA+ is its file's name.
 Translations are read in name order, and the first is the one whose model the code is tested against.
 A translation's proofs are one file named after it: that its model keeps the rule and, for every translation but the first, that it agrees with the first.
-A proof file holds only definitions of new names and theorems and lemmas with their proofs ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
+A proof file holds only definitions of new names and theorems and lemmas with their proofs (the “A Guard Proves Its Rule on a Model and Tests the Code Against It” decision).
 The declaration in TLA+ and the statements to prove are not stored: Spex generates them on every run, and the same guard always gives the same bytes.
 
 ### The binding and the copy
@@ -141,7 +141,7 @@ An error Spex did not expect while it checks one guard leaves that guard not che
 8. TLC judges each sequence of records, the module's and the tests', no further than its first record that is not matched, under every translation where their agreement is not proved and a record holds a value outside the declared ones.
 9. Steps 7 and 8 run again on a copy with each kept fault.
 
-Steps 4 to 9 and the result they give are those of [DR-244](244-a-guard-is-checked-on-the-implementation.md), and the pass rule is that of [DR-243](243-guards-protect-critical-behavior-on-every-change.md).
+Steps 4 to 9 and the result they give are those of the “A Guard Proves Its Rule on a Model and Tests the Code Against It” decision, and the pass rule is that of the “Guards Protect Critical Behavior on Every Change” decision.
 Steps 6 to 9 run only where step 5 found nothing wrong.
 Proofs that are not accepted do not keep the code from being tested.
 A kept fault whose patch no longer applies, or changes none of the copied files, is not caught.
@@ -184,7 +184,7 @@ One shipped skill, `guard`, drafts a guard with a person.
 
 1. With the person, it writes the rule as a behavior item, splitting a broader item where needed, and the guard item with its cases in plain words. From those items it writes the binding's declaration and the guard file, with its time limit and each case's steps.
 2. It has independent agents, two at the least, each draft a translation before any agent reads the code. A drafter is given the items, the declaration, the declaration in TLA+ and the form of a translation, and nothing else. An agent that can start no other drafts each translation itself, in a pass of its own, and says in a comment at the head of each that they were not drafted independently, and that their drafter had read the code where it had; the comment is part of an approved input, so whoever reads the guard later sees it.
-3. It runs `spex verify` and settles each difference, and each Conflict in the items, with the person as [DR-244](244-a-guard-is-checked-on-the-implementation.md) says, until TLC finds the translations to agree.
+3. It runs `spex verify` and settles each difference, and each Conflict in the items, with the person as the “A Guard Proves Its Rule on a Model and Tests the Code Against It” decision says, until TLC finds the translations to agree.
 4. It has an agent write the proofs. Where one is not accepted, it declares more values so that TLC searches further, or has the proof completed, and it changes no statement, assumption or translation to make a proof pass.
 5. Only then does it read the code, to write the module or the probes, the files and the commands, and to plant a defect or restore a past one as a kept fault.
 6. It runs `spex verify`, tells the person what it found, and runs `spex approve` only when the person says so.
@@ -193,7 +193,7 @@ When an item of a guard changes later, the skill has the translations and their 
 
 ### The first guard
 
-The first guard's rule and guard item are [[environments-55](../packages/environments.md#environments-55)] and [[environments-56](../packages/environments.md#environments-56)] ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)).
+The first guard's rule and guard item are [[4]] and [[5]] (the “Guards Protect Critical Behavior on Every Change” decision).
 Its binding, `installs`, drives the package library's install into a scratch project through its module, and needs no probe.
 It reads whose copy stands from the file's first line and from the body under it, and it fails, which makes the result Inconclusive, unless both name the same package.
 It declares three packages, which give `install` 64 combinations of params and 32 effects.
@@ -224,10 +224,12 @@ Checking guards adds no dependency to `@sublang/spex`.
 The first `spex verify` on a machine downloads TLC, so a machine that cannot reach its release needs it set by hand, as the proof system always is.
 An approval rests on the project's review, and a project that merges without one has only the record's history.
 A guard that passed can fail later only because an input, the code, a test or a version changed, code or a test that does not repeat gave other records or ended another way, or a slower machine reached a time limit, the guard's or a solver's.
-The IDE, and what [DR-243](243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](244-a-guard-is-checked-on-the-implementation.md) leave for later, follow on the same stored form.
+The IDE, and what the “Guards Protect Critical Behavior on Every Change” decision and the “A Guard Proves Its Rule on a Model and Tests the Code Against It” decision leave for later, follow on the same stored form.
 
 ## References
 
 [1]: https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar "TLA+ tools v1.7.4 — tla2tools.jar"
 [2]: https://github.com/tlaplus/tlapm/releases/tag/1.6.0-pre "TLA+ proof system — the 1.6.0 rolling pre-release"
 [3]: https://github.com/tlaplus/CommunityModules/blob/master/.github/workflows/main.yml "TLA+ Community Modules — CI workflow verifying TLAPS proofs with the rolling 1.6.0-pre build"
+[4]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-55 "Spex environments-55"
+[5]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-56 "Spex environments-56"

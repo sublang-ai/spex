@@ -13,7 +13,7 @@ Implement DR-012: one-file spec packages under `specs/packages/`, cross-package 
 
 ## Deliverables
 
-- [x] CLI: package-layout migration (mdast-based merge, citation rewrite, map restructure, legacy file-history manifest, agent-file refresh on update, interactions prompt) per scaffold-39..[[scaffold-47](../packages/scaffold.md#scaffold-47)]
+- [x] CLI: package-layout migration (mdast-based merge, citation rewrite, map restructure, legacy file-history manifest, agent-file refresh on update, interactions prompt) per scaffold-39..[[1]]
 - [x] CLI: `spex lint` per the lint package
 - [x] Templates: meta.md ([[meta-1](../meta.md#meta-1)], [[meta-9](../meta.md#meta-9)], [[meta-10](../meta.md#meta-10)], [[meta-20](../meta.md#meta-20)], [[meta-21](../meta.md#meta-21)] revised, [[meta-30](../meta.md#meta-30)] added), DR-000, map.md, packages/git.md, packages/licensing.md, interactions/.gitkeep, agent-specs.txt, both prompts, zh overlays, manifests
 - [x] Tests: merge/rewrite/restructure/lint units, migration state matrix, chained items→flat→packages, zh, packaging, repo-specs lint gate
@@ -34,3 +34,7 @@ Implement DR-012: one-file spec packages under `specs/packages/`, cross-package 
 - Monorepo build and tests green, including the repo-specs lint gate.
 - `spex scaffold --update` on a legacy-layout fixture repo migrates, rewrites citations, restructures the map, and lints clean.
 - `spex lint` exits zero on this repo's migrated tree.
+
+## References
+
+[1]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/scaffold.md#scaffold-47 "Spex scaffold-47"

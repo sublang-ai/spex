@@ -340,7 +340,7 @@ Where the project has no `specs/` directory, the spec view's empty state shall a
 
 #### spec-view-18
 
-Where the project's `specs/` tree carries a legacy-generation directory other than `iterations/` [[scaffold-26](scaffold.md#scaffold-26)], whose records still list [[spec-view-14](#spec-view-14)], the spec view shall render a migration notice naming `npx @sublang/spex scaffold --update` as a copyable block instead of a package tree, with the records access of [[spec-view-7](#spec-view-7)] still standing ([DR-015](../decisions/015-reference-content.md)):
+Where the project's `specs/` tree carries a legacy-generation directory other than `iterations/` [[1]], whose records still list [[spec-view-14](#spec-view-14)], the spec view shall render a migration notice naming `npx @sublang/spex scaffold --update` as a copyable block instead of a package tree, with the records access of [[spec-view-7](#spec-view-7)] still standing ([DR-015](../decisions/015-reference-content.md)):
 
 - the notice states that the command refreshes the spec law and prints a migration prompt for an AI agent to apply, since the command restructures nothing itself ([DR-022](../decisions/022-prompt-based-migration.md)), so the tree stays legacy — and this notice stays — until that migration lands.
 
@@ -381,9 +381,9 @@ When `specs.get` names a known project, the core package shall parse the project
 
 - files are listed for the `packages/` collection [[meta-1](../meta.md#meta-1)], keyed by collection-relative path minus the extension, with collection subdirectories carried as navigation-only structure [[meta-31](../meta.md#meta-31)];
 - each file's items keep document order, never sorted by ID;
-- a tree carrying a legacy-generation directory other than `iterations/` [[scaffold-26](scaffold.md#scaffold-26)] is flagged legacy with no files parsed ([DR-015](../decisions/015-reference-content.md));
+- a tree carrying a legacy-generation directory other than `iterations/` [[1]] is flagged legacy with no files parsed ([DR-015](../decisions/015-reference-content.md));
 - a project with no `specs/` directory yields a reply stating absence with empty lists rather than a failure;
-- a `packages/` file whose first line is the marker an install writes [[environments-41](environments.md#environments-41)], and whose bytes carry the hash the placement record under the project's `.spex/` holds for it where that record lists it, is marked placed, carrying its package's `<org>/<pkg>` and version from the marker; an edited copy is marked nothing ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
+- a `packages/` file whose first line is the marker an install writes [[2]], and whose bytes carry the hash the placement record under the project's `.spex/` holds for it where that record lists it, is marked placed, carrying its package's `<org>/<pkg>` and version from the marker; an edited copy is marked nothing ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
 
 #### spec-view-11
 
@@ -610,3 +610,8 @@ Where the browser journey harness ([DR-039](../decisions/039-browser-acceptance-
 #### spec-view-67
 
 When the data-plane suite parses a fixture tree holding `packages/tools.md` whose first line is the marker naming `acme/tools` 1.2.0, once with no placement record and once with a record holding that file's hash, it shall assert the file marked placed with its package and version [[spec-view-10](#spec-view-10)], and unmarked once its bytes differ from the recorded hash [[spec-view-10](#spec-view-10)]; and the interface suite shall assert a placed node's header reading "From acme/tools 1.2.0 · placed by Spex" with the tooltip in the Edit control's place [[spec-view-2](#spec-view-2)], no Edit control on its item rows [[spec-view-3](#spec-view-3)], the editor opening for no such file while an unmarked file's controls stand [[spec-view-48](#spec-view-48)].
+
+## References
+
+[1]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/scaffold.md#scaffold-26 "Spex scaffold-26"
+[2]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-41 "Spex environments-41"

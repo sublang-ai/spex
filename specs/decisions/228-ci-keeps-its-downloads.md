@@ -19,16 +19,7 @@ Amended by [DR-230](230-the-seed-keeps-what-it-verified.md), [DR-246](246-remove
 
 ## Decision
 
-- Amends [DR-199](199-release-gated-full-validation.md) in its runs after a push to `main`: the cache seed runs there, validating nothing.
-- Every `npm ci` a CI or release workflow step runs first restores Electron's and dugite's Git archives from caches keyed by the runner's platform and the locked package version.
-  A miss downloads as before, and a successful job saves what it fetched.
-- The same step restores the TLC jar that `spex verify` pins ([DR-252](252-a-guard-is-kept-beside-the-code.md)) from a cache keyed by the runner's OS and the pinned release, and names it in `SPEX_TLC_JAR`.
-  A miss downloads it from its GitHub release, and only a jar with the pinned digest is named or saved.
-- Electron's archive is restored to the default download cache, which Electron's installer and electron-builder both read when neither names another; a cache of CI's own would leave packaging downloading the archive again.
-- Only a job that installs saves npm's package cache.
-- A cache seed workflow runs on a push to `main` that changes the lockfile, the TLC pin in the CLI's source or the cache tooling, and on request.
-  On Linux, macOS and Windows it installs the dependencies and fetches Electron in jobs of their own ([DR-230](230-the-seed-keeps-what-it-verified.md)), saving npm's cache, both archives and the TLC jar under `main`; it runs no build, suite or check.
-  A request on another ref fails before installing: caches saved under that ref would serve no pull request or release while the run looked successful.
+Restore Electron and dugite archives by platform and locked version alongside npm’s cache. Seed downloads on main independently of validation.
 
 ## Consequences
 

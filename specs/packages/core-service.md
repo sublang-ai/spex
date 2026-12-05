@@ -8,7 +8,7 @@
 This spec covers the Spex core service — the headless Node service in `packages/core` (the private workspace package `@sublang/spex-core`): its observable behavior, its implementation requirements, and its end-to-end integration coverage.
 The service owns config, project sessions, the intent ledger, the embedded playbook runtime, and persistence behind one WebSocket API: it embeds the headless cligent runtime and the playbook captain shell, and it shares the playbook launcher's config file, its session store ([DR-036](../decisions/036-file-state-store.md)), and its adapter readiness rules.
 Every behavior in this package is observable over the WebSocket protocol; the service serves no HTML, and integration coverage runs end to end against a scripted fake adapter.
-A **runtime** is one core on one home, named by the home's `device` [[storage-2](storage.md#storage-2)], with a label for display; a session or an intent **assigned** to a runtime is executed by that runtime alone ([DR-134](../decisions/134-execution-ownership.md)).
+A **runtime** is one core on one home, named by the home's `device` [[6]], with a label for display; a session or an intent **assigned** to a runtime is executed by that runtime alone ([DR-134](../decisions/134-execution-ownership.md)).
 
 ## External Behavior
 
@@ -18,7 +18,7 @@ A **runtime** is one core on one home, named by the home's `device` [[storage-2]
 
 When started on a native platform other than macOS, Linux or Windows, the core service shall refuse before creating or migrating config or storage, naming the supported hosts ([DR-178](../decisions/178-native-windows-private-storage.md)):
 
-- Windows storage creates the home owner-only before config or storage is created or migrated, refusing no existing home for its permissions [[storage-57](storage.md#storage-57)] ([DR-223](../decisions/223-windows-storage-checks-what-macos-checks.md)).
+- Windows storage creates the home owner-only before config or storage is created or migrated, refusing no existing home for its permissions [[7]] ([DR-223](../decisions/223-windows-storage-checks-what-macos-checks.md)).
 
 - Supported hosts require a filesystem that enforces the shared store's private permissions [[1]].
 
@@ -40,7 +40,6 @@ An Origin is not foreign only in these cases:
 | `null`, or a `file://` origin | the packaged renderer |
 | `http(s)://localhost` or `http(s)://127.0.0.1`, any port | a local dev page |
 | the host the handshake request itself addressed | a page the embedding shell serves ([DR-033](../decisions/033-remote-gui-serving.md)) |
-
 
 ### Configuration
 
@@ -374,7 +373,7 @@ The core service shall accept the authoring command family — `draft.list`, `dr
 - a session made again under an id is another session, whose turn may run beside a former instance's in the same working folder;
 - `draft.compile` and `draft.register` are refused `busy`, naming the folder and the work running there, while another job of the core writes the session's artifact folder — a former instance's compile, a one-shot compile of its id, or an Add's repackaging — whatever turn runs [[playbook-library-99](playbook-library.md#playbook-library-99)];
 - a session's state carries its recorded instance [[storage-23](storage.md#storage-23)], or, where its file will not read, that file's version instead, and its `activity` — `turn` while its turn runs, else `compiling` while its compile runs, else `idle` — beside `compiling`, true while its compile runs, so a turn and a compile running at once are each reported; `draft.record` and `draft.source` name the instance, and `draft.removed` names it where the file read; every command but `draft.list`, `draft.defaults`, `draft.create`, `draft.open` and `draft.artifacts` names the instance it read, `draft.delete` the version where it read none, and replies `conflict`, changed meanwhile, where the session's file no longer records it;
-- `draft.create` may name the new spec package's `org` and `license`, otherwise using the local namespace `local` and no license without consulting a registry, and replies `invalid_request` for an id a playbook of the project's or the global environment holds, a supplied org outside the manifest's name rule [[environments-1](environments.md#environments-1)], a supplied license that is empty or not one trimmed line, a project with no working folder on this device, or the global environment while its clone is not on this device, `draft.defaults` refusing the last two alike; `draft.open` and every other command reply `not_found` for an unknown session; `draft.register` before a successful compile replies `invalid_request`; `draft.source.write` with a stale version replies `conflict`;
+- `draft.create` may name the new spec package's `org` and `license`, otherwise using the local namespace `local` and no license without consulting a registry, and replies `invalid_request` for an id a playbook of the project's or the global environment holds, a supplied org outside the manifest's name rule [[8]], a supplied license that is empty or not one trimmed line, a project with no working folder on this device, or the global environment while its clone is not on this device, `draft.defaults` refusing the last two alike; `draft.open` and every other command reply `not_found` for an unknown session; `draft.register` before a successful compile replies `invalid_request`; `draft.source.write` with a stale version replies `conflict`;
 - a deleted session is announced to every client as `draft.removed`, so no client keeps a trace of it; an added one stays and reads added;
 - `draft.send` replies when the message is accepted, never when the turn ends; the protocol version bumps [[core-service-12](#core-service-12)].
 
@@ -392,7 +391,7 @@ When the core follows a spex repository's clone to a new address, the core shall
 
 When a client sends `intent.queue` for a registered project ([DR-006](../decisions/006-projects-and-forge.md)), the core service shall store a new open intent as one file of its project's spex repository [[storage-4](storage.md#storage-4)] — the request's exact text and optional ordered attachment references [[media-5](media.md#media-5)], its optional source (kind, reference, URL, and labels), its optional author, and its capture time — reply with the stored intent, and announce the write [[core-service-51](#core-service-51)] ([DR-035](../decisions/035-intent-ledger.md), [DR-103](../decisions/103-the-home-and-its-groups.md)):
 
-- its author records the login as both `login` and `displayName` of the account the home is signed in as [[storage-2](storage.md#storage-2)] at the instance of its project's spex repository [[storage-31](storage.md#storage-31)], and none where that repository has no instance or the home is not signed in there ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-171](../decisions/171-personal-names-are-space-logins.md));
+- its author records the login as both `login` and `displayName` of the account the home is signed in as [[6]] at the instance of its project's spex repository [[storage-31](storage.md#storage-31)], and none where that repository has no instance or the home is not signed in there ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-171](../decisions/171-personal-names-are-space-logins.md));
 - its runtime is this one, written at capture [[storage-4](storage.md#storage-4)] with this runtime's label, so the intent runs here and nowhere else ([DR-134](../decisions/134-execution-ownership.md));
 - an intent holds no place of its own: the project's queue is its queued intents oldest first, and the next to run is the oldest;
 - where the source kind is issue, PR, or record and the project already holds an open intent with the same source kind and reference, the request is rejected with a `conflict` error naming that intent and stores nothing — at most one open intent per source artifact per project;
@@ -582,7 +581,6 @@ Where the `env` of Claude Code's user settings file — `settings.json` in `CLAU
 - a variable the file no longer sets goes back as it stood before the core first wrote it;
 - a stop puts every name it wrote back as the process held it.
 
-
 ### Persistence
 
 #### core-service-10
@@ -690,8 +688,8 @@ The core service shall expose independent registry commands `registry.get`, `reg
 - `registry.get` names an origin or an environment, defaulting to the public registry, and reports its origin, display name, account without credentials, sign-in progress and read error;
 - sign-in uses the shell's existing browser or device flow with registry purpose, and stores no Space entry or placement;
 - sign-out, refresh and a refused registry grant affect only its registry slot, even when a Space shares its origin; a start cancelled before its first reply stores no grant, and an old read or sign-in completion cannot restore an account after cancellation or sign-out;
-- `registry.orgs` reports every namespace the environment's registry account may publish to, with provider metadata, and directory discovery returns only public names, origins and sign-in kinds [[environments-39](environments.md#environments-39)];
-- explicit registry selection writes the environment's registry origin through a comment-preserving version-checked edit, retaining format, extension fields, Space, requests and existing lock provenance [[environments-38](environments.md#environments-38)].
+- `registry.orgs` reports every namespace the environment's registry account may publish to, with provider metadata, and directory discovery returns only public names, origins and sign-in kinds [[9]];
+- explicit registry selection writes the environment's registry origin through a comment-preserving version-checked edit, retaining format, extension fields, Space, requests and existing lock provenance [[10]].
 
 ## Internal Behavior
 
@@ -781,7 +779,7 @@ The core package shall compose the session-player roster, the playbook registry,
 | Roster scope | only players some binding references reach the composed session, so an unused roster entry gates no run |
 | Legacy | a surviving `playbooks.<id>.players` block is refused in the launcher's own words |
 | Module | a `playbooks.<id>.from` is refused [[core-service-2](#core-service-2)], while the launcher accepts one and takes ahead of it each playbook's module supplied at launch [[3]], so a configuration naming no `from` composes in both — in the launcher with each module supplied at launch, or on a record-backed reopen with the module the session records [[4]] |
-| Skills | a `skills` list at the top level, on the Captain or on a player is refused [[core-service-2](#core-service-2)], while the launcher accepts one; a session's agents carry no supplied skills, and skills reach agents from the environments that place them [[environments-8](environments.md#environments-8)] |
+| Skills | a `skills` list at the top level, on the Captain or on a player is refused [[core-service-2](#core-service-2)], while the launcher accepts one; a session's agents carry no supplied skills, and skills reach agents from the environments that place them [[11]] |
 | Custom options | composition for a paired project validates each entry's options with its actual working folder, naming the playbook and retaining the validator's reason on refusal, before reporting valid or accepting a project config write; global composition without a working folder defers this check, and authored option slices stay unchanged for the shell's validation and normalization at construction |
 
 - For an omitted `cwd`, the existing successful `cwd: "/"` capability probe requires validation with the actual project folder and its rejection cannot fall back to the raw slice; where that probe rejects, a successful actual-folder candidate establishes injection, otherwise the raw slice must validate and retains the existing non-injected behavior without inferring an opaque validator's reason for rejecting either candidate [[core-service-29](#core-service-29)].
@@ -843,7 +841,6 @@ When the core suite inspects its manifest and sources against the installed libr
 ### core-service-144
 
 When a real-core integration suite drives registry and Space accounts at one origin, it shall verify separate sign-in, refresh and sign-out, a registry sign-in creating no Space entry, registry status discovering a CLI-created credential, public package reads before registry sign-in and private refusal until registry sign-in, cancellation during the initial device request, directory and namespace replies without backend metadata, and explicit registry selection retaining comments, extension fields, format, Space and exact lock bytes [[core-service-143](#core-service-143)].
-
 
 ### Session Coverage
 
@@ -1409,3 +1406,9 @@ When a protocol integration client connects to the real core, the suite shall as
 [3]: https://github.com/sublang-ai/playbook/blob/main/specs/packages/playbook-cli.md#playbook-cli-94 "Playbook playbook-cli-94: modules supplied at launch"
 [4]: https://github.com/sublang-ai/playbook/blob/main/specs/packages/playbook-cli.md#playbook-cli-22 "Playbook playbook-cli-22: a reopen takes the module the session records"
 [5]: https://github.com/sublang-ai/playbook/blob/main/specs/packages/playbook-cli.md#playbook-cli-98 "Playbook playbook-cli-98: the machine identity facade"
+[6]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/storage.md#storage-2 "Spex storage-2"
+[7]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/storage.md#storage-57 "Spex storage-57"
+[8]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-1 "Spex environments-1"
+[9]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-39 "Spex environments-39"
+[10]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-38 "Spex environments-38"
+[11]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-8 "Spex environments-8"

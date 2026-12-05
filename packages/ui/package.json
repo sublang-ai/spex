@@ -7,7 +7,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/sublang-ai/spex.git",
+    "url": "https://github.com/sublang-ai/spex-ide.git",
     "directory": "packages/ui"
   },
   "scripts": {

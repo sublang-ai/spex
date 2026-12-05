@@ -6,7 +6,7 @@
 ## Intent
 
 This package defines what the IDE and the core do with an installed applet under [DR-161](../decisions/161-an-applet-is-a-page-the-ide-serves.md): the tab a project's workspace shows for it, the command that opens it and the capability the core serves it under on its own endpoint, what the page may read, how it is confined, and where its frame may go.
-An **applet** is the `applet` artifact of a spec package — a static web application in `applets/<id>/`, entered at `index.html` [[environments-1](environments.md#environments-1)] — installed by the environment of a project or of the global environment [[environments-7](environments.md#environments-7)].
+An **applet** is the `applet` artifact of a spec package — a static web application in `applets/<id>/`, entered at `index.html` [[1]] — installed by the environment of a project or of the global environment [[2]].
 An applet's **project** is the project whose workspace shows it, and its **working folder** the one paired with that project's spex repository on this device [[storage-6](storage.md#storage-6)].
 A **capability** is the secret path segment under which the core serves one applet for one project.
 
@@ -16,7 +16,7 @@ A **capability** is the secret path segment under which the core serves one appl
 
 #### applets-1
 
-While a project of this computer is shown, the workspace shall show one tab per applet that its release provides [[environments-1](environments.md#environments-1)] and either the project's environment or the global environment installs, and whose files are present on this device [[environments-14](environments.md#environments-14)], after the workspace's pinned tabs [[run-view-58](run-view.md#run-view-58)], named by the applet's id, standing while the applet is so installed and leaving with it ([DR-161](../decisions/161-an-applet-is-a-page-the-ide-serves.md), [DR-172](../decisions/172-surfaces-a-fresh-user-reads.md), [DR-174](../decisions/174-what-a-package-provides-is-placed.md)):
+While a project of this computer is shown, the workspace shall show one tab per applet that its release provides [[1]] and either the project's environment or the global environment installs, and whose files are present on this device [[environments-14](environments.md#environments-14)], after the workspace's pinned tabs [[run-view-58](run-view.md#run-view-58)], named by the applet's id, standing while the applet is so installed and leaving with it ([DR-161](../decisions/161-an-applet-is-a-page-the-ide-serves.md), [DR-172](../decisions/172-surfaces-a-fresh-user-reads.md), [DR-174](../decisions/174-what-a-package-provides-is-placed.md)):
 
 - two environments each installing an applet of one id give two tabs, each naming its spec package.
 
@@ -45,7 +45,7 @@ When the core's endpoint receives a `GET` or `HEAD` request under `/applets/<cap
 | Path under the capability | Served |
 | --- | --- |
 | `/`, `index.html` | the applet's entry |
-| `<path>` | that regular file of the applet's folder — the installed copy under the root's `.spex/packages/` [[environments-7](environments.md#environments-7)], or a path source's folder where its path resolves [[environments-2](environments.md#environments-2)] |
+| `<path>` | that regular file of the applet's folder — the installed copy under the root's `.spex/packages/` [[2]], or a path source's folder where its path resolves [[3]] |
 | `~/<path>` | that regular file of the project's working folder, read-only |
 | `~/<folder>/` | the folder's entries as JSON `{ entries: [{ name, kind, size, modified }] }`, `kind` being `file` or `folder`, `modified` Unix milliseconds, links and special files left out |
 
@@ -85,3 +85,9 @@ When an integration suite starts a real core on a scratch home with a project wh
 #### applets-8
 
 Where the browser journey harness ([DR-039](../decisions/039-browser-acceptance-journeys.md)) boots the served shell with a project and a stand-in registry holding a release whose applet's page lists the working folder through `~/` and shows the README's text, beside a second applet a skill of the release `requires`, when the journey adds the release through the Packages tab's Add…, it shall assert: once the install ends, a tab named by the applet's id stands after the pinned tabs [[applets-1](#applets-1)], its line reading "from ⟨package⟩ ⟨version⟩" and opening that spec package's row on the Packages tab [[applets-2](#applets-2)]; showing it renders a frame sandboxed and carrying the referrer policy as specified, whose document shows the README's text and the listing [[applets-2](#applets-2)] [[applets-4](#applets-4)]; inside the frame `window.parent.document` throws and `localStorage` is unreachable [[applets-2](#applets-2)] [[applets-5](#applets-5)], and `document.referrer` is empty [[applets-2](#applets-2)]; the page's own script sending its frame to a sink the journey listens on at another loopback port, the README's text in the URL, is refused — the sink hears nothing, no frame stands at the sink's origin and the page's console names `frame-src` [[applets-9](#applets-9)]; after an edit to the README, Reload shows the new text [[applets-2](#applets-2)] [[applets-9](#applets-9)]; the served page's policy frames `'self'` alone [[applets-9](#applets-9)] and the staged bundle's page the loopback origins [[applets-6](#applets-6)]; the second applet, the skill's support, has no tab [[applets-1](#applets-1)]; and Remove in the spec package's row overflow takes the tab away [[applets-1](#applets-1)].
+
+## References
+
+[1]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-1 "Spex environments-1"
+[2]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-7 "Spex environments-7"
+[3]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-2 "Spex environments-2"

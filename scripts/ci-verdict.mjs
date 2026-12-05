@@ -30,7 +30,7 @@ export function testMatrix(full, affected) {
     ...rows("macos-latest", 22), ...rows("macos-latest", 24), ...rows("windows-latest", 22),
   ] };
   const include = rows("ubuntu-latest", 22);
-  if (["all", "packages/cli", "packages/core", "packages/ui"].some((name) => workspaces.has(name))) {
+  if (["all", "packages/core", "packages/ui"].some((name) => workspaces.has(name))) {
     include.push(...rows("windows-latest", 22));
   }
   return { include };
@@ -41,13 +41,13 @@ export function verifyChecks(needs) {
   const outputs = needs.changes.outputs;
   const full = boolean(outputs?.full, "full");
   const docsOnly = boolean(outputs?.["docs-only"], "docs-only");
-  if (!["app", "cli"].includes(outputs?.channel)) throw new Error("unknown validation channel");
+  if (outputs?.channel !== "app") throw new Error("unknown validation channel");
   // Empty job outputs disappear from GitHub's needs JSON. The encoded
   // selection remains present even for documentation or script tests alone.
   const affected = JSON.parse(outputs?.["affected-json"] ?? "null");
   if (typeof affected !== "string") throw new Error("affected is missing");
   if (docsOnly && affected !== "") throw new Error("documentation has a nonempty selection");
-  if (full && (docsOnly || affected !== (outputs.channel === "app" ? "all" : "packages/cli"))) {
+  if (full && (docsOnly || affected !== "all")) {
     throw new Error("full validation has an incomplete selection");
   }
   const fullApp = full && outputs.channel === "app";

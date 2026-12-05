@@ -25,14 +25,7 @@ Amended by [DR-218](218-write-a-playbook-before-publishing.md), [DR-241](241-rev
 
 ## Decision
 
-- Amends [DR-172](172-surfaces-a-fresh-user-reads.md) in its map, its vocabulary, its Packages and Playbooks tabs and one accepted loss: the rail regains Playbooks as the global page, and a remembered Playbooks surface opens it; "Global" is the word for what applies to every project of yours; the Packages tab holds the project's packages alone, the built-in playbooks one package among the rest; a package row's playbook line carries no act; with no project open the global page stands.
-- Amends [DR-104](104-spec-package-format-and-client-environments.md) in where a playbook is enabled, and [DR-174](174-what-a-package-provides-is-placed.md) in what an install does for a playbook: a placed playbook runs, its roles bound by default; `enable` and `disable` retire as acts and as words.
-- Amends [DR-032](032-session-players.md) in how a player bound by more than one playbook reads: the row groups the roles one player plays and says nothing more; the binding editor names the other playbooks.
-- Amends [DR-058](058-chat-assisted-playbook-authoring.md) in the workspace's last tab: "Add" in "Enable"'s place, writing the players and requesting the package from the environment of the page the playbook was created on.
-- Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md) in where a package under development is made: the global page makes one in the global environment's own folder.
-- Amends [DR-103](103-the-home-and-its-groups.md) in a player a project names and your roster lacks: the role runs on the Captain's agent until you set the player up, a row in Settings and no longer a config error.
-- Amends [DR-105](105-playbook-17-5-0-adoption.md) in the core's parity with the launcher: the default bindings and players the core composes for placed playbooks are its third exception, beside `from` and `skills`.
-- Amends [DR-069](069-key-phrases-not-sentences.md) with one principle: a page's acts match its scope.
+The app’s global Playbooks surface owns the global environment and built-ins. Placed playbooks run in the scope where their request lives. Project and global authoring write to their respective package folders.
 
 ### A page's acts match its scope
 
@@ -90,17 +83,10 @@ Amended by [DR-218](218-write-a-playbook-before-publishing.md), [DR-241](241-rev
   The agent's proposal card reads "Proposed /⟨command⟩" with "Open Add".
   "Enable for" and "Personal (every project of yours)" retire.
 
-### Words
-
-- Global; Add; Remove; Update; Same as global; a dot for an override.
-- Gone from these pages: Enable, Disable, Enabled, Available, Personal, "in ⟨project⟩", "built in" on a row, shared.
-
 ## Consequences
 
-- The Playbooks and Packages, environments, command line, core service, run view, settings and localization items are amended in one change with this record: the global page, the project tab's two headings and acts, the Packages tab without its second heading and its exception, the default binding and the roster write before composing, removal and the command clash, the seed's one request, a missing player as a row to set up, the parity's third exception, the Add tab, an authoring session of the global environment, the rail and its shortcuts, the words and their verification; retired item ids are never reused.
 - Three implementation changes follow, each merged on green: the core — a placed playbook runs, the default binding, removal, the clash, the seed's request, authoring in the global environment and what the catalog reports; the IDE — the rail, the global page, the project tab, the Packages tab, the catalogs and the journeys; the documentation.
 - One accepted loss: a project's playbook has no personal off switch.
-  It is the team's; Remove it or leave it.
 - DR-172's accepted loss "With no project open there is no package or playbook surface" closes: the global page stands before the first project.
 - A home seeded before this change reads the same: its built-ins' entries are written entries, above the default; the one visible change is that a project package's playbook nobody enabled now runs, with its default players.
 - A continued session whose playbook's package was removed reports the playbook gone, as it does today.

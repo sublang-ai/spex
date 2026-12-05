@@ -20,16 +20,7 @@ Amended by [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [
 
 ## Decision
 
-- Amends [DR-104](104-spec-package-format-and-client-environments.md) in where an environment lives: a project's `spex.yaml` and `spex.lock` move from its records clone to the root of its working folder, committed with the code, and a path source is relative to that root; the format and resolution stand.
-- Amends [DR-103](103-the-home-and-its-groups.md) in its principle and its tree: the environment is the code's configuration, not a record, so a project's records repository no longer holds `spex.yaml` or `spex.lock`, and Spex itself still commits nothing to the code, the reader committing the environment with it.
-
-### Principle
-
-The environment lives with the code it serves.
-
-- A project's `spex.yaml` and `spex.lock` are at the root of its working folder, committed with the code, as Cargo and npm keep theirs [[1]] [[2]].
-- The environment follows the code's branches and history, is reviewed with the code, and any clone of the code installs from it.
-- The global environment stays in the global records repository, which has no code, synced with it as one unit.
+The core pairs a project with the environment in its working folder, migrates legacy project state once and exposes local and synchronized state separately.
 
 ### In the working folder
 
@@ -53,15 +44,6 @@ The environment lives with the code it serves.
 - It runs once per project under the root lease and leaves a receipt; the installed files are not touched.
 - A device that syncs the removal before upgrading finds the project's environment gone until it upgrades, so every device upgrades together, the coordinated upgrade [DR-108](108-the-root-lease-names-the-machine.md) asks of a shared store.
 
-### Considered and declined
-
-- Keeping the environment in the project's spex repository, for the sake of committing nothing with the code: right for records, wrong for configuration. A record is about the code, with its own audience and no branch; the environment is part of the code, says which tools work on it at this commit, and changes with branches. Kept apart it drifts, as the Context lists, and the clone's copy serves only a reader who also has the code, since sessions run in the working folder.
-- A `.spex/` folder in the working folder holding the environment: two files at the root is where Cargo and npm put theirs [[1]] [[2]], and a folder of Spex's would invite the records back in.
-- Both places, the clone's copy standing in for a working folder without one: two sources of truth and a merge nobody authored.
-- An exclude entry Spex writes for the two files, as for the exported skills: an ignored file refuses a plain `git add` [[3]], and Spex cannot tell which reader may push the code; the reader's Git decides, and the exported skills stay excluded because the lock rebuilds them.
-- Spex committing the two files to the code: Spex pushes nothing to the code, and the reader's commit carries their review.
-- A choice in the interface, "with the code" or "this device only": a corner case with a Git answer needs no control.
-
 ## Consequences
 
 - Acceptance checks: a new project's working folder holding the two files and its clone none; a working folder paired while holding a committed environment installed from it with nothing written; a branch switch that changes the lock installed; a path source and its manifest on one branch; an environment the reader does not commit listed as this device's; the global environment synced as one unit; a two-project home migrated with each project's files moved, the folder's copy winning, and the clone's removal pushed.
@@ -71,4 +53,3 @@ The environment lives with the code it serves.
 
 [1]: https://doc.rust-lang.org/cargo/faq.html#why-have-cargolock-in-version-control "Cargo FAQ: why have Cargo.lock in version control"
 [2]: https://docs.npmjs.com/cli/v11/configuring-npm/package-lock-json "npm: package-lock.json is intended to be committed into source repositories"
-[3]: https://git-scm.com/docs/git-add "git add: ignored files are not added unless forced"

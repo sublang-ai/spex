@@ -22,13 +22,7 @@ Amended by [DR-199](199-release-gated-full-validation.md), [DR-229](229-the-core
 
 ## Decision
 
-- Amends [DR-145](145-merge-on-green.md) in what a pull request's suites run: the suites its change reaches, on one Linux Node and no macOS row.
-- In `spex-ide`, `scripts/affected-tests.mjs` reads changed paths and declared workspace dependencies. Documentation outside workspaces reaches no suite, a workspace change reaches its dependents transitively, and unclassified changes reach every workspace.
-- The app’s classifier selects its own suites. Documentation alone runs the installed CLI’s spec lint. In `spex`, every pull request builds and tests its only package, lints the specs and runs `spex verify`.
-- A pull request's Linux test job runs on Node 22 alone.
-- The journeys run in three shards, each a job.
-- `npm run test:affected` runs the same selection for the working tree against `main`, so the developer and the agents run before a push only what their change reaches.
-- The core's test runner runs three test files at once at most.
+Select affected IDE workspaces and their transitive dependents. Documentation alone runs the installed CLI’s spec lint. Linux PR checks use Node 22, journeys have three shards and local selection matches CI.
 
 ## Consequences
 

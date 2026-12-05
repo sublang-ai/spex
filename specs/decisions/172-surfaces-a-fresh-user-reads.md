@@ -20,6 +20,8 @@ A sync's conflict read "Needs your choice" on the row, its picker in a tab the r
 
 ## Decision
 
+The IDE exposes actions in the scope that owns them. A project’s Packages tab manages its environment and the Space surface manages its paired records.
+
 ### Principles
 
 - Extends [DR-010](010-interface-craft.md) and [DR-069](069-key-phrases-not-sentences.md) with these principles.
@@ -94,16 +96,6 @@ A sync's conflict read "Needs your choice" on the row, its picker in a tab the r
 
 Placing a project at a second Space, leaving a Space, attaching a copy another computer added, and the records' Git acts beyond those a row's standing offers; each stays in the protocol and the command line where it exists.
 
-### Considered and declined
-
-- A sync on a timer: the host is read on events alone ([DR-103](103-the-home-and-its-groups.md)).
-
-### Accepted losses
-
-- An uncommitted `spex.yaml` and `spex.lock` are guarded by one chip.
-- A person who wants the records' Git acts takes one more click, into the overflow.
-
 ## Consequences
 
-- The Space, Playbooks, environments, command line, projects, run view, settings, applets, localization and core service items use these words and this map; retired item ids are never reused.
 - The English and Chinese catalogs, the interface tests and the browser journeys follow each surface; the fit journey measures four pinned tabs at the narrowest width.

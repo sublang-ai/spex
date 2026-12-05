@@ -16,7 +16,7 @@ Amended by [DR-022](022-prompt-based-migration.md), [DR-046](046-decision-record
 ## Decision
 
 - `specs/packages/` replaces the three folders ([DR-000](000-spec-structure-format.md)): one file per package with `## External Behavior`, `## Internal Behavior`, and `## Verification` sections [[meta-30](../meta.md#meta-30)]; one read covers a package.
-- `spex lint` guards the format (the [lint](../packages/lint.md) package); this repo's own tree is lint-gated by the CLI test suite.
+- `spex lint` guards the format (the lint package); this repository lints its specs with the installed CLI.
   A spec an install placed under `specs/packages/` is a one-file package the linter reads as any other, whether or not the map lists it ([DR-174](174-what-a-package-provides-is-placed.md)).
 - A legacy tree migrates through the prompt `spex scaffold --update` prints for an agent to apply ([DR-022](022-prompt-based-migration.md)); the CLI restructures no legacy content itself.
 - The meta package's items evolve in place when their roles are unchanged, keeping anchors and citations valid; only IDs and concerns present in a published release are reserved [[meta-12](../meta.md#meta-12)].

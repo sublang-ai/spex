@@ -20,12 +20,18 @@ Amended by [DR-246](246-remove-groups-and-team-servers-from-the-clients.md).
 
 ## Decision
 
-- Amends [DR-178](178-native-windows-private-storage.md) in the storage it admits, the principals its check refuses, and the files its policy covers.
+Create private entries owner-only. Verify integrity-sensitive lease and upload entries where used, accept existing widened entries during normal writes and apply the same principal checks across supported platforms.
+
 - Every host creates its owner-only entries owner-only — `local/`, the files an item names owner-only and, on Windows, the home's root, each under a protected descriptor granting the current user, LocalSystem and built-in Administrators even where the folder holding it was widened; any other entry takes what its folder gives it.
+
 - No host checks an existing entry's permissions before writing to it, at start, or before creating or migrating config or storage; an entry another tool widened is admitted.
+
 - The private-storage check remains only where an entry's integrity is relied on — the root lease's owner record and retirement folder, a clone's lease read before a move, and upload staging.
+
 - On Windows that check admits an entry owned by the current user, LocalSystem or built-in Administrators whose descriptor grants no other principal a right to change the entry, its contents, its descriptor or its owner; read, execute and synchronize grants are admitted, and facts that cannot be read whole refuse.
+
 - POSIX keeps its check: the current user's entry with no group or other permission bit.
+
 - An environment's `spex.yaml`, `spex.lock` and files under `.spex/` are ordinary files of their folder wherever the root stands: a new file takes the folder's inherited permissions and mode `0644`, an existing file keeps its mode, and atomic and versioned writes keep their contracts.
 
 ## Consequences

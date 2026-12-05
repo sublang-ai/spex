@@ -16,13 +16,8 @@ Both channels need a consistent identity without breaking published source refer
 
 ## Decision
 
-- Amends [DR-002](002-desktop-app-architecture.md) for the CLI release tag namespace.
-- GitHub release titles use `Spex App v<version>` and `Spex CLI v<version>`, including existing releases; a beta app release is titled `Spex App vX.Y.Z-beta.N` and created as a pre-release ([DR-087](087-beta-app-releases.md)).
-- Future tags use `app-v<version>` and `cli-v<version>`; published tags, including legacy CLI `v<version>` tags, retain their names and targets.
-- The CLI remains `@sublang/spex` on npm with plain Semantic Versioning; the internal core is not a release channel.
+Use app-v<version> for new tags and Spex App v<version> for release titles. Mark numbered betas as prereleases. Preserve prior release URLs and tag targets.
 
 ## Consequences
 
 Titles identify the product and channel once, while tag names identify the channel without repeating the product name.
-Existing release URLs remain stable, and CLI release-history checks include both tag namespaces in version order.
-The CLI publishing workflow adopts the new prefix without republishing any npm version.

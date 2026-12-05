@@ -3,9 +3,9 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 // The suites a change reaches (release-34, release-43, DR-199): changed
-// workspaces, known root tools, skill folders and guards/ select their owners
+// workspaces and known root tools select their owners
 // and transitive dependents. Unknown root paths reach everything; documentation --
-// docs/, specs/ and Markdown outside workspaces, skills/ and guards/ -- reaches nothing.
+// docs/, specs/ and Markdown outside workspaces -- reaches nothing.
 //
 //   node scripts/affected-tests.mjs [--base <ref>] [--paths <file>] [--root <dir>]
 //       prints {"docsOnly":bool,"all":bool,"workspaces":[...]}
@@ -13,8 +13,7 @@
 //       prints docs-only=true|false and affected=all|<folders>
 //   ... --run [all|"<folders>"] [--part all|rest|"core <i>/<n>"]
 //       runs the script tests, then the tests of everything or of each folder
-//       with no explicit selection, documentation alone runs CLI tests, lint
-//       and `spex verify` (DR-252);
+//       with no explicit selection, documentation alone runs the installed CLI lint;
 //       a part runs a share of that on a runner of its own (DR-229)
 
 import { execFileSync, spawnSync } from "node:child_process";
@@ -29,7 +28,6 @@ const ROOT_OWNERS = new Map([
   ...[
     ".github/workflows/ci.yml",
     ".github/workflows/app-release.yml",
-    ".github/workflows/release.yml",
     ".github/workflows/caches.yml",
     ".github/actions/download-caches/action.yml",
     "scripts/affected-tests.mjs",
@@ -42,19 +40,17 @@ const ROOT_OWNERS = new Map([
     "scripts/test-linux.sh",
     "scripts/linux-ci/Dockerfile",
     "scripts/release-notes.mjs",
+    "scripts/release-spec-references.mjs",
     "scripts/release-notes.test.mjs",
     "scripts/smoke.mjs",
     "scripts/smoke.test.mjs",
     "scripts/install-smoke.mjs",
-    "scripts/cli-smoke.mjs",
     "scripts/desktop-smoke.mjs",
-    "scripts/migration-smoke.mjs",
     "scripts/desktop-runner.test.mjs",
     "scripts/source-launch.integration.test.mjs",
     "scripts/live-output.test.mjs",
     "scripts/inspection-browser-cache.test.mjs",
     "scripts/inspection-evidence.test.mjs",
-    "scripts/skill-atlas.test.mjs",
   ].map((path) => [path, []]),
   ["scripts/start-desktop.mjs", ["apps/desktop"]],
   ["scripts/desktop-runner.mjs", ["apps/desktop"]],
@@ -63,28 +59,6 @@ const ROOT_OWNERS = new Map([
   ["scripts/native-approval-stage.mjs", ["packages/core"]],
   ["scripts/browser-preparation.ts", ["apps/desktop", "e2e"]],
 ]);
-// Folders of the agent skills shipped from the repository, owned whole: the
-// script tests check every skill, and the CLI owns the atlas's browser tests.
-// A guard's files (DR-252) are owned whole too: the Guards step of CI and
-// the documentation-alone run check them with `spex verify`, so they select
-// no workspace.
-// The longest listed folder holding a path owns it.
-const ROOT_FOLDER_OWNERS = new Map([
-  ["skills/skill-atlas/", ["packages/cli"]],
-  ["skills/", []],
-  ["guards/", []],
-]);
-
-/** The owners of a root path: its exact entry, else its longest listed folder's, else undefined. */
-function rootOwners(path) {
-  if (ROOT_OWNERS.has(path)) return ROOT_OWNERS.get(path);
-  let best;
-  for (const folder of ROOT_FOLDER_OWNERS.keys()) {
-    if (path.startsWith(folder) && (best === undefined || folder.length > best.length)) best = folder;
-  }
-  return best === undefined ? undefined : ROOT_FOLDER_OWNERS.get(best);
-}
-
 function readJson(file) {
   return JSON.parse(readFileSync(file, "utf8"));
 }
@@ -145,12 +119,9 @@ export function readWorkspaces(root) {
   });
 }
 
-/** Documentation: under docs/ or specs/, or a Markdown file outside every workspace, skills/ and guards/ -- a workspace's own Markdown is a fixture or a package readme and reaches the workspace. */
+/** Documentation: under docs/ or specs/, or a Markdown file outside every workspace -- a workspace's own Markdown is a fixture or a package readme and reaches the workspace. */
 export function isDocumentation(path, workspaces = []) {
   if (path.startsWith("docs/") || path.startsWith("specs/")) return true;
-  // A shipped skill's Markdown is the skill itself, checked by the script tests;
-  // a guard's is one of its files, checked by `spex verify`.
-  if (path.startsWith("skills/") || path.startsWith("guards/")) return false;
   return path.endsWith(".md") && !workspaces.some((workspace) => path.startsWith(`${workspace.folder}/`));
 }
 
@@ -166,7 +137,7 @@ export function classify(root, paths) {
     const owner = workspaces.find((workspace) => path.startsWith(`${workspace.folder}/`));
     if (owner) changed.add(owner.folder);
     else {
-      const owners = rootOwners(path);
+      const owners = ROOT_OWNERS.get(path);
       if (owners === undefined || owners.some((folder) => !workspaces.some((workspace) => workspace.folder === folder))) all = true;
       else for (const folder of owners) changed.add(folder);
     }
@@ -291,11 +262,8 @@ function main(argv) {
     if (affected === undefined) {
       const result = compute();
       if (result.docsOnly) {
-        console.log("affected-tests: documentation alone runs the CLI tests, spec lint and guards");
-        // A guard reads its items from specs/, so a change there runs the guards too (DR-252).
-        return run(options.root, [["test", "-w", "packages/cli"]])
-          || runCommand(options.root, process.execPath, ["packages/cli/dist/cli.js", "lint"])
-          || runCommand(options.root, process.execPath, ["packages/cli/dist/cli.js", "verify"]);
+        console.log("affected-tests: documentation alone runs the installed CLI lint");
+        return run(options.root, [["exec", "--offline", "--", "spex", "lint"]]);
       }
       affected = affectedValue(result);
       console.log(`affected-tests: the change reaches ${affected === "" ? "no workspace" : affected}`);

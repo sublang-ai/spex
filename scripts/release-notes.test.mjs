@@ -100,26 +100,7 @@ test("app-shell-36: no version bump or changelog section is needed by the actual
   assert.throws(() => generatedChanges(root, parseTag("app-v2.0.0-beta.1"), repository, []), /does not name the checked-out commit/);
 });
 
-test("release-28: CLI notes use their own title/version and invalid forms are refused", () => {
-  const release = parseTag("cli-v5.0.1");
-  assert.equal(release.title, "Spex CLI v5.0.1");
-  const body = releaseNotes({ changelog, release, repository, generated: "## Changes\n\n- CLI change.\n" });
-  assert.match(body, /CLI change/);
-  assert.match(body, /npm install -g @sublang\/spex@5\.0\.1/);
-  assert.doesNotMatch(body, /Desktop downloads|Stale|Curated/);
-  for (const tag of ["app-v01.2.3", "app-v1.2.3-beta.0", "app-v1.2.3-rc.1", "app-v1.2.3+build", "cli-v1.2.3-beta.0"]) assert.throws(() => parseTag(tag), /Invalid release tag/);
-  assert.throws(() => releaseNotes({ changelog: "## [Unreleased]\n- stale", release, repository }), /need a version section or generated/);
-  const crlf = changelog.replaceAll("\n", "\r\n");
-  assert.match(releaseNotes({ changelog: crlf, release: parseTag("app-v1.2.3"), repository }), /Curated fix/);
-});
-
-
-test("stable CLI notes include changes present in a beta promoted at the same commit", t => {
-  const { root, git, commit } = fixture(t);
-  commit("old stable"); git("tag", "cli-v6.0.0");
-  commit("change the CLI contract"); git("tag", "cli-v7.0.0-beta.1"); git("tag", "cli-v7.0.0");
-  const notes = generatedChanges(root, parseTag("cli-v7.0.0"), repository,
-    [published("cli-v6.0.0", "01"), published("cli-v7.0.0-beta.1", "02")]);
-  assert.match(notes, /change the CLI contract/);
-  assert.match(notes, /compare\/cli-v6\.0\.0\.\.\.cli-v7\.0\.0/);
+test("source directions clone the named IDE repository", () => {
+  const notes = releaseNotes({ changelog, release: parseTag("app-v1.2.3"), repository: "sublang-ai/spex-ide", generated: "Changes" });
+  assert.match(notes, /git clone https:\/\/github.com\/sublang-ai\/spex-ide.git\ncd spex-ide\n/);
 });

@@ -80,13 +80,12 @@ test("dependency tooling and unknown root paths still reach everything", () => {
 
 test("known workflows and root tooling select script tests alone, without hiding product changes", () => {
   for (const path of [
-    ".github/workflows/ci.yml", ".github/workflows/app-release.yml", ".github/workflows/release.yml",
+    ".github/workflows/ci.yml", ".github/workflows/app-release.yml",
     ".github/workflows/caches.yml", ".github/actions/download-caches/action.yml",
     "scripts/affected-tests.mjs", "scripts/affected-tests.test.mjs", "scripts/ci-verdict.mjs", "scripts/ci-workflow.test.mjs", "scripts/app-release-workflow.test.mjs",
     "scripts/prepush.sh", "scripts/merge-on-green.sh", "scripts/test-linux.sh", "scripts/linux-ci/Dockerfile",
-    "scripts/release-notes.mjs", "scripts/release-notes.test.mjs", "scripts/smoke.mjs", "scripts/smoke.test.mjs", "scripts/install-smoke.mjs", "scripts/cli-smoke.mjs", "scripts/desktop-smoke.mjs", "scripts/migration-smoke.mjs",
+    "scripts/release-notes.mjs", "scripts/release-notes.test.mjs", "scripts/smoke.mjs", "scripts/smoke.test.mjs", "scripts/install-smoke.mjs", "scripts/desktop-smoke.mjs",
     "scripts/desktop-runner.test.mjs", "scripts/source-launch.integration.test.mjs", "scripts/live-output.test.mjs", "scripts/inspection-browser-cache.test.mjs", "scripts/inspection-evidence.test.mjs",
-    "scripts/skill-atlas.test.mjs",
   ]) {
     assert.deepEqual(reach(root, [path, "specs/packages/release.md"]), { docsOnly: false, all: false, workspaces: [] }, path);
   }
@@ -103,35 +102,6 @@ test("root runtime helpers select their owners and every dependent; a missing ow
     for (const path of paths) assert.deepEqual(reach(root, [path]), { docsOnly: false, all: false, workspaces: expected }, path);
   }
   assert.equal(reach(fixture(), ["scripts/start-server.mjs"]).all, true, "a stale ownership entry must never skip the suites");
-});
-
-test("a shipped skill's files select script tests alone, the atlas's also its journey; Markdown there is the skill, not documentation", () => {
-  for (const path of ["skills/code/references/x.json", "skills/new-skill/scripts/run.mjs"]) {
-    assert.deepEqual(reach(root, [path]), { docsOnly: false, all: false, workspaces: [] }, path);
-  }
-  const atlas = reach(root, ["packages/cli/browser/skill-atlas.spec.ts"]);
-  assert.ok(atlas.workspaces.includes("packages/cli"));
-  for (const path of ["skills/skill-atlas/scripts/atlas.mjs", "skills/skill-atlas/scripts/lib/scan.mjs", "skills/skill-atlas/assets/viewer.html", "skills/skill-atlas/references/tag-rules.json", "skills/skill-atlas/SKILL.md"]) {
-    assert.deepEqual(reach(root, [path]), atlas, path);
-  }
-  assert.deepEqual(reach(root, ["skills/code/SKILL.md"]), { docsOnly: false, all: false, workspaces: [] });
-  assert.deepEqual(reach(root, ["skills/code/x.json", "packages/ui/src/App.tsx"]), { docsOnly: false, all: false, workspaces: ["packages/ui"] });
-  // A listed folder is matched whole, never as a name prefix.
-  for (const path of ["skills", "skillset/x.mjs", "skills-extra/x.mjs"]) assert.equal(reach(root, [path]).all, true, path);
-  assert.equal(reach(fixture(), ["skills/skill-atlas/scripts/atlas.mjs"]).all, true, "a stale ownership entry must never skip the suites");
-});
-
-test("a guard's files select script tests alone; Markdown there is the guard's, not documentation", () => {
-  for (const path of ["guards/environments-56/guard.yaml", "guards/environments-56/translations/a.tla", "guards/environments-56/faults/first-by-org.patch", "guards/environments-56/approval.json", "guards/bindings/installs/binding.mjs", "guards/README.md", "guards/bindings/installs/notes.md"]) {
-    assert.deepEqual(reach(root, [path]), { docsOnly: false, all: false, workspaces: [] }, path);
-    assert.deepEqual(reach(fixture(), [path]), { docsOnly: false, all: false, workspaces: [] }, `${path} in any repository`);
-  }
-  // Beside a spec change the guard's file still ends documentation alone; beside code it adds nothing.
-  assert.deepEqual(reach(root, ["guards/environments-56/approval.json", "specs/packages/environments.md"]), { docsOnly: false, all: false, workspaces: [] });
-  assert.deepEqual(reach(root, ["guards/environments-56/guard.yaml", "packages/ui/src/App.tsx"]), { docsOnly: false, all: false, workspaces: ["packages/ui"] });
-  assert.deepEqual(reach(root, ["guards/environments-56/guard.yaml"], "--github-output"), ["docs-only=false", "affected="]);
-  // The folder is matched whole, never as a name prefix.
-  for (const path of ["guards", "guards.yaml", "guards-extra/x.yaml"]) assert.equal(reach(root, [path]).all, true, path);
 });
 
 test("documentation beside code is no documentation alone and adds nothing to the reach", () => {
@@ -219,7 +189,6 @@ test("this repository: the UI reaches itself and the core reaches its dependents
   assert.deepEqual(core.workspaces, [...reached].sort());
   assert.ok(core.workspaces.includes("packages/core"));
   assert.ok(core.workspaces.includes("packages/ui"), "the UI depends on the core");
-  assert.ok(!core.workspaces.includes("packages/cli"), "the CLI is the core's dependency, not its dependent");
   assert.deepEqual(reach(root, ["packages/ui/src/x.ts"]), { docsOnly: false, all: false, workspaces: ["packages/ui"] });
 });
 
@@ -308,43 +277,24 @@ function documentationFixture() {
   const dir = fixture();
   const list = join(dir, "paths.txt");
   writeFileSync(list, "specs/packages/example.md\n");
-  // An executable CLI fixture verifies the real Node process, cwd and
-  // arguments used after npm's tests, and can fail the lint or the guards
-  // independently.
-  write(join(dir, "packages/cli/dist/cli.js"), [
-    'const assert = require("node:assert/strict");',
-    "const args = process.argv.slice(2);",
-    'assert.ok(args.length === 1 && ["lint", "verify"].includes(args[0]), `unexpected arguments: ${args.join(" ")}`);',
-    'assert.ok(require("node:fs").existsSync("packages/cli/dist/cli.js"), "runs at the root");',
-    'require("node:fs").appendFileSync(process.env.NPM_LOG, `${args[0]}\\n`);',
-    "process.exit(process.env.NPM_FAIL_ON === args[0] ? 7 : 0);",
-    "",
-  ].join("\n"));
   return { dir, list };
 }
 
-test("a computed documentation-only run executes CLI tests, then spec lint, then the guards; explicit selections keep their meaning", { skip: posixOnly }, () => {
+test("a computed documentation-only run executes the installed CLI lint; explicit selections keep their meaning", { skip: posixOnly }, () => {
   const { dir, list } = documentationFixture();
   const computed = runWithNpm(["--root", dir, "--run", "--paths", list]);
   assert.equal(computed.status, 0, computed.stderr);
-  assert.deepEqual(computed.calls, ["test -w packages/cli", "lint", "verify"]);
+  assert.deepEqual(computed.calls, ["exec --offline -- spex lint"]);
   const explicit = runWithNpm(["--root", dir, "--run", "", "--paths", list]);
   assert.equal(explicit.status, 0, explicit.stderr);
   assert.deepEqual(explicit.calls, ["run test:scripts"]);
 });
 
-test("documentation validation propagates test, lint and guard failures without running past a failed gate", { skip: posixOnly }, () => {
+test("documentation validation propagates the installed CLI lint failure", { skip: posixOnly }, () => {
   const { dir, list } = documentationFixture();
-  const args = ["--root", dir, "--run", "--paths", list];
-  const testsFailed = runWithNpm(args, "test -w packages/cli");
-  assert.equal(testsFailed.status, 3);
-  assert.deepEqual(testsFailed.calls, ["test -w packages/cli"]);
-  const lintFailed = runWithNpm(args, "lint");
-  assert.equal(lintFailed.status, 7);
-  assert.deepEqual(lintFailed.calls, ["test -w packages/cli", "lint"]);
-  const guardsFailed = runWithNpm(args, "verify");
-  assert.equal(guardsFailed.status, 7);
-  assert.deepEqual(guardsFailed.calls, ["test -w packages/cli", "lint", "verify"]);
+  const failed = runWithNpm(["--root", dir, "--run", "--paths", list], "exec --offline -- spex lint");
+  assert.equal(failed.status, 3);
+  assert.deepEqual(failed.calls, ["exec --offline -- spex lint"]);
 });
 
 test("a failed classification executes no suite", { skip: posixOnly }, () => {

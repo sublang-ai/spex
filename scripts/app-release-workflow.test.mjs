@@ -15,11 +15,10 @@ import { parse } from "yaml";
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const workflow = parse(read(".github/workflows/app-release.yml"));
-const cliWorkflow = parse(read(".github/workflows/release.yml"));
 const desktop = JSON.parse(read("apps/desktop/package.json"));
 
-test("release-45: tag-driven validation requires full checks for both channels", () => {
-  for (const [channel, current] of [["app", workflow], ["cli", cliWorkflow]]) {
+test("release-45: tag-driven validation requires full checks for IDE releases", () => {
+  for (const [channel, current] of [["app", workflow]]) {
     assert.deepEqual(current.on.push, { tags: [`${channel}-v*`] });
     assert.equal(current.on.workflow_dispatch.inputs.tag.required, true);
     assert.deepEqual(current.permissions, {});
@@ -58,34 +57,13 @@ test("release-40: app preparation checks version, notes and runtime sources with
 });
 
 test("release-45: release preparation has no merge-parent or previous PR check dependency", () => {
-  for (const current of [workflow, cliWorkflow]) {
+  for (const current of [workflow]) {
     const text = JSON.stringify(current);
     assert.doesNotMatch(text, /HEAD\^2|accepted_head|check-runs|beta\.26|origin\/main/);
     assert.equal(current.jobs.prepare.permissions.contents, "read");
     const prepare = current.jobs.prepare.steps;
     assert(prepare.findIndex(s => s.run?.includes("release-version.mjs prepare")) < prepare.findIndex(s => s.run?.includes("release-notes.mjs notes")));
   }
-});
-
-test("release-45: CLI publication builds and inspects the package without repeating its validated lifecycle tests", () => {
-  const release = cliWorkflow.jobs.release;
-  assert.deepEqual(release.needs, ["prepare", "validate"]);
-  assert.deepEqual(release.permissions, { contents: "write", "id-token": "write" });
-  const commands = release.steps.filter((step) => step.run).map((step) => step.run);
-  const install = commands.indexOf("npm ci");
-  const build = commands.indexOf('npm --prefix "$CLI_PACKAGE" run build');
-  const publish = commands.indexOf('npm publish "$TARBALL" --tag "$NPM_TAG" --provenance --access public --ignore-scripts');
-  assert.ok(install >= 0 && install < build && build < publish);
-  assert.ok(publish >= 0, "publishing reuses full validation without rerunning prepublishOnly");
-  assert.equal(commands.some((command) => /\bnpm (test|run build)$/.test(command)), false);
-  assert.ok(commands.indexOf("node scripts/release-version.mjs prepare --channel=cli") < install);
-  assert.ok(commands.slice(build + 1, publish).includes('npm pack "./$CLI_PACKAGE" --ignore-scripts --json > packed.json'));
-  assert.ok(commands.slice(build + 1, publish).includes("node scripts/release-artifacts.mjs npm --pack=packed.json"));
-  assert.deepEqual(release.steps.find(s => s.name === "Publish to npm").env, { TARBALL: "${{ steps.packed.outputs.tarball }}", NPM_TAG: "${{ needs.prepare.outputs.beta == 'true' && 'next' || 'latest' }}" });
-  assert.equal(release.steps.find(s => s.name === "Create GitHub release").with.prerelease, "${{ needs.prepare.outputs.beta == 'true' }}");
-  assert.equal(release.steps.find(s => s.name === "Create GitHub release").with.body_path, "notes/release-notes.md");
-  const cli = JSON.parse(read("packages/cli/package.json"));
-  assert.equal(cli.scripts.prepublishOnly, "npm run build && npm test", "ordinary package publication retains its lifecycle gate");
 });
 
 test("release-40: both native jobs build locked dependencies and upload their exact versioned download", () => {
@@ -274,7 +252,7 @@ test("release-40: the publication command rejects a missing platform and hashes 
 
 
 test("release-47: branch dispatch shares packaging but cannot publish or push a candidate tag", () => {
-  for (const [channel, current] of [["app", workflow], ["cli", cliWorkflow]]) {
+  for (const [channel, current] of [["app", workflow]]) {
     assert.equal(current.env.RELEASE_TAG, "${{ inputs.tag || github.ref_name }}");
     const candidate = current.jobs.prepare.steps.find(s => s.name === "Create local candidate tag for branch validation");
     assert.equal(candidate.if, "github.event_name == 'workflow_dispatch'");

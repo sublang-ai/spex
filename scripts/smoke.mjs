@@ -8,8 +8,7 @@
 // for the tagged commit is their evidence (release-15), so none of
 // them runs here. This builds the tree, lints the specs, installs the
 // release from a fresh clone and launches both shells as a user does
-// (scripts/install-smoke.mjs), and walks the packed CLI as a user does
-// (scripts/cli-smoke.mjs). The desktop renders inside that clone, so
+// (scripts/install-smoke.mjs). The desktop renders inside that clone, so
 // the developer tree's native module is never flipped to Electron.
 // With `--live`, a `live` stage follows: the live desktop smoke
 // (scripts/desktop-smoke.mjs, release-22) run from the fresh install's
@@ -23,9 +22,9 @@
 // `--keep` keeps the fresh install's scratch directory; `--dry-run`
 // names the stages a run would take and runs none.
 //
-// The build, the lint and the CLI user pass read the working tree
+// The build and lint read the working tree
 // while the fresh install clones HEAD, so a tree with uncommitted
-// changes would pass the four stages on two different inputs: the
+// changes would pass the three stages on two different inputs: the
 // smoke refuses one unless `--allow-dirty` says that is meant. The
 // release records under docs/releases/ are exempt: no stage reads
 // them, and a release's record is written while its gates run.
@@ -43,7 +42,7 @@ const keep = args.includes("--keep");
 const allowDirty = args.includes("--allow-dirty");
 const live = args.includes("--live");
 const dryRun = args.includes("--dry-run");
-const stages = ["build", "lint", "fresh-install", "cli-user", ...(live ? ["live"] : [])];
+const stages = ["build", "lint", "fresh-install", ...(live ? ["live"] : [])];
 const from = args.find((arg) => arg.startsWith("--from="))?.slice(7) ?? "build";
 const timings = [];
 let stage = "";
@@ -56,7 +55,7 @@ let interrupted;
 
 const USAGE = `Usage: npm run smoke [-- <options>]
 
-Stages, fail-fast: build, lint, fresh-install, cli-user; with --live,
+Stages, fail-fast: build, lint, fresh-install; with --live,
 then live — the live desktop smoke inside the fresh install's clone,
 on this machine's signed-in agents.
 
@@ -66,7 +65,7 @@ on this machine's signed-in agents.
                    fresh-install, whose clone the live stage runs in
   --keep           keep the fresh install's scratch directory
   --allow-dirty    run over uncommitted changes, which reach build,
-                   lint and cli-user but not the fresh install
+                   lint but not the fresh install
   --dry-run        name the stages a run would take, and run none
   --help           print this and exit
 `;
@@ -213,7 +212,7 @@ try {
   if (changes.length > 0) {
     process.stdout.write(
       `smoke: --allow-dirty: ${changes.length} uncommitted change(s) ` +
-        "reach build, lint and cli-user but not the fresh install\n",
+        "reach build and lint but not the fresh install\n",
     );
   }
   if (selected("build")) await run("build", "npm", ["run", "build"]);
@@ -244,7 +243,6 @@ try {
   // The CLI as a new user gets it: pack the real tarball, install it
   // into an isolated prefix, and walk the README journeys (fresh
   // scaffold, lint, --lang, --update, legacy detection) via the bin.
-  if (selected("cli-user")) await run("cli-user", "node", ["scripts/cli-smoke.mjs"]);
   // The live desktop smoke as the new user would run it: the clone's
   // own driver, in the clone, flipping and restoring the clone's
   // native module, its app on this machine's signed-in agents.

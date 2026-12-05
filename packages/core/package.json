@@ -7,7 +7,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/sublang-ai/spex.git",
+    "url": "https://github.com/sublang-ai/spex-ide.git",
     "directory": "packages/core"
   },
   "exports": {
@@ -40,7 +40,7 @@
     "@openclaw/fs-safe": "0.26.13",
     "@sublang/cligent": "^0.40.0",
     "@sublang/playbook": "^20.0.0",
-    "@sublang/spex": "*",
+    "@sublang/spex": "7.0.0-beta.1",
     "better-sqlite3": "^12.11.1",
     "esbuild": "^0.28.2",
     "ws": "^8.18.0",

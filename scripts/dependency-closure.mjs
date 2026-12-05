@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -60,7 +60,7 @@ export function checkPublishedRuntimes(root, appTag) {
       }
       versions[name] = entry.version;
     }
-    for (const path of ["", "packages/core", "packages/cli", "apps/desktop", "apps/server"]) {
+    for (const path of ["", "packages/core", "apps/desktop", "apps/server"]) {
       const manifestPath = join(root, path, "package.json");
       if (!existsSync(manifestPath)) continue;
       const manifest = json(manifestPath);
@@ -72,19 +72,10 @@ export function checkPublishedRuntimes(root, appTag) {
       }
     }
   }
-  // During the preparation release the CLI still is a real workspace.
-  // The standalone IDE always checks the installed registry artifact.
-  const cliManifest = join(root, "packages/cli/package.json");
-  const workspaceCli = existsSync(cliManifest) && json(cliManifest).name === SPEX &&
-    lock.packages["packages/cli"]?.name === SPEX;
   const selections = new Set();
   const sources = new Map();
   for (const host of APP_HOSTS) {
     const { path, entry } = lockedAppCli(lock, host);
-    if (workspaceCli && entry.link && entry.resolved === "packages/cli") {
-      selections.add(lock.packages["packages/cli"].version);
-      continue;
-    }
     const manifest = json(join(root, host, "package.json"));
     const range = manifest.dependencies?.[SPEX];
     if (typeof range !== "string" || !range.trim() || range.includes(":") || /[\/\\]/.test(range) ||
@@ -301,6 +292,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
     const publishedOnly = process.argv.includes("--registry-only");
     const versions = publishedOnly ? checkPublishedRuntimes(root, process.env.RELEASE_TAG) : checkDependencyClosure(root);
+    if (publishedOnly && process.env.GITHUB_OUTPUT) {
+      appendFileSync(process.env.GITHUB_OUTPUT, `cli-tag=cli-v${versions[SPEX]}\n`);
+    }
     console.log(`${publishedOnly ? "published runtimes" : "dependency closure: one shared installation"} (${Object.entries(versions).map(([name, version]) => `${name}@${version}`).join(", ")})`);
   } catch (error) {
     console.error(error.message);

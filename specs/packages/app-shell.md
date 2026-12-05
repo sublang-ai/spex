@@ -63,7 +63,7 @@ When a UI flow asks to reveal a path lying inside the state root, the app shall 
 
 When a UI flow asks the native bridge to open a sign-in URL, the app shall open that URL in the operating system's default browser and return success only under this policy, changing no state ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-188](../decisions/188-registry-sign-in-opens-the-browser.md)):
 
-- the URL's exact origin is one the home lists for a Space [[storage-2](storage.md#storage-2)], one being signed in to through the Space's browser flow [[git-host-2](git-host.md#git-host-2)], or one at which the core runs an independent registry sign-in [[core-service-143](core-service.md#core-service-143)];
+- the URL's exact origin is one the home lists for a Space [[5]], one being signed in to through the Space's browser flow [[git-host-2](git-host.md#git-host-2)], or one at which the core runs an independent registry sign-in [[core-service-143](core-service.md#core-service-143)];
 - a registry's permission lasts only while its flow runs, independently of other flows and listed Spaces; its configuration, cached metadata or saved account alone permits nothing;
 - the URL uses HTTPS, or HTTP on loopback, and carries no username or password;
 - a refused URL opens nothing and returns false, as does a URL the operating system fails to open.
@@ -348,3 +348,4 @@ When the app release workflow's notes assembly runs over an isolated tagged chec
 [2]: https://www.electronjs.org/docs/latest/tutorial/asar-archives "Electron ASAR archives"
 [3]: https://www.electron.build/ "electron-builder documentation"
 [4]: https://www.electronjs.org/docs/latest/api/app "Electron app API"
+[5]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/storage.md#storage-2 "Spex storage-2"

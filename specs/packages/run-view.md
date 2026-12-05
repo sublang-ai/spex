@@ -812,7 +812,6 @@ While the app is connected, the sidebar shall present navigation as surface entr
 - the tree's selection follows the surface: the current project's row and the session row whose tab is shown are selected only while Projects is the surface — on the Dashboard, Playbooks, Space, or Settings no row is selected and that surface's entry alone reads as current — and choosing Projects again selects the remembered project once more.
 - the surface the reader stands on is remembered across launches ([DR-030](../decisions/030-workspace-chrome.md)), so reopening the app — or reloading the page after a failure — returns them to it rather than to Projects ([DR-176](../decisions/176-global-playbooks-and-a-placed-playbook-runs.md)).
 
-
 #### run-view-73
 
 Each session row in the sidebar shall read as its conversation — its title (the first Boss turn, or a never-spoken marker), its compact age with the exact moment in its tooltip, and a status mark — with its turn count and its qualified age in the row's accessible description [[core-service-32](core-service.md#core-service-32)] ([DR-029](../decisions/029-session-history-home.md)):
@@ -825,7 +824,6 @@ Each session row in the sidebar shall read as its conversation — its title (th
 - the active session's row carries the app's interaction hue, the treatment the surface entries already use;
 - the row's own controls — the project's disclosure caret above it and every non-live session's delete control — are 24px targets, the delete control revealed on hover and on keyboard focus alike; a session the terminal wrote asks its inline confirm in those words, its history going too ([DR-045](../decisions/045-unified-session-storage.md)), and a session holding an unsent draft names the draft in its confirm ([DR-010](../decisions/010-interface-craft.md) §4).
 
-
 #### run-view-68
 
 When a session is activated in the sidebar, the workspace shall show that session's project and open the session as a tab, whatever project was current before ([DR-029](../decisions/029-session-history-home.md)):
@@ -835,7 +833,6 @@ When a session is activated in the sidebar, the workspace shall show that sessio
 - the project the switch made current is named where a new session would be dispatched [[run-view-25](#run-view-25)], so the target is never guessed;
 - the tab's close control files the session back to the sidebar, stopping nothing [[run-view-48](#run-view-48)], where it stays reachable.
 
-
 #### run-view-69
 
 While a session's tab is shown, the run view shall render it working, idle, or read-only by the session's own state, never navigating on that change ([DR-029](../decisions/029-session-history-home.md), [DR-051](../decisions/051-runtime-held-for-a-turn.md)):
@@ -843,7 +840,6 @@ While a session's tab is shown, the run view shall render it working, idle, or r
 - a turn settling keeps the transcript on screen with the composer ready for the next message, nothing on the tab or the sidebar row saying "ended" — the runtime's release is not the reader's business;
 - a read-only session renders the identical fold of its stored records [[run-view-14](#run-view-14)], settled machine cards included [[run-view-62](#run-view-62)], headed by its title and the time it was last active;
 - each open session keeps its own scroll position as tabs change.
-
 
 #### run-view-71
 
@@ -959,7 +955,6 @@ The Projects surface shall name the current project in the sidebar's Projects se
 
 - the project switcher opens from its keyboard binding [[run-view-49](#run-view-49)], and the sidebar's Projects plus opens the add form [[projects-42](projects.md#projects-42)];
 - while no project is chosen, the tab strip (including pinned tabs) is absent and the sidebar plus the Captain home's guidance is the whole surface.
-
 
 #### run-view-57
 
@@ -1191,7 +1186,6 @@ When a browser journey opens an interrupted CLI-created session, it shall verify
 - an attempt with a recorded step shows Restore alone;
 - Discard refusal preserves the error, transcript and draft; successful discard shows the restored state or closes the removed session;
 - pending requests cannot be submitted twice — a double activation of Restore reports once — and disconnected controls cannot dispatch.
-
 
 ### Fixture Replay Coverage
 

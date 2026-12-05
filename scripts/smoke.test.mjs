@@ -18,34 +18,31 @@ function plan(...args) {
   return { code: result.status, out: result.stdout, err: result.stderr };
 }
 
-test("the smoke's four stages run in order, and --live appends the live stage", () => {
+test("the smoke's three stages run in order, and --live appends the live stage", () => {
   assert.deepEqual(plan("--dry-run"), {
     code: 0,
-    out: "smoke: --dry-run: build → lint → fresh-install → cli-user\n",
+    out: "smoke: --dry-run: build → lint → fresh-install\n",
     err: "",
   });
   assert.deepEqual(plan("--live", "--dry-run"), {
     code: 0,
-    out: "smoke: --dry-run: build → lint → fresh-install → cli-user → live\n",
+    out: "smoke: --dry-run: build → lint → fresh-install → live\n",
     err: "",
   });
   assert.equal(
     plan("--live", "--from=fresh-install", "--dry-run").out,
-    "smoke: --dry-run: fresh-install → cli-user → live\n",
+    "smoke: --dry-run: fresh-install → live\n",
   );
-  assert.equal(plan("--from=cli-user", "--dry-run").out, "smoke: --dry-run: cli-user\n");
 });
 
 test("a live run resumes only where the fresh install's clone is made", () => {
-  for (const from of ["cli-user", "live"]) {
-    const refused = plan("--live", `--from=${from}`, "--dry-run");
-    assert.equal(refused.code, 1);
-    assert.equal(refused.out, "");
-    assert.match(refused.err, /smoke FAILED at arguments: the live stage runs inside the fresh install's clone/);
-  }
+  const refused = plan("--live", "--from=live", "--dry-run");
+  assert.equal(refused.code, 1);
+  assert.equal(refused.out, "");
+  assert.match(refused.err, /smoke FAILED at arguments: the live stage runs inside the fresh install's clone/);
   const stageless = plan("--from=live", "--dry-run");
   assert.equal(stageless.code, 1);
-  assert.match(stageless.err, /--from must name a stage: build, lint, fresh-install, cli-user\n/);
+  assert.match(stageless.err, /--from must name a stage: build, lint, fresh-install\n/);
 });
 
 test("an unknown argument is refused, and --help names --live", () => {

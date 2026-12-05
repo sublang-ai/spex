@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { packagePaths, parseTag, requireUnpublished } from "./release-version.mjs";
+import { parseTag, requireUnpublished } from "./release-version.mjs";
 export { parseTag } from "./release-version.mjs";
 
 /**
@@ -57,7 +57,7 @@ export function generatedChanges(root, release, repository, releases) {
   const commit = git("rev-parse", "HEAD");
   if (git("rev-parse", `refs/tags/${release.tag}^{commit}`) !== commit) throw new Error("Release tag does not name the checked-out commit");
   const published = releases.filter(item => !item.draft && item.published_at && item.tag_name !== release.tag)
-    .filter(item => { try { const candidate = parseTag(item.tag_name); return candidate.channel === release.channel && (release.channel !== "cli" || release.beta || !candidate.beta); } catch { return false; } })
+    .filter(item => { try { const candidate = parseTag(item.tag_name); return candidate.channel === release.channel; } catch { return false; } })
     .sort((a, b) => b.published_at.localeCompare(a.published_at));
   const previous = published.find(item => spawnSync("git", ["merge-base", "--is-ancestor", `refs/tags/${item.tag_name}`, "HEAD"], { cwd: root, stdio: "ignore" }).status === 0);
   const log = previous ? git("log", "--reverse", "--format=%H%x09%s", `${previous.tag_name}..HEAD`, "--") : "";
@@ -71,7 +71,6 @@ export function releaseNotes({ changelog, release, repository, generated }) {
   const curated = changelogSection(changelog, release.version);
   const notes = hasNotes(curated) ? pinLinks(curated, repository, release.tag) : generated;
   if (!hasNotes(notes ?? "")) throw new Error("Release notes need a version section or generated commit history");
-  if (release.channel === "cli") return `${notes}\n\nInstall: npm install -g @sublang/spex@${release.version}\n`;
   const { version, tag } = release;
   const blob = `https://github.com/${repository}/blob/${tag}`;
   return [release.beta ? `Beta ${release.n} on the way to ${release.base}.\n\n` : "", notes,
@@ -102,10 +101,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (release.channel === "app" && repository === "sublang-ai/spex-ide" && !releases.some(item => !item.draft && item.published_at && item.tag_name.startsWith("app-v"))) {
       history.push(...listReleases("sublang-ai/spex"));
     }
-    await requireUnpublished(release, { releases: history, ...(options.registry ? { registry: options.registry } : {}) });
+    requireUnpublished(release, { releases: history });
     const generated = generatedChanges(root, release, repository, history);
     let changelog = "";
-    try { changelog = readFileSync(join(root, release.channel === "app" ? "" : packagePaths(release, JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")))[0], "CHANGELOG.md"), "utf8"); }
+    try { changelog = readFileSync(join(root, "CHANGELOG.md"), "utf8"); }
     catch (error) { if (error.code !== "ENOENT") throw error; }
     const body = releaseNotes({ changelog, release, repository, generated });
     writeFileSync(options.out, body);

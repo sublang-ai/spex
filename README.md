@@ -5,7 +5,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@sublang/spex)](https://www.npmjs.com/package/@sublang/spex)
 [![Node.js](https://img.shields.io/node/v/@sublang/spex)](https://nodejs.org/)
-[![CI](https://github.com/sublang-ai/spex/actions/workflows/ci.yml/badge.svg)](https://github.com/sublang-ai/spex/actions/workflows/ci.yml)
+[![CI](https://github.com/sublang-ai/spex-ide/actions/workflows/ci.yml/badge.svg)](https://github.com/sublang-ai/spex-ide/actions/workflows/ci.yml)
 
 *Specs are the source.*
 
@@ -84,17 +84,17 @@ Internal Behavior, and Verification
 [DR-000](specs/decisions/000-spec-structure-format.md)).
 It also installs a managed specs section in the instruction file of each
 chosen agent: `CLAUDE.md`, `AGENTS.md`, or `GEMINI.md`
-([scaffold-5](specs/packages/scaffold.md#scaffold-5)).
+([scaffold-5](https://github.com/sublang-ai/spex/blob/main/specs/packages/scaffold.md#scaffold-5)).
 `spex lint` checks layout, sections, IDs, citations, records, and the map
 ([lint-3](specs/packages/lint.md#lint-3)).
 `--update` needs a clean `specs/` tree, refreshes Spex-owned files, and
 prints an agent prompt for the judgment work, including migration of a
-spex 0.x tree ([scaffold-11](specs/packages/scaffold.md#scaffold-11),
-[scaffold-26](specs/packages/scaffold.md#scaffold-26)).
+spex 0.x tree ([scaffold-11](https://github.com/sublang-ai/spex/blob/main/specs/packages/scaffold.md#scaffold-11),
+[scaffold-26](https://github.com/sublang-ai/spex/blob/main/specs/packages/scaffold.md#scaffold-26)).
 The instruction files the scaffold installs tell agents to run
 `npx @sublang/spex lint`, or `spex lint` where the CLI is installed
 (`npm install -g @sublang/spex`)
-([scaffold-56](specs/packages/scaffold.md#scaffold-56)).
+([scaffold-56](https://github.com/sublang-ai/spex/blob/main/specs/packages/scaffold.md#scaffold-56)).
 
 **2. Develop through playbook workflows that keep the specs in sync.**
 Use the built-ins, typically `/decide` to record a decision and `/code` to
@@ -103,7 +103,7 @@ in the IDE with the [`slc`](https://github.com/sublang-ai/slc) it ships.
 
 **3. Work in the Spex IDE**, where specs, playbook runs and compilation, and
 the intent Dashboard live together. Desktop downloads are available on
-[GitHub Releases](https://github.com/sublang-ai/spex/releases): a macOS
+[GitHub Releases](https://github.com/sublang-ai/spex-ide/releases): a macOS
 M-series DMG (open it and drag Spex.app to Applications) and a Windows
 x86-64 per-user installer for 64-bit Intel/AMD PCs (no WSL required).
 Each release includes SHA-256 checksums. These builds are unsigned and the macOS app is not notarized;
@@ -113,8 +113,8 @@ permissions or supported private Windows ACLs.
 To run from source:
 
 ```sh
-git clone https://github.com/sublang-ai/spex.git
-cd spex
+git clone https://github.com/sublang-ai/spex-ide.git
+cd spex-ide
 npm ci
 npm start
 ```
@@ -158,7 +158,7 @@ Monolithic schema-7 sessions remain readable; continuing one requires explicit
 session store. The [storage guide](docs/storage.md#migration-and-definitions)
 describes the retained originals and migration boundaries.
 
-**Skills you can install without Spex.** The [`skills/`](skills) folder
+**Skills you can install without Spex.** The [`skills/`](https://github.com/sublang-ai/spex/tree/main/skills) folder
 ships Agent Skills for any coding agent: `skill-atlas` maps the skills
 you have installed — which call which, what each step reads, writes,
 runs and asks — and lets you sort them into pipeline phases on a local
@@ -171,7 +171,7 @@ English and Simplified Chinese, and the atlas's page shows a skill in
 the reader's language wherever the skill ships in it.
 Install one with
 `npx skills add sublang-ai/spex --skill skill-atlas`
-([about the skills](docs/skills.md)).
+([about the skills](https://github.com/sublang-ai/spex/blob/main/docs/skills.md)).
 
 **Guards protect a behavior you cannot afford to break.** A guard is a
 test item that `spex verify` carries out, together with the files under
@@ -194,7 +194,7 @@ report lists what the result assumes.
 `spex verify` needs Java 11 or later and a proof system, a `tlapm`
 executable named by `SPEX_TLAPM`, which Spex does not download; without
 it a guard's result is `Inconclusive`. Nothing else in Spex needs either
-([guards in the CLI guide](packages/cli/README.md#guards-protect-critical-behavior-on-every-change)).
+([guards in the CLI guide](https://github.com/sublang-ai/spex#guards-protect-critical-behavior-on-every-change)).
 
 **Playbooks come in packages.** A project's `spex.yaml` lists the
 packages it adds — specs with the skills and playbooks made from them —
@@ -235,7 +235,7 @@ or the optional [HTTP guide](https://spex.sublang.ai/llms.txt) for automation.
 Registry search lists public packages. For a known public or private
 package, type its `org/name` on **Add… → Registry** with a version such
 as `1.2.3` or `^1.2.3`. Private packages need a sign-in with access. The
-[`spex` command line](packages/cli/README.md) does the same from a
+[`spex` command line](https://github.com/sublang-ai/spex) does the same from a
 terminal, with no app running.
 
 **Optional project sync.** Sign in to a Space to sync your personal settings
@@ -249,7 +249,7 @@ never through a remote URL, and this computer's sign-in stays in
 ([git-host](specs/packages/git-host.md),
 [DR-246](specs/decisions/246-remove-groups-and-team-servers-from-the-clients.md)).
 
-App releases on [GitHub Releases](https://github.com/sublang-ai/spex/releases)
+App releases on [GitHub Releases](https://github.com/sublang-ai/spex-ide/releases)
 (`app-v*` tags) build both native desktop downloads from the tagged source;
 a failed platform build prevents publication. Source remains available:
 check out the tag and run the commands above.
@@ -270,7 +270,7 @@ default, and prints an SSH tunnel line; a public bind needs
 npm run start:server     # prints http://127.0.0.1:8137/?token=...
 ```
 
-The [`spex` CLI](packages/cli/README.md) needs no server. It adds,
+The [`spex` CLI](https://github.com/sublang-ai/spex) needs no server. It adds,
 installs and publishes spec packages on a folder's own files, which the
 server reads at its next use when the folder is one of its projects.
 
@@ -328,7 +328,6 @@ permissions, workflow questions, Codex's access-to-Spex prompt, and OS grants.
 | Path | Purpose |
 | --- | --- |
 | [`specs/`](specs) | Source of truth for this repository; start at the [spec map](specs/map.md) |
-| [`scaffold/`](scaffold), [`packages/cli`](packages/cli) | Shipped templates and the npm CLI |
 | [`packages/core`](packages/core), [`packages/ui`](packages/ui) | Headless service and protocol-only web UI |
 | [`apps/desktop`](apps/desktop) | Electron shell, specified in [app-shell](specs/packages/app-shell.md) |
 | [`apps/server`](apps/server) | Server shell for remote browser access, specified in [server-shell](specs/packages/server-shell.md) |
@@ -336,20 +335,17 @@ permissions, workflow questions, Codex's access-to-Spex prompt, and OS grants.
 
 For development: `npm ci`, `npm run build`, then `npm run test:affected` runs
 the suites reached by your changes, including untracked files. Run
-`npm run prepush` before pushing for build, type, catalog, spec and guard
-checks. The guard check and the CLI's guard tests run TLC, so they need
-Java 11 or later, and the TLA+ proof system named by `SPEX_TLAPM` for the
-proofs to be checked. Pull requests use the same affected-suite selection;
+`npm run prepush` before pushing for build, type, catalog and spec checks. Pull requests use the same affected-suite selection;
 full platform checks, browser journeys and native browser acceptance gate
 app releases or run on explicit request. There are no nightly checks or
-duplicate runs after merging. CLI releases validate the CLI across platforms.
+duplicate runs after merging.
 For a focused browser investigation, `npm run e2e` drives the served UI in
 Chromium (after a one-time `npx playwright install chromium`). Maintainers use the
 [release smoke checklist](docs/release-smoke.md).
 
 Contributions are welcome through
-[issues](https://github.com/sublang-ai/spex/issues),
-[pull requests](https://github.com/sublang-ai/spex/pulls), and
+[issues](https://github.com/sublang-ai/spex-ide/issues),
+[pull requests](https://github.com/sublang-ai/spex-ide/pulls), and
 [Discord](https://discord.gg/XxTPjNqy9g).
 
 Licensed under [Apache-2.0](LICENSE).

@@ -10,8 +10,7 @@ Full automated validation belongs to the release workflow: pushing a tag
 runs the channel's full CI on that exact tree before publication
 (release-18, [DR-199](../specs/decisions/199-release-gated-full-validation.md)).
 App validation includes the platform matrix, browser journeys and native
-browser acceptance. CLI validation runs its suite across the platform
-matrix and the script suites on Linux and macOS.
+browser acceptance.
 Nothing below repeats those suites, and a prior CI run is not required
 before tagging.
 
@@ -19,14 +18,10 @@ before tagging.
 | --- | --- | --- | --- | --- |
 | `app-vX.Y.Z` | `npm run smoke -- --live` | its `live` stage | yes | yes |
 | `app-vX.Y.Z-beta.N` | `npm run smoke -- --live` | its `live` stage | no | no |
-| `cli-vX.Y.Z` | `npm run smoke` | no | no | no |
 
 An app tag runs the smoke and the live smoke as one command: the live
 smoke is the smoke's last stage, run inside the fresh install (section
 2).
-
-A CLI tag also runs the live migration smoke (`npm run smoke:migration`,
-release-24).
 
 ## 1. The smoke — every release candidate
 
@@ -34,10 +29,10 @@ release-24).
 npm run smoke
 ```
 
-Four stages, fail-fast, each named: `build` → `lint` (the spec lint) →
-`fresh-install` → `cli-user`. No sign-in is involved; budget about ten
+Three stages, fail-fast, each named: `build` → `lint` (the spec lint) →
+`fresh-install`. No sign-in is involved; budget about ten
 minutes, most of it `npm ci` on an empty cache. Run it on a clean tree:
-the build, the lint and the CLI pass read the working tree while the
+the build and the lint read the working tree while the
 fresh install clones `HEAD`, so the smoke refuses uncommitted changes
 unless `--allow-dirty` is given. The release records under
 `docs/releases/` are exempt: no stage reads them, and a release's record
@@ -68,10 +63,6 @@ the README on this machine:
   system — writes a screenshot, and restores the module, all inside the
   clone: the developer tree's native module is never flipped.
 
-The CLI user pass packs the release tarball, installs it into an
-isolated prefix, and walks the README's fresh-user and upgrading-user
-journeys through the installed `spex` bin.
-
 - `--from=<stage>` resumes at a stage only after every earlier stage has
   passed on the current inputs; record the earlier results with the
   resumed run.
@@ -89,7 +80,7 @@ npm run smoke -- --live
 
 The smoke with its `live` stage (release-20, release-22,
 [DR-089](../specs/decisions/089-every-fresh-user-scenario-walked-for-real.md)):
-after the CLI user pass, the live desktop smoke runs from the fresh
+after the install, the live desktop smoke runs from the fresh
 install's clone and inside it — the app as a new user installed it —
 on this machine's signed-in agents and a scratch Spex home. It boots
 the real desktop app and walks the critical path over the app's own
@@ -257,5 +248,3 @@ Packaging commands use `--publish never`; only the final workflow job
 publishes. Missing downloads or a failed build prevent that job.
 Mac downloads require Developer ID signing, Accepted Apple notarization and
 stapled tickets. Windows downloads remain unsigned; notes disclose this. Agent authentication remains the user's own setup.
-CLI tags require full CLI validation before building and inspecting the CLI
-tarball and publishing it.

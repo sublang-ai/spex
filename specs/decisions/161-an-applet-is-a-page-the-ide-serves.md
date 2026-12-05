@@ -20,14 +20,7 @@ Amended by [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [
 
 ## Decision
 
-- Amends [DR-104](104-spec-package-format-and-client-environments.md) in the one thing it left undecided: what an applet's native layout is and what Spex does with it.
-- Amends [DR-011](011-project-workspace.md) in the project's tabs: an installed applet stands as a tab of the project's workspace.
-- Amends [DR-033](033-remote-gui-serving.md) and [DR-097](097-media-and-browser-tools-across-hosts.md) in the core's endpoint: beside its WebSocket, the endpoint answers HTTP reads under one capability path per open applet; every other content transfer stays as it is.
-
-### The layout
-
-- An applet is a static web application: `applets/<id>/index.html` is its entry, and every file beside it — scripts, styles, images, data — is served as it is. Spex builds, installs and runs nothing of it; what a toolchain produces is what the publisher puts in the folder.
-- The core reads an applet without `index.html` at its folder's root as an invalid release, naming the applet, wherever it reads a release; the registry keeps checking nothing inside the folder (DR-104).
+The IDE serves the installed applet as a project tab, confines content and capabilities to its declared host surface, and handles open requests through the protocol.
 
 ### Where it shows
 
@@ -47,14 +40,6 @@ Amended by [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [
 
 - It reads its own files and the project's working folder; it writes nothing and runs nothing outside the browser. A playbook that wants to show something writes files the applet reads.
 - An applet that writes and one with a server process of its own are later decisions, taken when a case needs them.
-
-### Considered and declined
-
-- A server process per applet, started on a port: arbitrary code run at open, a lifecycle, ports and logs for every applet, and a mixed-content wall on a served page; a static page over a read-only window covers the goal and runs nothing.
-- The applet served from the IDE page's own origin without a sandbox: the page would read the IDE's token from the page session.
-- Opening applets in the system browser only: no embedded component, which the owner asked for; an act that opens the capability path there may be added later.
-- An applet manifest naming a title or an entry: the folder's name and `index.html` suffice, a `<title>` cannot be read across the sandbox, and a manifest can come when a field is needed.
-- Opening the tab by itself when the package installs: the tab's presence already says the applet is there, and a reader's working set is theirs.
 
 ## Consequences
 

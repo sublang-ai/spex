@@ -1719,7 +1719,7 @@ source; run source with `npm ci` and `npm start` (desktop) or
   Chromium against a real core with substitute agents, including an
   accessibility scan of every surface in both themes.
 
-[Unreleased]: https://github.com/sublang-ai/spex/compare/app-v0.8.0...HEAD
+[Unreleased]: https://github.com/sublang-ai/spex-ide/compare/app-v0.8.0...HEAD
 [0.8.0]: https://github.com/sublang-ai/spex/compare/app-v0.7.0...app-v0.8.0
 [0.7.0]: https://github.com/sublang-ai/spex/compare/app-v0.6.1...app-v0.7.0
 [0.6.1]: https://github.com/sublang-ai/spex/compare/app-v0.6.0...app-v0.6.1

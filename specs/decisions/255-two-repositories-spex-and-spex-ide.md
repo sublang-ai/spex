@@ -68,7 +68,7 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
 - The public surface of `@sublang/spex` is its executable and its declared exports; a change that breaks either is a major version.
 - The two also meet in a project's folder, where the one library runs at two versions.
   `spex.yaml` and `spex.lock` are the package inputs they share, and a version refuses one whose format is newer than it knows.
-  What either leaves under `.spex/` and in `specs/`, the other takes by its contents, never by which host wrote it: an install keeps a tree whose record and files match the lock and replaces any other [[environments-7](../packages/environments.md#environments-7)], and a placed spec is its package's or the project's by its bytes and the placement record [[environments-41](../packages/environments.md#environments-41)].
+  What either leaves under `.spex/` and in `specs/`, the other takes by its contents, never by which host wrote it: an install keeps a tree whose record and files match the lock and replaces any other [[1]], and a placed spec is its package's or the project's by its bytes and the placement record [[2]].
 - Neither repository names a file of the other by path.
   What the app's tests need from the CLI ships in its `testing` export: the stand-in registry and the test runners' exit guard.
 - Each shell names as its scaffold command the installed `@sublang/spex` entry on its own executable.
@@ -160,3 +160,8 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
 - The spec format has readers in both repositories: the CLI's lint and the spec view's reader.
   A change to the format reaches the app by a CLI release and an adoption.
 - The app's earlier release pages stay in `spex`; the signing credentials, the branch protection and the caches are set up again in `spex-ide`.
+
+## References
+
+[1]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-7 "Spex environments-7"
+[2]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-41 "Spex environments-41"

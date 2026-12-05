@@ -23,26 +23,12 @@ Amended by [DR-089](089-every-fresh-user-scenario-walked-for-real.md), [DR-145](
 
 ## Decision
 
-### Four tiers
-
-| Tier | Runs | Agents | Budget | When |
-| --- | --- | --- | --- | --- |
-| Checks | the selected workspace suites; full validation with every journey | substitutes | minutes | the selected suites gate every pull request; full validation gates publication or runs on request ([DR-199](199-release-gated-full-validation.md)) |
-| Smoke | `npm run smoke` | none | ~10 min | every release candidate, locally |
-| Live smoke | the smoke's `live` stage, `npm run smoke -- --live` ([DR-089](089-every-fresh-user-scenario-walked-for-real.md)) | the machine's sign-in | ≤ 10 min | every app release candidate, locally |
-| Regression | `npm run regression` | the machine's sign-in; `gpt-6-astra` for compiles | hours | regular app releases, locally |
+Keep hermetic suites on pull requests and run every journey and native acceptance in full validation. Release preparation also checks a clean install, signed-in agent smoke and the manual acceptance cases applicable to the release.
 
 ### The checks run the journeys on the desktop's platform
 
 - Full app validation runs the journeys on Linux and on macOS: the fit journeys measure real fonts, and the desktop ships on macOS first.
 - The smoke does not re-run the checks: full validation on the exact tagged tree supplies that evidence, and a local repeat adds none.
-
-### The smoke installs the release fresh
-
-- The smoke's stages are the build, the spec lint, a fresh install, and the packed-CLI user pass.
-- The fresh install clones the committed tree into a scratch directory, installs it with `npm ci` on an empty npm cache, and launches both shells by the README's own commands on a scratch Spex home: `npm run start:server` is walked over its printed token URL — the page served, the seeded config valid with every template playbook, the built-in catalog and the `/code` artifacts served, adapter readiness reported for each adapter, the compiler check naming the installed copy, the Academy example seeded and parsed — and stopped by SIGTERM; `npm start` renders the desktop in acceptance mode with a screenshot and exits clean.
-- The fresh install replaces the smoke's core round-trip (the same assertions now run over the installed tree) and its desktop render stage (the render happens in the clone, so the developer tree's ABI is never flipped by the smoke again).
-- The scratch clone is removed on success and kept, with its path printed, on failure.
 
 ### The live smoke stays
 
@@ -54,26 +40,6 @@ The regression is the journeys' live lane — the served shell on a scratch home
 
 - Its compiles run on a roster player bound to `gpt-6-astra` at `xhigh` that the journey picks as the draft's agent, so the block-driven compile path is exercised on the agent the owner chose; the players that run playbooks and the Captain stay on `claude`.
 - Each journey attaches the Captain's and the players' transcripts as evidence.
-
-### What leaves
-
-- From the smoke: the unit-and-integration, browser-install, journeys, core round-trip and desktop stages.
-- From the manual checklist: every row a journey or suite now proves; what stays is the residue no automation sees — the native notification and the dock badge, and the packaged app as a local option.
-- From the suites: a test kept only because it exists — one that repeats another test's assertion at a slower or more brittle level, or pins a shape no behavior needs — leaves when it is met; a test that is the only automated evidence of a behavior stays whatever its speed.
-
-### Considered and declined
-
-- Running the fresh install in CI: the desktop render needs a display and anything live needs a sign-in; CI keeps the checks and the smoke stays local.
-- Running a stub-compiled playbook hermetically: the stub's runtime does nothing a session could show, so it would prove the slash menu twice.
-- Compiling the pasted source for real as well: past "Use as source" the paste path and the chat path share every step, so the paste-specific part is proven hermetically and the shared part once, live.
-- A playbook that reviews the interface as a fresh user, with an explorer and an editor role, instead of a checklist row: deferred.
-- Where a playbook does beat a script — the release preparation itself, whose changelog review, waiver judgment and record-keeping are judgment work — the playbook's prose lives in the repository under `playbooks/`, compiled by each maintainer through Spex's own authoring workspace; compiled artifacts depend on the installed engine and are never committed, a test fixture pinned to the repository's engine excepted ([DR-089](089-every-fresh-user-scenario-walked-for-real.md)).
-
-### Amended decisions
-
-- [DR-020](020-desktop-live-smoke.md): the live desktop smoke keeps its scope and becomes the live smoke every app release runs.
-- [DR-039](039-browser-acceptance-journeys.md): the journeys' live lane becomes the regression, and the hermetic lane runs on the desktop's own platform too.
-- [DR-040](040-source-only-app-releases.md), in how an app tag is prepared: the smoke installs the release from a fresh clone instead of re-running the checks, the regression joins the regular release's gates, and the manual checklist shrinks to what no automation sees.
 
 ## Consequences
 

@@ -13,10 +13,10 @@ Make the `spex` command line the package manager, complete without a running app
 
 ## Deliverables
 
-- [x] DR-165, the `cli` spec package, and the amended `environments`, `playbook-library`, `storage`, `core-service`, `server-shell` and `space` packages, with the superseded records and `attached-cli` removed [[cli-1](../packages/cli.md#cli-1)] [[environments-26](../packages/environments.md#environments-26)].
-- [x] The package-manager library moved into `packages/cli` and exported from `@sublang/spex`, the core importing it, the agent table as library data with the core's parity test, the stand-in registry moved with it [[cli-14](../packages/cli.md#cli-14)] [[environments-16](../packages/environments.md#environments-16)] [[environments-18](../packages/environments.md#environments-18)].
-- [x] Environments complete in their folder: installs under `<root>/.spex/`, `.spex/.gitignore`, the former clone trees removed at the next install, `space` in `spex.yaml` and written at pairing, engine preparation at use [[environments-26](../packages/environments.md#environments-26)] [[environments-7](../packages/environments.md#environments-7)] [[environments-2](../packages/environments.md#environments-2)] [[environments-11](../packages/environments.md#environments-11)] [[environments-9](../packages/environments.md#environments-9)].
-- [x] The command line's verbs with their integration suites against the stand-in registry and host, the attached client, endpoint file and old groups removed [[cli-2](../packages/cli.md#cli-2)] [[cli-9](../packages/cli.md#cli-9)] [[cli-10](../packages/cli.md#cli-10)] [[cli-15](../packages/cli.md#cli-15)].
+- [x] DR-165, the `cli` spec package, and the amended `environments`, `playbook-library`, `storage`, `core-service`, `server-shell` and `space` packages, with the superseded records and `attached-cli` removed [[1]] [[2]].
+- [x] The package-manager library moved into `packages/cli` and exported from `@sublang/spex`, the core importing it, the agent table as library data with the core's parity test, the stand-in registry moved with it [[3]] [[4]] [[5]].
+- [x] Environments complete in their folder: installs under `<root>/.spex/`, `.spex/.gitignore`, the former clone trees removed at the next install, `space` in `spex.yaml` and written at pairing, engine preparation at use [[2]] [[6]] [[7]] [[environments-11](../packages/environments.md#environments-11)] [[environments-9](../packages/environments.md#environments-9)].
+- [x] The command line's verbs with their integration suites against the stand-in registry and host, the attached client, endpoint file and old groups removed [[8]] [[9]] [[10]] [[11]].
 - [x] `spex-packages/<org>/<pkg>/` in the authoring session, the Add-from-folder placeholder, Publish by name on the Enable tab and the environment rows, and the browser journeys [[environments-10](../packages/environments.md#environments-10)] [[playbook-library-70](../packages/playbook-library.md#playbook-library-70)] [[playbook-library-93](../packages/playbook-library.md#playbook-library-93)].
 - [x] The getting-started guide, the CLI README and both changelogs.
 - [x] Public Space package manual merged and CLI 5.0.0 released.
@@ -35,3 +35,17 @@ Make the `spex` command line the package manager, complete without a running app
 - `spex lint` clean after each spec change.
 - `npm test` across workspaces and `npm run e2e` green on the branch; CI green on each pull request before merge.
 - The packed CLI walked on a scratch home against the stand-in registry and host by its integration suites; `spex search`, `spex add` and `spex install` walked against the public Space from a fresh `npx @sublang/spex@5.0.0` once it is released.
+
+## References
+
+[1]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/cli.md#cli-1 "Spex cli-1"
+[2]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-26 "Spex environments-26"
+[3]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/cli.md#cli-14 "Spex cli-14"
+[4]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-16 "Spex environments-16"
+[5]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-18 "Spex environments-18"
+[6]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-7 "Spex environments-7"
+[7]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-2 "Spex environments-2"
+[8]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/cli.md#cli-2 "Spex cli-2"
+[9]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/cli.md#cli-9 "Spex cli-9"
+[10]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/cli.md#cli-10 "Spex cli-10"
+[11]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/cli.md#cli-15 "Spex cli-15"

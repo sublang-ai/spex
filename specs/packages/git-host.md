@@ -5,63 +5,45 @@
 
 ## Intent
 
-This package defines Space account sign-in, personal project discovery, placement creation and authenticated Git transport ([DR-246](../decisions/246-remove-groups-and-team-servers-from-the-clients.md)).
-A Space **instance** brokers credentials for personal records and exposes the service under its own name; its routes are JSON under `/api/v1` and its sign-in pages under `/login`, as Spex Space's own specs state [[1]].
-A home may be signed in to several instances at once, each known by its origin [[storage-2](storage.md#storage-2)] and holding in the core its own client, app token, account, view and rate-limit hold.
-An **app token** is the credential an instance issues to one signed-in device: a short-lived access secret and a rotating refresh secret [[storage-19](storage.md#storage-19)].
-Full catalog reads and operation-specific ownership checks have separate lifetimes.
+The core serves Space sign-in to the interface, reads the signed-in account’s personal catalog and carries out project placement and Git transport using the current grant.
 
 ## External Behavior
 
 ### Sign-In
 
-#### git-host-1
-
-When the library creates `home.yaml` [[storage-2](storage.md#storage-2)], it shall record there, as the origin the home is created with, the origin of a nonempty `SPEX_HOST_URL` environment variable at that one moment, else `https://spex.sublang.ai` ([DR-150](../decisions/150-spex-space-product-and-destination.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
-
-- the recorded origin is read from `home.yaml` on every start; the variable changes an existing home's never;
-- a variable holding a URL the origin rule refuses [[storage-2](storage.md#storage-2)] refuses creating the home naming the variable, writing no `home.yaml`.
-
 #### git-host-2
 
-When a client sends `space.signin.start` on the desktop naming an instance's URL as `url`, the core shall sign in at that instance, by its origin [[storage-2](storage.md#storage-2)], through the browser flow with PKCE ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
+When a client sends `space.signin.start` on the desktop naming an instance's URL as `url`, the core shall sign in at that instance, by its origin [[2]], through the browser flow with PKCE ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
 
 1. listen on `127.0.0.1` at a port the operating system assigns, for one callback;
 2. mint a 32-byte verifier and its S256 challenge;
 3. reply with that instance's `/login/app` URL carrying `client_id=spex`, a label naming this device and app, the loopback `redirect_uri`, the challenge with `code_challenge_method=S256`, and a random `state`, which the shell opens in the system browser [[app-shell-37](app-shell.md#app-shell-37)];
-4. on the callback, check `state`, exchange the `code` with the verifier at that instance's token endpoint, read the person [[git-host-5](git-host.md#git-host-5)] with the issued access secret — at a listed instance, a person other than its entry's account ending the sign-in `failed`, naming that entry's login and storing nothing — then, in one step with the sign-in's end, store the app token for that origin in place of the pair that stood for it when the sign-in began [[storage-19](storage.md#storage-19)], write the account into that origin's entry in `home.yaml` with the client id `spex` and its sign-out mark cleared, an entry appended after the listed ones where none stands for that origin [[storage-2](storage.md#storage-2)], and answer the browser with a page saying the sign-in is complete and the browser may be closed;
+4. on the callback, check `state`, exchange the `code` with the verifier at that instance's token endpoint, read the person [[git-host-5](git-host.md#git-host-5)] with the issued access secret — at a listed instance, a person other than its entry's account ending the sign-in `failed`, naming that entry's login and storing nothing — then, in one step with the sign-in's end, store the app token for that origin in place of the pair that stood for it when the sign-in began [[3]], write the account into that origin's entry in `home.yaml` with the client id `spex` and its sign-out mark cleared, an entry appended after the listed ones where none stands for that origin [[2]], and answer the browser with a page saying the sign-in is complete and the browser may be closed;
 5. set the home up for the account [[space-4](space.md#space-4)].
 
 - a callback carrying `error=access_denied`, a wrong `state`, a refused exchange, or a person the instance does not return ends the sign-in `failed` with its cause and stores nothing; ten minutes without a callback, or `space.signin.cancel`, ends it `expired` or `stopped` and closes the listener;
 - a sign-in that ends before its token is stored stores nothing, and one that finds its starting pair changed or removed ends `stopped`, storing nothing;
-- a URL the origin rule refuses [[storage-2](storage.md#storage-2)] is refused `invalid_request` with the one phrase core-service names [[core-service-145](core-service.md#core-service-145)] before anything listens, storing nothing;
+- a URL the origin rule refuses [[2]] is refused `invalid_request` with the one phrase core-service names [[core-service-145](core-service.md#core-service-145)] before anything listens, storing nothing;
 - at most one sign-in runs at a time, whichever instance it names; a second start is `busy`.
 
 #### git-host-3
 
-When a client sends `space.signin.start` on the server shell naming an instance's URL as `url`, the core shall sign in at that instance, by its origin [[storage-2](storage.md#storage-2)], through the shared device flow [[git-host-40](#git-host-40)] ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
+When a client sends `space.signin.start` on the server shell naming an instance's URL as `url`, the core shall sign in at that instance, by its origin [[2]], through the shared device flow [[4]] ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
 
 1. send `client_id=spex` and the device label to that instance's device endpoint and reply with the user code, the verification URL — the one completed with the user code where the instance returned it, else the plain one — the expiry it returned and, as `interval`, the seconds between polls it named;
 2. poll that instance's token endpoint at the interval it named, backing off when told to slow down, until the app token arrives, the person denies, or the code expires;
 3. on the token, continue as the browser flow does from its fourth step.
 
-- a URL the origin rule refuses [[storage-2](storage.md#storage-2)] is refused as in the browser flow [[git-host-2](#git-host-2)];
+- a URL the origin rule refuses [[2]] is refused as in the browser flow [[git-host-2](#git-host-2)];
 - a denial ends the sign-in `failed` with `denied`, an expiry with `expired`, and `space.signin.cancel` stops the polling; nothing is stored until the token arrives and the person is read.
-
-#### git-host-40
-
-When a caller starts a device sign-in for a registry or Space, the shared client shall send the device label and public client ID `spex` to the selected origin, return its user code, verification URI, expiry and poll interval, and poll the scoped token endpoint [[git-host-31](#git-host-31)]:
-
-- it prefers the verification URI completed with the user code when provided, uses the specified interval and backs off on slow-down;
-- the pair is stored only after a token and the corresponding account have been read and the starting pair is still current; denial, expiry or cancellation stores nothing.
 
 #### git-host-4
 
 While the home holds an instance's app token, when a call to that instance is made, the core shall present that token's access secret as a bearer credential and keep the token current ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-128](../decisions/128-a-spex-repository-placed-at-several-instances.md)):
 
-- an access secret within a minute of expiring, or one the instance answers `token_expired` to, is refreshed first through its refresh secret, one refresh at a time per instance, the new pair stored in place of the refreshed one before any further call there [[storage-19](storage.md#storage-19)]; a call refused `token_expired` is retried once after the refresh;
-- a refresh the instance refuses, or a call it answers `invalid_token`, `token_revoked` or `reauth_required` to, signs the device out of that instance alone: its credential removed, its entry kept in `home.yaml` marked signed out [[storage-2](storage.md#storage-2)], the Space state reporting the sign-out as that instance's with its entry's login [[space-3](space.md#space-3)], held for the core's run alone, and every placement at that instance [[storage-34](storage.md#storage-34)] that no other signed-in instance lists [[git-host-5](#git-host-5)] turning unreachable with "Sign in again" [[space-61](space.md#space-61)], until the next sign-in there, every other instance's token, view and rows untouched;
-- a refresh or a refusal answers the pair its request presented: the credential's removal and the sign-out are one step, and where that pair is no longer the stored one, by a sign-in, a refresh or a sign-out meanwhile [[storage-19](storage.md#storage-19)], nothing is stored or removed, the device is not signed out, and the call is refused as changed meanwhile, to be made again;
+- an access secret within a minute of expiring, or one the instance answers `token_expired` to, is refreshed first through its refresh secret, one refresh at a time per instance, the new pair stored in place of the refreshed one before any further call there [[3]]; a call refused `token_expired` is retried once after the refresh;
+- a refresh the instance refuses, or a call it answers `invalid_token`, `token_revoked` or `reauth_required` to, signs the device out of that instance alone: its credential removed, its entry kept in `home.yaml` marked signed out [[2]], the Space state reporting the sign-out as that instance's with its entry's login [[space-3](space.md#space-3)], held for the core's run alone, and every placement at that instance [[storage-34](storage.md#storage-34)] that no other signed-in instance lists [[git-host-5](#git-host-5)] turning unreachable with "Sign in again" [[space-61](space.md#space-61)], until the next sign-in there, every other instance's token, view and rows untouched;
+- a refresh or a refusal answers the pair its request presented: the credential's removal and the sign-out are one step, and where that pair is no longer the stored one, by a sign-in, a refresh or a sign-out meanwhile [[3]], nothing is stored or removed, the device is not signed out, and the call is refused as changed meanwhile, to be made again;
 - `rate_limited` is reported with the instance's retry time, `provider_unavailable` and a network failure as unreachable, and a `host_refused` with the instance's words [[git-host-11](git-host.md#git-host-11)].
 
 ### Reads and Writes
@@ -70,7 +52,7 @@ While the home holds an instance's app token, when a call to that instance is ma
 
 When a signed-in Space is first read after startup, refreshed or read at sign-in, the core shall hold a complete current view of the account and its own project repositories, traversing all catalog pages and accepting only repositories the Space identifies as belonging to the signed-in account's own namespace ([DR-246](../decisions/246-remove-groups-and-team-servers-from-the-clients.md)):
 
-- the Space description supplies its display name for the home entry [[storage-2](storage.md#storage-2)] and its reported Git address, which the core saves with the Space entry [[storage-2](storage.md#storage-2)] and uses for transport and local recognition, including after restart;
+- the Space description supplies its display name for the home entry [[2]] and its reported Git address, which the core saves with the Space entry [[2]] and uses for transport and local recognition, including after restart;
 - repository identity uses the Git origin and stable repository id or a matching HTTP(S) remote URL, with a named instance and id used for a recorded placement not present on this device [[storage-36](storage.md#storage-36)]; names alone do not match;
 - the signed-in Space that owns a placement governs its state; while signed out, the first signed-in Space listing that same repository in its own account's namespace can govern it on the next sync [[space-60](space.md#space-60)];
 - the core treats a repository the Space no longer lists as personal as unavailable, preserving local records;
@@ -105,24 +87,20 @@ Before the first push of `spex` into a placement, the core shall ask its instanc
 
 #### git-host-9
 
-When the core runs a Git transport — clone, fetch, push or `ls-remote`, including a fetch of LFS objects — on behalf of an instance at that instance's Git origin [[git-host-5](#git-host-5)], it shall ask that instance for a credential through the shared client [[git-host-41](#git-host-41)] first and hand it to Git through a credential helper, never through the remote URL ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-128](../decisions/128-a-spex-repository-placed-at-several-instances.md)):
+When the core runs a Git transport — clone, fetch, push or `ls-remote`, including a fetch of LFS objects — on behalf of an instance at that instance's Git origin [[git-host-5](#git-host-5)], it shall ask that instance for a credential through the shared client [[5]] first and hand it to Git through a credential helper, never through the remote URL ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-128](../decisions/128-a-spex-repository-placed-at-several-instances.md)):
 
-- a placement's transport is on behalf of the instance its remote is named by [[storage-34](storage.md#storage-34)], or of the instance it is joined, created or attached at, never of one chosen by the Git origin alone, so a placement whose instance is signed out is fetched through no other instance sharing that Git origin until it follows one [[space-60](space.md#space-60)]; a project's code follows its pairing [[projects-37](projects.md#projects-37)]; for a package Git source the core supplies the package manager [[environments-13](environments.md#environments-13)] a credential from a signed-in instance at the source's Git origin, preferring the environment's own instance and supplying none when no signed-in instance matches;
+- a placement's transport is on behalf of the instance its remote is named by [[storage-34](storage.md#storage-34)], or of the instance it is joined, created or attached at, never of one chosen by the Git origin alone, so a placement whose instance is signed out is fetched through no other instance sharing that Git origin until it follows one [[space-60](space.md#space-60)]; a project's code follows its pairing [[projects-37](projects.md#projects-37)]; for a package Git source the core supplies the package manager [[6]] a credential from a signed-in instance at the source's Git origin, preferring the environment's own instance and supplying none when no signed-in instance matches;
 - the credential — the username and the secret the instance returned, with its expiry — is written with its permitted HTTP(S) origin to a file with owner-only permissions in a temporary directory, which is removed when the Git child ends; the helper answers only requests at that normalized scheme, host and port, including requests made through a configured LFS endpoint;
 - Git runs with `-c credential.helper=` naming the app's own helper script on the app's own runtime, a line Git runs with its `sh` on every platform, Windows included, each path in it one word in single quotes so that any path holding no line break or NUL runs as it is — but for a helper's path holding a backslash outside Windows, from which the runtime loads no module — and the script answers Git's `get` with that username and password and ignores `store` and `erase`; a transport on behalf of no instance — a remote the reader named, any other origin — names no helper and uses the device's own;
 - the instance refusing the credential signs the device out of it alone [[git-host-4](git-host.md#git-host-4)] and stops the transport before Git runs.
 
-#### git-host-41
-
-When a caller requests Git credentials for a package source from a signed-in Space, the shared client shall request the credential for the selected Git origin from that Space using its current Space grant [[git-host-31](#git-host-31)], returning the issued username, secret and expiry to the transport on success and no credential on refusal.
-
 #### git-host-10
 
-When a client sends `space.signout` naming a signed-in instance, the core shall revoke this device at that instance with its app token, then, in one step, remove that pair [[storage-19](storage.md#storage-19)] and mark that instance's entry signed out in `home.yaml`, keeping the entry, every clone and record, and every other instance's sign-in ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
+When a client sends `space.signout` naming a signed-in instance, the core shall revoke this device at that instance with its app token, then, in one step, remove that pair [[3]] and mark that instance's entry signed out in `home.yaml`, keeping the entry, every clone and record, and every other instance's sign-in ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
 
 - an instance that cannot be reached is tried once; the credential is removed either way;
 - where another pair was stored for that origin in its place meanwhile, by a sign-in or a refresh, nothing is removed, the instance stays signed in, and the sign-out is refused `conflict` as changed meanwhile, to be sent again;
-- where that origin's entry in the credentials file is malformed, nothing is revoked, and that credentials entry is removed and the instance signed out, unless a well-formed pair is stored there by then, which stays as above; a credentials file of another format is left as it is and the sign-out refused [[storage-19](storage.md#storage-19)].
+- where that origin's entry in the credentials file is malformed, nothing is revoked, and that credentials entry is removed and the instance signed out, unless a well-formed pair is stored there by then, which stays as above; a credentials file of another format is left as it is and the sign-out refused [[3]].
 
 #### git-host-11
 
@@ -149,15 +127,6 @@ When an instance answers a call 429, the core shall hold, for that instance alon
 - an aborted wait or a credential replaced meanwhile sends no retry, and the existing single token-expired refresh [[git-host-4](#git-host-4)] spans the whole recovery;
 - public description, selected-destination reads, writes and token requests gain no rate-limit retry, nor does an answer with absent, invalid, zero or over-budget retry time.
 
-### Registry purpose
-
-#### git-host-31
-
-The shared sign-in client shall bind each authorization, device, token, refresh and revoke request to its `registry` or `space` scope, defaulting an omitted client scope to `space`, and keep credentials independently by canonical origin and purpose, treating legacy origin-only entries solely as Space credentials ([DR-168](../decisions/168-independent-package-registry.md)):
-
-- registry sign-in reads its account through the registry account API, acquires no host description or Git origin, and registers no Space;
-- refresh, refusal and sign-out affect only the selected purpose's credential, even when both share an origin.
-
 ## Internal Behavior
 
 #### git-host-12
@@ -175,8 +144,8 @@ The core package shall supply an HTTP stand-in for integration tests that serves
 
 When an integration suite starts a real core on a scratch home against the stand-in [[git-host-12](#git-host-12)], it shall assert the sign-in flows over the protocol:
 
-- a new home records the stand-in's origin from `SPEX_HOST_URL`, one created with `https://SPEX.pub:443/` still records `https://spex.pub` and one with none set `https://spex.sublang.ai`, and a later start with the variable changed keeps the recorded one [[git-host-1](#git-host-1)];
-- `space.signin.start` naming a URL with a path, a query or a user, `http` at a host other than loopback, a host holding `_`, or, once the stand-in is listed, `https` at its host and port, whose folder equals the stand-in's, is refused `invalid_request`, nothing listening and no request reaching any host [[git-host-2](#git-host-2)], and a core started on a new home with `SPEX_HOST_URL` holding `_` in its host stops naming the variable, writing no `home.yaml` [[git-host-1](#git-host-1)];
+- a new home records the stand-in's origin from `SPEX_HOST_URL`, one created with `https://SPEX.pub:443/` still records `https://spex.pub` and one with none set `https://spex.sublang.ai`, and a later start with the variable changed keeps the recorded one [[7]];
+- `space.signin.start` naming a URL with a path, a query or a user, `http` at a host other than loopback, a host holding `_`, or, once the stand-in is listed, `https` at its host and port, whose folder equals the stand-in's, is refused `invalid_request`, nothing listening and no request reaching any host [[git-host-2](#git-host-2)], and a core started on a new home with `SPEX_HOST_URL` holding `_` in its host stops naming the variable, writing no `home.yaml` [[7]];
 - the browser flow's URL names the loopback redirect, an S256 challenge and `client_id=spex`; completing it at the stand-in stores the app token under its origin with owner-only permissions and its entry in `home.yaml` with the client id `spex` and the account, and the callback page says the browser may be closed [[git-host-2](#git-host-2)];
 - a callback with a wrong `state`, one carrying `access_denied`, a refused exchange, a cancel and a test-shortened expiry each end the sign-in with its cause and store nothing; a second start during a flow is `busy` [[git-host-2](#git-host-2)];
 - with the person read held after the exchange, a cancel in the browser flow and in the device flow ends the sign-in `stopped` with nothing stored once the read answers, and a pair stored meanwhile ends it `stopped`, that pair and another host's kept [[git-host-2](#git-host-2)] [[git-host-3](#git-host-3)];
@@ -224,14 +193,6 @@ When two stand-in Spaces list the same personal repository over one Git backend,
 
 When a real core places one project at two stand-in Spaces on distinct Git backends, the integration suite shall verify that creation, branch preparation, access checks, credentials, failures and retries apply to the selected placement [[git-host-6](#git-host-6)] [[git-host-7](#git-host-7)] [[git-host-9](#git-host-9)] [[git-host-22](#git-host-22)].
 
-#### git-host-32
-
-When a real shared-client integration runs against an HTTP service fixture at one origin, it shall verify that Space and registry grants survive each other's login, refresh and logout, legacy credentials are Space-only, each auth request carries its scope, registry login asks no host API, and a refused registry grant leaves Space usable [[git-host-31](#git-host-31)]; through the device endpoint, approval returns the selected account and stores its pair, while denial or expiry stores nothing [[git-host-40](#git-host-40)]; and a scoped request for a Git credential returns the origin-specific transport credential only on success [[git-host-41](#git-host-41)].
-
-#### git-host-42
-
-When the shared client creates a new home through the package in a scratch directory and reopens it with another origin configured, the integration suite shall verify that the creation origin comes from the valid setting or the default and remains unchanged on reopening [[git-host-1](#git-host-1)].
-
 #### git-host-36
 
 When an integration suite, on every platform and on Windows on the Node the app ships, hands a credential to a real Git through the helper's line naming the runtime it runs on and the shipped helper, then a copy of that helper under a folder whose name holds a space, `$`, a backtick and a single quote — and, where a name may hold one, a double quote — it shall assert that Git takes the helper's answer through each line [[git-host-9](#git-host-9)].
@@ -262,4 +223,9 @@ When an integration suite on Windows hands a credential to the helper beneath a 
 
 ## References
 
-[1]: https://github.com/sublang-ai/spex.space/blob/main/specs/packages/host.md "Spex Space host package"
+[2]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/storage.md#storage-2 "Spex storage-2"
+[3]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/storage.md#storage-19 "Spex storage-19"
+[4]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/git-host.md#git-host-40 "Spex git-host-40"
+[5]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/git-host.md#git-host-41 "Spex git-host-41"
+[6]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-13 "Spex environments-13"
+[7]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/git-host.md#git-host-1 "Spex git-host-1"

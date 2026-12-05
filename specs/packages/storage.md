@@ -5,15 +5,7 @@
 
 ## Intent
 
-This package defines Spex's data files under [DR-103](../decisions/103-the-home-and-its-groups.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md) and [DR-128](../decisions/128-a-spex-repository-placed-at-several-instances.md): the home and the instances it signs in to, the spex repositories cloned under it and the instances each is placed at, the files each holds, the device-local files, the one-time migrations from the former layout, of a project's environment into its working folder and of a one-instance home into a folder per instance, and the whole-unit rules by which a spex repository's `spex` branch merges.
-**Spex home** is the application data directory; paths below are relative to it.
-An **instance** is a Git host the home signs in to — a Spex Space instance, whose personal projects a person sees there — known by its origin.
-A **spex repository** is a Git repository named `<name>-spex` holding the records of one project, or the local global configuration and records on its `spex` branch; its **clone** lives under `workspace/`, and its **key** is the clone's path relative to `workspace/`, such as `@spex.sublang.ai/acme/a-spex` under an instance's folder or `alice/alice-spex` under the personal records folder, each segment past an instance's folder spelled as the Space reports the account login and repository name — letters, digits, `.`, `_` and `-`, never starting with a dot — so an account login or repository name is a key segment as it is, and none begins with the `@` that begins an instance's folder.
-A **placement** of a spex repository is a host repository holding it at one instance, in the signed-in account’s own namespace there, or the one remote the reader names, which has no instance; its clone holds each as a remote, at most one per instance, and its **first placement** is the first with an instance in the order they were added [[storage-34](#storage-34)].
-The **personal records folder**, `workspace/<own>/`, contains the **global records repository** for this home’s personal sessions, configuration and global environment, alongside local-only project clones [[storage-1](#storage-1)].
-A **working folder** is a folder on this device where a project's sessions run; a **project** is a working folder paired with a spex repository.
-Playbook owns session files and recovery [[1]]; a **session bundle** consists of every file of a clone's `sessions/` named for one session — Playbook's manifest file and the files under its replay, blob and asset folders — selected from one revision or deleted as a unit during Git synchronization ([DR-254](../decisions/254-sessions-are-a-manifest-and-a-replay-log.md)).
-**Closed** JSON objects permit only the declared fields; every file whose layout this package defines carries a `format` field naming its layout's version, and a reader refuses a `format` it does not know.
+The IDE keeps its project records, config, sessions, placements and local preferences in the Spex home. This package defines their layout, migration, read and write coordination and verification.
 
 ## External Behavior
 
@@ -21,70 +13,40 @@ Playbook owns session files and recovery [[1]]; a **session bundle** consists of
 
 The store shall persist core-owned data in Spex home using these locations:
 
-- The data root is the shared Spex home [[storage-63](#storage-63)].
+- The data root is the shared Spex home [[3]].
 
 | Path | Contents | Git |
 | --- | --- | --- |
 | `workspace/@<host>/` | an instance's folder, holding the spex repositories keyed under that instance [[storage-31](#storage-31)] | — |
 | `workspace/@<host>/<login>/<name>-spex/` | the clone of one spex repository keyed under that instance by its first placement [[storage-31](#storage-31)], `<login>` being the account login at that Space, on its `spex` branch | the clone |
-| `workspace/<own>/` | the home’s personal records folder for global and local-only project records, outside every Space’s folder [[storage-2](#storage-2)] | — |
+| `workspace/<own>/` | the home’s personal records folder for global and local-only project records, outside every Space’s folder [[4]] | — |
 | `workspace/<own>/<own>-spex/`, `workspace/<own>/<name>-spex/` | the clone of the global records repository, and of each local-only spex repository [[storage-6](#storage-6)], on its `spex` branch | the clone |
 | `<clone>/project.json` | the code's remote [[storage-3](#storage-3)], present when the spex repository is a project's | Tracked |
 | `<clone>/placements/<folder>.yaml` | the spex repository's placement at the instance whose folder `<folder>` is [[storage-36](#storage-36)] | Tracked, one unit each |
 | `<clone>/config/playbook.config.yaml` | the spex repository's launcher configuration [[core-service-2](core-service.md#core-service-2)] | Tracked |
-| `<clone>/spex.yaml`, `<clone>/spex.lock` | the requests and lock of the global environment [[environments-2](environments.md#environments-2)] [[environments-3](environments.md#environments-3)]; a project's are at its working folder's root [[environments-26](environments.md#environments-26)], a clone of the former placement holding them until the migration moves them [[storage-24](#storage-24)] | Tracked, one unit |
+| `<clone>/spex.yaml`, `<clone>/spex.lock` | the requests and lock of the global environment [[5]] [[6]]; a project's are at its working folder's root [[7]], a clone of the former placement holding them until the migration moves them [[storage-24](#storage-24)] | Tracked, one unit |
 | `<clone>/intents/<id>.json`, optional `<clone>/intents/<id>.assets/` | one intent [[storage-4](#storage-4)] and its retained attachments [[media-4](media.md#media-4)] | Tracked, one unit |
 | `<clone>/sessions/<id>.json`, `<clone>/sessions/<id>.replay/`, optional `<clone>/sessions/<id>.blobs/` and `<clone>/sessions/<id>.assets/` | a Playbook session bundle, read and validated through its hydrated API [[1]] ([DR-254](../decisions/254-sessions-are-a-manifest-and-a-replay-log.md)) | Tracked, one unit |
 | `<clone>/authoring/<id>.json`, `<clone>/authoring/<id>.records.jsonl`, optional `<clone>/authoring/<id>.assets/` | an authoring session [[storage-23](#storage-23)] | Tracked, one unit |
 | `<clone>/<folder>/` holding `meta.yaml`, below the root and outside every other path of this table | a spec package's folder, such as one the global environment requests by path [[environments-32](environments.md#environments-32)] ([DR-125](../decisions/125-your-own-groups-path-sources-live-in-its-clone.md)) | Tracked, one unit |
-| `<clone>/.spex/` | the installed files, generated skills and install record of the global environment [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)] | Ignored |
+| `<clone>/.spex/` | the installed files, generated skills and install record of the global environment [[8]] [[9]] | Ignored |
 | `<clone>/sessions/<id>.hints.json`, session leases, staging and atomic-write temporary files | provider hints and writer coordination [[1]] | Ignored |
 | `<clone>/local/`, `<clone>/.spex-uploads/`, `<clone>/.spex-apply.json` | Playbook's own migration receipts, which may hold provider tokens; upload staging; the sync repair marker | Ignored |
 | `<clone>/.legacy-sessions/` | the earlier-format files of sessions Playbook's conversion command converted [[1]] ([DR-254](../decisions/254-sessions-are-a-manifest-and-a-replay-log.md)) | Ignored |
-| `home.yaml` | this device, the origin the home was created with, each instance it has signed in to with its account, the personal records folder name, and each working folder with its spex repository [[storage-2](#storage-2)] | — |
+| `home.yaml` | this device, the origin the home was created with, each instance it has signed in to with its account, the personal records folder name, and each working folder with its spex repository [[4]] | — |
 | `local/prefs.json` | core preferences and viewed markers [[storage-5](#storage-5)] | — |
-| `local/credentials.yaml` | each instance's app token [[storage-19](#storage-19)] | — |
+| `local/credentials.yaml` | each instance's app token [[10]] | — |
 | `local/migrations/` | migration receipts and retained inputs [[storage-9](#storage-9)] [[storage-30](#storage-30)] | — |
 | `local/former-home.git`, `local/forge-cache.json` | the former home's Git history kept aside [[storage-9](#storage-9)]; the rebuildable forge cache | — |
 | `.lease/`, `.lease.stage.<token>/`, `.lease.retired/<token>/` | the root lease held by the one process serving this home [[storage-14](#storage-14)], its staging and its permanent retirement records [[storage-26](#storage-26)] | — |
 
 - Only a clone is a Git work tree; the home itself is none, and nothing outside `workspace/` is ever committed.
-- `local/` never leaves the device, and its credentials file is created owner-only [[storage-57](#storage-57)].
-- An instance's folder is `@<host>`, `<host>` being its origin's host [[storage-2](#storage-2)] followed, where its origin names a port or its scheme is `http`, by `_<port>` with the port the origin names, else `80`.
-
-### storage-63
-
-When a caller uses shared package, account or guard storage, Spex shall use a nonempty `SPEX_HOME` as its root, otherwise `~/.spex`, locating its files below that root:
-
-| Path | Contents | Git |
-| --- | --- | --- |
-| `store/`, `cache/` | the cache of verified spec package bytes that installs copy from, and fetched archives and metadata [[environments-7](environments.md#environments-7)] | — |
-| `tools/` | the pinned TLC jar, `tla2tools-1.7.4.jar`, that `spex verify` downloads once and keeps where its digest is the pinned one [[guards-9](guards.md#guards-9)] | — |
-| `home.yaml` | Space origins and accounts plus the other home fields read from the same file [[storage-2](#storage-2)] | — |
-| `local/credentials.yaml` | purpose-scoped credentials [[storage-19](#storage-19)] | — |
-| `local/registry-accounts.json` | public registry account metadata [[storage-51](#storage-51)] | — |
-
-### storage-2
-
-The home file shall encode `home.yaml` as exactly `{format, device, origin, instances, own, folders}`:
-
-| Field | Content |
-| --- | --- |
-| `format` | 2 at creation, advancing to 3 when the first Git address is saved and staying at 3 thereafter; `gitOrigin` is allowed only in format 3 |
-| `device` | a canonical lowercase UUID minted once for this device |
-| `origin` | the origin of the instance the home was created with [[git-host-1](git-host.md#git-host-1)], kept as it is thereafter |
-| `instances` | an array of `{origin, clientId, account, displayName?, signedOut?, gitOrigin?}`, one per instance the home has signed in to and retains, in the order they were added: its origin, the public client id `spex`, `{id, login, displayName}` of the account as that instance reported them, the instance's display name as its last read named it, and `signedOut` true once its credential was removed while its entry is kept, and `gitOrigin` the last HTTP(S) Git address the Space reported, including its base path and without credentials, query or fragment, kept across sign-out and sign-in |
-| `own` | the name of the home’s personal records folder under `workspace/`, initialized from the local account and updated at the first Space sign-in |
-| `folders` | an array of `{path, repository, aliases?}`: a normalized absolute working folder, the key of its spex repository, and optional former working directories recorded in its sessions |
-
-- an instance is recorded by its URL's origin — the scheme, the host in lowercase, and the port where it is not the scheme's default — and a URL with a path beyond `/`, a query or a user, a scheme other than `https` or `http`, `http` on a host that is not loopback, or a host holding `_` or a character outside a key segment's is refused, as is a new origin whose folder (the origin's host prefixed with `@`, followed by `_<port>` for an explicit port or HTTP, defaulting to 80 for HTTP) equals a listed instance's, no two entries sharing an origin;
-- the home's **default instance** is the first entry of `instances`, or `origin` while `instances` is empty;
-- each path and each repository key appears at most once; a key names a clone under `workspace/`, so the global records repository is paired like a project's;
-- each change the library makes applies to the file as it reads at that instant, read, changed and written in one step, so a change an editor made since stands ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md));
+- `local/` never leaves the device, and its credentials file is created owner-only [[11]].
+- An instance's folder is `@<host>`, `<host>` being its origin's host [[4]] followed, where its origin names a port or its scheme is `http`, by `_<port>` with the port the origin names, else `80`.
 
 ### storage-64
 
-When the core reads or changes the home's Space accounts and registered folders, it shall reconcile the home file [[storage-2](#storage-2)] with the available local clones, reading their current state on demand:
+When the core reads or changes the home's Space accounts and registered folders, it shall reconcile the home file [[4]] with the available local clones, reading their current state on demand:
 
 - at the first Space sign-in the core adopts the normalized personal records folder name and carries its clones and sessions to that folder [[space-59](space.md#space-59)], keeping them available after restart;
 - a successful Space description saves its Git address even if the account read fails, and the saved address identifies that Space across sign-out and restart before another Space read [[git-host-5](git-host.md#git-host-5)];
@@ -113,7 +75,7 @@ The intent store shall encode each `<clone>/intents/<id>.json` as a closed JSON 
 | `attachments` | optional ordered references into `intents/<id>.assets/` [[media-5](media.md#media-5)] |
 | `source` | optional `{kind, ref, url, labels?}` provenance — issue, PR, record, or chat |
 | `author` | optional `{login, displayName}` of the account at the project's instance that captured it [[core-service-42](core-service.md#core-service-42)] |
-| `runtime` | `{device, label}` in a format 2 file, required there and forbidden in a format 1 file: the `device` of the home whose core captured it [[storage-2](#storage-2)] and a label for display, written once at capture and never rewritten [[core-service-42](core-service.md#core-service-42)] |
+| `runtime` | `{device, label}` in a format 2 file, required there and forbidden in a format 1 file: the `device` of the home whose core captured it [[4]] and a label for display, written once at capture and never rewritten [[core-service-42](core-service.md#core-service-42)] |
 | `dispatched` | optional `{sessionId, turnId, at}`, re-written by a later dispatch |
 | `closed` | optional `{as: 'done' \| 'dropped', at}` |
 
@@ -127,7 +89,7 @@ The intent store shall encode each `<clone>/intents/<id>.json` as a closed JSON 
 
 ### storage-43
 
-When a session is created, the session store shall append to its replay stream, under the session's lease and before its first turn, one hidden `captain_telemetry` record with topic `spex.session.runtime`, no turn id, and payload `{device, label}` — the `device` of the home whose core created it [[storage-2](#storage-2)] and a label for display — never rewritten, so that the assignment rides the session bundle as one unit [[storage-11](#storage-11)] ([DR-134](../decisions/134-execution-ownership.md)):
+When a session is created, the session store shall append to its replay stream, under the session's lease and before its first turn, one hidden `captain_telemetry` record with topic `spex.session.runtime`, no turn id, and payload `{device, label}` — the `device` of the home whose core created it [[4]] and a label for display — never rewritten, so that the assignment rides the session bundle as one unit [[storage-11](#storage-11)] ([DR-134](../decisions/134-execution-ownership.md)):
 
 - the first such record in the stream names the session's runtime; a stream with none names no runtime, and one whose first such record cannot be read names an unknown runtime, never this home's;
 - the record is hidden, so no session channel carries it [[core-service-8](core-service.md#core-service-8)].
@@ -147,39 +109,29 @@ The preference store shall encode `local/prefs.json` as exactly `{format: 1, pre
 - `config:seed` stores the config the core seeded on this device as `{path, version}` — the file's absolute path and the SHA-256 of the bytes it wrote [[core-service-3](core-service.md#core-service-3)] [[core-service-137](core-service.md#core-service-137)]; absent means no seeded config stands untouched here ([DR-156](../decisions/156-an-untouched-seed-follows-the-credentials.md)).
 - `language` stores the home's interface language as an offered language code [[core-service-108](core-service.md#core-service-108)]; absent means the reader's system ([DR-078](../decisions/078-the-interface-speaks-the-readers-language.md)).
 
-### storage-19
-
-The credential store shall encode `local/credentials.yaml` as exactly `{format: 1, hosts: {<slot>: {access, accessExpiresAt, refresh}}}`, created owner-only [[storage-57](#storage-57)]: keyed by `registry:<origin>` for an independent registry grant and by the instance's origin for a Space grant [[storage-2](#storage-2)], legacy origin-only entries remaining Space grants, the app token that instance issued to this device, its access secret with its expiry in Unix milliseconds, and its refresh secret, written at its sign-in and at every refresh and removed at its sign-out or on its refusal, each as a versioned write of that instance's pair ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
-
-- a write names the pair its writer read, or none; in one step, the file is read, that instance's pair compared with the named one in every field, and the file replaced only where they are equal, every other instance's pair kept and the file removed with the last pair;
-- where the pairs differ, nothing is written and the writer is told the pair changed meanwhile;
-- a malformed entry for that instance is refused by every read and write, except that a sign-out which could not read it removes it in one step, every other instance's pair kept, unless a well-formed pair stands there by then, which stays;
-- a file of another format, or with no hosts map, is refused and left as it is, no refusal, diagnostic or warning repeating the file's content and the format named only where it is a number;
-- no credential enters a tracked file.
-
 ### storage-6
 
-When a working folder is added, the core shall pair it with a spex repository and record the pair in `home.yaml` [[storage-2](#storage-2)] ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
+When a working folder is added, the core shall pair it with a spex repository and record the pair in `home.yaml` [[4]] ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
 
 | Case | The spex repository |
 | --- | --- |
 | a new local project | created locally under `workspace/<own>/<name>-spex/` with no remote, `<name>` being the folder's name, until the reader selects a Space for sync |
 
 - a folder already paired selects its existing pair; a folder inside another working folder below its top level is refused;
-- the clone's `project.json` is written with the folder's remote [[storage-3](#storage-3)], its `spex` branch created with the first commit on this device where the repository is new, and, where the working folder holds no `spex.yaml`, its environment is written at the folder's root with `space` and its `registry` alone, requesting nothing [[environments-11](environments.md#environments-11)] [[environments-26](environments.md#environments-26)] ([DR-176](../decisions/176-global-playbooks-and-a-placed-playbook-runs.md)), a folder holding one being installed from it [[environments-7](environments.md#environments-7)];
+- the clone's `project.json` is written with the folder's remote [[storage-3](#storage-3)], its `spex` branch created with the first commit on this device where the repository is new, and, where the working folder holds no `spex.yaml`, its environment is written at the folder's root with `space` and its `registry` alone, requesting nothing [[environments-11](environments.md#environments-11)] [[7]] ([DR-176](../decisions/176-global-playbooks-and-a-placed-playbook-runs.md)), a folder holding one being installed from it [[8]];
 - a first commit that fails leaves the clone a plain folder, the `.git` it made removed on every platform, Windows included, Git's read-only objects among its files, and records a diagnostic naming the failure's own cause, a removal failing recorded beside it;
 - a session is a project's by the clone that holds it, never by matching its working directory; its recorded working directory decides only where it may continue [[core-service-73](core-service.md#core-service-73)];
 - a rename of the personal records folder at sign-in [[space-59](space.md#space-59)] or of the clone's first personal placement [[space-60](space.md#space-60)] moves the clone and updates its pairs together. A rename at a secondary placement leaves the clone and its pairs in place.
 
 ### storage-35
 
-When, for a clone under the personal records folder holding no placement with an instance, the host accepts a request to sync with a Space [[space-97](space.md#space-97)], or an Attach adds its first placement [[space-99](space.md#space-99)], the core shall move the clone under that instance's folder at the repository's path there [[storage-1](#storage-1)] in one rename, as a host's rename moves a clone [[space-60](space.md#space-60)], a legacy environment's built-in spec package's lock, where its pairing's stands, taking that instance's registry whether or not the clone moves [[environments-11](environments.md#environments-11)], while an explicitly selected registry and package pins remain unchanged as only the Space binding and a current lock's request digest follow the placement [[environments-38](environments.md#environments-38)] ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-128](../decisions/128-a-spex-repository-placed-at-several-instances.md)):
+When, for a clone under the personal records folder holding no placement with an instance, the host accepts a request to sync with a Space [[space-97](space.md#space-97)], or an Attach adds its first placement [[space-99](space.md#space-99)], the core shall move the clone under that instance's folder at the repository's path there [[storage-1](#storage-1)] in one rename, as a host's rename moves a clone [[space-60](space.md#space-60)], a legacy environment's built-in spec package's lock, where its pairing's stands, taking that instance's registry whether or not the clone moves [[environments-11](environments.md#environments-11)], while an explicitly selected registry and package pins remain unchanged as only the Space binding and a current lock's request digest follow the placement [[12]] ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-128](../decisions/128-a-spex-repository-placed-at-several-instances.md)):
 
 - a held session lease or a clone held open through every retry [[space-60](space.md#space-60)] leaves the accepted placement’s remote in place and the clone at its existing key until the next sync can move it.
 
 ### storage-31
 
-The store shall read a clone's instance from its key where the key begins with the folder [[storage-1](#storage-1)] of an instance `home.yaml` lists or of the origin it records [[storage-2](#storage-2)], otherwise from the entry naming the clone in the `deferred` list of an instances migration's receipt [[storage-30](#storage-30)], and otherwise from the listed instance whose folder names its first placement's remote [[storage-34](#storage-34)], so that a clone is at its first placement's instance, the global records repository at its first placement's whatever its folder, and a migrated home with no account keeps its clones at its recorded origin's instance ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-128](../decisions/128-a-spex-repository-placed-at-several-instances.md)):
+The store shall read a clone's instance from its key where the key begins with the folder [[storage-1](#storage-1)] of an instance `home.yaml` lists or of the origin it records [[4]], otherwise from the entry naming the clone in the `deferred` list of an instances migration's receipt [[storage-30](#storage-30)], and otherwise from the listed instance whose folder names its first placement's remote [[storage-34](#storage-34)], so that a clone is at its first placement's instance, the global records repository at its first placement's whatever its folder, and a migrated home with no account keeps its clones at its recorded origin's instance ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-128](../decisions/128-a-spex-repository-placed-at-several-instances.md)):
 
 - a clone keyed under an instance keeps its key, and that instance, while it holds no placement there — a project whose remote was removed outside Spex, the core dropping a first placement only with its move [[storage-38](#storage-38)];
 - a clone these rules give no instance has none, and is local only where it holds no placement [[storage-34](#storage-34)].
@@ -195,7 +147,7 @@ When the core writes a placement's remote — its host repository created, joine
 
 ### storage-36
 
-When the core creates or joins a placement at an instance — a project join [[space-63](space.md#space-63)], a project placement [[space-97](space.md#space-97)] or the global records placement [[space-65](space.md#space-65)] — or a follow rewrites one [[space-60](space.md#space-60)] [[space-82](space.md#space-82)] [[space-98](space.md#space-98)], the former instance's file deleted in the same step, the store shall write `<clone>/placements/<folder>.yaml`, `<folder>` being that instance's folder [[storage-1](#storage-1)], as exactly the three lines `format: 1`, `instance: "<origin>"` and `id: "<id>"`, each ending in a newline: the instance's origin [[storage-2](#storage-2)] and the host's id for the repository there, naming nothing of the Git system behind it ([DR-128](../decisions/128-a-spex-repository-placed-at-several-instances.md)):
+When the core creates or joins a placement at an instance — a project join [[space-63](space.md#space-63)], a project placement [[space-97](space.md#space-97)] or the global records placement [[space-65](space.md#space-65)] — or a follow rewrites one [[space-60](space.md#space-60)] [[space-82](space.md#space-82)] [[space-98](space.md#space-98)], the former instance's file deleted in the same step, the store shall write `<clone>/placements/<folder>.yaml`, `<folder>` being that instance's folder [[storage-1](#storage-1)], as exactly the three lines `format: 1`, `instance: "<origin>"` and `id: "<id>"`, each ending in a newline: the instance's origin [[4]] and the host's id for the repository there, naming nothing of the Git system behind it ([DR-128](../decisions/128-a-spex-repository-placed-at-several-instances.md)):
 
 - the write replaces what the clone holds at that path as it reads at that instant [[storage-14](#storage-14)], the next Save committing it and every sync carrying it as one unit [[storage-11](#storage-11)], so every device holding one placement writes the same bytes;
 - the remote the reader names is written to no file.
@@ -236,7 +188,7 @@ Where a spex repository's clone holds `config/playbook.config.yaml`, the config 
 The authoring store shall encode `<clone>/authoring/<id>.json` as exactly `{format: 1, id, instance, createdAt, touchedAt, package, language?, queued, failures, compile?, proposal?}` and `authoring/<id>.records.jsonl` as newline-terminated `{seq, record}` objects in sequence order:
 
 - `instance` is a canonical lowercase UUID minted at creation and never rewritten, the session's identity; a file an earlier version wrote without it reads as the UUID formed from the first 32 hex digits of the SHA-256 of `authoring:<id>:<createdAt>`, its version digit `8` and its variant bits `10`, until its next write records that UUID;
-- `package` is the relative path, inside the working folder, of the spec package under development [[environments-10](environments.md#environments-10)]; `language` is the well-formed language tag of its playbook, fixed at creation, a file without it reading as `en`; `queued` is an array of `{text, attachments?}` content entries preserving ordered owned references [[media-5](media.md#media-5)]; `failures` a nonnegative integer; `compile` is `{at, by: 'boss' | 'agent', outcome: 'running' | 'ok' | 'failed' | 'canceled' | 'interrupted', device?, phase?, output?, questions?, relay?: 'sent' | 'stopped' | 'queued', roles?, sourceSha256?}`, `device` being the home's `device` [[storage-2](#storage-2)] that runs it while `outcome` is `running`; `proposal` is `{command, intent, players}`;
+- `package` is the relative path, inside the working folder, of the spec package under development [[environments-10](environments.md#environments-10)]; `language` is the well-formed language tag of its playbook, fixed at creation, a file without it reading as `en`; `queued` is an array of `{text, attachments?}` content entries preserving ordered owned references [[media-5](media.md#media-5)]; `failures` a nonnegative integer; `compile` is `{at, by: 'boss' | 'agent', outcome: 'running' | 'ok' | 'failed' | 'canceled' | 'interrupted', device?, phase?, output?, questions?, relay?: 'sent' | 'stopped' | 'queued', roles?, sourceSha256?}`, `device` being the home's `device` [[4]] that runs it while `outcome` is `running`; `proposal` is `{command, intent, players}`;
 - a `turn_started` record carries the home's `device` as `device`;
 - timestamps use Unix milliseconds; no provider token enters either file; an incomplete final record line is not a record;
 - the session with its records and assets is one unit [[storage-11](#storage-11)], shared with the spex repository like any session.
@@ -246,8 +198,8 @@ The authoring store shall encode `<clone>/authoring/<id>.json` as exactly `{form
 Before admitting writers to the groups layout, when the core finds the former layout — `projects.json` at the home's root and no `home.yaml` — migration shall complete once under the home lease [[storage-14](#storage-14)] with old writers stopped, and leave a receipt ([DR-103](../decisions/103-the-home-and-its-groups.md)):
 
 1. Preserve the original bytes of every file it rewrites or moves under `local/migrations/<migrationId>/inputs/<n>`, with `receipt.json` encoded as `{format: 1, id, kind: 'groups', inputs: [{path, sha256}], steps: [], complete}`; a restart verifies completed outputs or retries incomplete work without overwriting divergent destinations.
-2. Write `home.yaml` [[storage-2](#storage-2)] with `own` as this device's user name, no instance, and one folder per entry of `projects.json` whose path `local/project-paths.json` records, keeping its aliases; an entry with no path becomes a repair the Space surface lists [[space-46](space.md#space-46)].
-3. For each project, make `workspace/<own>/<name>-spex/` a repository on a new `spex` branch with no history from the former home, replay its act log once into one file per intent [[storage-4](#storage-4)] — ranks and links dropped, a removed or never-worked dropped intent written nowhere — move its asset directory beside the intents, move the sessions whose working directory resolves to the project into its `sessions/`, write `project.json` [[storage-3](#storage-3)], write the working folder's environment with `space` and its `registry` alone, requesting nothing, where the folder holds none [[environments-11](environments.md#environments-11)] [[environments-26](environments.md#environments-26)], and commit.
+2. Write `home.yaml` [[4]] with `own` as this device's user name, no instance, and one folder per entry of `projects.json` whose path `local/project-paths.json` records, keeping its aliases; an entry with no path becomes a repair the Space surface lists [[space-46](space.md#space-46)].
+3. For each project, make `workspace/<own>/<name>-spex/` a repository on a new `spex` branch with no history from the former home, replay its act log once into one file per intent [[storage-4](#storage-4)] — ranks and links dropped, a removed or never-worked dropped intent written nowhere — move its asset directory beside the intents, move the sessions whose working directory resolves to the project into its `sessions/`, write `project.json` [[storage-3](#storage-3)], write the working folder's environment with `space` and its `registry` alone, requesting nothing, where the folder holds none [[environments-11](environments.md#environments-11)] [[7]], and commit.
 4. Make `workspace/<own>/<own>-spex/` the global repository the same way, moving `config/playbook.config.yaml` into it with every `playbooks.<id>.from` dropped and recorded in the receipt, and the sessions that resolve to no project into its `sessions/`.
 5. Move `prefs.json` to `local/prefs.json` [[storage-5](#storage-5)], converting `space:lastSync` to no entry and `draft:<id>:player` to `authoring:<id>:player`; move the home's `.git`, where the home was a repository, to `local/former-home.git` unchanged, so the old remote is kept aside; leave `playbooks/<id>/` and `local/drafts/` in place, listed as retired.
 6. Validate every output [[storage-12](#storage-12)] before setting the receipt's `complete` to true.
@@ -262,7 +214,7 @@ While source writers are stopped, before admitting writers, when the home holds 
 
 1. Under each source session's management lease, validate its whole bundle through Playbook, retain every file named for the session — its root, replay segments, blob parts, assets and local hints — under `local/migrations/<id>/inputs/<sessionId>/`, and record `{format: 1, id, kind: 'bounded-sessions', sessions: [{id, cwd, files: [{path, sha256}], retained, staged, repository?, complete}], complete}` in `receipt.json` before removing the source's files.
 2. Verify the receipt's state transitions, every retained file's digest, its unchanged `cwd` and shared bundle validation before retiring source files; a changed source member or a file added since retention refuses without deleting that change, and a retry accepts only remaining source members whose bytes still equal the retained ones.
-3. Run the existing groups migration [[storage-9](#storage-9)] over the remaining inputs, then select the clone whose working-folder path or recorded alias equals the session's unchanged `cwd`, or the global records repository where no pair matches [[storage-2](#storage-2)].
+3. Run the existing groups migration [[storage-9](#storage-9)] over the remaining inputs, then select the clone whose working-folder path or recorded alias equals the session's unchanged `cwd`, or the global records repository where no pair matches [[4]].
 4. Under the destination session's management lease, refuse a missing clone, unsafe parent or divergent existing family; otherwise copy the retained files with the root last, keeping hints local and all directories and files private [[storage-1](#storage-1)].
 5. Validate the destination through Playbook before marking that session and then the receipt complete; a restart verifies retained bytes and resumes identical partial output without overwriting a divergent destination [[storage-12](#storage-12)].
 
@@ -276,29 +228,29 @@ When the core, serving a home under the root lease [[storage-26](#storage-26)], 
 
 | The working folder | Outcome |
 | --- | --- |
-| holds neither file | the clone's `spex.yaml` and `spex.lock` are moved to the folder's root, and the clone's `packages/` with its install record and `skills/` under the folder's `.spex/` where that record matches the lock, else deleted and the lock installed from the store [[environments-7](environments.md#environments-7)] |
-| holds either file | the folder's files stand and the clone's files and trees are deleted, the folder's lock installed where it is not [[environments-7](environments.md#environments-7)] |
+| holds neither file | the clone's `spex.yaml` and `spex.lock` are moved to the folder's root, and the clone's `packages/` with its install record and `skills/` under the folder's `.spex/` where that record matches the lock, else deleted and the lock installed from the store [[8]] |
+| holds either file | the folder's files stand and the clone's files and trees are deleted, the folder's lock installed where it is not [[8]] |
 | is missing on this device | the clone's files stay until the folder is paired, when the move runs for that project |
 
 - the deletion from the clone is a local change the next sync of that spex repository carries [[space-7](space.md#space-7)];
-- a `spex.yaml` moved or standing without `space` gains `space` naming the instance of the clone's placement where it has one, so an environment placed before `space` existed keeps resolving there [[environments-11](environments.md#environments-11)] [[environments-2](environments.md#environments-2)];
+- a `spex.yaml` moved or standing without `space` gains `space` naming the instance of the clone's placement where it has one, so an environment placed before `space` existed keeps resolving there [[environments-11](environments.md#environments-11)] [[5]];
 - the global records repository, holding no `project.json`, keeps its two files [[storage-1](#storage-1)], its `spex.yaml` gaining `space` naming the instance its own repository's remote names where it lacks one, and its `packages/` and `skills/` moving under its clone's `.spex/` by the same rule;
-- the moved files are installed and placed from where they now stand [[environments-7](environments.md#environments-7)];
+- the moved files are installed and placed from where they now stand [[8]];
 - before changing either destination file, persist a per-repository pending plan with the source versions, both destination files' original and planned versions and retained planned bytes; resume only where every destination is still original or planned, verifying both planned files before retiring unchanged sources, including a retirement interrupted after source removal;
 - a divergent destination or source remains untouched, the original source files not yet retired retained, and the receipt incomplete; until that repository recovers, its package operations and automatic preparation, resolution, installation and placement make no changes, while other repositories remain usable;
 - an unsupported or damaged journal refuses package writes across the home because its affected repositories cannot be trusted, with original files unchanged; an unreadable shared journal may refuse opening the home before package management starts;
-- the plan preserves an explicit registry, locked origins, versions, checksums and file digests, advancing a lock's request digest only where it matched the manifest before the migration [[environments-38](environments.md#environments-38)].
+- the plan preserves an explicit registry, locked origins, versions, checksums and file digests, advancing a lock's request digest only where it matched the manifest before the migration [[12]].
 
 ### storage-30
 
-When the core, serving a home under the root lease [[storage-26](#storage-26)], finds at its start `home.yaml` in format 1, or a receipt of this migration not complete, the instances migration shall, before admitting any other write, bring the home to format 2 [[storage-2](#storage-2)] and its clones under their instance's folder [[storage-1](#storage-1)] once, and leave a receipt under `local/migrations/` with `kind: 'instances'`, as the groups migration does [[storage-9](#storage-9)] ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
+When the core, serving a home under the root lease [[storage-26](#storage-26)], finds at its start `home.yaml` in format 1, or a receipt of this migration not complete, the instances migration shall, before admitting any other write, bring the home to format 2 [[4]] and its clones under their instance's folder [[storage-1](#storage-1)] once, and leave a receipt under `local/migrations/` with `kind: 'instances'`, as the groups migration does [[storage-9](#storage-9)] ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
 
 1. Preserve the original bytes of each file it may rewrite but the credentials file under `local/migrations/<migrationId>/inputs/<n>`, `<n>` being the file's index in `inputs`, with `receipt.json` encoded as `{format: 1, id, kind: 'instances', inputs: [{path, sha256, kept}], steps, deferred: [{from, to}], complete}`; a restart verifies each completed step and finishes what remains without overwriting a divergent destination:
-   - `inputs` lists, in this order, each of `home.yaml`, `local/prefs.json`, `local/forge-cache.json` and the credentials file standing as a file when the migration begins, by its digest then, `kept` false for the credentials file alone, which no copy may hold [[storage-19](#storage-19)];
+   - `inputs` lists, in this order, each of `home.yaml`, `local/prefs.json`, `local/forge-cache.json` and the credentials file standing as a file when the migration begins, by its digest then, `kept` false for the credentials file alone, which no copy may hold [[10]];
    - `steps` holds `{step: 'home', origin, credentials, written}` for step 2: the origin, the credentials file's digests `{from, to}` before and after its re-key, planned before either file is written, or null where no credential moves, and whether its writes are made;
    - `steps` then holds `{step: 'clones', folder, moves: [{from, to, remote, id, url}], done}` for step 3: the origin's folder, every move planned before the first is made — by the key the clone has, the key it takes, its own where the clone keeps its folder, whether its remote is renamed, and the host's id it recorded and the URL of its remote `origin` as they stood then, each null where it had none, so a restart or a later sync moves that clone alone, never another made at its key since — and in `done` the `from` of each move settled;
    - `deferred` names each clone whose move waits by the key it keeps and the key it moves to, its instance being the one whose folder that key names.
-2. Canonicalize the host URL `home.yaml` records to its origin [[storage-2](#storage-2)], then, in one step, write `home.yaml` in format 2 with that origin as `origin` and, where the host held an account, as the one entry of `instances` carrying the host's client, account and sign-out mark, its other fields kept, and re-key the host's credential to that origin [[storage-19](#storage-19)]; a host URL the origin rule refuses stops the migration naming it, every file left as it was.
+2. Canonicalize the host URL `home.yaml` records to its origin [[4]], then, in one step, write `home.yaml` in format 2 with that origin as `origin` and, where the host held an account, as the one entry of `instances` carrying the host's client, account and sign-out mark, its other fields kept, and re-key the host's credential to that origin [[10]]; a host URL the origin rule refuses stops the migration naming it, every file left as it was.
 3. Move each clone as the table below says, `@<host>` being that origin's folder [[storage-1](#storage-1)], each move one rename that rewrites in the same step every pair, session location, sync preference [[storage-5](#storage-5)] and every skill placed for your agents that names the clone, as a host's rename moves them [[space-60](space.md#space-60)].
 4. Validate every output [[storage-12](#storage-12)], and set the receipt's `complete` to true once no move remains deferred.
 
@@ -374,7 +326,7 @@ When selecting stored data during a Git merge of a spex repository's `spex` bran
 Before reopening selected state, the validator shall validate the complete selected tree of a clone without modifying file contents, after Playbook's preparation removes excess permissions from verified user-owned session entries and refuses unsafe paths [[1]]:
 
 - before each Spex-owned project, intent, authoring or configuration read, inspect the clone-relative parents and leaf without following links: existing parents must be directories and an existing leaf must have its expected regular-file or directory kind; missing optional paths remain absent, and unsafe paths refuse before reading their contents; repeat these checks at the actual read boundary after awaited work, including before handing session or attachment paths to Playbook, whose validation remains authoritative [[1]];
-- file formats and closed encodings are valid [[storage-2](#storage-2)] [[storage-3](#storage-3)] [[storage-4](#storage-4)] [[storage-5](#storage-5)] [[storage-23](#storage-23)] [[storage-36](#storage-36)] [[storage-43](#storage-43)] [[storage-50](#storage-50)] [[1]];
+- file formats and closed encodings are valid [[4]] [[storage-3](#storage-3)] [[storage-4](#storage-4)] [[storage-5](#storage-5)] [[storage-23](#storage-23)] [[storage-36](#storage-36)] [[storage-43](#storage-43)] [[storage-50](#storage-50)] [[1]];
 - open artifact-source identities are unique within a spex repository [[core-service-42](core-service.md#core-service-42)], and dispatch targets still present belong to the same spex repository with valid turn boundaries;
 - deleted session targets retain the existing ledger re-derivation behavior [[core-service-70](core-service.md#core-service-70)]; a missing session alone is not permission to discard a verdict or repeat work;
 - a clone no folder pairs, and a folder whose clone is missing, are reported without blocking unrelated valid spex repositories or automatically pairing anything; a present unpaired clone's saved sessions remain listed as history-only [[core-service-60](core-service.md#core-service-60)] and readable [[core-service-10](core-service.md#core-service-10)], while a missing clone's records remain unlisted ([DR-195](../decisions/195-read-saved-conversations-before-locating-files.md));
@@ -397,28 +349,15 @@ The core shall write Spex-owned files as the one process holding the Spex home l
 - an independent process writing the same files keeps ordinary filesystem behavior: no lock holds it off a file, and what it writes outside that instant is never refused;
 - a replacement of a session's files takes that session's management lease for that write alone, releasing it once the write lands.
 
-### storage-57
-
-The shared file library shall create `local/`, each file an item names owner-only and, on Windows, the home's root owner-only, and admit an existing entry whatever its permissions, checking them only where an item names the private-storage check ([DR-223](../decisions/223-windows-storage-checks-what-macos-checks.md)):
-
-| | POSIX | Windows |
-| --- | --- | --- |
-| Created owner-only | `local/` `0700`, such a file `0600` | the home's root, `local/` and such a file under a protected descriptor granting the current user, LocalSystem and built-in Administrators, whatever the folder holding it grants |
-| The private-storage check admits | the current user's entry with no group or other permission bit | an entry one of those principals owns whose descriptor grants no other principal a right to change the entry, its contents, its descriptor or its owner, read, execute and synchronize grants admitted |
-
-- The store promises no other entry owner-only: a new one takes what its folder gives it — on POSIX the process's umask, on Windows the folder's inheritable descriptor — so beneath a folder another tool widened it is as wide.
-- The check refuses an entry whose owner and descriptor cannot be read whole.
-- An environment's `spex.yaml`, `spex.lock` and `.spex/`, the global records repository's among them, are written as ordinary files of their folder [[environments-49](environments.md#environments-49)].
-
 ### storage-26
 
 When a home writer — the core or a mutating storage Git command — takes the root lease, it shall admit itself by one shared rule over `.lease/owner.json`, a record of `pid`, `hostname`, `acquiredAt` and `token` whose `hostname` carries this machine's identity from Playbook's facade [[2]] ([DR-108](../decisions/108-the-root-lease-names-the-machine.md)):
 
 1. Inspect `.lease` without following links: a definite `ENOENT` permits publication; any other inspection error refuses.
-2. Read an existing owner: a symlink, a non-directory, an empty directory, contents other than one regular `owner.json` of the current user's, a record of another shape, a non-positive `pid`, a `token` that is not a UUID, or a `hostname` of the tagged form of step 3 in an `owner.json` failing the private-storage check [[storage-57](#storage-57)] is malformed and refuses; an untagged record is read whatever its mode.
+2. Read an existing owner: a symlink, a non-directory, an empty directory, contents other than one regular `owner.json` of the current user's, a record of another shape, a non-positive `pid`, a `token` that is not a UUID, or a `hostname` of the tagged form of step 3 in an `owner.json` failing the private-storage check [[11]] is malformed and refuses; an untagged record is read whatever its mode.
 3. Read the owner's `hostname`: exactly the tagged form `machine-id:v1:<lowercase UUID>` is an identity, local when it equals this machine's; an untagged value is a legacy host name, local when it equals the current `os.hostname()`; a value that begins `machine-id:` but fails the exact form is unverifiable and refuses; another machine's owner refuses.
 4. Probe a local owner's `pid` with signal `0`: success or `EPERM` is live and refuses; `ESRCH` is dead; any other error refuses, naming its code.
-5. Retire a dead owner: create the private `.lease.retired/`, or, where it already stands, validate it as a non-symlink directory passing the private-storage check [[storage-57](#storage-57)], any other creation error refusing with its code; refuse an existing `.lease.retired/<token>/` target, rename `.lease/` there, re-read the moved `owner.json` and require its `token`; a changed token refuses without deleting anything, and the retired directory with its `owner.json` is kept forever.
+5. Retire a dead owner: create the private `.lease.retired/`, or, where it already stands, validate it as a non-symlink directory passing the private-storage check [[11]], any other creation error refusing with its code; refuse an existing `.lease.retired/<token>/` target, rename `.lease/` there, re-read the moved `owner.json` and require its `token`; a changed token refuses without deleting anything, and the retired directory with its `owner.json` is kept forever.
 6. Publish: write a private `.lease.stage.<token>/owner.json`, rename the stage to `.lease/` — a rename failing with `EEXIST` or `ENOTEMPTY`, a target that appeared meanwhile, makes the writer re-inspect, and any other staging or rename error refuses at once with its code — and re-read `.lease/owner.json` to confirm its own `token`.
 7. Release: re-read `.lease/owner.json`; only an owner carrying this writer's `token` is retired as in step 5, and a successor is never touched.
 
@@ -430,24 +369,11 @@ When a home writer — the core or a mutating storage Git command — takes the 
 
 When a session read completes after its clone's location has changed [[storage-35](#storage-35)] [[space-60](space.md#space-60)], the store shall discard the retired location's result without changing the session's current association, indexed history, diagnostics or exclusion from Sync [[storage-17](#storage-17)].
 
-### storage-51
-
-The shared registry account metadata store shall keep only each registry's canonical origin, display name and public account identity in owner-only `local/registry-accounts.json`, with registry credentials exclusively in their purpose-scoped slots [[storage-19](#storage-19)], never creating or modifying a Space entry in `home.yaml` ([DR-168](../decisions/168-independent-package-registry.md)).
-
 ## Verification
 
 ### storage-52
 
-When a real-core integration suite signs in to a registry and a Space at one origin and restarts the core, it shall verify that the core reads the current home on restart [[storage-64](#storage-64)], including independent credential slots and purpose-scoped removal [[storage-19](#storage-19)], public registry metadata without any credential and no registry-created Space entry [[storage-51](#storage-51)].
-
-### storage-65
-
-When an integration suite creates a scratch home through the published package, signs in at a registry and a Space at one origin and changes one credential, it shall verify the shared files from disk:
-
-- the selected home holds the account and package paths under the specified root [[storage-63](#storage-63)], the home file preserves the creation origin and its other entries on a Space account change [[storage-2](#storage-2)], and the public registry metadata holds no secret [[storage-51](#storage-51)];
-- each credential is stored under the proper slot, a replaced pair survives a stale write, and an unknown credential format stays byte-identical [[storage-19](#storage-19)];
-- the credential file is readable only by the admitted principals on the platform [[storage-57](#storage-57)].
-
+When a real-core integration suite signs in to a registry and a Space at one origin and restarts the core, it shall verify that the core reads the current home on restart [[storage-64](#storage-64)], including independent credential slots and purpose-scoped removal [[10]], public registry metadata without any credential and no registry-created Space entry [[13]].
 
 ### storage-49
 
@@ -458,7 +384,7 @@ When the storage integration suite moves a real clone while its session reads ar
 When an integration suite migrates a former-layout home of two projects and one unmatched session with writers stopped and opens it through desktop and CLI, it shall verify:
 
 - default and explicitly selected locations, and that nothing outside `workspace/` is a Git work tree afterwards [[storage-1](#storage-1)];
-- `home.yaml` in format 2 carrying the origin it was created with as its default instance, no instance listed, this device's user name as `own` and both folders with their aliases [[storage-2](#storage-2)] [[storage-9](#storage-9)];
+- `home.yaml` in format 2 carrying the origin it was created with as its default instance, no instance listed, this device's user name as `own` and both folders with their aliases [[4]] [[storage-9](#storage-9)];
 - each project's clone on a `spex` branch with one commit, its `project.json` naming the folder's remote, one file per open or worked intent with ranks and links dropped, its asset directory beside them, its sessions inside, and its working folder's root holding `spex.yaml` naming `space` and its `registry` and requesting nothing [[storage-3](#storage-3)] [[storage-4](#storage-4)] [[storage-9](#storage-9)];
 - the global records repository holding the configuration with every `from` dropped and the unmatched session, the receipt naming the dropped entries [[storage-9](#storage-9)], with the unmatched session listed and readable as history-only before pairing [[storage-12](#storage-12)];
 - preferences moved with their viewed markers and session tuning, the former home's `.git` kept aside, the retired library folder in place [[storage-5](#storage-5)] [[storage-9](#storage-9)];
@@ -466,9 +392,9 @@ When an integration suite migrates a former-layout home of two projects and one 
 - a project's configuration composed on top of the global [[storage-7](#storage-7)];
 - restart-safe migration and token-free Git ancestry [[storage-9](#storage-9)];
 - refreshed Git rules after a migration retry [[storage-17](#storage-17)];
-- exact authoring session and credential encodings written and read back, the credential keyed by its instance's origin, a session file without `instance` reading as the same derived UUID in two homes and recording it at its next write, the credentials file owner-only [[storage-23](#storage-23)] [[storage-19](#storage-19)];
-- a credential write naming a pair the file no longer holds writing nothing, and one naming the held pair replacing or removing it with another instance's pair kept [[storage-19](#storage-19)];
-- a malformed entry for an instance refused by a read and a versioned write, a sign-out's removal of it keeping another instance's pair, a well-formed pair stored after the failed read kept by that removal, and a file of another format left byte for byte as it was [[storage-19](#storage-19)].
+- exact authoring session and credential encodings written and read back, the credential keyed by its instance's origin, a session file without `instance` reading as the same derived UUID in two homes and recording it at its next write, the credentials file owner-only [[storage-23](#storage-23)] [[10]];
+- a credential write naming a pair the file no longer holds writing nothing, and one naming the held pair replacing or removing it with another instance's pair kept [[10]];
+- a malformed entry for an instance refused by a read and a versioned write, a sign-out's removal of it keeping another instance's pair, a well-formed pair stored after the failed read kept by that removal, and a file of another format left byte for byte as it was [[10]].
 
 ### storage-25
 
@@ -483,7 +409,7 @@ When a real-core integration suite migrates environments, including child proces
 
 When an integration suite starts a real core on a signed-in format-1 home whose host URL names the stand-in instance with capitals and a trailing `/` — holding the global records repository with its remote, a project in your namespace and a group's project each recording the host's id, a group's repository the host has not created, a clone outside the personal records folder with a remote the reader named, a local-only project, and two clones whose session leases name live writers, one recording the host's id and one with a remote the reader named — then ends the second's writer and syncs it by its old key, and ends the first's and restarts the core, it shall verify:
 
-- `home.yaml` in format 2 with the canonical origin as its recorded origin and its one instance entry, which carries the account and the client, the credential re-keyed to that origin with its secrets unchanged, and a receipt of kind `instances` in the encoding of its first step, whose inputs hold no credential [[storage-30](#storage-30)] [[storage-2](#storage-2)] [[storage-19](#storage-19)];
+- `home.yaml` in format 2 with the canonical origin as its recorded origin and its one instance entry, which carries the account and the client, the credential re-keyed to that origin with its secrets unchanged, and a receipt of kind `instances` in the encoding of its first step, whose inputs hold no credential [[storage-30](#storage-30)] [[4]] [[10]];
 - the global records repository keeping its folder, its remote renamed to the instance's folder with the host's id beside it [[storage-34](#storage-34)], and read as that instance's [[storage-30](#storage-30)] [[storage-31](#storage-31)];
 - the namespace project moved under `@<host>/<login>/` and the group's under `@<host>/<group>/`, their remotes renamed likewise; the uncreated repository and the reader-named clone moved under `@<host>/` at their keys, keeping their remotes and read as that instance's; the local-only project left where it was [[storage-30](#storage-30)] [[storage-31](#storage-31)];
 - each moved clone's pairs, session locations, sync preferences and the skills placed for your agents following it [[storage-30](#storage-30)];
@@ -492,13 +418,13 @@ When an integration suite starts a real core on a signed-in format-1 home whose 
 - a migration interrupted after its first move finished at the next start, a destination another process filled meanwhile left as it was, and a restart after completion repeating nothing [[storage-30](#storage-30)];
 - no request reaching the stand-in instance during the migration [[storage-30](#storage-30)];
 - a format-1 home holding no account, whose host URL is `http://LocalHost/` naming no port, migrated with `http://localhost` as its recorded origin and its clones outside the personal records folder moved under `workspace/@localhost_80/`, read as that origin's instance with no instance listed [[storage-30](#storage-30)] [[storage-1](#storage-1)] [[storage-31](#storage-31)];
-- a format-1 home whose host URL carries a path stopping the migration naming that URL, `home.yaml` and the credentials file left byte for byte [[storage-30](#storage-30)] [[storage-2](#storage-2)].
+- a format-1 home whose host URL carries a path stopping the migration naming that URL, `home.yaml` and the credentials file left byte for byte [[storage-30](#storage-30)] [[4]].
 
 ### storage-33
 
 When integration verification signs a fresh home into two Spaces, the suite shall assert:
 
-- each account has an independent origin and credential [[storage-2](#storage-2)] [[storage-19](#storage-19)];
+- each account has an independent origin and credential [[4]] [[10]];
 - a project’s first placement moves its clone beneath the selected Space and account [[storage-1](#storage-1)] [[storage-35](#storage-35)];
 - each attached placement has a matching tracked file and one remote per Space [[storage-36](#storage-36)] [[storage-34](#storage-34)].
 
@@ -551,23 +477,23 @@ When integration tests import CLI sessions through a real home open and shared s
 
 ### storage-28
 
-When an integration suite changes the home's files beside a running store, it shall verify that a change to `home.yaml` keeps an editor's change made since the store wrote it [[storage-2](#storage-2)]; that an intent edit whose file another writer rewrote during the edit's own wait is refused as changed meanwhile with that rewrite standing, and an intent written after its clone vanished is refused without recreating the clone [[storage-4](#storage-4)]; and that a preference write keeps a marker another writer cleared from `local/prefs.json` cleared, a read following the file [[storage-5](#storage-5)].
+When an integration suite changes the home's files beside a running store, it shall verify that a change to `home.yaml` keeps an editor's change made since the store wrote it [[4]]; that an intent edit whose file another writer rewrote during the edit's own wait is refused as changed meanwhile with that rewrite standing, and an intent written after its clone vanished is refused without recreating the clone [[storage-4](#storage-4)]; and that a preference write keeps a marker another writer cleared from `local/prefs.json` cleared, a read following the file [[storage-5](#storage-5)].
 
 ### storage-29
 
 When an integration suite changes the files of a running real store from outside it, it shall verify, with no reload between change and read:
 
-- a project's name, its working-folder pair and a clone another process added read on the next query, which leaves no `sessions/` in the clone it found [[storage-2](#storage-2)] [[storage-3](#storage-3)];
+- a project's name, its working-folder pair and a clone another process added read on the next query, which leaves no `sessions/` in the clone it found [[4]] [[storage-3](#storage-3)];
 - a damaged `project.json` reported with its bytes kept, and its report gone once it is repaired [[storage-3](#storage-3)] [[storage-12](#storage-12)];
-- a clone removed from outside absent from every read with its pair reported as a repair, its session store refused, the global records repository refused once removed, and neither made again [[storage-2](#storage-2)];
+- a clone removed from outside absent from every read with its pair reported as a repair, its session store refused, the global records repository refused once removed, and neither made again [[4]];
 - intent files added, closed, dispatched, repaired and removed from outside read by the queue, History, source, dispatch and asset reads, and an edit applied to the file as it stands [[storage-4](#storage-4)];
 - a damaged intent file listed nowhere, reported without blocking, refused with its cause, and its bytes left by an edit and by a capture of its id, while a capture of an id another clone holds writes nothing [[storage-4](#storage-4)] [[storage-12](#storage-12)];
 - a capture written at format 2 with this home's runtime, a format 1 file read without one and kept at format 1 by its edit, dispatch and close, a format 2 file kept at format 2 with its runtime and historical personal display name in its author unchanged by them, and a format 3 file reported as malformed [[storage-4](#storage-4)];
 - a created session's stream holding one hidden runtime record naming this home before its first turn, read as the session's runtime, a stream without one reading as none, and one whose record is unreadable reading as unknown [[storage-43](#storage-43)];
-- a damaged `home.yaml` answering no pairs, by id or by path, its device unchanged, and refusing a registration with its bytes kept while preferences stay writable, its repair restoring its pairs and admitting the next registration, a deleted one answering no pairs, refused as changed meanwhile and not written again, and one damaged when the store opens recovering its pairs once repaired [[storage-2](#storage-2)];
-- through a real core, a `home.yaml` damaged after a project was paired refusing `specs.write`, `draft.create` and `compile.run` naming that project as no project of this device, with nothing written in its working folder or its clone [[storage-2](#storage-2)];
-- through a real core, a compile admitted before `home.yaml` is damaged settling as this device's while the file does not read, its outcome recorded and never left running, and the file not written [[storage-2](#storage-2)];
-- through a real core, a session created in a paired clone with no `sessions/` — one another process added, one whose `sessions/` was removed, and one a rebind paired — making that folder and succeeding, while one whose clone was removed from outside is refused `not_found` alike before its open and while the open prepares, the clone not made again [[storage-2](#storage-2)];
+- a damaged `home.yaml` answering no pairs, by id or by path, its device unchanged, and refusing a registration with its bytes kept while preferences stay writable, its repair restoring its pairs and admitting the next registration, a deleted one answering no pairs, refused as changed meanwhile and not written again, and one damaged when the store opens recovering its pairs once repaired [[4]];
+- through a real core, a `home.yaml` damaged after a project was paired refusing `specs.write`, `draft.create` and `compile.run` naming that project as no project of this device, with nothing written in its working folder or its clone [[4]];
+- through a real core, a compile admitted before `home.yaml` is damaged settling as this device's while the file does not read, its outcome recorded and never left running, and the file not written [[4]];
+- through a real core, a session created in a paired clone with no `sessions/` — one another process added, one whose `sessions/` was removed, and one a rebind paired — making that folder and succeeding, while one whose clone was removed from outside is refused `not_found` alike before its open and while the open prepares, the clone not made again [[4]];
 - a damaged session file and a damaged forge cache reported, each report gone once its file is removed, another damaged session's report standing, and the forge cache reported again once damaged again and gone once repaired [[storage-12](#storage-12)].
 
 ### storage-27
@@ -598,16 +524,16 @@ Where real cores pair working Git folders with project records, the integration 
 
 When an integration suite signs a real core on a scratch home with a project in to the stand-in Git host as a login holding capitals, as one holding `.`, as one holding `_`, as one ending `-spex` and as one with no letter or digit, it shall verify for each:
 
-- `home.yaml`'s `own` the login in lowercase kebab-case, its trailing `-spex` dropped, or `me` for the last, naming the folder under `workspace/` that holds the global records repository and the project's [[storage-2](#storage-2)] [[storage-64](#storage-64)];
+- `home.yaml`'s `own` the login in lowercase kebab-case, its trailing `-spex` dropped, or `me` for the last, naming the folder under `workspace/` that holds the global records repository and the project's [[4]] [[storage-64](#storage-64)];
 - the project and its session still listed after the core restarts [[storage-64](#storage-64)].
 
 ### storage-58
 
 Where CI runs on Windows, the integration suite shall verify real Windows storage:
 
-- beneath a folder granting every principal read access, the home's root and `local/` a real core creates, a file the store writes owner-only there, and `local/` a store, or a migration of a former home, creates first in an existing home granting every principal read access, grant only the current user, LocalSystem and built-in Administrators [[storage-57](#storage-57)];
-- a home granting every principal read access before a real core starts, and one granted it while the core runs, admit the start, the core's writes and a restart [[storage-57](#storage-57)];
-- a lease owner record granting another principal read access is read, and one granting another principal write access is malformed and refuses [[storage-57](#storage-57)] [[storage-26](#storage-26)].
+- beneath a folder granting every principal read access, the home's root and `local/` a real core creates, a file the store writes owner-only there, and `local/` a store, or a migration of a former home, creates first in an existing home granting every principal read access, grant only the current user, LocalSystem and built-in Administrators [[11]];
+- a home granting every principal read access before a real core starts, and one granted it while the core runs, admit the start, the core's writes and a restart [[11]];
+- a lease owner record granting another principal read access is read, and one granting another principal write access is malformed and refuses [[11]] [[storage-26](#storage-26)].
 
 ### storage-59
 
@@ -634,10 +560,21 @@ When the integration suite starts a real core again on a format-1 home whose pro
 
 When a real core learns a Space’s Git address, the integration suite shall verify its persistence in the home file:
 
-- a successful Space description advances a format-2 home to format 3 and saves the address even when the account read fails [[storage-2](#storage-2)] [[storage-64](#storage-64)];
+- a successful Space description advances a format-2 home to format 3 and saves the address even when the account read fails [[4]] [[storage-64](#storage-64)];
 - after sign-out and restart, the home still supplies the saved address before any Space read [[storage-64](#storage-64)].
 
 ## References
 
 [1]: https://github.com/sublang-ai/playbook/blob/main/specs/packages/session-storage.md "Shared Playbook session storage"
 [2]: https://github.com/sublang-ai/playbook/blob/main/specs/packages/playbook-cli.md#playbook-cli-98 "Playbook playbook-cli-98: the machine identity facade"
+[3]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/storage.md#storage-63 "Spex storage-63"
+[4]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/storage.md#storage-2 "Spex storage-2"
+[5]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-2 "Spex environments-2"
+[6]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-3 "Spex environments-3"
+[7]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-26 "Spex environments-26"
+[8]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-7 "Spex environments-7"
+[9]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-8 "Spex environments-8"
+[10]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/storage.md#storage-19 "Spex storage-19"
+[11]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/storage.md#storage-57 "Spex storage-57"
+[12]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-38 "Spex environments-38"
+[13]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/storage.md#storage-51 "Spex storage-51"
