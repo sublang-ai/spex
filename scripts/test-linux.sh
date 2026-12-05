@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 # Run the CLI in the same Linux runtime as CI, optionally matching test files
 # with a regular expression, for example `npm run test:linux -- integration`.

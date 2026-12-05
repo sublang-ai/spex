@@ -53,6 +53,8 @@ spex --version
 Check `spex --version` and `spex export --help` before continuing with a
 development build.
 
+After building, run `npm test` for the CLI and its library, or `npm run test:scripts` for skills and release tooling. Run `npx playwright install chromium` followed by `npm run test:skill-atlas` to exercise the Skill Atlas page.
+
 ## Quick start
 
 The package commands act on the folder you run them in. They need no

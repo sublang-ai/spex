@@ -832,6 +832,28 @@ test("release-33: the merge-on-green script polls again after a failed or empty 
 });
 
 
+test("release-33: the cache seed installs and restores TLC on every platform only on main (release-50)", () => {
+  const workflow = parse(readFileSync(join(root, ".github/workflows/caches.yml"), "utf8"));
+  assert.deepEqual(Object.keys(workflow.on).sort(), ["push", "workflow_dispatch"]);
+  assert.deepEqual(workflow.on.push.branches, ["main"]);
+  assert.deepEqual(workflow.on.push.paths.sort(), [".github/actions/download-caches/action.yml", ".github/workflows/caches.yml", "package-lock.json", "src/guards/tlc.ts"]);
+  const ref = workflow.jobs.ref.steps[0];
+  assert.deepEqual(ref.env, { REF: "${{ github.ref }}" });
+  for (const reference of ["refs/heads/main", "refs/heads/topic", "refs/tags/cli-v1.0.0"]) {
+    const checked = spawnSync("bash", ["-e", "-c", ref.run], { env: { ...process.env, REF: reference } });
+    assert.equal(checked.status === 0, reference === "refs/heads/main", reference);
+  }
+  const seed = workflow.jobs.seed;
+  assert.equal(seed.needs, "ref");
+  assert.equal(seed["runs-on"], "${{ matrix.os }}");
+  assert.equal(seed.strategy["fail-fast"], false);
+  assert.deepEqual(seed.strategy.matrix.os, ["ubuntu-latest", "macos-latest", "windows-latest"]);
+  assert.deepEqual(seed.steps.map(step => step.uses ?? step.run), [
+    "actions/checkout@v4", "actions/setup-node@v4", "./.github/actions/download-caches", "npm ci",
+  ]);
+  assert.equal(seed.steps[1].with.cache, "npm");
+});
+
 test("release-33: the download caches restore the pinned TLC jar, name it only with the pinned digest and leave no empty folder to save (release-49)", () => {
   const action = parse(readFileSync(join(root, ".github/actions/download-caches/action.yml"), "utf8"));
   const [pin, cache, fetch] = action.runs.steps;
@@ -974,6 +996,10 @@ test("release-33: pull requests run the CLI gates; full validation covers the re
   assert.equal(ci.jobs.checks.needs, "test");
   assert.equal(ci.jobs.checks.steps[0].env.TEST_RESULT, "${{ needs.test.result }}");
   assert.equal(ci.jobs.checks.steps[0].run, 'test "$TEST_RESULT" = success');
+  for (const result of ["success", "failure", "skipped", "cancelled", ""]) {
+    const checked = spawnSync("bash", ["-e", "-c", ci.jobs.checks.steps[0].run], { env: { ...process.env, TEST_RESULT: result } });
+    assert.equal(checked.status === 0, result === "success", result);
+  }
 });
 
 test("release-45: release validation uses the tagged source; only a tag push publishes the checked tarball", () => {
