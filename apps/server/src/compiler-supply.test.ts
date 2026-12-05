@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { moduleDirectoriesAbove, suppliedCompiler, suppliedScaffold } from "@sublang/spex-core";
+import { installedSpexBin } from "@sublang/spex-core/testing";
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -25,6 +26,7 @@ test("the server declares the compiler and its host engine beside the agent SDKs
     "@opencode-ai/sdk",
     "@sublang/slc",
     "@sublang/playbook",
+    "@sublang/spex",
   ]) {
     assert.ok(manifest.dependencies[name], `${name} declared`);
   }
@@ -37,7 +39,7 @@ test("the server declares the compiler and its host engine beside the agent SDKs
   );
 });
 
-test("the server resolves the checkout's own scaffold CLI on its own Node (server-shell-7)", () => {
+test("the server resolves the installed scaffold CLI on its own Node (server-shell-7)", () => {
   const scaffold = suppliedScaffold({
     execPath: process.execPath,
     electron: false,
@@ -46,7 +48,7 @@ test("the server resolves the checkout's own scaffold CLI on its own Node (serve
   assert.ok(scaffold, "the scaffold CLI resolves from the server's module tree");
   assert.deepEqual(scaffold.scaffoldCommand, [
     process.execPath,
-    join(packageRoot, "..", "..", "packages", "cli", "dist", "cli.js"),
+    installedSpexBin(),
   ]);
   assert.equal(scaffold.scaffoldEnv, undefined);
 });

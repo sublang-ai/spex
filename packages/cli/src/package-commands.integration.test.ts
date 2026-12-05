@@ -29,6 +29,7 @@ import { fileCredentialStore } from "./lib/git-host.js";
 import { makeRelease, startStandinRegistry, type ReleaseFixture, type StandinRegistry } from "./testing/index.js";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const repoRoot = existsSync(join(ROOT, "specs")) ? ROOT : resolve(ROOT, "../..");
 const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "spex-package-commands-")));
 const HOME = join(SCRATCH, "home");
 /** A home signed in at the stand-in, which is not its default instance. */
@@ -214,7 +215,7 @@ after(async () => {
 });
 
 test("cli-15: --help prints the usage, add and scaffold their lines and options, --version the installed version, each writing nothing", async () => {
-  const spec = readFileSync(resolve(ROOT, "..", "..", "specs", "packages", "cli.md"), "utf8").replace(/\r\n/g, "\n");
+  const spec = readFileSync(join(repoRoot, "specs", "packages", "cli.md"), "utf8").replace(/\r\n/g, "\n");
   const usage = /```text\n([\s\S]*?)\n```/.exec(spec.slice(spec.indexOf("#### cli-21")))?.[1];
   assert.ok(usage, "cli-21 holds the usage block");
   const installed = (JSON.parse(readFileSync(join(CLI, "..", "..", "package.json"), "utf8")) as { version: string }).version;

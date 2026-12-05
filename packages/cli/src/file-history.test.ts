@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { canonicalContentHash } from "./copy-templates.js";
+import { compareVersions } from "./lib/environment/semver.js";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCAFFOLD_ROOT = join(REPO_ROOT, "scaffold");
@@ -111,13 +112,8 @@ describe("file-history manifest records releases (SCAF-21)", () => {
         // Only CLI version tags are releases; a working tag (a backup
         // before a history rewrite, say) names no released content and
         // must not be read as one.
-        .filter((tag) => /^(cli-)?v\d/.test(tag))
-        // Compare versions across the legacy and current namespaces.
-        .sort((a, b) =>
-          a.replace(/^cli-/, "").localeCompare(b.replace(/^cli-/, ""), "en", {
-            numeric: true,
-          }),
-        );
+        .filter((tag) => /^(cli-)?v\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?$/.test(tag))
+        .sort((a, b) => compareVersions(a.replace(/^(cli-)?v/, ""), b.replace(/^(cli-)?v/, "")));
     } catch {
       return; // not a git checkout
     }

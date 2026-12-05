@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import { parse } from "yaml";
 
@@ -1378,12 +1378,17 @@ test("release-33: the cache seed runs on main's lockfile, TLC-pin and cache-tool
   }
 });
 
-/** A package's real test runner in a scratch tree laid out as the repository's, with the exit guard both runners preload. */
+/** Run each real runner against an installed copy of the exported preload. */
 function runnerFixture(tree, pkg) {
-  for (const script of [`packages/${pkg}/scripts/run-tests.cjs`, "packages/cli/scripts/test-exit-guard.mjs"]) {
-    mkdirSync(join(tree, script, ".."), { recursive: true });
-    writeFileSync(join(tree, script), readFileSync(join(root, script)));
-  }
+  const script = `packages/${pkg}/scripts/run-tests.cjs`;
+  mkdirSync(dirname(join(tree, script)), { recursive: true });
+  writeFileSync(join(tree, script), readFileSync(join(root, script)));
+  const installed = join(tree, "node_modules", "@sublang", "spex");
+  const manifest = readFileSync(fileURLToPath(import.meta.resolve("@sublang/spex/package.json")), "utf8");
+  const entry = join(installed, JSON.parse(manifest).exports["./testing/exit-guard"]);
+  mkdirSync(dirname(entry), { recursive: true });
+  writeFileSync(join(installed, "package.json"), manifest);
+  writeFileSync(entry, readFileSync(fileURLToPath(import.meta.resolve("@sublang/spex/testing/exit-guard"))));
   mkdirSync(join(tree, "packages", pkg, "dist"));
   return join(tree, "packages", pkg);
 }

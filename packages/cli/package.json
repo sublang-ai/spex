@@ -50,6 +50,7 @@
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
     },
+    "./testing/exit-guard": "./scripts/test-exit-guard.mjs",
     "./scaffold/*": "./scaffold/*",
     "./package.json": "./package.json"
   },
@@ -58,11 +59,13 @@
     "!dist/**/*.test.js",
     "dist/**/*.d.ts",
     "!dist/**/*.test.d.ts",
-    "scaffold/"
+    "scaffold/",
+    "scripts/test-exit-guard.mjs"
   ],
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc && node scripts/stage-scaffold.mjs",
     "prepublishOnly": "npm run build && npm test",
+    "test:skill-atlas": "tsc --project browser && playwright test --config browser/playwright.config.ts",
     "test": "node scripts/stage-scaffold.mjs && node scripts/run-tests.cjs",
     "test:integration": "node scripts/stage-scaffold.mjs && node scripts/run-tests.cjs \"\\.integration\\.test\\.js$\""
   },
@@ -70,6 +73,7 @@
     "node": ">=22.15"
   },
   "devDependencies": {
+    "@playwright/test": "^1.62.1",
     "@types/mdast": "^4.0.4",
     "@types/node": "^26.4.0",
     "typescript": "^7.0.2"

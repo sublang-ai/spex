@@ -476,9 +476,7 @@ export function serverCoreOptions(
     // Compiles run on this shell's own Node, with the compiler and the
     // SDKs this package declares (server-shell-7, DR-081).
     compileRuntime: runtime,
-    // The scaffold runs the checkout's own CLI on that Node too
-    // (server-shell-7, projects-31); with none built, the create flow
-    // falls back to the registry's and names it.
+    // The shell runs its installed @sublang/spex executable on that runtime.
     ...(suppliedScaffold(runtime) ?? {}),
     // The device flow, and Git's credential helper on this Node
     // (server-shell-1, git-host-3, git-host-9).

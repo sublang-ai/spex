@@ -27,7 +27,7 @@ import { CoreService } from "./service.js";
 import { defaultRunCommand, type RunCommand } from "./forge.js";
 import { speak } from "./i18n.js";
 import { starterText, templatePath, resolveModulePath, REGISTRY_CONTRACT } from "./config.js";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
 import { fakeAdapterImports, type FakeAdapterStats, type FakeScript } from "./testing/fake-adapter.js";
 import { createScriptedCaptain } from "./testing/scripted-captain.js";
@@ -49,6 +49,7 @@ import type {
   TmuxPlayRecord,
 } from "./protocol.js";
 import { scratchDir } from "./testing/scratch.js";
+import { installedSpexBin } from "./testing/installed-spex.js";
 import { FIRST_SEGMENT, readSessionManifest, writeSession, writeSessionManifest, readSessionReplay, writeSessionReplay } from "./testing/session-storage.js";
 import { builtinLaunchModules } from "./testing/launch-modules.js";
 
@@ -1550,8 +1551,7 @@ test("CORE-27: compile.abort cancels the run; the ◇ line closes progress", asy
 // PROJ-16..19: registration validation, create flow, stubbed forge, removal
 // ---------------------------------------------------------------------------
 
-test("PROJ: the create flow scaffolds with the supplied command, else the registry's, named on failure (projects-31)", async () => {
-  const { defaultRunCommand } = await import("./forge.js");
+test("PROJ: the create flow runs its supplied scaffold command and refuses a missing one (projects-31)", async () => {
   type Call = { command: string; args: string[]; cwd?: string; env?: Record<string, string> };
   const calls: Call[] = [];
   let exitCode = 0;
@@ -1568,7 +1568,7 @@ test("PROJ: the create flow scaffolds with the supplied command, else the regist
   const supplied = await startHarness(VALID_CONFIG, {
     systemLanguages: ["en"],
     runCommand: recorder,
-    scaffoldCommand: ["/opt/app/electron", "/opt/app/packages/cli/dist/cli.js"],
+    scaffoldCommand: ["/opt/app/electron", "/opt/app/scaffold.js"],
     scaffoldEnv: { ELECTRON_RUN_AS_NODE: "1" },
   });
   const client = new Client(supplied.service.port());
@@ -1582,7 +1582,7 @@ test("PROJ: the create flow scaffolds with the supplied command, else the regist
   assert.deepEqual(calls, [
     {
       command: "/opt/app/electron",
-      args: ["/opt/app/packages/cli/dist/cli.js", "scaffold", "--lang", "en", made],
+      args: ["/opt/app/scaffold.js", "scaffold", "--lang", "en", made],
       cwd: made,
       env: { ELECTRON_RUN_AS_NODE: "1" },
     },
@@ -1598,7 +1598,7 @@ test("PROJ: the create flow scaffolds with the supplied command, else the regist
   assert.ok(!failed.ok);
   assert.match(
     failed.error.message,
-    /scaffold failed running \/opt\/app\/electron \/opt\/app\/packages\/cli\/dist\/cli\.js scaffold: \/opt\/app\/electron refused/,
+    /scaffold failed running \/opt\/app\/electron \/opt\/app\/scaffold\.js scaffold: \/opt\/app\/electron refused/,
   );
   assert.doesNotMatch(failed.error.message, /registry/);
   const projects = await client.expectOk("project.list", {});
@@ -1606,24 +1606,18 @@ test("PROJ: the create flow scaffolds with the supplied command, else the regist
   client.close();
   await supplied.service.stop();
 
-  // No command named: the registry's runs, and its failure says so.
+  // An absent executable is diagnosed before Git creates the folder.
   calls.length = 0;
-  const bare = await startHarness(VALID_CONFIG, { runCommand: recorder });
+  const bare = await startHarness(VALID_CONFIG, { systemLanguages: ["en"], runCommand: recorder });
   const bareClient = new Client(bare.service.port());
   await bareClient.open();
-  const fallback = await bareClient.command("project.create", {
-    path: join(bare.dir, "fallback"),
-    scaffold: true,
-  });
-  assert.ok(!fallback.ok);
-  assert.deepEqual(calls.map((call) => [call.command, ...call.args.slice(0, 3)]), [
-    ["npx", "--yes", "@sublang/spex", "scaffold"],
-  ]);
-  assert.equal(calls[0].env, undefined);
-  assert.match(
-    fallback.error.message,
-    /scaffold failed running npx --yes @sublang\/spex scaffold \(the app's own scaffold CLI was not supplied, so the registry's ran\): npx refused/,
-  );
+  const target = join(bare.dir, "missing-executable");
+  const refused = await bareClient.command("project.create", { path: target, scaffold: true });
+  assert.ok(!refused.ok);
+  assert.match(refused.error.message, /installed @sublang\/spex executable is missing/);
+  assert.deepEqual(calls, []);
+  assert.equal(existsSync(target), false);
+  assert.deepEqual(await bareClient.expectOk("project.list", {}), []);
   bareClient.close();
   await bare.service.stop();
 });
@@ -1668,7 +1662,7 @@ test("projects-43: removed Academy reopens without replacing edits, other occupi
 });
 
 test("projects-18: real scaffolding uses the requested language or the core's language", async () => {
-  const scaffoldCli = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "cli", "dist", "cli.js");
+  const scaffoldCli = installedSpexBin();
   const harness = await startHarness(VALID_CONFIG, {
     systemLanguages: ["zh-CN"],
     scaffoldCommand: [process.execPath, scaffoldCli],
@@ -1697,7 +1691,7 @@ test("projects-18: real scaffolding uses the requested language or the core's la
 
 test("projects-18: creation requires its initial commit", async () => {
   const { defaultRunCommand } = await import("./forge.js");
-  const scaffoldCli = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "cli", "dist", "cli.js");
+  const scaffoldCli = installedSpexBin();
   for (const failure of [undefined, "staging", "commit"] as const) {
     const run: import("./forge.js").RunCommand = async (command, args, cwd, env) => {
       const result = await defaultRunCommand(command, args, cwd, env);
@@ -1852,17 +1846,7 @@ test("projects-18: Create preserves an existing repository and its staged files"
 
 test("PROJ: work-tree validation, create flow, forge states, removal", async () => {
   const { defaultRunCommand } = await import("./forge.js");
-  // The real scaffold generator, as the palette's Create runs it
-  // (projects-3): the CLI this checkout builds beside the core.
-  const scaffoldCli = resolve(
-    dirname(fileURLToPath(import.meta.url)),
-    "..",
-    "..",
-    "cli",
-    "dist",
-    "cli.js",
-  );
-  assert.ok(existsSync(scaffoldCli), `built CLI at ${scaffoldCli}`);
+  const scaffoldCli = installedSpexBin();
   // The host's own git identity must not decide the holder: the
   // scaffold sees no global or system config, only the repository's.
   const noIdentity = join(scratchDir("spex-no-identity-"), "gitconfig");

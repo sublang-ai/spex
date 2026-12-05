@@ -7,7 +7,7 @@
 // the v1 implementation. No credentials are ever stored.
 
 import { execFile } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -144,10 +144,6 @@ export async function repoStatus(
   };
 }
 
-/** The registry's scaffold CLI: what runs when no shell supplied the
- * app's own (projects-31). */
-const REGISTRY_SCAFFOLD = ["npx", "--yes", "@sublang/spex"];
-
 /** The scaffold command a shell supplies (projects-31). */
 export interface SuppliedScaffold {
   /** The app's own scaffold CLI on the app's own executable. */
@@ -156,11 +152,9 @@ export interface SuppliedScaffold {
   scaffoldEnv?: Record<string, string>;
 }
 
-/** The app-supplied scaffold CLI (projects-31): `@sublang/spex` in the
- * first of the given module directories holding it with its bin — the
- * checkout's own `packages/cli` — run on the runtime's executable,
- * Electron's as Node. Undefined when no tree holds a built copy, so
- * the create flow falls back to the registry's and says so. */
+/** Resolve the installed @sublang/spex package's declared bin from the
+ * shell's module directories, nearest first (projects-31). Electron runs
+ * the entry on its own executable as Node. */
 export function suppliedScaffold(
   runtime: ToolchainRuntime,
 ): SuppliedScaffold | undefined {
@@ -172,11 +166,9 @@ export function suppliedScaffold(
       bin?: string | { spex?: string };
     };
     const relative = typeof bin === "string" ? bin : bin?.spex;
-    if (!relative) continue;
-    // The real file, not the workspace link: a failure names where
-    // the CLI lives.
+    if (!relative) return undefined;
     const cli = resolvePath(realpathSync(linked), relative);
-    if (!existsSync(cli)) continue;
+    if (!statSync(cli, { throwIfNoEntry: false })?.isFile()) return undefined;
     return {
       scaffoldCommand: [runtime.execPath, cli],
       ...(runtime.electron ? { scaffoldEnv: { ELECTRON_RUN_AS_NODE: "1" } } : {}),
@@ -232,8 +224,7 @@ export interface CreateProjectOptions {
   path: string;
   scaffold?: boolean;
   scaffoldLanguage?: Language;
-  /** The scaffold command a shell supplied (projects-31); the
-   * registry's `npx --yes @sublang/spex` when none. */
+  /** The installed scaffold command supplied by the shell (projects-31). */
   scaffoldCommand?: string[];
   /** Variables the supplied command runs under. */
   scaffoldEnv?: Record<string, string>;
@@ -255,6 +246,13 @@ export async function createProjectRepo(
           id: "This folder already contains a Git repository without an initial commit. Finish the initial commit in your terminal, then use Add.",
           comment: "Create recovery for an existing unborn repository; Add is the palette action",
         }));
+  }
+  const [command, ...args] = options.scaffoldCommand ?? [];
+  if (options.scaffold && !command) {
+    throw new Error(i18n._({
+      id: "Cannot scaffold this project because the installed @sublang/spex executable is missing.",
+      comment: "Project creation refusal when the shell cannot find the scaffold package's executable",
+    }));
   }
   const checkedGit = async (args: string[], cwd?: string): Promise<void> => {
     const result = await run("git", args, cwd);
@@ -288,32 +286,22 @@ export async function createProjectRepo(
         existsSync(resolvePath(options.path, path)),
       ),
     );
-    const [command, ...args] = options.scaffoldCommand ?? REGISTRY_SCAFFOLD;
     const scaffoldRun = await run(
       command,
       [...args, "scaffold", ...(options.scaffoldLanguage ? ["--lang", options.scaffoldLanguage] : []), options.path],
       options.path,
-      options.scaffoldCommand ? options.scaffoldEnv : undefined,
+      options.scaffoldEnv,
     );
     scaffolded = scaffoldRun.code === 0;
     if (!scaffolded) {
-      // The failure names what ran (projects-31): the shell's own CLI,
-      // or the registry's when no shell supplied one.
-      const ran = [command, ...args, "scaffold"].join(" ");
-      const output = scaffoldRun.stderr.trim() || scaffoldRun.stdout.trim();
-      throw new Error(
-        options.scaffoldCommand
-          ? i18n._({
-              id: "scaffold failed running {command}: {output}",
-              values: { command: ran, output },
-              comment: "Refusal when the app's own scaffold CLI exits non-zero; command and output are verbatim",
-            })
-          : i18n._({
-              id: "scaffold failed running {command} (the app's own scaffold CLI was not supplied, so the registry's ran): {output}",
-              values: { command: ran, output },
-              comment: "Refusal when the registry's scaffold CLI exits non-zero because the app supplied none; command and output are verbatim",
-            }),
-      );
+      throw new Error(i18n._({
+        id: "scaffold failed running {command}: {output}",
+        values: {
+          command: [command, ...args, "scaffold"].join(" "),
+          output: scaffoldRun.stderr.trim() || scaffoldRun.stdout.trim(),
+        },
+        comment: "Refusal when the app's own scaffold CLI exits non-zero; command and output are verbatim",
+      }));
     }
     // Commit the generated scaffold without pulling a pre-existing
     // agent-instruction file into the initial commit.
