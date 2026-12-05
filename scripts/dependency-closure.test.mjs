@@ -28,6 +28,7 @@ function installedTree(t) {
     workspaces: ["packages/*", "apps/*"],
     dependencies: { "@sublang/playbook": "^18.0.0", "@sublang/cligent": "^0.36.1", xstate: "^5.33.0", "@sublang/slc": "^0.20.0" },
   });
+  add("node_modules/@sublang/spex", { name: "@sublang/spex", version: "6.0.0", exports: { "./package.json": "./package.json" } });
   add("node_modules/@sublang/playbook", {
     name: "@sublang/playbook", version: "18.1.0", exports: { "./xstate-runtime": "./index.js" },
     dependencies: { "@sublang/cligent": "^0.36.1", xstate: "^5.33.0" },
@@ -46,7 +47,7 @@ function installedTree(t) {
     ["apps/desktop", "spex-desktop", { "@sublang/spex-core": "*", "@sublang/playbook": "^18.1.0", "@sublang/slc": "^0.20.0" }],
     ["apps/server", "spex-server", { "@sublang/spex-core": "*", "@sublang/playbook": "^18.1.0", "@sublang/slc": "^0.20.0" }],
   ]) {
-    add(path, { name, version: "1.0.0", main: "index.js", dependencies });
+    add(path, { name, version: "1.0.0", main: "index.js", dependencies: { ...dependencies, "@sublang/spex": "^6.0.0" } });
     const link = join(root, "node_modules", name);
     mkdirSync(dirname(link), { recursive: true });
     symlinkSync(join(root, path), link, "junction");
@@ -67,7 +68,7 @@ test("shared installed closure passes without conflating the separate scaffold g
 
 function registryTree(t) {
   const tree = installedTree(t);
-  for (const name of ["@sublang/cligent", "@sublang/playbook"]) {
+  for (const name of ["@sublang/cligent", "@sublang/playbook", "@sublang/spex"]) {
     const entry = tree.lock.packages[`node_modules/${name}`];
     entry.resolved = `https://registry.npmjs.org/${name}/-/${name.split("/").at(-1)}-${entry.version}.tgz`;
     entry.integrity = `sha512-${Buffer.alloc(64, 1).toString("base64")}`;
@@ -78,7 +79,7 @@ function registryTree(t) {
 
 test("release-42: a registry lock passes without installing or needing a local runtime archive", (t) => {
   const tree = registryTree(t);
-  assert.deepEqual(checkPublishedRuntimes(tree.root), { "@sublang/cligent": "0.36.1", "@sublang/playbook": "18.1.0" });
+  assert.deepEqual(checkPublishedRuntimes(tree.root), { "@sublang/spex": "6.0.0", "@sublang/cligent": "0.36.1", "@sublang/playbook": "18.1.0" });
 });
 
 for (const name of ["@sublang/cligent", "@sublang/playbook"]) {
@@ -207,3 +208,24 @@ for (const mode of ["private", "optional", "absent"]) {
     assert.throws(() => checkDependencyClosure(tree.root), /Playbook must be a required peer/);
   });
 }
+
+
+test("app release validates the three hosts' locked CLI, preserving independent compiler copies", t => {
+  const tree = registryTree(t);
+  const name = "@sublang/spex";
+  tree.lock.packages[`node_modules/@sublang/slc/node_modules/${name}`] = { version: "3.0.0" };
+  tree.save();
+  checkPublishedRuntimes(tree.root, "app-v1.0.0");
+  const next = { ...tree.lock.packages[`node_modules/${name}`], version: "7.0.0-beta.1",
+    resolved: "https://registry.npmjs.org/@sublang/spex/-/spex-7.0.0-beta.1.tgz" };
+  tree.lock.packages[`apps/server/node_modules/${name}`] = next;
+  tree.save();
+  assert.throws(() => checkPublishedRuntimes(tree.root, "app-v1.0.0-beta.1"), /must select one/);
+  tree.lock.packages[`node_modules/${name}`] = next;
+  tree.save();
+  checkPublishedRuntimes(tree.root, "app-v1.0.0-beta.1");
+  assert.throws(() => checkPublishedRuntimes(tree.root, "app-v1.0.0"), /stable app releases require a stable CLI/);
+  tree.lock.packages[`apps/server/node_modules/${name}`] = { ...next, resolved: "file:cli.tgz" };
+  tree.save();
+  assert.throws(() => checkPublishedRuntimes(tree.root, "app-v1.0.0-beta.1"), /checksum-locked npm registry package/);
+});

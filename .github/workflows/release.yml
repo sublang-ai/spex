@@ -29,6 +29,7 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      beta: ${{ steps.version.outputs.beta }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,6 +51,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/release-notes.mjs notes --tag="$RELEASE_TAG" --repository="$GITHUB_REPOSITORY" --out=release-notes.md
+      - name: Verify breaking CLI promotion against the adopted prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-promotion.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: cli-release-notes
@@ -94,10 +99,17 @@ jobs:
         run: node scripts/release-version.mjs prepare --channel=cli
       - uses: ./.github/actions/download-caches
       - run: npm ci
-      - run: npm run build -w packages/cli
+      - name: Select the CLI package
+        run: |
+          if [ -f packages/cli/package.json ]; then
+            echo "CLI_PACKAGE=packages/cli" >> "$GITHUB_ENV"
+          else
+            echo "CLI_PACKAGE=." >> "$GITHUB_ENV"
+          fi
+      - run: npm --prefix "$CLI_PACKAGE" run build
 
       - name: Pack the validated CLI
-        run: npm pack -w packages/cli --ignore-scripts --json > packed.json
+        run: npm pack "./$CLI_PACKAGE" --ignore-scripts --json > packed.json
       - name: Verify the actual tarball version and contents
         id: packed
         run: node scripts/release-artifacts.mjs npm --pack=packed.json
@@ -117,11 +129,13 @@ jobs:
         # above supplies the tarball without repeating prepublishOnly's tests.
         env:
           TARBALL: ${{ steps.packed.outputs.tarball }}
-        run: npm publish "$TARBALL" --provenance --access public --ignore-scripts
+          NPM_TAG: ${{ needs.prepare.outputs.beta == 'true' && 'next' || 'latest' }}
+        run: npm publish "$TARBALL" --tag "$NPM_TAG" --provenance --access public --ignore-scripts
 
       - name: Create GitHub release
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/cli-v')
         uses: softprops/action-gh-release@v2
         with:
           name: Spex CLI v${{ needs.prepare.outputs.version }}
+          prerelease: ${{ needs.prepare.outputs.beta == 'true' }}
           body_path: notes/release-notes.md

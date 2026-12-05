@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { parseTag, prepareVersion, verifyVersion, requireUnpublished } from "./release-version.mjs";
+import { verifyPromotion } from "./release-promotion.mjs";
 import { verifyNpm, verifyApp } from "./release-artifacts.mjs";
 
 const script = resolve(import.meta.dirname, "release-version.mjs");
@@ -31,7 +32,7 @@ function fixture(t) {
 }
 
 test("release-46: tag-only preparation changes exactly the channel's version metadata and is idempotent", t => {
-  for (const tag of ["cli-v5.0.1", "app-v1.2.3", "app-v1.2.3-beta.27"]) {
+  for (const tag of ["cli-v5.0.1", "cli-v6.0.0-beta.1", "app-v1.2.3", "app-v1.2.3-beta.27"]) {
     const root = fixture(t);
     const before = load(join(root, "package-lock.json"));
     const release = parseTag(tag);
@@ -56,7 +57,7 @@ test("release-46: tag-only preparation changes exactly the channel's version met
 test("release-46: malformed tags/channel mismatches fail before changing files", t => {
   const root = fixture(t);
   const before = readFileSync(join(root, "package-lock.json"));
-  for (const tag of ["app-v01.2.3", "app-v1.2", "app-v1.2.3-beta.0", "app-v1.2.3-beta.01", "app-v1.2.3-rc.1", "cli-v1.2.3-beta.1", "app-v1.2.3+meta", "app-v1.2.3\nBAD=1", "app-v1.2.3\n", "../v1.2.3"]) {
+  for (const tag of ["app-v01.2.3", "app-v1.2", "app-v1.2.3-beta.0", "app-v1.2.3-beta.01", "app-v1.2.3-rc.1", "cli-v1.2.3-beta.0", "app-v1.2.3+meta", "app-v1.2.3\nBAD=1", "app-v1.2.3\n", "../v1.2.3"]) {
     assert.throws(() => parseTag(tag), /Invalid release tag/);
     assert.notEqual(spawnSync(process.execPath, [script, "prepare", `--root=${root}`, `--tag=${tag}`]).status, 0);
   }
@@ -121,4 +122,41 @@ test("release-46: app receipts and native product metadata must match the tag on
     json(join(output, compiler), { status: "passed", appVersion: "1.2.3" });
     assert.throws(() => verifyApp(output, release, options), /packaged app manifest/);
   }
+});
+
+
+test("the standalone CLI root prepares its package and both lock versions", t => {
+  const root = fixture(t);
+  const manifest = load(join(root, "packages/cli/package.json"));
+  const lock = { name: manifest.name, version: manifest.version, lockfileVersion: 3, packages: { "": manifest } };
+  json(join(root, "package.json"), manifest);
+  json(join(root, "package-lock.json"), lock);
+  const release = parseTag("cli-v7.0.0-beta.1");
+  prepareVersion(root, release);
+  assert.equal(load(join(root, "package.json")).version, release.version);
+  assert.equal(load(join(root, "package-lock.json")).version, release.version);
+  verifyVersion(root, release);
+});
+
+test("breaking stable CLI promotion needs a same-source published beta adopted under full IDE CI", () => {
+  const ide = "sublang-ai/spex-ide";
+  const releases = ["cli-v6.0.0", "cli-v7.0.0-beta.1"].map(tag_name => ({ tag_name, published_at: "2026-12-05T00:00:00Z" }));
+  const sha = "a".repeat(40);
+  const candidate = "7.0.0-beta.1";
+  const entry = { version: candidate, resolved: `https://registry.npmjs.org/@sublang/spex/-/spex-${candidate}.tgz`, integrity: "sha512-YQ==" };
+  const jobs = ["checks", "journeys (ubuntu-latest, 1)", "desktop-browser (ubuntu-latest)"].map(name => ({ name, conclusion: "success" }));
+  const input = {
+    release: parseTag("cli-v7.0.0"), releases, commitFor: () => sha,
+    runsSince: () => [{ id: 1, head_sha: sha, head_branch: "adopt", event: "workflow_dispatch", conclusion: "success", head_repository: { full_name: ide } }],
+    jobsFor: () => jobs,
+    pullsFor: () => [{ base: { ref: "main", repo: { full_name: ide } }, head: { sha }, merged_at: "2026-12-06T00:00:00Z" }],
+    lockAt: () => ({ packages: { "node_modules/@sublang/spex": entry } }),
+  };
+  verifyPromotion(input);
+  assert.throws(() => verifyPromotion({ ...input, commitFor: tag => tag.includes("beta") ? "another" : sha }), /on the same commit/);
+  for (const wrong of [
+    { pullsFor: () => [] }, { jobsFor: () => jobs.slice(0, 1) },
+    { lockAt: () => ({ packages: { "node_modules/@sublang/spex": entry, "apps/server/node_modules/@sublang/spex": { ...entry, version: "6.0.0" } } }) },
+  ]) assert.throws(() => verifyPromotion({ ...input, ...wrong }), /needs a merged adoption PR/);
+  verifyPromotion({ ...input, release: parseTag("cli-v6.1.0"), pullsFor: () => [] });
 });
