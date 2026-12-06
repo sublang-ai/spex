@@ -386,8 +386,9 @@ test("skill-atlas-35: a selected or focused skill's dependencies drawn at full s
     await cardButton(page, "code").click();
     await expect(hot).toHaveCount(2);
     await expect(dim).toHaveCount(1);
-    expect(await dim.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeLessThan(1);
-    expect(await hot.first().evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
+    // A resize can redraw the SVG edges as the details panel opens.
+    await expect(dim).toHaveCSS("opacity", /^0\.\d+$/);
+    for (const index of [0, 1]) await expect(hot.nth(index)).toHaveCSS("opacity", "1");
     // Nothing selected, a card holding focus: its one dependency alone.
     await page.keyboard.press("Escape");
     await page.locator("#canvas").focus();
