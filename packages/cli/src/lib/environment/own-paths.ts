@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// Global environment requests by path (environments-32, DR-125): the path
+// Global environment requests by path: the path
 // is relative to its clone's root, and names a folder below it that lies
 // outside Spex's own paths, is reached through no link, lies in no Git
 // repository of its own, and holds nothing the clone's sync drops or
 // refuses — so the folder syncs with the clone to every device, and a
-// sync takes it whole (storage-11).
+// sync takes it whole.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync } from "node:fs";
@@ -29,8 +29,8 @@ export type OwnPathIssue =
   | { reason: "special"; entry: string }
   | { reason: "unreadable"; entry: string };
 
-/** The first segments of the paths Spex keeps in a clone (storage-1):
- * its records, its settings, its placement files (DR-128), its
+/** The first segments of the paths Spex keeps in a clone:
+ * its records, its settings, its placement files, its
  * installed and exported files under `.spex/` (DR-165) and the former
  * `packages/` and `skills/`, its device-local files and its root
  * files. */
@@ -74,7 +74,7 @@ export function ignoredInClone(clone: string, paths: readonly string[]): string[
 
 /**
  * The first reason `path` cannot name a path source in the global
- * records repository by what its path shows (environments-32): below the root,
+ * records repository by what its path shows: below the root,
  * outside Spex's own paths, not ignored, reached through no link and in
  * no Git repository of its own. Null where none: a folder not made yet
  * is checked by these alone.
@@ -103,9 +103,9 @@ export function ownPathIssue(clone: string, path: string): OwnPathIssue | null {
 
 /**
  * The first reason the folder at `path`, in the global records
- * repository, holds what its sync drops or refuses (environments-32): a file
+ * repository, holds what its sync drops or refuses: a file
  * of its release, `files` relative to the folder, the clone's Git rules
- * ignore or of an ignored family a Save refuses to share (space-15); or,
+ * ignore or of an ignored family a Save refuses to share; or,
  * at any depth and where those rules do not ignore it, a Git repository
  * of its own, a link, or an entry that is no regular file or folder.
  * Null where none, or where the folder does not stand.
@@ -145,8 +145,7 @@ export function ownFolderIssue(clone: string, path: string, files: readonly stri
   return found.find((item) => !kept.has(item.probe))?.issue ?? null;
 }
 
-/** A path source refusal for the global records repository in CLI wording
- * (environments-32). The app phrases the guidance from the issue. */
+/** A path source refusal for the global records repository in CLI wording. The app phrases the guidance from the issue. */
 export function ownPathMessage(name: string, path: string, issue: OwnPathIssue): string {
   switch (issue.reason) {
     case "root": return `${name}: ${path} is not a folder inside your Personal records`;

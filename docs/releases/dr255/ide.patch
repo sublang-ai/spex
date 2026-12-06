@@ -1,0 +1,827 @@
+diff --git a/.gitattributes b/.gitattributes
+index 5aae1d867c708fa1f15728ec91390d3b6fcf9015..e361101bc21370e0741b2bf68492969dfdd399f9 100644
+--- a/.gitattributes
++++ b/.gitattributes
+@@ -4,3 +4,2 @@
+ packages/ui/src/examples/slc-demo/* text eol=lf
+-packages/core/assets/playbook-sources/*.md text eol=lf
+ spex.yaml text eol=lf
+@@ -8,9 +7 @@ spex.lock text eol=lf
+ specs/packages/*.md text eol=lf
+-# A skill's translation records the SHA-256 of its source's bytes
+-# (DR-245): keep LF on every checkout so a Windows clone reads the
+-# shipped translations as up to date.
+-skills/** text eol=lf
+-# A kept fault is a patch (DR-252): keep LF on every checkout so a patch
+-# and a guard's other files read on Windows as they were written. The
+-# digests do not need it; they are taken over LF text.
+-guards/** text eol=lf
+diff --git a/AGENTS.md b/AGENTS.md
+index 2875770e8384901b4e56a38a004fdd2948989c2c..5e30d39642ccffee21ef101ebbbf681d62aee2fa 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -8,3 +8,3 @@
+ - Keep specs lawful per @specs/meta.md — the law itself, not this summary: complete and exact (meta-34), minimal (meta-23), one requirement per item (meta-29), cohesive packages for a shared intent (meta-13), sections per meta-30, relationships and test evidence only as inline citations (meta-14, meta-16, meta-20), integration/system tests only (meta-21, meta-32).
+-- Run `npx @sublang/spex lint` (or `spex lint` where the CLI is installed) to check structure, item IDs, and citations after editing specs; never add trace lines to satisfy an older checker.
++- After `npm ci`, run `npm exec --offline -- spex lint` from the repository root to check structure, item IDs, and citations after editing specs; never add trace lines to satisfy an older checker.
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 65f6c174478b3c9e92cf5eef82fb776d82770cbd..59c9a39c4cdec5d6eb4e2cf4f0d1404a8e617a34 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -6,4 +6,4 @@
+ All notable changes to the Spex app — the desktop and server shells over
+-one core and one interface — are documented in this file. The scaffold
+-CLI keeps its own changelog under `packages/cli`.
++one core and one interface — are documented in this file. The CLI and its
++library have separate [release notes in the Spex repository](https://github.com/sublang-ai/spex/releases?q=cli-v).
+
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 2875770e8384901b4e56a38a004fdd2948989c2c..5e30d39642ccffee21ef101ebbbf681d62aee2fa 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -8,3 +8,3 @@
+ - Keep specs lawful per @specs/meta.md — the law itself, not this summary: complete and exact (meta-34), minimal (meta-23), one requirement per item (meta-29), cohesive packages for a shared intent (meta-13), sections per meta-30, relationships and test evidence only as inline citations (meta-14, meta-16, meta-20), integration/system tests only (meta-21, meta-32).
+-- Run `npx @sublang/spex lint` (or `spex lint` where the CLI is installed) to check structure, item IDs, and citations after editing specs; never add trace lines to satisfy an older checker.
++- After `npm ci`, run `npm exec --offline -- spex lint` from the repository root to check structure, item IDs, and citations after editing specs; never add trace lines to satisfy an older checker.
+
+diff --git a/GEMINI.md b/GEMINI.md
+index 2875770e8384901b4e56a38a004fdd2948989c2c..5e30d39642ccffee21ef101ebbbf681d62aee2fa 100644
+--- a/GEMINI.md
++++ b/GEMINI.md
+@@ -8,3 +8,3 @@
+ - Keep specs lawful per @specs/meta.md — the law itself, not this summary: complete and exact (meta-34), minimal (meta-23), one requirement per item (meta-29), cohesive packages for a shared intent (meta-13), sections per meta-30, relationships and test evidence only as inline citations (meta-14, meta-16, meta-20), integration/system tests only (meta-21, meta-32).
+-- Run `npx @sublang/spex lint` (or `spex lint` where the CLI is installed) to check structure, item IDs, and citations after editing specs; never add trace lines to satisfy an older checker.
++- After `npm ci`, run `npm exec --offline -- spex lint` from the repository root to check structure, item IDs, and citations after editing specs; never add trace lines to satisfy an older checker.
+
+diff --git a/README.md b/README.md
+index 915aeb06da27b142ca092653b4b489fc05f2def2..368bf04446095b9dc30c8fa67b3fd70468014c73 100644
+--- a/README.md
++++ b/README.md
+@@ -5,4 +5,2 @@
+
+-[![npm version](https://img.shields.io/npm/v/@sublang/spex)](https://www.npmjs.com/package/@sublang/spex)
+-[![Node.js](https://img.shields.io/node/v/@sublang/spex)](https://nodejs.org/)
+ [![CI](https://github.com/sublang-ai/spex-ide/actions/workflows/ci.yml/badge.svg)](https://github.com/sublang-ai/spex-ide/actions/workflows/ci.yml)
+@@ -54,3 +52,3 @@ publish a workflow of your own.
+
+-Install the standalone CLI with Node.js 22.15 or later:
++Install the [standalone CLI](https://www.npmjs.com/package/@sublang/spex) with Node.js 22.15 or later:
+
+@@ -60,4 +58,4 @@ npm install -g @sublang/spex
+
+-The guide's package commands use CLI 5.0 and need no running app.
+-Its IDE controls follow current source and are newer than app 0.9.0-beta.24.
++The CLI's package commands work without a running app. The IDE guide
++describes the controls in this source revision.
+
+@@ -88,3 +86,3 @@ chosen agent: `CLAUDE.md`, `AGENTS.md`, or `GEMINI.md`
+ `spex lint` checks layout, sections, IDs, citations, records, and the map
+-([lint-3](https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/lint.md#lint-3)).
++([lint-3](https://github.com/sublang-ai/spex/blob/main/specs/packages/lint.md#lint-3)).
+ `--update` needs a clean `specs/` tree, refreshes Spex-owned files, and
+@@ -104,11 +102,24 @@ in the IDE with the [`slc`](https://github.com/sublang-ai/slc) it ships.
+ **3. Work in the Spex IDE**, where specs, playbook runs and compilation, and
+-the intent Dashboard live together. Desktop downloads are available on
+-[GitHub Releases](https://github.com/sublang-ai/spex-ide/releases): a macOS
+-M-series DMG (open it and drag Spex.app to Applications) and a Windows
+-x86-64 per-user installer for 64-bit Intel/AMD PCs (no WSL required).
+-Each release includes SHA-256 checksums. These builds are unsigned and the macOS app is not notarized;
+-the operating system may require approval before opening.
++the intent Dashboard live together.
++
++### Desktop downloads
++
++App releases published before the split remain in the [original release archive](https://github.com/sublang-ai/spex/releases).
++[App 0.9.0-beta.27](https://github.com/sublang-ai/spex/releases/tag/app-v0.9.0-beta.27)
++includes both installers and their SHA-256 checksums. Subsequent app releases
++publish to [Spex IDE releases](https://github.com/sublang-ai/spex-ide/releases).
++
++On macOS with Apple silicon, open the DMG and drag Spex.app to Applications.
++On Windows with an Intel or AMD x64 processor, run the per-user installer.
++The beta.27 macOS app and DMG are signed and notarized. Its Windows installer
++is unsigned, so Windows may ask for approval. Each release's notes give the
++signing details for its downloads.
+ Desktop and server hosts require a filesystem with private POSIX
+ permissions or supported private Windows ACLs.
+-To run from source:
++
++### Run from source
++
++For a published app version, follow **Run from source** on its release page
++to clone the matching repository and check out its tag. To work from the
++new IDE repository once it is available, clone its main branch:
+
+@@ -196,3 +207,3 @@ executable named by `SPEX_TLAPM`, which Spex does not download; without
+ it a guard's result is `Inconclusive`. Nothing else in Spex needs either
+-([guards in the CLI guide](https://github.com/sublang-ai/spex#guards-protect-critical-behavior-on-every-change)).
++([guard authoring and verification](https://github.com/sublang-ai/spex/blob/main/skills/guard/SKILL.md)).
+
+@@ -202,3 +213,3 @@ from a registry, a Git repository or a folder in the project, and
+ `spex.lock` records the exact versions installed
+-([package format](specs/packages/environments.md)). Their skills reach
++([package format](https://github.com/sublang-ai/spex/blob/main/specs/packages/environments.md#environments-1)). Their skills reach
+ every agent Spex runs: a project folder's `.claude/skills` for Claude
+@@ -237,3 +248,3 @@ package, type its `org/name` on **Add… → Registry** with a version such
+ as `1.2.3` or `^1.2.3`. Private packages need a sign-in with access. The
+-[`spex` command line](https://github.com/sublang-ai/spex) does the same from a
++[`spex` command line](https://www.npmjs.com/package/@sublang/spex) does the same from a
+ terminal, with no app running.
+@@ -251,4 +262,3 @@ never through a remote URL, and this computer's sign-in stays in
+
+-App releases on [GitHub Releases](https://github.com/sublang-ai/spex-ide/releases)
+-(`app-v*` tags) build both native desktop downloads from the tagged source;
++New app releases (`app-v*` tags) build both [desktop downloads](#desktop-downloads) from the tagged source;
+ a failed platform build prevents publication. Source remains available:
+diff --git a/apps/desktop/src/main.ts b/apps/desktop/src/main.ts
+index 2db1f0247d8384c1733657d38fc19b990380b410..59305ef4c0cb006cac40eeb61bbf9232d68f7abb 100644
+--- a/apps/desktop/src/main.ts
++++ b/apps/desktop/src/main.ts
+@@ -133,3 +133,3 @@ function installApplicationMenu(): void {
+           click: () =>
+-            void shell.openExternal("https://github.com/sublang-ai/spex"),
++            void shell.openExternal("https://github.com/sublang-ai/spex-ide"),
+         },
+diff --git a/docs/getting-started.md b/docs/getting-started.md
+index eb582fd54f958d3b8dee5fd602f9dd135c867852..9b56e70d5ad4c56efdd67322450a2e634cbe54fc 100644
+--- a/docs/getting-started.md
++++ b/docs/getting-started.md
+@@ -18,6 +18,5 @@ sign-in. Syncing a project's records is optional.
+
+-The command-line workflows use Spex CLI 5.0, installed with
+-`npm install -g @sublang/spex` and Node.js 22.15 or later. The IDE controls
+-follow current source and are newer than desktop app 0.9.0-beta.24;
+-use the source setup below for those controls.
++The command-line workflows use the Spex CLI, installed with
++`npm install -g @sublang/spex` and Node.js 22.15 or later. This guide
++describes the IDE at this source revision.
+
+@@ -25,2 +24,10 @@ use the source setup below for those controls.
+
++For desktop installers published before the split, use the
++[original app releases](https://github.com/sublang-ai/spex/releases).
++[App 0.9.0-beta.27](https://github.com/sublang-ai/spex/releases/tag/app-v0.9.0-beta.27)
++includes the macOS Apple silicon DMG, the Windows x64 installer and checksums.
++New releases publish to [Spex IDE releases](https://github.com/sublang-ai/spex-ide/releases).
++Use the guide at your download's release tag for the controls in that version.
++See [desktop downloads](../README.md#desktop-downloads) for platform details.
++
+ Use Git and Node.js 22.19 or later. Source builds also need Xcode Command
+@@ -28,3 +35,6 @@ Line Tools on macOS, or Python 3, `make`, and `g++` on Linux. Native
+ Windows uses the bundled Node SQLite and skips that native-module rebuild.
+-The first installation and launch need the network:
++To build a published app, follow **Run from source** on its release page
++to clone the repository and check out its tag. To build from the new IDE
++repository once it is available, use the commands below. The first
++installation and launch need the network.
+
+@@ -37,8 +47,2 @@ npm start
+
+-Desktop downloads are also available on
+-[GitHub Releases](https://github.com/sublang-ai/spex-ide/releases): the macOS
+-M-series DMG or the Windows x86-64 installer. Those releases currently
+-have earlier controls; use the documentation at their release tag.
+-See the [README](../README.md#getting-started) for platform details.
+-
+ Choose **Add a local project** for an existing Git repository, or expand
+@@ -166,6 +170,6 @@ destination for one invocation.
+ are separate, and signing out of one keeps the other. See the
+-[CLI guide](https://github.com/sublang-ai/spex) for every command, sign-in and exit
++[CLI guide](https://www.npmjs.com/package/@sublang/spex) for commands, sign-in and exit
+ codes.
+
+-Use the CLI to verify project guards and review a guard’s protected cases before recording your approval. [Guard guide](https://github.com/sublang-ai/spex#guards-protect-critical-behavior-on-every-change)
++Use the CLI to verify project guards and review a guard’s protected cases before recording your approval. [Guard authoring and verification](https://github.com/sublang-ai/spex/blob/main/skills/guard/SKILL.md)
+
+@@ -235,3 +239,3 @@ address, and one the package cannot carry is dropped with a warning.
+ folder by hand, follow the
+-[package format](../specs/packages/environments.md#environments-1).
++[package format](https://github.com/sublang-ai/spex/blob/main/specs/packages/environments.md#environments-1).
+
+diff --git a/package-lock.json b/package-lock.json
+index ec682f8ba96252fa1537acdeb0c40880c4a31661..99f0df90bfab930445837e090463c4fdf64b2613 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -2869,3 +2869,3 @@
+       "resolved": "https://registry.npmjs.org/@sublang/spex/-/spex-7.0.0-beta.1.tgz",
+-      "integrity": "sha512-rtNBGEKqwjLFz+5ZXuS3hFAM0P6BZz9p6BI613GxMxKGJ1F3H78qpYSGfAx1dtC1sioAvzm1m037IwpT4LYKOg==",
++      "integrity": "sha512-BgdM9njGkLhr3p/a4FTE0FLXbI9LlVG2O1foP89rXcOwfrbks1nBwsQF5n30OQJe+ZcXh8vCSvqimhJxf8R4Vg==",
+       "license": "Apache-2.0",
+diff --git a/packages/core/src/registry.integration.test.ts b/packages/core/src/registry.integration.test.ts
+index 459ea1a47d0fc5dc5b9c9cdd0b7c96017efbf81b..3146cba17c3cbd1687949ccb196e1d7a0de17b5b 100644
+--- a/packages/core/src/registry.integration.test.ts
++++ b/packages/core/src/registry.integration.test.ts
+@@ -22,3 +22,3 @@ async function registrySignIn(home: Awaited<ReturnType<typeof harness.startHome>
+
+-test("environments-28: explicit registry namespaces survive the suggestion timeout and distinguish failure, empty answers and retry", { timeout: 90_000 }, async (t) => {
++test("environments-66: explicit registry namespaces survive the suggestion timeout and distinguish failure, empty answers and retry", { timeout: 90_000 }, async (t) => {
+   const dir = join(harness.scratch, "registry-namespaces");mkdirSync(dir);
+diff --git a/scripts/dependency-closure.mjs b/scripts/dependency-closure.mjs
+index ed7a63323fd847cbd288df0e3128191a7f84d0f3..5c084b37600b79ab7079bb524c98ceedc741fd07 100644
+--- a/scripts/dependency-closure.mjs
++++ b/scripts/dependency-closure.mjs
+@@ -19,3 +19,8 @@ const ownsPackage = (path, name) => path === `node_modules/${name}` || path.ends
+
+-const APP_HOSTS = ["packages/core", "apps/desktop", "apps/server"];
++const CLI_DECLARATIONS = {
++  "packages/core": "dependencies",
++  "apps/desktop": "dependencies",
++  "apps/server": "dependencies",
++  e2e: "devDependencies",
++};
+ const SPEX = "@sublang/spex";
+@@ -76,9 +81,9 @@ export function checkPublishedRuntimes(root, appTag) {
+   const sources = new Map();
+-  for (const host of APP_HOSTS) {
++  for (const [host, field] of Object.entries(CLI_DECLARATIONS)) {
+     const { path, entry } = lockedAppCli(lock, host);
+     const manifest = json(join(root, host, "package.json"));
+-    const range = manifest.dependencies?.[SPEX];
+-    if (typeof range !== "string" || !range.trim() || range.includes(":") || /[\/\\]/.test(range) ||
+-        range !== lock.packages[host]?.dependencies?.[SPEX]) {
+-      errors.push(`${host}: declare ${SPEX} at a registry version range matching the lockfile`);
++    const range = manifest[field]?.[SPEX];
++    if (typeof range !== "string" || !range.trim() || /[:/\\]|\.(?:tgz|tar\.gz|tar)$/i.test(range) ||
++        range !== lock.packages[host]?.[field]?.[SPEX]) {
++      errors.push(`${host}: declare ${field}.${SPEX} at a registry version range matching the lockfile`);
+     }
+@@ -94,5 +99,5 @@ export function checkPublishedRuntimes(root, appTag) {
+   if (new Set([...sources.values()].map(entry => entry.integrity)).size > 1) {
+-    errors.push(`core and both shells must lock identical ${SPEX} bytes`);
++    errors.push(`core, both shells and e2e must lock identical ${SPEX} bytes`);
+   }
+-  if (selections.size !== 1) errors.push(`core and both shells must select one ${SPEX} version`);
++  if (selections.size !== 1) errors.push(`core, both shells and e2e must select one ${SPEX} version`);
+   versions[SPEX] = [...selections][0];
+@@ -185,3 +190,3 @@ export function checkDependencyClosure(root) {
+   const errors = [];
+-  for (const path of ["", "packages/core", "apps/desktop", "apps/server"]) {
++  for (const path of ["", ...Object.keys(CLI_DECLARATIONS)]) {
+     if (!lock.packages[path]) errors.push(`${path || "."}: workspace manifest is missing from package-lock.json`);
+@@ -233,3 +238,4 @@ export function checkDependencyClosure(root) {
+   ];
+-  const appCli = resolvePackages(APP_HOSTS.map(host => ({
++  const cliConsumers = Object.keys(CLI_DECLARATIONS);
++  const appCli = resolvePackages(cliConsumers.map(host => ({
+     from: join(root, host, "package.json"), name: SPEX, specifier: `${SPEX}/package.json`,
+@@ -238,3 +244,3 @@ export function checkDependencyClosure(root) {
+   for (const [i, resolved] of appCli.entries()) {
+-    const host = APP_HOSTS[i];
++    const host = cliConsumers[i];
+     if (resolved.error) { errors.push(`${host}: ${resolved.error}`); continue; }
+@@ -248,3 +254,3 @@ export function checkDependencyClosure(root) {
+   }
+-  if (appVersions.size !== 1) errors.push(`core and both shells must select one ${SPEX} version`);
++  if (appVersions.size !== 1) errors.push(`core, both shells and e2e must select one ${SPEX} version`);
+   const shells = consumers.slice(2);
+diff --git a/scripts/dependency-closure.test.mjs b/scripts/dependency-closure.test.mjs
+index 843f410fbea61ce7cf3aa1f1260d5af384e3d2fa..e8b5e21ca65d398398a65a528617acded1f92ecd 100644
+--- a/scripts/dependency-closure.test.mjs
++++ b/scripts/dependency-closure.test.mjs
+@@ -27,3 +27,3 @@ function installedTree(t) {
+     name: "closure-fixture", version: "1.0.0", private: true,
+-    workspaces: ["packages/*", "apps/*"],
++    workspaces: ["packages/*", "apps/*", "e2e"],
+     dependencies: { "@sublang/playbook": "^18.0.0", "@sublang/cligent": "^0.36.1", xstate: "^5.33.0", "@sublang/slc": "^0.20.0" },
+@@ -55,2 +55,3 @@ function installedTree(t) {
+   }
++  add("e2e", { name: "spex-e2e", version: "1.0.0", devDependencies: { "@sublang/spex": "^6.0.0" } });
+   const save = () => writeJson(join(root, "package-lock.json"), lock);
+@@ -212,3 +213,3 @@ for (const mode of ["private", "optional", "absent"]) {
+
+-test("app release validates the three hosts' locked CLI, preserving independent compiler copies", t => {
++test("app release validates direct CLI consumers and preserves independent compiler copies", t => {
+   const tree = registryTree(t);
+@@ -231 +232,40 @@ test("app release validates the three hosts' locked CLI, preserving independent
+ });
++
++test("the registry gate checks e2e's devDependency and the archive it resolves", t => {
++  const tree = registryTree(t);
++  const name = "@sublang/spex";
++  const file = join(tree.root, "e2e/package.json");
++  const manifest = readJson(file);
++  const locked = tree.lock.packages.e2e;
++  const archive = tree.lock.packages[`node_modules/${name}`];
++
++  for (const spec of ["file:cli.tgz", "git+https://example.com/cli.git", "cli.tgz"]) {
++    manifest.devDependencies[name] = locked.devDependencies[name] = spec;
++    writeJson(file, manifest);
++    tree.save();
++    assert.throws(() => checkPublishedRuntimes(tree.root), /e2e: declare devDependencies/);
++  }
++  manifest.devDependencies[name] = "^6.0.0";
++  writeJson(file, manifest);
++  assert.throws(() => checkPublishedRuntimes(tree.root), /e2e: declare devDependencies/);
++  locked.devDependencies[name] = manifest.devDependencies[name];
++
++  const localPath = `e2e/node_modules/${name}`;
++  tree.lock.packages[localPath] = { ...archive, resolved: "file:cli.tgz" };
++  tree.save();
++  assert.throws(() => checkPublishedRuntimes(tree.root), /e2e\/node_modules.*checksum-locked/);
++  tree.lock.packages[localPath] = { ...archive, integrity: `sha512-${Buffer.alloc(64, 2).toString("base64")}` };
++  tree.save();
++  assert.throws(() => checkPublishedRuntimes(tree.root), /must lock identical/);
++  tree.lock.packages[localPath] = { ...archive };
++  tree.save();
++  assert.equal(checkPublishedRuntimes(tree.root)[name], archive.version);
++});
++
++test("the installed gate rejects a CLI shadowing e2e's locked copy", t => {
++  const tree = installedTree(t);
++  tree.add("e2e/node_modules/@sublang/spex", {
++    name: "@sublang/spex", version: "6.0.0", exports: { "./package.json": "./package.json" },
++  });
++  assert.throws(() => checkDependencyClosure(tree.root), /e2e: installed @sublang\/spex does not match/);
++});
+diff --git a/specs/decisions/096-the-app-supplies-the-scaffold.md b/specs/decisions/096-the-app-supplies-the-scaffold.md
+index 3f657fbe7f56dd33812f09d5bf09cd7ea6864b75..0b360ef3a89612452b17553f0c940b5e91a5ea72 100644
+--- a/specs/decisions/096-the-app-supplies-the-scaffold.md
++++ b/specs/decisions/096-the-app-supplies-the-scaffold.md
+@@ -13,5 +13,5 @@ Amended by [DR-100](100-new-project-specs-follow-the-readers-language.md), [DR-2
+
+-- The palette's create flow scaffolded through `npx --yes @sublang/spex`: the core fell back to it because neither shell passed a scaffold command, though the checkout carries `packages/cli` and `npm run build` builds it before either shell starts.
+-- So a project received whatever the registry served at that moment, not the CLI the app ships; a fix in the app's CLI reached the palette only after a separate npm release; offline or behind a slow registry, Create failed or hung on the fetch; the first Create on a machine paid an unannounced download.
+-- Both shells already hand the core their own executable and the module directories above their own module as the compile runtime, and the workspace links `@sublang/spex` into the root `node_modules` the way it links the compiler's package.
++- The palette's create flow scaffolded through `npx --yes @sublang/spex`: the core fell back to it because neither shell passed a scaffold command, though the checkout carried `packages/cli` and its build produced a CLI before either shell started.
++- So a project received whatever the registry served at that moment, independently of the CLI the app shipped; a fix in the app's CLI reached the palette only after a separate npm release; offline or behind a slow registry, Create failed or hung on the fetch; the first Create on a machine paid an unannounced download.
++- At the time, both shells already passed the core their executable and module directories for compilation. The workspace linked the CLI and compiler into the root `node_modules`.
+
+@@ -19,4 +19,4 @@ Amended by [DR-100](100-new-project-specs-follow-the-readers-language.md), [DR-2
+
+-- Amends [DR-006](006-projects-and-forge.md) in the create flow’s scaffold step.
+-- Amends [DR-006](006-projects-and-forge.md) in the create flow's scaffold step: the `@sublang/spex` scaffold CLI it names is the checkout's own copy, the registry's only where none is built.
++- Amends [DR-024](024-app-supplied-agent-runtimes.md) and [DR-081](081-the-app-supplies-the-compiler.md) by adding the scaffold CLI to the compiler and agent SDKs supplied by the app.
++- Amends [DR-006](006-projects-and-forge.md) so project creation uses the scaffold CLI supplied by the shell.
+ - Each shell names the installed `@sublang/spex` executable entry, resolved over its own module directories to its real file, on its own executable — Electron as Node through `ELECTRON_RUN_AS_NODE=1`, the server’s Node bare.
+@@ -24,3 +24,3 @@ Amended by [DR-100](100-new-project-specs-follow-the-readers-language.md), [DR-2
+ - If the entry is missing, project creation with scaffolding is refused naming `@sublang/spex`. A failed scaffold names the command and its output.
+-- Both shells declare the published package as a dependency and resolve the same installation as the core.
++- Both shells declare the published package as a dependency and resolve the same release as the core, with matching version and registry integrity.
+
+diff --git a/specs/decisions/145-merge-on-green.md b/specs/decisions/145-merge-on-green.md
+index 196b1798e9906aa60683e2493ef3c1b8923dfb15..e77dcb7212ab1d4996550526cc5753bf99780b8d 100644
+--- a/specs/decisions/145-merge-on-green.md
++++ b/specs/decisions/145-merge-on-green.md
+@@ -9,3 +9,3 @@ Accepted (2026-10-23).
+ Amends [DR-086](086-tests-in-tiers.md).
+-Amended by [DR-185](185-the-suites-a-change-reaches.md), [DR-199](199-release-gated-full-validation.md), [DR-246](246-remove-groups-and-team-servers-from-the-clients.md), [DR-252](252-a-guard-is-kept-beside-the-code.md).
++Amended by [DR-185](185-the-suites-a-change-reaches.md), [DR-199](199-release-gated-full-validation.md), [DR-246](246-remove-groups-and-team-servers-from-the-clients.md).
+
+diff --git a/specs/decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md b/specs/decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md
+index e62a2e0a7344474bc9b517e705b88972f07702e5..323b112b191b44c84a8528663a72e9a59a3b2236 100644
+--- a/specs/decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md
++++ b/specs/decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md
+@@ -9,3 +9,3 @@ Accepted (2026-10-29).
+ Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-113](113-a-projects-environment-lives-in-its-working-folder.md), [DR-124](124-skills-reach-every-agent.md), [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-130](130-playbook-17-11-0-cligent-0-36-0-slc-0-19-0-adoption.md), [DR-151](151-publish-local-spec-packages.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md).
+-Amended by [DR-168](168-independent-package-registry.md), [DR-170](170-space-is-written-at-every-pairing.md), [DR-172](172-surfaces-a-fresh-user-reads.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-241](241-reviewable-builtin-gears.md), [DR-246](246-remove-groups-and-team-servers-from-the-clients.md), [DR-251](251-installs-copy-from-the-store.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
++Amended by [DR-168](168-independent-package-registry.md), [DR-170](170-space-is-written-at-every-pairing.md), [DR-172](172-surfaces-a-fresh-user-reads.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-241](241-reviewable-builtin-gears.md), [DR-246](246-remove-groups-and-team-servers-from-the-clients.md), [DR-251](251-installs-copy-from-the-store.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
+
+diff --git a/specs/decisions/167-the-compiler-shares-the-apps-engine.md b/specs/decisions/167-the-compiler-shares-the-apps-engine.md
+index 1f22300e1675ee56d4358bef40ddd5adc1392ff1..6d594103976a677aa1ebc332b209ff0635fca408 100644
+--- a/specs/decisions/167-the-compiler-shares-the-apps-engine.md
++++ b/specs/decisions/167-the-compiler-shares-the-apps-engine.md
+@@ -29,3 +29,3 @@ A root `overrides` entry that forces one copy is a standing exception that outli
+ - Codex calls use the supplied Cligent adapter's official SDK path, with explicit policies passed through its public configuration; Spex adds no intermediate launch wrapper, forced Windows backend or fixed shell guidance.
+-- The core and both shells resolve the same published `@sublang/spex` with a registry URL and integrity in the app’s lock. The separate Spex dependencies of Playbook and slc may differ from that installation.
++- The core, both shells and the browser journeys resolve the same registry release of `@sublang/spex` by version and integrity, including when npm installs that release at more than one path. Playbook and slc may resolve their own Spex versions.
+ - A Playbook upgrade waits for an slc release whose declared range admits it; any exception requires an explicit successor decision and corresponding gate change.
+diff --git a/specs/decisions/185-the-suites-a-change-reaches.md b/specs/decisions/185-the-suites-a-change-reaches.md
+index 29fcef422d2e51dac7265a407b64d2efec5c5f43..d253fee4f97f9745563559c86bf0af3c7fc510aa 100644
+--- a/specs/decisions/185-the-suites-a-change-reaches.md
++++ b/specs/decisions/185-the-suites-a-change-reaches.md
+@@ -24,3 +24,5 @@ Amended by [DR-199](199-release-gated-full-validation.md), [DR-229](229-the-core
+
+-Select affected IDE workspaces and their transitive dependents. Documentation alone runs the installed CLI’s spec lint. Linux PR checks use Node 22, journeys have three shards and local selection matches CI.
++- Paths under `docs/` or `specs/` and `.md` files outside every workspace count as documentation. A documentation-only change runs the installed CLI’s spec lint.
++- A change inside a workspace, including to its Markdown, selects that workspace and its transitive dependents. Unclassified paths select all workspaces. Local selection matches CI.
++- Linux pull-request checks use Node 22 and journeys have three shards.
+
+diff --git a/specs/decisions/199-release-gated-full-validation.md b/specs/decisions/199-release-gated-full-validation.md
+index 4870cf35c90c9bb49bb8a1c12798bca6b906b69b..f33fc53dc3c03be66901551bdbcf93f1ace4d249 100644
+--- a/specs/decisions/199-release-gated-full-validation.md
++++ b/specs/decisions/199-release-gated-full-validation.md
+@@ -9,3 +9,3 @@ Accepted (2026-11-02).
+ Amends [DR-040](040-source-only-app-releases.md), [DR-086](086-tests-in-tiers.md), [DR-087](087-beta-app-releases.md), [DR-145](145-merge-on-green.md), [DR-185](185-the-suites-a-change-reaches.md).
+-Amended by [DR-220](220-tags-own-release-versions.md), [DR-228](228-ci-keeps-its-downloads.md), [DR-229](229-the-cores-suite-in-four-parts.md), [DR-246](246-remove-groups-and-team-servers-from-the-clients.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
++Amended by [DR-220](220-tags-own-release-versions.md), [DR-228](228-ci-keeps-its-downloads.md), [DR-229](229-the-cores-suite-in-four-parts.md), [DR-246](246-remove-groups-and-team-servers-from-the-clients.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
+
+diff --git a/specs/decisions/220-tags-own-release-versions.md b/specs/decisions/220-tags-own-release-versions.md
+index 070dd157f1f69dc8636d7cd3c4c0b0fd340c2ee6..891b47aa32763bf827a84c2391c5402b857fdd5d 100644
+--- a/specs/decisions/220-tags-own-release-versions.md
++++ b/specs/decisions/220-tags-own-release-versions.md
+@@ -19,3 +19,7 @@ Tag workflows already own validation, native packaging and publication, but sour
+
+-Derive shell and lock versions from the app tag before install, then validate exact native and archived versions. Publish the verified native downloads and tagged source instructions. The first release uses the last app release from spex as its predecessor. Branch dispatch has no publication effects.
++Derive shell and lock versions from the app tag before install, then validate exact native and archived versions.
++Do not commit or push the generated version metadata.
++Publish the verified native downloads and tagged source instructions.
++The first release uses the last app release from spex as its predecessor.
++Branch dispatch has no publication effects.
+
+@@ -26,2 +30 @@ Real feature changes retain the repository's review rules, and local smoke/relea
+ A fresh source checkout can reproduce the released version by running the preparation helper before installation.
+-A new npm version requires a new tag; a partially completed publication is diagnosed rather than silently overwritten.
+diff --git a/specs/decisions/252-a-guard-is-kept-beside-the-code.md b/specs/decisions/252-a-guard-is-kept-beside-the-code.md
+deleted file mode 100644
+index d2c8807e7ef94f10271347d1899c41d58324464a..0000000000000000000000000000000000000000
+--- a/specs/decisions/252-a-guard-is-kept-beside-the-code.md
++++ /dev/null
+@@ -1,235 +0,0 @@
+-<!-- SPDX-License-Identifier: Apache-2.0 -->
+-<!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
+-
+-# DR-252: A Guard Is Kept Beside the Code
+-
+-## Status
+-
+-Accepted (2026-11-25); revised (2026-12-02).
+-Amends [DR-145](145-merge-on-green.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md).
+-
+-## Context
+-
+-the “Guards Protect Critical Behavior on Every Change” decision says what a guard is, and the “A Guard Proves Its Rule on a Model and Tests the Code Against It” decision says how one is checked.
+-They leave open where a project keeps a guard, how a person's approval is recorded, where the tools come from, who drafts the translations and which guard comes first.
+-The command line has no language model to call, and a project may have no IDE, running app or account.
+-
+-Considered and declined:
+-
+-- a guard's other files under `specs/`: the rule and the cases are already there as items, while a binding, a patch and an approval record name code and change with it;
+-- every probe inside the binding's folder: Go, Rust and Java compile a test only from where their build looks, so a project in one of them could have no probe;
+-- a kept fault free to change any copied file but a probe that writes the lines, the files it changes named for the approver: a patch to a helper of the tests alone could have them report an effect the rule forbids, and the fault would read as caught though the code never changed, leaving the approver's eye the one check;
+-- a case's steps in its item: typed events and effects are not for a reader of the specs, so the item holds the case in plain words and the guard file holds its steps under the same label;
+-- a language model called from the command line: a check would depend on an agent's sign-in, and the “Guards Protect Critical Behavior on Every Change” decision allows no agent in a run;
+-- a proof as something a person approves: a proof carries no meaning of its own, since Spex writes what it proves and closes what it may rest on, and every run checks it;
+-- an approval record written by an agent on its own: approval is a person's act, so the skill runs `spex approve` only when the person says so;
+-- checking the code where it stands: a build older than its sources would be checked as if it were current;
+-- a stored result that lets a run skip a guard: to be trusted it would have to name every installed dependency and tool, and CI stores none;
+-- a pinned proof system: its maintainers publish only a rolling build, replaced under the same name, whose last fixed release dates from 2022, and the TLA+ community's own checks fetch that build by name [[2]] [[3]], so a pin would mean hosting a copy of Spex's own or proving against tools upstream no longer checks;
+-- tool versions in the approval: Java is the machine's, TLC is pinned by the version of Spex and the proof system follows its rolling build, so a record would hold on one machine and fail on another with nothing to review.
+-
+-## Decision
+-
+-This record is the first stage of the “Guards Protect Critical Behavior on Every Change” decision and the “A Guard Proves Its Rule on a Model and Tests the Code Against It” decision: the command line and one skill, no IDE.
+-It extends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md) with `spex approve`.
+-It amends the “Skills Shipped From the Repository, and an Atlas of Them” decision in what a shipped skill may need: the `guard` skill needs the `spex` command, Java and, for its proofs, the proof system.
+-It extends [DR-145](145-merge-on-green.md) and [DR-199](199-release-gated-full-validation.md) with `spex verify` in this repository's checks.
+-
+-### Where a guard is kept
+-
+-A guard's rule and its guard item, with the cases, stand in the package that holds the behavior.
+-Its files are committed under `guards/`, beside `specs/`, in a folder named by the guard item's ID.
+-A binding has a folder of its own there.
+-
+-| Kept | Where |
+-| --- | --- |
+-| The guard file: its binding, its time limit and each case's steps | `guards/<guard>/guard.yaml` |
+-| Each translation | `guards/<guard>/translations/<name>.tla` |
+-| Each translation's proofs | `guards/<guard>/proofs/<name>_proofs.tla` |
+-| Each kept fault, as a patch | `guards/<guard>/faults/` |
+-| The approval record | `guards/<guard>/approval.json` |
+-| A binding: its declaration and its module | `guards/bindings/<name>/` |
+-| Each probe, every file whose code writes a line or works out what one holds | A file among the files a run copies, named in the declaration |
+-
+-A probe stands wherever its language compiles or loads tests from: in the binding's folder or among the declared files.
+-
+-The **guard file** holds each case a second time, as its steps in the binding's vocabulary (the “A Guard Proves Its Rule on a Model and Tests the Code Against It” decision).
+-It names the case by its label in the guard item.
+-Whether the case is permitted or forbidden is read from the item and never repeated.
+-Spex checks this mapping whenever it loads a guard: every case of the item has exactly one entry of steps, and every entry names a case of the item.
+-A reader of the spec therefore sees every case a run carries out, and a run carries out none the spec does not show.
+-
+-The guard file's **time limit**, in seconds, bounds each run of a tool and each command separately, and a run it stops makes the result Inconclusive.
+-The `guards` package holds the exact form of each file.
+-
+-### What is stored
+-
+-A translation is stored as one `.tla` file, and its name in TLA+ is its file's name.
+-Translations are read in name order, and the first is the one whose model the code is tested against.
+-A translation's proofs are one file named after it: that its model keeps the rule and, for every translation but the first, that it agrees with the first.
+-A proof file holds only definitions of new names and theorems and lemmas with their proofs (the “A Guard Proves Its Rule on a Model and Tests the Code Against It” decision).
+-The declaration in TLA+ and the statements to prove are not stored: Spex generates them on every run, and the same guard always gives the same bytes.
+-
+-### The binding and the copy
+-
+-Beside its values and events, a binding's declaration names the files a run copies, the commands that build the copy, each probe under the key `probes`, and under `tests` the one command that runs the project's tests with the probes on.
+-A declaration has both of those keys or neither.
+-Its module is JavaScript: it starts a fresh state and has one function for each event, which causes the event and returns the observed effect.
+-A probe writes one line of JSON for each event and for the start and the end of each sequence, and is compiled or loaded only in tests.
+-Every file whose code writes a line or works out what one holds is a probe, such as a helper the tests call to cause an event and record it; a test that only calls the probes, with the values each event is caused with, is none.
+-It appends each line to a file of its own process in the folder the environment variable `SPEX_RECORDS` names, and writes nothing where the variable is not set, so the project's own runs of its tests are as before.
+-A sequence is the lines of one file that name it, so two processes need not agree on names.
+-A binding has a module, probes or both.
+-A guard loads before its binding has either, so the cases, the translations and the proofs can be checked before any code is read.
+-
+-Every run uses a copy outside the project.
+-Spex copies the declared files and the binding, applies a kept fault's patch where there is one, runs the commands, and runs the module and the tests in processes of their own.
+-The tests run with `SPEX_RECORDS` naming an empty folder outside the copy, and Spex reads the lines there once the test command has ended and every process it left running that Spex can find has been stopped.
+-Each command and each process is stopped at the time limit.
+-Tests that leave a process running when they end make the result Inconclusive on the code, whatever their status: stopping it may have cut off records it had yet to write, so the records no longer show all the tests did.
+-Spex finds such a process by its process group, and on Linux also by the copy's folder in its environment, which finds one that started a session of its own; it cannot find one that left the group on macOS, one that also cleared that folder from its environment on Linux, or one left on Windows by a command that ended by itself, and it claims nothing about such a process.
+-A kept fault's patch changes existing files among the declared files only, never the binding and never a probe, whether it names the probe by its path, through a link or by a name that differs only in case, so a fault is caught only by what the code does.
+-A binding that fails, by an error, a record outside its declaration, a line a probe wrote that is not as the declaration says, a folder of records that cannot be read or a failed command that builds the copy, makes the result Inconclusive and never counts as catching a kept fault.
+-Such a line spoils its own sequence from its place on and no other, so what TLC finds in the other records stands.
+-The command that runs the project's tests is judged by its records and not its exit status.
+-Where it fails, is stopped at the time limit or cannot start, a violation, a difference or a failed case that the records give stands, with the cause under it, and without one the result is Inconclusive on the code.
+-On a kept fault's copy the fault is caught where a judged record's effect is one the rule forbids, whatever the status, and is not caught otherwise.
+-The declared files are the code the guard reaches, and a result names their digest.
+-Every copy of a run holds the same copied files: the binding's folder and the probes as the approval compared them, with no file more, and each kept fault's copy what the copy of the code held.
+-A copy that holds others is not made, so no result joins what two versions of the code did, and without a copy of the project's code no kept fault is tried.
+-A link that leads out of the project is not followed, so that a copy holds nothing a fresh checkout would lack.
+-A copied file keeps its mode, and so does every folder of a copy that stands for a folder of the project, the root and each folder above a declared file among them, so that the code in a copy meets its files as the project keeps them, and a kept fault's patch is written to a read-only file all the same.
+-A copy keeps nothing else of a file or a folder: not its times, its owner, nor a link as a link.
+-A kept fault's copy is held to the modes of the copy of the code as well as to its bytes, so that no fault is caught by a mode changed between the two.
+-What `--keep` leaves is written outside the project alone, whether or not Git ignores a folder inside it: no rule that tells kept output from the project's files among them left every file of the project in a copy and every kept file out.
+-Its mark decides only which folder a later run may replace.
+-A run is refused where the OS temp folder lies in the project, since a copy made there would lie inside the project it copies.
+-The project's installed dependencies are linked and not copied, so they are not held from one copy to the next.
+-
+-### Approval
+-
+-`spex approve <guard>` prints the guard item's sentence, the rule, then each case with its steps.
+-For a case it prints the label, whether the case is permitted or forbidden, its plain words from the item and, under them, its steps from the guard file.
+-So a person can check that the steps say what the words say.
+-It lists the other inputs by name, says what changed since the last record, and writes the approval record, one digest for each of these **inputs**.
+-
+-- the guard item, the rule and every item either cites directly
+-- the guard file, each translation, each kept fault, every file of the binding's folder and each probe outside that folder, by its own path
+-
+-The project's tests, their probes aside, and the lines they write are no input.
+-
+-`spex verify` names each input that changed, was added or is gone, and the guard cannot pass until it is approved again.
+-Spex does not try to tell a person from an agent.
+-The record is a committed file, so an approval shows as a change in any review.
+-A guard is removed by deleting its folder, which shows the same way.
+-
+-The approval covers the items that the guard item and the rule cite directly, and no further.
+-To any depth the first guard would cover more than a third of this tree's items.
+-
+-### What a run does
+-
+-`spex verify` checks every guard, or the ones it is given.
+-An error Spex did not expect while it checks one guard leaves that guard not checked, and the others are checked all the same.
+-
+-1. It loads the guard's files and items, and a guard with an error in them cannot be checked and does not pass.
+-2. It compares the inputs with the approval record.
+-3. It finds Java and the TLA+ tools. A guard cannot be checked without Java or TLC, and without the proof system its proofs are not accepted.
+-4. TLC reads each translation alone, and every error is printed with its file and place before any other check.
+-5. At the declared values, TLC checks the cases under every translation, the translations against each other and the model against the rule.
+-6. Spex and TLC's parser check the form of the proof files, and the proof system checks the proofs, for any values.
+-7. On a copy of the project's code, the module causes each permitted case's steps and every step of the model, and the project's tests run with the probes on. Each event the module causes or a probe reports is written as a record.
+-8. TLC judges each sequence of records, the module's and the tests', no further than its first record that is not matched, under every translation where their agreement is not proved and a record holds a value outside the declared ones.
+-9. Steps 7 and 8 run again on a copy with each kept fault.
+-
+-Steps 4 to 9 and the result they give are those of the “A Guard Proves Its Rule on a Model and Tests the Code Against It” decision, and the pass rule is that of the “Guards Protect Critical Behavior on Every Change” decision.
+-Steps 6 to 9 run only where step 5 found nothing wrong.
+-Proofs that are not accepted do not keep the code from being tested.
+-A kept fault whose patch no longer applies, or changes none of the copied files, is not caught.
+-`spex verify` exits `0` only when every guard it checked passes.
+-
+-### Where the tools come from
+-
+-`spex verify` alone needs Java 11 or later, from `JAVA_HOME` or else the `java` on the path.
+-
+-Spex ships none of the TLA+ tools.
+-
+-| Tool | Where it comes from |
+-| --- | --- |
+-| TLC | Pinned: TLC 2.19, the `tla2tools.jar` of TLA+ tools v1.7.4 [[1]], with SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88` |
+-| The proof system | Not pinned: the `tlapm` the variable `SPEX_TLAPM` names, which a result names by the version it reports; the one to take, and the one this repository's checks fetch, is the rolling `1.6.0-pre` build for the host [[2]], taken by name, as the TLA+ community's own checks take it [[3]] |
+-
+-For TLC Spex looks in this order.
+-
+-| Where Spex looks, in order | What it does |
+-| --- | --- |
+-| The file an environment variable names | Uses it, and names it in the result as not the pinned copy unless its digest is the pinned one. |
+-| Its copy under the Spex home | Uses it where its digest is the pinned one. |
+-| The pinned release | Downloads it once, checks the digest and keeps it under the Spex home. |
+-
+-Without Java, or without a TLC it can use, a guard cannot be checked, and Spex says what to install or set.
+-Without a proof system it can use, the proofs are not accepted, the result is Inconclusive, and Spex says what to set.
+-Every run of a tool has a fresh folder outside the project, which only the two runs of TLC's parser on one proof file share, uses fixed options, and takes no option from the environment.
+-
+-The CLI's tests of guards use the real tools and the machine's Java, and a missing Java fails them by name.
+-They check the proofs with the proof system `SPEX_TLAPM` names for their run, and where it names none they assert the proofs not accepted for want of one.
+-CI restores TLC through its download caches ([DR-228](228-ci-keeps-its-downloads.md)), and each run of the guards in CI, and the one before a push where `SPEX_TLAPM` names no proof system, fetches the proof system's rolling build for the host, again only where the release holds a newer file.
+-Several working folders share one kept copy and may check at once, so a fetch unpacks each build in a folder of its own and removes none until a day after a newer one replaced it, the day of a build starting when the fetch that replaces it names its own.
+-This repository runs `spex verify` on its own guards in its pull-request checks and before a push.
+-In CI that is one step on Linux alone, because once per change is enough.
+-The proof system that step fetched is named to the steps after it, so the CLI's tests of guards on that row check what the real proof system accepts and refuses on every change that reaches them.
+-
+-### Drafting
+-
+-One shipped skill, `guard`, drafts a guard with a person.
+-
+-1. With the person, it writes the rule as a behavior item, splitting a broader item where needed, and the guard item with its cases in plain words. From those items it writes the binding's declaration and the guard file, with its time limit and each case's steps.
+-2. It has independent agents, two at the least, each draft a translation before any agent reads the code. A drafter is given the items, the declaration, the declaration in TLA+ and the form of a translation, and nothing else. An agent that can start no other drafts each translation itself, in a pass of its own, and says in a comment at the head of each that they were not drafted independently, and that their drafter had read the code where it had; the comment is part of an approved input, so whoever reads the guard later sees it.
+-3. It runs `spex verify` and settles each difference, and each Conflict in the items, with the person as the “A Guard Proves Its Rule on a Model and Tests the Code Against It” decision says, until TLC finds the translations to agree.
+-4. It has an agent write the proofs. Where one is not accepted, it declares more values so that TLC searches further, or has the proof completed, and it changes no statement, assumption or translation to make a proof pass.
+-5. Only then does it read the code, to write the module or the probes, the files and the commands, and to plant a defect or restore a past one as a kept fault.
+-6. It runs `spex verify`, tells the person what it found, and runs `spex approve` only when the person says so.
+-
+-When an item of a guard changes later, the skill has the translations and their proofs drafted again before it asks for approval.
+-
+-### The first guard
+-
+-The first guard's rule and guard item are [[4]] and [[5]] (the “Guards Protect Critical Behavior on Every Change” decision).
+-Its binding, `installs`, drives the package library's install into a scratch project through its module, and needs no probe.
+-It reads whose copy stands from the file's first line and from the body under it, and it fails, which makes the result Inconclusive, unless both name the same package.
+-It declares three packages, which give `install` 64 combinations of params and 32 effects.
+-Its time limit is 300 seconds.
+-Its kept fault restores the behavior changed on 2026-11-01 in `6000e8c`, where the path went to the first package by `<org>` even over a standing spec.
+-
+-Measured on the code of 2026-11-29, before probes were part of a run:
+-
+-- three independently drafted translations fit the six cases and agree at every step TLC reached;
+-- the model has 4 states and 256 steps, and the rule applies at 48 of them;
+-- all 256 steps and the three permitted cases gave the model's effect on the code;
+-- the module's 259 sequences, the three permitted cases and each of the 256 steps after a shortest sequence, hold 454 records;
+-- with the kept fault, the case “a later arrival is blocked” fails at its second install, where the code gives the path to `acme/kit`, an effect the rule forbids;
+-- the proof system accepts the kept proofs of the three translations, of 20, 38 and 61 lines: each model keeps the rule, and the second and third agree with the first, for any packages.
+-
+-The result is Model proved, code tested.
+-
+-## Consequences
+-
+-A project adds a guard with two commands and one skill.
+-A probe can be in any language, since it only writes lines of JSON; a module is JavaScript until other kinds follow, and only has to call the code.
+-Judging the records needs no tool beside TLC as released.
+-A probe outside the binding's folder is a file of the project that the guard's approval covers, so a change to it needs approval again.
+-A kept fault changes no file named as a probe, so a probe is best kept in a file of its own, and a helper that holds the code's instance leaves the tests free to change without approval.
+-The proof system is a native program, so a guard's result is Inconclusive on a host its rolling build does not run on, today any but Linux on x86-64 with glibc 2.42 or later and macOS on Apple silicon, unless `SPEX_TLAPM` names one built for it.
+-A result can change when upstream replaces the rolling build, and it names the proof system's version so the change is seen.
+-Checking guards adds no dependency to `@sublang/spex`.
+-The first `spex verify` on a machine downloads TLC, so a machine that cannot reach its release needs it set by hand, as the proof system always is.
+-An approval rests on the project's review, and a project that merges without one has only the record's history.
+-A guard that passed can fail later only because an input, the code, a test or a version changed, code or a test that does not repeat gave other records or ended another way, or a slower machine reached a time limit, the guard's or a solver's.
+-The IDE, and what the “Guards Protect Critical Behavior on Every Change” decision and the “A Guard Proves Its Rule on a Model and Tests the Code Against It” decision leave for later, follow on the same stored form.
+-
+-## References
+-
+-[1]: https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar "TLA+ tools v1.7.4 — tla2tools.jar"
+-[2]: https://github.com/tlaplus/tlapm/releases/tag/1.6.0-pre "TLA+ proof system — the 1.6.0 rolling pre-release"
+-[3]: https://github.com/tlaplus/CommunityModules/blob/master/.github/workflows/main.yml "TLA+ Community Modules — CI workflow verifying TLAPS proofs with the rolling 1.6.0-pre build"
+-[4]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-55 "Spex environments-55"
+-[5]: https://github.com/sublang-ai/spex/blob/cli-v7.0.0-beta.1/specs/packages/environments.md#environments-56 "Spex environments-56"
+diff --git a/specs/decisions/255-two-repositories-spex-and-spex-ide.md b/specs/decisions/255-two-repositories-spex-and-spex-ide.md
+index 7f749f31ff6a9f9cecf1f7c6056c31216d8ec0b9..b3e7acab9d71814b90dafe7814b98ad0cc543483 100644
+--- a/specs/decisions/255-two-repositories-spex-and-spex-ide.md
++++ b/specs/decisions/255-two-repositories-spex-and-spex-ide.md
+@@ -65,3 +65,3 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
+   Its committed files name no workspace link, path, Git address or tarball for it.
+-  The registry-only gate checks the copy the core and the shells resolve: one version, from the npm registry.
++  The registry-only gate checks that the core, both shells and the browser journeys resolve the same version from the npm registry with matching integrity at every resolved path.
+   Playbook's and the compiler's own copies are theirs, and the gate does not count them.
+diff --git a/specs/intents/111-playbook-17-11-1-adoption.md b/specs/intents/111-playbook-17-11-1-adoption.md
+index bf0abe30346665dcc2a8204f6902828a0bb40cd3..06315cc4a68fd485a2e237d256de88ced1ce685f 100644
+--- a/specs/intents/111-playbook-17-11-1-adoption.md
++++ b/specs/intents/111-playbook-17-11-1-adoption.md
+@@ -7,4 +7,4 @@
+
+-Implemented candidate (2026-10-21); upstream publication, dependency lock, fresh installation and the scoped consumer integration checks are verified. App release gates remain separate.
+-No beta.15 app release or update of existing user installations or environment selections is claimed.
++Completed. Commit `c8ac41b4` delivered the candidate and is an ancestor of the published [app beta.15](https://github.com/sublang-ai/spex/releases/tag/app-v0.9.0-beta.15).
++This adoption changed the source candidate. Existing user installations and environment selections were outside its deliverables.
+
+diff --git a/specs/intents/119-install-a-known-package.md b/specs/intents/119-install-a-known-package.md
+index 6d9666ac5b4eec201b64d678f8f97ba54bf9b49b..34e0cd4ce9d03edbedc4affc8092dd932220fd3c 100644
+--- a/specs/intents/119-install-a-known-package.md
++++ b/specs/intents/119-install-a-known-package.md
+@@ -7,3 +7,3 @@
+
+-Implemented, verified locally and independently reviewed (2026-10-25); awaiting integration.
++Integrated in [PR #254](https://github.com/sublang-ai/spex/pull/254). Live ordinary-user installation remains pending alongside live package publication.
+
+diff --git a/specs/intents/121-publish-destination-preview.md b/specs/intents/121-publish-destination-preview.md
+index 14934f91a797b3c2fe64ca5d3dfb25a685558697..c3e37d29f30d34d9c61c5edda72b38c3ce8ba71e 100644
+--- a/specs/intents/121-publish-destination-preview.md
++++ b/specs/intents/121-publish-destination-preview.md
+@@ -7,3 +7,3 @@
+
+-Implemented and independently reviewed (2026-10-25); integration pending.
++Completed. [PR #256](https://github.com/sublang-ai/spex/pull/256) integrated the publishing preview after [the six checks on its final head](https://github.com/sublang-ai/spex/actions/runs/40264656485) passed.
+
+@@ -37,2 +37,2 @@ Make the actual destination instance visible before confirming a package or play
+ - Publishing's shared control, target/routing behavior and both browser journey files are unchanged from the earlier passing head; no duplicate local browser invocation was run for the catalog integration.
+-- Independent review confirmed the combined guide, specs and translations preserve both intents; successor PR CI remains pending.
++- Independent review confirmed the combined guide, specs and translations preserve both intents; successor PR CI was pending at that review.
+diff --git a/specs/intents/122-coherent-space-state.md b/specs/intents/122-coherent-space-state.md
+index 5ac541e61cd61ba2bd1e27c08938a77c0562ce8d..cdf2b0238cd490f8ed4b0de6c11f51f38b5148aa 100644
+--- a/specs/intents/122-coherent-space-state.md
++++ b/specs/intents/122-coherent-space-state.md
+@@ -7,3 +7,3 @@
+
+-Implemented and reviewed; bounded-scheduling diagnostic passed, final runner and integration verification pending (2026-10-25).
++Completed. [PR #256](https://github.com/sublang-ai/spex/pull/256) integrated the bounded runner and Space state changes after [the six checks on its final head](https://github.com/sublang-ai/spex/actions/runs/40264656485) passed.
+
+@@ -45,3 +45,3 @@ Keep Space repository phases, placement lists and plans coherent when asynchrono
+ - The core runner now caps concurrent test files at two while preserving Node's default on one- and two-CPU hosts to limit contention from real-core and Git subprocesses, without changing fixture assertions, deadlines, file collection or locale [[release-31](../packages/release.md#release-31)].
+-  The diagnostic used a direct Node command; the changed repository runner and final integration have not yet been executed.
++  The diagnostic used a direct Node command; the changed repository runner and final integration were still pending at that point.
+ - The UI guards Sign out, Forget and declining a repair against replies superseded by a newer state request or broadcast [[space-106](../packages/space.md#space-106)].
+diff --git a/specs/intents/123-cause-preserving-git-failures.md b/specs/intents/123-cause-preserving-git-failures.md
+index 5f88b85758ceddaad73f7b062630f342e39d121a..a77d1778b5a5434a3117946cc99ee3ff2250a80a 100644
+--- a/specs/intents/123-cause-preserving-git-failures.md
++++ b/specs/intents/123-cause-preserving-git-failures.md
+@@ -7,3 +7,3 @@
+
+-Implemented and reviewed; focused verification passed, integration not yet complete (2026-10-25).
++Completed. [PR #256](https://github.com/sublang-ai/spex/pull/256) integrated the corrected Git advice assertion after [the six checks on its final head](https://github.com/sublang-ai/spex/actions/runs/40264656485) passed.
+
+@@ -33,3 +33,3 @@ Keep the actual Git failure and its affected ref or file visible alongside bound
+ - The same frozen revised build subsequently passed all 175 cases, including the strengthened lock, nested-wrapper, redaction and recovery case, in 2219.08 seconds with two test files concurrently.
+-  This was a direct-Node scheduling diagnostic; the prior failures remain preserved, and the newly capped repository runner and final integration remain unverified.
++  This was a direct-Node scheduling diagnostic; the prior failures remain preserved, and the newly capped repository runner and final integration were then unverified.
+
+@@ -39,2 +39,2 @@ Keep the actual Git failure and its affected ref or file visible alongside bound
+   The corrected real-core case passed locally in 55.53 seconds after compilation, and the pre-push gate passed with no production-code or dependency changes.
+-  Both Ubuntu jobs on the earlier head failed only the old advice assertion; their results remain preserved, and exact corrected-head CI is pending.
++  Both Ubuntu jobs on the earlier head failed only the old advice assertion; their results remain preserved, and CI on the corrected head was still pending at that point.
+diff --git a/specs/intents/127-space-read-settlement.md b/specs/intents/127-space-read-settlement.md
+index 2b508e9bb03d9347304e98a84b77be775213a9c4..0bdbbe0e6310bf1dbe90652f0544574e0c7af58c 100644
+--- a/specs/intents/127-space-read-settlement.md
++++ b/specs/intents/127-space-read-settlement.md
+@@ -7,3 +7,3 @@
+
+-Implemented and independently reviewed; the corrected rate-limit fixtures passed targeted verification, with CI pending (2026-10-27).
++Integrated in [PR #262](https://github.com/sublang-ai/spex/pull/262) with successful CI on corrected head `4984e3c3`. Live recovery acceptance remains pending.
+
+diff --git a/specs/intents/131-applets-in-the-ide.md b/specs/intents/131-applets-in-the-ide.md
+index 05d5c5b0c44744f7b14590ed6aa4a0bdf1846b0f..846d99063b330582455f4a2cd1e05aa1f58f9bf8 100644
+--- a/specs/intents/131-applets-in-the-ide.md
++++ b/specs/intents/131-applets-in-the-ide.md
+@@ -7,3 +7,3 @@
+
+-Implemented on its branch; review found the frame's own navigation unconfined and the `~/` window reaching a home held by the working folder, both closed spec-first; focused, suite and journey verification passed locally; CI and the desktop shell's frame guard in a running Electron pending.
++Integrated in [PR #283](https://github.com/sublang-ai/spex/pull/283) with successful CI on final head `1b11a42c`. The frame guard still awaits verification in running Electron.
+
+diff --git a/specs/intents/133-add-package-controls-with-the-environment.md b/specs/intents/133-add-package-controls-with-the-environment.md
+index 4dd7451955459131f4b6ae98c40d7b0d73db1cd3..1ed559973fb183546a1d4ec5d510bebfb5b01de7 100644
+--- a/specs/intents/133-add-package-controls-with-the-environment.md
++++ b/specs/intents/133-add-package-controls-with-the-environment.md
+@@ -7,3 +7,3 @@
+
+-Implemented and verified locally (2026-10-29); awaiting review and integration.
++Completed. [PR #280](https://github.com/sublang-ai/spex/pull/280) integrated the controls and the final head `7c919856` passed all six checks.
+
+diff --git a/specs/map.md b/specs/map.md
+index d79fe22be3751f58714ec186dfce5d7edf976a60..c6b7d416be0d82e1f6cb105a9795cab98135b350 100644
+--- a/specs/map.md
++++ b/specs/map.md
+@@ -201,3 +201,2 @@ meta.md       The spec of specs
+ | [DR-251](decisions/251-installs-copy-from-the-store.md) | 251-installs-copy-from-the-store.md | The core collects the content store after installing its environments, retaining the objects referenced by their locks. It observes installations and migrations through the public library. |
+-| [DR-252](decisions/252-a-guard-is-kept-beside-the-code.md) | 252-a-guard-is-kept-beside-the-code.md | A guard's items in `specs/` and its guard file, translations, proofs, kept faults, binding and approval record in `guards/`, each probe, every file that writes a line or works out what one holds, a file among the copied files that no kept fault changes, named with the test command in the declaration and writing where `SPEX_RECORDS` names; approval as committed digests with `spex approve`, each probe an input, proofs checked and not approved; a run on a copy with Java, the pinned TLC and the proof system's rolling build, not pinned; `spex verify` in this repository's checks; drafting with the `guard` skill, which needs the `spex` command, Java and the proof system; the first guard |
+ | [DR-253](decisions/253-a-test-file-that-outlives-its-tests-fails-by-name.md) | 253-a-test-file-that-outlives-its-tests-fails-by-name.md | The core runner preloads the exit guard from @sublang/spex/testing/exit-guard. After a file’s tests finish, allow 60 seconds for cleanup and report the file and live resources on failure. |
+diff --git a/specs/packages/environments.md b/specs/packages/environments.md
+index 60994b8e352c24b8679acd5843a4571085b3a78a..916adf1b5656676e0892ed199f70677e6853567f 100644
+--- a/specs/packages/environments.md
++++ b/specs/packages/environments.md
+@@ -7,3 +7,4 @@
+
+-The IDE applies the installed package manager to the working folder or the global records clone and presents the result over its environment protocol. Its core owns live operations, session integration and the built-in playbooks.
++The IDE applies the installed package manager to the working folder or the global records clone and presents the result over its environment protocol.
++Its core owns live operations, session integration and the built-in playbooks.
+
+@@ -238,2 +239,7 @@ When an integration suite, through a real core on a scratch home signed in to tw
+
++#### environments-66
++
++When a real core queries a stand-in registry through an explicit org selection or an authoring-default lookup, the IDE integration suite shall verify the two deadlines:
++
++- explicit `registry.orgs` selection accepts an authorized reply delayed three seconds, refuses a missing grant or an unavailable registry, returns a valid empty list and succeeds on retry after recovery [[environments-17](#environments-17)];
+ - an authoring-default lookup returns no suggestion on a refused, missing or failed grant, or after a two-second deadline [[environments-17](#environments-17)].
+diff --git a/specs/packages/release.md b/specs/packages/release.md
+index 4d6ad004f2fb4b74eb736988d0c2b40534d5cdbf..8765e660f873871bee85be21e82dc3f47a7bfe35 100644
+--- a/specs/packages/release.md
++++ b/specs/packages/release.md
+@@ -175,2 +175,3 @@ When a pull request targets `main`, CI shall run the affected IDE workspace suit
+
++- documentation alone contains at least one change and every path is under `docs/` or `specs/`, or is a `.md` file outside all workspaces;
+ - changes to shared configuration or unknown source paths select all workspaces; otherwise select affected dependents using committed, working-tree and renamed paths [[release-43](#release-43)];
+@@ -191,3 +192,3 @@ Before pushing IDE changes, the maintainer shall run the repository’s prepush
+
+-When the developer/agent runs `npm run test:affected`, the repository shall execute the same changed-path selection used for pull requests [[release-34](#release-34)] on the local platform, running the installed CLI’s spec lint for documentation alone and otherwise script tests followed by the selected workspace suites, with untracked files included and no implicit journeys or native browser acceptance ([DR-199](../decisions/199-release-gated-full-validation.md), [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)).
++When the developer/agent runs `npm run test:affected`, the repository shall execute the same changed-path selection used for pull requests [[release-34](#release-34)] on the local platform, running the installed CLI’s spec lint for documentation alone and otherwise script tests followed by the selected workspace suites, with untracked files included and no implicit journeys or native browser acceptance ([DR-199](../decisions/199-release-gated-full-validation.md)).
+
+@@ -238,3 +239,3 @@ When a root build, continuous integration or pre-push validation checks the app
+ - the lock and physical tree each hold exactly one installed package for each of `@sublang/playbook`, `@sublang/cligent` and `xstate`, with installed versions and dependency declarations matching the lock;
+-- the core and both shells declare and resolve one registry installation of `@sublang/spex`, locked with integrity; ordinary dependencies of the compiler and Playbook on their own Spex versions are outside this check;
++- the core, both shells and the browser journeys declare and resolve the same registry release of `@sublang/spex`, with matching locked version and integrity at every resolved path; the compiler and Playbook may have their own Spex releases;
+ - the compiler declares Playbook as a required peer satisfied by that installed engine, and npm's dependency validation accepts the declared ranges under strict peer checking;
+@@ -263,3 +264,3 @@ When the dependency integration suite checks the installed app and isolated inst
+ - duplicates with the same version and ABI still fail;
+-- divergent Spex resolutions from the core or shells, a non-registry source or missing integrity fail, while Spex installations private to the compiler or Playbook are allowed.
++- different install paths for the same locked Spex version and integrity pass, as do Spex copies private to the compiler or Playbook; conflicting versions or integrity values among the core, shells or browser journeys, a non-registry source or missing integrity fail.
+
+@@ -279,2 +280,12 @@ When the release-notes integration suite runs the actual notes command over isol
+
++### CLI Adoption Coverage
++
++#### release-55
++
++When the app release suite checks an adoption against manifest, lock and tagged-spec fixtures, it shall verify the following outcomes:
++
++- The declared CLI range admits the integrity-locked version, and every numbered CLI item reference names that version’s tag and an item present there [[release-53](#release-53)].
++- A reference to another tag or an absent item fails the check [[release-53](#release-53)].
++- A stable app release accepts a stable CLI and refuses a prerelease, while a beta app release may lock either [[release-53](#release-53)].
++
+ ### Merge Gate

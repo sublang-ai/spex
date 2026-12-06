@@ -48,9 +48,7 @@ export function desktopCoreOptions(input: DesktopCoreInput): CoreServiceOptions 
     // Compiles run on this Electron as Node, with the compiler and the
     // SDKs this package declares (app-shell-33, DR-081).
     compileRuntime: runtime,
-    // The scaffold runs the checkout's own CLI on this Electron as Node
-    // too (app-shell-33, projects-31); with none built, the create flow
-    // falls back to the registry's and names it.
+    // The shell runs its installed @sublang/spex executable on that runtime.
     ...(suppliedScaffold(runtime) ?? {}),
     // Sign-in opens the host's page in this device's browser, which
     // returns to the core's loopback listener (app-shell-15,

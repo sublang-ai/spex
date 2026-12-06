@@ -5,7 +5,7 @@
 
 ## Status
 
-Proposed (2026-12-05).
+Accepted (2026-12-05).
 Amends [DR-002](002-desktop-app-architecture.md), [DR-096](096-the-app-supplies-the-scaffold.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-167](167-the-compiler-shares-the-apps-engine.md), [DR-185](185-the-suites-a-change-reaches.md), [DR-199](199-release-gated-full-validation.md), [DR-220](220-tags-own-release-versions.md), [DR-253](253-a-test-file-that-outlives-its-tests-fails-by-name.md).
 
 ## Context
@@ -63,7 +63,7 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
 
 - `spex-ide` takes `@sublang/spex` from the npm registry at a declared version range, locked with its integrity value.
   Its committed files name no workspace link, path, Git address or tarball for it.
-  The registry-only gate checks the copy the core and the shells resolve: one version, from the npm registry.
+  The registry-only gate checks that the core, both shells and the browser journeys resolve the same version from the npm registry with matching integrity at every resolved path.
   Playbook's and the compiler's own copies are theirs, and the gate does not count them.
 - The public surface of `@sublang/spex` is its executable and its declared exports; a change that breaks either is a major version.
 - The two also meet in a project's folder, where the one library runs at two versions.
@@ -160,4 +160,3 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
 - The spec format has readers in both repositories: the CLI's lint and the spec view's reader.
   A change to the format reaches the app by a CLI release and an adoption.
 - The app's earlier release pages stay in `spex`; the signing credentials, the branch protection and the caches are set up again in `spex-ide`.
-- Until this record is accepted, the amended records stand as written.

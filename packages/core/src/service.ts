@@ -216,8 +216,7 @@ export interface CoreServiceOptions {
   /** Injectable external-command runner (git/gh; tests stub this). */
   runCommand?: RunCommand;
   forgeAdapter?: ForgeAdapter;
-  /** The shell's own scaffold CLI on its own executable (projects-31);
-   * unset, the create flow runs the registry's and names it. */
+  /** The shell's installed scaffold CLI on its own executable (projects-31). */
   scaffoldCommand?: string[];
   /** Variables that command runs under: Electron's run-as-Node one. */
   scaffoldEnv?: Record<string, string>;

@@ -20,7 +20,7 @@ async function registrySignIn(home: Awaited<ReturnType<typeof harness.startHome>
   await home.client.waitFor((message) => home.client.messages.indexOf(message) >= from && message.type === "registry.state" && message.state.origin === origin && message.state.account !== null && message.state.signIn.phase === "idle");
 }
 
-test("environments-28: explicit registry namespaces survive the suggestion timeout and distinguish failure, empty answers and retry", { timeout: 90_000 }, async (t) => {
+test("environments-66: explicit registry namespaces survive the suggestion timeout and distinguish failure, empty answers and retry", { timeout: 90_000 }, async (t) => {
   const dir = join(harness.scratch, "registry-namespaces");mkdirSync(dir);
   const registry = await startStandinRegistry({ dir });t.after(() => registry.close());
   const host = await harness.startHost({ registry });host.script.deviceInterval = 0;

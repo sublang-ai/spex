@@ -1,0 +1,389 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 1bb5399e902215f9beb53a108a3a31dc4ee3c9b9..439010d26b33e018b661b6f6c7d19fdb5626db58 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -80,3 +80,3 @@ jobs:
+       - name: Skill Atlas in Chromium
+-        if: runner.os == 'Linux' && matrix.node == 22
++        if: runner.os != 'Windows' && matrix.node == 22
+         run: |
+diff --git a/README.md b/README.md
+index 54494196ce45631523cc8caac3f4731d72798207..f454cee0fceadd5ce198157bc3c90c2c5e28da56 100644
+--- a/README.md
++++ b/README.md
+@@ -708,7 +708,5 @@ cases and your approval carry that.
+
+-This is the report `spex verify` printed for the first guard of this
+-repository, `environments-56`, whose guard item is shown above. It ran
+-in a copy of the repository that is no Git repository, which is why its
+-revision line reads `no Git revision`, with `SPEX_TLAPM` naming a proof
+-system, and the guard was approved in that copy:
++The following run checked this repository’s approved `environments-56` guard
++with the proof system named by `SPEX_TLAPM`. The revision and tool
++versions identify the run.
+
+@@ -720,4 +718,5 @@ environments-56 — checks the rule environments-55:
+   still selected and its release still providing the spec, when an install runs in a project's
+-  environment, the core shall leave that copy in place as that package's and report exactly the
+-  other selected packages whose releases provide a `<pkg>` spec as blocked at that path (DR-174).
++  environment, the package manager shall leave that copy in place as that package's and report
++  exactly the other selected packages whose releases provide a `<pkg>` spec as blocked at that path
++  (DR-174).
+   Approval: approved
+@@ -727,3 +726,3 @@ environments-56 — checks the rule environments-55:
+     TLC's own estimate of the chance it missed a state: 3.6E-15
+-  Proofs: accepted — the proof system e4d66f4 proved, for any values, that each model keeps the rule and b and c agree with a
++  Proofs: accepted — the proof system f075721 proved, for any values, that each model keeps the rule and b and c agree with a
+   On the code: 256 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+@@ -736,8 +735,8 @@ environments-56 — checks the rule environments-55:
+              TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+-             the proof system e4d66f4 and its solvers are sound: not checked
++             the proof system f075721 and its solvers are sound: not checked
+              the module reports every event truly and in order: checked in part, by each kept fault
+              the tests reach the behavior that matters: not checked; the module tries each step of the model once
+-    Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system e4d66f4 (SPEX_TLAPM), Java 21.0.13.1
+-    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 4.8.9 - 64 bit), LS4 (unknown)
+-    no Git revision, copied files sha256 53bd929f4599
++    Spex 5.0.0, Node 24.19.0, TLC 2.19 (the pinned copy), the proof system f075721 (SPEX_TLAPM), Java 21.0.12.1
++    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
++    revision d4f77be0, copied files sha256 419f58c812c5
+     limits: 300 seconds for each run of a tool and each command
+@@ -752,7 +751,2 @@ environments-56 — checks the rule environments-55:
+ 1 of 1 guards pass.
+-exit 0
+-
+-real	0m33.066s
+-user	0m29.454s
+-sys	0m6.153s
+ ```
+diff --git a/docs/releases/cli-5.0.0-preparation.md b/docs/releases/cli-5.0.0-preparation.md
+index 8ef884779c26e28bedf2bcc6a55a38321e83c806..f29802e8e48fc401094dba009729bed604de0748 100644
+--- a/docs/releases/cli-5.0.0-preparation.md
++++ b/docs/releases/cli-5.0.0-preparation.md
+@@ -58,3 +58,3 @@ The standalone CLI and independent registry architecture are delivered as merged
+
+-[DR-168](../../specs/decisions/168-independent-package-registry.md) separates registry and Space configuration and grants, including same-origin refresh/logout. New manifests select the public registry; legacy private sources and locked versions, checksums and provenance are preserved. Private installation and publishing require the performing machine's registry grant. See the [CLI changelog](../../packages/cli/CHANGELOG.md) and [README](../../packages/cli/README.md).
++[DR-168](../../specs/decisions/168-independent-package-registry.md) separates registry and Space configuration and grants, including same-origin refresh/logout. New manifests select the public registry; legacy private sources and locked versions, checksums and provenance are preserved. Private installation and publishing require the performing machine's registry grant. See the [CLI changelog](https://github.com/sublang-ai/spex/blob/cli-v5.0.0/packages/cli/CHANGELOG.md) and [README](https://github.com/sublang-ai/spex/blob/cli-v5.0.0/packages/cli/README.md).
+
+diff --git a/scripts/ci-workflow.test.mjs b/scripts/ci-workflow.test.mjs
+index 519ac97aef1a5e510b55ded6a376060c09648378..2be42bed0b0d7e3100e190bba094b46eae934f7f 100644
+--- a/scripts/ci-workflow.test.mjs
++++ b/scripts/ci-workflow.test.mjs
+@@ -992,2 +992,4 @@ test("release-33: pull requests run the CLI gates; full validation covers the re
+   }
++  const atlas = steps.find(step => step.run?.split("\n").includes("npm run test:skill-atlas"));
++  assert.equal(atlas?.if, "runner.os != 'Windows' && matrix.node == 22", "the Skill Atlas browser suite runs on both Linux and macOS");
+   const guards = steps.find(step => step.run === "node dist/cli.js verify");
+diff --git a/skills/guard/SKILL.md b/skills/guard/SKILL.md
+index 7dda27bd031046c1d46185f7d9156a0cd2eb205b..04a623aa187f7397c3e98e9ad7c9232637ef4766 100644
+--- a/skills/guard/SKILL.md
++++ b/skills/guard/SKILL.md
+@@ -7,3 +7,3 @@ metadata:
+   author: sublang-ai
+-  version: "2.1.1"
++  version: "2.1.2"
+ ---
+diff --git a/skills/guard/SKILL.zh-CN.md b/skills/guard/SKILL.zh-CN.md
+index cde3303c8e46a6607b056cfa5df5b789c18a6bd6..112a84defafa815af529c8d960561060d9481e79 100644
+--- a/skills/guard/SKILL.zh-CN.md
++++ b/skills/guard/SKILL.zh-CN.md
+@@ -7,3 +7,3 @@ metadata:
+   author: sublang-ai
+-  version: "2.1.1"
++  version: "2.1.2"
+ ---
+@@ -12,3 +12,3 @@ metadata:
+ <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
+-<!-- skill-atlas:source sha256=458668ababfb232c4a0ab8b6bc49b56f8645b3bc4d3278a63ef3e563f4223918 own=d606301932d1026fc11efaab1de9ce3beb6f9f9e9fad2c74f823dd2db2bcad02 -->
++<!-- skill-atlas:source sha256=792dae4cc96fcc5e3fc6b8586064d2613964633fe59dbc983169ba55f0a747d4 own=aeb249b25a3768b5d25e38b089a088804829927f2d069baa44f21653096b5283 -->
+ > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
+diff --git a/skills/guard/references/formats.md b/skills/guard/references/formats.md
+index 856a0b68b3919b4b35a1e9cdf6649ffe14e3ee90..d3dcbec767e8e62fb22b3a902fa9c30e6ef4b3d4 100644
+--- a/skills/guard/references/formats.md
++++ b/skills/guard/references/formats.md
+@@ -100,3 +100,3 @@ The example's two items, in `specs/packages/environments.md`:
+
+-While a package's copy stands at `specs/packages/<pkg>.md` [[environments-41](#environments-41)], with that package still selected and its release still providing the spec, when an install runs in a project's environment, the core shall leave that copy in place as that package's and report exactly the other selected packages whose releases provide a `<pkg>` spec as blocked at that path ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
++While a package's copy stands at `specs/packages/<pkg>.md` [[environments-41](#environments-41)], with that package still selected and its release still providing the spec, when an install runs in a project's environment, the package manager shall leave that copy in place as that package's and report exactly the other selected packages whose releases provide a `<pkg>` spec as blocked at that path ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
+
+diff --git a/skills/guard/references/formats.zh-CN.md b/skills/guard/references/formats.zh-CN.md
+index 8a84728aff108af545cdd7f47f2aafe10029913a..cc81713f847f126b0bb1e715047871df9a10b393 100644
+--- a/skills/guard/references/formats.zh-CN.md
++++ b/skills/guard/references/formats.zh-CN.md
+@@ -2,3 +2,3 @@
+ <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
+-<!-- skill-atlas:source sha256=777116dde1a083afdb8d5f1fe36db41dce3d230ab73220b4b654212c15621cc4 own=832773c4af883acb77ff509565151aaa5ce4ef62a26b5d8ee7be0a62a1e3a3d4 -->
++<!-- skill-atlas:source sha256=169d5a30fe6e2ef956cae7e938812687cf6573d11998a08d8ef6998149207350 own=1082ae18e92cef824f23fe2f95fb8743376a53e0ef8d6b2380f9895d50e805bf -->
+ > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
+@@ -102,3 +102,3 @@
+
+-While a package's copy stands at `specs/packages/<pkg>.md` [[environments-41](#environments-41)], with that package still selected and its release still providing the spec, when an install runs in a project's environment, the core shall leave that copy in place as that package's and report exactly the other selected packages whose releases provide a `<pkg>` spec as blocked at that path ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
++While a package's copy stands at `specs/packages/<pkg>.md` [[environments-41](#environments-41)], with that package still selected and its release still providing the spec, when an install runs in a project's environment, the package manager shall leave that copy in place as that package's and report exactly the other selected packages whose releases provide a `<pkg>` spec as blocked at that path ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
+
+diff --git a/specs/decisions/185-the-suites-a-change-reaches.md b/specs/decisions/185-the-suites-a-change-reaches.md
+index d67daba1deecf9b15ad701c10d35f2101e8a4912..fcde2d2e23fab2860c35502a5111e3e1799b97e0 100644
+--- a/specs/decisions/185-the-suites-a-change-reaches.md
++++ b/specs/decisions/185-the-suites-a-change-reaches.md
+@@ -29,2 +29,2 @@ Each CLI pull request builds the only package, runs its tests, lints its specs a
+ - A Node 24-only or macOS-only difference is found by full validation before publication ([DR-199](199-release-gated-full-validation.md)), and the owner's own machine runs the suites on macOS before a push.
+-- `release-34` names the reach, the one Node and the shards; `release-43` the local command; `release-33` the audit's assertions; the workflow audit and the script's own tests change in the same commit as the workflow.
++- The workflow audit verifies that every pull request runs the package checks.
+diff --git a/specs/decisions/220-tags-own-release-versions.md b/specs/decisions/220-tags-own-release-versions.md
+index f36580d4c766ceb2ccdee700ef853d99aea670a3..f5d5a4d0e308fc77f588c9e2add6bc4f9739412f 100644
+--- a/specs/decisions/220-tags-own-release-versions.md
++++ b/specs/decisions/220-tags-own-release-versions.md
+@@ -19,3 +19,8 @@ Tag workflows already own validation, native packaging and publication, but sour
+
+-Derive the CLI version from its stable or numbered beta tag. Prepare the root manifest and lock before install and publish the exact checked archive. A beta publishes under next. Stable generated notes span the preceding stable release. Branch dispatch retains artifacts without publication.
++Derive the CLI version from its stable or numbered beta tag.
++Prepare the root manifest and lock before install and publish the exact checked archive.
++Do not commit or push the generated version metadata.
++A beta publishes under next.
++Stable generated notes span the preceding stable release.
++Branch dispatch retains artifacts without publication.
+
+diff --git a/specs/decisions/255-two-repositories-spex-and-spex-ide.md b/specs/decisions/255-two-repositories-spex-and-spex-ide.md
+index 5e499e0da2208199a0aa0b5c02c69762bae49450..9f86faf55da82a8186d1dd8a6737ac5101a78f1b 100644
+--- a/specs/decisions/255-two-repositories-spex-and-spex-ide.md
++++ b/specs/decisions/255-two-repositories-spex-and-spex-ide.md
+@@ -65,3 +65,3 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
+   Its committed files name no workspace link, path, Git address or tarball for it.
+-  The registry-only gate checks the copy the core and the shells resolve: one version, from the npm registry.
++  The registry-only gate checks that the core, both shells and the browser journeys resolve the same version from the npm registry with matching integrity at every resolved path.
+   Playbook's and the compiler's own copies are theirs, and the gate does not count them.
+diff --git a/specs/packages/cli.md b/specs/packages/cli.md
+index d3ae6c6f8c2c3f527990e639c790833f14f0c897..2011ead8a1a0fc7b5ea34562ea102ed058565644 100644
+--- a/specs/packages/cli.md
++++ b/specs/packages/cli.md
+@@ -231,3 +231,3 @@ When the packed CLI runs `publish` in a scratch environment with stand-in regist
+
+-When the real CLI runs `login`, `whoami` and `logout` against a scoped service fixture at one origin, the integration suite shall assert registry login by default, explicit Space login recording the reported Git address and preserving the other grant, mutually exclusive target flags refused, an existing credential reported unless forced, no Space registration from registry login [[cli-10](#cli-10)], `whoami` printing the registry account by default or the selected account alone with a flag, each by display name with `@<login>` or `signed out`, marking the default Space on its explicit report, without secrets [[cli-12](#cli-12)] [[cli-22](#cli-22)], and registry logout preserving the Space credential and home entry [[cli-11](#cli-11)].
++When the packed CLI installed into a scratch prefix runs `login`, `whoami` and `logout` against a scoped service fixture at one origin, the integration suite shall assert registry login by default, explicit Space login recording the reported Git address and preserving the other grant, mutually exclusive target flags refused, an existing credential reported unless forced, no Space registration from registry login [[cli-10](#cli-10)], `whoami` printing the registry account by default or the selected account alone with a flag, each by display name with `@<login>` or `signed out`, marking the default Space on its explicit report, without secrets [[cli-12](#cli-12)] [[cli-22](#cli-22)], and registry logout preserving the Space credential and home entry [[cli-11](#cli-11)].
+
+diff --git a/specs/packages/environments.md b/specs/packages/environments.md
+index cfcac1614b9912520396e5e04433c1fad50c5728..a3de0d3d52773fa59174317f3b5455b166d64a6c 100644
+--- a/specs/packages/environments.md
++++ b/specs/packages/environments.md
+@@ -7,3 +7,4 @@
+
+-The published package manager defines a release's format, the files of an environment, resolution, installation, registry operations and placement of its specs and skills. The command line runs it on the selected folder [[cli-1](cli.md#cli-1)].
++The published package manager defines a release's format, the files of an environment, resolution, installation, registry operations and placement of its specs and skills.
++The command line runs it on the selected folder [[cli-1](cli.md#cli-1)].
+
+@@ -147,3 +148,3 @@ When asked to install an environment, the package manager shall install the lock
+ - the install record of a tree of copies holds `format: 2`; a tree whose record holds the former `format: 1`, its files read-only hard links into the store as an earlier release installed them, reads installed [[environments-64](#environments-64)] and runs until the next install replaces it whole with copies;
+-- the replacement happens only while the root stands, the environment's `spex.lock` [[environments-26](#environments-26)] still holds the bytes installed, and the lock still matches `spex.yaml` and its path sources, checked at the instant before the swap; an install overtaken meanwhile publishes nothing, the last files staying, the caller receives a conflict identifying the changed file,; a root gone meanwhile is never made again ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md));
++- the replacement happens only while the root stands, the environment's `spex.lock` [[environments-26](#environments-26)] still holds the bytes installed, and the lock still matches `spex.yaml` and its path sources, checked at the instant before the swap; an install overtaken meanwhile publishes nothing, the last files staying, the caller receives a conflict identifying the changed file, and a root gone meanwhile is never made again ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md));
+ - the placements of an install are written only while the lock and the installed files still stand as it left them, so no placement mixes two locks; where either changed after the swap, the placements standing are not rewritten, the swapped-in files stay, and the install is overtaken as above;
+@@ -236,2 +237,3 @@ While the home holds the selected registry credential, when the package manager
+
++- the library’s org lookup defaults to a two-second timeout, accepts a caller-supplied timeout, and returns no answer on failure or timeout, distinct from an empty list returned by the registry;
+ - publishing-rights checks [[environments-47](#environments-47)] wait up to thirty seconds and refuse with a readable error when the registry grant is missing or the registry gives no valid answer, preserving a valid empty `orgs` list as a successful empty answer.
+@@ -285,3 +287,3 @@ The package manager shall select the package service independently from Space, u
+ - existing credentials remain assigned to their original purpose, never promoted or copied between purposes, and a registry refusal signs out no Space [[git-host-31](git-host.md#git-host-31)];
+-- Git-source transport continues using the environment's Space credential brokerage [[environments-13](#environments-13)].
++- selecting a registry does not change the credential used to fetch a Git source: the package manager uses the credential its caller supplies for that repository or falls back to this device’s Git [[environments-13](#environments-13)].
+
+@@ -315,3 +317,3 @@ When a placement mirrors a skill into an agent folder [[environments-8](#environ
+
+-The library shall ship a stand-in registry in its public testing export: an in-process HTTP server serving the registry's version index, version resources, raw files and release archives from a directory of releases, answering at each stand-in instance set to relay to it, so one registry may stand behind several instances, with scripted yank, suppression, private namespaces honouring registry-purpose tokens alone, a scripted `token_revoked` answer to one registry grant, the orgs listed for a registry-purpose app token — any other token, or none, refused `401` — answered after a scripted delay, and a publish endpoint that validates as the core does and stores the archive.
++The library shall ship a stand-in registry in its public testing export: an in-process HTTP server serving the registry's version index, version resources, raw files and release archives from a directory of releases, answering at each stand-in instance set to relay to it, so one registry may stand behind several instances, with scripted yank, suppression, private namespaces honouring registry-purpose tokens alone, a scripted `token_revoked` answer to one registry grant, the orgs listed for a registry-purpose app token — any other token, or none, refused `401` — answered after a scripted delay, and a publish endpoint that checks the release archive against the package format [[environments-1](#environments-1)], requires the published name and version to match its manifest, and stores the archive only when its publishing fields are valid [[environments-59](#environments-59)].
+
+@@ -350,3 +352,3 @@ When an integration suite installs locked environments on a scratch home, it sha
+
+-When the integration suite fetches one real Git source twice at once into a scratch cache, on every platform and on Windows on the Node the app ships, it shall assert that both fetches resolve the same commit and that one mirror of it stands, no staged clone beside it [[environments-13](#environments-13)].
++When the CLI integration suite fetches one real Git source twice concurrently into a scratch cache on Linux, macOS and Windows, it shall verify that both fetches resolve the same commit and leave one mirror with Git’s read-only objects and no staged clone [[environments-13](#environments-13)].
+
+@@ -365,3 +367,3 @@ When an integration suite places an installed environment's skills into a workin
+
+-When an integration suite asks the stand-in registry [[environments-18](#environments-18)] for the orgs a person may publish to, it shall assert sorted authorized answers, explicit selection accepting an answer delayed beyond that suggestion window, refusing missing grants or failures rather than reporting an empty list, and succeeding with a valid empty list and on retry after failure [[environments-27](#environments-27)].
++When the CLI integration suite requests authorized orgs from the stand-in registry [[environments-18](#environments-18)], it shall verify that the library makes one request, returns a valid list sorted by name, and returns no answer for an absent or refused grant, an unavailable registry or a response delayed beyond the default two-second timeout [[environments-27](#environments-27)].
+
+diff --git a/specs/packages/release.md b/specs/packages/release.md
+index 0d28016248b5d9f82e79f6d145c13e7625c7416e..5c489364c50b4f05f35553bafb4d40569d772ceb 100644
+--- a/specs/packages/release.md
++++ b/specs/packages/release.md
+@@ -71,3 +71,3 @@ When the release workflow completes publishing, it shall create a GitHub release
+
+-- CLI: `Spex CLI vMAJOR.MINOR.PATCH` for a stable release, `Spex CLI vMAJOR.MINOR.PATCH-beta.N` for a GitHub prerelease published under npm’s `next` tag.
++- CLI: `Spex CLI vMAJOR.MINOR.PATCH` for a stable release, `Spex CLI vMAJOR.MINOR.PATCH-beta.N` for a GitHub prerelease.
+
+@@ -221,2 +221,12 @@ When the release-notes integration suite runs the actual notes command over isol
+
++### CLI Publication Coverage
++
++#### release-54
++
++When the release suite exercises CLI tags against publication and adoption fixtures, it shall verify the following outcomes:
++
++- A numbered beta publishes under npm’s `next` tag as a GitHub prerelease, and a stable tag publishes under `latest` as a regular release [[release-7](#release-7)] [[release-11](#release-11)].
++- A breaking stable release passes with a published beta on the same commit and a merged IDE adoption whose final head passed full validation for that exact beta [[release-52](#release-52)].
++- A missing or different-commit beta, missing merged adoption or missing successful validation of the adopted beta blocks promotion [[release-52](#release-52)].
++
+ ### Merge Gate
+diff --git a/src/package-build.integration.test.ts b/src/package-build.integration.test.ts
+index 3551ab06fc4a371fd98de68c7f90f29dec6dc8ce..26de478ca4df80b3a8f8241158b85d9ad2cebc97 100644
+--- a/src/package-build.integration.test.ts
++++ b/src/package-build.integration.test.ts
+@@ -16,4 +16,3 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
+ import { tmpdir } from "node:os";
+-import { join, relative, resolve } from "node:path";
+-import { fileURLToPath } from "node:url";
++import { join, relative } from "node:path";
+ import { stringify as stringifyYaml } from "yaml";
+@@ -22,4 +21,4 @@ import { ENGINE_LINKS_EXCLUDE, publishRelease, RegistryClient } from "./lib/envi
+ import { makeRelease, startStandinRegistry, type ReleaseFixture, type StandinRegistry } from "./testing/index.js";
++import { installPackedCli } from "./testing/packed-cli.test.js";
+
+-const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
+ const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "spex-package-build-")));
+@@ -32,11 +31,2 @@ let registry: StandinRegistry;
+
+-function npm(args: string[], cwd: string): string {
+-  const npmPath = process.env.npm_execpath;
+-  const result = npmPath && npmPath.endsWith(".js")
+-    ? spawnSync(process.execPath, [npmPath, ...args], { cwd, encoding: "utf8" })
+-    : spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
+-  assert.equal(result.status, 0, result.stderr);
+-  return result.stdout;
+-}
+-
+ function spex(cwd: string, ...args: string[]): Promise<{ code: number | null; stdout: string; stderr: string }> {
+@@ -56,8 +46,3 @@ function spex(cwd: string, ...args: string[]): Promise<{ code: number | null; st
+ before(async () => {
+-  const packed = JSON.parse(npm(["pack", "--json", "--pack-destination", SCRATCH], ROOT))[0];
+-  const prefix = join(SCRATCH, "prefix");
+-  npm(["install", "--global", "--prefix", prefix, "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline", join(SCRATCH, packed.filename)], SCRATCH);
+-  MODULES = join(prefix, process.platform === "win32" ? "node_modules" : join("lib", "node_modules"));
+-  CLI = join(MODULES, "@sublang", "spex", "dist", "cli.js");
+-  assert.ok(existsSync(CLI), CLI);
++  ({ modules: MODULES, cli: CLI } = installPackedCli(SCRATCH));
+   registry = await startStandinRegistry({ dir: join(SCRATCH, "registry") });
+diff --git a/src/registry-purpose.integration.test.ts b/src/registry-purpose.integration.test.ts
+index e5b6df4bcc7d027d91c779f32b5842e8ed3f0085..17bc1b8fbd1e2cd5426bd690d4867d6141c87947 100644
+--- a/src/registry-purpose.integration.test.ts
++++ b/src/registry-purpose.integration.test.ts
+@@ -13,2 +13,3 @@ import { fileURLToPath } from "node:url";
+ import { parse } from "yaml";
++import { installPackedCli } from "./testing/packed-cli.test.js";
+ import { makeRelease, startStandinRegistry } from "./testing/index.js";
+@@ -19,4 +20,8 @@ const CLI = fileURLToPath(new URL("./cli.js", import.meta.url));
+
+-function cli(home: string, cwd: string, ...args: string[]): Promise<{ code: number | null; out: string }> {
+-  const child = spawn(process.execPath, [CLI, ...args], { cwd, env: { ...process.env, SPEX_HOME: home }, stdio: ["ignore", "pipe", "pipe"] });
++function cli(home: string, cwd: string, ...args: string[]) {
++  return runCli(CLI, home, cwd, ...args);
++}
++
++function runCli(entry: string, home: string, cwd: string, ...args: string[]): Promise<{ code: number | null; out: string }> {
++  const child = spawn(process.execPath, [entry, ...args], { cwd, env: { ...process.env, SPEX_HOME: home }, stdio: ["ignore", "pipe", "pipe"] });
+   let out = "";
+@@ -27,3 +32,3 @@ function cli(home: string, cwd: string, ...args: string[]): Promise<{ code: numb
+
+-test("real CLI and shared clients isolate registry purpose at the same origin", async () => {
++test("cli-17: the packed CLI and shared clients isolate registry purpose at the same origin", async () => {
+   const scratch = mkdtempSync(join(tmpdir(), "spex-purpose-"));
+@@ -91,4 +96,6 @@ test("real CLI and shared clients isolate registry purpose at the same origin",
+   try {
++    const { cli: entry } = installPackedCli(scratch);
++    const run = (...args: string[]) => runCli(entry, home, work, ...args);
+     writeFileSync(join(work, "spex.yaml"), `format: 1\nregistry: ${origin}\nspace: https://private.example\npackages: {}\n`);
+-    const login = await cli(home, work, "login");
++    const login = await run("login");
+     assert.equal(login.code, 0, login.out);
+@@ -101,3 +108,3 @@ test("real CLI and shared clients isolate registry purpose at the same origin",
+     const firstGrant = await registry.read();
+-    const again = await cli(home, work, "login");
++    const again = await run("login");
+     assert.equal(again.code, 0, again.out);
+@@ -105,5 +112,5 @@ test("real CLI and shared clients isolate registry purpose at the same origin",
+     assert.deepEqual(await registry.read(), firstGrant, "existing grant is retained without force");
+-    const named = await cli(home, work, "login", "--registry", origin);
++    const named = await run("login", "--registry", origin);
+     assert.equal(named.out, `Already signed in at Registry as @reader — spex login --registry ${origin} --force signs in again\n`, "[cli-10] the command that signs in again names the registry given");
+-    const forced = await cli(home, work, "login", "--force");
++    const forced = await run("login", "--force");
+     assert.equal(forced.code, 0, forced.out);
+@@ -112,3 +119,3 @@ test("real CLI and shared clients isolate registry purpose at the same origin",
+     assert.equal(await space.read(), null, "registry pair never upgrades a legacy Space slot");
+-    const both = await cli(home, work, "login", "--registry", origin, "--space", origin);
++    const both = await run("login", "--registry", origin, "--space", origin);
+     assert.equal(both.code, 1);
+@@ -116,3 +123,3 @@ test("real CLI and shared clients isolate registry purpose at the same origin",
+     for (const command of ["logout", "whoami"]) {
+-      const refused = await cli(home, work, command, "--registry", origin, "--space", origin);
++      const refused = await run(command, "--registry", origin, "--space", origin);
+       assert.equal(refused.code, 1, `[cli-11] [cli-12] ${command}: both flags refused`);
+@@ -120,3 +127,3 @@ test("real CLI and shared clients isolate registry purpose at the same origin",
+     }
+-    const spaceLogin = await cli(home, work, "login", "--space", origin);
++    const spaceLogin = await run("login", "--space", origin);
+     assert.equal(spaceLogin.code, 0, spaceLogin.out);
+@@ -127,7 +134,7 @@ test("real CLI and shared clients isolate registry purpose at the same origin",
+     // a flag's line alone (cli-12).
+-    const registryWho = await cli(home, work, "whoami");
++    const registryWho = await run("whoami");
+     assert.equal(registryWho.code, 0, registryWho.out);
+     assert.equal(registryWho.out, "Registry  Registry  @reader\n", "[cli-12] the default account command shows only the selected registry");
+-    assert.equal((await cli(home, work, "whoami", "--registry", origin)).out, "Registry  Registry  @reader\n", "[cli-12] the registry's line alone");
+-    assert.equal((await cli(home, work, "whoami", "--space", origin)).out, "Space  Space  @reader (default)\n", "[cli-12] the Space's line alone");
++    assert.equal((await run("whoami", "--registry", origin)).out, "Registry  Registry  @reader\n", "[cli-12] the registry's line alone");
++    assert.equal((await run("whoami", "--space", origin)).out, "Space  Space  @reader (default)\n", "[cli-12] the Space's line alone");
+     for (const secret of [(await registry.read())!.access, (await registry.read())!.refresh, spacePair.access, spacePair.refresh]) assert.ok(!registryWho.out.includes(secret), "[cli-12] no secret");
+@@ -135,3 +142,3 @@ test("real CLI and shared clients isolate registry purpose at the same origin",
+     replaceRegistryOnRead = true;
+-    const staleRead = await cli(home, work, "add", "acme/stale");
++    const staleRead = await run("add", "acme/stale");
+     assert.equal(staleRead.code, 1, staleRead.out);
+@@ -169,10 +176,10 @@ test("real CLI and shared clients isolate registry purpose at the same origin",
+     await assert.rejects(signedInSpace.credential("https://other.example"), (error: unknown) => error instanceof HostError && error.kind === "bad_request");
+-    assert.equal((await cli(home, work, "login")).code, 0);
+-    const logout = await cli(home, work, "logout");
++    assert.equal((await run("login")).code, 0);
++    const logout = await run("logout");
+     assert.equal(logout.code, 0, logout.out);
+     assert.equal(logout.out, "Signed out at Registry.\n", "[cli-11] one line, the registry by its name");
+-    const unlisted = await cli(home, work, "logout", "--space", "http://127.0.0.1:9");
++    const unlisted = await run("logout", "--space", "http://127.0.0.1:9");
+     assert.equal(unlisted.code, 1);
+     assert.equal(unlisted.out, "spex logout: 127.0.0.1:9: not signed in on this computer — spex whoami\n", "[cli-11] a Space not signed in here refused, naming whoami");
+-    assert.equal((await cli(home, work, "whoami")).out, "Registry  Registry  signed out\n", "[cli-12] the registry signed out, with Space available only through its explicit target");
++    assert.equal((await run("whoami")).out, "Registry  Registry  signed out\n", "[cli-12] the registry signed out, with Space available only through its explicit target");
+     assert.equal(await registry.read(), null);
+diff --git a/src/testing/packed-cli.test.ts b/src/testing/packed-cli.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..a9039502e499dce6eed59faec7033ef9b68b1efb
+--- /dev/null
++++ b/src/testing/packed-cli.test.ts
+@@ -0,0 +1,31 @@
++// SPDX-License-Identifier: Apache-2.0
++// SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
++
++// Test fixture shared by the packed CLI integration suites. The test
++// suffix keeps it out of the published package.
++import assert from "node:assert/strict";
++import { spawnSync } from "node:child_process";
++import { existsSync } from "node:fs";
++import { join } from "node:path";
++import { fileURLToPath } from "node:url";
++
++function npm(args: string[], cwd: string): string {
++  const npmPath = process.env.npm_execpath;
++  const result = npmPath && npmPath.endsWith(".js")
++    ? spawnSync(process.execPath, [npmPath, ...args], { cwd, encoding: "utf8" })
++    : spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
++  assert.equal(result.status, 0, result.stderr);
++  return result.stdout;
++}
++
++/** Install the tarball that a user would receive in a fresh npm prefix. */
++export function installPackedCli(scratch: string): { modules: string; cli: string } {
++  const root = fileURLToPath(new URL("../..", import.meta.url));
++  const packed = JSON.parse(npm(["pack", "--json", "--pack-destination", scratch], root))[0];
++  const prefix = join(scratch, "prefix");
++  npm(["install", "--global", "--prefix", prefix, "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline", join(scratch, packed.filename)], scratch);
++  const modules = join(prefix, process.platform === "win32" ? "node_modules" : join("lib", "node_modules"));
++  const cli = join(modules, "@sublang", "spex", "dist", "cli.js");
++  assert.ok(existsSync(cli), cli);
++  return { modules, cli };
++}

@@ -17,10 +17,10 @@ Full catalog reads and operation-specific ownership checks have separate lifetim
 
 #### git-host-1
 
-When the core creates `home.yaml` [[storage-2](storage.md#storage-2)], it shall record there, as the origin the home is created with, the origin of a nonempty `SPEX_HOST_URL` environment variable at that one moment, else `https://spex.sublang.ai` ([DR-150](../decisions/150-spex-space-product-and-destination.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
+When the library creates `home.yaml` [[storage-2](storage.md#storage-2)], it shall record there, as the origin the home is created with, the origin of a nonempty `SPEX_HOST_URL` environment variable at that one moment, else `https://spex.sublang.ai` ([DR-150](../decisions/150-spex-space-product-and-destination.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
 
 - the recorded origin is read from `home.yaml` on every start; the variable changes an existing home's never;
-- a variable holding a URL the origin rule refuses [[storage-2](storage.md#storage-2)] stops the core's start naming the variable, writing no `home.yaml`.
+- a variable holding a URL the origin rule refuses [[storage-2](storage.md#storage-2)] refuses creating the home naming the variable, writing no `home.yaml`.
 
 #### git-host-2
 
@@ -39,7 +39,7 @@ When a client sends `space.signin.start` on the desktop naming an instance's URL
 
 #### git-host-3
 
-When a client sends `space.signin.start` on the server shell naming an instance's URL as `url`, the core shall sign in at that instance, by its origin [[storage-2](storage.md#storage-2)], through the device flow ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
+When a client sends `space.signin.start` on the server shell naming an instance's URL as `url`, the core shall sign in at that instance, by its origin [[storage-2](storage.md#storage-2)], through the shared device flow [[git-host-40](#git-host-40)] ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
 
 1. send `client_id=spex` and the device label to that instance's device endpoint and reply with the user code, the verification URL — the one completed with the user code where the instance returned it, else the plain one — the expiry it returned and, as `interval`, the seconds between polls it named;
 2. poll that instance's token endpoint at the interval it named, backing off when told to slow down, until the app token arrives, the person denies, or the code expires;
@@ -47,6 +47,13 @@ When a client sends `space.signin.start` on the server shell naming an instance'
 
 - a URL the origin rule refuses [[storage-2](storage.md#storage-2)] is refused as in the browser flow [[git-host-2](#git-host-2)];
 - a denial ends the sign-in `failed` with `denied`, an expiry with `expired`, and `space.signin.cancel` stops the polling; nothing is stored until the token arrives and the person is read.
+
+#### git-host-40
+
+When a caller starts a device sign-in for a registry or Space, the shared client shall send the device label and public client ID `spex` to the selected origin, return its user code, verification URI, expiry and poll interval, and poll the scoped token endpoint [[git-host-31](#git-host-31)]:
+
+- it prefers the verification URI completed with the user code when provided, uses the specified interval and backs off on slow-down;
+- the pair is stored only after a token and the corresponding account have been read and the starting pair is still current; denial, expiry or cancellation stores nothing.
 
 #### git-host-4
 
@@ -98,12 +105,16 @@ Before the first push of `spex` into a placement, the core shall ask its instanc
 
 #### git-host-9
 
-When the core runs a Git transport — clone, fetch, push or `ls-remote`, including a fetch of LFS objects — on behalf of an instance at that instance's Git origin [[git-host-5](#git-host-5)], it shall ask that instance for a credential first and hand it to Git through a credential helper, never through the remote URL ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-128](../decisions/128-a-spex-repository-placed-at-several-instances.md)):
+When the core runs a Git transport — clone, fetch, push or `ls-remote`, including a fetch of LFS objects — on behalf of an instance at that instance's Git origin [[git-host-5](#git-host-5)], it shall ask that instance for a credential through the shared client [[git-host-41](#git-host-41)] first and hand it to Git through a credential helper, never through the remote URL ([DR-103](../decisions/103-the-home-and-its-groups.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-128](../decisions/128-a-spex-repository-placed-at-several-instances.md)):
 
-- a placement's transport is on behalf of the instance its remote is named by [[storage-34](storage.md#storage-34)], or of the instance it is joined, created or attached at, never of one chosen by the Git origin alone, so a placement whose instance is signed out is fetched through no other instance sharing that Git origin until it follows one [[space-60](space.md#space-60)]; a project's code and a Git source are on behalf of the instance their own rules name [[projects-37](projects.md#projects-37)] [[environments-13](environments.md#environments-13)];
+- a placement's transport is on behalf of the instance its remote is named by [[storage-34](storage.md#storage-34)], or of the instance it is joined, created or attached at, never of one chosen by the Git origin alone, so a placement whose instance is signed out is fetched through no other instance sharing that Git origin until it follows one [[space-60](space.md#space-60)]; a project's code follows its pairing [[projects-37](projects.md#projects-37)]; for a package Git source the core supplies the package manager [[environments-13](environments.md#environments-13)] a credential from a signed-in instance at the source's Git origin, preferring the environment's own instance and supplying none when no signed-in instance matches;
 - the credential — the username and the secret the instance returned, with its expiry — is written with its permitted HTTP(S) origin to a file with owner-only permissions in a temporary directory, which is removed when the Git child ends; the helper answers only requests at that normalized scheme, host and port, including requests made through a configured LFS endpoint;
 - Git runs with `-c credential.helper=` naming the app's own helper script on the app's own runtime, a line Git runs with its `sh` on every platform, Windows included, each path in it one word in single quotes so that any path holding no line break or NUL runs as it is — but for a helper's path holding a backslash outside Windows, from which the runtime loads no module — and the script answers Git's `get` with that username and password and ignores `store` and `erase`; a transport on behalf of no instance — a remote the reader named, any other origin — names no helper and uses the device's own;
 - the instance refusing the credential signs the device out of it alone [[git-host-4](git-host.md#git-host-4)] and stops the transport before Git runs.
+
+#### git-host-41
+
+When a caller requests Git credentials for a package source from a signed-in Space, the shared client shall request the credential for the selected Git origin from that Space using its current Space grant [[git-host-31](#git-host-31)], returning the issued username, secret and expiry to the transport on success and no credential on refusal.
 
 #### git-host-10
 
@@ -215,7 +226,11 @@ When a real core places one project at two stand-in Spaces on distinct Git backe
 
 #### git-host-32
 
-When a real shared-client integration runs against an HTTP service fixture at one origin, it shall verify that Space and registry grants survive each other's login, refresh and logout, legacy credentials are Space-only, each auth request carries its scope, registry login asks no host API, and a refused registry grant leaves Space usable [[git-host-31](#git-host-31)].
+When a real shared-client integration runs against an HTTP service fixture at one origin, it shall verify that Space and registry grants survive each other's login, refresh and logout, legacy credentials are Space-only, each auth request carries its scope, registry login asks no host API, and a refused registry grant leaves Space usable [[git-host-31](#git-host-31)]; through the device endpoint, approval returns the selected account and stores its pair, while denial or expiry stores nothing [[git-host-40](#git-host-40)]; and a scoped request for a Git credential returns the origin-specific transport credential only on success [[git-host-41](#git-host-41)].
+
+#### git-host-42
+
+When the shared client creates a new home through the package in a scratch directory and reopens it with another origin configured, the integration suite shall verify that the creation origin comes from the valid setting or the default and remains unchanged on reopening [[git-host-1](#git-host-1)].
 
 #### git-host-36
 

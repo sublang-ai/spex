@@ -109,10 +109,11 @@ test("a shipped skill's files select script tests alone, the atlas's also its jo
   for (const path of ["skills/code/references/x.json", "skills/new-skill/scripts/run.mjs"]) {
     assert.deepEqual(reach(root, [path]), { docsOnly: false, all: false, workspaces: [] }, path);
   }
-  for (const path of ["skills/skill-atlas/scripts/atlas.mjs", "skills/skill-atlas/scripts/lib/scan.mjs", "skills/skill-atlas/assets/viewer.html", "skills/skill-atlas/references/tag-rules.json"]) {
-    assert.deepEqual(reach(root, [path]), { docsOnly: false, all: false, workspaces: ["e2e"] }, path);
+  const atlas = { docsOnly: false, all: false, workspaces: ["apps/desktop", "apps/server", "e2e", "packages/cli", "packages/core", "packages/ui"] };
+  assert.deepEqual(reach(root, ["packages/cli/browser/skill-atlas.spec.ts"]), atlas);
+  for (const path of ["skills/skill-atlas/scripts/atlas.mjs", "skills/skill-atlas/scripts/lib/scan.mjs", "skills/skill-atlas/assets/viewer.html", "skills/skill-atlas/references/tag-rules.json", "skills/skill-atlas/SKILL.md"]) {
+    assert.deepEqual(reach(root, [path]), atlas, path);
   }
-  assert.deepEqual(reach(root, ["skills/skill-atlas/SKILL.md"]), { docsOnly: false, all: false, workspaces: ["e2e"] });
   assert.deepEqual(reach(root, ["skills/code/SKILL.md"]), { docsOnly: false, all: false, workspaces: [] });
   assert.deepEqual(reach(root, ["skills/code/x.json", "packages/ui/src/App.tsx"]), { docsOnly: false, all: false, workspaces: ["packages/ui"] });
   // A listed folder is matched whole, never as a name prefix.

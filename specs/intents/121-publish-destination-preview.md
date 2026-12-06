@@ -5,7 +5,7 @@
 
 ## Status
 
-Implemented and independently reviewed (2026-10-25); integration pending.
+Completed. [PR #256](https://github.com/sublang-ai/spex/pull/256) integrated the publishing preview after [the six checks on its final head](https://github.com/sublang-ai/spex/actions/runs/40264656485) passed.
 
 ## Intent
 
@@ -35,4 +35,4 @@ Make the actual destination instance visible before confirming a package or play
 - Follow-up integration with main `6c5e3181`: regenerated the combined catalogs with 1,504 messages per locale and no missing Chinese translations; the only catalog change against that main is the destination message.
 - Passed the required prepush again on the integrated tree and both affected UI files: 93 tests, including known-package installation; the existing spec warning and build advisory remain.
 - Publishing's shared control, target/routing behavior and both browser journey files are unchanged from the earlier passing head; no duplicate local browser invocation was run for the catalog integration.
-- Independent review confirmed the combined guide, specs and translations preserve both intents; successor PR CI remains pending.
+- Independent review confirmed the combined guide, specs and translations preserve both intents; successor PR CI was pending at that review.

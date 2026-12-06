@@ -5,7 +5,7 @@
 
 ## Status
 
-Implemented on its branch; review found the frame's own navigation unconfined and the `~/` window reaching a home held by the working folder, both closed spec-first; focused, suite and journey verification passed locally; CI and the desktop shell's frame guard in a running Electron pending.
+Integrated in [PR #283](https://github.com/sublang-ai/spex/pull/283) with successful CI on final head `1b11a42c`. The frame guard still awaits verification in running Electron.
 
 ## Intent
 

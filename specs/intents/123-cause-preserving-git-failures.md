@@ -5,7 +5,7 @@
 
 ## Status
 
-Implemented and reviewed; focused verification passed, integration not yet complete (2026-10-25).
+Completed. [PR #256](https://github.com/sublang-ai/spex/pull/256) integrated the corrected Git advice assertion after [the six checks on its final head](https://github.com/sublang-ai/spex/actions/runs/40264656485) passed.
 
 ## Intent
 
@@ -31,10 +31,10 @@ Keep the actual Git failure and its affected ref or file visible alongside bound
   That run had 159 passes and 16 settling timeouts; none is waived or claimed repaired by this message fix.
 - The earlier coherent-reader run had 169 passes and six failures; this implementation does not waive that run or claim to repair its five timed cases.
 - The same frozen revised build subsequently passed all 175 cases, including the strengthened lock, nested-wrapper, redaction and recovery case, in 2219.08 seconds with two test files concurrently.
-  This was a direct-Node scheduling diagnostic; the prior failures remain preserved, and the newly capped repository runner and final integration remain unverified.
+  This was a direct-Node scheduling diagnostic; the prior failures remain preserved, and the newly capped repository runner and final integration were then unverified.
 
 - PR256 CI on `881866c4` failed the nested-wrapper case on Ubuntu with Git 2.55.0 because its actual final advice differs from Apple Git's `remove the file manually`; the public summary retained the lock, ref and file-exists cause.
   The core run had 889 passes, one failure and three existing skips; all four coherence cases passed, and the other CI jobs were still running when this failure was reviewed.
   The test now captures the actual failed command's stderr tail from its existing `GitError`, rethrows that same error and checks the public summary retains that tail, with cause, ref, bounds, redaction and recovery assertions kept.
   The corrected real-core case passed locally in 55.53 seconds after compilation, and the pre-push gate passed with no production-code or dependency changes.
-  Both Ubuntu jobs on the earlier head failed only the old advice assertion; their results remain preserved, and exact corrected-head CI is pending.
+  Both Ubuntu jobs on the earlier head failed only the old advice assertion; their results remain preserved, and CI on the corrected head was still pending at that point.

@@ -217,7 +217,11 @@ try {
     );
   }
   if (selected("build")) await run("build", "npm", ["run", "build"]);
-  if (selected("lint")) await run("lint", "node", ["packages/cli/dist/cli.js", "lint"]);
+  if (selected("lint")) {
+    const manifest = fileURLToPath(import.meta.resolve("@sublang/spex/package.json"));
+    const { bin } = JSON.parse(readFileSync(manifest, "utf8"));
+    await run("lint", "node", [join(dirname(manifest), bin.spex), "lint"]);
+  }
   // The app as a new user gets it: a fresh clone of the committed tree,
   // `npm ci`, the server shell walked over its token URL, and the
   // desktop rendered by `npm start` — all in a scratch directory, which

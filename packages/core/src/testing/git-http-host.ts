@@ -8,7 +8,6 @@
 // the core does — a credential helper reading an owner-only temporary
 // file, every other helper cleared.
 
-import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -16,6 +15,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 
 import type { CredentialArgs } from "@sublang/spex/environment";
+import { GitHttpBackend } from "./git-http-backend.js";
 
 export interface GitHttpHost {
   url: string;
@@ -30,6 +30,7 @@ export interface GitHttpHost {
  * `username` with `password`, or anonymously for public-code journeys. */
 export async function startGitHttpHost(options: { root: string; username: string; password: string; anonymous?: boolean }): Promise<GitHttpHost> {
   const expected = `Basic ${Buffer.from(`${options.username}:${options.password}`).toString("base64")}`;
+  const gitHttp = new GitHttpBackend();
   let refused = 0;
   let credentialed = 0;
 
@@ -58,11 +59,10 @@ export async function startGitHttpHost(options: { root: string; username: string
       ...(req.headers["content-encoding"] ? { HTTP_CONTENT_ENCODING: String(req.headers["content-encoding"]) } : {}),
       ...(req.headers["git-protocol"] ? { GIT_PROTOCOL: String(req.headers["git-protocol"]) } : {}),
     };
-    const child = spawn("git", ["http-backend"], { env, stdio: ["pipe", "pipe", "pipe"] });
+    const child = gitHttp.start(req, res, env);
+    if (!child) return;
     const out: Buffer[] = [];
     child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
-    child.stderr.resume();
-    req.pipe(child.stdin);
     const code = await new Promise<number | null>((resolve, reject) => {
       child.on("error", reject);
       child.on("close", resolve);
@@ -99,15 +99,11 @@ export async function startGitHttpHost(options: { root: string; username: string
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
-  let closing: Promise<void> | undefined;
   return {
     url: `http://127.0.0.1:${port}`,
     get refused() { return refused; },
     get credentialed() { return credentialed; },
-    close: () => closing ??= new Promise<void>((resolve) => {
-      server.closeAllConnections();
-      server.close(() => resolve());
-    }),
+    close: () => gitHttp.close(server),
   };
 }
 

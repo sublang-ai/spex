@@ -93,7 +93,7 @@ export function staleReasons(root: string, lock: Lock, requestsText: string | nu
   return staleness.stale ? staleness.reasons : null;
 }
 
-// -- Git locators as a reader is shown them (environments-29, DR-120) ---------
+// -- Git locators as a reader is shown them (DR-120) ---------
 
 /** Whether a Git locator is a folder of this computer: a path, or a
  * file URL. */
@@ -335,7 +335,7 @@ export function exportedIn(root: string, folder: string): string[] {
 }
 
 /** Whether a package's files stand as the lock records them
- * (environments-14): `installed`; `not installed`; or `files missing`
+ * (environments-64): `installed`; `not installed`; or `files missing`
  * where the install placed it, or its folder is not at its path. */
 export type PackageState = "installed" | "not installed" | "files missing";
 

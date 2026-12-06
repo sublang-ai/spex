@@ -720,8 +720,10 @@ test("space-130: overlapping reads share one recomputation, and a session's file
   await runTurn(home, key, "Fix the login redirect");
   // Each logged line is `-C <dir> <command…>`; the working tree's
   // recomputation stages it under a temporary index with `add -A`.
-  const calls = (command: string): string[] => readFileSync(log, "utf8").split("\n")
-    .filter((line) => line.split(" ")[1] === clone && line.split(" ").slice(2).join(" ").startsWith(command));
+  const calls = (command: string): string[] => {
+    const prefix = `-C ${clone} ${command}`;
+    return readFileSync(log, "utf8").split("\n").filter((line) => line === prefix || line.startsWith(`${prefix} `));
+  };
   const recomputed = (): number => calls("add -A -- .").length;
   const titled = (state: SpaceState): string | undefined => repositoryOf(state, key).local.find((unit) => unit.kind === "session")?.label;
   const before = { recomputed: recomputed(), batches: calls("cat-file --batch").length };

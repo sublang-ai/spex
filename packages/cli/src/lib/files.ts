@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// The primitives every Spex-owned file shares (storage-14): closed
+// The primitives every Spex-owned file shares: closed
 // encodings checked field by field, atomic same-directory replacement —
 // plain, or under the version the writer read (DR-111) — the one
 // storage fault a reader reports, and which of a clone's paths may leave
@@ -17,7 +17,7 @@ import { words } from "./words.js";
 /** A canonical lowercase UUID. */
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** A list a language punctuates its own way (core-service-111). */
+/** A list a language punctuates its own way. */
 export const listed = (names: readonly string[]): string => names.join(words().listSeparator());
 
 export class StorageFormatError extends Error {
@@ -124,7 +124,7 @@ export function closed(value: unknown, required: string[], optional: string[], f
     words().expectedFields(listed(required), optional.length ? words().optionalFields(listed(optional)) : ""));
 }
 
-/** A reader refuses a layout version it does not know (storage-1): one
+/** A reader refuses a layout version it does not know: one
  * format, or any of a list a reader reads. */
 export function knownFormat(value: Record<string, unknown>, file: string, format: number | readonly number[] = 1): void {
   const formats: readonly unknown[] = typeof format === "number" ? [format] : format;
@@ -265,7 +265,7 @@ function publish(file: string, bytes: Buffer | string, { privately, expected, mo
 }
 
 /** Whether a path of a clone may leave the device: not one of the
- * catalog's ignored families (storage-1, storage-17). */
+ * catalog's ignored families. */
 export const portable = (file: string): boolean =>
   !/^(\.spex\/|packages\/|skills\/|local\/|\.spex-uploads\/|\.spex-apply\.json$|\.lock|\.legacy-sessions\/)/.test(file) &&
   !/\.(hints|spex)\.json$|(?<!^spex)\.lock(?:\.|\/|$)|\.tmp$|\.bak(?:\.|$)|\.backup(?:\.|$)/.test(file);

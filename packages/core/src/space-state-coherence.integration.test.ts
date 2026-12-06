@@ -55,7 +55,10 @@ async function placed(name: string, match: (first: StandinHost, second: StandinH
 }
 
 test("space-105: a read held between placement lines cannot pair a completed Check with the first line's earlier lists", async (t) => {
-  const { first, home, key, shim } = await placed("coherent-ending", (_first, _second, clone) => `${clone} rev-list --left-right --count`, { skipFirst: true });
+  const { first, home, key, clone, shim } = await placed("coherent-ending", (_first, _second, clone) => `${clone} rev-list --left-right --count`, { skipFirst: true });
+  // Give both placement lines distinct local and tracking commits, so both
+  // counts walk real history and the second walk remains a usable barrier.
+  git(clone, "commit", "--allow-empty", "-qm", "ahead of both placements");
   const entered = barrier();
   const resume = barrier();
   t.after(() => { resume.release(); shim.release(); return home.stop(); });
@@ -80,7 +83,7 @@ test("space-105: a read held between placement lines cannot pair a completed Che
 });
 
 test("space-105: an older recomputing read cannot replace a completed Check's plan", async (t) => {
-  const { first, home, key, shim } = await placed("coherent-plan", (first, _second, clone) => `${clone} rev-parse -q --verify refs/remotes/${hostFolder(first)}/spex^{commit}`, { after: true });
+  const { first, home, key, shim } = await placed("coherent-plan", (_first, _second, clone) => `${clone} cat-file --batch-check=%(objectname)`, { after: true });
   t.after(() => { shim.release(); return home.stop(); });
   shim.hold();
   const reading = home.client.expectOk("space.get", {});
@@ -96,7 +99,7 @@ test("space-105: an older recomputing read cannot replace a completed Check's pl
 });
 
 test("space-105: branch counts and incoming units share captured commits when a tracking ref moves during a read", async (t) => {
-  const { first, home, key, clone, shim } = await placed("coherent-refs", (first, _second, clone) => `${clone} rev-parse -q --verify refs/remotes/${hostFolder(first)}/spex^{commit}`, { after: true });
+  const { first, home, key, clone, shim } = await placed("coherent-refs", (_first, _second, clone) => `${clone} cat-file --batch-check=%(objectname)`, { after: true });
   t.after(() => { shim.release(); return home.stop(); });
   const checked = await home.client.settle("space.fetch", { repository: key }, 30_000);
   assert.deepEqual(placementOf(checked, first.url).incoming.map((unit) => unit.unit), ["from-first.md"]);
@@ -115,7 +118,7 @@ test("space-105: branch counts and incoming units share captured commits when a 
 });
 
 test("space-105: an older idle read cannot replace a newer idle read's completed plan", async (t) => {
-  const { first, home, key, clone, shim } = await placed("coherent-idle-plan", (first, _second, clone) => `${clone} rev-parse -q --verify refs/remotes/${hostFolder(first)}/spex^{commit}`, { after: true });
+  const { first, home, key, clone, shim } = await placed("coherent-idle-plan", (_first, _second, clone) => `${clone} cat-file --batch-check=%(objectname)`, { after: true });
   t.after(() => { shim.release(); return home.stop(); });
   shim.hold();
   const older = home.client.expectOk("space.get", {});

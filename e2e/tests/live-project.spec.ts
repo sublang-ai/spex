@@ -106,7 +106,7 @@ test("dashboard-63, run-view-150 @live: a project created from the palette devel
   await palette.getByTestId("palette-new-path").fill(projectDir);
   await expect(palette.getByRole("checkbox", { name: "Add starter specs when creating" })).toBeChecked();
   await palette.getByTestId("palette-create").click();
-  // Scaffolding fetches the published CLI, as it does for a user.
+  // Scaffolding runs the CLI supplied by the installed server.
   await expect(palette).toBeHidden({ timeout: 5 * 60_000 });
   const home = page.getByTestId("captain-home");
   await expect(home).toContainText("new-project");

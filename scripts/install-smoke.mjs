@@ -477,7 +477,7 @@ try {
     cwd: clone,
     // The registry unreachable: a scaffold the shell did not supply
     // would fetch @sublang/spex through npx and fail here, so the
-    // scaffolded Create below proves the clone's own CLI ran.
+    // scaffolded Create below proves the shell can run its installed CLI.
     env: userEnv({
       SPEX_HOME: serverHome,
       ...xdg,
@@ -659,7 +659,7 @@ try {
   );
   say(`academy: seeded, ${tree.files.length} packages, all parsed clean`);
 
-  // The scaffold is the clone's own packages/cli on the shell's Node
+  // The scaffold is the installed @sublang/spex on the shell's Node
   // (server-shell-7, projects-31): with the registry unreachable above,
   // only the supplied CLI can have generated these specs.
   const scaffolded = await core.command("project.create", {
@@ -671,7 +671,7 @@ try {
     scaffoldTree.present && !scaffoldTree.legacy,
     `scaffolded tree unexpected: present=${scaffoldTree.present} legacy=${scaffoldTree.legacy}`,
   );
-  say(`scaffold: ${join(clone, "packages", "cli", "dist", "cli.js")} generated ${scaffoldTree.files.length} files with the registry unreachable`);
+  say(`scaffold: the installed @sublang/spex generated ${scaffoldTree.files.length} files with the registry unreachable`);
 
   core.socket.close();
   const stopping = Date.now();

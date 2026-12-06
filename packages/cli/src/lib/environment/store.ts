@@ -132,7 +132,7 @@ export class ContentStore {
    * selected copy that could not be taken for another reason than its
    * digest stands, with `x/`, for a later collection. Every step is
    * tried whatever another's failure, and the failures are thrown once
-   * all are done; returns the removed digests (environments-52). */
+   * all are done; returns the removed digests (environments-7). */
   gc(selected: Set<string>): string[] {
     const removed: string[] = [];
     if (!existsSync(this.root)) return removed;

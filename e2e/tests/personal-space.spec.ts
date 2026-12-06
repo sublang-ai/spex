@@ -335,7 +335,8 @@ test.describe("exploring", () => {
     await expect(segment.locator("[data-sync]")).toHaveAttribute("data-sync", "shared");
     await segment.click();
     await expect(preview.getByTestId("space-preview-owner")).toHaveText(`"${SESSION_TITLE}"`);
-    await expect(preview.getByRole("button", { name: "Open session" })).toBeVisible();
+    const openFromRecords = preview.getByTestId("space-preview-jsonl").getByRole("button", { name: "Open session", exact: true });
+    await expect(openFromRecords).toBeVisible();
     await hints.click();
     await expect(preview.getByTestId("space-preview-withheld")).toContainText("May hold provider tokens — not shown");
     await expect(preview.getByTestId("space-preview-text")).toHaveCount(0);
@@ -395,7 +396,7 @@ test.describe("exploring", () => {
     if ((await sessionNode.getAttribute("aria-expanded")) !== "true") await sessionNode.click();
     if ((await records.getAttribute("aria-expanded")) !== "true") await records.click();
     await segment.click();
-    await preview.getByRole("button", { name: "Open session" }).click();
+    await openFromRecords.click();
     await expect(page.getByRole("tab", { name: new RegExp(SESSION_TITLE, "i") })).toHaveAttribute("aria-selected", "true");
     for (const file of savedFiles) expect(readFileSync(join(clone, file.path))).toEqual(file.bytes);
     expect(readdirSync(join(clone, replayDirectory)).sort()).toEqual(segmentNames);

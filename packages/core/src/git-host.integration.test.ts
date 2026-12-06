@@ -9,8 +9,10 @@
 
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { channel } from "node:diagnostics_channel";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -35,6 +37,7 @@ import { GIT_CREDENTIAL_FILE_ENV, currentRuntime, withGitCredential } from "./gi
 import { OriginRefused } from "@sublang/spex/instance";
 import { holdingFetch, samePair, settled } from "./testing/holding-fetch.js";
 import { browserSignIn, instanceClient } from "./testing/host-sign-in.js";
+import { startGitHttpHost } from "./testing/git-http-host.js";
 import { relayHostError } from "./space-catalog.js";
 import { STANDIN_STORAGE, startStandinHost, type StandinHost } from "./testing/standin-host.js";
 import { createSpaceHarness, stringsOf } from "./testing/space-harness.js";
@@ -1415,6 +1418,93 @@ test("git-host-12: the stand-in serves its pages and refuses malformed sign-in r
     rmSync(scratch, { recursive: true, force: true });
   }
 });
+
+test("git-host-12: closing the stand-in during a delayed upload starts no Git backend for the disconnected client", async (t) => {
+  const s = await setup();
+  t.after(s.dispose);
+  await browserSignIn(s.client);
+  const { secret } = await s.client.credential(s.host.gitOrigin);
+  s.host.script.addRepository({ group: "ada", name: "closing-spex" });
+  const path = "/git/ada/closing-spex.git/git-upload-pack";
+  s.host.script.sleepTransport(1_000);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const http = channel("http.server.request.start");
+  const arrived = new Promise<void>((resolve) => {
+    const observe = () => { http.unsubscribe(observe); resolve(); };
+    http.subscribe(observe);
+  });
+  const upload = request(s.host.url + path, { method: "POST", headers: {
+    authorization: `Basic ${Buffer.from(`oauth2:${secret}`).toString("base64")}`,
+    "content-type": "application/x-git-upload-pack-request",
+    "content-length": "16",
+  } });
+  upload.on("error", () => {}); // The host closes this unfinished request.
+  upload.write("0004");
+  await arrived;
+  assert.equal(s.host.script.requests.at(-1)?.path, path);
+  await s.closeHost();
+
+  const children: ChildProcess[] = [];
+  const spawns = channel("child_process");
+  const observe = (event: unknown) => { children.push((event as { process: ChildProcess }).process); };
+  spawns.subscribe(observe);
+  try {
+    t.mock.timers.tick(1_000);
+    await settled();
+    assert.equal(children.some((child) => child.spawnargs.includes("http-backend")), false, "the closed host started git http-backend");
+  } finally {
+    spawns.unsubscribe(observe);
+    for (const child of children) if (child.spawnargs.includes("http-backend")) child.kill();
+  }
+});
+
+async function closeDuringPush(t: TestContext, url: string, secret: string, close: () => Promise<void>): Promise<void> {
+  const spawns = channel("child_process");
+  const running = new Promise<ChildProcess>((resolve) => {
+    const observe = (event: unknown) => {
+      const { process: child } = event as { process: ChildProcess };
+      child.once("spawn", () => {
+        if (!child.spawnargs.includes("http-backend")) return;
+        spawns.unsubscribe(observe);
+        // The CGI has emitted its headers and is serving the unfinished push.
+        child.stdout!.once("data", () => resolve(child));
+      });
+    };
+    spawns.subscribe(observe);
+    t.after(() => { spawns.unsubscribe(observe); });
+  });
+  const push = request(url + "/ada/closing-spex.git/git-receive-pack", {
+    method: "POST", headers: {
+      authorization: `Basic ${Buffer.from(`oauth2:${secret}`).toString("base64")}`,
+      "content-type": "application/x-git-receive-pack-request",
+      "content-length": "16",
+    },
+  });
+  push.on("error", () => {}); // Shutdown closes the unfinished push.
+  push.write("0010");
+  const child = await running;
+  let closed = false;
+  child.once("close", () => { closed = true; });
+  await close();
+  assert.ok(closed, "the host returned before its Git backend closed");
+}
+
+for (const host of ["stand-in", "Git source host"]) {
+  test(`git-host-12: closing the ${host} during a push closes its Git backend and pipes`, async (t) => {
+    const s = await setup();
+    t.after(s.dispose);
+    s.host.script.addRepository({ group: "ada", name: "closing-spex" });
+    if (host === "stand-in") {
+      await browserSignIn(s.client);
+      const { secret } = await s.client.credential(s.host.gitOrigin);
+      await closeDuringPush(t, s.host.gitOrigin, secret, s.closeHost);
+    } else {
+      const source = await startGitHttpHost({ root: s.host.dir, username: "oauth2", password: "fixture" });
+      t.after(() => source.close());
+      await closeDuringPush(t, source.url, "fixture", () => source.close());
+    }
+  });
+}
 
 // ---------------------------------------------------------------------------
 // git-host-12: the stand-in run as several instances (DR-127)

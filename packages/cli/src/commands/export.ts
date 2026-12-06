@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// `spex export <org>/<pkg>` (cli-23, environments-10, environments-42,
+// `spex export <org>/<pkg>` (cli-23, environments-59, environments-42,
 // DR-174): a spec package under development built at
 // `spex-packages/<org>/<pkg>/` under the environment's root, in the
 // release layout the library reads, by copying the project's own files,
@@ -460,7 +460,7 @@ export const exportPackage: Command = async (args) => {
   const registry = env.registryOf(env.readRequests()?.requests ?? null);
 
   // The org is a folder, as npm's scopes are, so two orgs' packages of
-  // one name stand apart (environments-10, DR-165).
+  // one name stand apart (environments-59, DR-165).
   const packages = join(root, "spex-packages");
   const parent = join(packages, org);
   const destination = join(parent, name);

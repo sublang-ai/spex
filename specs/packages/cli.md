@@ -6,7 +6,7 @@
 ## Intent
 
 This package defines the package commands of the published `spex` executable under [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md): the environment of the current folder read and changed with `add`, `remove`, `install`, `update`, `list` and `search`, a package built with `export` from the project's own files and published with `publish`, and a device independently signed in to a package registry or Space with `login`, `logout` and `whoami` ([DR-168](../decisions/168-independent-package-registry.md)).
-The commands run the same package-manager library the app's core hosts, on the home `SPEX_HOME` names or `~/.spex` [[storage-1](storage.md#storage-1)], and need no running app.
+The commands run the same package-manager library the app's core hosts, on the home `SPEX_HOME` names or `~/.spex` [[storage-63](storage.md#storage-63)], and need no running app.
 They are a project's Packages tab without an app, verb for verb, in the same words ([DR-172](../decisions/172-surfaces-a-fresh-user-reads.md)).
 Scaffolding and linting keep their own contracts, and so do guards, whose `verify` and `approve` the `guards` package defines [[guards-17](guards.md#guards-17)] [[guards-16](guards.md#guards-16)] ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)).
 
@@ -71,13 +71,13 @@ When a package command runs, the CLI shall read and write the selected environme
 
 #### cli-2
 
-When `spex add <org>/<pkg>[@<version>]` or `spex add <org>/<pkg> --path <folder>` runs, the CLI shall write the request into `spex.yaml` [[environments-15](environments.md#environments-15)], made explicitly naming the public registry as `registry` where the root holds none [[environments-2](environments.md#environments-2)] — a registry request at the version requirement given, else a caret requirement at the newest version the registry lists that is no prerelease and is neither yanked nor suppressed, or a path request at `<folder>` relative to the root — then resolve, install and place [[environments-5](environments.md#environments-5)] [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package the lock gained or moved with its version and where its placements went, a provided spec's line as [[cli-6](#cli-6)] reads it:
+When `spex add <org>/<pkg>[@<version>]` or `spex add <org>/<pkg> --path <folder>` runs, the CLI shall write the request into `spex.yaml` [[environments-65](environments.md#environments-65)], made explicitly naming the public registry as `registry` where the root holds none [[environments-2](environments.md#environments-2)] — a registry request at the version requirement given, else a caret requirement at the newest version the registry lists that is no prerelease and is neither yanked nor suppressed, or a path request at `<folder>` relative to the root — then resolve, install and place [[environments-5](environments.md#environments-5)] [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package the lock gained or moved with its version and where its placements went, a provided spec's line as [[cli-6](#cli-6)] reads it:
 
 - a name that is not `<org>/<pkg>`, a malformed version requirement, a version and a path together, a path leading out of the root, a folder holding no `meta.yaml` of that package, and a package the registry does not list to this device each refuse the command before any write, naming the rule and what to do, the last as [[cli-13](#cli-13)] words it.
 
 #### cli-3
 
-When `spex remove <org>/<pkg>` or its alias `spex rm` runs, the CLI shall drop the request from `spex.yaml` [[environments-15](environments.md#environments-15)], resolve, install and place [[environments-5](environments.md#environments-5)] [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package the lock lost, refusing before any write a name `spex.yaml` does not request, the built-in package removable as any other ([DR-176](../decisions/176-global-playbooks-and-a-placed-playbook-runs.md)).
+When `spex remove <org>/<pkg>` or its alias `spex rm` runs, the CLI shall drop the request from `spex.yaml` [[environments-65](environments.md#environments-65)], resolve, install and place [[environments-5](environments.md#environments-5)] [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package the lock lost, refusing before any write a name `spex.yaml` does not request, the built-in package removable as any other ([DR-176](../decisions/176-global-playbooks-and-a-placed-playbook-runs.md)).
 
 #### cli-4
 
@@ -93,7 +93,7 @@ When `spex update` runs, the CLI shall resolve again from `spex.yaml` [[environm
 
 #### cli-6
 
-When `spex list` or its alias `spex ls` runs, the CLI shall print the environment as its files stand [[environments-14](environments.md#environments-14)], in the words of a project's Packages tab ([DR-172](../decisions/172-surfaces-a-fresh-user-reads.md)):
+When `spex list` or its alias `spex ls` runs, the CLI shall print the environment as its files stand [[environments-64](environments.md#environments-64)], in the words of a project's Packages tab ([DR-172](../decisions/172-surfaces-a-fresh-user-reads.md)):
 
 | Part | Printed |
 | --- | --- |
@@ -131,7 +131,7 @@ When `spex export <org>/<pkg>` runs — `--spec <file>` and `--skill <folder>`, 
 
 #### cli-9
 
-When `spex publish [<org>/<pkg>] [--registry <url>] [--dry-run]` runs, the CLI shall publish the package's folder — the folder of the environment's path request for that name where it has one, else `spex-packages/<org>/<pkg>/` under the root [[environments-10](environments.md#environments-10)], and with no name the one package folder under `spex-packages/` — to the canonical origin given by `--registry`, else the environment's `registry` in `spex.yaml`, else `https://spex.sublang.ai` [[environments-38](environments.md#environments-38)], using only the registry-purpose credential at the chosen origin [[environments-12](environments.md#environments-12)] and printing `Publishing <org>/<pkg>@<version> to <registry>`, the registry named as [[cli-22](#cli-22)] names it, with a dry run listing the declared files and publishing nothing, and a publish printing the package's page at the registry, `<origin>/<org>/<pkg>` ([DR-222](../decisions/222-cli-publication-registry-override.md)):
+When `spex publish [<org>/<pkg>] [--registry <url>] [--dry-run]` runs, the CLI shall publish the package's folder — the folder of the environment's path request for that name where it has one, else `spex-packages/<org>/<pkg>/` under the root [[environments-59](environments.md#environments-59)], and with no name the one package folder under `spex-packages/` — to the canonical origin given by `--registry`, else the environment's `registry` in `spex.yaml`, else `https://spex.sublang.ai` [[environments-38](environments.md#environments-38)], using only the registry-purpose credential at the chosen origin [[environments-12](environments.md#environments-12)] and printing `Publishing <org>/<pkg>@<version> to <registry>`, the registry named as [[cli-22](#cli-22)] names it, with a dry run listing the declared files and publishing nothing, and a publish printing the package's page at the registry, `<origin>/<org>/<pkg>` ([DR-222](../decisions/222-cli-publication-registry-override.md)):
 
 - the override applies to this invocation only and an invalid origin is refused before any registry request;
 - a signed-in dry run and each upload check the org against the selected registry's current authorized namespaces, distinguishing denial from an unavailable answer [[environments-47](environments.md#environments-47)]; an unsigned dry run states that publishing rights are unchecked; sign-in guidance for unsigned previews and missing or expired grants names `spex login --registry <origin>` for the chosen registry [[cli-10](#cli-10)];
@@ -141,7 +141,7 @@ When `spex publish [<org>/<pkg>] [--registry <url>] [--dry-run]` runs, the CLI s
 
 #### cli-10
 
-When `spex login [--registry <url> | --space <url>] [--force]` runs, the CLI shall sign this device in by the device flow at the selected service and purpose [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin [[environments-38](environments.md#environments-38)] with registry purpose, printing the verification URL and code and waiting for confirmation, denial or expiry [[git-host-3](git-host.md#git-host-3)] ([DR-168](../decisions/168-independent-package-registry.md)):
+When `spex login [--registry <url> | --space <url>] [--force]` runs, the CLI shall sign this device in by the device flow at the selected service and purpose [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin [[environments-38](environments.md#environments-38)] with registry purpose, printing the verification URL and code and waiting for confirmation, denial or expiry [[git-host-40](git-host.md#git-host-40)] ([DR-168](../decisions/168-independent-package-registry.md)):
 
 - both flags together are refused before any write or network request;
 - registry login reads the public descriptor [[environments-39](environments.md#environments-39)], stores only its registry credential and records no Space;
@@ -194,7 +194,7 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 
 #### cli-14
 
-The published `@sublang/spex` package shall export the package-manager library — the format, requests and lock, resolution, the store and installs, placement, the registry client and stand-in registry, publishing, the sign-in client with its credential store and the home's instance entries — as its own modules, which the core imports from the workspace, so one implementation serves the command line and the app ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
+The published `@sublang/spex` package shall export the package-manager library — the format, requests and lock, resolution, the store and installs, placement, the registry client and stand-in registry, publishing, the sign-in client with its credential store and the home's instance entries — as its own modules, for the executable and consumers of the published package ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
 
 - the library depends on no agent SDK and on no Cligent, Playbook or compiler package;
 - beside the library, its exports keep the scaffold's files resolvable by name, as `@sublang/spex/scaffold/<path>`;
@@ -229,7 +229,7 @@ When the packed CLI runs `publish` in a scratch environment with stand-in regist
 
 #### cli-17
 
-When the real CLI runs `login`, `whoami` and `logout` against a scoped service fixture at one origin, the integration suite shall assert registry login by default, explicit Space login recording the reported Git address and preserving the other grant, mutually exclusive target flags refused, an existing credential reported unless forced, no Space registration from registry login [[cli-10](#cli-10)], `whoami` printing the registry account by default or the selected account alone with a flag, each by display name with `@<login>` or `signed out`, marking the default Space on its explicit report, without secrets [[cli-12](#cli-12)] [[cli-22](#cli-22)], and registry logout preserving the Space credential and home entry [[cli-11](#cli-11)].
+When the packed CLI installed into a scratch prefix runs `login`, `whoami` and `logout` against a scoped service fixture at one origin, the integration suite shall assert registry login by default, explicit Space login recording the reported Git address and preserving the other grant, mutually exclusive target flags refused, an existing credential reported unless forced, no Space registration from registry login [[cli-10](#cli-10)], `whoami` printing the registry account by default or the selected account alone with a flag, each by display name with `@<login>` or `signed out`, marking the default Space on its explicit report, without secrets [[cli-12](#cli-12)] [[cli-22](#cli-22)], and registry logout preserving the Space credential and home entry [[cli-11](#cli-11)].
 
 #### cli-18
 
@@ -237,7 +237,7 @@ When the packed CLI's commands end in success, refusal and interrupt, the integr
 
 #### cli-19
 
-When the package-build integration inspects the packed `@sublang/spex`, it shall assert that its dependencies name no agent SDK, no Cligent, no Playbook and no compiler package, that the scaffold's `specs/meta.md` and `i18n/zh/specs/meta.md` resolve by name from the installed package, that the core's sources import the library from the workspace package and hold no copy of its modules, and that the CLI's install of a playbook artifact leaves its folder without engine links [[cli-14](#cli-14)].
+When the package-build integration inspects the packed `@sublang/spex`, it shall assert that its dependencies name no agent SDK, no Cligent, no Playbook and no compiler package, that the scaffold's `specs/meta.md` and `i18n/zh/specs/meta.md` resolve by name from the installed package, and that the CLI's install of a playbook artifact leaves its folder without engine links [[cli-14](#cli-14)].
 
 #### cli-20
 

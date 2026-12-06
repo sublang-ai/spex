@@ -6,7 +6,7 @@
 // index, version resources, raw files, release archives and search —
 // from a directory of releases, with a publish endpoint that validates
 // as the core's publishing does — the release checks and the fields the
-// registry requires (environments-10) — and stores the archive.
+// registry requires (environments-59) — and stores the archive.
 // Scripted yank, suppression, private namespaces honouring app tokens,
 // the orgs each app token's person may publish to, held as scripted,
 // and outages let the core's tests and the browser journeys drive every

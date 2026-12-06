@@ -8,7 +8,7 @@
 // access, credentials and rate limits. Seeded groups represent
 // repositories outside a personal namespace.
 
-import { execFile, execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import { performance } from "node:perf_hooks";
 
 import { RELAY_HEADERS } from "@sublang/spex/testing";
+import { GitHttpBackend } from "./git-http-backend.js";
 
 export interface StandinPerson { id: string; login: string; displayName: string | null }
 export interface StandinDeviceRequest { label: string }
@@ -334,7 +335,6 @@ interface GitBackend {
    * transport. */
   instances: BackendInstance[];
   transportCredentials: StandinTransportCredential[];
-  children: Set<ChildProcess>;
   defaultBranchRefusal: string | null;
   transportRefusal: string | null;
   transportFailure: { status: number; which: "all" | "push" } | null;
@@ -499,7 +499,6 @@ function newBackend(dir: string, gitOrigin: string): GitBackend {
     uninitialized: new Map(),
     instances: [],
     transportCredentials: [],
-    children: new Set(),
     defaultBranchRefusal: null,
     transportRefusal: null,
     transportFailure: null,
@@ -545,6 +544,7 @@ export async function startStandinHost(opts: StandinHostOptions): Promise<Standi
   const displayName = opts.displayName ?? "Stand-in Git host";
   const person: StandinPerson = { ...(opts.person ?? DEFAULT_PERSON) };
   const server = createServer();
+  const gitHttp = new GitHttpBackend();
 
   const devices = new Map<string, Device>();
   const authCodes = new Map<string, AuthCode>();
@@ -1237,7 +1237,18 @@ export async function startStandinHost(opts: StandinHostOptions): Promise<Standi
    * accepted, its issuer recorded (DR-127), and the Git system's own
    * archive and roles decide a push. */
   async function transport(req: IncomingMessage, res: ServerResponse, target: URL): Promise<void> {
-    if (backend.transportSleepMs > 0) await sleep(backend.transportSleepMs);
+    if (backend.transportSleepMs > 0) {
+      await new Promise<void>((resolve) => {
+        const finish = () => {
+          clearTimeout(timer);
+          res.off("close", finish);
+          resolve();
+        };
+        const timer = setTimeout(finish, backend.transportSleepMs);
+        res.once("close", finish);
+      });
+      if (req.socket.destroyed) return;
+    }
     const token = basicToken(req);
     const issuer = token === null ? undefined : backend.instances.find((instance) => instance.issued(token));
     if (issuer === undefined || issuer.unauthorized()) {
@@ -1324,15 +1335,8 @@ export async function startStandinHost(opts: StandinHostOptions): Promise<Standi
     };
     const pushing = receive && req.method === "POST";
     const wasEmpty = pushing && (await branches(repo.bare)).size === 0;
-    const child = spawn("git", ["http-backend"], { env, stdio: ["pipe", "pipe", "pipe"] });
-    backend.children.add(child);
-    child.on("close", () => backend.children.delete(child));
-    child.stdin.on("error", () => undefined);
-    child.stderr.resume();
-    req.pipe(child.stdin);
-    res.on("close", () => {
-      if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
-    });
+    const child = gitHttp.start(req, res, env);
+    if (!child) return;
 
     await new Promise<void>((resolveRelay) => {
       let head = Buffer.alloc(0);
@@ -1412,14 +1416,7 @@ export async function startStandinHost(opts: StandinHostOptions): Promise<Standi
     dir,
     storage,
     script,
-    close: async () => {
-      // The transport's Git children are the serving instance's to end.
-      if (serves) for (const child of backend.children) child.kill("SIGKILL");
-      await new Promise<void>((resolveClose) => {
-        server.close(() => resolveClose());
-        server.closeAllConnections();
-      });
-    },
+    close: () => gitHttp.close(server),
   };
   backends.set(host, backend);
   return host;

@@ -3,7 +3,6 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert";
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,44 +42,17 @@ function extractMetaItems(text: string): Map<string, string> {
   return items;
 }
 
-// The scaffold's meta.md is the law; the repo's own tree and the demo
-// carry the same items (demo/README.md promises as much). Non-item
-// content — Intent, References numbering — may differ per tree, so
-// parity is checked at item granularity, byte for byte.
-describe("english meta item parity across trees", () => {
-  it("keeps scaffold, root, and demo meta items identical", () => {
-    let gitRoot: string;
-    try {
-      gitRoot = execFileSync("git", ["rev-parse", "--show-toplevel"], {
-        cwd: REPO_ROOT,
-        encoding: "utf-8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }).trim();
-    } catch {
-      return; // packed install: sibling trees are not shipped
-    }
+// Intent and reference numbering can differ between trees. The spec items
+// themselves are shared verbatim.
+describe("English meta item parity", () => {
+  it("keeps the repository's meta items identical to the shipped scaffold", () => {
+    const root = existsSync(join(REPO_ROOT, "specs")) ? REPO_ROOT : resolve(REPO_ROOT, "../..");
+    const law = extractMetaItems(readFileSync(join(REPO_ROOT, "scaffold", "specs", "meta.md"), "utf8"));
+    const items = extractMetaItems(readFileSync(join(root, "specs", "meta.md"), "utf8"));
 
-    const lawPath = join(gitRoot, "scaffold", "specs", "meta.md");
-    if (!existsSync(lawPath)) return;
-    const law = extractMetaItems(readFileSync(lawPath, "utf-8"));
-
-    for (const tree of ["specs", join("demo", "specs")]) {
-      const metaPath = join(gitRoot, tree, "meta.md");
-      if (!existsSync(metaPath)) continue;
-      const items = extractMetaItems(readFileSync(metaPath, "utf-8"));
-
-      assert.deepEqual(
-        [...items.keys()].sort(),
-        [...law.keys()].sort(),
-        `${tree}/meta.md item set diverges from the scaffold law`,
-      );
-      for (const [id, body] of law) {
-        assert.equal(
-          items.get(id),
-          body,
-          `${tree}/meta.md ${id} diverges from the scaffold law`,
-        );
-      }
+    assert.deepEqual([...items.keys()].sort(), [...law.keys()].sort(), "specs/meta.md item set differs");
+    for (const [id, body] of law) {
+      assert.equal(items.get(id), body, `specs/meta.md ${id} differs from the scaffold`);
     }
   });
 });

@@ -7,7 +7,7 @@
 // A rate limit holds opted-in calls until the Space's retry time.
 // It composes no reader-facing prose: a failure is a `HostError` carrying
 // its kind and the host's own words, which the core phrases where it
-// speaks (git-host-11). No secret ever enters an error message or a log
+// speaks. No secret ever enters an error message or a log
 // line.
 
 import { createHash, randomBytes } from "node:crypto";
@@ -26,14 +26,13 @@ export { DEFAULT_HOST_URL, hostUrlFor } from "./instance.js";
 /** The public OAuth client id Spex signs in as. */
 export const CLIENT_ID = "spex";
 
-/** An access secret this close to expiring is refreshed first (git-host-4). */
+/** An access secret this close to expiring is refreshed first. */
 export const REFRESH_MARGIN_MS = 60_000;
 
-/** A browser sign-in without a callback ends `expired` after this long
- * (git-host-2). */
+/** A browser sign-in without a callback ends `expired` after this long. */
 export const BROWSER_SIGN_IN_TIMEOUT_MS = 10 * 60_000;
 
-/** The longest a rate limit holds the calls to the host (git-host-21). */
+/** The longest a rate limit holds the calls to the host. */
 export const RATE_LIMIT_HOLD_MAX_MS = 120_000;
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
@@ -68,7 +67,7 @@ function httpDate(text: string, now: number): number | null {
 }
 
 /**
- * The seconds a host's `Retry-After` asks to wait (git-host-11): its
+ * The seconds a host's `Retry-After` asks to wait: its
  * number where it is all digits, the seconds from `now` until its HTTP
  * date — none below zero — and null where it is absent or anything else.
  */
@@ -99,7 +98,7 @@ export interface HostRepository {
   name: string;
   path: string;
   group: HostNamespace;
-  /** The Git URL the core hands to Git alone (git-host-5, DR-120). */
+  /** The Git URL the core hands to Git alone (DR-120). */
   remoteUrl: string;
   archived: boolean;
   empty: boolean;
@@ -123,12 +122,12 @@ export type HostErrorKind =
   | "unreachable"
   | "bad_request";
 
-/** Why a sign-in ended without an account (git-host-2, git-host-3):
+/** Why a sign-in ended without an account (git-host-40):
  * `account` a person other than the account listed for that Space. */
 export type SignInCause = "denied" | "expired" | "stopped" | "refused" | "state" | "unreachable" | "account";
 
 /**
- * A host answer other than success (git-host-11). `words` is the host's
+ * A host answer other than success. `words` is the host's
  * own message, kept whole; `retryAfter` the host's `Retry-After` for
  * `rate_limited`, raw, read as seconds by `retryAfterSeconds`; `code`
  * the envelope's `error.code` where one came; and,
@@ -160,7 +159,7 @@ export class HostError extends Error {
 }
 
 /** A call's own Stop ended its wait for the host's rate limit before it
- * was sent (git-host-21). Local; not the host's. */
+ * was sent. Local; not the host's. */
 export class HostWaitStopped extends Error {
   readonly code = "stopped";
   constructor() {
@@ -170,7 +169,7 @@ export class HostWaitStopped extends Error {
 }
 
 /**
- * How a call meets the host's rate limit (git-host-21): one carrying
+ * How a call meets the host's rate limit: one carrying
  * `signal` — a sync step's, whose Stop aborts it and so ends the wait
  * unsent — or `wait` — the host read's — waits the hold out; any other
  * call made while the hold stands is refused at once as `rate_limited`
@@ -193,7 +192,7 @@ interface ReadRecovery {
 }
 
 /** The pair a step used was no longer the stored one when its answer
- * came (git-host-4, git-host-10, storage-19): nothing was stored or
+ * came (git-host-31, storage-19): nothing was stored or
  * removed, and the step may be made again. Local; not the host's. */
 export class CredentialChanged extends Error {
   readonly code = "changed";
@@ -203,7 +202,7 @@ export class CredentialChanged extends Error {
   }
 }
 
-/** A sign-in started while another runs (git-host-2: a second start is
+/** A sign-in started while another runs (a second start is
  * `busy`). */
 export class SignInBusyError extends Error {
   readonly code = "busy";
@@ -230,7 +229,7 @@ export interface CredentialStore {
    */
   replace(expected: StoredCredential | null, next: StoredCredential | null): boolean;
   /**
-   * For a sign-out whose read failed (git-host-10, storage-19): remove
+   * For a sign-out whose read failed (git-host-31, storage-19): remove
    * this host's malformed entry in one synchronous step, other hosts'
    * kept; true where it is gone or none stands, false, and nothing
    * written, where a well-formed pair stands by then. A file of another
@@ -363,30 +362,29 @@ export interface GitHostClientOptions {
   fetch?: typeof fetch;
   now?: () => number;
   /** Called once the client has signed the device out on the host's
-   * refusal (git-host-4); never on an explicit `signOut()`. */
+   * refusal; never on an explicit `signOut()`. */
   onSignedOut?: (cause: HostErrorKind) => void;
   /** Bound on each host request; a request past it is unreachable. */
   requestTimeoutMs?: number;
   /** Called when an answer of 429 sets the instant the calls are held
-   * until (git-host-21), with that instant in Unix milliseconds. */
+   * until, with that instant in Unix milliseconds. */
   onHold?: (until: number) => void;
-  /** Test seam (git-host-21): the hold and per-request recovery bounds;
+  /** Test seam: the hold and per-request recovery bounds;
    * 120 s by default. */
   holdMaxMs?: number;
 }
 
-/** Whether a sign-in may store its token for the person it read
- * (git-host-2): null admits them; a refusal ends the sign-in `failed`
+/** Whether a sign-in may store its token for the person it read: null admits them; a refusal ends the sign-in `failed`
  * with it, storing nothing. Called in the turn that would store it. */
 export type AdmitAccount = (account: HostAccount) => HostError | null;
 
 /** The refusal of a sign-in at a listed instance as another person than
- * its entry's account (git-host-2): `words` carries the entry's login. */
+ * its entry's account: `words` carries the entry's login. */
 export function anotherAccountError(login: string): HostError {
   return signInError("account", { words: login });
 }
 
-/** A running browser sign-in (git-host-2). */
+/** A running browser sign-in. */
 export interface BrowserSignIn {
   /** The host's `/login/app` URL for the system browser. */
   url: string;
@@ -398,13 +396,13 @@ export interface BrowserSignIn {
   cancel(): void;
 }
 
-/** A running device sign-in (git-host-3). */
+/** A running device sign-in (git-host-40). */
 export interface DeviceSignIn {
   userCode: string;
   verificationUri: string;
   /** Unix milliseconds. */
   expiresAt: number;
-  /** The seconds between polls the host named (git-host-3). */
+  /** The seconds between polls the host named (git-host-40). */
   interval: number;
   done: Promise<HostAccount>;
   cancel(): void;
@@ -434,7 +432,7 @@ const REAUTH_CODES = new Set(["invalid_token", "token_revoked", "reauth_required
 
 /**
  * The client of one Git host. Every call to a host route presents the
- * stored access secret and keeps the app token current (git-host-4);
+ * stored access secret and keeps the app token current;
  * `describe()` alone needs no token.
  */
 export class GitHostClient {
@@ -452,7 +450,7 @@ export class GitHostClient {
   private refreshing: Promise<StoredCredential> | null = null;
   private signIn: object | null = null;
   /** The instant the host's last rate limit asked every call to wait
-   * until (git-host-21); 0 where none holds. */
+   * until; 0 where none holds. */
   private holdUntil = 0;
 
   constructor(options: GitHostClientOptions) {
@@ -470,13 +468,13 @@ export class GitHostClient {
     this.holdMaxMs = options.holdMaxMs ?? RATE_LIMIT_HOLD_MAX_MS;
   }
 
-  /** Whether the host's rate limit holds the calls now (git-host-21). */
+  /** Whether the host's rate limit holds the calls now. */
   holding(): boolean {
     return this.holdUntil > this.now();
   }
 
   /** `GET /api/v1/host`: the host's display name, the Git origin its
-   * credentials are valid for (git-host-5). */
+   * credentials are valid for. */
   async describe(options: HostCallOptions = {}): Promise<HostDescription> {
     const answer = await this.send("GET", "/api/v1/host", options);
     if (answer.status !== 200) throw answerError(answer);
@@ -495,7 +493,7 @@ export class GitHostClient {
   }
 
   /**
-   * The browser flow with PKCE (git-host-2): a loopback listener on
+   * The browser flow with PKCE: a loopback listener on
    * `127.0.0.1` at an OS-assigned port for one callback, an S256
    * challenge, and the host's `/login/app` URL to open.
    */
@@ -612,7 +610,7 @@ export class GitHostClient {
   }
 
   /**
-   * The device flow (git-host-3): the host's user code and verification
+   * The device flow (git-host-40): the host's user code and verification
    * URL, completed with the code where the host gives it, then polling the token endpoint at its interval, five seconds
    * slower on each `slow_down`, until the token, a denial or the expiry.
    */
@@ -627,7 +625,7 @@ export class GitHostClient {
         deviceCode: text(body.device_code),
         userCode: text(body.user_code),
         // The URL completed with the code where the host gives one,
-        // so the person never types it (git-host-3).
+        // so the person never types it (git-host-40).
         verificationUri: optionalText(body.verification_uri_complete) || text(body.verification_uri),
         expiresIn: positive(body.expires_in, 600),
         interval: positive(body.interval, 5),
@@ -724,7 +722,7 @@ export class GitHostClient {
   }
 
   /**
-   * Sign this device out (git-host-10): revoke it at the host with its
+   * Sign this device out (git-host-31): revoke it at the host with its
    * app token, tried once, and remove that pair either way, calling
    * `onRemoved` in the same turn as the removal. Where another pair was
    * stored in its place meanwhile, that pair stays, `onRemoved` is not
@@ -810,7 +808,7 @@ export class GitHostClient {
   }
 
   /**
-   * `POST /api/v1/host/repositories` (git-host-6): `name` is the whole
+   * `POST /api/v1/host/repositories`: `name` is the whole
    * repository name, `<name>-spex`; creation uses the authenticated account’s namespace. A taken name throws `name_taken`.
    */
   async create(input: { name: string; description: string }): Promise<{ status: "created"; repository: HostRepository } | { status: "pending"; message: string }> {
@@ -821,7 +819,7 @@ export class GitHostClient {
     return { status: "created", repository: repositoryFrom(body.repository) };
   }
 
-  /** `POST /api/v1/host/repositories/:id/spex-branch` (git-host-7). */
+  /** `POST /api/v1/host/repositories/:id/spex-branch`. */
   async prepareBranch(id: string, options: HostCallOptions = {}): Promise<{ status: "ready" } | { status: "pending"; message: string }> {
     const answer = await this.call("POST", `/api/v1/host/repositories/${encodeURIComponent(id)}/spex-branch`, {}, options);
     const body = record(answer.json);
@@ -830,7 +828,7 @@ export class GitHostClient {
     return { status: "ready" };
   }
 
-  /** `POST /api/v1/host/credential` (git-host-9): the Git credential for
+  /** `POST /api/v1/host/credential` (git-host-41): the Git credential for
    * the host's Git origin, with its expiry in Unix milliseconds. */
   async credential(origin: string, options: HostCallOptions = {}): Promise<{ username: string; secret: string; expiresAt: number }> {
     const body = record((await this.call("POST", "/api/v1/host/credential", { origin }, options)).json);
@@ -841,7 +839,7 @@ export class GitHostClient {
   /**
    * The access secret a call to the host presents now, for a client of
    * the same host outside this one — the registry (environments-12):
-   * kept current as every call's is (git-host-4), refreshed first where
+   * kept current as every call's is, refreshed first where
    * it is within a minute of expiring; null where this device holds no
    * app token, or the host refused the refresh and so signed it out.
    * An unreachable host or a rate limit is thrown as the host answered.
@@ -859,7 +857,7 @@ export class GitHostClient {
   /**
    * A client of the same host outside this one — the registry
    * (environments-12) — was refused `access` with a code that signs the
-   * device out: as a refusal of this client's own call does (git-host-4),
+   * device out: as a refusal of this client's own call does,
    * the pair that presented it is removed and the device signed out of
    * this host alone in one step, `onSignedOut` called; true then. Where
    * it is no longer the stored pair's — a sign-in, a refresh or a
@@ -882,7 +880,7 @@ export class GitHostClient {
   }
 
   /** Claim the one sign-in, and read the pair it begins over: its token
-   * is stored only in that pair's place (git-host-2). */
+   * is stored only in that pair's place. */
   private async beginSignIn(): Promise<{ slot: object; expected: StoredCredential | null }> {
     const slot = this.claimSignIn();
     try {
@@ -898,7 +896,7 @@ export class GitHostClient {
   }
 
   /** The issued app token and the person read with it, nothing stored
-   * yet; a person the host does not return throws (git-host-2). */
+   * yet; a person the host does not return throws. */
   private async issued(answer: Answer): Promise<Issued> {
     const credential = tokenFrom(answer, this.now());
     const me = await this.send("GET", (this.scope === "registry" ? "/api/v1/whoami?scope=registry" : "/api/v1/host/me"), { bearer: credential.access });
@@ -909,7 +907,7 @@ export class GitHostClient {
   /** Store an issued token in place of the pair its sign-in began over;
    * the caller ends the sign-in in the same turn. A person `admit` refuses
    * ends it with that refusal; and another pair stored meanwhile ends it
-   * `stopped`, that pair kept: each stores nothing (git-host-2). */
+   * `stopped`, that pair kept: each stores nothing. */
   private publish(expected: StoredCredential | null, issued: Issued, admit?: AdmitAccount): { account: HostAccount } | { error: HostError } {
     try {
       const refused = admit?.(issued.account);
@@ -920,12 +918,12 @@ export class GitHostClient {
     }
   }
 
-  /** A host route with the bearer kept current (git-host-4). Only a
+  /** A host route with the bearer kept current. Only a
    * success, `202` included, comes back; everything else throws.
-   * `signal` ends the call's wait for the host's rate limit (git-host-21). */
+   * `signal` ends the call's wait for the host's rate limit. */
   private async call(method: string, path: string, body?: unknown, options: HostCallOptions = {}): Promise<Answer> {
     // A call that does not wait is refused while the hold stands before
-    // anything is sent for it, a refresh among them (git-host-21).
+    // anything is sent for it, a refresh among them.
     const waits = options.signal !== undefined || options.wait === true;
     if (!waits) this.refuseWhileHeld();
     let credential = await this.current(waits);
@@ -981,8 +979,7 @@ export class GitHostClient {
   }
 
   /** The pair a call presents, refreshed first near its expiry; the
-   * refresh waits out the host's rate limit where the call does
-   * (git-host-21). */
+   * refresh waits out the host's rate limit where the call does. */
   private async current(waits = false): Promise<StoredCredential> {
     const stored = await this.credentials.read();
     if (!stored) throw new HostError("reauth", { code: "signed_out" });
@@ -1021,7 +1018,7 @@ export class GitHostClient {
     throw this.signOutLocally(latest, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
   }
 
-  /** The host refused `used` (git-host-4): remove it and say the device
+  /** The host refused `used`: remove it and say the device
    * is signed out in the same turn, giving back `refusal` to throw;
    * where another pair is stored in its place, nothing is removed or
    * said, and `CredentialChanged` comes back instead. */
@@ -1035,7 +1032,7 @@ export class GitHostClient {
     return refusal;
   }
 
-  /** Wait out the host's rate limit (git-host-21): until the instant it
+  /** Wait out the host's rate limit: until the instant it
    * holds, again where a later answer moves it on meanwhile; `signal`
    * ends the wait. The timer keeps no process alive. */
   private async waitOut(signal?: AbortSignal, recovery?: ReadRecovery): Promise<void> {
@@ -1056,8 +1053,7 @@ export class GitHostClient {
 
   /** An answer of 429 holds the calls until the instant it asks for —
    * its time plus its seconds, `holdMaxMs` at most — keeping a later
-   * instant already held; none where its seconds are unknown
-   * (git-host-21). */
+   * instant already held; none where its seconds are unknown. */
   private hold(retryAfter: string | null, answeredAt: number): void {
     const seconds = retryAfterSeconds(retryAfter, answeredAt);
     if (seconds === null || seconds <= 0) return;
@@ -1072,8 +1068,7 @@ export class GitHostClient {
   }
 
   /** A call that does not wait, made while the hold stands, is refused
-   * at once as the host asking to wait the seconds that remain
-   * (git-host-21). */
+   * at once as the host asking to wait the seconds that remain. */
   private refuseWhileHeld(): void {
     const ms = this.holdUntil - this.now();
     if (ms > 0) throw new HostError("rate_limited", { code: "rate_limited", retryAfter: String(Math.ceil(ms / 1000)) });
@@ -1081,7 +1076,7 @@ export class GitHostClient {
 
   /** One request to the host. A call carrying a signal, or asked to
    * wait, waits out the host's rate limit first; any other is refused
-   * while it holds (git-host-21). */
+   * while it holds. */
   private async send(method: string, path: string, init: { body?: unknown; bearer?: string; beforeSend?: () => void; recovery?: ReadRecovery } & HostCallOptions): Promise<Answer> {
     if (init.signal !== undefined || init.wait === true) await this.waitOut(init.signal, init.recovery);
     else this.refuseWhileHeld();
@@ -1229,7 +1224,7 @@ function wordsOf(answer: Answer): string | null {
   return envelopeOf(answer).message;
 }
 
-/** A failure answer as its kind (git-host-4, git-host-11). */
+/** A failure answer as its kind. */
 function answerError(answer: Answer): HostError {
   const { code, message } = envelopeOf(answer);
   const base = { code, words: message, status: answer.status };

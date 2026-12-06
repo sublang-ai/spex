@@ -64,13 +64,13 @@ const ROOT_OWNERS = new Map([
   ["scripts/browser-preparation.ts", ["apps/desktop", "e2e"]],
 ]);
 // Folders of the agent skills shipped from the repository, owned whole: the
-// script tests check every skill, and the atlas's page has a browser journey.
+// script tests check every skill, and the CLI owns the atlas's browser tests.
 // A guard's files (DR-252) are owned whole too: the Guards step of CI and
 // the documentation-alone run check them with `spex verify`, so they select
 // no workspace.
 // The longest listed folder holding a path owns it.
 const ROOT_FOLDER_OWNERS = new Map([
-  ["skills/skill-atlas/", ["e2e"]],
+  ["skills/skill-atlas/", ["packages/cli"]],
   ["skills/", []],
   ["guards/", []],
 ]);

@@ -9,6 +9,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { hostname } from "node:os";
 import { i18n } from "./i18n.js";
+import { signalProcessGroup } from "./process-tree.js";
 import type { SyncCause } from "./protocol.js";
 
 export interface GitRun {
@@ -602,7 +603,6 @@ export class SpaceGit {
         if (settled) return;
         settled = true;
         if (limit) clearTimeout(limit);
-        if (grace) clearTimeout(grace);
         if (this.transportChild?.child === child) this.transportChild = undefined;
         resolveRun({
           code: exit?.code ?? null,
@@ -611,20 +611,20 @@ export class SpaceGit {
           ...(killed ? { killed } : {}),
         });
       };
-      const signal = (name: NodeJS.Signals): void => {
-        if (child.pid === undefined) return;
-        try {
-          if (options.transport) process.kill(-child.pid, name);
-          else child.kill(name);
-        } catch {
-          try { child.kill(name); } catch { /* already gone */ }
-        }
-      };
       const kill = (why: "timeout" | "stopped"): void => {
-        if (killed || exit) return;
+        if (killed || settled) return;
         killed = why;
-        signal("SIGTERM");
-        grace = setTimeout(() => signal("SIGKILL"), KILL_GRACE_MS);
+        signalProcessGroup(child, "SIGTERM");
+        grace = setTimeout(() => {
+          signalProcessGroup(child, "SIGKILL");
+          // A helper outside Git's group can retain a copy of these
+          // descriptors too. The canceled transport has no more output
+          // to collect once its grace expires.
+          child.stdin?.destroy();
+          child.stdout?.destroy();
+          child.stderr?.destroy();
+        }, KILL_GRACE_MS);
+        if (exit) finish();
       };
       if (options.transport) {
         this.transportChild = { child, kill };
@@ -647,7 +647,12 @@ export class SpaceGit {
         // its outcome is decided, so answer on exit.
         if (killed) finish();
       });
-      child.on("close", finish);
+      child.on("close", () => {
+        // Exit settles the caller promptly, but a helper can still hold
+        // Git's pipes. Keep the escalation until the streams close.
+        if (grace) clearTimeout(grace);
+        finish();
+      });
       // A child exiting before it read all its input breaks the pipe;
       // its exit status and stderr carry the failure, so the write's
       // own error must not escape as an unhandled event.

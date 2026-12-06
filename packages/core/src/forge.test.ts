@@ -106,8 +106,8 @@ test("createProjectRepo surfaces scaffold failures", async () => {
     return { code: 1, stdout: "", stderr: "scaffold exploded" };
   };
   await assert.rejects(
-    createProjectRepo({ path: dir, scaffold: true, run }),
-    /scaffold failed running npx --yes @sublang\/spex scaffold \(the app's own scaffold CLI was not supplied, so the registry's ran\): scaffold exploded/,
+    createProjectRepo({ path: dir, scaffold: true, scaffoldCommand: ["spex"], run }),
+    /scaffold failed running spex scaffold: scaffold exploded/,
   );
 });
 

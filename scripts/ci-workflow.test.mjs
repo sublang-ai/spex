@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import { parse } from "yaml";
 
@@ -153,6 +153,8 @@ test("release-33: fast gates precede selected suites, once per row; Windows reta
     "with the proof system's rolling build, not pinned, named to the steps after it: the CLI's guard tests of the row check proofs with it",
   );
   assert.equal(steps[guardsAt].if, "${{ runner.os == 'Linux' && !startsWith(matrix.part, 'core') }}", "the repository's own guards run once per change, on Linux; no core part repeats the check");
+  const atlas = steps.find(step => step.run?.split("\n").includes("npm run test:skill-atlas -w packages/cli"));
+  assert.equal(atlas?.if, "(runner.os == 'Linux' || (runner.os == 'macOS' && matrix.node-version == 22)) && !startsWith(matrix.part, 'core') && (needs.changes.outputs.affected == 'all' || contains(needs.changes.outputs.affected, 'packages/cli'))", "the Skill Atlas browser suite runs on both Linux and macOS");
   assert.equal(steps.filter((step) => /cli\.js verify/.test(step.run ?? "")).length, 1, "one step runs the guards");
   const reachAt = steps.findIndex((step) => step.name === "Tests the change reaches");
   assert.ok(reachAt > guardsAt);
@@ -163,7 +165,7 @@ test("release-33: fast gates precede selected suites, once per row; Windows reta
   const windows = [
     ["Windows scaffold tests", "packages/cli", "npm test -w packages/cli"],
     ["Windows UI tests", "packages/ui", "npm test -w packages/ui"],
-    ["Windows native storage and unsupported-host refusal", "packages/core", "node --test packages/core/dist/platform.integration.test.js packages/core/dist/windows-storage.integration.test.js packages/core/dist/compile-module-scope.integration.test.js"],
+    ["Windows native core tests", "packages/core", "node --test packages/core/dist/platform.integration.test.js packages/core/dist/windows-storage.integration.test.js packages/core/dist/compile-module-scope.integration.test.js packages/core/dist/space-git.test.js"],
   ];
   for (const [name, folder, run] of windows) {
     const step = steps.find((candidate) => candidate.name === name);
@@ -1378,12 +1380,17 @@ test("release-33: the cache seed runs on main's lockfile, TLC-pin and cache-tool
   }
 });
 
-/** A package's real test runner in a scratch tree laid out as the repository's, with the exit guard both runners preload. */
+/** Run each real runner against an installed copy of the exported preload. */
 function runnerFixture(tree, pkg) {
-  for (const script of [`packages/${pkg}/scripts/run-tests.cjs`, "packages/cli/scripts/test-exit-guard.mjs"]) {
-    mkdirSync(join(tree, script, ".."), { recursive: true });
-    writeFileSync(join(tree, script), readFileSync(join(root, script)));
-  }
+  const script = `packages/${pkg}/scripts/run-tests.cjs`;
+  mkdirSync(dirname(join(tree, script)), { recursive: true });
+  writeFileSync(join(tree, script), readFileSync(join(root, script)));
+  const installed = join(tree, "node_modules", "@sublang", "spex");
+  const manifest = readFileSync(fileURLToPath(import.meta.resolve("@sublang/spex/package.json")), "utf8");
+  const entry = join(installed, JSON.parse(manifest).exports["./testing/exit-guard"]);
+  mkdirSync(dirname(entry), { recursive: true });
+  writeFileSync(join(installed, "package.json"), manifest);
+  writeFileSync(entry, readFileSync(fileURLToPath(import.meta.resolve("@sublang/spex/testing/exit-guard"))));
   mkdirSync(join(tree, "packages", pkg, "dist"));
   return join(tree, "packages", pkg);
 }

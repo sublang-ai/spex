@@ -1,26 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// The command line's sign-in at a Space (cli-17, cli-18): the packed
-// `@sublang/spex`, installed into a scratch prefix from `npm pack`, runs
-// `login`, `whoami` and `logout` as a child process on a scratch home
+// The installed `@sublang/spex` runs `login`, `whoami` and `logout`
+// as a child process on a scratch home (cli-17, cli-18)
 // against two instances of the core's stand-in host, with no core
 // running. It lives in the core because the stand-in host does; the
 // CLI's own suite stays free of the core (DR-165).
 
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 
+import { installedSpexBin } from "./testing/installed-spex.js";
 import { startStandinHost, type StandinHost } from "./testing/standin-host.js";
 
-const CORE = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const CLI_PACKAGE = resolve(CORE, "../cli");
+const CLI = installedSpexBin();
 const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "spex-cli-sign-in-")));
 const HOME = join(SCRATCH, "home");
 /** A second fresh home, its first login at an instance other than the
@@ -29,17 +27,10 @@ const OTHER_HOME = join(SCRATCH, "other-home");
 const WORK = join(SCRATCH, "work");
 const BOB = { id: "1002", login: "bob", displayName: "Bob" };
 
-let CLI = "";
 let first: StandinHost;
 let second: StandinHost;
 /** Everything every run printed, checked for secrets at the end. */
 const printed: string[] = [];
-
-function npm(args: string[], cwd: string): string {
-  const result = spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
-  assert.equal(result.status, 0, result.stderr);
-  return result.stdout;
-}
 
 interface Run {
   proc: ReturnType<typeof spawn>;
@@ -50,7 +41,7 @@ interface Run {
   done: Promise<{ code: number | null; stdout: string; stderr: string }>;
 }
 
-/** The packed CLI on the scratch home, the first instance its default
+/** The installed CLI on the scratch home, the first instance its default
  * where the home names none yet. */
 function spex(args: string[], home = HOME): Run {
   const env: NodeJS.ProcessEnv = { ...process.env, SPEX_HOME: home, SPEX_HOST_URL: first.url };
@@ -110,14 +101,6 @@ before(async () => {
   mkdirSync(WORK);
   first = await startStandinHost({ dir: join(SCRATCH, "first"), displayName: "First" });
   second = await startStandinHost({ dir: join(SCRATCH, "second"), displayName: "Second", person: BOB });
-  // The published artifact: packed once, installed into a scratch prefix,
-  // its dependencies from the npm cache where it holds them.
-  const packed = JSON.parse(npm(["pack", "--json", "--pack-destination", SCRATCH], CLI_PACKAGE))[0];
-  assert.ok(packed.files.some((file: { path: string }) => file.path === "dist/commands/login.js"));
-  const prefix = join(SCRATCH, "prefix");
-  npm(["install", "--global", "--prefix", prefix, "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline", join(SCRATCH, packed.filename)], SCRATCH);
-  CLI = join(prefix, process.platform === "win32" ? "node_modules" : "lib/node_modules", "@sublang/spex/dist/cli.js");
-  assert.ok(existsSync(CLI), CLI);
 });
 
 after(async () => {

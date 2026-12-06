@@ -129,7 +129,7 @@ test("environments-19/24: folder reads, CLI previews and registry installs omit 
   registry.script.clearRequests();
   const preview = await promisify(execFile)(process.execPath, [CLI, "publish", NAME, "--dry-run"], { cwd: root, env: { ...process.env, SPEX_HOME: scratch() } });
   assert.deepEqual(preview.stdout.split("\n").filter((line) => line.startsWith("  ")).map((line) => line.slice(2)), expected);
-  assert.deepEqual(registry.script.requests.filter((request) => request.startsWith("PUT ")), [], "[environments-10] the preview uploads nothing");
+  assert.deepEqual(registry.script.requests.filter((request) => request.startsWith("PUT ")), [], "[environments-59] the preview uploads nothing");
 
   await publishRelease(client, folder);
   const archive = unpackRelease(await client.archive(NAME, "1.0.0"), "ship-kit");

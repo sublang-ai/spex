@@ -22,7 +22,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalOrigin } from "@sublang/spex/instance";
 import { GitError, SpaceGit } from "./space-git.js";
@@ -80,6 +80,26 @@ async function placedAtBoth(name: string) {
   const placed = attachByHand(home, key, second, at);
   return { first, second, home, key, clone, placed, firstBare: bareOf(first, key), secondBare: second.bareOf(`${at}/atlas-spex`) };
 }
+
+test("space-61: an unreadable tracking ref leaves the other placement’s branch counts available", async (t) => {
+  const { first, second, home, key, clone } = await placedAtBoth("damaged-tracking-ref");
+  t.after(() => home.stop());
+  const before = await home.client.settle("space.sync", { repository: key }, 30_000);
+  const healthy = placementOf(before, second.url).branch;
+  assert.ok(healthy?.agreed?.current);
+
+  git(clone, "tag", "-am", "damaged tag", "damaged", "HEAD");
+  const oid = git(clone, "rev-parse", "refs/tags/damaged");
+  git(clone, "update-ref", `refs/remotes/${hostFolder(first)}/spex`, oid);
+  git(clone, "pack-refs", "--all", "--prune");
+  const object = join(clone, ".git", "objects", oid.slice(0, 2), oid.slice(2));
+  chmodSync(object, 0o600);
+  writeFileSync(object, "unreadable Git object");
+
+  const row = await home.client.repository(key);
+  assert.equal(placementOf(row, first.url).branch?.agreed, null);
+  assert.deepEqual(placementOf(row, second.url).branch, healthy);
+});
 
 test("space-8, space-31, space-33, space-7, space-15, space-10, space-29: Check host fetches each placement's spex in the order added, each line listing its own incoming units and the conflicts this device made too, the row every unit local against some placement and every placement's conflicts; a placement whose check stops stops alone, its list kept, the next still checked; the check stops, with the first stop, only where every placement stopped; space.diff reads the side of the placement it names", async (t) => {
   const { first, second, home, key, clone, placed, firstBare, secondBare } = await placedAtBoth("check-each");

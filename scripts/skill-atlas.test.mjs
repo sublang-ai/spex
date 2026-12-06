@@ -1412,7 +1412,7 @@ test('a --root or CLAUDE_CONFIG_DIR naming a project folder below the repository
   writeSkill(path.join(repo, '.claude', 'skills', 'bar'), `${fm('bar', 'Bar.')}\nText.\n`);
   const state = path.join(tmp, 'alias-roots-state');
   const ids = (args, env = {}) => {
-    const r = run(['scan', '--cwd', app, '--no-plugins', '--state', state, ...args], { env: { HOME: path.join(tmp, 'alias-roots-home'), ...env } });
+    const r = run(['scan', '--cwd', app, '--no-plugins', '--state', state, ...args], { env: { HOME: path.join(tmp, 'alias-roots-home'), USERPROFILE: path.join(tmp, 'alias-roots-home'), CODEX_HOME: '', CLAUDE_CONFIG_DIR: '', XDG_CONFIG_HOME: '', ...env } });
     assert.equal(r.status, 0, r.stderr);
     return JSON.parse(r.stdout).skills.map((s) => `${s.id} ${s.root}`).sort();
   };
