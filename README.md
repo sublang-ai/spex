@@ -759,9 +759,10 @@ and the guard's block ends `Does not pass — the result is Inconclusive`.
 The tests on the code and the kept fault go as above.
 
 In this repository itself the guard is approved: the owner's approval is
-committed as `guards/environments-56/approval.json`, so the run here
-ends the guard's block `Passes`, counts `1 of 1 guards pass.` and exits
-`0`, or, without a proof system, ends it
+committed as `guards/environments-56/approval.json`, so
+`spex verify environments-56` here ends the guard's block `Passes`,
+counts `1 of 1 guards pass.` and exits `0`, or, without a proof system,
+ends it
 `Does not pass — the result is Inconclusive` and exits `1`. A guard
 with no approval record reads
 `Approval: not approved — no approval record` instead, ends its block

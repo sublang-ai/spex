@@ -1,45 +1,52 @@
 ---- MODULE c ----
 \* SPDX-License-Identifier: Apache-2.0
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
-EXTENDS Declaration
+EXTENDS Declaration, FiniteSets
 
-\* The model's state: whose copy of the `kit` spec stands at specs/packages/kit.md, or Missing.
+\* The model's state: whose copy stands at specs/packages/kit.md, or
+\* Missing where no copy stands there.
 Start == [standing |-> Missing]
 
-\* environments-41, environments-55: the items say when an install runs in no way; it can always happen.
+\* The selected packages whose release provides a `kit` spec. A package
+\* listed as providing but not selected changes nothing.
+Providers(e) == e.selected \cap e.providing
+
+\* An install can run in any state.
 Legal(s, e) == TRUE
 
-\* The selected packages whose releases provide a `kit` spec.
-Candidates(e) == e.selected \cap e.providing
-
-\* environments-41 and environments-55, what an install does to the path:
-\*   a standing copy whose package is still selected and still provides stays (environments-55);
-\*   a copy whose package is no longer selected or no longer provides leaves (environments-41, third bullet);
-\*   where no copy stands, the first candidate by <org> is placed (environments-41, fourth bullet).
+\* environments-41, environments-55
 After(s, e) ==
-  IF Candidates(e) = {}
-  THEN [standing |-> Missing]
-  ELSE IF s.standing \in Candidates(e)
-       THEN s
-       ELSE [standing |-> PackageFirst(Candidates(e))]
+  LET P == Providers(e) IN
+  \* environments-55: a standing copy, still selected and still provided, stays.
+  IF s.standing # Missing /\ s.standing \in P
+  THEN [standing |-> s.standing]
+  \* environments-41: a copy no longer selected or provided leaves; where no
+  \* copy of theirs stands there, the first provider by order is placed.
+  ELSE IF P = {}
+       THEN [standing |-> Missing]
+       ELSE [standing |-> PackageFirst(P)]
 
-\* environments-41 and environments-55, what an install reports: exactly the other candidates are blocked.
+\* environments-41, environments-55
 Effect(s, e) ==
-  [standing |-> After(s, e).standing,
-   blocked  |-> IF Candidates(e) = {}
-                THEN {}
-                ELSE Candidates(e) \ {After(s, e).standing}]
+  LET P == Providers(e)
+      n == After(s, e).standing
+  IN [standing |-> n,
+      blocked  |-> IF n = Missing THEN {} ELSE P \ {n}]
 
-\* environments-55, When clause: an install runs.
+\* environments-55, clause by clause.
+\* When an install runs in a project's environment,
 When(e) == e.event = "install"
 
-\* environments-55, While clauses: a package's copy stands, that package is still selected and its release still provides the spec.
+\* while a package's copy stands at the path, with that package still
+\* selected and its release still providing the spec,
 While(s, e) ==
-  s.standing # Missing /\ s.standing \in e.selected /\ s.standing \in e.providing
+  /\ s.standing # Missing
+  /\ s.standing \in e.selected
+  /\ s.standing \in e.providing
 
-\* environments-55, shall: the copy stays in place as that package's, and exactly the other
-\* selected packages providing the spec are reported blocked.
+\* the package manager shall leave that copy in place and report exactly the
+\* other selected packages whose releases provide the spec as blocked.
 Shall(s, e, f) ==
-  f.standing = s.standing
+  /\ f.standing = s.standing
   /\ f.blocked = (e.selected \cap e.providing) \ {s.standing}
 ====

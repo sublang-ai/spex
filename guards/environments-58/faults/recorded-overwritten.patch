@@ -1,0 +1,14 @@
+Planted: an install rewrites a copy the placement record names for its path whatever its bytes, so an edit the reader made to a recorded copy is overwritten by the derivation.
+
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
+@@ -738,7 +738,7 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
+     }
+     const { digest, recorded, marker } = candidate;
+     const spec = deriveSpec(source, standing);
+-    if (digest !== null && digest !== spec.sha256 && digest !== recorded?.sha256) {
++    if (digest !== null && digest !== spec.sha256 && recorded?.path !== path) {
+       // Edited since it was placed: the reader's to merge.
+       if (recorded !== null) record[source.name] = recorded;
+       const known = marker?.name === source.name ? marker.version : recorded?.version;
