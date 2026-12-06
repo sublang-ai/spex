@@ -1,62 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-# Electron's and dugite's Git archives from the Actions cache (release-49,
-# DR-228). Each archive is keyed by the runner's platform and its
-# package's locked version; a miss downloads it from its GitHub release
-# as before, and a successful job saves what it fetched. Run before
-# `npm ci`: dugite's install script reads DUGITE_CACHE_DIR. Electron's
-# archive is restored to @electron/get's default cache, which Electron's
-# installer and electron-builder both read when neither names a cache.
-#
-# The TLC jar that `spex verify` pins (DR-252) is restored the same way,
-# keyed by the pinned release, and named in SPEX_TLC_JAR for every later
-# step of the job. A miss downloads it from its GitHub release. Only a
-# jar with the pinned digest is named or saved: any other is removed
-# with its folder, so no job saves an empty folder under the jar's key,
-# and a warning says so; `spex verify` then fetches the jar itself.
-name: Download caches
-description: Restore Electron's and dugite's Git archives keyed by platform and locked version, and the pinned TLC jar
+name: Restore TLC
+description: Restore or download the pinned, digest-verified TLC jar
 runs:
   using: composite
   steps:
-    - id: locked
-      shell: bash
-      run: |
-        node -e '
-          const { homedir } = require("node:os");
-          const { join } = require("node:path");
-          const lock = require("./package-lock.json").packages;
-          for (const name of ["electron", "dugite"]) {
-            const version = lock[`node_modules/${name}`]?.version;
-            if (!version) throw new Error(`package-lock.json locks no ${name}`);
-            console.log(`${name}=${version}`);
-          }
-          // The default cache of @electron/get: env-paths("electron", { suffix: "" }).cache.
-          const env = process.env;
-          const cache = process.platform === "darwin" ? join(homedir(), "Library", "Caches", "electron")
-            : process.platform === "win32" ? join(env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "electron", "Cache")
-            : join(env.XDG_CACHE_HOME || join(homedir(), ".cache"), "electron");
-          console.log(`electron-cache=${cache}`);' >> "$GITHUB_OUTPUT"
-        printf '%s\n' "DUGITE_CACHE_DIR=$RUNNER_TEMP/dugite-cache" >> "$GITHUB_ENV"
-    - uses: actions/cache@v4
-      with:
-        path: ${{ steps.locked.outputs.electron-cache }}
-        key: electron-${{ runner.os }}-${{ runner.arch }}-${{ steps.locked.outputs.electron }}
-    - uses: actions/cache@v4
-      with:
-        path: ${{ runner.temp }}/dugite-cache
-        key: dugite-${{ runner.os }}-${{ runner.arch }}-${{ steps.locked.outputs.dugite }}
     # The pin is read from the CLI's source, so the two cannot part.
     - id: tlc
       shell: bash
       run: |
         node -e '
-          const source = require("node:fs").readFileSync("packages/cli/src/guards/tlc.ts", "utf8");
+          const source = require("node:fs").readFileSync("src/guards/tlc.ts", "utf8");
           const pin = /\bTLC_PIN\s*=\s*\{([^}]*)\}/.exec(source)?.[1] ?? "";
           for (const key of ["release", "url", "sha256"]) {
             const value = new RegExp(`\\b${key}:\\s*"([^"\\s]+)"`).exec(pin)?.[1];
-            if (!value) throw new Error(`packages/cli/src/guards/tlc.ts pins no ${key} for TLC`);
+            if (!value) throw new Error(`src/guards/tlc.ts pins no ${key} for TLC`);
             console.log(`${key}=${value}`);
           }' >> "$GITHUB_OUTPUT"
     - uses: actions/cache@v4

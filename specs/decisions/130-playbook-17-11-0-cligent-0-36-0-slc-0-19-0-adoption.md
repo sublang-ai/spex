@@ -18,8 +18,7 @@ Amended by [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
 
 ## Decision
 
-- **The agent table is checked against Cligent.** Each agent's project-level and user-level folders agree with Cligent's published native-skill support; the home folders that show the device has an agent and whether playbook skills go to it stay Spex's own facts.
-- **Spex sends no switch of its own.** Captain control and compiler calls take it from Playbook and slc; working players and authoring sessions keep their native skills, which is how exported skills reach them.
+Maintain the library’s agent folder table against Cligent’s published native-skill contract without adding Cligent to the CLI.
 
 ## Consequences
 

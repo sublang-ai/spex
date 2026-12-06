@@ -1,8 +1,8 @@
 Restores the behavior before 6000e8c: the path goes to the first package by <org>, even over a standing copy.
 
-diff --git a/packages/cli/src/lib/environment/exports.ts b/packages/cli/src/lib/environment/exports.ts
---- a/packages/cli/src/lib/environment/exports.ts
-+++ b/packages/cli/src/lib/environment/exports.ts
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
 @@ -663,18 +663,10 @@
      if (!held.has(path) && standingMarker(root, path)?.name === name) held.set(path, name);
    }

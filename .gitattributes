@@ -1,8 +1,3 @@
-# Reference assets (DR-015, DR-089) are byte-exact: keep LF on every
-# checkout so raw imports and content assertions match the committed
-# bytes on Windows too.
-packages/ui/src/examples/slc-demo/* text eol=lf
-packages/core/assets/playbook-sources/*.md text eol=lf
 spex.yaml text eol=lf
 spex.lock text eol=lf
 specs/packages/*.md text eol=lf

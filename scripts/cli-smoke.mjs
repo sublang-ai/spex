@@ -9,7 +9,7 @@
 // The global install resolves the tarball's runtime dependencies
 // against the registry/npm cache; that network touch is acceptable
 // for the local pre-release gate (this never runs in CI). Assumes
-// `npm run build` already produced packages/cli/dist and scaffold/.
+// `npm run build` already produced dist and scaffold/.
 // The scratch dir is removed on success and kept (path printed) on
 // failure for debugging.
 
@@ -131,8 +131,8 @@ try {
   begin("preflight");
   for (const staged of ["dist/cli.js", "scaffold/specs/meta.md"]) {
     assert(
-      existsSync(join(root, "packages/cli", staged)),
-      `packages/cli/${staged} missing — run \`npm run build\` first`,
+      existsSync(join(root, staged)),
+      `${staged} missing — run \`npm run build\` first`,
     );
   }
 
@@ -141,18 +141,11 @@ try {
     const out = exec(
       "npm",
       ["pack", "--json", "--pack-destination", scratch],
-      { cwd: join(root, "packages/cli") },
+      { cwd: root },
     ).stdout;
     return JSON.parse(out)[0].filename;
   };
-  let tarballName;
-  try {
-    tarballName = pack();
-  } catch {
-    // Concurrent cli test runs restage packages/cli/scaffold; a pack
-    // that catches the staging mid-flight gets one retry.
-    tarballName = pack();
-  }
+  const tarballName = pack();
   const tarball = join(scratch, tarballName);
   assert(existsSync(tarball), `npm pack reported ${tarballName} but wrote nothing`);
   process.stdout.write(`packed ${tarballName}\n`);

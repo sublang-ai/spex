@@ -6,7 +6,7 @@
 ## Status
 
 Accepted (2026-12-05).
-Amends [DR-002](002-desktop-app-architecture.md), [DR-096](096-the-app-supplies-the-scaffold.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-167](167-the-compiler-shares-the-apps-engine.md), [DR-185](185-the-suites-a-change-reaches.md), [DR-199](199-release-gated-full-validation.md), [DR-220](220-tags-own-release-versions.md), [DR-253](253-a-test-file-that-outlives-its-tests-fails-by-name.md).
+Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-185](185-the-suites-a-change-reaches.md), [DR-199](199-release-gated-full-validation.md), [DR-220](220-tags-own-release-versions.md), [DR-253](253-a-test-file-that-outlives-its-tests-fails-by-name.md).
 
 ## Context
 
@@ -73,7 +73,7 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
   What the app's tests need from the CLI ships in its `testing` export: the stand-in registry and the test runners' exit guard.
 - Each shell names as its scaffold command the installed `@sublang/spex` entry on its own executable.
   The installed package always carries its built entry, so nothing runs the registry's `npx`: with no entry found, creating a project is refused naming the package.
-- The engine gate of [DR-167](167-the-compiler-shares-the-apps-engine.md) goes with `spex-ide`, which holds the Playbook, Cligent, slc and agent SDKs it checks.
+- The engine gate of the “The Compiler Shares the App's Engine” decision goes with `spex-ide`, which holds the Playbook, Cligent, slc and agent SDKs it checks.
 
 ### Releasing and adopting
 
@@ -141,10 +141,7 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
 
 ### Effect on earlier decisions
 
-- [DR-002](002-desktop-app-architecture.md): the npm-workspaces repository holding both release channels becomes two repositories; the three layers and the one protocol stand.
-- [DR-096](096-the-app-supplies-the-scaffold.md): the scaffold command is the installed package's entry, not the checkout's own build, and the fallback to the registry's `npx` ends with the unbuilt checkout it served.
 - [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md): the core imports the library from the registry package, not from the workspace; one library and two hosts stand.
-- [DR-167](167-the-compiler-shares-the-apps-engine.md): the app's own `@sublang/spex` joins the runtime inputs that must come from the registry; Playbook's and the compiler's own copies stay their own.
 - [DR-185](185-the-suites-a-change-reaches.md) and [DR-199](199-release-gated-full-validation.md): the selection, the documentation rule and each channel's full validation apply per repository as above.
 - [DR-220](220-tags-own-release-versions.md): each repository prepares its one channel's version from its tag, and the CLI channel admits prerelease tags.
 - [DR-253](253-a-test-file-that-outlives-its-tests-fails-by-name.md): the core's runner preloads the exit guard from the installed package.

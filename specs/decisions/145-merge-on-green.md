@@ -7,7 +7,7 @@
 
 Accepted (2026-10-23).
 Amends [DR-086](086-tests-in-tiers.md).
-Amended by [DR-185](185-the-suites-a-change-reaches.md), [DR-199](199-release-gated-full-validation.md), [DR-246](246-remove-groups-and-team-servers-from-the-clients.md), [DR-252](252-a-guard-is-kept-beside-the-code.md).
+Amended by [DR-185](185-the-suites-a-change-reaches.md), [DR-199](199-release-gated-full-validation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md).
 
 ## Context
 
@@ -24,11 +24,11 @@ The suites held assumptions the CI platform did not share: an order Git's listin
 - `main` is protected: a merge into it requires the CI workflow's one `checks` result ([DR-199](199-release-gated-full-validation.md)) to have passed on the pull request's head, with no requirement that the branch be up to date with `main`, so a green run stands until the branch itself changes.
 - A pull request merges by GitHub's auto-merge once its checks pass, the maintainer having asked for the merge when the pull request was ready, so no interval stands between green and merged for `main` to move in; where the repository can hold no protection — a private repository on GitHub's free plan — the maintainer merges through `npm run merge-on-green`, which waits for the checks of the head's newest run and merges the moment they are green.
 - The CI workflow runs one run per pull-request head: a push to the branch cancels the run of the head it supersedes, while a push to `main` cancels nothing.
-- A pull request runs the checks selected for the workspaces its change reaches ([DR-185](185-the-suites-a-change-reaches.md)); full validation runs for publication or on request, never on a schedule or after a push to `main` ([DR-199](199-release-gated-full-validation.md)).
+- A pull request runs the package build, tests, spec lint and guard verification ([DR-185](185-the-suites-a-change-reaches.md)); full validation runs for publication or on request, never on a schedule or after a push to `main` ([DR-199](199-release-gated-full-validation.md)).
 - A base branch is never deleted while a pull request still targets it: GitHub retargets its children only when the base merges, and deleting it closes them.
-- Before a push, the developer/agent runs the pre-push check — no conflict marker left in the tree, `spex lint`, `spex verify` ([DR-252](252-a-guard-is-kept-beside-the-code.md)), the catalogs' check and the type check — so a push never carries what the first CI minute would refuse, nor a spec item id another branch took.
+- Before a push, the developer/agent runs the pre-push check — no conflict marker left in the tree, `spex lint`, `spex verify` ([DR-252](252-a-guard-is-kept-beside-the-code.md)), the package build and browser test type check — so a push never carries what the first CI minute would refuse, nor a spec item id another branch took.
 - A suite is deterministic by construction: it takes no order from Git's listings or a directory listing but sorts both sides or reads the order its subject promises, bounds no step by wall-clock time but by the event the behavior names, counts no tool's calls exactly but asserts where they went, and scripts a fault to outlast every call that may consume it before the call under test.
-- The CI platform runs locally on demand: `npm run test:linux` runs a workspace's tests in a Linux container holding the runners' Node and Git versions, so a platform difference shows before a push.
+- The CI platform runs locally on demand: `npm run test:linux` runs the CLI’s tests in a Linux container holding the runners' Node and Git versions, so a platform difference shows before a push.
 
 ## Consequences
 
