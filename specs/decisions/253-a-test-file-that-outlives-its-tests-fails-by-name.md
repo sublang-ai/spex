@@ -22,14 +22,7 @@ Amended by [DR-255](255-two-repositories-spex-and-spex-ide.md).
 
 ## Decision
 
-- Neither runner passes `--test-force-exit`.
-- Each runner preloads one exit guard into every test file's process.
-  Where a file's process still runs 60 seconds after its tests finished, the guard writes the file's name and the kinds of resource holding it open and exits with failure, so the file fails by name on Node 22 and 24 alike.
-  A file that holds nothing exits by itself and never meets the guard.
-- The wait starts when the file's tests finish, so its own closing hooks have those 60 seconds.
-- The per-test timeout stands as it is: a test that does not finish fails by its name.
-- The CLI publishes its guard as `@sublang/spex/testing/exit-guard`. The core’s test runner preloads that export of the installed package.
-- The Windows core suites that CI runs without the core's runner are unchanged.
+The CLI runner preloads its published exit guard. After a file’s tests finish, give cleanup 60 seconds. A still-live process reports the file and open resource types and exits as a failure.
 
 ## Consequences
 
