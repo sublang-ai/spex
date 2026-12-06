@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// SpaceGit.run: a child that exits before reading its input is a
-// failed command, never an unhandled pipe error.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { writeFileSync } from "node:fs";
+import { createServer, type AddressInfo, type Socket } from "node:net";
 import { join } from "node:path";
 
 import { SpaceGit } from "./space-git.js";
@@ -18,4 +18,32 @@ test("a large input to a Git command that exits early returns its failure", asyn
   const run = await new SpaceGit(missing, process.env).run(["cat-file", "--batch"], { input });
   assert.notEqual(run.code, 0);
   assert.match(run.stderr, /gone/);
+});
+
+test("space-16, space-32: Stop releases a Git helper that holds stderr after Git exits", async (t) => {
+  const dir = scratchDir("space-git-helper");
+  const server = createServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.close(); });
+  const helper = join(dir, "helper.cjs");
+  writeFileSync(helper, [
+    'process.on("SIGTERM", () => {});',
+    `require("node:net").connect(${(server.address() as AddressInfo).port}, "127.0.0.1").resume();`,
+  ].join("\n"));
+  const git = new SpaceGit(dir, { ...process.env, HELPER_NODE: process.execPath, HELPER_SCRIPT: helper });
+  // The foreground shell exits on TERM; its helper inherits Git's stderr
+  // and holds the connection until it exits or the test releases it.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const connection = once(server, "connection", { signal: AbortSignal.timeout(10_000) });
+  const run = git.run(["-c", 'alias.hold=!"$HELPER_NODE" "$HELPER_SCRIPT" >&2 & wait', "hold"], { transport: true });
+  t.after(() => { git.cancel(); });
+  const [socket] = await connection as [Socket];
+  socket.resume();
+  t.after(() => { socket.destroy(); });
+  assert.ok(git.cancel());
+  assert.equal((await run).killed, "stopped");
+  if (process.platform !== "win32") assert.equal(socket.destroyed, false, "Stop returns before the helper's grace expires");
+  t.mock.timers.tick(5_000);
+  if (!socket.destroyed) await once(socket, "close", { signal: AbortSignal.timeout(10_000) });
 });

@@ -165,6 +165,21 @@ export function signalProcess(pid: number, signal: NodeJS.Signals): void {
   }
 }
 
+/** Signal a child spawned in its own process group and its helpers.
+ * Windows identifies the tree by its live leader. A POSIX group can
+ * outlive its leader while a helper still holds one of its pipes. */
+export function signalProcessGroup(child: ChildProcess, signal: NodeJS.Signals): void {
+  if (child.pid === undefined) return;
+  if (process.platform === "win32") {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    signalProcess(child.pid, signal);
+  } else {
+    try { process.kill(-child.pid, signal); return; } catch { /* group gone */ }
+  }
+  // Fall back to the child's native handle if tree termination failed.
+  try { child.kill(signal); } catch { /* already gone */ }
+}
+
 export interface StopBounds {
   /** From the stop's start to SIGTERM, unless every turn settles first. */
   settleMs: number;

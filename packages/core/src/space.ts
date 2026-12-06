@@ -2079,19 +2079,18 @@ class RepositorySync {
     ];
   }
 
-  private async readRepository(): Promise<RepositoryInfo> {
+  private async readRepository(gitVersion?: RepositoryInfo["git"]): Promise<RepositoryInfo> {
     for (;;) {
       const read = this.reading();
       const git = read.git;
       const dir = read.repository.dir;
       const key = read.repository.key;
-      const version = await git.version();
+      const version = gitVersion ?? await git.version();
       if (!version.ok) { if (!this.stillReading(read)) continue; return { git: version, root: false }; }
       if (!existsSync(join(dir, ".git"))) { if (!this.stillReading(read)) continue; return { git: version, root: false }; }
       const top = await git.run(["rev-parse", "--show-toplevel"]);
       if (top.code !== 0 || realPath(top.stdout.toString("utf8").trim()) !== realPath(dir)) { if (!this.stillReading(read)) continue; return { git: version, root: false }; }
       const branch = await git.run(["symbolic-ref", "-q", "--short", "HEAD"]);
-      const head = await git.run(["rev-parse", "-q", "--verify", "HEAD^{commit}"]);
       // The placements in the order the clone's Git configuration holds
       // them, each remote by its name and URL with the host's id in its own
       // section, a deferred clone's at the top level (storage-34), in one
@@ -2102,23 +2101,31 @@ class RepositorySync {
       const upstreamRead = await git.run(["config", "--get", `branch.${SPEX_BRANCH}.remote`]);
       const upstreamName = upstreamRead.code === 0 ? upstreamRead.stdout.toString("utf8").trim() || null : null;
       const facts = factsOf(placements);
-      const firstName = facts.remoteName ?? upstreamName ?? splitKey(key).instance ?? placementName(this.owner.instanceFolder());
-      const origin = await git.run(["rev-parse", "-q", "--verify", `${this.refOf(firstName)}^{commit}`]);
+      // Placement names are the instance folder or `origin`, each one Git ref.
+      const refs = ["HEAD", ...placements.map((placement) => this.refOf(placement.name))];
+      const revisions = refs.map((ref) => `${ref}^{commit}`);
+      const checked = await git.run(["cat-file", "--batch-check=%(objectname)"], {
+        input: revisions.join("\n") + "\n",
+      });
+      const commits = checked.stdout.toString("utf8").split("\n").map((answer) =>
+        /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(answer) ? answer : null);
+      if (checked.code !== 0) {
+        // A corrupt object can abort the batch partway through. Recover the
+        // unread answers independently so the healthy placements still show.
+        for (const [index, revision] of revisions.entries()) {
+          if (commits[index]) continue;
+          const result = await git.run(["rev-parse", "-q", "--verify", revision]);
+          commits[index] = result.code === 0 ? result.stdout.toString("utf8").trim() : null;
+        }
+      }
+      const spex = new Map(placements.map((placement, index) => [placement.name, commits[index + 1] ?? null]));
       // A clone removed while this read runs — a test's teardown, a Remove —
       // reads as no clone rather than throwing past the reader (space-61).
       const gitDirRead = await git.run(["rev-parse", "--git-dir"]);
       if (gitDirRead.code !== 0) { if (!this.stillReading(read)) continue; return { git: version, root: false }; }
       const gitDir = resolve(dir, gitDirRead.stdout.toString("utf8").trim());
-      const mergePending = (await git.succeeds(["rev-parse", "-q", "--verify", "MERGE_HEAD"])) || existsSync(join(gitDir, "rebase-merge")) || existsSync(join(gitDir, "rebase-apply"));
-      const originSpex = origin.code === 0 ? origin.stdout.toString("utf8").trim() : null;
-      // Each placement's `spex` as the clone holds it, the first's read
-      // above (space-61).
-      const spex = new Map<string, string | null>();
-      for (const [index, placement] of placements.entries()) {
-        if (index === 0) { spex.set(placement.name, originSpex); continue; }
-        const read = await git.run(["rev-parse", "-q", "--verify", `${this.refOf(placement.name)}^{commit}`]);
-        spex.set(placement.name, read.code === 0 ? read.stdout.toString("utf8").trim() : null);
-      }
+      const mergePending = (existsSync(join(gitDir, "MERGE_HEAD")) && await git.succeeds(["rev-parse", "-q", "--verify", "MERGE_HEAD"]))
+        || existsSync(join(gitDir, "rebase-merge")) || existsSync(join(gitDir, "rebase-apply"));
       if (!this.stillReading(read)) continue;
       if (JSON.stringify(this.placements) !== JSON.stringify(placements)
         || this.upstreamName !== upstreamName || this.mergePending !== mergePending) this.boundary += 1;
@@ -2130,7 +2137,7 @@ class RepositorySync {
         git: version,
         root: true,
         branch: branch.code === 0 ? branch.stdout.toString("utf8").trim() : null,
-        head: head.code === 0 ? head.stdout.toString("utf8").trim() : null,
+        head: commits[0] ?? null,
         remote: facts.remote,
         id: facts.id,
         placements,
@@ -2153,15 +2160,15 @@ class RepositorySync {
    * it holds carrying what this device holds of it (space-87). An
    * operation's own lists — a sync's plan, the picker's conflicts — stand
    * while it runs or waits for choices. */
-  async state(recompute: boolean): Promise<MachineRead> {
-    return this.readState(recompute);
+  async state(recompute: boolean, gitVersion?: RepositoryInfo["git"]): Promise<MachineRead> {
+    return this.readState(recompute, gitVersion);
   }
 
-  private async readState(recompute: boolean): Promise<MachineRead> {
+  private async readState(recompute: boolean, gitVersion?: RepositoryInfo["git"]): Promise<MachineRead> {
     for (;;) {
       const read = this.reading();
       let revision = this.listsRevision;
-      let repo = await this.readRepository();
+      let repo = await this.readRepository(gitVersion);
       if (!this.stillReading(read) || revision !== this.listsRevision) continue;
       if (recompute && this.listable(read, repo)) {
         if (!(await this.recomputeLists(repo, read, revision))) continue;
@@ -2254,7 +2261,10 @@ class RepositorySync {
     const remoteEmpty = run?.remoteEmpty ?? false;
     let ahead: number | null = null;
     let behind: number | null = null;
-    if (repo.head && spex && checkedAt !== null) {
+    if (repo.head && repo.head === spex && checkedAt !== null) {
+      ahead = 0;
+      behind = 0;
+    } else if (repo.head && spex && checkedAt !== null) {
       const counts = await git.run(["rev-list", "--left-right", "--count", `${repo.head}...${spex}`]);
       if (counts.code === 0) {
         const [left, right] = counts.stdout.toString("utf8").trim().split(/\s+/).map((n) => Number.parseInt(n, 10));
@@ -7889,6 +7899,7 @@ export class SpaceManager {
 
   private async assemble(recompute: boolean): Promise<SpaceState> {
     const store = this.host.store;
+    const git = await this.probe.version();
     const reads: { row: RepositoryState; read: MachineRead }[] = [];
     for (const repository of store.listRepositories()) {
       // A clone that moved while this read waited is read under its
@@ -7896,7 +7907,7 @@ export class SpaceManager {
       if (!store.repository(repository.key)) continue;
       const machine = this.machine(repository.key);
       // Every row is read from its clone at this instant (space-61).
-      const read = await machine.state(recompute);
+      const read = await machine.state(recompute, git);
       if (this.host.store.repository(repository.key)?.dir !== machine.repository.dir) continue;
       reads.push({ row: this.overlay(machine, read), read });
     }
@@ -7914,7 +7925,6 @@ export class SpaceManager {
     // no remote here holds it (space-87), every clone read first.
     const held = clones.flatMap((clone) => clone.held);
     const checkedDiagnostics = await this.host.checkRepairs(this.diagnostics());
-    const git = await this.probe.version();
     // A later dismissal, Show again or source-file change must not be
     // overwritten when an older asynchronous read finishes last.
     const diagnostics = this.markDiagnostics(checkedDiagnostics);
