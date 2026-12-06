@@ -47,7 +47,7 @@ export function hasNotes(section) {
  * against the release page, they would lead nowhere. */
 export function pinLinks(text, repository, tag) {
   return text.replace(
-    /\]\((specs\/|docs\/|packages\/|apps\/|README\.md)/g,
+    /\]\((specs\/|docs\/|scaffold\/|skills\/|src\/|README\.md)/g,
     (_, path) => `](https://github.com/${repository}/blob/${tag}/${path}`,
   );
 }
@@ -57,7 +57,7 @@ export function generatedChanges(root, release, repository, releases) {
   const commit = git("rev-parse", "HEAD");
   if (git("rev-parse", `refs/tags/${release.tag}^{commit}`) !== commit) throw new Error("Release tag does not name the checked-out commit");
   const published = releases.filter(item => !item.draft && item.published_at && item.tag_name !== release.tag)
-    .filter(item => { try { return parseTag(item.tag_name).channel === release.channel; } catch { return false; } })
+    .filter(item => { try { const candidate = parseTag(item.tag_name); return candidate.channel === release.channel && (release.channel !== "cli" || release.beta || !candidate.beta); } catch { return false; } })
     .sort((a, b) => b.published_at.localeCompare(a.published_at));
   const previous = published.find(item => spawnSync("git", ["merge-base", "--is-ancestor", `refs/tags/${item.tag_name}`, "HEAD"], { cwd: root, stdio: "ignore" }).status === 0);
   const log = previous ? git("log", "--reverse", "--format=%H%x09%s", `${previous.tag_name}..HEAD`, "--") : "";
@@ -71,20 +71,7 @@ export function releaseNotes({ changelog, release, repository, generated }) {
   const curated = changelogSection(changelog, release.version);
   const notes = hasNotes(curated) ? pinLinks(curated, repository, release.tag) : generated;
   if (!hasNotes(notes ?? "")) throw new Error("Release notes need a version section or generated commit history");
-  if (release.channel === "cli") return `${notes}\n\nInstall: npm install -g @sublang/spex@${release.version}\n`;
-  const { version, tag } = release;
-  const blob = `https://github.com/${repository}/blob/${tag}`;
-  return [release.beta ? `Beta ${release.n} on the way to ${release.base}.\n\n` : "", notes,
-    "\n\n## Desktop downloads\n\n",
-    `- macOS (M-series, arm64): [Spex-${version}-mac-arm64.dmg](https://github.com/${repository}/releases/download/${tag}/Spex-${version}-mac-arm64.dmg) — open the DMG and drag Spex.app to Applications.\n`,
-    `- Windows (Intel/AMD x86-64): [Spex-${version}-win-x64.exe](https://github.com/${repository}/releases/download/${tag}/Spex-${version}-win-x64.exe) — run the per-user installer; WSL is not required.\n`,
-    `- [SHA256SUMS](https://github.com/${repository}/releases/download/${tag}/SHA256SUMS) verifies both downloads.\n\n`,
-    "The macOS app and DMG are Developer ID signed and Apple notarized, with stapled tickets. The Windows installer is unsigned; Windows may require approval before opening. Agent sign-in and model access are configured separately.\n\n",
-    "## Run from source\n\nBuild with Node.js 22.19 or later and the platform build tools.\n\n```bash\n",
-    `git clone https://github.com/${repository}.git\ncd spex\ngit checkout ${tag}\n`,
-    `node scripts/release-version.mjs prepare --tag=${tag}\nnpm ci\nnpm start\n# or: npm run start:server\n`,
-    `\x60\x60\x60\n\nAgent sign-in and compile prerequisites are in the [README](${blob}/README.md).\n`,
-  ].join("");
+  return `${notes}\n\nInstall: npm install -g @sublang/spex@${release.version}\n`;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -96,12 +83,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const repository = options.repository;
     if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository ?? "")) throw new Error("Invalid repository");
     const root = resolve(options.root ?? ".");
-    const releases = options.releases ? JSON.parse(readFileSync(options.releases, "utf8"))
-      : execFileSync("gh", ["api", `repos/${repository}/releases?per_page=100`, "--paginate", "--jq", ".[] | {tag_name, draft, published_at} | @json"], { encoding: "utf8" }).split("\n").filter(Boolean).map(line => JSON.parse(line));
+    const listReleases = repo => execFileSync("gh", ["api", `repos/${repo}/releases?per_page=100`, "--paginate", "--jq", ".[] | {tag_name, draft, published_at} | @json"], { encoding: "utf8" }).split("\n").filter(Boolean).map(line => JSON.parse(line));
+    const releases = options.releases ? JSON.parse(readFileSync(options.releases, "utf8")) : listReleases(repository);
     await requireUnpublished(release, { releases, ...(options.registry ? { registry: options.registry } : {}) });
     const generated = generatedChanges(root, release, repository, releases);
     let changelog = "";
-    try { changelog = readFileSync(join(root, release.channel === "app" ? "CHANGELOG.md" : "packages/cli/CHANGELOG.md"), "utf8"); }
+    try { changelog = readFileSync(join(root, "CHANGELOG.md"), "utf8"); }
     catch (error) { if (error.code !== "ENOENT") throw error; }
     const body = releaseNotes({ changelog, release, repository, generated });
     writeFileSync(options.out, body);

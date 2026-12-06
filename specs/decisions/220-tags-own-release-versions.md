@@ -6,8 +6,8 @@
 ## Status
 
 Accepted (2026-11-03) on the owner's request.
-Amends [DR-040](040-source-only-app-releases.md), [DR-087](087-beta-app-releases.md), [DR-184](184-native-desktop-tag-packages.md), [DR-199](199-release-gated-full-validation.md).
-Amended by [DR-246](246-remove-groups-and-team-servers-from-the-clients.md).
+Amends [DR-199](199-release-gated-full-validation.md).
+Amended by [DR-255](255-two-repositories-spex-and-spex-ide.md).
 
 ## Context
 
@@ -17,16 +17,12 @@ Tag workflows already own validation, native packaging and publication, but sour
 
 ## Decision
 
-- Amends [DR-040](040-source-only-app-releases.md), [DR-087](087-beta-app-releases.md) and [DR-184](184-native-desktop-tag-packages.md) in version and notes preparation, and [DR-199](199-release-gated-full-validation.md) only in deterministic metadata preparation before full validation.
-- Keep disjoint `app-vX.Y.Z[-beta.N]` and stable `cli-vX.Y.Z` channels, deriving the released version exclusively from the tag.
-- Before installation, prepare only that channel's workspace manifest and lockfile version fields in every validation/build checkout. Preserve dependencies and development defaults in Git; do not commit or push generated metadata.
-- Validate and package the same tagged source plus that deterministic version metadata. Preserve full channel validation, OIDC/provenance, both native builds, strict packaged compilation and signed/notarized Mac distribution.
-- Prefer existing exact-version curated notes; otherwise use commits since the most recent published same-channel ancestor with source and comparison links. Exclude drafts/unpublished tags and stale `[Unreleased]`; describe first or empty ranges explicitly.
-- Inspect the actual npm tarball, archived app manifest and native installer/app metadata against the tag, publishing the exact checked tarball and downloads.
-- Allow explicit branch dispatch to exercise the same build/validation jobs using a runner-local candidate tag, retaining artifacts without publishing or pushing tags; publication effects require an actual channel-tag push.
-- Refuse existing releases/npm versions and failed registry lookups. Never overwrite published versions or mutate old tags.
-- Remove the live beta.26 exception and merge-parent/PR-status guard from future release workflows; preserve its historical record and tag's workflow.
-- Internal CI directory apps explicitly disable distribution signing; published Mac packages keep strict signing and notarization.
+Derive the CLI version from its stable or numbered beta tag.
+Prepare the root manifest and lock before install and publish the exact checked archive.
+Do not commit or push the generated version metadata.
+A beta publishes under next.
+Stable generated notes span the preceding stable release.
+Branch dispatch retains artifacts without publication.
 
 ## Consequences
 

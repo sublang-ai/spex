@@ -5,8 +5,9 @@
 
 ## Status
 
-Implemented 2026-10-06 with one gap: `playbook-library-87` skips until a compiled fixture is committed.
-The launcher gap — Playbook's launcher requiring `from`, so the CLI ran a Spex session only with a launcher config naming the module — closed with Playbook 17.5.0 under [DR-105](../decisions/105-playbook-17-5-0-adoption.md).
+Closed for the repository division.
+The package format and environment work shipped.
+The compiled-fixture journey still skips until the captured example is committed; that verification continues in the [verification follow-up](https://github.com/sublang-ai/spex/issues/434).
 
 ## Intent
 

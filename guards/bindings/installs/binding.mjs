@@ -11,7 +11,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { exportEnvironment } from '../../../packages/cli/dist/lib/environment/exports.js';
+import { exportEnvironment } from '../../../dist/lib/environment/exports.js';
 
 const PACKAGES = ['acme/kit', 'mid/kit', 'zeta/kit'];
 const MARKER = /^<!-- Placed by Spex from (\S+) \S+; an edit makes this file yours\. -->$/;

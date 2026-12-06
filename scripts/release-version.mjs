@@ -7,42 +7,39 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const NUMBER = "(0|[1-9][0-9]*)";
-const FORM = new RegExp(`^(app|cli)-v(${NUMBER}\\.${NUMBER}\\.${NUMBER})(?:-beta\\.([1-9][0-9]*))?$`);
+const FORM = new RegExp(`^(cli)-v(${NUMBER}\\.${NUMBER}\\.${NUMBER})(?:-beta\\.([1-9][0-9]*))?$`);
 export function parseTag(tag) {
   const match = FORM.exec(tag);
-  if (!match || match[0] !== tag || (match[1] === "cli" && match[6])) throw new Error(`Invalid release tag: ${tag}; use app-vX.Y.Z[-beta.N] or cli-vX.Y.Z`);
+  if (!match || match[0] !== tag) throw new Error(`Invalid release tag: ${tag}; use cli-vX.Y.Z[-beta.N]`);
   const [, channel, base, , , , n = ""] = match;
   const version = base + (n ? `-beta.${n}` : "");
-  return { tag, channel, version, base, n, beta: Boolean(n), title: `Spex ${channel === "app" ? "App" : "CLI"} v${version}` };
-}
-export function packagePaths(release) {
-  return release.channel === "app" ? ["apps/desktop", "apps/server"] : ["packages/cli"];
+  return { tag, channel, version, base, n, beta: Boolean(n), title: `Spex CLI v${version}` };
 }
 export function prepareVersion(root, release) {
+  const manifestPath = join(root, "package.json");
   const lockPath = join(root, "package-lock.json");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   const lock = JSON.parse(readFileSync(lockPath, "utf8"));
-  if (lock.lockfileVersion < 2 || !lock.packages) throw new Error("Release preparation needs a workspace lockfile");
-  // Read/validate the complete change set before writing any file.
-  const manifests = packagePaths(release).map(path => {
-    if (!lock.packages[path]) throw new Error(`Missing locked workspace: ${path}`);
-    const file = join(root, path, "package.json");
-    const value = JSON.parse(readFileSync(file, "utf8"));
-    if (!value.name || !value.version) throw new Error(`Invalid package manifest: ${path}`);
-    return { path, file, value };
-  });
-  for (const { path, file, value } of manifests) {
-    value.version = release.version;
-    lock.packages[path].version = release.version;
-    writeFileSync(file, JSON.stringify(value, null, 2) + "\n");
+  if (![2, 3].includes(lock.lockfileVersion)) throw new Error("Unsupported package-lock.json version");
+  const lockedPackage = lock.packages?.[""];
+  if (manifest.name !== "@sublang/spex" || lock.name !== manifest.name || lockedPackage?.name !== manifest.name) {
+    throw new Error("Expected @sublang/spex and its locked root package");
   }
+  if ([manifest.version, lock.version, lockedPackage.version].some(value => typeof value !== "string" || !value.trim())) {
+    throw new Error("Missing package or lockfile version");
+  }
+  manifest.version = release.version;
+  lock.version = release.version;
+  lockedPackage.version = release.version;
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
   writeFileSync(lockPath, JSON.stringify(lock, null, 2) + "\n");
   verifyVersion(root, release);
 }
 export function verifyVersion(root, release) {
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8"));
-  for (const path of packagePaths(release)) {
-    const version = JSON.parse(readFileSync(join(root, path, "package.json"), "utf8")).version;
-    if (version !== release.version || lock.packages?.[path]?.version !== release.version) throw new Error(`${path}: prepared package/lock version does not match ${release.tag}`);
+  if ([manifest.version, lock.version, lock.packages?.[""]?.version].some(version => version !== release.version)) {
+    throw new Error(`Package and lock versions must match ${release.tag}`);
   }
 }
 export async function requireUnpublished(release, { releases, registry = "https://registry.npmjs.org", request = fetch } = {}) {

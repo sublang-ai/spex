@@ -7,7 +7,7 @@
 
 Accepted (2026-11-02).
 Amends [DR-145](145-merge-on-green.md).
-Amended by [DR-199](199-release-gated-full-validation.md), [DR-229](229-the-cores-suite-in-four-parts.md).
+Amended by [DR-199](199-release-gated-full-validation.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
 
 ## Context
 
@@ -22,17 +22,9 @@ Amended by [DR-199](199-release-gated-full-validation.md), [DR-229](229-the-core
 
 ## Decision
 
-- Amends [DR-145](145-merge-on-green.md) in what a pull request's suites run: the suites its change reaches, on one Linux Node and no macOS row.
-- One script, `scripts/affected-tests.mjs`, reads the changed paths and the workspaces' internal dependency graph and names the reach of a change: a path under `docs/` or `specs/`, or a Markdown file outside every workspace, is documentation and reaches nothing; a path in a workspace, its Markdown included, reaches that workspace and, transitively, every workspace depending on it; any other path reaches everything; documentation alone is a change of documentation and nothing else.
-- A classifier job names the reach on every pull request beside documentation alone: documentation alone runs the CLI's own tests and the spec lint and no suite; otherwise the test job runs the scripts' tests and the suites of the reached workspaces.
-- A pull request's Linux test job runs on Node 22 alone.
-- The journeys run in three shards, each a job.
-- `npm run test:affected` runs the same selection for the working tree against `main`, so the developer and the agents run before a push only what their change reaches.
-- The core's test runner runs three test files at once at most.
+Each CLI pull request builds the only package, runs its tests, lints its specs and verifies its guards.
 
 ## Consequences
 
-- An interface-only pull request's test job falls from twenty-seven minutes to about four, and a documentation-only pull request merges in minutes; a core change stays bounded by its own suite.
 - A Node 24-only or macOS-only difference is found by full validation before publication ([DR-199](199-release-gated-full-validation.md)), and the owner's own machine runs the suites on macOS before a push.
-- A dependency a workspace uses without declaring it in its `package.json` is unseen by the selection; from here a workspace declares every workspace it imports.
-- `release-34` names the reach, the one Node and the shards; `release-43` the local command; `release-33` the audit's assertions; the workflow audit and the script's own tests change in the same commit as the workflow.
+- The workflow audit verifies that every pull request runs the package checks.
