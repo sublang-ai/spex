@@ -5,7 +5,10 @@
 
 ## Status
 
-Implemented, locally verified and independently reviewed; live acceptance pending.
+Closed for the repository division.
+[PR #264](https://github.com/sublang-ai/spex/pull/264) integrated the bounded recovery behavior with green CI on `b285434e`.
+The existing failed live observations are retained.
+Verifying recovery against the live instance remains in the [verification follow-up](https://github.com/sublang-ai/spex/issues/434).
 
 ## Intent
 

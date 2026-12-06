@@ -5,7 +5,9 @@
 
 ## Status
 
-Open
+Closed for the repository division.
+Commit `34e96827` added discovery of sessions written by another process to the file-backed core.
+The [verification follow-up](https://github.com/sublang-ai/spex/issues/434) checks that a session created by the real `playbook run` command appears and replays in the app on the same machine.
 
 ## Intent
 

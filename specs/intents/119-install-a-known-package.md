@@ -5,7 +5,10 @@
 
 ## Status
 
-Integrated in [PR #254](https://github.com/sublang-ai/spex/pull/254). Live ordinary-user installation remains pending alongside live package publication.
+Closed for the repository division.
+[PR #254](https://github.com/sublang-ai/spex/pull/254) integrated Add by name.
+The [CLI release record](https://github.com/sublang-ai/spex/blob/cli-v5.0.0/docs/releases/cli-5.0.0-preparation.md) records deployed private installation through the CLI.
+Ordinary-user installation through the IDE remains in the [verification follow-up](https://github.com/sublang-ai/spex/issues/434).
 
 ## Intent
 

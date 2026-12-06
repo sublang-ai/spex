@@ -5,7 +5,9 @@
 
 ## Status
 
-Integrated in [PR #262](https://github.com/sublang-ai/spex/pull/262) with successful CI on corrected head `4984e3c3`. Live recovery acceptance remains pending.
+Closed for the repository division.
+The corrected concurrent-read cases passed CI on `4984e3c3` and merged in [PR #262](https://github.com/sublang-ai/spex/pull/262).
+Recovery against the live instance remains in the [verification follow-up](https://github.com/sublang-ai/spex/issues/434).
 
 ## Intent
 

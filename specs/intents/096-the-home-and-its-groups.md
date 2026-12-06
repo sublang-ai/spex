@@ -5,7 +5,9 @@
 
 ## Status
 
-Implemented 2026-10-06: every deliverable merged on main with the core, UI, desktop, server, script and hermetic browser suites green; the live lane and the install smoke await the owner (the smoke needs a global Git signing key on this machine, and the live lane a spex.pub test account).
+Completed.
+The [real service acceptance walk](https://github.com/sublang-ai/spex.space/blob/f12fa32809e5a11b27c9739aa768f9f7f3b041cd/docs/acceptance-walks/2026-10-07-internal.md) exercised both accounts on October 7 and recorded all 16 host live checks passing.
+The [beta.8 preparation](https://github.com/sublang-ai/spex/blob/app-v0.9.0-beta.8/docs/releases/0.9.0-beta.8-preparation.md) records the fresh install and live desktop smoke.
 
 ## Intent
 

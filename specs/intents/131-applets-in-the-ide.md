@@ -5,7 +5,9 @@
 
 ## Status
 
-Integrated in [PR #283](https://github.com/sublang-ai/spex/pull/283) with successful CI on final head `1b11a42c`. The frame guard still awaits verification in running Electron.
+Closed for the repository division.
+[PR #283](https://github.com/sublang-ai/spex/pull/283) integrated the applet surface and passed CI on `1b11a42c`.
+Verifying the frame-navigation guard in running Electron remains in the [verification follow-up](https://github.com/sublang-ai/spex/issues/434).
 
 ## Intent
 
