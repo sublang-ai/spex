@@ -3,49 +3,51 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration, FiniteSets
 
-\* The model's state: whose copy stands at specs/packages/kit.md, or Missing.
+\* The model's state: the package whose copy stands at specs/packages/kit.md,
+\* or Missing where no copy stands there.
 Start == [standing |-> Missing]
 
-\* The selected packages whose releases provide a `kit` spec;
-\* a package listed as providing but not selected changes nothing.
-Providers(e) == e.selected \cap e.providing
+\* The packages that claim the path at an install: those selected whose
+\* release provides a `kit` spec. A package listed as providing but not
+\* selected changes nothing.
+Claimants(e) == e.selected \cap e.providing
 
-\* The standing copy is still that of a selected package whose release still provides the spec.
-Kept(s, e) == s.standing # Missing /\ s.standing \in Providers(e)
-
-\* The items say nothing about when an install can happen: it can always run.
+\* An install can run in any state.
 Legal(s, e) == TRUE
 
+\* environments-41, environments-55: who stands at the path after an install.
 After(s, e) ==
-  \* environments-55: the standing copy stays in place as its package's.
-  IF Kept(s, e)
+  LET c == Claimants(e) IN
+  \* environments-55: a standing copy still selected and provided keeps its path.
+  IF s.standing # Missing /\ s.standing \in c
   THEN [standing |-> s.standing]
-  \* environments-41: no copy of theirs stands there (none stands, or it left because
-  \* its package is no longer selected or no longer provides the spec):
-  \* the first provider by <org> is placed.
-  ELSE IF Providers(e) = {}
-       \* environments-41: a copy whose package the lock no longer holds, or whose
-       \* release no longer provides its spec, leaves, and nothing provides one now.
-       THEN [standing |-> Missing]
-       ELSE [standing |-> PackageFirst(Providers(e))]
+  \* environments-41: a copy no longer selected or provided leaves.
+  ELSE IF c = {}
+  THEN [standing |-> Missing]
+  \* environments-41: with no copy of theirs standing, the first by <org> is placed.
+  ELSE [standing |-> PackageFirst(c)]
 
+\* environments-41, environments-55: every other claimant is reported blocked.
 Effect(s, e) ==
-  \* environments-55: exactly the other selected providers are reported blocked.
-  IF Kept(s, e)
-  THEN [standing |-> s.standing, blocked |-> Providers(e) \ {s.standing}]
-  \* environments-41: the first by <org> is placed and each other provider reported blocked.
-  ELSE IF Providers(e) = {}
-       THEN [standing |-> Missing, blocked |-> {}]
-       ELSE [standing |-> PackageFirst(Providers(e)),
-             blocked |-> Providers(e) \ {PackageFirst(Providers(e))}]
+  LET c == Claimants(e)
+      t == After(s, e).standing
+  IN [standing |-> t,
+      blocked |-> IF t = Missing THEN {} ELSE c \ {t}]
 
 \* environments-55, clause by clause.
-\* When an install runs in a project's environment:
+\* When an install runs in a project's environment,
 When(e) == e.event = "install"
-\* While a package's copy stands, that package still selected and its release still providing the spec:
-While(s, e) == s.standing # Missing /\ s.standing \in e.selected /\ s.standing \in e.providing
-\* The core shall leave that copy in place as that package's and report exactly the other
-\* selected packages whose releases provide the spec as blocked:
+
+\* while a package's copy stands at the path, with that package still
+\* selected and its release still providing the spec,
+While(s, e) ==
+  /\ s.standing # Missing
+  /\ s.standing \in e.selected
+  /\ s.standing \in e.providing
+
+\* the package manager shall leave that copy in place as that package's and
+\* report exactly the other selected packages whose releases provide the
+\* spec as blocked.
 Shall(s, e, f) ==
   /\ f.standing = s.standing
   /\ f.blocked = (e.selected \cap e.providing) \ {s.standing}
