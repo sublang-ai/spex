@@ -77,7 +77,7 @@ Amended by [DR-101](101-chinese-scaffolds-for-chinese-only-teams.md), [DR-234](2
 - Full overlays duplicate canonical content, so the drift guard enforces source freshness per translated item or file; region injection was set aside for whole-file simplicity.
 - `--update` must resolve the language before overwriting framework files.
 - The authoring language is set by the first scaffold and changed afterwards only by `--update --lang` [[scaffold-39](../packages/scaffold.md#scaffold-39)]; on the create path a mismatched `--lang` still errors rather than silently diverging.
-- The interface language is a separate choice sharing these language codes ([DR-078](078-the-interface-speaks-the-readers-language.md)).
+- The interface language is a separate choice sharing these language codes (the “The Interface Speaks the Reader's Language” decision).
 
 ## References
 

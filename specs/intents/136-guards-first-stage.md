@@ -5,7 +5,7 @@
 
 ## Status
 
-In progress (2026-11-27).
+Completed (2026-11-30). Commit `83ca7df7` closed the first stage and recorded the original guard approval.
 
 ## Intent
 

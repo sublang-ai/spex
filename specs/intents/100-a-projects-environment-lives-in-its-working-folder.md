@@ -5,8 +5,7 @@
 
 ## Status
 
-Proposed (2026-10-10).
-Its tasks precede the completion of [DR-111](../decisions/111-the-core-coordinates-as-git-does.md)'s versioned environment writes, already implemented on the spex repository's clone, which then adapt to the files where [DR-113](../decisions/113-a-projects-environment-lives-in-its-working-folder.md) puts them.
+Closed (2026-12-05). The accepted working-folder design and migration landed in [PR #296](https://github.com/sublang-ai/spex/pull/296). The later removal of groups superseded its group-specific tasks.
 
 ## Intent
 

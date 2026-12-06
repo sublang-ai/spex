@@ -5,12 +5,10 @@
 
 ## Status
 
-Prepared for review (2026-10-10).
-DR-111 accepted; tasks 3 and 4 delivered, task 3 with the authoring sessions' busy refusals of task 4; tasks 2 and 6 implemented on the published Playbook 17.7.0.
-DR-111's two in-process admissions — one compiler or packaging job per artifact destination, and an apply refused to replace an authoring unit under this core's own active turn — are implemented and verified on the integrated tree.
-Tasks 2 and 6's folder rule — a session store opened with `createSessionsDir: false` making neither a missing `sessions/` nor an ancestor — is verified against Playbook 17.7.0, whose public package matches the tested candidate file for file; Spex's Playbook floor is `^17.7.0`, with a lock regenerated from the public registry.
-Task 5's versioned environment writes are implemented at the locations before [DR-113](../decisions/113-a-projects-environment-lives-in-its-working-folder.md), with no queue or busy refusal, and prepared for review there; task 5 as amended stays pending until that proposed record is accepted and delivered, then adapts them to the files where it puts them.
-Task 6 implemented the store reading the home, clones, project files and intents as they stand; the config read as its files stand at each use, an enabling's result checked after its reload while each of its writes stays versioned on what it read; the credential file written only over the pair its writer read; Join's owner-only umask scoped to each Git child's spawn; space-67's repair of an interrupted Apply run at startup and as the first work of the clone's own Sync operation; their concurrent-writer cases; and the inventory's final dispositions.
+Completed.
+[PR #102](https://github.com/sublang-ai/spex/pull/102) verified the artifact and apply admissions, read-only session-store opens on published Playbook 17.7.0, and writes versioned against current files.
+[PR #296](https://github.com/sublang-ai/spex/pull/296) delivered the working-folder paths with green CI.
+Its integration cases verify concurrent environment changes, refusal of an overtaken lock or install, and a failed Add that names its completed writes, preserves them and succeeds on retry.
 
 ## Intent
 
@@ -26,7 +24,7 @@ The decision is [DR-111](../decisions/111-the-core-coordinates-as-git-does.md); 
 - [x] Every "busy" refusal of a command because a sync, check, join, move, removal, compile, install or enabling runs is gone from the core, the protocol and the interface; a session lease's refusal, the runtime's own admission of messages and the clone's own machine — a duplicate Space operation joining, a Sync following its Check — stay; a stale write is refused as "changed meanwhile, retry".
 - [x] DR-111's in-process admissions: a duplicate compiler or packaging job over one artifact destination refused naming the work running, an apply refused under this core's own active authoring turn, and a turn and a compile reported apart — implemented and verified.
 - [x] Spex's Playbook floor `^17.7.0` and a lock regenerated from the public registry.
-- [ ] The environment's requests, lock and installs are versioned writes, each prepared privately and published by its own rename, with no queue blocking repository operations; a command that fails after some of its writes reports what it did and undoes nothing — implemented on the spex repository's clone; pending on the files where [DR-113](../decisions/113-a-projects-environment-lives-in-its-working-folder.md) puts a project's environment.
+- [x] The environment's requests, lock and installs are versioned writes, each prepared privately and published by its own rename, with no queue blocking repository operations; a command that fails after some of its writes reports what it did and undoes nothing, as verified on the working-folder files of [DR-113](../decisions/113-a-projects-environment-lives-in-its-working-folder.md) in [PR #296](https://github.com/sublang-ai/spex/pull/296).
 - [x] The race suites assert no loss and surfaced conflicts under concurrent writers, replacing the gate tests.
 
 ## Tasks
@@ -40,4 +38,7 @@ The decision is [DR-111](../decisions/111-the-core-coordinates-as-git-does.md); 
 
 ## Verification
 
-Each task's slice ends with `spex lint` clean and its focused checks; the integrated tree then passes one clean core build and one full core, interface and journey gate, whose counts the final pull request records; the concurrent-writer cases fail on the gated code and pass on the versioned one; no spec item refuses a command because a sync, check, join, move, removal, compile, install or enabling runs, while a session lease's refusal, the runtime's admission of messages, the clone's own machine ordering its operations, and DR-111's duplicate-job and authoring-apply refusals stay.
+The plan called for each task’s focused checks and `spex lint`, followed by an integrated core build and full core, UI and browser checks.
+The concurrent-writer cases were designed to fail on the old gate and pass with versioned writes.
+The review also checked that a concurrent repository operation alone cannot refuse a command, while the gates for duplicate artifact jobs and applying an active authoring unit remain.
+The working-folder implementation and its integration results are recorded in [PR #296](https://github.com/sublang-ai/spex/pull/296).

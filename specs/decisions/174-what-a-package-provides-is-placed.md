@@ -6,7 +6,7 @@
 ## Status
 
 Accepted (2026-11-01); revised (2026-11-26).
-Amends [DR-012](012-spec-package-files.md), [DR-043](043-minimal-spec-editing.md), [DR-104](104-spec-package-format-and-client-environments.md), [DR-113](113-a-projects-environment-lives-in-its-working-folder.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-172](172-surfaces-a-fresh-user-reads.md).
+Amends [DR-012](012-spec-package-files.md), [DR-104](104-spec-package-format-and-client-environments.md), [DR-113](113-a-projects-environment-lives-in-its-working-folder.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-172](172-surfaces-a-fresh-user-reads.md).
 Amended by [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-200](200-publishing-names-need-registry-authority.md).
 
 ## Context
@@ -24,12 +24,7 @@ Amended by [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-200
 
 ## Decision
 
-- Amends [DR-104](104-spec-package-format-and-client-environments.md) in its manifest, its selection and its exports: a manifest declares what it `provides`; an install places each provided artifact where its kind goes, a provided spec in the project's `specs/packages/`; a release cites another release by address, and the address never leaves a release.
-- Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md) in how a package under development is made: `spex export` builds `spex-packages/<org>/<pkg>/` from the project's own files, as often as the author likes; `spex new` retires.
-- Amends [DR-113](113-a-projects-environment-lives-in-its-working-folder.md) in the environment's committed files: the specs an install places stand in the code beside `spex.yaml` and `spex.lock`, committed by the reader.
-- Amends [DR-043](043-minimal-spec-editing.md) in what the spec view edits: a placed spec is read there, not edited.
-- Amends [DR-012](012-spec-package-files.md) in the specs tree: a placed spec is a one-file package the linter reads as any other, whether or not the map lists it.
-- Amends [DR-172](172-surfaces-a-fresh-user-reads.md) in its vocabulary, its Packages tab and one accepted loss: "place" is the word for what an install writes for agents and into `specs/`; a row's spec line says where the spec stands; the command line's `export` closes the "New package…" loss.
+The package declares its provided files. Installation derives and records placements in the environment, preserving project-owned changes. Export derives a releasable package from project files and rewrites citations across its boundary.
 
 ### The author declares what the package provides
 
@@ -79,17 +74,9 @@ Amended by [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-200
 - A playbook the authoring session compiles in the folder is left as it is: the folder is that playbook's home already.
 - An export requests nothing: the author's project has the files in place. The folder is published as before, by name.
 
-### Words
-
-- "Place" is the word, on every surface and in the specs, for what an install writes for the agents and into `specs/`: a skill is placed for your agents, a spec is placed in `specs/`. The lock's `exports` key keeps its name; `spex export` is the author's verb alone.
-- A Packages tab row counts and lists only what the package provides. Its spec line says where the spec stands and what to do: "spec · in specs/packages/⟨pkg⟩.md", "spec · edited in specs/ — left as yours", "spec · not placed — specs/ holds ⟨pkg⟩.md already", "spec · needs specs/ — scaffold first"; a spec whose links wait reads "⟨n⟩ links wait for ⟨org/pkg⟩" with one act, "Add", requesting that package.
-- In the Specs tab a placed spec's package node reads "From ⟨org/pkg⟩ ⟨version⟩ · placed by Spex" and offers no Edit, nor do its items; the file is changed where it comes from.
-- DR-172's accepted loss closes: an IDE "Export…" waits; the command line's `export` serves.
-
 ## Consequences
 
 - The environments, command line, Playbooks and Packages, spec view and lint items are amended in one change with this record: the manifest's field, selection and placement, the install record, `environment.get`, the usage with `export` in `new`'s place, `list`'s spec lines, the causes, the row words, the read-only placed node, the map warning's exemption, and their verification; retired item ids are never reused.
-- Three implementation changes follow, each merged on green: the library and the command line; the core's state and the IDE's two tabs with their catalogs; the journeys.
 - A manifest without `provides` offers every kind it holds: a spec-only package's spec lands in each consumer's `specs/` at their next install, which is the change intended; a playbook compiled `from` its spec keeps that spec as its source.
 - In a project, no generated spec skill is written; the global environment keeps it, so a spec added for yourself still reaches every session on this device.
 - The linter knows a placed spec by its first line, so a placed spec unlisted in `map.md` draws no warning on any checkout, and the project's own files draw it as before.

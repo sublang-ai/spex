@@ -6,13 +6,12 @@
 ## Status
 
 Accepted (2026-10-04); revised (2026-10-06).
-Amends [DR-015](015-reference-content.md), [DR-036](036-file-state-store.md), [DR-037](037-playbook-12-adoption.md), [DR-045](045-unified-session-storage.md), [DR-058](058-chat-assisted-playbook-authoring.md), [DR-059](059-issue-delivery-through-dev.md), [DR-081](081-the-app-supplies-the-compiler.md).
-Amended by [DR-113](113-a-projects-environment-lives-in-its-working-folder.md), [DR-124](124-skills-reach-every-agent.md), [DR-125](125-your-own-groups-path-sources-live-in-its-clone.md), [DR-151](151-publish-local-spec-packages.md), [DR-152](152-install-a-known-package.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-172](172-surfaces-a-fresh-user-reads.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-241](241-reviewable-builtin-gears.md), [DR-246](246-remove-groups-and-team-servers-from-the-clients.md), [DR-251](251-installs-copy-from-the-store.md).
+Amended by [DR-113](113-a-projects-environment-lives-in-its-working-folder.md), [DR-124](124-skills-reach-every-agent.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-172](172-surfaces-a-fresh-user-reads.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-251](251-installs-copy-from-the-store.md).
 
 ## Context
 
 - Spex decides the spec package format and the environments; spex.pub, the registry, keeps the dependency declaration it checks [[8]] and its interface [[9]], and takes the format in its own decision record [[11]].
-- This record builds on [DR-103](103-the-home-and-its-groups.md), which defines the home's global and project records and the working folders.
+- This record builds on the “The Home and Its Records Repositories” decision, which defines the home's global and project records and the working folders.
 - Spex's work forms one pipeline. Source material, such as a description or an intent, becomes a spec in the GEARS form [[meta-6](../meta.md#meta-6)]. A spec becomes skills, playbooks and applets, which are browser-server applications. Each phase is optional.
 - The purpose: you install any subset of this, in the language you want, for one project or for yourself, and every clone of a project gets the same tools.
 - The Agent Skills specification [[1]] fixes a skill folder's layout. Playbooks and applets have native layouts. The spec package format holds each in its own layout instead of restating it.
@@ -20,15 +19,7 @@ Amended by [DR-113](113-a-projects-environment-lives-in-its-working-folder.md), 
 
 ## Decision
 
-- Amends [DR-081](081-the-app-supplies-the-compiler.md) and [DR-058](058-chat-assisted-playbook-authoring.md): registering a compiled playbook becomes requesting its spec package and naming the player for each role; the launcher gets the module's location from Spex at launch instead of from the launcher config. The compile flow stands.
-- Amends [DR-036](036-file-state-store.md) and [DR-045](045-unified-session-storage.md): the playbook library folder `playbooks/<id>/` gives way to installed spec packages.
-- Amends [DR-015](015-reference-content.md), [DR-037](037-playbook-12-adoption.md) and [DR-059](059-issue-delivery-through-dev.md): the built-in playbooks come from a spec package the app ships, not from Playbook's registry modules and starter.
-
-### Principle
-
-- A spec package is one GEARS contract: the sources it is written from, the spec that states it, and the skills, playbooks and applets made from it. One name, one version.
-- An environment is what a project or the home installs: `spex.yaml` says which spec packages it wants, and `spex.lock` records exactly what it got. Every project has one, at the root of its working folder ([DR-113](113-a-projects-environment-lives-in-its-working-folder.md)); what you add for yourself is in the global environment, in the global records repository.
-- Spex installs verified files under the environment root's `.spex/` ([DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md)) and places what each package provides ([DR-174](174-what-a-package-provides-is-placed.md)): skills where agents read them, specs in a project's `specs/packages/`, and playbooks where Playbook's launcher, the command that runs a session, loads them. Spex commits nothing with the code; the reader commits the environment's files with it.
+The library owns the versioned package metadata, requests, locks, resolution, immutable content store and installation of exports. It validates package contents and publishes declared release files to the registry.
 
 ### A spec package
 
@@ -86,19 +77,6 @@ Amended by [DR-113](113-a-projects-environment-lives-in-its-working-folder.md), 
 
 - Build metadata is ignored. A prerelease satisfies a version requirement only when the version requirement itself names a prerelease of the same `major.minor.patch`.
 
-### An environment
-
-- An environment resolves from its own `spex.yaml` and `spex.lock` and nothing else.
-- A project's environment is committed with its code, so every clone, on every device, installs the same registry and Git content. The global environment follows you to every device you sign in on.
-- The Git host controls who reads the code and the records. The registry controls who publishes and downloads. Neither permission grants the other.
-
-| Path, from the environment's root | Content | Committed or synced |
-| --- | --- | --- |
-| `spex.yaml` | Requests | Yes |
-| `spex.lock` | Resolution | Yes, together with `spex.yaml` |
-| `.spex/packages/<org>/<pkg>/` | The root files and selected artifacts of one spec package from the registry or Git, at their release paths | No |
-| `.spex/skills/<name>/` | One folder per exported skill: an installed skill, its `name` rewritten when aliased, or the skill generated for a playbook; the agents' folders are filled from here | No |
-
 ### Requests: `spex.yaml`
 
 | Field | Content |
@@ -114,7 +92,7 @@ A request names one source:
 | Source | Fields | Meaning |
 | --- | --- | --- |
 | Registry | `version` | A version requirement, met from the registry |
-| Path | `path` | A folder by relative path: in a project, inside its working folder; in the global environment, inside the global records clone ([DR-125](125-your-own-groups-path-sources-live-in-its-clone.md)) |
+| Path | `path` | A folder by relative path: in a project, inside its working folder; in the global environment, inside the global records clone (the “Global Path Sources Live in the Global Records Clone” decision) |
 | Git | `git`, `rev`, optional `path` | A repository the Git host or this device's Git can read, at a branch, tag or commit, with an optional folder inside |
 
 - A request may add `select`, a list of `{artifact, language}`, and `alias`, the id of a skill or playbook to the Agent Skills name [[1]] its skill is exported under.
@@ -153,22 +131,6 @@ Selection, within a solution:
 - An environment changes atomically: the new installed files are complete before they replace the old ones.
 - An aliased skill is copied with its `name` rewritten, because Agent Skills requires a skill's `name` to match its folder's name [[1]]. Verified files are never changed.
 
-### Exports
-
-- A working folder belongs to one project, so its agent folders hold one environment's exports.
-- A project's environment exports its skills into the agent folders of each of its working folders on this device, kept out of Git there, and its playbooks to the launcher for sessions started there.
-- The global environment exports its skills into your agents' home folders on each device, so they reach every session you run there.
-- For every exported playbook, Spex writes a skill, under the playbook's id or its alias, that runs it in the working folder of the session. That skill names the exact spec package and version it came from.
-- An exported skill or playbook is bound to the environment whose lock exported it: it runs that environment's installed files, or, for a path source, the files in the working folder it was exported to, never another environment's copy of the same name and version.
-- When a project and the global environment export one skill name, both keep it, one in the project's agent folder and one in your agent's home folder, and the agent chooses between them by its own rule. Spex lists both, saying where each comes from. To use both, rename one with `alias`.
-- Spex exports into the folders where each agent reads its skills ([DR-124](124-skills-reach-every-agent.md)). Nothing in a shared file chooses a path on your device.
-
-### Playbooks
-
-- Compiling is authoring. `slc`, the playbook compiler, runs in an authoring session, a session that writes the spec package, in the working folder that holds it, and writes the compiled files beside the playbook's text. The registry never compiles.
-- A placed playbook runs wherever its environment reaches; a `playbooks.<id>` entry in the config a session runs with names the player for each role, and a role no entry binds is played by `dev.<role>` ([DR-176](176-global-playbooks-and-a-placed-playbook-runs.md)). Spex hands the launcher each placed playbook's module location at launch and writes no path into a shared file.
-- The built-in playbooks are a spec package the app ships. The app seeds its files into the store and requests it once in the global environment when the home is made ([DR-176](176-global-playbooks-and-a-placed-playbook-runs.md)), so the built-in playbooks work offline from the first start. The lock pins its version like any other; an app update changes no environment by itself, except that startup advances the global environment's registry-sourced built-ins to the release the app ships ([DR-241](241-reviewable-builtin-gears.md)).
-
 ### Publishing
 
 - A spec package under development is a folder in the release layout, `spex-packages/<org>/<pkg>/` in the environment's root ([DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md)). Publishing uploads it as it is, after the same checks the registry makes. It uploads the declared release files only. A working folder may hold any number of spec packages under development.
@@ -183,25 +145,6 @@ Selection, within a solution:
 | Registry API | `/api/v1` [[9]] | Transport, independent of the format |
 
 - A breaking change raises `format`. A compatible addition is an `x-` prefixed field a reader ignores. A reader refuses a format it does not know.
-
-### Considered and declined
-
-- One merged environment across projects, or a shared one for a team: a resolution nobody authored, and tools that differ by what a member can read.
-- Editable spec packages under local UUIDs with committed snapshots: a second identity scheme and copies of bytes. A path source edits in place and a Git source at a commit shares, as in Cargo [[5]].
-- The `user`, `dev` and `test` spec folders, and a merged spec tree: retired by [DR-012](012-spec-package-files.md); a spec is one file.
-- A `mode` on a dependency, saying whether it is part of this spec's own contract: nothing installs or runs differently, and citations already say what depends on what.
-- Dependencies that apply only when the spec text is selected: a playbook's needs do not depend on whether someone also reads the spec.
-- A generic word, "variant", for an artifact's languages, forms and implementations: with playbook a kind of its own, only language remains, and the word only confused.
-- Shipped wrapper skills, and several implementations of one artifact: a skill that only runs a playbook is generated, and a workflow with two implementations is a playbook and an applet implementing one spec.
-- Several versions of one spec package in one environment: one skill name would export twice.
-- A separate override table for a dependency's source: a direct request already names its source.
-- A `registries` map and a per-request registry: an environment names one registry.
-- An `agents` list in a shared file: which agents a device has is the device's fact, and Spex exports to all of them.
-- A `spec` field beside `from`: both say what an artifact was made from, and a release has at most one spec.
-- A manifest format in the lock: the installed `meta.yaml` carries its own.
-- Built-in playbooks outside the format: one more special case, for no gain.
-- A suffix Spex adds to a skill name that both the global environment and a project export: the name you type would change with the project open.
-- Skill names and playbook ids checked apart: every exported playbook also exports a skill, so one list of skill names holds both.
 
 ## Consequences
 
