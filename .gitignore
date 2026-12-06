@@ -1,23 +1,6 @@
 **/.DS_Store
 dist/
-node_modules
-apps/desktop/ui-dist/
-apps/desktop/release/
-apps/server/ui-dist/
-packages/cli/scaffold/
-packages/core/assets/academy/
-packages/core/assets/builtins/
-
-# Recording output (scripts/record-demo.mjs).
-demo*.mp4
-
-# Browser journey output (e2e/), and a run started from the root.
+node_modules/
 test-results/
 playwright-report/
-
-# Isolated homes, repositories, and raw evidence for workshop simulations.
-.workshop-*/
-/.acceptance-local/
-
-# Skill Atlas state kept by a local run (skills/skill-atlas, --state).
 /.skill-atlas-dev/

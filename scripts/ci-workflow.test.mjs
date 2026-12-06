@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 // The repository-system audit of the merge gate (release-33, DR-145).
 import assert from "node:assert/strict";
@@ -11,233 +12,6 @@ import { createHash } from "node:crypto";
 import { parse } from "yaml";
 
 const root = resolve(import.meta.dirname, "..");
-const workflow = parse(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"));
-
-const AFFECTED = "needs.changes.outputs.affected";
-const SUITE_CONDITION = "needs.changes.result == 'success' && needs.changes.outputs.docs-only != 'true'";
-const FULL_APP_CONDITION = "needs.changes.result == 'success' && needs.changes.outputs.full == 'true' && needs.changes.outputs.channel == 'app'";
-const invokeVerdict = (needs) => spawnSync(process.execPath, [join(root, "scripts/ci-verdict.mjs")], {
-  encoding: "utf8", env: { ...process.env, CI_NEEDS: JSON.stringify(needs) },
-});
-const selected = ({ full = false, channel = "app", docsOnly = false, affected = "" } = {}) => ({
-  changes: { result: "success", outputs: { full: String(full), channel, "docs-only": String(docsOnly), ...(affected ? { affected } : {}), "affected-json": JSON.stringify(affected) } },
-  test: { result: docsOnly ? "skipped" : "success" },
-  journeys: { result: full && channel === "app" ? "success" : "skipped" },
-  "desktop-browser": { result: full && channel === "app" ? "success" : "skipped" },
-});
-
-test("release-33: PRs cancel only their superseded run; CI has reusable/manual full validation and no nightly or main push (release-30, release-34)", () => {
-  assert.equal(workflow.concurrency.group, "ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}");
-  assert.equal(workflow.concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}");
-  assert.deepEqual(Object.keys(workflow.on).sort(), ["pull_request", "workflow_call", "workflow_dispatch"]);
-  assert.deepEqual(workflow.on.pull_request, { branches: ["main"] });
-  assert.deepEqual(workflow.on.workflow_call.inputs, {
-    full: { type: "boolean", default: false }, channel: { type: "string", default: "app" },
-    "release-tag": { type: "string", default: "" },
-  });
-  assert.equal(workflow.on.workflow_dispatch.inputs.full.default, true);
-  assert.deepEqual(workflow.on.workflow_dispatch.inputs.channel.options, ["app", "cli"]);
-  assert.deepEqual(workflow.permissions, { contents: "read" });
-});
-
-test("release-33: the matrix runs affected Linux/Windows PR suites, the core's in four parts beside the rest, and retains every full platform row (release-34)", () => {
-  const matrix = (full, affected) => {
-    const run = spawnSync(process.execPath, [join(root, "scripts/ci-verdict.mjs"), "--matrix"], {
-      encoding: "utf8", env: { ...process.env, CI_FULL: String(full), CI_AFFECTED: affected },
-    });
-    assert.equal(run.status, 0, run.stderr);
-    return JSON.parse(run.stdout.trim().replace(/^matrix=/, ""));
-  };
-  const row = (os, version, part = "all") => ({ os, "node-version": version, part });
-  // A row whose selection reaches the core: one runner for the rest, four for the core's parts.
-  const split = (os, version) => ["rest", "core 1/4", "core 2/4", "core 3/4", "core 4/4"].map((part) => row(os, version, part));
-  const linux = row("ubuntu-latest", 22);
-  const windows = row("windows-latest", 22);
-  for (const affected of ["", "apps/desktop", "apps/server", "e2e"]) {
-    assert.deepEqual(matrix(false, affected), { include: [linux] }, affected);
-  }
-  for (const affected of ["packages/cli", "packages/ui", "packages/ui-extra packages/cli"]) {
-    assert.deepEqual(matrix(false, affected), { include: [linux, windows] }, affected);
-  }
-  for (const affected of ["all", "packages/core apps/desktop"]) {
-    assert.deepEqual(matrix(false, affected), { include: [...split("ubuntu-latest", 22), windows] }, affected);
-  }
-  assert.deepEqual(matrix(false, "packages/ui-extra"), { include: [linux] });
-  assert.deepEqual(matrix(false, "packages/core-extra"), { include: [linux] });
-  assert.deepEqual(matrix(true, "all"), { include: [
-    ...split("ubuntu-latest", 22), ...split("ubuntu-latest", 24), ...split("macos-latest", 22), ...split("macos-latest", 24), windows,
-  ] });
-  assert.deepEqual(matrix(true, "packages/cli"), { include: [
-    linux, row("ubuntu-latest", 24), row("macos-latest", 22), row("macos-latest", 24), windows,
-  ] });
-  assert.equal(workflow.jobs.test.strategy.matrix, "${{ fromJSON(needs.changes.outputs.matrix) }}");
-  assert.equal(workflow.jobs.changes.outputs.matrix, "${{ steps.matrix.outputs.matrix }}");
-  const step = workflow.jobs.changes.steps.find((step) => step.id === "matrix");
-  assert.equal(step.run, 'node scripts/ci-verdict.mjs --matrix >> "$GITHUB_OUTPUT"');
-  assert.deepEqual(step.env, { CI_FULL: "${{ steps.classify.outputs.full }}", CI_AFFECTED: "${{ steps.classify.outputs.affected }}" });
-  for (const name of ["journeys", "desktop-browser"]) {
-    assert.equal(workflow.jobs[name].needs, "changes");
-    assert.equal(workflow.jobs[name].if, FULL_APP_CONDITION);
-    assert.deepEqual(workflow.jobs[name].strategy.matrix.os, ["ubuntu-latest", "macos-latest"]);
-  }
-  assert.deepEqual(workflow.jobs.journeys.strategy.matrix.shard, [1, 2, 3]);
-});
-
-test("release-33: classification chooses the exact full channel and keeps shared documentation gates; app provenance precedes installs (release-34, release-41)", () => {
-  const changes = workflow.jobs.changes;
-  assert.equal(changes["runs-on"], "ubuntu-latest");
-  for (const output of ["docs-only", "affected", "full", "channel"]) {
-    assert.equal(changes.outputs[output], `\${{ steps.classify.outputs.${output} }}`);
-  }
-  assert.equal(changes.outputs["affected-json"], "${{ toJSON(steps.classify.outputs.affected) }}", "an empty selection survives job-output serialization");
-  const classifyAt = changes.steps.findIndex((step) => step.id === "classify");
-  const classify = changes.steps[classifyAt];
-  const nodeAt = changes.steps.findIndex((step) => step.uses?.startsWith("actions/setup-node@"));
-  assert.ok(nodeAt >= 0 && nodeAt < classifyAt);
-  assert.equal(changes.steps[nodeAt].with["node-version"], 22);
-  assert.equal(classify.shell, "bash");
-  assert.deepEqual(classify.env, { FULL: "${{ inputs.full || false }}", CHANNEL: "${{ inputs.channel || 'app' }}", BASE: "${{ github.base_ref || 'main' }}" });
-  assert.match(classify.run, /node scripts\/affected-tests\.mjs --base "origin\/\$BASE" --github-output \| tee -a "\$GITHUB_OUTPUT"/);
-  for (const channel of ["app", "cli", "unknown"]) {
-    const dir = mkdtempSync(join(tmpdir(), "spex-classify-"));
-    const output = join(dir, "output");
-    writeFileSync(output, "");
-    const run = spawnSync("bash", ["-e", "-o", "pipefail", "-c", classify.run], {
-      cwd: root, encoding: "utf8", env: { ...process.env, FULL: "true", CHANNEL: channel, BASE: "main", GITHUB_OUTPUT: output },
-    });
-    if (channel === "unknown") assert.notEqual(run.status, 0);
-    else {
-      assert.equal(run.status, 0, run.stderr);
-      assert.equal(readFileSync(output, "utf8"), `full=true\nchannel=${channel}\ndocs-only=false\naffected=${channel === "app" ? "all" : "packages/cli"}\n`);
-    }
-  }
-  const guardAt = changes.steps.findIndex((step) => step.run === "node scripts/dependency-closure.mjs --registry-only");
-  assert.ok(guardAt > classifyAt);
-  assert.equal(changes.steps[guardAt].if, "steps.classify.outputs.full == 'true' && steps.classify.outputs.channel == 'app'");
-  assert.ok(changes.steps.slice(0, guardAt).every((step) => !/npm ci/.test(step.run ?? "")));
-  const gates = changes.steps.find((step) => step.name === "Documentation alone keeps the spec gates");
-  assert.equal(gates.if, "steps.classify.outputs.docs-only == 'true'");
-  assert.match(gates.run, /npm run build -w packages\/cli/);
-  assert.match(gates.run, /node scripts\/affected-tests\.mjs --base "origin\/\$BASE" --run/);
-  assert.ok(
-    gates.run.indexOf('SPEX_TLAPM="$(bash scripts/proof-system.sh "$RUNNER_TEMP/tlapm")"') < gates.run.indexOf("node scripts/affected-tests.mjs"),
-    "its spex verify has the proof system's rolling build (DR-252)",
-  );
-  assert.equal(gates.env.BASE, "${{ github.base_ref || 'main' }}");
-  assert.equal(workflow.jobs.test.needs, "changes");
-  assert.equal(workflow.jobs.test.if, SUITE_CONDITION);
-});
-
-test("release-33: fast gates precede selected suites, once per row; Windows retains its supported subset (release-34)", () => {
-  const steps = workflow.jobs.test.steps;
-  const buildAt = steps.findIndex((step) => step.name === "Build and catalogs");
-  assert.ok(buildAt > steps.findIndex((step) => step.run === "npm ci"));
-  assert.equal(steps[buildAt].run, "npm run build");
-  assert.equal(steps[buildAt].if, undefined, "every part builds what its suites run");
-  const gateAt = steps.findIndex((step) => step.name === "Types and specifications");
-  assert.ok(gateAt > buildAt);
-  assert.equal(steps[gateAt].shell, "bash", "Windows stops after any failed gate command");
-  assert.equal(steps[gateAt].run.trim(), "node packages/cli/dist/cli.js lint\nnpm run typecheck -w e2e");
-  assert.equal(steps[gateAt].if, "${{ !startsWith(matrix.part, 'core') }}", "the rest's runner or the whole row's runs the gates; no core part repeats them");
-  // The guards run right after the spec gates, once per change (DR-252).
-  const guardsAt = steps.findIndex((step) => step.name === "Guards");
-  assert.equal(guardsAt, gateAt + 1);
-  assert.deepEqual(
-    steps[guardsAt].run.trim().split("\n"),
-    [
-      'SPEX_TLAPM="$(bash scripts/proof-system.sh "$RUNNER_TEMP/tlapm")"',
-      "export SPEX_TLAPM",
-      `printf '%s\\n' "SPEX_TLAPM=$SPEX_TLAPM" >> "$GITHUB_ENV"`,
-      "node packages/cli/dist/cli.js verify",
-    ],
-    "with the proof system's rolling build, not pinned, named to the steps after it: the CLI's guard tests of the row check proofs with it",
-  );
-  assert.equal(steps[guardsAt].if, "${{ runner.os == 'Linux' && !startsWith(matrix.part, 'core') }}", "the repository's own guards run once per change, on Linux; no core part repeats the check");
-  const atlas = steps.find(step => step.run?.split("\n").includes("npm run test:skill-atlas -w packages/cli"));
-  assert.equal(atlas?.if, "(runner.os == 'Linux' || (runner.os == 'macOS' && matrix.node-version == 22)) && !startsWith(matrix.part, 'core') && (needs.changes.outputs.affected == 'all' || contains(needs.changes.outputs.affected, 'packages/cli'))", "the Skill Atlas browser suite runs on both Linux and macOS");
-  assert.equal(steps.filter((step) => /cli\.js verify/.test(step.run ?? "")).length, 1, "one step runs the guards");
-  const reachAt = steps.findIndex((step) => step.name === "Tests the change reaches");
-  assert.ok(reachAt > guardsAt);
-  assert.equal(steps[reachAt].run, `node scripts/affected-tests.mjs --run "\${{ ${AFFECTED} }}" --part "\${{ matrix.part }}"`);
-  assert.equal(steps[reachAt].if, "runner.os != 'Windows'");
-  const lfs = steps.find((step) => step.run === "git lfs version");
-  assert.equal(lfs.if, `runner.os != 'Windows' && (${AFFECTED} == 'all' || contains(${AFFECTED}, 'packages/core'))`);
-  const windows = [
-    ["Windows scaffold tests", "packages/cli", "npm test -w packages/cli"],
-    ["Windows UI tests", "packages/ui", "npm test -w packages/ui"],
-    ["Windows native core tests", "packages/core", "node --test packages/core/dist/platform.integration.test.js packages/core/dist/windows-storage.integration.test.js packages/core/dist/compile-module-scope.integration.test.js packages/core/dist/space-git.test.js"],
-  ];
-  for (const [name, folder, run] of windows) {
-    const step = steps.find((candidate) => candidate.name === name);
-    assert.equal(step.run, run, name);
-    assert.equal(step.if, `runner.os == 'Windows' && (${AFFECTED} == 'all' || contains(${AFFECTED}, '${folder}'))`, name);
-  }
-  // The store's and Git's removals, the clones' moves and the credential
-  // helper's line run on the Node the app's Electron ships.
-  const appNode = steps.find((candidate) => candidate.name === "Windows core suites on the app's Node");
-  assert.equal(appNode.shell, "bash");
-  assert.equal(appNode.if, `runner.os == 'Windows' && (${AFFECTED} == 'all' || contains(${AFFECTED}, 'packages/core'))`);
-  assert.equal(appNode.run, "env -u ELECTRON_SKIP_BINARY_DOWNLOAD node node_modules/electron/install.js\nELECTRON_RUN_AS_NODE=1 \"$(node -p \"require('electron')\")\" --test packages/core/dist/store-removal.integration.test.js packages/core/dist/git-removal.integration.test.js packages/core/dist/git-credential.integration.test.js packages/core/dist/clone-moves.integration.test.js\n");
-  assert.ok(!steps.some((step) => /^npm test\s*$/.test(step.run ?? "")));
-});
-
-test("release-33: one checks gate always evaluates every job with no stand-in or conditionally bypassed verdict (release-44)", () => {
-  const checks = workflow.jobs.checks;
-  assert.equal(checks.if, "always()");
-  assert.deepEqual(checks.needs.slice().sort(), Object.keys(workflow.jobs).filter((name) => name !== "checks").sort());
-  assert.deepEqual(checks.needs.slice().sort(), ["changes", "desktop-browser", "journeys", "test"]);
-  assert.equal(checks["continue-on-error"], undefined);
-  assert.equal(checks.name, undefined);
-  const verify = checks.steps.find((step) => step.run === "node scripts/ci-verdict.mjs");
-  assert.deepEqual(verify.env, { CI_NEEDS: "${{ toJSON(needs) }}" });
-  assert.equal(verify.if, undefined);
-  assert.equal(verify["continue-on-error"], undefined);
-  assert.ok(Object.values(workflow.jobs).every((job) => !job.name), "no job impersonates another check");
-});
-
-test("release-33: the real verdict accepts the selected PR, documentation and full channel plans and refuses failed, cancelled, skipped or missing work (release-44)", () => {
-  const plans = [selected(), selected({ affected: "packages/ui" }), selected({ docsOnly: true }),
-    selected({ full: true, affected: "all" }), selected({ full: true, channel: "cli", affected: "packages/cli" })];
-  for (const plan of plans) {
-    const pass = invokeVerdict(plan);
-    assert.equal(pass.status, 0, pass.stderr);
-    for (const name of Object.keys(plan)) {
-      for (const result of ["failure", "cancelled", "skipped", "success", undefined]) {
-        if (plan[name].result === result) continue;
-        const broken = structuredClone(plan);
-        if (result === undefined) delete broken[name];
-        else broken[name].result = result;
-        const run = invokeVerdict(broken);
-        assert.notEqual(run.status, 0, `${name} ${result}: ${run.stdout}`);
-      }
-    }
-  }
-  for (const outputs of [undefined, {}, { full: "maybe" },
-    { full: "true", channel: "app", "docs-only": "false", "affected-json": '"packages/ui"' },
-    { full: "true", channel: "cli", "docs-only": "false", "affected-json": '"all"' },
-    { full: "false", channel: "app", "docs-only": "true", "affected-json": '"packages/ui"' },
-    { full: "false", channel: "unknown", "docs-only": "false", "affected-json": '""' },
-    { full: "false", channel: "app", "docs-only": "false" },
-    { full: "false", channel: "app", "docs-only": "false", "affected-json": 'null' },
-    { full: "false", channel: "app", "docs-only": "false", "affected-json": '' }]) {
-    const plan = selected();
-    plan.changes.outputs = outputs;
-    assert.notEqual(invokeVerdict(plan).status, 0, JSON.stringify(outputs));
-  }
-});
-
-test("release-33: each journey shard runs its third of the journeys and keeps its own report (release-34, DR-185)", () => {
-  const steps = workflow.jobs.journeys.steps;
-  const journeys = steps.find((step) => step.name === "Browser journeys");
-  assert.equal(journeys.run, "npm run e2e -- --shard=${{ matrix.shard }}/3");
-  // npm reads an option after a script's name as its own unless a `--` precedes it, so the root script ends with one.
-  assert.equal(JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts.e2e, "npm run journeys -w e2e --", "the shard reaches Playwright");
-  const report = steps.find((step) => typeof step.uses === "string" && step.uses.startsWith("actions/upload-artifact@"));
-  assert.ok(report && report.if === "failure()", "a failed shard keeps its report");
-  assert.equal(report.with.name, "journey-report-${{ matrix.os }}-${{ matrix.shard }}", "one artifact name per shard");
-});
-
-// The rolling build has a file for these hosts alone; on any other the script says so and ends.
 const PROOF_HOST = (process.platform === "linux" && process.arch === "x64") || (process.platform === "darwin" && process.arch === "arm64");
 
 // Every run of the installer in these tests is one the test can end. It runs in a process group
@@ -856,9 +630,9 @@ test("release-33: the pre-push check refuses a conflict marker (release-35)", ()
 
 test("release-33: the pre-push check runs the guards on the CLI its build made (release-35, DR-252)", () => {
   const lines = readFileSync(join(root, "scripts/prepush.sh"), "utf8").split("\n");
-  const buildAt = lines.indexOf("npm run -s build > /dev/null");
-  const guardsAt = lines.indexOf("node packages/cli/dist/cli.js verify");
-  assert.ok(buildAt > lines.indexOf("npx @sublang/spex lint"), "the build follows the spec lint");
+  const buildAt = lines.indexOf("npm run -s build");
+  const guardsAt = lines.indexOf("node dist/cli.js verify");
+  assert.ok(lines.indexOf("node dist/cli.js lint") > buildAt, "lint uses the freshly built CLI");
   assert.ok(guardsAt > buildAt, "the guards run after the build");
   const fetchAt = lines.findIndex((line) => line.includes("bash scripts/proof-system.sh"));
   assert.ok(fetchAt > buildAt && fetchAt < guardsAt, "the proof system is fetched where SPEX_TLAPM names none, before the guards run");
@@ -1058,97 +832,32 @@ test("release-33: the merge-on-green script polls again after a failed or empty 
 });
 
 
-test("release-46: release CI injects the same version before installs", () => {
-  for (const name of ["changes", "test", "journeys", "desktop-browser"]) {
-    const steps = workflow.jobs[name].steps;
-    const at = steps.findIndex(step => step.name === "Prepare release version");
-    assert(at > 0, name);
-    assert.equal(steps[at].if, "inputs.release-tag != ''");
-    assert.deepEqual(steps[at].env, { RELEASE_TAG: "${{ inputs.release-tag }}", RELEASE_CHANNEL: "${{ inputs.channel }}" });
-    assert.equal(steps[at].run, "node scripts/release-version.mjs prepare");
-    assert(steps.slice(0, at).every(step => !/npm ci/.test(step.run ?? "")), name);
+test("release-33: the cache seed installs and restores TLC on every platform only on main (release-50)", () => {
+  const workflow = parse(readFileSync(join(root, ".github/workflows/caches.yml"), "utf8"));
+  assert.deepEqual(Object.keys(workflow.on).sort(), ["push", "workflow_dispatch"]);
+  assert.deepEqual(workflow.on.push.branches, ["main"]);
+  assert.deepEqual(workflow.on.push.paths.sort(), [".github/actions/download-caches/action.yml", ".github/workflows/caches.yml", "package-lock.json", "src/guards/tlc.ts"]);
+  const ref = workflow.jobs.ref.steps[0];
+  assert.deepEqual(ref.env, { REF: "${{ github.ref }}" });
+  for (const reference of ["refs/heads/main", "refs/heads/topic", "refs/tags/cli-v1.0.0"]) {
+    const checked = spawnSync("bash", ["-e", "-c", ref.run], { env: { ...process.env, REF: reference } });
+    assert.equal(checked.status === 0, reference === "refs/heads/main", reference);
   }
-  const desktopBuild = workflow.jobs["desktop-browser"].steps.find(step => step.run?.includes("electron-builder"));
-  assert.match(desktopBuild.run, /--config\.mac\.identity=null --config\.mac\.forceCodeSigning=false/);
-});
-
-const workflowsByName = Object.fromEntries(["ci", "app-release", "release", "caches"]
-  .map((name) => [name, parse(readFileSync(join(root, `.github/workflows/${name}.yml`), "utf8"))]));
-const DOWNLOAD_CACHES = "./.github/actions/download-caches";
-const installs = (step) => /(^|\n)\s*npm ci(\s|$)/.test(step.run ?? "");
-
-test("release-33: every workflow step running npm ci restores the download caches first, and a job installing nothing saves no npm cache (release-49)", () => {
-  let seen = 0;
-  for (const [name, current] of Object.entries(workflowsByName)) {
-    for (const [jobName, job] of Object.entries(current.jobs)) {
-      const steps = job.steps ?? [];
-      const installAt = steps.findIndex(installs);
-      const node = steps.find((step) => step.uses?.startsWith("actions/setup-node@"));
-      if (node?.with?.cache === "npm") assert.ok(installAt >= 0, `${name}/${jobName} saves an npm cache without installing`);
-      steps.forEach((step, at) => {
-        if (!installs(step)) return;
-        seen += 1;
-        const caches = steps.slice(0, at).find((candidate) => candidate.uses === DOWNLOAD_CACHES);
-        assert.ok(caches, `${name}/${jobName} installs before restoring the download caches`);
-        assert.equal(caches.if, step.if, `${name}/${jobName} restores the caches whenever it installs`);
-      });
-    }
-  }
-  assert.ok(seen >= 7, "every workflow install was inspected");
-  assert.equal(workflow.jobs.changes.steps.find((step) => step.uses?.startsWith("actions/setup-node@")).with.cache, undefined, "the classifier saves no npm cache");
-});
-
-test("release-33: the download caches key each archive by platform and locked version, restoring Electron's where its installer and packager both read it (release-49)", () => {
-  const action = parse(readFileSync(join(root, ".github/actions/download-caches/action.yml"), "utf8"));
-  assert.equal(action.runs.using, "composite");
-  const [locked, electron, dugite] = action.runs.steps;
-  assert.equal(locked.id, "locked");
-  assert.equal(electron.uses, "actions/cache@v4");
-  assert.deepEqual(electron.with, { path: "${{ steps.locked.outputs.electron-cache }}", key: "electron-${{ runner.os }}-${{ runner.arch }}-${{ steps.locked.outputs.electron }}" });
-  assert.equal(dugite.uses, "actions/cache@v4");
-  assert.deepEqual(dugite.with, { path: "${{ runner.temp }}/dugite-cache", key: "dugite-${{ runner.os }}-${{ runner.arch }}-${{ steps.locked.outputs.dugite }}" });
-
-  // The step itself, run over the repository's lockfile under a scratch home.
-  const dir = mkdtempSync(join(tmpdir(), "spex-download-caches-"));
-  const home = join(dir, "home");
-  mkdirSync(home);
-  const output = join(dir, "output");
-  const env = join(dir, "env");
-  writeFileSync(output, "");
-  writeFileSync(env, "");
-  const { XDG_CACHE_HOME: _xdg, LOCALAPPDATA: _local, electron_config_cache: _cache, ...base } = process.env;
-  const run = spawnSync("bash", ["-e", "-c", locked.run], {
-    cwd: root, encoding: "utf8", env: { ...base, HOME: home, GITHUB_OUTPUT: output, GITHUB_ENV: env, RUNNER_TEMP: dir },
-  });
-  assert.equal(run.status, 0, run.stderr);
-  const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")).packages;
-
-  // Electron's installer and electron-builder each use their own copy of
-  // @electron/get, neither naming a cache; under the same home both
-  // default to the directory the action restores (release-49).
-  const resolveFrom = (from, request) => execFileSync(process.execPath, ["-p", `require("node:module").createRequire(${JSON.stringify(join(root, from))}).resolve(${JSON.stringify(request)})`], { encoding: "utf8" }).trim();
-  const installerCache = resolveFrom("node_modules/electron/install.js", "@electron/get").replace(/index\.js$/, "Cache.js");
-  const packagerCache = resolveFrom("node_modules/app-builder-lib/out/util/electronGet.js", "@electron/get").replace(/index\.js$/, "Cache.js");
-  const defaultRoot = (cacheModule) => {
-    const probe = spawnSync(process.execPath, ["--input-type=module", "-e", `const { Cache } = await import(${JSON.stringify(pathToFileURL(cacheModule).href)}); console.log(new Cache().cacheRoot);`], {
-      encoding: "utf8", env: { ...base, HOME: home },
-    });
-    assert.equal(probe.status, 0, probe.stderr);
-    return probe.stdout.trim();
-  };
-  const shared = defaultRoot(installerCache);
-  assert.equal(defaultRoot(packagerCache), shared, "the packager reuses the installer's archive");
-  assert.equal(readFileSync(output, "utf8"), `electron=${lock["node_modules/electron"].version}\ndugite=${lock["node_modules/dugite"].version}\nelectron-cache=${shared}\n`);
-  assert.equal(readFileSync(env, "utf8"), `DUGITE_CACHE_DIR=${dir}/dugite-cache\n`, "no Electron cache override parts the installer from the packager");
-  for (const [name, current] of Object.entries(workflowsByName)) assert.doesNotMatch(JSON.stringify(current), /electron_config_cache|electronDownload/, name);
-  assert.equal(JSON.parse(readFileSync(join(root, "apps/desktop/package.json"), "utf8")).build.electronDownload, undefined, "the packager names no cache of its own");
-  assert.match(readFileSync(join(root, "node_modules/dugite/script/config.js"), "utf8"), /process\.env\.DUGITE_CACHE_DIR/);
+  const seed = workflow.jobs.seed;
+  assert.equal(seed.needs, "ref");
+  assert.equal(seed["runs-on"], "${{ matrix.os }}");
+  assert.equal(seed.strategy["fail-fast"], false);
+  assert.deepEqual(seed.strategy.matrix.os, ["ubuntu-latest", "macos-latest", "windows-latest"]);
+  assert.deepEqual(seed.steps.map(step => step.uses ?? step.run), [
+    "actions/checkout@v4", "actions/setup-node@v4", "./.github/actions/download-caches", "npm ci",
+  ]);
+  assert.equal(seed.steps[1].with.cache, "npm");
 });
 
 test("release-33: the download caches restore the pinned TLC jar, name it only with the pinned digest and leave no empty folder to save (release-49)", () => {
   const action = parse(readFileSync(join(root, ".github/actions/download-caches/action.yml"), "utf8"));
-  const [pin, cache, fetch] = action.runs.steps.slice(3);
-  assert.equal(action.runs.steps.length, 6);
+  const [pin, cache, fetch] = action.runs.steps;
+  assert.equal(action.runs.steps.length, 3);
   assert.equal(pin.id, "tlc");
   assert.equal(cache.uses, "actions/cache@v4");
   assert.deepEqual(cache.with, { path: "${{ runner.temp }}/tlc", key: "tlc-${{ runner.os }}-${{ steps.tlc.outputs.release }}" });
@@ -1165,7 +874,7 @@ test("release-33: the download caches restore the pinned TLC jar, name it only w
   assert.match(pinned.release, /^v\d+\.\d+\.\d+$/);
   assert.equal(pinned.url, `https://github.com/tlaplus/tlaplus/releases/download/${pinned.release}/tla2tools.jar`);
   assert.match(pinned.sha256, /^[0-9a-f]{64}$/);
-  const source = readFileSync(join(root, "packages/cli/src/guards/tlc.ts"), "utf8");
+  const source = readFileSync(join(root, "src/guards/tlc.ts"), "utf8");
   for (const value of Object.values(pinned)) assert.ok(source.includes(`"${value}"`), value);
 
   // The fetch step itself, over a stand-in jar: no network.
@@ -1215,174 +924,9 @@ test("release-33: the download caches restore the pinned TLC jar, name it only w
   }
 });
 
-test("release-33: every job that runs the CLI's tests or the guards names the runner's Java 21 before it installs (release-34, release-49)", () => {
-  const JAVA = "Java 21 for TLC";
-  const jobs = [
-    [workflow.jobs.test.steps, undefined],
-    [workflow.jobs.changes.steps, "steps.classify.outputs.docs-only == 'true'"],
-  ];
-  for (const [steps, condition] of jobs) {
-    const at = steps.findIndex((step) => step.name === JAVA);
-    assert.ok(at > 0);
-    assert.equal(steps[at].if, condition);
-    assert.equal(steps[at].shell, "bash");
-    assert.equal(steps[at - 1].uses, DOWNLOAD_CACHES, "the pinned jar is restored and named first");
-    assert.equal(steps[at - 1].if, condition);
-    const next = steps.slice(at + 1).findIndex(installs);
-    assert.ok(next >= 0, "Java is named before the install and every later step");
-    assert.equal(steps[at].run, workflow.jobs.test.steps.find((step) => step.name === JAVA).run);
-  }
-  const { run } = workflow.jobs.test.steps.find((step) => step.name === JAVA);
-  const { JAVA_HOME_21_X64: _x64, JAVA_HOME_21_ARM64: _arm, JAVA_HOME_21_arm64: _arm2, ...base } = process.env;
-  const named = (vars) => {
-    const dir = mkdtempSync(join(tmpdir(), "spex-java-"));
-    const env = join(dir, "env");
-    writeFileSync(env, "");
-    const ran = spawnSync("bash", ["-e", "-c", run], { encoding: "utf8", env: { ...base, ...vars, GITHUB_ENV: env } });
-    assert.equal(ran.status, 0, ran.stderr);
-    return { env: readFileSync(env, "utf8"), stdout: ran.stdout };
-  };
-  assert.equal(named({ JAVA_HOME_21_X64: "/opt/java/21-x64" }).env, "JAVA_HOME=/opt/java/21-x64\n");
-  assert.equal(named({ JAVA_HOME_21_ARM64: "/opt/java/21-arm64" }).env, "JAVA_HOME=/opt/java/21-arm64\n");
-  assert.equal(named({ JAVA_HOME_21_arm64: "/opt/java/21-arm" }).env, "JAVA_HOME=/opt/java/21-arm\n");
-  // A runner that names none keeps the Java it has, and says so.
-  const none = named({});
-  assert.equal(none.env, "");
-  assert.match(none.stdout, /::warning::This runner names no preinstalled Java 21; TLC runs on the Java it finds\./);
-});
-
-test("release-33: the cache seed runs on main's lockfile, TLC-pin and cache-tooling changes or on request on main, refusing any other ref, installing and fetching Electron in jobs of their own on every platform, each retried, and running nothing else (release-50)", () => {
-  const seed = workflowsByName.caches;
-  assert.deepEqual(Object.keys(seed.on).sort(), ["push", "workflow_dispatch"]);
-  assert.deepEqual(seed.on.push, { branches: ["main"], paths: ["package-lock.json", ".github/workflows/caches.yml", ".github/actions/download-caches/action.yml", "packages/cli/src/guards/tlc.ts"] });
-  // The jar's key is its pinned release, which the action reads from that last file.
-  assert.match(readFileSync(join(root, ".github/actions/download-caches/action.yml"), "utf8"), /readFileSync\("packages\/cli\/src\/guards\/tlc\.ts", "utf8"\)/);
-  assert.deepEqual(seed.permissions, { contents: "read" });
-  assert.deepEqual(Object.keys(seed.jobs), ["ref", "install", "electron"]);
-  // A request on any other ref would save caches no pull request or release reads.
-  const ref = seed.jobs.ref;
-  assert.equal(ref["runs-on"], "ubuntu-latest");
-  assert.deepEqual(ref.steps.map((step) => step.uses ?? step.name), ["Seed only under main"]);
-  assert.deepEqual(ref.steps[0].env, { REF: "${{ github.ref }}" });
-  for (const [value, ok] of [["refs/heads/main", true], ["refs/heads/faster-ci", false], ["refs/tags/app-v1.0.0", false], ["refs/heads/main-old", false], ["", false]]) {
-    const guard = spawnSync("bash", ["-e", "-c", ref.steps[0].run], { encoding: "utf8", env: { ...process.env, REF: value } });
-    assert.equal(guard.status === 0, ok, value);
-    if (!ok) assert.match(guard.stdout, /::error::.*main.*\b(dispatch|run) it on main\b/, value);
-  }
-  // Two jobs per platform, each saving only what its own success verified (DR-230).
-  for (const name of ["install", "electron"]) {
-    const job = seed.jobs[name];
-    assert.equal(job.needs, "ref", `${name}: no platform installs or saves before the ref is main`);
-    assert.deepEqual(job.strategy.matrix.os, ["ubuntu-latest", "macos-latest", "windows-latest"], name);
-    assert.equal(job.strategy["fail-fast"], false, `${name}: one platform's failure cancels no other platform's save`);
-    assert.equal(job["runs-on"], "${{ matrix.os }}", name);
-    assert.equal(job["continue-on-error"], undefined, `${name}: a failed fetch fails its job, which then saves nothing`);
-    for (const step of job.steps) assert.equal(step["continue-on-error"], undefined, `${name}: ${step.name ?? step.uses ?? step.run}`);
-  }
-  const install = seed.jobs.install;
-  assert.deepEqual(install.steps.map((step) => step.uses ?? step.name), [
-    "actions/checkout@v4", "actions/setup-node@v4", DOWNLOAD_CACHES, "Install, retrying a failed download",
-  ]);
-  assert.equal(install.steps[1].with.cache, "npm", "the install's success saves npm's cache");
-  const electron = seed.jobs.electron;
-  assert.deepEqual(electron.steps.map((step) => step.uses ?? step.run ?? step.name), [
-    "actions/checkout@v4", "actions/setup-node@v4", DOWNLOAD_CACHES, "npm ci --ignore-scripts", electron.steps[4].run,
-  ]);
-  assert.equal(electron.steps[4].name, "Fetch Electron into its cache, retrying a failed download");
-  assert.equal(electron.steps[1].with.cache, undefined, "an install without its scripts saves no npm cache");
-
-  // dugite's own configuration names the archive in DUGITE_CACHE_DIR and its checksum; the install's cleanup reads them.
-  const dugiteCache = mkdtempSync(join(tmpdir(), "spex-dugite-config-"));
-  const dugiteConfig = JSON.parse(execFileSync(process.execPath, ["-p", 'JSON.stringify(require("./node_modules/dugite/script/config.js")())'], {
-    cwd: root, encoding: "utf8", env: { ...process.env, DUGITE_CACHE_DIR: dugiteCache },
-  }));
-  assert.equal(resolve(dugiteConfig.tempFile, ".."), resolve(dugiteCache));
-  assert.match(dugiteConfig.checksum, /^[0-9a-f]{64}$/);
-
-  // Each retry loop, run with stand-ins: `npm ci` (or Electron's
-  // installer) fails a given number of times, writing what a cut-short or
-  // a whole download leaves in dugite's cache when told to, and npm's
-  // rollback taking the project's dugite with it unless it stays installed;
-  // `npm install --prefix` installs the locked dugite apart, unless the
-  // registry is down; `sleep` records its delays without waiting. Each
-  // fixture dugite configuration names the archive and its checksum.
-  const GOOD = "a complete archive";
-  const PARTIAL = "cut short";
-  const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")).packages;
-  const configModule = (tempFile) => `module.exports = () => ({ tempFile: ${JSON.stringify(tempFile)}, checksum: ${JSON.stringify(createHash("sha256").update(GOOD).digest("hex"))} });\n`;
-  const retry = (step, failures, standIn, { restored, written, dugiteInstalled = false, registry = true } = {}) => {
-    const dir = mkdtempSync(join(tmpdir(), "spex-seed-retry-"));
-    const log = (name) => join(dir, `${name}.log`);
-    const cache = join(dir, "dugite-cache");
-    mkdirSync(cache);
-    const tempFile = join(cache, "dugite.tar.gz");
-    if (restored !== undefined) writeFileSync(tempFile, restored);
-    if (dugiteInstalled) {
-      mkdirSync(join(dir, "node_modules", "dugite", "script"), { recursive: true });
-      writeFileSync(join(dir, "node_modules", "dugite", "script", "config.js"), configModule(tempFile));
-    }
-    writeFileSync(join(dir, "package-lock.json"), JSON.stringify({ packages: { "node_modules/dugite": { version: lock["node_modules/dugite"].version } } }));
-    const lockedConfig = join(dir, "locked-config.js");
-    writeFileSync(lockedConfig, configModule(tempFile));
-    const bin = join(dir, "bin");
-    mkdirSync(bin);
-    const fake = (name, body) => writeFileSync(join(bin, name), ["#!/usr/bin/env bash", `echo "$*" >> "${log(name)}"`, body, ""].join("\n"), { mode: 0o755 });
-    // A failing try writes, if told to, only where dugite would: a download is fetched afresh only when no archive stands.
-    const write = written === undefined ? "" : `[ -e "${tempFile}" ] || printf %s ${JSON.stringify(written)} > "${tempFile}"; `;
-    const tries = (counted) => `[ "$(grep -c '${counted}' "${log(standIn)}")" -gt ${failures} ] && exit 0; ${write}exit 1`;
-    if (standIn === "npm") {
-      fake("npm", [
-        'if [ "$1" = install ]; then',
-        registry === "recovers" ? `  [ "$(grep -c '^install' "${log("npm")}")" -gt 1 ] || exit 1` : "",
-        registry ? `  prefix=$(printf '%s\\n' "$@" | sed -n '/^--prefix$/{n;p;}'); mkdir -p "$prefix/node_modules/dugite/script" && cp "${lockedConfig}" "$prefix/node_modules/dugite/script/config.js"; exit 0` : "  exit 1",
-        "fi",
-        tries("^ci"),
-      ].join("\n"));
-    } else {
-      fake(standIn, tries("install.js"));
-    }
-    fake("sleep", "exit 0");
-    assert.equal(step.shell, "bash");
-    const runnerTemp = join(dir, "runner-temp");
-    mkdirSync(runnerTemp);
-    const run = spawnSync("bash", ["-c", step.run], {
-      cwd: dir, encoding: "utf8",
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...step.env, RETRY_SECONDS: String(step.env.RETRY_SECONDS), DUGITE_CACHE_DIR: cache, RUNNER_TEMP: runnerTemp },
-    });
-    const lines = (name) => (existsSync(log(name)) ? readFileSync(log(name), "utf8").split("\n").filter(Boolean) : []);
-    const calls = lines(standIn).filter((line) => standIn !== "npm" || line.startsWith("ci")).length;
-    return { status: run.status, calls, delays: lines("sleep"), archive: existsSync(tempFile) ? readFileSync(tempFile, "utf8") : null, installs: standIn === "npm" ? lines("npm").filter((line) => line.startsWith("install")) : [], warned: /::warning::No dugite checksum/.test(run.stdout) };
-  };
-  assert.deepEqual(install.steps[3].env, { RETRY_SECONDS: 60 });
-  const installRun = install.steps[3];
-  const pass = (calls, archive, extra = {}) => ({ status: 0, calls, delays: ["60", "120"].slice(0, calls - 1), archive, warned: false, ...extra });
-  const strip = ({ installs: _installs, ...rest }) => rest;
-  const first = retry(installRun, 0, "npm", { restored: GOOD });
-  assert.deepEqual(strip(first), pass(1, GOOD));
-  assert.equal(first.installs.length, 1, "the locked dugite is installed apart once");
-  assert.match(first.installs[0], new RegExp(`^install --prefix \\S+ --no-save --ignore-scripts .*\\bdugite@${lock["node_modules/dugite"].version.replace(/\./g, "\\.")}$`), "the locked version, its scripts never run");
-  assert.deepEqual(strip(retry(installRun, 1, "npm", { restored: GOOD })), pass(2, GOOD), "a restored archive stays though npm rolled the install back");
-  assert.deepEqual(strip(retry(installRun, 2, "npm", { written: PARTIAL })), pass(3, null), "a partial archive is dropped though npm rolled dugite back");
-  assert.deepEqual(strip(retry(installRun, 1, "npm", { written: GOOD })), pass(2, GOOD), "a cold cache keeps the archive dugite verified though another script's failure rolled the install back");
-  assert.deepEqual(strip(retry(installRun, 2, "npm", { written: PARTIAL, dugiteInstalled: true, registry: false })), pass(3, null), "without the locked copy, the installed dugite's checksum still drops a partial archive");
-  assert.deepEqual(strip(retry(installRun, 1, "npm", { written: PARTIAL, registry: false })), pass(2, PARTIAL, { warned: true }), "with no checksum at all, the cache is kept as it is and the run warns");
-  assert.deepEqual(strip(retry(installRun, 1, "npm", { written: PARTIAL, registry: "recovers" })), pass(2, null), "a locked copy installed just before a retry checks the cache before that retry");
-  assert.deepEqual(strip(retry(installRun, 3, "npm", { restored: GOOD })), { status: 1, calls: 3, delays: ["60", "120"], archive: GOOD, warned: false }, "three failed attempts fail the job");
-  const fetchRun = electron.steps[4];
-  assert.deepEqual(fetchRun.env, { RETRY_SECONDS: 60 });
-  assert.deepEqual(strip(retry(fetchRun, 1, "node")), { status: 0, calls: 2, delays: ["60"], archive: null, warned: false });
-  assert.deepEqual(strip(retry(fetchRun, 3, "node")), { status: 1, calls: 3, delays: ["60", "120"], archive: null, warned: false });
-  // No other workflow gained a push-to-main or scheduled trigger.
-  for (const [name, current] of Object.entries(workflowsByName)) {
-    if (name === "caches") continue;
-    assert.equal(current.on.schedule, undefined, name);
-    assert.ok(!(current.on.push?.branches ?? []).includes("main"), name);
-  }
-});
-
 /** Run each real runner against an installed copy of the exported preload. */
-function runnerFixture(tree, pkg) {
-  const script = `packages/${pkg}/scripts/run-tests.cjs`;
+function runnerFixture(tree) {
+  const script = "scripts/run-tests.cjs";
   mkdirSync(dirname(join(tree, script)), { recursive: true });
   writeFileSync(join(tree, script), readFileSync(join(root, script)));
   const installed = join(tree, "node_modules", "@sublang", "spex");
@@ -1391,81 +935,41 @@ function runnerFixture(tree, pkg) {
   mkdirSync(dirname(entry), { recursive: true });
   writeFileSync(join(installed, "package.json"), manifest);
   writeFileSync(entry, readFileSync(fileURLToPath(import.meta.resolve("@sublang/spex/testing/exit-guard"))));
-  mkdirSync(join(tree, "packages", pkg, "dist"));
-  return join(tree, "packages", pkg);
+  mkdirSync(join(tree, "dist"));
+  return tree;
 }
 
 test("release-33: a suite reports every result and fails by name a file that outlives its tests (release-51)", () => {
-  for (const pkg of ["cli", "core"]) {
-    const dir = runnerFixture(mkdtempSync(join(tmpdir(), "spex-runner-exit-")), pkg);
-    const many = (name, last) => `const { test } = require("node:test");\nfor (let at = 0; at < 300; at++) test("${name}-" + at, () => {});\n${last}\n`;
-    writeFileSync(join(dir, "dist", "clean.test.js"), many("clean", ""));
-    // Closes what it opened in its own hook, well inside the guard's wait: no leak.
-    writeFileSync(join(dir, "dist", "closes.test.js"), `const { test, after } = require("node:test");\nconst server = require("node:http").createServer();\ntest("closes-0", (_, done) => server.listen(0, "127.0.0.1", done));\nafter(() => new Promise((resolve) => setTimeout(() => server.close(resolve), 200)));\n`);
-    const { NODE_TEST_CONTEXT: _context, ...env } = process.env;
-    const run = () => {
-      const result = spawnSync(process.execPath, [join(dir, "scripts", "run-tests.cjs")], {
-        cwd: dir, encoding: "utf8", timeout: 120_000, env: { ...env, SPEX_TEST_EXIT_GRACE_MS: "2000" },
-      });
-      const output = result.stdout + result.stderr;
-      const reported = (name) => new Set([...output.matchAll(new RegExp(`^(?:(?:not )?ok \\d+ - |\\s*[✔✖] )${name}-(\\d+)\\b`, "gm"))].map((match) => match[1])).size;
-      return { status: result.status, output, reported };
-    };
-    const clean = run();
-    assert.equal(clean.status, 0, `${pkg}: ${clean.output.slice(-2000)}`);
-    assert.equal(clean.reported("clean"), 300, `${pkg}: every result of a clean file is reported`);
-    assert.equal(clean.reported("closes"), 1, pkg);
-    assert.doesNotMatch(clean.output, /test-exit-guard/, `${pkg}: a file that closes what it opened is left alone`);
-    // A failing test after many passing ones, and a file that leaves its server listening.
-    writeFileSync(join(dir, "dist", "failing.test.js"), many("failing", `test("failing-300", () => require("node:assert").strictEqual(1 + 1, 3, "the-assertion-shown"));`));
-    writeFileSync(join(dir, "dist", "leaks.test.js"), `const { test } = require("node:test");\ntest("leaks-0", (_, done) => require("node:http").createServer().listen(0, "127.0.0.1", done));\n`);
-    const failed = run();
-    assert.equal(failed.status, 1, `${pkg}: ${failed.output.slice(-2000)}`);
-    for (const [name, count] of [["clean", 300], ["failing", 301], ["closes", 1], ["leaks", 1]]) assert.equal(failed.reported(name), count, `${pkg}: ${name}`);
-    assert.match(failed.output, /the-assertion-shown/, `${pkg}: the failing test's assertion`);
-    assert.match(failed.output, /test-exit-guard: .*leaks\.test\.js was still running 2000 ms after its tests finished, holding: .*TCPServerWrap/, `${pkg}: the file and what it holds`);
-    assert.match(failed.output, /^(?:not ok \d+ - |\s*✖ ).*leaks\.test\.js/m, `${pkg}: the file fails by name`);
-    assert.doesNotMatch(failed.output, /test-exit-guard: .*(?:clean|closes|failing)\.test\.js/, `${pkg}: no other file is ended`);
-  }
-  // Neither runner forces a file's exit, which loses the results it has not reported.
-  for (const pkg of ["cli", "core"]) assert.doesNotMatch(readFileSync(join(root, `packages/${pkg}/scripts/run-tests.cjs`), "utf8"), /"--test-force-exit"/, pkg);
-});
-
-test("release-33: the core's parts deal its test files largest first, every file in exactly one part (release-34)", () => {
-  // The real runner over a fixture suite: files whose sizes order them f1 (largest) to f8.
-  const dir = runnerFixture(mkdtempSync(join(tmpdir(), "spex-core-parts-")), "core");
-  mkdirSync(join(dir, "dist", "nested"));
-  const names = ["f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8"];
-  names.forEach((name, at) => {
-    const file = at === 4 ? join(dir, "dist", "nested", `${name}.test.js`) : join(dir, "dist", `${name}.test.js`);
-    writeFileSync(file, `require("node:test").test("file-${name}", () => {});\n//${"x".repeat((names.length - at) * 100)}\n`);
-  });
-  writeFileSync(join(dir, "dist", "helper.js"), `//${"x".repeat(5000)}\n`);
-  // Without this suite's own test context, so the nested run reports as a top-level one.
+  const dir = runnerFixture(mkdtempSync(join(tmpdir(), "spex-runner-exit-")));
+  const many = (name, last) => `const { test } = require("node:test");\nfor (let at = 0; at < 300; at++) test("${name}-" + at, () => {});\n${last}\n`;
+  writeFileSync(join(dir, "dist", "clean.test.js"), many("clean", ""));
+  // Closes what it opened in its own hook, well inside the guard's wait: no leak.
+  writeFileSync(join(dir, "dist", "closes.test.js"), `const { test, after } = require("node:test");\nconst server = require("node:http").createServer();\ntest("closes-0", (_, done) => server.listen(0, "127.0.0.1", done));\nafter(() => new Promise((resolve) => setTimeout(() => server.close(resolve), 200)));\n`);
   const { NODE_TEST_CONTEXT: _context, ...env } = process.env;
-  const run = (shard) => {
+  const run = () => {
     const result = spawnSync(process.execPath, [join(dir, "scripts", "run-tests.cjs")], {
-      cwd: dir, encoding: "utf8", env: { ...env, SPEX_TEST_SHARD: shard ?? "" },
+      cwd: dir, encoding: "utf8", timeout: 120_000, env: { ...env, SPEX_TEST_EXIT_GRACE_MS: "2000" },
     });
-    const ran = [...result.stdout.matchAll(/^(?:ok \d+ - |\s*✔ )file-(f\d)\b/gm)].map((match) => match[1]).sort();
-    return { status: result.status, stderr: result.stderr, stdout: result.stdout, ran };
+    const output = result.stdout + result.stderr;
+    const reported = (name) => new Set([...output.matchAll(new RegExp(`^(?:(?:not )?ok \\d+ - |\\s*[✔✖] )${name}-(\\d+)\\b`, "gm"))].map((match) => match[1])).size;
+    return { status: result.status, output, reported };
   };
-  const whole = run();
-  assert.equal(whole.status, 0, whole.stderr);
-  assert.deepEqual(whole.ran, names, "with no part named, every file runs");
-  const parts = ["1/3", "2/3", "3/3"].map(run);
-  for (const part of parts) assert.equal(part.status, 0, part.stderr);
-  assert.deepEqual(parts.map((part) => part.ran), [["f1", "f4", "f7"], ["f2", "f5", "f8"], ["f3", "f6"]], "dealt in turn, largest first");
-  assert.deepEqual(parts.flatMap((part) => part.ran).sort(), names, "every file in exactly one part");
-  assert.match(parts[0].stdout, /run-tests: part 1 of 3, 3 of 8 files/);
-  const empty = run("9/9");
-  assert.equal(empty.status, 0, empty.stderr);
-  assert.deepEqual(empty.ran, []);
-  for (const shard of ["4/3", "0/3", "3", "a/b"]) assert.equal(run(shard).status, 2, shard);
-  // The core's own suite runs through this runner.
-  assert.match(JSON.parse(readFileSync(join(root, "packages/core/package.json"), "utf8")).scripts.test, /node scripts\/run-tests\.cjs$/);
+  const clean = run();
+  assert.equal(clean.status, 0, `${clean.output.slice(-2000)}`);
+  assert.equal(clean.reported("clean"), 300, `every result of a clean file is reported`);
+  assert.equal(clean.reported("closes"), 1);
+  assert.doesNotMatch(clean.output, /test-exit-guard/, `a file that closes what it opened is left alone`);
+  // A failing test after many passing ones, and a file that leaves its server listening.
+  writeFileSync(join(dir, "dist", "failing.test.js"), many("failing", `test("failing-300", () => require("node:assert").strictEqual(1 + 1, 3, "the-assertion-shown"));`));
+  writeFileSync(join(dir, "dist", "leaks.test.js"), `const { test } = require("node:test");\ntest("leaks-0", (_, done) => require("node:http").createServer().listen(0, "127.0.0.1", done));\n`);
+  const failed = run();
+  assert.equal(failed.status, 1, `${failed.output.slice(-2000)}`);
+  for (const [name, count] of [["clean", 300], ["failing", 301], ["closes", 1], ["leaks", 1]]) assert.equal(failed.reported(name), count, `${name}`);
+  assert.match(failed.output, /the-assertion-shown/, `the failing test's assertion`);
+  assert.match(failed.output, /test-exit-guard: .*leaks\.test\.js was still running 2000 ms after its tests finished, holding: .*TCPServerWrap/, `the file and what it holds`);
+  assert.match(failed.output, /^(?:not ok \d+ - |\s*✖ ).*leaks\.test\.js/m, `the file fails by name`);
+  assert.doesNotMatch(failed.output, /test-exit-guard: .*(?:clean|closes|failing)\.test\.js/, `no other file is ended`);
 });
-
 test("release-33: the proof system for the guards is the rolling build, by name and not pinned (DR-252)", () => {
   const script = readFileSync(join(root, "scripts/proof-system.sh"), "utf8");
   assert.match(script, /https:\/\/github\.com\/tlaplus\/tlapm\/releases\/download\/1\.6\.0-pre\/\$asset/);
@@ -1473,4 +977,71 @@ test("release-33: the proof system for the guards is the rolling build, by name 
   assert.match(script, /Darwin-arm64\) asset=tlapm-1\.6\.0-pre-arm64-darwin\.tar\.gz/);
   assert.doesNotMatch(script, /sha256|shasum/i, "no digest is checked");
   assert.match(script, /-z "\$tar"/, "a kept file is fetched again only where the release holds a newer one");
+});
+
+test("release-33: pull requests run the CLI gates; full validation covers the release platforms", () => {
+  const ci = parse(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"));
+  assert.deepEqual(ci.on.pull_request, { branches: ["main"] });
+  assert.equal(ci.concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}");
+  const matrix = ci.jobs.test.strategy.matrix.include;
+  for (const os of ["ubuntu-latest", "macos-latest", "windows-latest"]) assert.ok(matrix.includes(os));
+  const steps = ci.jobs.test.steps;
+  const commands = steps.map(step => step.run);
+  for (const command of ["npm ci", "npm run build", "node dist/cli.js lint", "npm test", "npm run test:scripts", "node dist/cli.js verify"]) {
+    assert.ok(commands.includes(command), command);
+  }
+  const atlas = steps.find(step => step.run?.split("\n").includes("npm run test:skill-atlas"));
+  assert.equal(atlas?.if, "runner.os != 'Windows' && matrix.node == 22", "the Skill Atlas browser suite runs on both Linux and macOS");
+  const guards = steps.find(step => step.run === "node dist/cli.js verify");
+  assert.ok(!guards.if.includes("full"), "every PR verifies the guard");
+  assert.equal(ci.jobs.checks.if, "always()");
+  assert.equal(ci.jobs.checks.needs, "test");
+  assert.equal(ci.jobs.checks.steps[0].env.TEST_RESULT, "${{ needs.test.result }}");
+  assert.equal(ci.jobs.checks.steps[0].run, 'test "$TEST_RESULT" = success');
+  for (const result of ["success", "failure", "skipped", "cancelled", ""]) {
+    const checked = spawnSync("bash", ["-e", "-c", ci.jobs.checks.steps[0].run], { env: { ...process.env, TEST_RESULT: result } });
+    assert.equal(checked.status === 0, result === "success", result);
+  }
+});
+
+test("release-45: release validation uses the tagged source; only a tag push publishes the checked tarball", () => {
+  const workflow = parse(readFileSync(join(root, ".github/workflows/release.yml"), "utf8"));
+  assert.deepEqual(workflow.on.push.tags, ["cli-v*"]);
+  assert.equal(workflow.on.workflow_dispatch.inputs.tag.required, true);
+  assert.deepEqual(workflow.jobs.validate.with, {
+    full: true, channel: "cli", "release-tag": "${{ inputs.tag || github.ref_name }}",
+  });
+  assert.deepEqual(workflow.jobs.release.needs, ["prepare", "validate"]);
+  assert.equal(workflow.jobs.validate.uses, "./.github/workflows/ci.yml");
+  const steps = workflow.jobs.release.steps;
+  const publish = steps.find(step => step.name === "Publish to npm");
+  assert.equal(publish.env.NPM_TAG, "${{ needs.prepare.outputs.beta == 'true' && 'next' || 'latest' }}");
+  assert.match(publish.run, /npm publish "\$TARBALL".*--provenance --access public --ignore-scripts/);
+  assert.match(publish.if, /github.event_name == 'push'/);
+  assert.equal(steps.find(step => step.uses?.startsWith("softprops/action-gh-release@")).if, publish.if);
+  assert.deepEqual(workflow.jobs.release.permissions, { contents: "write", "id-token": "write" });
+  assert.equal(workflow.jobs.validate.if, undefined);
+  const ci = parse(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"));
+  for (const job of [workflow.jobs.prepare, workflow.jobs.release, ci.jobs.test]) {
+    const checkouts = job.steps.filter(step => step.uses?.startsWith("actions/checkout@"));
+    assert.equal(checkouts.length, 1);
+    assert.equal(checkouts[0].with?.ref, undefined, "checkout must use the triggering revision");
+    assert.equal(checkouts[0].with?.["fetch-depth"], 0, "the package audit needs the tag history");
+  }
+  const commands = steps.filter(step => step.run).map(step => step.run);
+  const requiredCommands = [
+    "node scripts/release-version.mjs prepare --channel=cli",
+    "npm ci",
+    "npm run build",
+    "npm pack --ignore-scripts --json > packed.json",
+    "node scripts/release-artifacts.mjs npm --pack=packed.json",
+    publish.run,
+  ];
+  assert.deepEqual(commands.filter(command => requiredCommands.includes(command)), requiredCommands,
+    "prepare, build, pack and verify this exact tarball before publishing it");
+  assert.equal(steps.find(step => step.id === "packed")?.run, requiredCommands[4]);
+  assert.equal(publish.env.TARBALL, "${{ steps.packed.outputs.tarball }}");
+  assert.equal(commands.some(command => /\bnpm (test|run test|run smoke)/.test(command)), false);
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  assert.equal(manifest.scripts.prepublishOnly, "npm run build && npm test");
 });

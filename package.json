@@ -1,50 +1,94 @@
 {
-  "name": "spex-monorepo",
-  "private": true,
-  "version": "0.0.0",
-  "description": "Spex: the desktop app for running playbooks, and the @sublang/spex scaffold CLI",
+  "name": "@sublang/spex",
+  "version": "5.0.0",
+  "description": "The essential spec layer AI agents need to build software reliably",
+  "type": "module",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/sublang-ai/spex.git"
   },
-  "workspaces": [
-    "packages/*",
-    "apps/*",
-    "e2e"
+  "keywords": [
+    "spex",
+    "ai-agents",
+    "specs",
+    "specification",
+    "spec-driven-development",
+    "scaffold",
+    "cli"
+  ],
+  "bin": {
+    "spex": "dist/cli.js"
+  },
+  "exports": {
+    "./environment": {
+      "types": "./dist/lib/environment/index.d.ts",
+      "default": "./dist/lib/environment/index.js"
+    },
+    "./files": {
+      "types": "./dist/lib/files.d.ts",
+      "default": "./dist/lib/files.js"
+    },
+    "./instance": {
+      "types": "./dist/lib/instance.d.ts",
+      "default": "./dist/lib/instance.js"
+    },
+    "./git-host": {
+      "types": "./dist/lib/git-host.d.ts",
+      "default": "./dist/lib/git-host.js"
+    },
+    "./home-file": {
+      "types": "./dist/lib/home-file.d.ts",
+      "default": "./dist/lib/home-file.js"
+    },
+    "./words": {
+      "types": "./dist/lib/words.d.ts",
+      "default": "./dist/lib/words.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    },
+    "./testing/exit-guard": "./scripts/test-exit-guard.mjs",
+    "./scaffold/*": "./scaffold/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/**/*.js",
+    "!dist/**/*.test.js",
+    "dist/**/*.d.ts",
+    "!dist/**/*.test.d.ts",
+    "scaffold/",
+    "scripts/test-exit-guard.mjs"
   ],
   "scripts": {
-    "start": "node scripts/start-desktop.mjs",
-    "start:server": "node scripts/start-server.mjs",
-    "build": "npm run check:dependencies && npm run build --workspaces --if-present",
-    "check:dependencies": "node scripts/dependency-closure.mjs",
-    "test": "npm run test:scripts && npm test --workspaces --if-present",
-    "test:scripts": "node --test scripts/desktop-runner.test.mjs scripts/source-launch.integration.test.mjs scripts/live-output.test.mjs scripts/release-notes.test.mjs scripts/release-version.test.mjs scripts/smoke.test.mjs scripts/inspection-browser-cache.test.mjs scripts/inspection-evidence.test.mjs scripts/app-release-workflow.test.mjs apps/desktop/scripts/package-macos.test.mjs scripts/ci-workflow.test.mjs scripts/affected-tests.test.mjs scripts/dependency-closure.test.mjs scripts/dependency-closure.integration.test.mjs scripts/skill-atlas.test.mjs",
-    "test:affected": "node scripts/affected-tests.mjs --run",
-    "test:dependencies": "node --test scripts/dependency-closure.test.mjs scripts/dependency-closure.integration.test.mjs",
-    "test:integration": "npm run test:integration --workspaces --if-present",
-    "e2e": "npm run journeys -w e2e --",
-    "regression": "npm run journeys:live -w e2e",
-    "smoke": "node scripts/smoke.mjs",
-    "smoke:desktop": "node scripts/desktop-smoke.mjs",
-    "smoke:migration": "node scripts/migration-smoke.mjs",
-    "test:browser-host": "node scripts/browser-host-acceptance.mjs",
-    "test:inspect-host": "node scripts/inspect-host-acceptance.mjs",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc",
+    "prepublishOnly": "npm run build && npm test",
+    "test:skill-atlas": "tsc --project browser && playwright test --config browser/playwright.config.ts",
+    "test": "node scripts/run-tests.cjs",
+    "test:integration": "node scripts/run-tests.cjs \"\\.integration\\.test\\.js$\"",
+    "test:scripts": "node --test scripts/*.test.mjs",
     "prepush": "bash scripts/prepush.sh",
-    "test:linux": "bash scripts/test-linux.sh",
-    "merge-on-green": "bash scripts/merge-on-green.sh"
+    "smoke": "npm run build && node dist/cli.js lint && node scripts/cli-smoke.mjs",
+    "smoke:migration": "node scripts/migration-smoke.mjs",
+    "merge-on-green": "bash scripts/merge-on-green.sh",
+    "test:linux": "bash scripts/test-linux.sh"
   },
   "engines": {
-    "node": ">=22.19"
+    "node": ">=22.15"
   },
   "devDependencies": {
-    "@lingui/conf": "^6.7.0",
-    "@sublang/playbook": "^20.0.0",
-    "node-gyp": "^12.4.0"
+    "@playwright/test": "^1.62.1",
+    "@types/mdast": "^4.0.4",
+    "@types/node": "^26.4.0",
+    "typescript": "^7.0.2"
   },
-  "allowScripts": {
-    "better-sqlite3@12.11.1": true,
-    "electron@44.0.0": true,
-    "esbuild@0.28.2": true
+  "dependencies": {
+    "github-slugger": "^2.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5",
+    "yaml": "^2.8.0",
+    "@openclaw/fs-safe": "0.26.13"
   }
 }

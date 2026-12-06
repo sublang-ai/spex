@@ -162,12 +162,12 @@ events:
     # `blocked`: the packages the install reported blocked.
     effect: { standing: package?, blocked: set of package }
 files:
-  - packages/cli/src
-  - packages/cli/tsconfig.json
-  - packages/cli/package.json
+  - src
+  - tsconfig.json
+  - package.json
 commands:
-  # The library's TypeScript build, into packages/cli/dist of the copy.
-  - [node, node_modules/typescript/bin/tsc, -p, packages/cli]
+  # The library's TypeScript build, into dist of the copy.
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
 ```
 
 | Key | Holds |
@@ -784,7 +784,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 // The code under test, as the binding's command built it in the copy.
-import { exportEnvironment } from '../../../packages/cli/dist/lib/environment/exports.js';
+import { exportEnvironment } from '../../../dist/lib/environment/exports.js';
 
 const PACKAGES = ['acme/kit', 'mid/kit', 'zeta/kit'];
 
@@ -1026,9 +1026,9 @@ The example's kept fault, `guards/environments-56/faults/first-by-org.patch`, re
 ```diff
 Restores the behavior before 6000e8c: the path goes to the first package by <org>, even over a standing copy.
 
-diff --git a/packages/cli/src/lib/environment/exports.ts b/packages/cli/src/lib/environment/exports.ts
---- a/packages/cli/src/lib/environment/exports.ts
-+++ b/packages/cli/src/lib/environment/exports.ts
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
 @@ -663,18 +663,10 @@
      if (!held.has(path) && standingMarker(root, path)?.name === name) held.set(path, name);
    }

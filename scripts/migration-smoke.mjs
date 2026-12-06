@@ -220,7 +220,7 @@ function packCli(base) {
   const packDir = join(base, "pack");
   mkdirSync(packDir, { recursive: true });
   run("npm", ["pack", "--pack-destination", packDir], {
-    cwd: join(root, "packages", "cli"),
+    cwd: root,
   });
   const tarball = readdirSync(packDir).find((f) => f.endsWith(".tgz"));
   if (!tarball) throw new Error("npm pack produced no tarball");

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 # The CI runners' platform for a local run (release-32, DR-145): Ubuntu
 # 24.04 with the git-core PPA's current Git — the runners' 2.55 line,
@@ -16,4 +17,3 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 RUN git config --global user.name "CI parity" && git config --global user.email "ci@example.invalid"
 WORKDIR /work
-ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1

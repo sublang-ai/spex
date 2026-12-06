@@ -15,8 +15,6 @@ permissions: {}
 
 env:
   RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-  # The cli-v* release channel ships only the CLI; skip Electron binaries.
-  ELECTRON_SKIP_BINARY_DOWNLOAD: 1
 
 concurrency:
   group: cli-release-${{ github.ref }}
@@ -99,17 +97,9 @@ jobs:
         run: node scripts/release-version.mjs prepare --channel=cli
       - uses: ./.github/actions/download-caches
       - run: npm ci
-      - name: Select the CLI package
-        run: |
-          if [ -f packages/cli/package.json ]; then
-            echo "CLI_PACKAGE=packages/cli" >> "$GITHUB_ENV"
-          else
-            echo "CLI_PACKAGE=." >> "$GITHUB_ENV"
-          fi
-      - run: npm --prefix "$CLI_PACKAGE" run build
-
+      - run: npm run build
       - name: Pack the validated CLI
-        run: npm pack "./$CLI_PACKAGE" --ignore-scripts --json > packed.json
+        run: npm pack --ignore-scripts --json > packed.json
       - name: Verify the actual tarball version and contents
         id: packed
         run: node scripts/release-artifacts.mjs npm --pack=packed.json
