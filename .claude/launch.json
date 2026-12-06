@@ -2,34 +2,10 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "ui-dev",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "-w", "packages/ui", "--", "--port", "5173", "--strictPort"],
-      "port": 5173
-    },
-    {
-      "name": "core-fake",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:fake", "-w", "packages/core"],
-      "port": 8137
-    },
-    {
-      "name": "ui-dist",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": ["--yes", "serve", "-l", "4173", "apps/desktop/ui-dist"],
-      "port": 4173
-    },
-    {
       "name": "skill-atlas",
       "runtimeExecutable": "node",
       "runtimeArgs": ["skills/skill-atlas/scripts/atlas.mjs", "serve", "--no-open", "--port", "4317", "--state", ".skill-atlas-dev"],
       "port": 4317
-    },
-    {
-      "name": "spex-server",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "start", "-w", "apps/server", "--", "--token=dev"],
-      "port": 8137
     }
   ]
 }

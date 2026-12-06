@@ -5,11 +5,11 @@
 
 ## Status
 
-Completed on `ir-087-tests-in-tiers` and merged to `main` in 12856ef on 2026-09-28, with CI run 36436193657 green on Linux and macOS; released in `app-v0.9.0-beta.1` on 2026-09-29, the first beta of the kind [DR-087](../decisions/087-beta-app-releases.md) defines.
+Completed on `ir-087-tests-in-tiers` and merged to `main` in 12856ef on 2026-09-28, with CI run 36436193657 green on Linux and macOS; released in `app-v0.9.0-beta.1` on 2026-09-29, the first beta of the kind DR-087 defines.
 
 ## Intent
 
-Implement [DR-086](../decisions/086-tests-in-tiers.md) and [DR-087](../decisions/087-beta-app-releases.md): smoke coverage of the three fresh-user scenarios, the gates by tier, beta app releases, the fresh-user review of the interface, and the removal of low-return tests.
+Implement [DR-086](../decisions/086-tests-in-tiers.md) and DR-087: smoke coverage of the three fresh-user scenarios, the gates by tier, beta app releases, the fresh-user review of the interface, and the removal of low-return tests.
 
 ## Deliverables
 

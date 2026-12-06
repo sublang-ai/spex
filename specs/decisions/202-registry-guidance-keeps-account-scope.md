@@ -7,7 +7,6 @@
 
 Accepted (2026-11-02).
 Amends [DR-200](200-publishing-names-need-registry-authority.md).
-Amended by [DR-218](218-write-a-playbook-before-publishing.md), [DR-246](246-remove-groups-and-team-servers-from-the-clients.md).
 
 ## Context
 
@@ -18,15 +17,10 @@ That detour obscures which account grants publishing rights.
 
 ## Decision
 
+Use the registry-scoped account and organization management URL in CLI publishing guidance. Keep registry authentication and publication destinations independent of Space affiliation.
+
 This decision amends [DR-200](200-publishing-names-need-registry-authority.md) in the namespace-management destination used by authoring, export and publication guidance.
-
-Namespace-management guidance from the IDE, core and CLI uses the selected registry's `/account/orgs?scope=registry` URL.
-The explicit query selects the registry account page; it does not change registry configuration, credentials, namespace authorization or API requests.
-
-Visitor guides use the same destination and distinguish registry namespaces from Space accounts.
-Their command examples and interface labels follow the current CLI and IDE, including installed playbooks.
 
 ## Consequences
 
 An author reaches the relevant account directly even when the origin also provides a Space.
-Existing integration coverage checks the complete URL in export guidance, publication refusals and the IDE's ordinary external claim link.

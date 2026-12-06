@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=f416a8ae4c870a6d5db1a670ad12ab9b71e83ddc2a1587039a99f855f344945c own=f37434e4383edd76803c7410c256dffe28e7df850be32a50cc4c1949331d94c3 -->
+<!-- skill-atlas:source sha256=169d5a30fe6e2ef956cae7e938812687cf6573d11998a08d8ef6998149207350 own=1082ae18e92cef824f23fe2f95fb8743376a53e0ef8d6b2380f9895d50e805bf -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -164,12 +164,12 @@ events:
     # `blocked`: the packages the install reported blocked.
     effect: { standing: package?, blocked: set of package }
 files:
-  - packages/cli/src
-  - packages/cli/tsconfig.json
-  - packages/cli/package.json
+  - src
+  - tsconfig.json
+  - package.json
 commands:
-  # The library's TypeScript build, into packages/cli/dist of the copy.
-  - [node, node_modules/typescript/bin/tsc, -p, packages/cli]
+  # The library's TypeScript build, into dist of the copy.
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
 ```
 
 | 键 | 内容 |
@@ -786,7 +786,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 // The code under test, as the binding's command built it in the copy.
-import { exportEnvironment } from '../../../packages/cli/dist/lib/environment/exports.js';
+import { exportEnvironment } from '../../../dist/lib/environment/exports.js';
 
 const PACKAGES = ['acme/kit', 'mid/kit', 'zeta/kit'];
 
@@ -1028,9 +1028,9 @@ test("a lock left free", (t) => {
 ```diff
 Restores the behavior before 6000e8c: the path goes to the first package by <org>, even over a standing copy.
 
-diff --git a/packages/cli/src/lib/environment/exports.ts b/packages/cli/src/lib/environment/exports.ts
---- a/packages/cli/src/lib/environment/exports.ts
-+++ b/packages/cli/src/lib/environment/exports.ts
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
 @@ -663,18 +663,10 @@
      if (!held.has(path) && standingMarker(root, path)?.name === name) held.set(path, name);
    }
