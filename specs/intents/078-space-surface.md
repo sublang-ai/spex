@@ -5,7 +5,10 @@
 
 ## Status
 
-In progress (started 2026-09-12).
+Superseded.
+[DR-103](../decisions/103-the-home-and-its-groups.md) replaced the single home repository and its manually supplied remote with per-project records and Space placement.
+The original bare-remote exercise has no recorded manual result.
+Verification of conflict choices on the current sync surface continues in the [verification follow-up](https://github.com/sublang-ai/spex/issues/434).
 
 ## Intent
 

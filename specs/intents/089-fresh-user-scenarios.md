@@ -5,8 +5,9 @@
 
 ## Status
 
-Merged to `main` in c637948 on 2026-09-29, on top of the Playbook 17 adoption ([DR-088](../decisions/088-playbook-17-slc-0-12-cligent-0-27-adoption.md)) and its scratch-leak and restore fixes, and released in `app-v0.9.0-beta.1`: parts 1 and 2 are built and verified hermetically, and the live runs below are recorded.
-One deliverable waits on the compiler, not on this branch: slc 0.12 refuses the example's machine at `gears2fsm` on every compile so far ([sublang-ai/slc#29](https://github.com/sublang-ai/slc/issues/29)), so no compiled fixture has been captured, the hermetic compiled-fixture journey skips, and the example's displayed gears and state machine stay the original demo's until a capture refreshes them.
+Closed for the repository division.
+The installed smoke and the three live regression outcomes are recorded below.
+Capturing the compiled example, refreshing its displayed artifacts and verifying the compiled-fixture journey remain in the [verification follow-up](https://github.com/sublang-ai/spex/issues/434).
 
 ## Intent
 
@@ -32,7 +33,7 @@ Implement [DR-089](../decisions/089-every-fresh-user-scenario-walked-for-real.md
 - [x] The hermetic two-intent handoff journey.
 - [x] The regression's observed-and-aborted `/code` removed.
 - [x] The release checklist, the release playbook and the changelog's tiers entry rewritten for the walks as built.
-- [ ] `npm run smoke -- --live` and `npm run regression` run once, their outcomes recorded.
+- [x] `npm run smoke -- --live` and `npm run regression` were both run, with the passed smoke and the failed regression outcomes recorded under Verification.
 - [x] The app's example settling the two limits slc 0.12 asks about, named as adapted from slc's demo wherever it is shown, placed or quoted.
 - [x] The changelog carrying every decision since `app-v0.8.0` that `[Unreleased]` missed.
 - [x] A resolved repair's outcome and a declined row holding their places until the reader's Refresh, the list standing with the last outcome, focus and the live region following the header's count (space-48, space-55), verified by space-56.
@@ -97,7 +98,7 @@ Part 2, on the restacked branch, verified hermetically on 2026-09-28: `npm run b
 The smoke's plan is read through its new `--dry-run` by a script test: `live` follows `cli-user` only with `--live`, and a live run resuming past the fresh install is refused.
 The compiled-fixture journey passed against a local, uncommitted stand-in — the example as slc 0.10 compiled it in slc's own `demo/reference`, the identical text — under Playbook 17: the stub placed it, the app packaged and registered it on the defaults, and the real Captain shell ran it to its finish on substitute agents, the judge picking each straight outcome from the declared ones; given a capture of another runtime ABI and artifact schema it failed naming both, and with no fixture it skips.
 The stand-in is not committed: it came from another compiler release than the one the app installs, and the fixture is only ever captured through the product path.
-The live journeys and the smoke's `live` stage were not run: they need the owner's signed-in agents and hours of real model calls, and a Codex compile from this session is refused by its harness.
+During that hermetic run, the live journeys and the smoke’s `live` stage were not run: they needed the owner's signed-in agents and hours of real model calls, and that session’s harness refused a Codex compile.
 
 Part 2's review, answered on 2026-09-28 and re-verified with the same counts: `npm run build`; `npm test` — 34 script, 133 CLI, 346 core, 708 interface, 16 desktop and 11 server tests; 64 hermetic journeys passed and the compiled-fixture journey skipped; `spex lint` clean; the three catalogs whole; the journeys typecheck and list the three live ones.
 The live lane's run watch had stopped on a question park's notice before it looked for the reply banner, so no question was ever answered; run-view-151's journey now answers from that hook, and it failed, as the review's probe had, with the former stop rule restored.

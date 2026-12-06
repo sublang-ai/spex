@@ -5,7 +5,10 @@
 
 ## Status
 
-Implemented and integration-tested (2026-10-25); live ordinary-user validation remains pending.
+Closed for the repository division.
+The IDE publication flow passed the real-core browser journey.
+The [CLI release record](https://github.com/sublang-ai/spex/blob/cli-v5.0.0/docs/releases/cli-5.0.0-preparation.md) records deployed private publication through the CLI.
+Ordinary-user publication through the IDE remains in the [verification follow-up](https://github.com/sublang-ai/spex/issues/434).
 
 ## Intent
 

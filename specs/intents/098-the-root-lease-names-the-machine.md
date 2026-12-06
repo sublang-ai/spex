@@ -5,7 +5,11 @@
 
 ## Status
 
-In progress (2026-09-30); the floor is Playbook 17.6.0, the release publishing `@sublang/playbook/machine-identity`, and the lock is regenerated from it; the CI run on Node 22 and the `Ctrl+C` residue remain.
+Completed.
+[PR #18](https://github.com/sublang-ai/spex/pull/18) passed nine CI jobs, including Node 22 on Linux, macOS and Windows.
+On the `c85fed73` merge, `npm start` on Linux with Node 22.23.5 opened the Spex window against an empty scratch home.
+Pressing Ctrl+C in the controlling terminal closed the app without confirmation and returned 130 after restoring the Node ABI.
+The home’s live `.lease/` disappeared and the sole retirement held the same token and owner record observed before the interrupt.
 
 ## Intent
 
@@ -38,4 +42,5 @@ The root-lease suite's killed and live owners are real child processes.
 Rebased onto main on 2026-10-07 — the `.lease/` paths of DR-103, the former layout's `.lock/` read by the same rule — and verified under Node 25.5.0 against a pack of Playbook main `1907418` (installed with `npm install --no-save`, the lock untouched): `npm run build` passed for every workspace; the core suite passed 482; the scripts suite passed 47; the desktop typecheck passed; `spex lint` found no problems; `npm run e2e` passed 86 journeys with 1 skipped and 1 failed — space-36's code-clone check, which fails intermittently on unmodified main too, Join publishing the reachable row before it clones the code.
 With four root-lease fixes folded in — a probe's refusal naming its error code, a staging or rename failure refused as what it is rather than as a race, a retirement parent another writer created validated and used, and a tagged `owner.json` open to others refused as malformed while a legacy one is read whatever its mode — `npm run build -w packages/core` passed, the core suite passed 485 and `spex lint` found no problems.
 Task 6, verified on 2026-10-07 under Node 25.5.0 with Playbook 17.6.0 installed from the public registry, after a rebase onto main `218b9aa1`, whose resolution record took the next number, so this record is DR-108: the floor is `^17.6.0`; the lock moves Playbook alone, 17.5.0 to 17.6.0, and holds one Playbook at the tree's root, slc's range resolving to it, and one Cligent, 0.33.3, with no links or overrides; `npm ci` reproduces the tree; `npm run build` passed for every workspace, staging `sublang/playbooks` 17.6.0; the scripts suite passed 47, the CLI 138, the core 490 including the root-lease suite's 12, the UI 925 across 46 files, the desktop 24 and the server 14; the desktop typecheck passed; `spex lint` found no problems; `npm run e2e` passed 87 journeys with 1 skipped, and `groups.spec.ts` alone passed all 8.
-The CI run on Node 22 and the `Ctrl+C` residue are recorded with the merge.
+The original review left Node 22 CI and the terminal interrupt check open.
+Their outcomes are recorded in Status.

@@ -5,7 +5,9 @@
 
 ## Status
 
-Implemented (2026-10-21); the live check that the production and internal instances sign in to one home is pending.
+Closed for the repository division.
+The home supports sign-in to multiple Spaces and its migration was exercised with stand-ins.
+Signing one scratch home into both the production and internal instances remains in the [verification follow-up](https://github.com/sublang-ai/spex/issues/434).
 
 ## Intent
 

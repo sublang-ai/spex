@@ -5,7 +5,9 @@
 
 ## Status
 
-Implemented (2026-10-22); every deliverable is ticked.
+Closed for the repository division.
+The placement and attachment deliverables shipped, with the two-device flow exercised against stand-ins.
+Checking placement, sync and attachment from two devices over real instances remains in the [verification follow-up](https://github.com/sublang-ai/spex/issues/434).
 
 ## Intent
 
