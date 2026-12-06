@@ -5,7 +5,7 @@
 
 ## Status
 
-Implemented, verified locally and independently reviewed (2026-10-25); awaiting integration.
+Integrated in [PR #254](https://github.com/sublang-ai/spex/pull/254). Live ordinary-user installation remains pending alongside live package publication.
 
 ## Intent
 

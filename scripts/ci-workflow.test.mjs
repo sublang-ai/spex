@@ -153,6 +153,8 @@ test("release-33: fast gates precede selected suites, once per row; Windows reta
     "with the proof system's rolling build, not pinned, named to the steps after it: the CLI's guard tests of the row check proofs with it",
   );
   assert.equal(steps[guardsAt].if, "${{ runner.os == 'Linux' && !startsWith(matrix.part, 'core') }}", "the repository's own guards run once per change, on Linux; no core part repeats the check");
+  const atlas = steps.find(step => step.run?.split("\n").includes("npm run test:skill-atlas -w packages/cli"));
+  assert.equal(atlas?.if, "(runner.os == 'Linux' || (runner.os == 'macOS' && matrix.node-version == 22)) && !startsWith(matrix.part, 'core') && (needs.changes.outputs.affected == 'all' || contains(needs.changes.outputs.affected, 'packages/cli'))", "the Skill Atlas browser suite runs on both Linux and macOS");
   assert.equal(steps.filter((step) => /cli\.js verify/.test(step.run ?? "")).length, 1, "one step runs the guards");
   const reachAt = steps.findIndex((step) => step.name === "Tests the change reaches");
   assert.ok(reachAt > guardsAt);

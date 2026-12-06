@@ -5,7 +5,7 @@
 
 ## Status
 
-Implemented and reviewed; bounded-scheduling diagnostic passed, final runner and integration verification pending (2026-10-25).
+Completed. [PR #256](https://github.com/sublang-ai/spex/pull/256) integrated the bounded runner and Space state changes after [the six checks on its final head](https://github.com/sublang-ai/spex/actions/runs/40264656485) passed.
 
 ## Intent
 
@@ -43,7 +43,7 @@ Keep Space repository phases, placement lists and plans coherent when asynchrono
   The same frozen build then passed all 175 cases with zero skips/cancellations in 2219.08 seconds when run directly with two test files concurrently, including all four coherence cases, the original Check-host case and the strengthened Git lock case.
   The prior six- and 16-failure runs remain preserved and unwaived; this scheduling diagnostic does not establish their precise cause.
 - The core runner now caps concurrent test files at two while preserving Node's default on one- and two-CPU hosts to limit contention from real-core and Git subprocesses, without changing fixture assertions, deadlines, file collection or locale [[release-31](../packages/release.md#release-31)].
-  The diagnostic used a direct Node command; the changed repository runner and final integration have not yet been executed.
+  The diagnostic used a direct Node command; the changed repository runner and final integration were still pending at that point.
 - The UI guards Sign out, Forget and declining a repair against replies superseded by a newer state request or broadcast [[space-106](../packages/space.md#space-106)].
   All 49 SpaceSurface tests passed, including the three rendered-surface regressions for superseded and current replies; the locale catalogs also passed [[space-107](../packages/space.md#space-107)].
 

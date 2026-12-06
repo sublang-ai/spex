@@ -184,7 +184,7 @@ jobs:
         if: runner.os != 'Windows'
         run: node scripts/affected-tests.mjs --run "${{ needs.changes.outputs.affected }}" --part "${{ matrix.part }}"
       - name: Skill Atlas browser tests
-        if: runner.os == 'Linux' && !startsWith(matrix.part, 'core') && (needs.changes.outputs.affected == 'all' || contains(needs.changes.outputs.affected, 'packages/cli'))
+        if: (runner.os == 'Linux' || (runner.os == 'macOS' && matrix.node-version == 22)) && !startsWith(matrix.part, 'core') && (needs.changes.outputs.affected == 'all' || contains(needs.changes.outputs.affected, 'packages/cli'))
         run: |
           npm exec -w packages/cli -- playwright install --with-deps chromium
           npm run test:skill-atlas -w packages/cli

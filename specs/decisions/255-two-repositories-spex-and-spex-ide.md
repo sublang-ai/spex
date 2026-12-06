@@ -63,7 +63,7 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
 
 - `spex-ide` takes `@sublang/spex` from the npm registry at a declared version range, locked with its integrity value.
   Its committed files name no workspace link, path, Git address or tarball for it.
-  The registry-only gate checks the copy the core and the shells resolve: one version, from the npm registry.
+  The registry-only gate checks that the core, both shells and the browser journeys resolve the same version from the npm registry with matching integrity at every resolved path.
   Playbook's and the compiler's own copies are theirs, and the gate does not count them.
 - The public surface of `@sublang/spex` is its executable and its declared exports; a change that breaks either is a major version.
 - The two also meet in a project's folder, where the one library runs at two versions.

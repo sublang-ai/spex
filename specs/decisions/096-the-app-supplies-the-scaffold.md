@@ -11,18 +11,18 @@ Amended by [DR-100](100-new-project-specs-follow-the-readers-language.md), [DR-2
 
 ## Context
 
-- The palette's create flow scaffolded through `npx --yes @sublang/spex`: the core fell back to it because neither shell passed a scaffold command, though the checkout carries `packages/cli` and `npm run build` builds it before either shell starts.
-- So a project received whatever the registry served at that moment, not the CLI the app ships; a fix in the app's CLI reached the palette only after a separate npm release; offline or behind a slow registry, Create failed or hung on the fetch; the first Create on a machine paid an unannounced download.
-- Both shells already hand the core their own executable and the module directories above their own module as the compile runtime, and the workspace links `@sublang/spex` into the root `node_modules` the way it links the compiler's package.
+- The palette's create flow scaffolded through `npx --yes @sublang/spex`: the core fell back to it because neither shell passed a scaffold command, though the checkout carried `packages/cli` and its build produced a CLI before either shell started.
+- So a project received whatever the registry served at that moment, independently of the CLI the app shipped; a fix in the app's CLI reached the palette only after a separate npm release; offline or behind a slow registry, Create failed or hung on the fetch; the first Create on a machine paid an unannounced download.
+- At the time, both shells already passed the core their executable and module directories for compilation. The workspace linked the CLI and compiler into the root `node_modules`.
 
 ## Decision
 
-- Amends [DR-006](006-projects-and-forge.md) in the create flow’s scaffold step.
-- Amends [DR-006](006-projects-and-forge.md) in the create flow's scaffold step: the `@sublang/spex` scaffold CLI it names is the checkout's own copy, the registry's only where none is built.
+- Amends [DR-024](024-app-supplied-agent-runtimes.md) and [DR-081](081-the-app-supplies-the-compiler.md) by adding the scaffold CLI to the compiler and agent SDKs supplied by the app.
+- Amends [DR-006](006-projects-and-forge.md) so project creation uses the scaffold CLI supplied by the shell.
 - Each shell names the installed `@sublang/spex` executable entry, resolved over its own module directories to its real file, on its own executable — Electron as Node through `ELECTRON_RUN_AS_NODE=1`, the server’s Node bare.
 - The scaffold CLI spawns no agent, so no preload drops the variable as the compiler's does.
 - If the entry is missing, project creation with scaffolding is refused naming `@sublang/spex`. A failed scaffold names the command and its output.
-- Both shells declare the published package as a dependency and resolve the same installation as the core.
+- Both shells declare the published package as a dependency and resolve the same release as the core, with matching version and registry integrity.
 
 ## Consequences
 

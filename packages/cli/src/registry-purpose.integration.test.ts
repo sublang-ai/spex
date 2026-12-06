@@ -11,21 +11,26 @@ import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
+import { installPackedCli } from "./testing/packed-cli.test.js";
 import { makeRelease, startStandinRegistry } from "./testing/index.js";
 import { fileCredentialStore, GitHostClient, HostError } from "./lib/git-host.js";
 import { environmentRegistry, ensureBuiltinRequest, installRegistryOrder, parseLock, prepareBuiltinEnvironment, rehomeBuiltinLock, parseRequests, PUBLIC_REGISTRY_ORIGIN, publishRelease, RegistryClient, requestsDigest, serializeLock } from "./lib/environment/index.js";
 
 const CLI = fileURLToPath(new URL("./cli.js", import.meta.url));
 
-function cli(home: string, cwd: string, ...args: string[]): Promise<{ code: number | null; out: string }> {
-  const child = spawn(process.execPath, [CLI, ...args], { cwd, env: { ...process.env, SPEX_HOME: home }, stdio: ["ignore", "pipe", "pipe"] });
+function cli(home: string, cwd: string, ...args: string[]) {
+  return runCli(CLI, home, cwd, ...args);
+}
+
+function runCli(entry: string, home: string, cwd: string, ...args: string[]): Promise<{ code: number | null; out: string }> {
+  const child = spawn(process.execPath, [entry, ...args], { cwd, env: { ...process.env, SPEX_HOME: home }, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   child.stdout.on("data", (bytes) => { out += String(bytes); });
   child.stderr.on("data", (bytes) => { out += String(bytes); });
   return new Promise((resolve, reject) => { child.on("error", reject); child.on("close", (code) => resolve({ code, out })); });
 }
 
-test("real CLI and shared clients isolate registry purpose at the same origin", async () => {
+test("cli-17: the packed CLI and shared clients isolate registry purpose at the same origin", async () => {
   const scratch = mkdtempSync(join(tmpdir(), "spex-purpose-"));
   const home = join(scratch, "home");
   const work = join(scratch, "work");
@@ -89,8 +94,10 @@ test("real CLI and shared clients isolate registry purpose at the same origin", 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
+    const { cli: entry } = installPackedCli(scratch);
+    const run = (...args: string[]) => runCli(entry, home, work, ...args);
     writeFileSync(join(work, "spex.yaml"), `format: 1\nregistry: ${origin}\nspace: https://private.example\npackages: {}\n`);
-    const login = await cli(home, work, "login");
+    const login = await run("login");
     assert.equal(login.code, 0, login.out);
     assert.match(login.out, /^Signed in at Registry as @reader\.$/m, "[cli-10] the registry named by its descriptor, the login in whoami's grammar");
     assert.equal(existsSync(join(home, "home.yaml")), false, "registry login registers no Space");
@@ -99,41 +106,41 @@ test("real CLI and shared clients isolate registry purpose at the same origin", 
     const space = fileCredentialStore(home, origin);
     assert.ok(await registry.read());
     const firstGrant = await registry.read();
-    const again = await cli(home, work, "login");
+    const again = await run("login");
     assert.equal(again.code, 0, again.out);
     assert.equal(again.out, "Already signed in at Registry as @reader — spex login --force signs in again\n", "[cli-10] an existing sign-in reported");
     assert.deepEqual(await registry.read(), firstGrant, "existing grant is retained without force");
-    const named = await cli(home, work, "login", "--registry", origin);
+    const named = await run("login", "--registry", origin);
     assert.equal(named.out, `Already signed in at Registry as @reader — spex login --registry ${origin} --force signs in again\n`, "[cli-10] the command that signs in again names the registry given");
-    const forced = await cli(home, work, "login", "--force");
+    const forced = await run("login", "--force");
     assert.equal(forced.code, 0, forced.out);
     assert.notDeepEqual(await registry.read(), firstGrant);
     assert.equal(grants.has(firstGrant!.access), false, "only replaced registry grant revoked");
     assert.equal(await space.read(), null, "registry pair never upgrades a legacy Space slot");
-    const both = await cli(home, work, "login", "--registry", origin, "--space", origin);
+    const both = await run("login", "--registry", origin, "--space", origin);
     assert.equal(both.code, 1);
     assert.equal(both.out, "spex login: --registry and --space together — give one\n");
     for (const command of ["logout", "whoami"]) {
-      const refused = await cli(home, work, command, "--registry", origin, "--space", origin);
+      const refused = await run(command, "--registry", origin, "--space", origin);
       assert.equal(refused.code, 1, `[cli-11] [cli-12] ${command}: both flags refused`);
       assert.equal(refused.out, `spex ${command}: --registry and --space together — give one\n`);
     }
-    const spaceLogin = await cli(home, work, "login", "--space", origin);
+    const spaceLogin = await run("login", "--space", origin);
     assert.equal(spaceLogin.code, 0, spaceLogin.out);
     const spacePair = await space.read();
     assert.ok(spacePair);
     const storedHome = readFileSync(join(home, "home.yaml"), "utf8");
     // whoami: the registry's line, then each Space's, in one grammar;
     // a flag's line alone (cli-12).
-    const registryWho = await cli(home, work, "whoami");
+    const registryWho = await run("whoami");
     assert.equal(registryWho.code, 0, registryWho.out);
     assert.equal(registryWho.out, "Registry  Registry  @reader\n", "[cli-12] the default account command shows only the selected registry");
-    assert.equal((await cli(home, work, "whoami", "--registry", origin)).out, "Registry  Registry  @reader\n", "[cli-12] the registry's line alone");
-    assert.equal((await cli(home, work, "whoami", "--space", origin)).out, "Space  Space  @reader (default)\n", "[cli-12] the Space's line alone");
+    assert.equal((await run("whoami", "--registry", origin)).out, "Registry  Registry  @reader\n", "[cli-12] the registry's line alone");
+    assert.equal((await run("whoami", "--space", origin)).out, "Space  Space  @reader (default)\n", "[cli-12] the Space's line alone");
     for (const secret of [(await registry.read())!.access, (await registry.read())!.refresh, spacePair.access, spacePair.refresh]) assert.ok(!registryWho.out.includes(secret), "[cli-12] no secret");
     const beforeStaleRead = await registry.read();
     replaceRegistryOnRead = true;
-    const staleRead = await cli(home, work, "add", "acme/stale");
+    const staleRead = await run("add", "acme/stale");
     assert.equal(staleRead.code, 1, staleRead.out);
     assert.match(staleRead.out, /changed meanwhile/);
     assert.doesNotMatch(staleRead.out, /sign-in expired|spex login/);
@@ -167,14 +174,14 @@ test("real CLI and shared clients isolate registry purpose at the same origin", 
       username: "git-user", secret: "git-credential", expiresAt: Date.parse(credentialExpiry),
     }, "[git-host-41] the transport receives the credential for the selected Git origin");
     await assert.rejects(signedInSpace.credential("https://other.example"), (error: unknown) => error instanceof HostError && error.kind === "bad_request");
-    assert.equal((await cli(home, work, "login")).code, 0);
-    const logout = await cli(home, work, "logout");
+    assert.equal((await run("login")).code, 0);
+    const logout = await run("logout");
     assert.equal(logout.code, 0, logout.out);
     assert.equal(logout.out, "Signed out at Registry.\n", "[cli-11] one line, the registry by its name");
-    const unlisted = await cli(home, work, "logout", "--space", "http://127.0.0.1:9");
+    const unlisted = await run("logout", "--space", "http://127.0.0.1:9");
     assert.equal(unlisted.code, 1);
     assert.equal(unlisted.out, "spex logout: 127.0.0.1:9: not signed in on this computer — spex whoami\n", "[cli-11] a Space not signed in here refused, naming whoami");
-    assert.equal((await cli(home, work, "whoami")).out, "Registry  Registry  signed out\n", "[cli-12] the registry signed out, with Space available only through its explicit target");
+    assert.equal((await run("whoami")).out, "Registry  Registry  signed out\n", "[cli-12] the registry signed out, with Space available only through its explicit target");
     assert.equal(await registry.read(), null);
     assert.deepEqual(await space.read(), spacePair);
     assert.equal(readFileSync(join(home, "home.yaml"), "utf8"), storedHome);

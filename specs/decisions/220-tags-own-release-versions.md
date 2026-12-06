@@ -19,7 +19,7 @@ Tag workflows already own validation, native packaging and publication, but sour
 
 - Amends [DR-040](040-source-only-app-releases.md), [DR-087](087-beta-app-releases.md) and [DR-184](184-native-desktop-tag-packages.md) in version and notes preparation, and [DR-199](199-release-gated-full-validation.md) only in deterministic metadata preparation before full validation.
 - Each repository derives its release version from its own channel tag, `app-vX.Y.Z[-beta.N]` or `cli-vX.Y.Z[-beta.N]`. The CLI publishes betas under npm’s `next` tag and marks them as GitHub prereleases.
-- Before installation, prepare only the releasing package manifests and matching lockfile versions. Preserve dependencies and development defaults in Git.
+- Before installation, prepare only the releasing package manifests and matching lockfile versions. Preserve dependencies and development defaults in Git. Do not commit or push the generated version metadata.
 - Validate and package the same tagged source plus that deterministic version metadata. Preserve full channel validation, OIDC/provenance, both native builds, strict packaged compilation and signed/notarized Mac distribution.
 - Prefer existing exact-version curated notes. Generate notes from published same-channel ancestors with source and comparison links. For a stable CLI release start at the preceding stable release. For the first app release from `spex-ide`, use the last release published from `spex`. Exclude drafts, unpublished tags and stale unreleased notes. Describe first and empty ranges explicitly.
 - Inspect the actual npm tarball, archived app manifest and native installer/app metadata against the tag, publishing the exact checked tarball and downloads.

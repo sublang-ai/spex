@@ -703,11 +703,9 @@ drafters, from the changed items. No translation is edited to agree. Agreement s
 the drafters read the items alike, not that the reading is right; the
 cases and your approval carry that.
 
-This is the report `spex verify` printed for the first guard of this
-repository, `environments-56`, whose guard item is shown above. It ran
-in a copy of the repository that is no Git repository, which is why its
-revision line reads `no Git revision`, with `SPEX_TLAPM` naming a proof
-system, and the guard was approved in that copy:
+The following run checked this repository’s approved `environments-56` guard
+with the proof system named by `SPEX_TLAPM`. The revision and tool
+versions identify the run.
 
 ```text
 Protect critical behavior on every change
@@ -715,14 +713,15 @@ Protect critical behavior on every change
 environments-56 — checks the rule environments-55:
   While a package's copy stands at `specs/packages/<pkg>.md` [environments-41], with that package
   still selected and its release still providing the spec, when an install runs in a project's
-  environment, the core shall leave that copy in place as that package's and report exactly the
-  other selected packages whose releases provide a `<pkg>` spec as blocked at that path (DR-174).
+  environment, the package manager shall leave that copy in place as that package's and report
+  exactly the other selected packages whose releases provide a `<pkg>` spec as blocked at that path
+  (DR-174).
   Approval: approved
   Cases, without the code: each of 3 translations allows the 3 permitted cases and forbids the 3 forbidden cases
   Translations against each other: 3 translations, in agreement at every step TLC reached
   On the model: TLC 2.19 checked every state the model of translation a reaches: 4 states, 256 steps; the rule applied at 48 steps
     TLC's own estimate of the chance it missed a state: 3.6E-15
-  Proofs: accepted — the proof system e4d66f4 proved, for any values, that each model keeps the rule and b and c agree with a
+  Proofs: accepted — the proof system f075721 proved, for any values, that each model keeps the rule and b and c agree with a
   On the code: 256 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
     the 3 permitted cases went as their steps state
     454 records in 259 sequences: 454 matched, 0 not judged; the rule applied at 49; they reached 256 of the model's 256 steps
@@ -731,12 +730,12 @@ environments-56 — checks the rule environments-55:
              the declaration says what the rule is about, its sets as it states them: checked only by a person's approval
              a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
              TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
-             the proof system e4d66f4 and its solvers are sound: not checked
+             the proof system f075721 and its solvers are sound: not checked
              the module reports every event truly and in order: checked in part, by each kept fault
              the tests reach the behavior that matters: not checked; the module tries each step of the model once
-    Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system e4d66f4 (SPEX_TLAPM), Java 21.0.13.1
-    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 4.8.9 - 64 bit), LS4 (unknown)
-    no Git revision, copied files sha256 53bd929f4599
+    Spex 5.0.0, Node 24.19.0, TLC 2.19 (the pinned copy), the proof system f075721 (SPEX_TLAPM), Java 21.0.12.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision 193b7c1e with changes, copied files sha256 cb6e07a99009
     limits: 300 seconds for each run of a tool and each command
   Kept fault first-by-org: caught at step 2 of the permitted case "a later arrival is blocked"
     1. install selected={zeta/kit} providing={zeta/kit} -> standing=zeta/kit blocked={}
@@ -747,11 +746,6 @@ environments-56 — checks the rule environments-55:
   Passes
 
 1 of 1 guards pass.
-exit 0
-
-real	0m33.066s
-user	0m29.454s
-sys	0m6.153s
 ```
 
 Run without `SPEX_TLAPM`, the same guard reads

@@ -6,7 +6,9 @@
 ## Intent
 
 This package defines spec packages and the environments that install them under [DR-104](../decisions/104-spec-package-format-and-client-environments.md) and [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md): the release layout and manifest the package manager reads and checks, the requests and lock of the global and project environments, resolution, installing by copying from the content-addressed store, the placements that put skills and specs where agents read them and playbooks where the launcher loads them, spec packages under development, the built-in spec package the app ships, and the registry and Git sources.
-The package manager is the library exported by `@sublang/spex`. It operates on the files of one environment. The command line invokes it in the selected project folder [[cli-1](cli.md#cli-1)]; the core supplies the environment of its connected interface.
+The package manager is the library exported by `@sublang/spex`.
+It operates on the files of one environment.
+The command line invokes it in the selected project folder [[cli-1](cli.md#cli-1)]; the core supplies the environment of its connected interface.
 A **spec package** is one GEARS contract with the sources, spec, skills, playbooks and applets made from it, named `<org>/<pkg>`; a **release** is its immutable files at one version; an **artifact** is one `source`, `spec`, `skill`, `playbook` or `applet` of a release.
 An **environment** records the packages installed globally or for one project: `spex.yaml` says which spec packages it wants, `spex.lock` records exactly what it got, and `.spex/` holds what was installed, all at the environment's **root** — a project's working folder, or the global records repository's clone [[environments-26](#environments-26)] [[storage-1](storage.md#storage-1)].
 An **instance** is a deployment of Spex Space known by its origin; an environment's instance is the `space` its `spex.yaml` names, else the home's default instance [[storage-2](storage.md#storage-2)], independent of the registry selected by `registry` ([DR-168](../decisions/168-independent-package-registry.md)).
@@ -169,7 +171,7 @@ When asked to install an environment, the package manager shall install the lock
 - removing a staged, obsolete or installed tree, a clone's former tree, or a file from the store, removes the read-only files it holds on every platform, Windows included, where a read-only file is made writable before it is removed, and follows no link: a link or Windows junction it holds, a playbook artifact's engine links among them, is removed itself, what it points to left as it stands; a staged tree's removal failing after a failed install records a diagnostic, the install's own cause reported;
 - the replacement commits when the complete new tree stands at `.spex/packages/`; removing the obsolete tree afterward, its install record read or not, is garbage collection, whose failure leaves the new files installed, does not prevent their placement, and records a diagnostic naming the retained tree and cause;
 - the install record of a tree of copies holds `format: 2`; a tree whose record holds the former `format: 1`, its files read-only hard links into the store as an earlier release installed them, reads installed [[environments-64](#environments-64)] and runs until the next install replaces it whole with copies;
-- the replacement happens only while the root stands, the environment's `spex.lock` [[environments-26](#environments-26)] still holds the bytes installed, and the lock still matches `spex.yaml` and its path sources, checked at the instant before the swap; an install overtaken meanwhile publishes nothing, the last files staying, the caller receives a conflict identifying the changed file,; a root gone meanwhile is never made again ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md));
+- the replacement happens only while the root stands, the environment's `spex.lock` [[environments-26](#environments-26)] still holds the bytes installed, and the lock still matches `spex.yaml` and its path sources, checked at the instant before the swap; an install overtaken meanwhile publishes nothing, the last files staying, the caller receives a conflict identifying the changed file, and a root gone meanwhile is never made again ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md));
 - the placements of an install are written only while the lock and the installed files still stand as it left them, so no placement mixes two locks; where either changed after the swap, the placements standing are not rewritten, the swapped-in files stay, and the install is overtaken as above;
 - a stale lock — its `requests` digest no longer matching `spex.yaml`, or a path source's manifest no longer stating the version, dependencies and `requires` the lock recorded, or lacking an artifact the lock selected — installs and places nothing new: the last files stay, and the package manager reports that resolving again is needed.
 
@@ -296,6 +298,7 @@ When a publication or its preview is requested, the package manager shall establ
 
 While the home holds the selected registry credential, when the package manager asks the registry for the orgs its account may publish to, it shall send one `GET /api/v1/account/orgs` to that registry presenting only its registry-purpose app token as resolving and installing do [[environments-12](#environments-12)], and take a `200` whose `orgs` lists each org's `name`, its provider namespace `path`, the account's `role` and optional identity `provider`, independent of Space affiliation, sorted by name, as the answer ([DR-120](../decisions/120-the-instance-is-the-space.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
 
+- the library’s org lookup defaults to a two-second timeout, accepts a caller-supplied timeout, and returns no answer on failure or timeout, distinct from an empty list returned by the registry;
 - publishing-rights checks [[environments-47](#environments-47)] wait up to thirty seconds and refuse with a readable error when the registry grant is missing or the registry gives no valid answer, preserving a valid empty `orgs` list as a successful empty answer.
 
 ### The Built-In Spec Package
@@ -395,7 +398,7 @@ The package manager shall select the package service independently from Space, u
 - exact installs ask only the lock's recorded registry and any explicitly trusted origin mapping, never every signed-in Space, verifying the locked version, checksum and file digests without rewriting source origins or using a Space grant;
 - an explicit registry choice remains unchanged across Space placement and execution-place changes; changing that choice preserves existing lock provenance, and package resolution retains exact source identity as [[environments-5](#environments-5)] states;
 - existing credentials remain assigned to their original purpose, never promoted or copied between purposes, and a registry refusal signs out no Space [[git-host-31](git-host.md#git-host-31)];
-- Git-source transport continues using the environment's Space credential brokerage [[environments-13](#environments-13)].
+- selecting a registry does not change the credential used to fetch a Git source: the package manager uses the credential its caller supplies for that repository or falls back to this device’s Git [[environments-13](#environments-13)].
 
 #### environments-39
 
@@ -443,7 +446,7 @@ The core shall expose environments through these commands and one message, each 
 
 #### environments-18
 
-The library shall ship a stand-in registry in its public testing export: an in-process HTTP server serving the registry's version index, version resources, raw files and release archives from a directory of releases, answering at each stand-in instance set to relay to it, so one registry may stand behind several instances, with scripted yank, suppression, private namespaces honouring registry-purpose tokens alone, a scripted `token_revoked` answer to one registry grant, the orgs listed for a registry-purpose app token — any other token, or none, refused `401` — answered after a scripted delay, and a publish endpoint that validates as the core does and stores the archive.
+The library shall ship a stand-in registry in its public testing export: an in-process HTTP server serving the registry's version index, version resources, raw files and release archives from a directory of releases, answering at each stand-in instance set to relay to it, so one registry may stand behind several instances, with scripted yank, suppression, private namespaces honouring registry-purpose tokens alone, a scripted `token_revoked` answer to one registry grant, the orgs listed for a registry-purpose app token — any other token, or none, refused `401` — answered after a scripted delay, and a publish endpoint that checks the release archive against the package format [[environments-1](#environments-1)], requires the published name and version to match its manifest, and stores the archive only when its publishing fields are valid [[environments-59](#environments-59)].
 
 ## Verification
 
@@ -497,7 +500,7 @@ When the integration suite starts a real core on a scratch home and installs loc
 
 #### environments-54
 
-When the integration suite fetches one real Git source twice at once into a scratch cache, on every platform and on Windows on the Node the app ships, it shall assert that both fetches resolve the same commit and that one mirror of it stands, no staged clone beside it [[environments-13](#environments-13)].
+When the CLI integration suite fetches one real Git source twice concurrently into a scratch cache on Linux, macOS and Windows, it shall verify that both fetches resolve the same commit and leave one mirror with Git’s read-only objects and no staged clone [[environments-13](#environments-13)].
 
 #### environments-22
 
@@ -565,7 +568,7 @@ When an integration suite drives the environment commands over the protocol, it 
 
 #### environments-28
 
-When an integration suite asks the stand-in registry [[environments-18](#environments-18)] for the orgs a person may publish to, it shall assert sorted authorized answers, explicit selection accepting an answer delayed beyond that suggestion window, refusing missing grants or failures rather than reporting an empty list, and succeeding with a valid empty list and on retry after failure [[environments-27](#environments-27)].
+When the CLI integration suite requests authorized orgs from the stand-in registry [[environments-18](#environments-18)], it shall verify that the library makes one request, returns a valid list sorted by name, and returns no answer for an absent or refused grant, an unavailable registry or a response delayed beyond the default two-second timeout [[environments-27](#environments-27)].
 
 #### environments-34
 
@@ -583,6 +586,11 @@ When an integration suite, through a real core on a scratch home signed in to tw
 - with the first signed out and the global records repository following the second by its remote, a start finding the global environment's `spex.yaml` and `spex.lock` gone writes neither again, the removal standing [[environments-11](#environments-11)];
 - the first then forgotten, the global environment, whose own repository was created at the first and now syncs with the second, resolves at the second's registry, its lock recording the second's origin, and a publish from it lands there [[environments-5](#environments-5)] [[environments-10](#environments-10)].
 
+#### environments-66
+
+When a real core queries a stand-in registry through an explicit org selection or an authoring-default lookup, the IDE integration suite shall verify the two deadlines:
+
+- explicit `registry.orgs` selection accepts an authorized reply delayed three seconds, refuses a missing grant or an unavailable registry, returns a valid empty list and succeeds on retry after recovery [[environments-17](#environments-17)];
 - an authoring-default lookup returns no suggestion on a refused, missing or failed grant, or after a two-second deadline [[environments-17](#environments-17)].
 
 #### environments-36

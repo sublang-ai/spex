@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=720ade5d41bded257b3457d89933e0a080125e3924a007d8abee15220dcf13f8 own=9b9a27fdb4e3a98a05a8b845356eb91d704b58d2ff2795abf0bbfacb760dab75 -->
+<!-- skill-atlas:source sha256=f416a8ae4c870a6d5db1a670ad12ab9b71e83ddc2a1587039a99f855f344945c own=f37434e4383edd76803c7410c256dffe28e7df850be32a50cc4c1949331d94c3 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -100,7 +100,7 @@
 
 #### environments-55
 
-While a package's copy stands at `specs/packages/<pkg>.md` [[environments-41](#environments-41)], with that package still selected and its release still providing the spec, when an install runs in a project's environment, the core shall leave that copy in place as that package's and report exactly the other selected packages whose releases provide a `<pkg>` spec as blocked at that path ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
+While a package's copy stands at `specs/packages/<pkg>.md` [[environments-41](#environments-41)], with that package still selected and its release still providing the spec, when an install runs in a project's environment, the package manager shall leave that copy in place as that package's and report exactly the other selected packages whose releases provide a `<pkg>` spec as blocked at that path ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
 
 ## Verification
 

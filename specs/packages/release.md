@@ -47,7 +47,7 @@ Changelog entries shall be grouped under these headings (in order): `Added`, `Ch
 
 #### release-7
 
-CLI releases shall be triggered by pushing a git tag matching `cli-vMAJOR.MINOR.PATCH` or `cli-vMAJOR.MINOR.PATCH-beta.N` ([DR-056](../decisions/056-release-naming.md)).
+When a CLI release tag is pushed, the workflow shall publish `@sublang/spex` to npm under `latest` for `cli-vMAJOR.MINOR.PATCH` and under `next` for `cli-vMAJOR.MINOR.PATCH-beta.N` ([DR-056](../decisions/056-release-naming.md), [DR-255](../decisions/255-two-repositories-spex-and-spex-ide.md)).
 
 #### release-8
 
@@ -71,7 +71,7 @@ When the release workflow publishes a scoped package, it shall use `--access pub
 
 When the release workflow completes publishing, it shall create a GitHub release with the prepared notes [[release-5](#release-5)] and the channel's title ([DR-056](../decisions/056-release-naming.md)):
 
-- CLI: `Spex CLI vMAJOR.MINOR.PATCH` for a stable release, `Spex CLI vMAJOR.MINOR.PATCH-beta.N` for a GitHub prerelease published under npm’s `next` tag.
+- CLI: `Spex CLI vMAJOR.MINOR.PATCH` for a stable release, `Spex CLI vMAJOR.MINOR.PATCH-beta.N` for a GitHub prerelease.
 - App: `Spex App vMAJOR.MINOR.PATCH`; a beta ([DR-087](../decisions/087-beta-app-releases.md)): `Spex App vMAJOR.MINOR.PATCH-beta.N`, created as a pre-release.
 - An app release's notes point their repository-relative links at the tagged tree, so a record cited from the changelog opens from the release page.
 
@@ -325,7 +325,7 @@ When the cache seed is triggered by a push to `main` changing the lockfile, the 
 When a root build, continuous integration or pre-push validation checks the app installation, the dependency gate shall reject it unless its lock and installed tree satisfy the shared-runtime contract ([DR-167](../decisions/167-the-compiler-shares-the-apps-engine.md)):
 
 - the lock and physical tree each hold exactly one installed package for each of `@sublang/playbook`, `@sublang/cligent` and `xstate`, with installed versions and dependency declarations matching the lock;
-- the core and both shells declare and resolve one registry installation of `@sublang/spex`, locked with integrity; ordinary dependencies of the compiler and Playbook on their own Spex versions are outside this check;
+- the core, both shells and the browser journeys declare and resolve the same registry release of `@sublang/spex`, with matching locked version and integrity at every resolved path; the compiler and Playbook may have their own Spex releases;
 - the compiler declares Playbook as a required peer satisfied by that installed engine, and npm's dependency validation accepts the declared ranges under strict peer checking;
 - resolving the shared packages from each shell, the core, the compiler and Playbook reaches the same respective physical installations;
 - violations name the package and conflicting locations or declarations and exit unsuccessfully, including duplicates whose versions and ABI declarations agree.
@@ -354,7 +354,7 @@ When the dependency integration suite checks the installed app and isolated inst
 - the clean locked application passes from both shells, the core and compiler;
 - a duplicate shared package, a stale installed version or declaration, a missing or incompatible Playbook peer, and a compiler resolving another engine each fail;
 - duplicates with the same version and ABI still fail;
-- divergent Spex resolutions from the core or shells, a non-registry source or missing integrity fail, while Spex installations private to the compiler or Playbook are allowed.
+- different install paths for the same locked Spex version and integrity pass, as do Spex copies private to the compiler or Playbook; conflicting versions or integrity values among the core, shells or browser journeys, a non-registry source or missing integrity fail.
 
 ### Release Checks
 
@@ -375,6 +375,24 @@ When the dependency audit runs over isolated lockfile and manifest fixtures, the
 #### release-28
 
 When the release-notes integration suite runs the actual notes command over isolated Git histories and published-release records, the suite shall verify exact-version curated notes with pinned repository links, same-channel published ancestor commit ranges, exclusion of drafts/unpublished tags/unrelated branches and stale `[Unreleased]` text, empty ranges, first releases and rejection of a tag naming another revision [[release-5](#release-5)] [[release-16](#release-16)], as well as channel titles, beta identity and download/source instructions [[release-11](#release-11)] [[release-27](#release-27)].
+
+### CLI Publication and App Adoption Coverage
+
+#### release-54
+
+When the release suite exercises CLI tags against publication and adoption fixtures, it shall verify the following outcomes:
+
+- A numbered beta publishes under npm’s `next` tag as a GitHub prerelease, and a stable tag publishes under `latest` as a regular release [[release-7](#release-7)] [[release-11](#release-11)].
+- A breaking stable release passes with a published beta on the same commit and a merged IDE adoption whose final head passed full validation for that exact beta [[release-52](#release-52)].
+- A missing or different-commit beta, missing merged adoption or missing successful validation of the adopted beta blocks promotion [[release-52](#release-52)].
+
+#### release-55
+
+When the app release suite checks an adoption against manifest, lock and tagged-spec fixtures, it shall verify the following outcomes:
+
+- The declared CLI range admits the integrity-locked version, and every numbered CLI item reference names that version’s tag and an item present there [[release-53](#release-53)].
+- A reference to another tag or an absent item fails the check [[release-53](#release-53)].
+- A stable app release accepts a stable CLI and refuses a prerelease, while a beta app release may lock either [[release-53](#release-53)].
 
 ### Merge Gate
 

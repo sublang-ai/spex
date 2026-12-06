@@ -14,14 +14,13 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, relative } from "node:path";
 import { stringify as stringifyYaml } from "yaml";
 
 import { ENGINE_LINKS_EXCLUDE, publishRelease, RegistryClient } from "./lib/environment/index.js";
 import { makeRelease, startStandinRegistry, type ReleaseFixture, type StandinRegistry } from "./testing/index.js";
+import { installPackedCli } from "./testing/packed-cli.test.js";
 
-const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "spex-package-build-")));
 const HOME = join(SCRATCH, "home");
 
@@ -29,15 +28,6 @@ let CLI = "";
 /** The folder npm installed the prefix's packages in. */
 let MODULES = "";
 let registry: StandinRegistry;
-
-function npm(args: string[], cwd: string): string {
-  const npmPath = process.env.npm_execpath;
-  const result = npmPath && npmPath.endsWith(".js")
-    ? spawnSync(process.execPath, [npmPath, ...args], { cwd, encoding: "utf8" })
-    : spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
-  assert.equal(result.status, 0, result.stderr);
-  return result.stdout;
-}
 
 function spex(cwd: string, ...args: string[]): Promise<{ code: number | null; stdout: string; stderr: string }> {
   const env: NodeJS.ProcessEnv = { ...process.env, SPEX_HOME: HOME };
@@ -54,12 +44,7 @@ function spex(cwd: string, ...args: string[]): Promise<{ code: number | null; st
 }
 
 before(async () => {
-  const packed = JSON.parse(npm(["pack", "--json", "--pack-destination", SCRATCH], ROOT))[0];
-  const prefix = join(SCRATCH, "prefix");
-  npm(["install", "--global", "--prefix", prefix, "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline", join(SCRATCH, packed.filename)], SCRATCH);
-  MODULES = join(prefix, process.platform === "win32" ? "node_modules" : join("lib", "node_modules"));
-  CLI = join(MODULES, "@sublang", "spex", "dist", "cli.js");
-  assert.ok(existsSync(CLI), CLI);
+  ({ modules: MODULES, cli: CLI } = installPackedCli(SCRATCH));
   registry = await startStandinRegistry({ dir: join(SCRATCH, "registry") });
   mkdirSync(HOME, { recursive: true });
   writeFileSync(join(HOME, "home.yaml"), stringifyYaml({ format: 2, device: randomUUID(), origin: registry.url, instances: [], own: "tester", folders: [] }));

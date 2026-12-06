@@ -27,7 +27,7 @@ A root `overrides` entry that forces one copy is a standing exception that outli
 - npm uses strict peer checking [[2]]; the root `package.json` carries no `overrides` entry, and dependency-tree links do not substitute for compatible published dependencies.
 - Runtime inputs are the published registry packages with their integrity values: the tree holds no vendored runtime archive or patch payload.
 - Codex calls use the supplied Cligent adapter's official SDK path, with explicit policies passed through its public configuration; Spex adds no intermediate launch wrapper, forced Windows backend or fixed shell guidance.
-- The core and both shells resolve the same published `@sublang/spex` with a registry URL and integrity in the app’s lock. The separate Spex dependencies of Playbook and slc may differ from that installation.
+- The core, both shells and the browser journeys resolve the same registry release of `@sublang/spex` by version and integrity, including when npm installs that release at more than one path. Playbook and slc may resolve their own Spex versions.
 - A Playbook upgrade waits for an slc release whose declared range admits it; any exception requires an explicit successor decision and corresponding gate change.
 
 ## Consequences

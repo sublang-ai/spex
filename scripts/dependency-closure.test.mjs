@@ -25,7 +25,7 @@ function installedTree(t) {
   }
   add("", {
     name: "closure-fixture", version: "1.0.0", private: true,
-    workspaces: ["packages/*", "apps/*"],
+    workspaces: ["packages/*", "apps/*", "e2e"],
     dependencies: { "@sublang/playbook": "^18.0.0", "@sublang/cligent": "^0.36.1", xstate: "^5.33.0", "@sublang/slc": "^0.20.0" },
   });
   add("node_modules/@sublang/spex", { name: "@sublang/spex", version: "6.0.0", exports: { "./package.json": "./package.json" } });
@@ -53,6 +53,7 @@ function installedTree(t) {
     symlinkSync(join(root, path), link, "junction");
     lock.packages[`node_modules/${name}`] = { resolved: path, link: true };
   }
+  add("e2e", { name: "spex-e2e", version: "1.0.0", devDependencies: { "@sublang/spex": "^6.0.0" } });
   const save = () => writeJson(join(root, "package-lock.json"), lock);
   save();
   return { root, lock, add, save };
@@ -210,7 +211,7 @@ for (const mode of ["private", "optional", "absent"]) {
 }
 
 
-test("app release validates the three hosts' locked CLI, preserving independent compiler copies", t => {
+test("app release validates direct CLI consumers and preserves independent compiler copies", t => {
   const tree = registryTree(t);
   const name = "@sublang/spex";
   tree.lock.packages[`node_modules/@sublang/slc/node_modules/${name}`] = { version: "3.0.0" };
@@ -228,4 +229,43 @@ test("app release validates the three hosts' locked CLI, preserving independent 
   tree.lock.packages[`apps/server/node_modules/${name}`] = { ...next, resolved: "file:cli.tgz" };
   tree.save();
   assert.throws(() => checkPublishedRuntimes(tree.root, "app-v1.0.0-beta.1"), /checksum-locked npm registry package/);
+});
+
+test("the registry gate checks e2e's devDependency and the archive it resolves", t => {
+  const tree = registryTree(t);
+  const name = "@sublang/spex";
+  const file = join(tree.root, "e2e/package.json");
+  const manifest = readJson(file);
+  const locked = tree.lock.packages.e2e;
+  const archive = tree.lock.packages[`node_modules/${name}`];
+
+  for (const spec of ["file:cli.tgz", "git+https://example.com/cli.git", "cli.tgz"]) {
+    manifest.devDependencies[name] = locked.devDependencies[name] = spec;
+    writeJson(file, manifest);
+    tree.save();
+    assert.throws(() => checkPublishedRuntimes(tree.root), /e2e: declare devDependencies/);
+  }
+  manifest.devDependencies[name] = "^6.0.0";
+  writeJson(file, manifest);
+  assert.throws(() => checkPublishedRuntimes(tree.root), /e2e: declare devDependencies/);
+  locked.devDependencies[name] = manifest.devDependencies[name];
+
+  const localPath = `e2e/node_modules/${name}`;
+  tree.lock.packages[localPath] = { ...archive, resolved: "file:cli.tgz" };
+  tree.save();
+  assert.throws(() => checkPublishedRuntimes(tree.root), /e2e\/node_modules.*checksum-locked/);
+  tree.lock.packages[localPath] = { ...archive, integrity: `sha512-${Buffer.alloc(64, 2).toString("base64")}` };
+  tree.save();
+  assert.throws(() => checkPublishedRuntimes(tree.root), /must lock identical/);
+  tree.lock.packages[localPath] = { ...archive };
+  tree.save();
+  assert.equal(checkPublishedRuntimes(tree.root)[name], archive.version);
+});
+
+test("the installed gate rejects a CLI shadowing e2e's locked copy", t => {
+  const tree = installedTree(t);
+  tree.add("e2e/node_modules/@sublang/spex", {
+    name: "@sublang/spex", version: "6.0.0", exports: { "./package.json": "./package.json" },
+  });
+  assert.throws(() => checkDependencyClosure(tree.root), /e2e: installed @sublang\/spex does not match/);
 });

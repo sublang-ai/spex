@@ -5,8 +5,8 @@
 
 ## Status
 
-Implemented candidate (2026-10-21); upstream publication, dependency lock, fresh installation and the scoped consumer integration checks are verified. App release gates remain separate.
-No beta.15 app release or update of existing user installations or environment selections is claimed.
+Completed. Commit `c8ac41b4` delivered the candidate and is an ancestor of the published [app beta.15](https://github.com/sublang-ai/spex/releases/tag/app-v0.9.0-beta.15).
+This adoption changed the source candidate. Existing user installations and environment selections were outside its deliverables.
 
 ## Intent
 

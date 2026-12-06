@@ -17,7 +17,12 @@ const json = (path) => JSON.parse(readFileSync(path, "utf8"));
 const portable = (path) => path.replaceAll("\\", "/");
 const ownsPackage = (path, name) => path === `node_modules/${name}` || path.endsWith(`/node_modules/${name}`);
 
-const APP_HOSTS = ["packages/core", "apps/desktop", "apps/server"];
+const CLI_DECLARATIONS = {
+  "packages/core": "dependencies",
+  "apps/desktop": "dependencies",
+  "apps/server": "dependencies",
+  e2e: "devDependencies",
+};
 const SPEX = "@sublang/spex";
 
 /** Match Node's search up the consumer's ancestors in npm's lockfile. */
@@ -79,17 +84,17 @@ export function checkPublishedRuntimes(root, appTag) {
     lock.packages["packages/cli"]?.name === SPEX;
   const selections = new Set();
   const sources = new Map();
-  for (const host of APP_HOSTS) {
+  for (const [host, field] of Object.entries(CLI_DECLARATIONS)) {
     const { path, entry } = lockedAppCli(lock, host);
+    const manifest = json(join(root, host, "package.json"));
+    const range = manifest[field]?.[SPEX];
+    if (typeof range !== "string" || !range.trim() || /[:/\\]|\.(?:tgz|tar\.gz|tar)$/i.test(range) ||
+        range !== lock.packages[host]?.[field]?.[SPEX]) {
+      errors.push(`${host}: declare ${field}.${SPEX} at a registry version range matching the lockfile`);
+    }
     if (workspaceCli && entry.link && entry.resolved === "packages/cli") {
       selections.add(lock.packages["packages/cli"].version);
       continue;
-    }
-    const manifest = json(join(root, host, "package.json"));
-    const range = manifest.dependencies?.[SPEX];
-    if (typeof range !== "string" || !range.trim() || range.includes(":") || /[\/\\]/.test(range) ||
-        range !== lock.packages[host]?.dependencies?.[SPEX]) {
-      errors.push(`${host}: declare ${SPEX} at a registry version range matching the lockfile`);
     }
     selections.add(entry.version);
     sources.set(path, entry);
@@ -101,9 +106,9 @@ export function checkPublishedRuntimes(root, appTag) {
     }
   }
   if (new Set([...sources.values()].map(entry => entry.integrity)).size > 1) {
-    errors.push(`core and both shells must lock identical ${SPEX} bytes`);
+    errors.push(`core, both shells and e2e must lock identical ${SPEX} bytes`);
   }
-  if (selections.size !== 1) errors.push(`core and both shells must select one ${SPEX} version`);
+  if (selections.size !== 1) errors.push(`core, both shells and e2e must select one ${SPEX} version`);
   versions[SPEX] = [...selections][0];
   if (errors.length) throw new Error(`published runtimes:\n${errors.map((error) => `- ${error}`).join("\n")}`);
   return versions;
@@ -192,7 +197,7 @@ export function checkDependencyClosure(root) {
   const lock = json(join(root, "package-lock.json"));
   if (!lock.packages || lock.lockfileVersion < 2) throw new Error("dependency closure: package-lock.json needs a packages table");
   const errors = [];
-  for (const path of ["", "packages/core", "apps/desktop", "apps/server"]) {
+  for (const path of ["", ...Object.keys(CLI_DECLARATIONS)]) {
     if (!lock.packages[path]) errors.push(`${path || "."}: workspace manifest is missing from package-lock.json`);
   }
   const installed = installedPackages(root, lock);
@@ -240,12 +245,13 @@ export function checkDependencyClosure(root) {
     ["desktop", join(root, "apps/desktop/package.json")],
     ["server", join(root, "apps/server/package.json")],
   ];
-  const appCli = resolvePackages(APP_HOSTS.map(host => ({
+  const cliConsumers = Object.keys(CLI_DECLARATIONS);
+  const appCli = resolvePackages(cliConsumers.map(host => ({
     from: join(root, host, "package.json"), name: SPEX, specifier: `${SPEX}/package.json`,
   })));
   const appVersions = new Set();
   for (const [i, resolved] of appCli.entries()) {
-    const host = APP_HOSTS[i];
+    const host = cliConsumers[i];
     if (resolved.error) { errors.push(`${host}: ${resolved.error}`); continue; }
     const { path, entry } = lockedAppCli(lock, host);
     const expected = entry.link ? entry.resolved : path;
@@ -255,7 +261,7 @@ export function checkDependencyClosure(root) {
     }
     appVersions.add(resolved.value.manifest.version);
   }
-  if (appVersions.size !== 1) errors.push(`core and both shells must select one ${SPEX} version`);
+  if (appVersions.size !== 1) errors.push(`core, both shells and e2e must select one ${SPEX} version`);
   const shells = consumers.slice(2);
   const compilers = resolvePackages(shells.map(([, from]) => ({ from, name: "@sublang/slc", specifier: "@sublang/slc" })));
   for (const [index, [label]] of shells.entries()) {

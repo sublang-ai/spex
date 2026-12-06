@@ -23,7 +23,7 @@ Amended by [DR-199](199-release-gated-full-validation.md), [DR-229](229-the-core
 ## Decision
 
 - Amends [DR-145](145-merge-on-green.md) in what a pull request's suites run: the suites its change reaches, on one Linux Node and no macOS row.
-- In `spex-ide`, `scripts/affected-tests.mjs` reads changed paths and declared workspace dependencies. Documentation outside workspaces reaches no suite, a workspace change reaches its dependents transitively, and unclassified changes reach every workspace.
+- In `spex-ide`, `scripts/affected-tests.mjs` reads changed paths and declared workspace dependencies. Paths under `docs/` or `specs/` and `.md` files outside every workspace count as documentation. A documentation-only change reaches no workspace suite. A change inside a workspace, including to its Markdown, selects that workspace and its transitive dependents. Unclassified paths select all workspaces.
 - The app’s classifier selects its own suites. Documentation alone runs the installed CLI’s spec lint. In `spex`, every pull request builds and tests its only package, lints the specs and runs `spex verify`.
 - A pull request's Linux test job runs on Node 22 alone.
 - The journeys run in three shards, each a job.

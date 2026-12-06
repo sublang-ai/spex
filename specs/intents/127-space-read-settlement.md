@@ -5,7 +5,7 @@
 
 ## Status
 
-Implemented and independently reviewed; the corrected rate-limit fixtures passed targeted verification, with CI pending (2026-10-27).
+Integrated in [PR #262](https://github.com/sublang-ai/spex/pull/262) with successful CI on corrected head `4984e3c3`. Live recovery acceptance remains pending.
 
 ## Intent
 
