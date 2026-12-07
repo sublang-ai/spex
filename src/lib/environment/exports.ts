@@ -489,26 +489,23 @@ function isDirectory(path: string): boolean {
  * have it. */
 const NOT_A_FILE = "not a file";
 
-/** The digest of a file whose bytes cannot be read now: no file's bytes
- * have it, and the file is not taken for gone or for another. */
+/** The digest of a path that cannot be examined or read now: no file's
+ * bytes have it, and what stands there is not taken for gone or for
+ * another file. */
 const UNREADABLE = "unreadable";
 
 /** What stands at a root's path, as a digest: the SHA-256 of a file's
  * bytes; null where nothing stands; NOT_A_FILE where something else
  * stands — a folder, a link, or a path under a file; and UNREADABLE
- * where a file stands that cannot be read. */
+ * where the path cannot be examined or its file cannot be read. */
 function standingDigest(root: string, path: string): string | null {
   const file = join(root, ...path.split("/"));
-  const missing = (error: unknown): boolean => (error as NodeJS.ErrnoException).code === "ENOENT";
   try {
     if (!lstatSync(file).isFile()) return NOT_A_FILE;
-  } catch (error) {
-    return missing(error) ? null : NOT_A_FILE;
-  }
-  try {
     return sha256(readFileSync(file));
   } catch (error) {
-    return missing(error) ? null : UNREADABLE;
+    const code = (error as NodeJS.ErrnoException).code;
+    return code === "ENOENT" ? null : code === "ENOTDIR" ? NOT_A_FILE : UNREADABLE;
   }
 }
 
@@ -715,6 +712,8 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
     if (claims.get(entry.path)?.name === name) continue;
     const digest = digestOf(entry.path);
     if (digest === null) continue;
+    // Not known to be edited: its entry stays until it can be read.
+    if (digest === UNREADABLE) { record[name] = entry; continue; }
     if (digest === entry.sha256 && remove(entry.path, entry.sha256)) { gone.add(entry.path); continue; }
     if (!names.has(name)) placements.push({ name, path: entry.path, state: "edited", waiting: [] });
   }
