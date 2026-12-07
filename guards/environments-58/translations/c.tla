@@ -3,61 +3,58 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration
 
-\* The model's state, all about specs/packages/kit.md and its entry in the
-\* placement record:
-\*   kind: "none" where no file stands, "derived" where a release's
-\*         derivation stands, "kept" where the reader's own text stands;
-\*   ver:  the version whose derivation stands, else Missing;
-\*   txt:  the reader's text that stands, else Missing;
-\*   rec:  the version the placement record last recorded for the path
-\*         (its bytes being that version's derivation), else Missing.
-NoFile(r) == [kind |-> "none", ver |-> Missing, txt |-> Missing, rec |-> r]
+\* The model's state:
+\*   fd  - the version whose derivation the file at specs/packages/kit.md is, or Missing;
+\*   fk  - the reader's text the file is, or Missing;
+\*   rec - the version of acme/kit whose derivation's hash the placement record
+\*         last recorded for that path, or Missing where the record holds no entry.
+\* No file stands where fd and fk are both Missing.
+Start == [fd |-> Missing, fk |-> Missing, rec |-> Missing]
 
-Start == NoFile(Missing)
+\* An install that has a derivation to place: the lock holds a version of
+\* acme/kit and its release provides a kit spec.
+Places(e) == e.holds # Missing /\ e.providing
 
-\* The install places a spec: the lock holds acme/kit and its release
-\* provides a `kit` spec.
-Prov(e) == e.holds \in Version /\ e.providing
+\* A file stands at the path.
+Stands(s) == s.fd # Missing \/ s.fk # Missing
+
+\* The file's bytes are those the placement record last recorded for the path.
+AsRecorded(s) == s.rec # Missing /\ s.fd = s.rec
 
 \* Every event can happen in any state.
 Legal(s, e) == TRUE
 
 After(s, e) ==
   CASE e.event = "install" ->
-         IF Prov(e)
+         IF Places(e)
          THEN
-           \* environments-41: no file stands, so the derivation is placed;
-           \* the file is the derivation, so it is this package's copy and
-           \* recorded as such; or its bytes equal the hash last recorded,
-           \* so the derivation rewrites it.
-           IF s.kind = "none"
-              \/ (s.kind = "derived" /\ (s.ver = e.holds \/ (s.rec \in Version /\ s.ver = s.rec)))
-           THEN [kind |-> "derived", ver |-> e.holds, txt |-> Missing, rec |-> e.holds]
-           \* environments-41: any other file is this package's copy by the
-           \* record or its marker line and stands edited, or blocks the
-           \* placement; either way it stands as it is, its entry as it was.
+           \* environments-41: no file at the path; the derivation is placed and recorded.
+           IF ~Stands(s)
+           THEN [fd |-> e.holds, fk |-> Missing, rec |-> e.holds]
+           \* environments-41: bytes equal the derivation; recorded as this package's copy.
+           ELSE IF s.fd = e.holds
+           THEN [fd |-> s.fd, fk |-> s.fk, rec |-> e.holds]
+           \* environments-41: bytes equal the hash last recorded; rewritten by the derivation.
+           ELSE IF AsRecorded(s)
+           THEN [fd |-> e.holds, fk |-> Missing, rec |-> e.holds]
+           \* environments-41, environments-57: an edited copy, or a file that blocks
+           \* the placement, stands; its record entry kept as it was, none made.
            ELSE s
          ELSE
-           \* environments-41: a copy the record names whose package the lock
-           \* no longer holds, or whose release no longer provides its spec,
-           \* leaves while its bytes equal the hash recorded, and otherwise
-           \* stands as the project's own.
-           IF s.rec \in Version
-           THEN IF s.kind = "derived" /\ s.ver = s.rec
-                THEN NoFile(Missing)
-                ELSE [s EXCEPT !.rec = Missing]
-           \* No record names the file: nothing touches it.
-           ELSE s
-    \* environments-58: the reader writes the whole file.
-    [] e.event = "write" ->
-         [kind |-> "kept", ver |-> Missing, txt |-> e.to, rec |-> s.rec]
-    \* environments-58: the placement record goes; the file is left as it is.
-    [] e.event = "forget" ->
-         [s EXCEPT !.rec = Missing]
+           \* environments-41: the package is no longer selected or its release no longer
+           \* provides the spec; a recorded copy whose bytes equal the hash leaves.
+           IF AsRecorded(s)
+           THEN [fd |-> Missing, fk |-> Missing, rec |-> Missing]
+           \* environments-41, environments-57: any other file stands; the entry goes.
+           ELSE [fd |-> s.fd, fk |-> s.fk, rec |-> Missing]
+    \* environments-58: the reader writes the whole file; the record is untouched.
+    [] e.event = "write" -> [fd |-> Missing, fk |-> e.to, rec |-> s.rec]
+    \* environments-58: the placement record goes, as in a fresh clone; the file stays.
+    [] e.event = "forget" -> [fd |-> s.fd, fk |-> s.fk, rec |-> Missing]
 
 Effect(s, e) ==
   CASE e.event = "install" ->
-         [derived |-> After(s, e).ver, kept |-> After(s, e).txt, other |-> FALSE]
+         [derived |-> After(s, e).fd, kept |-> After(s, e).fk, other |-> FALSE]
     [] e.event = "write" -> <<>>
     [] e.event = "forget" -> <<>>
 
@@ -65,20 +62,16 @@ Effect(s, e) ==
 \* When an install runs in the project's environment.
 When(e) == e.event = "install"
 
-\* While a file stands at the path whose bytes are neither the derivation
-\* this install would place there nor the bytes the placement record last
-\* recorded for that path.
+\* While a file stands at the path whose bytes are neither the derivation this
+\* install would place there nor the bytes the placement record last recorded.
 While(s, e) ==
-  /\ s.kind # "none"
-  /\ ~(s.kind = "derived" /\ Prov(e) /\ s.ver = e.holds)
-  /\ ~(s.kind = "derived" /\ s.rec \in Version /\ s.ver = s.rec)
+  /\ Stands(s)
+  /\ ~(Places(e) /\ s.fd = e.holds)
+  /\ ~AsRecorded(s)
 
-\* The package manager shall leave that file standing with its bytes as
-\* they are.
+\* The package manager shall leave that file standing with its bytes as they are.
 Shall(s, e, f) ==
-  IF s.kind = "derived"
-  THEN f.derived = s.ver /\ f.kept = Missing /\ ~f.other
-  ELSE IF s.kind = "kept"
-       THEN f.kept = s.txt /\ f.derived = Missing /\ ~f.other
-       ELSE FALSE
+  /\ f.derived = s.fd
+  /\ f.kept = s.fk
+  /\ ~f.other
 ====
