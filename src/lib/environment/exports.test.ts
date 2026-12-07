@@ -257,14 +257,39 @@ test("environments-43: a standing copy that cannot be read keeps its entry and f
     }
     chmodSync(copy, 0o000);
     try {
-      assert.deepEqual((await place(root, { "acme/tools": specRelease(root, "acme/tools", "1.0.0") })).specs, [placement("acme/tools", "blocked")], "[environments-41] not placed over a file that cannot be read");
+      assert.deepEqual((await place(root, { "acme/tools": specRelease(root, "acme/tools", "1.0.0") })).specs, [placement("acme/tools", "blocked")], "not placed over a file that cannot be read");
       assert.deepEqual(readPlacedRecord(root), recorded, "[environments-41] the standing copy keeps its entry");
+      // Its package gone meanwhile, the copy is not taken for edited.
+      assert.deepEqual((await place(root, {})).specs, [], "nothing reported of a copy not known to be edited");
+      assert.deepEqual(readPlacedRecord(root), recorded, "its entry kept until it can be read");
     } finally {
       chmodSync(copy, 0o644);
     }
     if (duplicate) rmSync(join(root, "specs", "notes"), { recursive: true });
     assert.deepEqual((await place(root, { "acme/tools": specRelease(root, "acme/tools", "1.1.0", [], " Now newer.") })).specs, [placement("acme/tools", "placed")], "[environments-41] placed, not edited");
     assert.equal(read(root, "specs/packages/tools.md"), placedText("acme/tools", "1.1.0", specText("tools", [], " Now newer.")), "[environments-41] the untouched copy follows its release");
+
+    // Unreadable as its package goes, it leaves once it can be read.
+    chmodSync(copy, 0o000);
+    try {
+      assert.deepEqual((await place(root, {})).specs, []);
+    } finally {
+      chmodSync(copy, 0o644);
+    }
+    assert.deepEqual((await place(root, {})).specs, []);
+    assert.equal(existsSync(copy), false, "[environments-41] the untouched copy leaves with its package");
+    assert.equal(existsSync(placedRecordPath(root)), false, "[environments-41] and its entry with it");
+
+    // A folder that cannot be searched hides the copy; its entry stays.
+    await place(root, { "acme/tools": specRelease(root, "acme/tools", "1.0.0") });
+    const kept = readPlacedRecord(root);
+    chmodSync(join(root, "specs", "packages"), 0o644);
+    try {
+      assert.deepEqual((await place(root, { "acme/tools": specRelease(root, "acme/tools", "1.0.0") })).specs, [placement("acme/tools", "blocked")]);
+    } finally {
+      chmodSync(join(root, "specs", "packages"), 0o755);
+    }
+    assert.deepEqual(readPlacedRecord(root), kept, "[environments-41] the standing copy keeps its entry");
   }
 });
 
