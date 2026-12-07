@@ -10,12 +10,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The CLI, its guard, the scaffold and the skills build and test from the
+  root of this repository, which now holds the one package. The
+  [Spex IDE](https://github.com/sublang-ai/spex-ide) has its own
+  repository and consumes the published CLI.
+- The README is a short introduction; the command reference, the guard
+  guide and the upgrade notes are under [`docs/`](docs).
+
+## [7.0.0] - 2026-12-06
+
+Upgrading from 6.x: use Node.js 22.15 or newer, and expect each folder's
+packages to be reinstalled once as copies at its next `install`, `add`,
+`update` or `remove`. Library consumers lose the group, member and
+team-server operations of `@sublang/spex/git-host` and the `executable`
+argument of the `@sublang/spex/environment` store.
+
 ### Added
 
-- CLI and library consumers can preload the test-process exit guard with
-  `--import=@sublang/spex/testing/exit-guard`.
-- The CLI, guard, scaffold and skills build and test from this repository.
-  The [Spex IDE](https://github.com/sublang-ai/spex-ide) consumes the published CLI.
 - `spex verify` checks every guard under `guards/`, or the guards you
   name, and exits `0` only when each one passes. A guard protects one
   critical behavior on every change. It is a test item that
@@ -24,55 +37,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   permitted and forbidden cases in plain words, and the files hold each
   case's steps, translations of the guard's items into TLA+, each with
   a proof file an agent writes, a kept fault and a binding to the code.
-  A binding writes each set of values as a mapping, `declared:` with a
-  few values and, where the set is ordered, `order: text` or
-  `order: { parts: "<separator>" }`. Each translation holds the rule and
-  a model of what the items say each event gives. `spex verify` has TLC,
-  the model checker of the TLA+ tools, check that every translation
-  allows each permitted case and forbids each forbidden case, that the
-  translations agree, and that the model never gives an effect the rule
-  forbids, in every state the model reaches at the declared values. The
-  TLA+ proof system then proves, for any values, that each model keeps
-  the rule and that the translations agree; Spex writes what is to be
-  proved and accepts the proofs only where its own reading, TLC's parser
-  and the proof system agree. A guard needs two translations or more to
-  pass; with one it is still checked and tested in full. It then tests
-  your code on a copy: it causes every step of the model once, the code
-  must give the model's effect, and the same test must catch the kept
-  fault. Where a JavaScript module cannot drive the code, a binding
-  names `probes` instead, small files of your tests in any language
-  that write one JSON line for each event the code completes to a file
-  of their process in the folder `SPEX_RECORDS` names, every file that
-  writes a line or works out what one holds among them, which no kept
-  fault may change, and `tests`, the
-  command that runs your tests with them on. `spex verify` runs that
-  command on the copy, groups the lines into sequences, and has TLC walk
-  every sequence, the module's and the tests', through the model from
-  one generated `SpexRecords.tla`; a permitted case is seen where a
-  sequence opens with its steps. The report counts the records, those
-  matched and those not judged, and how many of the model's steps they
-  reached, and names a sequence that is not whole, a line that does not
-  match the declaration, a permitted case not seen and tests that ended
-  with another status. A passing guard reads `Model proved, code
-  tested`, with the things the result assumes. It calls no language
-  model, draws nothing at random and needs Node.js 22.15 or newer and
-  Java 11 or later; it pins TLC 2.19 and downloads it on first use, or
-  uses the copy `SPEX_TLC_JAR` names. The proof system is not
-  downloaded: set `SPEX_TLAPM` to a `tlapm` executable, without which the
-  proofs are not accepted and a guard's result is `Inconclusive`.
-  `spex verify --keep <folder>` leaves every file it gave TLC and the
-  proof system, with the command lines, so each step can be run again
-  without Spex.
-
+  - Without your code, TLC, the model checker of the TLA+ tools, checks
+    that every translation allows each permitted case and forbids each
+    forbidden case, that the translations agree, and that the model
+    never gives an effect the rule forbids, in every state the model
+    reaches at the declared values. A guard needs two translations or
+    more to pass; with one it is still checked and tested in full.
+  - The TLA+ proof system then proves, for any values, that each model
+    keeps the rule and that the translations agree. Spex writes what is
+    to be proved and accepts the proofs only where its own reading,
+    TLC's parser and the proof system agree.
+  - Your code is then tested on a copy: every step of the model is
+    caused once, the code must give the model's effect, and the same
+    test must catch the kept fault.
+  - Where a JavaScript module cannot drive the code, a binding names
+    `probes` instead, small files of your tests in any language that
+    write one JSON line for each event the code completes into the
+    folder `SPEX_RECORDS` names, and `tests`, the command that runs your
+    tests with them on. TLC walks every recorded sequence through the
+    model, and the report counts the records, those matched and those
+    not judged, and how many of the model's steps they reached.
+  - A passing guard reads `Model proved, code tested`, with the things
+    the result assumes. A run calls no language model and draws nothing
+    at random.
+  - It needs Java 11 or later. It pins TLC 2.19 and downloads it on
+    first use, or uses the copy `SPEX_TLC_JAR` names. The proof system
+    is not downloaded: set `SPEX_TLAPM` to a `tlapm` executable, without
+    which the proofs are not accepted and a guard's result is
+    `Inconclusive`.
+  - `spex verify --keep <folder>` leaves every file it gave TLC and the
+    proof system, with the command lines, so each step can be run again
+    without Spex.
 - `spex approve <guard>` prints the guard item's statement, the rule,
   then each case with its steps, the name of every other file and item
   it records, and what changed since the last approval. It then writes
   `guards/<guard>/approval.json` for you to commit, or leaves the file
   as it is where nothing changed. `spex verify` passes no guard whose
   items or files changed since that record.
+- CLI and library consumers can preload the test-process exit guard with
+  `--import=@sublang/spex/testing/exit-guard`.
 
 ### Changed
 
+- **Breaking:** `@sublang/spex` declares Node.js 22.15 or newer, the
+  release `spex verify` needs, where it declared Node.js 22.
+- `spex add`, `install`, `update` and `remove` copy a package's files
+  out of the store under the Spex home into `.spex/packages/` instead of
+  hard-linking them, as npm does. The store stays a cache of verified files, checked again each time one is copied
+  out; installed files are ordinary writable files that share nothing
+  with the store or another folder. A folder an earlier release
+  installed into is reinstalled as copies at its next `install`, `add`,
+  `update` or `remove`, downloading nothing the store already holds.
 - The scaffold's `meta.md` keeps each decision record to the decisions
   in force. A change rewrites or removes the text it replaces, a record
   left with little in force merges into its successor and is deleted
@@ -81,39 +96,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   history keeps the earlier text. `spex scaffold --update` brings the
   new rules into an existing project.
 
-- `spex add`, `install`, `update` and `remove` copy a package's files out
-  of the store under the Spex home into `.spex/packages/` instead of
-  hard-linking them, as npm does. The store stays a cache of verified
-  files, checked again each time one is copied out; installed files are
-  ordinary writable files that share nothing with the store or another
-  folder. A folder an earlier release installed into is reinstalled as
-  copies at its next `install`, `add`, `update` or `remove`, downloading
-  nothing the store already holds.
-
-- `@sublang/spex` declares Node.js 22.15 or newer, the release `spex verify` needs, where it declared Node.js 22.
-
 ### Removed
 
-- The `@sublang/spex/environment` store no longer links: `ContentStore`
-  drops `link` and `removeLinked`, `storeKey` is gone, and `has`, `put`
-  and `pathOf` take a digest alone, an executable file needing no stored
-  copy of its own. This breaking change targets the next CLI major
-  release.
-
-- The `@sublang/spex` library drops group and member operations, team-server discovery, tickets and seat sign-in. This breaking change targets the next CLI major release. Personal Space sign-in and registry commands remain available.
+- **Breaking:** the `@sublang/spex/environment` store keeps one copy of
+  a file by its digest: `storeKey` is gone, and `ContentStore`'s `has`,
+  `put` and `pathOf` take a digest without the `executable` argument.
+  Its new `copy` writes a stored file into an installed tree with the
+  mode asked for.
+- **Breaking:** the `@sublang/spex/git-host` library drops group and
+  member operations, team-server discovery, tickets and seat sign-in.
+  Personal Space sign-in and registry commands remain available.
 
 ### Fixed
 
 - `spex scaffold --lang zh` writes Chinese specs without translation-source
   hash comments. `spex scaffold --update` refreshes previously generated
   framework files and pristine seeds, preserving customized seeds.
-
 - On Windows under Node 24, `spex add`, `install`, `update` and `remove` no
   longer empty a folder a removed tree links to, such as the engine the app
   links into an installed playbook, and a Git source fetched twice at once
   by one process keeps one mirror; Node 24 removes neither read-only files
   nor junctions the way Node 22 did.
-
 - `spex add`, `install`, `update` and `remove` work on Windows in a project
   folder that grants other accounts access, such as a folder on a second
   drive. `spex.yaml`, `spex.lock` and `.spex/placed.json` are ordinary
@@ -660,7 +663,9 @@ into this release. npm users upgrade straight from 0.3.0.
 - Integration tests exercising the CLI binary end-to-end
 - RELEASE spec package with package hygiene and pre-release checks
 
-[Unreleased]: https://github.com/sublang-ai/spex/compare/cli-v5.0.0...HEAD
+[Unreleased]: https://github.com/sublang-ai/spex/compare/cli-v7.0.0...HEAD
+[7.0.0]: https://github.com/sublang-ai/spex/compare/cli-v6.0.0...cli-v7.0.0
+[6.0.0]: https://github.com/sublang-ai/spex/compare/cli-v5.0.0...cli-v6.0.0
 [5.0.0]: https://github.com/sublang-ai/spex/compare/cli-v4.2.0...cli-v5.0.0
 [4.2.0]: https://github.com/sublang-ai/spex/compare/cli-v4.1.0...cli-v4.2.0
 [4.1.0]: https://github.com/sublang-ai/spex/compare/cli-v4.0.1...cli-v4.1.0

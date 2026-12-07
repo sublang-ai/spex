@@ -79,7 +79,7 @@ The package declares its provided files. Installation derives and records placem
 
 ## Consequences
 
-- The environments, command line, Playbooks and Packages, spec view and lint items are amended in one change with this record: the manifest's field, selection and placement, the install record, `environment.get`, the usage with `export` in `new`'s place, `list`'s spec lines, the causes, the row words, the read-only placed node, the map warning's exemption, and their verification; retired item ids are never reused.
+- The environments, command line and lint items are amended in one change with this record: the manifest's field, selection and placement, the install record, the usage with `export` in `new`'s place, `list`'s spec lines, the causes, the map warning's exemption, and their verification; retired item ids are never reused.
 - A manifest without `provides` offers every kind it holds: a spec-only package's spec lands in each consumer's `specs/` at their next install, which is the change intended; a playbook compiled `from` its spec keeps that spec as its source.
 - In a project, no generated spec skill is written; the global environment keeps it, so a spec added for yourself still reaches every session on this device.
 - The linter knows a placed spec by its first line, so a placed spec unlisted in `map.md` draws no warning on any checkout, and the project's own files draw it as before.
