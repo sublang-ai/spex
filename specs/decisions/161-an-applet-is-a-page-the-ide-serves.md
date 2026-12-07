@@ -24,6 +24,5 @@ Package applet exports declare the entry to be installed and made available to a
 
 ## Consequences
 
-- The stand-in registry's fixtures gain a release with an applet, and a browser journey installs it, finds the tab, reads a file of the working folder through the frame, and is refused outside the capability, a navigation of the frame off the endpoint's origin among the refusals.
-- What no policy governs is narrowed: the served answers turn DNS prefetching off (`X-DNS-Prefetch-Control: off`), so a `preconnect` hint's host name is the remaining channel, one host name wide; an applet remains code the reader chose to install, confined as far as a policy and the shells reach.
+- The stand-in registry's fixtures gain a release with an applet.
 - The Spex Space guide describes the layout and what an applet can read; the registry's checks are unchanged.

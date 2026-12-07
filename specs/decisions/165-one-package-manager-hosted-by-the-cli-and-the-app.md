@@ -63,4 +63,4 @@ Both hosts read an environment from its files at each use, so what one wrote the
 ## Consequences
 
 - `@sublang/spex` declares its exports: the library's modules, `testing`, the scaffold's files by path and `package.json`; any other deep import, such as `dist/`, stops resolving.
-- The getting-started guide, the CLI's README and the manual at the public Space describe the new verbs.
+- The CLI's README, its guides under `docs/` and the manual at the public Space describe the new verbs.

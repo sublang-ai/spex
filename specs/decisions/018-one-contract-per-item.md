@@ -24,7 +24,7 @@ Accepted.
 - **The rule sets a ceiling on cohesion, never a floor**: an item finer than the rule requires already conforms, so nothing is re-merged and no exception is needed for items already split — [[meta-12](../meta.md#meta-12)] reserves their ids and their citations stand.
 - **Enforcement stays advisory**: `spex lint` reports a multi-sentence item as an `item/sentence` warning prompting a read for a second requirement — sentence count neither defines nor decides conformance, since one requirement's cases may run to several sentences and a second requirement can hide inside one; counting uses ASCII terminators before whitespace or line end and fullwidth terminators anywhere, with `e.g.`/`i.e.` exempt, over prose outside fences, lists, tables, blockquotes, and headings.
 - **[[meta-1](../meta.md#meta-1)] re-homes its second sentence**: record identity moves to [[meta-22](../meta.md#meta-22)], making the layout item itself one sentence plus its table.
-- The scaffold templates and `demo/` conform now — templates must lint with no problems on a fresh scaffold — while this tree's flagged items are read for a second requirement as they are touched; the warning is never promoted to an error, since a conformant item may carry several sentences of one requirement's cases.
+- The scaffold templates conform now — templates must lint with no problems on a fresh scaffold — while this tree's flagged items are read for a second requirement as they are touched; the warning is never promoted to an error, since a conformant item may carry several sentences of one requirement's cases.
 
 ## Consequences
 
