@@ -7,6 +7,7 @@
 // (environments-41). It reports what the install did and holds no
 // expected outcome.
 
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -29,8 +30,10 @@ export function start() {
 }
 
 // Write one package's release as installed under .spex/packages/, and
-// return its entry in the lock. Release 1.0.0 provides its spec; release
-// 2.0.0 keeps the spec file and provides only a skill.
+// return its entry in the lock as the resolver writes one: every
+// artifact selected, each release file with its digest, and an export
+// for each provided artifact alone. Release 1.0.0 provides its spec;
+// release 2.0.0 keeps the spec file and provides only a skill.
 function release(root, name, provides) {
   const [org, pkg] = name.split('/');
   const version = provides ? '1.0.0' : '2.0.0';
@@ -57,8 +60,12 @@ function release(root, name, provides) {
     source: { registry: 'https://spex.sublang.ai', version, checksum: '0'.repeat(64) },
     requiredBy: [],
     artifacts: Object.fromEntries(ids.map((id) => [id, { language: 'en', fallback: false }])),
-    files: [],
-    exports: Object.fromEntries(ids.map((id) => [id === pkg ? `${org}-${pkg}` : id, id])),
+    files: Object.keys(files).sort().map((path) => ({
+      path,
+      sha256: createHash('sha256').update(files[path]).digest('hex'),
+      executable: false,
+    })),
+    exports: provides ? { [`${org}-${pkg}`]: pkg } : { [skill]: skill },
   };
 }
 

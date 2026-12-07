@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-01); revised (2026-11-26).
+Accepted (2026-11-01); revised (2026-12-07).
 Amends [DR-012](012-spec-package-files.md), [DR-104](104-spec-package-format-and-client-environments.md), [DR-113](113-a-projects-environment-lives-in-its-working-folder.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-172](172-surfaces-a-fresh-user-reads.md).
 Amended by [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-200](200-publishing-names-need-registry-authority.md).
 
@@ -51,6 +51,9 @@ The package declares its provided files. Installation derives and records placem
 - Spex writes LF, and an install pins `spex.yaml`, `spex.lock` and `specs/packages/*.md` to LF in the project's `.gitattributes`, so a checkout on any device holds the bytes the lock and the record digest.
 - The copy leaves when the package is removed or no longer provides its spec, unless edited: then it is the project's own, and that is how a project forks a spec.
 - A file of that basename already in `specs/` that is not this package's copy blocks the placement, reported; of two packages of one `<pkg>`, the one whose copy already stands is placed, else the first by `<org>`, and the other is not. No alias renames a placed spec: its basename is its identity.
+- Where the marker line names one selected package providing the spec and the record another, the file is the copy of the package its marker line names: the file is committed with the code, and the record is one device's memory of it.
+- Only a file is a copy: a folder or a link at the path blocks the placement and stands for no link.
+- An install that cannot read what the placement rests on, as the record, a file it must judge or a folder it must search under `specs/`, fails naming it before it writes or removes a placed spec or the record: a read that fails shows neither an absence nor an edit.
 - A project's root without `specs/` places no spec and reports it, naming `spex scaffold`.
 
 ### In the global environment a spec is a generated skill

@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# Installs into a project whose one package, `acme/kit`, provides a spec
+# `kit`, with the reader writing the file at specs/packages/kit.md and
+# the placement record going between them. The package is a path
+# source: a folder of the project, used in place.
+format: 1
+values:
+  # Any version of `acme/kit`; TLC searches with these two. Each
+  # version's release gives a derivation of its own: the bytes an
+  # install places at specs/packages/kit.md from that release. The
+  # items rely on no order among versions.
+  version:
+    declared: [1.0.0, 2.0.0]
+  # Any bytes of the reader's own for the whole file, none of them a
+  # derivation of any release; TLC searches with these two. `edited-copy`
+  # is a placed copy the reader edited: it opens with the comment line an
+  # install wrote from `acme/kit` 1.0.0, the reader's words below it.
+  # `own-file` is a file wholly the reader's, with no such line.
+  text:
+    declared: [edited-copy, own-file]
+events:
+  # One install. `holds`: the version of `acme/kit` the lock holds, or
+  # none where the lock holds no such package. `providing`: whether the
+  # release the lock holds provides a `kit` spec; it changes nothing
+  # where the lock holds no such package. The release is what the
+  # package's folder holds at that install, so one version may provide
+  # a `kit` spec at one install and none at another.
+  install:
+    params: { holds: version?, providing: bool }
+    # What stands at specs/packages/kit.md afterwards, by its bytes.
+    # `derived`: the version whose derivation they are, or none. `kept`:
+    # the reader's text they are, or none. `other`: whether a file
+    # stands there whose bytes are neither. Where no file stands,
+    # `derived` and `kept` are none and `other` is false; where one
+    # does, exactly one of the three says so.
+    effect: { derived: version?, kept: text?, other: bool }
+  # The reader writes `to` as the whole file at specs/packages/kit.md,
+  # over the file that stands there or as a new file where none stands.
+  # Afterwards the file's bytes are the reader's text `to`.
+  write:
+    params: { to: text }
+  # The placement record goes, as in a fresh clone of the project,
+  # which holds its committed files and no placement record. The file
+  # at specs/packages/kit.md, if any, is left as it is.
+  forget: {}
+files:
+  - src
+  - tsconfig.json
+  - package.json
+commands:
+  # The library's TypeScript build, into dist of the copy.
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
