@@ -408,6 +408,34 @@ test("environments-43: an install that cannot read what the placement rests on f
   }
 });
 
+test("environments-43: a file no selected package's spec takes is not read: unreadable at the path of a missing package's skill, the install and the inspection go on", { skip: process.platform === "win32" || process.getuid?.() === 0 }, async () => {
+  const root = scratchRoot(true);
+  // zeta/tools's files are not here; its lock entry selects a skill `notes`,
+  // locally or from a registry whose locked files hold no spec.
+  const skill = (source: Resolution["source"], files: Resolution["files"]): Resolution => ({
+    source,
+    requiredBy: [],
+    artifacts: { notes: { language: "en", fallback: false }, tools: { language: "en", fallback: false } },
+    files,
+    exports: { notes: "notes", tools: "tools" },
+  });
+  const notes = join(root, "specs", "packages", "notes.md");
+  writeFileSync(notes, "# notes: the project's own\n");
+  chmodSync(notes, 0o000);
+  try {
+    for (const zeta of [
+      skill({ path: "kits/zeta", version: "1.0.0", dependencies: {}, requires: {} }, []),
+      skill({ registry: "https://spex.sublang.ai", version: "1.0.0", checksum: "0".repeat(64) }, [{ path: "skills/en/tools/SKILL.md", sha256: "0".repeat(64), executable: false }]),
+    ]) {
+      const lock = { "acme/other": specRelease(root, "acme/other", "1.0.0"), "zeta/tools": zeta };
+      assert.deepEqual((await place(root, lock)).specs, [placement("acme/other", "placed")], "[environments-67] a path no provided spec takes is not read");
+      assert.deepEqual(readSpecPlacements(root, lockOf(lock)), [placement("acme/other", "placed")], "[environments-64] nor by the inspection");
+    }
+  } finally {
+    chmodSync(notes, 0o644);
+  }
+});
+
 test("environments-41: on a fresh clone a committed copy of a package whose files are not here stands for the links citing it", async () => {
   const root = scratchRoot(true);
   const other = specRelease(root, "acme/other", "1.0.0", ["acme/tools"]);
