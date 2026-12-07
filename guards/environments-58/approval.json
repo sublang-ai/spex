@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "inputs": {
+    "file guards/bindings/placed-spec/binding.mjs": "f9882524f6839365a296918dd8abce0d1228881ecc99cafa2e4f11358b9cedf3",
+    "file guards/bindings/placed-spec/binding.yaml": "3ad0d97ce3fa514e0af03ec107f03b3c95d35154b459a6faa01052f0ebc484af",
+    "file guards/environments-58/faults/recorded-overwritten.patch": "a16e6b9a0b3795c60da92b2431a9ae7d9ab21ba6af046e2346407718fe43144b",
+    "file guards/environments-58/faults/removed-with-package.patch": "5526c6774dfbcccd1b07e841f1d11b809a10e01764ad126965c87856a96662cf",
+    "file guards/environments-58/guard.yaml": "4139f4d6c045d7fa1c9f7a6a830159affdd02db4d0ab4a8694ef33965dbb802c",
+    "file guards/environments-58/translations/a.tla": "b25ce5f43392dff4f019ab82f3ad20af32fab17ff95213a178b195cf7be9f65b",
+    "file guards/environments-58/translations/b.tla": "5d5dc84704fc279461bbfa0002a3c74e56f3070e4de7f886ed0034d7f6175cab",
+    "file guards/environments-58/translations/c.tla": "4285fc879a4daaf44dafd844a1194558ffe87844bded03d24c34cc674dfd9ac4",
+    "item environments-41": "9d979a2a7769573e2d54843643d23ac562aac8f94fb83e1487e3f7fda57446df",
+    "item environments-57": "c3dc56bd194b3dd0999961eb7cad12faede7cca64bc42b6d8f8747116b13f9bf",
+    "item environments-58": "1972167029deef26e4053f7944efbabe7f5a20e12f08d5d20df150520803c386"
+  }
+}

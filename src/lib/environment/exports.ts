@@ -53,11 +53,11 @@ import { parseDocument, stringify as stringifyYaml } from "yaml";
 import { readVersioned, sha256, writeVersionedBytes } from "../files.js";
 import { AGENT_FOLDERS } from "./agent-folders.js";
 import { rewriteForTree } from "./citations.js";
-import { ensureSpexDir, installedDir, skillsDir as generatedSkillsDir } from "./layout.js";
+import { SPEX_DIR, ensureSpexDir, installedDir, skillsDir as generatedSkillsDir } from "./layout.js";
 import { parseManifestText, providedArtifacts, type Manifest } from "./format.js";
 import { isPathSource, resolutionVersion, type Lock, type Resolution } from "./lock.js";
 import { placedMarker, readPlacedMarker } from "./marker.js";
-import { placedRecordPath, readPlacedRecord, serializePlacedRecord, writePlacedRecord, type PlacedSpec } from "./placed-record.js";
+import { PLACED_RECORD, parsePlacedRecord, placedRecordPath, serializePlacedRecord, writePlacedRecord, type PlacedSpec } from "./placed-record.js";
 
 /** The built-in spec package's name. */
 export const BUILTIN_PACKAGE_NAME = "sublang/playbooks";
@@ -489,6 +489,26 @@ function isDirectory(path: string): boolean {
  * have it. */
 const NOT_A_FILE = "not a file";
 
+/** A file or folder the placement of specs reads that stands and cannot
+ * be read, by its path from the root: the placement ends there, before
+ * it writes or removes a placed spec or the record (environments-67). */
+export class PlacementReadError extends Error {
+  constructor(readonly path: string) {
+    super(`${path} cannot be read \u2014 make it readable, then retry`);
+    this.name = "PlacementReadError";
+  }
+}
+
+/** Why a read of a root's path found nothing: no entry stands there,
+ * `ENOENT`, or the path runs under a file, `ENOTDIR`. A read that fails
+ * any other way shows neither an absence nor an edit, and ends the
+ * placement (environments-67). */
+function absence(error: unknown, path: string): "ENOENT" | "ENOTDIR" {
+  const code = (error as NodeJS.ErrnoException).code;
+  if (code === "ENOENT" || code === "ENOTDIR") return code;
+  throw new PlacementReadError(path);
+}
+
 /** What stands at a root's path, as a digest: the SHA-256 of a file's
  * bytes; null where nothing stands; and NOT_A_FILE where something else
  * stands — a folder, a link, or a path under a file. */
@@ -498,7 +518,7 @@ function standingDigest(root: string, path: string): string | null {
     if (!lstatSync(file).isFile()) return NOT_A_FILE;
     return sha256(readFileSync(file));
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ENOENT" ? null : NOT_A_FILE;
+    return absence(error, path) === "ENOENT" ? null : NOT_A_FILE;
   }
 }
 
@@ -510,11 +530,12 @@ function specsByBasename(root: string): Map<string, string[]> {
   const out = new Map<string, string[]>();
   const walk = (relativeDir: string): void => {
     let entries: string[];
-    try { entries = readdirSync(join(root, ...relativeDir.split("/"))).sort(); } catch { return; }
+    try { entries = readdirSync(join(root, ...relativeDir.split("/"))).sort(); } catch (error) { absence(error, relativeDir); return; }
     for (const entry of entries) {
       const path = `${relativeDir}/${entry}`;
       let stat;
-      try { stat = lstatSync(join(root, ...path.split("/"))); } catch { continue; }
+      // An entry that cannot be examined is its folder's failure.
+      try { stat = lstatSync(join(root, ...path.split("/"))); } catch (error) { absence(error, relativeDir); continue; }
       if (stat.isDirectory()) walk(path);
       else if (stat.isFile()) out.set(entry, [...(out.get(entry) ?? []), path]);
     }
@@ -587,21 +608,58 @@ function removeUnchanged(root: string, path: string, digest: string): boolean {
  * file stands there and opens with one (environments-41). */
 function standingMarker(root: string, path: string): { name: string; version: string } | null {
   const file = join(root, ...path.split("/"));
-  try { return lstatSync(file).isFile() ? readPlacedMarker(readFileSync(file, "utf8")) : null; } catch { return null; }
+  try { return lstatSync(file).isFile() ? readPlacedMarker(readFileSync(file, "utf8")) : null; } catch (error) { absence(error, path); return null; }
+}
+
+/** The root's placement record as its file holds it, or null where no
+ * file stands (environments-67). */
+function placedRecordText(root: string): string | null {
+  try { return readFileSync(placedRecordPath(root), "utf8"); } catch (error) { absence(error, `${SPEX_DIR}/${PLACED_RECORD}`); return null; }
+}
+
+/** A release's spec file as text, a failure naming its path from the
+ * root: read before anything leaves, so a failure removes nothing. */
+function sourceText(root: string, file: string): string {
+  try { return readFileSync(file, "utf8"); } catch { throw new PlacementReadError(relative(root, file).split(sep).join("/")); }
 }
 
 /** The bytes a provided spec is placed as (environments-41): the marker
  * line naming its package and version, a blank line, then the release's
- * file with each address rewritten for the specs standing — `standing`
+ * file, `released`, with each address rewritten for the specs standing — `standing`
  * giving each package's placed path below `specs/` — and the packages
  * its links wait for. */
-function deriveSpec(source: SpecSource, standing: ReadonlyMap<string, string>): { text: string; sha256: string; waiting: Record<string, number> } {
+function deriveSpec(source: SpecSource, released: string, standing: ReadonlyMap<string, string>): { text: string; sha256: string; waiting: Record<string, number> } {
   const self = placedSpecPath(source.id).slice(SPECS.length + 1);
   const placedPathOf = (name: string): string | null => (name === source.name ? self : standing.get(name) ?? null);
-  const rewritten = rewriteForTree(readFileSync(source.file, "utf8"), { placedPathOf, selfPath: self });
+  const rewritten = rewriteForTree(released, { placedPathOf, selfPath: self });
   // Written with LF, whatever the release holds: Spex writes LF.
   const text = `${placedMarker(source.name, source.version)}\n\n${rewritten.text}`.replace(/\r\n/g, "\n");
   return { text, sha256: sha256(text), waiting: rewritten.waiting };
+}
+
+/** The spec packages whose files are not here, each with the paths the
+ * specs its lock entry selects would take: all the lock says of what it
+ * may hold or own. */
+type UnreadSpecs = ReadonlyMap<string, ReadonlySet<string>>;
+
+/** The path the spec a lock entry selects would take, if it selects
+ * one: a release's one spec has its package's name for its id
+ * (environments-1), and the locked files tell it from a skill or a
+ * playbook of that id; a path source's lock lists no file, so there the
+ * id alone counts. */
+function lockedSpecPaths(name: string, resolution: Resolution): string[] {
+  const id = name.slice(name.indexOf("/") + 1);
+  const language = resolution.artifacts[id]?.language;
+  if (!language || !Object.values(resolution.exports).includes(id)) return [];
+  if (resolution.files.length > 0 && !resolution.files.some((file) => file.path === `specs/${language}/${id}.md`)) return [];
+  return [placedSpecPath(id)];
+}
+
+/** Note `paths` as ones `name`, whose files are not here, would take. */
+function noteUnread(unread: Map<string, Set<string>>, name: string, paths: string[]): void {
+  const known = unread.get(name) ?? new Set<string>();
+  for (const path of paths) known.add(path);
+  unread.set(name, known);
 }
 
 /** What placing a root's provided specs does: where each stands, each
@@ -611,40 +669,52 @@ interface SpecPlan {
   placements: SpecPlacement[];
   writes: { path: string; text: string; digest: string | null }[];
   record: Record<string, PlacedSpec>;
+  /** The record's file as the plan read it, null where none stood. */
+  recorded: string | null;
 }
 
 /**
  * Plan the placement of a root's provided specs (environments-41) from
  * the files, their marker lines and the install record, writing nothing
- * but through `remove`:
+ * but through `remove`, and reading all it rests on before anything
+ * leaves, so a read that fails ends it with nothing written or removed
+ * (environments-67):
  *
  * 1. each spec claims `specs/packages/<pkg>.md`: the package whose copy
- *    stands there — by the record, or by the marker line, as on a fresh
- *    clone — takes it, else the first by `<org>`, and a later one is
+ *    stands there — the one its marker line names, as on a fresh clone,
+ *    else the one the record names — takes it, else the first by
+ *    `<org>`, and a later one is
  *    blocked, as is one whose path a copy of a package whose files are
- *    not here holds, by the record or the marker line alike;
+ *    not here holds, by the same rule, or its record where no file stands;
  * 2. a recorded copy its package no longer places there — removed, no
  *    longer providing its spec, or now blocked — leaves through `remove`
  *    while it holds the bytes recorded, else stays as the project's own,
- *    reported edited where its package places no spec now;
- * 3. a claimed spec is blocked by a file at its path the record does not
- *    name for it and whose marker line names another package or none, or
+ *    reported edited where its package places no spec now; an entry
+ *    whose copy no longer stands there — nothing, a folder or a link, or
+ *    another package's copy — goes unreported;
+ * 3. a claimed spec is blocked by a folder or a link at its path, by a
+ *    file there that the record does not name for it and whose marker
+ *    line names another package or none, or
  *    by a file of its basename elsewhere under `specs/` whose marker line
  *    does not name its package: the derivation opens with that line, so
  *    such a file is never the derivation, whatever specs stand — which
  *    specs stand is known before any is derived, and no copy differs
  *    only for another's presumed standing;
  * 4. each spec not blocked is derived for the specs standing — those not
- *    blocked, and the copies of packages whose files are not here that
- *    hold their paths — and is placed where the file holds the derivation, recorded
+ *    blocked, a blocked package's own copy that still stands, and the
+ *    copies of packages whose files are not here that hold their paths —
+ *    and is placed where the file holds the derivation, recorded
  *    with or without an earlier record, as on a fresh clone; written
  *    where no file stands or the file holds the bytes recorded; and
  *    otherwise edited, the package's by its marker line or its record:
  *    left standing, its record kept as it was, the release's version
- *    waiting where the marker, else the record, names another.
+ *    waiting where the marker, else the record, names another. A file
+ *    that blocks a claimant leaves its standing copy and that copy's
+ *    record as they were.
  */
-function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<string>, remove: (path: string, digest: string) => boolean): SpecPlan {
-  const previous = readPlacedRecord(root)?.specs ?? {};
+function planSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, remove: (path: string, digest: string) => boolean): SpecPlan {
+  const recorded = placedRecordText(root);
+  const previous = (recorded === null ? null : parsePlacedRecord(recorded))?.specs ?? {};
   const record: Record<string, PlacedSpec> = {};
   const placements: SpecPlacement[] = [];
   const writes: SpecPlan["writes"] = [];
@@ -658,33 +728,76 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
   const names = new Set(ordered.map((source) => source.name));
   // A copy `remove` took leaves nothing standing at its path.
   const gone = new Set<string>();
-  const digestOf = (path: string): string | null => (gone.has(path) ? null : standingDigest(root, path));
+  // Each path is read once.
+  const digests = new Map<string, string | null>();
+  const markers = new Map<string, { name: string; version: string } | null>();
+  const digestOf = (path: string): string | null => {
+    if (gone.has(path)) return null;
+    if (!digests.has(path)) digests.set(path, standingDigest(root, path));
+    return digests.get(path)!;
+  };
+  const markerOf = (path: string): { name: string; version: string } | null => {
+    if (gone.has(path)) return null;
+    if (!markers.has(path)) markers.set(path, standingMarker(root, path));
+    return markers.get(path)!;
+  };
+  // A folder or a link at a path is no copy standing there.
+  const fileStands = (path: string): boolean => {
+    const digest = digestOf(path);
+    return digest !== null && digest !== NOT_A_FILE;
+  };
+
+  // 0. All the plan rests on is read before anything leaves: each
+  //    release's spec, the tree where a spec is to be placed, and what
+  //    stands at each path a spec claims, the record names or a file of
+  //    a claimed basename holds (environments-67).
+  const released = new Map(ordered.map((source) => [source.name, sourceText(root, source.file)]));
+  const elsewhere = ordered.length > 0 ? specsByBasename(root) : new Map<string, string[]>();
+  const read = [
+    ...ordered.flatMap((source) => [placedSpecPath(source.id), ...(elsewhere.get(`${source.id}.md`) ?? [])]),
+    ...Object.values(previous).map((entry) => entry.path),
+    ...[...unread.values()].flatMap((paths) => [...paths]),
+  ];
+  for (const path of read) { digestOf(path); markerOf(path); }
+
+  // A standing copy is one package's: the selected one its marker line
+  // names, else the one the record names for the path — of the packages
+  // placing a spec there, and of those whose files are not here.
+  const away = [...unread.keys()].filter((name) => !names.has(name)).sort();
+  // Only a path its lock entry selects a spec for can be such a package's.
+  const takes = (name: string, path: string): boolean => unread.get(name)?.has(path) === true;
+  const ownerOf = (path: string): string | null => {
+    if (!fileStands(path)) return null;
+    const here = ordered.filter((source) => placedSpecPath(source.id) === path).map((source) => source.name);
+    const marked = markerOf(path)?.name;
+    if (marked !== undefined && (here.includes(marked) || (away.includes(marked) && takes(marked, path)))) return marked;
+    return [...away.filter((name) => takes(name, path)), ...here].find((name) => previous[name]?.path === path) ?? null;
+  };
 
   // A package whose files are not here keeps what the record says of its
-  // copy, which still holds its path (environments-8).
+  // copy, which still holds its path (environments-8), unless a file
+  // there is another selected package's copy now.
   const held = new Map<string, string>();
-  for (const name of Object.keys(previous).sort()) {
-    if (!unread.has(name) || names.has(name)) continue;
-    record[name] = previous[name]!;
-    held.set(previous[name]!.path, name);
+  for (const name of away) {
+    const entry = previous[name];
+    if (entry === undefined || !takes(name, entry.path)) continue;
+    const owner = ownerOf(entry.path);
+    if (owner === null || owner === name) {
+      record[name] = entry;
+      held.set(entry.path, name);
+    }
   }
   // So does a committed copy its marker line names it in, record or no
   // record, as a fresh clone finds it: it stands for the links citing
   // it, and nothing is recorded of bytes no derivation here vouches for.
-  for (const name of [...unread].sort()) {
-    if (names.has(name) || record[name] !== undefined) continue;
-    const path = placedSpecPath(name.slice(name.indexOf("/") + 1));
-    if (!held.has(path) && standingMarker(root, path)?.name === name) held.set(path, name);
+  for (const name of away) {
+    if (record[name] !== undefined) continue;
+    for (const path of [...unread.get(name)!].sort()) if (!held.has(path) && ownerOf(path) === name) held.set(path, name);
   }
 
   // 1. The basename's claim: the package whose copy stands at the path,
   //    else the first in name order.
-  const standsFor = (source: SpecSource): boolean => {
-    const path = placedSpecPath(source.id);
-    const digest = digestOf(path);
-    if (digest === null || digest === NOT_A_FILE) return false;
-    return previous[source.name]?.path === path || standingMarker(root, path)?.name === source.name;
-  };
+  const standsFor = (source: SpecSource): boolean => ownerOf(placedSpecPath(source.id)) === source.name;
   const claimants = [...ordered].sort((a, b) => Number(standsFor(b)) - Number(standsFor(a)) || byName(a, b));
   const claims = new Map<string, SpecSource>();
   const blocked = new Set<string>();
@@ -699,9 +812,11 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
     if (record[name] !== undefined) continue;
     const entry = previous[name]!;
     if (claims.get(entry.path)?.name === name) continue;
-    const digest = digestOf(entry.path);
-    if (digest === null) continue;
-    if (digest === entry.sha256 && remove(entry.path, entry.sha256)) { gone.add(entry.path); continue; }
+    if (!fileStands(entry.path)) continue;
+    // A file that is another package's copy now is no copy of this one.
+    const owner = ownerOf(entry.path);
+    if (owner !== null && owner !== name) continue;
+    if (digestOf(entry.path) === entry.sha256 && remove(entry.path, entry.sha256)) { gone.add(entry.path); continue; }
     if (!names.has(name)) placements.push({ name, path: entry.path, state: "edited", waiting: [] });
   }
 
@@ -712,30 +827,37 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
       path,
       digest: digestOf(path),
       recorded: entry !== undefined && entry.path === path ? entry : null,
-      marker: gone.has(path) ? null : standingMarker(root, path),
+      marker: markerOf(path),
     };
     return [source.name, found] as const;
   }));
-  const elsewhere = specsByBasename(root);
   for (const [name, { path, digest, recorded, marker }] of candidates) {
     if (digest === NOT_A_FILE || (digest !== null && recorded === null && marker?.name !== name)) blocked.add(name);
     const others = (elsewhere.get(basename(path)) ?? []).filter((other) => other !== path && !gone.has(other));
-    if (others.some((other) => standingMarker(root, other)?.name !== name)) blocked.add(name);
+    if (others.some((other) => markerOf(other)?.name !== name)) blocked.add(name);
   }
 
   // 4. Each derived for the specs standing: placed, written or edited.
+  // A blocked package's own copy still stands for the links citing it.
+  const copyStands = (source: SpecSource): boolean => candidates.has(source.name) && standsFor(source);
   const standing = new Map<string, string>();
-  for (const source of ordered) if (!blocked.has(source.name)) standing.set(source.name, placedSpecPath(source.id).slice(SPECS.length + 1));
-  for (const [path, name] of held) if (digestOf(path) !== null) standing.set(name, path.slice(SPECS.length + 1));
+  for (const source of ordered) {
+    if (!blocked.has(source.name) || copyStands(source)) standing.set(source.name, placedSpecPath(source.id).slice(SPECS.length + 1));
+  }
+  for (const [path, name] of held) if (fileStands(path)) standing.set(name, path.slice(SPECS.length + 1));
   for (const source of ordered) {
     const path = placedSpecPath(source.id);
     const candidate = candidates.get(source.name);
     if (candidate === undefined || blocked.has(source.name)) {
+      // A file that blocks leaves the claimant's standing copy and its
+      // record as they were, so the copy is still known as placed or
+      // edited once the file is gone. Where no copy stands, its entry goes.
+      if (candidate?.recorded && copyStands(source)) record[source.name] = candidate.recorded;
       placements.push({ name: source.name, path, state: "blocked", waiting: [] });
       continue;
     }
     const { digest, recorded, marker } = candidate;
-    const spec = deriveSpec(source, standing);
+    const spec = deriveSpec(source, released.get(source.name)!, standing);
     if (digest !== null && digest !== spec.sha256 && digest !== recorded?.sha256) {
       // Edited since it was placed: the reader's to merge.
       if (recorded !== null) record[source.name] = recorded;
@@ -750,7 +872,7 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
   }
   // The report lists names as the lock does, by the whole name.
   placements.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  return { placements, writes, record };
+  return { placements, writes, record, recorded };
 }
 
 /** Place the provided specs of a root holding `specs/` (environments-41)
@@ -758,7 +880,7 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
  * bytes recorded, each file written under the version read so a hand
  * edit meanwhile is refused (DR-111), and the record written whole only
  * where it changed, removed once it records nothing. */
-function placeSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<string>): SpecPlacement[] {
+function placeSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs): SpecPlacement[] {
   const plan = planSpecs(root, sources, unread, (path, digest) => removeUnchanged(root, path, digest));
   for (const { path, text, digest } of plan.writes) {
     // A project file the reader commits.
@@ -767,12 +889,9 @@ function placeSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<str
     writeVersionedBytes(file, text, digest, 0o644);
   }
   const record = { format: 1 as const, specs: plan.record };
-  const recordFile = placedRecordPath(root);
-  let current: string | null = null;
-  try { current = readFileSync(recordFile, "utf8"); } catch { current = null; }
   if (Object.keys(plan.record).length === 0) {
-    if (current !== null) rmSync(recordFile, { force: true });
-  } else if (current !== serializePlacedRecord(record)) {
+    if (plan.recorded !== null) rmSync(placedRecordPath(root), { force: true });
+  } else if (plan.recorded !== serializePlacedRecord(record)) {
     writePlacedRecord(root, record);
   }
   return plan.placements;
@@ -782,9 +901,9 @@ function placeSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<str
  * files that stand here as the lock locks them, and the spec packages
  * whose files do not: not installed, another version installed, or a
  * path source missing where its path resolves (environments-8). */
-function lockedSpecs(root: string, lock: Lock, pathRoot: string | null): { sources: SpecSource[]; unread: Set<string> } {
+function lockedSpecs(root: string, lock: Lock, pathRoot: string | null): { sources: SpecSource[]; unread: Map<string, Set<string>> } {
   const sources: SpecSource[] = [];
-  const unread = new Set<string>();
+  const unread = new Map<string, Set<string>>();
   const packagesDir = installedDir(root);
   for (const name of Object.keys(lock.packages).sort()) {
     const resolution = lock.packages[name]!;
@@ -793,7 +912,7 @@ function lockedSpecs(root: string, lock: Lock, pathRoot: string | null): { sourc
     try { manifest = dir === null ? null : readManifestAt(dir); } catch { manifest = null; }
     const locked = resolutionVersion(resolution);
     if (dir === null || manifest === null || (locked !== undefined && manifest.version !== locked)) {
-      unread.add(name);
+      noteUnread(unread, name, lockedSpecPaths(name, resolution));
       continue;
     }
     const provided = providedArtifacts(manifest);
@@ -802,7 +921,7 @@ function lockedSpecs(root: string, lock: Lock, pathRoot: string | null): { sourc
       if (manifest.artifacts[id]?.kind !== "spec" || !provided.has(id) || !language) continue;
       const file = join(dir, "specs", language, `${id}.md`);
       if (existsSync(file)) sources.push({ name, id, version: locked ?? manifest.version, file });
-      else unread.add(name);
+      else noteUnread(unread, name, [placedSpecPath(id)]);
     }
   }
   return { sources, unread };
@@ -837,7 +956,7 @@ export async function exportEnvironment(options: ExportOptions): Promise<ExportR
   const specSources: SpecSource[] = [];
   // Spec packages whose provided spec cannot be read here: what the
   // record says of their copies stands.
-  const unread = new Set<string>();
+  const unread = new Map<string, Set<string>>();
   ensureSpexDir(envRoot);
   // The skills are generated whole into a folder beside `.spex/skills/`
   // and swapped in only where they differ, so an export that changes
@@ -853,7 +972,7 @@ export async function exportEnvironment(options: ExportOptions): Promise<ExportR
       const manifest = root === null ? null : readManifestAt(root);
       if (root === null || manifest === null) {
         if (Object.keys(resolution.exports).length > 0) report.missing.push(name);
-        unread.add(name);
+        noteUnread(unread, name, lockedSpecPaths(name, resolution));
         continue;
       }
       const version = resolutionVersion(resolution) ?? manifest.version;
@@ -883,7 +1002,7 @@ export async function exportEnvironment(options: ExportOptions): Promise<ExportR
           playbookSkills.add(exported);
         } else if (artifact.kind === "spec") {
           const file = join(root, "specs", language, `${id}.md`);
-          if (!existsSync(file)) { if (!report.missing.includes(name)) report.missing.push(name); unread.add(name); continue; }
+          if (!existsSync(file)) { if (!report.missing.includes(name)) report.missing.push(name); noteUnread(unread, name, [placedSpecPath(id)]); continue; }
           // In a project's `specs/`, a file placed after the skills
           // (environments-41); in a project holding no `specs/`, nowhere,
           // reported waiting for it; for the global environment, a generated

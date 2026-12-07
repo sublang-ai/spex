@@ -14,8 +14,11 @@
 // keeping an edited one; a file of the basename anywhere under `specs/`
 // blocking the placement where it is neither the derivation nor the
 // package's copy by the record or its marker line, the second package
-// of one `<pkg>` included, and a recorded copy whose marker line the
-// reader removed read as edited; a committed copy holding the
+// of one `<pkg>` included, a blocked copy's record kept, a recorded copy
+// whose marker line the reader removed read as edited, one whose marker
+// line names another selected package read as that package's, and a
+// folder or a link where a copy stood read as no copy; an install that
+// cannot read what it rests on failing with nothing changed; a committed copy holding the
 // derivation adopted on a fresh clone, one at a newer release's version
 // on a device whose record held the older hash, and one of a package
 // whose files are not here standing for the links citing it; a project
@@ -25,13 +28,13 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { stringify as stringifyYaml } from "yaml";
 
 import { sha256 } from "../files.js";
-import { exportEnvironment, readSpecPlacements, type SpecPlacement } from "./exports.js";
+import { exportEnvironment, PlacementReadError, readSpecPlacements, type SpecPlacement } from "./exports.js";
 import type { Lock, Resolution } from "./lock.js";
 import { placedMarker } from "./marker.js";
 import { placedRecordPath, readPlacedRecord } from "./placed-record.js";
@@ -189,6 +192,248 @@ test("environments-41: a file of the basename in a collection under specs/ block
   assert.equal(existsSync(join(root, "specs", "packages", "tools.md")), false, "[environments-41] no second file of one basename under specs/");
   assert.equal(read(root, "specs/packages/core/tools.md"), "# tools: the project's own\n", "[environments-41] the project's file as it was");
   assert.equal(existsSync(placedRecordPath(root)), false, "[environments-41] nothing recorded");
+});
+
+test("environments-43: a file of the basename blocks a standing copy's placement, its record kept, and the untouched copy follows its release once the file is gone", async () => {
+  const root = scratchRoot(true);
+  const placed = placedText("acme/tools", "1.0.0", specText("tools"));
+  await place(root, { "acme/tools": specRelease(root, "acme/tools", "1.0.0") });
+  const recorded = readPlacedRecord(root);
+  assert.equal(recorded?.specs["acme/tools"]?.sha256, sha256(placed), "[environments-41] the placed copy recorded");
+
+  // A project file of the basename elsewhere under specs/, and a newer
+  // release meanwhile: the block is the only report.
+  mkdirSync(join(root, "specs", "notes"));
+  writeFileSync(join(root, "specs", "notes", "tools.md"), "# tools: the project's own notes\n");
+  const newer = { "acme/tools": specRelease(root, "acme/tools", "1.1.0", [], " Now newer.") };
+  assert.deepEqual((await place(root, newer)).specs, [placement("acme/tools", "blocked")], "[environments-41] blocked whatever stands at the path, and nothing else reported");
+  assert.equal(read(root, "specs/packages/tools.md"), placed, "[environments-41] the standing copy neither rewritten nor removed");
+  assert.deepEqual(readPlacedRecord(root), recorded, "[environments-41] the package's entry in the placement record left as it was");
+
+  // The file gone, the copy is still known as placed, not edited.
+  rmSync(join(root, "specs", "notes"), { recursive: true });
+  assert.deepEqual((await place(root, newer)).specs, [placement("acme/tools", "placed")], "[environments-41] placed, not edited");
+  assert.equal(read(root, "specs/packages/tools.md"), placedText("acme/tools", "1.1.0", specText("tools", [], " Now newer.")), "[environments-41] the untouched copy follows its release");
+
+  // Blocked again with the copy gone, nothing is recorded: a file of the
+  // reader's own written there later is not read as the package's.
+  mkdirSync(join(root, "specs", "notes"));
+  writeFileSync(join(root, "specs", "notes", "tools.md"), "# tools: the project's own notes\n");
+  rmSync(join(root, "specs", "packages", "tools.md"));
+  assert.deepEqual((await place(root, newer)).specs, [placement("acme/tools", "blocked")]);
+  assert.equal(existsSync(placedRecordPath(root)), false, "[environments-41] no entry kept for a copy that no longer stands");
+  rmSync(join(root, "specs", "notes"), { recursive: true });
+  writeFileSync(join(root, "specs", "packages", "tools.md"), "# tools: the project's own\n");
+  assert.deepEqual((await place(root, newer)).specs, [placement("acme/tools", "blocked")], "[environments-41] the reader's own file blocks, not edited");
+});
+
+test("environments-43: a blocked package's standing copy keeps the links of other placed specs", async () => {
+  const root = scratchRoot(true);
+  const lock = () => ({ "acme/other": specRelease(root, "acme/other", "1.0.0", ["acme/tools"]), "acme/tools": specRelease(root, "acme/tools", "1.0.0") });
+  const linked = placedText("acme/other", "1.0.0", specText("other").replace("shall stand.", "shall stand [[tools-1](tools.md#tools-1)]."));
+  await place(root, lock());
+  assert.equal(read(root, "specs/packages/other.md"), linked, "[environments-41] the address a relative link");
+  const recorded = readPlacedRecord(root);
+
+  mkdirSync(join(root, "specs", "notes"));
+  writeFileSync(join(root, "specs", "notes", "tools.md"), "# tools: the project's own notes\n");
+  assert.deepEqual((await place(root, lock())).specs, [placement("acme/other", "placed"), placement("acme/tools", "blocked")], "[environments-41] blocked, and no link reported waiting for a spec that stands");
+  assert.equal(read(root, "specs/packages/other.md"), linked, "[environments-41] the link to the standing copy kept");
+  assert.deepEqual(readPlacedRecord(root), recorded, "[environments-41] nothing recorded anew");
+  assert.deepEqual(readSpecPlacements(root, lockOf(lock())), [placement("acme/other", "placed"), placement("acme/tools", "blocked")], "[environments-64] read alike");
+
+  // Blocked with no copy of its own standing, the spec stands for no link.
+  rmSync(join(root, "specs", "packages", "tools.md"));
+  assert.deepEqual((await place(root, lock())).specs, [placement("acme/other", "placed", [{ name: "acme/tools", count: 1 }]), placement("acme/tools", "blocked")], "[environments-41] the link waits once the copy is gone");
+  assert.equal(read(root, "specs/packages/other.md"), placedText("acme/other", "1.0.0", specText("other")), "[environments-41] and is removed with its brackets");
+});
+
+test("environments-43: a copy whose marker line names one selected package and whose record another is the copy of the package its marker line names", async () => {
+  const root = scratchRoot(true);
+  const copy = join(root, "specs", "packages", "tools.md");
+  await place(root, { "acme/tools": specRelease(root, "acme/tools", "1.0.0") });
+  assert.deepEqual(Object.keys(readPlacedRecord(root)?.specs ?? {}), ["acme/tools"], "the record names acme/tools for the path");
+  // Another branch checked out: the committed copy is zeta/tools's.
+  writeFileSync(copy, placedText("zeta/tools", "1.0.0", specText("tools")));
+  const lock = () => ({
+    "acme/other": specRelease(root, "acme/other", "1.0.0", ["zeta/tools", "acme/tools"]),
+    "acme/tools": specRelease(root, "acme/tools", "1.0.0"),
+    "zeta/tools": specRelease(root, "zeta/tools", "1.0.0"),
+  });
+  const linked = placedText("acme/other", "1.0.0", specText("other").replace("shall stand.", "shall stand [[tools-1](tools.md#tools-1)]."));
+  const waits = placement("acme/other", "placed", [{ name: "acme/tools", count: 1 }]);
+
+  // A file blocking the placement: the links follow the copy's package.
+  mkdirSync(join(root, "specs", "notes"));
+  writeFileSync(join(root, "specs", "notes", "tools.md"), "# tools: the project's own notes\n");
+  const stood = stamp(copy);
+  assert.deepEqual((await place(root, lock())).specs, [waits, placement("acme/tools", "blocked"), placement("zeta/tools", "blocked")], "[environments-41] each blocked, the link to the package whose copy does not stand waiting");
+  assert.equal(read(root, "specs/packages/other.md"), linked, "[environments-41] the link to the package its marker line names resolves, the other's removed");
+  assert.deepEqual(Object.keys(readPlacedRecord(root)?.specs ?? {}), ["acme/other"], "[environments-41] the entry of the package whose copy no longer stands there gone");
+  assert.deepEqual(readSpecPlacements(root, lockOf(lock())), [waits, placement("acme/tools", "blocked"), placement("zeta/tools", "blocked")], "[environments-64] read alike");
+
+  // The file gone: the copy is zeta/tools's, placed as it stands.
+  rmSync(join(root, "specs", "notes"), { recursive: true });
+  assert.deepEqual((await place(root, lock())).specs, [waits, placement("acme/tools", "blocked"), placement("zeta/tools", "placed")], "[environments-41] placed for the package its marker line names, the other blocked");
+  assert.equal(stamp(copy), stood, "[environments-41] the copy holding the derivation not rewritten");
+  assert.deepEqual(Object.keys(readPlacedRecord(root)?.specs ?? {}), ["acme/other", "zeta/tools"], "[environments-41] recorded as that package's");
+
+  // The record naming a package the lock no longer holds: the file is
+  // the selected package's alone, not also the other's edited copy.
+  const fresh = scratchRoot(true);
+  await place(fresh, { "acme/tools": specRelease(fresh, "acme/tools", "1.0.0") });
+  writeFileSync(join(fresh, "specs", "packages", "tools.md"), placedText("zeta/tools", "1.0.0", specText("tools")));
+  assert.deepEqual((await place(fresh, { "zeta/tools": specRelease(fresh, "zeta/tools", "1.0.0") })).specs, [placement("zeta/tools", "placed")], "[environments-41] nothing reported edited of an entry whose copy no longer stands there");
+  assert.deepEqual(Object.keys(readPlacedRecord(fresh)?.specs ?? {}), ["zeta/tools"], "[environments-41] and the entry gone");
+
+  // The record naming a selected package whose files are not here: its
+  // entry holds no path where another selected package's copy stands.
+  const absent = (path: string, id = "tools"): Resolution => ({
+    source: { path, version: "1.0.0", dependencies: {}, requires: {} },
+    requiredBy: [],
+    artifacts: { [id]: { language: "en", fallback: false } },
+    files: [],
+    exports: { [id]: id },
+  });
+  // Nor does a package whose files are not here own the file where its
+  // lock entry selects no such spec: the record's package keeps it.
+  {
+    const away = scratchRoot(true);
+    await place(away, { "acme/tools": specRelease(away, "acme/tools", "1.0.0") });
+    writeFileSync(join(away, "specs", "packages", "tools.md"), placedText("zeta/tools", "1.0.0", specText("tools")));
+    const kept = readPlacedRecord(away)?.specs["acme/tools"];
+    const mixed = { "acme/other": specRelease(away, "acme/other", "1.0.0", ["zeta/tools", "acme/tools"]), "acme/tools": absent("kits/acme"), "zeta/tools": absent("kits/zeta", "notes") };
+    const reported = [placement("acme/other", "placed", [{ name: "zeta/tools", count: 1 }])];
+    assert.deepEqual((await place(away, mixed)).specs, reported, "[environments-41] the link to the record's package resolves, the other's waits");
+    assert.deepEqual(readSpecPlacements(away, lockOf(mixed)), reported, "[environments-64] read alike");
+    assert.deepEqual(readPlacedRecord(away)?.specs["acme/tools"], kept, "[environments-41] the entry of the package the record names kept as it was");
+  }
+  for (const here of [true, false]) {
+    const away = scratchRoot(true);
+    await place(away, { "acme/tools": specRelease(away, "acme/tools", "1.0.0") });
+    writeFileSync(join(away, "specs", "packages", "tools.md"), placedText("zeta/tools", "1.0.0", specText("tools")));
+    const zeta = here ? specRelease(away, "zeta/tools", "1.0.0") : absent("kits/zeta");
+    const mixed = { "acme/other": specRelease(away, "acme/other", "1.0.0", ["zeta/tools", "acme/tools"]), "acme/tools": absent("kits/acme"), "zeta/tools": zeta };
+    const reported = here ? [waits, placement("zeta/tools", "placed")] : [waits];
+    assert.deepEqual((await place(away, mixed)).specs, reported, "[environments-41] the path not held for the package the record names, whose files are not here");
+    assert.deepEqual(readSpecPlacements(away, lockOf(mixed)), reported, "[environments-64] read alike");
+    assert.equal(read(away, "specs/packages/other.md"), linked, "[environments-41] the link to the package its marker line names resolves, the other's waits");
+    assert.deepEqual(Object.keys(readPlacedRecord(away)?.specs ?? {}), here ? ["acme/other", "zeta/tools"] : ["acme/other"], "[environments-41] the entry of the package whose copy no longer stands there gone");
+  }
+});
+
+test("environments-43: a folder or a link where a recorded copy stood is no copy: its entry goes unreported and the links to it wait", async () => {
+  for (const kind of process.platform === "win32" ? ["folder"] : ["folder", "link"]) {
+    const root = scratchRoot(true);
+    const copy = join(root, "specs", "packages", "tools.md");
+    const stand = (): void => {
+      rmSync(copy, { recursive: true, force: true });
+      if (kind === "folder") mkdirSync(copy);
+      else symlinkSync("nowhere", copy);
+    };
+    const other = specRelease(root, "acme/other", "1.0.0", ["acme/tools"]);
+    await place(root, { "acme/other": other, "acme/tools": specRelease(root, "acme/tools", "1.0.0") });
+    assert.deepEqual(Object.keys(readPlacedRecord(root)?.specs ?? {}), ["acme/other", "acme/tools"]);
+
+    // Its package's files not here: the entry holds the path, the link waits.
+    stand();
+    const absent: Resolution = {
+      source: { path: "kits/tools", version: "1.0.0", dependencies: {}, requires: {} },
+      requiredBy: [],
+      artifacts: { tools: { language: "en", fallback: false } },
+      files: [],
+      exports: { "acme-tools": "tools" },
+    };
+    const held = await place(root, { "acme/other": other, "acme/tools": absent });
+    assert.deepEqual(held.specs, [placement("acme/other", "placed", [{ name: "acme/tools", count: 1 }])], `[environments-41] ${kind}: the link waits for a spec that does not stand`);
+    assert.equal(read(root, "specs/packages/other.md"), placedText("acme/other", "1.0.0", specText("other")), `[environments-41] ${kind}: and is removed with its brackets`);
+
+    // Its package gone from the lock: no copy, so nothing edited.
+    assert.deepEqual((await place(root, { "acme/other": other })).specs, [placement("acme/other", "placed", [{ name: "acme/tools", count: 1 }])], `[environments-41] ${kind}: not reported edited`);
+    assert.deepEqual(Object.keys(readPlacedRecord(root)?.specs ?? {}), ["acme/other"], `[environments-41] ${kind}: the entry of a copy that no longer stands gone`);
+
+    // At a provided spec's path it blocks; of its basename elsewhere it does not.
+    const tools = (): Record<string, Resolution> => ({ "acme/tools": specRelease(root, "acme/tools", "1.0.0") });
+    assert.deepEqual((await place(root, tools())).specs, [placement("acme/tools", "blocked")], `[environments-41] ${kind}: blocks the placement at the path`);
+    rmSync(copy, { recursive: true, force: true });
+    mkdirSync(join(root, "specs", "notes"));
+    if (kind === "folder") mkdirSync(join(root, "specs", "notes", "tools.md"));
+    else symlinkSync("nowhere", join(root, "specs", "notes", "tools.md"));
+    assert.deepEqual((await place(root, tools())).specs, [placement("acme/tools", "placed")], `[environments-41] ${kind}: neither stands nor blocks elsewhere`);
+  }
+});
+
+test("environments-43: an install that cannot read what the placement rests on fails naming it, nothing changed, and places once it can", { skip: process.platform === "win32" || process.getuid?.() === 0 }, async () => {
+  // Each case makes one path unreadable; `named` is the path the failure names.
+  const cases: { what: string; path: string; mode: number; named: RegExp; blocker?: boolean }[] = [
+    { what: "the placed copy", path: "specs/packages/tools.md", mode: 0o000, named: /^specs\/packages\/tools\.md$/ },
+    { what: "the placed copy, a file of its basename blocking", path: "specs/packages/tools.md", mode: 0o000, named: /^specs\/packages\/tools\.md$/, blocker: true },
+    { what: "a file of its basename", path: "specs/notes/tools.md", mode: 0o000, named: /^specs\/notes\/tools\.md$/, blocker: true },
+    { what: "a folder under specs/ that cannot be listed", path: "specs/notes", mode: 0o000, named: /^specs\/notes$/, blocker: true },
+    { what: "a folder under specs/ that cannot be searched", path: "specs/notes", mode: 0o644, named: /^specs\/notes$/, blocker: true },
+    { what: "the folder of placed specs", path: "specs/packages", mode: 0o644, named: /^specs\/packages$/ },
+    { what: "the placement record", path: ".spex/placed.json", mode: 0o000, named: /^\.spex\/placed\.json$/ },
+    { what: "the placement record, a file of the basename blocking", path: ".spex/placed.json", mode: 0o000, named: /^\.spex\/placed\.json$/, blocker: true },
+  ];
+  for (const { what, path, mode, named, blocker } of cases) {
+    const root = scratchRoot(true);
+    const at = (relative: string): string => join(root, ...relative.split("/"));
+    await place(root, { "acme/leaving": specRelease(root, "acme/leaving", "1.0.0"), "acme/tools": specRelease(root, "acme/tools", "1.0.0") });
+    if (blocker) {
+      mkdirSync(at("specs/notes"));
+      writeFileSync(at("specs/notes/tools.md"), "# tools: the project's own notes\n");
+    }
+    // What a readable install would do: update one copy, remove the other.
+    const newer = { "acme/tools": specRelease(root, "acme/tools", "1.1.0", [], " Now newer.") };
+    const kept = ["specs/packages/tools.md", "specs/packages/leaving.md", ".spex/placed.json"];
+    const stood = kept.map((file) => stamp(at(file)));
+    const record = read(root, ".spex/placed.json");
+    const was = statSync(at(path)).mode & 0o777;
+    chmodSync(at(path), mode);
+    try {
+      const fails = (error: unknown): boolean => error instanceof PlacementReadError && named.test(error.path) && error.message.startsWith(`${error.path} cannot be read`);
+      await assert.rejects(place(root, newer), fails, `[environments-67] ${what}: the install fails naming the path`);
+      assert.throws(() => readSpecPlacements(root, lockOf(newer)), fails, `[environments-64] ${what}: the inspection fails alike`);
+    } finally {
+      chmodSync(at(path), was);
+    }
+    assert.deepEqual(kept.map((file) => stamp(at(file))), stood, `[environments-67] ${what}: no placed spec and no record written or removed, the copy that would have left still standing`);
+    assert.equal(read(root, ".spex/placed.json"), record, `[environments-67] ${what}: the record as it was`);
+
+    // Readable again, and the blocking file gone: placed as though the failed install had not run.
+    rmSync(at("specs/notes"), { recursive: true, force: true });
+    assert.deepEqual((await place(root, newer)).specs, [placement("acme/tools", "placed")], `[environments-67] ${what}: placed, not edited`);
+    assert.equal(read(root, "specs/packages/tools.md"), placedText("acme/tools", "1.1.0", specText("tools", [], " Now newer.")), `[environments-67] ${what}: the untouched copy follows its release`);
+    assert.equal(existsSync(at("specs/packages/leaving.md")), false, `[environments-67] ${what}: the copy whose package left leaves`);
+  }
+});
+
+test("environments-43: a file no selected package's spec takes is not read: unreadable at the path of a missing package's skill, the install and the inspection go on", { skip: process.platform === "win32" || process.getuid?.() === 0 }, async () => {
+  const root = scratchRoot(true);
+  // zeta/tools's files are not here; its lock entry selects a skill `notes`,
+  // locally or from a registry whose locked files hold no spec.
+  const skill = (source: Resolution["source"], files: Resolution["files"]): Resolution => ({
+    source,
+    requiredBy: [],
+    artifacts: { notes: { language: "en", fallback: false }, tools: { language: "en", fallback: false } },
+    files,
+    exports: { notes: "notes", tools: "tools" },
+  });
+  const notes = join(root, "specs", "packages", "notes.md");
+  writeFileSync(notes, "# notes: the project's own\n");
+  chmodSync(notes, 0o000);
+  try {
+    for (const zeta of [
+      skill({ path: "kits/zeta", version: "1.0.0", dependencies: {}, requires: {} }, []),
+      skill({ registry: "https://spex.sublang.ai", version: "1.0.0", checksum: "0".repeat(64) }, [{ path: "skills/en/tools/SKILL.md", sha256: "0".repeat(64), executable: false }]),
+    ]) {
+      const lock = { "acme/other": specRelease(root, "acme/other", "1.0.0"), "zeta/tools": zeta };
+      assert.deepEqual((await place(root, lock)).specs, [placement("acme/other", "placed")], "[environments-67] a path no provided spec takes is not read");
+      assert.deepEqual(readSpecPlacements(root, lockOf(lock)), [placement("acme/other", "placed")], "[environments-64] nor by the inspection");
+    }
+  } finally {
+    chmodSync(notes, 0o644);
+  }
 });
 
 test("environments-41: on a fresh clone a committed copy of a package whose files are not here stands for the links citing it", async () => {

@@ -53,14 +53,13 @@ function placedSpec(value: unknown): PlacedSpec | null {
   return { path, version, sha256, waiting: Object.fromEntries(counts) as Record<string, number> };
 }
 
-/** The root's record of placed specs, or null where none reads: a
- * missing or unreadable file, one that is no JSON, a format other than 1,
- * or an entry of another shape — so a reader never takes for placed what
- * the record does not vouch for. */
-export function readPlacedRecord(root: string): PlacedRecord | null {
+/** The record a text holds, or null where it holds none: one that is no
+ * JSON, a format other than 1, or an entry of another shape — so a
+ * reader never takes for placed what the record does not vouch for. */
+export function parsePlacedRecord(text: string): PlacedRecord | null {
   let value: unknown;
   try {
-    value = JSON.parse(readFileSync(placedRecordPath(root), "utf8"));
+    value = JSON.parse(text);
   } catch {
     return null;
   }
@@ -72,6 +71,19 @@ export function readPlacedRecord(root: string): PlacedRecord | null {
     specs.push([name, spec]);
   }
   return { format: 1, specs: Object.fromEntries(specs) };
+}
+
+/** The root's record of placed specs, or null where none reads: a
+ * missing or unreadable file, or one holding no record. An install,
+ * which writes the record, reads it its own way (environments-67). */
+export function readPlacedRecord(root: string): PlacedRecord | null {
+  let text: string;
+  try {
+    text = readFileSync(placedRecordPath(root), "utf8");
+  } catch {
+    return null;
+  }
+  return parsePlacedRecord(text);
 }
 
 /** The record's bytes as an install writes them: compact JSON, its

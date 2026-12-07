@@ -1,0 +1,14 @@
+Planted: a copy whose package no longer places it leaves whatever its bytes, so an edit the reader made is removed with the package.
+
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
+@@ -781,7 +781,7 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
+     // A file that is another package's copy now is no copy of this one.
+     const owner = ownerOf(entry.path);
+     if (owner !== null && owner !== name) continue;
+-    if (digestOf(entry.path) === entry.sha256 && remove(entry.path, entry.sha256)) { gone.add(entry.path); continue; }
++    if (remove(entry.path, digestOf(entry.path)!)) { gone.add(entry.path); continue; }
+     if (!names.has(name)) placements.push({ name, path: entry.path, state: "edited", waiting: [] });
+   }
+ 
