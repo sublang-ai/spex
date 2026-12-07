@@ -26,4 +26,4 @@ Run hermetic checks on pull requests, validate the published user journey agains
 
 ## Consequences
 
-- `npm run smoke` drops to about ten minutes, installs and launches the candidate exactly as a user would, and never touches the developer tree's native module.
+- `npm run smoke` installs the packed candidate and exercises it exactly as a user would, without touching the developer's tree.

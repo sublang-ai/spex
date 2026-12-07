@@ -50,9 +50,9 @@ Store executable and non-executable bytes separately by digest and copy them int
 
 ## Consequences
 
-- The library's store loses `link`, `removeLinked` and the executable half of every key, so the next release of `@sublang/spex` is a major.
+- The library's store loses `storeKey` and the executable half of every key, so `@sublang/spex` 7.0.0 is a major release.
 - Acceptance checks: an installed tree reading whole after its stored files are removed; two environments holding one file as independent copies, an edit or a removal in one leaving the other and the store as they were; a wrong digest installing nothing; a stored file changed behind the store installing nothing and fetched at the next install; `cache/` deleted mid-way rebuilt; the built-in spec package installing offline; an update fetching only the files the store lacks; a former linked tree replaced by copies with nothing fetched; a file a stale lock selects, stored under `store/x/` alone, still stored after the collection.
-- What the reader sees: `.spex/packages/` a few megabytes larger per environment, its files writable, and one reinstall of each environment at the first start.
+- What the reader sees: `.spex/packages/` a few megabytes larger per environment, its files writable, and one reinstall of each environment at its next package command.
 
 ## References
 

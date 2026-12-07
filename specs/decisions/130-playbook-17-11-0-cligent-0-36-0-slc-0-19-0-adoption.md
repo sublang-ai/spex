@@ -23,8 +23,6 @@ Maintain the library’s agent folder table against Cligent’s published native
 ## Consequences
 
 - A Cligent release that moves a runtime's skill folders fails that check at its adoption, so Spex's exports move with it, reviewed, rather than drifting.
-- Exported skills and specs do not reach Captain decision, Judge or reporting calls on Claude Code, Codex, Gemini CLI or OpenCode, nor compiler calls, as far as each runtime's levers reach; a Kimi Code Captain still reads them.
-- A Captain or compiler call whose agent offers the switch but cannot apply it where it runs, such as Gemini CLI under its native sandbox or Codex with an unreadable skill root, fails rather than running with native skills.
 
 ## References
 
