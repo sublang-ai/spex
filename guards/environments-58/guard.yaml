@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 # The cases of environments-58 as steps. A step states an effect field
-# only where the case's plain words speak of it.
+# only where the case's plain words speak of it; no file at the path is
+# all three fields.
 format: 1
 binding: placed-spec
 limits: { seconds: 300 }
@@ -13,17 +14,17 @@ cases:
         params: { holds: 1.0.0, providing: true }
         effect: { derived: 1.0.0 }
       - event: write
-        params: { to: note-a }
+        params: { to: edited-copy }
       - event: install
         params: { holds: 2.0.0, providing: true }
-        effect: { derived: null, kept: note-a }
+        effect: { derived: null, kept: edited-copy }
   - case: an update overwrites an edit
     steps:
       - event: install
         params: { holds: 1.0.0, providing: true }
         effect: { derived: 1.0.0 }
       - event: write
-        params: { to: note-a }
+        params: { to: edited-copy }
       - event: install
         params: { holds: 2.0.0, providing: true }
         effect: { derived: 2.0.0 }
@@ -33,57 +34,91 @@ cases:
         params: { holds: 1.0.0, providing: true }
         effect: { derived: 1.0.0 }
       - event: write
-        params: { to: note-a }
+        params: { to: edited-copy }
       - event: install
         params: { holds: 2.0.0, providing: true }
-        effect: { derived: null, kept: null }
+        effect: { derived: null, kept: null, other: false }
+  - case: an update changes an edit
+    steps:
+      - event: install
+        params: { holds: 1.0.0, providing: true }
+        effect: { derived: 1.0.0 }
+      - event: write
+        params: { to: edited-copy }
+      - event: install
+        params: { holds: 2.0.0, providing: true }
+        effect: { other: true }
   - case: an edit survives its package's removal
     steps:
       - event: install
         params: { holds: 1.0.0, providing: true }
         effect: { derived: 1.0.0 }
       - event: write
-        params: { to: note-a }
+        params: { to: edited-copy }
       - event: install
         params: { holds: null, providing: false }
-        effect: { derived: null, kept: note-a }
+        effect: { derived: null, kept: edited-copy }
   - case: a removal takes an edit with it
     steps:
       - event: install
         params: { holds: 1.0.0, providing: true }
         effect: { derived: 1.0.0 }
       - event: write
-        params: { to: note-a }
+        params: { to: edited-copy }
       - event: install
         params: { holds: null, providing: false }
-        effect: { derived: null, kept: null }
+        effect: { derived: null, kept: null, other: false }
   - case: an edit survives its release dropping the spec
     steps:
       - event: install
         params: { holds: 1.0.0, providing: true }
         effect: { derived: 1.0.0 }
       - event: write
-        params: { to: note-a }
+        params: { to: edited-copy }
       - event: install
         params: { holds: 2.0.0, providing: false }
-        effect: { derived: null, kept: note-a }
+        effect: { derived: null, kept: edited-copy }
   - case: a dropped spec takes an edit with it
     steps:
       - event: install
         params: { holds: 1.0.0, providing: true }
         effect: { derived: 1.0.0 }
       - event: write
-        params: { to: note-a }
+        params: { to: edited-copy }
       - event: install
         params: { holds: 2.0.0, providing: false }
-        effect: { derived: null, kept: null }
+        effect: { derived: null, kept: null, other: false }
+  - case: a clone's edit survives a reinstall
+    steps:
+      - event: install
+        params: { holds: 1.0.0, providing: true }
+        effect: { derived: 1.0.0 }
+      - event: write
+        params: { to: edited-copy }
+      - event: forget
+        params: {}
+      - event: install
+        params: { holds: 1.0.0, providing: true }
+        effect: { derived: null, kept: edited-copy }
+  - case: a clone's edit survives an update
+    steps:
+      - event: install
+        params: { holds: 1.0.0, providing: true }
+        effect: { derived: 1.0.0 }
+      - event: write
+        params: { to: edited-copy }
+      - event: forget
+        params: {}
+      - event: install
+        params: { holds: 2.0.0, providing: true }
+        effect: { derived: null, kept: edited-copy }
   - case: an edit is lost without the placement record
     steps:
       - event: install
         params: { holds: 1.0.0, providing: true }
         effect: { derived: 1.0.0 }
       - event: write
-        params: { to: note-a }
+        params: { to: edited-copy }
       - event: forget
         params: {}
       - event: install
@@ -102,10 +137,10 @@ cases:
   - case: a reader's own file blocks the placement
     steps:
       - event: write
-        params: { to: note-a }
+        params: { to: own-file }
       - event: install
         params: { holds: 1.0.0, providing: true }
-        effect: { derived: null, kept: note-a }
+        effect: { derived: null, kept: own-file }
   - case: an untouched copy follows its release
     steps:
       - event: install
@@ -121,7 +156,7 @@ cases:
         effect: { derived: 1.0.0 }
       - event: install
         params: { holds: null, providing: false }
-        effect: { derived: null, kept: null }
+        effect: { derived: null, kept: null, other: false }
   - case: an untouched copy leaves when its release drops the spec
     steps:
       - event: install
@@ -129,4 +164,4 @@ cases:
         effect: { derived: 1.0.0 }
       - event: install
         params: { holds: 2.0.0, providing: false }
-        effect: { derived: null, kept: null }
+        effect: { derived: null, kept: null, other: false }
