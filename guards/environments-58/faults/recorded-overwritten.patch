@@ -3,10 +3,10 @@ Planted: an install rewrites a copy the placement record names for its path what
 diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 --- a/src/lib/environment/exports.ts
 +++ b/src/lib/environment/exports.ts
-@@ -738,7 +738,7 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
+@@ -823,7 +823,7 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
      }
      const { digest, recorded, marker } = candidate;
-     const spec = deriveSpec(source, standing);
+     const spec = deriveSpec(source, released.get(source.name)!, standing);
 -    if (digest !== null && digest !== spec.sha256 && digest !== recorded?.sha256) {
 +    if (digest !== null && digest !== spec.sha256 && recorded?.path !== path) {
        // Edited since it was placed: the reader's to merge.

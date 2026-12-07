@@ -53,11 +53,11 @@ import { parseDocument, stringify as stringifyYaml } from "yaml";
 import { readVersioned, sha256, writeVersionedBytes } from "../files.js";
 import { AGENT_FOLDERS } from "./agent-folders.js";
 import { rewriteForTree } from "./citations.js";
-import { ensureSpexDir, installedDir, skillsDir as generatedSkillsDir } from "./layout.js";
+import { SPEX_DIR, ensureSpexDir, installedDir, skillsDir as generatedSkillsDir } from "./layout.js";
 import { parseManifestText, providedArtifacts, type Manifest } from "./format.js";
 import { isPathSource, resolutionVersion, type Lock, type Resolution } from "./lock.js";
 import { placedMarker, readPlacedMarker } from "./marker.js";
-import { placedRecordPath, readPlacedRecord, serializePlacedRecord, writePlacedRecord, type PlacedSpec } from "./placed-record.js";
+import { PLACED_RECORD, parsePlacedRecord, placedRecordPath, serializePlacedRecord, writePlacedRecord, type PlacedSpec } from "./placed-record.js";
 
 /** The built-in spec package's name. */
 export const BUILTIN_PACKAGE_NAME = "sublang/playbooks";
@@ -489,23 +489,36 @@ function isDirectory(path: string): boolean {
  * have it. */
 const NOT_A_FILE = "not a file";
 
-/** The digest of a path that cannot be examined or read now: no file's
- * bytes have it, and what stands there is not taken for gone or for
- * another file. */
-const UNREADABLE = "unreadable";
+/** A file or folder the placement of specs reads that stands and cannot
+ * be read, by its path from the root: the placement ends there, before
+ * it writes or removes a placed spec or the record (environments-67). */
+export class PlacementReadError extends Error {
+  constructor(readonly path: string) {
+    super(`${path} cannot be read \u2014 make it readable, then retry`);
+    this.name = "PlacementReadError";
+  }
+}
+
+/** Why a read of a root's path found nothing: no entry stands there,
+ * `ENOENT`, or the path runs under a file, `ENOTDIR`. A read that fails
+ * any other way shows neither an absence nor an edit, and ends the
+ * placement (environments-67). */
+function absence(error: unknown, path: string): "ENOENT" | "ENOTDIR" {
+  const code = (error as NodeJS.ErrnoException).code;
+  if (code === "ENOENT" || code === "ENOTDIR") return code;
+  throw new PlacementReadError(path);
+}
 
 /** What stands at a root's path, as a digest: the SHA-256 of a file's
- * bytes; null where nothing stands; NOT_A_FILE where something else
- * stands — a folder, a link, or a path under a file; and UNREADABLE
- * where the path cannot be examined or its file cannot be read. */
+ * bytes; null where nothing stands; and NOT_A_FILE where something else
+ * stands — a folder, a link, or a path under a file. */
 function standingDigest(root: string, path: string): string | null {
   const file = join(root, ...path.split("/"));
   try {
     if (!lstatSync(file).isFile()) return NOT_A_FILE;
     return sha256(readFileSync(file));
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    return code === "ENOENT" ? null : code === "ENOTDIR" ? NOT_A_FILE : UNREADABLE;
+    return absence(error, path) === "ENOENT" ? null : NOT_A_FILE;
   }
 }
 
@@ -517,11 +530,11 @@ function specsByBasename(root: string): Map<string, string[]> {
   const out = new Map<string, string[]>();
   const walk = (relativeDir: string): void => {
     let entries: string[];
-    try { entries = readdirSync(join(root, ...relativeDir.split("/"))).sort(); } catch { return; }
+    try { entries = readdirSync(join(root, ...relativeDir.split("/"))).sort(); } catch (error) { absence(error, relativeDir); return; }
     for (const entry of entries) {
       const path = `${relativeDir}/${entry}`;
       let stat;
-      try { stat = lstatSync(join(root, ...path.split("/"))); } catch { continue; }
+      try { stat = lstatSync(join(root, ...path.split("/"))); } catch (error) { absence(error, path); continue; }
       if (stat.isDirectory()) walk(path);
       else if (stat.isFile()) out.set(entry, [...(out.get(entry) ?? []), path]);
     }
@@ -594,18 +607,30 @@ function removeUnchanged(root: string, path: string, digest: string): boolean {
  * file stands there and opens with one (environments-41). */
 function standingMarker(root: string, path: string): { name: string; version: string } | null {
   const file = join(root, ...path.split("/"));
-  try { return lstatSync(file).isFile() ? readPlacedMarker(readFileSync(file, "utf8")) : null; } catch { return null; }
+  try { return lstatSync(file).isFile() ? readPlacedMarker(readFileSync(file, "utf8")) : null; } catch (error) { absence(error, path); return null; }
+}
+
+/** The root's placement record as its file holds it, or null where no
+ * file stands (environments-67). */
+function placedRecordText(root: string): string | null {
+  try { return readFileSync(placedRecordPath(root), "utf8"); } catch (error) { absence(error, `${SPEX_DIR}/${PLACED_RECORD}`); return null; }
+}
+
+/** A release's spec file as text, a failure naming its path from the
+ * root: read before anything leaves, so a failure removes nothing. */
+function sourceText(root: string, file: string): string {
+  try { return readFileSync(file, "utf8"); } catch { throw new PlacementReadError(relative(root, file).split(sep).join("/")); }
 }
 
 /** The bytes a provided spec is placed as (environments-41): the marker
  * line naming its package and version, a blank line, then the release's
- * file with each address rewritten for the specs standing — `standing`
+ * file, `released`, with each address rewritten for the specs standing — `standing`
  * giving each package's placed path below `specs/` — and the packages
  * its links wait for. */
-function deriveSpec(source: SpecSource, standing: ReadonlyMap<string, string>): { text: string; sha256: string; waiting: Record<string, number> } {
+function deriveSpec(source: SpecSource, released: string, standing: ReadonlyMap<string, string>): { text: string; sha256: string; waiting: Record<string, number> } {
   const self = placedSpecPath(source.id).slice(SPECS.length + 1);
   const placedPathOf = (name: string): string | null => (name === source.name ? self : standing.get(name) ?? null);
-  const rewritten = rewriteForTree(readFileSync(source.file, "utf8"), { placedPathOf, selfPath: self });
+  const rewritten = rewriteForTree(released, { placedPathOf, selfPath: self });
   // Written with LF, whatever the release holds: Spex writes LF.
   const text = `${placedMarker(source.name, source.version)}\n\n${rewritten.text}`.replace(/\r\n/g, "\n");
   return { text, sha256: sha256(text), waiting: rewritten.waiting };
@@ -618,25 +643,32 @@ interface SpecPlan {
   placements: SpecPlacement[];
   writes: { path: string; text: string; digest: string | null }[];
   record: Record<string, PlacedSpec>;
+  /** The record's file as the plan read it, null where none stood. */
+  recorded: string | null;
 }
 
 /**
  * Plan the placement of a root's provided specs (environments-41) from
  * the files, their marker lines and the install record, writing nothing
- * but through `remove`:
+ * but through `remove`, and reading all it rests on before anything
+ * leaves, so a read that fails ends it with nothing written or removed
+ * (environments-67):
  *
  * 1. each spec claims `specs/packages/<pkg>.md`: the package whose copy
- *    stands there — by the record, or by the marker line, as on a fresh
- *    clone — takes it, else the first by `<org>`, and a later one is
+ *    stands there — the one its marker line names, as on a fresh clone,
+ *    else the one the record names — takes it, else the first by
+ *    `<org>`, and a later one is
  *    blocked, as is one whose path a copy of a package whose files are
  *    not here holds, by the record or the marker line alike;
  * 2. a recorded copy its package no longer places there — removed, no
  *    longer providing its spec, or now blocked — leaves through `remove`
  *    while it holds the bytes recorded, else stays as the project's own,
- *    reported edited where its package places no spec now;
- * 3. a claimed spec is blocked by a file at its path that cannot be read,
- *    or that the record does not name for it and whose marker line names
- *    another package or none, or
+ *    reported edited where its package places no spec now; an entry
+ *    whose copy no longer stands there — nothing, a folder or a link, or
+ *    another package's copy — goes unreported;
+ * 3. a claimed spec is blocked by a folder or a link at its path, by a
+ *    file there that the record does not name for it and whose marker
+ *    line names another package or none, or
  *    by a file of its basename elsewhere under `specs/` whose marker line
  *    does not name its package: the derivation opens with that line, so
  *    such a file is never the derivation, whatever specs stand — which
@@ -655,7 +687,8 @@ interface SpecPlan {
  *    record as they were.
  */
 function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<string>, remove: (path: string, digest: string) => boolean): SpecPlan {
-  const previous = readPlacedRecord(root)?.specs ?? {};
+  const recorded = placedRecordText(root);
+  const previous = (recorded === null ? null : parsePlacedRecord(recorded))?.specs ?? {};
   const record: Record<string, PlacedSpec> = {};
   const placements: SpecPlacement[] = [];
   const writes: SpecPlan["writes"] = [];
@@ -669,7 +702,38 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
   const names = new Set(ordered.map((source) => source.name));
   // A copy `remove` took leaves nothing standing at its path.
   const gone = new Set<string>();
-  const digestOf = (path: string): string | null => (gone.has(path) ? null : standingDigest(root, path));
+  // Each path is read once.
+  const digests = new Map<string, string | null>();
+  const markers = new Map<string, { name: string; version: string } | null>();
+  const digestOf = (path: string): string | null => {
+    if (gone.has(path)) return null;
+    if (!digests.has(path)) digests.set(path, standingDigest(root, path));
+    return digests.get(path)!;
+  };
+  const markerOf = (path: string): { name: string; version: string } | null => {
+    if (gone.has(path)) return null;
+    if (!markers.has(path)) markers.set(path, standingMarker(root, path));
+    return markers.get(path)!;
+  };
+  // A folder or a link at a path is no copy standing there.
+  const fileStands = (path: string): boolean => {
+    const digest = digestOf(path);
+    return digest !== null && digest !== NOT_A_FILE;
+  };
+  const pathOf = (name: string): string => placedSpecPath(name.slice(name.indexOf("/") + 1));
+
+  // 0. All the plan rests on is read before anything leaves: each
+  //    release's spec, the tree where a spec is to be placed, and what
+  //    stands at each path a spec claims, the record names or a file of
+  //    a claimed basename holds (environments-67).
+  const released = new Map(ordered.map((source) => [source.name, sourceText(root, source.file)]));
+  const elsewhere = ordered.length > 0 ? specsByBasename(root) : new Map<string, string[]>();
+  const read = [
+    ...ordered.flatMap((source) => [placedSpecPath(source.id), ...(elsewhere.get(`${source.id}.md`) ?? [])]),
+    ...Object.values(previous).map((entry) => entry.path),
+    ...[...unread].map(pathOf),
+  ];
+  for (const path of read) { digestOf(path); markerOf(path); }
 
   // A package whose files are not here keeps what the record says of its
   // copy, which still holds its path (environments-8).
@@ -684,18 +748,21 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
   // it, and nothing is recorded of bytes no derivation here vouches for.
   for (const name of [...unread].sort()) {
     if (names.has(name) || record[name] !== undefined) continue;
-    const path = placedSpecPath(name.slice(name.indexOf("/") + 1));
-    if (!held.has(path) && standingMarker(root, path)?.name === name) held.set(path, name);
+    const path = pathOf(name);
+    if (!held.has(path) && markerOf(path)?.name === name) held.set(path, name);
   }
 
   // 1. The basename's claim: the package whose copy stands at the path,
-  //    else the first in name order.
-  const standsFor = (source: SpecSource): boolean => {
-    const path = placedSpecPath(source.id);
-    const digest = digestOf(path);
-    if (digest === null || digest === NOT_A_FILE) return false;
-    return previous[source.name]?.path === path || standingMarker(root, path)?.name === source.name;
+  //    else the first in name order. A standing copy is one package's:
+  //    the selected one its marker line names, else the one the record
+  //    names for the path.
+  const ownerOf = (path: string): string | null => {
+    if (!fileStands(path)) return null;
+    const here = ordered.filter((source) => placedSpecPath(source.id) === path);
+    const marked = markerOf(path)?.name;
+    return (here.find((source) => source.name === marked) ?? here.find((source) => previous[source.name]?.path === path))?.name ?? null;
   };
+  const standsFor = (source: SpecSource): boolean => ownerOf(placedSpecPath(source.id)) === source.name;
   const claimants = [...ordered].sort((a, b) => Number(standsFor(b)) - Number(standsFor(a)) || byName(a, b));
   const claims = new Map<string, SpecSource>();
   const blocked = new Set<string>();
@@ -710,11 +777,11 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
     if (record[name] !== undefined) continue;
     const entry = previous[name]!;
     if (claims.get(entry.path)?.name === name) continue;
-    const digest = digestOf(entry.path);
-    if (digest === null) continue;
-    // Not known to be edited: its entry stays until it can be read.
-    if (digest === UNREADABLE) { record[name] = entry; continue; }
-    if (digest === entry.sha256 && remove(entry.path, entry.sha256)) { gone.add(entry.path); continue; }
+    if (!fileStands(entry.path)) continue;
+    // A file that is another package's copy now is no copy of this one.
+    const owner = ownerOf(entry.path);
+    if (owner !== null && owner !== name) continue;
+    if (digestOf(entry.path) === entry.sha256 && remove(entry.path, entry.sha256)) { gone.add(entry.path); continue; }
     if (!names.has(name)) placements.push({ name, path: entry.path, state: "edited", waiting: [] });
   }
 
@@ -725,29 +792,24 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
       path,
       digest: digestOf(path),
       recorded: entry !== undefined && entry.path === path ? entry : null,
-      marker: gone.has(path) ? null : standingMarker(root, path),
+      marker: markerOf(path),
     };
     return [source.name, found] as const;
   }));
-  const elsewhere = specsByBasename(root);
   for (const [name, { path, digest, recorded, marker }] of candidates) {
-    if (digest === NOT_A_FILE || digest === UNREADABLE || (digest !== null && recorded === null && marker?.name !== name)) blocked.add(name);
+    if (digest === NOT_A_FILE || (digest !== null && recorded === null && marker?.name !== name)) blocked.add(name);
     const others = (elsewhere.get(basename(path)) ?? []).filter((other) => other !== path && !gone.has(other));
-    if (others.some((other) => standingMarker(root, other)?.name !== name)) blocked.add(name);
+    if (others.some((other) => markerOf(other)?.name !== name)) blocked.add(name);
   }
 
   // 4. Each derived for the specs standing: placed, written or edited.
   // A blocked package's own copy still stands for the links citing it.
-  const copyStands = (name: string): boolean => {
-    const found = candidates.get(name);
-    if (found === undefined || found.digest === null || found.digest === NOT_A_FILE) return false;
-    return found.recorded !== null || found.marker?.name === name;
-  };
+  const copyStands = (source: SpecSource): boolean => candidates.has(source.name) && standsFor(source);
   const standing = new Map<string, string>();
   for (const source of ordered) {
-    if (!blocked.has(source.name) || copyStands(source.name)) standing.set(source.name, placedSpecPath(source.id).slice(SPECS.length + 1));
+    if (!blocked.has(source.name) || copyStands(source)) standing.set(source.name, placedSpecPath(source.id).slice(SPECS.length + 1));
   }
-  for (const [path, name] of held) if (digestOf(path) !== null) standing.set(name, path.slice(SPECS.length + 1));
+  for (const [path, name] of held) if (fileStands(path)) standing.set(name, path.slice(SPECS.length + 1));
   for (const source of ordered) {
     const path = placedSpecPath(source.id);
     const candidate = candidates.get(source.name);
@@ -755,12 +817,12 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
       // A file that blocks leaves the claimant's standing copy and its
       // record as they were, so the copy is still known as placed or
       // edited once the file is gone. Where no copy stands, its entry goes.
-      if (candidate?.recorded && copyStands(source.name)) record[source.name] = candidate.recorded;
+      if (candidate?.recorded && copyStands(source)) record[source.name] = candidate.recorded;
       placements.push({ name: source.name, path, state: "blocked", waiting: [] });
       continue;
     }
     const { digest, recorded, marker } = candidate;
-    const spec = deriveSpec(source, standing);
+    const spec = deriveSpec(source, released.get(source.name)!, standing);
     if (digest !== null && digest !== spec.sha256 && digest !== recorded?.sha256) {
       // Edited since it was placed: the reader's to merge.
       if (recorded !== null) record[source.name] = recorded;
@@ -775,7 +837,7 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
   }
   // The report lists names as the lock does, by the whole name.
   placements.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  return { placements, writes, record };
+  return { placements, writes, record, recorded };
 }
 
 /** Place the provided specs of a root holding `specs/` (environments-41)
@@ -792,12 +854,9 @@ function placeSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<str
     writeVersionedBytes(file, text, digest, 0o644);
   }
   const record = { format: 1 as const, specs: plan.record };
-  const recordFile = placedRecordPath(root);
-  let current: string | null = null;
-  try { current = readFileSync(recordFile, "utf8"); } catch { current = null; }
   if (Object.keys(plan.record).length === 0) {
-    if (current !== null) rmSync(recordFile, { force: true });
-  } else if (current !== serializePlacedRecord(record)) {
+    if (plan.recorded !== null) rmSync(placedRecordPath(root), { force: true });
+  } else if (plan.recorded !== serializePlacedRecord(record)) {
     writePlacedRecord(root, record);
   }
   return plan.placements;
