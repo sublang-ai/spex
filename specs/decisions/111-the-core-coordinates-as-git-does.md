@@ -30,8 +30,6 @@ Read shared files at use and replace them atomically. Serialize updates that mus
 
 ## Consequences
 
-- The code loses the sync machine's write gate, the dispatch gate and `spaceBlocker`, the reservations and host claims, the environment queue's blocking of repository operations, and the authoring manager's live mirror; the inventory in `docs/gatekeeper-inventory.md` lists every holder with its disposition.
-- The order of change: the sync's apply first, since it is the one writer that rewrites files others hold; then the authoring mirror; then the gates, whose removal is safe once every write beneath them is versioned; then the environment's writes.
 - What the reader sees: "changed meanwhile, retry" where "busy" stood, and progress where a refusal stood; no command's write waits for an operation to finish.
 - Tests change from holding an operation and asserting a refusal to running writers concurrently and asserting that nothing is lost and every real divergence surfaces as a choice or a retry.
 

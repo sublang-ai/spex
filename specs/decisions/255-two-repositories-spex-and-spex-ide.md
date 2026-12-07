@@ -5,12 +5,12 @@
 
 ## Status
 
-Accepted (2026-12-05).
+Accepted (2026-12-05); revised (2026-12-07).
 Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-185](185-the-suites-a-change-reaches.md), [DR-199](199-release-gated-full-validation.md), [DR-220](220-tags-own-release-versions.md), [DR-253](253-a-test-file-that-outlives-its-tests-fails-by-name.md).
 
 ## Context
 
-The owner asked to divide this repository in two: `spex`, holding every function of Spex that works from the command line, guards included, and `spex-ide`, holding the graphical interface.
+The owner asked to divide the one repository in two: `spex`, holding every function of Spex that works from the command line, guards included, and `spex-ide`, holding the graphical interface.
 The owner also decided that both repositories hold the history up to the division, that reaching a home's records and the Space sync from the command line is not a goal, and that `@sublang/spex` may depend on Cligent, or on Playbook, where a function needs it.
 
 Measured on the tree of 2026-12-05:
@@ -34,14 +34,14 @@ Measured on the tree of 2026-12-05:
 
 ### The boundary
 
-The division is today's package line: `spex` keeps the published `@sublang/spex` package, and `spex-ide` takes everything that depends on the core.
+The division is the package line: `spex` keeps the published `@sublang/spex` package, and `spex-ide` takes everything that depends on the core.
 
 | Repository | Holds |
 | --- | --- |
-| `spex` | `packages/cli` (the `spex` executable and the library), `scaffold/`, `guards/`, `skills/` |
+| `spex` | the `@sublang/spex` package at its root (the `spex` executable and the library), with `scaffold/`, `guards/`, `skills/` |
 | `spex-ide` | `packages/core`, `packages/ui`, `apps/desktop`, `apps/server`, `e2e`, `demo/` |
 
-- No module moves across that line for the division.
+- No module moved across that line for the division.
   The home's records, the Space sync and the spec view's reader of the spec tree stay in the core.
 - A later function belongs in `spex` where it works on specs, guards, packages or accounts with files and Git, and in `spex-ide` where it reads or writes a home's records or serves a connected interface.
 - `@sublang/spex` never depends on the core.
@@ -52,12 +52,13 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
 ### The repositories and their history
 
 - The existing repository stays `spex`: it keeps its name, its tags, its releases and the npm package's source address.
-- `spex-ide` starts as a complete copy of this repository's history, with the `app-v*` tags.
-- Each repository then removes the other's files by ordinary commits; no history is rewritten in either.
-- In `spex` the package moves to the repository's root, as one package with no workspaces; the scaffold ships from `scaffold/` with no staged copy.
+- `spex-ide` began as a complete copy of `spex`'s history, with the `app-v*` tags, at the division of 2026-12-06.
+  It adopted `@sublang/spex` 7.0.0, the last release published from the undivided tree.
+- Each repository removed the other's files by ordinary commits; no history is rewritten in either.
+- In `spex` the package is at the repository's root, as one package with no workspaces; the scaffold ships from `scaffold/` with no staged copy.
 - Releases already published stay where they are; new app releases publish from `spex-ide`.
   The first of those takes as its predecessor the last app release published from `spex`, so its notes list the changes since that one.
-- Open pull requests are merged or closed before the division, and open issues move to the repository their subject is in.
+- An issue belongs in the repository its subject is in; those open at the division moved there.
 
 ### The contract between them
 
@@ -105,8 +106,8 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
   Each keeps its name and its item IDs in both repositories; each item lives in one, with the code that implements it, and neither repository reuses an ID the other holds.
 - A behavior the library implements is stated in `spex`, whichever host its item names today.
   An item of any package that states a requirement of each side keeps its ID on the side of its subject, and the other requirement becomes a new item on the other side.
-- Those new items take their IDs in this repository before the division, where one tree allocates them.
-  After it, a divided package takes new items in one repository only, the one holding more of its items; the other keeps the items it has and states a later requirement of that subject in a package of its own.
+- Those new items took their IDs before the division, where one tree allocated them.
+  Since then a divided package takes new items in one repository only, the one holding more of its items; the other keeps the items it has and states a later requirement of that subject in a package of its own.
 - `git`, `licensing` and `release` state conventions of a project: each repository holds them, with the items that apply to it, and numbers its later items on its own, as any two projects do.
 - Specs reference one way, as the code depends: a `spex-ide` item may reference a `spex` item; no `spex` item references `spex-ide`.
 - Such a reference is a numbered external reference [[meta-19](../meta.md#meta-19)] to the item's anchor in the `spex` repository at the tag of the adopted release, the form the specs already use for items of Playbook and Cligent.
@@ -115,18 +116,7 @@ The division is today's package line: `spex` keeps the published `@sublang/spex`
   Numbers up to this record's are never reused in either repository; each numbers its later records from 256, and a later number names a decision in its own repository only.
 - This record is kept in both.
 - The one guard binds CLI code and stays in `spex`.
-  A person approves it again in each change that alters what its approval records: where step 1 rewords the items it checks, and at step 5, where its binding and its kept fault name the new paths.
-- Intent records under way are finished or closed before the division.
-
-### Order
-
-1. In this repository, remove every path by which one side names a file of the other, and rewrite the spec items so that each states one side's requirement and none that `spex` keeps cites one that `spex-ide` keeps; a person approves the guard again where that rewords its items.
-2. Prove the boundary.
-   From a tree without `packages/cli`, against a packed `@sublang/spex` tarball, the app side builds, passes its suites and a browser journey, creates a project from each shell and launches the packaged desktop.
-   Each side's spec tree, cut from the one tree with its own map, passes the spec lint on its own.
-3. Publish that CLI release.
-4. Copy the history to `spex-ide`, remove the CLI side there, leaving the spec tree and the decision records that are its own, and adopt the published release.
-5. In `spex`, remove the app side, leaving the spec tree and the decision records that are its own, move the package to the root and approve the guard again.
+  A person approves it again in each change that alters what its approval records.
 
 ### Declined
 
