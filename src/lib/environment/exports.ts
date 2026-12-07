@@ -489,16 +489,26 @@ function isDirectory(path: string): boolean {
  * have it. */
 const NOT_A_FILE = "not a file";
 
+/** The digest of a file whose bytes cannot be read now: no file's bytes
+ * have it, and the file is not taken for gone or for another. */
+const UNREADABLE = "unreadable";
+
 /** What stands at a root's path, as a digest: the SHA-256 of a file's
- * bytes; null where nothing stands; and NOT_A_FILE where something else
- * stands — a folder, a link, or a path under a file. */
+ * bytes; null where nothing stands; NOT_A_FILE where something else
+ * stands — a folder, a link, or a path under a file; and UNREADABLE
+ * where a file stands that cannot be read. */
 function standingDigest(root: string, path: string): string | null {
   const file = join(root, ...path.split("/"));
+  const missing = (error: unknown): boolean => (error as NodeJS.ErrnoException).code === "ENOENT";
   try {
     if (!lstatSync(file).isFile()) return NOT_A_FILE;
+  } catch (error) {
+    return missing(error) ? null : NOT_A_FILE;
+  }
+  try {
     return sha256(readFileSync(file));
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ENOENT" ? null : NOT_A_FILE;
+    return missing(error) ? null : UNREADABLE;
   }
 }
 
@@ -627,16 +637,18 @@ interface SpecPlan {
  *    longer providing its spec, or now blocked — leaves through `remove`
  *    while it holds the bytes recorded, else stays as the project's own,
  *    reported edited where its package places no spec now;
- * 3. a claimed spec is blocked by a file at its path the record does not
- *    name for it and whose marker line names another package or none, or
+ * 3. a claimed spec is blocked by a file at its path that cannot be read,
+ *    or that the record does not name for it and whose marker line names
+ *    another package or none, or
  *    by a file of its basename elsewhere under `specs/` whose marker line
  *    does not name its package: the derivation opens with that line, so
  *    such a file is never the derivation, whatever specs stand — which
  *    specs stand is known before any is derived, and no copy differs
  *    only for another's presumed standing;
  * 4. each spec not blocked is derived for the specs standing — those not
- *    blocked, and the copies of packages whose files are not here that
- *    hold their paths — and is placed where the file holds the derivation, recorded
+ *    blocked, a blocked package's own copy that still stands, and the
+ *    copies of packages whose files are not here that hold their paths —
+ *    and is placed where the file holds the derivation, recorded
  *    with or without an earlier record, as on a fresh clone; written
  *    where no file stands or the file holds the bytes recorded; and
  *    otherwise edited, the package's by its marker line or its record:
@@ -720,14 +732,22 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
   }));
   const elsewhere = specsByBasename(root);
   for (const [name, { path, digest, recorded, marker }] of candidates) {
-    if (digest === NOT_A_FILE || (digest !== null && recorded === null && marker?.name !== name)) blocked.add(name);
+    if (digest === NOT_A_FILE || digest === UNREADABLE || (digest !== null && recorded === null && marker?.name !== name)) blocked.add(name);
     const others = (elsewhere.get(basename(path)) ?? []).filter((other) => other !== path && !gone.has(other));
     if (others.some((other) => standingMarker(root, other)?.name !== name)) blocked.add(name);
   }
 
   // 4. Each derived for the specs standing: placed, written or edited.
+  // A blocked package's own copy still stands for the links citing it.
+  const copyStands = (name: string): boolean => {
+    const found = candidates.get(name);
+    if (found === undefined || found.digest === null || found.digest === NOT_A_FILE) return false;
+    return found.recorded !== null || found.marker?.name === name;
+  };
   const standing = new Map<string, string>();
-  for (const source of ordered) if (!blocked.has(source.name)) standing.set(source.name, placedSpecPath(source.id).slice(SPECS.length + 1));
+  for (const source of ordered) {
+    if (!blocked.has(source.name) || copyStands(source.name)) standing.set(source.name, placedSpecPath(source.id).slice(SPECS.length + 1));
+  }
   for (const [path, name] of held) if (digestOf(path) !== null) standing.set(name, path.slice(SPECS.length + 1));
   for (const source of ordered) {
     const path = placedSpecPath(source.id);
@@ -736,7 +756,7 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
       // A file that blocks leaves the claimant's standing copy and its
       // record as they were, so the copy is still known as placed or
       // edited once the file is gone. Where no copy stands, its entry goes.
-      if (candidate?.recorded && candidate.digest !== null && candidate.digest !== NOT_A_FILE) record[source.name] = candidate.recorded;
+      if (candidate?.recorded && copyStands(source.name)) record[source.name] = candidate.recorded;
       placements.push({ name: source.name, path, state: "blocked", waiting: [] });
       continue;
     }
