@@ -285,6 +285,28 @@ test("environments-43: a copy whose marker line names one selected package and w
   writeFileSync(join(fresh, "specs", "packages", "tools.md"), placedText("zeta/tools", "1.0.0", specText("tools")));
   assert.deepEqual((await place(fresh, { "zeta/tools": specRelease(fresh, "zeta/tools", "1.0.0") })).specs, [placement("zeta/tools", "placed")], "[environments-41] nothing reported edited of an entry whose copy no longer stands there");
   assert.deepEqual(Object.keys(readPlacedRecord(fresh)?.specs ?? {}), ["zeta/tools"], "[environments-41] and the entry gone");
+
+  // The record naming a selected package whose files are not here: its
+  // entry holds no path where another selected package's copy stands.
+  const absent = (path: string): Resolution => ({
+    source: { path, version: "1.0.0", dependencies: {}, requires: {} },
+    requiredBy: [],
+    artifacts: { tools: { language: "en", fallback: false } },
+    files: [],
+    exports: { tools: "tools" },
+  });
+  for (const here of [true, false]) {
+    const away = scratchRoot(true);
+    await place(away, { "acme/tools": specRelease(away, "acme/tools", "1.0.0") });
+    writeFileSync(join(away, "specs", "packages", "tools.md"), placedText("zeta/tools", "1.0.0", specText("tools")));
+    const zeta = here ? specRelease(away, "zeta/tools", "1.0.0") : absent("kits/zeta");
+    const mixed = { "acme/other": specRelease(away, "acme/other", "1.0.0", ["zeta/tools", "acme/tools"]), "acme/tools": absent("kits/acme"), "zeta/tools": zeta };
+    const reported = here ? [waits, placement("zeta/tools", "placed")] : [waits];
+    assert.deepEqual((await place(away, mixed)).specs, reported, "[environments-41] the path not held for the package the record names, whose files are not here");
+    assert.deepEqual(readSpecPlacements(away, lockOf(mixed)), reported, "[environments-64] read alike");
+    assert.equal(read(away, "specs/packages/other.md"), linked, "[environments-41] the link to the package its marker line names resolves, the other's waits");
+    assert.deepEqual(Object.keys(readPlacedRecord(away)?.specs ?? {}), here ? ["acme/other", "zeta/tools"] : ["acme/other"], "[environments-41] the entry of the package whose copy no longer stands there gone");
+  }
 });
 
 test("environments-43: a folder or a link where a recorded copy stood is no copy: its entry goes unreported and the links to it wait", async () => {

@@ -3,9 +3,9 @@ Restores the behavior before 6000e8c: the path goes to the first package by <org
 diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 --- a/src/lib/environment/exports.ts
 +++ b/src/lib/environment/exports.ts
-@@ -763,7 +763,7 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
-     return (here.find((source) => source.name === marked) ?? here.find((source) => previous[source.name]?.path === path))?.name ?? null;
-   };
+@@ -772,7 +772,7 @@ function planSpecs(root: string, sources
+   // 1. The basename's claim: the package whose copy stands at the path,
+   //    else the first in name order.
    const standsFor = (source: SpecSource): boolean => ownerOf(placedSpecPath(source.id)) === source.name;
 -  const claimants = [...ordered].sort((a, b) => Number(standsFor(b)) - Number(standsFor(a)) || byName(a, b));
 +  const claimants = [...ordered].sort(byName);
