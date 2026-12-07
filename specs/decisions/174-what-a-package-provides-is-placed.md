@@ -53,7 +53,7 @@ The package declares its provided files. Installation derives and records placem
 - A file of that basename already in `specs/` that is not this package's copy blocks the placement, reported; of two packages of one `<pkg>`, the one whose copy already stands is placed, else the first by `<org>`, and the other is not. No alias renames a placed spec: its basename is its identity.
 - Where the marker line names one selected package providing the spec and the record another, the file is the copy of the package its marker line names: the file is committed with the code, and the record is one device's memory of it.
 - Only a file is a copy: a folder or a link at the path blocks the placement and stands for no link.
-- An install that cannot read what the placement rests on — the record, a file it must judge or a folder it must search under `specs/` — fails naming it before it writes or removes a placed spec or the record: a read that fails shows neither an absence nor an edit.
+- An install that cannot read what the placement rests on, as the record, a file it must judge or a folder it must search under `specs/`, fails naming it before it writes or removes a placed spec or the record: a read that fails shows neither an absence nor an edit.
 - A project's root without `specs/` places no spec and reports it, naming `spex scaffold`.
 
 ### In the global environment a spec is a generated skill

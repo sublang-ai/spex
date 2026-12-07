@@ -534,7 +534,8 @@ function specsByBasename(root: string): Map<string, string[]> {
     for (const entry of entries) {
       const path = `${relativeDir}/${entry}`;
       let stat;
-      try { stat = lstatSync(join(root, ...path.split("/"))); } catch (error) { absence(error, path); continue; }
+      // An entry that cannot be examined is its folder's failure.
+      try { stat = lstatSync(join(root, ...path.split("/"))); } catch (error) { absence(error, relativeDir); continue; }
       if (stat.isDirectory()) walk(path);
       else if (stat.isFile()) out.set(entry, [...(out.get(entry) ?? []), path]);
     }

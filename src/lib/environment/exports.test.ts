@@ -335,8 +335,8 @@ test("environments-43: an install that cannot read what the placement rests on f
     { what: "the placed copy, a file of its basename blocking", path: "specs/packages/tools.md", mode: 0o000, named: /^specs\/packages\/tools\.md$/, blocker: true },
     { what: "a file of its basename", path: "specs/notes/tools.md", mode: 0o000, named: /^specs\/notes\/tools\.md$/, blocker: true },
     { what: "a folder under specs/ that cannot be listed", path: "specs/notes", mode: 0o000, named: /^specs\/notes$/, blocker: true },
-    { what: "a folder under specs/ that cannot be searched", path: "specs/notes", mode: 0o644, named: /^specs\/notes\/tools\.md$/, blocker: true },
-    { what: "the folder of placed specs", path: "specs/packages", mode: 0o644, named: /^specs\/packages\// },
+    { what: "a folder under specs/ that cannot be searched", path: "specs/notes", mode: 0o644, named: /^specs\/notes$/, blocker: true },
+    { what: "the folder of placed specs", path: "specs/packages", mode: 0o644, named: /^specs\/packages$/ },
     { what: "the placement record", path: ".spex/placed.json", mode: 0o000, named: /^\.spex\/placed\.json$/ },
     { what: "the placement record, a file of the basename blocking", path: ".spex/placed.json", mode: 0o000, named: /^\.spex\/placed\.json$/, blocker: true },
   ];
