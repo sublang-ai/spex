@@ -14,7 +14,7 @@
 // keeping an edited one; a file of the basename anywhere under `specs/`
 // blocking the placement where it is neither the derivation nor the
 // package's copy by the record or its marker line, the second package
-// of one `<pkg>` included, and a recorded copy whose marker line the
+// of one `<pkg>` included, a blocked copy's record kept, and a recorded copy whose marker line the
 // reader removed read as edited; a committed copy holding the
 // derivation adopted on a fresh clone, one at a newer release's version
 // on a device whose record held the older hash, and one of a package
@@ -189,6 +189,39 @@ test("environments-41: a file of the basename in a collection under specs/ block
   assert.equal(existsSync(join(root, "specs", "packages", "tools.md")), false, "[environments-41] no second file of one basename under specs/");
   assert.equal(read(root, "specs/packages/core/tools.md"), "# tools: the project's own\n", "[environments-41] the project's file as it was");
   assert.equal(existsSync(placedRecordPath(root)), false, "[environments-41] nothing recorded");
+});
+
+test("environments-43: a file of the basename blocks a standing copy's placement, its record kept, and the untouched copy follows its release once the file is gone", async () => {
+  const root = scratchRoot(true);
+  const placed = placedText("acme/tools", "1.0.0", specText("tools"));
+  await place(root, { "acme/tools": specRelease(root, "acme/tools", "1.0.0") });
+  const recorded = readPlacedRecord(root);
+  assert.equal(recorded?.specs["acme/tools"]?.sha256, sha256(placed), "[environments-41] the placed copy recorded");
+
+  // A project file of the basename elsewhere under specs/, and a newer
+  // release meanwhile: the block is the only report.
+  mkdirSync(join(root, "specs", "notes"));
+  writeFileSync(join(root, "specs", "notes", "tools.md"), "# tools: the project's own notes\n");
+  const newer = { "acme/tools": specRelease(root, "acme/tools", "1.1.0", [], " Now newer.") };
+  assert.deepEqual((await place(root, newer)).specs, [placement("acme/tools", "blocked")], "[environments-41] blocked whatever stands at the path, and nothing else reported");
+  assert.equal(read(root, "specs/packages/tools.md"), placed, "[environments-41] nothing written or removed at the path");
+  assert.deepEqual(readPlacedRecord(root), recorded, "[environments-41] the package's entry in the placement record left as it was");
+
+  // The file gone, the copy is still known as placed, not edited.
+  rmSync(join(root, "specs", "notes"), { recursive: true });
+  assert.deepEqual((await place(root, newer)).specs, [placement("acme/tools", "placed")], "[environments-41] placed, not edited");
+  assert.equal(read(root, "specs/packages/tools.md"), placedText("acme/tools", "1.1.0", specText("tools", [], " Now newer.")), "[environments-41] the untouched copy follows its release");
+
+  // Blocked again with the copy gone, nothing is recorded: a file of the
+  // reader's own written there later is not read as the package's.
+  mkdirSync(join(root, "specs", "notes"));
+  writeFileSync(join(root, "specs", "notes", "tools.md"), "# tools: the project's own notes\n");
+  rmSync(join(root, "specs", "packages", "tools.md"));
+  assert.deepEqual((await place(root, newer)).specs, [placement("acme/tools", "blocked")]);
+  assert.equal(existsSync(placedRecordPath(root)), false, "[environments-41] no entry kept for a copy that no longer stands");
+  rmSync(join(root, "specs", "notes"), { recursive: true });
+  writeFileSync(join(root, "specs", "packages", "tools.md"), "# tools: the project's own\n");
+  assert.deepEqual((await place(root, newer)).specs, [placement("acme/tools", "blocked")], "[environments-41] the reader's own file blocks, not edited");
 });
 
 test("environments-41: on a fresh clone a committed copy of a package whose files are not here stands for the links citing it", async () => {

@@ -3,7 +3,8 @@
 
 # Installs into a project whose one package, `acme/kit`, provides a spec
 # `kit`, with the reader writing the file at specs/packages/kit.md and
-# the placement record going between them.
+# the placement record going between them. The package is a path
+# source: a folder of the project, used in place.
 format: 1
 values:
   # Any version of `acme/kit`; TLC searches with these two. Each
@@ -23,7 +24,9 @@ events:
   # One install. `holds`: the version of `acme/kit` the lock holds, or
   # none where the lock holds no such package. `providing`: whether the
   # release the lock holds provides a `kit` spec; it changes nothing
-  # where the lock holds no such package.
+  # where the lock holds no such package. The release is what the
+  # package's folder holds at that install, so one version may provide
+  # a `kit` spec at one install and none at another.
   install:
     params: { holds: version?, providing: bool }
     # What stands at specs/packages/kit.md afterwards, by its bytes.
