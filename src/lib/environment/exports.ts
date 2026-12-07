@@ -735,7 +735,7 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
     if (candidate === undefined || blocked.has(source.name)) {
       // A file that blocks leaves the claimant's standing copy and its
       // record as they were, so the copy is still known as placed or
-      // edited once the file is gone. No entry outlives its copy.
+      // edited once the file is gone. Where no copy stands, its entry goes.
       if (candidate?.recorded && candidate.digest !== null && candidate.digest !== NOT_A_FILE) record[source.name] = candidate.recorded;
       placements.push({ name: source.name, path, state: "blocked", waiting: [] });
       continue;

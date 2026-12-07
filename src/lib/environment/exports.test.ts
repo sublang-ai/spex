@@ -204,7 +204,7 @@ test("environments-43: a file of the basename blocks a standing copy's placement
   writeFileSync(join(root, "specs", "notes", "tools.md"), "# tools: the project's own notes\n");
   const newer = { "acme/tools": specRelease(root, "acme/tools", "1.1.0", [], " Now newer.") };
   assert.deepEqual((await place(root, newer)).specs, [placement("acme/tools", "blocked")], "[environments-41] blocked whatever stands at the path, and nothing else reported");
-  assert.equal(read(root, "specs/packages/tools.md"), placed, "[environments-41] nothing written or removed at the path");
+  assert.equal(read(root, "specs/packages/tools.md"), placed, "[environments-41] the standing copy neither rewritten nor removed");
   assert.deepEqual(readPlacedRecord(root), recorded, "[environments-41] the package's entry in the placement record left as it was");
 
   // The file gone, the copy is still known as placed, not edited.
