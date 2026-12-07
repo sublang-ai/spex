@@ -660,7 +660,7 @@ interface SpecPlan {
  *    else the one the record names — takes it, else the first by
  *    `<org>`, and a later one is
  *    blocked, as is one whose path a copy of a package whose files are
- *    not here holds, by the record or the marker line alike;
+ *    not here holds, by the same rule, or its record where no file stands;
  * 2. a recorded copy its package no longer places there — removed, no
  *    longer providing its spec, or now blocked — leaves through `remove`
  *    while it holds the bytes recorded, else stays as the project's own,
@@ -736,33 +736,41 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
   ];
   for (const path of read) { digestOf(path); markerOf(path); }
 
+  // A standing copy is one package's: the selected one its marker line
+  // names, else the one the record names for the path — of the packages
+  // placing a spec there, and of those whose files are not here.
+  const away = [...unread].filter((name) => !names.has(name)).sort();
+  const ownerOf = (path: string): string | null => {
+    if (!fileStands(path)) return null;
+    const here = ordered.filter((source) => placedSpecPath(source.id) === path).map((source) => source.name);
+    const marked = markerOf(path)?.name;
+    if (marked !== undefined && (here.includes(marked) || (away.includes(marked) && pathOf(marked) === path))) return marked;
+    return [...away, ...here].find((name) => previous[name]?.path === path) ?? null;
+  };
+
   // A package whose files are not here keeps what the record says of its
-  // copy, which still holds its path (environments-8).
+  // copy, which still holds its path (environments-8), unless a file
+  // there is another selected package's copy now.
   const held = new Map<string, string>();
-  for (const name of Object.keys(previous).sort()) {
-    if (!unread.has(name) || names.has(name)) continue;
-    record[name] = previous[name]!;
-    held.set(previous[name]!.path, name);
+  for (const name of away) {
+    const entry = previous[name];
+    const owner = entry === undefined ? null : ownerOf(entry.path);
+    if (entry !== undefined && (owner === null || owner === name)) {
+      record[name] = entry;
+      held.set(entry.path, name);
+    }
   }
   // So does a committed copy its marker line names it in, record or no
   // record, as a fresh clone finds it: it stands for the links citing
   // it, and nothing is recorded of bytes no derivation here vouches for.
-  for (const name of [...unread].sort()) {
-    if (names.has(name) || record[name] !== undefined) continue;
+  for (const name of away) {
+    if (record[name] !== undefined) continue;
     const path = pathOf(name);
-    if (!held.has(path) && markerOf(path)?.name === name) held.set(path, name);
+    if (!held.has(path) && ownerOf(path) === name) held.set(path, name);
   }
 
   // 1. The basename's claim: the package whose copy stands at the path,
-  //    else the first in name order. A standing copy is one package's:
-  //    the selected one its marker line names, else the one the record
-  //    names for the path.
-  const ownerOf = (path: string): string | null => {
-    if (!fileStands(path)) return null;
-    const here = ordered.filter((source) => placedSpecPath(source.id) === path);
-    const marked = markerOf(path)?.name;
-    return (here.find((source) => source.name === marked) ?? here.find((source) => previous[source.name]?.path === path))?.name ?? null;
-  };
+  //    else the first in name order.
   const standsFor = (source: SpecSource): boolean => ownerOf(placedSpecPath(source.id)) === source.name;
   const claimants = [...ordered].sort((a, b) => Number(standsFor(b)) - Number(standsFor(a)) || byName(a, b));
   const claims = new Map<string, SpecSource>();
