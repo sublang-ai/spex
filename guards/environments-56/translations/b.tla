@@ -3,49 +3,49 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration, FiniteSets
 
-\* The model's state: whose copy stands at specs/packages/kit.md, or Missing
-\* where none does. The guard item says no other file of that name stands
-\* under specs/, so no file ever blocks a placement.
-Start == Missing
-
-\* Every install can run in any state.
-Legal(s, e) == TRUE
+\* The model's state: whose copy stands at specs/packages/kit.md, or Missing.
+Start == [standing |-> Missing]
 
 \* The selected packages whose releases provide a `kit` spec.
-\* A package provided but not selected changes nothing.
 Claimants(e) == e.selected \cap e.providing
 
-\* environments-41: whose copy stands at the path after the install.
-\* A standing copy still selected and provided stays (environments-55);
-\* one no longer selected or no longer provided leaves, its bytes equal to
-\* the hash recorded since nothing here edits it; where no copy stands,
-\* the first claimant by <org> is placed.
-After(s, e) ==
-  IF s # Missing /\ s \in Claimants(e)
-  THEN s
-  ELSE IF Claimants(e) = {}
-       THEN Missing
-       ELSE PackageFirst(Claimants(e))
+\* environments-41: a copy whose package is no longer selected, or whose
+\* release no longer provides the spec, leaves (its bytes are taken to
+\* equal the hash recorded); otherwise it stays where it stands.
+Kept(s, e) ==
+  IF s.standing # Missing /\ s.standing \in Claimants(e)
+  THEN s.standing
+  ELSE Missing
 
-\* environments-41, environments-55: every other claimant is reported blocked.
+\* Any install can run in any state.
+Legal(s, e) ==
+  CASE e.event = "install" -> TRUE
+
+After(s, e) ==
+  CASE e.event = "install" ->
+         \* environments-55: a standing copy still claimed keeps its path.
+         IF Kept(s, e) # Missing
+         THEN [standing |-> Kept(s, e)]
+         \* environments-41: where no copy stands, the first by order is placed.
+         ELSE IF Claimants(e) # {}
+              THEN [standing |-> PackageFirst(Claimants(e))]
+              ELSE [standing |-> Missing]
+
 Effect(s, e) ==
-  [standing |-> After(s, e),
-   blocked  |-> IF After(s, e) = Missing
-                THEN {}
-                ELSE Claimants(e) \ {After(s, e)}]
+  CASE e.event = "install" ->
+         \* environments-41, environments-55: every other claimant is reported blocked.
+         [standing |-> After(s, e).standing,
+          blocked  |-> {p \in Claimants(e) : p # After(s, e).standing}]
 
 \* environments-55, clause by clause.
-\* When an install runs in a project's environment.
 When(e) == e.event = "install"
 
-\* While a package's copy stands at the path, with that package still
-\* selected and its release still providing the spec; no file blocks its
-\* placement, as the guard item's setting holds.
 While(s, e) ==
-  s # Missing /\ s \in e.selected /\ s \in e.providing
+  /\ s.standing # Missing
+  /\ s.standing \in e.selected
+  /\ s.standing \in e.providing
 
-\* Leave that copy in place as that package's, and report exactly the other
-\* selected packages whose releases provide the spec as blocked.
 Shall(s, e, f) ==
-  f.standing = s /\ f.blocked = Claimants(e) \ {s}
+  /\ f.standing = s.standing
+  /\ f.blocked = {p \in e.selected \cap e.providing : p # s.standing}
 ====

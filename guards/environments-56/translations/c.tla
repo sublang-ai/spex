@@ -3,53 +3,53 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration, FiniteSets
 
-\* The model's state: the package whose copy stands at
-\* specs/packages/kit.md, or Missing where none stands.
+\* The model's state: whose copy stands at specs/packages/kit.md, if anyone's.
+\* No other file of that name stands under specs/ (environments-56), and every
+\* copy placed is the derivation, so no copy is edited and none blocks.
 Start == [standing |-> Missing]
 
-\* The selected packages whose releases provide a `kit` spec.
-\* A package listed as providing but not selected changes nothing.
+\* environments-41: the selected packages whose releases provide a `kit` spec.
+\* A package that provides it but is not selected changes nothing.
 Claimants(e) == e.selected \cap e.providing
 
-\* environments-41: where no copy stands, the first claimant by order is
-\* placed and each other reported blocked; no claimant places nothing.
-Fresh(e) ==
-  IF Claimants(e) = {}
-  THEN [standing |-> Missing, blocked |-> {}]
-  ELSE [standing |-> PackageFirst(Claimants(e)),
-        blocked |-> Claimants(e) \ {PackageFirst(Claimants(e))}]
+\* environments-41: a standing copy stays where its package is still selected
+\* and its release still provides the spec; otherwise it leaves (its bytes
+\* equal the hash recorded, since it was never edited).
+Stays(s, e) == s.standing # Missing /\ s.standing \in Claimants(e)
 
 \* An install can run in any state.
-Legal(s, e) ==
-  CASE e.event = "install" -> TRUE
+Legal(s, e) == e.event = "install"
 
-Outcome(s, e) ==
-  \* environments-55: a standing copy still selected and provided keeps
-  \* its path; the other claimants are reported blocked.
-  IF s.standing # Missing /\ s.standing \in Claimants(e)
-  THEN [standing |-> s.standing, blocked |-> Claimants(e) \ {s.standing}]
-  \* environments-41: a copy no longer selected or no longer provided
-  \* leaves (its bytes are unedited), and placement starts afresh.
-  ELSE Fresh(e)
-
-Effect(s, e) ==
-  CASE e.event = "install" -> Outcome(s, e)
-
+\* environments-41, environments-55: the standing copy that stays keeps the
+\* path; where none stays, the first claimant by order is placed; where no
+\* package claims the path, nothing stands.
 After(s, e) ==
-  CASE e.event = "install" -> [standing |-> Outcome(s, e).standing]
+  CASE Stays(s, e) -> [standing |-> s.standing]
+    [] ~Stays(s, e) /\ Claimants(e) # {} -> [standing |-> PackageFirst(Claimants(e))]
+    [] ~Stays(s, e) /\ Claimants(e) = {} -> [standing |-> Missing]
+
+\* environments-41, environments-55: every claimant other than the one whose
+\* copy stands afterwards is reported blocked, and nothing else.
+Effect(s, e) ==
+  [standing |-> After(s, e).standing,
+   blocked  |-> IF After(s, e).standing = Missing
+                THEN {}
+                ELSE Claimants(e) \ {After(s, e).standing}]
 
 \* environments-55, clause by clause.
-\* When an install runs in a project's environment.
+\* When an install runs in a project's environment,
 When(e) == e.event = "install"
 
-\* While a package's copy stands at the path, that package still selected
-\* and its release still providing the spec; no blocking file stands, as
-\* environments-56 sets the project up.
+\* while a package's copy stands at the path, with that package still selected
+\* and its release still providing the spec (no file blocks, per environments-56),
 While(s, e) ==
-  s.standing # Missing /\ s.standing \in e.selected /\ s.standing \in e.providing
+  /\ s.standing # Missing
+  /\ s.standing \in e.selected
+  /\ s.standing \in e.providing
 
-\* Leave that copy in place as that package's, and report exactly the other
-\* selected packages whose releases provide the spec as blocked.
+\* the copy is left in place as that package's, and exactly the other selected
+\* packages whose releases provide the spec are reported blocked.
 Shall(s, e, f) ==
-  f.standing = s.standing /\ f.blocked = Claimants(e) \ {s.standing}
+  /\ f.standing = s.standing
+  /\ f.blocked = {p \in e.selected \cap e.providing : p # s.standing}
 ====
