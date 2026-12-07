@@ -288,13 +288,26 @@ test("environments-43: a copy whose marker line names one selected package and w
 
   // The record naming a selected package whose files are not here: its
   // entry holds no path where another selected package's copy stands.
-  const absent = (path: string): Resolution => ({
+  const absent = (path: string, id = "tools"): Resolution => ({
     source: { path, version: "1.0.0", dependencies: {}, requires: {} },
     requiredBy: [],
-    artifacts: { tools: { language: "en", fallback: false } },
+    artifacts: { [id]: { language: "en", fallback: false } },
     files: [],
-    exports: { tools: "tools" },
+    exports: { [id]: id },
   });
+  // Nor does a package whose files are not here own the file where its
+  // lock entry selects no such spec: the record's package keeps it.
+  {
+    const away = scratchRoot(true);
+    await place(away, { "acme/tools": specRelease(away, "acme/tools", "1.0.0") });
+    writeFileSync(join(away, "specs", "packages", "tools.md"), placedText("zeta/tools", "1.0.0", specText("tools")));
+    const kept = readPlacedRecord(away)?.specs["acme/tools"];
+    const mixed = { "acme/other": specRelease(away, "acme/other", "1.0.0", ["zeta/tools", "acme/tools"]), "acme/tools": absent("kits/acme"), "zeta/tools": absent("kits/zeta", "notes") };
+    const reported = [placement("acme/other", "placed", [{ name: "zeta/tools", count: 1 }])];
+    assert.deepEqual((await place(away, mixed)).specs, reported, "[environments-41] the link to the record's package resolves, the other's waits");
+    assert.deepEqual(readSpecPlacements(away, lockOf(mixed)), reported, "[environments-64] read alike");
+    assert.deepEqual(readPlacedRecord(away)?.specs["acme/tools"], kept, "[environments-41] the entry of the package the record names kept as it was");
+  }
   for (const here of [true, false]) {
     const away = scratchRoot(true);
     await place(away, { "acme/tools": specRelease(away, "acme/tools", "1.0.0") });
