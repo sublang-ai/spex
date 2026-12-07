@@ -29,5 +29,3 @@ Treat the built-in package like other package requests when removing from a proj
 ## Consequences
 
 - One accepted loss: a project's playbook has no personal off switch.
-- A home seeded before this change reads the same: its built-ins' entries are written entries, above the default; the one visible change is that a project package's playbook nobody enabled now runs, with its default players.
-- A continued session whose playbook's package was removed reports the playbook gone, as it does today.

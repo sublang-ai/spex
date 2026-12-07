@@ -44,9 +44,7 @@ Considered and declined:
 
 ## Consequences
 
-- A skill or spec a spec package installs reaches the players of all five agents, a person's own agents on the device and authoring sessions, except Gemini CLI authoring, which runs below the working folder and reads only `~/.agents/skills`.
-- Captain control and compiler calls turn native skill discovery off where their agent offers the switch ([DR-130](130-playbook-17-11-0-cligent-0-36-0-slc-0-19-0-adoption.md)), so of those only calls on Kimi Code, which offers no switch, read the exports.
-- A Gemini CLI player whose block names no permission mode discovers the skills but cannot activate them.
+- A skill or spec a spec package installs reaches all five agents in a project's folder and a person's own agents on the device.
 - Kimi Code reads a working folder's `.agents/skills` only where the folder is its repository's root.
 - A changed skill is absent from an agent folder for the moment between two renames, since Node's file system API offers no atomic exchange of two folders.
 - Where a person links `.agents/skills` to `.claude/skills`, the playbook skills stand where all five agents read, since Claude Code's folder takes them; the link is the person's choice, and Spex keeps Claude Code's skills whole.

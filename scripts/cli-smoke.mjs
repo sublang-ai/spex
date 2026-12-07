@@ -4,8 +4,9 @@
 
 // End-user CLI smoke (RELEASE-20, docs/release-smoke.md): packs the
 // real @sublang/spex tarball, installs it globally into an isolated
-// prefix, and replays the README's fresh-user and upgrading-user
-// journeys through the installed `spex` bin — never node dist/cli.js.
+// prefix, and replays the documented fresh-user and upgrading-user
+// journeys (README.md, docs/upgrading.md) through the installed `spex`
+// bin — never node dist/cli.js.
 // The global install resolves the tarball's runtime dependencies
 // against the registry/npm cache; that network touch is acceptable
 // for the local pre-release gate (this never runs in CI). Assumes

@@ -25,7 +25,7 @@ Resolve paths from the environment’s working folder and keep manifest, lock, i
 ## Consequences
 
 - Acceptance checks: a new project's working folder holding the two files and its clone none; a working folder paired while holding a committed environment installed from it with nothing written; a branch switch that changes the lock installed; a path source and its manifest on one branch; an environment the reader does not commit listed as this device's; the global environment synced as one unit; a two-project home migrated with each project's files moved, the folder's copy winning, and the clone's removal pushed.
-- What the reader sees: `spex.yaml` and `spex.lock` in the code's root and in its reviews; "Spec packages changed" in a Sync tab wherever a clone still holds the two files, the global records' own or a project's not yet migrated; "Not committed with the code" on the Playbooks surface where it applies.
+- What the reader sees: `spex.yaml` and `spex.lock` in the code's root and in its reviews.
 
 ## References
 
