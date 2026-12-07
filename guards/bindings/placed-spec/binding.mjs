@@ -9,6 +9,7 @@
 // stands at the path after an install, read from the bytes there, and
 // holds no expected outcome.
 
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -19,10 +20,14 @@ const NAME = 'acme/kit';
 const [ORG, PKG] = NAME.split('/');
 const VERSIONS = ['1.0.0', '2.0.0'];
 const PATH = ['specs', 'packages', 'kit.md'];
-// The reader's own texts, each different and none a release's spec.
+// The reader's texts, each the whole file's bytes wherever it is written,
+// so the events caused decide the bytes that stand. `edited-copy` opens
+// with the line an install wrote from `acme/kit` 1.0.0, as a placed copy
+// the reader edited does; `own-file` has no such line, and CRLF line
+// ends and no last newline, which no install writes.
 const TEXTS = {
-  'note-a': 'My own notes, the first.\n\nThey are mine.\n',
-  'note-b': 'My own notes, the second.\n\nThey are mine too.\n',
+  'edited-copy': Buffer.from(`<!-- Placed by Spex from ${NAME} 1.0.0; an edit makes this file yours. -->\n\n# ${PKG}\n\nThe reader's own words in place of the spec's.\n`),
+  'own-file': Buffer.from(`# ${PKG}\r\n\r\nA file wholly the reader's own.`),
 };
 
 // A fresh project: a root holding specs/, under the OS temp folder. The
@@ -36,9 +41,11 @@ function project(prefix) {
 }
 
 // Write `acme/kit`'s release at `version` as installed under
-// .spex/packages/, and return its entry in the lock. Where `providing`
-// the release provides its `kit` spec; otherwise it keeps the spec file
-// and provides only a skill. Each version's spec text differs.
+// .spex/packages/, and return its entry in the lock as the resolver
+// writes one: every artifact selected, each release file with its
+// digest, and an export for each provided artifact alone. Where
+// `providing` the release provides its `kit` spec; otherwise it keeps the
+// spec file and provides only a skill. Each version's spec text differs.
 function release(root, version, providing) {
   const skill = `${ORG}-notes`;
   const ids = providing ? [PKG] : [PKG, skill];
@@ -63,8 +70,12 @@ function release(root, version, providing) {
     source: { registry: 'https://spex.sublang.ai', version, checksum: '0'.repeat(64) },
     requiredBy: [],
     artifacts: Object.fromEntries(ids.map((id) => [id, { language: 'en', fallback: false }])),
-    files: [],
-    exports: Object.fromEntries(ids.map((id) => [id === PKG ? `${ORG}-${PKG}` : id, id])),
+    files: Object.keys(files).sort().map((path) => ({
+      path,
+      sha256: createHash('sha256').update(files[path]).digest('hex'),
+      executable: false,
+    })),
+    exports: providing ? { [`${ORG}-${PKG}`]: PKG } : { [skill]: skill },
   };
 }
 
@@ -108,23 +119,20 @@ export async function start() {
       rmSync(scratch, { recursive: true, force: true });
     }
   }
-  if (derivations['1.0.0'].equals(derivations['2.0.0'])) throw new Error('the derivations of 1.0.0 and 2.0.0 are the same bytes');
-  // `written`: the exact bytes each of the reader's writes left, by text.
-  return { root: project('spex-guard-placed-spec-'), derivations, written: [] };
+  const known = [...Object.values(derivations), ...Object.values(TEXTS)];
+  if (known.some((bytes, at) => known.findIndex((other) => other.equals(bytes)) !== at)) {
+    throw new Error('two of the derivations and the reader\'s texts are the same bytes');
+  }
+  return { root: project('spex-guard-placed-spec-'), derivations };
 }
 
 // What stands at the path, from its bytes: the version whose derivation
-// they are, or the reader's text whose write left them. Bytes that are
-// neither are an error and never a reported effect.
-function observe({ root, derivations, written }) {
+// they are, the reader's text they are, or a file that is neither.
+function observe({ root, derivations }) {
   const bytes = read(root);
-  if (bytes === null) return { derived: null, kept: null };
-  const derived = VERSIONS.filter((version) => derivations[version].equals(bytes));
-  const kept = [...new Set(written.filter((entry) => entry.bytes.equals(bytes)).map((entry) => entry.text))];
-  if (derived.length + kept.length > 1) throw new Error('specs/packages/kit.md holds bytes that match more than one known content');
-  if (derived.length === 1) return { derived: derived[0], kept: null };
-  if (kept.length === 1) return { derived: null, kept: kept[0] };
-  throw new Error('specs/packages/kit.md holds bytes that are neither a derivation of acme/kit nor a text the reader wrote');
+  const derived = bytes === null ? null : VERSIONS.find((version) => derivations[version].equals(bytes)) ?? null;
+  const kept = bytes === null ? null : Object.keys(TEXTS).find((text) => TEXTS[text].equals(bytes)) ?? null;
+  return { derived, kept, other: bytes !== null && derived === null && kept === null };
 }
 
 export const events = {
@@ -133,20 +141,11 @@ export const events = {
     await install(state.root, holds, providing);
     return observe(state);
   },
-  // The reader writes `to` into the file in place of what it held below
-  // its first line, or as a new file where none stands.
+  // The reader writes `to` as the whole file, over what stands there.
   write(state, { to }) {
     const file = join(state.root, ...PATH);
-    const before = read(state.root);
-    let text = TEXTS[to];
-    if (before !== null) {
-      const held = before.toString('utf8');
-      const end = held.indexOf('\n');
-      text = `${end === -1 ? held : held.slice(0, end)}\n${text}`;
-    }
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, text);
-    state.written.push({ text: to, bytes: readFileSync(file) });
+    writeFileSync(file, TEXTS[to]);
   },
   // The placement record goes; nothing else changes.
   forget(state) {

@@ -12,10 +12,13 @@ values:
   # items rely on no order among versions.
   version:
     declared: [1.0.0, 2.0.0]
-  # Any text of the reader's own; TLC searches with these two. No text
-  # of the reader's is a derivation of any release.
+  # Any bytes of the reader's own for the whole file, none of them a
+  # derivation of any release; TLC searches with these two. `edited-copy`
+  # is a placed copy the reader edited: it opens with the comment line an
+  # install wrote from `acme/kit` 1.0.0, the reader's words below it.
+  # `own-file` is a file wholly the reader's, with no such line.
   text:
-    declared: [note-a, note-b]
+    declared: [edited-copy, own-file]
 events:
   # One install. `holds`: the version of `acme/kit` the lock holds, or
   # none where the lock holds no such package. `providing`: whether the
@@ -23,15 +26,16 @@ events:
   # where the lock holds no such package.
   install:
     params: { holds: version?, providing: bool }
-    # What stands at specs/packages/kit.md afterwards. `derived`: the
-    # version whose derivation the file's bytes are, or none. `kept`:
-    # the reader's text the file holds, or none. Both are none where no
-    # file stands at the path, and at most one is not.
-    effect: { derived: version?, kept: text? }
-  # The reader writes `to` at specs/packages/kit.md: into the file that
-  # stands there, in place of what it held below its first line, or as
-  # a new file where none stands. Afterwards the file's bytes are the
-  # reader's text `to`.
+    # What stands at specs/packages/kit.md afterwards, by its bytes.
+    # `derived`: the version whose derivation they are, or none. `kept`:
+    # the reader's text they are, or none. `other`: whether a file
+    # stands there whose bytes are neither. Where no file stands,
+    # `derived` and `kept` are none and `other` is false; where one
+    # does, exactly one of the three says so.
+    effect: { derived: version?, kept: text?, other: bool }
+  # The reader writes `to` as the whole file at specs/packages/kit.md,
+  # over the file that stands there or as a new file where none stands.
+  # Afterwards the file's bytes are the reader's text `to`.
   write:
     params: { to: text }
   # The placement record goes, as in a fresh clone of the project,
