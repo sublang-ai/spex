@@ -3,55 +3,60 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration, FiniteSets
 
-\* The model's state: the package whose copy stands at
-\* specs/packages/kit.md, or Missing where none stands.
-Start == Missing
+\* The model's state: whose copy stands at specs/packages/kit.md, or Missing.
+\* No other file of that name stands under specs/ (environments-56), and no
+\* event edits a placed copy, so a standing copy's bytes always equal its
+\* recorded hash.
+Start == [standing |-> Missing]
 
-\* The packages an install takes into account for the path: those the lock
-\* holds whose release provides a `kit` spec. A package listed as providing
-\* but not selected changes nothing.
-Candidates(e) == e.selected \cap e.providing
-
-\* Every install can happen in any state.
+\* An install can run in any state.
 Legal(s, e) == TRUE
 
-\* environments-41: a standing copy whose package the lock no longer holds,
-\* or whose release no longer provides its spec, leaves (its bytes are
-\* those recorded: no event edits it); a standing copy still selected and
-\* provided stays (environments-55); where no copy of theirs stands, the
-\* first candidate by <org> is placed.
+\* The packages that take part in an install's claim on the path: those the
+\* lock holds whose release provides a `kit` spec. A package listed as
+\* providing but not selected changes nothing.
+Claimants(e) == e.selected \cap e.providing
+
+\* environments-41, environments-55: whose copy stands after the install.
 NewStanding(s, e) ==
-  IF s # Missing /\ s \in Candidates(e)
-  THEN s
-  ELSE IF Candidates(e) = {}
+  \* environments-55: a standing copy still selected and still provided keeps the path.
+  IF s.standing # Missing /\ s.standing \in Claimants(e)
+  THEN s.standing
+  \* environments-41: a copy no longer selected or no longer provided leaves
+  \* (its bytes equal the hash recorded); then, with no copy of a claimant
+  \* standing, the first claimant by <org> is placed.
+  ELSE IF Claimants(e) = {}
        THEN Missing
-       ELSE PackageFirst(Candidates(e))
+       ELSE PackageFirst(Claimants(e))
 
-After(s, e) == NewStanding(s, e)
+\* environments-41, environments-55: every other claimant is reported blocked.
+NewBlocked(s, e) ==
+  IF NewStanding(s, e) = Missing
+  THEN {}
+  ELSE Claimants(e) \ {NewStanding(s, e)}
 
-\* environments-41 and environments-55: every other candidate is reported
-\* blocked at the path; with no candidate, none is.
+After(s, e) ==
+  CASE e.event = "install" -> [standing |-> NewStanding(s, e)]
+
 Effect(s, e) ==
-  [standing |-> NewStanding(s, e),
-   blocked  |-> IF NewStanding(s, e) = Missing
-                THEN {}
-                ELSE Candidates(e) \ {NewStanding(s, e)}]
+  CASE e.event = "install" ->
+         [standing |-> NewStanding(s, e), blocked |-> NewBlocked(s, e)]
 
 \* environments-55, clause by clause.
-\* When an install runs in a project's environment.
+\* When an install runs in a project's environment,
 When(e) == e.event = "install"
 
-\* While a package's copy stands at the path, with that package still
-\* selected and its release still providing the spec (no other file of the
-\* name stands under specs/, so none blocks the placement).
+\* while a package's copy stands at the path, with that package still
+\* selected and its release still providing the spec (no file blocks it:
+\* none other stands under specs/ in this guard),
 While(s, e) ==
-  /\ s # Missing
-  /\ s \in e.selected
-  /\ s \in e.providing
+  /\ s.standing # Missing
+  /\ s.standing \in e.selected
+  /\ s.standing \in e.providing
 
-\* The copy stays in place as that package's, and exactly the other selected
-\* packages whose releases provide a `kit` spec are reported blocked.
+\* the copy stays in place as that package's, and exactly the other selected
+\* packages whose releases provide the spec are reported blocked.
 Shall(s, e, f) ==
-  /\ f.standing = s
-  /\ f.blocked = (e.selected \cap e.providing) \ {s}
+  /\ f.standing = s.standing
+  /\ f.blocked = (e.selected \cap e.providing) \ {s.standing}
 ====
