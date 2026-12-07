@@ -641,7 +641,9 @@ interface SpecPlan {
  *    where no file stands or the file holds the bytes recorded; and
  *    otherwise edited, the package's by its marker line or its record:
  *    left standing, its record kept as it was, the release's version
- *    waiting where the marker, else the record, names another.
+ *    waiting where the marker, else the record, names another. A file
+ *    that blocks a claimant leaves its standing copy and that copy's
+ *    record as they were.
  */
 function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<string>, remove: (path: string, digest: string) => boolean): SpecPlan {
   const previous = readPlacedRecord(root)?.specs ?? {};
@@ -731,6 +733,10 @@ function planSpecs(root: string, sources: SpecSource[], unread: ReadonlySet<stri
     const path = placedSpecPath(source.id);
     const candidate = candidates.get(source.name);
     if (candidate === undefined || blocked.has(source.name)) {
+      // A file that blocks leaves the claimant's standing copy and its
+      // record as they were, so the copy is still known as placed or
+      // edited once the file is gone. No entry outlives its copy.
+      if (candidate?.recorded && candidate.digest !== null && candidate.digest !== NOT_A_FILE) record[source.name] = candidate.recorded;
       placements.push({ name: source.name, path, state: "blocked", waiting: [] });
       continue;
     }

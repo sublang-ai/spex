@@ -3,13 +3,13 @@
 
 // The binding `placed-spec` (DR-252): installs into a scratch project
 // through the library's exportEnvironment, as built in the copy, whose
-// one package `acme/kit` provides a spec `kit` placed at
-// specs/packages/kit.md (environments-41), with the reader writing that
-// file and the placement record going between installs. It reports what
+// one package `acme/kit`, a path source in the project's folder
+// kits/kit, provides a spec `kit` placed at specs/packages/kit.md
+// (environments-41), with the reader writing that file and the
+// placement record going between installs. It reports what
 // stands at the path after an install, read from the bytes there, and
 // holds no expected outcome.
 
-import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -20,6 +20,9 @@ const NAME = 'acme/kit';
 const [ORG, PKG] = NAME.split('/');
 const VERSIONS = ['1.0.0', '2.0.0'];
 const PATH = ['specs', 'packages', 'kit.md'];
+// The folder of `acme/kit`, relative to the project: the path its
+// request names and its lock entry keeps.
+const FOLDER = 'kits/kit';
 // The reader's texts, each the whole file's bytes wherever it is written,
 // so the events caused decide the bytes that stand. `edited-copy` opens
 // with the line an install wrote from `acme/kit` 1.0.0, as a placed copy
@@ -40,12 +43,14 @@ function project(prefix) {
   return root;
 }
 
-// Write `acme/kit`'s release at `version` as installed under
-// .spex/packages/, and return its entry in the lock as the resolver
-// writes one: every artifact selected, each release file with its
-// digest, and an export for each provided artifact alone. Where
-// `providing` the release provides its `kit` spec; otherwise it keeps the
-// spec file and provides only a skill. Each version's spec text differs.
+// Write `acme/kit`'s folder as it stands at `version`, used in place,
+// and return its entry in the lock as the resolver writes one for a
+// path source: the path with the version its manifest states, every
+// artifact selected, no file listed, and an export for each provided
+// artifact alone. Where `providing` the folder provides its `kit` spec;
+// otherwise it keeps the spec file and provides only a skill. Each
+// version's spec text differs. A folder is its developer's to change
+// between installs, at one version too, as no registry release is.
 function release(root, version, providing) {
   const skill = `${ORG}-notes`;
   const ids = providing ? [PKG] : [PKG, skill];
@@ -61,28 +66,24 @@ function release(root, version, providing) {
     [`specs/en/${PKG}.md`]: `# ${PKG}: ${PKG}\n\n## Intent\n\nThe ${PKG} of ${NAME} ${version}.\n\n## External Behavior\n\n### ${PKG}-1\n\nIt shall stand at release ${version}.\n`,
   };
   if (!providing) files[`skills/en/${skill}/SKILL.md`] = `---\nname: ${skill}\ndescription: Notes from ${NAME}\n---\n\nNotes.\n`;
-  const dir = join(root, '.spex', 'packages', ORG, PKG);
+  const dir = join(root, ...FOLDER.split('/'));
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
   }
   return {
-    source: { registry: 'https://spex.sublang.ai', version, checksum: '0'.repeat(64) },
+    source: { path: FOLDER, version, dependencies: {}, requires: {} },
     requiredBy: [],
     artifacts: Object.fromEntries(ids.map((id) => [id, { language: 'en', fallback: false }])),
-    files: Object.keys(files).sort().map((path) => ({
-      path,
-      sha256: createHash('sha256').update(files[path]).digest('hex'),
-      executable: false,
-    })),
+    files: [],
     exports: providing ? { [`${ORG}-${PKG}`]: PKG } : { [skill]: skill },
   };
 }
 
 // Run the real install with the lock holding `acme/kit` at `holds`, or
-// holding no package where `holds` is null.
+// holding no package where `holds` is null, its folder then gone too.
 async function install(root, holds, providing) {
-  rmSync(join(root, '.spex', 'packages', ORG, PKG), { recursive: true, force: true });
+  rmSync(join(root, ...FOLDER.split('/')), { recursive: true, force: true });
   const packages = holds === null ? {} : { [NAME]: release(root, holds, providing) };
   await exportEnvironment({
     root,

@@ -10,13 +10,14 @@ LEMMA RuleAnyState == \A s : RuleAt(s)
                     T!Legal(s, e), T!When(e), T!While(s, e)
              PROVE  T!Shall(s, e, T!Effect(s, e))
   BY DEF RuleAt
-<1>1. T!Keeps(s, e) BY DEF T!While, T!Keeps, T!Cands
-<1>2. T!After(s, e) = [standing |-> s.standing] BY <1>1 DEF T!When, T!After
-<1>3. T!After(s, e).standing = s.standing BY <1>2
-<1>4. T!Effect(s, e) = [standing |-> s.standing,
-                        blocked |-> T!Cands(e) \ {s.standing}]
-  BY <1>3 DEF T!When, T!While, T!Effect
-<1> QED BY <1>4 DEF T!Shall, T!Cands
+<1>1. e.event = "install" BY DEF Events
+<1>2. T!Keeps(s, e) BY DEF T!While, T!Keeps, T!Claimants
+<1>3. T!After(s, e) = [standing |-> s.standing] BY <1>1, <1>2 DEF T!After
+<1>4. s.standing # Missing BY DEF T!While
+<1>5. T!Effect(s, e) = [standing |-> s.standing,
+                        blocked |-> T!Claimants(e) \ {s.standing}]
+  BY <1>1, <1>3, <1>4 DEF T!Effect
+<1> QED BY <1>5 DEF T!Shall, T!Claimants
 
 THEOREM RuleProved == KeepsRule
 <1>1. RuleAt(state) BY RuleAnyState
