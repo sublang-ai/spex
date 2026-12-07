@@ -642,10 +642,17 @@ function deriveSpec(source: SpecSource, released: string, standing: ReadonlyMap<
  * may hold or own. */
 type UnreadSpecs = ReadonlyMap<string, ReadonlySet<string>>;
 
-/** The paths the artifacts a lock entry selects would take as specs. The
- * lock names no kind, so each selected artifact in a language counts. */
-function lockedSpecPaths(resolution: Resolution): string[] {
-  return [...new Set(Object.values(resolution.exports))].filter((id) => resolution.artifacts[id]?.language).map(placedSpecPath);
+/** The path the spec a lock entry selects would take, if it selects
+ * one: a release's one spec has its package's name for its id
+ * (environments-1), and the locked files tell it from a skill or a
+ * playbook of that id; a path source's lock lists no file, so there the
+ * id alone counts. */
+function lockedSpecPaths(name: string, resolution: Resolution): string[] {
+  const id = name.slice(name.indexOf("/") + 1);
+  const language = resolution.artifacts[id]?.language;
+  if (!language || !Object.values(resolution.exports).includes(id)) return [];
+  if (resolution.files.length > 0 && !resolution.files.some((file) => file.path === `specs/${language}/${id}.md`)) return [];
+  return [placedSpecPath(id)];
 }
 
 /** Note `paths` as ones `name`, whose files are not here, would take. */
@@ -905,7 +912,7 @@ function lockedSpecs(root: string, lock: Lock, pathRoot: string | null): { sourc
     try { manifest = dir === null ? null : readManifestAt(dir); } catch { manifest = null; }
     const locked = resolutionVersion(resolution);
     if (dir === null || manifest === null || (locked !== undefined && manifest.version !== locked)) {
-      noteUnread(unread, name, lockedSpecPaths(resolution));
+      noteUnread(unread, name, lockedSpecPaths(name, resolution));
       continue;
     }
     const provided = providedArtifacts(manifest);
@@ -965,7 +972,7 @@ export async function exportEnvironment(options: ExportOptions): Promise<ExportR
       const manifest = root === null ? null : readManifestAt(root);
       if (root === null || manifest === null) {
         if (Object.keys(resolution.exports).length > 0) report.missing.push(name);
-        noteUnread(unread, name, lockedSpecPaths(resolution));
+        noteUnread(unread, name, lockedSpecPaths(name, resolution));
         continue;
       }
       const version = resolutionVersion(resolution) ?? manifest.version;
