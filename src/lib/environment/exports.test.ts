@@ -256,12 +256,16 @@ test("environments-43: a standing copy that cannot be read keeps its entry and f
       writeFileSync(join(root, "specs", "notes", "tools.md"), "# tools: the project's own notes\n");
     }
     chmodSync(copy, 0o000);
+    const stood = stamp(copy);
     try {
-      assert.deepEqual((await place(root, { "acme/tools": specRelease(root, "acme/tools", "1.0.0") })).specs, [placement("acme/tools", "blocked")], "not placed over a file that cannot be read");
+      const lock = { "acme/tools": specRelease(root, "acme/tools", "1.0.0") };
+      assert.deepEqual((await place(root, lock)).specs, [placement("acme/tools", "blocked")], "not placed over a file that cannot be read");
+      assert.deepEqual(readSpecPlacements(root, lockOf(lock)), [placement("acme/tools", "blocked")], "and read alike");
       assert.deepEqual(readPlacedRecord(root), recorded, "[environments-41] the standing copy keeps its entry");
       // Its package gone meanwhile, the copy is not taken for edited.
       assert.deepEqual((await place(root, {})).specs, [], "nothing reported of a copy not known to be edited");
       assert.deepEqual(readPlacedRecord(root), recorded, "its entry kept until it can be read");
+      assert.equal(stamp(copy), stood, "the copy neither rewritten nor removed meanwhile");
     } finally {
       chmodSync(copy, 0o644);
     }
@@ -272,7 +276,7 @@ test("environments-43: a standing copy that cannot be read keeps its entry and f
     // Unreadable as its package goes, it leaves once it can be read.
     chmodSync(copy, 0o000);
     try {
-      assert.deepEqual((await place(root, {})).specs, []);
+      assert.deepEqual((await place(root, {})).specs, [], "nothing reported while it cannot be read");
     } finally {
       chmodSync(copy, 0o644);
     }
