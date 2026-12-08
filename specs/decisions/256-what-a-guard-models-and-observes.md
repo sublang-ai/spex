@@ -6,6 +6,7 @@
 ## Status
 
 Proposed (2026-12-08).
+Amends [DR-244](244-a-guard-is-checked-on-the-implementation.md).
 
 ## Context
 
@@ -30,8 +31,10 @@ For the lock example, observing actual grants and releases in the order they tak
 ### Connect the model to the running code
 
 Declare the events, inputs and effects before drafting the independent translations.
-Choose how to drive or observe those events when the author reads the implementation, after the translations and proofs have been drafted [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
-Use the existing modes from [DR-244](244-a-guard-is-checked-on-the-implementation.md) and [DR-252](252-a-guard-is-kept-beside-the-code.md).
+Choose how to drive or observe those events at step 5 of guard drafting, when the author first reads the implementation [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
+Today that step selects the module if one process can cause every event and selects probes otherwise.
+Use the criteria below to choose an observation that can reveal a breach at the moment the rule applies.
+[DR-252](252-a-guard-is-kept-beside-the-code.md) already supports all three modes.
 
 | Evidence | When it supports the rule |
 | --- | --- |
@@ -50,20 +53,17 @@ Consecutive trace numbers expose a gap in a recorded sequence but cannot reveal 
 
 ### Make the choice reviewable
 
-Keep one short `review.md` in the binding’s folder alongside its declaration.
-For each declared event, give its name, who acts and where, and what the test measures and when.
-An outside action used only to prepare state can simply say so.
-Give a source location where useful and one sentence explaining why the observation would reveal a breach of the guard’s rule.
-Share the event mapping across guards on the same binding and identify any rationale or assumption specific to one rule.
-
-Show the note with the cases at approval.
-In the verification report, identify the binding, the evidence actually used and the note’s path when present.
-The module and probe configuration already determine which modes are available.
-The note uses the existing approval coverage for files in a binding’s folder [[guards-14](../packages/guards.md#guards-14)] and stays outside the material supplied to independent model drafters.
+At review, the author points to the declaration, module or probes that show who performs each declared event, where it takes effect, and what the test measures and when.
+Identify outside actions that only prepare state and explain why the chosen observation would expose a breach.
+Where the source needs explanation, the author may add a short `review.md` alongside the binding declaration and link to it in the review.
+The note stays outside the inputs given to independent model drafters.
+Guards on the same binding can share the event mapping and give their own reasons for relying on an observation.
+The reviewer judges whether the evidence supports the rule.
 
 ## Consequences
 
 - A reviewer can say which property was proved on the model, which effects were checked on the code, and which assumptions remain. A passing trace supports that claim for the executions observed.
-- Supply the note for a new binding’s first approval or an existing binding’s next approval. An existing approval stays valid without a note. Adding a note changes an approval input for each guard sharing that binding.
+- A guard can be approved and pass verification without a note. If a note is added, its path is listed at approval like any other binding file. Adding, editing or removing it changes the approval inputs for each guard using that binding [[guards-14](../packages/guards.md#guards-14)] [[guards-16](../packages/guards.md#guards-16)].
+- On acceptance, update the binding-choice table in [DR-244](244-a-guard-is-checked-on-the-implementation.md), step 5 in [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)] and its verification in [[agent-skills-14](../packages/agent-skills.md#agent-skills-14)] together, following [DR-046](046-decision-record-evolution.md). Carry the same criteria into the shipped guard skill, its reference guide and translations, its skill-atlas test, and the user guide.
 - The existing TLC replay and test-only record format serve all three modes. Add a longer generated or integration-test history when it exercises a specific risk beyond the driver's shortest paths. Running two recorders on identical inputs alone cannot expose an event both missed.
 - Include a kept fault whose effect the observation should reveal [[guards-24](../packages/guards.md#guards-24)]. For a promise that holds throughout a call, a fault that breaks it and restores the expected state before return tests whether the probe observes the critical step.
