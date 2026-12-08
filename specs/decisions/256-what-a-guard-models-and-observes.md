@@ -49,6 +49,10 @@ Record how that condition is enforced or examined, and limit the claim where a w
 For overlapping operations, preserve the order in which they took effect when the rule depends on that order.
 Consecutive trace numbers expose a gap in a recorded sequence but cannot reveal an event that never reached the recorder [[guards-50](../packages/guards.md#guards-50)] [[guards-52](../packages/guards.md#guards-52)].
 
+Test the chosen observation with a kept fault in a copy of the implementation [[guards-11](../packages/guards.md#guards-11)].
+When the rule must hold throughout a call and the final state can hide a breach, choose a fault that breaks the rule during the call and restores the expected state before return.
+For that fault, identify the forbidden intermediate effect in the recorded sequence that caught it [[guards-24](../packages/guards.md#guards-24)].
+
 ### Make the choice reviewable
 
 At step 5 of the drafting workflow in [DR-252](252-a-guard-is-kept-beside-the-code.md), the author writes one short note per binding at `guards/bindings/<name>/review.md`.
@@ -57,7 +61,7 @@ For each declared event, name who performs it and point to the code that perform
 For an event with a measured effect, point to where the test reads it and say what it reads and when.
 For an event that only prepares state, say what it prepares.
 Explain why the observation can reveal a breach of the rule and identify any relevant path it cannot see.
-Guards sharing a binding reuse the note and add a reason specific to a guard where needed.
+Guards sharing a binding reuse the same `review.md`, with any reason specific to one guard recorded under that guard's name.
 Update the note when the mapping changes so the person approving the guard can check it against the source.
 Independent model drafters receive only the inputs specified in [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
 
@@ -66,4 +70,3 @@ Independent model drafters receive only the inputs specified in [[agent-skills-1
 - A reviewer can say which property was proved on the model, which effects were checked on the code, and which assumptions remain. A passing trace supports that claim for the executions observed.
 - The note is a drafting requirement. The CLI can still approve and verify a guard whose binding has never had one. When a note is present, approval lists its path. Adding, editing or removing it changes the approval inputs for every guard using that binding [[guards-14](../packages/guards.md#guards-14)] [[guards-16](../packages/guards.md#guards-16)].
 - The existing TLC replay and test-only record format serve all three modes. Add a longer generated or integration-test history when it exercises a specific risk beyond the driver's shortest paths. Running two recorders on identical inputs alone cannot expose an event both missed.
-- Include a kept fault whose effect the observation should reveal [[guards-24](../packages/guards.md#guards-24)]. For a promise that holds throughout a call, a fault that breaks it and restores the expected state before return tests whether the probe observes the critical step.
