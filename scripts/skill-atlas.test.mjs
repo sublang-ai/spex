@@ -3604,10 +3604,12 @@ describe('the repository\'s skills', () => {
   test('what the scan reads from guard (agent-skills-14)', () => {
     const guard = byName('guard');
     assert.ok(guard, 'the guard skill is reported');
-    assert.deepEqual(guard.steps.map((st) => st.title), ['Write the items and the declaration', 'Have the translations drafted', 'Settle each distinguishing sequence', 'Have the proofs written', 'Write the module or the probes, and a kept fault', 'Check, then ask for approval']);
+    assert.deepEqual(guard.steps.map((st) => st.title), ['Write the items and the declaration', 'Have the translations drafted', 'Settle each distinguishing sequence', 'Have the proofs written', 'Write the binding, its review note and a kept fault', 'Check, then ask for approval']);
     assert.ok(!atlas.edges.some((e) => e.from === guard.id && e.kind === 'calls'), 'guard calls no other skill');
 
     const [items, translations, sequence, proofs, binding, check] = guard.steps.map((st) => stepText(guard, st));
+    assert.match(items, /when the rule must hold/i, 'the rule fixes the timing of the observation');
+    assert.match(items, /outside actions that change what the software should do next/, 'the model includes relevant outside actions');
     assert.match(items, /`declared:`/, 'the first step writes each values set with its declared values');
     assert.match(items, /`order:`/, 'and, where ordered, its order');
     assert.match(translations, /\bindependent agents\b/, 'the translations come from independent agents');
@@ -3634,14 +3636,22 @@ describe('the repository\'s skills', () => {
     assert.match(proofs, /\bChange no statement, assumption or translation to make a proof pass\b/, 'no statement, assumption or translation is changed to make a proof pass');
     assert.match(binding, /^Only now read the code\.$/m, 'the fifth step reads the code only then');
     assert.match(binding, /\bwrite the module, `guards\/bindings\/<binding>\/binding\.mjs`/, 'and names the binding\'s module');
-    assert.match(binding, /\bWhere every event can be caused from one process\b[^\n]*\bOtherwise\b[^\n]*\bwrite probes\b/, 'probes where the events cannot be caused from one process');
+    assert.match(binding, /a breach when the rule applies/, 'evidence is chosen for the moment a breach is observable');
+    assert.match(binding, /real call's final result[^\n]*read the effect/, 'the module measures a real call at return');
+    assert.match(binding, /test-only probes when the implementation chooses an action or order/, 'probes observe an action or order chosen by the implementation');
+    assert.match(binding, /Use both when ordinary tests add histories of the same events and effects/, 'ordinary tests can add probe sequences to module coverage');
+    assert.match(binding, /Write or reuse `guards\/bindings\/<binding>\/review\.md`/, 'a shared note records where each event is observed');
+    assert.match(binding, /who performs it[^\n]*what it prepares[^\n]*what the test reads, where and when it reads it[^\n]*why it can reveal a breach[^\n]*paths it misses/, 'the note identifies actors, setup, measurements, timing, rationale and limits');
+    assert.match(binding, /fault that breaks the rule during the call and restores the expected state before return/, 'the fault can expose a temporary breach');
     assert.match(binding, /\bIt writes nothing unless `SPEX_RECORDS` is set\b/, 'a probe writes nothing unless SPEX_RECORDS is set');
-    assert.match(binding, /\bFor each permitted case, name the test whose sequence opens with the case's steps, or write it\b/, 'a test for each permitted case opens its sequence');
+    assert.match(binding, /With probes alone, name the test whose sequence opens with each permitted case's steps, or write it/, 'each permitted case opens a test sequence for a probes-only binding');
     assert.match(binding, /`probes`/, 'naming the key probes');
     assert.match(binding, /`tests`/, 'and the key tests');
     assert.match(binding, /\bEvery file whose code writes a line or works out what one holds is a probe: a helper the tests call to cause an event and record it is one\b/, 'every file that writes a line or works out what one holds is a probe');
     assert.match(binding, /\band no probe, by its path or through a link: it changes the code, never the binding\b/, 'a kept fault changes no probe');
     assert.match(binding, /\bMend a probe\b[^\n]*\bnever make a probe report what the model expects\b/, 'a probe is mended, never made to report what the model expects');
+    assert.match(check, /supply it before the next approval of any guard using that binding/, 'a legacy binding receives its missing note before approval');
+    assert.match(check, /identify the forbidden intermediate effect in the recorded sequence/, 'the guard author identifies the observed temporary breach');
     assert.match(check, /`Model proved, code tested`/, 'the last step names the passing result');
     assert.match(check, /`spex verify <guard>`/, 'the last step runs spex verify');
     assert.match(check, /`spex approve <guard>` only when the person says so\b/, 'spex approve runs only when the person says so');

@@ -5,7 +5,7 @@
 
 ## Status
 
-In progress (2026-12-08).
+Completed (2026-12-08). The guard skill ships the workflow in version `2.2.0`.
 
 ## Intent
 
@@ -14,7 +14,7 @@ Give guard authors and reviewers the same guidance on choosing evidence and find
 ## Deliverables
 
 - [x] The drafting requirements and their verification reflect [DR-256](../decisions/256-what-a-guard-models-and-observes.md).
-- [ ] The shipped guard skill, its reference, their Chinese translations, the user guide and the skill-atlas test all use those requirements.
+- [x] The shipped guard skill, its reference, their Chinese translations, the user guide and the skill-atlas test all use those requirements.
 
 ## Tasks
 
