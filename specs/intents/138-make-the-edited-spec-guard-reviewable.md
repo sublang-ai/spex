@@ -5,7 +5,7 @@
 
 ## Status
 
-In progress (2026-12-08).
+In progress (2026-12-08). The revised guard reached `Model proved, code tested` and awaits renewed owner approval.
 
 ## Intent
 
@@ -15,7 +15,7 @@ The guard tests the contents of one placed file after the package library return
 ## Deliverables
 
 - [x] A wording change that keeps the same state condition, install trigger and byte-for-byte guarantee.
-- [ ] A short review note for the `placed-spec` binding and representative local-package locks produced by the resolver.
+- [x] A short review note for the `placed-spec` binding and representative local-package locks produced by the resolver.
 - [ ] Fresh translations, proofs and owner approval for the revised guard.
 
 ## Tasks
