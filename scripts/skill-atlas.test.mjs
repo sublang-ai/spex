@@ -3659,9 +3659,12 @@ describe('the repository\'s skills', () => {
     assert.match(check, /supply it before the next approval of any guard using that binding/, 'a legacy binding receives its missing note before approval');
     assert.match(check, /identify the forbidden intermediate effect in the recorded sequence/, 'the guard author identifies the observed temporary breach');
     assert.match(check, /no judged effect was forbidden, check whether the test triggered the defect/, 'a missing forbidden effect calls for checking whether the test triggered the fault');
-    assert.match(check, /restores the state before return, keep the fault and return to Step 5/, 'a missed temporary breach keeps its fault while the binding is revisited');
-    assert.match(check, /Exercise the path that triggers the breach and record the forbidden effect where it happens/, 'the revised test observes the breach on the path that triggers it');
+    assert.match(check, /If the test missed the trigger[^\n]*declare missing input values or add a permitted case for a history the shortest paths miss/, 'the module can reach a missing value or exercise a missing history');
+    assert.match(check, /choose a fault the module can reach that tests the same observation/, 'a reachable replacement still tests the observation');
+    assert.match(check, /temporary breach, its replacement must also break the rule and restore the expected state before return/, 'a replacement for a temporary breach exercises the same timing');
+    assert.match(check, /If the test triggered a breach, keep the fault and return to Step 5[^\n]*Record the forbidden effect where it happens/, 'a triggered breach keeps its fault while the observation is repaired');
     assert.match(check, /earlier unmatched record stopped TLC before that effect/, 'an unmatched prefix can prevent TLC from judging the intermediate effect');
+    assert.match(check, /If the rule allows the behavior the fault introduces, choose a fault that breaks the rule/, 'a defect outside the rule is replaced');
     assert.match(check, /`Model proved, code tested`/, 'the last step names the passing result');
     assert.match(check, /`spex verify <guard>`/, 'the last step runs spex verify');
     assert.match(check, /`spex approve <guard>` only when the person says so\b/, 'spex approve runs only when the person says so');

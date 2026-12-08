@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=d323f17330b8494d962008c106aa284dda9359fc10de01794f89177164c7eb1a own=72cfa1c60123cd0b71dddd9d89a10b80298a8ba8749e65483e7ca8640e9fe80a -->
+<!-- skill-atlas:source sha256=9cd94bf55d5fb03ab1e3f2479a4aa4c18f3b7e5286038c6c289c862b7b741ac8 own=aae39d3438b271c005796bf8de0f6513c3d28ff717585d7a4b632b8aa14e9f78 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -919,13 +919,13 @@ lock-9
 
 这个缺陷也让项目自己的测试失败了：状态被列出，但它抓不住这个缺陷。
 
-如果缺陷会在调用期间破坏规则，又在返回前恢复状态，就保留该缺陷。回到第 5 步，确认测试是否触发了违规。如果触发了，检查效果是在哪里记录的，以及前面的记录是否有不匹配，导致 TLC 提前停止，没能判定这条记录。即使每条记录都匹配，只读取恢复后的状态也会漏掉这次违规。
+如果测试在调用期间触发了违规，就保留该缺陷，回到第 5 步。检查效果是在哪里记录的，以及前面的记录是否有不匹配，导致 TLC 提前停止，没能判定这条记录。即使每条记录都匹配，只读取恢复后的状态也会漏掉暂时的违规。
 
 | `Kept fault <name>:` 之后打印的内容 | 含义 | 接下来做什么 |
 | --- | --- | --- |
 | `not tried — the check of cases without the code failed`、`the translations differ`、`the translations were not compared`、`the model conflicts with the rule`、`the model was not checked`、`the rule applies at no step of the model` | 不用代码的检查没有全部成立，所以没有建立副本 | 看这个原因所指的那一行 |
 | `not tried — the binding failed: <cause>` | 绑定在副本建立之前就失败了：它既没有模块也没有探针（如步骤 5 之前）、它的声明没有列出任何 `files`，或者副本无法建立，无论是这个缺陷的副本还是项目代码的副本，没有后者就不尝试任何留存缺陷 | 在步骤 5 之前，无。否则改正原因指出的东西 |
-| `not caught — the code gave no effect the rule forbids in <n> steps tested`，有些步不同时还带有 `; <k> did not give the model's effect`；有探针时为 `… in <n> records judged`，成立时还带有 `; <m> not matched`、`; the tests ended with status <s>` 和 `; the tests left processes running when they ended` | 带着这个留存缺陷，被判定的记录都没有给出规则禁止的效果 | 如果测试没走到有缺陷的路径，就让测试走到那里。如果触发了违规，就在违规发生时记录被禁止的效果。如果规则允许该缺陷引起的行为，就另选缺陷 |
+| `not caught — the code gave no effect the rule forbids in <n> steps tested`，有些步不同时还带有 `; <k> did not give the model's effect`；有探针时为 `… in <n> records judged`，成立时还带有 `; <m> not matched`、`; the tests ended with status <s>` 和 `; the tests left processes running when they ended` | 带着这个留存缺陷，被判定的记录都没有给出规则禁止的效果 | 如果测试没有触发缺陷，就让测试走到能触发缺陷的路径。使用模块时，可以声明缺少的值，为最短路径没有覆盖的事件序列添加一个允许用例，或改选模块能触发且检验同一观测点的缺陷。原缺陷用来暴露暂时违规时，替代它的缺陷仍须在返回前恢复预期状态。如果测试已经触发违规，就在违规发生时记录其效果。如果规则允许该缺陷引起的行为，就另选一个会破坏规则的缺陷 |
 | `not caught — the patch does not apply: <cause>` | 它指名的某个文件没有被复制或不是文本，或者某个改动块在任何地方都匹配不上：代码已经变动 | 针对现在的代码，为同一个缺陷写一个替代品。它需要用户的批准 |
 | `not caught — the patch changes nothing` | 打上补丁之后，每个被复制的文件都与原来一样 | 写一个能改变代码所做之事的补丁 |
 | `not caught — the binding failed: <cause>` | 带着这个留存缺陷，某条命令或模块失败了 | 如果原因指出某个值超出了它声明的类型，说明声明对出错的代码返回的东西来说太窄了：放宽它，并重新起草转译。否则选一个让代码仍能构建和运行、只改变它做什么的留存缺陷 |

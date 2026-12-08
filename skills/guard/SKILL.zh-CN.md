@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=02db8aad781e71d26288599df9efc0eb0d3fa34494b1ad57268f38b0612ea176 own=2cd25d957d82d17c1b3e9fec20bfb044c19ff50455561662734faec20d632a10 -->
+<!-- skill-atlas:source sha256=9d04b4e0cda812251407495600c41b63d5a0e0172261dcb4be5c5017e8febfce own=1446ed7f3ef7b227b68a47e414e0ac69d19f28fe1298ae5764093f99032d49e1 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -251,7 +251,10 @@ TLC 找到了一个序列，在它之后，只说条目所说内容的模型给�
 - `a sequence did not repeat` 表示模块或代码把某些东西从一个序列留到了下一个序列，或者依赖时钟或偶然。把它找出来。
 - `a sequence of records is not whole` 或 `a probe wrote what is no line of the binding` 要由探针来修补；`a permitted case was not seen on the code` 需要一个以该用例开头的测试。
 - `the tests ended with status <n>` 是项目的某个测试失败了：即使每条记录都匹配，结果仍是 `Inconclusive`。展示给用户。
-- 如果留存缺陷的结果是 `not caught`，原因是已判定的效果中没有规则禁止的效果，先确认测试是否触发了缺陷。如果缺陷会在调用期间破坏规则，又在返回前恢复状态，保留该缺陷，回到第 5 步。让测试走到触发违规的路径，在违规发生时记录被禁止的效果。检查 TLC 是否因前面一条记录不匹配而没能判定这个效果。只有确认规则允许该缺陷引起的行为时，才另选缺陷。
+- 如果留存缺陷的结果是 `not caught`，原因是已判定的效果中没有规则禁止的效果，先确认测试是否触发了缺陷。
+  - 如果测试没有触发缺陷，就让测试走到能触发缺陷的路径。使用模块时，可以声明缺少的输入值，或为最短路径没有覆盖的事件序列添加一个允许用例。也可以改选模块能触发的缺陷，前提是它检验同一个观测点。如果原缺陷用来暴露暂时的违规，替代它的缺陷也必须破坏规则，并在返回前恢复预期状态。
+  - 如果测试已经触发违规，就保留该缺陷，回到第 5 步。即使状态会在返回前恢复，也要在违规发生时记录被禁止的效果。检查 TLC 是否因前面一条记录不匹配而没能判定这个效果。
+  - 如果规则允许该缺陷引起的行为，就另选一个会破坏规则的缺陷。
 - 绝不要为了通过而削弱用例、转译、证明的陈述或已声明的值，也绝不让探针报告模型所预期的东西。
 
 然后告诉用户它发现了什么：用平实的话说出每个用例及其类别、留存缺陷和抓住它的序列、结果及其计数，以及报告的每一行 `assumes`。
