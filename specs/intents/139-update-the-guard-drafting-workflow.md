@@ -5,7 +5,7 @@
 
 ## Status
 
-Proposed (2026-12-08), pending acceptance of [DR-256](../decisions/256-what-a-guard-models-and-observes.md).
+In progress (2026-12-08).
 
 ## Intent
 
@@ -13,7 +13,7 @@ Give guard authors and reviewers the same guidance on choosing evidence and find
 
 ## Deliverables
 
-- [ ] The drafting requirements and their verification reflect [DR-256](../decisions/256-what-a-guard-models-and-observes.md).
+- [x] The drafting requirements and their verification reflect [DR-256](../decisions/256-what-a-guard-models-and-observes.md).
 - [ ] The shipped guard skill, its reference, their Chinese translations, the user guide and the skill-atlas test all use those requirements.
 
 ## Tasks
