@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=169d5a30fe6e2ef956cae7e938812687cf6573d11998a08d8ef6998149207350 own=1082ae18e92cef824f23fe2f95fb8743376a53e0ef8d6b2380f9895d50e805bf -->
+<!-- skill-atlas:source sha256=0b78bd062f137033dbcc6d512e3d08eba8afa4d95fa779b4a50d919095197fa2 own=df63f0c79a4a7e6457ad76c79af64c9b8a24a067f201dc29d3c0dac09092bf4a -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -24,6 +24,7 @@
 - [模块：binding.mjs](#模块bindingmjs)
 - [探针](#探针)
 - [留存缺陷](#留存缺陷)
+- [绑定的审查说明](#绑定的审查说明)
 - [批准记录](#批准记录)
 - [阅读代码之前](#阅读代码之前)
 
@@ -40,13 +41,14 @@
 | 每个留存缺陷 | `guards/<guard>/faults/<name>.patch` |
 | 批准记录，只由 `spex approve` 写入 | `guards/<guard>/approval.json` |
 | 绑定的声明和模块 | `guards/bindings/<binding>/binding.yaml` 和 `binding.mjs` |
+| 共用的绑定审查说明 | `guards/bindings/<binding>/review.md` |
 | 绑定的探针 | 它的声明中 `probes` 所指名的路径：在绑定的文件夹中，或者在一次运行所复制的文件之中，项目的测试从哪里构建就放在哪里 |
 
 - `<guard>` 是守卫条目的 ID，例如 `environments-56`。
 - 直接位于 `guards/` 下、除 `bindings` 之外的每个文件夹都是一个守卫。没有 `guard.yaml` 的文件夹会被报告为 `Cannot be checked — guards/<name>/guard.yaml: not found`，所以不要在那里放别的文件夹。
 - 守卫的文件夹只放 `guard.yaml`、`translations/`、`proofs/`、`faults/` 和 `approval.json`，不放别的东西。`translations/` 只放 `<name>.tla` 文件，`proofs/` 只放 `<name>_proofs.tla` 文件，`faults/` 只放 `<name>.patch` 文件。除 `.DS_Store` 文件之外，任何其他条目都是错误。
 - 证明文件的 `<name>` 是该守卫某份转译的名字。不对应任何转译的证明文件是错误：`guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; a proof file is named after the translation it proves`。
-- 绑定的文件夹里有 `binding.yaml`。它可以没有 `binding.mjs`：在阅读代码之前（见[阅读代码之前](#阅读代码之前)），以及在绑定只有探针时一直如此（见[探针](#探针)）。它也可以放模块需要的其他文件；每一个都随守卫一起被批准。
+- 绑定的文件夹里有 `binding.yaml`。它可以没有 `binding.mjs`：在阅读代码之前（见[阅读代码之前](#阅读代码之前)），以及在绑定只有探针时一直如此（见[探针](#探针)）。每个使用此绑定的守卫在批准时，都会把绑定文件夹里的所有文件纳入批准范围，有审查说明时也包括它。
 - 守卫、绑定或留存缺陷的名字由字母、数字、`.`、`_` 和 `-` 组成，以字母或数字开头。转译的名字限制更严（见[转译](#转译)）。
 - 两个 YAML 文件都写有 `format: 1`。本文件没有提到的键是错误。
 - 转译、它们的证明文件和留存缺陷按名字顺序读取。名字顺序中的第一份转译，就是其模型被检查并用来测试代码的那一份，也是其他每份转译都要被证明与之一致的那一份。
@@ -778,6 +780,9 @@ THEOREM AgreementProved == Agrees
 
 ## 模块：binding.mjs
 
+如果模块能通过真实接口到达相关状态，并能在规则应当成立时观察到违规，就使用模块。
+如果规则约束最终结果，就在调用结束后读取实际返回值或实际资源。通过真实的输入生成程序准备输入，或与该程序生成的输入核对调用依赖的字段。
+
 本例的模块 `guards/bindings/installs/binding.mjs` 的概要，略去了写出某个包的发行版和读出谁的副本立在那里的两个辅助函数：
 
 ```js
@@ -847,13 +852,15 @@ export function stop(state) {
 
 ## 探针
 
-如果事件无法从一个进程、通过项目已有的接口引发，例如代码用的是另一种语言，或者行为只能经由项目自己的测试到达，绑定就用**探针**代替模块。
+如果效果生效的时机或顺序由实现决定，或项目测试能达到模块无法忠实重现的历程，就使用**探针**。
+在能观察到效果的位置记录它，包括模型区分的拒绝或失败。如果要覆盖某项资源的所有写入者，就按变化生效的顺序记录相关变化，并指出可能绕过观测点的路径。
 探针是一个用代码的语言写成的小文件，只在测试中编译或加载，代码每完成一个事件，它就写下一行。
 凡是其代码写下一行、或算出一行所含内容的文件，都是探针，声明要逐一指名：测试调用来引发一个事件并记录它的辅助函数就是一个。
 只用引发每个事件所用的值去调用探针的测试不是探针；把代码返回的东西交给探针、或不经探针引发事件的测试，是探针。
 所以把代码的实例放在辅助函数里，测试就仍可自由改动。
 `spex verify` 在副本上开启探针运行项目的测试，读取测试写下的行，并让 TLC 让每个**记录序列**走过模型。
-绑定可以有模块、探针，或者两者都有；两者都有时，由模块引发允许的用例，测试的序列与模块自己的序列一起被判定。
+如果项目测试能为同样的事件和效果补充其他历程，就同时使用模块和探针。
+模块驱动用例和模型的各步。TLC 从每个序列自己的起点开始检查，报告标明序列来自哪里。
 
 | `binding.mjs` | `tests` | 绑定拥有 | 允许的用例在哪里看到 |
 | --- | --- | --- | --- |
@@ -1070,6 +1077,12 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 留存缺陷必须让代码仍能构建、绑定仍能工作：它改变的是代码做什么，而不是代码能否运行。
 它必须让代码用已声明的值，在模型的某一步、某个允许用例的某一步，或测试写下的某条记录上，给出一个规则禁止的效果。
 只是让代码以规则并不禁止的方式不同于模型的留存缺陷，不会被抓住。
+如果规则在整个调用期间都必须成立，而违规可能在返回前消失，就选择一个在调用期间破坏规则、又在返回前恢复预期状态的缺陷。在抓住缺陷的序列中，找出规则禁止的中间效果。
+
+## 绑定的审查说明
+
+在步骤 5 中编写或复用 `guards/bindings/<binding>/review.md`。对每个已声明的事件写明谁执行它、它源于何处，包括用于准备状态的外部操作。说明测试在何处、何时读取实际效果，为什么这项观测能揭示违规，以及它看不到哪些相关路径。只适用于某个守卫的理由，在这份共用说明中写在该守卫名下。
+对应关系改变时，更新说明。独立起草模型的代理仍只接收原定的输入。如果已有绑定缺少说明，在下次批准任何使用它的守卫前补上。说明存在时，CLI 按路径列出它；缺少说明时，CLI 也能加载和检查守卫。
 
 ## 批准记录
 
@@ -1093,7 +1106,7 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 ## 阅读代码之前
 
 绑定还没有模块时，`spex verify` 也能加载守卫，所以可以在任何代理阅读代码之前起草、比较转译，让 TLC 检查它们，并编写和检查它们的证明。
-在工作流程的步骤 5 之前：
+对于新绑定，在工作流程的步骤 5 之前：
 
 - 绑定的文件夹里只有 `binding.yaml`，其中有 `values` 和 `events`，没有 `files`、`commands`、`probes` 或 `tests`；
 - 守卫的文件夹里有 `guard.yaml`、`translations/`，以及从步骤 4 起的 `proofs/`，没有留存缺陷。
@@ -1104,5 +1117,5 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 它的 `On the code` 一行显示 `not tested`，在它之前的检查有缺口时还带有原因，它的结果是 `Inconclusive`：转译不一致时带有 `the translations differ`，转译一致且模型已检查之后带有 `a failing binding: no binding.mjs and no tests`。
 缺少某个证明文件时，`Proofs` 一行显示 `not accepted — guards/<guard>/proofs/<name>_proofs.tla: not found — every translation needs its proofs`。
 区块以 `Does not pass` 结束。
-步骤 5 加上模块或探针、`files`、`commands`，有探针时还有 `probes` 和 `tests`，以及留存缺陷。
+步骤 5 加上模块、探针或两者、绑定审查说明、`files`、`commands`，有探针时还有 `probes` 和 `tests`，以及留存缺陷。
 [results.md](results.zh-CN.md) 解释这份报告。
