@@ -7,6 +7,7 @@
 
 Accepted (2026-11-25); revised (2026-12-02).
 Amends [DR-145](145-merge-on-green.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md).
+Amended by [DR-256](256-what-a-guard-models-and-observes.md).
 
 ## Context
 
@@ -49,6 +50,7 @@ A binding has a folder of its own there.
 | Each kept fault, as a patch | `guards/<guard>/faults/` |
 | The approval record | `guards/<guard>/approval.json` |
 | A binding: its declaration and its module | `guards/bindings/<name>/` |
+| The binding's review note, shared by its guards | `guards/bindings/<name>/review.md` |
 | Each probe, every file whose code writes a line or works out what one holds | A file among the files a run copies, named in the declaration |
 
 A probe stands wherever its language compiles or loads tests from: in the binding's folder or among the declared files.
@@ -186,8 +188,8 @@ One shipped skill, `guard`, drafts a guard with a person.
 2. It has independent agents, two at the least, each draft a translation before any agent reads the code. A drafter is given the items, the declaration, the declaration in TLA+ and the form of a translation, and nothing else. An agent that can start no other drafts each translation itself, in a pass of its own, and says in a comment at the head of each that they were not drafted independently, and that their drafter had read the code where it had; the comment is part of an approved input, so whoever reads the guard later sees it.
 3. It runs `spex verify` and settles each difference, and each Conflict in the items, with the person as [DR-244](244-a-guard-is-checked-on-the-implementation.md) says, until TLC finds the translations to agree.
 4. It has an agent write the proofs. Where one is not accepted, it declares more values so that TLC searches further, or has the proof completed, and it changes no statement, assumption or translation to make a proof pass.
-5. Only then does it read the code, to write the module or the probes, the files and the commands, and to plant a defect or restore a past one as a kept fault.
-6. It runs `spex verify`, tells the person what it found, and runs `spex approve` only when the person says so.
+5. Only then does it read the code. It chooses a module, probes or both that can expose a breach when the rule applies, declares the files and commands, and writes or updates the binding's review note. It plants a defect or restores a past one as a kept fault that tests the chosen observation, as [DR-256](256-what-a-guard-models-and-observes.md) describes.
+6. It runs `spex verify` and tells the person what it found. If an existing binding lacks a review note, the author prepares one before the next approval of any guard that uses it. The skill runs `spex approve` only when the person says so.
 
 When an item of a guard changes later, the skill has the translations and their proofs drafted again before it asks for approval.
 

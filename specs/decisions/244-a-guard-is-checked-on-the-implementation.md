@@ -6,7 +6,7 @@
 ## Status
 
 Accepted (2026-11-25); revised (2026-11-30).
-Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md).
+Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md).
 
 ## Context
 
@@ -51,12 +51,12 @@ This record decides how Spex checks a guard, whose results and pass rule are tho
 A **binding** connects Spex to the code.
 Its **declaration** lists each **event**, the event's **params**, which are the values it happens with, and its **effect**, which is what is observed afterwards.
 It gives every param and effect a set of values, lists a few of each as the **declared values**, and says how a set is ordered where the items order it.
-The binding sees the code in two ways.
+The binding can use either or both of these sources of evidence, chosen for the rule as [DR-256](256-what-a-guard-models-and-observes.md) describes.
 
-| Part | What it does | Used where |
-| --- | --- | --- |
-| The **module** | Causes each event on the real code through an interface the project already has, and reports the effect. | The behavior can be driven from outside. |
-| A **probe** | Reports each event as it happens while the project's own tests run. | The behavior cannot be driven alone, as in a system with many dependencies. |
+| Part | What it does |
+| --- | --- |
+| The **module** | Causes each event on the real code through an interface the project already has and reports the observed effect. |
+| A **probe** | Reports each event as it happens while the project's own tests run. |
 
 A **step** is one event with its params and an effect, as a case states it or the model gives it.
 A **record** is one event as it happened on the code: the event, its params and its effect.
