@@ -249,7 +249,10 @@ Run `spex verify <guard>` until its report shows all of these:
 - `a sequence did not repeat` means the module or the code keeps something from one sequence to the next, or depends on the clock or on chance. Find it.
 - `a sequence of records is not whole` or `a probe wrote what is no line of the binding` is the probe's to mend; `a permitted case was not seen on the code` needs a test that opens with the case.
 - `the tests ended with status <n>` is a test of the project that failed: the result stays `Inconclusive` even where every record matched. Show the person.
-- If a kept fault is `not caught` because no judged effect was forbidden, check whether the test triggered the defect. For a fault that breaks the rule and restores the state before return, keep the fault and return to Step 5. Exercise the path that triggers the breach and record the forbidden effect where it happens. Check whether an earlier unmatched record stopped TLC before that effect. Choose a different fault only if the behavior the fault introduces is allowed by the rule.
+- If a kept fault is `not caught` because no judged effect was forbidden, check whether the test triggered the defect.
+  - If the test missed the trigger, exercise that path. With a module, declare missing input values or add a permitted case for a history the shortest paths miss. Alternatively, choose a fault the module can reach that tests the same observation. If the fault is meant to expose a temporary breach, its replacement must also break the rule and restore the expected state before return.
+  - If the test triggered a breach, keep the fault and return to Step 5. Record the forbidden effect where it happens, even if the state is restored before return. Check whether an earlier unmatched record stopped TLC before that effect.
+  - If the rule allows the behavior the fault introduces, choose a fault that breaks the rule.
 - Never weaken a case, a translation, a proof's statement or the declared values to get a pass, and never make a probe report what the model expects.
 
 Then tell the person what it found: each case in plain words with its kind, the kept fault and the sequence that caught it, the result with its counts, and every one of the report's `assumes` lines.
