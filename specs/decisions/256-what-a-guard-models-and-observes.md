@@ -52,6 +52,7 @@ Consecutive trace numbers expose a gap in a recorded sequence but cannot reveal 
 ### Make the choice reviewable
 
 At step 5 of the drafting workflow in [DR-252](252-a-guard-is-kept-beside-the-code.md), the author writes one short note per binding at `guards/bindings/<name>/review.md`.
+If an existing binding has no note, the author prepares one for review before the next approval of any guard that uses it.
 For each declared event, name who performs it and point to the code that performs it or the outside action it represents.
 For an event with a measured effect, point to where the test reads it and say what it reads and when.
 For an event that only prepares state, say what it prepares.
