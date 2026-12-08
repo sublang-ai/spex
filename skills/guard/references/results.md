@@ -907,7 +907,7 @@ Either keeps the guard from passing.
   Does not pass — not approved; kept fault last-waiting not caught
 ```
 
-Where the binding has probes, a fault is caught at a record of a sequence the tests wrote, as in the passing run of `lock-10` above, and the count of a fault not caught is of records.
+With probes alone, the catching record comes from a test, as in the passing run of `lock-10` above. With both a module and probes, either can supply the sequence that catches the fault. In both modes the count for a missed fault is the number of records judged.
 `lock-10` with the kept fault `last-waiting` in place of `grants-twice`:
 
 ```text
@@ -917,11 +917,13 @@ Where the binding has probes, a fault is caught at a record of a sequence the te
 
 The fault made the project's own test fail as well: the status is named, and does not catch the fault.
 
+If the test triggered a breach during a call, keep the fault and go back to Step 5. Check where the effect was recorded and whether an earlier mismatch stopped TLC before it could judge that record. Reading only the restored state will miss a temporary breach even when every record matches.
+
 | Printed after `Kept fault <name>:` | Means | Do next |
 | --- | --- | --- |
 | `not tried — the check of cases without the code failed`, `the translations differ`, `the translations were not compared`, `the model conflicts with the rule`, `the model was not checked`, `the rule applies at no step of the model` | The checks without the code did not all hold, so no copy was made | See the line the reason names |
 | `not tried — the binding failed: <cause>` | The binding failed before a copy stood: it has no module and no probes, as before Step 5, its declaration names no `files`, or the copy could not be made, the fault's or that of the project's code, without which no kept fault is tried | Before Step 5, nothing. Otherwise correct what the cause names |
-| `not caught — the code gave no effect the rule forbids in <n> steps tested`, with `; <k> did not give the model's effect` where some differed; with probes, `… in <n> records judged`, with `; <m> not matched`, `; the tests ended with status <s>` and `; the tests left processes running when they ended` where they hold | With the kept fault, no record judged gave an effect the rule forbids | Where steps differed from the model, the kept fault plants a defect the rule does not forbid: plant one that breaks this rule. Where none differed, the kept fault changes nothing the declared events and values reach: plant a defect they reach, or declare more values |
+| `not caught — the code gave no effect the rule forbids in <n> steps tested`, with `; <k> did not give the model's effect` where some differed; with probes, `… in <n> records judged`, with `; <m> not matched`, `; the tests ended with status <s>` and `; the tests left processes running when they ended` where they hold | With the kept fault, no record judged gave an effect the rule forbids | If the test missed the trigger, exercise that path. For a module, declare missing values, add a permitted case for a history the shortest paths miss, or choose a reachable fault that tests the same observation. A replacement for a temporary breach must still restore the expected state before return. If the test triggered a breach, record its effect where it happens. If the rule allows the faulty behavior, choose a fault that breaks it |
 | `not caught — the patch does not apply: <cause>` | A file it names was not copied or is not text, or a hunk matches nowhere: the code has moved | Write a replacement for the same defect on today's code. It needs the person's approval |
 | `not caught — the patch changes nothing` | After the patch every copied file is as it was | Write a patch that changes what the code does |
 | `not caught — the binding failed: <cause>` | With the kept fault, a command or the module failed | Where the cause names a value outside its declared type, the declaration is too narrow for what broken code returns: widen it and draft the translations again. Otherwise choose a kept fault that leaves the code building and running, and changes only what it does |

@@ -188,7 +188,7 @@ While a package's copy stands at `specs/packages/<pkg>.md` [[environments-41](#e
 
 #### environments-57
 
-While a file stands at `specs/packages/<pkg>.md` whose bytes are neither the derivation an install would place there nor the bytes the placement record last recorded for that path [[environments-41](#environments-41)], when an install runs in the project's environment, the package manager shall leave that file standing with its bytes as they are, whether or not the lock holds the package, its release provides the spec or a placement record stands ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
+While the bytes of a file at `specs/packages/<pkg>.md` do not match the derivation this install would place there and its SHA-256 does not match the hash last saved for that path in the placement record [[environments-41](#environments-41)], when an install runs in the project's environment, the package manager shall leave the file in place and unchanged, whether or not the lock includes the package, its release provides the spec, or a placement record exists ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
 
 #### environments-67
 

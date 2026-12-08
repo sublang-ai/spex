@@ -22,6 +22,7 @@ Its translations and proofs are not shown: [A translation](#a-translation) and [
 - [The module: binding.mjs](#the-module-bindingmjs)
 - [The probes](#the-probes)
 - [Kept faults](#kept-faults)
+- [The binding's review note](#the-bindings-review-note)
 - [The approval record](#the-approval-record)
 - [Before the code is read](#before-the-code-is-read)
 
@@ -38,13 +39,14 @@ The root is the top folder of the Git repository, or the current folder where th
 | Each kept fault | `guards/<guard>/faults/<name>.patch` |
 | The approval record, written by `spex approve` alone | `guards/<guard>/approval.json` |
 | A binding's declaration and module | `guards/bindings/<binding>/binding.yaml` and `binding.mjs` |
+| The binding's shared review note | `guards/bindings/<binding>/review.md` |
 | A binding's probes | the paths its declaration's `probes` names: in the binding's folder, or among the files a run copies, wherever the project's tests are built from |
 
 - `<guard>` is the ID of the guard item, such as `environments-56`.
 - Every folder directly under `guards/` other than `bindings` is a guard. One with no `guard.yaml` is reported as `Cannot be checked — guards/<name>/guard.yaml: not found`, so keep no other folder there.
 - A guard's folder holds `guard.yaml`, `translations/`, `proofs/`, `faults/` and `approval.json` and nothing else. `translations/` holds only `<name>.tla` files, `proofs/` only `<name>_proofs.tla` files and `faults/` only `<name>.patch` files. Any other entry is an error, a `.DS_Store` file aside.
 - A proof file's `<name>` is the name of one of the guard's translations. One for no translation is an error: `guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; a proof file is named after the translation it proves`.
-- A binding's folder holds `binding.yaml`. It may lack `binding.mjs`: before the code is read ([Before the code is read](#before-the-code-is-read)), and for good where the binding has probes alone ([The probes](#the-probes)). It may hold other files the module needs; each one is approved with the guard.
+- A binding's folder holds `binding.yaml`. It may lack `binding.mjs`: before the code is read ([Before the code is read](#before-the-code-is-read)), and for good where the binding has probes alone ([The probes](#the-probes)). Each file in the binding's folder is approved with every guard that uses it, including the review note when present.
 - A name of a guard, binding or kept fault is letters, digits, `.`, `_` and `-`, starting with a letter or digit. A translation's name is narrower ([A translation](#a-translation)).
 - The two YAML files hold `format: 1`. A key this file does not name is an error.
 - The translations, their proof files and the kept faults are read in name order. The first translation in name order is the one whose model is checked and tested against the code, and the one every other translation is proved to agree with.
@@ -776,6 +778,9 @@ THEOREM AgreementProved == Agrees
 
 ## The module: binding.mjs
 
+Use the module when it can reach the relevant states through a real interface and observe a breach when the rule applies.
+For a rule about a final result, read the actual return value or resource after the call. Prepare inputs through their real producer or check the fields the call relies on against that producer.
+
 The example's module, `guards/bindings/installs/binding.mjs`, in outline, without the two helpers that write a package's release and read whose copy stands:
 
 ```js
@@ -845,13 +850,15 @@ export function stop(state) {
 
 ## The probes
 
-Where the events cannot be caused from one process through an interface the project has, as in code of another language or behavior reached only through the project's own tests, a binding has **probes** in place of the module.
+Use **probes** for effects whose timing or order the implementation controls, or histories the project's tests reach that the module cannot reproduce faithfully.
+Record the effect where it becomes observable, including any modeled refusal or failure. To cover every writer to a resource, record the relevant changes in the order they take effect and identify any path that can bypass the observation.
 A probe is a small file in the code's language, compiled or loaded only in tests, that writes one line for each event the code completes.
 Every file whose code writes a line or works out what one holds is a probe, and the declaration names each: a helper the tests call to cause an event and record it is one.
 A test that only calls the probes, with the values each event is caused with, is none; a test that gives a probe what the code returned, or causes an event other than through a probe, is one.
 So keep the code's instance inside the helper, and the tests stay free to change.
 `spex verify` runs the project's tests on the copy with the probes on, reads the lines they wrote and has TLC walk each **sequence of records** through the model.
-A binding may have the module, probes, or both; with both, the module causes the permitted cases and the tests' sequences are judged beside its own.
+Use both the module and probes when the project's tests supply additional histories of the same events and effects.
+The module drives the cases and model steps. TLC checks each sequence from its own start and the report identifies its source.
 
 | `binding.mjs` | `tests` | The binding has | Permitted cases are seen |
 | --- | --- | --- | --- |
@@ -1068,6 +1075,12 @@ Without Git, write the diff by hand in the form above.
 A kept fault must leave the code building and the binding working: it changes what the code does, not whether it runs.
 It must make the code give an effect the rule forbids, with the declared values, at a step of the model or of a permitted case, or at a record the tests write.
 A kept fault that only makes the code differ from the model, in a way the rule does not forbid, is not caught.
+Where a rule holds throughout a call and a breach can disappear before return, choose a fault that breaks the rule during the call and restores the expected state before return. Locate the forbidden intermediate effect in the sequence that caught it.
+
+## The binding's review note
+
+At step 5, write or reuse `guards/bindings/<binding>/review.md`. Name the actor and source of each declared event, including outside actions that prepare state. Identify where and when the test reads the actual effect, why that observation can expose a breach, and relevant paths it cannot see. Put any guard-specific reason under that guard's name in the shared note.
+Keep the note current when the mapping changes. Independent model drafters receive only their usual inputs. For a binding without a note, write it before the next approval of a guard using the binding. The CLI lists the note by path when present and needs no note to load or check a guard.
 
 ## The approval record
 
@@ -1091,7 +1104,7 @@ The code the binding's `files` name is not part of the record, its probes aside,
 ## Before the code is read
 
 `spex verify` loads a guard whose binding has no module yet, so the translations can be drafted, compared and checked by TLC, and their proofs written and checked, before any agent reads the code.
-Until Step 5 of the workflow:
+For a new binding, until Step 5 of the workflow:
 
 - the binding's folder holds `binding.yaml` alone, with `values` and `events` and no `files`, `commands`, `probes` or `tests`;
 - the guard's folder holds `guard.yaml`, `translations/` and, from Step 4, `proofs/`, and no kept fault.
@@ -1102,5 +1115,5 @@ With these the report's `Cases, without the code`, `Translations against each ot
 Its `On the code` line reads `not tested`, with the cause where the checks before it fell short, and its result is `Inconclusive`: with `the translations differ` while they do, and with `a failing binding: no binding.mjs and no tests` once they agree and the model is checked.
 While a proof file is missing, the `Proofs` line reads `not accepted — guards/<guard>/proofs/<name>_proofs.tla: not found — every translation needs its proofs`.
 The block ends `Does not pass`.
-Step 5 adds the module or the probes, `files`, `commands`, `probes` and `tests` where there are probes, and the kept fault.
+Step 5 adds the module, probes or both, the binding review note, `files`, `commands`, `probes` and `tests` where there are probes, and the kept fault.
 [results.md](results.md) explains the report.
