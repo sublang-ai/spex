@@ -5,7 +5,7 @@
 
 ## Status
 
-Proposed (2026-12-08), pending review of [DR-256](../decisions/256-what-a-guard-models-and-observes.md).
+In progress (2026-12-08).
 
 ## Intent
 
@@ -14,7 +14,7 @@ The guard tests the contents of one placed file after the package library return
 
 ## Deliverables
 
-- [ ] A wording change that keeps the same state condition, install trigger and byte-for-byte guarantee.
+- [x] A wording change that keeps the same state condition, install trigger and byte-for-byte guarantee.
 - [ ] A short review note for the `placed-spec` binding and representative local-package locks produced by the resolver.
 - [ ] Fresh translations, proofs and owner approval for the revised guard.
 

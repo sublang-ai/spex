@@ -1,77 +1,61 @@
 ---- MODULE c ----
-\* SPDX-License-Identifier: Apache-2.0
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+\* SPDX-License-Identifier: Apache-2.0
 EXTENDS Declaration
 
-\* The model's state:
-\*   fd  - the version whose derivation the file at specs/packages/kit.md is, or Missing;
-\*   fk  - the reader's text the file is, or Missing;
-\*   rec - the version of acme/kit whose derivation's hash the placement record
-\*         last recorded for that path, or Missing where the record holds no entry.
-\* No file stands where fd and fk are both Missing.
-Start == [fd |-> Missing, fk |-> Missing, rec |-> Missing]
+\* environments-58: the two optional fields distinguish release and reader bytes.
+FileBytes(v, t) == [derived |-> v, kept |-> t, other |-> FALSE]
 
-\* An install that has a derivation to place: the lock holds a version of
-\* acme/kit and its release provides a kit spec.
-Places(e) == e.holds # Missing /\ e.providing
+\* environments-58: before the first install or write, the path and record are empty.
+Start == [file |-> FileBytes(Missing, Missing), recorded |-> Missing]
 
-\* A file stands at the path.
-Stands(s) == s.fd # Missing \/ s.fk # Missing
-
-\* The file's bytes are those the placement record last recorded for the path.
-AsRecorded(s) == s.rec # Missing /\ s.fd = s.rec
-
-\* Every event can happen in any state.
+\* environments-58: each declared event is possible after any prefix.
 Legal(s, e) == TRUE
 
+\* environments-41: a derivation is available only for a selected provider.
+Provides(e) == e.holds # Missing /\ e.providing
+
+\* environments-41: the saved hash identifies the release bytes last recorded.
+MatchesRecord(s) == s.recorded # Missing /\ s.file.derived = s.recorded
+
+InstallState(s, e) ==
+  \* environments-41: a selected release provides the spec.
+  IF Provides(e)
+  THEN
+    \* environments-41: place into an empty path, adopt exact bytes, or replace a recorded copy.
+    IF s.file = Start.file \/ s.file.derived = e.holds \/ MatchesRecord(s)
+    THEN [file |-> FileBytes(e.holds, Missing), recorded |-> e.holds]
+    \* environments-41, environments-57: the standing file and previous entry survive.
+    ELSE s
+  \* environments-41: a removed package or dropped spec takes its untouched copy.
+  ELSE IF MatchesRecord(s)
+       THEN Start
+       \* environments-41, environments-57: remove the entry and leave the file as it stands.
+       ELSE [s EXCEPT !.recorded = Missing]
+
 After(s, e) ==
-  CASE e.event = "install" ->
-         IF Places(e)
-         THEN
-           \* environments-41: no file at the path; the derivation is placed and recorded.
-           IF ~Stands(s)
-           THEN [fd |-> e.holds, fk |-> Missing, rec |-> e.holds]
-           \* environments-41: bytes equal the derivation; recorded as this package's copy.
-           ELSE IF s.fd = e.holds
-           THEN [fd |-> s.fd, fk |-> s.fk, rec |-> e.holds]
-           \* environments-41: bytes equal the hash last recorded; rewritten by the derivation.
-           ELSE IF AsRecorded(s)
-           THEN [fd |-> e.holds, fk |-> Missing, rec |-> e.holds]
-           \* environments-41, environments-57: an edited copy, or a file that blocks
-           \* the placement, stands; its record entry kept as it was, none made.
-           ELSE s
-         ELSE
-           \* environments-41: the package is no longer selected or its release no longer
-           \* provides the spec; a recorded copy whose bytes equal the hash leaves.
-           IF AsRecorded(s)
-           THEN [fd |-> Missing, fk |-> Missing, rec |-> Missing]
-           \* environments-41, environments-57: any other file stands; the entry goes.
-           ELSE [fd |-> s.fd, fk |-> s.fk, rec |-> Missing]
-    \* environments-58: the reader writes the whole file; the record is untouched.
-    [] e.event = "write" -> [fd |-> Missing, fk |-> e.to, rec |-> s.rec]
-    \* environments-58: the placement record goes, as in a fresh clone; the file stays.
-    [] e.event = "forget" -> [fd |-> s.fd, fk |-> s.fk, rec |-> Missing]
+  \* environments-41, environments-57: install into the project.
+  CASE e.event = "install" -> InstallState(s, e)
+    \* environments-58: writing changes the whole file and leaves the record alone.
+    [] e.event = "write" -> [s EXCEPT !.file = FileBytes(Missing, e.to)]
+    \* environments-58: losing the record leaves the path alone.
+    [] e.event = "forget" -> [s EXCEPT !.recorded = Missing]
 
 Effect(s, e) ==
-  CASE e.event = "install" ->
-         [derived |-> After(s, e).fd, kept |-> After(s, e).fk, other |-> FALSE]
-    [] e.event = "write" -> <<>>
-    [] e.event = "forget" -> <<>>
+  \* environments-58: report what stands at the path after an install.
+  IF e.event = "install" THEN InstallState(s, e).file
+  \* environments-58: neither a write nor a forget has an effect field.
+  ELSE <<>>
 
-\* environments-57, clause by clause.
-\* When an install runs in the project's environment.
+\* environments-57: an install runs in the project.
 When(e) == e.event = "install"
 
-\* While a file stands at the path whose bytes are neither the derivation this
-\* install would place there nor the bytes the placement record last recorded.
+\* environments-57: a file stands and matches neither this derivation nor the recorded hash.
 While(s, e) ==
-  /\ Stands(s)
-  /\ ~(Places(e) /\ s.fd = e.holds)
-  /\ ~AsRecorded(s)
+  /\ s.file # Start.file
+  /\ ~(Provides(e) /\ s.file.derived = e.holds)
+  /\ ~MatchesRecord(s)
 
-\* The package manager shall leave that file standing with its bytes as they are.
-Shall(s, e, f) ==
-  /\ f.derived = s.fd
-  /\ f.kept = s.fk
-  /\ ~f.other
+\* environments-57: every byte of the same file must still stand at the path.
+Shall(s, e, f) == f = s.file
 ====
