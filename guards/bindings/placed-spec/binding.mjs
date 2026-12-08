@@ -15,6 +15,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { exportEnvironment } from '../../../dist/lib/environment/exports.js';
+import { RegistryClient } from '../../../dist/lib/environment/registry.js';
+import { parseRequests } from '../../../dist/lib/environment/requests.js';
+import { resolve } from '../../../dist/lib/environment/resolve.js';
 
 const NAME = 'acme/kit';
 const [ORG, PKG] = NAME.split('/');
@@ -23,6 +26,11 @@ const PATH = ['specs', 'packages', 'kit.md'];
 // The folder of `acme/kit`, relative to the project: the path its
 // request names and its lock entry keeps.
 const FOLDER = 'kits/kit';
+// The fixtures request only a local folder or no packages at all.
+function rejectRemote() {
+  throw new Error('the placed-spec fixture tried to resolve a remote package');
+}
+const registry = new RegistryClient({ url: 'https://registry.invalid', fetch: rejectRemote });
 // The reader's texts, each the whole file's bytes wherever it is written,
 // so the events caused decide the bytes that stand. `edited-copy` opens
 // with the line an install wrote from `acme/kit` 1.0.0, as a placed copy
@@ -43,14 +51,9 @@ function project(prefix) {
   return root;
 }
 
-// Write `acme/kit`'s folder as it stands at `version`, used in place,
-// and return its entry in the lock as the resolver writes one for a
-// path source: the path with the version its manifest states, every
-// artifact selected, no file listed, and an export for each provided
-// artifact alone. Where `providing` the folder provides its `kit` spec;
-// otherwise it keeps the spec file and provides only a skill. Each
-// version's spec text differs. A folder is its developer's to change
-// between installs, at one version too, as no registry release is.
+// Each version has its own spec text. A release that only provides a
+// skill still contains the spec, so the resolver must read its manifest
+// to decide what to export.
 function release(root, version, providing) {
   const skill = `${ORG}-notes`;
   const ids = providing ? [PKG] : [PKG, skill];
@@ -71,23 +74,27 @@ function release(root, version, providing) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
   }
-  return {
-    source: { path: FOLDER, version, dependencies: {}, requires: {} },
-    requiredBy: [],
-    artifacts: Object.fromEntries(ids.map((id) => [id, { language: 'en', fallback: false }])),
-    files: [],
-    exports: providing ? { [`${ORG}-${PKG}`]: PKG } : { [skill]: skill },
-  };
 }
 
 // Run the real install with the lock holding `acme/kit` at `holds`, or
 // holding no package where `holds` is null, its folder then gone too.
 async function install(root, holds, providing) {
   rmSync(join(root, ...FOLDER.split('/')), { recursive: true, force: true });
-  const packages = holds === null ? {} : { [NAME]: release(root, holds, providing) };
+  if (holds !== null) release(root, holds, providing);
+  const requestsText = holds === null
+    ? 'format: 1\npackages: {}\n'
+    : `format: 1\npackages:\n  ${NAME}: {path: ${FOLDER}}\n`;
+  const result = await resolve({
+    requests: parseRequests(requestsText),
+    requestsText,
+    pathRoot: root,
+    registry,
+    git: { fetch: rejectRemote },
+  });
+  if (!result.ok) throw new Error(`cannot resolve the placed-spec fixture: ${JSON.stringify(result.conflicts)}`);
   await exportEnvironment({
     root,
-    lock: { format: 1, requests: '0'.repeat(64), packages },
+    lock: result.lock,
     workingFolder: root,
     userHome: null,
     agents: [],

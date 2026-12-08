@@ -5,7 +5,7 @@
 
 ## Status
 
-Proposed (2026-12-08).
+Accepted (2026-12-08).
 Amends [DR-244](244-a-guard-is-checked-on-the-implementation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md).
 
 ## Context
@@ -32,7 +32,7 @@ For the lock example, observing actual grants and releases in the order they tak
 
 Declare the events, inputs and effects before drafting the independent translations.
 At step 5 of guard drafting, when the author first reads the implementation, choose evidence that can reveal a breach at the moment the rule applies [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
-The criteria below replace the two recommendations in the “Used where” column under “The binding connects Spex to the code” in [DR-244](244-a-guard-is-checked-on-the-implementation.md).
+Use the following criteria to choose a module, probes or both for the binding defined in [DR-244](244-a-guard-is-checked-on-the-implementation.md).
 
 | Evidence | When it supports the rule |
 | --- | --- |

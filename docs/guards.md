@@ -16,7 +16,7 @@ checker, checks a model of the rule at the values the guard declares;
 the TLA+ proof system proves the rule on that model for any values; and
 your code is then tested against the model, through a JavaScript module
 that drives it or through probes that record what it does while your
-own tests run. No agent and no language model takes part in a run and
+own tests run, or through both. No agent and no language model takes part in a run and
 nothing is drawn at random, so the same files, code and tool versions
 give the same run wherever your code gives the same records, through
 the module and in your tests, and your tests end the same way, unless a
@@ -55,6 +55,7 @@ A guard is named by the ID of its guard item. Its items live in
 | Each kept fault: a patch to files the binding copies that makes the code do what the rule forbids, which the guard must catch | `guards/<guard>/faults/` |
 | The approval record | `guards/<guard>/approval.json` |
 | A binding: its sets of values, each a mapping of a few declared values with, where the set is ordered, its order; the events it can cause in your code and the effects it can observe; and the JavaScript module that causes them, or the probes that record them, files of your tests in any language, with the command that runs your tests | `guards/bindings/<name>/`; each probe there or among the files the binding copies |
+| The shared note explaining who performs each event and what the test observes | `guards/bindings/<name>/review.md` |
 
 Every folder directly under `guards/` other than `bindings` is a guard.
 
@@ -363,6 +364,15 @@ names what changed and the guard cannot pass until you approve it again.
 Changes to your code need no approval, nor do changes to your tests; a
 change to a probe does.
 
+Read the binding's `review.md` before approving. It identifies who
+performs each event, which actions only prepare state, and where and
+when the test reads an effect. It explains why that observation can
+expose a breach and which relevant paths it misses. Reasons specific
+to one guard appear under its name in the shared note. If a binding
+has no note yet, the guard author adds it before the next approval of
+any guard using it. Changing the note changes every such guard's
+approval inputs.
+
 ## Drafting a guard
 
 Draft a guard with the `guard` skill
@@ -374,11 +384,20 @@ make a proof pass.
 
 ## Probes
 
-A binding's module is JavaScript, so it reaches only code such a module
-can drive. For other code, and for behavior only your tests reach, a
-binding has probes in place of the module: small files of your tests,
-in your code's own language, that write one JSON line for each event
-the code completes, and nothing where `SPEX_RECORDS` is not set. Every
+Choose an observation that can reveal a breach when the rule applies.
+For a rule about the final contents of a file, a JavaScript module can
+call the real interface and read the file after it returns. If a lock
+must have only one holder throughout a call, reading the final holder
+would miss a second grant that was undone before return. Use test-only
+probes to record grants and releases in the order they take effect.
+A kept fault that briefly grants the lock twice and restores the final
+holder should leave a forbidden grant in the recorded sequence.
+
+Use both a module and probes when ordinary tests add histories of
+the same events and effects beyond the cases and steps the module drives.
+TLC checks each sequence from its own start. A probe is written in your
+code's own language and writes one JSON line for each event it observes
+in tests. It writes nothing unless `SPEX_RECORDS` is set. Every
 file whose code writes a line or works out what one holds is a probe,
 so a helper your tests call to cause an event and record it is one, and
 no kept fault may change a probe. The binding's declaration names them
@@ -401,8 +420,8 @@ the test's tear-down, each line with its sequence and its place:
 ```
 
 Each process writes a file of its own, `<pid>.jsonl`, in that folder.
-A permitted case is seen in a sequence of your tests that opens with
-the case's steps. The report then counts what TLC found of the records,
+With probes alone, a permitted case is seen in a sequence of your tests
+that opens with the case's steps. The report then counts what TLC found of the records,
 as in
 
 ```text
