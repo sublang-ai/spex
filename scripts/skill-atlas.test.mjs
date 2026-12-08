@@ -3609,6 +3609,7 @@ describe('the repository\'s skills', () => {
 
     const [items, translations, sequence, proofs, binding, check] = guard.steps.map((st) => stepText(guard, st));
     assert.match(items, /when the rule must hold/i, 'the rule fixes the timing of the observation');
+    assert.match(items, /operations and state needed to distinguish a permitted outcome from a breach/, 'the rule determines the modeled operations and state');
     assert.match(items, /outside actions that change what the software should do next/, 'the model includes relevant outside actions');
     assert.match(items, /`declared:`/, 'the first step writes each values set with its declared values');
     assert.match(items, /`order:`/, 'and, where ordered, its order');
@@ -3637,11 +3638,16 @@ describe('the repository\'s skills', () => {
     assert.match(binding, /^Only now read the code\.$/m, 'the fifth step reads the code only then');
     assert.match(binding, /\bwrite the module, `guards\/bindings\/<binding>\/binding\.mjs`/, 'and names the binding\'s module');
     assert.match(binding, /a breach when the rule applies/, 'evidence is chosen for the moment a breach is observable');
-    assert.match(binding, /real call's final result[^\n]*read the effect/, 'the module measures a real call at return');
+    assert.match(binding, /real call's final result[^\n]*representative inputs[^\n]*read the effect from the implementation or the resource/, 'the module measures the actual result for representative inputs');
+    assert.match(binding, /input prepared by the test, use its real producer or check the fields the call uses against that producer/, 'prepared inputs come from or are checked against their real producer');
     assert.match(binding, /test-only probes when the implementation chooses an action or order/, 'probes observe an action or order chosen by the implementation');
+    assert.match(binding, /\| Probes \|[^\n]*ordinary tests reach a sequence the module cannot faithfully drive/, 'probes can capture histories only ordinary tests can reach faithfully');
     assert.match(binding, /Use both when ordinary tests add histories of the same events and effects/, 'ordinary tests can add probe sequences to module coverage');
     assert.match(binding, /Write or reuse `guards\/bindings\/<binding>\/review\.md`/, 'a shared note records where each event is observed');
-    assert.match(binding, /who performs it[^\n]*what it prepares[^\n]*what the test reads, where and when it reads it[^\n]*why it can reveal a breach[^\n]*paths it misses/, 'the note identifies actors, setup, measurements, timing, rationale and limits');
+    assert.match(binding, /who performs it and point to the implementation or outside action[^\n]*what it prepares[^\n]*what the test reads, where and when it reads it[^\n]*why it can reveal a breach[^\n]*paths it misses/, 'the note identifies actors, their actions, setup, measurements, timing, rationale and limits');
+    assert.match(binding, /every change to a resource[^\n]*covers all relevant writers[^\n]*paths that can bypass it and limit the claim/, 'a claim about every change accounts for all relevant writers and bypass paths');
+    assert.match(binding, /guard-specific reason under that guard's name in this shared note/, 'guard-specific reasons are identified in the shared note');
+    assert.match(binding, /Update it when the mapping changes/, 'the note tracks changes to the event mapping');
     assert.match(binding, /fault that breaks the rule during the call and restores the expected state before return/, 'the fault can expose a temporary breach');
     assert.match(binding, /\bIt writes nothing unless `SPEX_RECORDS` is set\b/, 'a probe writes nothing unless SPEX_RECORDS is set');
     assert.match(binding, /With probes alone, name the test whose sequence opens with each permitted case's steps, or write it/, 'each permitted case opens a test sequence for a probes-only binding');
@@ -3652,6 +3658,10 @@ describe('the repository\'s skills', () => {
     assert.match(binding, /\bMend a probe\b[^\n]*\bnever make a probe report what the model expects\b/, 'a probe is mended, never made to report what the model expects');
     assert.match(check, /supply it before the next approval of any guard using that binding/, 'a legacy binding receives its missing note before approval');
     assert.match(check, /identify the forbidden intermediate effect in the recorded sequence/, 'the guard author identifies the observed temporary breach');
+    assert.match(check, /no judged effect was forbidden, check whether the test triggered the defect/, 'a missing forbidden effect calls for checking whether the test triggered the fault');
+    assert.match(check, /restores the state before return, keep the fault and return to Step 5/, 'a missed temporary breach keeps its fault while the binding is revisited');
+    assert.match(check, /Exercise the path that triggers the breach and record the forbidden effect where it happens/, 'the revised test observes the breach on the path that triggers it');
+    assert.match(check, /earlier unmatched record stopped TLC before that effect/, 'an unmatched prefix can prevent TLC from judging the intermediate effect');
     assert.match(check, /`Model proved, code tested`/, 'the last step names the passing result');
     assert.match(check, /`spex verify <guard>`/, 'the last step runs spex verify');
     assert.match(check, /`spex approve <guard>` only when the person says so\b/, 'spex approve runs only when the person says so');
