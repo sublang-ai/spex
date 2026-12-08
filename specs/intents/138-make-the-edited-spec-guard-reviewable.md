@@ -5,7 +5,8 @@
 
 ## Status
 
-In progress (2026-12-08). The revised guard reached `Model proved, code tested` and awaits renewed owner approval.
+Completed (2026-12-08).
+The owner renewed approval and `spex verify environments-58` reported `Passes`.
 
 ## Intent
 
@@ -16,7 +17,7 @@ The guard tests the contents of one placed file after the package library return
 
 - [x] A wording change that keeps the same state condition, install trigger and byte-for-byte guarantee.
 - [x] A short review note for the `placed-spec` binding and representative local-package locks produced by the resolver.
-- [ ] Fresh translations, proofs and owner approval for the revised guard.
+- [x] Fresh translations, proofs and owner approval for the revised guard.
 
 ## Tasks
 
