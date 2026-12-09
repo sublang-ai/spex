@@ -14,49 +14,47 @@ With AI agents, what you decided the software must do lives in prompts
 and chat history that vanish, and the agents test their code against
 their own reading of the task.
 
-Spex is a spec-centric development framework. It treats specs as the
-source and gives them what source code has always had:
+Spex is a spec-centric development framework: agents code from your
+specs, and the specs you cannot afford to break are held by formal
+verification. Specs get what source code has always had, and more:
 
 | Source code has | Specs get |
 | --- | --- |
-| A language with rules a compiler checks | One requirement per item in a fixed pattern, each with an ID others cite; `spex lint` checks them |
-| Version control and review | Plain Markdown in `specs/`, with the decisions behind it; Claude Code, Codex, Gemini CLI, Kimi Code and OpenCode are told to read it before coding and update it with the code |
+| Tests, which try a few cases | **Formal verification** of critical specs: the rule is proved on a model for every input, and the real code is tested against that model: `spex verify` |
+| A syntax a compiler checks | One requirement per item, each with an ID; `spex lint` checks them |
+| Version control and review | Markdown in `specs/`, which your coding agents read before coding and update with the code |
 | Libraries and a package manager | Spec packages, with the skills built on them: `spex add`, `spex publish` |
-| Tests | **Formal verification**: `spex verify` |
 
 ## Formal verification anyone can use
 
-Formal verification proves a rule for every case, where a test tries a
-few. It used to take a specialist. With Spex you need no formal
-methods: pick a spec you cannot afford to break, and
+It used to take a specialist. With Spex:
 
 - **you** state the rule and a few cases in plain words, answer a
   question where the rule turns out ambiguous, and approve;
-- **agents** write the rest: the model, an exact description of the
-  behavior in TLA+, a mathematical language (not an AI model), and its
-  proofs;
-- **mature TLA+ tools** judge it: the model checker TLC and the TLA+
+- **agents** write the model (the behavior restated in TLA+, a
+  mathematical language) and its proofs;
+- **mature TLA+ tools** judge them: the model checker TLC and the TLA+
   proof system. No agent takes part in a check.
 
-What you get, each time `spex verify` runs:
+A guard that passes `spex verify` gives you:
 
-- the rule **proved on the model for any values**;
-- your **real code tested against the model**, step by step, in any
+- the rule **proved on the model for every input**, not a sample;
+- your **real code tested against the model**, step by step: driven
+  from JavaScript, or recorded by probes in your own tests in any
   language;
 - a **kept fault**, a deliberate bug the check must catch, so you know
   the check bites;
-- a failed check when the spec, the model or the code's connection
-  changes without your approval.
+- a failed check when the spec, the model or the code changes behind
+  your back.
 
-Agents write the model from the spec alone, independently, before any
-of them reads the code, so it cannot inherit the code's mistakes. The
-report says what was proved, what was tested and what it assumes: the
-model is proved; the code is tested, never called proved. Specs,
-models, proofs and your approval are plain files in Git.
+The model is written from the spec before any agent reads the code, so
+it does not copy the code's mistakes. The report never calls tested
+code proved: the model is proved, the code is tested.
 
 ## Quick start
 
-With Node.js 22.15 or later, in your project's folder:
+With Node.js 22.15 or later, in your project's folder (Claude Code,
+Codex, Gemini CLI, Kimi Code and OpenCode are supported):
 
 ```sh
 npm install -g @sublang/spex     # or run with npx @sublang/spex
@@ -74,8 +72,8 @@ Complete IR-000
 From then on, ask for changes as usual: the agent reads the specs
 first and keeps them and the code in agreement.
 
-**2. Formally verify an item you cannot afford to break.** Install the
-`guard` skill and name the behavior. `spex verify` needs Java 11 or later and
+**2. Put an item you cannot afford to break under formal
+verification.** Install the `guard` skill and name the behavior. `spex verify` needs Java 11 or later and
 the TLA+ proof system ([setup](docs/guards.md#what-spex-verify-needs)).
 
 ```sh
@@ -94,7 +92,7 @@ The agent takes you through the whole verification:
 | 2. Model it | Independent agents | Each writes the items in TLA+ from the spec alone, before any agent reads the code |
 | 3. Settle differences | You | TLC compares the models and checks every state at a few declared values. Where two differ, it prints the shortest example and one question; your answer becomes a case or a clearer item |
 | 4. Prove | An agent and the proof system | The agent writes proofs; the proof system accepts them only if the rule holds on the model for any values |
-| 5. Connect the code | The agent | It reads the code only now, connects the model's events to the real code, and plants a kept fault: a deliberate bug the guard must catch |
+| 5. Connect the code | The agent | It reads the code only now, connects the model's events to the real code, and plants a kept fault |
 | 6. Check and approve | `spex verify`, then you | The real code is tested against the model and the kept fault is caught; you record approval with `spex approve` |
 
 **3. See the result.** This repository guards that same rule as the
