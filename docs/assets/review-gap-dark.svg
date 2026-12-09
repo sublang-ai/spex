@@ -1,14 +1,14 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 250" width="420" height="250" role="img" aria-label="Chart: AI-generated code grows fast over time while human review and testing stays flat; the gap between them is under-verified change" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
-<defs><marker id="ab" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#4493f8"/></marker><marker id="ax" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#6e7681"/></marker><pattern id="h" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="8" fill="#f85149" opacity=".30"/></pattern></defs>
-<path d="M166,172 C250,155 330,118 398,32 L398,180 L166,173 Z" fill="url(#h)"/>
-<path d="M30,16 V214 H408" fill="none" stroke="#6e7681" stroke-width="1.5" marker-end="url(#ax)"/>
-<path d="M30,168 L400,180" fill="none" stroke="#9198a1" stroke-width="3" stroke-dasharray="6 5"/>
-<path d="M30,190 C170,188 290,160 400,30" fill="none" stroke="#4493f8" stroke-width="3.5" stroke-linecap="round" marker-end="url(#ab)"/>
-<text x="262" y="92" text-anchor="end" font-size="14" font-weight="600" fill="#4493f8">AI-generated code</text>
-<text x="40" y="154" font-size="13" font-weight="600" fill="#9198a1">Human review and testing</text>
-<text x="390" y="150" text-anchor="end" font-size="14" font-weight="700" fill="#f85149">Under-verified</text>
-<text x="390" y="167" text-anchor="end" font-size="14" font-weight="700" fill="#f85149">changes</text>
-<text x="408" y="236" text-anchor="end" font-size="12" fill="#9198a1">time</text>
+<defs><marker id="ab" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0,0.8 L10,5 L0,9.2 Z" fill="#C871F2"/></marker><marker id="ax" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0.8 L10,5 L0,9.2 Z" fill="#6C717B"/></marker><pattern id="h" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="8" fill="#F0736F" opacity=".40"/></pattern></defs>
+<path d="M166,172 C250,155 330,118 396,34 L396,180 L166,173 Z" fill="url(#h)"/>
+<path d="M30,16 V214 H408" fill="none" stroke="#6C717B" stroke-width="1.5" marker-end="url(#ax)"/>
+<path d="M30,168 L400,180" fill="none" stroke="#A3A7AE" stroke-width="2.5" stroke-dasharray="6 5"/>
+<path d="M30,190 C170,188 290,160 400,30" fill="none" stroke="#C871F2" stroke-width="3" stroke-linecap="round" marker-end="url(#ab)"/>
+<text x="262" y="92" text-anchor="end" font-size="14" font-weight="600" fill="#C871F2">AI-generated code</text>
+<text x="40" y="154" font-size="13" font-weight="600" fill="#A3A7AE">Human review and testing</text>
+<text x="388" y="150" text-anchor="end" font-size="14" font-weight="700" fill="#F0736F">Under-verified</text>
+<text x="388" y="167" text-anchor="end" font-size="14" font-weight="700" fill="#F0736F">changes</text>
+<text x="408" y="236" text-anchor="end" font-size="12" fill="#A3A7AE">time</text>
 </svg>
