@@ -42,9 +42,13 @@ development.
 **The spec layer for spec-driven development and formal verification.**
 Specs are Markdown files in `specs/`. Each file is a *spec package*: a
 set of *spec items*, each stating one requirement in one sentence
-under a stable ID. You can write packages to guide AI coding, derive
-them from existing code, or publish and reuse them like libraries. A
-package states its behavior, then how that behavior is verified. From
+under a stable ID. You can:
+
+- write packages to guide AI coding;
+- derive them from existing code;
+- publish and reuse them like libraries.
+
+A package states its behavior, then how that behavior is verified. From
 a `payments` package:
 
 ```markdown
@@ -74,36 +78,42 @@ cases:
   order and then for another; each has been charged once.
 ```
 
-`payments-2` is the *rule*. `payments-3` is its *guard*: the item that
-puts the rule under formal verification, with *cases* that show in
-plain words what the rule permits and forbids.
-
-**Formal verification flow.**
+**Guard a rule by formal verification.** A *guard* is all the work
+that formally verifies one rule and validates your code against it.
+Take the package above: you choose `payments-2` as the rule to guard.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/formal-verification-dark.svg">
-  <img src="docs/assets/formal-verification-light.svg" alt="Adding formal verification to a rule in seven steps: you choose the rule; you and the agents state it as a spec item with cases; agents write the model; mature tools model-check it, check the proofs and validate the real code; you approve, and spex verify rechecks every change">
+  <img src="docs/assets/formal-verification-light.svg" alt="Guarding a rule in seven steps: you choose the rule; you and the agents make it exact and write its cases; agents write the model; mature tools model-check it, check the proofs and validate the real code; you approve, and spex verify rechecks every change">
 </picture>
 
 1. **Choose the rule**: name a spec item, or say the rule in your own
    words.
-2. **State it.** The agent writes the rule and its guard, as above.
-   You confirm the cases.
+2. **Make the rule exact.** Agents reword the spec item you chose
+   where it is loose, or add an item for the rule you stated. Then they
+   write *cases* in the Verification section: plain sentences of what
+   the rule permits and forbids, like those in `payments-3`. You
+   confirm the cases.
 3. **Write the model.** Agents read the code, with the specs as
    reference, and describe the behavior the rule is about in TLA+, a
    language for specifying systems exactly.
 4. **Model-check.** The model checker TLC visits every state of the
-   model with a few values, here two orders, and shows the shortest
-   example of anything wrong.
+   model with a few fixed values (for `payments-2`, two orders) and
+   shows the shortest path to any breach of the rule.
 5. **Prove.** Agents write proofs. The TLA+ proof system accepts them
-   only if the rule holds on the model for every input, here any
-   number of orders.
+   only if the rule holds on the model for every input (for
+   `payments-2`, any number of orders).
 6. **Validate the code.** Every step the model can take is replayed on
    your real code and compared with the model. A *kept fault*, a bug
    made on purpose and saved as a patch, is applied to a copy of the
    code and must be caught, which shows the check can fail.
-7. **Approve.** From then on, `spex verify` repeats steps 4 to 6 on
-   every change.
+7. **Approve.** You read the report and approve the guard. From then
+   on, `spex verify` repeats steps 4 to 6 on every change.
+
+When a change alters the behavior the model describes, step 6 fails.
+If the change is a bug, fix the code. If it is intended, the agents
+update the model, and the rule and its cases where they change too;
+you approve the guard again.
 
 Steps 4 to 6 are run by mature tools alone; no AI takes part in a
 check. The approach is known as lightweight formal methods [[1]],
@@ -115,12 +125,12 @@ check. The approach is known as lightweight formal methods [[1]],
   person who owns a requirement can confirm it, engineer or not.
 - **Low cost.** Agents write the models and proofs. Your part is to
   confirm the cases and approve.
-- **Any programming language.** Spex drives the code or records it
-  from your own tests.
+- **Any programming language.** Spex watches your code run in your
+  own tests, whatever language they are written in.
 - **Fits existing systems.** No rewrite and no change to production
-  code: a guard runs only in tests. Start with one rule.
+  code: a guard runs only in tests.
 - **Continuous verification.** One command in CI rechecks every
-  change. No service, no account.
+  change, so a rule stays guarded as the code evolves.
 
 ## Quick start
 
@@ -133,7 +143,7 @@ spex scaffold    # create specs/ and the agents' instruction files
 spex lint        # check the tree
 ```
 
-### 1. Work from specs
+### Work from specs
 
 Give your agent a task. The scaffold includes a starter one, the
 intent record IR-000:
@@ -145,7 +155,7 @@ Complete IR-000
 From then on, ask for changes as usual: the agent reads the specs
 first and keeps them and the code in agreement.
 
-### 2. Guard a quality red line
+### Guard a quality red line
 
 A quality red line is a rule your software must never break: no
 double charge, no release without approval, no quota exceeded, no
@@ -211,12 +221,13 @@ proved on the model, and the code is validated against the model
 ("code tested" in the report's words). The full report lists every
 assumption.
 
-### 3. Keep it true
+### Recheck every change in CI
 
 Run `spex verify` in CI after lint and tests, with Java and the proof
 system installed there. It fails when the code breaks the rule, when
-the kept fault is no longer caught, and when the rule, a model or the
-connection to the code changes without your approval.
+the kept fault is no longer caught, and when the rule, its cases, a
+model or the test code that connects the model to your code changes
+without your approval.
 
 This repository guards its own rules the same way:
 [`guards/`](guards). [Guards](docs/guards.md) explains every line of
