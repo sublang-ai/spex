@@ -22,66 +22,102 @@ code-centric. Now agents write the code and development is
 spec-centric: you decide what the software must do, one plain sentence
 per requirement, kept in your repository, and agents code from that.
 
-**The specs you cannot afford to break get formal verification.**
-Agents describe the behavior as a *model*: a few dozen lines of
-precise logic. Mature tools prove the rule on the model for every
-input, then validate your real code against the model on every change.
-
-**Tests sample. Formal verification covers every case.**
+**Tests sample. Formal verification covers every case.** It used to
+take scarce specialists, so it stayed out of everyday software. LLMs
+now cut that cost sharply, and Spex puts it to work in your daily
+development.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/coverage-dark.svg">
   <img src="docs/assets/coverage-light.svg" alt="Tests visit a sample of the states and miss the bug. Formal verification covers every state and finds the bug, with the shortest path to it">
 </picture>
 
-It used to take scarce specialists. Now agents write the models and
-proofs, and mature tools check them.
+**The specs you cannot afford to break get formal verification.**
+Agents describe the behavior as a *model*: a few dozen lines of
+precise logic. Mature tools prove the rule on the model for every
+input, then validate your real code against the model on every change.
 
 ## How it works
 
-Spex follows lightweight formal methods, as published for
-[Amazon S3](https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3)
-and
-[Microsoft's CCF](https://www.usenix.org/conference/nsdi25/presentation/howard):
-check a small model of the rule, then validate the real code against
-it. Spex adds a proof of the rule on the model.
+**Spec layer.** Specs are Markdown files in `specs/`. A *spec item* is
+one requirement in one sentence, with an ID that other items cite.
+Items with a shared purpose form a *spec package*: one file, which you
+can publish and reuse like a library. A package states its behavior,
+then how that behavior is verified. From a `payments` package:
 
-### Concepts
+```markdown
+## External Behavior
 
-| Concept | What it is |
-| --- | --- |
-| Spec item | One requirement in one plain sentence, with an ID, in `specs/` |
-| Rule | The spec item you put under formal verification |
-| Cases | Short examples in plain words of what the rule permits and forbids. You confirm them |
-| Model | The software's behavior described as precise logic in TLA+, small enough to check completely |
-| Model checking | The model checker TLC visits every state of the model with a few values, and shows the shortest example of anything wrong |
-| Proof | The TLA+ proof system accepts a proof only if the rule holds on the model for every input |
-| Validation | Every step the model can take is replayed on your real code and compared with the model |
-| Kept fault | A bug made on purpose and saved as a patch. Every run applies it to a copy of the code and must catch it, which shows the check can fail |
-| Guard | All of the above for one rule. `spex verify` checks it and you approve it |
+### payments-2
 
-### Flow
+While an order is paid [[payments-1](#payments-1)], when a payment for that
+order is requested, the shop shall charge nothing and leave the order paid.
+
+## Verification
+
+### payments-3
+
+When `spex verify` checks payments requested for the shop's orders, it shall
+find that the code keeps the rule that a paid order is never charged again
+[[payments-2](#payments-2)] at every step it tries, reading the rule by these
+cases:
+
+- permitted — a first payment charges once: a payment is requested for an
+  order; the order has been charged once;
+- permitted — a retry charges nothing: a payment is requested for an order
+  twice; the order has still been charged once;
+- forbidden — a retry charges again: the same two steps, ending with the
+  order charged twice;
+- permitted — orders are charged separately: a payment is requested for one
+  order and then for another; each has been charged once.
+```
+
+`payments-2` is the *rule*. `payments-3` is its *guard*: the item that
+puts the rule under formal verification, with *cases* that show in
+plain words what the rule permits and forbids.
+
+**Formal verification flow.**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/formal-verification-dark.svg">
-  <img src="docs/assets/formal-verification-light.svg" alt="Adding formal verification to a rule in seven steps: you choose the rule; you and the agents state it as a spec item with cases; agents write models; mature tools model-check them, check the proofs and validate the real code; you approve, and spex verify rechecks every change">
+  <img src="docs/assets/formal-verification-light.svg" alt="Adding formal verification to a rule in seven steps: you choose the rule; you and the agents state it as a spec item with cases; agents write the model; mature tools model-check it, check the proofs and validate the real code; you approve, and spex verify rechecks every change">
 </picture>
 
-### Advantages
+1. **Choose the rule**: name a spec item, or say the rule in your own
+   words.
+2. **State it.** The agent writes the rule and its guard, as above.
+   You confirm the cases.
+3. **Write the model.** Agents describe the behavior the rule is about
+   in TLA+, a language for specifying systems exactly.
+4. **Model-check.** The model checker TLC visits every state of the
+   model with a few values, here two orders, and shows the shortest
+   example of anything wrong.
+5. **Prove.** Agents write proofs. The TLA+ proof system accepts them
+   only if the rule holds on the model for every input, here any
+   number of orders.
+6. **Validate the code.** Every step the model can take is replayed on
+   your real code and compared with the model. A *kept fault*, a bug
+   made on purpose and saved as a patch, is applied to a copy of the
+   code and must be caught, which shows the check can fail.
+7. **Approve.** From then on, `spex verify` repeats steps 4 to 6 on
+   every change.
 
-- **Readable.** The rule and its cases are plain sentences, so
-  whoever owns the requirement can confirm them.
+Steps 4 to 6 are run by mature tools alone; no AI takes part in a
+check. The approach is known as lightweight formal methods [[1]],
+[[2]].
+
+**Advantages.**
+
+- **Plain language.** Rules and cases are ordinary sentences, so the
+  person who owns a requirement can confirm it, engineer or not.
+- **Low cost.** Agents write the models and proofs. Your part is to
+  confirm the cases and approve.
 - **Any programming language.** Spex drives the code or records it
   from your own tests.
-- **No change to production code.** A guard runs only in tests;
-  nothing new is deployed.
-- **Continuous.** One command in CI rechecks every change. No service,
-  no account.
-- **No specialist.** Agents write the models and proofs. Mature tools
-  judge them, and no AI takes part in a check.
-- **Honest results.** The report says what was proved, what was
-  validated and what is assumed. A failure comes with the shortest
-  steps that reproduce it.
+- **Fits existing systems.** No rewrite and no change to production
+  code: a guard runs only in tests. Start with one rule.
+- **Continuous verification.** One command in CI rechecks every
+  change. No service, no account.
 
 ## Quick start
 
@@ -114,8 +150,7 @@ retries, state changes, data isolation.
 
 Install the `guard` skill and name the rule. `spex verify` needs Java
 11 or later and the TLA+ proof system
-([setup](docs/guards.md#what-spex-verify-needs)); there is no service
-and no account.
+([setup](docs/guards.md#what-spex-verify-needs)).
 
 ```sh
 npx skills add sublang-ai/spex --skill guard
@@ -125,38 +160,15 @@ npx skills add sublang-ai/spex --skill guard
 Guard this: an order is never charged twice.
 ```
 
-Or name an item your specs already hold: `Guard payments-2`.
+The agent takes you through the flow above. Here is a real run on the
+`payments` items, for a shop with one operation, `pay`.
 
-The agent takes you through the steps above. Here is a real run, on a
-shop with one operation, `pay`.
+**The model**, drawn for one order:
 
-**The rule** is the spec item `payments-2`:
-
-```markdown
-While an order is paid, when a payment for that order is requested,
-the shop shall charge nothing and leave the order paid.
-```
-
-**The cases** you confirm, two of four. They live in the guard's own
-item, `payments-3`:
-
-```markdown
-- permitted — a retry charges nothing: a payment is requested for an order
-  twice; the order has still been charged once;
-- forbidden — a retry charges again: the same two steps, ending with the
-  order charged twice;
-```
-
-**The model** the agents write, drawn here for one order:
-
-```mermaid
-stateDiagram-v2
-  direction LR
-  state "Not paid" as NotPaid
-  [*] --> NotPaid
-  NotPaid --> Paid: pay, charged once
-  Paid --> Paid: pay, charged nothing
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/payments-model-dark.svg">
+  <img width="560" src="docs/assets/payments-model-light.svg" alt="The model for one order: it starts not paid; pay charges it once and makes it paid; pay on a paid order charges nothing and leaves it paid">
+</picture>
 
 **The code**, and the kept fault: a patch that deletes the first line
 of `pay`.
@@ -169,10 +181,9 @@ pay(orderId) {
 }
 ```
 
-**The result.** In the report, a translation is one agent's model. TLC
-model-checks it with two orders; the proof covers any number of them.
-The last block shows the kept fault being caught, as a pass requires.
-`spex verify payments-3` reports, shortened:
+**The report** of `spex verify payments-3`, shortened. A translation
+is one agent's model, and the last block shows the kept fault being
+caught, as a pass requires.
 
 ```text
 Cases, without the code: each of 3 translations allows the 3 permitted cases and forbids the 1 forbidden case
@@ -207,9 +218,7 @@ This repository guards its own rules the same way:
 [`guards/`](guards). [Guards](docs/guards.md) explains every line of
 the report.
 
-## Specs are the new source
-
-Specs get what source code has always had:
+## Commands
 
 | Source code has | Specs get | Run | Guide |
 | --- | --- | --- | --- |
@@ -224,6 +233,18 @@ guides describe. See also
 [upgrading from an earlier release](docs/upgrading.md), the
 [changelog](CHANGELOG.md) and the graphical app,
 [Spex IDE](https://github.com/sublang-ai/spex-ide).
+
+## References
+
+[1]: https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3 "Using Lightweight Formal Methods to Validate a Key-Value Storage Node in Amazon S3"
+[2]: https://www.usenix.org/conference/nsdi25/presentation/howard "Smart Casual Verification of the Confidential Consortium Framework"
+
+1. Bornholt et al.,
+   [Using Lightweight Formal Methods to Validate a Key-Value Storage Node in Amazon S3](https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3),
+   SOSP 2021.
+2. Howard et al.,
+   [Smart Casual Verification of the Confidential Consortium Framework](https://www.usenix.org/conference/nsdi25/presentation/howard),
+   NSDI 2025.
 
 ## Development
 
