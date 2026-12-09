@@ -32,7 +32,7 @@ With Spex, your agents can go full speed ahead while your red lines hold.
 
 ## How it works
 
-**Develop the spec layer ready for formal verification.**
+**A spec layer for spec-driven development and formal verification.**
 Specs are Markdown files in `specs/`.
 Each file is a *spec package*: a set of *spec items*, each stating one requirement under a stable ID.
 You can:
@@ -56,8 +56,7 @@ order is requested, the shop shall charge nothing and leave the order paid.
 
 ### payments-3
 
-A paid order shall not be charged again
-[[payments-2](#payments-2)] at every step it tries:
+`spex verify` shall find that a paid order is never charged again [[payments-2](#payments-2)], by these cases:
 
 - permitted — a first payment charges once: a payment is requested for an
   order; the order has been charged once;
@@ -82,9 +81,9 @@ In the package above, you can choose `payments-2` as the rule to guard.
   Agents reword the spec item you chose where it is loose, or add an item for the rule you stated.
   Then they write *cases* in the Verification section: plain sentences of what the rule permits and forbids, like those in `payments-3`.
   You confirm the rule and cases.
-3. **Abstract the model.**
+3. **Compose the model.**
   Agents read the code, with the specs as reference, and describe the behavior of the code concerning the rule in TLA+, a language for specifying systems exactly.
-  The model is based on a well-defined set of operations.
+  The model covers only the operations the rule concerns.
 4. **Model-check.**
   The model checker TLC tries every sequence of steps the model allows in a finite setup (for
   `payments-2`, two orders).
