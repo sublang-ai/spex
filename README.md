@@ -7,13 +7,12 @@
 [![Node.js](https://img.shields.io/node/v/@sublang/spex)](https://nodejs.org/)
 [![CI](https://github.com/sublang-ai/spex/actions/workflows/ci.yml/badge.svg)](https://github.com/sublang-ai/spex/actions/workflows/ci.yml)
 
-*Specs are the new source. Spex is the framework for developing with
-them, formal verification included.*
+*Specs are the new source. Spex brings them formal verification anyone
+can use.*
 
-When agents write the code, code is no longer the scarce part. What you
-decided the software must do is. Today that lives in prompts and chat
-history that vanish, while agents produce more code than anyone reads
-and test it against their own reading of the task.
+With AI agents, what you decided the software must do lives in prompts
+and chat history that vanish, and the agents test their code against
+their own reading of the task.
 
 Spex is a spec-centric development framework. It treats specs as the
 source and gives them what source code has always had:
@@ -21,34 +20,39 @@ source and gives them what source code has always had:
 | Source code has | Specs get |
 | --- | --- |
 | A language with rules a compiler checks | One requirement per item in a fixed pattern, each with an ID others cite; `spex lint` checks them |
-| Version control and review | Plain Markdown in `specs/`, with the decisions behind it; Claude Code, Codex, Gemini CLI, Kimi Code and OpenCode are pointed at it |
+| Version control and review | Plain Markdown in `specs/`, with the decisions behind it; Claude Code, Codex, Gemini CLI, Kimi Code and OpenCode are told to read it before coding and update it with the code |
 | Libraries and a package manager | Spec packages, with the skills built on them: `spex add`, `spex publish` |
-| Tests and CI | Guards: a critical spec is proved on a model and the real code is tested against it, on every `spex verify` |
+| Tests | **Formal verification**: `spex verify` |
 
-Code is still what runs, but it is derived: agents write it from the
-specs, and Spex holds it to them in two strengths.
+## Formal verification anyone can use
 
-1. **Every requirement is a spec item.** Your agents are told to read
-   the specs before they code and to update them with the code.
-2. **A critical item gets a guard.** The item is rewritten as a model:
-   a small, exact description of the behavior in TLA+, a mathematical
-   language (not an AI model). Independent agents write it from the
-   spec alone, before any of them reads the code. Mature TLA+ tools
-   prove the rule on the model for any values, and your real code is
-   tested against the model.
+Formal verification proves a rule for every case, where a test tries a
+few. It used to take a specialist. With Spex you need no formal
+methods: pick a spec you cannot afford to break, and
 
-## Why trust it
+- **you** state the rule and a few cases in plain words, answer a
+  question where the rule turns out ambiguous, and approve;
+- **agents** write the rest: the model, an exact description of the
+  behavior in TLA+, a mathematical language (not an AI model), and its
+  proofs;
+- **mature TLA+ tools** judge it: the model checker TLC and the TLA+
+  proof system. No agent takes part in a check.
 
-- **Agents draft; they never judge.** The TLA+ model checker (TLC) and
-  the TLA+ proof system decide. The same files and tool versions give
-  the same result.
-- **Any language.** Probes inside your own tests record what the code
-  does; JavaScript-reachable code can also be driven directly.
-- **Plain files in Git.** Specs, models, proofs and your approval are
-  committed and show up in review.
-- **Honest results.** A report says what was proved, what was tested
-  and what it still assumes. The model is proved; the code is tested,
-  never called proved.
+What you get, each time `spex verify` runs:
+
+- the rule **proved on the model for any values**;
+- your **real code tested against the model**, step by step, in any
+  language;
+- a **kept fault**, a deliberate bug the check must catch, so you know
+  the check bites;
+- a failed check when the spec, the model or the code's connection
+  changes without your approval.
+
+Agents write the model from the spec alone, independently, before any
+of them reads the code, so it cannot inherit the code's mistakes. The
+report says what was proved, what was tested and what it assumes: the
+model is proved; the code is tested, never called proved. Specs,
+models, proofs and your approval are plain files in Git.
 
 ## Quick start
 
@@ -70,8 +74,8 @@ Complete IR-000
 From then on, ask for changes as usual: the agent reads the specs
 first and keeps them and the code in agreement.
 
-**2. Guard an item you cannot afford to break.** Install the `guard`
-skill and name the behavior. `spex verify` needs Java 11 or later and
+**2. Formally verify an item you cannot afford to break.** Install the
+`guard` skill and name the behavior. `spex verify` needs Java 11 or later and
 the TLA+ proof system ([setup](docs/guards.md#what-spex-verify-needs)).
 
 ```sh
