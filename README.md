@@ -20,7 +20,7 @@ Now it is becoming *spec-centric*: you decide what the software must do, and age
 
 **The specs you cannot afford to break need formal verification.**
 Tests sample, but formal verification covers every case.
-It used to take scarce specialists and prohibitive effort.
+It used to take scarce experts and prohibitive effort.
 LLMs now cut that cost sharply, and Spex brings it into your daily development.
 
 <picture>
@@ -79,25 +79,25 @@ In the package above, you can choose `payments-2` as the rule to guard.
   <img src="docs/assets/formal-verification-light.svg" alt="Guarding a rule in seven steps: you choose the rule; the agents make it exact and write its cases, and you approve them; agents write the model; mature tools model-check it, check the proofs and validate the real code; from then on spex verify keeps the guard in step with every change, and you approve only the rule and cases">
 </picture>
 
-1. **Choose the rule**: you name a spec item, or say the rule in your own words.
-2. **Make the rule exact.**
+1. **Choose the rule**.
+  You name a spec item, or say the rule in your own words.
+3. **Make the rule exact.**
   Agents reword the spec item you chose where it is loose, or add an item for the rule you stated.
   Then they write *cases* in the Verification section: plain sentences of what the rule permits and forbids, like those in `payments-3`.
-  You approve the rule and cases: the only part of a guard that needs your approval.
-3. **Compose the model.**
+  You approve the rule and cases.
+4. **Compose the model.**
   Agents read the code, with the specs as reference, and describe the behavior of the code concerning the rule in TLA+, a language for specifying systems exactly.
   The model follows the steps the code takes that the rule depends on, and every way each step can end, such as a failed write to the database.
-4. **Model-check.**
+5. **Model-check.**
   The model checker TLC tries every sequence of steps the model allows in a finite setup (for `payments-2`, two orders).
   If a sequence breaks the rule, it shows the shortest one.
-5. **Prove.**
+6. **Prove.**
   Agents write proofs.
   The TLA+ proof system accepts them only if no sequence of the model's steps breaks the rule, in a setup of any size (for `payments-2`, any number of orders).
-6. **Validate the code.**
+7. **Validate the code.**
   Agents use your tests, or add tests of their own, to run your real code and record each step the rule depends on.
   Each recorded step is checked against the model.
-  A *kept fault*, a bug made on purpose and saved as a patch, is applied to a copy of the code and must be caught, which shows the check can fail.
-7. **Continuous verification.**
+8. **Continuous verification.**
   From then on, `spex verify` keeps the guard in step with your code on every change.
   When the code changes, agents update the model, proofs and tests, and the tools check them again.
   Checks that a change cannot affect are not repeated.
@@ -113,16 +113,17 @@ Spex, TLC and the TLA+ proof system do. The approach is known as lightweight for
 
 **Advantages.**
 
-- **Plain language.** Rules and cases are ordinary sentences, so the
-  person who owns a requirement can confirm it, engineer or not.
-- **Low cost.** Agents do the specialist work. Your part is to
-  settle the rule and its cases.
-- **Any programming language.** The tests can be written in your
-  code's own language and run with the rest of your tests.
-- **Fits existing systems.** No rewrite and no change to production
-  code: a guard runs only in tests.
-- **Continuous verification.** One command in CI rechecks every
-  change, so a rule stays guarded as the code evolves.
+- **Plain language.**
+  Rules and cases are ordinary sentences, so the person who owns a requirement can confirm it, without necessarily formal method expertise.
+- **Low cost.**
+  Agents do the costly expert work.
+  Your part is to settle the rule and its cases.
+- **Any programming language.**
+  Unlike many other formal verification tools, Spex is language-agnostic and applies to your code's own language.
+- **Fits existing systems.**
+  No rewrite or change to production code: a guard runs only in tests.
+- **Continuous verification.**
+  One command in CI rechecks every change, so a rule stays guarded as the code evolves.
 
 ## Quick start
 
@@ -202,9 +203,6 @@ gateway charge nothing the second time.
 
 The proof shows that no sequence of these steps, with any number of
 orders and failed writes, charges an order twice.
-
-**The kept fault:** a patch that drops the idempotency key, so a retry
-after a failed write charges the order again.
 
 **The report** of `spex verify payments-3`, shortened. It calls each
 version of the model a *translation*; a guard needs two or more that
