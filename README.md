@@ -130,17 +130,25 @@ spex scaffold    # create specs/ and the agents' instruction files
 spex lint        # check the tree
 ```
 
-### Work from specs
+### Develop from specs
 
-Give your agent a task. The scaffold includes a starter task, IR-000,
-an *intent record*: a plan file in `specs/intents/`.
+In spec-driven development, the specs, not the code, say what the software must do and why.
+Your agents write them with you, in three kinds of files under `specs/`:
+
+- *decision records* in `specs/decisions/`: the requirements, architecture and design choices you settle with them;
+- *intent records* in `specs/intents/`: a piece of work, broken into tasks;
+- *spec packages* in `specs/packages/`: the behavior the code must have.
+
+The instruction files from `spex scaffold` tell your agents to read the specs before changing the code and to keep the two in agreement.
+There is no fixed process: use the parts you need.
+
+Give your agent a task. The scaffold includes a starter intent record, IR-000:
 
 ```text
 Complete IR-000
 ```
 
-From then on, ask for changes as usual: the agent reads the specs
-first and keeps them and the code in agreement.
+From then on, ask for changes as usual: the agent records new decisions and intents, updates the packages, and changes the code to match.
 
 ### Guard a quality red line
 
