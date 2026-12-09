@@ -22,10 +22,10 @@ code-centric. Now it becomes *spec-centric*: you decide what the software
 must do, and agents code from that.
 
 **The specs you cannot afford to break need formal verification.**
-Agents abstract the behavior of your code into a *model*: a few dozen
-lines of precise logic. Mature tools prove the rule on the model for
-every input, then validate your real code against the model on every
-change.
+Agents describe what your code does as a *model*: a few dozen lines of
+precise logic. Mature tools prove on the model that such a spec holds
+for every input, then check on every change that your real code
+behaves like the model.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/coverage-dark.svg">
@@ -41,8 +41,7 @@ development.
 
 **The spec layer for spec-driven development and formal verification.**
 Specs are Markdown files in `specs/`. Each file is a *spec package*: a
-set of *spec items*, each stating one requirement in one sentence
-under a stable ID. You can:
+set of *spec items*, each stating one requirement under a stable ID. You can:
 
 - write packages to guide AI coding;
 - derive them from existing code;
@@ -78,9 +77,10 @@ cases:
   order and then for another; each has been charged once.
 ```
 
-**Guard a rule by formal verification.** A *guard* is all the work
-that formally verifies one rule and validates your code against it.
-Take the package above: you choose `payments-2` as the rule to guard.
+**Guard a rule by formal verification.** A *rule* is a spec item your
+software must never break. To *guard* it is to verify it formally on a
+model and validate your code against that model. In the package above,
+you would choose `payments-2` as the rule to guard.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/formal-verification-dark.svg">
@@ -96,37 +96,42 @@ Take the package above: you choose `payments-2` as the rule to guard.
    confirm the cases.
 3. **Write the model.** Agents read the code, with the specs as
    reference, and describe the behavior the rule is about in TLA+, a
-   language for specifying systems exactly.
-4. **Model-check.** The model checker TLC visits every state of the
-   model with a few fixed values (for `payments-2`, two orders) and
-   shows the shortest path to any breach of the rule.
+   language for specifying systems exactly. Two or more agents
+   each write the model on their own (three for `payments-2`), so that
+   one agent's mistake shows up as a disagreement. Where they disagree, you say which reading is right.
+4. **Model-check.** The model checker TLC tries every sequence of
+   steps the model allows in a small setup fixed in advance (for
+   `payments-2`, two orders). If a sequence breaks the rule, it shows
+   the shortest one.
 5. **Prove.** Agents write proofs. The TLA+ proof system accepts them
-   only if the rule holds on the model for every input (for
+   only if the rule holds on the model in a setup of any size (for
    `payments-2`, any number of orders).
-6. **Validate the code.** Every step the model can take is replayed on
-   your real code and compared with the model. A *kept fault*, a bug
-   made on purpose and saved as a patch, is applied to a copy of the
-   code and must be caught, which shows the check can fail.
+6. **Validate the code.** Agents add test code that runs your real
+   code step by step, on its own or inside your tests, and records
+   what each step did. Each step is checked against the model. A *kept
+   fault*, a bug made on purpose and saved as a patch, is applied to a
+   copy of the code and must be caught, which shows the check can fail.
 7. **Approve.** You read the report and approve the guard. From then
    on, `spex verify` repeats steps 4 to 6 on every change.
 
-When a change alters the behavior the model describes, step 6 fails.
-If the change is a bug, fix the code. If it is intended, the agents
-update the model, and the rule and its cases where they change too;
-you approve the guard again.
+When a change makes your code behave differently from the model, step
+6 fails wherever the test code runs that behavior. If the change is a
+bug, fix the code. If it is intended, update the rule or its cases
+with the agents; they write the model and proofs again, and you
+approve the guard again.
 
-Steps 4 to 6 are run by mature tools alone; no AI takes part in a
-check. The approach is known as lightweight formal methods [[1]],
+Agents write the models, proofs and test code, but no AI judges them:
+Spex, TLC and the TLA+ proof system do. The approach is known as lightweight formal methods [[1]],
 [[2]].
 
 **Advantages.**
 
 - **Plain language.** Rules and cases are ordinary sentences, so the
   person who owns a requirement can confirm it, engineer or not.
-- **Low cost.** Agents write the models and proofs. Your part is to
-  confirm the cases and approve.
-- **Any programming language.** Spex watches your code run in your
-  own tests, whatever language they are written in.
+- **Low cost.** Agents do the specialist work. Your part is to say
+  what the rule means, confirm the cases and approve.
+- **Any programming language.** The test code can be written in your
+  code's own language and run with your own tests.
 - **Fits existing systems.** No rewrite and no change to production
   code: a guard runs only in tests.
 - **Continuous verification.** One command in CI rechecks every
@@ -145,8 +150,8 @@ spex lint        # check the tree
 
 ### Work from specs
 
-Give your agent a task. The scaffold includes a starter one, the
-intent record IR-000:
+Give your agent a task. The scaffold includes a starter task, IR-000,
+an *intent record*: a plan file in `specs/intents/`.
 
 ```text
 Complete IR-000
@@ -160,11 +165,12 @@ first and keeps them and the code in agreement.
 A quality red line is a rule your software must never break: no
 double charge, no release without approval, no quota exceeded, no
 access to another tenant's data. Start with one that is costly to
-break, fits in one sentence and can be reached by a test.
+break, fits in one sentence and involves code your tests can run.
 
-Install the `guard` skill and name the rule. `spex verify` needs Java
-11 or later and the TLA+ proof system
-([setup](docs/guards.md#what-spex-verify-needs)).
+Install Java 11 or later and the TLA+ proof system, which `spex
+verify` needs ([setup](docs/guards.md#what-spex-verify-needs)). Then
+add the `guard` skill, the instructions your agent follows to guard a
+rule, and name the rule:
 
 ```sh
 npx skills add sublang-ai/spex --skill guard
@@ -174,7 +180,7 @@ npx skills add sublang-ai/spex --skill guard
 Guard this: an order is never charged twice.
 ```
 
-The agent takes you through the flow above. Here is a real run on the
+The agent takes you through the flow above. Here is a run on the
 `payments` items, for a shop with one operation, `pay`.
 
 **The model**, drawn for one order:
@@ -197,11 +203,9 @@ pay(orderId) {
 **The kept fault:** a patch that deletes the first line of `pay`, so a
 paid order is charged again.
 
-**The report** of `spex verify payments-3`, shortened. Three agents
-each wrote the model on their own, so that one agent's mistake shows
-up as a disagreement. The report calls these three models
-*translations* a, b and c, and first checks that they agree. Its last
-block shows the kept fault being caught, which a pass requires.
+**The report** of `spex verify payments-3`, shortened. It calls the
+three agents' models *translations* a, b and c. Its last block shows
+the kept fault being caught, which a pass requires.
 
 ```text
 Cases, without the code: each of 3 translations allows the 3 permitted cases and forbids the 1 forbidden case
@@ -219,8 +223,9 @@ Kept fault retry-charges-again: caught at step 2 of the permitted case "a retry 
 Does not pass — not approved
 ```
 
-Only you can approve: run `spex approve payments-3` and the last line
-reads `Passes`. The report never calls the code proved: the rule is
+Only you can approve: run `spex approve payments-3`, then
+`spex verify payments-3` again, and the guard's block ends with
+`Passes`. The report never calls the code proved: the rule is
 proved on the model, and the code is validated against the model
 ("code tested" in the report's words). The full report lists every
 assumption.
