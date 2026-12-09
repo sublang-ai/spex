@@ -76,14 +76,14 @@ In the package above, you can choose `payments-2` as the rule to guard.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/formal-verification-dark.svg">
-  <img src="docs/assets/formal-verification-light.svg" alt="Guarding a rule in seven steps: you choose the rule; you and the agents make it exact and write its cases; agents write the model; mature tools model-check it, check the proofs and validate the real code; you approve, and spex verify rechecks every change">
+  <img src="docs/assets/formal-verification-light.svg" alt="Guarding a rule in seven steps: you choose the rule; the agents make it exact and write its cases, and you approve them; agents write the model; mature tools model-check it, check the proofs and validate the real code; from then on spex verify keeps the guard in step with every change, and you approve only the rule and cases">
 </picture>
 
 1. **Choose the rule**: you name a spec item, or say the rule in your own words.
 2. **Make the rule exact.**
   Agents reword the spec item you chose where it is loose, or add an item for the rule you stated.
   Then they write *cases* in the Verification section: plain sentences of what the rule permits and forbids, like those in `payments-3`.
-  You confirm the rule and cases.
+  You approve the rule and cases: the only part of a guard that needs your approval.
 3. **Compose the model.**
   Agents read the code, with the specs as reference, and describe the behavior of the code concerning the rule in TLA+, a language for specifying systems exactly.
   The model follows the steps the code takes that the rule depends on, and every way each step can end, such as a failed write to the database.
@@ -98,12 +98,14 @@ In the package above, you can choose `payments-2` as the rule to guard.
   Each recorded step is checked against the model.
   A *kept fault*, a bug made on purpose and saved as a patch, is applied to a copy of the code and must be caught, which shows the check can fail.
 7. **Continuous verification.**
-  You read the report and approve the guard.
-  From then on, `spex verify` repeats steps 4 to 6 on every change.
+  From then on, `spex verify` keeps the guard in step with your code on every change.
+  When the code changes, agents update the model, proofs and tests, and the tools check them again.
+  Checks that a change cannot affect are not repeated.
 
 When a change makes your code behave differently from the model, step 6 fails wherever the tests run that behavior.
 If the change is a bug, fix the code.
-If it is intended, update the rule or its cases with the agents; they write the model and proofs again, and you approve the guard again.
+If it is intended and the rule still holds, the agents update the model, proofs and tests on their own.
+If the rule or its cases must change, you change them with the agents and approve them again.
 
 Agents write the model, proofs and tests, but no AI judges them:
 Spex, TLC and the TLA+ proof system do. The approach is known as lightweight formal methods [[1]],
@@ -113,8 +115,8 @@ Spex, TLC and the TLA+ proof system do. The approach is known as lightweight for
 
 - **Plain language.** Rules and cases are ordinary sentences, so the
   person who owns a requirement can confirm it, engineer or not.
-- **Low cost.** Agents do the specialist work. Your part is to say
-  what the rule means, confirm the cases and approve.
+- **Low cost.** Agents do the specialist work. Your part is to
+  settle the rule and its cases.
 - **Any programming language.** The tests can be written in your
   code's own language and run with the rest of your tests.
 - **Fits existing systems.** No rewrite and no change to production
@@ -225,7 +227,7 @@ Kept fault retry-charges-again: caught at step 2 of the permitted case "a retry 
 Does not pass — not approved
 ```
 
-Only you can approve: run `spex approve payments-3`, then
+Only you can approve the rule and its cases: run `spex approve payments-3`, then
 `spex verify payments-3` again, and the guard's block ends with
 `Passes`. The report never calls the code proved: the rule is
 proved on the model, and the code is validated against the model
@@ -234,10 +236,12 @@ assumption.
 
 ### Recheck every change in CI
 
-Run `spex verify` in CI after lint and tests, with Java and the proof
-system installed there. It fails when the code breaks the rule, when
-the kept fault is no longer caught, and when the rule, its cases, the
-model or the tests that record your code change without your approval.
+Run `spex verify` in CI after lint and tests, with Java, the proof
+system and a coding agent available there. When the code changes,
+agents update the model, proofs and tests, and the tools check them
+again. It fails when the code breaks the rule, when the kept fault is
+no longer caught, and when the rule or its cases change without your
+approval.
 
 This repository guards its own rules the same way:
 [`guards/`](guards). [Guards](docs/guards.md) explains every line of
