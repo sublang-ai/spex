@@ -7,31 +7,35 @@
 [![Node.js](https://img.shields.io/node/v/@sublang/spex)](https://nodejs.org/)
 [![CI](https://github.com/sublang-ai/spex/actions/workflows/ci.yml/badge.svg)](https://github.com/sublang-ai/spex/actions/workflows/ci.yml)
 
-*The spec layer for reliable AI coding, with formal verification.*
+*Specs are the new source. Spex is the framework for developing with
+them, formal verification included.*
 
-AI agents write code fast, but they lose track of what the software
-must do, and the tests they write check what their code does, not what
-it should.
+When agents write the code, code is no longer the scarce part. What you
+decided the software must do is. Today that lives in prompts and chat
+history that vanish, while agents produce more code than anyone reads
+and test it against their own reading of the task.
 
-Spex keeps what the software must do as specs in your repository, and
-holds the code to them in two strengths:
+Spex is a spec-centric development framework. It treats specs as the
+source and gives them what source code has always had:
+
+| Source code has | Specs get |
+| --- | --- |
+| A language with rules a compiler checks | One requirement per item in a fixed pattern, each with an ID others cite; `spex lint` checks them |
+| Version control and review | Plain Markdown in `specs/`, with the decisions behind it; Claude Code, Codex, Gemini CLI, Kimi Code and OpenCode are pointed at it |
+| Libraries and a package manager | Spec packages, with the skills built on them: `spex add`, `spex publish` |
+| Tests and CI | Guards: a critical spec is proved on a model and the real code is tested against it, on every `spex verify` |
+
+Code is still what runs, but it is derived: agents write it from the
+specs, and Spex holds it to them in two strengths.
 
 1. **Every requirement is a spec item.** Your agents are told to read
    the specs before they code and to update them with the code.
-   `spex lint` keeps the specs well formed.
 2. **A critical item gets a guard.** The item is rewritten as a model:
    a small, exact description of the behavior in TLA+, a mathematical
-   language (not an AI model). Mature TLA+ tools prove the rule on the
-   model, and your real code is tested against the model on every
-   `spex verify`.
-
-| Problem | What Spex does |
-| --- | --- |
-| Agents lose the intent between sessions | Requirements and decisions live in `specs/`; Claude Code, Codex, Gemini CLI, Kimi Code and OpenCode are pointed at them |
-| Specs drift and turn vague | One requirement per item, each with an ID others cite; `spex lint` checks the structure and every citation |
-| Agent-written tests repeat the code's mistakes | A guard's model is written from the spec alone, by independent agents, before any of them reads the code |
-| Tests cover only the inputs someone thought of | The rule is proved on the model for any values, and the code is tested on every step of the model at a few declared values |
-| Every project starts from nothing | Specs and the skills built on them install as packages |
+   language (not an AI model). Independent agents write it from the
+   spec alone, before any of them reads the code. Mature TLA+ tools
+   prove the rule on the model for any values, and your real code is
+   tested against the model.
 
 ## Why trust it
 
