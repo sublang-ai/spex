@@ -49,21 +49,24 @@ From a `payments` package, for example:
 
 ### payments-2
 
-While an order is paid [[payments-1](#payments-1)], when a payment for that
-order is requested, the shop shall charge nothing and leave the order paid.
+While an order has been charged [[payments-1](#payments-1)], when a payment
+for that order is requested, the shop shall charge nothing.
 
 ## Verification
 
 ### payments-3
 
-`spex verify` shall find that a paid order is never charged again [[payments-2](#payments-2)], by these cases:
+`spex verify` shall find that an order is never charged twice [[payments-2](#payments-2)], by these cases:
 
 - permitted — a first payment charges once: a payment is requested for an
   order; the order has been charged once;
 - permitted — a retry charges nothing: a payment is requested for an order
   twice; the order has still been charged once;
 - forbidden — a retry charges again: the same two steps, ending with the
-  order charged twice.
+  order charged twice;
+- permitted — a retry after a failed update charges nothing: a payment is
+  requested for an order and the shop fails to record it as paid; a payment
+  is requested again; the order has still been charged once.
 ```
 
 **Guard a rule by formal verification.**
@@ -171,42 +174,51 @@ Guard this: an order is never charged twice.
 ```
 
 The agent takes you through the flow above. Here is a run on the
-`payments` items, for a shop with one operation, `pay`.
-
-**The model**, drawn for one order:
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/payments-model-dark.svg">
-  <img width="560" src="docs/assets/payments-model-light.svg" alt="The model for one order: it starts not paid; pay charges it once and makes it paid; pay on a paid order charges nothing and leaves it paid">
-</picture>
+`payments` items, for a shop that charges through a payment gateway and
+records paid orders in its database.
 
 **The code:**
 
 ```js
-pay(orderId) {
-  if (this.#paid.has(orderId)) return;
-  this.#gateway.charge(orderId);
-  this.#paid.add(orderId);
+async pay(orderId) {
+  if (await this.#orders.isPaid(orderId)) return;
+  await this.#gateway.charge(orderId, { idempotencyKey: `pay-${orderId}` });
+  await this.#orders.markPaid(orderId);
 }
 ```
 
-**The kept fault:** a patch that deletes the first line of `pay`, so a
-paid order is charged again.
+If the database write fails, the order is charged but not marked paid,
+and a retry reaches the gateway again. The idempotency key makes the
+gateway charge nothing the second time.
 
-**The report** of `spex verify payments-3`, shortened. It calls the
-three agents' models *translations* a, b and c. Its last block shows
-the kept fault being caught, which a pass requires.
+**The model**, composed from that code and drawn for one order:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/payments-model-dark.svg">
+  <img width="660" src="docs/assets/payments-model-light.svg" alt="The model for one order. It starts not charged. Pay charges it once and marks it paid; if the write of the paid mark fails, the order is charged but not marked paid. Pay on such an order charges nothing and marks it paid, or, if the write fails again, charges nothing. Pay on a paid order charges nothing">
+</picture>
+
+The proof shows that no sequence of these steps, with any number of
+orders and failed writes, charges an order twice.
+
+**The kept fault:** a patch that drops the idempotency key, so a retry
+after a failed write charges the order again.
+
+**The report** of `spex verify payments-3`, shortened. It calls each
+version of the model a *translation*; a guard needs two or more that
+agree. Here one agent wrote all three, and each file says so. The last
+block shows the kept fault being caught, which a pass requires.
 
 ```text
 Cases, without the code: each of 3 translations allows the 3 permitted cases and forbids the 1 forbidden case
 Translations against each other: 3 translations, in agreement at every step TLC reached
-On the model: TLC 2.19 checked every state the model of translation a reaches: 4 states, 8 steps; the rule applied at 4 steps
+On the model: TLC 2.19 checked every state the model of translation a reaches: 9 states, 36 steps; the rule applied at 24 steps
 Proofs: accepted — the proof system e4d66f4 proved, for any values, that each model keeps the rule and b and c agree with a
-On the code: 8 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+On the code: 36 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
 Result: Model proved, code tested
-Kept fault retry-charges-again: caught at step 2 of the permitted case "a retry charges nothing"
-  1. pay order=order-a -> charged=1
-  2. pay order=order-a
+Kept fault retry-charges-again: caught at step 2 of the permitted case "a retry after a failed update charges nothing"
+  1. pay order=order-a write=fails -> charged=1
+  2. pay order=order-a write=works
      the model gives charged=1
      the code gave   charged=2
      forbidden by the rule
