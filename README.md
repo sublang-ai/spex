@@ -28,20 +28,21 @@ LLMs now cut that cost sharply, and Spex brings it into your daily development.
   <img src="docs/assets/coverage-light.svg" alt="Tests visit a sample of the states and miss the bug. Formal verification covers every state and finds the bug, with the shortest path to it">
 </picture>
 
-With Spex, you can let AI full speed ahead!
+With Spex, your agents can go full speed ahead while your red lines hold.
 
 ## How it works
 
-**The spec layer for spec-driven development and formal verification.**
-Specs are Markdown files in `specs/`. Each file is a *spec package*: a
-set of *spec items*, each stating one requirement under a stable ID. You can:
+**Develop the spec layer ready for formal verification.**
+Specs are Markdown files in `specs/`.
+Each file is a *spec package*: a set of *spec items*, each stating one requirement under a stable ID.
+You can:
 
 - write packages to guide AI coding;
 - derive them from existing code;
 - publish and reuse them like libraries.
 
-A package states its behavior, then how that behavior is verified. From
-a `payments` package:
+A package states its behavior, then how that behavior is verified.
+From a `payments` package, for example:
 
 ```markdown
 ## External Behavior
@@ -55,62 +56,53 @@ order is requested, the shop shall charge nothing and leave the order paid.
 
 ### payments-3
 
-When `spex verify` checks payments requested for the shop's orders, it shall
-find that the code keeps the rule that a paid order is never charged again
-[[payments-2](#payments-2)] at every step it tries, reading the rule by these
-cases:
+A paid order shall not be charged again
+[[payments-2](#payments-2)] at every step it tries:
 
 - permitted — a first payment charges once: a payment is requested for an
   order; the order has been charged once;
 - permitted — a retry charges nothing: a payment is requested for an order
   twice; the order has still been charged once;
 - forbidden — a retry charges again: the same two steps, ending with the
-  order charged twice;
-- permitted — orders are charged separately: a payment is requested for one
-  order and then for another; each has been charged once.
+  order charged twice.
 ```
 
-**Guard a rule by formal verification.** A *rule* is a spec item your
-software must never break. To *guard* it is to verify it formally on a
-model and validate your code against that model. In the package above,
-you would choose `payments-2` as the rule to guard.
+**Guard a rule by formal verification.**
+A *rule* is a spec item your software must never break.
+To *guard* it is to verify it formally on a model and validate your code against that model.
+In the package above, you can choose `payments-2` as the rule to guard.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/formal-verification-dark.svg">
   <img src="docs/assets/formal-verification-light.svg" alt="Guarding a rule in seven steps: you choose the rule; you and the agents make it exact and write its cases; agents write the model; mature tools model-check it, check the proofs and validate the real code; you approve, and spex verify rechecks every change">
 </picture>
 
-1. **Choose the rule**: name a spec item, or say the rule in your own
-   words.
-2. **Make the rule exact.** Agents reword the spec item you chose
-   where it is loose, or add an item for the rule you stated. Then they
-   write *cases* in the Verification section: plain sentences of what
-   the rule permits and forbids, like those in `payments-3`. You
-   confirm the cases.
-3. **Write the model.** Agents read the code, with the specs as
-   reference, and describe the behavior the rule is about in TLA+, a
-   language for specifying systems exactly. Two or more agents
-   each write the model on their own (three for `payments-2`), so that
-   one agent's mistake shows up as a disagreement. Where they disagree, you say which reading is right.
-4. **Model-check.** The model checker TLC tries every sequence of
-   steps the model allows in a small setup fixed in advance (for
-   `payments-2`, two orders). If a sequence breaks the rule, it shows
-   the shortest one.
-5. **Prove.** Agents write proofs. The TLA+ proof system accepts them
-   only if the rule holds on the model in a setup of any size (for
-   `payments-2`, any number of orders).
-6. **Validate the code.** Agents add test code that runs your real
-   code step by step, on its own or inside your tests, and records
-   what each step did. Each step is checked against the model. A *kept
-   fault*, a bug made on purpose and saved as a patch, is applied to a
-   copy of the code and must be caught, which shows the check can fail.
-7. **Approve.** You read the report and approve the guard. From then
-   on, `spex verify` repeats steps 4 to 6 on every change.
+1. **Choose the rule**: you name a spec item, or say the rule in your own words.
+2. **Make the rule exact.**
+  Agents reword the spec item you chose where it is loose, or add an item for the rule you stated.
+  Then they write *cases* in the Verification section: plain sentences of what the rule permits and forbids, like those in `payments-3`.
+  You confirm the rule and cases.
+3. **Abstract the model.**
+  Agents read the code, with the specs as reference, and describe the behavior of the code concerning the rule in TLA+, a language for specifying systems exactly.
+  The model is based on a well-defined set of operations.
+4. **Model-check.**
+  The model checker TLC tries every sequence of steps the model allows in a finite setup (for
+  `payments-2`, two orders).
+  If a sequence breaks the rule, it shows the shortest one.
+5. **Prove.**
+  Agents write proofs.
+  The TLA+ proof system accepts them only if the rule holds on the model in a setup of any size (for
+  `payments-2`, any number of orders).
+6. **Validate the code.**
+  Agents leverage your tests or add their own that run your real code, and records any concerned operation.
+  Each operation is checked against the model by TLC.
+7. **Continuous verification.**
+  You read the report and approve the guard.
+  From then on, `spex verify` repeats steps 4 to 6 on every change.
 
-When a change makes your code behave differently from the model, step
-6 fails wherever the test code runs that behavior. If the change is a
-bug, fix the code. If it is intended, update the rule or its cases
-with the agents; they write the model and proofs again, and you
+When a change makes your code behave differently from the model, step 6 fails wherever the test code runs that behavior.
+If the change is a bug, fix the code.
+If it is intended, update the rule or its cases with the agents; they write the model and proofs again, and you
 approve the guard again.
 
 Agents write the models, proofs and test code, but no AI judges them:
