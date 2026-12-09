@@ -1,52 +1,74 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
 
-# Spex
+# Spex: the spec layer that brings formal verification to everyday AI coding
 
 [![npm version](https://img.shields.io/npm/v/@sublang/spex)](https://www.npmjs.com/package/@sublang/spex)
 [![Node.js](https://img.shields.io/node/v/@sublang/spex)](https://nodejs.org/)
 [![CI](https://github.com/sublang-ai/spex/actions/workflows/ci.yml/badge.svg)](https://github.com/sublang-ai/spex/actions/workflows/ci.yml)
 
-**A spec layer that brings formal verification to everyday AI coding.**
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/review-gap-dark.svg">
-  <img align="right" width="380" src="docs/assets/review-gap-light.svg" alt="AI-written code grows fast while human review and testing stays flat; the gap is unreviewed change">
+  <img align="right" width="380" src="docs/assets/review-gap-light.svg" alt="AI-generated code grows fast while human review and testing stays flat; the gap is under-verified change">
 </picture>
 
-AI writes code faster than anyone can review it, and it writes the
-tests too. So the code is checked against the AI's own reading of the
-task, slop piles up unreviewed, and the rules you can never break
-(charge once, never show one customer another's data) are protected by
-hope. One incident can cost more than the speed gained.
+AI generates code faster than anyone can review it, and it writes the
+tests too. So the code is checked only against the AI's own reading of
+the task. Slop piles up, nothing guarantees the rules you can never
+break, and one incident can cost more than the speed gained.
 
 **Specs are the new source.** Software development used to be
-code-centric: people wrote the code, and reading it was how quality
-was kept. Now agents write the code, and development is spec-centric:
-you decide what the software must do, one plain sentence per
-requirement, kept in your repository, and agents code from that.
+code-centric. Now agents write the code and development is
+spec-centric: you decide what the software must do, one plain sentence
+per requirement, kept in your repository, and agents code from that.
 
 **The specs you cannot afford to break get formal verification.**
-Agents restate the rule as a *model*: a few dozen lines of precise
-logic, not an AI model. Mature tools prove the rule on that model for
+Agents describe the behavior as a *model*: a few dozen lines of precise
+logic, not an AI model. Mature tools prove the rule on the model for
 every input, then validate your real code against the model on every
 change.
 
+**Tests sample. A proof covers every case.**
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/formal-verification-dark.svg">
-  <img src="docs/assets/formal-verification-light.svg" alt="Adding formal verification to a rule: you choose the rule; agents write models from the spec; mature tools prove the rule on the model and validate the real code against it; you approve, and spex verify rechecks every change">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/coverage-dark.svg">
+  <img src="docs/assets/coverage-light.svg" alt="Tests visit a sample of the states and miss the bug. Model checking visits every state with the values tried and finds the bug with the shortest path to it. A proof covers every state for any values">
 </picture>
 
-## Why it works
+**Why now.** Formal verification used to take scarce specialists and
+often more effort than the code itself, so it stayed in kernels and
+avionics. Agents can now write the models and the proofs, and the same
+mature tools still decide whether they hold. That brings the cost
+within reach of everyday code.
 
-**Tests sample; a proof covers every input.** Spex follows lightweight
-formal methods: check a small model of the rule, then validate the
-real code against that model, as published for
+## How it works
+
+Spex follows lightweight formal methods, as published for
 [Amazon S3](https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3)
 and
-[Microsoft's CCF](https://www.usenix.org/conference/nsdi25/presentation/howard).
-Spex adds a proof of the rule on the model, and has agents do the
-specialist's work.
+[Microsoft's CCF](https://www.usenix.org/conference/nsdi25/presentation/howard):
+check a small model of the rule, then validate the real code against
+it. Spex adds a proof of the rule on the model.
+
+| Concept | What it is |
+| --- | --- |
+| Spec item | One requirement in one plain sentence, with an ID, in `specs/` |
+| Rule | The spec item you put under formal verification |
+| Cases | Short examples in plain words of what the rule permits and forbids. You confirm them |
+| Model | The software's behavior described as precise logic in TLA+, small enough to check completely |
+| Model checking | The model checker TLC visits every state of the model with a few values, and shows the shortest example of anything wrong |
+| Proof | The TLA+ proof system accepts a proof only if the rule holds on the model for every input |
+| Validation | Every step the model can take is replayed on your real code and compared with the model |
+| Kept fault | A deliberate bug that the check must keep catching |
+| Guard | All of the above for one rule. `spex verify` checks it and you approve it |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/formal-verification-dark.svg">
+  <img src="docs/assets/formal-verification-light.svg" alt="Adding formal verification to a rule in seven steps: you choose the rule; you and the agents state it as a spec item with cases; agents write models; mature tools model-check them, check the proofs and validate the real code; you approve, and spex verify rechecks every change">
+</picture>
+
+Agents draft, mature tools judge, you approve. No agent or LLM takes
+part in a check.
 
 | | Tests and review | Traditional formal verification | Spex |
 | --- | --- | --- | --- |
@@ -55,20 +77,6 @@ specialist's work.
 | Asks of your code | Nothing | Often a special language or a rewrite | No rewrite, in any language: it runs only in tests, driving the code or recording it from your own tests |
 | Each later change | More to review | Specialists maintain the proofs | One command rechecks everything |
 | The result says | "Tests pass" | "Proved" | What was proved, what was validated and what is assumed, line by line |
-
-- **Tools judge, not AI.** The models are in TLA+, a language for
-  describing behavior exactly. Its model checker TLC and its proof system
-  decide every check; no agent or LLM takes part in one.
-- **The model is not drawn from the code.** Independent agents write
-  it from the spec before any of them reads the code, and their models
-  must agree. Where they differ, your rule was ambiguous, and you
-  settle it before it becomes a bug.
-- **Validation is not hand-picked tests.** Every step the model can
-  take is replayed on your real code, and the proved model, not the
-  AI, says what the answer must be.
-- **The check proves it can fail.** Each guarded rule keeps a
-  deliberate bug, the *kept fault*, and passes only while the check
-  still catches it.
 
 ## Quick start
 
@@ -114,18 +122,8 @@ Guard this: an order is never charged twice.
 
 Or name an item your specs already hold: `Guard payments-2`.
 
-The agent takes you through six steps:
-
-| Step | Who | What happens |
-| --- | --- | --- |
-| 1. State the rule | You and the agent | You name a spec item or say the rule; it becomes a spec item with cases in plain words |
-| 2. Model it | Independent agents | Each writes the rule as a TLA+ model, from the spec alone |
-| 3. Settle differences | TLC, then you | TLC compares the models and model-checks every state. Where two differ, you get the shortest example and one question |
-| 4. Prove | An agent and the proof system | The agent writes proofs. The proof system accepts them only if the rule holds on the model for every input |
-| 5. Connect the code | The agent | Only now it reads the code, connects it to the model and plants the kept fault |
-| 6. Check and approve | `spex verify`, then you | The real code is validated against the model, the kept fault is caught, and you approve |
-
-Here is a real run, on a shop with one operation, `pay`.
+The agent takes you through the steps above. Here is a real run, on a
+shop with one operation, `pay`.
 
 **The rule** is the spec item `payments-2`:
 
@@ -188,9 +186,10 @@ Does not pass — not approved
 ```
 
 Only you can approve: run `spex approve payments-3` and the last line
-reads `Passes`. The report never calls the code proved: the model is
-proved, the code is validated against it ("code tested" in the
-report's words), and the full report lists every assumption.
+reads `Passes`. The report never calls the code proved: the rule is
+proved on the model, and the code is validated against the model
+("code tested" in the report's words). The full report lists every
+assumption.
 
 ### 3. Keep it true
 
@@ -205,14 +204,14 @@ the report.
 
 ## Specs are the new source
 
-Specs get what source code has always had, and more:
+Specs get what source code has always had:
 
 | Source code has | Specs get | Run | Guide |
 | --- | --- | --- | --- |
 | Tests, which try a few cases | Formal verification of the critical ones | `spex verify`, `spex approve` | [Guards](docs/guards.md) |
 | A syntax a compiler checks | One requirement per item, each with an ID, in Markdown under `specs/` | `spex scaffold`, `spex lint` | [Specs](docs/specs.md) |
 | Libraries and a package manager | Spec packages, to use and to publish | `spex search`, `add`, `install`, `update`, `list`, `remove`, `export`, `publish`, `login` | [Packages](docs/packages.md) |
-| Tools that work on it | Skills any agent can run | `npx skills add sublang-ai/spex --skill <name>` | [Skills](docs/skills.md) |
+| Build scripts | Skills, procedures any agent can follow | `npx skills add sublang-ai/spex --skill <name>` | [Skills](docs/skills.md) |
 
 `spex --help` lists every command. This repository's own
 [`specs/`](specs/map.md) are the source of truth for every behavior the
