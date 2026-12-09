@@ -57,7 +57,7 @@ it. Spex adds a proof of the rule on the model.
 | Model checking | The model checker TLC visits every state of the model with a few values, and shows the shortest example of anything wrong |
 | Proof | The TLA+ proof system accepts a proof only if the rule holds on the model for every input |
 | Validation | Every step the model can take is replayed on your real code and compared with the model |
-| Kept fault | A deliberate bug that the check must keep catching |
+| Kept fault | A bug made on purpose and saved as a patch. Every run applies it to a copy of the code and must catch it, which shows the check can fail |
 | Guard | All of the above for one rule. `spex verify` checks it and you approve it |
 
 ### Flow
