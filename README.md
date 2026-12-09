@@ -197,9 +197,11 @@ pay(orderId) {
 **The kept fault:** a patch that deletes the first line of `pay`, so a
 paid order is charged again.
 
-**The report** of `spex verify payments-3`, shortened. A translation
-is one agent's model, and the last block shows the kept fault being
-caught, as a pass requires.
+**The report** of `spex verify payments-3`, shortened. Three agents
+each wrote the model on their own, so that one agent's mistake shows
+up as a disagreement. The report calls these three models
+*translations* a, b and c, and first checks that they agree. Its last
+block shows the kept fault being caught, which a pass requires.
 
 ```text
 Cases, without the code: each of 3 translations allows the 3 permitted cases and forbids the 1 forbidden case
