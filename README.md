@@ -12,30 +12,23 @@
   <img align="right" width="380" src="docs/assets/review-gap-light.svg" alt="AI-generated code grows fast while human review and testing stays flat; the gap is under-verified change">
 </picture>
 
-AI generates code faster than anyone can review it, and it writes the
-tests too. So the code is checked only against the AI's own reading of
-the task. Slop piles up, quality red lines go
-unguarded, and one incident can cost more than the speed gained.
+AI generates code faster than anyone can review it, and it writes the tests too, against its own reading of the task.
+Slop piles up, quality decays, and one incident can cost more than the speed gained.
 
-**Specs are the new source.** Software development used to be
-code-centric. Now it becomes *spec-centric*: you decide what the software
-must do, and agents code from that.
+**Specs are the new source.** Software development used to be code-centric.
+Now it is becoming *spec-centric*: you decide what the software must do, and agents code from that.
 
 **The specs you cannot afford to break need formal verification.**
-Agents describe what your code does as a *model*: a few dozen lines of
-precise logic. Mature tools prove on the model that such a spec holds
-for every input, then check on every change that your real code
-behaves like the model.
+Tests sample, but formal verification covers every case.
+It used to take scarce specialists and prohibitive effort.
+LLMs now cut that cost sharply, and Spex brings it into your daily development.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/coverage-dark.svg">
   <img src="docs/assets/coverage-light.svg" alt="Tests visit a sample of the states and miss the bug. Formal verification covers every state and finds the bug, with the shortest path to it">
 </picture>
 
-**Tests sample. Formal verification covers every case.** It used to
-take scarce specialists, so it stayed out of everyday software. LLMs
-now cut that cost sharply, and Spex puts it to work in your daily
-development.
+With Spex, you can let AI full speed ahead!
 
 ## How it works
 
