@@ -1,7 +1,7 @@
 {
   "name": "@sublang/spex",
   "version": "5.0.0",
-  "description": "The essential spec layer AI agents need to build software reliably",
+  "description": "The spec layer that brings formal verification to everyday AI coding",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {
