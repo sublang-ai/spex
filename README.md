@@ -23,23 +23,19 @@ spec-centric: you decide what the software must do, one plain sentence
 per requirement, kept in your repository, and agents code from that.
 
 **The specs you cannot afford to break get formal verification.**
-Agents describe the behavior as a *model*: a few dozen lines of precise
-logic, not an AI model. Mature tools prove the rule on the model for
-every input, then validate your real code against the model on every
-change.
+Agents describe the behavior as a *model*: a few dozen lines of
+precise logic. Mature tools prove the rule on the model for every
+input, then validate your real code against the model on every change.
 
-**Tests sample. A proof covers every case.**
+**Tests sample. Formal verification covers every case.**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/coverage-dark.svg">
-  <img src="docs/assets/coverage-light.svg" alt="Tests visit a sample of the states and miss the bug. Model checking visits every state with the values tried and finds the bug with the shortest path to it. A proof covers every state for any values">
+  <img src="docs/assets/coverage-light.svg" alt="Tests visit a sample of the states and miss the bug. Formal verification covers every state and finds the bug, with the shortest path to it">
 </picture>
 
-**Why now.** Formal verification used to take scarce specialists and
-often more effort than the code itself, so it stayed in kernels and
-avionics. Agents can now write the models and the proofs, and the same
-mature tools still decide whether they hold. That brings the cost
-within reach of everyday code.
+It used to take scarce specialists. Now agents write the models and
+proofs, and mature tools check them.
 
 ## How it works
 
@@ -49,6 +45,8 @@ and
 [Microsoft's CCF](https://www.usenix.org/conference/nsdi25/presentation/howard):
 check a small model of the rule, then validate the real code against
 it. Spex adds a proof of the rule on the model.
+
+### Concepts
 
 | Concept | What it is |
 | --- | --- |
@@ -62,21 +60,28 @@ it. Spex adds a proof of the rule on the model.
 | Kept fault | A deliberate bug that the check must keep catching |
 | Guard | All of the above for one rule. `spex verify` checks it and you approve it |
 
+### Flow
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/formal-verification-dark.svg">
   <img src="docs/assets/formal-verification-light.svg" alt="Adding formal verification to a rule in seven steps: you choose the rule; you and the agents state it as a spec item with cases; agents write models; mature tools model-check them, check the proofs and validate the real code; you approve, and spex verify rechecks every change">
 </picture>
 
-Agents draft, mature tools judge, you approve. No agent or LLM takes
-part in a check.
+### Advantages
 
-| | Tests and review | Traditional formal verification | Spex |
-| --- | --- | --- | --- |
-| Covers | The paths the tests happen to reach | Everything, for every input | The model: proved for every input. The real code: validated against the model, on every step the model can take |
-| Needs | Reviewers, who fall behind as AI delivers more | Scarce specialists | You, to confirm the meaning in plain words. Agents draft the model and the proofs |
-| Asks of your code | Nothing | Often a special language or a rewrite | No rewrite, in any language: it runs only in tests, driving the code or recording it from your own tests |
-| Each later change | More to review | Specialists maintain the proofs | One command rechecks everything |
-| The result says | "Tests pass" | "Proved" | What was proved, what was validated and what is assumed, line by line |
+- **Readable.** The rule and its cases are plain sentences, so
+  whoever owns the requirement can confirm them.
+- **Any programming language.** Spex drives the code or records it
+  from your own tests.
+- **No change to production code.** A guard runs only in tests;
+  nothing new is deployed.
+- **Continuous.** One command in CI rechecks every change. No service,
+  no account.
+- **No specialist.** Agents write the models and proofs. Mature tools
+  judge them, and no AI takes part in a check.
+- **Honest results.** The report says what was proved, what was
+  validated and what is assumed. A failure comes with the shortest
+  steps that reproduce it.
 
 ## Quick start
 
