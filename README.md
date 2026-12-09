@@ -9,34 +9,39 @@
 
 **A spec layer that brings formal verification to everyday AI coding.**
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/review-gap-dark.svg">
+  <img align="right" width="380" src="docs/assets/review-gap-light.svg" alt="AI-written code grows fast while human review and testing stays flat; the gap is unreviewed change">
+</picture>
+
 AI writes code faster than anyone can review it, and it writes the
 tests too. So the code is checked against the AI's own reading of the
 task, slop piles up unreviewed, and the rules you can never break
 (charge once, never show one customer another's data) are protected by
 hope. One incident can cost more than the speed gained.
 
-Spex makes **specs the source**: what the software must do, one plain
-sentence per requirement, kept in your repository. Agents code from
-them. The few you cannot afford to break get **formal verification**.
+**Specs are the new source.** Software development used to be
+code-centric: people wrote the code, and reading it was how quality
+was kept. Now agents write the code, and development is spec-centric:
+you decide what the software must do, one plain sentence per
+requirement, kept in your repository, and agents code from that.
+
+**The specs you cannot afford to break get formal verification.**
 Agents restate the rule as a *model*: a few dozen lines of precise
 logic, not an AI model. Mature tools prove the rule on that model for
-every input, then test your real code against it on every change.
+every input, then validate your real code against the model on every
+change.
 
-```mermaid
-flowchart LR
-  you(["<b>You</b><br/>the rule and a few<br/>cases, in plain words"]) --> spec["<b>Spec item</b><br/>in specs/"]
-  spec --> model["<b>Models</b><br/>agents write them<br/>from the spec,<br/>before reading the code"]
-  model --> proof["<b>Proved</b><br/>for every input,<br/>by proof tools"]
-  model --> code["<b>Your real code</b><br/>tested against<br/>the model"]
-  proof --> result{{"<b>spex verify</b><br/>Model proved,<br/>code tested"}}
-  code --> result
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/formal-verification-dark.svg">
+  <img src="docs/assets/formal-verification-light.svg" alt="Adding formal verification to a rule: you choose the rule; agents write models from the spec; mature tools prove the rule on the model and validate the real code against it; you approve, and spex verify rechecks every change">
+</picture>
 
 ## Why it works
 
 **Tests sample; a proof covers every input.** Spex follows lightweight
-formal methods: check a small model of the rule, then test the real
-code against that model, as published for
+formal methods: check a small model of the rule, then validate the
+real code against that model, as published for
 [Amazon S3](https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3)
 and
 [Microsoft's CCF](https://www.usenix.org/conference/nsdi25/presentation/howard).
@@ -45,20 +50,20 @@ specialist's work.
 
 | | Tests and review | Traditional formal verification | Spex |
 | --- | --- | --- | --- |
-| Covers | The paths the tests happen to reach | Everything, for every input | The model: proved for every input. The real code: tested on every step the model can take |
+| Covers | The paths the tests happen to reach | Everything, for every input | The model: proved for every input. The real code: validated against the model, on every step the model can take |
 | Needs | Reviewers, who fall behind as AI delivers more | Scarce specialists | You, to confirm the meaning in plain words. Agents draft the model and the proofs |
 | Asks of your code | Nothing | Often a special language or a rewrite | No rewrite, in any language: it runs only in tests, driving the code or recording it from your own tests |
 | Each later change | More to review | Specialists maintain the proofs | One command rechecks everything |
-| The result says | "Tests pass" | "Proved" | What was proved, what was tested and what is assumed, line by line |
+| The result says | "Tests pass" | "Proved" | What was proved, what was validated and what is assumed, line by line |
 
 - **Tools judge, not AI.** The models are in TLA+, a language for
-  describing behavior exactly. Its checker TLC and its proof system
+  describing behavior exactly. Its model checker TLC and its proof system
   decide every check; no agent or LLM takes part in one.
 - **The model is not drawn from the code.** Independent agents write
   it from the spec before any of them reads the code, and their models
   must agree. Where they differ, your rule was ambiguous, and you
   settle it before it becomes a bug.
-- **The code's tests are not hand-picked.** Every step the model can
+- **Validation is not hand-picked tests.** Every step the model can
   take is replayed on your real code, and the proved model, not the
   AI, says what the answer must be.
 - **The check proves it can fail.** Each guarded rule keeps a
@@ -107,16 +112,18 @@ npx skills add sublang-ai/spex --skill guard
 Guard this: an order is never charged twice.
 ```
 
+Or name an item your specs already hold: `Guard payments-2`.
+
 The agent takes you through six steps:
 
 | Step | Who | What happens |
 | --- | --- | --- |
-| 1. State the rule | You and the agent | The rule becomes a spec item, with cases in plain words |
+| 1. State the rule | You and the agent | You name a spec item or say the rule; it becomes a spec item with cases in plain words |
 | 2. Model it | Independent agents | Each writes the rule as a TLA+ model, from the spec alone |
-| 3. Settle differences | TLC, then you | TLC compares the models and checks every state. Where two differ, you get the shortest example and one question |
+| 3. Settle differences | TLC, then you | TLC compares the models and model-checks every state. Where two differ, you get the shortest example and one question |
 | 4. Prove | An agent and the proof system | The agent writes proofs. The proof system accepts them only if the rule holds on the model for every input |
 | 5. Connect the code | The agent | Only now it reads the code, connects it to the model and plants the kept fault |
-| 6. Check and approve | `spex verify`, then you | The real code is tested against the model, the kept fault is caught, and you approve |
+| 6. Check and approve | `spex verify`, then you | The real code is validated against the model, the kept fault is caught, and you approve |
 
 Here is a real run, on a shop with one operation, `pay`.
 
@@ -160,7 +167,7 @@ pay(orderId) {
 ```
 
 **The result.** In the report, a translation is one agent's model. TLC
-checks the model with two orders; the proof covers any number of them.
+model-checks it with two orders; the proof covers any number of them.
 The last block shows the kept fault being caught, as a pass requires.
 `spex verify payments-3` reports, shortened:
 
@@ -181,9 +188,9 @@ Does not pass — not approved
 ```
 
 Only you can approve: run `spex approve payments-3` and the last line
-reads `Passes`. The report never calls tested code proved: the model
-is proved, the code is tested, and the full report lists every
-assumption.
+reads `Passes`. The report never calls the code proved: the model is
+proved, the code is validated against it ("code tested" in the
+report's words), and the full report lists every assumption.
 
 ### 3. Keep it true
 
