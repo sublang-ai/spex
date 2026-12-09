@@ -7,84 +7,90 @@
 [![Node.js](https://img.shields.io/node/v/@sublang/spex)](https://nodejs.org/)
 [![CI](https://github.com/sublang-ai/spex/actions/workflows/ci.yml/badge.svg)](https://github.com/sublang-ai/spex/actions/workflows/ci.yml)
 
-*The spec layer for reliable AI coding, with formal verification built in.*
+*The spec layer for reliable AI coding, with formal verification.*
 
-AI agents write code fast, but they forget what the software must do,
-and the tests they write check what their code does, not what it should.
+AI agents write code fast, but they lose track of what the software
+must do, and the tests they write check what their code does, not what
+it should.
 
-Spex keeps what the software must do in a `specs/` folder in your
-repository. Your agents read it before they code and keep it in step
-with the code. For the few behaviors you cannot afford to break, the
-same spec is proved on a model and your real code is tested against
-that model, on every change.
+Spex keeps what the software must do as specs in your repository, and
+holds the code to them in two strengths:
+
+1. **Every requirement is a spec item.** Your agents are told to read
+   the specs before they code and to update them with the code.
+   `spex lint` keeps the specs well formed.
+2. **A critical item gets a guard.** The item is rewritten as a model:
+   a small, exact description of the behavior in TLA+, a mathematical
+   language (not an AI model). Mature TLA+ tools prove the rule on the
+   model, and your real code is tested against the model on every
+   `spex verify`.
 
 | Problem | What Spex does |
 | --- | --- |
-| Agents lose the intent between sessions | Requirements and decisions live in `specs/`, and Claude Code, Codex, Gemini CLI, Kimi Code and OpenCode are told to read and update them |
+| Agents lose the intent between sessions | Requirements and decisions live in `specs/`; Claude Code, Codex, Gemini CLI, Kimi Code and OpenCode are pointed at them |
 | Specs drift and turn vague | One requirement per item, each with an ID others cite; `spex lint` checks the structure and every citation |
-| Agent-written tests repeat the code's mistakes | A guard is drafted from the spec alone, by independent agents, before any of them reads the code |
-| Tests cover only the inputs someone thought of | The rule is proved for any values on a model, and the code is tested against that model |
+| Agent-written tests repeat the code's mistakes | A guard's model is written from the spec alone, by independent agents, before any of them reads the code |
+| Tests cover only the inputs someone thought of | The rule is proved on the model for any values, and the code is tested on every step of the model at a few declared values |
 | Every project starts from nothing | Specs and the skills built on them install as packages |
 
 ## Why trust it
 
-- **Mature tools do the judging.** The TLA+ model checker TLC and the
-  TLA+ proof system decide, not Spex and not a language model.
-- **Repeatable.** No agent takes part in a check and nothing is random.
-- **Any language.** Code is driven through an interface it already has,
-  or observed by probes inside its own tests.
+- **Agents draft; they never judge.** The TLA+ model checker (TLC) and
+  the TLA+ proof system decide. The same files and tool versions give
+  the same result.
+- **Any language.** Probes inside your own tests record what the code
+  does; JavaScript-reachable code can also be driven directly.
 - **Plain files in Git.** Specs, models, proofs and your approval are
   committed and show up in review.
 - **Honest results.** A report says what was proved, what was tested
-  and what it still assumes. It never claims your code is proved.
+  and what it still assumes. The model is proved; the code is tested,
+  never called proved.
 
 ## Quick start
-
-### 1. Specs your agents follow
 
 With Node.js 22.15 or later, in your project's folder:
 
 ```sh
-npm install -g @sublang/spex
+npm install -g @sublang/spex     # or run with npx @sublang/spex
 spex scaffold    # create specs/ and the agents' instruction files
 spex lint        # check the tree
 ```
 
-Then give your coding agent its first task:
+**1. Work from specs.** Give your agent a task. The scaffold includes a
+starter one:
 
 ```text
 Complete IR-000
 ```
 
-It reads the intent record and the specs it cites, then does the work.
-To try it without installing, run `npx @sublang/spex scaffold`.
+From then on, ask for changes as usual: the agent reads the specs
+first and keeps them and the code in agreement.
 
-### 2. Guard a behavior you cannot afford to break
-
-A guard takes one spec item, the rule, through formal verification.
-`spex verify` needs Java 11 or later and the TLA+ proof system
-([setup](docs/guards.md#what-spex-verify-needs)).
+**2. Guard an item you cannot afford to break.** Install the `guard`
+skill and name the behavior. `spex verify` needs Java 11 or later and
+the TLA+ proof system ([setup](docs/guards.md#what-spex-verify-needs)).
 
 ```sh
 npx skills add sublang-ai/spex --skill guard
 ```
 
-Then ask your agent, for example:
-
 ```text
 Guard this: an install never overwrites a spec file the user edited.
 ```
 
+The agent takes you through the whole verification:
+
 | Step | Who | What happens |
 | --- | --- | --- |
-| 1. State the rule | You and the agent | The rule becomes a spec item, with cases in plain words: what the code may do and what it must never do |
-| 2. Translate | Independent agents | Each writes the items in TLA+ from the spec alone, before any agent reads the code |
-| 3. Settle differences | You | Where two translations differ, TLC prints the shortest example and one question; your answer becomes a case or a clearer item |
-| 4. Prove | An agent and the proof system | TLC checks every state of the model at a few declared values; the proof system proves the rule for any values |
-| 5. Connect the code | The agent | It reads the code only now, drives or observes the real code, and plants a kept fault the guard must catch |
-| 6. Check and approve | `spex verify`, then you | The real code is tested against the model and the kept fault must be caught; you record approval with `spex approve` |
+| 1. State the rule | You and the agent | The behavior becomes a spec item, the rule, with cases in plain words: what the code may do and what it must never do |
+| 2. Model it | Independent agents | Each writes the items in TLA+ from the spec alone, before any agent reads the code |
+| 3. Settle differences | You | TLC compares the models and checks every state at a few declared values. Where two differ, it prints the shortest example and one question; your answer becomes a case or a clearer item |
+| 4. Prove | An agent and the proof system | The agent writes proofs; the proof system accepts them only if the rule holds on the model for any values |
+| 5. Connect the code | The agent | It reads the code only now, connects the model's events to the real code, and plants a kept fault: a deliberate bug the guard must catch |
+| 6. Check and approve | `spex verify`, then you | The real code is tested against the model and the kept fault is caught; you record approval with `spex approve` |
 
-This repository guards that rule itself. Two of its cases:
+**3. See the result.** This repository guards that same rule as the
+spec item `environments-58`. Two of its cases:
 
 ```markdown
 - permitted — an edit survives an update: an install places the `kit` spec of
@@ -98,23 +104,23 @@ This repository guards that rule itself. Two of its cases:
 
 ```text
 Cases, without the code: each of 3 translations allows the 10 permitted cases and forbids the 6 forbidden cases
-Translations against each other: 3 translations, in agreement at every step TLC reached
 On the model: TLC 2.19 checked every state the model of translation a reaches: 11 states, 99 steps
 Proofs: accepted — the proof system e4d66f4 proved, for any values, that each model keeps the rule and b and c agree with a
 On the code: 99 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
 Result: Model proved, code tested
 Kept fault recorded-overwritten: caught at step 3 of the permitted case "an edit survives an update"
-  3. install holds=2.0.0 providing=true
      the model gives derived=none kept=edited-copy other=false
      the code gave   derived=2.0.0 kept=none other=false
      forbidden by the rule
 Passes
 ```
 
-Run `spex verify` in CI. It fails when the code breaks the rule, and
-when the rule, a translation or the connection to the code changes
-without your approval. [Guards](docs/guards.md) explains every line of
-the report.
+A translation is one agent's model. [Guards](docs/guards.md) explains
+every line of the report.
+
+**4. Keep it true.** Run `spex verify` in CI. It fails when the code
+breaks the rule, and when the rule, a model or the connection to the
+code changes without your approval.
 
 ## What you can do
 
