@@ -1,15 +1,14 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 270" width="420" height="270" role="img" aria-label="Chart: AI-written code grows fast over time while human review and testing stays flat; the gap between them is unreviewed change" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
-<defs><pattern id="h" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="8" fill="#f85149" opacity=".45"/></pattern></defs>
-<path d="M166,172 C250,155 330,118 400,30 L400,180 L166,173 Z" fill="url(#h)"/>
-<path d="M30,16 V214 H406" fill="none" stroke="#6e7681" stroke-width="1.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 250" width="420" height="250" role="img" aria-label="Chart: AI-generated code grows fast over time while human review and testing stays flat; the gap between them is under-verified change" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
+<defs><marker id="ab" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#4493f8"/></marker><marker id="ax" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#6e7681"/></marker><pattern id="h" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="8" fill="#f85149" opacity=".30"/></pattern></defs>
+<path d="M166,172 C250,155 330,118 398,32 L398,180 L166,173 Z" fill="url(#h)"/>
+<path d="M30,16 V214 H408" fill="none" stroke="#6e7681" stroke-width="1.5" marker-end="url(#ax)"/>
 <path d="M30,168 L400,180" fill="none" stroke="#9198a1" stroke-width="3" stroke-dasharray="6 5"/>
-<path d="M30,190 C170,188 290,160 400,30" fill="none" stroke="#4493f8" stroke-width="3.5" stroke-linecap="round"/>
-<circle cx="400" cy="30" r="5" fill="#4493f8"/>
-<text x="268" y="92" text-anchor="end" font-size="14" font-weight="600" fill="#4493f8">AI-written code</text>
+<path d="M30,190 C170,188 290,160 400,30" fill="none" stroke="#4493f8" stroke-width="3.5" stroke-linecap="round" marker-end="url(#ab)"/>
+<text x="262" y="92" text-anchor="end" font-size="14" font-weight="600" fill="#4493f8">AI-generated code</text>
 <text x="40" y="154" font-size="13" font-weight="600" fill="#9198a1">Human review and testing</text>
-<text x="396" y="205" text-anchor="end" font-size="14" font-weight="700" fill="#f85149">Unreviewed changes</text>
-<text x="406" y="236" text-anchor="end" font-size="12" fill="#9198a1">time</text>
-<text x="30" y="236" font-size="12" fill="#9198a1">Illustration, not to scale</text>
+<text x="390" y="150" text-anchor="end" font-size="14" font-weight="700" fill="#f85149">Under-verified</text>
+<text x="390" y="167" text-anchor="end" font-size="14" font-weight="700" fill="#f85149">changes</text>
+<text x="408" y="236" text-anchor="end" font-size="12" fill="#9198a1">time</text>
 </svg>
