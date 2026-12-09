@@ -14,36 +14,38 @@
 
 AI generates code faster than anyone can review it, and it writes the
 tests too. So the code is checked only against the AI's own reading of
-the task. Slop piles up, nothing guarantees the rules you can never
-break, and one incident can cost more than the speed gained.
+the task. Slop piles up, quality red lines go
+unguarded, and one incident can cost more than the speed gained.
 
 **Specs are the new source.** Software development used to be
-code-centric. Now agents write the code and development is
-spec-centric: you decide what the software must do, one plain sentence
-per requirement, kept in your repository, and agents code from that.
+code-centric. Now it becomes *spec-centric*: you decide what the software
+must do, and agents code from that.
 
-**Tests sample. Formal verification covers every case.** It used to
-take scarce specialists, so it stayed out of everyday software. LLMs
-now cut that cost sharply, and Spex puts it to work in your daily
-development.
+**The specs you cannot afford to break need formal verification.**
+Agents abstract the behavior of your code into a *model*: a few dozen
+lines of precise logic. Mature tools prove the rule on the model for
+every input, then validate your real code against the model on every
+change.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/coverage-dark.svg">
   <img src="docs/assets/coverage-light.svg" alt="Tests visit a sample of the states and miss the bug. Formal verification covers every state and finds the bug, with the shortest path to it">
 </picture>
 
-**The specs you cannot afford to break get formal verification.**
-Agents describe the behavior as a *model*: a few dozen lines of
-precise logic. Mature tools prove the rule on the model for every
-input, then validate your real code against the model on every change.
+**Tests sample. Formal verification covers every case.** It used to
+take scarce specialists, so it stayed out of everyday software. LLMs
+now cut that cost sharply, and Spex puts it to work in your daily
+development.
 
 ## How it works
 
-**Spec layer.** Specs are Markdown files in `specs/`. A *spec item* is
-one requirement in one sentence, with an ID that other items cite.
-Items with a shared purpose form a *spec package*: one file, which you
-can publish and reuse like a library. A package states its behavior,
-then how that behavior is verified. From a `payments` package:
+**The spec layer for spec-driven development and formal verification.**
+Specs are Markdown files in `specs/`. Each file is a *spec package*: a
+set of *spec items*, each stating one requirement in one sentence
+under a stable ID. You can write packages to guide AI coding, derive
+them from existing code, or publish and reuse them like libraries. A
+package states its behavior, then how that behavior is verified. From
+a `payments` package:
 
 ```markdown
 ## External Behavior
@@ -87,8 +89,9 @@ plain words what the rule permits and forbids.
    words.
 2. **State it.** The agent writes the rule and its guard, as above.
    You confirm the cases.
-3. **Write the model.** Agents describe the behavior the rule is about
-   in TLA+, a language for specifying systems exactly.
+3. **Write the model.** Agents read the code, with the specs as
+   reference, and describe the behavior the rule is about in TLA+, a
+   language for specifying systems exactly.
 4. **Model-check.** The model checker TLC visits every state of the
    model with a few values, here two orders, and shows the shortest
    example of anything wrong.
@@ -142,11 +145,12 @@ Complete IR-000
 From then on, ask for changes as usual: the agent reads the specs
 first and keeps them and the code in agreement.
 
-### 2. Guard a rule you cannot afford to break
+### 2. Guard a quality red line
 
-Good first rules cost money or trust when broken, fit in one sentence
-and can be reached by a test: charges and refunds, approvals, quotas,
-retries, state changes, data isolation.
+A quality red line is a rule your software must never break: no
+double charge, no release without approval, no quota exceeded, no
+access to another tenant's data. Start with one that is costly to
+break, fits in one sentence and can be reached by a test.
 
 Install the `guard` skill and name the rule. `spex verify` needs Java
 11 or later and the TLA+ proof system
