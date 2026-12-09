@@ -83,28 +83,26 @@ In the package above, you can choose `payments-2` as the rule to guard.
   You confirm the rule and cases.
 3. **Compose the model.**
   Agents read the code, with the specs as reference, and describe the behavior of the code concerning the rule in TLA+, a language for specifying systems exactly.
-  The model covers only the operations the rule concerns.
+  The model follows the steps the code takes that the rule depends on, and every way each step can end, such as a failed write to the database.
 4. **Model-check.**
-  The model checker TLC tries every sequence of steps the model allows in a finite setup (for
-  `payments-2`, two orders).
+  The model checker TLC tries every sequence of steps the model allows in a finite setup (for `payments-2`, two orders).
   If a sequence breaks the rule, it shows the shortest one.
 5. **Prove.**
   Agents write proofs.
-  The TLA+ proof system accepts them only if the rule holds on the model in a setup of any size (for
-  `payments-2`, any number of orders).
+  The TLA+ proof system accepts them only if no sequence of the model's steps breaks the rule, in a setup of any size (for `payments-2`, any number of orders).
 6. **Validate the code.**
-  Agents leverage your tests or add their own that run your real code, and records any concerned operation.
-  Each operation is checked against the model by TLC.
+  Agents use your tests, or add tests of their own, to run your real code and record each step the rule depends on.
+  Each recorded step is checked against the model.
+  A *kept fault*, a bug made on purpose and saved as a patch, is applied to a copy of the code and must be caught, which shows the check can fail.
 7. **Continuous verification.**
   You read the report and approve the guard.
   From then on, `spex verify` repeats steps 4 to 6 on every change.
 
-When a change makes your code behave differently from the model, step 6 fails wherever the test code runs that behavior.
+When a change makes your code behave differently from the model, step 6 fails wherever the tests run that behavior.
 If the change is a bug, fix the code.
-If it is intended, update the rule or its cases with the agents; they write the model and proofs again, and you
-approve the guard again.
+If it is intended, update the rule or its cases with the agents; they write the model and proofs again, and you approve the guard again.
 
-Agents write the models, proofs and test code, but no AI judges them:
+Agents write the model, proofs and tests, but no AI judges them:
 Spex, TLC and the TLA+ proof system do. The approach is known as lightweight formal methods [[1]],
 [[2]].
 
@@ -114,8 +112,8 @@ Spex, TLC and the TLA+ proof system do. The approach is known as lightweight for
   person who owns a requirement can confirm it, engineer or not.
 - **Low cost.** Agents do the specialist work. Your part is to say
   what the rule means, confirm the cases and approve.
-- **Any programming language.** The test code can be written in your
-  code's own language and run with your own tests.
+- **Any programming language.** The tests can be written in your
+  code's own language and run with the rest of your tests.
 - **Fits existing systems.** No rewrite and no change to production
   code: a guard runs only in tests.
 - **Continuous verification.** One command in CI rechecks every
@@ -218,9 +216,8 @@ assumption.
 
 Run `spex verify` in CI after lint and tests, with Java and the proof
 system installed there. It fails when the code breaks the rule, when
-the kept fault is no longer caught, and when the rule, its cases, a
-model or the test code that connects the model to your code changes
-without your approval.
+the kept fault is no longer caught, and when the rule, its cases, the
+model or the tests that record your code change without your approval.
 
 This repository guards its own rules the same way:
 [`guards/`](guards). [Guards](docs/guards.md) explains every line of
