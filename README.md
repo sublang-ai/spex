@@ -231,34 +231,6 @@ This repository guards its own rules the same way:
 [`guards/`](guards). [Guards](docs/guards.md) explains every line of
 the report.
 
-## Commands
-
-| Source code has | Specs get | Run | Guide |
-| --- | --- | --- | --- |
-| Tests, which try a few cases | Formal verification of the critical ones | `spex verify`, `spex approve` | [Guards](docs/guards.md) |
-| A syntax a compiler checks | One requirement per item, each with an ID, in Markdown under `specs/` | `spex scaffold`, `spex lint` | [Specs](docs/specs.md) |
-| Libraries and a package manager | Spec packages, to use and to publish | `spex search`, `add`, `install`, `update`, `list`, `remove`, `export`, `publish`, `login` | [Packages](docs/packages.md) |
-| Build scripts | Skills, procedures any agent can follow | `npx skills add sublang-ai/spex --skill <name>` | [Skills](docs/skills.md) |
-
-`spex --help` lists every command. This repository's own
-[`specs/`](specs/map.md) are the source of truth for every behavior the
-guides describe. See also
-[upgrading from an earlier release](docs/upgrading.md), the
-[changelog](CHANGELOG.md) and the graphical app,
-[Spex IDE](https://github.com/sublang-ai/spex-ide).
-
-## References
-
-[1]: https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3 "Using Lightweight Formal Methods to Validate a Key-Value Storage Node in Amazon S3"
-[2]: https://www.usenix.org/conference/nsdi25/presentation/howard "Smart Casual Verification of the Confidential Consortium Framework"
-
-1. Bornholt et al.,
-   [Using Lightweight Formal Methods to Validate a Key-Value Storage Node in Amazon S3](https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3),
-   SOSP 2021.
-2. Howard et al.,
-   [Smart Casual Verification of the Confidential Consortium Framework](https://www.usenix.org/conference/nsdi25/presentation/howard),
-   NSDI 2025.
-
 ## Development
 
 ```sh
@@ -285,3 +257,15 @@ discussion on [Discord](https://discord.gg/XxTPjNqy9g).
 ## License
 
 [Apache-2.0](LICENSE)
+
+## References
+
+[1]: https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3 "Using Lightweight Formal Methods to Validate a Key-Value Storage Node in Amazon S3"
+[2]: https://www.usenix.org/conference/nsdi25/presentation/howard "Smart Casual Verification of the Confidential Consortium Framework"
+
+1. Bornholt et al.,
+   [Using Lightweight Formal Methods to Validate a Key-Value Storage Node in Amazon S3](https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3),
+   SOSP 2021.
+2. Howard et al.,
+   [Smart Casual Verification of the Confidential Consortium Framework](https://www.usenix.org/conference/nsdi25/presentation/howard),
+   NSDI 2025.
