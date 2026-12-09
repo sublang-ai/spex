@@ -7,49 +7,74 @@
 [![Node.js](https://img.shields.io/node/v/@sublang/spex)](https://nodejs.org/)
 [![CI](https://github.com/sublang-ai/spex/actions/workflows/ci.yml/badge.svg)](https://github.com/sublang-ai/spex/actions/workflows/ci.yml)
 
-*Specs are the new source. Spex brings them formal verification anyone
-can use.*
+**A spec layer that brings formal verification to everyday AI coding.**
 
-With AI agents, what you decided the software must do lives in prompts
-and chat history that vanish, and the agents test their code against
-their own reading of the task.
+AI writes code faster than anyone can review it, and it writes the
+tests too. So the code is checked against the AI's own reading of the
+task, slop piles up unread, and the rules you can never break (charge
+once, never leak another tenant's data) are protected by hope. One
+accident can cost more than all the speed gained.
 
-Spex is a spec-centric development framework: agents code from your
-specs, and the specs you cannot afford to break are held by formal
-verification. Specs get what source code has always had, and more:
+Spex makes **specs the source**: what the software must do, one plain
+sentence per requirement, kept in your repository. Agents code from
+them. The few you cannot afford to break get **formal verification**:
+the rule is proved on a model for every input, and your real code is
+tested against that model on every change. No specialist needed.
+
+```mermaid
+flowchart LR
+  you(["<b>You</b><br/>the rule and a few cases,<br/>in plain words"]) --> spec["<b>Spec item</b><br/>in specs/"]
+  spec --> model["<b>Models</b> in TLA+<br/>agents write them from the<br/>spec alone, never from the code"]
+  model --> proof["<b>Proved</b> for every input<br/>by TLC and the TLA+ proof system"]
+  model --> code["<b>Your real code</b><br/>tested against the model"]
+  proof --> result{{"<b>spex verify</b><br/>Model proved, code tested"}}
+  code --> result
+```
+
+## Why it works
+
+**Tests sample; a proof covers every input.** Spex takes the
+lightweight route to formal verification: prove the rule on a small
+model, then test the real code against that model. It is the route
+published for
+[Amazon S3](https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3)
+and
+[Microsoft's CCF](https://www.usenix.org/conference/nsdi25/presentation/howard).
+Spex makes it an everyday step:
+
+| | Tests and review | Traditional formal verification | Spex |
+| --- | --- | --- | --- |
+| Covers | The paths the tests happen to reach | Every state, for any values | The model: every state, for any values. The real code: tested against the model |
+| Needs | Reviewers, who fall behind as AI delivers more | Scarce specialists | You, to confirm the meaning in plain words. Agents draft the model and the proofs |
+| Asks of your code | Nothing | Often a special language or a rewrite | Nothing: it runs only in tests, on code in any language |
+| Each later change | More to review | Specialists maintain the proofs | One command; the tools recheck everything |
+| The result says | "Tests pass" | "Proved" | What was proved, what was tested and what is assumed, line by line |
+
+- **Agents draft, you confirm, tools judge.** The model checker TLC
+  and the TLA+ proof system decide every check. No agent or LLM takes
+  part in one, so a pass is not an AI's opinion.
+- **The model cannot copy the code's mistakes.** It is written from
+  the spec before any agent reads the code, by two or more agents
+  whose models must agree.
+- **It catches problems at three moments:** a rule that contradicts
+  itself or can be read two ways, before any code; code that breaks
+  the rule, during development; a later change that breaks it, before
+  merge.
+- **The check proves it can fail.** Each guard keeps a deliberate bug,
+  and passes only while the check still catches it.
+- **It fits what you have.** One command, locally and in CI, after
+  lint and tests. No service, no account, no change to production
+  code.
+
+Specs and verification are one system. Specs get what source code has
+always had, and more:
 
 | Source code has | Specs get |
 | --- | --- |
-| Tests, which try a few cases | **Formal verification** of critical specs: the rule is proved on a model for every input, and the real code is tested against that model: `spex verify` |
-| A syntax a compiler checks | One requirement per item, each with an ID; `spex lint` checks them |
-| Version control and review | Markdown in `specs/`, which your coding agents read before coding and update with the code |
+| Tests, which try a few cases | Formal verification of the critical ones: `spex verify` |
+| A syntax a compiler checks | One requirement per item, each with an ID: `spex lint` |
+| Version control and review | Markdown in `specs/`, which agents read before coding and update with the code |
 | Libraries and a package manager | Spec packages, with the skills built on them: `spex add`, `spex publish` |
-
-## Formal verification anyone can use
-
-It used to take a specialist. With Spex:
-
-- **you** state the rule and a few cases in plain words, answer a
-  question where the rule turns out ambiguous, and approve;
-- **agents** write the model (the behavior restated in TLA+, a
-  mathematical language) and its proofs;
-- **mature TLA+ tools** judge them: the model checker TLC and the TLA+
-  proof system. No agent takes part in a check.
-
-A guard that passes `spex verify` gives you:
-
-- the rule **proved on the model for every input**, not a sample;
-- your **real code tested against the model**, step by step: driven
-  from JavaScript, or recorded by probes in your own tests in any
-  language;
-- a **kept fault**, a deliberate bug the check must catch, so you know
-  the check bites;
-- a failed check when the spec, the model or the code changes behind
-  your back.
-
-The model is written from the spec before any agent reads the code, so
-it does not copy the code's mistakes. The report never calls tested
-code proved: the model is proved, the code is tested.
 
 ## Quick start
 
@@ -62,8 +87,9 @@ spex scaffold    # create specs/ and the agents' instruction files
 spex lint        # check the tree
 ```
 
-**1. Work from specs.** Give your agent a task. The scaffold includes a
-starter one:
+### 1. Work from specs
+
+Give your agent a task. The scaffold includes a starter one:
 
 ```text
 Complete IR-000
@@ -72,61 +98,109 @@ Complete IR-000
 From then on, ask for changes as usual: the agent reads the specs
 first and keeps them and the code in agreement.
 
-**2. Put an item you cannot afford to break under formal
-verification.** Install the `guard` skill and name the behavior. `spex verify` needs Java 11 or later and
-the TLA+ proof system ([setup](docs/guards.md#what-spex-verify-needs)).
+### 2. Guard a rule you cannot afford to break
+
+Good first rules cost money or trust when broken, can be said in one
+sentence and can be reached by a test: charges and refunds, approvals,
+quotas, retries, state changes, data isolation.
+
+Install the `guard` skill and name the rule. `spex verify` needs Java
+11 or later and the TLA+ proof system
+([setup](docs/guards.md#what-spex-verify-needs)).
 
 ```sh
 npx skills add sublang-ai/spex --skill guard
 ```
 
 ```text
-Guard this: an install never overwrites a spec file the user edited.
+Guard this: an order is never charged twice.
 ```
 
-The agent takes you through the whole verification:
+The agent takes you through six steps. Here they are on a shop with
+one operation, `pay`:
 
 | Step | Who | What happens |
 | --- | --- | --- |
-| 1. State the rule | You and the agent | The behavior becomes a spec item, the rule, with cases in plain words: what the code may do and what it must never do |
-| 2. Model it | Independent agents | Each writes the items in TLA+ from the spec alone, before any agent reads the code |
-| 3. Settle differences | You | TLC compares the models and checks every state at a few declared values. Where two differ, it prints the shortest example and one question; your answer becomes a case or a clearer item |
-| 4. Prove | An agent and the proof system | The agent writes proofs; the proof system accepts them only if the rule holds on the model for any values |
-| 5. Connect the code | The agent | It reads the code only now, connects the model's events to the real code, and plants a kept fault |
-| 6. Check and approve | `spex verify`, then you | The real code is tested against the model and the kept fault is caught; you record approval with `spex approve` |
+| 1. State the rule | You and the agent | The rule becomes a spec item, with cases in plain words |
+| 2. Model it | Independent agents | Each writes the items in TLA+ from the spec alone |
+| 3. Settle differences | TLC, then you | TLC compares the models and checks every state. Where two differ, you get the shortest example and one question |
+| 4. Prove | An agent and the proof system | The agent writes proofs. The proof system accepts them only if the rule holds on the model for any values |
+| 5. Connect the code | The agent | Only now it reads the code, connects `pay` to the model and plants a deliberate bug to keep |
+| 6. Check and approve | `spex verify`, then you | The real code is tested against the model, the kept bug is caught, and you approve |
 
-**3. See the result.** This repository guards that same rule as the
-spec item `environments-58`. Two of its cases:
+**The rule**, as a spec item, and the cases you confirm:
 
 ```markdown
-- permitted — an edit survives an update: an install places the `kit` spec of
-  `acme/kit` 1.0.0, the reader edits the file, and an install runs with the
-  lock at 2.0.0; the reader's text still stands;
-- forbidden — an update overwrites an edit: the same three steps, ending with
-  2.0.0's spec standing at the path;
+### payments-2
+
+While an order is paid, when a payment for that order is requested,
+the shop shall charge nothing and leave the order paid.
 ```
 
-`spex verify environments-58` reports, shortened:
+```markdown
+- permitted — a retry charges nothing: a payment is requested for an order
+  twice; the order has still been charged once;
+- forbidden — a retry charges again: the same two steps, ending with the
+  order charged twice;
+```
+
+**The model** the agents write and the tools prove, drawn here for one
+order:
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> NotPaid
+  NotPaid --> Paid: pay, charged once
+  Paid --> Paid: pay, charged nothing
+```
+
+**The code**, and the kept bug: a patch that deletes the first line of
+`pay`.
+
+```js
+pay(orderId) {
+  if (this.#paid.has(orderId)) return;
+  this.#gateway.charge(orderId);
+  this.#paid.add(orderId);
+}
+```
+
+**The result.** `spex verify payments-3` reports, shortened:
 
 ```text
-Cases, without the code: each of 3 translations allows the 10 permitted cases and forbids the 6 forbidden cases
-On the model: TLC 2.19 checked every state the model of translation a reaches: 11 states, 99 steps
+Cases, without the code: each of 3 translations allows the 3 permitted cases and forbids the 1 forbidden case
+Translations against each other: 3 translations, in agreement at every step TLC reached
+On the model: TLC 2.19 checked every state the model of translation a reaches: 4 states, 8 steps
 Proofs: accepted — the proof system e4d66f4 proved, for any values, that each model keeps the rule and b and c agree with a
-On the code: 99 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+On the code: 8 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
 Result: Model proved, code tested
-Kept fault recorded-overwritten: caught at step 3 of the permitted case "an edit survives an update"
-     the model gives derived=none kept=edited-copy other=false
-     the code gave   derived=2.0.0 kept=none other=false
+Kept fault retry-charges-again: caught at step 2 of the permitted case "a retry charges nothing"
+  1. pay order=order-a -> charged=1
+  2. pay order=order-a
+     the model gives charged=1
+     the code gave   charged=2
      forbidden by the rule
-Passes
 ```
 
-A translation is one agent's model. [Guards](docs/guards.md) explains
-every line of the report.
+A translation is one agent's model. TLC checked the model with two
+orders; the proof holds for any number of them. The report never calls
+tested code proved: the model is proved, the code is tested, and every
+assumption is listed.
 
-**4. Keep it true.** Run `spex verify` in CI. It fails when the code
+The last line reads `Does not pass — not approved` until you run
+`spex approve payments-3`. Approval is yours alone; then it reads
+`Passes`.
+
+### 3. Keep it true
+
+Run `spex verify` in CI, after lint and tests. It fails when the code
 breaks the rule, and when the rule, a model or the connection to the
 code changes without your approval.
+
+This repository guards its own rules the same way:
+[`guards/`](guards). [Guards](docs/guards.md) explains every line of
+the report.
 
 ## What you can do
 
