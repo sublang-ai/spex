@@ -184,8 +184,7 @@ The agent takes you through the flow above. Here is a real run on the
   <img width="560" src="docs/assets/payments-model-light.svg" alt="The model for one order: it starts not paid; pay charges it once and makes it paid; pay on a paid order charges nothing and leaves it paid">
 </picture>
 
-**The code**, and the kept fault: a patch that deletes the first line
-of `pay`.
+**The code:**
 
 ```js
 pay(orderId) {
@@ -194,6 +193,9 @@ pay(orderId) {
   this.#paid.add(orderId);
 }
 ```
+
+**The kept fault:** a patch that deletes the first line of `pay`, so a
+paid order is charged again.
 
 **The report** of `spex verify payments-3`, shortened. A translation
 is one agent's model, and the last block shows the kept fault being
