@@ -41,6 +41,15 @@ When `spex verify` checks installs into a project in which several packages prov
 - permitted — a copy no longer provided leaves: an install selects `zeta/kit` alone and its copy stands, and a second selects `acme/kit` too, when only `acme/kit`'s release still provides a `kit` spec; `acme/kit`'s copy stands and no package is reported blocked.
 ```
 
+Each case is a list item with no indent, `- permitted — <label>: <the
+case in plain words>` or `- forbidden — …`, the dash an em dash with one
+space either side; one `;` or `.` at its end is dropped. In specs written
+in Chinese, `允许` and `禁止` may stand for `permitted` and `forbidden`,
+with `：` after the label and `；` or `。` at the end, as in
+`- 禁止 — 后到者占用路径：…。`; reports still print the kinds as
+permitted and forbidden. A list item that starts with one of these words
+and is not written so is an error, so no case you meant goes unchecked.
+
 ## Where a guard's files live
 
 A guard is named by the ID of its guard item. Its items live in

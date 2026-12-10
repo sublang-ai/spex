@@ -98,13 +98,13 @@ When the CLI loads a guard, it shall read the cases of the guard item [[guards-2
 
 | Part | Read as |
 | --- | --- |
-| a case entry | a list item of the body, marked `-`, `*` or `+` with no indent, that starts `permitted — ` or `forbidden — `, the dash being U+2014 with one space either side, together with the indented lines that follow it |
-| its kind | that first word, `permitted` or `forbidden` |
-| its label | the text between the dash and the first colon after it, without the spaces at its two ends |
-| its plain words | the text after that colon to the end of the entry, its lines joined by one space, each Markdown link replaced by its text, and one `;` or `.` at its end dropped |
+| a case entry | a list item of the body, marked `-`, `*` or `+` with no indent, that starts with a kind word, `permitted`, `forbidden`, `允许` or `禁止`, and ` — ` after it, the dash being U+2014 with one space either side, together with the indented lines that follow it |
+| its kind | `permitted` for the first word `permitted` or `允许`, `forbidden` for `forbidden` or `禁止`, the kind every report prints in those English words |
+| its label | the text between the dash and the first colon after it, `:` or `：`, without the spaces at its two ends |
+| its plain words | the text after that colon to the end of the entry, its lines joined by one space, each Markdown link replaced by its text, and one `;`, `.`, `；` or `。` at its end dropped |
 
-- a list item a reader would take for a case and that is not written as one is an error, so that no case the item shows goes unchecked: any list item, with or without an indent, marked `-`, `*`, `+` or by a number, whose first word is `permitted` or `forbidden` in any letter case;
-- that error is said as `<item>: the list entry '<line>' starts with <word> and is not written as a case: a case is a list item with no indent, '- <kind> — <label>: <the case in plain words>', the dash being — with one space either side`, `<word>` being the word as written and `<kind>` the same in lower case;
+- a list item a reader would take for a case and that is not written as one is an error, so that no case the item shows goes unchecked: any list item, with or without an indent, marked `-`, `*`, `+` or by a number, whose first word is `permitted` or `forbidden` in any letter case, or which starts `允许` or `禁止` with no Han character next;
+- that error is said as `<item>: the list entry '<line>' starts with <word> and is not written as a case: a case is a list item with no indent, '- <kind> — <label>: <the case in plain words>', the dash being — with one space either side`, `<word>` being the kind word as written and `<kind>` the same in lower case;
 - any other list item is no case and is passed over;
 - the cases keep the order the item gives them, which is the order they are checked and printed in everywhere;
 - a label is compared as written, character by character;
@@ -1945,6 +1945,30 @@ When `spex verify` or `spex approve` ends, the CLI shall exit with the status of
 
 While `spex verify` runs, the CLI shall write nothing in the project — no result, no copy, no generated file and nothing `--keep` leaves, whose folder lies outside it [[guards-41](#guards-41)] — keeping each copy [[guards-12](#guards-12)] and each run of TLC, TLC's parser and the proof system [[guards-40](#guards-40)] under the OS temp folder, which lies outside the project [[guards-27](#guards-27)], until it ends and leaving nothing there, so that the approval record `spex approve` writes [[guards-16](#guards-16)] is the one tracked file either command leaves in the project and an earlier run decides nothing in a later one ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)).
 
+### What the library reads for other tools
+
+#### guards-62
+
+When a consumer calls `readGuards(<root>)` of the published `@sublang/spex/guards` module, the library shall return one entry per guard under `<root>` [[guards-1](#guards-1)], in name order, read from the files there alone, starting no process, writing no file and keeping nothing between calls, each entry holding plain JSON values in these fields:
+
+| Field | Holds |
+| --- | --- |
+| `name` | the guard's name |
+| `item` | the guard item [[guards-2](#guards-2)] as `{ id, path, line }`, the line being that of its heading, or `null` where no one Verification item has that ID |
+| `rule` | the behavior item the guard item cites [[guards-2](#guards-2)], in the same form, or `null` where the guard item is not read or cites none or several |
+| `cited` | the cited items [[guards-2](#guards-2)], in the same form and in ID order, none where `rule` is `null` |
+| `cases` | the guard item's cases [[guards-37](#guards-37)] in the item's order, each as `{ kind, label, words, steps }`, `steps` being the case's steps from the guard file [[guards-10](#guards-10)] as `{ event, params, effect }`, or `null` where the guard's files are not loaded; none where the cases cannot be read |
+| `binding` | `{ name, path }` of the binding the guard file names [[guards-3](#guards-3)], the path being its folder's, or `null` where the guard's files are not loaded |
+| `translations` | each translation [[guards-6](#guards-6)] in name order as `{ name, path, proof }`, `proof` being the path of its proof file [[guards-45](#guards-45)] or `null`; none where the guard's files are not loaded |
+| `faults` | each kept fault [[guards-11](#guards-11)] in name order as `{ name, path }`; none where the guard's files are not loaded |
+| `approval` | `{ state, changed, added, gone }`, the state being `approved`, `changed` or `none` as the inputs stand against the approval record [[guards-14](#guards-14)] [[guards-15](#guards-15)], with the labels of the inputs that changed, were added or are gone, or `unknown` with no label where the guard's items, its files or its record are not read |
+| `problems` | each error that kept a part from being read, in the words `spex verify` gives it as a cause [[guards-18](#guards-18)]; none for a guard read whole |
+
+- every path is relative to `<root>`, with `/` between its parts;
+- the items and the guard's files are read apart, so a guard whose files do not load still gives its `item`, `rule`, `cited` and the kinds, labels and plain words of its cases, and a guard whose items cannot be read gives its `name` and `problems`;
+- a root with no `guards/` folder, or no guard in it, gives an empty list;
+- an entry says nothing of what `spex verify` would find, which only a run tells [[guards-17](#guards-17)].
+
 ## Verification
 
 #### guards-29
@@ -2051,7 +2075,7 @@ When the CLI's guards library loads fixture guards the suite writes to temp fold
 - a proof file for no translation, another file in `proofs/`, a `proofs` that is no folder, and a translation named as a proof file or as a standard module of the proof system are each an error naming the path [[guards-1](#guards-1)] [[guards-6](#guards-6)] [[guards-18](#guards-18)];
 - each item is read with its text, its sentence and its citations, the same from a CRLF checkout, the guard item with the one behavior item it cites and what the two cite, one step only [[guards-2](#guards-2)];
 - an ID no item has, an ID two items have, a guard item outside Verification, and one that cites no behavior item of its file or several are each an error naming the item [[guards-2](#guards-2)] [[guards-18](#guards-18)];
-- a guard item's cases are read with their kind, label and plain words in the item's order, an entry's indented lines joined, a link as its text and one ending mark dropped, a list item that does not look like a case passed over, and each error of [[guards-37](#guards-37)], a list item that looks like a case and is not written as one among them, naming the item;
+- a guard item's cases are read with their kind, label and plain words in the item's order, an entry's indented lines joined, a link as its text and one ending mark dropped, a case written with `允许` or `禁止`, a full-width colon and a full-width ending mark read as the same case in the English words, a list item that does not look like a case passed over, and each error of [[guards-37](#guards-37)], a list item that looks like a case and is not written as one among them, naming the item;
 - a declaration is read with each set's declared values and order, none where it gives none, its events in declared order, its files and its commands, with or without the parts it may leave out, and one that names no files loads [[guards-3](#guards-3)];
 - any two values, declared or not, are ordered as `text` and as `{ parts: "<separator>" }` say, a separator of several characters included, and a set in no order keeps its declared values as listed [[guards-3](#guards-3)] [[guards-4](#guards-4)];
 - a declaration with another `format`, an unknown key, no event, a set written as a list or that is no mapping, declared values left out, that are no list or that are none, an unknown key in a set, an order that is no rule or holds another key, a separator that is empty or beyond ASCII, declared values out of their order, a value in two sets, not printable ASCII or holding a backtick, a name that is not allowed, an unknown type, a param named `event`, a `values` set whose name in TLA+ is taken or given by another set, a path that leaves the project, is listed twice, has a `node_modules` part, is under `guards/`, also through a link, or leads out of the project through a link, or a command that is no list of words is refused, naming the file and the error [[guards-3](#guards-3)] [[guards-8](#guards-8)] [[guards-18](#guards-18)];
@@ -2213,6 +2237,18 @@ When the built CLI runs `spex verify --keep <folder>` with real TLC in the probe
 - the copy's records are judged in three runs, `records`, `records~2` and `records~3`, none holding more than the most records, and each of the first two closed before the sequence that would bring it past them [[guards-54](#guards-54)];
 - the line of counts gives the records, the sequences, those matched, those that gave an effect the rule forbids, those not the model's, those not judged and those at which the rule applied exactly as planted [[guards-55](#guards-55)] [[guards-57](#guards-57)];
 - no run of TLC is stopped at the time limit, and the result is `Violated on the code`, found at the first planted forbidden record in the order of sequences [[guards-55](#guards-55)] [[guards-54](#guards-54)].
+
+#### guards-63
+
+When the suite calls `readGuards` through the built package's `@sublang/spex/guards` export on fixture projects it writes to temp folders, the suite shall assert:
+
+- for a project with two approved guards, the entries come in name order, each with its guard item and its rule by ID, path and heading line, its cited items, its cases with kind, label, plain words and steps in the item's order, its binding's name and folder, its translations with the proof file of each that has one, its kept faults, the state `approved` and no problem, every path relative to the root with `/`, and the whole result equal to itself after a round trip through JSON [[guards-62](#guards-62)];
+- with one input edited after approval, with one added, with one removed and with no approval record, the state is `changed` with that input's label under `changed`, under `added` and under `gone`, and `none` with every input under `added` [[guards-62](#guards-62)];
+- for a guard whose guard file names a binding that is not there, the entry keeps its item, rule, cited items and the kinds, labels and plain words of its cases with `steps` `null`, holds no binding, translation or fault, has the state `unknown`, and holds the error as a problem [[guards-62](#guards-62)];
+- for a guard folder no item is named for, and for a guard item that cites two behavior items, the entry holds its name and the error as a problem, with `rule` `null` and no cited item [[guards-62](#guards-62)];
+- for an approval record that is no JSON, the state is `unknown` and the error is a problem, the rest of the entry being read [[guards-62](#guards-62)];
+- a project with no `guards/` folder, and one whose `guards/` holds `bindings` alone, give an empty list [[guards-62](#guards-62)];
+- the project's files are the same after the call as before it, byte for byte [[guards-62](#guards-62)].
 
 ## References
 

@@ -319,6 +319,61 @@ describe("guards-37: items: the cases of a guard item", () => {
     assert.deepEqual(cases.map((entry) => entry.label), ["one", "two"]);
   });
 
+  it("reads a case written in Chinese as its English twin", () => {
+    const english = readCases(
+      itemOf(
+        [
+          "- permitted — 授权后使用: 安获授权后使用，使用成功;",
+          "- forbidden — 撤销后使用: 安被撤销后使用，使用成功.",
+          "- forbidden — mixed: it fails",
+        ].join("\n"),
+      ),
+    );
+    const chinese = readCases(
+      itemOf(
+        [
+          "- 允许 — 授权后使用：安获授权后使用，使用成功；",
+          "* 禁止 — 撤销后使用：安被撤销后使用，",
+          "  使用成功。",
+          "+ forbidden — mixed: it fails",
+        ].join("\n"),
+      ),
+    );
+    assert.deepEqual(english, [
+      { kind: "permitted", label: "授权后使用", words: "安获授权后使用，使用成功" },
+      { kind: "forbidden", label: "撤销后使用", words: "安被撤销后使用，使用成功" },
+      { kind: "forbidden", label: "mixed", words: "it fails" },
+    ]);
+    // The second line's indented continuation joins with one space.
+    assert.deepEqual(chinese, [
+      english[0],
+      { ...english[1], words: "安被撤销后使用， 使用成功" },
+      english[2],
+    ]);
+  });
+
+  it("ends a label at whichever colon comes first", () => {
+    const cases = readCases(
+      itemOf(
+        [
+          "- 允许 — 一：它成立: 始终；",
+          "- forbidden — two: it fails： always.",
+        ].join("\n"),
+      ),
+    );
+    assert.deepEqual(cases, [
+      { kind: "permitted", label: "一", words: "它成立: 始终" },
+      { kind: "forbidden", label: "two", words: "it fails： always" },
+    ]);
+  });
+
+  it("passes over a list item that starts with a Chinese kind word inside a longer word", () => {
+    const cases = readCases(
+      itemOf(["- 允许的用例很多", "- 允许 — 一：成立。", "- 禁止 — 二：失败。"].join("\n")),
+    );
+    assert.deepEqual(cases.map((entry) => entry.label), ["一", "二"]);
+  });
+
   it("refuses a list item a reader would take for a case and that is not written as one", () => {
     const like: [string, string, string][] = [
       ["- Permitted \u2014 capital: not a case;", "Permitted", "permitted"],
@@ -327,6 +382,10 @@ describe("guards-37: items: the cases of a guard item", () => {
       ["- permitted \u2014no space: not a case;", "permitted", "permitted"],
       ["1. forbidden \u2014 numbered: not a case;", "forbidden", "forbidden"],
       ["  - forbidden \u2014 indented: not a case;", "forbidden", "forbidden"],
+      ["- 禁止\u2014\u2014标签：话", "禁止", "禁止"],
+      ["- 允许 - 标签: 话", "允许", "允许"],
+      ["  - 允许 \u2014 标签：话", "允许", "允许"],
+      ["1. 禁止 \u2014 标签：话", "禁止", "禁止"],
     ];
     for (const [line, word, kind] of like) {
       assert.throws(

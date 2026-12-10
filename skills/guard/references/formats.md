@@ -86,9 +86,10 @@ The example's rule cites `environments-41`, the item that says how an install pl
 ```
 
 - The entry is a list item with no indent, marked `-`, `*` or `+`, that starts `permitted — ` or `forbidden — `: the dash is an em dash, U+2014, with one space either side.
-- Any other list item is no case and is passed over, with one exception. A list item, indented or numbered ones included, that starts with the word `permitted` or `forbidden` in any letter case and is not written as above is an error, so that nothing a reader takes for a case goes unchecked. `- Forbidden - a second taker gets the lock: …`, with a capital and a hyphen, is such an entry.
-- The label runs from the dash to the first colon. It is the case's name everywhere else, so keep it short, and give no two cases of one item the same label.
-- The rest, to the end of the entry, is the case in plain words: what happens, in order, and what is seen. One `;` or `.` at its end is dropped.
+- In specs written in Chinese, `允许` may stand for `permitted` and `禁止` for `forbidden`, with Chinese punctuation: `- 允许 — <标签>：<用例>；`. The kind is the same, and reports print it in the English word.
+- Any other list item is no case and is passed over, with one exception. A list item, indented or numbered ones included, that starts with the word `permitted` or `forbidden` in any letter case, or with `允许` or `禁止` and no Chinese character next, and is not written as above is an error, so that nothing a reader takes for a case goes unchecked. `- Forbidden - a second taker gets the lock: …`, with a capital and a hyphen, is such an entry.
+- The label runs from the dash to the first colon, `:` or `：`. It is the case's name everywhere else, so keep it short, and give no two cases of one item the same label.
+- The rest, to the end of the entry, is the case in plain words: what happens, in order, and what is seen. One `;`, `.`, `；` or `。` at its end is dropped.
 - An item has at least one permitted and one forbidden case.
 - Use no event name, param or value notation in a case, and none of the words model, TLC, TLA+, proof and translation in any item: someone who reads only the specs must understand it. A name the behavior's users know, such as a package's, is plain words.
 - A change to a case's words changes the guard item, so it needs approval again.

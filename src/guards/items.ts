@@ -70,14 +70,24 @@ const LINK_RE = /\[([^\[\]]*)\]\([^()]*\)/g;
 /** A line that starts a list item, with or without an indent. */
 const LIST_RE = /^\s*(?:[-*+]|\d+[.)])\s/;
 
-/** A case entry's first line: a list mark with no indent, the kind,
- * and an em dash with one space either side. */
-const CASE_RE = /^[-*+][ \t]+(permitted|forbidden) — (.*)$/;
+/** A case entry's first line: a list mark with no indent, the kind
+ * word, and an em dash with one space either side. */
+const CASE_RE = /^[-*+][ \t]+(permitted|forbidden|允许|禁止) — (.*)$/;
+
+/** The kind each kind word reads as. */
+const KINDS: Record<string, ItemCase["kind"]> = {
+  permitted: "permitted",
+  forbidden: "forbidden",
+  允许: "permitted",
+  禁止: "forbidden",
+};
 
 /** A list item, with or without an indent, whose first word is
- * `permitted` or `forbidden` in any letter case: one a reader takes
+ * `permitted` or `forbidden` in any letter case, or which starts
+ * `允许` or `禁止` with no Han character next: one a reader takes
  * for a case. */
-const LIKE_CASE_RE = /^\s*(?:[-*+]|\d+[.)])\s+(permitted|forbidden)(?![A-Za-z0-9])/i;
+const LIKE_CASE_RE =
+  /^\s*(?:[-*+]|\d+[.)])\s+((?:permitted|forbidden)(?![A-Za-z0-9])|(?:允许|禁止)(?!\p{Script=Han}))/iu;
 
 function toItem(source: SpecItem): Item {
   const lines = source.lines.map((line) => line.replace(/\r$/, ""));
@@ -127,8 +137,8 @@ function one(index: ItemIndex, id: string): Item {
 
 /**
  * The cases of a guard item (guards-37), read from its text: every
- * list item with no indent that starts `permitted — ` or
- * `forbidden — `, with the indented lines that follow it. A list
+ * list item with no indent that starts with a kind word, `permitted`,
+ * `forbidden`, `允许` or `禁止`, and ` — `, with the indented lines that follow it. A list
  * item a reader would take for a case and that is not written so is
  * an error, so that no case the item shows goes unchecked; any other
  * list item is no case. Every such error is a GuardError starting
@@ -152,14 +162,14 @@ export function readCases(item: Item): ItemCase[] {
   for (let at = 0; at < lines.length; at += 1) {
     const match = CASE_RE.exec(lines[at]);
     if (match === null) continue;
-    const kind = match[1] as ItemCase["kind"];
+    const kind = KINDS[match[1]];
     const parts = [match[2].trim()];
     while (at + 1 < lines.length && /^[ \t]/.test(lines[at + 1]) && lines[at + 1].trim() !== "") {
       at += 1;
       parts.push(lines[at].trim());
     }
     const entry = parts.filter((part) => part !== "").join(" ");
-    const colon = entry.indexOf(":");
+    const colon = entry.search(/[:：]/);
     if (colon < 0) bad(`the case entry '${kind} — ${entry}' has no colon after its label`);
     const label = entry.slice(0, colon).trim();
     if (label === "") bad(`a ${kind} case has an empty label`);
@@ -167,7 +177,7 @@ export function readCases(item: Item): ItemCase[] {
       .slice(colon + 1)
       .trim()
       .replace(LINK_RE, "$1")
-      .replace(/[;.]$/, "")
+      .replace(/[;.；。]$/, "")
       .trim();
     if (words === "") bad(`case '${label}' has no plain words after its label`);
     if (cases.some((other) => other.label === label)) bad(`two cases share the label '${label}'`);
@@ -186,6 +196,18 @@ export function readCases(item: Item): ItemCase[] {
  * GuardError starting with the ID of the item at fault.
  */
 export function guardItems(index: ItemIndex, guardId: string): GuardItems {
+  const { guard, behavior } = guardRule(index, guardId);
+  const cases = readCases(guard);
+  const cited = citedItems(index, guard, behavior);
+  return { guard, behavior, cases, cited };
+}
+
+/**
+ * The guard item `guardId` and the one behavior item of its file it
+ * cites, the rule (guards-2), without its cases. Every error is a
+ * GuardError starting with the ID of the item at fault.
+ */
+export function guardRule(index: ItemIndex, guardId: string): { guard: Item; behavior: Item } {
   const guard = one(index, guardId);
   if (guard.section !== "Verification") {
     throw new GuardError(`${guardId}: not in a Verification section, so it cannot be a guard item`);
@@ -201,14 +223,19 @@ export function guardItems(index: ItemIndex, guardId: string): GuardItems {
       `${guardId}: cites several behavior items (${behaviors.map((item) => item.id).join(", ")}); a guard checks one`,
     );
   }
-  const behavior = behaviors[0];
-  const cases = readCases(guard);
+  return { guard, behavior: behaviors[0] };
+}
 
+/**
+ * The items the guard item and its rule cite directly, other than
+ * those two, in ID order (guards-2). An ID that is no one item's is a
+ * GuardError starting with that ID.
+ */
+export function citedItems(index: ItemIndex, guard: Item, behavior: Item): Item[] {
   const own = new Set([guard.id, behavior.id]);
   const citedIds = new Set<string>();
   for (const item of [guard, behavior]) {
     for (const id of item.cites) if (!own.has(id)) citedIds.add(id);
   }
-  const cited = [...citedIds].sort(byText).map((id) => one(index, id));
-  return { guard, behavior, cases, cited };
+  return [...citedIds].sort(byText).map((id) => one(index, id));
 }
