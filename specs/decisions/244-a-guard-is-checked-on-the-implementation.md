@@ -125,7 +125,7 @@ Spex therefore closes what a proof can rest on, and the proofs are accepted only
 - The proof system reports each statement proved, every obligation proved, and no proof omitted or missing in any proof file.
 
 TLC's parser reads each proof file as well, because it refuses a name defined twice where the proof system's own does not.
-Proofs that are not accepted make the result Inconclusive.
+Proofs that are not accepted make the result Inconclusive, unless one that stands above it was found.
 A failed proof prints no sequence, and it does not tell a statement that is false at values TLC did not search from a proof that lacks a step.
 More values are then declared, so that TLC searches further, or the proof is completed.
 No statement, assumption or translation is changed to make a proof pass.
@@ -144,7 +144,7 @@ A forbidden case's steps are the steps a kept fault's copy takes to the forbidde
 Where the binding has a module, a case is seen in the sequence the module caused for it, a forbidden case on the copy of the code as on each fault's copy.
 Where the binding has no module, each permitted case must open a recorded sequence: its first records, before any gap, are the case's events with the case's params.
 A permitted case that opens no sequence makes the result Inconclusive.
-A forbidden case is then not looked for among the sequences of the project's code, and none opening with it gives no result: the code and a fault's copy can take different steps in the same test, and the same tests that reproduce the case on a fault's copy run on the copy of the code, where TLC judges every sequence and an effect the rule forbids in any of them is Violated on the code.
+A forbidden case is then not looked for among the sequences of the project's code, and none opening with it gives no result: the code and a fault's copy can take different steps in the same test, and Spex does not establish that the project's code was given what reproduced the case on a fault's copy; the same test command runs on both copies, and TLC judges every sequence and an effect the rule forbids in any of them is Violated on the code.
 Spex compares the records of a case with the fields the case **compares**, every field its steps state, of a forbidden case those of the steps before its last: in the module's sequence or, without a module, in every sequence that opens with the case.
 The record of a forbidden case's last step is judged by TLC as any record, so the code passes the case where it gives the model's effect there, is Violated on the code where it gives one the rule forbids, and is Code differs from the model where it gives another.
 A record that differs in a field its case compares is the result Case failed and no difference from the model.

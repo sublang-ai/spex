@@ -87,14 +87,14 @@ When the command ends, Spex checks what it did before it checks the guard.
 
 | What the agent did | Spex |
 | --- | --- |
-| Changed a file of the code the rule depends on | The guard is not checked: the result is Inconclusive. |
-| Changed or removed a kept fault whose patch still applied | The same. |
-| Changed an approved item | The guard is not approved, and cannot pass until a person approves it. |
-| Wrote the approval record | The same: an approval is a person's act. |
+| Changed a file of the code any guard's rule depends on | The guard is not checked: the result is Inconclusive. |
+| Changed or removed a kept fault of the guard whose patch still applied, or any kept fault of another guard | The same. |
+| Changed an approved item of any guard | That guard is not approved, and cannot pass until a person approves it. |
+| Wrote or removed any guard's approval record | The same: an approval is a person's act. |
 
 Spex then checks the guard as revised, and the report lists each file the agent revised.
 The agent commits what it revised; Spex commits and stages nothing.
-Spex compares, before and after the command, the change's files and every file a guard of the run loads, copies or runs, whatever Git ignores.
+What the command did is what differs, among the change's files and every file a guard of the project loads, copies or runs, whatever Git ignores, between the working folder before and after it, and between the commit `HEAD` named before it and the one it names after, so that a commit shows though the command restored the working file.
 A guard the agent revised does not pass in that run, and the run fails, since a guard checked earlier in it may have read a file a later command revised; the report names each revised file not committed.
 The run that checks the agent's commit names no agent, and every step runs there on the guard as it stands: its block says `Not brought in step again: the change already revises the guard.` where the commit revised the model, and `Not brought in step: SPEX_AGENT names no agent.` otherwise.
 Where the changed code can do what the rule forbids, the agent still revises the model to say what the changed code does, changes neither the code, the rule nor a case, and bends no translation to keep the rule: TLC finds Rule broken on the model, prints the sequence, and the person decides.
@@ -106,7 +106,7 @@ The guard passes or fails by what the tools find.
 
 A project runs `spex verify` with the base of each change after its lint and tests, with Java, the proof system and, where it has one, its agent, which commits to the change's branch.
 It fails where a validated run breaks the rule, where the code no longer matches the model, where a rule or a case changed without a person's approval, or where an agent revised a guard.
-`spex verify` exits `3`, a status of its own, where an agent revised a guard and the revision is fit to publish: no agent changed what it may not or failed, and every revised file is committed.
+`spex verify` exits `3`, a status of its own, where an agent revised a guard and the revision is fit to publish: no agent changed what it may not, of any guard, or failed, and the working folder holds the project's files that Git does not ignore as the commit `HEAD` names them, so that what Spex checked is the commit the job pushes.
 The job pushes the agent's commits only at that status; at any other failing status it pushes nothing, and a person reads the report.
 The result that counts is then that of a run on a clean checkout of the pushed commit, from the same base and with no agent named, where lint and tests run again on what the agent revised.
 
@@ -120,4 +120,4 @@ The result that counts is then that of a run on a clean checkout of the pushed c
 - Forbidden cases that state different effects of the same steps cannot be reproduced by one fault that does the same each time, so such a guard needs a kept fault for each; this repository's two guards have fewer and do not pass until the rest are planted ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
 - A run that calls an agent is not repeatable, and a run without one is, as before.
 - A guard in a project with no agent named works as it did, less the approval of its other files.
-- This repository's own checks name no agent and run `spex verify` with no base, since a pull request merges on its head's checks while `main` may have moved, `main` runs no validation and the checker is in the tree; a guard that needs revising is revised before the push.
+- This repository's own pull-request and release checks name no agent and run `spex verify` with no base, since a pull request merges on its head's checks while `main` may have moved, `main` runs no validation and the checker is in the tree; a guard that needs revising is revised before the push.

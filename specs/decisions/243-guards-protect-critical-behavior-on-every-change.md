@@ -74,7 +74,7 @@ The tools check each of its other files in place of an approval ([DR-258](258-a-
 The items' words and the code can each be read in more than one way.
 Where TLC finds two translations to disagree at the declared values, Spex prints the shortest sequence of events that tells them apart with the one question its last step puts ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
 A question about the item is the person's to answer, and one about the code is settled by reading the code ([DR-257](257-the-model-follows-the-code.md)).
-Where they agree at those values and the proof of their agreement is not accepted, there is no sequence to print and the result is Inconclusive.
+Where they agree at those values and the proof of their agreement is not accepted, there is no sequence to print and the result is Inconclusive, unless one that stands above it was found.
 A person also approves the removal of a guard.
 
 ### A guard must catch a fault
@@ -85,7 +85,7 @@ On every run Spex applies each kept fault to a copy of the code, and the guard m
 Every forbidden case of the guard item must also be **reproduced** by a kept fault: on that fault's copy, the case's steps are seen on the code as a permitted case's are, and end in an effect the rule forbids.
 A forbidden case's steps are therefore the steps a kept fault's copy takes to the forbidden effect.
 Where a module causes them, they are caused on the copy of the code as well: the steps before its last must go as stated, and the record of its last is judged as any record, so the code passes the case where it gives the model's effect there, breaks the rule where it gives an effect the rule forbids, and differs from the model where it gives another.
-Where the binding has probes alone, the code may take other steps than the fault's copy for the same test, so a forbidden case is not looked for among the code's sequences: the same tests that reproduce it on a fault's copy run on the copy of the code, and an effect the rule forbids in any of their sequences there is a violation.
+Where the binding has probes alone, the code may take other steps than the fault's copy for the same test, so a forbidden case is not looked for among the code's sequences, and Spex does not establish that the code was given what reproduced the case on a fault's copy: the same test command runs on both copies, and an effect the rule forbids in any sequence of the code is a violation.
 A kept fault is evidence only that the guard can catch that fault.
 A kept fault that no longer applies to the code needs a replacement, and only such a fault is replaced ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
 An agent may make that replacement, so the approved forbidden cases fix how strong the kept faults must be, and a person still approves only the rule and the cases.
