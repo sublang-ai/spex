@@ -29,6 +29,7 @@ import {
   BINDING_MJS,
   BINDING_YAML,
   FAULT,
+  GETS,
   GUARD_YAML,
   PROOF_A,
   PROOF_B,
@@ -307,7 +308,7 @@ export const PROBES_CASES = "    the 2 permitted cases each opened a sequence an
 export const PROBES_ASSUME = [
   "             values outside the declared ones are given to TLC in the declared order: by Spex's own sort, of which TLC checks only that no value stands twice",
   "             the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole",
-  "             the tests reach the behavior that matters: not checked; the result says how much of the model the records reached",
+  "             the tests reach the behavior that matters: not checked; the result says how much of the model the records reached, and not that the code met a forbidden case's steps",
 ];
 
 /** Verify lock-10 with the change made for a time limit, where only
@@ -510,6 +511,18 @@ export function resultLine(result: string): string {
   return `  Result: ${result === "Rule proved, code validated" && !PROVED ? "Inconclusive" : result}`;
 }
 
+/** The forbidden case's line and the lines under it, each process's
+ * file named `<pid>.jsonl`. */
+export function forbiddenCase(lines: string[]): string[] {
+  return nopid([lineOf(lines, "  Forbidden case"), ...under(lines, "  Forbidden case")]);
+}
+
+/** The forbidden case reproduced by the kept fault grants-twice on the
+ * sequence `name`. */
+export function reproducedBy(name: string): string[] {
+  return [`  Forbidden case "${GETS}": reproduced by kept fault grants-twice`, `    grants-twice: ${name}`];
+}
+
 /** The kept fault grants-twice, caught at record 2 of the sequence
  * `name`. */
 export function caughtAt(name: string): string[] {
@@ -558,7 +571,7 @@ export function refusedRows(rows: readonly RefusedRow[]): void {
         [
           `  On the code: the project's tests ran with the probes on: 3 sequences of records, ${whole}`,
           PROBES_CASES,
-          `    ${records} records in 3 sequences: ${matched} matched, ${records - matched} not judged; the rule applied at ${matched === 8 ? 4 : 3}; they reached 5 of the model's 40 steps`,
+          `    ${records} records in 3 sequences: ${matched} matched, ${records - matched} not judged; the rule applied at ${matched === 8 ? 4 : 3}; they reached 5 of the model's 52 steps`,
         ],
         ran.stdout,
       );
@@ -580,7 +593,7 @@ export function refusedRows(rows: readonly RefusedRow[]): void {
 export function countsLine(truth: Truth, sequences: string): string {
   const other = truth.forbidden + truth.differs > 0 ? `${truth.forbidden} gave an effect the rule forbids, ${truth.differs} not the model's, ` : "";
   const beyond = truth.beyond > 0 ? `; ${truth.beyond} matched beyond the declared values` : "";
-  return `    ${truth.records} records in ${sequences}: ${truth.matched} matched, ${other}${truth.notJudged} not judged; the rule applied at ${truth.applied}; they reached ${truth.reached} of the model's 40 steps${beyond}`;
+  return `    ${truth.records} records in ${sequences}: ${truth.matched} matched, ${other}${truth.notJudged} not judged; the rule applied at ${truth.applied}; they reached ${truth.reached} of the model's 52 steps${beyond}`;
 }
 
 /** The runs a `--keep` folder holds for `name`, each with the count of

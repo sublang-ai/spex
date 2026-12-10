@@ -105,9 +105,14 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     ]);
     assert.equal(read(folder, "records/SpexRecords.cfg"), "CONSTANT Missing = Missing\n");
     const listed = read(folder, "sequences.txt").split("\n");
-    assert.equal(listed.length, 43, "one line for each of the 42 sequences, and none for a test command");
+    assert.equal(listed.length, 56, "one line for each of the 55 sequences, and none for a test command");
     assert.equal(listed[0], `records 1: the module, the permitted case "${WAITS}": whole; 2 records, 2 handed to TLC`);
-    assert.equal(listed[41], "records 42: the module, step 40 of the model: whole; 4 records, 4 handed to TLC");
+    // Every case is caused in the item's order, the forbidden one among them, before the model's steps.
+    assert.equal(listed[1], `records 2: the module, the forbidden case "${GETS}": whole; 2 records, 2 handed to TLC`);
+    assert.equal(listed[54], "records 55: the module, step 52 of the model: whole; 4 records, 4 handed to TLC");
+    const faulty = read(folder, "sequences-grants-twice.txt").split("\n");
+    assert.equal(faulty.length, 56, "the kept fault's copy caused the same sequences");
+    assert.equal(faulty[1], `records-grants-twice 2: the module, the forbidden case "${GETS}": whole; 2 records, 2 handed to TLC`);
     assert.ok(read(folder, "records/SpexRecords.tla").includes(`  \\* 1: the module, the permitted case "${WAITS}"\n  <<1, 2>>,`));
     assert.deepEqual(readdirSync(join(folder, "model")).sort(), [
       "Declaration.tla",

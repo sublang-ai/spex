@@ -79,7 +79,7 @@ test("new users", (t) => {
         PROBES_CASES,
         // The new test's 4 records, each the model's: the model's steps are at the declared
         // values alone, so they are matched beyond them. The rule applies at bob's and Al's takes.
-        "    13 records in 4 sequences: 13 matched, 0 not judged; the rule applied at 5; they reached 8 of the model's 40 steps; 4 matched beyond the declared values",
+        "    13 records in 4 sequences: 13 matched, 0 not judged; the rule applied at 5; they reached 8 of the model's 52 steps; 4 matched beyond the declared values",
       ],
       ran.stdout,
     );
@@ -96,7 +96,7 @@ test("new users", (t) => {
         PROBES_CASES,
         // x/k comes before x-b/k by parts and gets the lock: each of the 5 records matched,
         // the 4 after ann's first take beyond the declared values.
-        "    14 records in 4 sequences: 14 matched, 0 not judged; the rule applied at 6; they reached 8 of the model's 40 steps; 4 matched beyond the declared values",
+        "    14 records in 4 sequences: 14 matched, 0 not judged; the rule applied at 6; they reached 8 of the model's 52 steps; 4 matched beyond the declared values",
       ],
       ran.stdout,
     );
@@ -111,7 +111,7 @@ test("new users", (t) => {
         "  On the code: the project's tests ran with the probes on: 4 sequences of records, each whole",
         PROBES_CASES,
         // Text puts x-b/k first, parts x/k: record 4 is not the model's, and record 5 is not judged.
-        "    14 records in 4 sequences: 12 matched, 0 gave an effect the rule forbids, 1 not the model's, 1 not judged; the rule applied at 5; they reached 8 of the model's 40 steps; 2 matched beyond the declared values",
+        "    14 records in 4 sequences: 12 matched, 0 gave an effect the rule forbids, 1 not the model's, 1 not judged; the rule applied at 5; they reached 8 of the model's 52 steps; 2 matched beyond the declared values",
         '    Code differs from the model — found at record 4 of the sequence "slashed users" (<pid>.jsonl, seq "4")',
         "      1. take who=ann -> granted=true holder=ann waiting={}",
         "      2. take who=x-b/k -> granted=false holder=ann waiting={x-b/k}",
@@ -168,7 +168,7 @@ test("new users", (t) => {
     // The module's sequences and the tests' are judged together, the steps counted from the
     // first translation's answers as the records are (guards-61).
     const first = ran.lines.find((line) => line.startsWith("  On the code:")) ?? "";
-    assert.ok(first.startsWith("  On the code: 40 steps tested, each after a shortest sequence from a fresh start, as translation a judges them: "), ran.stdout);
+    assert.ok(first.startsWith("  On the code: 52 steps tested, each after a shortest sequence from a fresh start, as translation a judges them: "), ran.stdout);
     assert.ok(onCode(ran.lines).some((line) => / records in \d+ sequences, as translation a judges them: /.test(line)), ran.stdout);
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Inconclusive");
     assert.equal(ran.code, 1);
@@ -182,7 +182,7 @@ test("new users", (t) => {
     const ran = await probesVerified(replay({ "4711.jsonl": CASES_LINES + fourth }, { [`guards/${PGUARD}/translations/b.tla`]: other }));
     assert.equal(
       onCode(ran.lines)[2],
-      "    8 records in 3 sequences, as translation a judges them: 8 matched, 0 not judged; the rule applied at 4; they reached 5 of the model's 40 steps; 1 matched beyond the declared values",
+      "    8 records in 3 sequences, as translation a judges them: 8 matched, 0 not judged; the rule applied at 4; they reached 5 of the model's 52 steps; 1 matched beyond the declared values",
       ran.stdout,
     );
     assert.ok(!ran.stdout.includes("judge a sequence of records differently"), ran.stdout);
@@ -216,7 +216,7 @@ test("new users", (t) => {
     ];
     assert.deepEqual(onCode(ran.lines).slice(2), [
       // No translation says otherwise of a sequence: the counts are every translation's.
-      "    8 records in 3 sequences: 7 matched, 1 gave an effect the rule forbids, 0 not the model's, 0 not judged; the rule applied at 4; they reached 5 of the model's 40 steps",
+      "    8 records in 3 sequences: 7 matched, 1 gave an effect the rule forbids, 0 not the model's, 0 not judged; the rule applied at 4; they reached 5 of the model's 52 steps",
       '    Violated on the code — found at record 2 of the sequence "TestFourth" (4711.jsonl, seq "3")',
       ...shown.map((line) => `      ${line}`),
     ], ran.stdout);
@@ -254,7 +254,7 @@ test("new users", (t) => {
       "   not forbidden by the rule",
     ];
     assert.deepEqual(onCode(ran.lines).slice(2), [
-      "    8 records in 3 sequences: 7 matched, 0 gave an effect the rule forbids, 1 not the model's, 0 not judged; the rule applied at 4; they reached 5 of the model's 40 steps",
+      "    8 records in 3 sequences: 7 matched, 0 gave an effect the rule forbids, 1 not the model's, 0 not judged; the rule applied at 4; they reached 5 of the model's 52 steps",
       '    Code differs from the model — found at record 2 of the sequence "TestFourth" (4711.jsonl, seq "3")',
       ...shown.map((line) => `      ${line}`),
     ], ran.stdout);
@@ -314,7 +314,7 @@ test("new users", (t) => {
         PROBES_CASES,
         // The second test's bob takes with cy waiting and gets the held lock; its fourth
         // record is not judged.
-        "    9 records in 3 sequences: 7 matched, 1 gave an effect the rule forbids, 0 not the model's, 1 not judged; the rule applied at 3; they reached 6 of the model's 40 steps",
+        "    9 records in 3 sequences: 7 matched, 1 gave an effect the rule forbids, 0 not the model's, 1 not judged; the rule applied at 3; they reached 6 of the model's 52 steps",
         '    Violated on the code — found at record 3 of the sequence "the first waiting user is next" (<pid>.jsonl, seq "2")',
         "      1. take who=ann -> granted=true holder=ann waiting={}",
         "      2. take who=cy -> granted=false holder=ann waiting={cy}",

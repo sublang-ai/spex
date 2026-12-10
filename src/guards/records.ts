@@ -8,8 +8,9 @@
  * by the binding's declared types, groups the lines into sequences,
  * finds each sequence whole or not, numbers the different records,
  * collects the values of a copy and cuts its sequences into runs of
- * TLC. It matches a permitted case to the opening of a sequence and
- * follows TLC's table of the model's steps. It evaluates no TLA+ and
+ * TLC. It matches a case, permitted or forbidden, to the opening of a
+ * sequence, compares the fields the case compares and follows TLC's
+ * table of the model's steps. It evaluates no TLA+ and
  * answers none of the four questions: TLC judges every record.
  */
 
@@ -146,9 +147,9 @@ export function sequenceName(test: string | null, file: string, seq: string): st
   return `${test === null ? "" : `${JSON.stringify(test)} `}(${file}, seq ${JSON.stringify(seq)})`;
 }
 
-/** The name of the module's sequence for a permitted case. */
-export function moduleCaseName(label: string): string {
-  return `the module, the permitted case "${label}"`;
+/** The name of the module's sequence for a case of either kind. */
+export function moduleCaseName(kind: "permitted" | "forbidden", label: string): string {
+  return `the module, the ${kind} case "${label}"`;
 }
 
 /** The name of the module's sequence for the `k`-th step of the model,
@@ -532,7 +533,7 @@ export type Judged = {
 };
 
 // ---------------------------------------------------------------
-// Permitted cases at the opening of a sequence
+// Cases at the opening of a sequence
 // ---------------------------------------------------------------
 
 /** One text for a value, whatever the order of a set's members. */
@@ -557,17 +558,20 @@ export function callKey(call: Call): string {
 export type StatedDifference = { field: string; stated: Value; observed: Value };
 
 /**
- * The first step of `steps` whose record, of `handed` in order, differs
- * in a field the step states, with each such field, the values
- * compared as values of their types; null where every step's record is
- * as it states.
+ * The first of the first `compared` steps of `steps` whose record, of
+ * `handed` in order, differs in a field the step states, with each such
+ * field, the values compared as values of their types; null where every
+ * such step's record is as it states. A forbidden case compares every
+ * step but its last, whose effect TLC alone judges (guards-21); its
+ * reproduction compares them all (guards-71).
  */
 export function stepFailure(
   steps: readonly Step[],
   handed: readonly number[],
   book: Book,
+  compared = steps.length,
 ): { step: number; differences: StatedDifference[] } | null {
-  for (const [at, step] of steps.entries()) {
+  for (const [at, step] of steps.slice(0, compared).entries()) {
     const record = book.records[handed[at]];
     if (record === undefined) return null;
     const differences: StatedDifference[] = [];
@@ -582,22 +586,22 @@ export function stepFailure(
   return null;
 }
 
-/** A sequence of the tests that opens with a permitted case, and the
- * first step there that is not as the case states. */
+/** A sequence of the tests that opens with a case, and the first step
+ * there, of those the case compares, that is not as the case states. */
 export type Opening = { sequence: number; failed: { step: number; differences: StatedDifference[] } | null };
 
 /**
  * Every sequence of the tests that opens with the case's steps: its
  * first handed records, as many as the case has steps, hold the case's
  * events with the case's params. By the sequence's place in
- * `sequences`, in order.
+ * `sequences`, in order; `compared` is as `stepFailure` takes it.
  */
-export function caseOpenings(steps: readonly Step[], sequences: readonly Sequence[], book: Book): Opening[] {
+export function caseOpenings(steps: readonly Step[], sequences: readonly Sequence[], book: Book, compared = steps.length): Opening[] {
   const openings: Opening[] = [];
   sequences.forEach((sequence, at) => {
     if (sequence.source !== "tests" || sequence.handed.length < steps.length) return;
     const opens = steps.every((step, j) => callKey(step) === callKey(book.records[sequence.handed[j]].call));
-    if (opens) openings.push({ sequence: at, failed: stepFailure(steps, sequence.handed, book) });
+    if (opens) openings.push({ sequence: at, failed: stepFailure(steps, sequence.handed, book, compared) });
   });
   return openings;
 }

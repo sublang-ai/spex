@@ -252,8 +252,9 @@ It reads whose copy stands from the file's first line and from the body under it
 It declares three packages, which give `install` 64 combinations of params and 32 effects.
 Its time limit is 300 seconds.
 Its kept fault restores the behavior changed on 2026-11-01 in `6000e8c`, where the path went to the first package by `<org>` even over a standing spec.
-Its three forbidden cases take the same two installs to three different effects, and one fault that does the same each time gives one of them, so the guard needs a kept fault for each; so does `environments-58`, whose two kept faults stand for six forbidden cases, three of them different outcomes of one history.
-The further kept faults are planted when Spex's code follows the rule that every forbidden case is reproduced.
+Its three forbidden cases take the same two installs to three different effects, and one fault that does the same each time gives one of them, so the guard keeps a fault for each: the restored one, one that also reports the standing package as blocked, and one that reports a package not selected.
+The third is contrived and says so: the binding gives the install only the selected packages, so no ordinary defect can name another.
+`environments-58` keeps five kept faults for its six forbidden cases, one of them reproducing two.
 
 Measured on the code of 2026-11-29, before probes were part of a run:
 
@@ -264,7 +265,7 @@ Measured on the code of 2026-11-29, before probes were part of a run:
 - with the kept fault, the case “a later arrival is blocked” fails at its second install, where the code gives the path to `acme/kit`, an effect the rule forbids;
 - the proof system accepts the kept proofs of the three translations, of 20, 38 and 61 lines: each model keeps the rule, and the second and third agree with the first, for any packages.
 
-These measurements, made before forbidden cases were tried on the code, are of the model and the code and give no pass: one kept fault reproduces at most one of the three forbidden cases.
+These measurements were made with the first kept fault alone, before forbidden cases were tried on the code.
 
 ## Consequences
 

@@ -10,7 +10,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { GUARD_YAML, PROOFS_CAUSE, swap, useFixture } from "./guards-fixture.test.js";
+import { GUARD_YAML, NOT_REPRODUCED_REASON, PROOFS_CAUSE, swap, useFixture } from "./guards-fixture.test.js";
 import {
   CASES_LINES,
   NEXT_RECORDS,
@@ -48,7 +48,7 @@ describe("spex verify: what TLC finds in the tests' records", { concurrency: 3 }
         PROBES_CASES,
         // Records 3 and 4 of TestLeaveCount, cy's take of a held lock granted among them,
         // are not judged.
-        "    10 records in 3 sequences: 7 matched, 0 gave an effect the rule forbids, 1 not the model's, 2 not judged; the rule applied at 3; they reached 5 of the model's 40 steps",
+        "    10 records in 3 sequences: 7 matched, 0 gave an effect the rule forbids, 1 not the model's, 2 not judged; the rule applied at 3; they reached 5 of the model's 52 steps",
         '    Code differs from the model — found at record 2 of the sequence "TestLeaveCount" (4711.jsonl, seq "3")',
         "      1. take who=ann -> granted=true holder=ann waiting={}",
         "      2. leave who=ann",
@@ -62,7 +62,7 @@ describe("spex verify: what TLC finds in the tests' records", { concurrency: 3 }
     assert.ok(!ran.stdout.includes("Violated"), "no violation");
     // The kept fault's copy replays the same lines: no forbidden effect is judged there.
     assert.deepEqual(keptFault(ran.lines), ["  Kept fault grants-twice: not caught — the code gave no effect the rule forbids in 8 records judged; 1 not matched"]);
-    assert.equal(ran.lines.at(-1), verdict("Code differs from the model", ["kept fault grants-twice not caught"]));
+    assert.equal(ran.lines.at(-1), verdict("Code differs from the model", ["kept fault grants-twice not caught", NOT_REPRODUCED_REASON]));
   });
 
   it("a test that takes the lock twice as its holder is Code differs: the model does not find the event legal", async () => {
@@ -80,7 +80,7 @@ test("the holder takes again", (t) => {
       [
         "  On the code: the project's tests ran with the probes on: 4 sequences of records, each whole",
         PROBES_CASES,
-        "    11 records in 4 sequences: 10 matched, 0 gave an effect the rule forbids, 1 not the model's, 0 not judged; the rule applied at 3; they reached 8 of the model's 40 steps",
+        "    11 records in 4 sequences: 10 matched, 0 gave an effect the rule forbids, 1 not the model's, 0 not judged; the rule applied at 3; they reached 8 of the model's 52 steps",
         '    Code differs from the model — found at record 2 of the sequence "the holder takes again" (<pid>.jsonl, seq "4")',
         "      1. take who=ann -> granted=true holder=ann waiting={}",
         "      2. take who=ann",
@@ -107,7 +107,7 @@ test("the holder takes again", (t) => {
         // TestGrantGap opens the first case too, and fails it.
         "    1 of 2 permitted cases opened a sequence and went as their steps state",
         // Places 1 and 2 are handed to TLC; the record at place 4 is not judged.
-        "    9 records in 3 sequences: 7 matched, 1 gave an effect the rule forbids, 0 not the model's, 1 not judged; the rule applied at 4; they reached 5 of the model's 40 steps",
+        "    9 records in 3 sequences: 7 matched, 1 gave an effect the rule forbids, 0 not the model's, 1 not judged; the rule applied at 4; they reached 5 of the model's 52 steps",
         '    Violated on the code — found at record 2 of the sequence "TestGrantGap" (4711.jsonl, seq "3")',
         "      1. take who=ann -> granted=true holder=ann waiting={}",
         "      2. take who=bob",
@@ -133,7 +133,7 @@ test("the holder takes again", (t) => {
         "  On the code: the project's tests ran with the probes on: 2 sequences of records, each whole",
         "    1 of 2 permitted cases opened a sequence and went as their steps state",
         // The fourth record is not the model's, and it is a failed case alone.
-        "    6 records in 2 sequences: 5 matched, 0 gave an effect the rule forbids, 1 not the model's, 0 not judged; the rule applied at 3; they reached 4 of the model's 40 steps",
+        "    6 records in 2 sequences: 5 matched, 0 gave an effect the rule forbids, 1 not the model's, 0 not judged; the rule applied at 3; they reached 4 of the model's 52 steps",
         '    Case failed — case "the first waiting user is next", step 4, field queue: stated 1, observed 2, in the sequence "the first waiting user is next" (4711.jsonl, seq "2")',
       ],
       ran.stdout,
@@ -141,7 +141,7 @@ test("the holder takes again", (t) => {
     assert.ok(!ran.stdout.includes("Code differs from the model"), "no difference from the model");
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Case failed");
     assert.deepEqual(causes(ran.lines), PROOFS_CAUSE);
-    assert.equal(ran.lines.at(-1), verdict("Case failed", ["kept fault grants-twice not caught"]));
+    assert.equal(ran.lines.at(-1), verdict("Case failed", ["kept fault grants-twice not caught", NOT_REPRODUCED_REASON]));
   });
 
   it("a sequence that opens two cases, the second failing at an earlier step than the first, is Case failed for both, and no difference", async () => {
@@ -162,7 +162,7 @@ test("the holder takes again", (t) => {
         "  On the code: the project's tests ran with the probes on: 1 sequence of records, whole",
         "    0 of 2 permitted cases opened a sequence and went as their steps state",
         // TLC stops at record 1, which is a failed case of the second case alone.
-        "    4 records in 1 sequence: 0 matched, 0 gave an effect the rule forbids, 1 not the model's, 3 not judged; the rule applied at 0; they reached 0 of the model's 40 steps",
+        "    4 records in 1 sequence: 0 matched, 0 gave an effect the rule forbids, 1 not the model's, 3 not judged; the rule applied at 0; they reached 0 of the model's 52 steps",
         'Case failed — case "a second taker waits", step 2, field granted: stated false, observed true, in the sequence "TestBoth" (4711.jsonl, seq "1")',
         'Case failed — case "the first waiting user is next", step 1, field holder: stated ann, observed none, in the sequence "TestBoth" (4711.jsonl, seq "1")',
       ].map((line) => (line.startsWith("Case failed") ? `    ${line}` : line)),
@@ -177,7 +177,7 @@ test("the holder takes again", (t) => {
     assert.deepEqual(onCode(ran.lines), [
       "  On the code: the project's tests ran with the probes on: 1 sequence of records, whole",
       "    0 of 2 permitted cases opened a sequence and went as their steps state",
-      "    3 records in 1 sequence: 3 matched, 0 not judged; the rule applied at 0; they reached 3 of the model's 40 steps",
+      "    3 records in 1 sequence: 3 matched, 0 not judged; the rule applied at 0; they reached 3 of the model's 52 steps",
     ]);
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Inconclusive"));
     assert.deepEqual(causes(ran.lines), [

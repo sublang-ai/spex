@@ -28,11 +28,16 @@ import {
   RECORDS_OK,
   FAULT_CAUGHT,
   FAULT_FILE,
+  GETS,
   GUARD,
+  GUARD_FILE,
+  GUARD_YAML,
   HEADING,
   LIMITS,
   MODEL_OK,
   NOT_PROVED,
+  NOT_REPRODUCED,
+  NOT_REPRODUCED_REASON,
   OTHER_FAULT,
   OTHER_FAULT_FILE,
   PROOFS_CAUSE,
@@ -41,6 +46,7 @@ import {
   PROOF_NAMED,
   PROOF_VERSION,
   PROVED,
+  REPRODUCED,
   SOLVERS,
   SPEC,
   SPEC_FILE,
@@ -49,6 +55,8 @@ import {
   SRC,
   STATEMENT_SAID,
   TRANSLATION_B,
+  WAITING_FAULT,
+  WAITS,
   block,
   lineOf,
   project,
@@ -88,7 +96,8 @@ describe("spex verify: the result Rule proved, code validated", { concurrency: 3
     assert.match(ran.lines[rest], /^ {4}no Git revision, copied files sha256 [0-9a-f]{12}$/);
     assert.equal(ran.lines[rest + 1], LIMITS);
     const verdict = PROVED ? "  Passes" : `  Does not pass — ${NOT_PROVED.join("; ")}`;
-    assert.deepEqual(ran.lines.slice(rest + 2), [...FAULT_CAUGHT, verdict]);
+    // The forbidden case stands after the kept fault, reproduced by it in the module's sequence of it.
+    assert.deepEqual(ran.lines.slice(rest + 2), [...FAULT_CAUGHT, ...REPRODUCED, verdict]);
     assert.equal(ran.stdout, `${HEADING}\n\n${ran.lines.join("\n")}\n\n${PROVED ? 1 : 0} of 1 guards pass.\n`);
     assert.equal(ran.code, PROVED ? 0 : 1, PROVED ? "every guard passes: exit 0" : "an Inconclusive guard does not pass: exit 1");
   });
@@ -214,10 +223,11 @@ describe("spex verify: the result Rule proved, code validated", { concurrency: 3
     assert.equal(lineOf(lines, "  Approval:"), "  Approval: approved", "[guards-14] no file is an input");
     assert.equal(
       lineOf(lines, "  Kept fault"),
-      "  Kept fault last-waiting: not caught — the code gave no effect the rule forbids in 40 steps tested; 3 did not give the model's effect",
+      "  Kept fault last-waiting: not caught — the code gave no effect the rule forbids in 52 steps tested; 3 did not give the model's effect",
       "a difference from the model that the rule does not forbid catches no kept fault",
     );
-    assert.equal(lines.at(-1), `  Does not pass — ${[...NOT_PROVED, "kept fault last-waiting not caught"].join("; ")}`);
+    assert.equal(lineOf(lines, "  Forbidden case"), NOT_REPRODUCED, "nor reproduces the forbidden case");
+    assert.equal(lines.at(-1), `  Does not pass — ${[...NOT_PROVED, "kept fault last-waiting not caught", NOT_REPRODUCED_REASON].join("; ")}`);
 
     // An edit to the text of the item the rule cites is a change a person approves.
     write(dir, SPEC_FILE, swap(SPEC, "who comes first among ann, bob and cy", "who comes first among ann, bob and cy, in that order"));
@@ -225,7 +235,54 @@ describe("spex verify: the result Rule proved, code validated", { concurrency: 3
     assert.equal(lineOf(block(edited.stdout), "  Approval:"), "  Approval: not approved — changed: item lock-4", edited.stdout);
 
     const none = await verified({ [FAULT_FILE]: null });
-    assert.equal(none.lines.at(-1), `  Does not pass — ${[...NOT_PROVED, "no kept fault"].join("; ")}`);
+    assert.equal(lineOf(none.lines, "  Forbidden case"), NOT_REPRODUCED);
+    assert.deepEqual(under(none.lines, "  Forbidden case"), []);
+    assert.equal(none.lines.at(-1), `  Does not pass — ${[...NOT_PROVED, "no kept fault", NOT_REPRODUCED_REASON].join("; ")}`);
     assert.equal(none.code, 1);
+  });
+});
+
+/** A kept fault that grants a take of a held lock only while another
+ * user waits: a waiting user's take again, while the other waits, a
+ * state the forbidden case does not reach. */
+const WAITING_FAULT_FILE = `guards/${GUARD}/faults/grants-the-waiting.patch`;
+
+describe("spex verify: each forbidden case reproduced by a kept fault (guards-71)", { concurrency: 3 }, () => {
+  it("a kept fault caught where the forbidden case does not reach reproduces nothing, and another one does", async () => {
+    const alone = await verified({ [FAULT_FILE]: null, [WAITING_FAULT_FILE]: WAITING_FAULT });
+    // Caught at a step of the model, after a shortest sequence, not in a case.
+    assert.match(lineOf(alone.lines, "  Kept fault"), /^ {2}Kept fault grants-the-waiting: caught at step 4 of this sequence$/, alone.stdout);
+    assert.equal(lineOf(alone.lines, "  Forbidden case"), NOT_REPRODUCED);
+    assert.equal(lineOf(alone.lines, "  Result:"), RESULT_OK, "the result stays as it is");
+    assert.equal(alone.lines.at(-1), `  Does not pass — ${[...NOT_PROVED, NOT_REPRODUCED_REASON].join("; ")}`);
+    assert.equal(alone.code, 1);
+
+    const both = await verified({ [WAITING_FAULT_FILE]: WAITING_FAULT });
+    assert.equal(lineOf(both.lines, "  Kept fault grants-the-waiting"), "  Kept fault grants-the-waiting: caught at step 4 of this sequence");
+    assert.equal(lineOf(both.lines, "  Kept fault grants-twice"), FAULT_CAUGHT[0]);
+    assert.deepEqual(both.lines.slice(both.lines.indexOf(REPRODUCED[0]), -1), REPRODUCED, "reproduced by the first alone");
+    assert.equal(both.lines.at(-1), PROVED ? "  Passes" : `  Does not pass — ${NOT_PROVED.join("; ")}`);
+    assert.equal(both.code, PROVED ? 0 : 1);
+  });
+
+  it("a stated field of the forbidden case's last step that the fault's copy gives otherwise keeps it from reproducing the case", async () => {
+    const stated = swap(GUARD_YAML, "effect: { granted: true } }", "effect: { granted: true, holder: bob } }");
+    const ran = await verified({ [GUARD_FILE]: stated });
+    assert.equal(lineOf(ran.lines, "  Kept fault"), FAULT_CAUGHT[0], "the kept fault is caught all the same");
+    assert.equal(lineOf(ran.lines, "  Forbidden case"), NOT_REPRODUCED);
+    assert.equal(ran.lines.at(-1), `  Does not pass — ${[...NOT_PROVED, NOT_REPRODUCED_REASON].join("; ")}`);
+  });
+
+  it("with the forbidden case listed first, the kept fault is caught at its last step", async () => {
+    const first = swap(
+      swap(SPEC, `- forbidden — ${GETS}: the same two takes, ending with the lock granted;\n`, ""),
+      `- permitted — ${WAITS}:`,
+      `- forbidden — ${GETS}: ann takes the free lock and bob takes it, the lock granted to bob;\n- permitted — ${WAITS}:`,
+    );
+    const ran = await verified({ [SPEC_FILE]: first });
+    const caught = `  Kept fault grants-twice: caught at step 2 of the forbidden case "${GETS}"`;
+    // Printed as a violation is: its steps, the model's effect, the code's and the rule's word.
+    assert.deepEqual(ran.lines.slice(ran.lines.indexOf(caught), ran.lines.indexOf(REPRODUCED[0])), [caught, ...FAULT_CAUGHT.slice(1)], ran.stdout);
+    assert.deepEqual(ran.lines.slice(-3, -1), REPRODUCED);
   });
 });

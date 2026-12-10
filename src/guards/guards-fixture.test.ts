@@ -5,8 +5,9 @@
  * Guards package, DR-243, DR-244 and DR-252: what the integration
  * suites share. They run the built CLI, with real TLC on the
  * machine's Java, in a made-up fixture project written to a temp
- * folder: a lock one user holds while others wait, of plain `.mjs`
- * files, its items under `specs/packages/`, and a guard on it with
+ * folder: a lock one user holds while others wait, which refuses a
+ * take by a user already waiting and never queues a user twice, of
+ * plain `.mjs` files, its items under `specs/packages/`, and a guard on it with
  * two translations, their proofs, one kept fault and an approval.
  * Each scenario changes one thing and runs in a folder of its own.
  *
@@ -106,7 +107,7 @@ export function take(lock, who) {
     lock.holder = who;
     return true;
   }
-  lock.waiting.push(who);
+  if (!lock.waiting.includes(who)) lock.waiting.push(who);
   return false;
 }
 
@@ -182,9 +183,9 @@ EXTENDS Declaration, Naturals, FiniteSets
 \\* The model's state: who holds the lock, and who waits for it.
 Start == [holder |-> Missing, waiting |-> {}]
 
-\\* A user takes the lock only while neither holding it nor waiting; only the holder leaves.
+\\* The holder does not take the lock again; anyone else may, a waiting user among them. Only the holder leaves.
 Legal(s, e) ==
-  CASE e.event = "take"  -> e.who # s.holder /\\ e.who \\notin s.waiting
+  CASE e.event = "take"  -> e.who # s.holder
     [] e.event = "leave" -> e.who = s.holder
     [] e.event = "reset" -> TRUE
 
@@ -225,7 +226,7 @@ Holder(s) == s[1]
 Waiting(s) == s[2]
 
 Legal(s, e) ==
-  IF e.event = "take" THEN e.who # Holder(s) /\\ e.who \\notin Waiting(s)
+  IF e.event = "take" THEN e.who # Holder(s)
   ELSE IF e.event = "leave" THEN e.who = Holder(s)
   ELSE TRUE
 
@@ -320,9 +321,27 @@ diff --git a/src/lock.mjs b/src/lock.mjs
 @@ -10,7 +10,7 @@
      return true;
    }
-   lock.waiting.push(who);
+   if (!lock.waiting.includes(who)) lock.waiting.push(who);
 -  return false;
 +  return true;
+ }
+
+ export function leave(lock) {
+`;
+
+/** A defect the forbidden case does not reach: a waiting user's take is
+ * granted while another user waits. */
+export const WAITING_FAULT = `A waiting user's take is granted while another user waits.
+
+diff --git a/src/lock.mjs b/src/lock.mjs
+--- a/src/lock.mjs
++++ b/src/lock.mjs
+@@ -10,7 +10,7 @@
+     return true;
+   }
+-  if (!lock.waiting.includes(who)) lock.waiting.push(who);
++  if (!lock.waiting.includes(who)) lock.waiting.push(who); else if (lock.waiting.length === 2) return true;
+   return false;
  }
 
  export function leave(lock) {
@@ -376,13 +395,13 @@ export const FILES: Readonly<Record<string, string>> = {
 /** The model, worked out by hand. A state is the holder and the set
  * of the other users waiting: the free lock, and for each of three
  * holders the four sets of the other two: 13 states. From the free
- * lock 3 takes and a reset are legal. From a held lock, with w users
- * waiting: the 2 - w takes, the holder's leave and the reset; over
- * the four sets of each holder that is 3 x (4 + 3 + 3 + 2) = 36. In
- * all 40 steps. The rule applies at a take of a held lock: 3 x 4 = 12. */
+ * lock 3 takes and a reset are legal. From each of the 12 held states
+ * the takes of the 2 other users, a waiting one among them, the
+ * holder's leave and the reset: 48. In all 52 steps. The rule applies
+ * at a take of a held lock: 12 x 2 = 24. */
 export const STATES = 13;
-export const STEPS = 40;
-export const APPLIED = 12;
+export const STEPS = 52;
+export const APPLIED = 24;
 
 export const CASES_OK = "  Cases, without the code: each of 2 translations allows the 2 permitted cases and forbids the 1 forbidden case";
 export const AGREE = "  Translations against each other: 2 translations, in agreement at every step TLC reached";
@@ -390,14 +409,15 @@ export const MODEL_OK = `  On the model: TLC ${TLC_PIN.version} checked every st
 export const CODE_OK = `  On the code: ${STEPS} steps tested, each after a shortest sequence from a fresh start: each gave the model's effect`;
 export const CASES_ON_CODE = "    the 2 permitted cases went as their steps state";
 /** The records of the fixture's module, worked out by hand. Each of
- * the 40 steps comes after a shortest sequence: from the free lock 4
+ * the 52 steps comes after a shortest sequence: from the free lock 4
  * steps of 1 record; from a held lock with no one waiting 3 x 4 steps
- * of 2 records; with one waiting 6 x 3 steps of 3 records; with two
- * waiting 3 x 2 steps of 4 records: 4 + 24 + 54 + 24 = 106 records,
- * and 112 in 42 sequences with the two cases' 2 and 4. The rule
- * applies at a take of a held lock: 6 + 24 + 12 = 42 in those
- * sequences, 1 and 2 in the cases: 45. Every step is reached. */
-export const RECORDS_OK = `    112 records in 42 sequences: 112 matched, 0 not judged; the rule applied at 45; they reached ${STEPS} of the model's ${STEPS} steps`;
+ * of 2 records; with one waiting 6 x 4 steps of 3 records; with two
+ * waiting 3 x 4 steps of 4 records: 4 + 24 + 72 + 48 = 148 records,
+ * and 156 in 55 sequences with the three cases' 2, 2 and 4, the
+ * forbidden case caused too. The rule applies at a take of a held
+ * lock: 6 + 36 + 30 = 72 in the model's sequences, 1, 1 and 2 in the
+ * cases: 76. Every step is reached. */
+export const RECORDS_OK = `    156 records in 55 sequences: 156 matched, 0 not judged; the rule applied at 76; they reached ${STEPS} of the model's ${STEPS} steps`;
 export const PASSED = "  Result: Rule proved, code validated";
 
 /** The proof system the tests run with: the one `SPEX_TLAPM` names,
@@ -452,6 +472,16 @@ export const FAULT_CAUGHT = [
   "       the code gave   granted=true holder=ann waiting={bob}",
   "       forbidden by the rule",
 ];
+/** The forbidden case, reproduced by the kept fault in the module's
+ * sequence of it (guards-71). */
+export const REPRODUCED = [
+  `  Forbidden case "${GETS}": reproduced by kept fault grants-twice`,
+  `    grants-twice: the module, the forbidden case "${GETS}"`,
+];
+/** The forbidden case where no kept fault reproduced it. */
+export const NOT_REPRODUCED = `  Forbidden case "${GETS}": reproduced by no kept fault`;
+/** The reason that follows from it. */
+export const NOT_REPRODUCED_REASON = `forbidden case "${GETS}" reproduced by no kept fault`;
 
 /** What a scenario changes: a path's new text, or null to remove it. */
 export type Change = Record<string, string | null>;
