@@ -176,12 +176,13 @@ Start with one that is costly to break, fits in one sentence and involves code y
    }
    ```
 
-   The agent composes a model of the three steps this code takes, `isPaid`, `charge` and `markPaid`, drawn here for one order.
+   The agent composes a model of the three steps this code takes: `isPaid`, `charge` and `markPaid`.
+   The drawing follows one order: each box is a state the order can be in, and each arrow is one step of a payment request.
    If `markPaid` fails, the order is charged but not marked paid, and a retry reaches the gateway again; with the same idempotency key, the gateway charges nothing the second time.
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/payments-model-dark.svg">
-     <img width="660" src="docs/assets/payments-model-light.svg" alt="The model for one order, in the code's three steps. It starts not charged, where isPaid answers no. charge charges it once: it is charged, not marked paid. There isPaid still answers no, charge with the same key charges nothing, and markPaid either fails, leaving it there, or marks it paid. Once paid, isPaid answers yes and charge charges nothing">
+     <img width="660" src="docs/assets/payments-model-light.svg" alt="The model for one order, in the code's three steps. It starts not charged, where isPaid answers no. charge charges it once: it is charged, not marked paid. There isPaid still answers no, charge with the same key charges nothing, and markPaid either fails, leaving it there, or marks it paid. Once paid, isPaid answers yes, charge charges nothing and markPaid leaves it paid">
    </picture>
 
 4. Read the rule and its cases, like `payments-2` and `payments-3` above, and approve them.
