@@ -153,9 +153,9 @@ When a push reaches a pull request's branch, the CI workflow shall cancel the ru
 
 #### release-34
 
-When a pull request targets `main`, CI shall build the CLI package, run its tests, lint its specs and check its guards through `spex verify --since` the merge base of the pull request's head with `main` [[guards-17](guards.md#guards-17)] [[guards-62](guards.md#guards-62)] [[guards-63](guards.md#guards-63)], naming no agent in `SPEX_AGENT` [[guards-64](guards.md#guards-64)], including a documentation-only pull request ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-255](../decisions/255-two-repositories-spex-and-spex-ide.md)):
+When a pull request targets `main`, a documentation-only one included, CI shall build the CLI package, run its tests, lint its specs and check its guards through `spex verify` [[guards-17](guards.md#guards-17)] naming no agent in `SPEX_AGENT` [[guards-64](guards.md#guards-64)], `--since` the merge base of the pull request's head with `main` [[guards-62](guards.md#guards-62)] [[guards-63](guards.md#guards-63)] or, where the pull request touches `src/`, `package.json`, `package-lock.json` or `.github/workflows/`, which hold the checker itself, with no base ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-255](../decisions/255-two-repositories-spex-and-spex-ide.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md)):
 
-- release validation runs the CLI on each supported platform and Node version, using Java for TLC and the configured proof system for proof checks;
+- release validation runs the CLI on each supported platform and Node version, using Java for TLC and the configured proof system for proof checks, and runs `spex verify` with no base;
 - an explicit manual request may run full validation; one `checks` result gates merge [[release-44](#release-44)].
 
 #### release-44
@@ -233,7 +233,7 @@ When the release suite exercises CLI tags against publication and adoption fixtu
 
 #### release-33
 
-When the repository-system audit drives isolated workflow fixtures, it shall verify that every pull request selects build, CLI tests, spec lint and guard checks, the guard checks running `spex verify --since` the pull request's merge base with `main` and with `SPEX_AGENT` unset, and the release platform matrix selects the complete CLI validation [[release-34](#release-34)], a newer head supersedes the old one [[release-30](#release-30)], the sole required check reflects every required job [[release-44](#release-44)] [[release-29](#release-29)], cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)], a leaked test resource fails by file name [[release-51](#release-51)], and local gates run their configured checks, the pre-push check's `spex verify --since` the merge base with `origin/main` and with `SPEX_AGENT` unset [[release-35](#release-35)] [[release-32](#release-32)].
+When the repository-system audit drives isolated workflow fixtures, it shall verify that every pull request selects build, CLI tests, spec lint and guard checks, the guard checks running `spex verify` with `SPEX_AGENT` unset, `--since` the pull request's merge base with `main` for a pull request touching none of `src/`, `package.json`, `package-lock.json` and `.github/workflows/` and with no base for one touching any of them, and the release platform matrix selects the complete CLI validation with `spex verify` run with no base [[release-34](#release-34)], a newer head supersedes the old one [[release-30](#release-30)], the sole required check reflects every required job [[release-44](#release-44)] [[release-29](#release-29)], cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)], a leaked test resource fails by file name [[release-51](#release-51)], and local gates run their configured checks, the pre-push check's `spex verify --since` the merge base with `origin/main` and with `SPEX_AGENT` unset [[release-35](#release-35)] [[release-32](#release-32)].
 
 #### release-45
 

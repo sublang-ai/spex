@@ -83,7 +83,7 @@ A guard that cannot fail protects nothing.
 Each guard therefore has at least one **kept fault**: a small change to the code the rule depends on that plants a defect, or restores a past one, that breaks the rule.
 On every run Spex applies each kept fault to a copy of the code, and the guard must find the rule broken there.
 Every forbidden case of the guard item must also be **reproduced** by a kept fault: on that fault's copy, the case's steps are seen on the code as a permitted case's are, and end in an effect the rule forbids.
-Spex causes a forbidden case's steps only on a kept fault's copy; on the copy of the code, forbidden cases are checked on the translations alone.
+A forbidden case's steps are seen on the copy of the code as well: the steps before its last must go as stated, and the record of its last is judged as any record, so the code passes the case where it gives the model's effect there and breaks the rule where it gives an effect the rule forbids.
 A kept fault is evidence only that the guard can catch that fault.
 A kept fault that no longer applies to the code needs a replacement, and only such a fault is replaced ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
 An agent may make that replacement, so the approved forbidden cases fix how strong the kept faults must be, and a person still approves only the rule and the cases.
@@ -94,6 +94,7 @@ An agent may make that replacement, so the approved forbidden cases fix how stro
 It validates the code in tests alone: nothing of a guard runs in production.
 Spex calls no language model to check, judge or report, and adds nothing random.
 The one place an agent runs is the step that brings a guard in step with a change to its code that does not already revise the guard, where the project names an agent ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
+A guard the agent revised does not pass in that run: the next run checks the revision as committed.
 Where no agent runs, the same approved items, guard files, code, base and versions give the same result wherever the code gives the same records, through the module and in the project's tests, and those tests end the same way, unless a tool reaches a time limit.
 Where the code or a project's own tests do not repeat, the records or the way the tests end can differ between runs, and the result with them.
 It keeps no result, so no result can be out of date.
@@ -103,8 +104,8 @@ Five things decide a guard's result.
 | What | Who approves a change to it |
 | --- | --- |
 | The guard item, the rule and the items those cite | A person |
-| The guard file with each case's steps, the translations, the kept faults and the binding's files, its probes among them | No one: every run checks them |
-| The proofs | No one: they are checked on every run |
+| The guard file with each case's steps, the translations, the kept faults and the binding's files, its probes among them | No one: a run checks them wherever a change can affect them |
+| The proofs | No one: every run that checks the model checks them |
 | The project's code and its tests, with the records the tests give | No one |
 | The versions of Spex, Node, Java and the TLA+ tools | No one |
 
@@ -123,9 +124,9 @@ Each result names the versions it ran on, the code revision and the digest of th
 | Rule broken on the model | A sequence exists after which the model, which says what the code does, gives an effect the rule forbids. |
 | Violated on the code | In a test, the code did what the rule forbids. |
 | Code differs from the model | In a test, the code did what the model does not give, without breaking the rule. |
-| Case failed | A permitted case, caused or recorded on the code, did not go as its steps state. |
-| Inconclusive | The check could not settle, as when time ran out, the translations differ, a proof is not accepted, a binding failed, a sequence of records is not whole, a permitted case was not seen on the code, the rule applied in no record, or the agent that brought the guard in step changed what it may not or did not end well. |
-| Rule proved, code validated | The rule is proved on the model for any values, from the declaration's assumptions alone. Every permitted case went as stated on the code, and every record of what the code did in its tests is what the model gives. |
+| Case failed | A case, caused or recorded on the code, did not go as its steps state, the last step of a forbidden case aside. |
+| Inconclusive | The check could not settle, as when time ran out, the translations differ, a proof is not accepted, a binding failed, a sequence of records is not whole, a permitted case was not seen or a forbidden case not tried on the code, the rule applied in no record, or the agent that brought the guard in step changed what it may not or did not end well. |
+| Rule proved, code validated | The rule is proved on the model for any values, from the declaration's assumptions alone. Every permitted case went as stated on the code, every forbidden case up to its last step, and every record of what the code did in its tests is what the model gives. |
 
 Spex reports one result for a guard: of the rows it found, the one nearest the top.
 Rule proved, code validated is not a proof about the code: the code can still break the rule in a run no test made.
@@ -138,7 +139,7 @@ A guard passes only when all of these hold.
 - Its result is **Rule proved, code validated**.
 - It has at least one kept fault, and it catches every one.
 - Every forbidden case is reproduced by a kept fault.
-- Where an agent brought it in step, every file the agent revised is committed ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
+- No agent's command that brought it in step revised a file in this run, and a run in which any agent's command did so fails ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
 
 The cases catch a translation that misreads what they show, and only the comparison of translations drafted independently finds a misreading that no case shows.
 Translations one agent drafted alone say so in their first line ([DR-252](252-a-guard-is-kept-beside-the-code.md)), and their comparison finds less.
