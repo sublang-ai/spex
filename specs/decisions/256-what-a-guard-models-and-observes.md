@@ -41,7 +41,7 @@ Use the following criteria to choose a module, probes or both for the binding de
 | --- | --- |
 | Driver (binding module) | The driver can establish the relevant modeled states, call a real interface with representative inputs, and measure the protected result when the operation has completed. If an input is prepared by the test, use its real producer or check the fields the operation relies on against that producer. |
 | Test-only probes | A real test reaches histories a driver cannot reproduce faithfully, or the implementation chooses an action or order that matters to the rule. A probe records each relevant event where its effect becomes observable, including a refusal or failure when the model distinguishes it. |
-| Both | The driver exercises the permitted cases and reachable model steps at the declared values. Probes supply additional histories from ordinary tests of the same operations and effects. Replay each sequence from its own start and identify its source. |
+| Both | The driver exercises the cases and reachable model steps at the declared values. Probes supply additional histories from ordinary tests of the same operations and effects. Replay each sequence from its own start and identify its source. |
 
 For each step in a sequence, record the event, its actual inputs and the observed effect.
 TLC replays the sequence from the model’s starting state and reports the first record the model cannot explain [[guards-55](../packages/guards.md#guards-55)].

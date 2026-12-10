@@ -41,6 +41,11 @@ An event's effect is the one thing the code does at that step.
 Where a step can end in more than one way and the code does not choose which, as a write that fails, the way it ended is a param of the event.
 TLC then tries every way each step can end, since it tries every declared value of every param.
 
+An event at which the rule can apply is legal wherever the rule's Where and While clauses can hold, whatever the code decided before it, and what the code decided shows in the event's effect, as that nothing was published.
+`Legal` says what cannot happen at all, never what the code declines to do: where the code decides in one step and acts in another, the act stays legal after either decision and its effect says whether the code acted.
+Otherwise code that skips its decision would give an event the model finds not legal, a difference from the model and never a breach, and no forbidden case could end there.
+The cases hold this: a forbidden case's last step must be legal with the rule applying, and a kept fault must reproduce the case as an effect the rule forbids, so a model that makes the act not legal fails its cases.
+
 What the model takes from a party the code calls, as that a payment gateway charges once for one key, is written in the model as that party's behavior.
 The binding's review note names each such party and what the model takes from it ([DR-256](256-what-a-guard-models-and-observes.md)).
 
@@ -58,8 +63,9 @@ Either way all the translations are drafted again by fresh drafters, and no tran
 TLC checks the model against the rule, at the declared values.
 A sequence it finds is the result **Rule broken on the model**: the code, as modeled, can do what the rule forbids.
 It replaces Conflict in the items and stands in its place, above every other result.
-Such a result has two remedies and no third: the code is wrong and is changed, or the model misreads the code and is drafted again.
-The rule and the cases are not changed to suit the code.
+The fault it shows lies in one of three places, each with its remedy: the code is wrong and is changed; the model misreads the code and the translation is drafted again; or the translation's three rule operators misread the rule's item and are drafted again against the unchanged item.
+The sequence TLC prints is read against the code and against the item to tell which.
+The rule's item and the cases are not changed to suit the code.
 
 The proof system proves, for any values, that every translation's model keeps the rule and that every other translation agrees with the first.
 The code is then validated against the model as [DR-244](244-a-guard-is-checked-on-the-implementation.md) decides.
