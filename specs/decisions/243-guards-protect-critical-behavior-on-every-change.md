@@ -82,15 +82,18 @@ A person also approves the removal of a guard.
 A guard that cannot fail protects nothing.
 Each guard therefore has at least one **kept fault**: a small change to the code the rule depends on that plants a defect, or restores a past one, that breaks the rule.
 On every run Spex applies each kept fault to a copy of the code, and the guard must find the rule broken there.
+Every forbidden case of the guard item must also be **reproduced** by a kept fault: on that fault's copy, the case's steps are seen on the code as a permitted case's are, and end in an effect the rule forbids.
+Spex causes a forbidden case's steps only on a kept fault's copy; on the copy of the code, forbidden cases are checked on the translations alone.
 A kept fault is evidence only that the guard can catch that fault.
 A kept fault that no longer applies to the code needs a replacement, and only such a fault is replaced ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
+An agent may make that replacement, so the approved forbidden cases fix how strong the kept faults must be, and a person still approves only the rule and the cases.
 
 ### What runs on a change
 
 `spex verify` checks every guard on every change, locally and in CI, and given the base of a change it runs on each guard what the change can affect ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
 It validates the code in tests alone: nothing of a guard runs in production.
 Spex calls no language model to check, judge or report, and adds nothing random.
-The one place an agent runs is the step that brings a guard in step with a change to its code, where the project names an agent ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
+The one place an agent runs is the step that brings a guard in step with a change to its code that does not already revise the guard, where the project names an agent ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
 Where no agent runs, the same approved items, guard files, code, base and versions give the same result wherever the code gives the same records, through the module and in the project's tests, and those tests end the same way, unless a tool reaches a time limit.
 Where the code or a project's own tests do not repeat, the records or the way the tests end can differ between runs, and the result with them.
 It keeps no result, so no result can be out of date.
@@ -134,6 +137,8 @@ A guard passes only when all of these hold.
 - It has two translations or more, and they agree.
 - Its result is **Rule proved, code validated**.
 - It has at least one kept fault, and it catches every one.
+- Every forbidden case is reproduced by a kept fault.
+- Where an agent brought it in step, every file the agent revised is committed ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
 
 The cases catch a translation that misreads what they show, and only the comparison of translations drafted independently finds a misreading that no case shows.
 Translations one agent drafted alone say so in their first line ([DR-252](252-a-guard-is-kept-beside-the-code.md)), and their comparison finds less.

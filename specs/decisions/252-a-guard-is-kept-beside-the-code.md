@@ -97,6 +97,7 @@ Such a line spoils its own sequence from its place on and no other, so what TLC 
 The command that runs the project's tests is judged by its records and not its exit status.
 Where it fails, is stopped at the time limit or cannot start, a violation, a difference or a failed case that the records give stands, with the cause under it, and without one the result is Inconclusive on the code.
 On a kept fault's copy the fault is caught where a judged record's effect is one the rule forbids, whatever the status, and is not caught otherwise.
+There the fault reproduces a forbidden case where the case's steps are seen on that copy, as a permitted case's are on the copy of the code, and the last ends in an effect the rule forbids.
 The declared files are the code the guard reaches, and a result names their digest.
 Every copy of a run holds the same copied files: the binding's folder and the probes as the run read them, with no file more, and each kept fault's copy what the copy of the code held.
 A copy that holds others is not made, so no result joins what two versions of the code did, and without a copy of the project's code no kept fault is tried.
@@ -141,12 +142,13 @@ An error Spex did not expect while it checks one guard leaves that guard not che
 6. Spex and TLC's parser check the form of the proof files, and the proof system checks the proofs, for any values.
 7. On a copy of the project's code, the module causes each permitted case's steps and every step of the model, and the project's tests run with the probes on. Each event the module causes or a probe reports is written as a record.
 8. TLC judges each sequence of records, the module's and the tests', no further than its first record that is not matched, under every translation where their agreement is not proved and a record holds a value outside the declared ones.
-9. Steps 7 and 8 run again on a copy with each kept fault.
+9. Steps 7 and 8 run again on a copy with each kept fault, where the module also causes each forbidden case's steps, or the tests' sequences are looked for one that opens with them.
 
 Steps 4 to 9 and the result they give are those of [DR-244](244-a-guard-is-checked-on-the-implementation.md), and the pass rule is that of [DR-243](243-guards-protect-critical-behavior-on-every-change.md).
 Steps 6 to 9 run only where step 5 found nothing wrong.
 Proofs that are not accepted do not keep the code from being validated.
 A kept fault whose patch no longer applies, or changes none of the copied files, is not caught.
+A forbidden case that no kept fault reproduces keeps the guard from passing, and the report names it.
 `spex verify` exits `0` only when every guard it checked passes.
 
 Without `--since` every step runs on every guard and no agent is called.
@@ -156,7 +158,8 @@ It **touches the code** of a guard where it changes, adds or removes a file of t
 
 | The change | What runs on the guard |
 | --- | --- |
-| Touches the code | The guard is brought in step, where an agent is named, then steps 1 to 9. |
+| Touches the code and not the model | The guard is brought in step, where an agent is named, then steps 1 to 9. |
+| Touches the code and the model | Steps 1 to 9, no agent being called: the change already revises the guard. |
 | Touches the model and not the code | Steps 1 to 9. |
 | Touches neither | Steps 1, 2, 3 and 7 to 9. The form (step 4), TLC without the code (step 5) and the proofs (step 6) are not run. |
 
@@ -164,9 +167,9 @@ Where steps 4 to 6 are not run, the result and the pass rule take from the base 
 The report then says `Not run again: the model check and the proofs, unchanged since <revision>.`, and what the result assumes gains `The guard passed at <revision>: not checked.`
 
 The one place an agent runs is the step that brings a guard in step.
-It runs only with `--since`, only for a guard whose code the change touches, and only where the environment variable `SPEX_AGENT` is set and not empty.
+It runs only with `--since`, only for a guard whose code the change touches and whose model it does not, and only where the environment variable `SPEX_AGENT` is set and not empty.
 Spex splits `SPEX_AGENT` on white space into words, the program first, and runs it without a shell in the project's root, stopped at the guard's time limit.
-Its standard input is a fixed text that names the guard, its rule and the paths of the change that touch its code, in sorted order, and asks for the `guard` skill's step for bringing a guard in step.
+Its standard input is a fixed text that names the guard, its rule and the paths of the change that touch its code, in sorted order, asks for the `guard` skill's step for bringing a guard in step, and ends with `Commit what you revise.`
 When the command ends, with any status, Spex compares the working folder with what it was before the command.
 
 | What the command did | The guard |
@@ -178,8 +181,10 @@ When the command ends, with any status, Spex compares the working folder with wh
 | Anything else | Checked as revised, by every step. |
 
 The report lists under `Revised by the agent:` each path the command changed, in sorted order, or says `Brought in step: nothing revised.`
-Where `SPEX_AGENT` names no agent, every step runs on the guard as it stands, and the report says `Not brought in step: SPEX_AGENT names no agent.`
-Spex commits nothing and stages nothing.
+Where the guard is checked as revised and a file the command revised is not committed, differing from `HEAD` or untracked, the guard does not pass, with the cause `brought in step, not committed: <path>` for each such path in sorted order.
+Where the change touches the code and not the model and `SPEX_AGENT` names no agent, every step runs on the guard as it stands, and the report says `Not brought in step: SPEX_AGENT names no agent.`
+Where the change touches both the code and the model, no agent is called, and the report says `Not brought in step again: the change already revises the guard.`
+The agent commits what it revises; Spex commits nothing and stages nothing.
 
 ### Where the tools come from
 
@@ -221,12 +226,13 @@ One shipped skill, `guard`, drafts a guard with a person.
 3. It has independent agents, two at the least to pass, and three as it starts them, each draft a translation, none seeing another's. A drafter is given the items, the declaration, the declaration in TLA+, the form of a translation and the declared code, and nothing else. An agent that can start no other drafts each translation itself, in a pass of its own, and says in a comment at the head of each that they were not drafted independently, so whoever reads the guard later sees it.
 4. It runs `spex verify` and settles each difference until TLC finds the translations to agree: a question about the code by reading the code, and one about the item with the person, as a case or a reworded item, all the translations drafted again by fresh drafters either way. A Rule broken on the model is remedied by changing the code or drafting the model again, never the rule or a case.
 5. It has an agent write the proofs. Where one is not accepted, it declares more values so that TLC searches further, or has the proof completed, and it changes no statement, assumption or translation to make a proof pass.
-6. It chooses a module, probes or both that can expose a breach when the rule applies, declares the files and commands, and writes or updates the binding's review note. It plants a defect or restores a past one in the code the rule depends on as a kept fault that tests the chosen observation, as [DR-256](256-what-a-guard-models-and-observes.md) describes. It runs `spex verify` and tells the person what it found, and runs `spex approve` only when the person says so.
+6. It chooses a module, probes or both that can expose a breach when the rule applies, declares the files and commands, and writes or updates the binding's review note. For every forbidden case it plants a defect or restores a past one in the code the rule depends on, or keeps one already planted, as a kept fault that reproduces the case and tests the chosen observation, as [DR-256](256-what-a-guard-models-and-observes.md) describes. It runs `spex verify` and tells the person what it found, and runs `spex approve` only when the person says so.
 
 When an item of a guard changes later, the skill has the translations and their proofs drafted again before it asks for approval.
 
 When asked to bring a guard in step, by a person or by the text `spex verify` gives, the skill reads the changed code and revises what the change requires: the declaration, the case steps, the translations, drafted again by fresh independent drafters where the model changes, the proofs, the module, the probes and the project's tests ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
-It changes no item, no file of the code the rule depends on and not the approval record, and it replaces a kept fault only where the fault's patch no longer applies.
+It changes no item, no file of the code the rule depends on and not the approval record, and it replaces a kept fault only where the fault's patch no longer applies, with one that still reproduces each forbidden case the replaced fault reproduced.
+It commits what it revises.
 Where the model and the rule cannot both stand, it says so and changes neither.
 
 ### The first guard
