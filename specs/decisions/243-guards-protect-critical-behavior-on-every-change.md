@@ -7,7 +7,7 @@
 
 Accepted (2026-11-25); revised (2026-11-30).
 Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
-Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md).
+Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md).
 
 ## Context
 
@@ -20,9 +20,9 @@ For most code there is none, or a young one: a verifier for annotated TypeScript
 Nor will a team rewrite or restructure working code to suit a prover; it accepts at most annotations and code compiled only into tests.
 
 A guard therefore asks nothing of the code's language.
-The rule is proved on a small model of the behavior, the real code is tested against that model, and a result names each part.
+The rule is proved on a small model of the behavior, the real code is validated against that model, and a result names each part.
 The code only has to be callable from a test, or able to report what it did.
-Teams that guard production systems by checking a model and testing the real code against it set this apart from full verification, as lightweight formal methods [[3]] or smart casual verification [[4]].
+Teams that guard production systems by checking a model and validating the real code against it set this apart from full verification, as lightweight formal methods [[3]] or smart casual verification [[4]].
 They state its limit plainly: “A theorem about a model is not a theorem about the C++ implementation” [[5]].
 
 A project's specs already hold the two things a guard needs.
@@ -35,7 +35,7 @@ The rule is that the copy already standing there keeps the path.
 
 Considered and declined:
 
-- calling a result “verified”, or any one-word verdict: only the model is proved and the code is only tested, and a verdict would hide which is which and how far each reached;
+- calling a result “verified”, or any one-word verdict: only the rule is proved on the model and the code is only validated against it, and a verdict would hide which is which and how far each reached;
 - a new kind of item for a rule or for a case: a reader of the specs already knows behavior items and test items, and a guard's cases are read in one test item;
 - the typed form of a case in its item: events and their effects are for the guard's author, and a reader of the spec judges a case in plain words;
 - several rules under one guard: a failure would not say which rule broke, and a person would approve cases without knowing which rule each belongs to.
@@ -64,29 +64,34 @@ Of its six cases three are permitted, such as “a later arrival is blocked”, 
 
 An item holding several requirements is split before it is guarded, so the guard's one citation says exactly what is protected; the first guard's rule was split this way.
 A guard's other files are kept under `guards/` ([DR-252](252-a-guard-is-kept-beside-the-code.md)) and checked as [DR-244](244-a-guard-is-checked-on-the-implementation.md) decides.
-Its model may say only what the guard item, the rule and the items those cite say.
+Its model says what the code does, as far as the rule depends on it, and the rule's three operators say only what the rule's item says ([DR-257](257-the-model-follows-the-code.md)).
 
 ### What a person approves
 
 A person approves a guard's meaning by reading its cases, and `spex approve` records the approval ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
-The items' words can be read in more than one way.
-Where TLC finds two readings to disagree at the declared values, Spex prints the shortest sequence of events that tells them apart with the one question its last step puts, and the person answers it ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
+The approval covers the rule and the cases: the guard item, the rule and the items those cite directly, and nothing else of a guard.
+The tools check each of its other files in place of an approval ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
+The items' words and the code can each be read in more than one way.
+Where TLC finds two translations to disagree at the declared values, Spex prints the shortest sequence of events that tells them apart with the one question its last step puts ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
+A question about the item is the person's to answer, and one about the code is settled by reading the code ([DR-257](257-the-model-follows-the-code.md)).
 Where they agree at those values and the proof of their agreement is not accepted, there is no sequence to print and the result is Inconclusive.
 A person also approves the removal of a guard.
 
 ### A guard must catch a fault
 
 A guard that cannot fail protects nothing.
-Each guard therefore has at least one **kept fault**: a small change to the code that plants a defect, or restores a past one, that breaks the rule.
+Each guard therefore has at least one **kept fault**: a small change to the code the rule depends on that plants a defect, or restores a past one, that breaks the rule.
 On every run Spex applies each kept fault to a copy of the code, and the guard must find the rule broken there.
 A kept fault is evidence only that the guard can catch that fault.
-A kept fault that no longer applies to the code needs an approved replacement.
+A kept fault that no longer applies to the code needs a replacement, and only such a fault is replaced ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
 
 ### What runs on a change
 
-`spex verify` checks every guard on every change, locally and in CI.
-It tests the code in tests alone: nothing of a guard runs in production.
-No agent or language model takes part and Spex adds nothing random, so the same approved items and files, code and versions give the same result wherever the code gives the same records, through the module and in the project's tests, and those tests end the same way, unless a tool reaches a time limit.
+`spex verify` checks every guard on every change, locally and in CI, and given the base of a change it runs on each guard what the change can affect ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
+It validates the code in tests alone: nothing of a guard runs in production.
+Spex calls no language model to check, judge or report, and adds nothing random.
+The one place an agent runs is the step that brings a guard in step with a change to its code, where the project names an agent ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
+Where no agent runs, the same approved items, guard files, code, base and versions give the same result wherever the code gives the same records, through the module and in the project's tests, and those tests end the same way, unless a tool reaches a time limit.
 Where the code or a project's own tests do not repeat, the records or the way the tests end can differ between runs, and the result with them.
 It keeps no result, so no result can be out of date.
 
@@ -95,43 +100,44 @@ Five things decide a guard's result.
 | What | Who approves a change to it |
 | --- | --- |
 | The guard item, the rule and the items those cite | A person |
-| The guard file with each case's steps, the translations, the kept faults and the binding's files, its probes among them | A person |
+| The guard file with each case's steps, the translations, the kept faults and the binding's files, its probes among them | No one: every run checks them |
 | The proofs | No one: they are checked on every run |
 | The project's code and its tests, with the records the tests give | No one |
 | The versions of Spex, Node, Java and the TLA+ tools | No one |
 
 A guard cannot pass while a change that needs approval has none.
-The rest needs none, because every run checks the model, the proofs, the code and every kept fault again with what it has.
+The rest needs none, because a run checks again what a change can affect: the model and the proofs wherever the change touches the code or the model, and the code with every kept fault on every run.
+Where a run from a base does not check the model or run the proofs again, its result rests on the base for them, and says so, naming the base.
 
 ### What a result means
 
 Spex gives no one-word verdict on the code and never prints “verified” or “valid”.
-It presents guards as “protect critical behavior on every change”, names each guard with the rule it checks, and reports what was proved and what was tested.
+It presents guards as “protect critical behavior on every change”, names each guard with the rule it checks, and reports what was proved and what was validated.
 Each result names the versions it ran on, the code revision and the digest of the files it copied, the time limit, how many records of the code were matched and how many were not judged, at how many the rule applied, and how much of the model the records reached.
 
 | Result | What it establishes |
 | --- | --- |
-| Conflict in the items | A sequence exists after which the items, as translated, require an effect the rule forbids. |
+| Rule broken on the model | A sequence exists after which the model, which says what the code does, gives an effect the rule forbids. |
 | Violated on the code | In a test, the code did what the rule forbids. |
 | Code differs from the model | In a test, the code did what the model does not give, without breaking the rule. |
 | Case failed | A permitted case, caused or recorded on the code, did not go as its steps state. |
-| Inconclusive | The check could not settle, as when time ran out, the translations differ, a proof is not accepted, a binding failed, a sequence of records is not whole, a permitted case was not seen on the code, or the rule applied in no record. |
-| Model proved, code tested | The rule is proved on the model for any values, from the declaration's assumptions alone. Every permitted case went as stated on the code, and every record of what the code did in its tests is what the model gives. |
+| Inconclusive | The check could not settle, as when time ran out, the translations differ, a proof is not accepted, a binding failed, a sequence of records is not whole, a permitted case was not seen on the code, the rule applied in no record, or the agent that brought the guard in step changed what it may not or did not end well. |
+| Rule proved, code validated | The rule is proved on the model for any values, from the declaration's assumptions alone. Every permitted case went as stated on the code, and every record of what the code did in its tests is what the model gives. |
 
 Spex reports one result for a guard: of the rows it found, the one nearest the top.
-Model proved, code tested is not a proof about the code: the code can still break the rule in a run no test made.
+Rule proved, code validated is not a proof about the code: the code can still break the rule in a run no test made.
 
 A guard passes only when all of these hold.
 
 - Its approval is current.
 - Every translation allows each permitted case and forbids each forbidden case.
 - It has two translations or more, and they agree.
-- Its result is **Model proved, code tested**.
+- Its result is **Rule proved, code validated**.
 - It has at least one kept fault, and it catches every one.
 
 The cases catch a translation that misreads what they show, and only the comparison of translations drafted independently finds a misreading that no case shows.
 Translations one agent drafted alone say so in their first line ([DR-252](252-a-guard-is-kept-beside-the-code.md)), and their comparison finds less.
-A conflict, a violation or a difference is printed with the sequence of events that reaches it.
+A rule broken on the model, a violation or a difference is printed with the sequence of events that reaches it.
 
 ## Consequences
 

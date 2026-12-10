@@ -1,0 +1,94 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
+
+# DR-257: The Model Follows the Code
+
+## Status
+
+Accepted (2026-12-10).
+Amends [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md).
+
+## Context
+
+A guard's model said what the items require each event to give, and its translations were drafted before any drafter read the code.
+That keeps a model from following a fault in the code [[1]], but it leaves the model checker little to find.
+A model drawn from the items alone has the steps the items name, and the items seldom name where a call can stop halfway or where two calls can interleave.
+A shop's `pay` shows it: the items say that an order is charged at most once, and the code asks whether the order is paid, charges it, and marks it paid, three steps another request can run between and any of which can fail.
+The breach the rule fears lies between those steps, and only a model that has them can reach it.
+
+The rule and the cases already keep the model honest.
+A person approves them, and they come from the specs and never from the code.
+A model that follows a fault in the code then breaks the rule or a case, and TLC prints the shortest sequence that shows it.
+
+Considered and declined:
+
+- two models, one from the items and one from the code: the comparison of the two is the comparison of the code with the rule, which one model and the rule already make;
+- one event for a whole call wherever the items speak of the call: a call that reads or changes shared state more than once is not one step, and a model that takes it as one cannot show two calls interleaving;
+- an effect the model leaves open among several: a translation would no longer give one answer at a step, and the comparison of translations and the judging of a record both rest on that one answer.
+
+## Decision
+
+### The model says what the code does
+
+A guard's **model** is what the code does, as far as the rule depends on it.
+Its drafters read the code the binding declares, with the specs as their reference.
+The rule's three operators still say only what the rule's item says, clause by clause, and the cases are still the item's.
+A translation is therefore two readings in one file: of the rule's item, and of the code.
+
+The model's events are the steps the code takes that the rule depends on: each place where the code reads or changes something the rule speaks of, or something that decides what it does next.
+A call that takes several such steps is several events, and each event names the call it belongs to where calls can overlap, so that the model's state holds which step each call takes next.
+An event's effect is the one thing the code does at that step.
+Where a step can end in more than one way and the code does not choose which, as a write that fails, the way it ended is a param of the event.
+TLC then tries every way each step can end, since it tries every declared value of every param.
+
+What the model takes from a party the code calls, as that a payment gateway charges once for one key, is written in the model as that party's behavior.
+The binding's review note names each such party and what the model takes from it ([DR-256](256-what-a-guard-models-and-observes.md)).
+
+### The order of drafting
+
+The rule and the cases are written and settled with the person first, from the specs.
+The code is read next, and the binding's declaration is written from it.
+Independent agents, two at the least, then each draft a translation from the items, the declaration and the declared code, none seeing another's.
+Where TLC finds the translations to differ, the question its distinguishing sequence puts is about the code where the model's answers differ and about the item where the rule's do.
+A question about the code is settled by reading the code, and one about the item by the person, as a case or a reworded item.
+Either way all the translations are drafted again by fresh drafters, and no translation is edited to agree.
+
+### What TLC and the proof system find
+
+TLC checks the model against the rule, at the declared values.
+A sequence it finds is the result **Rule broken on the model**: the code, as modeled, can do what the rule forbids.
+It replaces Conflict in the items and stands in its place, above every other result.
+Such a result has two remedies and no third: the code is wrong and is changed, or the model misreads the code and is drafted again.
+The rule and the cases are not changed to suit the code.
+
+The proof system proves, for any values, that every translation's model keeps the rule and that every other translation agrees with the first.
+The code is then validated against the model as [DR-244](244-a-guard-is-checked-on-the-implementation.md) decides.
+
+### The words of a result
+
+Spex names what it does by the names the three steps have among those who practice them [[2]] [[3]].
+
+| Step | Word |
+| --- | --- |
+| TLC searches the model at the declared values | the model is **checked** |
+| The proof system proves the statements for any values | the rule is **proved** on the model |
+| TLC judges the records of the code against the model | the code is **validated** against the model |
+
+The passing result is **Rule proved, code validated**.
+It replaces Model proved, code tested.
+Spex still gives no one-word verdict on the code and never prints “verified” or “valid” of a guard or of the code: validated says that the runs the tests made are runs of the model, and no more.
+“Verify” stays the command's name, and formal verification the name of the approach.
+
+## Consequences
+
+- TLC finds a breach in the code's own logic before any test runs, with the shortest sequence to it, where before it found only items that contradict each other.
+- A model changes when the code's steps change, and the items do not. [DR-258](258-a-guard-keeps-in-step-with-the-code.md) decides who changes it and what a person then approves.
+- Translations no longer catch a misreading of the items by being drafted without the code. The cases, the rule's proof and the agreement of independent drafters remain, and a model that misreads the code fails when the code is validated against it.
+- A model with a step for each read and write has more states than one with a step for each call, and its events overlap in time, so its binding more often needs probes that record events in the order they took effect.
+- A guard written under the earlier rule stays as it is until its model is next drafted.
+
+## References
+
+[1]: https://arxiv.org/abs/2610.32053 "Wang et al. — Are LLM-Generated Formal Specifications Faithful to Their Requirements?"
+[2]: https://arxiv.org/abs/2404.16075 "Cirstea et al. — Validating Traces of Distributed Programs Against TLA+ Specifications"
+[3]: https://www.usenix.org/conference/nsdi25/presentation/howard "Howard et al. — Smart Casual Verification of the Confidential Consortium Framework"
