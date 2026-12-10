@@ -1,17 +1,17 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
 
-# DR-244: A Guard Proves Its Rule on a Model and Tests the Code Against It
+# DR-244: A Guard Proves Its Rule on a Model and Validates the Code Against It
 
 ## Status
 
 Accepted (2026-11-25); revised (2026-11-30).
-Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md).
+Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md).
 
 ## Context
 
-A guard proves its rule on a model and tests the real code against that model ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)).
-That needs the items in a form a tool can check and a way to see what the code did; a wrong translation or a probe that misreports would leave every check green.
+A guard proves its rule on a model and validates the real code against that model ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)).
+That needs the rule's item and what the code does in a form a tool can check and a way to see what the code did; a wrong translation or a probe that misreports would leave every check green.
 
 Spex has no checking engine of its own.
 It rests on TLA+ and two of its tools: the model checker TLC [[1]] and the TLA+ proof system [[2]].
@@ -50,6 +50,7 @@ This record decides how Spex checks a guard, whose results and pass rule are tho
 
 A **binding** connects Spex to the code.
 Its **declaration** lists each **event**, the event's **params**, which are the values it happens with, and its **effect**, which is what is observed afterwards.
+An event is a step the code takes that the rule depends on ([DR-257](257-the-model-follows-the-code.md)): a call that takes several such steps is several events, each naming its call where calls can overlap, and a way a step can end that the code does not choose is a param of the event.
 It gives every param and effect a set of values, lists a few of each as the **declared values**, and says how a set is ordered where the items order it.
 The binding can use either or both of these sources of evidence, chosen for the rule as [DR-256](256-what-a-guard-models-and-observes.md) describes.
 
@@ -65,7 +66,7 @@ One binding serves every guard on its interface.
 
 ### A translation is a TLA+ file
 
-A **translation** is the guard's items written in TLA+, one file.
+A **translation** is the rule's item and the code's behavior written in TLA+, one file.
 It is written over the **declaration in TLA+**, which Spex generates from the binding's declaration with every set of values as a parameter.
 It defines seven operators with fixed names.
 
@@ -73,31 +74,31 @@ It defines seven operators with fixed names.
 | --- | --- |
 | `Start` | the model's starting state |
 | `Legal(s, e)` | the event `e` can happen in state `s` at all |
-| `Effect(s, e)` | the one effect the items require `e` to give in `s` |
+| `Effect(s, e)` | the one effect the code gives at `e` in `s` |
 | `After(s, e)` | the state after it |
 | `When(e)`, `While(s, e)`, `Shall(s, e, f)` | the rule, clause by clause as its GEARS item reads |
 
-The first four are the **model**: what the items say each event gives.
+The first four are the **model**: what the code does, as far as the rule depends on it ([DR-257](257-the-model-follows-the-code.md)).
 The last three are the rule.
 For any step a translation answers four questions: is the event **legal**, what is **the model's effect**, does the rule **apply** (`When` and `While` hold), and is an effect **forbidden** (the rule applies and `Shall` is false of it).
 
 A translation loads only the declaration in TLA+ and the standard modules of TLA+ for numbers, finite sets and sequences.
 It declares no constant or variable, assumes nothing, states no theorem, and makes no choice that depends on a tool's internal order.
 It holds only printable ASCII characters, as a proof file does: TLC's parser counts a column for each character and the proof system's for each byte, so in a trial one character of two bytes in a comment made the two read a list of conjuncts two ways.
-Above each branch its drafter names the item the branch translates, so the model maps to items as the rule's three operators map to the rule.
+Above each branch its drafter names the item or the step of the code the branch translates, so the model maps to the code as the rule's three operators map to the rule.
 
 ### TLC finds what is wrong, at the declared values
 
 Before any proof, TLC checks three things without the code, and each failure comes with the shortest sequence that shows it.
 
 1. **The cases.** Every translation must allow each permitted case and forbid each forbidden case, and the rule must apply in some permitted case.
-2. **The translations against each other.** Two or more are drafted independently, before their drafters see the code, since a specification drafted beside faulty code can follow the fault and still pass [[5]]. TLC runs them side by side, and at every step they must give the same four answers.
-3. **The model against the rule.** In every state the model reaches, the model's effect must not be one the rule forbids. A sequence TLC finds is the result **Conflict in the items**.
+2. **The translations against each other.** Two or more are drafted independently, each from the items, the declaration and the declared code, none seeing another's ([DR-257](257-the-model-follows-the-code.md)). A model drafted beside faulty code can follow the fault [[5]], and it then breaks the rule or a case, which come from the specs alone. TLC runs them side by side, and at every step they must give the same four answers.
+3. **The model against the rule.** In every state the model reaches, the model's effect must not be one the rule forbids. A sequence TLC finds is the result **Rule broken on the model**: the code, as modeled, can do what the rule forbids. It is remedied by changing the code or by drafting the model again, never by changing the rule or the cases.
 
 Where TLC finds translations to differ at the declared values, its shortest sequence to the difference is the **distinguishing sequence**.
 Spex prints it with the one question its last step puts and each translation's answer.
-A person answers the question.
-Where a case can show the answer, the answer becomes a case; where none can, the item is reworded to say it.
+Where the models' answers differ, as to whether the event is legal or what its effect is, the question is about the code, and it is settled by reading the code.
+Where the rule's answers differ, as to whether the rule applies or an effect is forbidden, the question is about the item, and a person answers it: where a case can show the answer, the answer becomes a case; where none can, the item is reworded to say it.
 Either way all the translations are drafted again by fresh drafters, and no translation is edited to agree.
 
 ### The proof holds for any values
@@ -130,7 +131,7 @@ No statement, assumption or translation is changed to make a proof pass.
 
 The proof system takes the answers of its solvers without checking them again, so it asks for more trust than a prover with a small kernel.
 
-### The code is tested, in tests alone
+### The code is validated, in tests alone
 
 Records come from two sources, and never from production.
 
@@ -164,7 +165,6 @@ That every event is recorded, in the order the events took effect, stays an assu
 The module needs no marks, because Spex starts each of its sequences and causes each event itself.
 
 An agent writes the probes from the declaration, at the least cost that can see each event: around a boundary the code already has, else from logs it already writes, else as a line in the code that is compiled only into tests.
-A person approves them with the binding.
 
 ### The model is the checker
 
@@ -211,8 +211,8 @@ A result rests on what follows, and it is printed with them, the one on the orde
 
 | Assumption | How it is held |
 | --- | --- |
-| The translation says what the items say. | Every translation fits the cases, two or more drafted independently agree, and a person approves the cases. Where one agent drafted every translation, which each then says in its first line ([DR-252](252-a-guard-is-kept-beside-the-code.md)), their agreement shows only that one drafter read the items the same way each time. Not checked: that no answer of a translation rests on which other values a set holds. |
-| The declaration says what the rule is about: its effect shows what the rule protects, and its sets are as it states them. | A person approves the declaration. Not checked otherwise: every translation is written over the same declaration, so none can show what it leaves out. |
+| The translation says what the rule's item says and what the code does. | Every translation fits the cases, two or more drafted independently agree, a person approves the cases, and the code is validated against the model. Where one agent drafted every translation, which each then says in its first line ([DR-252](252-a-guard-is-kept-beside-the-code.md)), their agreement shows only that one drafter read the items and the code the same way each time. Not checked: that no answer of a translation rests on which other values a set holds. |
+| The declaration says what the rule is about: its effect shows what the rule protects, and its sets are as it states them. | In part. Each kept fault must be caught through the binding ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)). Not checked otherwise: every translation is written over the same declaration, so none can show what it leaves out. |
 | A proof rests on nothing beyond the declaration's assumptions. | Spex's own check of the proof files, with TLC's parser. No other tool repeats it, and in trials such a check passed proofs it should have refused, for Lean and for TLA+ alike. |
 | TLC and the proof system read a file alike. | Not checked. A translation and a proof file hold only printable ASCII characters, where the two are known to differ otherwise. |
 | The proof system and its solvers are sound. | Not checked. Each is named with its version, the solvers as the proof system names them. |
@@ -240,7 +240,7 @@ A new engine qualifies only by catching a past or held-out defect that a real pr
 
 ## Consequences
 
-A translation must give the model for every legal event, not only where the rule applies, so the items must say what each event gives.
+A translation must give the model for every legal event, not only where the rule applies, so its drafters must read what the code does at each event.
 TLC's search needs a model with finitely many states at the declared values; the proof does not.
 A proof has to be written again when a translation changes, which an agent does.
 A guard whose records come from its module alone tries each step of the model once, so a fault that needs a longer sequence passes until the project's tests or a later suite reach it.
