@@ -98,12 +98,8 @@ In the package above, you can choose `payments-2` as the rule to guard.
   Agents use your tests, or add tests of their own, to run your real code and record each step the rule depends on.
   TLC checks each recorded step against the model.
 7. **Continuous verification.**
-  From then on, run `spex verify` on every change, in CI or on your machine:
-   - Spex first checks whether the change touches the code the rule depends on.
-   - If it does, agents update the model, proofs and tests as the change needs, and steps 4 and 5 check whatever they updated.
-   - Either way, step 6 runs again, so your code is always checked against the model.
-   - If the code now breaks the rule, the run fails until you fix the code: a model updated to follow such code fails step 4 or 5.
-   - If the rule or its cases must change, you change them with the agents and approve them again (step 2).
+  From then on, `spex verify` checks every change.
+  If the change touches code the rule depends on, agents update the model, proofs and tests, and steps 4 to 6 run again; otherwise only step 6 runs.
 
 Agents write the model, proofs and tests, but no AI judges them:
 Spex, TLC and the TLA+ proof system do. The approach is known as lightweight formal methods [[1]],
