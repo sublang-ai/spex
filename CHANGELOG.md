@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `@sublang/spex/guards` exports `readGuards(root)`: each guard of a
+  project with its guard item, rule, cited items, cases and steps,
+  binding, translations, proofs, kept faults and approval state, as
+  plain JSON read from its files alone, with each error that kept a
+  part from being read.
+
 ### Changed
 
 - The CLI, its guard, the scaffold and the skills build and test from the

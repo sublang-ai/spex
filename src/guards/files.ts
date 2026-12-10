@@ -535,15 +535,22 @@ function namedFiles(root: string, folder: string, suffix: string): { name: strin
     .sort((a, b) => byText(a.name, b.name));
 }
 
-/**
- * Load one guard: its items, guard file, binding declaration,
- * translations and kept faults, each checked but a translation's
- * text, which is TLC's to read, with the digest of
- * every approval input. `index` is the tree's items where the caller has
- * read them already. Every error is a GuardError naming the file or
- * item and the cause; the approval record is not read here.
- */
-export function loadGuard(root: string, name: string, index?: ItemIndex): Guard {
+/** What `loadGuard` reads before the items: the guard file and the
+ * binding it names, with their inputs. */
+type GuardHead = {
+  folder: string;
+  guardFile: string;
+  file: GuardFile;
+  binding: Binding;
+  inputs: Inputs;
+  /** Read a file of the guard, relative to the root, and add its
+   * digest to `inputs`. */
+  read: (path: string) => string;
+};
+
+/** The guard's folder, its guard file and its binding. Every error is
+ * a GuardError naming the file and the cause. */
+function loadHead(root: string, name: string): GuardHead {
   const folder = `guards/${name}`;
   const guardFile = `${folder}/guard.yaml`;
   if (!FOLDER_NAME_RE.test(name) || name === "bindings") throw new GuardError(`'${name}' cannot be a guard's name`);
@@ -584,14 +591,14 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
     throw bindingFault ?? error;
   }
   if (binding === undefined) throw new GuardError(`${guardFile}: no binding`);
-  const declaration: Binding = binding;
+  return { folder, guardFile, file, binding, inputs, read };
+}
 
-  const items = guardItems(index ?? readItems(root), name);
-  for (const item of [items.guard, items.behavior, ...items.cited]) {
-    inputs[itemLabel(item.id)] = digest(item.text);
-  }
-  const cases = within(guardFile, () => caseSteps(items.cases, file.entries));
-
+/** The guard's translations, proofs and kept faults, after its head.
+ * Every error is a GuardError naming the file and the cause. */
+function loadRest(root: string, head: GuardHead): Pick<Guard, "translations" | "proofs" | "faults"> {
+  const { folder, read } = head;
+  const declaration = head.binding;
   const translations: Translation[] = namedFiles(root, `${folder}/translations`, ".tla").map((entry) => {
     const fault = translationNameFault(entry.name);
     if (fault !== null) throw new GuardError(`${entry.path}: ${fault}`);
@@ -647,17 +654,67 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
     return { name: entry.name, file: entry.path, patch };
   });
 
+  return { translations, proofs, faults };
+}
+
+/**
+ * Load one guard: its items, guard file, binding declaration,
+ * translations and kept faults, each checked but a translation's
+ * text, which is TLC's to read, with the digest of
+ * every approval input. `index` is the tree's items where the caller has
+ * read them already. Every error is a GuardError naming the file or
+ * item and the cause; the approval record is not read here.
+ */
+export function loadGuard(root: string, name: string, index?: ItemIndex): Guard {
+  const head = loadHead(root, name);
+  const items = guardItems(index ?? readItems(root), name);
+  for (const item of [items.guard, items.behavior, ...items.cited]) {
+    head.inputs[itemLabel(item.id)] = digest(item.text);
+  }
+  const cases = within(head.guardFile, () => caseSteps(items.cases, head.file.entries));
+  const { translations, proofs, faults } = loadRest(root, head);
   return {
     name,
     root,
-    folder,
+    folder: head.folder,
     items,
-    binding: declaration,
-    limits: file.limits,
+    binding: head.binding,
+    limits: head.file.limits,
     cases,
     translations,
     faults,
     proofs,
-    inputs: sortInputs(inputs),
+    inputs: sortInputs(head.inputs),
+  };
+}
+
+/** A guard's own files, loaded and checked as `loadGuard` checks them,
+ * without its items: whatever a case's entry or an item input needs is
+ * the caller's to add. */
+export type GuardFiles = Pick<Guard, "folder" | "binding" | "limits" | "translations" | "faults" | "proofs"> & {
+  /** The guard file's entries, in its order. */
+  entries: GuardFile["entries"];
+  /** The digest of every file input, labels in order; no item input. */
+  inputs: Inputs;
+};
+
+/**
+ * Load the files of one guard alone (guards-62): its guard file,
+ * binding, translations, proofs and kept faults, with the digest of
+ * each file input, reading no spec item. Every error is the GuardError
+ * `loadGuard` would throw for the same file.
+ */
+export function loadGuardFiles(root: string, name: string): GuardFiles {
+  const head = loadHead(root, name);
+  const { translations, proofs, faults } = loadRest(root, head);
+  return {
+    folder: head.folder,
+    binding: head.binding,
+    limits: head.file.limits,
+    entries: head.file.entries,
+    translations,
+    faults,
+    proofs,
+    inputs: sortInputs(head.inputs),
   };
 }
