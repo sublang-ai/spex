@@ -64,6 +64,7 @@ import {
   type Limits,
 } from "./files.js";
 import type { ItemIndex } from "./items.js";
+import { bringInStep, type AgentRun, type Brought } from "./agent.js";
 import { applyPatch } from "./patch.js";
 import { lastWords, runProcess, type Ran } from "./processes.js";
 import { sinceBase, type Since } from "./since.js";
@@ -262,7 +263,13 @@ export type ForbiddenCase = { label: string; by: { fault: string; sequence: stri
 /** What a block says of bringing a guard in step: that no agent is
  * named (guards-70), or that the change already revises the guard
  * (guards-63). */
-export type AgentLine = { kind: "no agent" } | { kind: "again" };
+export type AgentLine =
+  | { kind: "no agent" }
+  | { kind: "again" }
+  /** What the agent's command changed, added or removed, sorted
+   * (guards-65). */
+  | { kind: "revised"; paths: string[] }
+  | { kind: "nothing" };
 
 /** The lines on what differs since a base (guards-72): the IDs of the
  * items approved since it and the labels of the cases whose steps
@@ -271,7 +278,12 @@ export type SinceLines = { revision: string; approved: string[]; cases: string[]
 
 /** How a guard's inputs stand; `unreadable` is why its record could
  * not be read. */
-export type Approval = ApprovalState & { unreadable: string | null };
+export type Approval = ApprovalState & {
+  unreadable: string | null;
+  /** The agent's command that brought the guard in step changed or
+   * added its approval record, whatever it holds (guards-65). */
+  wrote?: boolean;
+};
 
 /** Everything found for one guard that could be checked. */
 export type Checked = {
@@ -325,9 +337,18 @@ export type Checked = {
   faults: FaultCheck[];
   /** Each forbidden case, in the item's order, and what reproduced it. */
   forbidden: ForbiddenCase[];
-  /** Why it does not pass; empty where it passes. */
+  /** Why it does not pass; empty where it passes. The reasons on what
+   * the agent left not committed are added at the end of the run. */
   reasons: string[];
+  /** How the agent's command brought it in step, where one did
+   * (guards-65); null where none ran. */
+  brought: Brought | null;
 };
+
+/** A guard an agent's command left not checked further (guards-65):
+ * its name and sentence, the agent's lines and the cause of its
+ * result, `Inconclusive`. */
+export type NotFurther = { name: string; behavior: string; statement: string; agent: AgentLine; inconclusive: string };
 
 /** The declaration in TLA+, as a file. */
 const DECLARATION_FILE = "Declaration.tla";
@@ -340,11 +361,11 @@ const MOST_SHOWN = 20;
 export const UNEXPECTED = "an error Spex did not expect: ";
 
 /** One guard's part of the report. */
-export type GuardReport = { name: string; cannot: Cannot[] } | Checked;
+export type GuardReport = { name: string; cannot: Cannot[] } | Checked | NotFurther;
 
 /** Whether a guard's report is one that passes. */
 export function passes(report: GuardReport): boolean {
-  return !("cannot" in report) && report.reasons.length === 0;
+  return !("cannot" in report) && !("inconclusive" in report) && report.reasons.length === 0;
 }
 
 // ---------------------------------------------------------------
@@ -1220,6 +1241,13 @@ export type Run = {
   /** With `--since`, the change since the base, found once before any
    * guard; null without it. */
   since?: Since | null;
+  /** With `--since` and `SPEX_AGENT` naming an agent: its words and
+   * what its commands did in the run (guards-64, guards-65); null
+   * otherwise. */
+  agent?: { words: string[]; run: AgentRun } | null;
+  /** Read the tree's items again, after an agent's command revised
+   * the project's files. */
+  reread?: () => void;
 };
 
 /** What a change since a base calls for on one guard (guards-63):
@@ -1227,24 +1255,6 @@ export type Run = {
  * differs since the base, and, where neither its code nor its model is
  * touched, the revision steps 4 to 6 are taken from. */
 type Plan = { agent: AgentLine | null; since: SinceLines | null; notRunAgain: string | null };
-
-/** Whether the environment names an agent: `SPEX_AGENT` set and not
- * empty (guards-64, guards-70). */
-function agentNamed(): boolean {
-  const named = process.env.SPEX_AGENT;
-  return named !== undefined && named !== "";
-}
-
-/**
- * Bring a guard whose code a change touches, and whose model it does
- * not, in step, where `SPEX_AGENT` names an agent (guards-64). Not yet:
- * this is where the agent's command runs and what it did settles the
- * guard (TODO guards-64, guards-65). Until then no agent runs, nothing
- * is said of one and the guard is checked by every step as it stands.
- */
-function bringInStep(): { ran: false } {
-  return { ran: false };
-}
 
 /** Why a kept fault was not caught on a copy whose module's process
  * did not cause every sequence. */
@@ -1269,6 +1279,30 @@ function shortReason(cause: Cause, limits: Limits): string {
 export async function checkGuard(root: string, name: string, run: Run): Promise<GuardReport> {
   const cannot = (cause: string): GuardReport => ({ name, cannot: [{ cause, note: null, steps: [] }] });
   const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+  // With `--since`, a guard whose code the change touches and whose
+  // model it does not is brought in step first, where an agent is
+  // named (guards-64): what its command did settles the guard
+  // (guards-65), and the guard is then loaded as the command left it.
+  const since = run.since ?? null;
+  const touched = since === null ? null : (since.touched.get(name) ?? { code: true, model: true, codePaths: [] });
+  let brought: Brought | null = null;
+  let agent: AgentLine | null = null;
+  if (touched !== null) {
+    if (touched.code && touched.model) agent = { kind: "again" };
+    else if (touched.code && (run.agent ?? null) === null) agent = { kind: "no agent" };
+    else if (touched.code && run.agent != null) {
+      brought = await bringInStep(root, name, touched.codePaths, run.agent.words, run.agent.run);
+      if (brought !== null) {
+        agent = brought.revised.length === 0 ? { kind: "nothing" } : { kind: "revised", paths: brought.revised };
+        if (brought.revised.length > 0) run.reread?.();
+        // Rows 1 to 3: not checked further.
+        if (brought.cause !== null) {
+          return { name, behavior: brought.rule.id, statement: brought.rule.statement, agent, inconclusive: brought.cause };
+        }
+      }
+    }
+  }
 
   // 1. Load. A guard with no translation yet has its declaration all
   // the same: `--keep` leaves it in TLA+, for those who draft one.
@@ -1298,17 +1332,17 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
     if (!(error instanceof GuardError)) throw error;
     approval = { approved: false, recorded: true, changed: [], added: [], gone: [], unreadable: error.message };
   }
+  // A record of its own the agent's command changed or added is told
+  // as the agent's, whatever it holds (guards-65).
+  if (brought?.wroteRecord) {
+    approval = { approved: false, recorded: true, changed: [], added: [], gone: [], unreadable: null, wrote: true };
+  }
 
   // With `--since`, the steps the change calls for (guards-63) and
   // what of the record and the cases' steps differs since the base
   // (guards-72).
-  const plan: Plan = { agent: null, since: null, notRunAgain: null };
-  const since = run.since ?? null;
-  if (since !== null) {
-    const touched = since.touched.get(name) ?? { code: true, model: true, codePaths: [] };
-    if (touched.code && touched.model) plan.agent = { kind: "again" };
-    else if (touched.code && !agentNamed()) plan.agent = { kind: "no agent" };
-    else if (touched.code) bringInStep();
+  const plan: Plan = { agent, since: null, notRunAgain: null };
+  if (since !== null && touched !== null) {
     if (!touched.code && !touched.model) plan.notRunAgain = since.revision;
     const atBase = since.atBase.get(name) ?? { approval: null, entries: null };
     plan.since = { revision: since.revision, ...sinceBase(atBase, record, guard.cases) };
@@ -1331,7 +1365,14 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
       keep: run.keep === null ? null : prepareKeep(run.keep, name),
       version: { tlc: null },
     };
-    return await check(guard, approval, shop, plan);
+    const report = await check(guard, approval, shop, plan);
+    if (!("cannot" in report) && brought !== null) {
+      report.brought = brought;
+      // Another guard's approved item or record changed: this guard
+      // does not pass in this run (guards-65).
+      if (brought.others !== null) report.reasons.push(`the agent changed what a person approves: ${brought.others}`);
+    }
+    return report;
   } catch (error) {
     if (!(error instanceof GuardError)) throw error;
     return cannot(error.message);
@@ -1391,7 +1432,7 @@ function faultReason(guard: Guard, made: Extract<CopyRun, { kind: "done" }>, ass
   );
 }
 
-async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): Promise<GuardReport> {
+async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): Promise<{ name: string; cannot: Cannot[] } | Checked> {
   const { name, root, translations, limits } = guard;
   // The first translation in name order: its model is checked and
   // judges the code.
@@ -1663,6 +1704,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     faults,
     forbidden,
     reasons,
+    brought: null,
   };
 }
 

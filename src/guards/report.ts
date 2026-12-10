@@ -136,7 +136,9 @@ function metWords(found: Finding): string {
 
 function approvalLines(name: string, approval: Checked["approval"]): string[] {
   if (approval.approved) return ["  Approval: approved"];
-  const said = approval.unreadable ?? (approval.recorded ? changes(approval).join("; ") : "no approval record");
+  const said = approval.wrote
+    ? "the agent wrote the approval record"
+    : approval.unreadable ?? (approval.recorded ? changes(approval).join("; ") : "no approval record");
   return [`  Approval: not approved — ${said}`, `    review the rule and the cases, then run spex approve ${name}`];
 }
 
@@ -157,9 +159,16 @@ function sinceLines(since: Checked["since"]): string[] {
  * after the sentence (guards-63, guards-70). */
 function agentLines(agent: Checked["agent"]): string[] {
   if (agent === null) return [];
-  return agent.kind === "no agent"
-    ? ["  Not brought in step: SPEX_AGENT names no agent."]
-    : ["  Not brought in step again: the change already revises the guard."];
+  switch (agent.kind) {
+    case "no agent":
+      return ["  Not brought in step: SPEX_AGENT names no agent."];
+    case "again":
+      return ["  Not brought in step again: the change already revises the guard."];
+    case "nothing":
+      return ["  Brought in step: nothing revised."];
+    case "revised":
+      return ["  Revised by the agent:", ...agent.paths.map((path) => `    ${path}`)];
+  }
 }
 
 /** The checks without the code: the four lines on the cases, the
@@ -517,6 +526,19 @@ function cannotLines(cannot: readonly Cannot[]): string[] {
 /** One guard's block. */
 function blockLines(report: GuardReport): string[] {
   if ("cannot" in report) return [report.name, ...cannotLines(report.cannot)];
+  // A guard an agent's command left not checked further: no line
+  // between the agent's lines and the result, and no other reason
+  // (guards-65).
+  if ("inconclusive" in report) {
+    return [
+      `${report.name} — checks the rule ${report.behavior}:`,
+      ...wrap(report.statement, "  "),
+      ...agentLines(report.agent),
+      "  Result: Inconclusive",
+      `    ${report.inconclusive}`,
+      "  Does not pass — the result is Inconclusive",
+    ];
+  }
   return [
     `${report.name} — checks the rule ${report.behavior}:`,
     ...wrap(report.statement, "  "),
@@ -554,6 +576,18 @@ export function sayGuard(report: GuardReport): void {
 /** How many guards pass, after a blank line. */
 export function sayCount(passing: number, checked: number): void {
   out(["", `${passing} of ${checked} guards pass.`]);
+}
+
+/** The last of a run in which an agent's command revised a file
+ * (guards-26): where it is fit to publish, the line that says to run
+ * again on the committed revision; else each `Not fit to publish:`
+ * line, then the line that says not to publish. */
+export function sayBroughtInStep(notFit: readonly string[] | null): void {
+  out(
+    notFit === null
+      ? ["Guards were brought in step: run again on the committed revision."]
+      : [...notFit, "Guards were brought in step, not fit to publish: do not publish the agent's commits."],
+  );
 }
 
 // ---------------------------------------------------------------

@@ -22,7 +22,8 @@ import { inside, removeCopies } from "./copy.js";
 import { listGuards, loadGuard, type Guard } from "./files.js";
 import { readItems, type ItemIndex } from "./items.js";
 import { stopProcesses } from "./processes.js";
-import { refuse, refuseUse, sayApproved, sayCount, sayGuard, sayHeading, sayNoGuards, type Since as Approved } from "./report.js";
+import { agentWords, broughtReasons, headState, newAgentRun, notFit, settleLate } from "./agent.js";
+import { refuse, refuseUse, sayApproved, sayBroughtInStep, sayCount, sayGuard, sayHeading, sayNoGuards, type Since as Approved } from "./report.js";
 import { findChange, resolveSince, type Since } from "./since.js";
 import { findTools, type Tools } from "./tlc.js";
 import { formFaults } from "./translation.js";
@@ -106,7 +107,8 @@ function keepFault(root: string, keep: string): string | null {
 /**
  * `spex verify [--since <revision>] [--keep <folder>] [<guard>…]`
  * (guards-17). Returns the exit status: 0 when every guard it
- * checked passes or there is none, else 1. An interrupt stops the
+ * checked passes or there is none, 3 where an agent's command revised
+ * a file and the run is fit to publish, else 1. An interrupt stops the
  * copy being checked, removes every copy and exits 130 at once; a
  * quit exits 131, a request to end 143 and a hangup 129 the same way
  * (guards-27).
@@ -231,9 +233,13 @@ export async function verify(words: string[]): Promise<number> {
     return (): void => void process.off(signal, stop);
   });
   try {
-    // The tree's items are read once, and only when a guard is loaded.
+    // The tree's items are read once, and only when a guard is loaded;
+    // again where an agent's command revised the project's files.
     let items: ItemIndex | undefined;
     const index = (): ItemIndex => (items ??= readItems(root));
+    const reread = (): void => {
+      items = undefined;
+    };
     // Java and the jar are found once, and only when a guard needs TLC.
     let found: Promise<Tools> | undefined;
     const tools = (): Promise<Tools> => (found ??= findTools());
@@ -241,23 +247,54 @@ export async function verify(words: string[]): Promise<number> {
     // guard is checked, the guards' files as they stand now (guards-62).
     const since: Since | null =
       revision === undefined || base === null ? null : findChange(root, revision, base, names, index);
+    // With `--since`, an agent `SPEX_AGENT` names brings a guard in step
+    // (guards-64); without it, or with no agent named, none is called.
+    const words = since === null ? null : agentWords();
+    const agent = words === null ? null : { words, run: newAgentRun() };
     sayHeading();
     let passing = 0;
+    // Where an agent may revise the project's files, the blocks are
+    // printed at the end of the run: whether what it revised is
+    // committed is found then (guards-65).
+    const held: GuardReport[] = [];
     for (const name of names) {
       // One guard's check is no other's: an error Spex did not expect
       // while it checked this one leaves this one not checked, and the
       // guards after it are checked all the same (guards-17).
       let report: GuardReport;
       try {
-        report = await checkGuard(root, name, { index, tools, keep, since });
+        report = await checkGuard(root, name, { index, tools, keep, since, agent, reread });
       } catch (error) {
         report = { name, cannot: [{ cause: `${UNEXPECTED}${causeOf(error)}`, note: null, steps: [] }] };
+      }
+      if (agent !== null) {
+        held.push(report);
+        continue;
       }
       if (passes(report)) passing += 1;
       sayGuard(report);
     }
+    if (agent === null) {
+      sayCount(passing, names.length);
+      return passing === names.length ? 0 : 1;
+    }
+    // What a process an agent's command left running did after the
+    // command ended is that command's doing (guards-65).
+    settleLate(root, agent.run);
+    const revised = agent.run.revised.size > 0;
+    const head = revised ? headState(root) : null;
+    for (const report of held) {
+      if (head !== null && "brought" in report && report.brought !== null) report.reasons.push(...broughtReasons(report.brought, head));
+      if (passes(report)) passing += 1;
+      sayGuard(report);
+    }
     sayCount(passing, names.length);
-    return passing === names.length ? 0 : 1;
+    if (head === null) return passing === names.length ? 0 : 1;
+    // A run in which an agent's command revised a file exits 3 where it
+    // is fit to publish, and 1 otherwise (guards-27).
+    const lines = notFit(agent.run, head);
+    sayBroughtInStep(lines);
+    return lines === null ? 3 : 1;
   } catch (error) {
     // Nothing about a guard: the run itself could not go on.
     refuse("verify", causeOf(error));

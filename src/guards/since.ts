@@ -22,11 +22,11 @@
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { approvalPath, parseApproval, type Inputs } from "./approval.js";
 import { inside, leftOut, makeHome, removeFolder } from "./copy.js";
-import { isCode, loadGuard, parseBinding, parseGuardFile, type Guard, type GuardFile } from "./files.js";
+import { isCode, loadGuardCore, parseBinding, parseGuardFile, type GuardCore as Guard, type GuardFile } from "./files.js";
 import { readItems, type Item, type ItemIndex } from "./items.js";
 import { byText, type Case, type Value } from "./types.js";
 
@@ -229,10 +229,10 @@ function walk(root: string, base: string, path: string, found: Walked, held: rea
  * not hold as a plain file, so that what cannot be shown so still
  * counts.
  */
-function changeOf(root: string, base: string, tree: Map<string, Entry>, format: string): Set<string> {
+function changeOf(root: string, base: string, tree: Map<string, Entry>, format: string, same = sameAsBase): Set<string> {
   const change = new Set<string>();
   for (const path of names(git(root, ["diff-index", "--name-only", "-z", "--no-renames", base, "--"]))) {
-    if (!sameAsBase(root, tree, format, path)) change.add(path);
+    if (!same(root, tree, format, path)) change.add(path);
   }
   for (const path of names(git(root, ["ls-files", "--others", "--exclude-standard", "-z"]))) change.add(path);
   return change;
@@ -320,7 +320,14 @@ function gone(root: string, path: string): boolean {
  * changed.
  */
 function ofCode(root: string, guard: Guard, path: string): boolean {
-  const { binding } = guard;
+  return ofCodePath(root, guard.binding, path);
+}
+
+/** Whether `path` is a file of the code the rule of the guard with
+ * this declaration depends on, as `ofCode` reads it: the one
+ * predicate the change (guards-62) and what an agent's command did
+ * (guards-65) are both read by. */
+export function ofCodePath(root: string, binding: Guard["binding"], path: string): boolean {
   try {
     if (isCode(root, binding, path)) return true;
   } catch {
@@ -527,7 +534,11 @@ export function findChange(root: string, revision: string, base: string, guards:
     atBase.set(name, readAtBase(reader, objects, name));
     let guard: Guard;
     try {
-      guard = loadGuard(root, name, index());
+      // The declaration, the guard file and the items: a guard whose
+      // translations, proofs, kept faults or other files do not load
+      // is still read for what the change touches, and step 1 finds
+      // the error (guards-62, guards-17).
+      guard = loadGuardCore(root, name, index());
     } catch {
       touched.set(name, { code: false, model: true, codePaths: [] });
       continue;
@@ -596,4 +607,66 @@ export function sinceBase(atBase: AtBase, record: Inputs | null, cases: readonly
     })
     .map((entry) => entry.label);
   return { approved, cases: changed };
+}
+
+/** Each entry of the tree of the commit `HEAD` names, by its path from
+ * the root, as its mode and object; empty where `HEAD` names none or
+ * Git cannot give it. */
+export function headTree(root: string): Map<string, string> {
+  const found = new Map<string, string>();
+  try {
+    for (const [path, entry] of baseTree(root, "HEAD")) found.set(path, `${entry.mode} ${entry.oid}`);
+  } catch {
+    // No commit yet, or no Git: nothing is committed.
+  }
+  return found;
+}
+
+/** Whether the working folder holds `path` as `tree` holds it: a file
+ * as `sameAsBase` compares it, and a link by where it leads, the text
+ * Git keeps for a link (guards-65). */
+function sameAsHead(root: string, tree: Map<string, Entry>, format: string, path: string): boolean {
+  const entry = tree.get(path);
+  if (entry?.mode !== "120000") return sameAsBase(root, tree, format, path);
+  try {
+    const from = abs(root, path);
+    if (!lstatSync(from).isSymbolicLink()) return false;
+    return blobHash(format, readlinkSync(from, { encoding: "buffer" })) === entry.oid;
+  } catch {
+    return false;
+  }
+}
+
+/** What the working folder holds against the commit `HEAD` names, as
+ * the end of a run in which an agent revised files reads it
+ * (guards-65). */
+export type HeadState = {
+  /** Whether the working folder holds `path` as `HEAD` names it, its
+   * bytes and its mode, whatever Git ignores: a file `HEAD` holds and
+   * the working folder does not, or the other way round, is not. */
+  committed: (path: string) => boolean;
+  /** The files Git does not ignore that the working folder holds
+   * otherwise than `HEAD` names them, sorted. */
+  uncommitted: string[];
+};
+
+/** The working folder against `HEAD`; nothing is committed where Git
+ * cannot give `HEAD` at all. It writes nothing in `.git`. */
+export function headState(root: string): HeadState {
+  try {
+    let format = "sha1";
+    try {
+      format = git(root, ["rev-parse", "--show-object-format"]).toString("utf8").trim() || "sha1";
+    } catch {
+      // An older Git knows only SHA-1.
+    }
+    const tree = baseTree(root, "HEAD");
+    const uncommitted = [...changeOf(root, "HEAD", tree, format, sameAsHead)].sort(byText);
+    return {
+      committed: (path) => (tree.has(path) ? sameAsHead(root, tree, format, path) : gone(root, path)),
+      uncommitted,
+    };
+  } catch {
+    return { committed: () => false, uncommitted: [] };
+  }
 }
