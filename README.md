@@ -133,11 +133,11 @@ spex lint        # check the tree
 
 ### How to do spec-driven development
 
-In spec-driven development, the specs, not the code, say what the software must do and why.
-Tools such as GitHub Spec Kit and OpenSpec center on a workflow, with specs as its artifacts.
+In spec-driven development, the specs say what the software must do and why.
+Tools such as GitHub [Spec Kit](https://github.com/github/spec-kit) and [OpenSpec](https://github.com/Fission-AI/openspec) center on a workflow, with specs as its artifacts.
 Spex centers on the specs themselves: like code, they are the lasting source of your software.
 
-Your agents write the specs with you, in three kinds of files under `specs/`:
+You can discuss the requirements and design with your agent and let it write the specs in three kinds of files under `specs/`:
 
 - *spec packages* in `specs/packages/`: the behavior the code must have;
 - *decision records* in `specs/decisions/`: the requirements, architecture and design choices you settle with them;
@@ -145,15 +145,8 @@ Your agents write the specs with you, in three kinds of files under `specs/`:
 
 Spec packages and decision records are kept and evolved like code, while an intent record can be deleted once its work is done.
 The instruction files from `spex scaffold` tell your agents to read the specs before changing the code and to keep the two in agreement.
-There is no fixed process: use the parts you need.
-
-Give your agent a task. The scaffold includes a starter intent record, IR-000:
-
-```text
-Complete IR-000
-```
-
-From then on, ask for changes as usual: the agent records new decisions and intents, updates the packages, and changes the code to match.
+There is no fixed process: you don't have to change your own workflow.
+Ask for changes as usual: the agent records new decisions and intents, updates the packages, and changes the code to match.
 
 ### How to guard a rule
 
