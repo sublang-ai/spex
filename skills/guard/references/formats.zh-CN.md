@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=0b78bd062f137033dbcc6d512e3d08eba8afa4d95fa779b4a50d919095197fa2 own=df63f0c79a4a7e6457ad76c79af64c9b8a24a067f201dc29d3c0dac09092bf4a -->
+<!-- skill-atlas:source sha256=3fface0f54c4e25000f70b8277debeecc8b9afcc6a1ac401d4a0f9132154ae3f own=5148807c0909e98a8f42ab57f85e5f13dd36360b49bd9ad11cb0d776f4681679 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -26,7 +26,7 @@
 - [留存缺陷](#留存缺陷)
 - [绑定的审查说明](#绑定的审查说明)
 - [批准记录](#批准记录)
-- [阅读代码之前](#阅读代码之前)
+- [绑定有模块之前](#绑定有模块之前)
 
 ## 文件的位置
 
@@ -48,10 +48,10 @@
 - 直接位于 `guards/` 下、除 `bindings` 之外的每个文件夹都是一个守卫。没有 `guard.yaml` 的文件夹会被报告为 `Cannot be checked — guards/<name>/guard.yaml: not found`，所以不要在那里放别的文件夹。
 - 守卫的文件夹只放 `guard.yaml`、`translations/`、`proofs/`、`faults/` 和 `approval.json`，不放别的东西。`translations/` 只放 `<name>.tla` 文件，`proofs/` 只放 `<name>_proofs.tla` 文件，`faults/` 只放 `<name>.patch` 文件。除 `.DS_Store` 文件之外，任何其他条目都是错误。
 - 证明文件的 `<name>` 是该守卫某份转译的名字。不对应任何转译的证明文件是错误：`guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; a proof file is named after the translation it proves`。
-- 绑定的文件夹里有 `binding.yaml`。它可以没有 `binding.mjs`：在阅读代码之前（见[阅读代码之前](#阅读代码之前)），以及在绑定只有探针时一直如此（见[探针](#探针)）。每个使用此绑定的守卫在批准时，都会把绑定文件夹里的所有文件纳入批准范围，有审查说明时也包括它。
+- 绑定的文件夹里有 `binding.yaml`。它可以没有 `binding.mjs`：直到本技能的步骤 6（见[绑定有模块之前](#绑定有模块之前)），以及在绑定只有探针时一直如此（见[探针](#探针)）。绑定文件夹里的文件都不经批准：`spex verify` 在每次运行时检查绑定。
 - 守卫、绑定或留存缺陷的名字由字母、数字、`.`、`_` 和 `-` 组成，以字母或数字开头。转译的名字限制更严（见[转译](#转译)）。
 - 两个 YAML 文件都写有 `format: 1`。本文件没有提到的键是错误。
-- 转译、它们的证明文件和留存缺陷按名字顺序读取。名字顺序中的第一份转译，就是其模型被检查并用来测试代码的那一份，也是其他每份转译都要被证明与之一致的那一份。
+- 转译、它们的证明文件和留存缺陷按名字顺序读取。名字顺序中的第一份转译，就是其模型被检查、代码对照它接受验证的那一份，也是其他每份转译都要被证明与之一致的那一份。
 
 ## 条目
 
@@ -68,17 +68,17 @@
 | 守卫条目 | `Verification`，同一文件 | 一个测试条目，说明 `spex verify` 应当发现什么，引用规则而不引用该文件的其他行为条目，并列出用例 |
 
 引用是指向条目标题的链接，以 ID 作为链接文字：`[[environments-55](#environments-55)]`。
-一次批准涵盖守卫条目、规则，以及两者直接引用的每一个条目。
+一次批准涵盖守卫条目、规则，以及两者直接引用的每一个条目，别无其他：用户批准的是规则和用例。
 如果项目使用 `spex lint`，写完条目后运行它。
 
 **规则是一项要求。**
 如果要守卫的行为只是某个较长条目中的一个分句，先把那个条目拆开：把这个分句移到它自己的条目中，并让旧条目引用它。
 在本例中，规则原本是说明安装如何放置规格的那个条目中的一个分句；它成了 `environments-55`。
 
-**条目说明每个事件给出什么。**
-一份转译除了规则之外还包含一个模型：条目所说的每个事件给出什么。
-它只能说守卫条目、规则以及这两者引用的条目所说的内容，所以在规则没有说到的地方，要让规则引用说明该行为做什么的条目。
-本例的规则引用了 `environments-41`，即说明安装如何放置规格的那个条目。
+**代码说明每个事件给出什么。**
+一份转译除了规则之外还包含一个模型：就规则所依赖的范围而言，代码在每个事件上做了什么。
+Drafter 从声明在 `code` 之下指名的代码中读出它，所以条目不必说明每个事件给出什么：规则说明要求什么，用例说明用户的本意。
+本例的规则引用了 `environments-41`，即说明安装如何放置规格的那个条目，因为规则谈到的是该条目放置的副本。
 
 **一个用例**是守卫条目列表中的一项：
 
@@ -169,6 +169,14 @@ files:
   - src
   - tsconfig.json
   - package.json
+# The code the rule depends on: the install's placement of specs, the
+# marker a placed copy opens with, the placement record and the file
+# helpers they read and write through (review.md).
+code:
+  - src/lib/environment/exports.ts
+  - src/lib/environment/marker.ts
+  - src/lib/environment/placed-record.ts
+  - src/lib/files.ts
 commands:
   # The library's TypeScript build, into dist of the copy.
   - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
@@ -178,7 +186,8 @@ commands:
 | --- | --- |
 | `values` | 具名的值的集合，每个都是一个由 `declared` 以及（集合有顺序时）`order` 组成的映射。可以省略 |
 | `events` | 绑定能引发什么，以及能从每个事件观察到什么。至少一个事件。`params` 是它的具名输入，`effect` 是从它观察到的具名字段，各带一个类型。两者都可以省略 |
-| `files` | 一次运行会复制的项目文件。项目中存在的路径，从根目录算起，用 `/` 书写，每个只列一次，且不含 `node_modules` 或 `.git` 这一段。任何一项都不能是 `guards` 或位于其下，无论是按名字还是经由链接：绑定的文件夹会单独复制，不是被测代码。跟随链接后通到项目之外的路径会被拒绝：`files: '<path>' leads out of the project`。文件夹会整个复制，但不含任何名为 `node_modules`、`.git` 或 `.DS_Store` 的条目。在阅读代码之前省略 |
+| `files` | 一次运行会复制的项目文件。项目中存在的路径，从根目录算起，用 `/` 书写，每个只列一次，且不含 `node_modules` 或 `.git` 这一段。任何一项都不能是 `guards` 或位于其下，无论是按名字还是经由链接：绑定的文件夹会单独复制，不是被测代码。跟随链接后通到项目之外的路径会被拒绝：`files: '<path>' leads out of the project`。文件夹会整个复制，但不含任何名为 `node_modules`、`.git` 或 `.DS_Store` 的条目 |
+| `code` | 规则所依赖的代码：一个路径列表，每一项是 `files` 中的一项或位于其下的文件或文件夹，写法与 `files` 的一项相同。省略或为空时，是 `files` 中除探针以外的每个文件。留存缺陷只改动这些文件；其中某个文件改变时，`spex verify --since` 会要求让守卫跟上变更。不被复制的路径会被拒绝：`code: '<path>' is not among the files a run copies` |
 | `commands` | 在副本中依次运行，用来构建它。每条命令是一个词的列表，程序在前，不经 shell 运行，以副本为工作文件夹。第一个词为 `node` 时，运行的是运行 `spex` 的那个 Node。非零退出状态算作绑定失败。每条命令在 `limits.seconds` 秒后被停止，这算作超时。可以省略 |
 | `probes` | 每个探针：一个装着写下一行、或算出一行所含内容的代码的文件，测试调用来引发一个事件并记录它的辅助函数就是这样，只在测试中编译或加载。一个包含一个或多个路径的列表，从根目录算起，用 `/` 书写，每个都是绑定文件夹中或 `files` 之中的一个文件。跟随链接后通到项目之外的路径会被拒绝：`probes: '<path>' leads out of the project`。与 `tests` 同时出现，或者省略（见[探针](#探针)） |
 | `tests` | 在探针开启的情况下运行项目测试的命令，写法与 `commands` 的一项相同。与 `probes` 同时出现，或者省略 |
@@ -207,16 +216,16 @@ commands:
 | 有 `probes` 而没有 `tests` | `probes: a binding with probes names the command that runs the project's tests with them on, as tests: [<program>, <word>, …]` |
 | 有 `tests` 而没有 `probes` | `tests: a binding with a test command names each probe, as probes: [<path>, …]` |
 
-在每个集合、参数和效果字段旁加一条注释，用条目的说法、按使用该行为的人的理解说明它的含义。
+在每个集合、参数和效果字段旁加一条注释，用条目或代码的说法、按使用该行为的人的理解说明它的含义。
 如果某个集合有顺序，就在注释中说明这个顺序的含义。
-Drafter 拿到的是带有这些注释的 `values` 和 `events`，而单凭一个名字可以有不止一种理解。
+Drafter 拿到的是带有这些注释的 `values` 和 `events`，以及 `code` 指名的代码；单凭一个名字可以有不止一种理解。
 
 **已声明的值要少。**
 TLC 会在模型到达的每个状态下，用每个事件的参数的已声明的值的每一种组合去尝试该事件，并在每一个事件的每一种已声明的效果上比较各份转译。
-随后代码在其中的每一步上接受测试。
+随后代码在其中的每一步上接受验证。
 本例的三个包给 `selected` 8 个集合，给 `providing` 8 个集合，所以每个状态下要尝试 64 次安装，每次有 32 种已声明的效果；第四个包会把它变成 256 次安装和 80 种效果。
 每个集合取两三个值就能到达要紧的情形。
-其他的每个值由证明涵盖：如果某个证明因为它所证明的陈述在 TLC 没有搜索的值上为假而不被接受，就按本技能的步骤 4 所说声明更多的值，让 TLC 找出是在哪里。
+其他的每个值由证明涵盖：如果某个证明因为它所证明的陈述在 TLC 没有搜索的值上为假而不被接受，就按本技能的步骤 5 所说声明更多的值，让 TLC 找出是在哪里。
 增加或删除已声明的值不会改变 TLA+ 形式的声明，所以转译不必因此重新起草。
 对 `values` 或 `events` 的其他任何改动都会改变交给 Drafter 的声明：要重新起草转译。
 
@@ -373,11 +382,11 @@ cases:
 
 ## 转译
 
-转译是把守卫的条目写成 TLA+ 的一个文件 `guards/<guard>/translations/<name>.tla`。
+转译是一个 TLA+ 文件 `guards/<guard>/translations/<name>.tla`，依据守卫的条目和规则所依赖的代码起草。
 它包含两样东西：
 
 - **规则**，按其条目的读法逐个分句写出；
-- **模型**：条目所说的每个事件给出什么，写成一个起点，以及对每个合法的事件给出一个效果和它之后的状态。模型只能说守卫条目、规则以及这两者引用的条目所说的内容。
+- **模型**：就规则所依赖的范围而言，代码在每个事件上做了什么，写成一个起点，以及对每个合法的事件给出一个效果和它之后的状态。
 
 它写在 **TLA+ 形式的声明**之上，即 Spex 从绑定的声明生成的文件 `Declaration.tla`。
 TLC（TLA+ 工具中的模型检查器）按文件的原样读取它，并在声明列出的少数几个值上检查它。
@@ -480,7 +489,7 @@ Effects(e) ==
 | --- | --- | --- | --- |
 | `Start` | 一个值 | 模型的起始状态 | 一次 |
 | `Legal(s, e)` | TRUE 或 FALSE | 事件 `e` 在状态 `s` 下根本可能发生 | 对模型到达的每个状态和每个 `e \in Events` |
-| `Effect(s, e)` | `Effects(e)` 的一个成员 | 条目要求 `e` 在 `s` 下给出的那一个效果 | 仅当 `Legal(s, e)` |
+| `Effect(s, e)` | `Effects(e)` 的一个成员 | 代码在 `s` 下于 `e` 给出的那一个效果 | 仅当 `Legal(s, e)` |
 | `After(s, e)` | 一个状态 | 它之后的状态 | 仅当 `Legal(s, e)` |
 | `When(e)` | TRUE 或 FALSE | 规则的 When 分句 | 仅当 `Legal(s, e)` |
 | `While(s, e)` | TRUE 或 FALSE | 规则的 Where 和 While 分句，在事件之前的状态下 | 仅当 `Legal(s, e)` 且 `When(e)` |
@@ -489,11 +498,11 @@ Effects(e) ==
 `Start`、`Legal`、`Effect` 和 `After` 是模型；`When`、`While` 和 `Shall` 是规则。
 
 - **一步**是一个事件及其参数和一个效果。模型为一步给出一个效果，规则则评判一步可能有的任何效果。
-- 事件**合法**，是指这个事件在这个状态下根本可能发生，正如没有扣费就不可能退款。不合法的事件不在代码上尝试；它绝不算违反。所以 `Legal` 说的是事件何时可能发生，绝不是规则禁止什么：后者属于 `Shall`。
+- 事件**合法**，是指这个事件在这个状态下根本可能发生，正如没有扣费就不可能退款。不合法的事件不在代码上尝试；它绝不算违反。所以 `Legal` 说的是事件何时可能发生，绝不是规则禁止什么（那属于 `Shall`），也不是代码拒绝去做什么（那属于 `Effect`）。规则可能在其上适用的事件，在规则的 Where 和 While 分句可能成立的任何地方都合法，不论代码在它之前作了什么决定或遗漏了什么，它的效果说明代码是否采取了行动：这样，做了规则禁止之事的代码就是一次违反，而不是与模型的差异。
 - 规则在 `When(e) /\ While(s, e)` 的那一步**适用**。在规则适用而 `Shall(s, e, f)` 为 FALSE 的地方，这一步的效果 `f` 是**被禁止的**。
 - `Shall` 会被用来问每一种已声明的效果，而不只是模型的效果：问用例写明的效果，也问代码给出的效果。要把它写成能评判任何 `f \in Effects(e)`。
 - 状态是 `Start` 或 `After` 给出的值；它的形状由转译自己决定。两份转译的状态从不相互比较，比较的只是它们的回答。
-- 状态中只保留条目让之后的事件所依赖的东西。在已声明的值上，模型到达的状态必须是有限个，否则 TLC 不会结束，并在时间限度时被停止。
+- 状态中只保留代码所保存、且之后的事件所依赖的东西。在已声明的值上，模型到达的状态必须是有限个，否则 TLC 不会结束，并在时间限度时被停止。
 - 如果条目依赖值之间的某种顺序，就用 `XyzFirst` 和 `XyzBefore`：它们对任意值说的都一样。
 - `values` 集合是一个类型，而不是参与者的名单：无论一个集合还含有哪些其他值，转译在一步上都给出相同的回答，因为 TLC 判定一次运行记录的每个序列时，用的是那次运行的记录所含的全部值。谁或什么参与其中，要放在状态里，取自说明这一点的事件。
 
@@ -504,7 +513,7 @@ Effects(e) ==
 3. `EXTENDS Declaration`，以及在需要时的 `Naturals`、`Integers`、`FiniteSets` 和 `Sequences`。`Declaration` 已经扩展了后三个。转译不加载其他任何东西。
 4. 那七个算子。
 5. 需要时它自己的算子，愿意的话可以用 `LET` 和 `RECURSIVE`，其名字不能是 TLA+ 形式的声明和它加载的文件已经定义的。
-6. 在每个分支之上，用一条 TLA+ 注释写出它所转译的条目的 ID。注释（到行尾的 `\* …` 和 `(* … *)`）可以随意写，不会被读取。
+6. 在每个分支之上，用一条 TLA+ 注释写出它所转译的条目的 ID 或代码中的位置。注释（到行尾的 `\* …` 和 `(* … *)`）可以随意写，不会被读取。
 
 文件的每个字符都是从空格到 `~` 的可打印 ASCII 字符或换行，注释和字符串也是如此；没有 TAB。
 这样 TLC 和证明系统读取这个文件的方式就相同。
@@ -559,7 +568,31 @@ When `spex verify` checks the lock, it shall find that a held lock stays with it
 ```
 
 `lock-3` 是规则，`lock-9` 是守卫条目，`lock-4` 是规则引用的一个条目。
-它们的一份转译，放在文件 `a.tla` 中：
+规则所依赖的代码 `src/lock.mjs`，这份虚构的声明在 `files` 之下复制它，并且没有 `code` 键，因而整个指名它：
+
+```js
+const ORDER = ["ann", "bob", "cy"];
+
+export function create() {
+  return { holder: null, waiting: [] };
+}
+
+export function take(lock, who) {
+  if (lock.holder === null) {
+    lock.holder = who;
+    return true;
+  }
+  if (!lock.waiting.includes(who)) lock.waiting.push(who);
+  return false;
+}
+
+export function leave(lock) {
+  lock.waiting.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+  lock.holder = lock.waiting.shift() ?? null;
+}
+```
+
+这些条目和那段代码的一份转译，放在文件 `a.tla` 中：
 
 ```tla
 ---- MODULE a ----
@@ -568,9 +601,9 @@ EXTENDS Declaration, Naturals, FiniteSets
 \* The model's state: who holds the lock, and who waits for it.
 Start == [holder |-> Missing, waiting |-> {}]
 
-\* A user takes the lock only while neither holding it nor waiting; only the holder leaves.
+\* The holder does not take the lock again; anyone else may, a waiting user among them. Only the holder leaves.
 Legal(s, e) ==
-  CASE e.event = "take"  -> e.who # s.holder /\ e.who \notin s.waiting
+  CASE e.event = "take"  -> e.who # s.holder
     [] e.event = "leave" -> e.who = s.holder
     [] e.event = "reset" -> TRUE
 
@@ -601,14 +634,14 @@ Shall(s, e, f) == ~f.granted /\ f.holder = s.holder /\ e.who \in f.waiting
 ```
 
 - `When`、`While` 和 `Shall` 的读法与 `lock-3` 相同：当另一个用户取锁时，在有用户持有它期间，锁应当拒绝取锁者、留在持有者手中，并把取锁者报告在等待者之中。
-- `Legal` 说的是根本不可能发生的事：持有锁或正在等待它的用户不会再次取锁，只有持有者才会离开。条目并没有逐字这样说；这是这份转译的选择，它的 Drafter 列出了这个选择。
+- `Legal` 说的是根本不可能发生的事：持有者不会再次取锁，只有持有者才会离开。正在等待的用户可以再次取锁：代码拒绝这次取锁，并让等待者保持原样，`Effect` 也这样说。如果把这样的取锁写成不合法，就会让规则看不到代码在那里做了什么。
 - `After` 用 `UserFirst` 表达“排在最前的等待用户”，放在一条指名 `lock-4` 的注释之下。它没有指名任何用户，所以对任意用户说的都一样。
-- `Effect` 给出已声明效果的每一个字段，从事件之后的状态读出。
-- 状态是转译自己的一个记录；同样条目的另一份转译可以保存一个二元组，只要两者的回答一致，它们就一致。
+- `Effect` 给出已声明效果的每一个字段，从事件之后的状态读出，与代码的报告一致。
+- 状态是转译自己的一个记录；同样条目和代码的另一份转译可以保存一个二元组，只要两者的回答一致，它们就一致。
 
 一个守卫需要两份或更多转译。
 `spex verify` 让 TLC 在它们之中任何一份到达的每一步上比较它们，只有它们一致时守卫才通过（见 [results.md](results.zh-CN.md)）。
-只有一份转译的守卫仍会被完整地检查和测试，但不通过：这份转译没有可比较的对象。
+只有一份转译的守卫仍会被完整地检查和验证，但不通过：这份转译没有可比较的对象。
 
 ## 证明
 
@@ -1015,22 +1048,24 @@ test("a lock left free", (t) => {
 ```
 
 - 前两个测试各自以一个允许用例的各步开头，所以每个用例都能被看到。测试只在某个序列中途才到达的用例，看不到。
-- 两个文件都参与写下这些行，所以都是探针：留存缺陷不能改动其中任何一个，并且每一个都按其路径随守卫一起被批准。只改动 `test/probed.mjs` 的留存缺陷，可以让测试在锁拒绝时报告获取被准许。
+第一个测试还以禁止用例的各步开头，所以在带有留存缺陷 `grants-twice` 的副本上，它会再现那个用例（见[留存缺陷](#留存缺陷)）。
+- 两个文件都参与写下这些行，所以都是探针：留存缺陷不能改动其中任何一个。只改动 `test/probed.mjs` 的留存缺陷，可以让测试在锁拒绝时报告获取被准许。
 - `test/probed.mjs` 持有这把锁，所以测试只能经由它引发事件，`test/lock.test.mjs` 也就不是探针。
-- 测试自己的代码 `test/lock.test.mjs` 不是批准的输入：测试可以自由改变，报告的计数会说出它们到达模型的多少部分。
+- 测试自己的代码 `test/lock.test.mjs` 可以随意改动：报告的计数说明测试到达模型的多少部分。
 - 探针不改变锁所做的任何事，也不带任何预期结果。
 
 ## 留存缺陷
 
 留存缺陷是一份 `git diff` 所写形式的统一 diff，放在 `guards/<guard>/faults/<name>.patch` 中。
+每个禁止用例都需要一个**再现**它的留存缺陷：在它的副本上，代码做了该用例说绝不能发生的事，而规则在那里禁止它。一个缺陷可以再现几个禁止用例。
 
-- 它的路径从根目录算起。它指名的每个路径都是绑定的 `files` 之一或位于其中某一项之下，且不含 `node_modules` 或 `.git` 这一段，也不以其路径、经由链接或以只在大小写上不同的名字指向探针：留存缺陷在一次运行所复制的代码中植入毛病，绝不在绑定里，不在探针里，也不在已安装的依赖里。
-- 任何其他路径在守卫加载时都是错误：`Cannot be checked — guards/<guard>/faults/<name>.patch: <path> is not among the binding's files`，对探针则是 `… <path> is a probe of the binding; a kept fault changes the code, never the binding`。
+- 它的路径从根目录算起。它指名的每个路径都是规则所依赖的代码中的一个文件：绑定的 `files` 之一或位于其中某一项之下，并且在声明指名 `code` 时，是它的路径之一或位于其中某一项之下，且不含 `node_modules` 或 `.git` 这一段，也不以其路径、经由链接或以只在大小写上不同的名字指向探针：留存缺陷在一次运行所复制的代码中植入毛病，绝不在绑定里，不在探针里，也不在已安装的依赖里。
+- 任何其他路径在守卫加载时都是错误：`Cannot be checked — guards/<guard>/faults/<name>.patch: <path> is not among the binding's files`、`… <path> is not among the code the rule depends on`，对探针则是 `… <path> is a probe of the binding; a kept fault changes the code, never the binding`。
 - 它改动已存在的文本文件。不是统一 diff 的补丁，新增、删除或重命名文件的补丁，或者某个改动块的行数多于其头部所记数目的补丁，在守卫加载时是错误，并指出文件，除非其中根本没有改动，还指出行号。
 - 第一个 `diff --git` 或 `--- ` 行之前的文字是它的说明，供人阅读；报告以文件名称呼留存缺陷。
 - `spex` 自己把它应用到副本上，不用 Git：每个改动块放在它写明的行上，否则放在其上下文行和被删除的行能匹配的最近位置，两处同样近时取靠前的一处。应用补丁绝不会写入副本之外的文件。
 
-本例的留存缺陷 `guards/environments-56/faults/first-by-org.patch` 恢复了项目曾经有过的一个缺陷：
+本例有三个留存缺陷，每个禁止用例一个：`first-by-org.patch`、`every-claimant-blocked.patch` 和 `unselected-reported-blocked.patch`。`guards/environments-56/faults/first-by-org.patch` 恢复了项目曾经有过的一个缺陷，并再现用例“a later arrival takes the path”：
 
 ```diff
 Restores the behavior before 6000e8c: the path goes to the first package by <org>, even over a standing copy.
@@ -1075,47 +1110,46 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 没有 Git 时，按上面的形式手写 diff。
 
 留存缺陷必须让代码仍能构建、绑定仍能工作：它改变的是代码做什么，而不是代码能否运行。
-它必须让代码用已声明的值，在模型的某一步、某个允许用例的某一步，或测试写下的某条记录上，给出一个规则禁止的效果。
+它必须让代码用已声明的值，在模型的某一步、某个用例的某一步，或测试写下的某条记录上，给出一个规则禁止的效果。
 只是让代码以规则并不禁止的方式不同于模型的留存缺陷，不会被抓住。
+在模块为该用例引发的序列中，或在以该用例的各步开头的测试序列中，如果每一步都给出该步所写的字段，并且规则在最后一步禁止其效果，留存缺陷就再现了这个禁止用例。
+报告在每个禁止用例之下列出再现它的留存缺陷，或者写 `reproduced by no kept fault`；那时守卫不通过（见 [results.md](results.zh-CN.md)）。
 如果规则在整个调用期间都必须成立，而违规可能在返回前消失，就选择一个在调用期间破坏规则、又在返回前恢复预期状态的缺陷。在抓住缺陷的序列中，找出规则禁止的中间效果。
 
 ## 绑定的审查说明
 
-在步骤 5 中编写或复用 `guards/bindings/<binding>/review.md`。对每个已声明的事件写明谁执行它、它源于何处，包括用于准备状态的外部操作。说明测试在何处、何时读取实际效果，为什么这项观测能揭示违规，以及它看不到哪些相关路径。只适用于某个守卫的理由，在这份共用说明中写在该守卫名下。
-对应关系改变时，更新说明。独立起草模型的代理仍只接收原定的输入。如果已有绑定缺少说明，在下次批准任何使用它的守卫前补上。说明存在时，CLI 按路径列出它；缺少说明时，CLI 也能加载和检查守卫。
+在步骤 6 中编写或复用 `guards/bindings/<binding>/review.md`。对每个已声明的事件写明谁执行它、它源于何处，包括用于准备状态的外部操作。写出代码调用的每一方，以及模型从它那里取用什么。说明测试在何处、何时读取实际效果，为什么这项观测能揭示违规，以及它看不到哪些相关路径。只适用于某个守卫的理由，在这份共用说明中写在该守卫名下。
+对应关系改变时，更新说明。独立的 Drafter 仍只接收它们通常的输入。绑定没有说明时，写出它。CLI 不需要说明就能加载和检查守卫。
 
 ## 批准记录
 
-`spex approve <guard>` 写入 `guards/<guard>/approval.json`：为构成守卫的每个条目和文件各记一个摘要。
+`spex approve <guard>` 写入 `guards/<guard>/approval.json`：为用户批准的每个条目各记一个摘要，即带着用例的守卫条目、规则，以及两者直接引用的每一个条目。
+记录中别无其他。
+守卫文件、转译、证明文件、留存缺陷、绑定和探针在每次运行时都由 `spex verify` 检查，所以它们可以改变而无需重新批准。
+早先版本写下的记录还可能含有文件的摘要：它们被忽略。
 
-| 被批准的 | 具体是 |
-| --- | --- |
-| 条目 | 带着用例的守卫条目、规则，以及两者直接引用的每一个条目 |
-| 文件 | `guard.yaml`、每份转译、每个留存缺陷的补丁、绑定文件夹下的每个文件，以及文件夹之外的每个探针 |
-
-证明文件不在记录中：每次运行都会重新检查它们，所以证明文件可以改变而无需重新批准。
-写入之前，`spex approve` 会打印用户正在批准的内容：守卫条目的语句、规则的语句，然后是每个用例及其类别、它的平实文字，以及文字之下它的各步。
-然后在 `Also recorded, not printed here:` 之下，它列出该记录中其他每个文件和条目的名字，每行一个。
+写入之前，`spex approve` 会打印用户正在批准的内容：守卫条目的语句、规则的语句，然后是每个用例及其类别、它的平实文字，以及文字之下它在守卫文件中的各步。
+然后在 `Also recorded, not printed here:` 之下，它列出该记录中其他每个条目，每行一个；两个条目没有引用其他条目时，那里什么也不打印。
 它先在文本上检查每份转译的形式，既不需要 Java，也不需要 TLC 或证明系统。
 如果自上次批准以来没有任何变化，它让记录保持原样，并说明这一点。
 绝不要手工编写或编辑这份记录。
-此后 `spex verify` 会指出每一个已改变、新增或消失的条目或文件，在重新获得批准之前守卫不会通过。
+`spex verify` 会指出此后每一个已改变、新增或消失的条目，在重新获得批准之前守卫不会通过。
 无法按其写法读取的记录（例如合并冲突之后）使守卫成为 `not approved — <path>: <cause>`；`spex approve` 会说明这一点并替换它。
-绑定的 `files` 所指的代码不属于该记录（探针除外），项目的测试也不属于：代码和测试可以自由改变，而守卫会测试代码。
+用例的各步不在批准之内，也没有工具检查它们是否说出了平实文字所说的内容：把各步连同文字一起给用户看；`spex verify --since` 会指出自某个基准以来各步有变化的每个用例（见 [results.md](results.zh-CN.md)）。
 
-## 阅读代码之前
+## 绑定有模块之前
 
-绑定还没有模块时，`spex verify` 也能加载守卫，所以可以在任何代理阅读代码之前起草、比较转译，让 TLC 检查它们，并编写和检查它们的证明。
-对于新绑定，在工作流程的步骤 5 之前：
+绑定还没有模块和探针时，`spex verify` 也能加载守卫，所以可以在技能的步骤 6 之前起草、比较转译，让 TLC 检查它们，并编写和检查它们的证明。
+对于新绑定，在步骤 6 之前：
 
-- 绑定的文件夹里只有 `binding.yaml`，其中有 `values` 和 `events`，没有 `files`、`commands`、`probes` 或 `tests`；
-- 守卫的文件夹里有 `guard.yaml`、`translations/`，以及从步骤 4 起的 `proofs/`，没有留存缺陷。
+- 绑定的文件夹里只有 `binding.yaml`，其中有 `values`、`events`、`files`，在需要缩小范围时还有 `code`，没有 `commands`、`probes` 或 `tests`；
+- 守卫的文件夹里有 `guard.yaml`、`translations/`，以及从步骤 5 起的 `proofs/`，没有留存缺陷。
 
 在保存第一份转译之前，守卫因为没有转译而 `Cannot be checked`，而 `spex verify --keep` 会留下 TLA+ 形式的声明，供各个 Drafter 使用（见 [TLA+ 形式的声明](#tla-形式的声明)）。
 
 有了这些，报告的 `Cases, without the code`、`Translations against each other`、`On the model` 和 `Proofs` 四行是完整的，并且项目中的任何东西都不会运行。
-它的 `On the code` 一行显示 `not tested`，在它之前的检查有缺口时还带有原因，它的结果是 `Inconclusive`：转译不一致时带有 `the translations differ`，转译一致且模型已检查之后带有 `a failing binding: no binding.mjs and no tests`。
+它的 `On the code` 一行显示 `not validated`，在它之前的检查有缺口时还带有原因，它的结果是 `Inconclusive`：转译不一致时带有 `the translations differ`，转译一致且模型已检查之后带有 `a failing binding: no binding.mjs and no tests`。
 缺少某个证明文件时，`Proofs` 一行显示 `not accepted — guards/<guard>/proofs/<name>_proofs.tla: not found — every translation needs its proofs`。
 区块以 `Does not pass` 结束。
-步骤 5 加上模块、探针或两者、绑定审查说明、`files`、`commands`，有探针时还有 `probes` 和 `tests`，以及留存缺陷。
+步骤 6 加上模块、探针或两者、绑定审查说明、`commands`，有探针时还有 `probes` 和 `tests`，以及每个禁止用例的留存缺陷。
 [results.md](results.zh-CN.md) 解释这份报告。

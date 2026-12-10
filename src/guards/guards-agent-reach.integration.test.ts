@@ -8,7 +8,9 @@
  * removed, a rule changed in the commit `HEAD` names alone, a process
  * the command left running that commits after it ended; and which
  * guards Spex can read: one with a stray file, one with no translation
- * yet, which is brought in step all the same.
+ * yet, which is brought in step all the same; and one the agent's
+ * revision leaves not checkable, whose block still says what the agent
+ * revised.
  */
 
 import assert from "node:assert/strict";
@@ -32,8 +34,8 @@ import {
   useFixture,
   write,
 } from "./guards-fixture.test.js";
-import { fourLines } from "./guards-since-fixture.test.js";
-import { FIT, NAMES, NOT_FIT, OTHER, SECOND, changedSinceBase, notes, prompt, standIn, withAgent } from "./guards-agent-fixture.test.js";
+import { fourLines, since } from "./guards-since-fixture.test.js";
+import { FIT, NAMES, NOT_FIT, OTHER, SECOND, baseOf, changedSinceBase, notes, prompt, standIn, withAgent } from "./guards-agent-fixture.test.js";
 
 useFixture();
 
@@ -174,7 +176,36 @@ spawn(process.execPath, ["-e", ${JSON.stringify(late)}], { detached: true, stdio
     const { given } = notes(agent);
     assert.equal(given.length, 1, "the stand-in ran once");
     assert.equal(given[0].input, prompt([SRC]));
-    assert.match(ran.lines[1] ?? "", /^ {2}Cannot be checked — guards\/lock-9\/translations: no translation/, ran.stdout);
+    // The agent's command ran for it: its line stands before the cause
+    // (guards-26, guards-65).
+    assert.equal(ran.lines[1], "  Brought in step: nothing revised.", ran.stdout);
+    assert.match(ran.lines[2] ?? "", /^ {2}Cannot be checked — guards\/lock-9\/translations: no translation/, ran.stdout);
+    assert.equal(ran.lines.length, 3, ran.stdout);
     assert.equal(ran.code, 1);
+  });
+
+  it("a translation committed that TLC's parser cannot read: the agent's lines, then the cause alone; fit to publish", async () => {
+    const dir = await changedSinceBase();
+    const base = baseOf(dir);
+    const ran = await withAgent(
+      dir,
+      ["--since", "HEAD~1"],
+      standIn(`write(${JSON.stringify(B)}, read(${JSON.stringify(B)}).replace("EXTENDS Declaration\\n", "EXTENDS Declaration\\nBroken == (\\n"));
+commit([${JSON.stringify(B)}], "b");`),
+    );
+    // The guard's name, the agent's lines, and its `Cannot be checked`
+    // lines alone (guards-18, guards-26, guards-65).
+    assert.deepEqual(ran.lines.slice(0, 3), [GUARD, "  Revised by the agent:", `    ${B}`], ran.stdout);
+    const rest = ran.lines.slice(3);
+    assert.ok(rest.length > 0 && rest[0].startsWith("  Cannot be checked — "), ran.stdout);
+    for (const line of rest) assert.match(line, /^( {2}Cannot be checked — | {4})/, ran.stdout);
+    assert.deepEqual(ran.after, [FIT]);
+    assert.equal(ran.code, 3, ran.stdout);
+    // A second run, naming no agent: the name and the cause alone.
+    const again = await since(dir, ["--since", base]);
+    assert.equal(again.lines[0], GUARD, again.stdout);
+    assert.ok(again.lines.length > 1 && again.lines[1].startsWith("  Cannot be checked — "), again.stdout);
+    for (const line of again.lines.slice(1)) assert.match(line, /^( {2}Cannot be checked — | {4})/, again.stdout);
+    assert.equal(again.code, 1);
   });
 });

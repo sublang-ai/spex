@@ -118,7 +118,7 @@ The result that counts is then that of a run on a clean checkout of the pushed c
 - A weaker binding or kept fault is not stopped by an approval. The limits above and the review of the change stand in its place: a kept fault is replaced only when it cannot apply, must still be caught by a forbidden effect, and is bounded by the approved forbidden cases, each of which the kept faults must still reproduce.
 - A passing result belongs to a commit that no agent changed while it was checked.
 - A check with a base is only as sound as the base: a base that never passed carries a model that was never checked.
-- Forbidden cases that state different effects of the same steps cannot be reproduced by one fault that does the same each time, so such a guard needs a kept fault for each; this repository's two guards have fewer and do not pass until the rest are planted ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
+- Forbidden cases that state different effects of the same steps cannot be reproduced by one fault that does the same each time, so such a guard needs a kept fault for each; this repository's two guards keep one for each set of steps that needs one ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
 - A run that calls an agent is not repeatable, and a run without one is, as before.
 - A guard in a project with no agent named works as it did, less the approval of its other files.
 - This repository's own pull-request and release checks name no agent and run `spex verify` with no base, since a pull request merges on its head's checks while `main` may have moved, `main` runs no validation and the checker is in the tree; a guard that needs revising is revised before the push.

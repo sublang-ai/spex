@@ -525,7 +525,10 @@ function cannotLines(cannot: readonly Cannot[]): string[] {
 
 /** One guard's block. */
 function blockLines(report: GuardReport): string[] {
-  if ("cannot" in report) return [report.name, ...cannotLines(report.cannot)];
+  // A guard that cannot be checked: its name, the agent's lines where
+  // an agent's command ran for it, and its causes alone (guards-18,
+  // guards-26).
+  if ("cannot" in report) return [report.name, ...agentLines(report.agent ?? null), ...cannotLines(report.cannot)];
   // A guard an agent's command left not checked further: no line
   // between the agent's lines and the result, and no other reason
   // (guards-65).

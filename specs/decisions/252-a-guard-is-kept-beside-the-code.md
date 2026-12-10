@@ -248,6 +248,7 @@ Where the changed code can do what the rule forbids, it still revises the model 
 
 The first guard's rule and guard item are [[environments-55](../packages/environments.md#environments-55)] and [[environments-56](../packages/environments.md#environments-56)] ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)).
 Its binding, `installs`, drives the package library's install into a scratch project through its module, and needs no probe.
+It names as the code the rule depends on the library's placement of specs, the marker a placed copy opens with, the placement record and the library's file helpers, four files, as `environments-58`'s binding `placed-spec` does, so that a change elsewhere in the library brings no agent to either guard, and their review notes say why.
 It reads whose copy stands from the file's first line and from the body under it, and it fails, which makes the result Inconclusive, unless both name the same package.
 It declares three packages, which give `install` 64 combinations of params and 32 effects.
 Its time limit is 300 seconds.
@@ -274,7 +275,7 @@ A probe can be in any language, since it only writes lines of JSON; a module is 
 Judging the records needs no tool beside TLC as released.
 A probe outside the binding's folder is a file of the project, so a change to it shows in the change's review and is checked by every kept fault on the next run, with no approval asked.
 A kept fault changes only the code the rule depends on and no file named as a probe, so a probe is best kept in a file of its own.
-The proof system is a native program, so a run that checks a guard's proofs cannot find the rule proved on a host its rolling build does not run on, today any but Linux on x86-64 with glibc 2.42 or later and macOS on Apple silicon, unless `SPEX_TLAPM` names one built for it.
+The proof system is a native program, so a run that checks a guard's proofs cannot find the rule proved on a host its rolling build does not run on, today any but Linux on x86-64 with a C library as recent as Ubuntu 24.04's and macOS on Apple silicon, unless `SPEX_TLAPM` names one built for it.
 A result can change when upstream replaces the rolling build, and it names the proof system's version so the change is seen.
 Checking guards adds no dependency to `@sublang/spex`.
 The first `spex verify` on a machine downloads TLC, so a machine that cannot reach its release needs it set by hand, as the proof system always is.

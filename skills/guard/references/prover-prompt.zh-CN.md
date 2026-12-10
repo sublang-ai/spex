@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=9c11947664531c4cb4ac9516760ba091c32a6c4e49e9c2adb037571fc7859465 own=8be61ecaf2c8745b20e9bde2814bd8d65756b71def10a35e4355d86a605bc564 -->
+<!-- skill-atlas:source sha256=65c4137f5e128f9c57d7968e1f9857304245a24089f32579068b908ab765a428 own=1cb15f8624852224756a85e216ceb95e2723ec5e0a2d8879e4ddfa0a5b61a7ad -->
 > 本文件是 `prover-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Prover 提示词
@@ -22,7 +22,7 @@
 | `<name>` | 这份转译的名字，例如 `a`；证明文件是 `<name>_proofs.tla`，它的模块是 `<name>_proofs` |
 | `<first>` | 按名字顺序的第一份转译，其他每份转译都要被证明与它一致 |
 | `<rule-item>`、`<guard-item>`、`<cited-items>` | 规则的全文、守卫条目连同其用例的全文，以及这两个条目引用的其他每个条目的全文，或 `none` |
-| `<folder>` | `spex verify --keep <keep> <guard>` 留下的文件夹 `<keep>/<guard>/proofs-<name>/parse/`，见本技能的步骤 4 |
+| `<folder>` | `spex verify --keep <keep> <guard>` 留下的文件夹 `<keep>/<guard>/proofs-<name>/parse/`，见本技能的步骤 5 |
 | `<statements>` | 该文件夹中的整个文件 `SpexStatements_<name>.tla` |
 | `<declaration-in-tla>` | 该文件夹中的整个文件 `Declaration.tla` |
 | `<translations>` | 该文件夹中的每份转译，各自放在其文件名之下 |
@@ -80,7 +80,7 @@ After it, say in plain words what the proof rests on: the lemmas it proves, and 
 ```
 
 主导者把围栏中的文件原样保存为 `guards/<guard>/proofs/<name>_proofs.tla`，项目要求的文件头注释行加在它的 `---- MODULE <name>_proofs ----` 这一行之下。
-如果 Prover 发现某个陈述为假，主导者就按本技能的步骤 4 所说，声明更多的值，好让 TLC 搜索得更远，而不要求 Prover 证明它。
+如果 Prover 发现某个陈述为假，主导者就按本技能的步骤 5 所说，声明更多的值，好让 TLC 搜索得更远，而不要求 Prover 证明它。
 
 ## 补完一个证明文件
 
