@@ -648,24 +648,39 @@ function namedFiles(root: string, folder: string, suffix: string): { name: strin
     .sort((a, b) => byText(a.name, b.name));
 }
 
+/** What a guard is made of before its translations, proofs and kept
+ * faults: its binding's declaration, its guard file with the cases'
+ * steps, and its items with the digest of each. */
+export type GuardCore = {
+  name: string;
+  folder: string;
+  binding: Binding;
+  file: GuardFile;
+  items: GuardItems;
+  cases: Case[];
+  inputs: Inputs;
+};
+
 /**
- * Load one guard: its items, guard file, binding declaration,
- * translations and kept faults, each checked but a translation's
- * text, which is TLC's to read, with the digest of
- * every approval input. `index` is the tree's items where the caller has
- * read them already. Every error is a GuardError naming the file or
- * item and the cause; the approval record is not read here.
+ * Load a guard's declaration, guard file and items, each checked as
+ * `loadGuard` checks it, and nothing else of it: a guard that loads so
+ * is one Spex can read for what a change touches (guards-62) and for
+ * what an agent's command did (guards-65), whatever else its folder
+ * holds. With `strict`, an entry of its folder that is no part of a
+ * guard is refused first, as `loadGuard` refuses it.
  */
-export function loadGuard(root: string, name: string, index?: ItemIndex): Guard {
+export function loadGuardCore(root: string, name: string, index?: ItemIndex, strict = false): GuardCore {
   const folder = `guards/${name}`;
   const guardFile = `${folder}/guard.yaml`;
   if (!FOLDER_NAME_RE.test(name) || name === "bindings") throw new GuardError(`'${name}' cannot be a guard's name`);
   if (!isFile(abs(root, guardFile))) throw new GuardError(`${guardFile}: not found`);
-  for (const entry of names(abs(root, folder))) {
-    if (!["guard.yaml", "translations", "proofs", "faults", "approval.json"].includes(entry)) {
-      throw new GuardError(
-        `${folder}/${entry}: not part of a guard; its folder holds guard.yaml, translations/, proofs/, faults/ and approval.json`,
-      );
+  if (strict) {
+    for (const entry of names(abs(root, folder))) {
+      if (!["guard.yaml", "translations", "proofs", "faults", "approval.json"].includes(entry)) {
+        throw new GuardError(
+          `${folder}/${entry}: not part of a guard; its folder holds guard.yaml, translations/, proofs/, faults/ and approval.json`,
+        );
+      }
     }
   }
   // No file is an approval input (guards-14): the items alone are.
@@ -693,13 +708,27 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
     throw bindingFault ?? error;
   }
   if (binding === undefined) throw new GuardError(`${guardFile}: no binding`);
-  const declaration: Binding = binding;
 
   const items = guardItems(index ?? readItems(root), name);
   for (const item of [items.guard, items.behavior, ...items.cited]) {
     inputs[itemLabel(item.id)] = digest(item.text);
   }
   const cases = within(guardFile, () => caseSteps(items.cases, file.entries));
+  return { name, folder, binding, file, items, cases, inputs };
+}
+
+/**
+ * Load one guard: its items, guard file, binding declaration,
+ * translations and kept faults, each checked but a translation's
+ * text, which is TLC's to read, with the digest of
+ * every approval input. `index` is the tree's items where the caller has
+ * read them already. Every error is a GuardError naming the file or
+ * item and the cause; the approval record is not read here.
+ */
+export function loadGuard(root: string, name: string, index?: ItemIndex): Guard {
+  const core = loadGuardCore(root, name, index, true);
+  const { folder, binding: declaration, items, file, cases, inputs } = core;
+  const read = (path: string): string => readFileSync(abs(root, path), "utf8");
 
   const translations: Translation[] = namedFiles(root, `${folder}/translations`, ".tla").map((entry) => {
     const fault = translationNameFault(entry.name);

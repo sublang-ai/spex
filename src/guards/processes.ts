@@ -54,6 +54,10 @@ export type RunOptions = {
    * none is named. Where it is `errors`, both go to that one file in
    * the order written. */
   output?: string;
+  /** A file whose bytes the process reads on standard input, then
+   * the end of the input; none where it reads nothing. A file, and no
+   * pipe, so that nothing the run holds waits on the process. */
+  input?: string;
   /** Text that an entry of the environment of every process the run
    * starts holds, as a path in `env` that no other process names. On
    * Linux a process that holds it is the run's, though it left the
@@ -193,6 +197,7 @@ export function runProcess(program: string, args: readonly string[], options: Ru
   }
   return new Promise((resolve) => {
     const errors = openSync(options.errors, "w");
+    const input = options.input === undefined ? null : openSync(options.input, "r");
     const output =
       options.output === undefined ? null : options.output === options.errors ? errors : openSync(options.output, "w");
     let child: ChildProcess;
@@ -201,7 +206,7 @@ export function runProcess(program: string, args: readonly string[], options: Ru
         cwd: options.cwd,
         env: options.env,
         // No pipe: a process left behind cannot hold one open.
-        stdio: ["ignore", output ?? "ignore", errors],
+        stdio: [input ?? "ignore", output ?? "ignore", errors],
         // A group of its own on POSIX, so the whole group can be stopped.
         detached: process.platform !== "win32",
         windowsHide: true,
@@ -211,6 +216,7 @@ export function runProcess(program: string, args: readonly string[], options: Ru
       return;
     } finally {
       closeSync(errors);
+      if (input !== null) closeSync(input);
       if (output !== null && output !== errors) closeSync(output);
     }
     const { mark } = options;
