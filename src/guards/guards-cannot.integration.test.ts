@@ -18,8 +18,10 @@ import {
   PROOF_B_FILE,
   BINDING_YAML,
   DECLARATION,
+  FAULT_FILE,
   GUARD_FILE,
   GUARD_YAML,
+  SRC,
   TRANSLATIONS,
   TRANSLATION_A,
   TRANSLATION_B,
@@ -164,6 +166,13 @@ describe("spex verify: a guard that cannot be checked", { concurrency: 3 }, () =
     ]);
     assert.deepEqual(await cannot({ [DECLARATION]: swap(BINDING_YAML, "declared: [ann, bob, cy]", "declared: [bob, ann, cy]") }), [
       `  Cannot be checked — ${DECLARATION}: values user: 'bob' is listed before 'ann', which comes first in the order text; list the declared values in that order`,
+    ]);
+    assert.deepEqual(await cannot({ [DECLARATION]: `${BINDING_YAML}code: [lib]\n`, "lib/x.mjs": "export const x = 1;\n" }), [
+      `  Cannot be checked — ${DECLARATION}: code: 'lib' is not among the files a run copies`,
+    ]);
+    // guards-11: a kept fault changes the code the rule depends on alone.
+    assert.deepEqual(await cannot({ [DECLARATION]: `${BINDING_YAML}code: [src/other.mjs]\n`, "src/other.mjs": "export const x = 1;\n" }), [
+      `  Cannot be checked — ${FAULT_FILE}: ${SRC} is not among the code the rule depends on`,
     ]);
     // A set the binding gives no order has no first member to choose.
     const unordered = await cannot({ [DECLARATION]: swap(BINDING_YAML, "    order: text\n", "") });

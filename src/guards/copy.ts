@@ -73,9 +73,10 @@ export type Copy = {
  * links or leaves, and the file a Mac leaves in a folder it showed. */
 const LEFT_OUT: ReadonlySet<string> = new Set(["node_modules", ".git", ".DS_Store"]);
 
-/** Whether an entry of this name is left out of every copy. A guard's
- * inputs leave out the same entries of a binding's folder, so that a
- * copy holds exactly the files the inputs name (guards-12, guards-14). */
+/** Whether an entry of this name is left out of every copy. A loaded
+ * binding leaves out the same entries of its folder, so that a copy
+ * holds exactly the files the binding held when it was loaded
+ * (guards-12). */
 export function leftOut(name: string): boolean {
   return LEFT_OUT.has(name);
 }

@@ -155,6 +155,6 @@ describe("spex verify: a binding that leaves the tests on the code short", { con
 
     const failing = await verified({ [DECLARATION]: `${BINDING_YAML}commands:\n  - [node, -e, "console.error('no build'); process.exit(3)"]\n` });
     assert.deepEqual(under(failing.lines, "  Result:")[0], "    a failing binding: command 1 (node -e console.error('no build'); process.exit(3)) ended with status 3: no build");
-    assert.equal(lineOf(failing.lines, "  On the code:"), "  On the code: not tested", "the copy's process never started");
+    assert.equal(lineOf(failing.lines, "  On the code:"), "  On the code: not validated", "the copy's process never started");
   });
 });

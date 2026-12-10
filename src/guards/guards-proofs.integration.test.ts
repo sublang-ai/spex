@@ -64,7 +64,7 @@ const ONE_MODULE = "the word MODULE stands once in the file, in its line ---- MO
 const HOLDS_ONLY = "a proof file holds only definitions of new names, and theorems and lemmas with their proofs";
 
 describe("spex verify: the proofs of a guard's translations", { concurrency: 3 }, () => {
-  it("proofs the proof system accepts give Model proved, code tested, and a proof file is no approval input", async () => {
+  it("proofs the proof system accepts give Rule proved, code validated, and a proof file is no approval input", async () => {
     const ran = await verified();
     assert.equal(lineOf(ran.lines, "  Proofs:"), PROOFS_OK, ran.stdout);
     assert.equal(lineOf(ran.lines, "  Result:"), RESULT_OK);

@@ -32,16 +32,16 @@ import {
 useFixture();
 
 describe("spex verify: the checks TLC makes without the code", { concurrency: 3 }, () => {
-  /** What every run prints where the code is not tested. */
+  /** What every run prints where the code is not validated. */
   function untested(ran: { lines: string[]; code: number | null; stdout: string }, why: string, result = "Inconclusive"): void {
-    assert.equal(lineOf(ran.lines, "  On the code:"), `  On the code: not tested — ${why}`, ran.stdout);
+    assert.equal(lineOf(ran.lines, "  On the code:"), `  On the code: not validated — ${why}`, ran.stdout);
     assert.equal(lineOf(ran.lines, "  Result:"), `  Result: ${result}`);
     assert.equal(lineOf(ran.lines, "  Kept fault"), `  Kept fault grants-twice: not tried — ${why}`);
     assert.ok(ran.lines.includes("    no Git revision, no files copied"), ran.stdout);
     assert.equal(ran.code, 1);
   }
 
-  it("a case a translation does not allow or forbid as marked fails the check of cases, and the code is not tested", async () => {
+  it("a case a translation does not allow or forbid as marked fails the check of cases, and the code is not validated", async () => {
     // b's rule only refuses the taker: it allows the lock to change hands.
     const loose = await verified({ [B]: swap(TRANSLATION_B, "~f.granted /\\ f.holder = Holder(s) /\\ e.who \\in f.waiting", "f.granted \\/ ~f.granted") });
     assert.deepEqual(
@@ -62,7 +62,7 @@ describe("spex verify: the checks TLC makes without the code", { concurrency: 3 
       `    permitted case "${NEXT}", translation a: step 2 is forbidden: the model gives granted=true holder=ann waiting={cy}`,
       "    translation a: the rule applies at no step of a permitted case",
     ]);
-    assert.equal(lineOf(wrong.lines, "  Result:"), "  Result: Conflict in the items", "the highest row found");
+    assert.equal(lineOf(wrong.lines, "  Result:"), "  Result: Rule broken on the model", "the highest row found");
 
     // The rule's condition never holds.
     const never = await verified({ [A]: swap(TRANSLATION_A, "While(s, e) == s.holder # Missing /\\ s.holder # e.who", "While(s, e) == s.holder = e.who"), [B]: null, [PROOF_B_FILE]: null });
@@ -114,7 +114,7 @@ describe("spex verify: the checks TLC makes without the code", { concurrency: 3 
     // b's lock stays with a holder who leaves it free.
     await differ(
       swap(TRANSLATION_B, "THEN [holder |-> n[1], queue |-> Cardinality(n[2])]", "THEN [holder |-> IF Waiting(s) = {} THEN e.who ELSE n[1], queue |-> Cardinality(n[2])]"),
-      ["what must step 2 give?", "  a: holder=none queue=0", "  b: holder=ann queue=0"],
+      ["what does step 2 give?", "  a: holder=none queue=0", "  b: holder=ann queue=0"],
       ["1. take who=ann -> granted=true holder=ann waiting={}", "2. leave who=ann"],
     );
   });
@@ -148,7 +148,7 @@ describe("spex verify: the checks TLC makes without the code", { concurrency: 3 
     );
   });
 
-  it("a model that gives an effect the rule forbids is a Conflict in the items, with TLC's sequence", async () => {
+  it("a model that gives an effect the rule forbids is a Rule broken on the model, with TLC's sequence", async () => {
     // Both models grant cy the lock bob holds, so the translations agree; no case goes there.
     const ran = await verified({
       [A]: swap(TRANSLATION_A, "granted |-> s.holder = Missing,", 'granted |-> s.holder = Missing \\/ (e.who = "cy" /\\ s.holder = "bob"),'),
@@ -159,14 +159,14 @@ describe("spex verify: the checks TLC makes without the code", { concurrency: 3 
     assert.deepEqual(
       [lineOf(ran.lines, "  On the model:"), ...under(ran.lines, "  On the model:")],
       [
-        `  On the model: Conflict in the items — TLC ${TLC_PIN.version} found it at step 2 of this sequence, as translation a reads the items`,
+        `  On the model: Rule broken on the model — TLC ${TLC_PIN.version} found it at step 2 of this sequence, in the model of translation a`,
         "    1. take who=bob -> granted=true holder=bob waiting={}",
         "    2. take who=cy",
         "       the model gives granted=true holder=bob waiting={cy}",
         "       forbidden by the rule",
       ],
     );
-    untested(ran, "the model conflicts with the rule", "Conflict in the items");
-    assert.equal(ran.lines.at(-1), "  Does not pass — the result is Conflict in the items; kept fault grants-twice not tried");
+    untested(ran, "the rule is broken on the model", "Rule broken on the model");
+    assert.equal(ran.lines.at(-1), "  Does not pass — the result is Rule broken on the model; kept fault grants-twice not tried");
   });
 });

@@ -641,7 +641,7 @@ export type ModelCheck =
       /** TLC's own estimate of the chance it missed a state. */
       collision: string | null;
     }
-  | { kind: "conflict"; steps: Shown[]; last: Call; effect: string }
+  | { kind: "broken"; steps: Shown[]; last: Call; effect: string }
   | { kind: "not checked"; cause: string }
   | { kind: "cannot"; cannot: Cannot[] };
 
@@ -731,7 +731,7 @@ export async function checkModel(shop: Shop, translation: Translation): Promise<
     const shown = steps.slice(0, -1).map((step) => shownStep(binding, step));
     const call = callOf(binding, fieldOf(last, "event") ?? "");
     const effect = effectWords(binding, call.event, fieldOf(last, "effect") ?? "");
-    if (invariant === "Kept") return { kind: "conflict", steps: shown, last: call, effect };
+    if (invariant === "Kept") return { kind: "broken", steps: shown, last: call, effect };
     return {
       kind: "cannot",
       cannot: [

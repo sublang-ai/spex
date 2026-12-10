@@ -398,7 +398,7 @@ export const CASES_ON_CODE = "    the 2 permitted cases went as their steps stat
  * applies at a take of a held lock: 6 + 24 + 12 = 42 in those
  * sequences, 1 and 2 in the cases: 45. Every step is reached. */
 export const RECORDS_OK = `    112 records in 42 sequences: 112 matched, 0 not judged; the rule applied at 45; they reached ${STEPS} of the model's ${STEPS} steps`;
-export const PASSED = "  Result: Model proved, code tested";
+export const PASSED = "  Result: Rule proved, code validated";
 
 /** The proof system the tests run with: the one `SPEX_TLAPM` names,
  * or why there is none. */
@@ -415,7 +415,7 @@ export const PROOF_VERSION = PROOF_SYSTEM.kind === "found" ? PROOF_SYSTEM.versio
 export const PROOFS_OK = PROVED
   ? `  Proofs: accepted — the proof system ${PROOF_VERSION} proved, for any values, that each model keeps the rule and b agrees with a`
   : `  Proofs: not accepted — ${NO_PROOF_SYSTEM}`;
-/** The fixture's result: Model proved, code tested where there is a
+/** The fixture's result: Rule proved, code validated where there is a
  * proof system, else Inconclusive for want of one. */
 export const RESULT_OK = PROVED ? PASSED : "  Result: Inconclusive";
 /** What the result line has under it, before what it assumes, where
@@ -425,8 +425,8 @@ export const PROOFS_CAUSE: readonly string[] = PROVED ? [] : [`    the proofs we
 /** Why a guard that would pass does not, for want of a proof system. */
 export const NOT_PROVED: readonly string[] = PROVED ? [] : ["the result is Inconclusive"];
 export const ASSUMES = [
-  "    assumes: the translations say what the items say: checked by the cases, by their agreement and by a person's approval",
-  "             the declaration says what the rule is about, its sets as it states them: checked only by a person's approval",
+  "    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model",
+  "             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault",
   "             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files",
   "             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII",
   `             the proof system${PROVED ? ` ${PROOF_VERSION}` : ""} and its solvers are sound: not checked`,

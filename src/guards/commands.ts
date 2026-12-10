@@ -3,7 +3,8 @@
 
 /*
  * Guards package (guards-16, guards-17, guards-27, guards-41),
- * DR-252: the two commands. `spex verify [--keep <folder>] [<guard>…]`
+ * DR-252: the two commands.
+ * `spex verify [--since <revision>] [--keep <folder>] [<guard>…]`
  * checks every guard, or the ones named, and exits 0 only when each
  * passes. `spex approve <guard>` prints what a person is approving
  * and writes the approval record. Both keep their own exits, as
@@ -89,7 +90,7 @@ function tempFault(root: string): string | null {
  * Why `--keep <folder>` cannot be used, or null: the folder, links
  * followed, lies in the project. What a run generates is kept outside
  * it alone, ignored by Git or not, so that no guard, of this run or of
- * a later one, meets it among the files it copies or approves
+ * a later one, meets it among the files it copies
  * (guards-28).
  */
 function keepFault(root: string, keep: string): string | null {
@@ -102,12 +103,12 @@ function keepFault(root: string, keep: string): string | null {
 }
 
 /**
- * `spex verify [--keep <folder>] [<guard>…]` (guards-17). Returns the
- * exit status: 0
- * when every guard it checked passes or there is none, else 1. An
- * interrupt stops the copy being checked, removes every copy and
- * exits 130 at once; a quit exits 131, a request to end 143 and a
- * hangup 129 the same way (guards-27).
+ * `spex verify [--since <revision>] [--keep <folder>] [<guard>…]`
+ * (guards-17). Returns the exit status: 0 when every guard it
+ * checked passes or there is none, else 1. An interrupt stops the
+ * copy being checked, removes every copy and exits 130 at once; a
+ * quit exits 131, a request to end 143 and a hangup 129 the same way
+ * (guards-27).
  */
 export async function verify(words: string[]): Promise<number> {
   const args: string[] = [];

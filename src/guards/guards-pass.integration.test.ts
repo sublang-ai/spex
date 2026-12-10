@@ -42,6 +42,8 @@ import {
   PROOF_VERSION,
   PROVED,
   SOLVERS,
+  SPEC,
+  SPEC_FILE,
   RESULT_OK,
   SPEX_VERSION,
   SRC,
@@ -61,7 +63,7 @@ import {
 
 useFixture();
 
-describe("spex verify: the result Model proved, code tested", { concurrency: 3 }, () => {
+describe("spex verify: the result Rule proved, code validated", { concurrency: 3 }, () => {
   it("an approved guard whose kept fault is caught passes with every line of its block, and is Inconclusive without a proof system", async () => {
     const ran = await verified();
     assert.equal(ran.stderr, "");
@@ -197,7 +199,7 @@ describe("spex verify: the result Model proved, code tested", { concurrency: 3 }
 
   it("without an approval, with a changed input, without a kept fault or with one not caught it does not pass", async () => {
     const fresh = await verified({}, { approve: false });
-    assert.deepEqual(under(fresh.lines, "  Approval:"), [`    review the guard's items and files, then run spex approve ${GUARD}`]);
+    assert.deepEqual(under(fresh.lines, "  Approval:"), [`    review the rule and the cases, then run spex approve ${GUARD}`]);
     assert.equal(lineOf(fresh.lines, "  Approval:"), "  Approval: not approved — no approval record");
     assert.equal(lineOf(fresh.lines, "  Result:"), RESULT_OK, "the result does not rest on the approval");
     assert.equal(fresh.lines.at(-1), `  Does not pass — ${["not approved", ...NOT_PROVED].join("; ")}`);
@@ -209,16 +211,18 @@ describe("spex verify: the result Model proved, code tested", { concurrency: 3 }
     write(dir, OTHER_FAULT_FILE, OTHER_FAULT);
     const changed = await spex(dir, ["verify"]);
     const lines = block(changed.stdout);
-    assert.equal(
-      lineOf(lines, "  Approval:"),
-      `  Approval: not approved — changed: file ${B}; added: file ${OTHER_FAULT_FILE}; gone: file ${FAULT_FILE}`,
-    );
+    assert.equal(lineOf(lines, "  Approval:"), "  Approval: approved", "[guards-14] no file is an input");
     assert.equal(
       lineOf(lines, "  Kept fault"),
       "  Kept fault last-waiting: not caught — the code gave no effect the rule forbids in 40 steps tested; 3 did not give the model's effect",
       "a difference from the model that the rule does not forbid catches no kept fault",
     );
-    assert.equal(lines.at(-1), `  Does not pass — ${["not approved", ...NOT_PROVED, "kept fault last-waiting not caught"].join("; ")}`);
+    assert.equal(lines.at(-1), `  Does not pass — ${[...NOT_PROVED, "kept fault last-waiting not caught"].join("; ")}`);
+
+    // An edit to the text of the item the rule cites is a change a person approves.
+    write(dir, SPEC_FILE, swap(SPEC, "who comes first among ann, bob and cy", "who comes first among ann, bob and cy, in that order"));
+    const edited = await spex(dir, ["verify"]);
+    assert.equal(lineOf(block(edited.stdout), "  Approval:"), "  Approval: not approved — changed: item lock-4", edited.stdout);
 
     const none = await verified({ [FAULT_FILE]: null });
     assert.equal(none.lines.at(-1), `  Does not pass — ${[...NOT_PROVED, "no kept fault"].join("; ")}`);
