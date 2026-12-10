@@ -113,7 +113,8 @@ Spex, TLC and the TLA+ proof system do. The approach is known as lightweight for
   Agents do the costly expert work.
   Your part is to settle the rule and its cases.
 - **Any programming language.**
-  Unlike many formal verification tools, Spex works with code in any language: the tests are written in your code's own language.
+  Most formal verification tools rely on a model of a language and its libraries, so each supports only a few languages, such as C.
+  In Spex, agents build the model of your code's behavior, whatever its language.
 - **Fits existing systems.**
   No rewrite or change to production code: a guard runs only in tests.
 - **Continuous verification.**
@@ -130,15 +131,19 @@ spex scaffold    # create specs/ and the agents' instruction files
 spex lint        # check the tree
 ```
 
-### Develop from specs
+### How to do spec-driven development
 
 In spec-driven development, the specs, not the code, say what the software must do and why.
-Your agents write them with you, in three kinds of files under `specs/`:
+Tools such as GitHub Spec Kit and OpenSpec center on a workflow, with specs as its artifacts.
+Spex centers on the specs themselves: like code, they are the lasting source of your software.
 
+Your agents write the specs with you, in three kinds of files under `specs/`:
+
+- *spec packages* in `specs/packages/`: the behavior the code must have;
 - *decision records* in `specs/decisions/`: the requirements, architecture and design choices you settle with them;
-- *intent records* in `specs/intents/`: a piece of work, broken into tasks;
-- *spec packages* in `specs/packages/`: the behavior the code must have.
+- *intent records* in `specs/intents/`: a piece of work, broken into tasks.
 
+Spec packages and decision records are kept and evolved like code, while an intent record can be deleted once its work is done.
 The instruction files from `spex scaffold` tell your agents to read the specs before changing the code and to keep the two in agreement.
 There is no fixed process: use the parts you need.
 
@@ -150,74 +155,55 @@ Complete IR-000
 
 From then on, ask for changes as usual: the agent records new decisions and intents, updates the packages, and changes the code to match.
 
-### Guard a quality red line
+### How to guard a rule
 
-A quality red line is a rule your software must never break: no
-double charge, no release without approval, no quota exceeded, no
-access to another tenant's data. Start with one that is costly to
-break, fits in one sentence and involves code your tests can run.
+Choose a red line your software must never break, such as no double charge, no release without approval, or no access to another tenant's data.
+Start with one that is costly to break, fits in one sentence and involves code your tests can run.
 
-Install Java 11 or later and the TLA+ proof system, which `spex
-verify` needs ([setup](docs/guards.md#what-spex-verify-needs)). Then
-add the `guard` skill, the instructions your agent follows to guard a
-rule, and name the rule:
+1. Install Java 11 or later and the TLA+ proof system, which `spex verify` needs ([setup](docs/guards.md#what-spex-verify-needs)).
+2. Add the `guard` skill, the instructions your agent follows to guard a rule:
 
-```sh
-npx skills add sublang-ai/spex --skill guard
-```
+   ```sh
+   npx skills add sublang-ai/spex --skill guard
+   ```
 
-```text
-Guard this: an order is never charged twice.
-```
+3. Name the rule, and your agent takes you through the steps above:
 
-The agent takes you through the flow above. Here is a run on the
-`payments` items, for a shop that charges through a payment gateway and
-records paid orders in its database.
+   ```text
+   Guard this: an order is never charged twice.
+   ```
 
-**The code:**
+   Say the shop charges through a payment gateway and records paid orders in its database:
 
-```js
-async pay(orderId) {
-  if (await this.#orders.isPaid(orderId)) return;
-  await this.#gateway.charge(orderId, { idempotencyKey: `pay-${orderId}` });
-  await this.#orders.markPaid(orderId);
-}
-```
+   ```js
+   async pay(orderId) {
+     if (await this.#orders.isPaid(orderId)) return;
+     await this.#gateway.charge(orderId, { idempotencyKey: `pay-${orderId}` });
+     await this.#orders.markPaid(orderId);
+   }
+   ```
 
-If the database write fails, the order is charged but not marked paid,
-and a retry reaches the gateway again. The idempotency key makes the
-gateway charge nothing the second time.
+   The agent composes a model from this code, drawn here for one order.
+   If the database write fails, the order is charged but not marked paid, and a retry reaches the gateway again; the idempotency key makes the gateway charge nothing the second time.
 
-**The model**, composed from that code and drawn for one order:
+   <picture>
+     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/payments-model-dark.svg">
+     <img width="660" src="docs/assets/payments-model-light.svg" alt="The model for one order. It starts not charged. Pay charges it once and marks it paid; if the write of the paid mark fails, the order is charged but not marked paid. Pay on such an order charges nothing and marks it paid, or, if the write fails again, charges nothing. Pay on a paid order charges nothing">
+   </picture>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/payments-model-dark.svg">
-  <img width="660" src="docs/assets/payments-model-light.svg" alt="The model for one order. It starts not charged. Pay charges it once and marks it paid; if the write of the paid mark fails, the order is charged but not marked paid. Pay on such an order charges nothing and marks it paid, or, if the write fails again, charges nothing. Pay on a paid order charges nothing">
-</picture>
+4. Read the rule and its cases, like `payments-2` and `payments-3` above, and approve them:
 
-The proof shows that no sequence of these steps, with any number of
-orders and failed writes, charges an order twice.
+   ```sh
+   spex approve payments-3
+   ```
 
-**The report** of `spex verify payments-3`, shortened. It calls each
-version of the model a *translation*; a guard needs two or more that
-agree. Here one agent wrote all three, and each file says so.
+5. Run `spex verify`:
 
-```text
-Cases, without the code: each of 3 translations allows the 3 permitted cases and forbids the 1 forbidden case
-Translations against each other: 3 translations, in agreement at every step TLC reached
-On the model: TLC 2.19 checked every state the model of translation a reaches: 9 states, 36 steps; the rule applied at 24 steps
-Proofs: accepted — the proof system e4d66f4 proved, for any values, that each model keeps the rule and b and c agree with a
-On the code: 36 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
-Result: Model proved, code tested
-Does not pass — not approved
-```
+   ```sh
+   spex verify payments-3
+   ```
 
-Only you can approve the rule and its cases: run `spex approve payments-3`, then
-`spex verify payments-3` again, and the guard's block ends with
-`Passes`. The report never calls the code proved: the rule is
-proved on the model, and the code is validated against the model
-("code tested" in the report's words). The full report lists every
-assumption.
+   It passes when the rule is proved on the model and the code is validated against the model.
 
 ### Recheck every change in CI
 
@@ -227,8 +213,7 @@ on every change, and fails when the code breaks the rule or when the
 rule or its cases change without your approval.
 
 This repository guards its own rules the same way:
-[`guards/`](guards). [Guards](docs/guards.md) explains every line of
-the report.
+[`guards/`](guards). [Guards](docs/guards.md) explains guards in full.
 
 ## Development
 
@@ -240,18 +225,18 @@ npm run build
 npm test
 ```
 
-`npm run test:scripts` covers the skills and release tooling, and
-`npm run test:skill-atlas` the Skill Atlas page after
-`npx playwright install chromium`.
+`npm run test:scripts` covers the skills and release tooling.
 `npm install --global "$(npm pack --silent)"` installs your build as
 `spex`.
 
 ## Contributing
 
-Issues and pull requests are welcome
-([issues](https://github.com/sublang-ai/spex/issues),
-[pull requests](https://github.com/sublang-ai/spex/pulls)), and so is
-discussion on [Discord](https://discord.gg/XxTPjNqy9g).
+We welcome contributions of all kinds.
+
+- 🌟 Star our repo if you find Spex useful.
+- [Open an issue](https://github.com/sublang-ai/spex/issues) for bugs or feature requests.
+- [Open a PR](https://github.com/sublang-ai/spex/pulls) for fixes or improvements.
+- Discuss on [Discord](https://discord.gg/XxTPjNqy9g) for support or new ideas.
 
 ## License
 
