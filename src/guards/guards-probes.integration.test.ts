@@ -72,7 +72,7 @@ describe("spex verify: a binding with probes", { concurrency: 3 }, () => {
       ],
       ran.stdout,
     );
-    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Model proved, code tested"));
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Rule proved, code validated"));
     assert.deepEqual(causes(ran.lines), PROOFS_CAUSE);
     // guards-23 — the assumptions of probes, that of the order among them.
     assert.deepEqual(
@@ -80,7 +80,7 @@ describe("spex verify: a binding with probes", { concurrency: 3 }, () => {
       [...ASSUMES.slice(0, 5), ...PROBES_ASSUME],
     );
     assert.deepEqual(keptFault(ran.lines), caughtAt('"a second taker waits" (<pid>.jsonl, seq "1")'), "the kept fault is caught at a record of a named sequence");
-    assert.equal(ran.lines.at(-1), verdict("Model proved, code tested"));
+    assert.equal(ran.lines.at(-1), verdict("Rule proved, code validated"));
     assert.equal(ran.code, PROVED ? 0 : 1);
   });
 
@@ -109,7 +109,7 @@ describe("spex verify: a binding with probes", { concurrency: 3 }, () => {
       ],
     );
     assert.equal(ran.lines.find((line) => line.startsWith("  Kept fault")), '  Kept fault grants-twice: caught at step 2 of the permitted case "a second taker waits"');
-    assert.equal(ran.lines.at(-1), verdict("Model proved, code tested"));
+    assert.equal(ran.lines.at(-1), verdict("Rule proved, code validated"));
   });
 
   it("--keep leaves each file of lines byte for byte, a line for each sequence, and runs TLC can make again", async () => {
@@ -150,18 +150,17 @@ describe("spex verify: a binding with probes", { concurrency: 3 }, () => {
     ]);
   });
 
-  it("a probe changed after approval is named among the changed inputs", async () => {
+  it("a probe changed after approval leaves the guard approved, being no input", async () => {
     const dir = await probesProject({}, { approve: false });
     const approved = await spex(dir, ["approve", PGUARD]);
     assert.equal(approved.code, 0, approved.stderr);
-    const also = approved.stdout.split("\n");
-    const at = also.indexOf("Also recorded, not printed here:");
-    assert.ok(at >= 0 && also.slice(at).includes(`  file ${PROBE}`), `approve lists the probe among the inputs: ${approved.stdout}`);
+    assert.ok(!approved.stdout.includes("  file "), `[guards-14] approve records no file: ${approved.stdout}`);
+    assert.ok(!read(dir, `guards/${PGUARD}/approval.json`).includes('"file '), "[guards-14] the record holds no file label");
     write(dir, PROBE, `${PROBE_MJS}// A comment.\n`);
     const ran = await spex(dir, ["verify", PGUARD], { env: TEST_ENV });
     const lines = pblock(ran.stdout);
-    assert.equal(lines.find((line) => line.startsWith("  Approval:")), `  Approval: not approved — changed: file ${PROBE}`, ran.stdout);
-    assert.equal(lines.at(-1), `  Does not pass — not approved${PROVED ? "" : "; the result is Inconclusive"}`);
-    assert.equal(ran.code, 1);
+    assert.equal(lines.find((line) => line.startsWith("  Approval:")), "  Approval: approved", ran.stdout);
+    assert.equal(lines.at(-1), PROVED ? "  Passes" : "  Does not pass — the result is Inconclusive", ran.stdout);
+    assert.equal(ran.code, PROVED ? 0 : 1);
   });
 });

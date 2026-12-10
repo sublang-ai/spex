@@ -118,7 +118,7 @@ describe("spex verify: tests that start processes of their own", { concurrency: 
       PROBES_CASES,
       "    9 records in 4 sequences: 9 matched, 0 not judged; the rule applied at 3; they reached 8 of the model's 40 steps",
     ], ran.stdout);
-    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Model proved, code tested"));
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Rule proved, code validated"));
     assert.deepEqual(causes(ran.lines), PROOFS_CAUSE, "no cause names a process left running");
     assert.deepEqual(keptFault(ran.lines), CAUGHT);
     assert.ok(pids.every(gone));
@@ -163,7 +163,7 @@ describe("spex verify: tests that start processes of their own", { concurrency: 
       try {
         // guards-53 — what Spex cannot see takes no part in the result.
         assert.deepEqual(onCode(ran.lines), ON_CODE, ran.stdout);
-        assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Model proved, code tested"));
+        assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Rule proved, code validated"));
         assert.deepEqual(causes(ran.lines), PROOFS_CAUSE);
         assert.ok(pids.every((pid) => !gone(pid)), "the processes still run");
       } finally {

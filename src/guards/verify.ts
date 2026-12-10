@@ -25,7 +25,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { changedInput, compareApproval, readApproval, type ApprovalState } from "./approval.js";
+import { compareApproval, readApproval, type ApprovalState } from "./approval.js";
 import {
   checkCases,
   checkForm,
@@ -50,6 +50,7 @@ import { declarationModule } from "./declaration.js";
 import { checkProofs, type ProofCheck } from "./proofs.js";
 import {
   NoTranslation,
+  changedSinceLoaded,
   loadGuard,
   type Binding,
   type BindingKind,
@@ -95,15 +96,15 @@ import {
 
 /** The results a guard can have (guards-23), the highest first. */
 export type Result =
-  | "Conflict in the items"
+  | "Rule broken on the model"
   | "Violated on the code"
   | "Code differs from the model"
   | "Case failed"
   | "Inconclusive"
-  | "Model proved, code tested";
+  | "Rule proved, code validated";
 
 /** The result of a guard that passes. */
-export const PASSING: Result = "Model proved, code tested";
+export const PASSING: Result = "Rule proved, code validated";
 
 /** A record the code gave that the model does not match, with the
  * records before it in its sequence: where it was found, the nearest
@@ -166,7 +167,7 @@ export type Cause =
 /** What TLC found on the model of the judging translation. */
 export type OnModel =
   | { kind: "checked"; states: number; steps: number; applied: number; collision: string | null }
-  | { kind: "conflict"; steps: Shown[]; last: Call; effect: string }
+  | { kind: "broken"; steps: Shown[]; last: Call; effect: string }
   | { kind: "not checked"; cause: string };
 
 /** The records of one copy, the module's and the tests', as TLC
@@ -260,7 +261,7 @@ export type Checked = {
   proofs: ProofCheck | { kind: "not checked"; cause: string };
   /** The tests on the code, or why there were none. */
   code: OnCode | null;
-  notTested: string | null;
+  notValidated: string | null;
   result: Result;
   /** What left the checks short, in the order they print. */
   causes: Cause[];
@@ -405,7 +406,7 @@ function systemCause(error: unknown): string {
  *
  * Every copy of a run holds the same files, so that no result joins
  * what two versions of the code did (guards-12): the binding's folder
- * and the probes as the guard's inputs were read, and, where `held` is
+ * and the probes as they were when the guard was loaded, and, where `held` is
  * the state of the copy of the project's code, the files that copy
  * held. A copy that holds others is not made.
  */
@@ -426,14 +427,14 @@ async function runCopy(
     const cause = error instanceof Error ? error.message : String(error);
     return { digest: null, run: { kind: "binding", cause: `the copy could not be made: ${cause}` } };
   }
-  // The binding's folder as the copy holds it and as the inputs list
-  // it: a file the inputs do not name is a change too, so that no
-  // helper added since the inputs were read enters a copy.
+  // The binding's folder as the copy holds it and as it was when the
+  // guard was loaded: a file not then there is a change too, so that
+  // no helper added since enters a copy.
   const within = `${binding.folder}/`;
   const copied = copy.files.filter((path) => path.startsWith(within));
   const listed = [...new Set([...binding.folderFiles, ...copied])].sort(byText);
   const outside = binding.probes.filter((path) => !path.startsWith(within));
-  const input = changedInput(guard.inputs, copy.folder, [...listed, ...outside]);
+  const input = changedSinceLoaded(binding.loaded, copy.folder, [...listed, ...outside]);
   const moved = input !== null ? `: ${input}` : held !== null && copy.state !== held ? "" : null;
   if (moved !== null) {
     removeCopy(copy);
@@ -1080,7 +1081,8 @@ function revision(root: string, paths: readonly string[]): string {
 
 /**
  * What a result rests on (guards-23), as DR-244 lists it: that the
- * translations say what the items say, that the declaration says what
+ * translations say what the rule's item says and what the code does,
+ * that the declaration says what
  * the rule is about, that a proof rests on nothing beyond the
  * declaration's assumptions, that the proof system and its solvers
  * are sound, that values outside the declared ones are given to TLC
@@ -1105,8 +1107,8 @@ export function assumptions(proof: Checked["versions"]["proof"], kind: BindingKi
       ? "the tests reach the behavior that matters: not checked; the result says how much of the model the records reached"
       : "the tests reach the behavior that matters: not checked; the module tries each step of the model once";
   return [
-    "the translations say what the items say: checked by the cases, by their agreement and by a person's approval",
-    "the declaration says what the rule is about, its sets as it states them: checked only by a person's approval",
+    "the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model",
+    "the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault",
     "a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files",
     "TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII",
     `the proof system${proof === null ? "" : ` ${proof.version}`} and its solvers are sound: not checked`,
@@ -1302,16 +1304,16 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
   if (model.kind === "not checked") causes.push({ kind: "stopped", cause: `${model.cause} while it checked the model` });
   if (model.kind === "checked" && model.applied === 0) causes.push({ kind: "never applied" });
 
-  // Why the code is not tested, where it is not: no translation
+  // Why the code is not validated, where it is not: no translation
   // judges it then.
-  const notTested = casesFailed
+  const notValidated = casesFailed
     ? "the check of cases without the code failed"
     : compared?.kind === "differ"
       ? "the translations differ"
       : compared?.kind === "not compared"
         ? "the translations were not compared"
-        : model.kind === "conflict"
-          ? "the model conflicts with the rule"
+        : model.kind === "broken"
+          ? "the rule is broken on the model"
           : model.kind === "not checked"
             ? "the model was not checked"
             : model.applied === 0
@@ -1321,9 +1323,9 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
   // The proofs, for any values, where TLC found nothing wrong at the
   // declared values: where it did, a statement is false or its check
   // did not settle, and the result rests on that already. Proofs that
-  // are not accepted leave the code tested all the same.
+  // are not accepted leave the code validated all the same.
   const proofs: Checked["proofs"] =
-    notTested === null ? await checkProofs(shop) : { kind: "not checked", cause: notTested };
+    notValidated === null ? await checkProofs(shop) : { kind: "not checked", cause: notValidated };
 
   // Where the proofs are accepted the translations agree for any
   // values; where they are not, every other translation judges the
@@ -1339,9 +1341,9 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
   let digest: string | null = null;
   let code: OnCode | null = null;
   const faults: FaultCheck[] = [];
-  if (notTested !== null || model.kind !== "checked") {
+  if (notValidated !== null || model.kind !== "checked") {
     for (const fault of guard.faults) {
-      faults.push({ name: fault.name, tried: false, caught: null, reason: notTested });
+      faults.push({ name: fault.name, tried: false, caught: null, reason: notValidated });
     }
   } else {
     const { table } = model;
@@ -1409,8 +1411,8 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
   const complete =
     code !== null && (!withModule || (code.tested === code.steps && code.casesAsStated === code.cases));
   const result: Result =
-    model.kind === "conflict"
-      ? "Conflict in the items"
+    model.kind === "broken"
+      ? "Rule broken on the model"
       : code?.violation != null
         ? "Violated on the code"
         : code?.difference != null
@@ -1465,7 +1467,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
         : model,
     proofs,
     code,
-    notTested,
+    notValidated,
     result,
     causes,
     assumes: assumptions(proof, guard.binding.kind, Object.keys(guard.binding.vocabulary.orders).length > 0),

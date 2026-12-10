@@ -500,14 +500,14 @@ export function keptFault(lines: string[]): string[] {
  * after it where there are some; a result that would pass is
  * Inconclusive where the run has no proof system. */
 export function verdict(result: string, also: string[] = []): string {
-  const shown = result === "Model proved, code tested" && !PROVED ? "Inconclusive" : result;
-  const why = [...(shown === "Model proved, code tested" ? [] : [`the result is ${shown}`]), ...also];
+  const shown = result === "Rule proved, code validated" && !PROVED ? "Inconclusive" : result;
+  const why = [...(shown === "Rule proved, code validated" ? [] : [`the result is ${shown}`]), ...also];
   return why.length === 0 ? "  Passes" : `  Does not pass — ${why.join("; ")}`;
 }
 
 /** The result line for `result`, as `verdict` reads it. */
 export function resultLine(result: string): string {
-  return `  Result: ${result === "Model proved, code tested" && !PROVED ? "Inconclusive" : result}`;
+  return `  Result: ${result === "Rule proved, code validated" && !PROVED ? "Inconclusive" : result}`;
 }
 
 /** The kept fault grants-twice, caught at record 2 of the sequence

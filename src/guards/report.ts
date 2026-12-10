@@ -9,7 +9,7 @@
  */
 
 import { misuse } from "../commands/run.js";
-import { fileLabel, itemLabel, type ApprovalState } from "./approval.js";
+import { itemLabel, type ApprovalState } from "./approval.js";
 import { seconds, type Cannot, type Comparison, type Shown } from "./checks.js";
 import type { Guard } from "./files.js";
 import { TLC_PIN } from "./tlc.js";
@@ -137,7 +137,7 @@ function metWords(found: Finding): string {
 function approvalLines(name: string, approval: Checked["approval"]): string[] {
   if (approval.approved) return ["  Approval: approved"];
   const said = approval.unreadable ?? (approval.recorded ? changes(approval).join("; ") : "no approval record");
-  return [`  Approval: not approved — ${said}`, `    review the guard's items and files, then run spex approve ${name}`];
+  return [`  Approval: not approved — ${said}`, `    review the rule and the cases, then run spex approve ${name}`];
 }
 
 /** `changed: …`, `added: …` and `gone: …`, each where it has a label. */
@@ -209,7 +209,7 @@ function comparedLines(compared: Comparison | null, names: readonly string[]): s
     legal: [`is step ${last} legal? ${said}`],
     applies: [`does the rule apply at step ${last}? ${said}`],
     effect: [
-      `what must step ${last} give?`,
+      `what does step ${last} give?`,
       ...compared.answers.map((answer) => `  ${answer.translation}: ${effectWords(answer.answer)}`),
     ],
     // The model's effect at that step, on which the translations
@@ -236,9 +236,9 @@ function modelLines(report: Checked): string[] {
   const opening = "  On the model:";
   if (model === null) return [];
   if (model.kind === "not checked") return [`${opening} not checked — ${model.cause}`];
-  if (model.kind === "conflict") {
+  if (model.kind === "broken") {
     return [
-      `${opening} Conflict in the items — ${tlc} found it at step ${model.steps.length + 1} of this sequence, as translation ${report.judging} reads the items`,
+      `${opening} Rule broken on the model — ${tlc} found it at step ${model.steps.length + 1} of this sequence, in the model of translation ${report.judging}`,
       ...sequenceLines([...model.steps, { call: model.last, effect: null }], "    ", [
         `the model gives ${effectWords(model.effect)}`,
         "forbidden by the rule",
@@ -303,7 +303,7 @@ function countsLine(counts: OnCode["counts"]): string {
 function codeLines(report: Checked): string[] {
   const { code } = report;
   const opening = "  On the code:";
-  if (code === null) return [`${opening} not tested${report.notTested === null ? "" : ` — ${report.notTested}`}`];
+  if (code === null) return [`${opening} not validated${report.notValidated === null ? "" : ` — ${report.notValidated}`}`];
   const lines: string[] = [];
   const their = code.cases === 1 ? "its" : "their";
   if (code.kind === "probes") {
@@ -509,8 +509,8 @@ export type Since = ApprovalState | string | null;
 
 /** Print what a person is approving, and that it is recorded: the
  * guard item's statement, the rule's, then each case in the item's
- * order, its plain words above its steps, then the label of every
- * other input the record holds. `written` says the record's file was
+ * order, its plain words above its steps, then the label of each item
+ * the two cite, which the record holds too. `written` says the record's file was
  * written anew; it stands as it was where its bytes were these
  * already. */
 export function sayApproved(guard: Guard, since: Since, path: string, written: boolean): void {
@@ -529,9 +529,9 @@ export function sayApproved(guard: Guard, since: Since, path: string, written: b
       lines.push(`    ${stepLine(at + 1, { event: step.event, params: step.params }, showFields(stated))}`);
     });
   }
-  // The record holds more than is printed above: every other input,
-  // by the label it is recorded under.
-  const shown = new Set([itemLabel(items.guard.id), itemLabel(items.behavior.id), fileLabel(`${guard.folder}/guard.yaml`)]);
+  // The record holds more than is printed above: each item the two
+  // cite, by the label it is recorded under.
+  const shown = new Set([itemLabel(items.guard.id), itemLabel(items.behavior.id)]);
   const others = Object.keys(guard.inputs).filter((label) => !shown.has(label));
   if (others.length > 0) lines.push("", "Also recorded, not printed here:", ...others.map((label) => `  ${label}`));
   lines.push("");

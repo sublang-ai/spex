@@ -60,9 +60,9 @@ describe("spex verify: the tests the probes run in", { concurrency: 3 }, () => {
     // holder, which the rule does not forbid, and its assertion fails.
     const ran = await probesVerified({ [PFAULT_FILE]: null, [`guards/${PGUARD}/faults/last-waiting.patch`]: OTHER_FAULT });
     assert.deepEqual(onCode(ran.lines), ["  On the code: the project's tests ran with the probes on: 3 sequences of records, each whole", PROBES_CASES, COUNTS], ran.stdout);
-    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Model proved, code tested"));
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Rule proved, code validated"));
     assert.deepEqual(keptFault(ran.lines), ["  Kept fault last-waiting: not caught — the code gave no effect the rule forbids in 9 records judged; 1 not matched; the tests ended with status 1"]);
-    assert.equal(ran.lines.at(-1), verdict("Model proved, code tested", ["kept fault last-waiting not caught"]));
+    assert.equal(ran.lines.at(-1), verdict("Rule proved, code validated", ["kept fault last-waiting not caught"]));
   });
 
   it("two test processes that each number their sequences from 1, and tests at once in one process: every sequence whole and judged", async () => {
@@ -108,7 +108,7 @@ describe("at once", { concurrency: 2 }, () => {
       ],
       ran.stdout,
     );
-    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Model proved, code tested"));
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Rule proved, code validated"));
     const files = readdirSync(join(keep, PGUARD, "lines"));
     assert.equal(files.length, 2, "a file for each process");
     const [interleaved] = files

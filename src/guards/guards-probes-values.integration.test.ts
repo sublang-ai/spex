@@ -83,7 +83,7 @@ test("new users", (t) => {
       ],
       ran.stdout,
     );
-    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Model proved, code tested"));
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Rule proved, code validated"));
     assert.deepEqual(causes(ran.lines), PROOFS_CAUSE);
   });
 
@@ -100,7 +100,7 @@ test("new users", (t) => {
       ],
       ran.stdout,
     );
-    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Model proved, code tested"));
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Rule proved, code validated"));
   });
 
   it("the same order, and code that orders the waiting users by text, is Code differs at that record", async () => {
