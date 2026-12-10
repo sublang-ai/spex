@@ -16,3 +16,18 @@ The [binding declaration](binding.yaml) names three events. The [driver](binding
 When [environments-57](../../../specs/packages/environments.md#environments-57) requires the file to survive, the driver knows the exact bytes it wrote. A missing file or any byte difference after return exposes a breach. The release copies come from separate clean installs of each version. The known user-written bytes supply an independent reference for preservation.
 
 If the exporter overwrites or removes the file and restores its bytes before returning, the read sees only the restored file. The driver also bypasses the CLI's [`settle()`](../../../src/commands/settle.ts), which installs packages and chooses the lock passed to the exporter. The [package resolver](../../../src/lib/environment/resolve.ts) supplies the driver's lock for the direct library call.
+
+## The code the rule depends on
+
+The declaration's `code` names three files of `src/lib/environment/` and `src/lib/files.ts`; the rest of `src` is copied and built, but is not that code.
+
+| File | Why the rule depends on it |
+| --- | --- |
+| [`exports.ts`](../../../src/lib/environment/exports.ts) | `exportEnvironment()` decides whether to write, replace or remove the file at the path, by its bytes and the placement record. Every kept fault patches it. |
+| [`marker.ts`](../../../src/lib/environment/marker.ts) | The first line of a placed copy names its package and version. The install reads it to tell a placed copy from the reader's file, as with `edited-copy`, which opens with that line. |
+| [`placed-record.ts`](../../../src/lib/environment/placed-record.ts) | The placement record holds the hash last saved for the path, which the rule names. `forget()` removes it. |
+| [`files.ts`](../../../src/lib/files.ts) | `sha256()` gives the hash last saved for the path, which the rule names, and `readVersioned()` and `writeVersionedBytes()` read and write the file the rule protects. |
+
+The [package resolver](../../../src/lib/environment/resolve.ts), the request parser and the registry client only make the lock the driver passes in, which the model takes as given, as the section above says.
+The same holds of how a manifest says what a release provides and the rewriting of citations inside a copy.
+A change there brings no agent to the guard, but every run still tests the code against the model, so a change that alters what an install does is still found.

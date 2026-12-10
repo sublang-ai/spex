@@ -24,7 +24,7 @@ Its translations and proofs are not shown: [A translation](#a-translation) and [
 - [Kept faults](#kept-faults)
 - [The binding's review note](#the-bindings-review-note)
 - [The approval record](#the-approval-record)
-- [Before the code is read](#before-the-code-is-read)
+- [Before the binding has a module](#before-the-binding-has-a-module)
 
 ## Where the files are
 
@@ -46,10 +46,10 @@ The root is the top folder of the Git repository, or the current folder where th
 - Every folder directly under `guards/` other than `bindings` is a guard. One with no `guard.yaml` is reported as `Cannot be checked — guards/<name>/guard.yaml: not found`, so keep no other folder there.
 - A guard's folder holds `guard.yaml`, `translations/`, `proofs/`, `faults/` and `approval.json` and nothing else. `translations/` holds only `<name>.tla` files, `proofs/` only `<name>_proofs.tla` files and `faults/` only `<name>.patch` files. Any other entry is an error, a `.DS_Store` file aside.
 - A proof file's `<name>` is the name of one of the guard's translations. One for no translation is an error: `guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; a proof file is named after the translation it proves`.
-- A binding's folder holds `binding.yaml`. It may lack `binding.mjs`: before the code is read ([Before the code is read](#before-the-code-is-read)), and for good where the binding has probes alone ([The probes](#the-probes)). Each file in the binding's folder is approved with every guard that uses it, including the review note when present.
+- A binding's folder holds `binding.yaml`. It may lack `binding.mjs`: until Step 6 of the skill ([Before the binding has a module](#before-the-binding-has-a-module)), and for good where the binding has probes alone ([The probes](#the-probes)). No file of the binding's folder is approved: `spex verify` checks the binding on every run.
 - A name of a guard, binding or kept fault is letters, digits, `.`, `_` and `-`, starting with a letter or digit. A translation's name is narrower ([A translation](#a-translation)).
 - The two YAML files hold `format: 1`. A key this file does not name is an error.
-- The translations, their proof files and the kept faults are read in name order. The first translation in name order is the one whose model is checked and tested against the code, and the one every other translation is proved to agree with.
+- The translations, their proof files and the kept faults are read in name order. The first translation in name order is the one whose model is checked and against which the code is validated, and the one every other translation is proved to agree with.
 
 ## The items
 
@@ -66,17 +66,17 @@ An item is a heading whose text is its ID, `<package>-<N>`, followed by one GEAR
 | The guard item | `Verification`, same file | A test item that says what `spex verify` shall find, cites the rule and no other behavior item of that file, and lists the cases |
 
 A citation is a link to the item's heading with the ID as its text: `[[environments-55](#environments-55)]`.
-An approval covers the guard item, the rule and every item either of them cites, one step away.
+An approval covers the guard item, the rule and every item either of them cites, one step away, and nothing else: the person approves the rule and the cases.
 Where the project uses `spex lint`, run it after you write the items.
 
 **The rule is one requirement.**
 Where the behavior to guard is one clause of a longer item, split that item first: move the clause into an item of its own and have the old item cite it.
 In the example the rule was one clause of the item that says how an install places a spec; it became `environments-55`.
 
-**The items say what each event gives.**
-A translation holds, beside the rule, a model: what the items say each event gives.
-It may say only what the guard item, the rule and the items those two cite say, so have the rule cite the item that says what the behavior does where the rule is silent.
-The example's rule cites `environments-41`, the item that says how an install places a spec.
+**The code says what each event gives.**
+A translation holds, beside the rule, a model: what the code does at each event, as far as the rule depends on it.
+The Drafters read it from the code the declaration names under `code`, so the items need not say what each event gives: the rule says what is required, and the cases what the person means by it.
+The example's rule cites `environments-41`, the item that says how an install places a spec, because the rule speaks of a copy that item places.
 
 **A case** is one entry of the guard item's list:
 
@@ -167,6 +167,14 @@ files:
   - src
   - tsconfig.json
   - package.json
+# The code the rule depends on: the install's placement of specs, the
+# marker a placed copy opens with, the placement record and the file
+# helpers they read and write through (review.md).
+code:
+  - src/lib/environment/exports.ts
+  - src/lib/environment/marker.ts
+  - src/lib/environment/placed-record.ts
+  - src/lib/files.ts
 commands:
   # The library's TypeScript build, into dist of the copy.
   - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
@@ -176,7 +184,8 @@ commands:
 | --- | --- |
 | `values` | Named sets of values, each a mapping of `declared` and, where the set is ordered, `order`. May be left out |
 | `events` | What the binding can cause, and what it can observe of each. At least one event. `params` are its named inputs and `effect` the named fields observed of it, each with a type. Either may be left out |
-| `files` | The project files a run copies. Paths that exist in the project, from the root, written with `/`, each listed once and with no `node_modules` or `.git` part. None is `guards` or under it, by name or through a link: the binding's folder is copied by itself and is no code under test. A path that leads out of the project, links followed, is refused: `files: '<path>' leads out of the project`. A folder is copied whole, without any entry named `node_modules`, `.git` or `.DS_Store`. Left out until the code is read |
+| `files` | The project files a run copies. Paths that exist in the project, from the root, written with `/`, each listed once and with no `node_modules` or `.git` part. None is `guards` or under it, by name or through a link: the binding's folder is copied by itself and is no code under test. A path that leads out of the project, links followed, is refused: `files: '<path>' leads out of the project`. A folder is copied whole, without any entry named `node_modules`, `.git` or `.DS_Store` |
+| `code` | The code the rule depends on: a list of paths, each a file or folder that is an entry of `files` or under one, written as an entry of `files` is. Left out or empty, it is every file of `files` but a probe. A kept fault changes only these files, and `spex verify --since` asks for the guard to be brought in step where one of them changes. A path that is not copied is refused: `code: '<path>' is not among the files a run copies` |
 | `commands` | Run in the copy, in order, to build it. Each a list of words, the program first, run without a shell with the copy as working folder. A first word of `node` runs the Node that runs `spex`. A non-zero exit is a failing binding. Each is stopped after `limits.seconds` seconds, which is a timeout. May be left out |
 | `probes` | Each probe: a file holding code that writes a line or works out what one holds, as a helper the tests call to cause an event and record it does, compiled or loaded only in tests. A list of one path or more, from the root, written with `/`, each a file in the binding's folder or among `files`. A path that leads out of the project, links followed, is refused: `probes: '<path>' leads out of the project`. Stands with `tests`, or is left out ([The probes](#the-probes)) |
 | `tests` | The command that runs the project's tests with the probes on, written as an entry of `commands` is. Stands with `probes`, or is left out |
@@ -205,16 +214,16 @@ Some refusals, each after `guards/bindings/<binding>/binding.yaml: `:
 | `probes` without `tests` | `probes: a binding with probes names the command that runs the project's tests with them on, as tests: [<program>, <word>, …]` |
 | `tests` without `probes` | `tests: a binding with a test command names each probe, as probes: [<path>, …]` |
 
-Say in a comment beside each set, param and effect field what it means, in the items' words, as someone using the behavior would.
+Say in a comment beside each set, param and effect field what it means, in the items' words or the code's, as someone using the behavior would.
 Say in a comment what a set's order means, where it has one.
-The Drafters are given the `values` and `events` with these comments, and a name alone can be read in more than one way.
+The Drafters are given the `values` and `events` with these comments, and the code `code` names; a name alone can be read in more than one way.
 
 **Keep the declared values few.**
 TLC tries every event with every combination of its params' declared values, in every state the model reaches, and compares the translations on every declared effect of each.
-The code is then tested on every one of those steps.
+The code is then validated on every one of those steps.
 The example's three packages give 8 sets for `selected` and 8 for `providing`, so 64 installs to try in each state, each with 32 declared effects; a fourth package would make it 256 installs with 80.
 Two or three values of each set reach the cases that matter.
-The proofs cover every other value: where one is not accepted because the statement it proves is false at values TLC did not search, declare more values so that TLC finds where, as Step 4 of the skill says.
+The proofs cover every other value: where one is not accepted because the statement it proves is false at values TLC did not search, declare more values so that TLC finds where, as Step 5 of the skill says.
 Adding or removing declared values leaves the declaration in TLA+ as it was, so the translations need not be drafted again for it.
 Any other change to `values` or `events` changes the declaration the Drafters were given: draft the translations again.
 
@@ -371,11 +380,11 @@ A model that reaches no end of states is never done at any limit: correct the tr
 
 ## A translation
 
-A translation is the guard's items written in TLA+, in one file, `guards/<guard>/translations/<name>.tla`.
+A translation is one TLA+ file, `guards/<guard>/translations/<name>.tla`, drafted from the guard's items and the code the rule depends on.
 It holds two things:
 
 - the **rule**, clause by clause as its item reads;
-- the **model**: what the items say each event gives, as a start and, for each legal event, one effect and the state after it. The model may say only what the guard item, the rule and the items those two cite say.
+- the **model**: what the code does at each event, as far as the rule depends on it, as a start and, for each legal event, one effect and the state after it.
 
 It is written over the **declaration in TLA+**, the file `Declaration.tla` that Spex generates from the binding's declaration.
 TLC, the model checker of the TLA+ tools, reads the file as it stands and checks it at the few values the declaration lists.
@@ -478,7 +487,7 @@ The parameters' names are free; their number is not.
 | --- | --- | --- | --- |
 | `Start` | a value | the model's starting state | once |
 | `Legal(s, e)` | TRUE or FALSE | the event `e` can happen in state `s` at all | for every state the model reaches and every `e \in Events` |
-| `Effect(s, e)` | a member of `Effects(e)` | the one effect the items require `e` to give in `s` | only where `Legal(s, e)` |
+| `Effect(s, e)` | a member of `Effects(e)` | the one effect the code gives at `e` in `s` | only where `Legal(s, e)` |
 | `After(s, e)` | a state | the state after it | only where `Legal(s, e)` |
 | `When(e)` | TRUE or FALSE | the rule's When clause | only where `Legal(s, e)` |
 | `While(s, e)` | TRUE or FALSE | the rule's Where and While clauses, in the state before the event | only where `Legal(s, e)` and `When(e)` |
@@ -487,11 +496,11 @@ The parameters' names are free; their number is not.
 `Start`, `Legal`, `Effect` and `After` are the model; `When`, `While` and `Shall` are the rule.
 
 - A **step** is one event with its params and an effect. The model gives one effect for a step, and the rule judges any effect a step could have.
-- An event is **legal** where the event can happen in this state at all, as a refund cannot before a charge. An event that is not legal is not tried on the code; it is never a violation. So `Legal` says when an event can happen, and never what the rule forbids: that is for `Shall`.
+- An event is **legal** where the event can happen in this state at all, as a refund cannot before a charge. An event that is not legal is not tried on the code; it is never a violation. So `Legal` says when an event can happen, and never what the rule forbids, which is for `Shall`, nor what the code declines to do, which is for `Effect`. An event at which the rule can apply is legal wherever the rule's Where and While clauses can hold, whatever the code decided, or left out, before it, and its effect says whether the code acted: then code that does what the rule forbids is a violation, not a difference from the model.
 - The rule **applies** at a step where `When(e) /\ While(s, e)`. A step's effect `f` is **forbidden** where the rule applies and `Shall(s, e, f)` is FALSE.
 - `Shall` is asked of every declared effect, not only of the model's: of an effect a case states, and of one the code gave. Write it to judge any `f \in Effects(e)`.
 - A state is `Start` or a value `After` gave; its shape is the translation's own. States of two translations are never compared, only their answers.
-- Keep in the state only what the items make a later event depend on. The model must reach finitely many states at the declared values, or TLC does not end and is stopped at the time limit.
+- Keep in the state only what the code keeps and a later event depends on. The model must reach finitely many states at the declared values, or TLC does not end and is stopped at the time limit.
 - Where the items rely on an order among values, use `XyzFirst` and `XyzBefore`: they say the same for any values.
 - A `values` set is a type, not a list of who takes part: a translation gives the same answers at a step whatever other values a set holds, since TLC judges every sequence a run records over all the values that run's records hold. Keep who or what takes part in the state, from the events that say so.
 
@@ -502,7 +511,7 @@ The parameters' names are free; their number is not.
 3. `EXTENDS Declaration` and, where needed, `Naturals`, `Integers`, `FiniteSets` and `Sequences`. `Declaration` already extends the last three. A translation loads nothing else.
 4. The seven operators.
 5. Operators of its own where it needs them, with `LET` and `RECURSIVE` if it likes, under names the declaration in TLA+ and the files it loads do not define.
-6. Above each branch, the ID of the item it translates, in a TLA+ comment. Comments, `\* …` to the end of the line and `(* … *)`, are free and are not read.
+6. Above each branch, the ID of the item, or the place in the code, it translates, in a TLA+ comment. Comments, `\* …` to the end of the line and `(* … *)`, are free and are not read.
 
 Every character of the file is printable ASCII, from space to `~`, or a line end, comments and strings included; there is no TAB.
 TLC and the proof system then read the file alike.
@@ -557,7 +566,31 @@ When `spex verify` checks the lock, it shall find that a held lock stays with it
 ```
 
 `lock-3` is the rule, `lock-9` the guard item, and `lock-4` an item the rule cites.
-A translation of them, in a file `a.tla`:
+The code the rule depends on, `src/lock.mjs`, which the made-up declaration copies under `files` and, with no `code` key, names whole:
+
+```js
+const ORDER = ["ann", "bob", "cy"];
+
+export function create() {
+  return { holder: null, waiting: [] };
+}
+
+export function take(lock, who) {
+  if (lock.holder === null) {
+    lock.holder = who;
+    return true;
+  }
+  if (!lock.waiting.includes(who)) lock.waiting.push(who);
+  return false;
+}
+
+export function leave(lock) {
+  lock.waiting.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+  lock.holder = lock.waiting.shift() ?? null;
+}
+```
+
+A translation of the items and that code, in a file `a.tla`:
 
 ```tla
 ---- MODULE a ----
@@ -566,9 +599,9 @@ EXTENDS Declaration, Naturals, FiniteSets
 \* The model's state: who holds the lock, and who waits for it.
 Start == [holder |-> Missing, waiting |-> {}]
 
-\* A user takes the lock only while neither holding it nor waiting; only the holder leaves.
+\* The holder does not take the lock again; anyone else may, a waiting user among them. Only the holder leaves.
 Legal(s, e) ==
-  CASE e.event = "take"  -> e.who # s.holder /\ e.who \notin s.waiting
+  CASE e.event = "take"  -> e.who # s.holder
     [] e.event = "leave" -> e.who = s.holder
     [] e.event = "reset" -> TRUE
 
@@ -599,14 +632,14 @@ Shall(s, e, f) == ~f.granted /\ f.holder = s.holder /\ e.who \in f.waiting
 ```
 
 - `When`, `While` and `Shall` read as `lock-3` does: when another user takes the lock, while a user holds it, the lock shall refuse the taker, stay with its holder and report the taker among those waiting.
-- `Legal` says what cannot happen at all: a user who holds the lock or waits for it does not take it again, and only the holder leaves. The items do not say so in as many words; this translation chose it, and its Drafter listed the choice.
+- `Legal` says what cannot happen at all: the holder does not take the lock again, and only the holder leaves. A waiting user may take it again: the code refuses that take and leaves those waiting as they were, and `Effect` says so. Making such a take not legal would hide what the code does there from the rule.
 - `After` uses `UserFirst` for "the waiting user who comes first", under a comment that names `lock-4`. It names no user, so it says the same for any users.
-- `Effect` gives every field of the declared effect, read from the state after the event.
-- The state is a record of the translation's own; another translation of the same items may keep a pair, and the two agree as long as their answers do.
+- `Effect` gives every field of the declared effect, read from the state after the event, as the code reports it.
+- The state is a record of the translation's own; another translation of the same items and code may keep a pair, and the two agree as long as their answers do.
 
 A guard needs two translations or more.
 `spex verify` has TLC compare them at every step any of them reaches, and the guard passes only where they agree ([results.md](results.md)).
-A guard with one translation is still checked and tested in full, and does not pass: there is nothing to compare the translation with.
+A guard with one translation is still checked and validated in full, and does not pass: there is nothing to compare the translation with.
 
 ## The proofs
 
@@ -1013,22 +1046,24 @@ test("a lock left free", (t) => {
 ```
 
 - The first two tests each open with a permitted case's steps, so each case is seen. A case the tests reach only in the middle of a sequence is not seen.
-- Both files take part in writing the lines, so both are probes: a kept fault may change neither, and each is approved with the guard by its path. A kept fault that changed `test/probed.mjs` alone could have the tests report a take as granted while the lock refuses it.
+The first test also opens with the forbidden case's steps, so on the copy with the kept fault `grants-twice` it reproduces that case ([Kept faults](#kept-faults)).
+- Both files take part in writing the lines, so both are probes: a kept fault may change neither. A kept fault that changed `test/probed.mjs` alone could have the tests report a take as granted while the lock refuses it.
 - `test/probed.mjs` holds the lock, so a test can cause an event only through it, and `test/lock.test.mjs` is no probe.
-- The tests' own code, `test/lock.test.mjs`, is no input of the approval: tests may change freely, and the report's counts say how much of the model they reach.
+- The tests' own code, `test/lock.test.mjs`, may change freely: the report's counts say how much of the model the tests reach.
 - The probe changes nothing the lock does and holds no expected outcome.
 
 ## Kept faults
 
 A kept fault is a unified diff as `git diff` writes it, in `guards/<guard>/faults/<name>.patch`.
+A guard needs a kept fault for every forbidden case: one that **reproduces** the case, so that on its copy the code does what the case says must never happen and the rule forbids it there. One fault may reproduce several forbidden cases.
 
-- Its paths are from the root. Each path it names is one of the binding's `files` or under one of them, with no `node_modules` or `.git` part, and no probe, by its path, through a link or by a name that differs only in case: a kept fault plants a defect in the code a run copies, never in the binding, a probe or an installed dependency.
-- Any other path is an error when the guard loads: `Cannot be checked — guards/<guard>/faults/<name>.patch: <path> is not among the binding's files`, or, for a probe, `… <path> is a probe of the binding; a kept fault changes the code, never the binding`.
+- Its paths are from the root. Each path it names is a file of the code the rule depends on: one of the binding's `files` or under one of them, and, where the declaration names `code`, one of its paths or under one, with no `node_modules` or `.git` part, and no probe, by its path, through a link or by a name that differs only in case: a kept fault plants a defect in the code a run copies, never in the binding, a probe or an installed dependency.
+- Any other path is an error when the guard loads: `Cannot be checked — guards/<guard>/faults/<name>.patch: <path> is not among the binding's files`, `… <path> is not among the code the rule depends on`, or, for a probe, `… <path> is a probe of the binding; a kept fault changes the code, never the binding`.
 - It changes text files that exist. A patch that is no unified diff, that adds, removes or renames a file, or whose hunk has more lines than its header's counts say, is an error when the guard loads, naming the file and, unless it holds no change at all, the line.
 - Text before the first `diff --git` or `--- ` line is its description, for people; the report names a kept fault by its file's name.
 - `spex` applies it itself, without Git, to a copy: each hunk at the line it states, else at the nearest place where its context lines and removed lines match, the earlier of two equally near. Applying it never writes to a file outside the copy.
 
-The example's kept fault, `guards/environments-56/faults/first-by-org.patch`, restores a defect the project once had:
+The example has three kept faults, one for each forbidden case: `first-by-org.patch`, `every-claimant-blocked.patch` and `unselected-reported-blocked.patch`. `guards/environments-56/faults/first-by-org.patch` restores a defect the project once had, and reproduces the case "a later arrival takes the path":
 
 ```diff
 Restores the behavior before 6000e8c: the path goes to the first package by <org>, even over a standing copy.
@@ -1073,47 +1108,46 @@ A patch that applies at other lines than it states needs no change.
 Without Git, write the diff by hand in the form above.
 
 A kept fault must leave the code building and the binding working: it changes what the code does, not whether it runs.
-It must make the code give an effect the rule forbids, with the declared values, at a step of the model or of a permitted case, or at a record the tests write.
+It must make the code give an effect the rule forbids, with the declared values, at a step of the model or of a case, or at a record the tests write.
 A kept fault that only makes the code differ from the model, in a way the rule does not forbid, is not caught.
+It reproduces a forbidden case where, in the sequence the module causes for the case, or in a sequence of the tests that opens with the case's steps, each step gives the fields the step states and the rule forbids the effect at the last step.
+The report names, under each forbidden case, the kept faults that reproduced it, or says `reproduced by no kept fault`; then the guard does not pass ([results.md](results.md)).
 Where a rule holds throughout a call and a breach can disappear before return, choose a fault that breaks the rule during the call and restores the expected state before return. Locate the forbidden intermediate effect in the sequence that caught it.
 
 ## The binding's review note
 
-At step 5, write or reuse `guards/bindings/<binding>/review.md`. Name the actor and source of each declared event, including outside actions that prepare state. Identify where and when the test reads the actual effect, why that observation can expose a breach, and relevant paths it cannot see. Put any guard-specific reason under that guard's name in the shared note.
-Keep the note current when the mapping changes. Independent model drafters receive only their usual inputs. For a binding without a note, write it before the next approval of a guard using the binding. The CLI lists the note by path when present and needs no note to load or check a guard.
+At Step 6, write or reuse `guards/bindings/<binding>/review.md`. Name the actor and source of each declared event, including outside actions that prepare state. Name each party the code calls and what the model takes from it. Identify where and when the test reads the actual effect, why that observation can expose a breach, and relevant paths it cannot see. Put any guard-specific reason under that guard's name in the shared note.
+Keep the note current when the mapping changes. Independent Drafters receive only their usual inputs. For a binding without a note, write it. The CLI needs no note to load or check a guard.
 
 ## The approval record
 
-`spex approve <guard>` writes `guards/<guard>/approval.json`: one digest for each item and file the guard is made of.
+`spex approve <guard>` writes `guards/<guard>/approval.json`: one digest for each item the person approves, the guard item with its cases, the rule, and every item either cites, one step away.
+Nothing else is in the record.
+The guard file, the translations, the proof files, the kept faults, the binding and the probes are checked by `spex verify` on every run, so they may change without a new approval.
+A record an earlier version wrote may also hold digests of files: they are ignored.
 
-| Approved | Which |
-| --- | --- |
-| items | the guard item with its cases, the rule, and every item either cites, one step away |
-| files | `guard.yaml`, each translation, each kept fault's patch, every file under the binding's folder, and each probe outside it |
-
-The proof files are not in the record: every run checks them again, so a proof file may change without a new approval.
-Before it writes, `spex approve` prints what the person is approving: the guard item's statement, the rule's statement, then each case with its kind, its plain words and under them its steps.
-Under `Also recorded, not printed here:` it then names every other file and item of the record, one to a line.
+Before it writes, `spex approve` prints what the person is approving: the guard item's statement, the rule's statement, then each case with its kind, its plain words and under them its steps from the guard file.
+Under `Also recorded, not printed here:` it then names every other item of the record, one to a line, and prints nothing there where the two items cite no other item.
 It checks each translation's form on its text first, and needs neither Java, nor TLC, nor the proof system.
 Where nothing changed since the last approval it leaves the record as it is and says so.
 Never write or edit the record by hand.
-`spex verify` names each item or file that has changed, been added or gone since, and the guard does not pass until it is approved again.
+`spex verify` names each item that has changed, been added or gone since, and the guard does not pass until it is approved again.
 A record that cannot be read as written, as after a merge conflict, leaves the guard `not approved — <path>: <cause>`; `spex approve` says so and replaces it.
-The code the binding's `files` name is not part of the record, its probes aside, nor are the project's tests: the code and the tests may change freely, and the guard tests the code.
+A case's steps are not approved, and no tool checks that they say what its plain words say: show the person the steps with the words, and `spex verify --since` names each case whose steps changed since a base ([results.md](results.md)).
 
-## Before the code is read
+## Before the binding has a module
 
-`spex verify` loads a guard whose binding has no module yet, so the translations can be drafted, compared and checked by TLC, and their proofs written and checked, before any agent reads the code.
-For a new binding, until Step 5 of the workflow:
+`spex verify` loads a guard whose binding has no module and no probes yet, so the translations can be drafted, compared and checked by TLC, and their proofs written and checked, before Step 6 of the skill.
+For a new binding, until Step 6:
 
-- the binding's folder holds `binding.yaml` alone, with `values` and `events` and no `files`, `commands`, `probes` or `tests`;
-- the guard's folder holds `guard.yaml`, `translations/` and, from Step 4, `proofs/`, and no kept fault.
+- the binding's folder holds `binding.yaml` alone, with `values`, `events`, `files` and, where it narrows them, `code`, and no `commands`, `probes` or `tests`;
+- the guard's folder holds `guard.yaml`, `translations/` and, from Step 5, `proofs/`, and no kept fault.
 
 Before the first translation is saved, the guard `Cannot be checked` for having none, and `spex verify --keep` leaves the declaration in TLA+ for the Drafters ([The declaration in TLA+](#the-declaration-in-tla)).
 
 With these the report's `Cases, without the code`, `Translations against each other`, `On the model` and `Proofs` lines are complete, and nothing of the project runs.
-Its `On the code` line reads `not tested`, with the cause where the checks before it fell short, and its result is `Inconclusive`: with `the translations differ` while they do, and with `a failing binding: no binding.mjs and no tests` once they agree and the model is checked.
+Its `On the code` line reads `not validated`, with the cause where the checks before it fell short, and its result is `Inconclusive`: with `the translations differ` while they do, and with `a failing binding: no binding.mjs and no tests` once they agree and the model is checked.
 While a proof file is missing, the `Proofs` line reads `not accepted — guards/<guard>/proofs/<name>_proofs.tla: not found — every translation needs its proofs`.
 The block ends `Does not pass`.
-Step 5 adds the module, probes or both, the binding review note, `files`, `commands`, `probes` and `tests` where there are probes, and the kept fault.
+Step 6 adds the module, probes or both, the binding review note, `commands`, `probes` and `tests` where there are probes, and a kept fault for every forbidden case.
 [results.md](results.md) explains the report.

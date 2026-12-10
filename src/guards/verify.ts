@@ -361,7 +361,12 @@ const MOST_SHOWN = 20;
 export const UNEXPECTED = "an error Spex did not expect: ";
 
 /** One guard's part of the report. */
-export type GuardReport = { name: string; cannot: Cannot[] } | Checked | NotFurther;
+export type GuardReport = CannotReport | Checked | NotFurther;
+
+/** A guard that cannot be checked: its causes, and, where an agent's
+ * command ran for it in this run, what that command revised
+ * (guards-18, guards-65). */
+export type CannotReport = { name: string; cannot: Cannot[]; agent?: AgentLine };
 
 /** Whether a guard's report is one that passes. */
 export function passes(report: GuardReport): boolean {
@@ -1277,7 +1282,12 @@ function shortReason(cause: Cause, limits: Limits): string {
  * Check one guard (guards-17).
  */
 export async function checkGuard(root: string, name: string, run: Run): Promise<GuardReport> {
-  const cannot = (cause: string): GuardReport => ({ name, cannot: [{ cause, note: null, steps: [] }] });
+  // What an agent's command did for this guard in this run, where one
+  // ran: a guard that then cannot be checked still says it (guards-65).
+  let agent: AgentLine | null = null;
+  const ran = (): { agent?: AgentLine } =>
+    agent !== null && (agent.kind === "revised" || agent.kind === "nothing") ? { agent } : {};
+  const cannot = (cause: string): GuardReport => ({ name, cannot: [{ cause, note: null, steps: [] }], ...ran() });
   const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
   // With `--since`, a guard whose code the change touches and whose
@@ -1287,7 +1297,6 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   const since = run.since ?? null;
   const touched = since === null ? null : (since.touched.get(name) ?? { code: true, model: true, codePaths: [] });
   let brought: Brought | null = null;
-  let agent: AgentLine | null = null;
   if (touched !== null) {
     if (touched.code && touched.model) agent = { kind: "again" };
     else if (touched.code && (run.agent ?? null) === null) agent = { kind: "no agent" };
@@ -1366,7 +1375,8 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
       version: { tlc: null },
     };
     const report = await check(guard, approval, shop, plan);
-    if (!("cannot" in report) && brought !== null) {
+    if ("cannot" in report) return { ...report, ...ran() };
+    if (brought !== null) {
       report.brought = brought;
       // Another guard's approved item or record changed: this guard
       // does not pass in this run (guards-65).

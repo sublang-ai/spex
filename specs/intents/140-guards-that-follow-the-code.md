@@ -5,7 +5,7 @@
 
 ## Status
 
-In progress (2026-12-10).
+Completed (2026-12-10).
 
 ## Intent
 
@@ -18,7 +18,7 @@ Make the CLI, the guard skill, the guide and this repository's guards do what [D
 - [x] `spex verify --since <revision>` runs the steps a change calls for.
 - [x] The agent `SPEX_AGENT` names brings a guard in step, and a run fit to publish exits `3`.
 - [x] This repository's guards pass with a kept fault for every forbidden case.
-- [ ] The guard skill, its translations, the guide and the pre-push check follow.
+- [x] The guard skill, its translations, the guide and the pre-push check follow.
 
 ## Tasks
 
