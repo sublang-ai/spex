@@ -34,7 +34,7 @@ Considered and declined:
 This record is the first stage of [DR-243](243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](244-a-guard-is-checked-on-the-implementation.md): the command line and one skill, no IDE.
 It extends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md) with `spex approve`.
 It amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md) in what a shipped skill may need: the `guard` skill needs the `spex` command, Java and, for its proofs, the proof system.
-It extends [DR-145](145-merge-on-green.md) and [DR-199](199-release-gated-full-validation.md) with `spex verify` in this repository's checks: `--since` the merge base, and with no base where a change touches the checker or a release is validated.
+It extends [DR-145](145-merge-on-green.md) and [DR-199](199-release-gated-full-validation.md) with `spex verify` in this repository's checks, run with no base on every pull request and in release validation.
 
 ### Where a guard is kept
 
@@ -97,7 +97,8 @@ Such a line spoils its own sequence from its place on and no other, so what TLC 
 The command that runs the project's tests is judged by its records and not its exit status.
 Where it fails, is stopped at the time limit or cannot start, a violation, a difference or a failed case that the records give stands, with the cause under it, and without one the result is Inconclusive on the code.
 On a kept fault's copy the fault is caught where a judged record's effect is one the rule forbids, whatever the status, and is not caught otherwise.
-Each forbidden case's steps are seen on the copy of the code as a permitted case's are, its last step's record judged as any record, and a kept fault reproduces the case where the case's steps are seen on the fault's copy and the last ends in an effect the rule forbids, in the sequence the module caused or in any sequence of the tests that opens with them.
+A kept fault reproduces a forbidden case where the case's steps are seen on the fault's copy and the last ends in an effect the rule forbids, in the sequence the module caused or in any sequence of the tests that opens with them, so a forbidden case's steps are those the fault's copy takes.
+Where the binding has a module, each forbidden case's steps are caused on the copy of the code as a permitted case's are, its last step's record judged as any record; with probes alone a forbidden case is not looked for among the code's sequences, the same tests that reproduce it on a fault's copy running on the copy of the code, where an effect the rule forbids in any sequence is a violation.
 The declared files are the code the guard reaches, and a result names their digest.
 Every copy of a run holds the same copied files: the binding's folder and the probes as the run read them, with no file more, and each kept fault's copy what the copy of the code held.
 A copy that holds others is not made, so no result joins what two versions of the code did, and without a copy of the project's code no kept fault is tried.
@@ -171,7 +172,7 @@ The one place an agent runs is the step that brings a guard in step.
 It runs only with `--since`, only for a guard whose code the change touches and whose model it does not, and only where the environment variable `SPEX_AGENT` is set and not empty.
 Spex splits `SPEX_AGENT` on white space into words, the program first, and runs it without a shell in the project's root, stopped at the guard's time limit.
 Its standard input is a fixed text that names the guard, its rule and the paths of the change that touch its code, in sorted order, asks for the `guard` skill's step for bringing a guard in step, and ends with `Commit what you revise.`
-When the command ends, with any status, Spex compares the working folder with what it was before the command.
+When the command ends, with any status, Spex compares the change's files and every file a guard of the run loads, copies or runs, whatever Git ignores, with what they were before the command: every guard's folder, every binding's folder, the declared files and the tests the test command runs among them.
 
 | What the command did | The guard |
 | --- | --- |
@@ -183,8 +184,10 @@ When the command ends, with any status, Spex compares the working folder with wh
 
 The report lists under `Revised by the agent:` each path the command changed, in sorted order, or says `Brought in step: nothing revised.`
 A guard of which the command revised a file is checked as revised, so the report tells what the tools find of the revision, and does not pass in this run: the cause is `brought in step: run again on the committed revision` where every revised path is committed, and `brought in step, not committed: <path>` for each path, in sorted order, that differs from `HEAD` or is untracked.
-A run in which any agent's command revised a file exits `1` and ends with `Guards were brought in step: run again on the committed revision.`, since a guard checked earlier in the run may have read a file that a later command revised.
-The next run, on the agent's commit, calls no agent where the agent revised the model, the change then touching the guard's code and its model, and otherwise calls it again, which revises nothing, so the guard can pass.
+A run in which any agent's command revised a file fails, since a guard checked earlier in the run may have read a file that a later command revised.
+It exits `3` and ends with `Guards were brought in step: run again on the committed revision.` where its revision is fit to publish: no agent's command in the run did what the first four rows name, and every revised path is committed.
+Otherwise it exits `1` and ends with `An agent changed what it may not, or left a revision uncommitted: do not publish its commits.`
+The run that checks the agent's commit names no agent: on a clean checkout of that commit, from the same base, every step runs on the guard as it stands, and the report says `Not brought in step again: the change already revises the guard.` where the commit revised the model, and otherwise `Not brought in step: SPEX_AGENT names no agent.`
 Where the change touches the code and not the model and `SPEX_AGENT` names no agent, every step runs on the guard as it stands, and the report says `Not brought in step: SPEX_AGENT names no agent.`
 Where the change touches both the code and the model, no agent is called, and the report says `Not brought in step again: the change already revises the guard.`
 The agent commits what it revises; Spex commits nothing and stages nothing.
@@ -216,7 +219,8 @@ The CLI's tests of guards use the real tools and the machine's Java, and a missi
 They check the proofs with the proof system `SPEX_TLAPM` names for their run, and where it names none they assert the proofs not accepted for want of one.
 CI restores TLC through its download caches ([DR-228](228-ci-keeps-its-downloads.md)), and each run of the guards in CI, and the one before a push where `SPEX_TLAPM` names no proof system, fetches the proof system's rolling build for the host, again only where the release holds a newer file.
 Several working folders share one kept copy and may check at once, so a fetch unpacks each build in a folder of its own and removes none until a day after a newer one replaced it, the day of a build starting when the fetch that replaces it names its own.
-This repository runs `spex verify` on its own guards in its pull-request checks, `--since` the merge base with `main` or, where the pull request touches `src/`, `package.json`, `package-lock.json` or `.github/workflows/`, which hold the checker itself, with no base, as its release validation always runs it; before a push it runs `--since` the merge base with `origin/main`; and it names no agent: a guard that needs bringing in step is brought in step before the push.
+This repository runs `spex verify` on its own guards in its pull-request checks with no base, as its release validation runs it: a pull request merges on its head's checks while `main` may have moved, and `main` runs no validation, so a merge base is no tree that passed, and the checker itself is in the tree.
+Before a push, in a check that gates no merge, it runs `--since` the merge base with `origin/main`; and it names no agent: a guard that needs bringing in step is brought in step before the push.
 In CI that is one step on Linux alone, because once per change is enough.
 The proof system that step fetched is named to the steps after it, so the CLI's tests of guards on that row check what the real proof system accepts and refuses on every change that reaches them.
 

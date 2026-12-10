@@ -83,7 +83,9 @@ A guard that cannot fail protects nothing.
 Each guard therefore has at least one **kept fault**: a small change to the code the rule depends on that plants a defect, or restores a past one, that breaks the rule.
 On every run Spex applies each kept fault to a copy of the code, and the guard must find the rule broken there.
 Every forbidden case of the guard item must also be **reproduced** by a kept fault: on that fault's copy, the case's steps are seen on the code as a permitted case's are, and end in an effect the rule forbids.
-A forbidden case's steps are seen on the copy of the code as well: the steps before its last must go as stated, and the record of its last is judged as any record, so the code passes the case where it gives the model's effect there and breaks the rule where it gives an effect the rule forbids.
+A forbidden case's steps are therefore the steps a kept fault's copy takes to the forbidden effect.
+Where a module causes them, they are caused on the copy of the code as well: the steps before its last must go as stated, and the record of its last is judged as any record, so the code passes the case where it gives the model's effect there, breaks the rule where it gives an effect the rule forbids, and differs from the model where it gives another.
+Where the binding has probes alone, the code may take other steps than the fault's copy for the same test, so a forbidden case is not looked for among the code's sequences: the same tests that reproduce it on a fault's copy run on the copy of the code, and an effect the rule forbids in any of their sequences there is a violation.
 A kept fault is evidence only that the guard can catch that fault.
 A kept fault that no longer applies to the code needs a replacement, and only such a fault is replaced ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
 An agent may make that replacement, so the approved forbidden cases fix how strong the kept faults must be, and a person still approves only the rule and the cases.
@@ -125,8 +127,8 @@ Each result names the versions it ran on, the code revision and the digest of th
 | Violated on the code | In a test, the code did what the rule forbids. |
 | Code differs from the model | In a test, the code did what the model does not give, without breaking the rule. |
 | Case failed | A case, caused or recorded on the code, did not go as its steps state, the last step of a forbidden case aside. |
-| Inconclusive | The check could not settle, as when time ran out, the translations differ, a proof is not accepted, a binding failed, a sequence of records is not whole, a permitted case was not seen or a forbidden case not tried on the code, the rule applied in no record, or the agent that brought the guard in step changed what it may not or did not end well. |
-| Rule proved, code validated | The rule is proved on the model for any values, from the declaration's assumptions alone. Every permitted case went as stated on the code, every forbidden case up to its last step, and every record of what the code did in its tests is what the model gives. |
+| Inconclusive | The check could not settle, as when time ran out, the translations differ, a proof is not accepted, a binding failed, a sequence of records is not whole, a permitted case was not seen on the code, the rule applied in no record, or the agent that brought the guard in step changed what it may not or did not end well. |
+| Rule proved, code validated | The rule is proved on the model for any values, from the declaration's assumptions alone. Every permitted case went as stated on the code, every forbidden case a module caused up to its last step, and every record of what the code did in its tests is what the model gives. |
 
 Spex reports one result for a guard: of the rows it found, the one nearest the top.
 Rule proved, code validated is not a proof about the code: the code can still break the rule in a run no test made.

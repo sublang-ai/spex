@@ -98,7 +98,8 @@ Before any proof, TLC checks three things without the code, and each failure com
 Where TLC finds translations to differ at the declared values, its shortest sequence to the difference is the **distinguishing sequence**.
 Spex prints it with the one question its last step puts and each translation's answer.
 Where the models' answers differ, as to whether the event is legal or what its effect is, the question is about the code, and it is settled by reading the code.
-Where the rule's answers differ, as to whether the rule applies or an effect is forbidden, the question is about the item, and a person answers it: where a case can show the answer, the answer becomes a case; where none can, the item is reworded to say it.
+Where the rule's answers differ, as to whether the rule applies or an effect is forbidden, the two translations are read first, since `While` reads the model's state: where their rule operators say the same of the item and the answers differ through the state an earlier step left, the question is about the code, and it is settled by reading the code.
+Only where the rule operators themselves read the item differently is the question about the item, and a person answers it: where a case can show the answer, the answer becomes a case; where none can, the item is reworded to say it.
 Either way all the translations are drafted again by fresh drafters, and no translation is edited to agree.
 
 ### The proof holds for any values
@@ -138,16 +139,18 @@ Records come from two sources, and never from production.
 - **The module.** Spex causes each case's steps and every step of the model, each reached by a shortest sequence from a fresh start. A case that does not go as stated is the result **Case failed**.
 - **The probes.** The project's own tests run with the probes on.
 
-Every case must be seen on the code, since that is what a person approved.
-Where the binding has a module, a case is seen in the sequence the module caused for it.
-Where the binding has no module, each case must open a recorded sequence: its first records, before any gap, are the case's events with the case's params.
-A case that opens no sequence makes the result Inconclusive.
-Spex compares the records of a case with the fields the case's steps state: in the module's sequence or, without a module, in every sequence that opens with the case.
-Of a forbidden case it compares the steps before the last: the last step's record is judged by TLC as any record, so the code passes the case where it gives the model's effect there and is Violated on the code where it gives one the rule forbids.
-A record that differs in a field its case states is the result Case failed and no difference from the model.
-Every translation allows those steps, a permitted case's all and a forbidden case's before its last, so such a record is never the model's effect either, and Code differs from the model, which stands above Case failed, would otherwise hide every failed case.
-An effect the rule forbids there is still Violated on the code, and an effect that holds every field the case states and is not the model's in another is still Code differs from the model.
-Spex compares only the fields a case states, never an effect with the model's, so a record that differs in a stated field is a failed case alone, whatever its other fields hold.
+Every permitted case must be seen on the code, since that is what a person approved.
+A forbidden case's steps are the steps a kept fault's copy takes to the forbidden effect, and a kept fault must reproduce the case there ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)).
+Where the binding has a module, a case is seen in the sequence the module caused for it, a forbidden case on the copy of the code as on each fault's copy.
+Where the binding has no module, each permitted case must open a recorded sequence: its first records, before any gap, are the case's events with the case's params.
+A permitted case that opens no sequence makes the result Inconclusive.
+A forbidden case is then not looked for among the sequences of the project's code, and none opening with it gives no result: the code and a fault's copy can take different steps in the same test, and the same tests that reproduce the case on a fault's copy run on the copy of the code, where TLC judges every sequence and an effect the rule forbids in any of them is Violated on the code.
+Spex compares the records of a case with the fields the case **compares**, every field its steps state, of a forbidden case those of the steps before its last: in the module's sequence or, without a module, in every sequence that opens with the case.
+The record of a forbidden case's last step is judged by TLC as any record, so the code passes the case where it gives the model's effect there, is Violated on the code where it gives one the rule forbids, and is Code differs from the model where it gives another.
+A record that differs in a field its case compares is the result Case failed and no difference from the model.
+Every translation allows the compared steps, so such a record is never the model's effect either, and Code differs from the model, which stands above Case failed, would otherwise hide every failed case.
+An effect the rule forbids there is still Violated on the code, and an effect that holds every compared field and is not the model's in another is still Code differs from the model.
+Spex compares only the fields a case compares, never an effect with the model's, so a record that differs in a compared field is a failed case alone, whatever its other fields hold.
 
 No tool generates tests from the code: what the project's tests reach is theirs to decide, and the result says how much of the model the records reached.
 
@@ -180,7 +183,7 @@ A sequence is never cut, so one with more records is a run alone.
 | --- | --- |
 | Its event is not legal in the model's state | **Code differs from the model** |
 | Its effect is one the rule forbids | **Violated on the code** |
-| Its effect is not the model's, with the rule not broken | **Code differs from the model**, or a failed case where the field that differs is one its case states, a forbidden case's last step aside |
+| Its effect is not the model's, with the rule not broken | **Code differs from the model**, or a failed case where the field that differs is one its case compares |
 | Its effect is the model's | The record is matched |
 
 The rule's three operators say something only of an event that is legal.
@@ -227,7 +230,7 @@ It is a safety check: it finds a forbidden effect, and it cannot establish that 
 ### What remains Spex's own
 
 Spex evaluates no TLA+ and answers none of the four questions.
-It generates the declaration in TLA+, the statements and the files that put each question to a tool; it runs the tools and reads what they print; it checks the form of the proof files, that each sequence is whole and that each case opens one; it turns each record into the model's terms; it sorts the values of an ordered set, numbers the different records, compares a case's stated fields and what TLC printed of a sequence under each translation, and follows TLC's table of the model's steps to say which steps the records reached; and it counts.
+It generates the declaration in TLA+, the statements and the files that put each question to a tool; it runs the tools and reads what they print; it checks the form of the proof files, that each sequence is whole and that each permitted case opens one, and a forbidden case one on a kept fault's copy; it turns each record into the model's terms; it sorts the values of an ordered set, numbers the different records, compares the fields a case compares and what TLC printed of a sequence under each translation, and follows TLC's table of the model's steps to say which steps the records reached; and it counts.
 `spex verify --keep <folder>` leaves every generated file, the lines the tests wrote and the exact command of every run, so anyone can run each tool again without Spex.
 
 ### Later
@@ -245,7 +248,7 @@ A translation must give the model for every legal event, not only where the rule
 TLC's search needs a model with finitely many states at the declared values; the proof does not.
 A proof has to be written again when a translation changes, which an agent does.
 A guard whose records come from its module alone tries each step of the model once, so a fault that needs a longer sequence passes until the project's tests or a later suite reach it.
-A guard whose binding has probes alone needs, for each case, a test of the project whose sequence opens with it.
+A guard whose binding has probes alone needs, for each permitted case, a test of the project whose sequence opens with it, and for each forbidden case a test whose sequence on a kept fault's copy opens with it.
 A whole-number range is a field's type for records too, so it is declared wide enough for what the tests record.
 The declaration in TLA+ assumes of the missing value only that it is in no set of values, so a proof cannot use that it is no truth value, number or set, nor that two sets share no value, though TLC finds each so: a rule that needs one of these says it another way, as that a field is a truth value, or its proof is not accepted.
 One sequence is one run of TLC however long, so its memory grows with its length: a million records in one sequence need more than 2 GB.
