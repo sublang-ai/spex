@@ -140,11 +140,11 @@ Spex centers on the specs themselves: like code, they are the lasting source of 
 You can discuss the requirements and design with your agent and let it write the specs in three kinds of files under `specs/`:
 
 - *spec packages* in `specs/packages/`: the behavior the code must have;
-- *decision records* in `specs/decisions/`: the requirements, architecture and design choices you settle with them;
+- *decision records* in `specs/decisions/`: the requirements, architecture and design choices you settle with it;
 - *intent records* in `specs/intents/`: a piece of work, broken into tasks.
 
 Spec packages and decision records are kept and evolved like code, while an intent record can be deleted once its work is done.
-The instruction files from `spex scaffold` tell your agents to read the specs before changing the code and to keep the two in agreement.
+The instruction files from `spex scaffold` tell your agent to read the specs before changing the code and to keep the two in agreement.
 There is no fixed process: you don't have to change your own workflow.
 Ask for changes as usual: the agent records new decisions and intents, updates the packages, and changes the code to match.
 
