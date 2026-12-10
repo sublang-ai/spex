@@ -79,33 +79,31 @@ In the package above, you can choose `payments-2` as the rule to guard.
   <img src="docs/assets/formal-verification-light.svg" alt="Guarding a rule in seven steps: you choose the rule; the agents make it exact and write its cases, and you approve them; agents write the model; mature tools model-check it, check the proofs and validate the real code; from then on spex verify keeps the guard in step with every change, and you approve only the rule and cases">
 </picture>
 
-1. **Choose the rule**.
+1. **Choose the rule.**
   You name a spec item, or say the rule in your own words.
-3. **Make the rule exact.**
+2. **Make the rule exact.**
   Agents reword the spec item you chose where it is loose, or add an item for the rule you stated.
   Then they write *cases* in the Verification section: plain sentences of what the rule permits and forbids, like those in `payments-3`.
   You approve the rule and cases.
-4. **Compose the model.**
+3. **Compose the model.**
   Agents read the code, with the specs as reference, and describe the behavior of the code concerning the rule in TLA+, a language for specifying systems exactly.
   The model follows the steps the code takes that the rule depends on, and every way each step can end, such as a failed write to the database.
-5. **Model-check.**
+4. **Model-check.**
   The model checker TLC tries every sequence of steps the model allows in a finite setup (for `payments-2`, two orders).
   If a sequence breaks the rule, it shows the shortest one.
-6. **Prove.**
+5. **Prove.**
   Agents write proofs.
   The TLA+ proof system accepts them only if no sequence of the model's steps breaks the rule, in a setup of any size (for `payments-2`, any number of orders).
-7. **Validate the code.**
+6. **Validate the code.**
   Agents use your tests, or add tests of their own, to run your real code and record each step the rule depends on.
-  Each recorded step is checked against the model.
-8. **Continuous verification.**
-  From then on, `spex verify` keeps the guard in step with your code on every change.
-  When the code changes, agents update the model, proofs and tests, and the tools check them again.
-  Checks that a change cannot affect are not repeated.
-
-When a change makes your code behave differently from the model, step 6 fails wherever the tests run that behavior.
-If the change is a bug, fix the code.
-If it is intended and the rule still holds, the agents update the model, proofs and tests on their own.
-If the rule or its cases must change, you change them with the agents and approve them again.
+  TLC checks each recorded step against the model.
+7. **Continuous verification.**
+  From then on, run `spex verify` on every change, in CI or on your machine:
+   - Spex first checks whether the change touches the code the rule depends on.
+   - If it does, agents update the model, proofs and tests as the change needs, and steps 4 and 5 check whatever they updated.
+   - Either way, step 6 runs again, so your code is always checked against the model.
+   - If the code now breaks the rule, the run fails until you fix the code: a model updated to follow such code fails step 4 or 5.
+   - If the rule or its cases must change, you change them with the agents and approve them again (step 2).
 
 Agents write the model, proofs and tests, but no AI judges them:
 Spex, TLC and the TLA+ proof system do. The approach is known as lightweight formal methods [[1]],
@@ -114,12 +112,12 @@ Spex, TLC and the TLA+ proof system do. The approach is known as lightweight for
 **Advantages.**
 
 - **Plain language.**
-  Rules and cases are ordinary sentences, so the person who owns a requirement can confirm it, without necessarily formal method expertise.
+  Rules and cases are ordinary sentences, so the person who owns a requirement can confirm it, with no expertise in formal methods.
 - **Low cost.**
   Agents do the costly expert work.
   Your part is to settle the rule and its cases.
 - **Any programming language.**
-  Unlike many other formal verification tools, Spex is language-agnostic and applies to your code's own language.
+  Unlike many formal verification tools, Spex works with code in any language: the tests are written in your code's own language.
 - **Fits existing systems.**
   No rewrite or change to production code: a guard runs only in tests.
 - **Continuous verification.**
@@ -206,8 +204,7 @@ orders and failed writes, charges an order twice.
 
 **The report** of `spex verify payments-3`, shortened. It calls each
 version of the model a *translation*; a guard needs two or more that
-agree. Here one agent wrote all three, and each file says so. The last
-block shows the kept fault being caught, which a pass requires.
+agree. Here one agent wrote all three, and each file says so.
 
 ```text
 Cases, without the code: each of 3 translations allows the 3 permitted cases and forbids the 1 forbidden case
@@ -216,12 +213,6 @@ On the model: TLC 2.19 checked every state the model of translation a reaches: 9
 Proofs: accepted — the proof system e4d66f4 proved, for any values, that each model keeps the rule and b and c agree with a
 On the code: 36 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
 Result: Model proved, code tested
-Kept fault retry-charges-again: caught at step 2 of the permitted case "a retry after a failed update charges nothing"
-  1. pay order=order-a write=fails -> charged=1
-  2. pay order=order-a write=works
-     the model gives charged=1
-     the code gave   charged=2
-     forbidden by the rule
 Does not pass — not approved
 ```
 
@@ -235,11 +226,9 @@ assumption.
 ### Recheck every change in CI
 
 Run `spex verify` in CI after lint and tests, with Java, the proof
-system and a coding agent available there. When the code changes,
-agents update the model, proofs and tests, and the tools check them
-again. It fails when the code breaks the rule, when the kept fault is
-no longer caught, and when the rule or its cases change without your
-approval.
+system and a coding agent available there. It runs step 7 of the flow
+on every change, and fails when the code breaks the rule or when the
+rule or its cases change without your approval.
 
 This repository guards its own rules the same way:
 [`guards/`](guards). [Guards](docs/guards.md) explains every line of
