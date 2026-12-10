@@ -33,7 +33,7 @@ With Spex, your agents can go full speed ahead while your red lines hold.
 ## How it works
 
 **A spec layer for spec-driven development and formal verification.**
-Specs are Markdown files in `specs/`.
+Behavior specs are Markdown files in `specs/packages/`.
 Each file is a *spec package*: a set of *spec items*, each stating one requirement under a stable ID.
 You can:
 
@@ -89,7 +89,7 @@ In the package above, you can choose `payments-2` as the rule to guard.
   Agents read the code, with the specs as reference, and describe the behavior of the code concerning the rule in TLA+, a language for specifying systems exactly.
   The model follows the steps the code takes that the rule depends on, and every way each step can end, such as a failed write to the database.
 4. **Model-check.**
-  The model checker TLC tries every sequence of steps the model allows in a finite setup (for `payments-2`, two orders).
+  The model checker TLC explores every state the model can reach in a finite setup (for `payments-2`, two orders).
   If a sequence breaks the rule, it shows the shortest one.
 5. **Prove.**
   Agents write proofs.
@@ -184,7 +184,8 @@ Start with one that is costly to break, fits in one sentence and involves code y
      <img width="660" src="docs/assets/payments-model-light.svg" alt="The model for one order. It starts not charged. Pay charges it once and marks it paid; if the write of the paid mark fails, the order is charged but not marked paid. Pay on such an order charges nothing and marks it paid, or, if the write fails again, charges nothing. Pay on a paid order charges nothing">
    </picture>
 
-4. Read the rule and its cases, like `payments-2` and `payments-3` above, and approve them:
+4. Read the rule and its cases, like `payments-2` and `payments-3` above, and approve them.
+   `payments-3` is the guard of the rule `payments-2`; approve and verify by the guard's ID:
 
    ```sh
    spex approve payments-3
@@ -202,7 +203,7 @@ Start with one that is costly to break, fits in one sentence and involves code y
 
 Run `spex verify` in CI after lint and tests, with Java, the proof
 system and a coding agent available there. It runs step 7 of the flow
-on every change, and fails when the code breaks the rule or when the
+on every change, and fails when a tested run breaks the rule or when the
 rule or its cases change without your approval.
 
 This repository guards its own rules the same way:
