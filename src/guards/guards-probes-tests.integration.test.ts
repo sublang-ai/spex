@@ -13,7 +13,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { OTHER_FAULT, PROOFS_CAUSE, scratch, useFixture } from "./guards-fixture.test.js";
+import { NOT_REPRODUCED, NOT_REPRODUCED_REASON, OTHER_FAULT, PROOFS_CAUSE, PROVED, WAITING_FAULT, scratch, useFixture } from "./guards-fixture.test.js";
 import {
   CASES_LINES,
   NEXT_RECORDS,
@@ -25,6 +25,7 @@ import {
   WAITS_RECORDS,
   caughtAt,
   causes,
+  forbiddenCase,
   countsLine,
   keptFault,
   onCode,
@@ -42,7 +43,7 @@ useFixture();
 
 /** The fixture's tests and its counts, for a scenario that adds a test
  * that writes no record. */
-const COUNTS = "    9 records in 3 sequences: 9 matched, 0 not judged; the rule applied at 3; they reached 8 of the model's 40 steps";
+const COUNTS = "    9 records in 3 sequences: 9 matched, 0 not judged; the rule applied at 3; they reached 8 of the model's 52 steps";
 
 describe("spex verify: the tests the probes run in", { concurrency: 3 }, () => {
   it("tests that end with status 1, every record matched: Inconclusive; on the kept fault's copy a forbidden record catches it", async () => {
@@ -62,7 +63,20 @@ describe("spex verify: the tests the probes run in", { concurrency: 3 }, () => {
     assert.deepEqual(onCode(ran.lines), ["  On the code: the project's tests ran with the probes on: 3 sequences of records, each whole", PROBES_CASES, COUNTS], ran.stdout);
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Rule proved, code validated"));
     assert.deepEqual(keptFault(ran.lines), ["  Kept fault last-waiting: not caught — the code gave no effect the rule forbids in 9 records judged; 1 not matched; the tests ended with status 1"]);
-    assert.equal(ran.lines.at(-1), verdict("Rule proved, code validated", ["kept fault last-waiting not caught"]));
+    assert.equal(ran.lines.at(-1), verdict("Rule proved, code validated", ["kept fault last-waiting not caught", NOT_REPRODUCED_REASON]));
+  });
+
+  it("a kept fault that grants only while another user waits, and a test that reaches it: caught at a record, and the forbidden case reproduced by no kept fault", async () => {
+    // The forbidden case's two takes find no one waiting: this fault grants nothing there.
+    const ran = await probesVerified({
+      [PFAULT_FILE]: null,
+      [`guards/${PGUARD}/faults/grants-the-waiting.patch`]: WAITING_FAULT,
+      [TESTS]: `${TESTS_MJS}\ntest("a waiting user takes again", (t) => {\n  const lock = probed(t);\n  lock.take("ann");\n  lock.take("cy");\n  lock.take("bob");\n  assert.equal(lock.take("bob"), false);\n});\n`,
+    });
+    assert.match(keptFault(ran.lines)[0], /^ {2}Kept fault grants-the-waiting: caught at record 4 of the sequence "a waiting user takes again" \(<pid>\.jsonl, seq "4"\)$/, ran.stdout);
+    assert.deepEqual(forbiddenCase(ran.lines), [NOT_REPRODUCED]);
+    assert.equal(ran.lines.at(-1), verdict("Rule proved, code validated", [NOT_REPRODUCED_REASON]));
+    assert.equal(ran.code, 1, PROVED ? "the guard does not pass for the forbidden case alone" : "nor for the proofs");
   });
 
   it("two test processes that each number their sequences from 1, and tests at once in one process: every sequence whole and judged", async () => {
@@ -104,7 +118,7 @@ describe("at once", { concurrency: 2 }, () => {
         PROBES_CASES,
         // The second file's two sequences of 3 records each, the rule applying at the
         // second take of each.
-        "    15 records in 5 sequences: 15 matched, 0 not judged; the rule applied at 5; they reached 12 of the model's 40 steps",
+        "    15 records in 5 sequences: 15 matched, 0 not judged; the rule applied at 5; they reached 12 of the model's 52 steps",
       ],
       ran.stdout,
     );
@@ -142,7 +156,7 @@ describe("at once", { concurrency: 2 }, () => {
     assert.deepEqual(onCode(ran.lines), [
       "  On the code: the project's tests ran with the probes on: 1 sequence of records, whole",
       "    1 of 2 permitted cases opened a sequence and went as their steps state",
-      "    2 records in 1 sequence: 2 matched, 0 not judged; the rule applied at 1; they reached 2 of the model's 40 steps",
+      "    2 records in 1 sequence: 2 matched, 0 not judged; the rule applied at 1; they reached 2 of the model's 52 steps",
     ], ran.stdout);
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Inconclusive");
     assert.deepEqual(causes(ran.lines), ['    a permitted case was not seen on the code: "the first waiting user is next"', ...PROOFS_CAUSE]);
@@ -152,7 +166,7 @@ describe("at once", { concurrency: 2 }, () => {
     const ran = await probesVerified(replay({ "4711.jsonl": sequence("1", "a second taker waits", WAITS_RECORDS) + sequence("2", "the first two", NEXT_RECORDS.slice(0, 2)) }));
     assert.deepEqual(onCode(ran.lines).slice(1), [
       "    1 of 2 permitted cases opened a sequence and went as their steps state",
-      "    4 records in 2 sequences: 4 matched, 0 not judged; the rule applied at 2; they reached 3 of the model's 40 steps",
+      "    4 records in 2 sequences: 4 matched, 0 not judged; the rule applied at 2; they reached 3 of the model's 52 steps",
     ], ran.stdout);
     assert.deepEqual(causes(ran.lines), ['    a permitted case was not seen on the code: "the first waiting user is next"', ...PROOFS_CAUSE]);
   });

@@ -3,20 +3,24 @@
 
 /*
  * Guards package (guards-12, guards-17 to guards-25, guards-28,
- * guards-36, guards-38, guards-39, guards-42, guards-50 to guards-57),
- * DR-243, DR-244 and DR-252: what `spex verify` does for one guard. It
+ * guards-36, guards-38, guards-39, guards-42, guards-50 to guards-57,
+ * guards-61, guards-71), DR-243, DR-244, DR-252 and DR-258: what
+ * `spex verify` does for one guard. It
  * loads the guard and compares its inputs with the approval record.
  * Without the code, TLC reads each translation alone, evaluates the
  * cases under each, compares the translations and model-checks the
  * first one in name order, at the declared values. Where it found
  * nothing wrong, the proofs are checked, for any values (`proofs.ts`).
- * On a copy of the code, the binding's module causes each permitted
- * case and every step of the model once, and the project's tests run
- * with the probes on, writing their records. TLC walks every sequence
- * of records, the module's and the tests', through the model and says
- * of each record whether it was matched, forbidden, not the model's or
- * not legal. The same is done on a copy with each kept fault. This
- * file settles the result and whether the guard passes. It calls no
+ * On a copy of the code, the binding's module causes each case,
+ * permitted and forbidden, in the item's order, and every step of the
+ * model once, and the project's tests run with the probes on, writing
+ * their records. TLC walks every sequence of records, the module's and
+ * the tests', through the model and says of each record whether it was
+ * matched, forbidden, not the model's or not legal. The same is done on
+ * a copy with each kept fault, where each forbidden case is also looked
+ * for as the fault reproducing it: its steps as stated and TLC saying
+ * "forbidden" at its last. This file settles the result and whether the
+ * guard passes. It calls no
  * language model and draws nothing at random. It prints nothing:
  * `report.ts` does. It writes nothing in the project.
  */
@@ -115,8 +119,8 @@ export type Finding = {
   /** The tests' sequence it was found in, by its name; null for a
    * sequence the module caused. */
   sequence: string | null;
-  /** The permitted case the module caused it in, or null. */
-  case: string | null;
+  /** The case the module caused it in, by its kind and label, or null. */
+  case: { kind: Case["kind"]; label: string } | null;
   /** Its place in the sequence, from 1. */
   at: number;
   /** The records before it that are not shown. */
@@ -144,7 +148,7 @@ export type Answer = { translation: string; said: Judged["said"]; model: string 
  * the code gave, and each translation's answer there. */
 export type Dispute = { earlier: number; steps: Shown[]; last: Call; gave: string; answers: Answer[] };
 
-/** A stated effect field of a permitted case the code did not give;
+/** A stated effect field, of those a case compares, the code did not give;
  * `sequence` names the tests' sequence it opened, or is null where
  * the module caused it. */
 export type CaseEffect = { case: string; step: number; field: string; stated: Value; observed: Value; sequence: string | null };
@@ -211,8 +215,10 @@ export type OnCode = {
   differs: number;
   notReached: number;
   notJudged: number;
-  /** The permitted cases, how many were caused by the module or opened
-   * a sequence of the tests, and how many went as their steps state. */
+  /** The permitted cases; how many cases were caused by the module,
+   * forbidden ones among them, or how many permitted cases opened a
+   * sequence of the tests; and how many permitted cases went as their
+   * steps state. */
   cases: number;
   casesCaused: number;
   casesAsStated: number;
@@ -238,7 +244,18 @@ export type FaultCheck = {
   /** The sequence the reason names, where the translations judge it
    * differently. */
   dispute?: Dispute | null;
+  /** The forbidden cases it reproduced, in the item's order, each with
+   * the first sequence of its copy that reproduced it (guards-71). */
+  reproduced: Reproduced[];
 };
+
+/** A forbidden case a kept fault reproduced, by its label, and the
+ * first sequence that reproduced it, by its name. */
+export type Reproduced = { label: string; sequence: string };
+
+/** A forbidden case of the guard item and the kept faults that
+ * reproduced it, in name order, each with its first sequence. */
+export type ForbiddenCase = { label: string; by: { fault: string; sequence: string }[] };
 
 /** How a guard's inputs stand; `unreadable` is why its record could
  * not be read. */
@@ -282,6 +299,8 @@ export type Checked = {
   digest: string | null;
   limits: Limits;
   faults: FaultCheck[];
+  /** Each forbidden case, in the item's order, and what reproduced it. */
+  forbidden: ForbiddenCase[];
   /** Why it does not pass; empty where it passes. */
   reasons: string[];
 };
@@ -568,8 +587,8 @@ function inOrder(table: Table): { row: Row; path: Row[] }[] {
     .sort((a, b) => a.path.length - b.path.length || a.at - b.at);
 }
 
-/** What a sequence of a copy is: the module's for a permitted case or
- * a step of the model, or the tests'. */
+/** What a sequence of a copy is: the module's for a case, permitted or
+ * forbidden, or for a step of the model, or the tests'. */
 type Source = { kind: "case"; entry: Case } | { kind: "step" } | { kind: "tests" };
 
 /** How values are shown: a declared value or another of its set at
@@ -633,6 +652,8 @@ type Assessed = {
   dispute: Dispute | null;
   /** The sequences, for what `--keep` leaves. */
   sequences: Sequence[];
+  /** On a kept fault's copy, the forbidden cases it reproduced. */
+  reproduced: Reproduced[];
 };
 
 /** What a translation says of one sequence, in a report's words. */
@@ -647,9 +668,10 @@ async function assess(
   name: string,
   judging: Translation,
   others: readonly Translation[],
-  permitted: readonly Case[],
+  cases: readonly Case[],
   table: Table,
   run: Extract<CopyRun, { kind: "done" }>,
+  fault: boolean,
 ): Promise<Assessed | { cannot: Cannot[] }> {
   const { binding } = shop.guard;
   const { book, observed, read, tests } = run;
@@ -677,20 +699,21 @@ async function assess(
     }
   };
 
-  // The sequences: each the module caused to its end, its permitted
-  // cases first and then each step of the model, then the tests'.
+  // The sequences: each the module caused to its end, its cases first,
+  // permitted and forbidden in the item's order, and then each step of
+  // the model, then the tests'.
   const sequences: Sequence[] = [];
   const sources: Source[] = [];
-  permitted.forEach((entry, index) => {
+  cases.forEach((entry, index) => {
     const effects = observed.get(index);
     if (effects === undefined) return;
     const calls = entry.steps.map((step) => ({ event: step.event, params: step.params }));
     repeats(calls, effects);
-    sequences.push(moduleSequence(book, moduleCaseName(entry.label), calls, effects));
+    sequences.push(moduleSequence(book, moduleCaseName(entry.kind, entry.label), calls, effects));
     sources.push({ kind: "case", entry });
   });
   rows.forEach(({ row, path }, index) => {
-    const effects = observed.get(permitted.length + index);
+    const effects = observed.get(cases.length + index);
     if (effects === undefined) return;
     const calls = [...path.map((step) => step.call), row.call];
     repeats(calls, effects);
@@ -791,18 +814,21 @@ async function assess(
     return effectShown(call, fields);
   };
 
-  // The permitted cases: the module's own sequences where it has a
-  // module, else every sequence of the tests that opens with one. A
-  // record that differs in a field its step states is a failed case.
-  // One sequence of the tests may open several cases, so it may hold a
-  // failed step of each: every one is kept, whichever case is listed first.
+  // The cases: the module's own sequences where it has a module, else
+  // every sequence of the tests that opens with one. A case compares
+  // every field its steps state, a forbidden case's last step aside,
+  // whose record TLC alone judges (guards-21). A record that differs in
+  // a field the case compares is a failed case. One sequence of the
+  // tests may open several cases, so it may hold a failed step of each:
+  // every one is kept, whichever case is listed first.
   const failedAt = new Map<number, Set<number>>();
   const failed: CaseEffect[] = [];
   const causes: Cause[] = [];
   let casesCaused = 0;
   let casesAsStated = 0;
+  const compares = (entry: Case): number => (entry.kind === "forbidden" ? entry.steps.length - 1 : entry.steps.length);
   const failure = (entry: Case, k: number, sequence: string | null): boolean => {
-    const found = stepFailure(entry.steps, sequences[k].handed, book);
+    const found = stepFailure(entry.steps, sequences[k].handed, book, compares(entry));
     if (found === null) return false;
     failedAt.set(k, (failedAt.get(k) ?? new Set<number>()).add(found.step));
     const declared = events[entry.steps[found.step - 1].event].effect;
@@ -819,24 +845,36 @@ async function assess(
     return true;
   };
   const notSeen: string[] = [];
+  // The tests' sequences that open each forbidden case, on a kept
+  // fault's copy: a forbidden case's steps are the fault's, which the
+  // project's code need not take, so they are not looked for there
+  // (guards-56).
+  const opened = new Map<Case, number[]>();
   if (binding.module) {
     sources.forEach((source, k) => {
       if (source.kind !== "case") return;
-      casesCaused += 1;
-      if (!failure(source.entry, k, null)) casesAsStated += 1;
+      // The line on the permitted cases counts them alone (guards-26).
+      const permitted = source.entry.kind === "permitted";
+      if (permitted) casesCaused += 1;
+      if (!failure(source.entry, k, null) && permitted) casesAsStated += 1;
     });
-  } else {
-    for (const entry of permitted) {
-      const openings = caseOpenings(entry.steps, sequences, book);
-      if (openings.length === 0) {
-        notSeen.push(entry.label);
-        continue;
-      }
-      casesCaused += 1;
-      let any = false;
-      for (const opening of openings) if (failure(entry, opening.sequence, sequences[opening.sequence].name)) any = true;
-      if (!any) casesAsStated += 1;
+  }
+  for (const entry of cases) {
+    const forbidden = entry.kind === "forbidden";
+    // With a module too, the tests' sequences are matched to no case,
+    // a forbidden case's reproduction aside (guards-21).
+    if (forbidden ? !fault || binding.tests === null : binding.module) continue;
+    const openings = caseOpenings(entry.steps, sequences, book, compares(entry));
+    if (forbidden) opened.set(entry, openings.map((opening) => opening.sequence));
+    if (forbidden && binding.module) continue;
+    if (openings.length === 0) {
+      if (!forbidden) notSeen.push(entry.label);
+      continue;
     }
+    if (!forbidden) casesCaused += 1;
+    let any = false;
+    for (const opening of openings) if (failure(entry, opening.sequence, sequences[opening.sequence].name)) any = true;
+    if (!any && !forbidden) casesAsStated += 1;
   }
 
   // What TLC said of each sequence, read into the counts and the
@@ -863,7 +901,7 @@ async function assess(
     differs: 0,
     notReached: 0,
     notJudged: 0,
-    cases: permitted.length,
+    cases: cases.filter((entry) => entry.kind === "permitted").length,
     casesCaused,
     casesAsStated,
     tests: tests === null ? null : { sequences: read?.sequences.length ?? 0, whole: read?.sequences.filter((one) => one.why === null).length ?? 0 },
@@ -882,7 +920,7 @@ async function assess(
     const record = book.records[sequence.handed[answer.matched]];
     return {
       sequence: source.kind === "tests" ? sequence.name : null,
-      case: source.kind === "case" ? source.entry.label : null,
+      case: source.kind === "case" ? { kind: source.entry.kind, label: source.entry.label } : null,
       at: answer.matched + 1,
       earlier,
       steps: before.slice(earlier).map((number) => {
@@ -1012,7 +1050,34 @@ async function assess(
   // forbidden record unjudged.
   const left = unsettledAt === undefined ? undefined : unjudgedBy.get(unsettledAt);
   const unsettled = differently ?? (left === undefined ? null : left.kind === "stopped" ? left.cause : left.kind === "said" ? left.text : null);
-  return { code, notRepeated, causes, halted, unsettled, dispute, sequences };
+
+  // On a kept fault's copy, each forbidden case the fault reproduced
+  // (guards-71): the first sequence, in the copy's order, the module's
+  // for the case or one of the tests that opens with it, whose records
+  // hold every field each step of the case states, the last included,
+  // and at whose record of the case's last step TLC says "forbidden",
+  // under every translation that judges the sequence.
+  const reproduced: Reproduced[] = [];
+  for (const entry of fault ? cases : []) {
+    if (entry.kind !== "forbidden") continue;
+    const seen = [
+      ...sources.flatMap((source, k) => (source.kind === "case" && source.entry === entry ? [k] : [])),
+      ...(opened.get(entry) ?? []),
+    ];
+    const at = seen.find((k) => {
+      const answer = judged[k];
+      return (
+        answer !== null &&
+        answer.said === "forbidden" &&
+        answer.matched === entry.steps.length - 1 &&
+        !unsure.has(k) &&
+        sequences[k].handed.length >= entry.steps.length &&
+        stepFailure(entry.steps, sequences[k].handed, book) === null
+      );
+    });
+    if (at !== undefined) reproduced.push({ label: entry.label, sequence: sequences[at].name });
+  }
+  return { code, notRepeated, causes, halted, unsettled, dispute, sequences, reproduced };
 }
 
 /** What `--keep` leaves of one copy's sequences: one line for each,
@@ -1104,7 +1169,7 @@ export function assumptions(proof: Checked["versions"]["proof"], kind: BindingKi
         : "the module reports every event truly and in order: checked in part, by each kept fault";
   const reach =
     kind === "probes"
-      ? "the tests reach the behavior that matters: not checked; the result says how much of the model the records reached"
+      ? "the tests reach the behavior that matters: not checked; the result says how much of the model the records reached, and not that the code met a forbidden case's steps"
       : "the tests reach the behavior that matters: not checked; the module tries each step of the model once";
   return [
     "the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model",
@@ -1336,20 +1401,22 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
   // where no copy was made, and it is then read at the end.
   let revised: string | null = null;
 
-  // 4 and 5. The permitted cases and every step of the model, and the
+  // 4 and 5. Every case and every step of the model, and the
   // project's tests, on a copy; TLC judges their records.
   let digest: string | null = null;
   let code: OnCode | null = null;
   const faults: FaultCheck[] = [];
   if (notValidated !== null || model.kind !== "checked") {
     for (const fault of guard.faults) {
-      faults.push({ name: fault.name, tried: false, caught: null, reason: notValidated });
+      faults.push({ name: fault.name, tried: false, caught: null, reason: notValidated, reproduced: [] });
     }
   } else {
     const { table } = model;
-    const permitted = guard.cases.filter((entry) => entry.kind === "permitted");
+    // Every case, permitted and forbidden, in the item's order, before
+    // the steps of the model (guards-21).
+    const caused = guard.cases;
     const sequences: Call[][] = [
-      ...permitted.map((entry) => entry.steps.map((step) => ({ event: step.event, params: step.params }))),
+      ...caused.map((entry) => entry.steps.map((step) => ({ event: step.event, params: step.params }))),
       ...inOrder(table).map(({ row, path }) => [...path.map((step) => step.call), row.call]),
     ];
     const copied = await runCopy(shop, sequences, null, null);
@@ -1358,7 +1425,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
     if (copied.run.kind === "binding") causes.push({ kind: "binding", cause: copied.run.cause });
     else if (copied.run.kind === "timeout") causes.push({ kind: "timeout", seconds: limits.seconds });
     else if (copied.run.kind === "done") {
-      const assessed = await assess(shop, "records", judging, others, permitted, table, copied.run);
+      const assessed = await assess(shop, "records", judging, others, caused, table, copied.run, false);
       if ("cannot" in assessed) return { name, cannot: assessed.cannot };
       if (shop.keep !== null) keepSequences(shop.keep, "records", assessed, copied.run);
       code = assessed.code;
@@ -1372,30 +1439,32 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
     // so no fault is tried (guards-24).
     const without = digest === null && copied.run.kind === "binding" ? copied.run.cause : null;
     for (const fault of without === null ? [] : guard.faults) {
-      faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${without}` });
+      faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${without}`, reproduced: [] });
     }
     for (const fault of without === null ? guard.faults : []) {
       const patched = await runCopy(shop, sequences, fault, copied.state ?? null);
       const notCaught = (reason: string): void => {
-        faults.push({ name: fault.name, tried: true, caught: null, reason });
+        faults.push({ name: fault.name, tried: true, caught: null, reason, reproduced: [] });
       };
       const made = patched.run;
       if (patched.digest === null && made.kind === "binding") {
-        faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${made.cause}` });
+        faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${made.cause}`, reproduced: [] });
       } else if (made.kind === "patch") notCaught(`the patch does not apply: ${made.cause}`);
       else if (made.kind === "nothing") notCaught("the patch changes nothing");
       else if (made.kind === "binding") notCaught(`the binding failed: ${made.cause}`);
       else if (made.kind === "timeout") notCaught(`a timeout: not done after ${seconds(limits.seconds)}`);
       else {
         const folder = `records-${fault.name}`;
-        const assessed = await assess(shop, folder, judging, others, permitted, table, made);
+        const assessed = await assess(shop, folder, judging, others, caused, table, made, true);
         if ("cannot" in assessed) return { name, cannot: assessed.cannot };
         if (shop.keep !== null) keepSequences(shop.keep, folder, assessed, made);
         const found = assessed.code.violation;
-        if (found !== null) faults.push({ name: fault.name, tried: true, caught: found, reason: null });
+        const { reproduced } = assessed;
+        if (found !== null) faults.push({ name: fault.name, tried: true, caught: found, reason: null, reproduced });
         else {
           const reason = faultReason(guard, made, assessed);
-          faults.push({ name: fault.name, tried: true, caught: null, reason, dispute: reason === assessed.unsettled ? assessed.dispute : null });
+          const dispute = reason === assessed.unsettled ? assessed.dispute : null;
+          faults.push({ name: fault.name, tried: true, caught: null, reason, dispute, reproduced });
         }
       }
     }
@@ -1437,9 +1506,22 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
   if (compared?.kind === "not compared") reasons.push("the translations were not compared");
   if (result !== PASSING) reasons.push(`the result is ${result}`);
   if (faults.length === 0) reasons.push("no kept fault");
-  for (const fault of faults) {
-    if (fault.caught === null) reasons.push(`kept fault ${fault.name} not ${fault.tried ? "caught" : "tried"}`);
-  }
+  // Each kind of reason in name order: every fault not caught, then
+  // every fault not tried (guards-26).
+  for (const fault of faults) if (fault.caught === null && fault.tried) reasons.push(`kept fault ${fault.name} not caught`);
+  for (const fault of faults) if (!fault.tried) reasons.push(`kept fault ${fault.name} not tried`);
+  // Each forbidden case, in the item's order, with the kept faults that
+  // reproduced it, in name order; one that none reproduced keeps the
+  // guard from passing and leaves its result as it is (guards-71).
+  const forbidden: ForbiddenCase[] = guard.cases
+    .filter((entry) => entry.kind === "forbidden")
+    .map((entry) => ({
+      label: entry.label,
+      by: faults.flatMap((fault) =>
+        fault.reproduced.filter((one) => one.label === entry.label).map((one) => ({ fault: fault.name, sequence: one.sequence })),
+      ),
+    }));
+  for (const entry of forbidden) if (entry.by.length === 0) reasons.push(`forbidden case "${entry.label}" reproduced by no kept fault`);
 
   return {
     name,
@@ -1483,6 +1565,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
     digest,
     limits,
     faults,
+    forbidden,
     reasons,
   };
 }

@@ -1,0 +1,14 @@
+Planted: an install takes a file whose first line names the package for an untouched copy where the placement record names none, so an edit made before the record went is overwritten by the derivation.
+
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
+@@ -858,7 +858,7 @@ function planSpecs(root: string, sources
+     }
+     const { digest, recorded, marker } = candidate;
+     const spec = deriveSpec(source, released.get(source.name)!, standing);
+-    if (digest !== null && digest !== spec.sha256 && digest !== recorded?.sha256) {
++    if (digest !== null && digest !== spec.sha256 && recorded !== null && digest !== recorded.sha256) {
+       // Edited since it was placed: the reader's to merge.
+       if (recorded !== null) record[source.name] = recorded;
+       const known = marker?.name === source.name ? marker.version : recorded?.version;

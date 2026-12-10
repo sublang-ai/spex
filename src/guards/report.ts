@@ -123,11 +123,11 @@ function disputeLines(shown: Dispute, indent: string): string[] {
 
 /** Where a finding was met: the number of its record in a sequence of
  * the tests, or of its step in the sequence shown under it or in a
- * permitted case the module caused. */
+ * case, permitted or forbidden, the module caused. */
 function metWords(found: Finding): string {
   if (found.sequence !== null) return `at record ${found.at} of the sequence ${found.sequence}`;
   const step = `at step ${found.at} of`;
-  return found.case === null ? `${step} this sequence` : `${step} the ${caseWords("permitted", found.case)}`;
+  return found.case === null ? `${step} this sequence` : `${step} the ${caseWords(found.case.kind, found.case.label)}`;
 }
 
 // ---------------------------------------------------------------
@@ -445,6 +445,24 @@ function faultLines(report: Checked): string[] {
   return lines;
 }
 
+/** Each forbidden case, in the item's order: the kept faults that
+ * reproduced it, and under it the first sequence each reproduced it in,
+ * or that none did (guards-71). */
+function forbiddenLines(report: Checked): string[] {
+  const lines: string[] = [];
+  for (const entry of report.forbidden) {
+    const opening = `  Forbidden ${caseWords(null, entry.label)}: reproduced by`;
+    if (entry.by.length === 0) {
+      lines.push(`${opening} no kept fault`);
+      continue;
+    }
+    const names = entry.by.map((one) => one.fault).join(", ");
+    lines.push(`${opening} kept ${entry.by.length === 1 ? "fault" : "faults"} ${names}`);
+    for (const one of entry.by) lines.push(`    ${one.fault}: ${one.sequence}`);
+  }
+  return lines;
+}
+
 /** Why a guard cannot be checked: each cause, and under it where TLC
  * met it. */
 function cannotLines(cannot: readonly Cannot[]): string[] {
@@ -471,6 +489,7 @@ function blockLines(report: GuardReport): string[] {
     ...codeLines(report),
     ...resultLines(report),
     ...faultLines(report),
+    ...forbiddenLines(report),
     report.reasons.length === 0 ? "  Passes" : `  Does not pass — ${report.reasons.join("; ")}`,
   ];
 }

@@ -381,13 +381,14 @@ describe("records: the module's sequences", () => {
       { event: "take", params: { who: "cy" } },
     ];
     // The module's sets come in declared order; a probe's in any order.
-    const sequence = moduleSequence(book, moduleCaseName("a second taker waits"), calls, [
+    const sequence = moduleSequence(book, moduleCaseName("permitted", "a second taker waits"), calls, [
       { granted: true, holder: "ann", waiting: [] },
       { granted: false, holder: "ann", waiting: ["cy"] },
     ]);
     assert.deepEqual(sequence, {
       name: 'the module, the permitted case "a second taker waits"', source: "module", file: null, seq: null, test: null, why: null, records: 2, handed: [0, 1],
     });
+    assert.equal(moduleCaseName("forbidden", "a second taker gets the lock"), 'the module, the forbidden case "a second taker gets the lock"');
     assert.equal(moduleStepName(3), "the module, step 3 of the model");
     const tests = await withRecords({ "1.jsonl": HAND_4711 }, (folder) => readRecords(folder, book));
     assert.deepEqual(tests.sequences[0].handed.slice(0, 2), [0, 1]);
@@ -420,7 +421,7 @@ describe("records: runs", () => {
   });
 });
 
-describe("records: a permitted case at the opening of a sequence (guards-56)", () => {
+describe("records: a case at the opening of a sequence (guards-56, guards-71)", () => {
   const NEXT: Step[] = [
     { event: "take", params: { who: "ann" }, effect: {} },
     { event: "take", params: { who: "cy" }, effect: {} },
@@ -437,7 +438,7 @@ describe("records: a permitted case at the opening of a sequence (guards-56)", (
     assert.deepEqual(caseOpenings(NEXT, found.sequences, found.book), [{ sequence: 0, failed: null }]);
     assert.deepEqual(caseOpenings(WAITS, found.sequences, found.book), [{ sequence: 2, failed: null }]);
     // The module's sequences are matched to no case.
-    const module = moduleSequence(found.book, moduleCaseName("x"), [WAITS[0]], [{ granted: true, holder: "ann", waiting: [] }]);
+    const module = moduleSequence(found.book, moduleCaseName("permitted", "x"), [WAITS[0]], [{ granted: true, holder: "ann", waiting: [] }]);
     assert.deepEqual(caseOpenings(WAITS.slice(0, 1), [module], found.book), []);
   });
 
@@ -455,6 +456,11 @@ describe("records: a permitted case at the opening of a sequence (guards-56)", (
     assert.deepEqual(caseOpenings(NEXT, found.sequences, found.book), [
       { sequence: 0, failed: { step: 4, differences: [{ field: "queue", stated: 1, observed: 2 }] } },
     ]);
+    // A forbidden case compares every step but its last: its last
+    // record TLC alone judges.
+    assert.deepEqual(caseOpenings(NEXT, found.sequences, found.book, NEXT.length - 1), [{ sequence: 0, failed: null }]);
+    assert.equal(stepFailure(NEXT, found.sequences[0].handed, found.book, 3), null);
+    assert.deepEqual(stepFailure(NEXT, found.sequences[0].handed, found.book)?.step, 4);
     // A set is compared as a set.
     assert.equal(stepFailure([{ event: "take", params: { who: "cy" }, effect: { waiting: ["cy", "bob"] } }], [found.sequences[0].handed[2]], found.book), null);
   });

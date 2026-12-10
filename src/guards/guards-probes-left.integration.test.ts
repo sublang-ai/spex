@@ -23,7 +23,7 @@ import { caughtAt, causes, keptFault, onCode, PROBES_CASES, probesVerified, resu
 useFixture();
 
 /** The fixture's counts with one more test that writes no record. */
-const COUNTS = "    9 records in 3 sequences: 9 matched, 0 not judged; the rule applied at 3; they reached 8 of the model's 40 steps";
+const COUNTS = "    9 records in 3 sequences: 9 matched, 0 not judged; the rule applied at 3; they reached 8 of the model's 52 steps";
 const ON_CODE = ["  On the code: the project's tests ran with the probes on: 3 sequences of records, each whole", PROBES_CASES, COUNTS];
 const LEFT = "    the tests left processes running when they ended";
 const CAUGHT = caughtAt('"a second taker waits" (<pid>.jsonl, seq "1")');
@@ -116,7 +116,7 @@ describe("spex verify: tests that start processes of their own", { concurrency: 
     assert.deepEqual(onCode(ran.lines), [
       "  On the code: the project's tests ran with the probes on: 4 sequences of records, each whole",
       PROBES_CASES,
-      "    9 records in 4 sequences: 9 matched, 0 not judged; the rule applied at 3; they reached 8 of the model's 40 steps",
+      "    9 records in 4 sequences: 9 matched, 0 not judged; the rule applied at 3; they reached 8 of the model's 52 steps",
     ], ran.stdout);
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Rule proved, code validated"));
     assert.deepEqual(causes(ran.lines), PROOFS_CAUSE, "no cause names a process left running");

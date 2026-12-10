@@ -2,9 +2,10 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-33), DR-243 and DR-244: `spex verify` on
- * variants of the fixture project of `guards-fixture.test.ts`, each
- * with one change to its code: the results a test on the code gives.
+ * Guards package (guards-29, guards-33), DR-243 and DR-244: `spex
+ * verify` on variants of the fixture project of `guards-fixture.test.ts`,
+ * each with one change to its code: the results a test on the code
+ * gives, in a permitted case, a step of the model or a forbidden case.
  * A failing binding is in `guards-binding.integration.test.ts`.
  */
 
@@ -14,7 +15,13 @@ import {
   ASSUMES,
   CODE,
   FAULT_CAUGHT,
+  GETS,
   NEXT,
+  NOT_REPRODUCED,
+  NOT_REPRODUCED_REASON,
+  REPRODUCED,
+  SPEC,
+  SPEC_FILE,
   SRC,
   WAITS,
   lineOf,
@@ -26,15 +33,25 @@ import {
 
 useFixture();
 
+/** The code's line that queues a refused taker, once. */
+const QUEUES = "  if (!lock.waiting.includes(who)) lock.waiting.push(who);\n";
+
+/** The guard item with its forbidden case listed first. */
+const FORBIDDEN_FIRST = swap(
+  swap(SPEC, `- forbidden — ${GETS}: the same two takes, ending with the lock granted;\n`, ""),
+  `- permitted — ${WAITS}:`,
+  `- forbidden — ${GETS}: ann takes the free lock and bob takes it, the lock granted to bob;\n- permitted — ${WAITS}:`,
+);
+
 describe("spex verify: the tests on a copy of the code", { concurrency: 3 }, () => {
   it("code that gives an effect the rule forbids is Violated on the code, with the sequence and both effects", async () => {
-    const ran = await verified({ [SRC]: swap(CODE, "  lock.waiting.push(who);\n  return false;", "  lock.waiting.push(who);\n  return true;") });
+    const ran = await verified({ [SRC]: swap(CODE, `${QUEUES}  return false;`, `${QUEUES}  return true;`) });
     assert.deepEqual(
       [lineOf(ran.lines, "  On the code:"), ...under(ran.lines, "  On the code:")],
       [
-        "  On the code: 40 steps tested, each after a shortest sequence from a fresh start: 10 gave the model's effect, 6 an effect the rule forbids, 0 another effect, 24 not reached",
+        "  On the code: 52 steps tested, each after a shortest sequence from a fresh start: 10 gave the model's effect, 6 an effect the rule forbids, 0 another effect, 36 not reached",
         "    1 of 2 permitted cases went as their steps state",
-        "    112 records in 42 sequences: 48 matched, 32 gave an effect the rule forbids, 0 not the model's, 32 not judged; the rule applied at 32; they reached 10 of the model's 40 steps",
+        "    156 records in 55 sequences: 61 matched, 45 gave an effect the rule forbids, 0 not the model's, 50 not judged; the rule applied at 45; they reached 10 of the model's 52 steps",
         `    Violated on the code — found at step 2 of the permitted case "${WAITS}"`,
         "      1. take who=ann -> granted=true holder=ann waiting={}",
         "      2. take who=bob",
@@ -53,7 +70,8 @@ describe("spex verify: the tests on a copy of the code", { concurrency: 3 }, () 
       "every result states what it assumes",
     );
     assert.equal(lineOf(ran.lines, "  Kept fault"), "  Kept fault grants-twice: not caught — the patch does not apply: the change at line 10 of src/lock.mjs matches nowhere in the file");
-    assert.equal(ran.lines.at(-1), "  Does not pass — the result is Violated on the code; kept fault grants-twice not caught");
+    assert.equal(lineOf(ran.lines, "  Forbidden case"), NOT_REPRODUCED);
+    assert.equal(ran.lines.at(-1), `  Does not pass — the result is Violated on the code; kept fault grants-twice not caught; ${NOT_REPRODUCED_REASON}`);
     assert.equal(ran.code, 1);
   });
 
@@ -62,11 +80,11 @@ describe("spex verify: the tests on a copy of the code", { concurrency: 3 }, () 
     assert.deepEqual(
       [lineOf(ran.lines, "  On the code:"), ...under(ran.lines, "  On the code:")],
       [
-        "  On the code: 40 steps tested, each after a shortest sequence from a fresh start: 37 gave the model's effect, 0 an effect the rule forbids, 3 another effect, 0 not reached",
+        "  On the code: 52 steps tested, each after a shortest sequence from a fresh start: 49 gave the model's effect, 0 an effect the rule forbids, 3 another effect, 0 not reached",
         "    1 of 2 permitted cases went as their steps state",
         // The three steps that give another effect, and the case's fourth step: a failed
         // case, still not the model's.
-        "    112 records in 42 sequences: 108 matched, 0 gave an effect the rule forbids, 4 not the model's, 0 not judged; the rule applied at 45; they reached 37 of the model's 40 steps",
+        "    156 records in 55 sequences: 152 matched, 0 gave an effect the rule forbids, 4 not the model's, 0 not judged; the rule applied at 76; they reached 49 of the model's 52 steps",
         "    Code differs from the model — found at step 4 of this sequence",
         "      1. take who=ann -> granted=true holder=ann waiting={}",
         "      2. take who=bob -> granted=false holder=ann waiting={bob}",
@@ -81,6 +99,7 @@ describe("spex verify: the tests on a copy of the code", { concurrency: 3 }, () 
     );
     assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Code differs from the model");
     assert.deepEqual(under(ran.lines, "  Kept fault"), FAULT_CAUGHT.slice(1), "the kept fault is tried all the same");
+    assert.deepEqual([lineOf(ran.lines, "  Forbidden case"), ...under(ran.lines, "  Forbidden case")], REPRODUCED);
     assert.equal(ran.lines.at(-1), "  Does not pass — the result is Code differs from the model");
   });
 
@@ -95,10 +114,10 @@ describe("spex verify: the tests on a copy of the code", { concurrency: 3 }, () 
     assert.deepEqual(
       [lineOf(ran.lines, "  On the code:"), ...under(ran.lines, "  On the code:")],
       [
-        "  On the code: 40 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect",
+        "  On the code: 52 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect",
         "    1 of 2 permitted cases went as their steps state",
         // The case's fourth record is not the model's: a failed case, and no difference.
-        "    112 records in 42 sequences: 111 matched, 0 gave an effect the rule forbids, 1 not the model's, 0 not judged; the rule applied at 45; they reached 40 of the model's 40 steps",
+        "    156 records in 55 sequences: 155 matched, 0 gave an effect the rule forbids, 1 not the model's, 0 not judged; the rule applied at 76; they reached 52 of the model's 52 steps",
         `    Case failed — case "${NEXT}", step 4, field holder: stated bob, observed cy`,
       ],
       ran.stdout,
@@ -106,6 +125,45 @@ describe("spex verify: the tests on a copy of the code", { concurrency: 3 }, () 
     assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Case failed");
     assert.deepEqual(under(ran.lines, "  Kept fault"), FAULT_CAUGHT.slice(1), "the kept fault is tried all the same");
     assert.equal(ran.lines.at(-1), "  Does not pass — the result is Case failed");
+    assert.equal(ran.code, 1);
+  });
+
+  it("with the forbidden case first, code that grants a take where its earlier steps lead is Violated at its last step", async () => {
+    // The lock is granted to a taker while it is held and no one waits:
+    // the state the forbidden case's first step reaches.
+    const grants = swap(CODE, QUEUES, `  if (lock.waiting.length === 0) return true;\n${QUEUES}`);
+    const ran = await verified({ [SPEC_FILE]: FORBIDDEN_FIRST, [SRC]: grants });
+    const found = under(ran.lines, "  On the code:");
+    const at = found.indexOf(`    Violated on the code — found at step 2 of the forbidden case "${GETS}"`);
+    assert.ok(at >= 0, ran.stdout);
+    assert.deepEqual(found.slice(at + 1, at + 6), [
+      "      1. take who=ann -> granted=true holder=ann waiting={}",
+      "      2. take who=bob",
+      "         the model gives granted=false holder=ann waiting={bob}",
+      "         the code gave   granted=true holder=ann waiting={}",
+      "         forbidden by the rule",
+    ]);
+    assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Violated on the code");
+    assert.equal(ran.code, 1);
+  });
+
+  it("with the forbidden case first, code that reports another user waiting beside its refused taker differs from the model", async () => {
+    // When bob is refused with no one waiting, cy is reported waiting too:
+    // neither the model's effect nor one the rule forbids.
+    const beside = swap(CODE, QUEUES, `${QUEUES}  if (lock.waiting.length === 1 && who === "bob") lock.waiting.push("cy");\n`);
+    const ran = await verified({ [SPEC_FILE]: FORBIDDEN_FIRST, [SRC]: beside });
+    const found = under(ran.lines, "  On the code:");
+    const at = found.indexOf(`    Code differs from the model — found at step 2 of the forbidden case "${GETS}"`);
+    assert.ok(at >= 0, ran.stdout);
+    assert.deepEqual(found.slice(at + 1, at + 6), [
+      "      1. take who=ann -> granted=true holder=ann waiting={}",
+      "      2. take who=bob",
+      "         the model gives granted=false holder=ann waiting={bob}",
+      "         the code gave   granted=false holder=ann waiting={bob, cy}",
+      "         not forbidden by the rule",
+    ]);
+    assert.ok(!found.some((line) => line.startsWith(`    Case failed — case "${GETS}"`)), "the last step of a forbidden case is compared with no stated field");
+    assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Code differs from the model");
     assert.equal(ran.code, 1);
   });
 });
