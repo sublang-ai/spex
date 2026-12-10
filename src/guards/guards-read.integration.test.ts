@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-63), DR-257: `readGuards` through the built
+ * Guards package (guards-74), DR-259: `readGuards` through the built
  * package's `@sublang/spex/guards` export, on variants of the fixture
  * project of `guards-fixture.test.ts` with a second guard beside its
  * own, approved by the built CLI. Nothing here needs TLC or Java.
@@ -113,7 +113,7 @@ function project(change: Change, approve: string[] = []): string {
 function guardsOf(dir: string): GuardEntry[] {
   const files = filesOf(dir);
   const entries = readGuards(dir);
-  assert.deepEqual(filesOf(dir), files, "[guards-62] the project's files are the same after the call, byte for byte");
+  assert.deepEqual(filesOf(dir), files, "[guards-73] the project's files are the same after the call, byte for byte");
   return entries;
 }
 
@@ -165,7 +165,7 @@ describe("readGuards: the guards of a project as other tools read them", () => {
   it("two approved guards come whole, in name order, as plain JSON", () => {
     const dir = project(TWO, [GUARD, SECOND]);
     const entries = guardsOf(dir);
-    assert.deepEqual(entries.map((entry) => entry.name), [SECOND, GUARD], "[guards-62] the entries come in name order");
+    assert.deepEqual(entries.map((entry) => entry.name), [SECOND, GUARD], "[guards-73] the entries come in name order");
     const at = (id: string) => ({ id, path: SPEC_FILE, line: headingLine(TWO_SPEC, id) });
     assert.deepEqual(entries, [
       {
@@ -201,8 +201,8 @@ describe("readGuards: the guards of a project as other tools read them", () => {
         approval: { state: "approved", changed: [], added: [], gone: [] },
         problems: [],
       },
-    ], "[guards-62] each entry holds its items, cases with steps, binding, translations with proofs, faults and approval, every path relative with /");
-    assert.deepEqual(JSON.parse(JSON.stringify(entries)), entries, "[guards-62] the result is equal to itself after a round trip through JSON");
+    ], "[guards-73] each entry holds its items, cases with steps, binding, translations with proofs, faults and approval, every path relative with /");
+    assert.deepEqual(JSON.parse(JSON.stringify(entries)), entries, "[guards-73] the result is equal to itself after a round trip through JSON");
   });
 
   it("an input edited, added or removed after approval, and no record, are told by the state and labels", () => {
@@ -212,15 +212,15 @@ describe("readGuards: the guards of a project as other tools read them", () => {
       return entryOf(guardsOf(dir), GUARD);
     };
     const edited = approved({ [A]: swap(TRANSLATION_A, "---- MODULE a ----", "---- MODULE a ----\n\\* Edited.") });
-    assert.deepEqual(edited.approval, { state: "changed", changed: [`file ${A}`], added: [], gone: [] }, "[guards-62] an edited input is under changed");
+    assert.deepEqual(edited.approval, { state: "changed", changed: [`file ${A}`], added: [], gone: [] }, "[guards-73] an edited input is under changed");
     const added = approved({ [OTHER_FAULT_FILE]: OTHER_FAULT });
-    assert.deepEqual(added.approval, { state: "changed", changed: [], added: [`file ${OTHER_FAULT_FILE}`], gone: [] }, "[guards-62] an added input is under added");
+    assert.deepEqual(added.approval, { state: "changed", changed: [], added: [`file ${OTHER_FAULT_FILE}`], gone: [] }, "[guards-73] an added input is under added");
     const removed = approved({ [FAULT_FILE]: null });
-    assert.deepEqual(removed.approval, { state: "changed", changed: [], added: [], gone: [`file ${FAULT_FILE}`] }, "[guards-62] a removed input is under gone");
+    assert.deepEqual(removed.approval, { state: "changed", changed: [], added: [], gone: [`file ${FAULT_FILE}`] }, "[guards-73] a removed input is under gone");
 
     const labels = recorded(project({}, [GUARD]), GUARD);
     const none = entryOf(guardsOf(project({})), GUARD);
-    assert.deepEqual(none.approval, { state: "none", changed: [], added: labels, gone: [] }, "[guards-62] with no record every input is under added");
+    assert.deepEqual(none.approval, { state: "none", changed: [], added: labels, gone: [] }, "[guards-73] with no record every input is under added");
     assert.deepEqual(none.problems, []);
   });
 
@@ -238,23 +238,23 @@ describe("readGuards: the guards of a project as other tools read them", () => {
       faults: [],
       approval: { state: "unknown", changed: [], added: [], gone: [] },
       problems: ["guards/bindings/nowhere: no such binding"],
-    }, "[guards-62] the items are read apart from the guard's files, and the error is a problem");
+    }, "[guards-73] the items are read apart from the guard's files, and the error is a problem");
   });
 
   it("a guard folder no item is named for, and a guard item that cites two behavior items, give no rule", () => {
     const named: Change = { "guards/lock-11/guard.yaml": GUARD_YAML, "guards/lock-11/translations/a.tla": TRANSLATION_A };
     const unnamed = entryOf(guardsOf(project(named)), "lock-11");
     assert.equal(unnamed.item, null);
-    assert.equal(unnamed.rule, null, "[guards-62] no item, no rule");
-    assert.deepEqual(unnamed.cited, [], "[guards-62] and no cited item");
-    assert.deepEqual(unnamed.problems, ["lock-11: no spec item has this ID"], "[guards-62] the error is a problem");
+    assert.equal(unnamed.rule, null, "[guards-73] no item, no rule");
+    assert.deepEqual(unnamed.cited, [], "[guards-73] and no cited item");
+    assert.deepEqual(unnamed.problems, ["lock-11: no spec item has this ID"], "[guards-73] the error is a problem");
 
     const twice = swap(SPEC, "[[lock-3](#lock-3)], reading", "[[lock-3](#lock-3)] [[lock-4](#lock-4)], reading");
     const [several] = guardsOf(project({ [SPEC_FILE]: twice }));
     assert.equal(several.name, GUARD);
-    assert.equal(several.rule, null, "[guards-62] a guard item citing two behavior items has no rule");
-    assert.deepEqual(several.cited, [], "[guards-62] and no cited item");
-    assert.deepEqual(several.problems, [`${GUARD}: cites several behavior items (lock-3, lock-4); a guard checks one`], "[guards-62] the error is a problem");
+    assert.equal(several.rule, null, "[guards-73] a guard item citing two behavior items has no rule");
+    assert.deepEqual(several.cited, [], "[guards-73] and no cited item");
+    assert.deepEqual(several.problems, [`${GUARD}: cites several behavior items (lock-3, lock-4); a guard checks one`], "[guards-73] the error is a problem");
   });
 
   it("a citation of an ID two items have leaves the rule and the other cited items read", () => {
@@ -266,11 +266,11 @@ describe("readGuards: the guards of a project as other tools read them", () => {
     // The rule cites lock-4 and the ID two test items have.
     const byRule = `${swap(SPEC, "as [[lock-4](#lock-4)] orders them", "as [[lock-4](#lock-4)] orders them [[lock-20](#lock-20)]")}${twice("lock-20")}`;
     const first = entryOf(guardsOf(project({ [SPEC_FILE]: byRule })), GUARD);
-    assert.deepEqual(first.rule, ref(byRule, "lock-3"), "[guards-62] the rule is still read");
-    assert.deepEqual(first.cited, [ref(byRule, "lock-4")], "[guards-62] and every other cited item");
+    assert.deepEqual(first.rule, ref(byRule, "lock-3"), "[guards-73] the rule is still read");
+    assert.deepEqual(first.cited, [ref(byRule, "lock-4")], "[guards-73] and every other cited item");
     assert.equal(first.problems.length, 1);
-    assert.match(first.problems[0], cause, "[guards-62] the citation is a problem");
-    assert.deepEqual(first.approval, unknown, "[guards-62] a guard with a problem has no approval state");
+    assert.match(first.problems[0], cause, "[guards-73] the citation is a problem");
+    assert.deepEqual(first.approval, unknown, "[guards-73] a guard with a problem has no approval state");
 
     // The rule cites lock-4 and an item that is no longer there.
     const gone = swap(SPEC, "as [[lock-4](#lock-4)] orders them", "as [[lock-4](#lock-4)] orders them [[lock-30](#lock-30)]");
@@ -278,17 +278,17 @@ describe("readGuards: the guards of a project as other tools read them", () => {
       const dir = project({}, approve);
       write(dir, SPEC_FILE, gone);
       const missing = entryOf(guardsOf(dir), GUARD);
-      assert.deepEqual(missing.rule, ref(gone, "lock-3"), "[guards-62] the rule is still read");
-      assert.deepEqual(missing.cited, [ref(gone, "lock-4")], "[guards-62] and every other cited item");
-      assert.deepEqual(missing.problems, ["lock-30: no spec item has this ID"], "[guards-62] a citation of an ID no item has is a problem");
-      assert.deepEqual(missing.approval, unknown, "[guards-62] with or without a record, the state is unknown");
+      assert.deepEqual(missing.rule, ref(gone, "lock-3"), "[guards-73] the rule is still read");
+      assert.deepEqual(missing.cited, [ref(gone, "lock-4")], "[guards-73] and every other cited item");
+      assert.deepEqual(missing.problems, ["lock-30: no spec item has this ID"], "[guards-73] a citation of an ID no item has is a problem");
+      assert.deepEqual(missing.approval, unknown, "[guards-73] with or without a record, the state is unknown");
     }
 
     // The guard item cites its rule and that ID.
     const byGuard = `${swap(SPEC, "[[lock-3](#lock-3)], reading", "[[lock-3](#lock-3)] [[lock-20](#lock-20)], reading")}${twice("lock-20")}`;
     const second = entryOf(guardsOf(project({ [SPEC_FILE]: byGuard })), GUARD);
-    assert.deepEqual(second.rule, ref(byGuard, "lock-3"), "[guards-62] the rule is still read");
-    assert.deepEqual(second.cited, [ref(byGuard, "lock-4")], "[guards-62] and every other cited item");
+    assert.deepEqual(second.rule, ref(byGuard, "lock-3"), "[guards-73] the rule is still read");
+    assert.deepEqual(second.cited, [ref(byGuard, "lock-4")], "[guards-73] and every other cited item");
     assert.equal(second.problems.length, 1);
     assert.match(second.problems[0], cause);
     assert.deepEqual(second.approval, unknown);
@@ -296,7 +296,7 @@ describe("readGuards: the guards of a project as other tools read them", () => {
     // One of the two items of that ID is a behavior item of the file.
     const beside = swap(byGuard, "\n## Verification\n", "\n### lock-20\n\nThe lock shall stand.\n\n## Verification\n");
     const third = entryOf(guardsOf(project({ [SPEC_FILE]: beside })), GUARD);
-    assert.equal(third.rule, null, "[guards-62] an ID that may be a second behavior item leaves no rule");
+    assert.equal(third.rule, null, "[guards-73] an ID that may be a second behavior item leaves no rule");
     assert.deepEqual(third.cited, []);
     assert.match(third.problems.join("\n"), /lock-20: several spec items have this ID/);
     assert.deepEqual(third.approval, unknown);
@@ -309,21 +309,21 @@ describe("readGuards: the guards of a project as other tools read them", () => {
     assert.ok(entryAt > 0, "the fixture's guard file holds the last case's entry");
     write(lost, GUARD_FILE, GUARD_YAML.slice(0, entryAt));
     const first = entryOf(guardsOf(lost), GUARD);
-    assert.deepEqual(first.approval, unknown, "[guards-62] a guard with a problem has no approval state");
-    assert.equal(first.problems.length, 1, "[guards-62] the error is a problem");
+    assert.deepEqual(first.approval, unknown, "[guards-73] a guard with a problem has no approval state");
+    assert.equal(first.problems.length, 1, "[guards-73] the error is a problem");
     assert.match(first.problems[0], new RegExp(NEXT));
     assert.deepEqual(
       first.cases,
       FIRST_CASES.map((known) => (known.label === NEXT ? { ...known, steps: null } : known)),
-      "[guards-62] each case keeps the steps the guard file holds under its label",
+      "[guards-73] each case keeps the steps the guard file holds under its label",
     );
-    assert.notEqual(first.binding, null, "[guards-62] the guard's files are still read");
+    assert.notEqual(first.binding, null, "[guards-73] the guard's files are still read");
 
     const bare = project({}, [GUARD]);
     write(bare, SPEC_FILE, swap(read(bare, SPEC_FILE), `- forbidden \u2014 ${GETS}`, `- refused \u2014 ${GETS}`));
     const second = entryOf(guardsOf(bare), GUARD);
-    assert.deepEqual(second.approval, unknown, "[guards-62] a guard item whose cases cannot be read has no approval state");
-    assert.deepEqual(second.cases, [], "[guards-62] no case is given where the cases cannot be read");
+    assert.deepEqual(second.approval, unknown, "[guards-73] a guard item whose cases cannot be read has no approval state");
+    assert.deepEqual(second.cases, [], "[guards-73] no case is given where the cases cannot be read");
     assert.match(second.problems.join("\n"), /no forbidden case/);
   });
 
@@ -331,9 +331,9 @@ describe("readGuards: the guards of a project as other tools read them", () => {
     const dir = project({}, [GUARD]);
     write(dir, APPROVAL, "{");
     const [entry] = guardsOf(dir);
-    assert.deepEqual(entry.approval, { state: "unknown", changed: [], added: [], gone: [] }, "[guards-62] an unreadable record gives unknown");
-    assert.deepEqual(entry.problems, [`${APPROVAL}: not readable as JSON`], "[guards-62] and is a problem");
-    assert.deepEqual(entry.cases, FIRST_CASES, "[guards-62] the rest of the entry is read");
+    assert.deepEqual(entry.approval, { state: "unknown", changed: [], added: [], gone: [] }, "[guards-73] an unreadable record gives unknown");
+    assert.deepEqual(entry.problems, [`${APPROVAL}: not readable as JSON`], "[guards-73] and is a problem");
+    assert.deepEqual(entry.cases, FIRST_CASES, "[guards-73] the rest of the entry is read");
     assert.deepEqual(entry.binding, { name: "lock", path: BINDING });
     assert.equal(entry.translations.length, 2);
     assert.deepEqual(entry.faults, [{ name: "grants-twice", path: FAULT_FILE }]);
@@ -342,9 +342,9 @@ describe("readGuards: the guards of a project as other tools read them", () => {
   it("a project with no guards folder, or with bindings alone in it, gives an empty list", () => {
     const bare = project({});
     write(bare, "guards", null);
-    assert.deepEqual(guardsOf(bare), [], "[guards-62] no guards folder, no entry");
+    assert.deepEqual(guardsOf(bare), [], "[guards-73] no guards folder, no entry");
     const bindings = project({});
     write(bindings, `guards/${GUARD}`, null);
-    assert.deepEqual(guardsOf(bindings), [], "[guards-62] bindings alone, no entry");
+    assert.deepEqual(guardsOf(bindings), [], "[guards-73] bindings alone, no entry");
   });
 });
