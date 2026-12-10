@@ -12,8 +12,8 @@
 import { compareApproval, digest, itemLabel, readApproval, type Inputs } from "../guards/approval.js";
 import { caseSteps, listGuards, loadGuardFiles, type GuardFiles } from "../guards/files.js";
 import {
-  citedItems,
-  guardRule,
+  readCitedItems,
+  readGuardRule,
   readCases,
   readItems,
   type Item,
@@ -163,8 +163,27 @@ function readGuard(root: string, name: string, index: ItemIndex | null, unread: 
   // cases, each read apart from the guard's files.
   const found = index?.byId.get(name) ?? [];
   const guardItem = found.length === 1 && found[0].section === "Verification" ? found[0] : null;
-  const ruled = index === null ? null : attempt(problems, () => guardRule(index, name));
-  const cited = ruled === null || index === null ? null : attempt(problems, () => citedItems(index, ruled.guard, ruled.behavior));
+  // A citation that is no one item's is a problem and leaves the rule
+  // and the other cited items read.
+  const tell = (errors: readonly GuardError[]): void => {
+    for (const error of errors) if (!problems.includes(error.message)) problems.push(error.message);
+  };
+  let ruled: { guard: Item; behavior: Item } | null = null;
+  let cited: Item[] | null = null;
+  if (index !== null) {
+    const read = attempt(problems, () => readGuardRule(index, name));
+    if (read !== null) {
+      tell(read.errors);
+      if (read.guard !== null && read.behavior !== null) {
+        ruled = { guard: read.guard, behavior: read.behavior };
+        const others = attempt(problems, () => readCitedItems(index, read.guard as Item, read.behavior as Item));
+        if (others !== null) {
+          tell(others.errors);
+          cited = others.items;
+        }
+      }
+    }
+  }
   const itemCases: ItemCase[] | null = guardItem === null ? null : attempt(problems, () => readCases(guardItem));
 
   // The guard's files.
