@@ -257,6 +257,39 @@ describe("readGuards: the guards of a project as other tools read them", () => {
     assert.deepEqual(several.problems, [`${GUARD}: cites several behavior items (lock-3, lock-4); a guard checks one`], "[guards-62] the error is a problem");
   });
 
+  it("a citation of an ID two items have leaves the rule and the other cited items read", () => {
+    const unknown = { state: "unknown", changed: [], added: [], gone: [] };
+    const twice = (id: string): string => `\n### ${id}\n\nThe suite shall assert one thing.\n\n### ${id}\n\nThe suite shall assert another.\n`;
+    const ref = (text: string, id: string) => ({ id, path: SPEC_FILE, line: headingLine(text, id) });
+    const cause = /^lock-20: several spec items have this ID/;
+
+    // The rule cites lock-4 and the ID two test items have.
+    const byRule = `${swap(SPEC, "as [[lock-4](#lock-4)] orders them", "as [[lock-4](#lock-4)] orders them [[lock-20](#lock-20)]")}${twice("lock-20")}`;
+    const first = entryOf(guardsOf(project({ [SPEC_FILE]: byRule })), GUARD);
+    assert.deepEqual(first.rule, ref(byRule, "lock-3"), "[guards-62] the rule is still read");
+    assert.deepEqual(first.cited, [ref(byRule, "lock-4")], "[guards-62] and every other cited item");
+    assert.equal(first.problems.length, 1);
+    assert.match(first.problems[0], cause, "[guards-62] the citation is a problem");
+    assert.deepEqual(first.approval, unknown, "[guards-62] a guard with a problem has no approval state");
+
+    // The guard item cites its rule and that ID.
+    const byGuard = `${swap(SPEC, "[[lock-3](#lock-3)], reading", "[[lock-3](#lock-3)] [[lock-20](#lock-20)], reading")}${twice("lock-20")}`;
+    const second = entryOf(guardsOf(project({ [SPEC_FILE]: byGuard })), GUARD);
+    assert.deepEqual(second.rule, ref(byGuard, "lock-3"), "[guards-62] the rule is still read");
+    assert.deepEqual(second.cited, [ref(byGuard, "lock-4")], "[guards-62] and every other cited item");
+    assert.equal(second.problems.length, 1);
+    assert.match(second.problems[0], cause);
+    assert.deepEqual(second.approval, unknown);
+
+    // One of the two items of that ID is a behavior item of the file.
+    const beside = swap(byGuard, "\n## Verification\n", "\n### lock-20\n\nThe lock shall stand.\n\n## Verification\n");
+    const third = entryOf(guardsOf(project({ [SPEC_FILE]: beside })), GUARD);
+    assert.equal(third.rule, null, "[guards-62] an ID that may be a second behavior item leaves no rule");
+    assert.deepEqual(third.cited, []);
+    assert.match(third.problems.join("\n"), /lock-20: several spec items have this ID/);
+    assert.deepEqual(third.approval, unknown);
+  });
+
   it("an approved guard whose cases no longer load has the state unknown, keeping the cases it can read", () => {
     const unknown = { state: "unknown", changed: [], added: [], gone: [] };
     const lost = project({}, [GUARD]);

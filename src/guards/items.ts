@@ -205,28 +205,86 @@ export function guardItems(index: ItemIndex, guardId: string): GuardItems {
   return { guard, behavior, cases, cited };
 }
 
+/** Why `id` is no one item's, or `null` where it is one's. */
+function unreadId(index: ItemIndex, id: string): GuardError | null {
+  try {
+    one(index, id);
+    return null;
+  } catch (error) {
+    if (error instanceof GuardError) return error;
+    throw error;
+  }
+}
+
+/**
+ * What can be read of guard `guardId`'s guard item and rule
+ * (guards-2), with every error in the order `guardRule` meets them. A
+ * citation that is no one item's is an error and leaves the others
+ * read; an ID several items have counts as a behavior item where any
+ * of them is one, so the rule is never chosen past it.
+ */
+export function readGuardRule(
+  index: ItemIndex,
+  guardId: string,
+): { guard: Item | null; behavior: Item | null; errors: GuardError[] } {
+  const unread = unreadId(index, guardId);
+  if (unread !== null) return { guard: null, behavior: null, errors: [unread] };
+  const guard = one(index, guardId);
+  if (guard.section !== "Verification") {
+    const error = new GuardError(`${guardId}: not in a Verification section, so it cannot be a guard item`);
+    return { guard: null, behavior: null, errors: [error] };
+  }
+  const errors: GuardError[] = [];
+  const behaviors: string[] = [];
+  for (const id of guard.cites) {
+    const error = unreadId(index, id);
+    if (error !== null) errors.push(error);
+    const isBehavior = (index.byId.get(id) ?? []).some(
+      (item) => item.file === guard.file && item.section !== null && BEHAVIOR_SECTIONS.has(item.section),
+    );
+    if (isBehavior) behaviors.push(id);
+  }
+  if (behaviors.length === 0) {
+    errors.push(new GuardError(`${guardId}: cites no behavior item of its own file; a guard checks one`));
+  }
+  if (behaviors.length > 1) {
+    errors.push(new GuardError(`${guardId}: cites several behavior items (${behaviors.join(", ")}); a guard checks one`));
+  }
+  const found = behaviors.length === 1 ? (index.byId.get(behaviors[0]) ?? []) : [];
+  return { guard, behavior: found.length === 1 ? found[0] : null, errors };
+}
+
 /**
  * The guard item `guardId` and the one behavior item of its file it
  * cites, the rule (guards-2), without its cases. Every error is a
  * GuardError starting with the ID of the item at fault.
  */
 export function guardRule(index: ItemIndex, guardId: string): { guard: Item; behavior: Item } {
-  const guard = one(index, guardId);
-  if (guard.section !== "Verification") {
-    throw new GuardError(`${guardId}: not in a Verification section, so it cannot be a guard item`);
+  const { guard, behavior, errors } = readGuardRule(index, guardId);
+  if (errors.length > 0) throw errors[0];
+  if (guard === null || behavior === null) throw new GuardError(`${guardId}: its rule cannot be read`);
+  return { guard, behavior };
+}
+
+/**
+ * The items the guard item and its rule cite directly that can be
+ * read, other than those two, in ID order (guards-2), with an error
+ * for each cited ID that is no one item's.
+ */
+export function readCitedItems(index: ItemIndex, guard: Item, behavior: Item): { items: Item[]; errors: GuardError[] } {
+  const own = new Set([guard.id, behavior.id]);
+  const citedIds = new Set<string>();
+  for (const item of [guard, behavior]) {
+    for (const id of item.cites) if (!own.has(id)) citedIds.add(id);
   }
-  const behaviors = guard.cites
-    .map((id) => one(index, id))
-    .filter((item) => item.file === guard.file && item.section !== null && BEHAVIOR_SECTIONS.has(item.section));
-  if (behaviors.length === 0) {
-    throw new GuardError(`${guardId}: cites no behavior item of its own file; a guard checks one`);
+  const items: Item[] = [];
+  const errors: GuardError[] = [];
+  for (const id of [...citedIds].sort(byText)) {
+    const error = unreadId(index, id);
+    if (error !== null) errors.push(error);
+    else items.push(one(index, id));
   }
-  if (behaviors.length > 1) {
-    throw new GuardError(
-      `${guardId}: cites several behavior items (${behaviors.map((item) => item.id).join(", ")}); a guard checks one`,
-    );
-  }
-  return { guard, behavior: behaviors[0] };
+  return { items, errors };
 }
 
 /**
@@ -235,10 +293,7 @@ export function guardRule(index: ItemIndex, guardId: string): { guard: Item; beh
  * GuardError starting with that ID.
  */
 export function citedItems(index: ItemIndex, guard: Item, behavior: Item): Item[] {
-  const own = new Set([guard.id, behavior.id]);
-  const citedIds = new Set<string>();
-  for (const item of [guard, behavior]) {
-    for (const id of item.cites) if (!own.has(id)) citedIds.add(id);
-  }
-  return [...citedIds].sort(byText).map((id) => one(index, id));
+  const { items, errors } = readCitedItems(index, guard, behavior);
+  if (errors.length > 0) throw errors[0];
+  return items;
 }

@@ -1955,8 +1955,8 @@ When a consumer calls `readGuards(<root>)` of the published `@sublang/spex/guard
 | --- | --- |
 | `name` | the guard's name |
 | `item` | the guard item [[guards-2](#guards-2)] as `{ id, path, line }`, the line being that of its heading, or `null` where no one Verification item has that ID |
-| `rule` | the behavior item the guard item cites [[guards-2](#guards-2)], in the same form, or `null` where the guard item is not read or cites none or several |
-| `cited` | the cited items [[guards-2](#guards-2)], in the same form and in ID order, none where `rule` is `null` |
+| `rule` | the behavior item the guard item cites [[guards-2](#guards-2)], in the same form, or `null` where the guard item is not read, cites none or several, or cites one that is not read |
+| `cited` | the cited items [[guards-2](#guards-2)] that are read, in the same form and in ID order, none where `rule` is `null` |
 | `cases` | the guard item's cases [[guards-37](#guards-37)] in the item's order, each as `{ kind, label, words, steps }`, `steps` being the case's steps from the guard file [[guards-10](#guards-10)] as `{ event, params, effect }`, or `null` where the guard's files are not loaded or the guard file holds no steps under that case's label; none where the cases cannot be read |
 | `binding` | `{ name, path }` of the binding the guard file names [[guards-3](#guards-3)], the path being its folder's, or `null` where the guard's files are not loaded |
 | `translations` | each translation [[guards-6](#guards-6)] in name order as `{ name, path, proof }`, `proof` being the path of its proof file [[guards-45](#guards-45)] or `null`; none where the guard's files are not loaded |
@@ -1966,6 +1966,7 @@ When a consumer calls `readGuards(<root>)` of the published `@sublang/spex/guard
 
 - every path is relative to `<root>`, with `/` between its parts;
 - the items and the guard's files are read apart, so a guard whose files do not load still gives its `item`, `rule`, `cited` and the kinds, labels and plain words of its cases, and a guard whose items cannot be read gives its `name` and `problems`;
+- a citation of an ID that no item or several items have is a problem and leaves the rule and every other cited item read, such an ID counting as a behavior item where any item of that ID is one of the guard item's file;
 - a root with no `guards/` folder, or no guard in it, gives an empty list;
 - an entry says nothing of what `spex verify` would find, which only a run tells [[guards-17](#guards-17)].
 
@@ -2246,6 +2247,7 @@ When the suite calls `readGuards` through the built package's `@sublang/spex/gua
 - with one input edited after approval, with one added, with one removed and with no approval record, the state is `changed` with that input's label under `changed`, under `added` and under `gone`, and `none` with every input under `added` [[guards-62](#guards-62)];
 - for a guard whose guard file names a binding that is not there, the entry keeps its item, rule, cited items and the kinds, labels and plain words of its cases with `steps` `null`, holds no binding, translation or fault, has the state `unknown`, and holds the error as a problem [[guards-62](#guards-62)];
 - for a guard folder no item is named for, and for a guard item that cites two behavior items, the entry holds its name and the error as a problem, with `rule` `null` and no cited item [[guards-62](#guards-62)];
+- for a guard whose rule cites an item and an ID two items have, and for one whose guard item cites its rule and such an ID outside its file's behavior sections, the entry keeps its rule and each cited item that is read, holds the error as a problem and has the state `unknown`, and for a guard item that cites such an ID one of whose items is a behavior item of its file beside its rule, `rule` is `null` [[guards-62](#guards-62)];
 - for an approved guard whose guard file then loses one case's entry, and for one whose guard item then loses its forbidden cases, the state is `unknown` and the error is a problem, the first keeping every case with the steps of each case the guard file still holds and `steps` `null` for the other, the second holding no case [[guards-62](#guards-62)];
 - for an approval record that is no JSON, the state is `unknown` and the error is a problem, the rest of the entry being read [[guards-62](#guards-62)];
 - a project with no `guards/` folder, and one whose `guards/` holds `bindings` alone, give an empty list [[guards-62](#guards-62)];
