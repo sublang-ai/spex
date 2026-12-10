@@ -38,7 +38,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { devNull, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TLC_PIN, findTools, type Tools } from "./tlc.js";
@@ -712,4 +712,42 @@ export async function notAccepted(change: Change, reason: string, env?: Record<s
   assert.equal(under(ran.lines, "  Result:")[0], `    the proofs were not accepted: ${said}`);
   assert.equal(ran.lines.at(-1), "  Does not pass — the result is Inconclusive");
   assert.equal(ran.code, 1);
+}
+
+/** The environment of the suite's own Git commands: author and
+ * committer set here, no configuration of the user or the system read,
+ * so that no hook, template or signing key of the machine takes part. */
+function gitEnv(): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: devNull,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_AUTHOR_NAME: "Spex Suite",
+    GIT_AUTHOR_EMAIL: "suite@example.invalid",
+    GIT_COMMITTER_NAME: "Spex Suite",
+    GIT_COMMITTER_EMAIL: "suite@example.invalid",
+  };
+}
+
+/** Run Git in `dir` as the suite does, signing nothing, and return
+ * what it printed. */
+export function git(dir: string, args: string[]): string {
+  return execFileSync("git", ["-c", "commit.gpgsign=false", ...args], {
+    cwd: dir,
+    encoding: "utf8",
+    env: gitEnv(),
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+/** Commit everything in `dir` that Git does not ignore. */
+export function commitAll(dir: string, message: string): void {
+  git(dir, ["add", "-A"]);
+  git(dir, ["commit", "-q", "--allow-empty", "-m", message]);
+}
+
+/** Make `dir` a Git repository of its own and commit what it holds. */
+export function repository(dir: string): void {
+  git(dir, ["init", "-q"]);
+  commitAll(dir, "the fixture");
 }

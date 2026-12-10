@@ -15,7 +15,7 @@ Make the CLI, the guard skill, the guide and this repository's guards do what [D
 
 - [x] `spex verify` and `spex approve` print the new results and words, read the `code` key and approve the rule's and cases' items alone.
 - [x] A forbidden case is tried on the code through a module and reproduced by a kept fault.
-- [ ] `spex verify --since <revision>` runs the steps a change calls for.
+- [x] `spex verify --since <revision>` runs the steps a change calls for.
 - [ ] The agent `SPEX_AGENT` names brings a guard in step, and a run fit to publish exits `3`.
 - [x] This repository's guards pass with a kept fault for every forbidden case.
 - [ ] The guard skill, its translations, the guide and the pre-push check follow.

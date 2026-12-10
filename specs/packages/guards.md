@@ -1112,13 +1112,14 @@ When `spex verify` is given `--since <revision>`, the CLI shall take as the **ba
 | --- | --- |
 | the base | the commit `git rev-parse --verify <revision>^{commit}` prints, run at the root [[guards-1](#guards-1)]; a root in no Git work tree, or a revision Git does not resolve so, is refused before any guard is checked [[guards-27](#guards-27)] |
 | the change | the path of every tracked file the working folder changes, adds or removes against the base, and of every untracked file Git does not ignore, relative to the root and written with `/`, a renamed file being its old path and its new |
-| a file **differs from the base** | where its path is a path of the change, or where, whatever Git ignores or tracks, the bytes the working folder holds at its path are not those of the base's file at that path, a file the base does not hold counting; a path that is a link, or is reached through one, is read by the file it leads to, as a copy reads it [[guards-12](#guards-12)], and differs where that file lies outside the project or cannot be compared with the base's |
+| a file **differs from the base** | where its path is a path of the change, or where, whatever Git ignores or tracks, the bytes the working folder holds at its path are not those of the base's file at that path, a file the base does not hold counting; a path that is a link, or is reached through one, is read by the file it leads to, as a copy reads it [[guards-12](#guards-12)], and differs where that file lies outside the project or cannot be compared with the base's, as it cannot where the base holds a link, or anything but a file, at the path or at a path above or under it |
 | it **touches the code** of a guard | where a file of the code the rule depends on [[guards-3](#guards-3)] differs from the base: under a path of the declaration's `code`, or, where `code` is left out or names no path, under a path of `files` and no probe |
 | it **touches the model** of a guard | where its guard file, a file under its `translations/` or `proofs/` folder, or the `binding.yaml` of the binding its guard file names differs from the base, or where the text [[guards-2](#guards-2)] of the guard item, the rule or an item either cites directly differs from that item's text read the same way from the base's `specs/`, an item the base does not hold counting as changed |
 
 - the code and the model are read from the guard's files as they stand in the working folder before any agent's command runs [[guards-64](#guards-64)], a removed path touching the code where it lies under the code they name;
 - a guard whose guard file, binding declaration or items do not load is taken as one whose model the change touches, so that step 1 finds the error [[guards-17](#guards-17)];
-- what cannot be shown to hold the base's bytes counts as touched, so that a run takes nothing from the base for a guard whose model or code may have changed [[guards-63](#guards-63)];
+- what cannot be shown to hold the base's bytes counts as touched, so that a run takes nothing from the base for a guard whose model or code may have changed [[guards-63](#guards-63)], and where Git cannot give the change at all it touches the code and the model of every guard;
+- finding the change writes nothing in the project or in its `.git` folder, the index included [[guards-28](#guards-28)];
 - what the change touches decides only which steps run [[guards-63](#guards-63)], never a finding.
 
 #### guards-63
@@ -1133,7 +1134,7 @@ Where `spex verify` is given `--since <revision>`, the CLI shall run on each gua
 | touches neither | steps 1, 2, 3 and 7 to 9: the form of the translations is not checked (step 4), TLC is not run without the code (step 5) and the proofs are not checked (step 6) |
 
 - where steps 4 to 6 are not run, the result [[guards-23](#guards-23)] and the pass rule [[guards-25](#guards-25)] take from the base that every translation allows each permitted case and forbids each forbidden case, that the translations are in agreement, that the model is checked and keeps the rule, the rule applying at some step of it, and that the proofs are accepted;
-- TLC's table of the model's steps, which steps 7 and 8 walk [[guards-22](#guards-22)] [[guards-57](#guards-57)], is then still written, by one run of TLC on the first translation in name order that lists the model's steps and checks nothing of the rule [[guards-40](#guards-40)], a run that does not end complete leaving the code not validated with the cause [[guards-38](#guards-38)] gives;
+- TLC's table of the model's steps, which steps 7 and 8 walk [[guards-22](#guards-22)] [[guards-57](#guards-57)], is then still written, by one run of TLC on the first translation in name order that lists the model's steps and checks nothing of the rule [[guards-40](#guards-40)], a run that does not end complete leaving the code not validated and no kept fault tried, with the cause [[guards-38](#guards-38)] gives, which for a run stopped at the time limit is `a timeout: TLC was stopped after <n> second[s] while it listed the model's steps`;
 - the guard's block then holds, in place of its lines `Cases, without the code:`, `Translations against each other:`, `On the model:` and `Proofs:`, the one line `Not run again: the model check and the proofs, unchanged since <revision>.`, `<revision>` as the command line gives it [[guards-26](#guards-26)];
 - its result's assumptions then end with `the guard passed at <revision>: not checked` [[guards-23](#guards-23)];
 - where the change touches the guard's code and its model, the guard's block says `Not brought in step again: the change already revises the guard.` after the sentence [[guards-26](#guards-26)], whether `SPEX_AGENT` is set or not.
@@ -1145,7 +1146,7 @@ Where `spex verify` is given `--since <revision>`, the CLI shall print in the bl
 | Line | Names |
 | --- | --- |
 | `Approved since <revision>: <id>, <id>` | each item whose digest in the guard's approval record [[guards-15](#guards-15)] is not the one the base's record holds under its label, the base holding no record counting, in the record's order |
-| `Case steps changed since <revision>: "<label>", "<label>"` | each case whose entry in the guard file — its steps: events, params and effects, compared as values [[guards-4](#guards-4)], the order of keys aside — differs from the entry the base's guard file holds for that label, a case the base does not hold counting, in the item's order [[guards-37](#guards-37)] |
+| `Case steps changed since <revision>: "<label>", "<label>"` | each case whose entry in the guard file — its steps: events, params and effects, compared as values [[guards-4](#guards-4)], the order of keys and of a set's members aside — differs from the entry the base's guard file holds for that label, a case the base does not hold counting, in the item's order [[guards-37](#guards-37)] |
 
 - `<revision>` is as the command line gives it, and the base's files are those at `guards/<guard>/approval.json` and `guards/<guard>/guard.yaml` in the base commit, one that cannot be read as [[guards-15](#guards-15)] or [[guards-10](#guards-10)] says counting as none;
 - an approval record in the working folder that is not there, or cannot be read, names no item;
@@ -1347,7 +1348,7 @@ When `spex verify` has checked a guard, it shall find that the guard passes only
 - it has at least one kept fault, and every kept fault is caught [[guards-24](#guards-24)];
 - every forbidden case of the guard item is reproduced by at least one kept fault [[guards-71](#guards-71)];
 - no agent's command that brought it in step [[guards-64](#guards-64)] changed, added or removed one of the project's files [[guards-65](#guards-65)] in this run, a run in which any agent's command did so exiting `3` or `1` [[guards-27](#guards-27)], so that a run that succeeds checked a commit no agent changed;
-- where steps 4 to 6 were not run on a change since a base [[guards-63](#guards-63)], the second and third conditions and the proofs' part of the result are taken from that base.
+- where steps 4 to 6 were not run on a change since a base [[guards-63](#guards-63)], the second and third conditions and the proofs' part of the result are taken from that base, the number of translations aside, which is counted on the guard as it stands.
 
 ### The records TLC judges
 
@@ -2028,6 +2029,7 @@ Under `Result:`, each that holds, in this order, then the versions, the solvers,
     the translations differ
     the translations were not compared: TLC was stopped after <n> second[s]
     a timeout: TLC was stopped after <n> second[s] while it checked the model
+    a timeout: TLC was stopped after <n> second[s] while it listed the model's steps
     the rule applied at no step of the model
     a sequence did not repeat: caused again, its last step gave another effect
       <step line>
