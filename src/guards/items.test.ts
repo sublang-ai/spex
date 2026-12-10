@@ -243,6 +243,20 @@ describe("guards-2: items: the items of one guard", () => {
     });
   }
 
+  it("refuses a citation of an ID no item has, in this file or another", () => {
+    for (const [link, id] of [
+      ["[[entitlements-40](#entitlements-40)]", "entitlements-40"],
+      ["[[other-40](other.md#other-40)]", "other-40"],
+      ["[[gone-1](gone.md#gone-1)]", "gone-1"],
+    ]) {
+      const spec = TREE["specs/packages/entitlements.md"].replace("### entitlements-3\n", `### entitlements-3\n\n${link}\n`);
+      assert.notEqual(spec, TREE["specs/packages/entitlements.md"], "the fixture holds entitlements-3");
+      withTree({ ...TREE, "specs/packages/entitlements.md": spec }, (root) => {
+        assert.equal(message(() => guardItems(readItems(root), "entitlements-3")), `${id}: no spec item has this ID`);
+      });
+    }
+  });
+
   it("refuses an ID two items have", () => {
     const twice = { ...TREE, "specs/packages/other.md": `${OTHER}\n### entitlements-3\n\nA copy [[other-1](#other-1)].\n` };
     withTree(twice, (root) => {
