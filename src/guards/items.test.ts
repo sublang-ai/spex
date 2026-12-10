@@ -367,6 +367,16 @@ describe("guards-37: items: the cases of a guard item", () => {
     ]);
   });
 
+  it("keeps Chinese punctuation as text in a case written with an English kind word", () => {
+    const cases = readCases(
+      itemOf(["- permitted — team：owner: access succeeds。", "- forbidden — other：guest: access succeeds；"].join("\n")),
+    );
+    assert.deepEqual(cases, [
+      { kind: "permitted", label: "team：owner", words: "access succeeds。" },
+      { kind: "forbidden", label: "other：guest", words: "access succeeds；" },
+    ]);
+  });
+
   it("passes over a list item that starts with a Chinese kind word inside a longer word", () => {
     const cases = readCases(
       itemOf(["- 允许的用例很多", "- 允许 — 一：成立。", "- 禁止 — 二：失败。"].join("\n")),

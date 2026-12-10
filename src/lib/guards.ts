@@ -192,7 +192,9 @@ function readGuard(root: string, name: string, index: ItemIndex | null, unread: 
     if (!problems.includes(cause)) problems.push(cause);
   }
   let approval: GuardApproval = { state: "unknown", changed: [], added: [], gone: [] };
-  if (files !== null && ruled !== null && cited !== null && recordRead) {
+  // The approval is told only of a guard read whole: `spex approve`
+  // and `spex verify` compare no guard they cannot load.
+  if (problems.length === 0 && files !== null && ruled !== null && cited !== null && recordRead) {
     const inputs: Inputs = { ...files.inputs };
     for (const item of [ruled.guard, ruled.behavior, ...cited]) inputs[itemLabel(item.id)] = digest(item.text);
     const state = compareApproval(inputs, record);
