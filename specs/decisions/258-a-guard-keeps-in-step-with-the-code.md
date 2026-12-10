@@ -42,7 +42,7 @@ Each of them is checked on every run instead.
 | A translation | The cases, the comparison of translations, the proof of the rule, and the code validated against the model. |
 | A proof | The proof system, with Spex's check of what a proof may rest on. |
 | The binding and its probes | Every kept fault must be caught through them, and a sequence that is not whole is no evidence. |
-| A kept fault | It changes only the code the rule depends on, and is caught only by an effect the rule forbids. |
+| A kept fault | It changes only the code the rule depends on, and is caught only by an effect the rule forbids. Every forbidden case must be reproduced by a kept fault, its steps seen on the fault's copy and ending in an effect the rule forbids. |
 
 ### The code a rule depends on
 
@@ -59,10 +59,12 @@ It **touches the model** where it changes an approved item, the guard file, a tr
 
 | The change | What runs |
 | --- | --- |
-| Touches the code | An agent brings the guard in step, where one is named. The model is then checked, the rule proved and the code validated. |
+| Touches the code and not the model | An agent brings the guard in step, where one is named. The model is then checked, the rule proved and the code validated. |
+| Touches the code and the model | The guard was already revised in this change, so no agent is called. The model is checked, the rule proved and the code validated. |
 | Touches the model and not the code | The model is checked, the rule proved and the code validated. |
 | Touches neither | The code is validated against the model, on the code and on each kept fault. The model is not checked and the proofs are not run again. |
 
+A change that touches both was revised by a person or by an agent's earlier commit, so a guard is not brought in step twice in one change.
 The last row rests on the base: what TLC and the proof system found there holds of files that have not changed since.
 A result that rests on it says so and names the base.
 Without a base everything runs and no agent is called, as when a guard is first drafted or a tool's version changes.
@@ -71,9 +73,9 @@ A project runs it that way from time to time, since the proof system's build can
 ### Bringing a guard in step
 
 The project names its agent by a command, in the environment variable `SPEX_AGENT`.
-Spex runs that command in the working folder and gives it, as text, the guard to bring in step, the files of the change that touch its code, and the `guard` skill to follow.
+Spex runs that command in the working folder and gives it, as text, the guard to bring in step, the files of the change that touch its code, the `guard` skill to follow, and that it commits what it revises.
 The agent reads the changed code and revises what the change requires: the declaration, the case steps, the translations and their proofs, the module, the probes and the project's tests.
-It replaces a kept fault only where the fault's patch no longer applies.
+It replaces a kept fault only where the fault's patch no longer applies, and the kept faults must still reproduce every forbidden case.
 
 When the command ends, Spex checks what it did before it checks the guard.
 
@@ -85,23 +87,24 @@ When the command ends, Spex checks what it did before it checks the guard.
 | Wrote the approval record | The same: an approval is a person's act. |
 
 Spex then checks the guard as revised, and the report lists each file the agent revised.
-The files are left in the working folder, and Spex commits nothing.
+The agent commits what it revised; Spex commits and stages nothing.
+Where a file the agent revised is not committed, the guard does not pass, and the report names each such file.
 Where the model and the rule cannot both stand, the agent changes neither the rule nor a case: the result is Rule broken on the model, and the person decides.
 
-Where no agent is named, a change that touches the code runs everything on the guard as it stands and says that the guard was not brought in step.
+Where no agent is named, a change that touches the code and not the model runs everything on the guard as it stands and says that the guard was not brought in step.
 The guard passes or fails by what the tools find.
 
 ### In CI
 
-A project runs `spex verify` with the base of each change after its lint and tests, with Java, the proof system and, where it has one, its agent.
-It fails where a validated run breaks the rule, where the code no longer matches the model, or where a rule or a case changed without a person's approval.
-A revision an agent makes in CI is lost unless the workflow commits it to the change, so a project either commits it there or has its agent bring the guard in step before the change is pushed.
+A project runs `spex verify` with the base of each change after its lint and tests, with Java, the proof system and, where it has one, its agent, as agents now run in CI and commit to the change's branch.
+It fails where a validated run breaks the rule, where the code no longer matches the model, where a rule or a case changed without a person's approval, or where a guard was brought in step and not committed.
 
 ## Consequences
 
 - A person reads the rule and the cases once, and again only when they change. A change to the code asks nothing of them while the rule holds.
 - What an agent revises shows in the change's diff, and the checks do not depend on who wrote a file.
-- A weaker binding or kept fault is no longer stopped by an approval. The limits above and the review of the change stand in its place: a kept fault is replaced only when it cannot apply, and must still be caught by a forbidden effect.
+- A weaker binding or kept fault is no longer stopped by an approval. The limits above and the review of the change stand in its place: a kept fault is replaced only when it cannot apply, must still be caught by a forbidden effect, and is bounded by the approved forbidden cases, each of which the kept faults must still reproduce.
+- A revision cannot be lost, since a guard brought in step and not committed does not pass.
 - A check with a base is only as sound as the base. A base that never passed carries a model that was never checked.
 - A run that calls an agent is not repeatable, and a run without one is, as before.
 - A guard in a project with no agent named works as it did, less the approval of its other files.
