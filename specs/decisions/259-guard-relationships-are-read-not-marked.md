@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
 
-# DR-257: Guard Relationships Are Read, Not Marked
+# DR-259: Guard Relationships Are Read, Not Marked
 
 ## Status
 
@@ -24,7 +24,7 @@ Only `spex verify` reads it so far, and prints it as text.
 
 ### One reader in the library
 
-- `@sublang/spex` exports one function for it, `readGuards`, in the module `@sublang/spex/guards` [[guards-62](../packages/guards.md#guards-62)].
+- `@sublang/spex` exports one function for it, `readGuards`, in the module `@sublang/spex/guards` [[guards-73](../packages/guards.md#guards-73)].
 - It uses the code `spex verify` loads a guard with, so the two never read a guard differently.
 - It only reads files: it runs nothing, writes nothing and keeps nothing, so a host calls it at each use.
 - Its result is plain JSON, so a host can pass it over a connection unchanged.

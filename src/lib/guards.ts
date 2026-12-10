@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// The guards of a project as other tools read them (guards-62,
-// DR-257): which items each guard checks, its cases, the files it is
+// The guards of a project as other tools read them (guards-73,
+// DR-259): which items each guard checks, its cases, the files it is
 // made of and how its inputs stand against its approval record. It
 // reads with the code `spex verify` loads a guard with, so the two
 // never read a guard differently, and it only reads files: it starts
@@ -251,7 +251,7 @@ function readGuard(root: string, name: string, index: ItemIndex | null, unread: 
 }
 
 /**
- * Read every guard under `<root>/guards` (guards-62): one entry per
+ * Read every guard under `<root>/guards` (guards-73): one entry per
  * guard folder, in name order, from the files there alone. It starts
  * no process, writes no file and keeps nothing between calls. A part
  * that cannot be read leaves the others read, and its error is one of

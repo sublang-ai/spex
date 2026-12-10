@@ -699,7 +699,7 @@ export type GuardFiles = Pick<Guard, "folder" | "binding" | "limits" | "translat
 };
 
 /**
- * Load the files of one guard alone (guards-62): its guard file,
+ * Load the files of one guard alone (guards-73): its guard file,
  * binding, translations, proofs and kept faults, with the digest of
  * each file input, reading no spec item. Every error is the GuardError
  * `loadGuard` would throw for the same file.
