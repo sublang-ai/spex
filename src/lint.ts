@@ -717,6 +717,11 @@ function resolveCitation(file: SpecFile, url: string): string | null {
   return posix.normalize(posix.join(posix.dirname(file.relPath), path));
 }
 
+/** Whether a path is one spec items are read from. */
+function holdsItems(relPath: string): boolean {
+  return relPath === "specs/meta.md" || (relPath.startsWith("specs/packages/") && relPath.endsWith(".md"));
+}
+
 /** Links whose source line falls inside the item's body. */
 function bodyLinks(item: ItemInfo): LinkInfo[] {
   return item.file.links.filter(
@@ -1535,7 +1540,10 @@ export type SpecItem = {
   section: string | null;
   /** Its heading line and body lines, as the file has them. */
   lines: string[];
-  /** The spec items its body cites by a link, in the order cited. */
+  /** The spec items its body cites by a link, in the order cited. A
+   * link to an item's anchor in a file that holds spec items is kept
+   * where no item has that anchor, under the anchor as its ID, so
+   * that a reader can tell of a citation whose target is missing. */
   cites: { id: string; relPath: string }[];
 };
 
@@ -1562,6 +1570,9 @@ export function readSpecItems(basePath: string): SpecItem[] {
       if (target === null) continue;
       const cited = bySlug.get(target.relPath)?.get(target.fragment);
       if (cited !== undefined) cites.push({ id: cited.id, relPath: cited.file.relPath });
+      else if (holdsItems(target.relPath) && ITEM_RE.test(target.fragment)) {
+        cites.push({ id: target.fragment, relPath: target.relPath });
+      }
     }
     return {
       id: item.id,

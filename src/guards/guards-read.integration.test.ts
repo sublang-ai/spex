@@ -272,6 +272,18 @@ describe("readGuards: the guards of a project as other tools read them", () => {
     assert.match(first.problems[0], cause, "[guards-62] the citation is a problem");
     assert.deepEqual(first.approval, unknown, "[guards-62] a guard with a problem has no approval state");
 
+    // The rule cites lock-4 and an item that is no longer there.
+    const gone = swap(SPEC, "as [[lock-4](#lock-4)] orders them", "as [[lock-4](#lock-4)] orders them [[lock-30](#lock-30)]");
+    for (const approve of [[], [GUARD]]) {
+      const dir = project({}, approve);
+      write(dir, SPEC_FILE, gone);
+      const missing = entryOf(guardsOf(dir), GUARD);
+      assert.deepEqual(missing.rule, ref(gone, "lock-3"), "[guards-62] the rule is still read");
+      assert.deepEqual(missing.cited, [ref(gone, "lock-4")], "[guards-62] and every other cited item");
+      assert.deepEqual(missing.problems, ["lock-30: no spec item has this ID"], "[guards-62] a citation of an ID no item has is a problem");
+      assert.deepEqual(missing.approval, unknown, "[guards-62] with or without a record, the state is unknown");
+    }
+
     // The guard item cites its rule and that ID.
     const byGuard = `${swap(SPEC, "[[lock-3](#lock-3)], reading", "[[lock-3](#lock-3)] [[lock-20](#lock-20)], reading")}${twice("lock-20")}`;
     const second = entryOf(guardsOf(project({ [SPEC_FILE]: byGuard })), GUARD);
