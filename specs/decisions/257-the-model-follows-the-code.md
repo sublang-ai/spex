@@ -41,7 +41,7 @@ An event's effect is the one thing the code does at that step.
 Where a step can end in more than one way and the code does not choose which, as a write that fails, the way it ended is a param of the event.
 TLC then tries every way each step can end, since it tries every declared value of every param.
 
-An event at which the rule can apply is legal wherever the rule's Where and While clauses can hold, whatever the code decided before it, and what the code decided shows in the event's effect, as that nothing was published.
+An event at which the rule can apply is legal wherever the rule's Where and While clauses can hold, whatever the code decided, or left out, before it, and what the code decided shows in the event's effect, as that nothing was published.
 `Legal` says what cannot happen at all, never what the code declines to do: where the code decides in one step and acts in another, the act stays legal after either decision and its effect says whether the code acted.
 Otherwise code that skips its decision would give an event the model finds not legal, a difference from the model and never a breach, and no forbidden case could end there.
 The cases hold this: a forbidden case's last step must be legal with the rule applying, and a kept fault must reproduce the case as an effect the rule forbids, so a model that makes the act not legal fails its cases.
@@ -54,7 +54,8 @@ The binding's review note names each such party and what the model takes from it
 The rule and the cases are written and settled with the person first, from the specs.
 The code is read next, and the binding's declaration is written from it.
 Independent agents, two at the least, then each draft a translation from the items, the declaration and the declared code, none seeing another's.
-Where TLC finds the translations to differ, the question its distinguishing sequence puts is about the code where the model's answers differ and about the item where the rule's do.
+Where TLC finds the translations to differ, the question its distinguishing sequence puts is about the code where the model's answers differ.
+Where the rule's answers differ, the two translations are read first, since `While` reads the model's state: where their rule operators say the same of the item and the answers differ through the state an earlier step left, the question is about the code, and only where the operators themselves read the item differently is it about the item.
 A question about the code is settled by reading the code, and one about the item by the person, as a case or a reworded item.
 Either way all the translations are drafted again by fresh drafters, and no translation is edited to agree.
 
