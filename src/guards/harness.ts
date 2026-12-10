@@ -309,8 +309,11 @@ Agree == diff = Missing
 
 export const MODEL_MODULE = "SpexModel";
 
-export function modelCfg(vocabulary: Vocabulary): string {
-  return `${valuesCfg(vocabulary)}INIT Init\nNEXT Next\nINVARIANT Declared\nINVARIANT Kept\nCHECK_DEADLOCK FALSE\n`;
+/** The model's configuration. `kept` is false for the run that only
+ * lists the model's steps, where the rule is taken from a base and not
+ * checked again (guards-40, guards-63): `Declared` alone is checked. */
+export function modelCfg(vocabulary: Vocabulary, kept = true): string {
+  return `${valuesCfg(vocabulary)}INIT Init\nNEXT Next\nINVARIANT Declared\n${kept ? "INVARIANT Kept\n" : ""}CHECK_DEADLOCK FALSE\n`;
 }
 
 export function modelModule(name: string, vocabulary: Vocabulary): string {

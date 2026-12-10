@@ -140,6 +140,44 @@ function approvalLines(name: string, approval: Checked["approval"]): string[] {
   return [`  Approval: not approved — ${said}`, `    review the rule and the cases, then run spex approve ${name}`];
 }
 
+/** With `--since`, what of the approval record and of the cases'
+ * steps differs from the base, each line where it names one
+ * (guards-72). */
+function sinceLines(since: Checked["since"]): string[] {
+  if (since === null) return [];
+  const lines: string[] = [];
+  if (since.approved.length > 0) lines.push(`  Approved since ${since.revision}: ${since.approved.join(", ")}`);
+  if (since.cases.length > 0) {
+    lines.push(`  Case steps changed since ${since.revision}: ${since.cases.map((label) => `"${label}"`).join(", ")}`);
+  }
+  return lines;
+}
+
+/** With `--since`, what the block says of bringing the guard in step,
+ * after the sentence (guards-63, guards-70). */
+function agentLines(agent: Checked["agent"]): string[] {
+  if (agent === null) return [];
+  return agent.kind === "no agent"
+    ? ["  Not brought in step: SPEX_AGENT names no agent."]
+    : ["  Not brought in step again: the change already revises the guard."];
+}
+
+/** The checks without the code: the four lines on the cases, the
+ * translations, the model and the proofs, or, where a change since a
+ * base left them as the base holds them, the one line that says so
+ * (guards-63). */
+function withoutCodeLines(report: Checked): string[] {
+  if (report.notRunAgain !== null) {
+    return [`  Not run again: the model check and the proofs, unchanged since ${report.notRunAgain}.`];
+  }
+  return [
+    ...casesLines(report),
+    ...comparedLines(report.compared, report.cases.translations),
+    ...modelLines(report),
+    ...proofsLines(report),
+  ];
+}
+
 /** `changed: …`, `added: …` and `gone: …`, each where it has a label. */
 function changes(approval: ApprovalState): string[] {
   const said: string[] = [];
@@ -267,6 +305,7 @@ function joined(names: readonly string[]): string {
 function proofsLines(report: Checked): string[] {
   const { proofs } = report;
   const opening = "  Proofs:";
+  if (proofs.kind === "not run again") return [];
   if (proofs.kind === "not checked") return [`${opening} not checked — ${proofs.cause}`];
   if (proofs.kind === "not accepted") return [`${opening} not accepted — ${proofs.reason}`];
   const [first, ...others] = proofs.translations;
@@ -481,11 +520,10 @@ function blockLines(report: GuardReport): string[] {
   return [
     `${report.name} — checks the rule ${report.behavior}:`,
     ...wrap(report.statement, "  "),
+    ...agentLines(report.agent),
     ...approvalLines(report.name, report.approval),
-    ...casesLines(report),
-    ...comparedLines(report.compared, report.cases.translations),
-    ...modelLines(report),
-    ...proofsLines(report),
+    ...sinceLines(report.since),
+    ...withoutCodeLines(report),
     ...codeLines(report),
     ...resultLines(report),
     ...faultLines(report),

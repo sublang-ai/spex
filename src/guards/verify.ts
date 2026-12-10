@@ -29,9 +29,10 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { compareApproval, readApproval, type ApprovalState } from "./approval.js";
+import { compareApproval, readApproval, type ApprovalState, type Inputs } from "./approval.js";
 import {
   checkCases,
+  type CasesCheck,
   checkForm,
   checkModel,
   compareTranslations,
@@ -65,6 +66,7 @@ import {
 import type { ItemIndex } from "./items.js";
 import { applyPatch } from "./patch.js";
 import { lastWords, runProcess, type Ran } from "./processes.js";
+import { sinceBase, type Since } from "./since.js";
 import {
   caseOpenings,
   copyValues,
@@ -257,6 +259,16 @@ export type Reproduced = { label: string; sequence: string };
  * reproduced it, in name order, each with its first sequence. */
 export type ForbiddenCase = { label: string; by: { fault: string; sequence: string }[] };
 
+/** What a block says of bringing a guard in step: that no agent is
+ * named (guards-70), or that the change already revises the guard
+ * (guards-63). */
+export type AgentLine = { kind: "no agent" } | { kind: "again" };
+
+/** The lines on what differs since a base (guards-72): the IDs of the
+ * items approved since it and the labels of the cases whose steps
+ * changed, each line printed only where it names one. */
+export type SinceLines = { revision: string; approved: string[]; cases: string[] };
+
 /** How a guard's inputs stand; `unreadable` is why its record could
  * not be read. */
 export type Approval = ApprovalState & { unreadable: string | null };
@@ -267,15 +279,27 @@ export type Checked = {
   behavior: string;
   /** The behavior item's statement. */
   statement: string;
+  /** With `--since`, what the block says of bringing the guard in
+   * step, after the sentence; null where it says nothing (guards-63,
+   * guards-70). */
+  agent: AgentLine | null;
   approval: Approval;
+  /** With `--since`, what of the approval record and of the cases'
+   * steps differs from the base (guards-72); null without it. */
+  since: SinceLines | null;
+  /** With `--since`, the revision as the command line gives it where
+   * steps 4 to 6 were not run (guards-63); null where they ran. */
+  notRunAgain: string | null;
   cases: { count: number; permitted: number; forbidden: number; translations: string[]; failures: CaseFailure[] };
   /** How the translations compare; null for a guard with one. */
   compared: Comparison | null;
   /** The translation whose model was checked and judges the code. */
   judging: string;
   model: OnModel | null;
-  /** How the proofs stand, or why they were not checked. */
-  proofs: ProofCheck | { kind: "not checked"; cause: string };
+  /** How the proofs stand, or why they were not checked; `not run
+   * again` where a change since a base leaves them as the base holds
+   * them (guards-63). */
+  proofs: ProofCheck | { kind: "not checked"; cause: string } | { kind: "not run again" };
   /** The tests on the code, or why there were none. */
   code: OnCode | null;
   notValidated: string | null;
@@ -1193,7 +1217,34 @@ export type Run = {
   tools: () => Promise<Tools>;
   /** The folder of `--keep`, or null. */
   keep: string | null;
+  /** With `--since`, the change since the base, found once before any
+   * guard; null without it. */
+  since?: Since | null;
 };
+
+/** What a change since a base calls for on one guard (guards-63):
+ * what the block says of bringing it in step, the lines on what
+ * differs since the base, and, where neither its code nor its model is
+ * touched, the revision steps 4 to 6 are taken from. */
+type Plan = { agent: AgentLine | null; since: SinceLines | null; notRunAgain: string | null };
+
+/** Whether the environment names an agent: `SPEX_AGENT` set and not
+ * empty (guards-64, guards-70). */
+function agentNamed(): boolean {
+  const named = process.env.SPEX_AGENT;
+  return named !== undefined && named !== "";
+}
+
+/**
+ * Bring a guard whose code a change touches, and whose model it does
+ * not, in step, where `SPEX_AGENT` names an agent (guards-64). Not yet:
+ * this is where the agent's command runs and what it did settles the
+ * guard (TODO guards-64, guards-65). Until then no agent runs, nothing
+ * is said of one and the guard is checked by every step as it stands.
+ */
+function bringInStep(): { ran: false } {
+  return { ran: false };
+}
 
 /** Why a kept fault was not caught on a copy whose module's process
  * did not cause every sequence. */
@@ -1239,11 +1290,28 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
 
   // 2. The inputs against the approval record.
   let approval: Approval;
+  let record: Inputs | null = null;
   try {
-    approval = { ...compareApproval(guard.inputs, readApproval(root, name)), unreadable: null };
+    record = readApproval(root, name);
+    approval = { ...compareApproval(guard.inputs, record), unreadable: null };
   } catch (error) {
     if (!(error instanceof GuardError)) throw error;
     approval = { approved: false, recorded: true, changed: [], added: [], gone: [], unreadable: error.message };
+  }
+
+  // With `--since`, the steps the change calls for (guards-63) and
+  // what of the record and the cases' steps differs since the base
+  // (guards-72).
+  const plan: Plan = { agent: null, since: null, notRunAgain: null };
+  const since = run.since ?? null;
+  if (since !== null) {
+    const touched = since.touched.get(name) ?? { code: true, model: true, codePaths: [] };
+    if (touched.code && touched.model) plan.agent = { kind: "again" };
+    else if (touched.code && !agentNamed()) plan.agent = { kind: "no agent" };
+    else if (touched.code) bringInStep();
+    if (!touched.code && !touched.model) plan.notRunAgain = since.revision;
+    const atBase = since.atBase.get(name) ?? { approval: null, entries: null };
+    plan.since = { revision: since.revision, ...sinceBase(atBase, record, guard.cases) };
   }
 
   // TLC, and where it runs.
@@ -1263,7 +1331,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
       keep: run.keep === null ? null : prepareKeep(run.keep, name),
       version: { tlc: null },
     };
-    return await check(guard, approval, shop);
+    return await check(guard, approval, shop, plan);
   } catch (error) {
     if (!(error instanceof GuardError)) throw error;
     return cannot(error.message);
@@ -1323,25 +1391,33 @@ function faultReason(guard: Guard, made: Extract<CopyRun, { kind: "done" }>, ass
   );
 }
 
-async function check(guard: Guard, approval: Approval, shop: Shop): Promise<GuardReport> {
+async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): Promise<GuardReport> {
   const { name, root, translations, limits } = guard;
   // The first translation in name order: its model is checked and
   // judges the code.
   const judging: Translation = translations[0];
+  // Where a change since a base touches neither the guard's code nor
+  // its model, the form of the translations, TLC without the code and
+  // the proofs are not run again: what they found is taken from the
+  // base, and one run of TLC lists the model's steps, which the code is
+  // tested and judged against (guards-63).
+  const stepsOnly = plan.notRunAgain !== null;
 
   // 0. Each translation alone, every fault of every one.
-  const forms = await together(translations.map((translation) => checkForm(shop, translation)));
+  const forms = stepsOnly ? [] : await together(translations.map((translation) => checkForm(shop, translation)));
   if (forms.some((faults) => faults.length > 0)) {
     return { name, cannot: forms.flat().map((cause) => ({ cause, note: null, steps: [] })) };
   }
 
   // 1 to 3. Without the code: the model, the translations against
   // each other, the cases. The runs start together.
-  const [model, compared, cases] = await together<[
-    ReturnType<typeof checkModel>,
-    ReturnType<typeof compareTranslations> | null,
-    ReturnType<typeof checkCases>,
-  ]>([checkModel(shop, judging), translations.length > 1 ? compareTranslations(shop) : null, checkCases(shop)]);
+  const [model, compared, cases] = stepsOnly
+    ? [await checkModel(shop, judging, true), null, { kind: "done", failures: [] } as CasesCheck]
+    : await together<[
+        ReturnType<typeof checkModel>,
+        ReturnType<typeof compareTranslations> | null,
+        ReturnType<typeof checkCases>,
+      ]>([checkModel(shop, judging), translations.length > 1 ? compareTranslations(shop) : null, checkCases(shop)]);
   const unreadable: Cannot[] = [];
   // A translation TLC could not go on in is told once: as the model
   // run met it, else the comparison, else the cases.
@@ -1366,12 +1442,19 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
   else if (failures.length > 0) causes.push({ kind: "cases" });
   if (compared?.kind === "differ") causes.push({ kind: "differ" });
   if (compared?.kind === "not compared") causes.push({ kind: "not compared", cause: compared.cause });
-  if (model.kind === "not checked") causes.push({ kind: "stopped", cause: `${model.cause} while it checked the model` });
-  if (model.kind === "checked" && model.applied === 0) causes.push({ kind: "never applied" });
+  // The run that only lists the model's steps checks nothing of the
+  // rule: where it is stopped, the code is not validated, and that the
+  // rule applies is taken from the base.
+  const listing = stepsOnly && model.kind === "not checked" ? `${model.cause} while it listed the model's steps` : null;
+  if (listing !== null) causes.push({ kind: "stopped", cause: listing });
+  else if (model.kind === "not checked") causes.push({ kind: "stopped", cause: `${model.cause} while it checked the model` });
+  if (!stepsOnly && model.kind === "checked" && model.applied === 0) causes.push({ kind: "never applied" });
 
   // Why the code is not validated, where it is not: no translation
   // judges it then.
-  const notValidated = casesFailed
+  const notValidated = listing !== null
+    ? listing
+    : casesFailed
     ? "the check of cases without the code failed"
     : compared?.kind === "differ"
       ? "the translations differ"
@@ -1381,7 +1464,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
           ? "the rule is broken on the model"
           : model.kind === "not checked"
             ? "the model was not checked"
-            : model.applied === 0
+            : model.applied === 0 && !stepsOnly
               ? "the rule applies at no step of the model"
               : null;
 
@@ -1389,13 +1472,16 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
   // declared values: where it did, a statement is false or its check
   // did not settle, and the result rests on that already. Proofs that
   // are not accepted leave the code validated all the same.
-  const proofs: Checked["proofs"] =
-    notValidated === null ? await checkProofs(shop) : { kind: "not checked", cause: notValidated };
+  const proofs: Checked["proofs"] = stepsOnly
+    ? { kind: "not run again" }
+    : notValidated === null
+      ? await checkProofs(shop)
+      : { kind: "not checked", cause: notValidated };
 
   // Where the proofs are accepted the translations agree for any
   // values; where they are not, every other translation judges the
   // records too (guards-61).
-  const others = proofs.kind === "accepted" ? [] : translations.slice(1);
+  const others = proofs.kind === "accepted" || proofs.kind === "not run again" ? [] : translations.slice(1);
 
   // The revision as the copy of the project's code read it; null
   // where no copy was made, and it is then read at the end.
@@ -1501,6 +1587,9 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
   const reasons: string[] = [];
   if (!approval.approved) reasons.push("not approved");
   if (casesFailed) reasons.push("the check of cases without the code failed");
+  // Where steps 4 to 6 were not run, the translations' agreement is
+  // taken from the base (guards-25); their number is counted all the
+  // same, the change touching no translation, so that it is the base's.
   if (translations.length < 2) reasons.push("only one translation");
   if (compared?.kind === "differ") reasons.push("the translations differ");
   if (compared?.kind === "not compared") reasons.push("the translations were not compared");
@@ -1527,7 +1616,10 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
     name,
     behavior: guard.items.behavior.id,
     statement: guard.items.behavior.statement,
+    agent: plan.agent,
     approval,
+    since: plan.since,
+    notRunAgain: plan.notRunAgain,
     cases: {
       count: guard.cases.length,
       permitted: guard.cases.filter((entry) => entry.kind === "permitted").length,
@@ -1552,7 +1644,11 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
     notValidated,
     result,
     causes,
-    assumes: assumptions(proof, guard.binding.kind, Object.keys(guard.binding.vocabulary.orders).length > 0),
+    assumes: [
+      ...assumptions(proof, guard.binding.kind, Object.keys(guard.binding.vocabulary.orders).length > 0),
+      // What steps 4 to 6 would have found rests on the base (guards-23).
+      ...(stepsOnly ? [`the guard passed at ${plan.notRunAgain}: not checked`] : []),
+    ],
     versions: {
       spex: spexVersion(),
       node: process.versions.node,

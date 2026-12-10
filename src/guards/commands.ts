@@ -22,7 +22,8 @@ import { inside, removeCopies } from "./copy.js";
 import { listGuards, loadGuard, type Guard } from "./files.js";
 import { readItems, type ItemIndex } from "./items.js";
 import { stopProcesses } from "./processes.js";
-import { refuse, refuseUse, sayApproved, sayCount, sayGuard, sayHeading, sayNoGuards, type Since } from "./report.js";
+import { refuse, refuseUse, sayApproved, sayCount, sayGuard, sayHeading, sayNoGuards, type Since as Approved } from "./report.js";
+import { findChange, resolveSince, type Since } from "./since.js";
 import { findTools, type Tools } from "./tlc.js";
 import { formFaults } from "./translation.js";
 import { GuardError } from "./types.js";
@@ -113,9 +114,18 @@ function keepFault(root: string, keep: string): string | null {
 export async function verify(words: string[]): Promise<number> {
   const args: string[] = [];
   let kept: string | undefined;
+  let revision: string | undefined;
   for (let at = 0; at < words.length; at += 1) {
     const word = words[at];
-    if (word === "--keep" || word.startsWith("--keep=")) {
+    if (word === "--since" || word.startsWith("--since=")) {
+      // The revision is kept as typed: the report names it so.
+      const value = word === "--since" ? words[++at] : word.slice("--since=".length);
+      if (value === undefined || value === "") {
+        refuseUse("verify", "--since needs a revision");
+        return 1;
+      }
+      revision = value;
+    } else if (word === "--keep" || word.startsWith("--keep=")) {
       const value = word === "--keep" ? words[++at] : word.slice("--keep=".length);
       if (value === undefined || value === "") {
         refuseUse("verify", "--keep needs a folder");
@@ -141,6 +151,16 @@ export async function verify(words: string[]): Promise<number> {
   } catch (error) {
     refuse("verify", causeOf(error));
     return 1;
+  }
+  // The base, before any guard is checked (guards-62).
+  let base: string | null = null;
+  if (revision !== undefined) {
+    try {
+      base = resolveSince(root, revision);
+    } catch (error) {
+      refuse("verify", causeOf(error));
+      return 1;
+    }
   }
   const unknown = args.find((name) => !known.includes(name));
   if (unknown !== undefined) {
@@ -217,6 +237,10 @@ export async function verify(words: string[]): Promise<number> {
     // Java and the jar are found once, and only when a guard needs TLC.
     let found: Promise<Tools> | undefined;
     const tools = (): Promise<Tools> => (found ??= findTools());
+    // The change since the base, found once for the run and before any
+    // guard is checked, the guards' files as they stand now (guards-62).
+    const since: Since | null =
+      revision === undefined || base === null ? null : findChange(root, revision, base, names, index);
     sayHeading();
     let passing = 0;
     for (const name of names) {
@@ -225,7 +249,7 @@ export async function verify(words: string[]): Promise<number> {
       // guards after it are checked all the same (guards-17).
       let report: GuardReport;
       try {
-        report = await checkGuard(root, name, { index, tools, keep });
+        report = await checkGuard(root, name, { index, tools, keep, since });
       } catch (error) {
         report = { name, cannot: [{ cause: `${UNEXPECTED}${causeOf(error)}`, note: null, steps: [] }] };
       }
@@ -287,7 +311,7 @@ export async function approve(args: string[]): Promise<number> {
       refuse("approve", `${name} cannot be checked — ${faults.join("; ")}`);
       return 1;
     }
-    let since: Since;
+    let since: Approved;
     try {
       const record = readApproval(root, name);
       since = record === null ? null : compareApproval(guard.inputs, record);
