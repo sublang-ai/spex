@@ -257,6 +257,31 @@ describe("readGuards: the guards of a project as other tools read them", () => {
     assert.deepEqual(several.problems, [`${GUARD}: cites several behavior items (lock-3, lock-4); a guard checks one`], "[guards-62] the error is a problem");
   });
 
+  it("an approved guard whose cases no longer load has the state unknown, keeping the cases it can read", () => {
+    const unknown = { state: "unknown", changed: [], added: [], gone: [] };
+    const lost = project({}, [GUARD]);
+    const entryAt = GUARD_YAML.indexOf(`  - case: ${NEXT}`);
+    assert.ok(entryAt > 0, "the fixture's guard file holds the last case's entry");
+    write(lost, GUARD_FILE, GUARD_YAML.slice(0, entryAt));
+    const first = entryOf(guardsOf(lost), GUARD);
+    assert.deepEqual(first.approval, unknown, "[guards-62] a guard with a problem has no approval state");
+    assert.equal(first.problems.length, 1, "[guards-62] the error is a problem");
+    assert.match(first.problems[0], new RegExp(NEXT));
+    assert.deepEqual(
+      first.cases,
+      FIRST_CASES.map((known) => (known.label === NEXT ? { ...known, steps: null } : known)),
+      "[guards-62] each case keeps the steps the guard file holds under its label",
+    );
+    assert.notEqual(first.binding, null, "[guards-62] the guard's files are still read");
+
+    const bare = project({}, [GUARD]);
+    write(bare, SPEC_FILE, swap(read(bare, SPEC_FILE), `- forbidden \u2014 ${GETS}`, `- refused \u2014 ${GETS}`));
+    const second = entryOf(guardsOf(bare), GUARD);
+    assert.deepEqual(second.approval, unknown, "[guards-62] a guard item whose cases cannot be read has no approval state");
+    assert.deepEqual(second.cases, [], "[guards-62] no case is given where the cases cannot be read");
+    assert.match(second.problems.join("\n"), /no forbidden case/);
+  });
+
   it("an approval record that is no JSON leaves the state unknown and the rest read", () => {
     const dir = project({}, [GUARD]);
     write(dir, APPROVAL, "{");

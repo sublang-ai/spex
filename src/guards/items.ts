@@ -169,7 +169,10 @@ export function readCases(item: Item): ItemCase[] {
       parts.push(lines[at].trim());
     }
     const entry = parts.filter((part) => part !== "").join(" ");
-    const colon = entry.search(/[:：]/);
+    // Chinese punctuation is read in an entry written with a Chinese
+    // kind word alone, so an English entry reads as it always has.
+    const chinese = match[1] !== kind;
+    const colon = chinese ? entry.search(/[:：]/) : entry.indexOf(":");
     if (colon < 0) bad(`the case entry '${kind} — ${entry}' has no colon after its label`);
     const label = entry.slice(0, colon).trim();
     if (label === "") bad(`a ${kind} case has an empty label`);
@@ -177,7 +180,7 @@ export function readCases(item: Item): ItemCase[] {
       .slice(colon + 1)
       .trim()
       .replace(LINK_RE, "$1")
-      .replace(/[;.；。]$/, "")
+      .replace(chinese ? /[;.；。]$/ : /[;.]$/, "")
       .trim();
     if (words === "") bad(`case '${label}' has no plain words after its label`);
     if (cases.some((other) => other.label === label)) bad(`two cases share the label '${label}'`);
