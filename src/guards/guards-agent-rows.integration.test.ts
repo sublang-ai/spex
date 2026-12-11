@@ -25,8 +25,10 @@ import {
   FAULT_FILE,
   GUARD,
   MODULE,
+  NOT_PROVED,
   OTHER_FAULT,
-  PASSED,
+  PROVED,
+  RESULT_OK,
   REPRODUCED,
   SPEC_FILE,
   SRC,
@@ -39,7 +41,7 @@ import {
   swap,
   useFixture,
 } from "./guards-fixture.test.js";
-import { NOT_RUN_AGAIN, codeMap, fourLines, mapDigest, recordOf, rerun } from "./guards-record-fixture.test.js";
+import { AGAIN, NOT_RUN_AGAIN, codeMap, fourLines, mapDigest, recordOf, rerun, saysThenFour } from "./guards-record-fixture.test.js";
 import { FIT, NOT_FIT, changedSinceRecord, standIn, withAgent } from "./guards-agent-fixture.test.js";
 
 useFixture();
@@ -81,6 +83,24 @@ async function passesAgain(dir: string): Promise<void> {
   assert.equal(again.lines.at(-1), "  Passes", again.stdout);
   assert.equal(again.code, 0);
 }
+
+/** The same second run without a proof system, where the record on the
+ * stand-in's commit holds the code part of the first run and no model
+ * part: the change touches the code and the model, every step runs, and
+ * the guard is Inconclusive (guards-62, guards-63, guards-76). */
+async function inconclusiveAgain(dir: string): Promise<void> {
+  const again = await rerun(dir);
+  saysThenFour(again.lines, AGAIN);
+  assert.equal(again.lines[4], "  Approval: approved", again.stdout);
+  assert.equal(again.lines.at(-1), `  Does not pass — ${NOT_PROVED.join("; ")}`, again.stdout);
+  assert.equal(again.code, 1);
+}
+
+/** The last line of a block whose reasons are `reasons`, after the
+ * result's own where the run has no proof system. */
+function doesNotPass(...reasons: string[]): string {
+  return `  Does not pass — ${[...NOT_PROVED, ...reasons].join("; ")}`;
+}
 const RULE_WORD = ["the lock shall stay with its holder", "the lock shall remain with its holder"] as const;
 
 describe("spex verify with an agent: what its command did (guards-69)", { concurrency: 2 }, () => {
@@ -90,11 +110,12 @@ describe("spex verify with an agent: what its command did (guards-69)", { concur
     assert.deepEqual(ran.lines.slice(3, 7), ["  Revised by the agent:", `    ${RECORD}`, `    ${B}`, "  Approval: approved"], ran.stdout);
     noRecordLine(ran.lines);
     fourLines(ran.lines);
-    assert.equal(lineOf(ran.lines, "  Result:"), PASSED);
-    assert.equal(ran.lines.at(-1), `  Does not pass — ${RUN_AGAIN}`);
+    assert.equal(lineOf(ran.lines, "  Result:"), RESULT_OK);
+    assert.equal(ran.lines.at(-1), doesNotPass(RUN_AGAIN));
     assert.deepEqual(ran.after, [FIT]);
     assert.equal(ran.code, 3, ran.stdout);
-    await passesAgain(dir);
+    if (PROVED) await passesAgain(dir);
+    else await inconclusiveAgain(dir);
   });
 
   it("a revision committed without the record: the record Spex writes is not committed, and the run is not fit to publish", async () => {
@@ -102,7 +123,7 @@ describe("spex verify with an agent: what its command did (guards-69)", { concur
     const ran = await withAgent(dir, [], standIn(`${COMMENT_B}\ncommit([${JSON.stringify(B)}], "b");`));
     assert.deepEqual(ran.lines.slice(3, 7), ["  Revised by the agent:", `    ${B}`, "  Approval: approved", RECORD_WRITTEN], ran.stdout);
     fourLines(ran.lines);
-    assert.equal(ran.lines.at(-1), `  Does not pass — ${RUN_AGAIN}`);
+    assert.equal(ran.lines.at(-1), doesNotPass(RUN_AGAIN));
     assert.deepEqual(ran.after, [RECORD_OUTSIDE, NOT_FIT]);
     assert.equal(ran.code, 1);
   });
@@ -139,7 +160,7 @@ commit([${JSON.stringify(RECORD)}], "r");`),
     );
     assert.deepEqual(ran.lines.slice(3, 7), ["  Revised by the agent:", `    ${RECORD}`, "  Approval: approved", RECORD_WRITTEN], ran.stdout);
     fourLines(ran.lines);
-    assert.equal(ran.lines.at(-1), `  Does not pass — brought in step, not committed: ${RECORD}`);
+    assert.equal(ran.lines.at(-1), doesNotPass(`brought in step, not committed: ${RECORD}`));
     assert.deepEqual(ran.after, [`Not fit to publish: not committed: ${RECORD}`, NOT_FIT]);
     assert.equal(ran.code, 1);
   });
@@ -153,9 +174,21 @@ commit([${JSON.stringify(RECORD)}], "r");`),
     );
     assert.deepEqual(ran.lines.slice(3, 6), ["  Revised by the agent:", `    ${MODULE}`, `    ${RECORD}`], ran.stdout);
     fourLines(ran.lines);
-    assert.equal(ran.lines.at(-1), `  Does not pass — ${RUN_AGAIN}`);
-    assert.deepEqual(ran.after, [FIT]);
-    assert.equal(ran.code, 3, ran.stdout);
+    if (PROVED) {
+      assert.equal(ran.lines.at(-1), `  Does not pass — ${RUN_AGAIN}`);
+      assert.deepEqual(ran.after, [FIT]);
+      assert.equal(ran.code, 3, ran.stdout);
+    } else {
+      // Without a proof system the guard is Inconclusive, so the record
+      // Spex writes keeps the code part it held before the command and
+      // no model part, unlike the one the stand-in's own run, which took
+      // the model from the record, committed (guards-76, guards-65).
+      assert.equal(ran.lines.at(-1), doesNotPass(`brought in step, not committed: ${RECORD}`));
+      assert.deepEqual(ran.after, [`Not fit to publish: not committed: ${RECORD}`, NOT_FIT]);
+      assert.equal(ran.code, 1, ran.stdout);
+      // The second run is on the stand-in's commit.
+      git(dir, ["checkout", "--", RECORD]);
+    }
     await passesAgain(dir);
   });
 
@@ -164,8 +197,8 @@ commit([${JSON.stringify(RECORD)}], "r");`),
     const ran = await withAgent(dir, [], standIn(COMMENT_B));
     assert.deepEqual(ran.lines.slice(3, 6), ["  Revised by the agent:", `    ${B}`, "  Approval: approved"], ran.stdout);
     fourLines(ran.lines);
-    assert.equal(lineOf(ran.lines, "  Result:"), PASSED);
-    assert.equal(ran.lines.at(-1), `  Does not pass — brought in step, not committed: ${B}`);
+    assert.equal(lineOf(ran.lines, "  Result:"), RESULT_OK);
+    assert.equal(ran.lines.at(-1), doesNotPass(`brought in step, not committed: ${B}`));
     assert.deepEqual(ran.after, [`Not fit to publish: not committed: ${B}`, RECORD_OUTSIDE, NOT_FIT]);
     assert.equal(ran.code, 1);
   });
@@ -179,7 +212,7 @@ commit([${JSON.stringify(RECORD)}], "r");`),
       standIn(`${COMMENT_B}\ncommitWithRecord([${JSON.stringify(B)}], "b");\nwrite(${JSON.stringify(notes)}, "notes\\n");`),
     );
     assert.deepEqual(ran.lines.slice(3, 7), ["  Revised by the agent:", `    ${notes}`, `    ${RECORD}`, `    ${B}`], ran.stdout);
-    assert.equal(ran.lines.at(-1), `  Does not pass — brought in step, not committed: ${notes}`);
+    assert.equal(ran.lines.at(-1), doesNotPass(`brought in step, not committed: ${notes}`));
     assert.deepEqual(ran.after, [`Not fit to publish: not committed: ${notes}`, NOT_FIT]);
     assert.equal(ran.code, 1);
   });
@@ -201,7 +234,14 @@ commit([${JSON.stringify(RECORD)}], "r");`),
       (ran.lines.at(-1) as string).endsWith(`; brought in step, not committed: ${MODULE}; brought in step, not committed: ${added}`),
       ran.stdout,
     );
-    assert.deepEqual(ran.after, [`Not fit to publish: not committed: ${MODULE}`, `Not fit to publish: not committed: ${added}`, NOT_FIT]);
+    // Without a proof system the record Spex writes loses its model part,
+    // a change outside the agent's revision (guards-76, guards-65).
+    assert.deepEqual(ran.after, [
+      `Not fit to publish: not committed: ${MODULE}`,
+      `Not fit to publish: not committed: ${added}`,
+      ...(PROVED ? [] : [RECORD_OUTSIDE]),
+      NOT_FIT,
+    ]);
     assert.equal(ran.code, 1);
   });
 

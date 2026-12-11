@@ -12,7 +12,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { B, CLI, GUARD, PASSED, RECORD, SRC, lineOf, useFixture, write } from "./guards-fixture.test.js";
+import { B, CLI, GUARD, NOT_PROVED, PROVED, RECORD, RESULT_OK, SRC, lineOf, useFixture, write } from "./guards-fixture.test.js";
 import { fourLines, mapDigest, modelMap, recordOf, recordText } from "./guards-record-fixture.test.js";
 import {
   NOT_FIT,
@@ -54,8 +54,14 @@ commit([${JSON.stringify(OTHER_SPEC_FILE)}, ${JSON.stringify(OTHER_APPROVAL)}], 
       ["  Revised by the agent:", `    ${OTHER_APPROVAL}`, `    ${OTHER_SPEC_FILE}`, "  Approval: approved"],
       ran.stdout,
     );
-    assert.equal(ran.lines.at(-1), `  Does not pass — the agent changed what a person approves: ${OTHER_APPROVAL}`);
-    assert.deepEqual(ran.after, [`Not fit to publish: an agent changed what it may not: ${OTHER_APPROVAL}`, NOT_FIT]);
+    assert.equal(ran.lines.at(-1), `  Does not pass — ${[...NOT_PROVED, `the agent changed what a person approves: ${OTHER_APPROVAL}`].join("; ")}`);
+    // Without a proof system the record Spex writes loses its model part,
+    // a change outside the agent's revision (guards-76, guards-65).
+    assert.deepEqual(ran.after, [
+      `Not fit to publish: an agent changed what it may not: ${OTHER_APPROVAL}`,
+      ...(PROVED ? [] : [`Not fit to publish: changed outside the agent's revision, not committed: ${RECORD}`]),
+      NOT_FIT,
+    ]);
     assert.equal(ran.code, 1);
   });
 
@@ -136,8 +142,8 @@ commit([${JSON.stringify(other)}], "r");`),
     write(dir, outside, "Notes, changed.\n");
     const ran = await withAgent(dir, [], standIn(COMMIT_B_RECORD));
     fourLines(ran.lines);
-    assert.equal(lineOf(ran.lines, "  Result:"), PASSED);
-    assert.equal(ran.lines.at(-1), "  Does not pass — brought in step: run again on the committed revision");
+    assert.equal(lineOf(ran.lines, "  Result:"), RESULT_OK);
+    assert.equal(ran.lines.at(-1), `  Does not pass — ${[...NOT_PROVED, "brought in step: run again on the committed revision"].join("; ")}`);
     assert.deepEqual(ran.after, [`Not fit to publish: changed outside the agent's revision, not committed: ${outside}`, NOT_FIT]);
     assert.equal(ran.code, 1);
   });

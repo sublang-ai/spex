@@ -25,8 +25,10 @@ import {
   FAULT_FILE,
   GUARD,
   MODULE,
+  NOT_PROVED,
   OTHER_FAULT,
   PASSED,
+  PROVED,
   REPRODUCED,
   SPEC_FILE,
   SRC,
@@ -39,7 +41,7 @@ import {
   swap,
   useFixture,
 } from "./guards-fixture.test.js";
-import { NOT_RUN_AGAIN, codeMap, fourLines, mapDigest, recordOf, rerun } from "./guards-record-fixture.test.js";
+import { AGAIN, NOT_RUN_AGAIN, codeMap, fourLines, mapDigest, recordOf, rerun } from "./guards-record-fixture.test.js";
 import { FIT, NOT_FIT, changedSinceRecord, standIn, withAgent } from "./guards-agent-fixture.test.js";
 
 useFixture();
@@ -144,9 +146,19 @@ describe("spex verify with an agent: what its command may not do (guards-69)", {
     const at = ran.lines.indexOf(FAULT_CAUGHT[0]);
     assert.ok(at >= 0, ran.stdout);
     assert.deepEqual(ran.lines.slice(at, at + FAULT_CAUGHT.length + REPRODUCED.length), [...FAULT_CAUGHT, ...REPRODUCED]);
-    assert.equal(ran.lines.at(-1), `  Does not pass — ${RUN_AGAIN}`);
-    assert.deepEqual(ran.after, [FIT]);
-    assert.equal(ran.code, 3, ran.stdout);
+    if (PROVED) {
+      assert.equal(ran.lines.at(-1), `  Does not pass — ${RUN_AGAIN}`);
+      assert.deepEqual(ran.after, [FIT]);
+      assert.equal(ran.code, 3, ran.stdout);
+    } else {
+      // Without a proof system the guard is Inconclusive, so the record
+      // Spex writes keeps the code part it held before the command and
+      // no model part, unlike the one the stand-in's own run, which took
+      // the model from the record, committed (guards-76, guards-65).
+      assert.equal(ran.lines.at(-1), `  Does not pass — ${[...NOT_PROVED, `brought in step, not committed: ${RECORD}`].join("; ")}`);
+      assert.deepEqual(ran.after, [`Not fit to publish: not committed: ${RECORD}`, NOT_FIT]);
+      assert.equal(ran.code, 1, ran.stdout);
+    }
   });
 
   it("a command that ends with status 3 leaves the guard not checked further", async () => {
@@ -201,8 +213,14 @@ commit([${JSON.stringify(APPROVAL)}], "a");`),
       `    review the rule and the cases, then run spex approve ${GUARD}`,
     ], ran.stdout);
     fourLines(ran.lines);
-    assert.equal(ran.lines.at(-1), "  Does not pass — not approved");
-    assert.deepEqual(ran.after, [`Not fit to publish: an agent changed what it may not: ${APPROVAL}`, NOT_FIT]);
+    assert.equal(ran.lines.at(-1), `  Does not pass — ${["not approved", ...NOT_PROVED].join("; ")}`);
+    // Without a proof system the record Spex writes loses its model part,
+    // a change outside the agent's revision (guards-76, guards-65).
+    assert.deepEqual(ran.after, [
+      `Not fit to publish: an agent changed what it may not: ${APPROVAL}`,
+      ...(PROVED ? [] : [`Not fit to publish: changed outside the agent's revision, not committed: ${RECORD}`]),
+      NOT_FIT,
+    ]);
     assert.equal(ran.code, 1);
   });
 
@@ -224,13 +242,24 @@ commitWithRecord([${JSON.stringify(SPEC_FILE)}, ${JSON.stringify(APPROVAL)}], "t
     ], ran.stdout);
     // The record Spex writes keeps the code part the record held before
     // the agent's command, the guard not passing in this run.
-    assert.deepEqual(ran.after, [`Not fit to publish: an agent changed what it may not: ${APPROVAL}`, `Not fit to publish: not committed: ${RECORD}`, NOT_FIT]);
+    // Without a proof system the record the stand-in's own run left,
+    // whose model part the change to the rule dropped, is the one Spex
+    // writes, and so committed (guards-76).
+    assert.deepEqual(ran.after, [
+      `Not fit to publish: an agent changed what it may not: ${APPROVAL}`,
+      ...(PROVED ? [`Not fit to publish: not committed: ${RECORD}`] : []),
+      NOT_FIT,
+    ]);
     assert.equal(ran.code, 1);
     // A second run, as on that commit had someone published it: an
     // approval record does not show who wrote it.
     git(dir, ["checkout", "--", RECORD]);
     const again = await rerun(dir);
-    assert.equal(again.lines[3], "  Approval: approved", again.stdout);
+    // Without a proof system the record on that commit holds the code
+    // part of the first run and no model part: the change touches both
+    // (guards-62, guards-63).
+    if (!PROVED) assert.equal(again.lines[3], AGAIN, again.stdout);
+    assert.equal(again.lines[PROVED ? 3 : 4], "  Approval: approved", again.stdout);
   });
 
   it("a rule changed, not approved, is told as changed", async () => {
