@@ -11,6 +11,7 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,7 +33,10 @@ import {
   OTHER_FAULT,
   OTHER_FAULT_FILE,
   PACKAGE,
+  DECLARATION,
   PROOF_A,
+  RECORD,
+  SRC,
   PROOF_A_FILE,
   PROOF_B_FILE,
   SPEC,
@@ -184,6 +188,7 @@ describe("readGuards: the guards of a project as other tools read them", () => {
         ],
         faults: [],
         approval: { state: "approved", changed: [], added: [], gone: [] },
+        checked: { model: "none", code: "none", versions: null, unreadable: null },
         problems: [],
       },
       {
@@ -199,6 +204,7 @@ describe("readGuards: the guards of a project as other tools read them", () => {
         ],
         faults: [{ name: "grants-twice", path: FAULT_FILE }],
         approval: { state: "approved", changed: [], added: [], gone: [] },
+        checked: { model: "none", code: "none", versions: null, unreadable: null },
         problems: [],
       },
     ], "[guards-73] each entry holds its items, cases with steps, binding, translations with proofs, faults and approval, every path relative with /");
@@ -240,6 +246,7 @@ describe("readGuards: the guards of a project as other tools read them", () => {
       translations: [],
       faults: [],
       approval: { state: "unknown", changed: [], added: [], gone: [] },
+      checked: { model: "unknown", code: "unknown", versions: null, unreadable: null },
       problems: ["guards/bindings/nowhere: no such binding"],
     }, "[guards-73] the items are read apart from the guard's files, and the error is a problem");
   });
@@ -328,6 +335,53 @@ describe("readGuards: the guards of a project as other tools read them", () => {
     assert.deepEqual(second.approval, unknown, "[guards-73] a guard item whose cases cannot be read has no approval state");
     assert.deepEqual(second.cases, [], "[guards-73] no case is given where the cases cannot be read");
     assert.match(second.problems.join("\n"), /no forbidden case/);
+  });
+
+  it("the check record's parts are compared with the guard as it stands", () => {
+    const sha = (bytes: string): string => createHash("sha256").update(bytes, "utf8").digest("hex");
+    const mapDigest = (map: Record<string, string>): string =>
+      sha(JSON.stringify(Object.fromEntries(Object.keys(map).sort().map((key) => [key, map[key]]))));
+    const dir = project({}, [GUARD]);
+    const inputs = (JSON.parse(read(dir, APPROVAL)) as { inputs: Record<string, string> }).inputs;
+    const model = mapDigest({
+      ...inputs,
+      "guard.yaml": sha(read(dir, GUARD_FILE)),
+      "binding.yaml": sha(read(dir, DECLARATION)),
+      "translations/a.tla": sha(read(dir, A)),
+      "translations/b.tla": sha(read(dir, B)),
+      "proofs/a_proofs.tla": sha(read(dir, PROOF_A_FILE)),
+      "proofs/b_proofs.tla": sha(read(dir, PROOF_B_FILE)),
+    });
+    const code = mapDigest({ [SRC]: sha(read(dir, SRC)) });
+    const versions = { spex: "9.9.9", tlc: "2.19", proofs: "1.6.0" };
+    const record = (parts: object): string => `${JSON.stringify({ format: 1, ...parts }, null, 2)}\n`;
+    const whole = record({ code: { sha256: code }, model: { sha256: model, ...versions } });
+
+    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "none", code: "none", versions: null, unreadable: null }, "[guards-73] with no check record both parts are none");
+    write(dir, RECORD, whole);
+    const held = entryOf(guardsOf(dir), GUARD);
+    assert.deepEqual(held.checked, { model: "same", code: "same", versions, unreadable: null }, "[guards-73] a record holding the guard's digests gives same, with its versions");
+    assert.equal(held.approval.state, "approved");
+    assert.deepEqual(held.problems, []);
+
+    write(dir, A, swap(TRANSLATION_A, "---- MODULE a ----", "---- MODULE a ----\n\\* Edited."));
+    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "changed", code: "same", versions, unreadable: null }, "[guards-73] an edited translation changes the model alone");
+    write(dir, A, TRANSLATION_A);
+    write(dir, SRC, `${read(dir, SRC)}// Edited.\n`);
+    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "same", code: "changed", versions, unreadable: null }, "[guards-73] an edited file of the code changes the code alone");
+
+    write(dir, RECORD, record({ model: { sha256: model, ...versions } }));
+    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "same", code: "none", versions, unreadable: null }, "[guards-73] a record with a model part alone gives none for the code");
+
+    write(dir, RECORD, "{");
+    const unread = entryOf(guardsOf(dir), GUARD);
+    assert.deepEqual(unread.checked, { model: "none", code: "none", versions: null, unreadable: "not readable as JSON" }, "[guards-73] a record that cannot be read counts as none, with why");
+    assert.equal(unread.approval.state, "approved", "[guards-73] and leaves the approval state as it was");
+    assert.deepEqual(unread.problems, []);
+
+    write(dir, RECORD, whole);
+    write(dir, APPROVAL, "{");
+    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "unknown", code: "unknown", versions: null, unreadable: null }, "[guards-73] a guard with a problem has both parts unknown");
   });
 
   it("an approval record that is no JSON leaves the state unknown and the rest read", () => {
