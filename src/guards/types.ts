@@ -26,6 +26,10 @@ export class GuardError extends Error {
   }
 }
 
+/** What begins the cause of a guard that an error Spex did not expect
+ * left not checked (guards-18). */
+export const UNEXPECTED = "an error Spex did not expect: ";
+
 /** Run `work`, and put `where` before the message of a GuardError it
  * throws: `<where>: <cause>`. */
 export function within<T>(where: string, work: () => T): T {

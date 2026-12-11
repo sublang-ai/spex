@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=2485ce3a8634d9995386fb3f5ba146813819e5bf4b09fa52f8ad3e7d876b40a2 own=4909814f61b40f1160ce1b66d56e8a44ccb8831b0ea1960fd9baff3499faf076 -->
+<!-- skill-atlas:source sha256=e88d9d256f0b4e647495ce74712f3c3d3e44f6248ec37ba92307655df3a2341a own=677ee39bb767383e38b0e13df1c9467dd369086f25a59f4af92f0b28218ef8fc -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -329,7 +329,7 @@ lock-9
 | `guards/<guard>/guard.yaml: <cause>`、`guards/bindings/<binding>/binding.yaml: <cause>`、某个条目或某个补丁 | 某个文件或条目无法加载 | 改正被指出的东西。对于没有对应项的用例、不对应任何用例的项或写了两次的用例，让守卫文件和条目中的标签一致。改动声明的集合或事件（已声明的值除外）就意味着重新起草转译 |
 | `guards/bindings/<binding>/binding.yaml: code: '<path>' is not among the files a run copies` | `code` 之下的某个路径不在 `files` 的任何路径之下 | 在 `code` 之下只指名运行所复制的文件 |
 | `guards/<guard>/faults/<name>.patch: <path> is not among the code the rule depends on` | 某个留存缺陷改动了声明的 `code` 之外的文件 | 留存缺陷只改动规则所依赖的代码：修改补丁；或者，在规则确实依赖那个文件时，把它加进 `code` |
-| `<guard item>: the list entry '<line>' starts with <word> and is not written as a case: …` | 守卫条目的某个列表项以 `permitted` 或 `forbidden` 开头（不论大小写），却不是用例的形式，读者会把它当作一个 `spex verify` 并不检查的用例 | 按这一行给出的形式把它写成用例，或者改写它，让它以别的方式开头 |
+| `<guard item>: the list entry '<line>' starts with <word> and is not written as a case: …` | 守卫条目的某个列表项以 `permitted` 或 `forbidden` 开头（不论大小写），或者以 `允许` 或 `禁止` 开头且后面紧跟的不是汉字，却不是用例的形式，读者会把它当作一个 `spex verify` 并不检查的用例 | 按这一行给出的形式把它写成用例，或者改写它，让它以别的方式开头 |
 | `guards/bindings/<binding>/binding.yaml: probes: …`、`tests: …`、`guards/<guard>/faults/<name>.patch: <path> is a probe of the binding; …` | 某个探针没有被复制或不是文件，有 `probes` 而没有 `tests` 或者相反，或者某个留存缺陷改动了探针 | 按这一行所说改正声明；留存缺陷改变的是代码，绝不是探针 |
 | `guards/bindings/<binding>/binding.yaml: the declaration in TLA+ does not parse: <message>` | Spex 自己生成的文件被拒绝了 | 把它连同消息报告给用户：这是 Spex 的错误，不是守卫的错误 |
 | `TLC finds record <k> of the sequence <name> outside the declaration in TLA+, which Spex read as inside it` | Spex 交给 TLC 的一条记录不在 TLA+ 形式的声明之内 | 报告给用户：这是 Spex 的错误，不是守卫的错误 |

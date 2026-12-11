@@ -45,6 +45,10 @@
       "types": "./dist/lib/words.d.ts",
       "default": "./dist/lib/words.js"
     },
+    "./guards": {
+      "types": "./dist/lib/guards.d.ts",
+      "default": "./dist/lib/guards.js"
+    },
     "./testing": {
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"

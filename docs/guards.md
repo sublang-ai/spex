@@ -69,6 +69,15 @@ export function take(lock, who) {
 }
 ```
 
+Each case is a list item with no indent, `- permitted — <label>: <the
+case in plain words>` or `- forbidden — …`, the dash an em dash with one
+space either side; one `;` or `.` at its end is dropped. In specs written
+in Chinese, `允许` and `禁止` may stand for `permitted` and `forbidden`,
+with `：` after the label and `；` or `。` at the end, as in
+`- 禁止 — 后到者占用路径：…。`; reports still print the kinds as
+permitted and forbidden. A list item that starts with one of these words
+and is not written so is an error, so no case you meant goes unchecked.
+
 ## Where a guard's files live
 
 The items live in `specs/`.

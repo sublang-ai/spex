@@ -670,6 +670,25 @@ export type GuardCore = {
  * guard is refused first, as `loadGuard` refuses it.
  */
 export function loadGuardCore(root: string, name: string, index?: ItemIndex, strict = false): GuardCore {
+  const { folder, guardFile, file, binding } = loadHead(root, name, strict);
+  // No file is an approval input (guards-14): the items alone are.
+  const inputs: Inputs = {};
+  const items = guardItems(index ?? readItems(root), name);
+  for (const item of [items.guard, items.behavior, ...items.cited]) {
+    inputs[itemLabel(item.id)] = digest(item.text);
+  }
+  const cases = within(guardFile, () => caseSteps(items.cases, file.entries));
+  return { name, folder, binding, file, items, cases, inputs };
+}
+
+/** The guard's folder, its guard file and the binding it names, read
+ * before any item. Every error is a GuardError naming the file and
+ * the cause. */
+function loadHead(
+  root: string,
+  name: string,
+  strict: boolean,
+): { folder: string; guardFile: string; file: GuardFile; binding: Binding } {
   const folder = `guards/${name}`;
   const guardFile = `${folder}/guard.yaml`;
   if (!FOLDER_NAME_RE.test(name) || name === "bindings") throw new GuardError(`'${name}' cannot be a guard's name`);
@@ -683,8 +702,6 @@ export function loadGuardCore(root: string, name: string, index?: ItemIndex, str
       }
     }
   }
-  // No file is an approval input (guards-14): the items alone are.
-  const inputs: Inputs = {};
   const read = (path: string): string => readFileSync(abs(root, path), "utf8");
 
   let binding: Binding | undefined;
@@ -708,13 +725,7 @@ export function loadGuardCore(root: string, name: string, index?: ItemIndex, str
     throw bindingFault ?? error;
   }
   if (binding === undefined) throw new GuardError(`${guardFile}: no binding`);
-
-  const items = guardItems(index ?? readItems(root), name);
-  for (const item of [items.guard, items.behavior, ...items.cited]) {
-    inputs[itemLabel(item.id)] = digest(item.text);
-  }
-  const cases = within(guardFile, () => caseSteps(items.cases, file.entries));
-  return { name, folder, binding, file, items, cases, inputs };
+  return { folder, guardFile, file, binding };
 }
 
 /**
@@ -728,6 +739,44 @@ export function loadGuardCore(root: string, name: string, index?: ItemIndex, str
 export function loadGuard(root: string, name: string, index?: ItemIndex): Guard {
   const core = loadGuardCore(root, name, index, true);
   const { folder, binding: declaration, items, file, cases, inputs } = core;
+  const { translations, proofs, faults } = loadRest(root, folder, declaration);
+  return {
+    name,
+    root,
+    folder,
+    items,
+    binding: declaration,
+    limits: file.limits,
+    cases,
+    translations,
+    faults,
+    proofs,
+    inputs: sortInputs(inputs),
+  };
+}
+
+/** A guard's own files, loaded and checked as `loadGuard` checks them,
+ * without its items. */
+export type GuardFiles = Pick<Guard, "folder" | "binding" | "limits" | "translations" | "faults" | "proofs"> & {
+  /** The guard file's entries, in its order. */
+  entries: GuardFile["entries"];
+};
+
+/**
+ * Load the files of one guard alone (guards-73): its guard file,
+ * binding, translations, proofs and kept faults, reading no spec item.
+ * Every error is the GuardError `loadGuard` would throw for the same
+ * file.
+ */
+export function loadGuardFiles(root: string, name: string): GuardFiles {
+  const head = loadHead(root, name, true);
+  const rest = loadRest(root, head.folder, head.binding);
+  return { folder: head.folder, binding: head.binding, limits: head.file.limits, entries: head.file.entries, ...rest };
+}
+
+/** The guard's translations, proofs and kept faults. Every error is a
+ * GuardError naming the file and the cause. */
+function loadRest(root: string, folder: string, declaration: Binding): Pick<Guard, "translations" | "proofs" | "faults"> {
   const read = (path: string): string => readFileSync(abs(root, path), "utf8");
 
   const translations: Translation[] = namedFiles(root, `${folder}/translations`, ".tla").map((entry) => {
@@ -782,17 +831,5 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
     return { name: entry.name, file: entry.path, patch };
   });
 
-  return {
-    name,
-    root,
-    folder,
-    items,
-    binding: declaration,
-    limits: file.limits,
-    cases,
-    translations,
-    faults,
-    proofs,
-    inputs: sortInputs(inputs),
-  };
+  return { translations, proofs, faults };
 }

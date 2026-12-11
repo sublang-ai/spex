@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-11-30).
+Accepted (2026-11-25); revised (2026-12-10).
 Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
 Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md).
 
@@ -56,6 +56,7 @@ A guard is named by its guard item's ID.
 
 The guard item holds a list of **cases**.
 A case is one short story in plain words, marked `permitted` or `forbidden`: something the code does and the rule allows, or something the code must never do.
+In specs written in Chinese the marks may be `允许` and `禁止`, with Chinese punctuation, and are read as the same two kinds.
 A permitted case may sit where the rule does not apply; the code must still do what the case states.
 Every guard has at least one permitted case and one forbidden case.
 

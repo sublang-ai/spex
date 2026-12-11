@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `@sublang/spex/guards` exports `readGuards(root)`: each guard of a
+  project with its guard item, rule, cited items, cases and steps,
+  binding, translations, proofs, kept faults and approval state, as
+  plain JSON read from its files alone, with each error that kept a
+  part from being read.
 - `spex verify` writes each guard's check record,
   `guards/<guard>/checked.json`, for you to commit: the digests of the
   guard's model and code, and the versions that checked them. A later
