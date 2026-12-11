@@ -14,7 +14,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { GuardError, byText, mapping, showData } from "./types.js";
 
@@ -124,7 +124,10 @@ export function parseApproval(text: string): Inputs {
 export function readApproval(root: string, guard: string): Inputs | null {
   const path = approvalPath(guard);
   const file = join(root, ...path.split("/"));
-  if (!existsSync(file)) return null;
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (stat === undefined) return null;
+  // A link is not read through: a record is the file at its path.
+  if (stat.isSymbolicLink()) throw new GuardError(`${path}: a link, not a file`);
   try {
     return parseApproval(readFileSync(file, "utf8"));
   } catch (error) {
@@ -140,7 +143,11 @@ export function writeApproval(root: string, guard: string, inputs: Inputs): { pa
   const path = approvalPath(guard);
   const file = join(root, ...path.split("/"));
   const text = approvalText(inputs);
-  if (existsSync(file) && readFileSync(file, "utf8") === text) return { path, written: false };
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (stat?.isFile() === true && readFileSync(file, "utf8") === text) return { path, written: false };
+  // Nothing is written through a link: the link is removed and the
+  // record written as a file in its place (guards-28).
+  if (stat?.isSymbolicLink() === true) rmSync(file);
   writeFileSync(file, text);
   return { path, written: true };
 }

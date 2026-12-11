@@ -694,9 +694,9 @@ export function tableOf(declaration: Declaration, states: readonly Record<string
  * Model-check the judging translation in one run of TLC: in every
  * state the model reaches, for every legal event, the model's effect
  * is a declared effect and the rule does not forbid it. The same run
- * writes TLC's table of the model's steps. With `stepsOnly`, where a
- * change since a base touches nothing the rule was checked on, the run
- * lists the model's steps and checks nothing of the rule (guards-63).
+ * writes TLC's table of the model's steps. With `stepsOnly`, where the
+ * check record holds the model check (guards-63), the run lists the
+ * model's steps and checks nothing of the rule.
  */
 export async function checkModel(shop: Shop, translation: Translation, stepsOnly = false): Promise<ModelCheck> {
   const { binding } = shop.guard;

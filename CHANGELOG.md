@@ -10,6 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `spex verify` writes each guard's check record,
+  `guards/<guard>/checked.json`, for you to commit: the digests of the
+  guard's model and code, and the versions that checked them. A later
+  run whose model the record holds does not run the model check and the
+  proofs again, and still tests your code and each kept fault.
+- `spex verify --full` takes nothing from any check record and runs
+  every step on every guard, for the checks that gate a merge or a
+  release.
+
 ### Changed
 
 - The CLI, its guard, the scaffold and the skills build and test from the

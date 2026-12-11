@@ -238,9 +238,9 @@ export async function probesVerified(
   options: { approve?: boolean; env?: Record<string, string | null>; keep?: string } = {},
 ): Promise<Ran & { dir: string; lines: string[] }> {
   const dir = await probesProject(change, options);
-  const files = filesOf(dir);
+  const files = filesOf(dir, { records: false });
   const ran = await spex(dir, ["verify", ...(options.keep === undefined ? [] : ["--keep", options.keep]), PGUARD], { env: { ...TEST_ENV, ...options.env } });
-  assert.deepEqual(filesOf(dir), files, "the project holds the same files with the same bytes");
+  assert.deepEqual(filesOf(dir, { records: false }), files, "the project holds the same files with the same bytes but the check record");
   return { ...ran, dir, lines: pblock(ran.stdout) };
 }
 

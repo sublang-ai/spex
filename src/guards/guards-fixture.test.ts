@@ -377,6 +377,9 @@ export const FAULT_FILE = `guards/${GUARD}/faults/grants-twice.patch`;
 export const OTHER_FAULT_FILE = `guards/${GUARD}/faults/last-waiting.patch`;
 export const GUARD_FILE = `guards/${GUARD}/guard.yaml`;
 export const APPROVAL = `guards/${GUARD}/approval.json`;
+export const RECORD = `guards/${GUARD}/checked.json`;
+/** The line of a run that wrote the guard's check record (guards-76). */
+export const RECORD_WRITTEN = `  Check record: written, commit ${RECORD}`;
 export const SPEC_FILE = "specs/packages/lock.md";
 
 export const FILES: Readonly<Record<string, string>> = {
@@ -560,14 +563,18 @@ export function swap(text: string, from: string, to: string): string {
   return text.replace(from, () => to);
 }
 
-/** Every file under `dir` with the digest of its bytes. */
-export function filesOf(dir: string): Record<string, string> {
+/** Every file under `dir` with the digest of its bytes; with
+ * `records` false, every one but a guard's check record, the one file
+ * `spex verify` writes in the project (guards-28). */
+export function filesOf(dir: string, options: { records?: boolean } = {}): Record<string, string> {
   const found: Record<string, string> = {};
   const walk = (folder: string, prefix: string): void => {
     for (const name of readdirSync(folder).sort()) {
       const path = join(folder, name);
-      if (statSync(path).isDirectory()) walk(path, `${prefix}${name}/`);
-      else found[`${prefix}${name}`] = createHash("sha256").update(readFileSync(path)).digest("hex");
+      const at = `${prefix}${name}`;
+      if (options.records === false && /^guards\/[^/]+\/checked\.json$/.test(at)) continue;
+      if (statSync(path).isDirectory()) walk(path, `${at}/`);
+      else found[at] = createHash("sha256").update(readFileSync(path)).digest("hex");
     }
   };
   walk(dir, "");
@@ -611,9 +618,9 @@ export async function verified(
   options: { approve?: boolean; env?: Record<string, string | null> } = {},
 ): Promise<Ran & { dir: string; lines: string[] }> {
   const dir = await project(change, options);
-  const files = filesOf(dir);
+  const files = filesOf(dir, { records: false });
   const ran = await spex(dir, ["verify"], { env: options.env });
-  assert.deepEqual(filesOf(dir), files, "the project holds the same files with the same bytes");
+  assert.deepEqual(filesOf(dir, { records: false }), files, "the project holds the same files with the same bytes but the check record");
   return { ...ran, dir, lines: block(ran.stdout) };
 }
 

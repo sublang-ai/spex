@@ -2,12 +2,12 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-67), DR-258: the steps `spex verify --since
- * HEAD` runs on the fixture committed to a Git repository, with
- * `SPEX_AGENT` unset: where nothing changed, the checks without the
- * code are taken from the base and one run of TLC lists the model's
- * steps; where the change touches the guard, every step runs; and
- * without `--since`, nothing of a base is said.
+ * Guards package (guards-67), DR-260: the steps `spex verify` runs on
+ * the fixture committed to a Git repository with the check record a
+ * first run wrote, with `SPEX_AGENT` unset: where nothing changed, the
+ * checks without the code are taken from the record and one run of
+ * TLC lists the model's steps; where the change touches the guard,
+ * every step runs; and with `--full`, nothing is taken from the record.
  */
 
 import { describe, it } from "node:test";
@@ -25,6 +25,7 @@ import {
   GUARD,
   PASSED,
   PROOF_NAMED,
+  RECORD,
   RECORDS_OK,
   REPRODUCED,
   SOLVERS,
@@ -35,7 +36,7 @@ import {
   git,
   lineOf,
   project,
-  repository,
+  read,
   scratch,
   swap,
   tools,
@@ -43,12 +44,20 @@ import {
   write,
 } from "./guards-fixture.test.js";
 import { TLC_PIN } from "./tlc.js";
-import { NO_AGENT, based, fourLines, notRunAgain, since } from "./guards-since-fixture.test.js";
+import {
+  NO_AGENT,
+  NOT_RUN_AGAIN,
+  RECORD_ASSUMED,
+  fourLines,
+  mapDigest,
+  modelMap,
+  recordOf,
+  recordText,
+  recorded,
+  rerun,
+} from "./guards-record-fixture.test.js";
 
 useFixture();
-
-/** The eighth assumption, where steps 4 to 6 were not run. */
-const PASSED_AT = "             the guard passed at HEAD: not checked";
 
 /** The lock's code granting a take of a held lock. */
 const GRANTS = swap(CODE, "  if (!lock.waiting.includes(who)) lock.waiting.push(who);\n  return false;", "  if (!lock.waiting.includes(who)) lock.waiting.push(who);\n  return true;");
@@ -66,17 +75,15 @@ const COMMENTED_B = swap(TRANSLATION_B, "EXTENDS Declaration\n", "EXTENDS Declar
 /** The proof system the run would find without `SPEX_TLAPM`. */
 const UNSET = findProofSystem({ ...process.env, SPEX_TLAPM: undefined });
 
-describe("spex verify --since HEAD: the steps a change calls for (guards-67)", { concurrency: 2 }, () => {
-  it("with no change, the block holds the code's lines and the result with the eighth assumption, and passes", async () => {
-    const dir = await based();
+describe("spex verify after a run wrote the check record: the steps a change calls for (guards-67)", { concurrency: 2 }, () => {
+  it("with nothing done, the block holds the code's lines and the result with the eighth assumption, and passes", async () => {
+    const dir = await recorded();
     const commit = git(dir, ["rev-parse", "--short", "HEAD"]).trim();
-    // A file of the code given another time, its bytes unchanged, is
-    // no change, and the run writes no refreshed index (guards-28).
-    const ran = await since(dir, ["--since", "HEAD"], { stale: SRC });
+    const ran = await rerun(dir);
     assert.equal(ran.stderr, "");
     const { lines } = ran;
-    assert.deepEqual(lines.slice(3, 9), ["  Approval: approved", notRunAgain("HEAD"), CODE_OK, CASES_ON_CODE, RECORDS_OK, PASSED], ran.stdout);
-    const assumes = [...ASSUMES, PASSED_AT];
+    assert.deepEqual(lines.slice(3, 9), ["  Approval: approved", NOT_RUN_AGAIN, CODE_OK, CASES_ON_CODE, RECORDS_OK, PASSED], ran.stdout);
+    const assumes = [...ASSUMES, RECORD_ASSUMED];
     assert.deepEqual(lines.slice(9, 9 + assumes.length), assumes, ran.stdout);
     const after = 9 + assumes.length;
     assert.equal(
@@ -91,9 +98,9 @@ describe("spex verify --since HEAD: the steps a change calls for (guards-67)", {
   });
 
   it("under --keep, only the model's steps are listed, by TLC with no check of the rule", async () => {
-    const dir = await based();
+    const dir = await recorded();
     const keep = mkdtempSync(join(scratch, "keep-"));
-    const ran = await since(dir, ["--since", "HEAD", "--keep", keep]);
+    const ran = await rerun(dir, ["--keep", keep]);
     assert.equal(ran.code, 0, ran.stdout);
     const kept = readdirSync(join(keep, GUARD));
     for (const folder of ["form-a", "form-b", "cases", "compare", "proofs-a", "proofs-b"]) {
@@ -105,69 +112,74 @@ describe("spex verify --since HEAD: the steps a change calls for (guards-67)", {
     assert.ok(!cfg.includes("INVARIANT Kept"), cfg);
   });
 
-  it("without SPEX_TLAPM, the proofs are taken from the base where nothing changed, and not accepted where a translation did", async () => {
-    const dir = await based();
-    const ran = await since(dir, ["--since", "HEAD"], { env: { SPEX_TLAPM: null } });
+  it("without SPEX_TLAPM, the proofs are taken from the record where nothing changed, and not accepted where a translation did", async () => {
+    const dir = await recorded();
+    const code = recordOf(dir)?.code;
+    const ran = await rerun(dir, [], { env: { SPEX_TLAPM: null } });
     assert.equal(lineOf(ran.lines, "  Result:"), PASSED, ran.stdout);
     assert.equal(ran.lines.at(-1), "  Passes");
     // The variable is the one place Spex looks for the proof system, so
     // a run without it finds none.
     assert.equal(UNSET.kind, "none", "no proof system is found without SPEX_TLAPM");
     write(dir, B, COMMENTED_B);
-    const changed = await since(dir, ["--since", "HEAD"], { env: { SPEX_TLAPM: null } });
+    const changed = await rerun(dir, [], { env: { SPEX_TLAPM: null } });
     assert.equal(lineOf(changed.lines, "  Proofs:"), `  Proofs: not accepted — ${UNSET.kind === "none" ? UNSET.cause : ""}`, changed.stdout);
     assert.equal(lineOf(changed.lines, "  Result:"), "  Result: Inconclusive");
+    assert.deepEqual(recordOf(dir), { code, format: 1 }, "a record holding its code part alone");
   });
 
-  it("a translation that uses CHOOSE passes from a base with no change, and cannot be checked once it changed or without --since", async () => {
+  it("a first run without SPEX_TLAPM writes no check record", async () => {
+    const dir = await project();
+    const ran = await rerun(dir, [], { env: { SPEX_TLAPM: null } });
+    assert.ok(!ran.lines.some((line) => line.startsWith("  Check record:")), ran.stdout);
+    assert.equal(recordOf(dir), null);
+  });
+
+  it("a translation that uses CHOOSE passes where the record holds its model, and cannot be checked with --full", async () => {
     // Approval refuses a translation that uses CHOOSE: it is written
-    // after the guard was approved, then committed as the base.
+    // after the guard was approved, and the record by the suite.
     const dir = await project();
     write(dir, B, CHOOSING);
-    repository(dir);
-    const ran = await since(dir, ["--since", "HEAD"]);
+    write(dir, RECORD, recordText({ format: 1, model: { proofs: "1.0.0", sha256: mapDigest(modelMap(dir)), spex: SPEX_VERSION, tlc: TLC_PIN.version } }));
+    const ran = await rerun(dir);
+    assert.ok(ran.lines.includes(NOT_RUN_AGAIN), ran.stdout);
     assert.equal(ran.lines.at(-1), "  Passes", ran.stdout);
     assert.equal(ran.code, 0);
-    const cannot = (lines: string[], stdout: string): void => {
-      assert.equal(lines[0], GUARD, stdout);
-      assert.equal(lines.length, 2, stdout);
-      assert.match(lines[1], /^ {2}Cannot be checked — .*CHOOSE/, stdout);
-    };
-    const without = await since(dir, []);
-    cannot(without.lines, without.stdout);
-    assert.equal(without.code, 1);
-    write(dir, B, `${CHOOSING}\\* A comment.\n`);
-    const changed = await since(dir, ["--since", "HEAD"]);
-    cannot(changed.lines, changed.stdout);
-    assert.equal(changed.code, 1);
+    const full = await rerun(dir, ["--full"]);
+    assert.equal(full.lines[0], GUARD, full.stdout);
+    assert.equal(full.lines.length, 2, full.stdout);
+    assert.match(full.lines[1], /^ {2}Cannot be checked — .*CHOOSE/, full.stdout);
+    assert.equal(full.code, 1);
   });
 
-  it("a change to the lock's code that grants a take of a held lock runs every step and is Violated on the code", async () => {
-    const dir = await based();
+  it("a change to the lock's code that grants a take of a held lock is Violated on the code, the record left as it was", async () => {
+    const dir = await recorded();
+    const before = read(dir, RECORD);
     write(dir, SRC, GRANTS);
-    const ran = await since(dir, ["--since", "HEAD"]);
+    const ran = await rerun(dir);
     assert.equal(ran.lines[3], NO_AGENT, ran.stdout);
-    fourLines(ran.lines);
+    assert.ok(ran.lines.includes(NOT_RUN_AGAIN), ran.stdout);
+    assert.ok(!ran.lines.some((line) => line.startsWith("  Check record:")), ran.stdout);
     assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Violated on the code");
     assert.equal(ran.code, 1);
+    assert.equal(read(dir, RECORD), before);
   });
 
-  it("without --since, the block holds the four lines, no line of a base and the seven assumptions", async () => {
-    // The projects of the rows above, CHOOSE's aside, which cannot be
-    // checked without --since: no change, under --keep, a comment added
-    // to a translation, and the code granting a take of a held lock.
+  it("with --full, the block holds the four lines, no line on the agent or on what was not run again, and the seven assumptions", async () => {
+    // Nothing done, under --keep, a comment added to a translation, and
+    // the code granting a take of a held lock.
     const projects: { change: Record<string, string>; keep?: boolean }[] = [{ change: {} }, { change: {}, keep: true }, { change: { [B]: COMMENTED_B } }, { change: { [SRC]: GRANTS } }];
     for (const { change, keep } of projects) {
-      const dir = await based();
+      const dir = await recorded();
       for (const [path, text] of Object.entries(change)) write(dir, path, text);
-      const { lines } = await since(dir, keep === true ? ["--keep", mkdtempSync(join(scratch, "keep-"))] : []);
-      fourLines(lines);
-      for (const opening of ["  Not brought", "  Revised by", "  Brought in step", "  Not run again", "  Approved since", "  Case steps changed since"]) {
+      const { lines } = await rerun(dir, keep === true ? ["--full", "--keep", mkdtempSync(join(scratch, "keep-"))] : ["--full"]);
+      fourLines(lines, false);
+      for (const opening of ["  Not brought", "  Revised by", "  Brought in step", "  Not run again"]) {
         assert.ok(!lines.some((line) => line.startsWith(opening)), `no ${opening} line:\n${lines.join("\n")}`);
       }
       const at = lines.findIndex((line) => line.startsWith("    assumes:"));
       assert.deepEqual(lines.slice(at, at + ASSUMES.length), ASSUMES);
-      assert.ok(!lines[at + ASSUMES.length].includes("the guard passed at"), lines.join("\n"));
+      assert.ok(!lines[at + ASSUMES.length].includes("the check record"), lines.join("\n"));
     }
   });
 });

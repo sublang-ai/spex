@@ -7,7 +7,7 @@
 
 Accepted (2026-11-25); revised (2026-11-30).
 Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
-Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md).
+Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md).
 
 ## Context
 
@@ -92,14 +92,14 @@ An agent may make that replacement, so the approved forbidden cases fix how stro
 
 ### What runs on a change
 
-`spex verify` checks every guard on every change, locally and in CI, and given the base of a change it runs on each guard what the change can affect ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
+`spex verify` checks every guard on every change, locally and in CI, and runs on each guard what a change since its check record can affect ([DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)).
 It validates the code in tests alone: nothing of a guard runs in production.
 Spex calls no language model to check, judge or report, and adds nothing random.
 The one place an agent runs is the step that brings a guard in step with a change to its code that does not already revise the guard, where the project names an agent ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
 A guard the agent revised does not pass in that run: the next run checks the revision as committed.
-Where no agent runs, the same approved items, guard files, code, base and versions give the same result wherever the code gives the same records, through the module and in the project's tests, and those tests end the same way, unless a tool reaches a time limit.
+Where no agent runs, the same approved items, guard files, code, check records and versions give the same result wherever the code gives the same records, through the module and in the project's tests, and those tests end the same way, unless a tool reaches a time limit.
 Where the code or a project's own tests do not repeat, the records or the way the tests end can differ between runs, and the result with them.
-It keeps no result, so no result can be out of date.
+It keeps no result, so no result can be out of date: a guard's check record names the files the tools checked by their digests, and stands for no file that changed since ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)).
 
 Five things decide a guard's result.
 
@@ -113,7 +113,7 @@ Five things decide a guard's result.
 
 A guard cannot pass while a change that needs approval has none.
 The rest needs none, because a run checks again what a change can affect: the model and the proofs wherever the change touches the code or the model, and the code with every kept fault on every run.
-Where a run from a base does not check the model or run the proofs again, its result rests on the base for them, and says so, naming the base.
+Where a run takes the model check and the proofs from a guard's check record, its result rests on the record for them, and says so.
 
 ### What a result means
 

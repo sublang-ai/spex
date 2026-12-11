@@ -28,7 +28,7 @@ Where a block is cut short, what is shown is a run of its lines as printed.
 - [What a passing result rests on](#what-a-passing-result-rests-on)
 - [Kept faults and forbidden cases](#kept-faults-and-forbidden-cases)
 - [Why a guard does not pass](#why-a-guard-does-not-pass)
-- [A change since a base](#a-change-since-a-base)
+- [The check record](#the-check-record)
 - [A guard brought in step](#a-guard-brought-in-step)
 - [Keeping what the tools ran](#keeping-what-the-tools-ran)
 - [How the command ends](#how-the-command-ends)
@@ -38,8 +38,8 @@ Where a block is cut short, what is shown is a run of its lines as printed.
 
 `spex verify` checks every guard, in name order; `spex verify <guard>…` checks the ones named.
 Name order is by code unit, so `environments-100` comes before `environments-56`.
-It calls no language model, draws nothing at random and writes nothing in the project: the same files, proof files, code and versions give the same run where the code gives the same records, through the module and in the project's tests, and those tests end the same way, unless a tool reaches the time limit.
-It calls an agent only with `--since`, where `SPEX_AGENT` names one ([A guard brought in step](#a-guard-brought-in-step)).
+It calls no language model, draws nothing at random and writes nothing in the project but each guard's check record ([The check record](#the-check-record)): the same files, proof files, code and versions give the same run where the code gives the same records, through the module and in the project's tests, and those tests end the same way, unless a tool reaches the time limit.
+It calls an agent only for a guard whose check record holds its model and not its code, where `SPEX_AGENT` names one ([A guard brought in step](#a-guard-brought-in-step)).
 It needs Java 11 or later, from `JAVA_HOME` or else the `java` on the path, and one pinned TLC, TLC 2.19, which the first run downloads to the Spex home, checking its digest.
 Where `SPEX_TLC_JAR` names a `tla2tools.jar`, that one is used.
 For the proofs it needs the TLA+ proof system, the `tlapm` executable that `SPEX_TLAPM` names; Spex finds it in no other way.
@@ -51,6 +51,8 @@ Without the code, for each guard:
 3. **Translations against each other.** TLC checks all translations side by side at the declared values: at every step any of them reaches they must give the same four answers, compared in this order: whether the event is legal, what the model's effect is, whether the rule applies, and whether an effect is forbidden, the last for every declared effect. A guard needs two translations or more: one has nothing to be compared with, and the guard then does not pass.
 4. **On the model.** TLC checks the model of the first translation in name order at the declared values: in every state the model reaches, for every legal event, the model's effect is a declared effect and the rule does not forbid it. TLC ends only when no state is left, so the check is complete for this model and the declared values.
 5. **Proofs.** Where the first four hold, the proof system checks each translation's proof file, in name order: that each model keeps the rule and that every other translation agrees with the first, for any values. The first proof file not accepted ends this check, with its reason.
+
+Where the guard's check record holds its model as it stands, steps 1 to 5 are not run again: one run of TLC only lists the model's steps for the code to be tested against ([The check record](#the-check-record)).
 
 On a copy of the code, which validates the code against the model, and only where the first four hold:
 
@@ -77,6 +79,7 @@ lock-9 — checks the rule lock-3:
   While a user holds the lock, when another user takes it, the lock shall stay with its holder,
   refuse the taker and report the taker among those waiting, as [lock-4] orders them.
   Approval: approved
+  Check record: written, commit guards/lock-9/checked.json
   Cases, without the code: each of 2 translations allows the 2 permitted cases and forbids the 1 forbidden case
   Translations against each other: 2 translations, in agreement at every step TLC reached
   On the model: TLC 2.19 checked every state the model of translation a reaches: 13 states, 52 steps; the rule applied at 24 steps
@@ -111,6 +114,7 @@ lock-9 — checks the rule lock-3:
 ```
 
 Its revision line reads `no Git revision` because the made-up project is no Git repository.
+Its `Check record:` line says the run wrote the guard's check record, for the person to commit ([The check record](#the-check-record)).
 `451dd89` is the version this machine's `tlapm` prints; another build prints its own.
 The line of counts under the cases says what TLC found of every record: the module's 55 sequences, one for each step of the model and each case, the forbidden one among them, hold 156 records.
 
@@ -123,6 +127,7 @@ lock-10 — checks the rule lock-3:
   While a user holds the lock, when another user takes it, the lock shall stay with its holder,
   refuse the taker and report the taker among those waiting, as [lock-4] orders them.
   Approval: approved
+  Check record: written, commit guards/lock-10/checked.json
   Cases, without the code: each of 2 translations allows the 2 permitted cases and forbids the 1 forbidden case
   Translations against each other: 2 translations, in agreement at every step TLC reached
   On the model: TLC 2.19 checked every state the model of translation a reaches: 13 states, 52 steps; the rule applied at 24 steps
@@ -142,23 +147,23 @@ lock-10 — checks the rule lock-3:
              the tests reach the behavior that matters: not checked; the result says how much of the model the records reached, and not that the code met a forbidden case's steps
     Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system 451dd89 (SPEX_TLAPM), Java 21.0.13.1
     its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
-    no Git revision, copied files sha256 9d974453af6d
+    no Git revision, copied files sha256 1f9160a8350d
     limits: 60 seconds for each run of a tool and each command
-  Kept fault grants-twice: caught at record 2 of the sequence "a second taker waits" (9289.jsonl, seq "1")
+  Kept fault grants-twice: caught at record 2 of the sequence "a second taker waits" (17542.jsonl, seq "1")
     1. take who=ann -> granted=true holder=ann waiting={}
     2. take who=bob
        the model gives granted=false holder=ann waiting={bob}
        the code gave   granted=true holder=ann waiting={bob}
        forbidden by the rule
   Forbidden case "a second taker gets the lock": reproduced by kept fault grants-twice
-    grants-twice: "a second taker waits" (9289.jsonl, seq "1")
+    grants-twice: "a second taker waits" (17542.jsonl, seq "1")
   Passes
 
 1 of 1 guards pass.
 ```
 
 The tests wrote 3 sequences, one for each test, and reached 8 of the model's 52 steps: the line says how much of the model the tests reach, and nothing of a run no test made.
-`9289.jsonl` is the file of the test process, named by its process number, which differs from run to run.
+`17542.jsonl` is the file of the test process, named by its process number, which differs from run to run.
 On the kept fault's copy the test of the permitted case "a second taker waits" opens with the forbidden case's two takes, and the code grants the second: that sequence reproduces the forbidden case.
 Where the binding has a module and probes both, the first line is the module's, and the tests' line stands under the cases' line, one count over all records:
 
@@ -208,16 +213,19 @@ Where the binding has a module and probes both, the first line is the module's, 
 | --- | --- | --- |
 | `<guard> — checks the rule <item>:` | The guard and the rule, the behavior item its guard item cites | Nothing |
 | the lines under it | The rule's statement, each link printed as its text, so a citation reads `[lock-4]` | Nothing |
-| `Revised by the agent:`, `Brought in step: nothing revised.`, `Not brought in step: SPEX_AGENT names no agent.`, `Not brought in step again: the change already revises the guard.` | With `--since`, for a guard whose code the change touches | See [A guard brought in step](#a-guard-brought-in-step) |
+| `Revised by the agent:`, `Brought in step: nothing revised.`, `Not brought in step: SPEX_AGENT names no agent.`, `Not brought in step again: the change already revises the guard.` | For a guard whose code is not as its check record holds it | See [A guard brought in step](#a-guard-brought-in-step) |
 | `Cannot be checked — <cause>` | Something does not load or cannot be read, and nothing else ran for this guard. The block is the guard's name, the agent's lines where an agent's command ran for it, and these lines alone | See [A guard that cannot be checked](#a-guard-that-cannot-be-checked) |
 | `Approval: approved` | The guard item, the rule and each item either cites are as the approval record holds them | Nothing |
 | `Approval: not approved — changed: …; added: …; gone: …` | The named items differ from the record | Before the first approval, nothing. Later, review each named change with the person. Where an item changed, draft the translations and their proofs again. Then ask the person; run `spex approve <guard>` only on their word |
 | `Approval: not approved — no approval record` | The guard was never approved | Finish the draft, then ask the person |
-| `Approval: not approved — the agent wrote the approval record` | With `--since`, the agent that brought the guard in step wrote its approval record, which only a person's word may do | Have the person review the rule and the cases; run `spex approve <guard>` only on their word |
+| `Approval: not approved — the agent wrote the approval record` | The agent that brought the guard in step wrote its approval record, which only a person's word may do | Have the person review the rule and the cases; run `spex approve <guard>` only on their word |
 | `Approval: not approved — <path>: <cause>` | The approval record cannot be read as `spex approve` writes it, as after a merge conflict | Review the guard as for a first approval, then ask the person; `spex approve <guard>` replaces the record |
 | `review the rule and the cases, then run spex approve <guard>` | Printed under every `not approved`, for the person | It is not the person's word; never run `spex approve` on this line |
-| `Approved since <revision>: …`, `Case steps changed since <revision>: …` | With `--since` | See [A change since a base](#a-change-since-a-base) |
-| `Not run again: the model check and the proofs, unchanged since <revision>.` | With `--since`, in place of the four lines from `Cases, without the code:` to `Proofs:` | See [A change since a base](#a-change-since-a-base) |
+| `Check record: written, commit guards/<guard>/checked.json` | The run wrote the guard's check record, which differs from what stood there | Commit it with the change |
+| `Check record: removed, commit the removal of guards/<guard>/checked.json` | The record held a part this run did not establish, and keeps none | Commit the removal |
+| `Check record: cannot be read — guards/<guard>/checked.json: <cause>` | The record is not in the form `spex verify` writes, as after a merge conflict, so the run took nothing from it | Nothing: the run writes it anew where it establishes a part. Commit what it writes |
+| `Check record: not written — <cause>` | The record could not be written. No result changes | Mend what the cause names and run again |
+| `Not run again: the model check and the proofs, as the check record holds them.` | In place of the four lines from `Cases, without the code:` to `Proofs:`: the model is as the record holds it | See [The check record](#the-check-record) |
 | `Cases, without the code: each of <m> translations allows the <p> permitted cases and forbids the <f> forbidden cases` | Every translation allows each permitted case and forbids each forbidden case. With one translation the line starts `the translation allows` | Nothing |
 | `Cases, without the code: <n> cases, <m> translations, <k> failures` | One line follows for each failure | See [Why the check of cases fails](#why-the-check-of-cases-fails) |
 | `Cases, without the code: not checked — TLC was stopped after <n> seconds while it evaluated the cases` | A timeout | See [Why a result is Inconclusive](#why-a-result-is-inconclusive) |
@@ -246,7 +254,7 @@ Where the binding has a module and probes both, the first line is the module's, 
 | `On the code: not validated — <why>` | The checks without the code did not all hold, so no copy was made | See the line the reason names |
 | `On the code: not validated` | A failing binding or a timeout before the copy's process started: no module and no probes, no `files`, a copy that could not be made, or a command that failed or was stopped | See the cause under `Result:` |
 | `Result: <result>` | The one result for the guard, the highest row found | See [The results](#the-results) |
-| `assumes: …`, and the lines under it | The things every result rests on, one to a line: seven, eight where the binding has probes and a `values` set with an order, and one more where `--since` took the model check and the proofs from the base | Tell the person every one: [What a passing result rests on](#what-a-passing-result-rests-on) |
+| `assumes: …`, and the lines under it | The things every result rests on, one to a line: seven, eight where the binding has probes and a `values` set with an order, and one more where the model check and the proofs were taken from the check record | Tell the person every one: [What a passing result rests on](#what-a-passing-result-rests-on) |
 | `Spex …, Node …, TLC … (the pinned copy), the proof system … (SPEX_TLAPM), Java …` | The versions the run used. `not the pinned copy` where `SPEX_TLC_JAR` names a jar with another digest, and `no proof system` where the run had none | For another jar, tell the person: the result is by a TLC Spex does not pin |
 | `its solvers: …` | The solvers the proof system names, each with its version, or `it names none`. Printed only where the run has a proof system | Nothing |
 | `revision <commit> [with changes], copied files sha256 <digest>` | The code that was validated: the Git commit, `with changes` where a copied file, or what a link among them led to elsewhere in the project, differs from it, and the first 12 hex digits of the copied files' digest. Without Git the line starts `no Git revision`; where no copy was made it ends `no files copied` | Nothing |
@@ -752,7 +760,7 @@ The causes are printed under `Result: Inconclusive`, and under a higher result t
 
 | Printed cause | Means | Do next |
 | --- | --- | --- |
-| `the agent changed code the rule depends on: <path>`, `the agent changed a kept fault that still applied: <path>`, `the agent changed another guard's kept fault: <path>`, `the agent's command …` | With `--since`, the agent that brought the guard in step did what it may not, or its command failed | See [A guard brought in step](#a-guard-brought-in-step) |
+| `the agent changed code the rule depends on: <path>`, `the agent changed a kept fault that still applied: <path>`, `the agent changed another guard's kept fault: <path>`, `the agent changed another guard's check record: <path>`, `the agent's command …` | The agent that brought the guard in step did what it may not, or its command failed | See [A guard brought in step](#a-guard-brought-in-step) |
 | `the check of cases without the code failed` | A failure is listed under the `Cases, without the code` line | See [Why the check of cases fails](#why-the-check-of-cases-fails) |
 | `the translations differ` | A distinguishing sequence is printed, and no translation judges the code | See [A distinguishing sequence](#a-distinguishing-sequence) |
 | `the translations were not compared: TLC was stopped after <n> seconds` | Comparing them took longer than the limit | Declare fewer values, or raise `limits.seconds` where the comparison is large for good reason. Where one translation's model reaches no end of states, relay that to its Drafter |
@@ -898,7 +906,7 @@ The report's `assumes:` lines say what every result takes for granted, each with
 | `the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole` | With probes alone: each probe writes every event the code completes, with what the code did. An event no probe wrote leaves no gap. With a module too, the line reads `the module and the probes report …` |
 | `the tests reach the behavior that matters: not checked; the module tries each step of the model once` | Only the declared events were tried on the code, with only the declared values, each step of the model from one sequence |
 | `the tests reach the behavior that matters: not checked; the result says how much of the model the records reached, and not that the code met a forbidden case's steps` | With probes alone: the project's tests chose what ran, and the line of counts says how many of the model's steps they reached |
-| `the guard passed at <revision>: not checked` | With `--since`, where the model check and the proofs were taken from the base: that they held there is not checked again |
+| `the check record is true of this model: not checked` | Where the model check and the proofs were taken from the check record: that they held on this model is not checked again. A full run, `spex verify --full`, rests on no record |
 
 The kept faults show that the same check, on code with a known defect, sees the rule broken, and that each forbidden case can happen on the code.
 
@@ -986,67 +994,70 @@ A guard passes only where all of these hold:
 - every forbidden case is reproduced by a kept fault;
 - no agent revised a file in this run.
 
-## A change since a base
+## The check record
 
-`spex verify --since <revision>` takes as the **base** the commit Git resolves the revision to, and finds the **change**: what differs between the base and the working folder.
-For each guard it finds whether the change touches its **code**, the files the declaration's `code` names, or else every file of `files` that is no probe, and whether it touches its **model**: its guard file, its translations and proofs, its binding's `binding.yaml`, or the text of its guard item, its rule or an item either cites.
+After it checks a guard, `spex verify` writes the guard's **check record**, `guards/<guard>/checked.json`: what the tools established of the guard, by the content they read ([formats.md](formats.md#the-check-record)).
+Commit it with the change.
+It has two parts, each present only where it was established:
 
-| The change | What runs |
+- `model`, the digest of the guard's **model**: the text of its guard item, its rule and each item either cites, its guard file, its binding's `binding.yaml`, and its translations and proofs, with the versions of Spex, TLC and the proof system. Written where the cases hold under every translation, the translations agree, TLC checked the model and found the rule kept and applying at some step, and the proofs were accepted.
+- `code`, the digest of the guard's **code**: the files the declaration's `code` names, or else every file of `files` that is no probe. Written where the guard passes.
+
+The next run compares the record with the guard as it stands.
+The model is as recorded where the `model` part holds its digest and was written by this version of Spex; the versions of TLC and the proof system are not compared.
+
+| The check record | What runs |
 | --- | --- |
-| touches the guard's code and not its model | the guard brought in step, where `SPEX_AGENT` names an agent ([A guard brought in step](#a-guard-brought-in-step)), then every check |
-| touches its code and its model | every check, no agent being called; the block says `Not brought in step again: the change already revises the guard.` |
-| touches its model and not its code | every check |
-| touches neither | every check but those of the form, the cases, the translations against each other, the model and the proofs, which are taken from the base |
+| holds the model, and the code or no `code` part | every check but those of the form, the cases, the translations against each other, the model and the proofs, which are taken from the record |
+| holds the model and not the code | the guard brought in step, where `SPEX_AGENT` names an agent ([A guard brought in step](#a-guard-brought-in-step)), then every check; with no agent, as the row above, and the block says `Not brought in step: SPEX_AGENT names no agent.` |
+| does not hold the model, and holds a `code` part that differs | every check, no agent being called; the block says `Not brought in step again: the change already revises the guard.` |
+| does not hold the model; is missing; cannot be read | every check |
 
-With no change since `HEAD`, from the guard's `Approval:` line to its result:
+Where nothing changed since the record was committed, from the guard's `Approval:` line:
 
 ```text
   Approval: approved
-  Not run again: the model check and the proofs, unchanged since HEAD.
+  Not run again: the model check and the proofs, as the check record holds them.
   On the code: 52 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
     the 2 permitted cases went as their steps state
     156 records in 55 sequences: 156 matched, 0 not judged; the rule applied at 76; they reached 52 of the model's 52 steps
   Result: Rule proved, code validated
 ```
 
-Its `assumes:` lines then end with `the guard passed at HEAD: not checked`: the result rests on the base having passed.
-Run `spex verify` with no base on the base itself where you doubt it.
+Its `assumes:` lines then end with `the check record is true of this model: not checked`: the result rests on the commit that holds the record.
+Where you doubt it, or where the proof system's build has changed, run `spex verify --full`: it takes nothing from any record, calls no agent, and writes the records as after any run.
 
-Under the `Approval:` line, a run since a base names what of the approval and of the cases' steps differs from the base, so the person who reviews the change sees it:
+A record that is not in the form `spex verify` writes counts as none.
+After two branches that each changed the guard's model are merged, the record holds a conflict; the run says so, checks everything, and writes it anew:
 
 ```text
   Approval: approved
-  Case steps changed since HEAD: "a second taker waits"
+  Check record: cannot be read — guards/lock-9/checked.json: not readable as JSON
+  Check record: written, commit guards/lock-9/checked.json
+  Cases, without the code: each of 2 translations allows the 2 permitted cases and forbids the 1 forbidden case
+  Translations against each other: 2 translations, in agreement at every step TLC reached
+  On the model: TLC 2.19 checked every state the model of translation a reaches: 13 states, 52 steps; the rule applied at 24 steps
+    TLC's own estimate of the chance it missed a state: 1.4E-16
 ```
 
-```text
-  Approved since HEAD~1: lock-3
-```
+Commit the record it writes.
 
-`Approved since` names each item whose approval differs from the base's record: someone ran `spex approve` in the change.
-An approval record does not show who wrote it, so show the person each such line.
-`Case steps changed since` names each case whose steps in the guard file differ from the base's: no tool checks that steps say what the case's plain words say, so show the person those steps beside the words.
-Neither line changes a result.
-
-`--since` is refused before any guard is checked, with status `1`, where it has no revision, where the project is in no Git work tree, or where Git does not resolve the revision to a commit:
-
-```text
-spex verify: --since needs a revision
-Usage: spex verify [--since <revision>] [--keep <folder>] [<guard>…]
-```
-
-```text
-spex verify: --since HEAD: the project is in no Git work tree
-```
-
-```text
-spex verify: --since nope: Git does not resolve it to a commit
-```
+A guard's item, case steps and approval record show in the diff of a change: `approval.json` changes where someone ran `spex approve`, and `guard.yaml` where a case's steps changed.
+No tool checks that steps say what the case's plain words say, so show the person those steps beside the words.
 
 ## A guard brought in step
 
-With `--since`, where the change touches a guard's code and not its model, and the variable `SPEX_AGENT` holds a command, `spex verify` runs that command in the project root before it checks the guard.
-It gives the command, on standard input, a text that names the guard, its rule and the changed files of its code, and asks it to follow the guard skill's step for bringing a guard in step and to commit what it revises.
+Where a guard's check record holds its model and not its code, and the variable `SPEX_AGENT` holds a command, `spex verify` runs that command in the project root before it checks the guard.
+It gives the command, on standard input, this text, for the guard and its rule:
+
+```text
+Bring the guard lock-9 in step with the code its rule lock-3 depends on.
+That code has changed since the guard last passed.
+Follow the guard skill's step for bringing a guard in step.
+Commit what you revise, with the check record `spex verify` leaves.
+```
+
+The command runs with the environment `spex verify` was given, less `SPEX_AGENT`, so a `spex verify` it runs calls no agent.
 It shows nothing of the command's output.
 Without `SPEX_AGENT`, it calls no agent, checks the guard as it stands, and says so under the rule's statement:
 
@@ -1056,8 +1067,12 @@ Without `SPEX_AGENT`, it calls no agent, checks the guard as it stands, and says
 ```
 
 When the command ends, `spex verify` compares the project's files and the commit `HEAD` names with what they were before it, lists under `Revised by the agent:` every path the command changed, added or removed, or says `Brought in step: nothing revised.`, then checks the guard as revised.
+A guard whose model, code or check record the command changed takes nothing from its record: every check runs on it.
 A guard an agent revised does not pass in that run: a revision and its check are separate runs.
 A run in which an agent revised every path it touched, committed each, left no other change uncommitted, changed nothing it may not and whose command did not fail is **fit to publish**: it ends with `Guards were brought in step: run again on the committed revision.` and exits `3`.
+The check record Spex writes after the command counts among the changes: where it differs from the one the agent committed, it is not committed, and the run is not fit to publish.
+So the agent runs `spex verify` itself and commits what it revises with the record that run leaves.
+Here the agent planted the kept fault again where the code moved, and committed it with the record:
 
 ```text
 Protect critical behavior on every change
@@ -1066,7 +1081,8 @@ lock-9 — checks the rule lock-3:
   While a user holds the lock, when another user takes it, the lock shall stay with its holder,
   refuse the taker and report the taker among those waiting, as [lock-4] orders them.
   Revised by the agent:
-    guards/lock-9/translations/b.tla
+    guards/lock-9/checked.json
+    guards/lock-9/faults/grants-twice.patch
   Approval: approved
   Cases, without the code: each of 2 translations allows the 2 permitted cases and forbids the 1 forbidden case
   Translations against each other: 2 translations, in agreement at every step TLC reached
@@ -1093,6 +1109,26 @@ Guards were brought in step: run again on the committed revision.
 A job may publish the agent's commits only on exit `3`; the next run, on that commit and naming no agent, checks them.
 
 Where the run is not fit to publish, it exits `1`, a `Not fit to publish:` line names each cause, and the last line says not to publish.
+Here the agent planted the kept fault again and committed it without the check record:
+
+```text
+Protect critical behavior on every change
+
+lock-9 — checks the rule lock-3:
+  While a user holds the lock, when another user takes it, the lock shall stay with its holder,
+  refuse the taker and report the taker among those waiting, as [lock-4] orders them.
+  Revised by the agent:
+    guards/lock-9/faults/grants-twice.patch
+  Approval: approved
+  Check record: written, commit guards/lock-9/checked.json
+  …
+  Does not pass — brought in step: run again on the committed revision
+
+0 of 1 guards pass.
+Not fit to publish: changed outside the agent's revision, not committed: guards/lock-9/checked.json
+Guards were brought in step, not fit to publish: do not publish the agent's commits.
+```
+
 Here the agent changed the code the rule depends on, which it may never do, and left another file uncommitted:
 
 ```text
@@ -1119,7 +1155,8 @@ Guards were brought in step, not fit to publish: do not publish the agent's comm
 | `the agent's command could not start: <cause>`, `… was stopped after <n> seconds`, `… ended with status <n>`, `… was ended before it finished` | The command failed | Show the person; correct `SPEX_AGENT` or the agent's setup |
 | `Approval: not approved — the agent wrote the approval record`, `the agent changed what a person approves: <path>` | The agent changed an item a guard approves, or an approval record | Only a person's word approves. Discard that change, or have the person review it and approve |
 | `brought in step, not committed: <path>` | The agent revised a path and did not commit it | The agent commits what it revises |
-| `Not fit to publish: changed outside the agent's revision, not committed: <path>` | Something else in the working folder is not committed | Commit or discard it before the run |
+| `Not fit to publish: changed outside the agent's revision, not committed: <path>` | Something else in the working folder is not committed. Where the path is the guard's own `checked.json`, the agent committed no check record, or another than the one `spex verify` then wrote | The agent runs `spex verify` and commits the record it leaves with its revision. Otherwise commit or discard the change before the run |
+| `the agent changed another guard's check record: <path>` | The agent changed, added or removed the check record of a guard it was not called for | Discard that change: only `spex verify` writes a guard's record, on a run that checks that guard |
 | `Not fit to publish: guard <guard> could not be read` | A guard's declaration, guard file or items could not be read before or after a command | Correct what the guard's own block names |
 
 ## Keeping what the tools ran
@@ -1184,7 +1221,7 @@ That of the proof system's run on `a_proofs.tla`:
 
 `<java>`, `<jar>` and `<tlapm>` stand for the absolute paths of this machine.
 So anyone can run each step again without Spex, and read the files the tools judged.
-The folder must lie outside the project, whether or not Git ignores a folder inside it: `spex verify` writes nothing in the project, and a guard copies the folders its binding names as they stand.
+The folder must lie outside the project, whether or not Git ignores a folder inside it: `spex verify` writes nothing in the project but the check records, and a guard copies the folders its binding names as they stand.
 If an earlier version left kept output in an ignored folder of the project, move or remove it once.
 A second run replaces `<folder>/<guard>`; a folder of that name that `spex verify` did not make is refused.
 Offer it to the person where they want to see what was checked.
@@ -1195,13 +1232,13 @@ That is where Step 3 takes the file it gives the Drafters ([formats.md](formats.
 
 ## How the command ends
 
-The usage line is `Usage: spex verify [--since <revision>] [--keep <folder>] [<guard>…]`.
+The usage line is `Usage: spex verify [--full] [--keep <folder>] [<guard>…]`.
 
 | Case | Exit status |
 | --- | --- |
 | Every guard it checked passes, or `No guards under guards/.` | `0` |
-| With `--since`, an agent's command revised a file, and the run is fit to publish | `3` |
-| A guard does not pass or cannot be checked; an agent's command revised a file and the run is not fit to publish; a name that is no guard; an unknown option; a `--since` or `--keep` it refuses; the OS temp folder in the project, `spex verify: the OS temp folder <path> lies in the project — point TMPDIR, or TEMP and TMP on Windows, at a folder outside it`; a Node older than 22.15 | `1` |
+| An agent's command revised a file, and the run is fit to publish | `3` |
+| A guard does not pass or cannot be checked; an agent's command revised a file and the run is not fit to publish; a name that is no guard; an unknown option; a `--keep` it refuses; the OS temp folder in the project, `spex verify: the OS temp folder <path> lies in the project — point TMPDIR, or TEMP and TMP on Windows, at a folder outside it`; a Node older than 22.15 | `1` |
 | An interrupt (SIGINT) | `130` |
 | A quit (SIGQUIT) | `131` |
 | A request to end (SIGTERM); a hangup (SIGHUP) | `143`; `129` |

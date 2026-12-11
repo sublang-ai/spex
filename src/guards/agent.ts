@@ -2,12 +2,12 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-64, guards-65, guards-70), DR-258: the agent
- * that brings a guard in step. Where `spex verify --since` finds that a
- * change touches a guard's code and not its model, and `SPEX_AGENT`
- * names an agent, its command runs at the root, without a shell, with
- * the environment `spex verify` was given and a prompt on its standard
- * input. What it did is then found by comparing the project's files,
+ * Guards package (guards-64, guards-65, guards-70), DR-258, DR-260:
+ * the agent that brings a guard in step. Where `spex verify` finds that
+ * the change since a guard's check record touches its code and not its
+ * model, and `SPEX_AGENT` names an agent, its command runs at the root,
+ * without a shell, with the environment `spex verify` was given less
+ * `SPEX_AGENT` and a prompt on its standard input. What it did is then found by comparing the project's files,
  * and the tree of the commit `HEAD` names, with what they were before
  * it ran, and the guard is settled by the first row of guards-65 that
  * holds. Spex stages, commits and restores nothing: what the command
@@ -25,7 +25,8 @@ import { listGuards, loadGuardCore, type Binding, type Fault, type Limits } from
 import { readItems, type Item, type ItemIndex } from "./items.js";
 import { applyToText, parsePatch } from "./patch.js";
 import { runProcess } from "./processes.js";
-import { headState, headTree, ofCodePath, type HeadState } from "./since.js";
+import { headState, headTree, ofCodePath, type HeadState } from "./head.js";
+import { recordPath } from "./record.js";
 import { byText } from "./types.js";
 
 /** The words of `SPEX_AGENT`, split on white space, the program first;
@@ -36,17 +37,24 @@ export function agentWords(env: NodeJS.ProcessEnv = process.env): string[] | nul
 }
 
 /** The text the agent's command reads on its standard input
- * (guards-64): the guard, its rule and each file of its code that
- * differs from the base, one to a line in sorted order. */
-export function agentPrompt(guard: string, rule: string, paths: readonly string[]): string {
+ * (guards-64): the guard and its rule. */
+export function agentPrompt(guard: string, rule: string): string {
   return [
     `Bring the guard ${guard} in step with the code its rule ${rule} depends on.`,
-    "The change touches these files of that code:",
-    ...[...paths].sort(byText),
+    "That code has changed since the guard last passed.",
     "Follow the guard skill's step for bringing a guard in step.",
-    "Commit what you revise.",
+    "Commit what you revise, with the check record `spex verify` leaves.",
     "",
   ].join("\n");
+}
+
+/** The environment the agent's command is given: the one `spex
+ * verify` was given, less `SPEX_AGENT`, so that a `spex verify` the
+ * command runs calls no agent (guards-64). */
+export function agentEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const rest = { ...env };
+  delete rest.SPEX_AGENT;
+  return rest;
 }
 
 // ---------------------------------------------------------------
@@ -369,11 +377,17 @@ function faultOf(path: string): string | null {
   return owner !== null && path.split("/")[2] === "faults" ? owner : null;
 }
 
+/** The guard whose check record a path is, or null. */
+function recordOf(path: string): string | null {
+  const owner = guardOf(path);
+  return owner !== null && path === recordPath(owner) ? owner : null;
+}
+
 /** What was done between two pictures, read by the rows of guards-65:
  * every path changed, added or removed, in the working folder or in
- * the tree `HEAD` names; those of the code; the kept faults; and the
- * approved items and records, each with its guard. */
-type Done = { revised: string[]; code: string[]; faults: string[]; approved: { path: string; guard: string }[] };
+ * the tree `HEAD` names; those of the code; the kept faults; the check
+ * records; and the approved items and records, each with its guard. */
+type Done = { revised: string[]; code: string[]; faults: string[]; records: string[]; approved: { path: string; guard: string }[] };
 
 function judge(root: string, before: Picture, after: Picture & { index: ItemIndex | null }): Done {
   const revisedSet = new Set<string>();
@@ -392,6 +406,7 @@ function judge(root: string, before: Picture, after: Picture & { index: ItemInde
   // they stand.
   const code = revised.filter((path) => before.code.has(path) || after.code.has(path) || codeOf(root, before.guards, path));
   const faults = revised.filter((path) => faultOf(path) !== null);
+  const records = revised.filter((path) => recordOf(path) !== null);
 
   // The fourth: an approved item of any guard, as the working folder
   // holds it or as the tree `HEAD` names holds it, or any approval
@@ -426,7 +441,7 @@ function judge(root: string, before: Picture, after: Picture & { index: ItemInde
     const owner = guardOf(path);
     if (owner !== null && path === approvalPath(owner)) add(path, owner);
   }
-  return { revised, code, faults, approved };
+  return { revised, code, faults, records, approved };
 }
 
 /** Find what changed since the last command's picture, where a
@@ -447,6 +462,18 @@ function since(root: string, run: AgentRun, also: Iterable<string> = []): Pictur
   return now;
 }
 
+/** Where Spex itself wrote or removed `path`, a guard's check record
+ * (guards-76), after an agent's command ran: the last picture takes it
+ * as it now stands, so that it is no command's doing (guards-65). */
+export function noteOwnWrite(root: string, run: AgentRun, path: string): void {
+  const last = run.last;
+  if (last === null) return;
+  last.paths.add(path);
+  const entry = entryOf(root, path);
+  if (entry === undefined) last.snap.files.delete(path);
+  else last.snap.files.set(path, entry);
+}
+
 /** At the run's end, what a process an agent's command left running
  * did after the last picture (guards-65). */
 export function settleLate(root: string, run: AgentRun): void {
@@ -455,13 +482,11 @@ export function settleLate(root: string, run: AgentRun): void {
 
 /**
  * Run the agent's command to bring `name` in step (guards-64) and
- * settle the guard by what it did (guards-65). `paths` are the files
- * of its code that differ from the base, `rule` its rule's ID.
+ * settle the guard by what it did (guards-65).
  */
 export async function bringInStep(
   root: string,
   name: string,
-  paths: readonly string[],
   words: readonly string[],
   run: AgentRun,
 ): Promise<Brought | null> {
@@ -482,11 +507,11 @@ export async function bringInStep(
   let ran;
   try {
     const input = join(home, "input.txt");
-    writeFileSync(input, agentPrompt(name, rule.id, paths));
+    writeFileSync(input, agentPrompt(name, rule.id));
     ran = await runProcess(words[0], words.slice(1), {
       cwd: root,
-      // Exactly the environment `spex verify` was given.
-      env: process.env,
+      // The environment `spex verify` was given, less SPEX_AGENT.
+      env: agentEnv(),
       seconds: limit,
       // Its output is no part of a result.
       errors: join(home, "errors.txt"),
@@ -506,9 +531,10 @@ export async function bringInStep(
   for (const path of revised) run.revised.add(path);
 
   // The second: a kept fault of this guard that applied, changed or
-  // removed, or any kept fault of another guard.
+  // removed, any kept fault of another guard, or another guard's check
+  // record.
   const ownFaults = done.faults.filter((path) => faultOf(path) === name && before.snap.files.has(path) && applying.has(path));
-  const otherFaults = done.faults.filter((path) => faultOf(path) !== name);
+  const otherFaults = [...done.faults.filter((path) => faultOf(path) !== name), ...done.records.filter((path) => recordOf(path) !== name)];
   // The third: the command failed.
   const failed = ran.failed !== null || ran.timedOut || ran.code !== 0;
   const failure =
@@ -532,7 +558,9 @@ export async function bringInStep(
     const path = first([...ownFaults, ...otherFaults]) as string;
     cause = ownFaults.includes(path)
       ? `the agent changed a kept fault that still applied: ${path}`
-      : `the agent changed another guard's kept fault: ${path}`;
+      : recordOf(path) !== null
+        ? `the agent changed another guard's check record: ${path}`
+        : `the agent changed another guard's kept fault: ${path}`;
   } else if (failure !== null) cause = failure;
 
   const mayNot =

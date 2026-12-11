@@ -24,6 +24,7 @@ Its translations and proofs are not shown: [A translation](#a-translation) and [
 - [Kept faults](#kept-faults)
 - [The binding's review note](#the-bindings-review-note)
 - [The approval record](#the-approval-record)
+- [The check record](#the-check-record)
 - [Before the binding has a module](#before-the-binding-has-a-module)
 
 ## Where the files are
@@ -38,13 +39,14 @@ The root is the top folder of the Git repository, or the current folder where th
 | Each translation's proof file, a TLA+ file | `guards/<guard>/proofs/<name>_proofs.tla` |
 | Each kept fault | `guards/<guard>/faults/<name>.patch` |
 | The approval record, written by `spex approve` alone | `guards/<guard>/approval.json` |
+| The check record, written by `spex verify` alone | `guards/<guard>/checked.json` |
 | A binding's declaration and module | `guards/bindings/<binding>/binding.yaml` and `binding.mjs` |
 | The binding's shared review note | `guards/bindings/<binding>/review.md` |
 | A binding's probes | the paths its declaration's `probes` names: in the binding's folder, or among the files a run copies, wherever the project's tests are built from |
 
 - `<guard>` is the ID of the guard item, such as `environments-56`.
 - Every folder directly under `guards/` other than `bindings` is a guard. One with no `guard.yaml` is reported as `Cannot be checked — guards/<name>/guard.yaml: not found`, so keep no other folder there.
-- A guard's folder holds `guard.yaml`, `translations/`, `proofs/`, `faults/` and `approval.json` and nothing else. `translations/` holds only `<name>.tla` files, `proofs/` only `<name>_proofs.tla` files and `faults/` only `<name>.patch` files. Any other entry is an error, a `.DS_Store` file aside.
+- A guard's folder holds `guard.yaml`, `translations/`, `proofs/`, `faults/`, `approval.json` and `checked.json` and nothing else. `translations/` holds only `<name>.tla` files, `proofs/` only `<name>_proofs.tla` files and `faults/` only `<name>.patch` files. Any other entry is an error, a `.DS_Store` file aside.
 - A proof file's `<name>` is the name of one of the guard's translations. One for no translation is an error: `guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; a proof file is named after the translation it proves`.
 - A binding's folder holds `binding.yaml`. It may lack `binding.mjs`: until Step 6 of the skill ([Before the binding has a module](#before-the-binding-has-a-module)), and for good where the binding has probes alone ([The probes](#the-probes)). No file of the binding's folder is approved: `spex verify` checks the binding on every run.
 - A name of a guard, binding or kept fault is letters, digits, `.`, `_` and `-`, starting with a letter or digit. A translation's name is narrower ([A translation](#a-translation)).
@@ -185,7 +187,7 @@ commands:
 | `values` | Named sets of values, each a mapping of `declared` and, where the set is ordered, `order`. May be left out |
 | `events` | What the binding can cause, and what it can observe of each. At least one event. `params` are its named inputs and `effect` the named fields observed of it, each with a type. Either may be left out |
 | `files` | The project files a run copies. Paths that exist in the project, from the root, written with `/`, each listed once and with no `node_modules` or `.git` part. None is `guards` or under it, by name or through a link: the binding's folder is copied by itself and is no code under test. A path that leads out of the project, links followed, is refused: `files: '<path>' leads out of the project`. A folder is copied whole, without any entry named `node_modules`, `.git` or `.DS_Store` |
-| `code` | The code the rule depends on: a list of paths, each a file or folder that is an entry of `files` or under one, written as an entry of `files` is. Left out or empty, it is every file of `files` but a probe. A kept fault changes only these files, and `spex verify --since` asks for the guard to be brought in step where one of them changes. A path that is not copied is refused: `code: '<path>' is not among the files a run copies` |
+| `code` | The code the rule depends on: a list of paths, each a file or folder that is an entry of `files` or under one, written as an entry of `files` is. Left out or empty, it is every file of `files` but a probe. A kept fault changes only these files, and `spex verify` asks for the guard to be brought in step where one of them changes and its model does not ([The check record](#the-check-record)). A path that is not copied is refused: `code: '<path>' is not among the files a run copies` |
 | `commands` | Run in the copy, in order, to build it. Each a list of words, the program first, run without a shell with the copy as working folder. A first word of `node` runs the Node that runs `spex`. A non-zero exit is a failing binding. Each is stopped after `limits.seconds` seconds, which is a timeout. May be left out |
 | `probes` | Each probe: a file holding code that writes a line or works out what one holds, as a helper the tests call to cause an event and record it does, compiled or loaded only in tests. A list of one path or more, from the root, written with `/`, each a file in the binding's folder or among `files`. A path that leads out of the project, links followed, is refused: `probes: '<path>' leads out of the project`. Stands with `tests`, or is left out ([The probes](#the-probes)) |
 | `tests` | The command that runs the project's tests with the probes on, written as an entry of `commands` is. Stands with `probes`, or is left out |
@@ -1133,7 +1135,37 @@ Where nothing changed since the last approval it leaves the record as it is and 
 Never write or edit the record by hand.
 `spex verify` names each item that has changed, been added or gone since, and the guard does not pass until it is approved again.
 A record that cannot be read as written, as after a merge conflict, leaves the guard `not approved — <path>: <cause>`; `spex approve` says so and replaces it.
-A case's steps are not approved, and no tool checks that they say what its plain words say: show the person the steps with the words, and `spex verify --since` names each case whose steps changed since a base ([results.md](results.md)).
+A case's steps are not approved, and no tool checks that they say what its plain words say: show the person the steps with the words; a change to them shows in the diff of `guard.yaml`.
+
+## The check record
+
+`spex verify` writes `guards/<guard>/checked.json` after it checks the guard: what the tools last established of it, by the content they read.
+Commit it with the guard, and with every revision of it.
+
+```json
+{
+  "code": {
+    "sha256": "<64 hex digits>"
+  },
+  "format": 1,
+  "model": {
+    "proofs": "<the proof system's version>",
+    "sha256": "<64 hex digits>",
+    "spex": "<Spex's version>",
+    "tlc": "<TLC's version>"
+  }
+}
+```
+
+- `model.sha256` is the digest of the guard's model files: each approved item, digested as the approval record digests it, `guard.yaml`, the binding's `binding.yaml`, and each file of `translations/` and `proofs/`. The part is written where the cases hold under every translation, the translations agree or there is one, TLC checked the model and found the rule kept and applying at some step, and the proofs were accepted.
+- `code.sha256` is the digest of the files of the code the rule depends on, `code` in the declaration. The part is written where the guard passes.
+- Either part may be absent. The record holds no time, machine or revision, and is written only where its bytes change.
+
+Where the `model` part holds the model as it stands and was written by this version of Spex, `spex verify` does not run the model check and the proofs again, and says `Not run again: the model check and the proofs, as the check record holds them.`
+Where it holds the model and not the code, the code changed and the model did not: the guard is to be brought in step ([SKILL.md](../SKILL.md#bringing-a-guard-in-step)).
+`spex verify --full` takes nothing from any record.
+Never write or edit the record by hand.
+A record that cannot be read, as after a merge conflict, counts as none: run `spex verify` and commit the record it writes ([results.md](results.md#the-check-record)).
 
 ## Before the binding has a module
 

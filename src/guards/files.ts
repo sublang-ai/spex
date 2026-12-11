@@ -676,9 +676,9 @@ export function loadGuardCore(root: string, name: string, index?: ItemIndex, str
   if (!isFile(abs(root, guardFile))) throw new GuardError(`${guardFile}: not found`);
   if (strict) {
     for (const entry of names(abs(root, folder))) {
-      if (!["guard.yaml", "translations", "proofs", "faults", "approval.json"].includes(entry)) {
+      if (!["guard.yaml", "translations", "proofs", "faults", "approval.json", "checked.json"].includes(entry)) {
         throw new GuardError(
-          `${folder}/${entry}: not part of a guard; its folder holds guard.yaml, translations/, proofs/, faults/ and approval.json`,
+          `${folder}/${entry}: not part of a guard; its folder holds guard.yaml, translations/, proofs/, faults/, approval.json and checked.json`,
         );
       }
     }

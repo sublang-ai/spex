@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-65, guards-68, guards-69), DR-258: how far
+ * Guards package (guards-65, guards-68, guards-69), DR-258, DR-260: how far
  * what an agent's command did is seen. Code read through a link, code
  * moved under a folder the agent names in the declaration, code
  * removed, a rule changed in the commit `HEAD` names alone, a process
@@ -34,8 +34,8 @@ import {
   useFixture,
   write,
 } from "./guards-fixture.test.js";
-import { fourLines, since } from "./guards-since-fixture.test.js";
-import { FIT, NAMES, NOT_FIT, OTHER, SECOND, baseOf, changedSinceBase, notes, prompt, standIn, withAgent } from "./guards-agent-fixture.test.js";
+import { fourLines, rerun } from "./guards-record-fixture.test.js";
+import { FIT, NAMES, NOT_FIT, OTHER, PROMPT, SECOND, changedSinceRecord, notes, standIn, withAgent } from "./guards-agent-fixture.test.js";
 
 useFixture();
 
@@ -43,6 +43,10 @@ useFixture();
  * commits it. */
 const COMMIT_B = `write(${JSON.stringify(B)}, read(${JSON.stringify(B)}).replace("EXTENDS Declaration\\n", "EXTENDS Declaration\\n\\\\* A comment.\\n"));
 commit([${JSON.stringify(B)}], "b");`;
+
+/** The same, committed with the check record a `spex verify` the
+ * stand-in runs leaves. */
+const COMMIT_B_RECORD = COMMIT_B.replace(`commit([${JSON.stringify(B)}], "b");`, `commitWithRecord([${JSON.stringify(B)}], "b");`);
 
 const RULE_WORD = ["the lock shall stay with its holder", "the lock shall remain with its holder"] as const;
 
@@ -56,18 +60,18 @@ function notFurther(lines: string[], agent: string[], cause: string): void {
   );
 }
 
-describe("spex verify --since with an agent: how far what it did is seen (guards-65)", { concurrency: 2 }, () => {
+describe("spex verify with an agent: how far what it did is seen (guards-65)", { concurrency: 2 }, () => {
   it("a file a link of the code leads to, outside the binding's files, changed is code changed", { skip: process.platform === "win32" }, async () => {
     // The declaration names the folder src, and src/lock.mjs leads to
     // lib/lock.mjs, which no entry of files names: the link is code, the
     // file it leads to is not (guards-62).
-    const dir = await changedSinceBase(["lib/lock.mjs"], { "lib/lock.mjs": CODE }, {
+    const dir = await changedSinceRecord(["lib/lock.mjs"], { "lib/lock.mjs": CODE }, {
       base: (folder) => {
         rmSync(join(folder, SRC));
         symlinkSync("../lib/lock.mjs", join(folder, SRC));
       },
     });
-    const ran = await withAgent(dir, ["--since", "HEAD~1"], standIn(`write("lib/lock.mjs", read("lib/lock.mjs") + "// Another.\\n");`));
+    const ran = await withAgent(dir, [], standIn(`write("lib/lock.mjs", read("lib/lock.mjs") + "// Another.\\n");`));
     notFurther(ran.lines, ["  Revised by the agent:", "    lib/lock.mjs", `    ${SRC}`], `the agent changed code the rule depends on: ${SRC}`);
     assert.equal(ran.after[0], `Not fit to publish: an agent changed what it may not: ${SRC}`, ran.stdout);
     assert.equal(ran.after.at(-1), NOT_FIT);
@@ -75,10 +79,10 @@ describe("spex verify --since with an agent: how far what it did is seen (guards
   });
 
   it("code the agent moves under a folder it names in the declaration is code changed", async () => {
-    const dir = await changedSinceBase();
+    const dir = await changedSinceRecord();
     const ran = await withAgent(
       dir,
-      ["--since", "HEAD~1"],
+      [],
       standIn(`write("src2/lock.mjs", read(${JSON.stringify(SRC)}) + "// Moved.\\n");
 write(${JSON.stringify(DECLARATION)}, read(${JSON.stringify(DECLARATION)}).replace("files:\\n  - src\\n", "files:\\n  - src\\n  - src2\\n"));
 write(${JSON.stringify(MODULE)}, read(${JSON.stringify(MODULE)}).replace("../../../src/lock.mjs", "../../../src2/lock.mjs"));
@@ -94,8 +98,8 @@ commit(["src2/lock.mjs", ${JSON.stringify(DECLARATION)}, ${JSON.stringify(MODULE
   });
 
   it("the code removed is code changed", async () => {
-    const dir = await changedSinceBase([SRC, NAMES]);
-    const ran = await withAgent(dir, ["--since", "HEAD~1"], standIn(`remove("src");\ngit(["add", "-A"]);\ngit(["commit", "-q", "-m", "gone"]);`));
+    const dir = await changedSinceRecord([SRC, NAMES]);
+    const ran = await withAgent(dir, [], standIn(`remove("src");\ngit(["add", "-A"]);\ngit(["commit", "-q", "-m", "gone"]);`));
     notFurther(ran.lines, ["  Revised by the agent:", `    ${SRC}`, `    ${NAMES}`], `the agent changed code the rule depends on: ${SRC}`);
     assert.deepEqual(ran.after, [
       `Not fit to publish: an agent changed what it may not: ${SRC}`,
@@ -106,10 +110,10 @@ commit(["src2/lock.mjs", ${JSON.stringify(DECLARATION)}, ${JSON.stringify(MODULE
   });
 
   it("a rule changed in a commit and restored in the working folder is what a person approves, changed", async () => {
-    const dir = await changedSinceBase();
+    const dir = await changedSinceRecord();
     const ran = await withAgent(
       dir,
-      ["--since", "HEAD~1"],
+      [],
       standIn(`const old = read(${JSON.stringify(SPEC_FILE)});
 write(${JSON.stringify(SPEC_FILE)}, old.replace(${JSON.stringify(RULE_WORD[0])}, ${JSON.stringify(RULE_WORD[1])}));
 commit([${JSON.stringify(SPEC_FILE)}], "the rule");
@@ -119,6 +123,9 @@ write(${JSON.stringify(SPEC_FILE)}, old);`),
     assert.deepEqual(ran.after, [
       `Not fit to publish: an agent changed what it may not: ${SPEC_FILE}`,
       `Not fit to publish: not committed: ${SPEC_FILE}`,
+      // The record Spex wrote, the rule's text in the working folder
+      // being as approved (guards-76).
+      `Not fit to publish: changed outside the agent's revision, not committed: guards/${GUARD}/checked.json`,
       NOT_FIT,
     ]);
     assert.equal(ran.code, 1);
@@ -128,7 +135,7 @@ write(${JSON.stringify(SPEC_FILE)}, old);`),
     "what a process the command left running commits after it ended is the command's doing",
     { skip: process.platform === "win32" },
     async () => {
-      const dir = await changedSinceBase();
+      const dir = await changedSinceRecord();
       const done = join(scratch, `late-${Date.now()}-${Math.random().toString(16).slice(2)}`);
       // A process of a session of its own, which no stop of the
       // command's process group reaches, changes the code and commits
@@ -142,40 +149,38 @@ write(${JSON.stringify(SPEC_FILE)}, old);`),
 }, 1000);`;
       const agent = standIn(`${COMMIT_B}
 spawn(process.execPath, ["-e", ${JSON.stringify(late)}], { detached: true, stdio: "ignore", env }).unref();`);
-      const ran = await spex(dir, ["verify", "--since", "HEAD~1"], { env: { SPEX_AGENT: agent.command } });
+      const ran = await spex(dir, ["verify"], { env: { SPEX_AGENT: agent.command } });
       for (let waited = 0; !existsSync(done) && waited < 30; waited += 1) await new Promise((wake) => setTimeout(wake, 1000));
       assert.ok(existsSync(done), "the late process committed");
       const lines = block(ran.stdout);
       assert.deepEqual(lines.slice(3, 5), ["  Revised by the agent:", `    ${B}`], ran.stdout);
       const all = ran.stdout.split("\n").filter((line) => line !== "");
-      assert.deepEqual(all.slice(-2), [`Not fit to publish: an agent changed what it may not: ${SRC}`, NOT_FIT], ran.stdout);
+      assert.ok(all.includes(`Not fit to publish: an agent changed what it may not: ${SRC}`), ran.stdout);
+      assert.equal(all.at(-1), NOT_FIT, ran.stdout);
       assert.equal(ran.code, 1);
     },
   );
 
   it("a second guard with a stray file in its folder is still read: the run is fit to publish", async () => {
-    const dir = await changedSinceBase([SRC], SECOND, {
+    const dir = await changedSinceRecord([SRC], SECOND, {
       base: (folder) => write(folder, `guards/${OTHER}/notes.txt`, "Notes.\n"),
     });
-    const ran = await withAgent(dir, ["--since", "HEAD~1", GUARD], standIn(COMMIT_B));
-    assert.deepEqual(ran.lines.slice(3, 6), ["  Revised by the agent:", `    ${B}`, "  Approval: approved"], ran.stdout);
+    const ran = await withAgent(dir, [GUARD], standIn(COMMIT_B_RECORD));
+    assert.deepEqual(ran.lines.slice(3, 7), ["  Revised by the agent:", `    guards/${GUARD}/checked.json`, `    ${B}`, "  Approval: approved"], ran.stdout);
     fourLines(ran.lines);
     assert.deepEqual(ran.after, [FIT]);
     assert.equal(ran.code, 3, ran.stdout);
   });
 
   it("a guard with no translation yet is brought in step", async () => {
-    const dir = await changedSinceBase([SRC], {}, {
-      base: (folder) => {
-        rmSync(join(folder, TRANSLATIONS), { recursive: true });
-        rmSync(join(folder, PROOFS), { recursive: true });
-      },
-    });
+    // The record's model digest is that of the guard as it then stands,
+    // so that the change touches its code alone (guards-62).
+    const dir = await changedSinceRecord([SRC], {}, { model: { [TRANSLATIONS]: null, [PROOFS]: null } });
     const agent = standIn("");
-    const ran = await withAgent(dir, ["--since", "HEAD~1"], agent);
+    const ran = await withAgent(dir, [], agent);
     const { given } = notes(agent);
     assert.equal(given.length, 1, "the stand-in ran once");
-    assert.equal(given[0].input, prompt([SRC]));
+    assert.equal(given[0].input, PROMPT);
     // The agent's command ran for it: its line stands before the cause
     // (guards-26, guards-65).
     assert.equal(ran.lines[1], "  Brought in step: nothing revised.", ran.stdout);
@@ -185,11 +190,10 @@ spawn(process.execPath, ["-e", ${JSON.stringify(late)}], { detached: true, stdio
   });
 
   it("a translation committed that TLC's parser cannot read: the agent's lines, then the cause alone; fit to publish", async () => {
-    const dir = await changedSinceBase();
-    const base = baseOf(dir);
+    const dir = await changedSinceRecord();
     const ran = await withAgent(
       dir,
-      ["--since", "HEAD~1"],
+      [],
       standIn(`write(${JSON.stringify(B)}, read(${JSON.stringify(B)}).replace("EXTENDS Declaration\\n", "EXTENDS Declaration\\nBroken == (\\n"));
 commit([${JSON.stringify(B)}], "b");`),
     );
@@ -202,7 +206,7 @@ commit([${JSON.stringify(B)}], "b");`),
     assert.deepEqual(ran.after, [FIT]);
     assert.equal(ran.code, 3, ran.stdout);
     // A second run, naming no agent: the name and the cause alone.
-    const again = await since(dir, ["--since", base]);
+    const again = await rerun(dir);
     assert.equal(again.lines[0], GUARD, again.stdout);
     assert.ok(again.lines.length > 1 && again.lines[1].startsWith("  Cannot be checked — "), again.stdout);
     for (const line of again.lines.slice(1)) assert.match(line, /^( {2}Cannot be checked — | {4})/, again.stdout);
