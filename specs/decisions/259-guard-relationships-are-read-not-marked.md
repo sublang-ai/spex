@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-10).
+Accepted (2026-12-10); revised (2026-12-11).
 
 ## Context
 
@@ -40,13 +40,14 @@ The spec view is the reader's first user, and its needs set the result:
 | show the cases a person approved | each case's kind, label, plain words and steps |
 | open the model, the proofs, the binding and the kept faults | their names and paths, not their text |
 | say whether the guard stands as approved | the approval state with the inputs that changed |
+| say whether the model and the code stand as last checked | each part of the check record compared with the guard, with the versions that checked the model |
 | show a guard that is broken, not hide it | what could be read, with each error |
 
 - The reader gives the relationships and their state, and a host reads a file's text by its path.
-- The reader gives no result of a check: it does not read the check record `spex verify` writes ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)).
+- The reader runs no check: of a check it gives what the committed check record holds ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)), each part compared with the guard as it stands.
 
 ## Consequences
 
 - Guarding a rule adds no upkeep to its item: the folder and the citation that `spex verify` needs are all there is.
-- Showing what was last checked of a guard needs a later decision to read its check record here.
+- What a view shows of a check is as true as the committed record, which whoever can commit can write.
 - The export is part of the package's public contract, and its fields change as a release does.

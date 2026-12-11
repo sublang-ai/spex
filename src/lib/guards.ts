@@ -10,6 +10,7 @@
 // host calls it at each use. Its result is plain JSON values.
 
 import { compareApproval, digest, itemLabel, readApproval, type Inputs } from "../guards/approval.js";
+import { codeDigest, modelDigest, readRecord } from "../guards/record.js";
 import { caseSteps, listGuards, loadGuardFiles, type GuardFiles } from "../guards/files.js";
 import {
   readCitedItems,
@@ -81,6 +82,26 @@ export type GuardApprovalState = "approved" | "changed" | "none" | "unknown";
 
 /** A guard's approval, each list holding input labels (`item <id>`) in
  * order. */
+/** How one part of a guard's check record stands against the guard:
+ * `same` where its digest is the one the guard has now, `changed`
+ * where it is another, `none` where the record holds no such part,
+ * `unknown` where the guard is not read whole. */
+export type GuardCheckedState = "same" | "changed" | "none" | "unknown";
+
+/** What a guard's check record says of it as it stands (guards-75). */
+export interface GuardChecked {
+  /** The model `spex verify` checked and proved. */
+  model: GuardCheckedState;
+  /** The code the guard passed on. */
+  code: GuardCheckedState;
+  /** The versions of Spex, TLC and the proof system the record names
+   * for its model part; null where it holds none. */
+  versions: { spex: string; tlc: string; proofs: string } | null;
+  /** Why the record cannot be read, where it cannot; it then counts
+   * as none. */
+  unreadable: string | null;
+}
+
 export interface GuardApproval {
   state: GuardApprovalState;
   /** Inputs whose digest is not the one recorded. */
@@ -118,6 +139,8 @@ export interface GuardEntry {
    * not loaded. */
   faults: GuardFileRef[];
   approval: GuardApproval;
+  /** How the guard stands against its check record. */
+  checked: GuardChecked;
   /** Each error that kept a part from being read, in the words
    * `spex verify` gives it as a cause; none for a guard read whole. */
   problems: string[];
@@ -210,11 +233,11 @@ function readGuard(root: string, name: string, index: ItemIndex | null, unread: 
     const cause = causeOf(error);
     if (!problems.includes(cause)) problems.push(cause);
   }
+  const inputs: Inputs = {};
   let approval: GuardApproval = { state: "unknown", changed: [], added: [], gone: [] };
   // The approval is told only of a guard read whole: `spex approve`
   // and `spex verify` compare no guard they cannot load.
   if (problems.length === 0 && files !== null && ruled !== null && cited !== null && recordRead) {
-    const inputs: Inputs = {};
     for (const item of [ruled.guard, ruled.behavior, ...cited]) inputs[itemLabel(item.id)] = digest(item.text);
     const state = compareApproval(inputs, record);
     approval = {
@@ -222,6 +245,22 @@ function readGuard(root: string, name: string, index: ItemIndex | null, unread: 
       changed: state.changed,
       added: state.added,
       gone: state.gone,
+    };
+  }
+
+  // The check record, compared as `spex verify` compares it: of a
+  // guard read whole alone, and one that cannot be read counts as none.
+  let checked: GuardChecked = { model: "unknown", code: "unknown", versions: null, unreadable: null };
+  if (problems.length === 0 && files !== null && ruled !== null && cited !== null) {
+    const read = readRecord(root, name);
+    const model = read.record?.model;
+    const code = read.record?.code;
+    const core = { folder: files.folder, binding: files.binding, inputs };
+    checked = {
+      model: model === undefined ? "none" : model.sha256 === modelDigest(root, core) ? "same" : "changed",
+      code: code === undefined ? "none" : code.sha256 === codeDigest(root, files.binding) ? "same" : "changed",
+      versions: model === undefined ? null : { spex: model.spex, tlc: model.tlc, proofs: model.proofs },
+      unreadable: read.unreadable,
     };
   }
 
@@ -246,6 +285,7 @@ function readGuard(root: string, name: string, index: ItemIndex | null, unread: 
           }),
     faults: files === null ? [] : files.faults.map((fault) => ({ name: fault.name, path: slashed(fault.file) })),
     approval,
+    checked,
     problems,
   });
 }
