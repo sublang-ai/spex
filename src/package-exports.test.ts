@@ -15,7 +15,7 @@ test("cli-14: the scaffold's files and the library's modules resolve by name", a
     const text = readFileSync(fileURLToPath(import.meta.resolve(name)), "utf8");
     assert.match(text, /^Authoring language: /m, `${name} is the scaffold's spec of specs`);
   }
-  for (const name of ["environment", "files", "instance", "git-host", "home-file", "words", "testing"]) {
+  for (const name of ["environment", "files", "instance", "git-host", "home-file", "words", "guards", "testing"]) {
     const module = (await import(`@sublang/spex/${name}`)) as Record<string, unknown>;
     assert.ok(Object.keys(module).length > 0, `@sublang/spex/${name} exports its module`);
   }

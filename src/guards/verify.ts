@@ -95,6 +95,7 @@ import type { Tools } from "./tlc.js";
 import type { Translation } from "./translation.js";
 import {
   GuardError,
+  UNEXPECTED,
   byText,
   sameFields,
   showFields,
@@ -357,9 +358,7 @@ const DECLARATION_FILE = "Declaration.tla";
 /** The most records a finding prints before the one it is about. */
 const MOST_SHOWN = 20;
 
-/** What begins the cause of a guard that an error Spex did not expect
- * left not checked (guards-18). */
-export const UNEXPECTED = "an error Spex did not expect: ";
+export { UNEXPECTED };
 
 /** One guard's part of the report. */
 export type GuardReport = CannotReport | Checked | NotFurther;

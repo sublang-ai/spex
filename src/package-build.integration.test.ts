@@ -100,7 +100,7 @@ test("cli-19: the scaffold's files and the library's modules resolve by name fro
     "  const file = fileURLToPath(import.meta.resolve(name));",
     "  out[name] = { file, text: readFileSync(file, 'utf8') };",
     "}",
-    'for (const name of ["environment", "files", "instance", "git-host", "home-file", "words", "testing"]) {',
+    'for (const name of ["environment", "files", "instance", "git-host", "home-file", "words", "guards", "testing"]) {',
     "  out[name] = Object.keys(await import(`@sublang/spex/${name}`)).length;",
     "}",
     'out.guard = Object.keys(await import("@sublang/spex/testing/exit-guard"));',
@@ -114,7 +114,7 @@ test("cli-19: the scaffold's files and the library's modules resolve by name fro
     assert.ok(!relative(join(MODULES, "@sublang", "spex"), out[name].file).startsWith(".."), `[cli-14] ${name} resolves inside the installed package`);
     assert.match(out[name].text, /^Authoring language: /m, `[cli-14] ${name} is the scaffold's spec of specs`);
   }
-  for (const name of ["environment", "files", "instance", "git-host", "home-file", "words", "testing"]) {
+  for (const name of ["environment", "files", "instance", "git-host", "home-file", "words", "guards", "testing"]) {
     assert.ok(out[name] > 0, `[cli-14] @sublang/spex/${name} exports its module`);
   }
 });
