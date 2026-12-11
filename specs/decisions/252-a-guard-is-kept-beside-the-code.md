@@ -7,7 +7,7 @@
 
 Accepted (2026-11-25); revised (2026-12-02).
 Amends [DR-145](145-merge-on-green.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md).
-Amended by [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md).
+Amended by [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md).
 
 ## Context
 
@@ -34,7 +34,7 @@ Considered and declined:
 This record is the first stage of [DR-243](243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](244-a-guard-is-checked-on-the-implementation.md): the command line and one skill, no IDE.
 It extends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md) with `spex approve`.
 It amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md) in what a shipped skill may need: the `guard` skill needs the `spex` command, Java and, for its proofs, the proof system.
-It extends [DR-145](145-merge-on-green.md) and [DR-199](199-release-gated-full-validation.md) with `spex verify` in this repository's checks, run with no base on every pull request and in release validation.
+It extends [DR-145](145-merge-on-green.md) and [DR-199](199-release-gated-full-validation.md) with `spex verify` in this repository's checks, run with `--full` on every pull request and in release validation.
 
 ### Where a guard is kept
 
@@ -49,6 +49,7 @@ A binding has a folder of its own there.
 | Each translation's proofs | `guards/<guard>/proofs/<name>_proofs.tla` |
 | Each kept fault, as a patch | `guards/<guard>/faults/` |
 | The approval record | `guards/<guard>/approval.json` |
+| The check record | `guards/<guard>/checked.json` |
 | A binding: its declaration and its module | `guards/bindings/<name>/` |
 | The binding's review note, shared by its guards | `guards/bindings/<name>/review.md` |
 | Each probe, every file whose code writes a line or works out what one holds | A file among the files a run copies, named in the declaration |
@@ -131,8 +132,8 @@ To any depth the first guard would cover more than a third of this tree's items.
 
 ### What a run does
 
-`spex verify [--since <revision>] [--keep <folder>] [<guard>…]` checks every guard, or the ones it is given.
-Spex calls no language model to check, judge or report, draws nothing at random and keeps no result.
+`spex verify [--full] [--keep <folder>] [<guard>…]` checks every guard, or the ones it is given.
+Spex calls no language model to check, judge or report, draws nothing at random and keeps no result but the check records.
 An error Spex did not expect while it checks one guard leaves that guard not checked, and the others are checked all the same.
 
 1. It loads the guard's files and items, and a guard with an error in them cannot be checked and does not pass.
@@ -152,34 +153,38 @@ A kept fault whose patch no longer applies, or changes none of the copied files,
 A forbidden case that no kept fault reproduces keeps the guard from passing, and the report names it.
 `spex verify` exits `0` only when every guard it checked passes.
 
-Without `--since` every step runs on every guard and no agent is called.
-With `--since`, the revision is resolved by Git in the project, as `git rev-parse --verify <revision>^{commit}` resolves it, to the **base**; a project that is not a Git work tree, or a revision Git does not resolve, is a usage error and nothing is checked ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
-The **change** is what differs between the base and the working folder: tracked files changed, added or removed, and untracked files Git does not ignore.
-It **touches the code** of a guard where it changes, adds or removes a file of the code the rule depends on, and **touches the model** where it changes the text of an approved item, the guard file, a translation, a proof file or the binding's `binding.yaml`.
-A file of the model or of that code is untouched only where it is shown to hold the bytes the base holds at its path: one Git ignores or does not track is compared with the base all the same, and a path that is a link, or is reached through one, by the file it leads to, touching where that lies outside the project or cannot be compared.
+Each guard keeps a **check record**, `guards/<guard>/checked.json`, of what the tools last established of it ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)): the digest of its **model**, the approved items, the guard file, the translations, the proof files and the binding's `binding.yaml`, with the versions of Spex, TLC and the proof system that checked it, and the digest of the code the rule depends on, each file read as the copy reads it.
+The model is **as recorded** where the record holds the model's digest and this version of Spex, and the code is as recorded where the record holds the code's digest or no digest of the code.
+A guard's **change** touches the code where its code is not as recorded, and **touches the model** where its model is not, as it is not where the record is missing or cannot be read.
 
 | The change | What runs on the guard |
 | --- | --- |
-| Touches the code and not the model | The guard is brought in step, where an agent is named, then steps 1 to 9. |
+| Touches the code and not the model | The guard is brought in step, where an agent is named, then steps 1 to 9; where none is, steps 1, 2, 3 and 7 to 9. |
 | Touches the code and the model | Steps 1 to 9, no agent being called: the change already revises the guard. |
 | Touches the model and not the code | Steps 1 to 9. |
 | Touches neither | Steps 1, 2, 3 and 7 to 9. The form (step 4), TLC without the code (step 5) and the proofs (step 6) are not run. |
 
-Where steps 4 to 6 are not run, the result and the pass rule take from the base that the cases fit, the translations agree, the model keeps the rule and the proofs are accepted.
-The report then says `Not run again: the model check and the proofs, unchanged since <revision>.`, and what the result assumes gains `The guard passed at <revision>: not checked.`
+Where steps 4 to 6 are not run, the result and the pass rule take from the record that the cases fit, the translations agree, the model keeps the rule and the proofs are accepted.
+The report then says `Not run again: the model check and the proofs, as the check record holds them.`, and what the result assumes gains `The check record is true of this model: not checked.`
+`spex verify --full` takes nothing from any record: every step runs on every guard and no agent is called.
+A guard whose model, code or check record an agent's command changed in the run takes nothing from its record either.
+
+After it checks a guard that could be checked, `spex verify` writes the record that is true of the guard as it stands, and only where the record's bytes change.
+It holds the model's digest and the three versions where steps 4 to 6 all succeeded in the run or were taken from the record, and the code's digest where the guard passes, or would pass but for being brought in step in the run, keeping the code's digest the record held otherwise.
+The record is the one file `spex verify` writes in the project, and the guard's block says where it was written, so that it is committed with the change.
 
 The one place an agent runs is the step that brings a guard in step.
-It runs only with `--since`, only for a guard whose code the change touches and whose model it does not, and only where the environment variable `SPEX_AGENT` is set and not empty.
-Spex splits `SPEX_AGENT` on white space into words, the program first, and runs it without a shell in the project's root, stopped at the guard's time limit.
-Its standard input is a fixed text that names the guard, its rule and the paths of the change that touch its code, in sorted order, asks for the `guard` skill's step for bringing a guard in step, and ends with `Commit what you revise.`
-When the command ends, with any status, Spex compares the change's files and every file a guard of the project loads, copies or runs, whatever Git ignores, with what they were before the command: every guard's folder, every binding's folder, the declared files and the tests the test command runs among them.
+It runs only without `--full`, only for a guard whose code the change touches and whose model it does not, and only where the environment variable `SPEX_AGENT` is set and not empty.
+Spex splits `SPEX_AGENT` on white space into words, the program first, and runs it without a shell in the project's root, in the environment `spex verify` was given less `SPEX_AGENT`, so that a `spex verify` it runs calls no agent, stopped at the guard's time limit.
+Its standard input is a fixed text that names the guard and its rule, asks for the `guard` skill's step for bringing a guard in step, and ends by asking it to commit what it revises with the check record `spex verify` leaves.
+When the command ends, with any status, Spex compares the project's tracked files and the untracked files Git does not ignore, and every file a guard of the project loads, copies or runs, whatever Git ignores, with what they were before the command: every guard's folder, every binding's folder, the declared files and the tests the test command runs among them.
 For this it reads every guard of the project, whatever guards the run names, to know each one's approved items, approval record, kept faults and the code its rule depends on; a guard it cannot read does not stop the check of the guards of the run, and leaves the run not fit to publish.
 It compares them in the working folder and between the commit `HEAD` named before the command and the one it names after, and a path that differs in either is one the command changed.
 
 | What the command did | The guard |
 | --- | --- |
 | Changed, added or removed a file of the code any guard's rule depends on | Not checked further: `Inconclusive`, with the cause `the agent changed code the rule depends on: <path>`. |
-| Changed or removed a kept fault of the guard whose patch applied to the code before the command, or any kept fault of another guard | The same, with the cause `the agent changed a kept fault that still applied: <path>` for the guard's own, and `the agent changed another guard's kept fault: <path>` for another's. |
+| Changed or removed a kept fault of the guard whose patch applied to the code before the command, or any kept fault of another guard, or changed, added or removed another guard's check record | The same, with the cause `the agent changed a kept fault that still applied: <path>` for the guard's own, `the agent changed another guard's kept fault: <path>` for another's, and `the agent changed another guard's check record: <path>` for a record. |
 | Could not start, was stopped at the time limit, or ended with a status other than 0 | The same, with a cause that names which. |
 | Changed an approved item of any guard, or wrote or removed any guard's `approval.json` | Not approved where the item or record is its own, as any changed input leaves it, a record the command wrote told as `the agent wrote the approval record`; where it is another guard's, does not pass, with the cause `the agent changed what a person approves: <path>`. |
 | Anything else | Checked as revised, by every step. |
@@ -189,8 +194,9 @@ A guard of which the command revised a file is checked as revised, so the report
 A run in which any agent's command revised a file fails, since a guard checked earlier in the run may have read a file that a later command revised.
 It exits `3` and ends with `Guards were brought in step: run again on the committed revision.` where its revision is fit to publish, so that the commit a job would push holds every revision an agent made, whether it passes being the next run's to find: no agent's command in the run did what the first four rows name, every path an agent's command revised is committed, whatever Git ignores, the working folder holds no other uncommitted change among the files Git does not ignore, and Spex could read every guard of the project.
 Otherwise it exits `1`, prints a `Not fit to publish:` line for each cause, naming the path or guard, and ends with `Guards were brought in step, not fit to publish: do not publish the agent's commits.`
-The run that checks the agent's commit names no agent: on a clean checkout of that commit, from the same base, every step runs on the guard as it stands, and the report says `Not brought in step again: the change already revises the guard.` where the commit revised the model, and otherwise `Not brought in step: SPEX_AGENT names no agent.`
-Where the change touches the code and not the model and `SPEX_AGENT` names no agent, every step runs on the guard as it stands, and the report says `Not brought in step: SPEX_AGENT names no agent.`
+The record `spex verify` writes after checking the guard is a change like any other, so a revision is fit to publish only where the agent committed the record that run then writes, as it does by running `spex verify` itself and committing the record it leaves.
+The run that checks the agent's commit names no agent, on a clean checkout of that commit, and takes from the guard's record what any run takes.
+Where the change touches the code and not the model and `SPEX_AGENT` names no agent, steps 1, 2, 3 and 7 to 9 run on the guard as it stands, and the report says `Not brought in step: SPEX_AGENT names no agent.`
 Where the change touches both the code and the model, no agent is called, and the report says `Not brought in step again: the change already revises the guard.`
 The agent commits what it revises; Spex commits nothing and stages nothing.
 
@@ -214,15 +220,15 @@ For TLC Spex looks in this order.
 | The pinned release | Downloads it once, checks the digest and keeps it under the Spex home. |
 
 Without Java, or without a TLC it can use, a guard cannot be checked, and Spex says what to install or set.
-Without a proof system it can use, the proofs, where step 6 runs, are not accepted, so the result is Inconclusive unless one that stands above it was found, and Spex says what to set; a run from a base that takes the proofs from it needs none.
+Without a proof system it can use, the proofs, where step 6 runs, are not accepted, so the result is Inconclusive unless one that stands above it was found, and Spex says what to set; a run that takes the proofs from a check record needs none.
 Every run of a tool has a fresh folder outside the project, which only the two runs of TLC's parser on one proof file share, uses fixed options, and takes no option from the environment.
 
 The CLI's tests of guards use the real tools and the machine's Java, and a missing Java fails them by name.
 They check the proofs with the proof system `SPEX_TLAPM` names for their run, and where it names none they assert the proofs not accepted for want of one.
 CI restores TLC through its download caches ([DR-228](228-ci-keeps-its-downloads.md)), and each run of the guards in CI, and the one before a push where `SPEX_TLAPM` names no proof system, fetches the proof system's rolling build for the host, again only where the release holds a newer file.
 Several working folders share one kept copy and may check at once, so a fetch unpacks each build in a folder of its own and removes none until a day after a newer one replaced it, the day of a build starting when the fetch that replaces it names its own.
-This repository runs `spex verify` on its own guards in its pull-request checks with no base, as its release validation runs it: a pull request merges on its head's checks while `main` may have moved, and `main` runs no validation, so a merge base is no tree that passed, and the checker itself is in the tree.
-Before a push, in a check that gates no merge, it runs `--since` the merge base with `origin/main`; and it names no agent: a guard that needs bringing in step is brought in step before the push.
+This repository runs `spex verify --full` on its own guards in its pull-request checks, as its release validation runs it, so that what gates a merge or a release rests on no check record ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)).
+Before a push, in a check that gates no merge, it runs `spex verify`; and it names no agent: a guard that needs bringing in step is brought in step before the push.
 In CI that is one step on Linux alone, because once per change is enough.
 The proof system that step fetched is named to the steps after it, so the CLI's tests of guards on that row check what the real proof system accepts and refuses on every change that reaches them.
 
@@ -235,25 +241,27 @@ One shipped skill, `guard`, drafts a guard with a person.
 3. It has independent agents, two at the least to pass, and three as it starts them, each draft a translation, none seeing another's. A drafter is given the items, the declaration, the declaration in TLA+, the form of a translation and the declared code, and nothing else. An agent that can start no other drafts each translation itself, in a pass of its own, and says in a comment at the head of each that they were not drafted independently, so whoever reads the guard later sees it.
 4. It runs `spex verify` and settles each difference until TLC finds the translations to agree: a question about the code by reading the code, and one about the item with the person, as a case or a reworded item, all the translations drafted again by fresh drafters either way. A Rule broken on the model is remedied where its sequence, read against the code and the item, shows the fault: the code is changed, a model that misreads the code is drafted again, or rule operators that misread the item are drafted again against the unchanged item, never the rule or a case changed.
 5. It has an agent write the proofs. Where one is not accepted, it declares more values so that TLC searches further, or has the proof completed, and it changes no statement, assumption or translation to make a proof pass.
-6. It chooses a module, probes or both that can expose a breach when the rule applies, declares the files and commands, and writes or updates the binding's review note. For every forbidden case it plants a defect or restores a past one in the code the rule depends on, or keeps one already planted, as a kept fault that reproduces the case and tests the chosen observation, as [DR-256](256-what-a-guard-models-and-observes.md) describes. It runs `spex verify` and tells the person what it found, and runs `spex approve` only when the person says so.
+6. It chooses a module, probes or both that can expose a breach when the rule applies, declares the files and commands, and writes or updates the binding's review note. For every forbidden case it plants a defect or restores a past one in the code the rule depends on, or keeps one already planted, as a kept fault that reproduces the case and tests the chosen observation, as [DR-256](256-what-a-guard-models-and-observes.md) describes. It runs `spex verify` and tells the person what it found, commits the check record `spex verify` leaves with the guard, and runs `spex approve` only when the person says so.
 
 When an item of a guard changes later, the skill has the translations and their proofs drafted again before it asks for approval.
 
 When asked to bring a guard in step, by a person or by the text `spex verify` gives, the skill reads the changed code and revises what the change requires: the declaration, the case steps, the translations, drafted again by fresh independent drafters where the model changes, the proofs, the module, the probes and the project's tests ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
 It changes no item, no file of the code a rule depends on, no kept fault of its guard whose patch still applies and no approval record, of its guard or any other, and it replaces a kept fault of its guard only where the fault's patch no longer applies, with one that still reproduces each forbidden case the replaced fault reproduced, and changes no kept fault of another guard.
-It commits what it revises, and the run that follows checks the revision.
+It runs `spex verify`, commits what it revises with the check record that run leaves, and the run that follows checks the revision.
 Where the changed code can do what the rule forbids, it still revises the model to say what the code does, changes neither the code, the rule nor a case and bends no translation to keep the rule, and TLC then finds Rule broken on the model for the person to decide.
 
 ### The first guard
 
 The first guard's rule and guard item are [[environments-55](../packages/environments.md#environments-55)] and [[environments-56](../packages/environments.md#environments-56)] ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)).
 Its binding, `installs`, drives the package library's install into a scratch project through its module, and needs no probe.
+It names as the code the rule depends on the library's placement of specs, the marker a placed copy opens with, the placement record and the library's file helpers, four files, as `environments-58`'s binding `placed-spec` does, so that a change elsewhere in the library brings no agent to either guard, and their review notes say why.
 It reads whose copy stands from the file's first line and from the body under it, and it fails, which makes the result Inconclusive, unless both name the same package.
 It declares three packages, which give `install` 64 combinations of params and 32 effects.
 Its time limit is 300 seconds.
 Its kept fault restores the behavior changed on 2026-11-01 in `6000e8c`, where the path went to the first package by `<org>` even over a standing spec.
-Its three forbidden cases take the same two installs to three different effects, and one fault that does the same each time gives one of them, so the guard needs a kept fault for each; so does `environments-58`, whose two kept faults stand for six forbidden cases, three of them different outcomes of one history.
-The further kept faults are planted when Spex's code follows the rule that every forbidden case is reproduced.
+Its three forbidden cases take the same two installs to three different effects, and one fault that does the same each time gives one of them, so the guard keeps a fault for each: the restored one, one that also reports the standing package as blocked, and one that reports a package not selected.
+The third is contrived and says so: the binding gives the install only the selected packages, so no ordinary defect can name another.
+`environments-58` keeps five kept faults for its six forbidden cases, one of them reproducing two.
 
 Measured on the code of 2026-11-29, before probes were part of a run:
 
@@ -264,7 +272,7 @@ Measured on the code of 2026-11-29, before probes were part of a run:
 - with the kept fault, the case “a later arrival is blocked” fails at its second install, where the code gives the path to `acme/kit`, an effect the rule forbids;
 - the proof system accepts the kept proofs of the three translations, of 20, 38 and 61 lines: each model keeps the rule, and the second and third agree with the first, for any packages.
 
-These measurements, made before forbidden cases were tried on the code, are of the model and the code and give no pass: one kept fault reproduces at most one of the three forbidden cases.
+These measurements were made with the first kept fault alone, before forbidden cases were tried on the code.
 
 ## Consequences
 
@@ -273,7 +281,7 @@ A probe can be in any language, since it only writes lines of JSON; a module is 
 Judging the records needs no tool beside TLC as released.
 A probe outside the binding's folder is a file of the project, so a change to it shows in the change's review and is checked by every kept fault on the next run, with no approval asked.
 A kept fault changes only the code the rule depends on and no file named as a probe, so a probe is best kept in a file of its own.
-The proof system is a native program, so a run that checks a guard's proofs cannot find the rule proved on a host its rolling build does not run on, today any but Linux on x86-64 with glibc 2.42 or later and macOS on Apple silicon, unless `SPEX_TLAPM` names one built for it.
+The proof system is a native program, so a run that checks a guard's proofs cannot find the rule proved on a host its rolling build does not run on, today any but Linux on x86-64 with a C library as recent as Ubuntu 24.04's and macOS on Apple silicon, unless `SPEX_TLAPM` names one built for it.
 A result can change when upstream replaces the rolling build, and it names the proof system's version so the change is seen.
 Checking guards adds no dependency to `@sublang/spex`.
 The first `spex verify` on a machine downloads TLC, so a machine that cannot reach its release needs it set by hand, as the proof system always is.

@@ -46,7 +46,7 @@ const declared = (from: string, to: string): Record<string, string> => ({ [PDECL
 const NOTHING = [
   "  On the code: the project's tests ran with the probes on: no sequence of records",
   "    0 of 2 permitted cases opened a sequence and went as their steps state",
-  "    0 records in 0 sequences: 0 matched, 0 not judged; the rule applied at 0; they reached 0 of the model's 40 steps",
+  "    0 records in 0 sequences: 0 matched, 0 not judged; the rule applied at 0; they reached 0 of the model's 52 steps",
 ];
 const UNSEEN = [
   '    a permitted case was not seen on the code: "a second taker waits"',
@@ -84,7 +84,7 @@ setInterval(() => {}, 1000);
       [
         "  On the code: the project's tests ran with the probes on: 2 sequences of records, each whole",
         PROBES_CASES,
-        "    6 records in 2 sequences: 6 matched, 0 not judged; the rule applied at 3; they reached 5 of the model's 40 steps",
+        "    6 records in 2 sequences: 6 matched, 0 not judged; the rule applied at 3; they reached 5 of the model's 52 steps",
       ],
       ran.stdout,
     );

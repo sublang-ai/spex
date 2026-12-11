@@ -1,0 +1,13 @@
+Planted, and contrived: no ordinary defect can name a package the install was never given, since the lock holds only the selected packages and the code learns no other name. This patch writes the name of the declaration's one package not selected, mid/kit, into the report beside acme/kit when acme/kit is blocked, the only way the code can report a package not selected as blocked.
+
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
+@@ -854,6 +854,7 @@ function planSpecs(root: string, sources
+       // edited once the file is gone. Where no copy stands, its entry goes.
+       if (candidate?.recorded && copyStands(source)) record[source.name] = candidate.recorded;
+       placements.push({ name: source.name, path, state: "blocked", waiting: [] });
++      if (source.name === "acme/kit") placements.push({ name: "mid/kit", path, state: "blocked", waiting: [] });
+       continue;
+     }
+     const { digest, recorded, marker } = candidate;

@@ -5,8 +5,9 @@
  * Guards package, DR-243, DR-244 and DR-252: what the integration
  * suites share. They run the built CLI, with real TLC on the
  * machine's Java, in a made-up fixture project written to a temp
- * folder: a lock one user holds while others wait, of plain `.mjs`
- * files, its items under `specs/packages/`, and a guard on it with
+ * folder: a lock one user holds while others wait, which refuses a
+ * take by a user already waiting and never queues a user twice, of
+ * plain `.mjs` files, its items under `specs/packages/`, and a guard on it with
  * two translations, their proofs, one kept fault and an approval.
  * Each scenario changes one thing and runs in a folder of its own.
  *
@@ -37,7 +38,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { devNull, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TLC_PIN, findTools, type Tools } from "./tlc.js";
@@ -106,7 +107,7 @@ export function take(lock, who) {
     lock.holder = who;
     return true;
   }
-  lock.waiting.push(who);
+  if (!lock.waiting.includes(who)) lock.waiting.push(who);
   return false;
 }
 
@@ -182,9 +183,9 @@ EXTENDS Declaration, Naturals, FiniteSets
 \\* The model's state: who holds the lock, and who waits for it.
 Start == [holder |-> Missing, waiting |-> {}]
 
-\\* A user takes the lock only while neither holding it nor waiting; only the holder leaves.
+\\* The holder does not take the lock again; anyone else may, a waiting user among them. Only the holder leaves.
 Legal(s, e) ==
-  CASE e.event = "take"  -> e.who # s.holder /\\ e.who \\notin s.waiting
+  CASE e.event = "take"  -> e.who # s.holder
     [] e.event = "leave" -> e.who = s.holder
     [] e.event = "reset" -> TRUE
 
@@ -225,7 +226,7 @@ Holder(s) == s[1]
 Waiting(s) == s[2]
 
 Legal(s, e) ==
-  IF e.event = "take" THEN e.who # Holder(s) /\\ e.who \\notin Waiting(s)
+  IF e.event = "take" THEN e.who # Holder(s)
   ELSE IF e.event = "leave" THEN e.who = Holder(s)
   ELSE TRUE
 
@@ -320,9 +321,27 @@ diff --git a/src/lock.mjs b/src/lock.mjs
 @@ -10,7 +10,7 @@
      return true;
    }
-   lock.waiting.push(who);
+   if (!lock.waiting.includes(who)) lock.waiting.push(who);
 -  return false;
 +  return true;
+ }
+
+ export function leave(lock) {
+`;
+
+/** A defect the forbidden case does not reach: a waiting user's take is
+ * granted while another user waits. */
+export const WAITING_FAULT = `A waiting user's take is granted while another user waits.
+
+diff --git a/src/lock.mjs b/src/lock.mjs
+--- a/src/lock.mjs
++++ b/src/lock.mjs
+@@ -10,7 +10,7 @@
+     return true;
+   }
+-  if (!lock.waiting.includes(who)) lock.waiting.push(who);
++  if (!lock.waiting.includes(who)) lock.waiting.push(who); else if (lock.waiting.length === 2) return true;
+   return false;
  }
 
  export function leave(lock) {
@@ -358,6 +377,9 @@ export const FAULT_FILE = `guards/${GUARD}/faults/grants-twice.patch`;
 export const OTHER_FAULT_FILE = `guards/${GUARD}/faults/last-waiting.patch`;
 export const GUARD_FILE = `guards/${GUARD}/guard.yaml`;
 export const APPROVAL = `guards/${GUARD}/approval.json`;
+export const RECORD = `guards/${GUARD}/checked.json`;
+/** The line of a run that wrote the guard's check record (guards-76). */
+export const RECORD_WRITTEN = `  Check record: written, commit ${RECORD}`;
 export const SPEC_FILE = "specs/packages/lock.md";
 
 export const FILES: Readonly<Record<string, string>> = {
@@ -376,13 +398,13 @@ export const FILES: Readonly<Record<string, string>> = {
 /** The model, worked out by hand. A state is the holder and the set
  * of the other users waiting: the free lock, and for each of three
  * holders the four sets of the other two: 13 states. From the free
- * lock 3 takes and a reset are legal. From a held lock, with w users
- * waiting: the 2 - w takes, the holder's leave and the reset; over
- * the four sets of each holder that is 3 x (4 + 3 + 3 + 2) = 36. In
- * all 40 steps. The rule applies at a take of a held lock: 3 x 4 = 12. */
+ * lock 3 takes and a reset are legal. From each of the 12 held states
+ * the takes of the 2 other users, a waiting one among them, the
+ * holder's leave and the reset: 48. In all 52 steps. The rule applies
+ * at a take of a held lock: 12 x 2 = 24. */
 export const STATES = 13;
-export const STEPS = 40;
-export const APPLIED = 12;
+export const STEPS = 52;
+export const APPLIED = 24;
 
 export const CASES_OK = "  Cases, without the code: each of 2 translations allows the 2 permitted cases and forbids the 1 forbidden case";
 export const AGREE = "  Translations against each other: 2 translations, in agreement at every step TLC reached";
@@ -390,15 +412,16 @@ export const MODEL_OK = `  On the model: TLC ${TLC_PIN.version} checked every st
 export const CODE_OK = `  On the code: ${STEPS} steps tested, each after a shortest sequence from a fresh start: each gave the model's effect`;
 export const CASES_ON_CODE = "    the 2 permitted cases went as their steps state";
 /** The records of the fixture's module, worked out by hand. Each of
- * the 40 steps comes after a shortest sequence: from the free lock 4
+ * the 52 steps comes after a shortest sequence: from the free lock 4
  * steps of 1 record; from a held lock with no one waiting 3 x 4 steps
- * of 2 records; with one waiting 6 x 3 steps of 3 records; with two
- * waiting 3 x 2 steps of 4 records: 4 + 24 + 54 + 24 = 106 records,
- * and 112 in 42 sequences with the two cases' 2 and 4. The rule
- * applies at a take of a held lock: 6 + 24 + 12 = 42 in those
- * sequences, 1 and 2 in the cases: 45. Every step is reached. */
-export const RECORDS_OK = `    112 records in 42 sequences: 112 matched, 0 not judged; the rule applied at 45; they reached ${STEPS} of the model's ${STEPS} steps`;
-export const PASSED = "  Result: Model proved, code tested";
+ * of 2 records; with one waiting 6 x 4 steps of 3 records; with two
+ * waiting 3 x 4 steps of 4 records: 4 + 24 + 72 + 48 = 148 records,
+ * and 156 in 55 sequences with the three cases' 2, 2 and 4, the
+ * forbidden case caused too. The rule applies at a take of a held
+ * lock: 6 + 36 + 30 = 72 in the model's sequences, 1, 1 and 2 in the
+ * cases: 76. Every step is reached. */
+export const RECORDS_OK = `    156 records in 55 sequences: 156 matched, 0 not judged; the rule applied at 76; they reached ${STEPS} of the model's ${STEPS} steps`;
+export const PASSED = "  Result: Rule proved, code validated";
 
 /** The proof system the tests run with: the one `SPEX_TLAPM` names,
  * or why there is none. */
@@ -415,7 +438,7 @@ export const PROOF_VERSION = PROOF_SYSTEM.kind === "found" ? PROOF_SYSTEM.versio
 export const PROOFS_OK = PROVED
   ? `  Proofs: accepted — the proof system ${PROOF_VERSION} proved, for any values, that each model keeps the rule and b agrees with a`
   : `  Proofs: not accepted — ${NO_PROOF_SYSTEM}`;
-/** The fixture's result: Model proved, code tested where there is a
+/** The fixture's result: Rule proved, code validated where there is a
  * proof system, else Inconclusive for want of one. */
 export const RESULT_OK = PROVED ? PASSED : "  Result: Inconclusive";
 /** What the result line has under it, before what it assumes, where
@@ -425,8 +448,8 @@ export const PROOFS_CAUSE: readonly string[] = PROVED ? [] : [`    the proofs we
 /** Why a guard that would pass does not, for want of a proof system. */
 export const NOT_PROVED: readonly string[] = PROVED ? [] : ["the result is Inconclusive"];
 export const ASSUMES = [
-  "    assumes: the translations say what the items say: checked by the cases, by their agreement and by a person's approval",
-  "             the declaration says what the rule is about, its sets as it states them: checked only by a person's approval",
+  "    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model",
+  "             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault",
   "             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files",
   "             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII",
   `             the proof system${PROVED ? ` ${PROOF_VERSION}` : ""} and its solvers are sound: not checked`,
@@ -452,6 +475,16 @@ export const FAULT_CAUGHT = [
   "       the code gave   granted=true holder=ann waiting={bob}",
   "       forbidden by the rule",
 ];
+/** The forbidden case, reproduced by the kept fault in the module's
+ * sequence of it (guards-71). */
+export const REPRODUCED = [
+  `  Forbidden case "${GETS}": reproduced by kept fault grants-twice`,
+  `    grants-twice: the module, the forbidden case "${GETS}"`,
+];
+/** The forbidden case where no kept fault reproduced it. */
+export const NOT_REPRODUCED = `  Forbidden case "${GETS}": reproduced by no kept fault`;
+/** The reason that follows from it. */
+export const NOT_REPRODUCED_REASON = `forbidden case "${GETS}" reproduced by no kept fault`;
 
 /** What a scenario changes: a path's new text, or null to remove it. */
 export type Change = Record<string, string | null>;
@@ -530,14 +563,18 @@ export function swap(text: string, from: string, to: string): string {
   return text.replace(from, () => to);
 }
 
-/** Every file under `dir` with the digest of its bytes. */
-export function filesOf(dir: string): Record<string, string> {
+/** Every file under `dir` with the digest of its bytes; with
+ * `records` false, every one but a guard's check record, the one file
+ * `spex verify` writes in the project (guards-28). */
+export function filesOf(dir: string, options: { records?: boolean } = {}): Record<string, string> {
   const found: Record<string, string> = {};
   const walk = (folder: string, prefix: string): void => {
     for (const name of readdirSync(folder).sort()) {
       const path = join(folder, name);
-      if (statSync(path).isDirectory()) walk(path, `${prefix}${name}/`);
-      else found[`${prefix}${name}`] = createHash("sha256").update(readFileSync(path)).digest("hex");
+      const at = `${prefix}${name}`;
+      if (options.records === false && /^guards\/[^/]+\/checked\.json$/.test(at)) continue;
+      if (statSync(path).isDirectory()) walk(path, `${at}/`);
+      else found[at] = createHash("sha256").update(readFileSync(path)).digest("hex");
     }
   };
   walk(dir, "");
@@ -581,9 +618,9 @@ export async function verified(
   options: { approve?: boolean; env?: Record<string, string | null> } = {},
 ): Promise<Ran & { dir: string; lines: string[] }> {
   const dir = await project(change, options);
-  const files = filesOf(dir);
+  const files = filesOf(dir, { records: false });
   const ran = await spex(dir, ["verify"], { env: options.env });
-  assert.deepEqual(filesOf(dir), files, "the project holds the same files with the same bytes");
+  assert.deepEqual(filesOf(dir, { records: false }), files, "the project holds the same files with the same bytes but the check record");
   return { ...ran, dir, lines: block(ran.stdout) };
 }
 
@@ -682,4 +719,42 @@ export async function notAccepted(change: Change, reason: string, env?: Record<s
   assert.equal(under(ran.lines, "  Result:")[0], `    the proofs were not accepted: ${said}`);
   assert.equal(ran.lines.at(-1), "  Does not pass — the result is Inconclusive");
   assert.equal(ran.code, 1);
+}
+
+/** The environment of the suite's own Git commands: author and
+ * committer set here, no configuration of the user or the system read,
+ * so that no hook, template or signing key of the machine takes part. */
+function gitEnv(): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: devNull,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_AUTHOR_NAME: "Spex Suite",
+    GIT_AUTHOR_EMAIL: "suite@example.invalid",
+    GIT_COMMITTER_NAME: "Spex Suite",
+    GIT_COMMITTER_EMAIL: "suite@example.invalid",
+  };
+}
+
+/** Run Git in `dir` as the suite does, signing nothing, and return
+ * what it printed. */
+export function git(dir: string, args: string[]): string {
+  return execFileSync("git", ["-c", "commit.gpgsign=false", ...args], {
+    cwd: dir,
+    encoding: "utf8",
+    env: gitEnv(),
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+/** Commit everything in `dir` that Git does not ignore. */
+export function commitAll(dir: string, message: string): void {
+  git(dir, ["add", "-A"]);
+  git(dir, ["commit", "-q", "--allow-empty", "-m", message]);
+}
+
+/** Make `dir` a Git repository of its own and commit what it holds. */
+export function repository(dir: string): void {
+  git(dir, ["init", "-q"]);
+  commitAll(dir, "the fixture");
 }

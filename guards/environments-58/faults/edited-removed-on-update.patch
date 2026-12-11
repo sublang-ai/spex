@@ -1,0 +1,13 @@
+Planted: an install removes a copy the reader edited once its package's release has changed, so an update removes the edit.
+
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
+@@ -863,6 +863,7 @@ function planSpecs(root: string, sources
+       if (recorded !== null) record[source.name] = recorded;
+       const known = marker?.name === source.name ? marker.version : recorded?.version;
+       const waiting = known !== undefined && known !== source.version ? { waitingVersion: source.version } : {};
++      if (known !== undefined && known !== source.version) remove(path, digest);
+       placements.push({ name: source.name, path, state: "edited", waiting: [], ...waiting });
+       continue;
+     }

@@ -43,10 +43,10 @@ The spec view is the reader's first user, and its needs set the result:
 | show a guard that is broken, not hide it | what could be read, with each error |
 
 - The reader gives the relationships and their state, and a host reads a file's text by its path.
-- The reader gives no result of a check, since `spex verify` keeps none in the project [[guards-28](../packages/guards.md#guards-28)].
+- The reader gives no result of a check: it does not read the check record `spex verify` writes ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)).
 
 ## Consequences
 
 - Guarding a rule adds no upkeep to its item: the folder and the citation that `spex verify` needs are all there is.
-- Showing whether a guard passes needs a run of `spex verify`, or a later decision to keep its result.
+- Showing what was last checked of a guard needs a later decision to read its check record here.
 - The export is part of the package's public contract, and its fields change as a release does.

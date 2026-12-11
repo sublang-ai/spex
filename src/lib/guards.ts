@@ -79,8 +79,8 @@ export interface GuardTranslationRef extends GuardFileRef {
  * where the guard's files, its items or its record are not loaded. */
 export type GuardApprovalState = "approved" | "changed" | "none" | "unknown";
 
-/** A guard's approval, each list holding input labels (`item <id>` or
- * `file <path>`) in order. */
+/** A guard's approval, each list holding input labels (`item <id>`) in
+ * order. */
 export interface GuardApproval {
   state: GuardApprovalState;
   /** Inputs whose digest is not the one recorded. */
@@ -214,7 +214,7 @@ function readGuard(root: string, name: string, index: ItemIndex | null, unread: 
   // The approval is told only of a guard read whole: `spex approve`
   // and `spex verify` compare no guard they cannot load.
   if (problems.length === 0 && files !== null && ruled !== null && cited !== null && recordRead) {
-    const inputs: Inputs = { ...files.inputs };
+    const inputs: Inputs = {};
     for (const item of [ruled.guard, ruled.behavior, ...cited]) inputs[itemLabel(item.id)] = digest(item.text);
     const state = compareApproval(inputs, record);
     approval = {

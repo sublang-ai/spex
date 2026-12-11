@@ -211,12 +211,15 @@ describe("readGuards: the guards of a project as other tools read them", () => {
       for (const [path, text] of Object.entries(change)) write(dir, path, text);
       return entryOf(guardsOf(dir), GUARD);
     };
-    const edited = approved({ [A]: swap(TRANSLATION_A, "---- MODULE a ----", "---- MODULE a ----\n\\* Edited.") });
-    assert.deepEqual(edited.approval, { state: "changed", changed: [`file ${A}`], added: [], gone: [] }, "[guards-73] an edited input is under changed");
-    const added = approved({ [OTHER_FAULT_FILE]: OTHER_FAULT });
-    assert.deepEqual(added.approval, { state: "changed", changed: [], added: [`file ${OTHER_FAULT_FILE}`], gone: [] }, "[guards-73] an added input is under added");
-    const removed = approved({ [FAULT_FILE]: null });
-    assert.deepEqual(removed.approval, { state: "changed", changed: [], added: [], gone: [`file ${FAULT_FILE}`] }, "[guards-73] a removed input is under gone");
+    const edited = approved({ [SPEC_FILE]: swap(SPEC, "comes first among", "comes first of all among") });
+    assert.deepEqual(edited.approval, { state: "changed", changed: ["item lock-4"], added: [], gone: [] }, "[guards-73] an edited input is under changed");
+    const FIFTH = "### lock-5\n\nWhen no user waits, the lock shall be free.\n\n";
+    const added = approved({
+      [SPEC_FILE]: swap(swap(SPEC, "orders them.", "orders them [[lock-5](#lock-5)]."), "## Verification", `${FIFTH}## Verification`),
+    });
+    assert.deepEqual(added.approval, { state: "changed", changed: ["item lock-3"], added: ["item lock-5"], gone: [] }, "[guards-73] an added input is under added");
+    const removed = approved({ [SPEC_FILE]: swap(SPEC, ", as [[lock-4](#lock-4)] orders them", "") });
+    assert.deepEqual(removed.approval, { state: "changed", changed: ["item lock-3"], added: [], gone: ["item lock-4"] }, "[guards-73] a removed input is under gone");
 
     const labels = recorded(project({}, [GUARD]), GUARD);
     const none = entryOf(guardsOf(project({})), GUARD);

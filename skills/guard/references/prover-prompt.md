@@ -20,7 +20,7 @@ Text in angle brackets is filled in by the lead.
 | `<name>` | The translation's name, as `a`; the proof file is `<name>_proofs.tla` and its module `<name>_proofs` |
 | `<first>` | The first translation in name order, which every other translation is proved to agree with |
 | `<rule-item>`, `<guard-item>`, `<cited-items>` | The whole text of the rule, of the guard item with its cases, and of every other item those two cite, or `none` |
-| `<folder>` | The folder `<keep>/<guard>/proofs-<name>/parse/` that `spex verify --keep <keep> <guard>` left, as Step 4 of the skill says |
+| `<folder>` | The folder `<keep>/<guard>/proofs-<name>/parse/` that `spex verify --keep <keep> <guard>` left, as Step 5 of the skill says |
 | `<statements>` | The whole file `SpexStatements_<name>.tla` from that folder |
 | `<declaration-in-tla>` | The whole file `Declaration.tla` from that folder |
 | `<translations>` | Every translation from that folder, each under its file's name |
@@ -78,7 +78,7 @@ After it, say in plain words what the proof rests on: the lemmas it proves, and 
 ```
 
 The lead saves the fenced file unchanged as `guards/<guard>/proofs/<name>_proofs.tla`, with any header comment lines the project requires under its line `---- MODULE <name>_proofs ----`.
-Where the Prover finds a statement false, the lead declares more values so that TLC searches further, as Step 4 of the skill says, and does not ask the Prover to prove it.
+Where the Prover finds a statement false, the lead declares more values so that TLC searches further, as Step 5 of the skill says, and does not ask the Prover to prove it.
 
 ## Complete a proof file
 

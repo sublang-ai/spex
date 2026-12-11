@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=ec9a5b8974ba86ef60077febbab511b7ea32061b8b0ed045a3f8a37b57fb5eac own=aff28a7916afeea093acd568128f07d8446ec4b21dd3692e9af6ab230a5b8795 -->
+<!-- skill-atlas:source sha256=b0c49746146a8f8878cd12e0718ec07a0ec3c544d348458bb2526513038eef78 own=aff9345810da7bcff9036819b560a15b12f427fd5715ef089034b5637a262117 -->
 > 本文件是 `drafter-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Drafter 提示词
@@ -23,13 +23,14 @@
 | `<guard-item>` | 守卫条目的全文，从其标题开始，连同每个用例 |
 | `<cited-items>` | 这两个条目引用的其他每个条目的全文，或 `none` |
 | `<declaration>` | `binding.yaml` 的 `values` 和 `events`，连同其中的注释，不含该文件的其他内容 |
+| `<code>` | **声明的代码**：声明的 `code` 指名的每个文件的全文，各自放在它的路径之下；没有 `code` 时，则是 `files` 指名的、不是探针的每个文件 |
 | `<declaration-in-tla>` | TLA+ 形式的声明：`spex verify --keep` 留下的整个 `Declaration.tla` 文件，见 [formats.md](formats.zh-CN.md) |
 | `<format>` | [formats.md](formats.zh-CN.md) 的*转译*一节，一字不差 |
 | `<translation>` | 该 Drafter 的转译，与保存时一致 |
 | `<cause>` | `spex verify` 打印的、指名这份转译的每一行 `Cannot be checked`，各自连同打印在它下面的行 |
 
-不要给 Drafter 别的任何东西：不给代码，不给通向代码的路径，不给守卫文件，不给其他转译，也不透露你预期什么。
-Drafter 是一个独立的代理：它仅依据条目、声明和 TLA+ 形式的声明起草。
+不要给 Drafter 别的任何东西：不给其他代码，不给守卫文件，不给其他转译，也不透露你预期什么。
+Drafter 是一个独立的代理：它仅依据条目、声明、TLA+ 形式的声明、转译的形式和声明的代码起草，看不到其他 Drafter 的成果。
 
 ## 起草一份转译
 
@@ -41,28 +42,29 @@ Drafter 是一个独立的代理：它仅依据条目、声明和 TLA+ 形式的
 > Declaration: <declaration>
 > Declaration in TLA+: <declaration-in-tla>
 > Format: <format>
+> Code the rule depends on: <code>
 
 然后是指示：
 
 ```markdown
-Draft one translation of the items quoted above: one TLA+ file in the format quoted, opened by the line `---- MODULE <name> ----`.
-A translation is the items written in TLA+: the rule, clause by clause, and the model, which is what the items say each event gives.
+Draft one translation: one TLA+ file in the format quoted, opened by the line `---- MODULE <name> ----`.
+A translation holds the rule, written in TLA+ clause by clause as its item reads, and the model, which says what the quoted code does at each event, as far as the rule depends on it.
 
-Work from the quoted items, the declaration and the declaration in TLA+ alone.
-Do not read the project's code, its tests, its history or any file under guards/, and do not look for another translation.
-Take what must hold, and what each event gives, from the items' words, not from how you expect software to behave.
+Work from the quoted items, the declaration, the declaration in TLA+ and the quoted code alone.
+Do not read any other file of the project, its tests, its history or any file under guards/, and do not look for another translation.
+Take what the rule requires from the items' words, and what each event gives from what the quoted code does, not from how you expect software to behave or from what the rule requires.
 The cases show what the items' author means: your translation must allow each permitted case and forbid each forbidden case.
-Where the items leave something open, choose what you find most faithful to their words and go on; do not ask.
+Where the items or the code leave something open, choose what you find most faithful to them and go on; do not ask.
 
 Define the seven operators, under these names and with these parameters:
-- `Start`, `Legal(s, e)`, `Effect(s, e)` and `After(s, e)`, the model: its starting state, when the event `e` can happen in the state `s` at all, the one effect the items require it to give there, and the state after it;
+- `Start`, `Legal(s, e)`, `Effect(s, e)` and `After(s, e)`, the model: its starting state, when the event `e` can happen in the state `s` at all, the one effect the code gives there, and the state after it;
 - `When(e)`, `While(s, e)` and `Shall(s, e, f)`, the rule, clause by clause as its item reads: its trigger, its conditions in the state before the event, and whether the effect `f` is what it requires.
 
-Let the model say only what the quoted items say.
-Say that an event is not legal only where it cannot happen in that state at all; what the rule forbids belongs in `Shall`, never in `Legal`.
+Let the model say what the quoted code does, and the rule only what the quoted items say.
+Say that an event is not legal only where it cannot happen in that state at all, never where the code declines to act: an event at which the rule can apply is legal wherever the rule's Where and While clauses can hold, whatever the code decided, or left out, before it, and its effect says whether the code acted. What the rule forbids belongs in `Shall`, never in `Legal`.
 Write `Shall` to judge every declared effect of the event, not only the one your model gives.
-Keep in the state only what the items make a later event depend on, so that the model reaches finitely many states.
-Put the ID of the item a branch translates in a TLA+ comment above it.
+Keep in the state only what the code keeps and a later event depends on, so that the model reaches finitely many states.
+Put the ID of the item, or the place in the code, a branch translates in a TLA+ comment above it.
 Use only the declared sets, events, params and effect fields, under the names the declaration in TLA+ gives them.
 Each set in the declaration in TLA+ is any set of values, not only the few the declaration lists, so speak of its values by these names alone.
 A set is a type, not a list of who takes part: give the same answers whatever other values a set holds, and keep who or what takes part in the state, from the events that say so; never ask something of a whole set, as whether every one of its values has done something or whether an unused one is left.
@@ -74,7 +76,7 @@ Write the word MODULE only in the opening line, and use only printable ASCII cha
 Extend `Declaration` and, where you need them, `Naturals`, `Integers`, `FiniteSets` and `Sequences`, and nothing else.
 
 Reply with the whole TLA+ file in one fenced block.
-After it, list in plain words each point the items left open and what you chose.
+After it, list in plain words each point the items or the code left open and what you chose.
 ```
 
 主导者把围栏中的文件原样保存为 `<name>.tla`，项目要求的文件头注释行加在它的 `---- MODULE <name> ----` 那一行之下。
@@ -92,7 +94,7 @@ Drafter 列出的各点是给主导者看的：如果两个 Drafter 的选择不
 The translation quoted above cannot be checked, for the cause quoted.
 A place in the cause is a line and a column of the file as it was saved; a sequence under it is the events after which the cause was met.
 Correct the file's form so that it says what you meant, and change nothing else.
-Work from the cause alone: do not read the project's code or another translation.
+Work from the cause alone: do not read another file of the project or another translation.
 Reply with the whole TLA+ file in one fenced block.
 ```
 

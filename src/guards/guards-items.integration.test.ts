@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-32), DR-243 and DR-244: `spex verify` on
+ * Guards package (guards-32), DR-243, DR-244 and DR-258: `spex verify` on
  * variants of the fixture project of `guards-fixture.test.ts`, each
  * with one change to a translation that TLC finds without the code.
  * A model TLC cannot finish is in `guards-limits.integration.test.ts`.
@@ -19,6 +19,8 @@ import {
   CASES_OK,
   GETS,
   NEXT,
+  NOT_REPRODUCED,
+  NOT_REPRODUCED_REASON,
   TRANSLATION_A,
   TRANSLATION_B,
   WAITS,
@@ -32,16 +34,17 @@ import {
 useFixture();
 
 describe("spex verify: the checks TLC makes without the code", { concurrency: 3 }, () => {
-  /** What every run prints where the code is not tested. */
+  /** What every run prints where the code is not validated. */
   function untested(ran: { lines: string[]; code: number | null; stdout: string }, why: string, result = "Inconclusive"): void {
-    assert.equal(lineOf(ran.lines, "  On the code:"), `  On the code: not tested — ${why}`, ran.stdout);
+    assert.equal(lineOf(ran.lines, "  On the code:"), `  On the code: not validated — ${why}`, ran.stdout);
     assert.equal(lineOf(ran.lines, "  Result:"), `  Result: ${result}`);
     assert.equal(lineOf(ran.lines, "  Kept fault"), `  Kept fault grants-twice: not tried — ${why}`);
+    assert.equal(lineOf(ran.lines, "  Forbidden case"), NOT_REPRODUCED, "no fault was tried, so none reproduced the case");
     assert.ok(ran.lines.includes("    no Git revision, no files copied"), ran.stdout);
     assert.equal(ran.code, 1);
   }
 
-  it("a case a translation does not allow or forbid as marked fails the check of cases, and the code is not tested", async () => {
+  it("a case a translation does not allow or forbid as marked fails the check of cases, and the code is not validated", async () => {
     // b's rule only refuses the taker: it allows the lock to change hands.
     const loose = await verified({ [B]: swap(TRANSLATION_B, "~f.granted /\\ f.holder = Holder(s) /\\ e.who \\in f.waiting", "f.granted \\/ ~f.granted") });
     assert.deepEqual(
@@ -62,7 +65,7 @@ describe("spex verify: the checks TLC makes without the code", { concurrency: 3 
       `    permitted case "${NEXT}", translation a: step 2 is forbidden: the model gives granted=true holder=ann waiting={cy}`,
       "    translation a: the rule applies at no step of a permitted case",
     ]);
-    assert.equal(lineOf(wrong.lines, "  Result:"), "  Result: Conflict in the items", "the highest row found");
+    assert.equal(lineOf(wrong.lines, "  Result:"), "  Result: Rule broken on the model", "the highest row found");
 
     // The rule's condition never holds.
     const never = await verified({ [A]: swap(TRANSLATION_A, "While(s, e) == s.holder # Missing /\\ s.holder # e.who", "While(s, e) == s.holder = e.who"), [B]: null, [PROOF_B_FILE]: null });
@@ -99,10 +102,10 @@ describe("spex verify: the checks TLC makes without the code", { concurrency: 3 
   }
 
   it("translations that differ on whether a step is legal or on what it gives print the distinguishing sequence and its one question", async () => {
-    // b lets a user who waits take the lock again.
+    // b refuses a take by a user who waits, as the code does not.
     await differ(
-      swap(TRANSLATION_B, "e.who # Holder(s) /\\ e.who \\notin Waiting(s)", "e.who # Holder(s)"),
-      ["is step 3 legal? a: no, b: yes"],
+      swap(TRANSLATION_B, "e.who # Holder(s)", "e.who # Holder(s) /\\ e.who \\notin Waiting(s)"),
+      ["is step 3 legal? a: yes, b: no"],
       ["1. take who=ann -> granted=true holder=ann waiting={}", "2. take who=bob -> granted=false holder=ann waiting={bob}", "3. take who=bob"],
     );
     // b lets no one make a free lock new: they differ at the first step, which has none before it.
@@ -114,7 +117,7 @@ describe("spex verify: the checks TLC makes without the code", { concurrency: 3 
     // b's lock stays with a holder who leaves it free.
     await differ(
       swap(TRANSLATION_B, "THEN [holder |-> n[1], queue |-> Cardinality(n[2])]", "THEN [holder |-> IF Waiting(s) = {} THEN e.who ELSE n[1], queue |-> Cardinality(n[2])]"),
-      ["what must step 2 give?", "  a: holder=none queue=0", "  b: holder=ann queue=0"],
+      ["what does step 2 give?", "  a: holder=none queue=0", "  b: holder=ann queue=0"],
       ["1. take who=ann -> granted=true holder=ann waiting={}", "2. leave who=ann"],
     );
   });
@@ -148,7 +151,7 @@ describe("spex verify: the checks TLC makes without the code", { concurrency: 3 
     );
   });
 
-  it("a model that gives an effect the rule forbids is a Conflict in the items, with TLC's sequence", async () => {
+  it("a model that gives an effect the rule forbids is a Rule broken on the model, with TLC's sequence", async () => {
     // Both models grant cy the lock bob holds, so the translations agree; no case goes there.
     const ran = await verified({
       [A]: swap(TRANSLATION_A, "granted |-> s.holder = Missing,", 'granted |-> s.holder = Missing \\/ (e.who = "cy" /\\ s.holder = "bob"),'),
@@ -159,14 +162,31 @@ describe("spex verify: the checks TLC makes without the code", { concurrency: 3 
     assert.deepEqual(
       [lineOf(ran.lines, "  On the model:"), ...under(ran.lines, "  On the model:")],
       [
-        `  On the model: Conflict in the items — TLC ${TLC_PIN.version} found it at step 2 of this sequence, as translation a reads the items`,
+        `  On the model: Rule broken on the model — TLC ${TLC_PIN.version} found it at step 2 of this sequence, in the model of translation a`,
         "    1. take who=bob -> granted=true holder=bob waiting={}",
         "    2. take who=cy",
         "       the model gives granted=true holder=bob waiting={cy}",
         "       forbidden by the rule",
       ],
     );
-    untested(ran, "the model conflicts with the rule", "Conflict in the items");
-    assert.equal(ran.lines.at(-1), "  Does not pass — the result is Conflict in the items; kept fault grants-twice not tried");
+    untested(ran, "the rule is broken on the model", "Rule broken on the model");
+    assert.equal(ran.lines.at(-1), `  Does not pass — the result is Rule broken on the model; kept fault grants-twice not tried; ${NOT_REPRODUCED_REASON}`);
+  });
+
+  it("translations whose models find a take of a held lock not legal fail the forbidden case, and no kept fault reproduces it", async () => {
+    // As for code that refuses a take before it acts: only a free lock may be taken.
+    const ran = await verified({
+      [A]: swap(TRANSLATION_A, 'CASE e.event = "take"  -> e.who # s.holder', 'CASE e.event = "take"  -> s.holder = Missing'),
+      [B]: swap(TRANSLATION_B, 'IF e.event = "take" THEN e.who # Holder(s)', 'IF e.event = "take" THEN Holder(s) = Missing'),
+    });
+    const failures = under(ran.lines, "  Cases");
+    for (const name of ["a", "b"]) {
+      assert.ok(failures.includes(`    forbidden case "${GETS}", translation ${name}: step 2 is not legal`), ran.stdout);
+    }
+    untested(ran, "the check of cases without the code failed");
+    assert.equal(
+      ran.lines.at(-1),
+      `  Does not pass — the check of cases without the code failed; the result is Inconclusive; kept fault grants-twice not tried; ${NOT_REPRODUCED_REASON}`,
+    );
   });
 });

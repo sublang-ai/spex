@@ -2,16 +2,19 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package, DR-252: the approval record. A guard's inputs are
- * its items and its files, each under a label (`item <id>` or
- * `file <path from the root>`) with one SHA-256 digest. The record,
- * `guards/<guard>/approval.json`, is a committed file holding the
- * digests a person approved; a run compares the inputs with it and
- * names each one that changed, was added or is gone.
+ * Guards package (guards-14, guards-15, guards-19), DR-252, DR-258:
+ * the approval record. A guard's inputs are its items alone — the
+ * guard item with its cases, the rule and each item they cite — each
+ * under its label `item <id>` with one SHA-256 digest; no file is an
+ * input. The record, `guards/<guard>/approval.json`, is a committed
+ * file holding the digests a person approved; a run compares the
+ * inputs with it and names each one that changed, was added or is
+ * gone. A record an earlier version wrote also holds `file <path>`
+ * labels, which are read and dropped.
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { GuardError, byText, mapping, showData } from "./types.js";
 
@@ -23,45 +26,12 @@ export function itemLabel(id: string): string {
   return `item ${id}`;
 }
 
-/** The label of a file input; `path` is relative to the root, with `/`. */
-export function fileLabel(path: string): string {
-  return `file ${path}`;
-}
-
 /**
- * The digest of one input: SHA-256, in hex, of its text with LF line
- * endings, so a checkout with CRLF endings digests the same. Bytes
- * that are not UTF-8 text are digested as they are.
+ * The digest of one input: SHA-256, in hex, of an item's text with LF
+ * line endings, so a checkout with CRLF endings digests the same.
  */
-export function digest(content: Buffer | string): string {
-  let text: string | null;
-  if (typeof content === "string") text = content;
-  else {
-    text = content.toString("utf8");
-    if (!Buffer.from(text, "utf8").equals(content)) text = null;
-  }
-  const hash = createHash("sha256");
-  hash.update(text === null ? (content as Buffer) : Buffer.from(text.replace(/\r\n/g, "\n"), "utf8"));
-  return hash.digest("hex");
-}
-
-/**
- * The first of `paths`, each read under `folder` at the path it has
- * from the root, whose digest is not the one `inputs` holds under its
- * label, or null where every one is as the inputs hold it. A file
- * that is not there, or cannot be read, has changed.
- */
-export function changedInput(inputs: Inputs, folder: string, paths: readonly string[]): string | null {
-  for (const path of paths) {
-    let found: string | null;
-    try {
-      found = digest(readFileSync(join(folder, ...path.split("/"))));
-    } catch {
-      found = null;
-    }
-    if (found === null || found !== inputs[fileLabel(path)]) return path;
-  }
-  return null;
+export function digest(text: string): string {
+  return createHash("sha256").update(Buffer.from(text.replace(/\r\n/g, "\n"), "utf8")).digest("hex");
 }
 
 /** The same inputs with their labels in order. */
@@ -119,8 +89,10 @@ export function approvalText(inputs: Inputs): string {
   return `${JSON.stringify({ format: 1, inputs: sortInputs(inputs) }, null, 2)}\n`;
 }
 
-/** Read a record's text. Throws a GuardError saying what is wrong
- * with it. */
+/** Read a record's text, keeping its `item` labels: a `file <path>`
+ * label an earlier version wrote is read, held to the same form, and
+ * dropped, so it is never changed or gone (guards-19). Throws a
+ * GuardError saying what is wrong with it. */
 export function parseApproval(text: string): Inputs {
   let data: unknown;
   try {
@@ -140,7 +112,7 @@ export function parseApproval(text: string): Inputs {
     if (!label.startsWith("item ") && !label.startsWith("file ")) {
       throw new GuardError(`'${label}' is not an input's label`);
     }
-    inputs[label] = value;
+    if (label.startsWith("item ")) inputs[label] = value;
   }
   return inputs;
 }
@@ -152,7 +124,10 @@ export function parseApproval(text: string): Inputs {
 export function readApproval(root: string, guard: string): Inputs | null {
   const path = approvalPath(guard);
   const file = join(root, ...path.split("/"));
-  if (!existsSync(file)) return null;
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (stat === undefined) return null;
+  // A link is not read through: a record is the file at its path.
+  if (stat.isSymbolicLink()) throw new GuardError(`${path}: a link, not a file`);
   try {
     return parseApproval(readFileSync(file, "utf8"));
   } catch (error) {
@@ -168,7 +143,11 @@ export function writeApproval(root: string, guard: string, inputs: Inputs): { pa
   const path = approvalPath(guard);
   const file = join(root, ...path.split("/"));
   const text = approvalText(inputs);
-  if (existsSync(file) && readFileSync(file, "utf8") === text) return { path, written: false };
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (stat?.isFile() === true && readFileSync(file, "utf8") === text) return { path, written: false };
+  // Nothing is written through a link: the link is removed and the
+  // record written as a file in its place (guards-28).
+  if (stat?.isSymbolicLink() === true) rmSync(file);
   writeFileSync(file, text);
   return { path, written: true };
 }

@@ -125,7 +125,7 @@ describe(
       const lines = block(ran.stdout);
       const cause = `the copy could not be made: the project's files changed while the guard was checked: ${helper}`;
       assert.equal(lineOf(lines, "  Approval:"), "  Approval: approved", ran.stdout);
-      assert.equal(lineOf(lines, "  On the code:"), "  On the code: not tested");
+      assert.equal(lineOf(lines, "  On the code:"), "  On the code: not validated");
       assert.ok(lines.includes(`    a failing binding: ${cause}`), ran.stdout);
       // The helper stays for the whole run, so a fault's own copy would meet it too: this line
       // holds with or without the rule that no fault is tried without a copy of the code.

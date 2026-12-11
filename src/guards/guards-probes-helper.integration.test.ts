@@ -16,7 +16,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { PROVED, spex, useFixture, write } from "./guards-fixture.test.js";
+import { PROVED, read, spex, useFixture, write } from "./guards-fixture.test.js";
 import { HELPER, PFAULT_FILE, PGUARD, PROBED, TEST_ENV, pblock, probesCannot, probesProject } from "./guards-probes-fixture.test.js";
 
 useFixture();
@@ -56,18 +56,17 @@ describe("spex verify: the helper the tests call is a probe", { concurrency: 3 }
     assert.equal(ran.code, 1);
   });
 
-  it("the helper changed after approval is named among the changed inputs", async () => {
+  it("the helper changed after approval leaves the guard approved, being no input", async () => {
     const dir = await probesProject({}, { approve: false });
     const approved = await spex(dir, ["approve", PGUARD]);
     assert.equal(approved.code, 0, approved.stderr);
-    const also = approved.stdout.split("\n");
-    const at = also.indexOf("Also recorded, not printed here:");
-    assert.ok(at >= 0 && also.slice(at).includes(`  file ${HELPER}`), `approve lists the helper among the inputs: ${approved.stdout}`);
+    assert.ok(!approved.stdout.includes("  file "), `[guards-14] approve records no file: ${approved.stdout}`);
+    assert.ok(!read(dir, `guards/${PGUARD}/approval.json`).includes('"file '), "[guards-14] the record holds no file label");
     write(dir, HELPER, `${PROBED}// A comment.\n`);
     const ran = await spex(dir, ["verify", PGUARD], { env: TEST_ENV });
     const lines = pblock(ran.stdout);
-    assert.equal(lines.find((line) => line.startsWith("  Approval:")), `  Approval: not approved — changed: file ${HELPER}`, ran.stdout);
-    assert.equal(lines.at(-1), `  Does not pass — not approved${PROVED ? "" : "; the result is Inconclusive"}`);
-    assert.equal(ran.code, 1);
+    assert.equal(lines.find((line) => line.startsWith("  Approval:")), "  Approval: approved", ran.stdout);
+    assert.equal(lines.at(-1), PROVED ? "  Passes" : "  Does not pass — the result is Inconclusive", ran.stdout);
+    assert.equal(ran.code, PROVED ? 0 : 1);
   });
 });

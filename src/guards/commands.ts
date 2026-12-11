@@ -3,7 +3,8 @@
 
 /*
  * Guards package (guards-16, guards-17, guards-27, guards-41),
- * DR-252: the two commands. `spex verify [--keep <folder>] [<guard>…]`
+ * DR-252, DR-260: the two commands.
+ * `spex verify [--full] [--keep <folder>] [<guard>…]`
  * checks every guard, or the ones named, and exits 0 only when each
  * passes. `spex approve <guard>` prints what a person is approving
  * and writes the approval record. Both keep their own exits, as
@@ -21,7 +22,9 @@ import { inside, removeCopies } from "./copy.js";
 import { listGuards, loadGuard, type Guard } from "./files.js";
 import { readItems, type ItemIndex } from "./items.js";
 import { stopProcesses } from "./processes.js";
-import { refuse, refuseUse, sayApproved, sayCount, sayGuard, sayHeading, sayNoGuards, type Since } from "./report.js";
+import { readRecord } from "./record.js";
+import { agentWords, broughtReasons, headState, newAgentRun, notFit, settleLate } from "./agent.js";
+import { refuse, refuseUse, sayApproved, sayBroughtInStep, sayCount, sayGuard, sayHeading, sayNoGuards, type Since as Approved } from "./report.js";
 import { findTools, type Tools } from "./tlc.js";
 import { formFaults } from "./translation.js";
 import { GuardError } from "./types.js";
@@ -89,7 +92,7 @@ function tempFault(root: string): string | null {
  * Why `--keep <folder>` cannot be used, or null: the folder, links
  * followed, lies in the project. What a run generates is kept outside
  * it alone, ignored by Git or not, so that no guard, of this run or of
- * a later one, meets it among the files it copies or approves
+ * a later one, meets it among the files it copies
  * (guards-28).
  */
 function keepFault(root: string, keep: string): string | null {
@@ -102,19 +105,22 @@ function keepFault(root: string, keep: string): string | null {
 }
 
 /**
- * `spex verify [--keep <folder>] [<guard>…]` (guards-17). Returns the
- * exit status: 0
- * when every guard it checked passes or there is none, else 1. An
- * interrupt stops the copy being checked, removes every copy and
- * exits 130 at once; a quit exits 131, a request to end 143 and a
- * hangup 129 the same way (guards-27).
+ * `spex verify [--full] [--keep <folder>] [<guard>…]`
+ * (guards-17). Returns the exit status: 0 when every guard it
+ * checked passes or there is none, 3 where an agent's command revised
+ * a file and the run is fit to publish, else 1. An interrupt stops the
+ * copy being checked, removes every copy and exits 130 at once; a
+ * quit exits 131, a request to end 143 and a hangup 129 the same way
+ * (guards-27).
  */
 export async function verify(words: string[]): Promise<number> {
   const args: string[] = [];
   let kept: string | undefined;
+  let full = false;
   for (let at = 0; at < words.length; at += 1) {
     const word = words[at];
-    if (word === "--keep" || word.startsWith("--keep=")) {
+    if (word === "--full") full = true;
+    else if (word === "--keep" || word.startsWith("--keep=")) {
       const value = word === "--keep" ? words[++at] : word.slice("--keep=".length);
       if (value === undefined || value === "") {
         refuseUse("verify", "--keep needs a folder");
@@ -210,29 +216,66 @@ export async function verify(words: string[]): Promise<number> {
     return (): void => void process.off(signal, stop);
   });
   try {
-    // The tree's items are read once, and only when a guard is loaded.
+    // The tree's items are read once, and only when a guard is loaded;
+    // again where an agent's command revised the project's files.
     let items: ItemIndex | undefined;
     const index = (): ItemIndex => (items ??= readItems(root));
+    const reread = (): void => {
+      items = undefined;
+    };
     // Java and the jar are found once, and only when a guard needs TLC.
     let found: Promise<Tools> | undefined;
     const tools = (): Promise<Tools> => (found ??= findTools());
+    // Without `--full`, an agent `SPEX_AGENT` names brings a guard in
+    // step (guards-64); with it, or with no agent named, none is called.
+    const words = full ? null : agentWords();
+    // Each guard's check record as it stood before any agent's command
+    // ran, the one whose parts a run keeps (guards-76).
+    const agent = words === null ? null : { words, run: newAgentRun(), records: new Map(names.map((name) => [name, readRecord(root, name)])) };
     sayHeading();
     let passing = 0;
+    // Where an agent may revise the project's files, the blocks are
+    // printed at the end of the run: whether what it revised is
+    // committed is found then (guards-65).
+    const held: GuardReport[] = [];
     for (const name of names) {
       // One guard's check is no other's: an error Spex did not expect
       // while it checked this one leaves this one not checked, and the
       // guards after it are checked all the same (guards-17).
       let report: GuardReport;
       try {
-        report = await checkGuard(root, name, { index, tools, keep });
+        report = await checkGuard(root, name, { index, tools, keep, full, agent, reread });
       } catch (error) {
         report = { name, cannot: [{ cause: `${UNEXPECTED}${causeOf(error)}`, note: null, steps: [] }] };
+      }
+      if (agent !== null) {
+        held.push(report);
+        continue;
       }
       if (passes(report)) passing += 1;
       sayGuard(report);
     }
+    if (agent === null) {
+      sayCount(passing, names.length);
+      return passing === names.length ? 0 : 1;
+    }
+    // What a process an agent's command left running did after the
+    // command ended is that command's doing (guards-65).
+    settleLate(root, agent.run);
+    const revised = agent.run.revised.size > 0;
+    const head = revised ? headState(root) : null;
+    for (const report of held) {
+      if (head !== null && "brought" in report && report.brought !== null) report.reasons.push(...broughtReasons(report.brought, head));
+      if (passes(report)) passing += 1;
+      sayGuard(report);
+    }
     sayCount(passing, names.length);
-    return passing === names.length ? 0 : 1;
+    if (head === null) return passing === names.length ? 0 : 1;
+    // A run in which an agent's command revised a file exits 3 where it
+    // is fit to publish, and 1 otherwise (guards-27).
+    const lines = notFit(agent.run, head);
+    sayBroughtInStep(lines);
+    return lines === null ? 3 : 1;
   } catch (error) {
     // Nothing about a guard: the run itself could not go on.
     refuse("verify", causeOf(error));
@@ -286,7 +329,7 @@ export async function approve(args: string[]): Promise<number> {
       refuse("approve", `${name} cannot be checked — ${faults.join("; ")}`);
       return 1;
     }
-    let since: Since;
+    let since: Approved;
     try {
       const record = readApproval(root, name);
       since = record === null ? null : compareApproval(guard.inputs, record);

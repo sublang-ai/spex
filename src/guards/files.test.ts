@@ -9,12 +9,13 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { digest } from "./approval.js";
 import { KEPT_FILE, KEPT_MARK } from "./checks.js";
-import { caseSteps, listGuards, loadBinding, loadGuard, parseBinding, parseGuardFile } from "./files.js";
+import { caseSteps, changedSinceLoaded, isCode, listGuards, loadBinding, loadGuard, parseBinding, parseGuardFile } from "./files.js";
 import { GuardError, parseType, type Declaration } from "./types.js";
 
 const BINDING = `# SPDX-License-Identifier: Apache-2.0
@@ -140,6 +141,9 @@ function withProject<T>(changes: Record<string, string | null>, work: (root: str
   }
 }
 
+/** The SHA-256 of a text's bytes as they are. */
+const raw = (text: string): string => createHash("sha256").update(text).digest("hex");
+
 function message(work: () => unknown): string {
   try {
     work();
@@ -178,6 +182,13 @@ describe("guards-3: files: binding.yaml", () => {
     assert.deepEqual(binding.tests, ["node", "--test", "test"]);
     assert.deepEqual(parseBinding(BINDING).probes, []);
     assert.equal(parseBinding(BINDING).tests, null);
+  });
+
+  it("reads the code the rule depends on, and none where code is left out, null or empty", () => {
+    assert.deepEqual(parseBinding(`${BINDING}code: [src/ents.mjs, ./src/lib/]\n`).code, ["src/ents.mjs", "src/lib"]);
+    assert.deepEqual(parseBinding(BINDING).code, []);
+    assert.deepEqual(parseBinding(`${BINDING}code:\n`).code, []);
+    assert.deepEqual(parseBinding(`${BINDING}code: []\n`).code, []);
   });
 
   it("takes a declaration that names no files", () => {
@@ -243,6 +254,19 @@ describe("guards-3: files: binding.yaml", () => {
     ],
     ["a path twice", `${HEAD}events: { tick: }\nfiles: [src, ./src/]\n`, "files: './src/' is listed twice"],
     ["a path that is no text", `${HEAD}events: { tick: }\nfiles: [1]\n`, "files: expected a path, found 1"],
+    // guards-3: code, held to the rules of a path of files
+    ["code that is no list", `${HEAD}events: { tick: }\n${TAIL}code: src\n`, "code: expected a list of paths"],
+    ["a code path that is no text", `${HEAD}events: { tick: }\n${TAIL}code: [1]\n`, "code: expected a path, found 1"],
+    ["a code path out of the project", `${HEAD}events: { tick: }\n${TAIL}code: [../other]\n`, "code: '../other' must be a path inside the project, written with '/'"],
+    ["a code path from the top of the disk", `${HEAD}events: { tick: }\n${TAIL}code: [/etc]\n`, "code: '/etc' must be a path inside the project, written with '/'"],
+    ["a code path in node_modules", `${HEAD}events: { tick: }\n${TAIL}code: [src/node_modules/x]\n`, "code: 'src/node_modules/x' is in a node_modules or .git folder, which a run never copies"],
+    ["a code path in a .git folder", `${HEAD}events: { tick: }\n${TAIL}code: [src/.git]\n`, "code: 'src/.git' is in a node_modules or .git folder, which a run never copies"],
+    [
+      "a code path under guards/",
+      `${HEAD}events: { tick: }\n${TAIL}code: [guards/bindings/ents]\n`,
+      "code: 'guards/bindings/ents' is under guards/; a binding's folder is copied by itself and is no code under test",
+    ],
+    ["a code path twice", `${HEAD}events: { tick: }\n${TAIL}code: [src/a.mjs, ./src/a.mjs]\n`, "code: './src/a.mjs' is listed twice"],
     ["a command that is one string", `${HEAD}events: { tick: }\n${TAIL}commands: [npm run build]\n`, `commands: command 1 must be a list of words, the program first, found "npm run build"`],
     ["an empty command", `${HEAD}events: { tick: }\n${TAIL}commands: [[node], []]\n`, "commands: command 2 must be a list of words, the program first, found []"],
     // guards-3: probes and tests
@@ -410,23 +434,14 @@ describe("guards-18: files: one whole guard", () => {
     });
   });
 
-  it("digests every approval input, the same on every load", () => {
+  it("digests every approval input, the items alone, the same on every load", () => {
     withProject({}, (root) => {
       const guard = loadGuard(root, "entitlements-3");
       assert.deepEqual(Object.keys(guard.inputs), [
-        "file guards/bindings/ents/binding.mjs",
-        "file guards/bindings/ents/binding.yaml",
-        "file guards/bindings/ents/lib/helper.mjs",
-        "file guards/entitlements-3/faults/always-false.patch",
-        "file guards/entitlements-3/guard.yaml",
-        "file guards/entitlements-3/translations/a.tla",
-        "file guards/entitlements-3/translations/b.tla",
         "item entitlements-1",
         "item entitlements-2",
         "item entitlements-3",
-      ]);
-      assert.equal(guard.inputs["file guards/entitlements-3/guard.yaml"], digest(GUARD));
-      assert.equal(guard.inputs["file guards/bindings/ents/lib/helper.mjs"], digest("export const help = 1;\n"));
+      ], "[guards-14] no file is an input");
       assert.equal(guard.inputs["item entitlements-3"], digest(guard.items.guard.text));
       assert.equal(
         guard.inputs["item entitlements-2"],
@@ -494,16 +509,36 @@ describe("guards-18: files: one whole guard", () => {
     }
   });
 
-  it("makes each probe outside the binding's folder an input by its own path, and one inside it an input as before", () => {
+  // guards-12, guards-14
+  it("notes the bytes of each file of the binding's folder and each probe outside it, none of them an input", () => {
     const probed = `${BINDING}probes: [src/probe.mjs, guards/bindings/ents/lib/helper.mjs]\ntests: [node]\n`;
+    withProject({ "guards/bindings/ents/binding.yaml": probed, "src/probe.mjs": "probe\r\n" }, (root) => {
+      const { binding, inputs } = loadGuard(root, "entitlements-3");
+      assert.deepEqual(binding.loaded, {
+        "guards/bindings/ents/binding.mjs": raw(PROJECT["guards/bindings/ents/binding.mjs"]),
+        "guards/bindings/ents/binding.yaml": raw(probed),
+        "guards/bindings/ents/lib/helper.mjs": raw("export const help = 1;\n"),
+        "src/probe.mjs": raw("probe\r\n"),
+      }, "by their bytes as they are, a CR among them");
+      assert.deepEqual(Object.keys(inputs), ["item entitlements-1", "item entitlements-2", "item entitlements-3"]);
+      // Another file of the copied ones is not noted.
+      assert.ok(!Object.hasOwn(binding.loaded, "src/ents.mjs"));
+    });
+  });
+
+  // guards-12
+  it("names the first noted file a copy does not hold as it was loaded", () => {
+    const probed = `${BINDING}probes: [src/probe.mjs]\ntests: [node]\n`;
     withProject({ "guards/bindings/ents/binding.yaml": probed, "src/probe.mjs": "probe\n" }, (root) => {
-      const { inputs } = loadGuard(root, "entitlements-3");
-      assert.equal(inputs["file src/probe.mjs"], digest("probe\n"));
-      assert.ok(Object.hasOwn(inputs, "file guards/bindings/ents/lib/helper.mjs"));
-      const labels = Object.keys(inputs);
-      assert.deepEqual(labels, [...labels].sort());
-      // Another file of the copied ones is no input.
-      assert.ok(!Object.hasOwn(inputs, "file src/ents.mjs"));
+      const { binding } = loadGuard(root, "entitlements-3");
+      const paths = [...binding.folderFiles, "src/probe.mjs"];
+      assert.equal(changedSinceLoaded(binding.loaded, root, paths), null, "the project itself holds what was loaded");
+      writeFileSync(join(root, "src", "probe.mjs"), "probe\r\n");
+      assert.equal(changedSinceLoaded(binding.loaded, root, paths), "src/probe.mjs", "a line ending is a change too");
+      rmSync(join(root, "guards", "bindings", "ents", "lib", "helper.mjs"));
+      assert.equal(changedSinceLoaded(binding.loaded, root, paths), "guards/bindings/ents/lib/helper.mjs", "a file that is gone has changed");
+      writeFileSync(join(root, "guards", "bindings", "ents", "lib", "new.mjs"), "x");
+      assert.equal(changedSinceLoaded(binding.loaded, root, ["guards/bindings/ents/lib/new.mjs"]), "guards/bindings/ents/lib/new.mjs", "and so has one not noted");
     });
   });
 
@@ -511,7 +546,7 @@ describe("guards-18: files: one whole guard", () => {
     withProject({ "guards/bindings/ents/binding.mjs": null }, (root) => {
       const guard = loadGuard(root, "entitlements-3");
       assert.equal(guard.binding.module, false);
-      assert.ok(!Object.hasOwn(guard.inputs, "file guards/bindings/ents/binding.mjs"));
+      assert.ok(!Object.hasOwn(guard.binding.loaded, "guards/bindings/ents/binding.mjs"));
     });
   });
 
@@ -598,7 +633,7 @@ describe("guards-18: files: one whole guard", () => {
     ["a guard file that is not there", { [`${G}/guard.yaml`]: null }, `${G}/guard.yaml: not found`],
     ["a guard file that does not parse", { [`${G}/guard.yaml`]: "format: {1\n" }, `${G}/guard.yaml: not readable as YAML — `],
     ["a guard file with an unknown key", { [`${G}/guard.yaml`]: `${GUARD}tools: []\n` }, `${G}/guard.yaml: unknown key 'tools'`],
-    ["a stray file in the guard's folder", { [`${G}/notes.md`]: "x" }, `${G}/notes.md: not part of a guard; its folder holds guard.yaml, translations/, proofs/, faults/ and approval.json`],
+    ["a stray file in the guard's folder", { [`${G}/notes.md`]: "x" }, `${G}/notes.md: not part of a guard; its folder holds guard.yaml, translations/, proofs/, faults/, approval.json and checked.json`],
     ["a binding that is not there", { [`${G}/guard.yaml`]: GUARD.replace("binding: ents", "binding: api") }, "guards/bindings/api: no such binding"],
     ["a binding name that is a path", { [`${G}/guard.yaml`]: GUARD.replace("binding: ents", "binding: ../ents") }, "'../ents' cannot be a binding's name"],
     ["a binding with no declaration", { "guards/bindings/ents/binding.yaml": null }, "guards/bindings/ents/binding.yaml: not found"],
@@ -697,6 +732,26 @@ describe("guards-18: files: one whole guard", () => {
       { [PROBED]: `${BINDING}probes: [src/ents.mjs]\ntests: [node]\n` },
       `${G}/faults/always-false.patch: src/ents.mjs is a probe of the binding; a kept fault changes the code, never the binding`,
     ],
+    // guards-3: code among the files a run copies
+    ["a code path that is not in the project", { [PROBED]: `${BINDING}code: [src/gone.mjs]\n` }, `${PROBED}: code: 'src/gone.mjs' is not in the project`],
+    ["a code path not among the files a run copies", { [PROBED]: `${BINDING}code: [lib]\n`, "lib/x.mjs": "x" }, `${PROBED}: code: 'lib' is not among the files a run copies`],
+    ["a code path only beside an entry of files", { [PROBED]: `${BINDING}code: [src2]\n`, "src2/x.mjs": "x" }, `${PROBED}: code: 'src2' is not among the files a run copies`],
+    // guards-11: a kept fault changes the code the rule depends on alone
+    [
+      "a kept fault naming a file among the files and not among the code",
+      { [PROBED]: `${BINDING}code: [package.json]\n` },
+      `${G}/faults/always-false.patch: src/ents.mjs is not among the code the rule depends on`,
+    ],
+    [
+      "a kept fault naming a file outside the files, where code names a path",
+      { [PROBED]: `${BINDING}code: [src]\n`, [`${G}/faults/always-false.patch`]: FAULT.replaceAll("src/ents.mjs", "lib/ents.mjs") },
+      `${G}/faults/always-false.patch: lib/ents.mjs is not among the binding's files`,
+    ],
+    [
+      "a kept fault naming a probe in a folder code names",
+      { [PROBED]: `${BINDING}code: [src]\nprobes: [src/ents.mjs]\ntests: [node]\n` },
+      `${G}/faults/always-false.patch: src/ents.mjs is a probe of the binding; a kept fault changes the code, never the binding`,
+    ],
     ["a name that is a path", {}, "'../x' cannot be a guard's name"],
   ];
   for (const [name, changes, expected] of cases) {
@@ -778,7 +833,7 @@ describe("guards-18: files: one whole guard", () => {
     });
   });
 
-  it("leaves a file named .git or .DS_Store in the binding's folder out of its files and the guard's inputs", () => {
+  it("leaves a file named .git or .DS_Store in the binding's folder out of its files and of what is noted of it", () => {
     withProject({ "guards/bindings/ents/.git": "gitdir: elsewhere\n", "guards/bindings/ents/lib/.DS_Store": "mac\n" }, (root) => {
       const guard = loadGuard(root, "entitlements-3");
       assert.deepEqual(guard.binding.folderFiles, [
@@ -786,14 +841,15 @@ describe("guards-18: files: one whole guard", () => {
         "guards/bindings/ents/binding.yaml",
         "guards/bindings/ents/lib/helper.mjs",
       ]);
-      const labels = Object.keys(guard.inputs);
-      assert.ok(!labels.includes("file guards/bindings/ents/.git"), "a .git file is no input");
-      assert.ok(!labels.includes("file guards/bindings/ents/lib/.DS_Store"), "a .DS_Store is no input");
-      assert.deepEqual(guard.inputs, withProject({}, (clean) => loadGuard(clean, "entitlements-3").inputs), "the inputs are those of the folder without them");
+      assert.deepEqual(
+        guard.binding.loaded,
+        withProject({}, (clean) => loadGuard(clean, "entitlements-3").binding.loaded),
+        "what is noted is what the folder holds without them",
+      );
     });
   });
 
-  it("lists a folder `--keep` wrote in the binding's folder among its files and the guard's inputs, the mark leaving nothing out", () => {
+  it("lists a folder `--keep` wrote in the binding's folder among its files, the mark leaving nothing out", () => {
     withProject(
       {
         [`guards/bindings/ents/kept/entitlements-3/${KEPT_FILE}`]: `${KEPT_MARK}\n`,
@@ -808,9 +864,8 @@ describe("guards-18: files: one whole guard", () => {
           `guards/bindings/ents/kept/entitlements-3/${KEPT_FILE}`,
           "guards/bindings/ents/lib/helper.mjs",
         ], "[guards-12] every file of the marked folder is listed as any other");
-        const labels = Object.keys(guard.inputs);
-        assert.ok(labels.includes(`file guards/bindings/ents/kept/entitlements-3/${KEPT_FILE}`), "[guards-12] the mark is an input as any file");
-        assert.ok(labels.includes("file guards/bindings/ents/kept/entitlements-3/sequences.tla"), "[guards-12] and so is the file beside it");
+        assert.ok(Object.hasOwn(guard.binding.loaded, `guards/bindings/ents/kept/entitlements-3/${KEPT_FILE}`), "[guards-12] the mark is noted as any file");
+        assert.ok(Object.hasOwn(guard.binding.loaded, "guards/bindings/ents/kept/entitlements-3/sequences.tla"), "[guards-12] and so is the file beside it");
         assert.deepEqual(loadBinding(root, "ents").binding.folderFiles, guard.binding.folderFiles, "the binding loaded on its own lists the same");
       },
     );
@@ -826,6 +881,76 @@ describe("guards-18: files: one whole guard", () => {
         assert.deepEqual(faults.map((fault) => fault.patch.files[0].path), ["src/ents.mjs", "package.json", "src/deep/gone.mjs"]);
       },
     );
+  });
+
+  // guards-3, guards-11
+  it("takes a kept fault naming a file of the code, as code names it or, where it names none, every copied file but a probe", () => {
+    for (const code of ["code: [src]\n", "code: [src/ents.mjs]\n", "code: []\n", "code:\n", ""]) {
+      withProject({ [PROBED]: `${BINDING}${code}` }, (root) => {
+        assert.deepEqual(loadGuard(root, "entitlements-3").faults.map((fault) => fault.name), ["always-false"], code);
+      });
+    }
+  });
+
+  // guards-3
+  it("says which paths are the code the rule depends on", () => {
+    const probed = `${BINDING}probes: [src/probe.mjs, guards/bindings/ents/lib/helper.mjs]\ntests: [node]\n`;
+    withProject({ [PROBED]: probed, "src/probe.mjs": "x", "src/lib/a.mjs": "x" }, (root) => {
+      const { binding } = loadGuard(root, "entitlements-3");
+      assert.deepEqual(binding.code, []);
+      for (const path of ["src/ents.mjs", "src/lib/a.mjs", "package.json"]) assert.equal(isCode(root, binding, path), true, path);
+      for (const path of ["src/probe.mjs", "guards/bindings/ents/lib/helper.mjs", "guards/bindings/ents/binding.mjs", "lib/x.mjs", "src2/a.mjs", "src/node_modules/x.js"]) {
+        assert.equal(isCode(root, binding, path), false, path);
+      }
+    });
+    withProject({ [PROBED]: `${probed}code: [src/lib, package.json]\n`, "src/probe.mjs": "x", "src/lib/a.mjs": "x", [`${G}/faults/always-false.patch`]: null }, (root) => {
+      const { binding } = loadGuard(root, "entitlements-3");
+      assert.deepEqual(binding.code, ["src/lib", "package.json"]);
+      for (const path of ["src/lib/a.mjs", "package.json"]) assert.equal(isCode(root, binding, path), true, path);
+      for (const path of ["src/ents.mjs", "src/probe.mjs", "src/lib2/a.mjs"]) assert.equal(isCode(root, binding, path), false, path);
+    });
+    withProject({ [PROBED]: `${BINDING}code: [src]\nprobes: [src/probe.mjs]\ntests: [node]\n`, "src/probe.mjs": "x" }, (root) => {
+      const { binding } = loadGuard(root, "entitlements-3");
+      assert.equal(isCode(root, binding, "src/probe.mjs"), false, "a probe in a folder code names is no code");
+      assert.equal(isCode(root, binding, "src/ents.mjs"), true);
+    });
+  });
+
+  it("follows links where it holds code to the files a run copies", { skip: process.platform === "win32" }, () => {
+    withProject({ [PROBED]: `${BINDING}code: [linked/ents.mjs]\n`, [`${G}/faults/always-false.patch`]: null }, (root) => {
+      symlinkSync("src", join(root, "linked"), "dir");
+      assert.deepEqual(loadGuard(root, "entitlements-3").binding.code, ["linked/ents.mjs"], "a link into a copied folder reaches it");
+    });
+    // guards-11: a patch path is compared with files and code by real path.
+    const throughLink = FAULT.replaceAll("src/ents.mjs", "linked/ents.mjs");
+    withProject({ [PROBED]: `${BINDING}code: [linked/ents.mjs]\n`, [`${G}/faults/through-link.patch`]: throughLink }, (root) => {
+      symlinkSync("src", join(root, "linked"), "dir");
+      const guard = loadGuard(root, "entitlements-3");
+      assert.deepEqual(guard.faults.map((fault) => fault.name), ["always-false", "through-link"], "a patch of the real file and one through the link are both code");
+      for (const path of ["src/ents.mjs", "linked/ents.mjs"]) assert.equal(isCode(root, guard.binding, path), true, path);
+      for (const path of ["package.json", "src/other.mjs", "linked/other.mjs"]) assert.equal(isCode(root, guard.binding, path), false, path);
+    });
+    const outside = "--- a/package.json\n+++ b/package.json\n@@ -1 +1 @@\n-{ \"type\": \"module\" }\n+{}\n";
+    withProject({ [PROBED]: `${BINDING}code: [linked/ents.mjs]\n`, [`${G}/faults/outside.patch`]: outside }, (root) => {
+      symlinkSync("src", join(root, "linked"), "dir");
+      assert.equal(
+        message(() => loadGuard(root, "entitlements-3")),
+        `${G}/faults/outside.patch: package.json is not among the code the rule depends on`,
+      );
+    });
+    withProject({ [PROBED]: `${BINDING}code: [linked]\n` }, (root) => {
+      symlinkSync(join(root, "guards", "bindings", "ents"), join(root, "linked"), "dir");
+      assert.equal(
+        message(() => loadGuard(root, "entitlements-3")),
+        `${PROBED}: code: 'linked' is under guards/; a binding's folder is copied by itself and is no code under test`,
+      );
+    });
+    withOutside((outside) => {
+      withProject({ [PROBED]: `${BINDING}code: [vendor]\n` }, (root) => {
+        symlinkSync(outside, join(root, "vendor"), "dir");
+        assert.equal(message(() => loadGuard(root, "entitlements-3")), `${PROBED}: code: 'vendor' leads out of the project`);
+      });
+    });
   });
 
   it("loads a translation without reading what its text means", () => {
@@ -861,15 +986,15 @@ describe("guards-1: files: finding guards and bindings", () => {
     }
   });
 
-  it("loads a binding on its own, with the digest of every file in its folder", () => {
+  it("loads a binding on its own, noting the bytes of every file in its folder", () => {
     withProject({}, (root) => {
-      const { binding, inputs } = loadBinding(root, "ents");
+      const { binding } = loadBinding(root, "ents");
       assert.equal(binding.name, "ents");
       assert.equal(binding.module, true);
       assert.deepEqual(Object.keys(binding.events), ["grant", "revoke", "use"]);
       assert.deepEqual(binding.events.use.effect, { ok: parseType("bool", binding.vocabulary) });
-      assert.deepEqual(Object.keys(inputs), binding.folderFiles.map((path) => `file ${path}`));
-      assert.equal(inputs["file guards/bindings/ents/binding.yaml"], digest(BINDING));
+      assert.deepEqual(Object.keys(binding.loaded), binding.folderFiles);
+      assert.equal(binding.loaded["guards/bindings/ents/binding.yaml"], raw(BINDING));
     });
   });
 });

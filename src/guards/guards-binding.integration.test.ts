@@ -21,6 +21,9 @@ import {
   GUARD,
   MODULE,
   NOT_PROVED,
+  NOT_REPRODUCED,
+  NOT_REPRODUCED_REASON,
+  REPRODUCED,
   SPEC,
   SPEC_FILE,
   block,
@@ -32,6 +35,7 @@ import {
   useFixture,
   verified,
   write,
+  RECORD,
 } from "./guards-fixture.test.js";
 
 useFixture();
@@ -52,7 +56,7 @@ describe("spex verify: a binding that leaves the tests on the code short", { con
       "  Kept fault grants-twice: not tried — the binding failed: the copy could not be made: the project's files changed while the guard was checked",
       "no result joins what two versions of the code did",
     );
-    assert.equal(lines.at(-1), `  Does not pass — ${[...NOT_PROVED, "kept fault grants-twice not tried"].join("; ")}`);
+    assert.equal(lines.at(-1), `  Does not pass — ${[...NOT_PROVED, "kept fault grants-twice not tried", NOT_REPRODUCED_REASON].join("; ")}`);
     assert.equal(ran.code, 1);
   });
 
@@ -78,17 +82,19 @@ describe("spex verify: a binding that leaves the tests on the code short", { con
     const throws = await verified({ [MODULE]: swap(BINDING_MJS, "    leave(state.lock);", '    if (state.lock.waiting.length === 2) throw new Error("the queue is full");\n    leave(state.lock);') });
     assert.equal(lineOf(throws.lines, "  Result:"), "  Result: Inconclusive", throws.stdout);
     assert.deepEqual(under(throws.lines, "  Result:")[0], "    a failing binding: leave threw: the queue is full");
-    assert.equal(lineOf(throws.lines, "  On the code:"), "  On the code: 0 of 40 steps tested", "the second permitted case met it");
+    assert.equal(lineOf(throws.lines, "  On the code:"), "  On the code: 0 of 52 steps tested", "the case caused third met it");
     assert.deepEqual(
       under(throws.lines, "  On the code:"),
       [
         "    1 of 2 permitted cases went as their steps state",
-        // The first case's two takes, each the model's; the rule applies at bob's.
-        "    2 records in 1 sequence: 2 matched, 0 not judged; the rule applied at 1; they reached 2 of the model's 40 steps",
+        // Each of the first two cases is the same two takes, each the model's; the rule
+        // applies at bob's. The forbidden case's last step is judged as any record.
+        "    4 records in 2 sequences: 4 matched, 0 not judged; the rule applied at 2; they reached 2 of the model's 52 steps",
       ],
-      "the first permitted case was caused, and TLC judged its records",
+      "the cases before the third were caused, and TLC judged their records",
     );
     assert.equal(lineOf(throws.lines, "  Kept fault"), "  Kept fault grants-twice: caught at step 2 of the permitted case \"a second taker waits\"", "what a copy showed before it failed stands");
+    assert.deepEqual([lineOf(throws.lines, "  Forbidden case"), ...under(throws.lines, "  Forbidden case")], REPRODUCED, "the forbidden case was caused whole before the binding failed");
   });
 
   it("a binding that fails before any case is caused prints no line on the permitted cases", async () => {
@@ -102,9 +108,10 @@ describe("spex verify: a binding that leaves the tests on the code short", { con
       [MODULE]: swap(BINDING_MJS, "    leave(state.lock);", '    throw new Error("no way out");'),
     });
     assert.deepEqual(under(early.lines, "  Result:")[0], "    a failing binding: leave threw: no way out", early.stdout);
-    assert.equal(lineOf(early.lines, "  On the code:"), "  On the code: 0 of 40 steps tested");
-    assert.deepEqual(under(early.lines, "  On the code:"), ["    0 records in 0 sequences: 0 matched, 0 not judged; the rule applied at 0; they reached 0 of the model's 40 steps"], "no case was caused, so nothing is said of how the cases went");
+    assert.equal(lineOf(early.lines, "  On the code:"), "  On the code: 0 of 52 steps tested");
+    assert.deepEqual(under(early.lines, "  On the code:"), ["    0 records in 0 sequences: 0 matched, 0 not judged; the rule applied at 0; they reached 0 of the model's 52 steps"], "no case was caused, so nothing is said of how the cases went");
     assert.equal(lineOf(early.lines, "  Kept fault"), "  Kept fault grants-twice: not caught — the binding failed: leave threw: no way out");
+    assert.equal(lineOf(early.lines, "  Forbidden case"), NOT_REPRODUCED, "the forbidden case comes after the case at which the fault's copy failed");
   });
 
   it("a cause names a path into the copy relative to the copy, so two runs print the same report", async () => {
@@ -117,9 +124,11 @@ describe("spex verify: a binding that leaves the tests on the code short", { con
     assert.match(cause, /'src[\\/]nope\.mjs'/, "the file it did not find, from the copy");
     assert.match(cause, /guards[\\/]bindings[\\/]lock[\\/]binding\.mjs$/, "and the module that asked for it");
     assert.ok(!first.stdout.includes("spex-guard-"), `no line names the copy's fresh folder: ${first.stdout}`);
-    assert.equal(lineOf(lines, "  On the code:"), "  On the code: 0 of 40 steps tested");
-    assert.deepEqual(under(lines, "  On the code:"), ["    0 records in 0 sequences: 0 matched, 0 not judged; the rule applied at 0; they reached 0 of the model's 40 steps"], "the binding failed before any event");
+    assert.equal(lineOf(lines, "  On the code:"), "  On the code: 0 of 52 steps tested");
+    assert.deepEqual(under(lines, "  On the code:"), ["    0 records in 0 sequences: 0 matched, 0 not judged; the rule applied at 0; they reached 0 of the model's 52 steps"], "the binding failed before any event");
     assert.equal(lineOf(lines, "  Kept fault"), `  Kept fault grants-twice: not caught — the binding failed: ${cause.slice("    a failing binding: ".length)}`);
+    // Each run starts with no check record, so that every step runs (guards-29).
+    write(dir, RECORD, null);
     const second = await spex(dir, ["verify"]);
     assert.equal(second.stdout, first.stdout, "the same inputs give the same report");
   });
@@ -155,6 +164,6 @@ describe("spex verify: a binding that leaves the tests on the code short", { con
 
     const failing = await verified({ [DECLARATION]: `${BINDING_YAML}commands:\n  - [node, -e, "console.error('no build'); process.exit(3)"]\n` });
     assert.deepEqual(under(failing.lines, "  Result:")[0], "    a failing binding: command 1 (node -e console.error('no build'); process.exit(3)) ended with status 3: no build");
-    assert.equal(lineOf(failing.lines, "  On the code:"), "  On the code: not tested", "the copy's process never started");
+    assert.equal(lineOf(failing.lines, "  On the code:"), "  On the code: not validated", "the copy's process never started");
   });
 });

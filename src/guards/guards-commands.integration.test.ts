@@ -2,16 +2,17 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-30, guards-34), DR-244 and DR-252: `spex
- * approve`, `spex verify --keep`, the refusals of both commands and
- * an interrupt, in the fixture project of `guards-fixture.test.ts`.
+ * Guards package (guards-30, guards-34), DR-244, DR-252 and DR-260:
+ * `spex approve`, an approval record that is a link, `spex verify
+ * --keep`, the refusals of both commands and an interrupt, in the
+ * fixture project of `guards-fixture.test.ts`.
  */
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { KEPT_FILE, KEPT_MARK, quoted } from "./checks.js";
@@ -33,6 +34,8 @@ import {
   PROOFS_OK,
   PROOF_B,
   PROVED,
+  SPEC,
+  SPEC_FILE,
   TRANSLATIONS,
   TRANSLATION_A,
   TRANSLATION_B,
@@ -52,6 +55,16 @@ import {
 } from "./guards-fixture.test.js";
 
 useFixture();
+
+/** An item's text as guards-2 reads it: from its heading to the line
+ * before the next heading of its depth or a shallower one, trailing
+ * blank lines dropped. */
+function itemText(spec: string, id: string): string {
+  const start = spec.indexOf(`### ${id}\n`);
+  const rest = spec.slice(start);
+  const next = rest.slice(1).search(/\n#{1,3} /);
+  return (next < 0 ? rest : rest.slice(0, next + 1)).replace(/\n+$/, "");
+}
 
 describe("spex verify and spex approve: the commands", { concurrency: 3 }, () => {
   it("spex verify --keep leaves every generated file with the command line that reruns TLC", async () => {
@@ -93,9 +106,14 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     ]);
     assert.equal(read(folder, "records/SpexRecords.cfg"), "CONSTANT Missing = Missing\n");
     const listed = read(folder, "sequences.txt").split("\n");
-    assert.equal(listed.length, 43, "one line for each of the 42 sequences, and none for a test command");
+    assert.equal(listed.length, 56, "one line for each of the 55 sequences, and none for a test command");
     assert.equal(listed[0], `records 1: the module, the permitted case "${WAITS}": whole; 2 records, 2 handed to TLC`);
-    assert.equal(listed[41], "records 42: the module, step 40 of the model: whole; 4 records, 4 handed to TLC");
+    // Every case is caused in the item's order, the forbidden one among them, before the model's steps.
+    assert.equal(listed[1], `records 2: the module, the forbidden case "${GETS}": whole; 2 records, 2 handed to TLC`);
+    assert.equal(listed[54], "records 55: the module, step 52 of the model: whole; 4 records, 4 handed to TLC");
+    const faulty = read(folder, "sequences-grants-twice.txt").split("\n");
+    assert.equal(faulty.length, 56, "the kept fault's copy caused the same sequences");
+    assert.equal(faulty[1], `records-grants-twice 2: the module, the forbidden case "${GETS}": whole; 2 records, 2 handed to TLC`);
     assert.ok(read(folder, "records/SpexRecords.tla").includes(`  \\* 1: the module, the permitted case "${WAITS}"\n  <<1, 2>>,`));
     assert.deepEqual(readdirSync(join(folder, "model")).sort(), [
       "Declaration.tla",
@@ -142,7 +160,8 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     mkdirSync(dirname(spaced), { recursive: true });
     cpSync(tools.jar, spaced);
     const kept = join(scratch, "kept-4");
-    assert.equal((await spex(dir, ["verify", "--keep", kept], { env: { SPEX_TLC_JAR: spaced } })).code, passing);
+    // With --full, every step runs again, as the first run's (guards-63).
+    assert.equal((await spex(dir, ["verify", "--full", "--keep", kept], { env: { SPEX_TLC_JAR: spaced } })).code, passing);
     const line = read(join(kept, GUARD), "cases/command.txt").trim().split("\n").at(-1) as string;
     assert.ok(line.includes(` -cp '${spaced}' tlc2.TLC `), line);
     if (process.platform !== "win32") {
@@ -327,11 +346,6 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
         "    4. leave who=ann -> holder=bob queue=1",
         "",
         "Also recorded, not printed here:",
-        `  file ${MODULE}`,
-        `  file ${DECLARATION}`,
-        `  file ${FAULT_FILE}`,
-        `  file ${A}`,
-        `  file ${B}`,
         "  item lock-4",
         "",
         "First approval.",
@@ -341,20 +355,18 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     );
     const record = JSON.parse(read(dir, APPROVAL)) as { format: number; inputs: Record<string, string> };
     assert.equal(record.format, 1);
-    assert.deepEqual(Object.keys(record.inputs), [
-      `file ${MODULE}`,
-      `file ${DECLARATION}`,
-      `file ${FAULT_FILE}`,
-      `file ${GUARD_FILE}`,
-      `file ${A}`,
-      `file ${B}`,
-      "item lock-3",
-      "item lock-4",
-      "item lock-9",
-    ]);
-    assert.equal(record.inputs[`file ${A}`], createHash("sha256").update(TRANSLATION_A).digest("hex"));
-    // guards-14 — the proofs are no input: every run checks them again.
-    assert.ok(!Object.keys(record.inputs).some((label) => label.includes("/proofs/")), "no proof file is recorded");
+    // guards-14 — the items alone: no file, the guard file, a
+    // translation, a proof file, the kept fault and the binding's
+    // files among them.
+    assert.deepEqual(Object.keys(record.inputs), ["item lock-3", "item lock-4", "item lock-9"]);
+    for (const id of ["lock-3", "lock-9"]) {
+      assert.equal(record.inputs[`item ${id}`], createHash("sha256").update(itemText(SPEC, id)).digest("hex"), id);
+    }
+    // One item's text written out by hand, so that the digest is not
+    // checked only against the suite's own reading of the item.
+    const lock4 = "### lock-4\n\nWhen the holder leaves, the lock shall pass to the waiting user who comes first among ann, bob and cy.";
+    assert.equal(record.inputs["item lock-4"], createHash("sha256").update(lock4).digest("hex"), "lock-4");
+    assert.equal(read(dir, APPROVAL), `${JSON.stringify(record, null, 2)}\n`);
 
     // A second approval of the same inputs leaves the record's file as it is, and says so.
     const written = statSync(join(dir, ...APPROVAL.split("/"))).mtimeMs;
@@ -362,9 +374,66 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     assert.ok(second.stdout.endsWith(`\n\nNothing changed since the last approval: ${APPROVAL} stands as it was.\n`), second.stdout);
     assert.equal(second.code, 0);
     assert.equal(statSync(join(dir, ...APPROVAL.split("/"))).mtimeMs, written);
+    // A translation is no input: an edit to one changes nothing approved.
     write(dir, B, `${TRANSLATION_B}\\* A note.\n`);
     const third = await spex(dir, ["approve", GUARD]);
-    assert.ok(third.stdout.endsWith(`\n\nSince the last approval:\n  changed: file ${B}\nApproved ${GUARD} — commit ${APPROVAL}.\n`), third.stdout);
+    assert.ok(third.stdout.endsWith(`\n\nNothing changed since the last approval: ${APPROVAL} stands as it was.\n`), third.stdout);
+    assert.equal(third.code, 0);
+    write(dir, SPEC_FILE, swap(SPEC, "refuse the taker", "turn the taker away"));
+    const fourth = await spex(dir, ["approve", GUARD]);
+    assert.ok(fourth.stdout.endsWith(`\n\nSince the last approval:\n  changed: item lock-3\nApproved ${GUARD} — commit ${APPROVAL}.\n`), fourth.stdout);
+    assert.equal(fourth.code, 0);
+  });
+
+  it("spex approve prints no other item where the rule and the guard item cite none", async () => {
+    const dir = await project({ [SPEC_FILE]: swap(SPEC, ", as [[lock-4](#lock-4)] orders them.", ", first come first served.") }, { approve: false });
+    const ran = await spex(dir, ["approve", GUARD]);
+    assert.equal(ran.code, 0, ran.stderr);
+    assert.ok(!ran.stdout.includes("Also recorded"), ran.stdout);
+    assert.ok(ran.stdout.includes("    4. leave who=ann -> holder=bob queue=1\n\nFirst approval.\n"), ran.stdout);
+    assert.deepEqual(Object.keys((JSON.parse(read(dir, APPROVAL)) as { inputs: object }).inputs), ["item lock-3", "item lock-9"]);
+  });
+
+  it("a record an earlier version wrote, with file labels, stands approved and is written again without them", async () => {
+    const dir = await project();
+    const record = JSON.parse(read(dir, APPROVAL)) as { format: number; inputs: Record<string, string> };
+    const digestOf = (path: string): string => createHash("sha256").update(read(dir, path)).digest("hex");
+    const legacy = {
+      format: 1,
+      inputs: Object.fromEntries(
+        Object.entries({
+          ...record.inputs,
+          [`file ${A}`]: digestOf(A),
+          [`file ${GUARD_FILE}`]: digestOf(GUARD_FILE),
+          [`file ${MODULE}`]: "0".repeat(64),
+        }).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+      ),
+    };
+    write(dir, APPROVAL, `${JSON.stringify(legacy, null, 2)}\n`);
+    const verified = await spex(dir, ["verify"]);
+    assert.equal(lineOf(block(verified.stdout), "  Approval:"), "  Approval: approved", verified.stdout);
+    const approved = await spex(dir, ["approve", GUARD]);
+    assert.equal(approved.code, 0, approved.stderr);
+    assert.ok(approved.stdout.endsWith(`\n\nNothing changed since the last approval.\nApproved ${GUARD} — commit ${APPROVAL}.\n`), approved.stdout);
+    assert.equal(read(dir, APPROVAL), `${JSON.stringify(record, null, 2)}\n`, "written without the file labels");
+  });
+
+  it("an approval record that is a link is not read or written through", { skip: process.platform === "win32" }, async () => {
+    const dir = await project();
+    // The record moved outside the project, a link left in its place.
+    const outside = join(scratch, `approval-outside-${Date.now()}.json`);
+    const text = read(dir, APPROVAL);
+    writeFileSync(outside, text);
+    rmSync(join(dir, ...APPROVAL.split("/")));
+    symlinkSync(outside, join(dir, ...APPROVAL.split("/")));
+    const verified = await spex(dir, ["verify"]);
+    assert.equal(lineOf(block(verified.stdout), "  Approval:"), `  Approval: not approved — ${APPROVAL}: a link, not a file`, verified.stdout);
+    const approved = await spex(dir, ["approve", GUARD]);
+    assert.equal(approved.code, 0, approved.stderr);
+    assert.ok(approved.stdout.includes(`\n\nThe last record cannot be read — ${APPROVAL}: a link, not a file.\nApproved ${GUARD} — commit ${APPROVAL}.\n`), approved.stdout);
+    assert.ok(lstatSync(join(dir, ...APPROVAL.split("/"))).isFile(), "a file in the link's place");
+    assert.equal(read(dir, APPROVAL), text);
+    assert.equal(readFileSync(outside, "utf8"), text, "the file the link led to as it was");
   });
 
   it("spex approve needs no Java, and refuses a guard whose translation breaks the form, leaving the record as it was", async () => {
@@ -385,8 +454,8 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     const dir = await project();
     const files = filesOf(dir);
     const cases: [string[], string][] = [
-      [["verify", "--fast"], "spex verify: unknown option --fast\nUsage: spex verify [--keep <folder>] [<guard>…]\n"],
-      [["verify", "--keep"], "spex verify: --keep needs a folder\nUsage: spex verify [--keep <folder>] [<guard>…]\n"],
+      [["verify", "--fast"], "spex verify: unknown option --fast\nUsage: spex verify [--full] [--keep <folder>] [<guard>…]\n"],
+      [["verify", "--keep"], "spex verify: --keep needs a folder\nUsage: spex verify [--full] [--keep <folder>] [<guard>…]\n"],
       [["verify", "lock-10"], "spex verify: lock-10 is no guard under guards/\n"],
       [["approve"], "spex approve: missing <guard>\nUsage: spex approve <guard>\n"],
       [["approve", GUARD, "x"], "spex approve: unexpected argument x\nUsage: spex approve <guard>\n"],

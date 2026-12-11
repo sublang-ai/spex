@@ -11,7 +11,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { PROOFS_CAUSE, useFixture } from "./guards-fixture.test.js";
+import { NOT_REPRODUCED_REASON, PROOFS_CAUSE, useFixture } from "./guards-fixture.test.js";
 import {
   CASES_LINES,
   PROBES_CASES,
@@ -60,14 +60,14 @@ describe("spex verify: a sequence of records that is not whole", { concurrency: 
         [
           "  On the code: the project's tests ran with the probes on: 3 sequences of records, 2 whole",
           PROBES_CASES,
-          `    ${records} records in 3 sequences: ${matched} matched, ${records - matched} not judged; the rule applied at ${applied}; they reached 5 of the model's 40 steps`,
+          `    ${records} records in 3 sequences: ${matched} matched, ${records - matched} not judged; the rule applied at ${applied}; they reached 5 of the model's 52 steps`,
         ],
         ran.stdout,
       );
       assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Inconclusive"));
       assert.deepEqual(causes(ran.lines), [`    a sequence of records is not whole: ${row.name}: ${row.why}`, ...PROOFS_CAUSE]);
       assert.deepEqual(keptFault(ran.lines), [`  Kept fault grants-twice: not caught — the code gave no effect the rule forbids in ${matched} records judged`]);
-      assert.equal(ran.lines.at(-1), verdict("Inconclusive", ["kept fault grants-twice not caught"]));
+      assert.equal(ran.lines.at(-1), verdict("Inconclusive", ["kept fault grants-twice not caught", NOT_REPRODUCED_REASON]));
       assert.equal(ran.code, 1);
     });
   }

@@ -9,7 +9,7 @@
  */
 
 import { misuse } from "../commands/run.js";
-import { fileLabel, itemLabel, type ApprovalState } from "./approval.js";
+import { itemLabel, type ApprovalState } from "./approval.js";
 import { seconds, type Cannot, type Comparison, type Shown } from "./checks.js";
 import type { Guard } from "./files.js";
 import { TLC_PIN } from "./tlc.js";
@@ -123,11 +123,11 @@ function disputeLines(shown: Dispute, indent: string): string[] {
 
 /** Where a finding was met: the number of its record in a sequence of
  * the tests, or of its step in the sequence shown under it or in a
- * permitted case the module caused. */
+ * case, permitted or forbidden, the module caused. */
 function metWords(found: Finding): string {
   if (found.sequence !== null) return `at record ${found.at} of the sequence ${found.sequence}`;
   const step = `at step ${found.at} of`;
-  return found.case === null ? `${step} this sequence` : `${step} the ${caseWords("permitted", found.case)}`;
+  return found.case === null ? `${step} this sequence` : `${step} the ${caseWords(found.case.kind, found.case.label)}`;
 }
 
 // ---------------------------------------------------------------
@@ -136,8 +136,53 @@ function metWords(found: Finding): string {
 
 function approvalLines(name: string, approval: Checked["approval"]): string[] {
   if (approval.approved) return ["  Approval: approved"];
-  const said = approval.unreadable ?? (approval.recorded ? changes(approval).join("; ") : "no approval record");
-  return [`  Approval: not approved — ${said}`, `    review the guard's items and files, then run spex approve ${name}`];
+  const said = approval.wrote
+    ? "the agent wrote the approval record"
+    : approval.unreadable ?? (approval.recorded ? changes(approval).join("; ") : "no approval record");
+  return [`  Approval: not approved — ${said}`, `    review the rule and the cases, then run spex approve ${name}`];
+}
+
+/** What the block says of the check record, directly after the
+ * approval's lines: that it could not be read (guards-62), and that it
+ * was written, removed or could not be written (guards-76). */
+function recordLines(name: string, record: Checked["record"]): string[] {
+  const path = `guards/${name}/checked.json`;
+  const lines: string[] = [];
+  if (record.unreadable !== null) lines.push(`  Check record: cannot be read — ${path}: ${record.unreadable}`);
+  const wrote = record.wrote;
+  if (wrote?.kind === "written") lines.push(`  Check record: written, commit ${path}`);
+  else if (wrote?.kind === "removed") lines.push(`  Check record: removed, commit the removal of ${path}`);
+  else if (wrote?.kind === "not written") lines.push(`  Check record: not written — ${wrote.cause}`);
+  return lines;
+}
+
+/** What the block says of bringing the guard in step,
+ * after the sentence (guards-63, guards-70). */
+function agentLines(agent: Checked["agent"]): string[] {
+  if (agent === null) return [];
+  switch (agent.kind) {
+    case "no agent":
+      return ["  Not brought in step: SPEX_AGENT names no agent."];
+    case "again":
+      return ["  Not brought in step again: the change already revises the guard."];
+    case "nothing":
+      return ["  Brought in step: nothing revised."];
+    case "revised":
+      return ["  Revised by the agent:", ...agent.paths.map((path) => `    ${path}`)];
+  }
+}
+
+/** The checks without the code: the four lines on the cases, the
+ * translations, the model and the proofs, or, where they are taken
+ * from the check record, the one line that says so (guards-63). */
+function withoutCodeLines(report: Checked): string[] {
+  if (report.notRunAgain) return ["  Not run again: the model check and the proofs, as the check record holds them."];
+  return [
+    ...casesLines(report),
+    ...comparedLines(report.compared, report.cases.translations),
+    ...modelLines(report),
+    ...proofsLines(report),
+  ];
 }
 
 /** `changed: …`, `added: …` and `gone: …`, each where it has a label. */
@@ -209,7 +254,7 @@ function comparedLines(compared: Comparison | null, names: readonly string[]): s
     legal: [`is step ${last} legal? ${said}`],
     applies: [`does the rule apply at step ${last}? ${said}`],
     effect: [
-      `what must step ${last} give?`,
+      `what does step ${last} give?`,
       ...compared.answers.map((answer) => `  ${answer.translation}: ${effectWords(answer.answer)}`),
     ],
     // The model's effect at that step, on which the translations
@@ -236,9 +281,9 @@ function modelLines(report: Checked): string[] {
   const opening = "  On the model:";
   if (model === null) return [];
   if (model.kind === "not checked") return [`${opening} not checked — ${model.cause}`];
-  if (model.kind === "conflict") {
+  if (model.kind === "broken") {
     return [
-      `${opening} Conflict in the items — ${tlc} found it at step ${model.steps.length + 1} of this sequence, as translation ${report.judging} reads the items`,
+      `${opening} Rule broken on the model — ${tlc} found it at step ${model.steps.length + 1} of this sequence, in the model of translation ${report.judging}`,
       ...sequenceLines([...model.steps, { call: model.last, effect: null }], "    ", [
         `the model gives ${effectWords(model.effect)}`,
         "forbidden by the rule",
@@ -267,6 +312,7 @@ function joined(names: readonly string[]): string {
 function proofsLines(report: Checked): string[] {
   const { proofs } = report;
   const opening = "  Proofs:";
+  if (proofs.kind === "not run again") return [];
   if (proofs.kind === "not checked") return [`${opening} not checked — ${proofs.cause}`];
   if (proofs.kind === "not accepted") return [`${opening} not accepted — ${proofs.reason}`];
   const [first, ...others] = proofs.translations;
@@ -303,7 +349,7 @@ function countsLine(counts: OnCode["counts"]): string {
 function codeLines(report: Checked): string[] {
   const { code } = report;
   const opening = "  On the code:";
-  if (code === null) return [`${opening} not tested${report.notTested === null ? "" : ` — ${report.notTested}`}`];
+  if (code === null) return [`${opening} not validated${report.notValidated === null ? "" : ` — ${report.notValidated}`}`];
   const lines: string[] = [];
   const their = code.cases === 1 ? "its" : "their";
   if (code.kind === "probes") {
@@ -445,6 +491,24 @@ function faultLines(report: Checked): string[] {
   return lines;
 }
 
+/** Each forbidden case, in the item's order: the kept faults that
+ * reproduced it, and under it the first sequence each reproduced it in,
+ * or that none did (guards-71). */
+function forbiddenLines(report: Checked): string[] {
+  const lines: string[] = [];
+  for (const entry of report.forbidden) {
+    const opening = `  Forbidden ${caseWords(null, entry.label)}: reproduced by`;
+    if (entry.by.length === 0) {
+      lines.push(`${opening} no kept fault`);
+      continue;
+    }
+    const names = entry.by.map((one) => one.fault).join(", ");
+    lines.push(`${opening} kept ${entry.by.length === 1 ? "fault" : "faults"} ${names}`);
+    for (const one of entry.by) lines.push(`    ${one.fault}: ${one.sequence}`);
+  }
+  return lines;
+}
+
 /** Why a guard cannot be checked: each cause, and under it where TLC
  * met it. */
 function cannotLines(cannot: readonly Cannot[]): string[] {
@@ -459,18 +523,34 @@ function cannotLines(cannot: readonly Cannot[]): string[] {
 
 /** One guard's block. */
 function blockLines(report: GuardReport): string[] {
-  if ("cannot" in report) return [report.name, ...cannotLines(report.cannot)];
+  // A guard that cannot be checked: its name, the agent's lines where
+  // an agent's command ran for it, and its causes alone (guards-18,
+  // guards-26).
+  if ("cannot" in report) return [report.name, ...agentLines(report.agent ?? null), ...cannotLines(report.cannot)];
+  // A guard an agent's command left not checked further: no line
+  // between the agent's lines and the result, and no other reason
+  // (guards-65).
+  if ("inconclusive" in report) {
+    return [
+      `${report.name} — checks the rule ${report.behavior}:`,
+      ...wrap(report.statement, "  "),
+      ...agentLines(report.agent),
+      "  Result: Inconclusive",
+      `    ${report.inconclusive}`,
+      "  Does not pass — the result is Inconclusive",
+    ];
+  }
   return [
     `${report.name} — checks the rule ${report.behavior}:`,
     ...wrap(report.statement, "  "),
+    ...agentLines(report.agent),
     ...approvalLines(report.name, report.approval),
-    ...casesLines(report),
-    ...comparedLines(report.compared, report.cases.translations),
-    ...modelLines(report),
-    ...proofsLines(report),
+    ...recordLines(report.name, report.record),
+    ...withoutCodeLines(report),
     ...codeLines(report),
     ...resultLines(report),
     ...faultLines(report),
+    ...forbiddenLines(report),
     report.reasons.length === 0 ? "  Passes" : `  Does not pass — ${report.reasons.join("; ")}`,
   ];
 }
@@ -499,6 +579,18 @@ export function sayCount(passing: number, checked: number): void {
   out(["", `${passing} of ${checked} guards pass.`]);
 }
 
+/** The last of a run in which an agent's command revised a file
+ * (guards-26): where it is fit to publish, the line that says to run
+ * again on the committed revision; else each `Not fit to publish:`
+ * line, then the line that says not to publish. */
+export function sayBroughtInStep(notFit: readonly string[] | null): void {
+  out(
+    notFit === null
+      ? ["Guards were brought in step: run again on the committed revision."]
+      : [...notFit, "Guards were brought in step, not fit to publish: do not publish the agent's commits."],
+  );
+}
+
 // ---------------------------------------------------------------
 // `spex approve` (guards-16)
 // ---------------------------------------------------------------
@@ -509,8 +601,8 @@ export type Since = ApprovalState | string | null;
 
 /** Print what a person is approving, and that it is recorded: the
  * guard item's statement, the rule's, then each case in the item's
- * order, its plain words above its steps, then the label of every
- * other input the record holds. `written` says the record's file was
+ * order, its plain words above its steps, then the label of each item
+ * the two cite, which the record holds too. `written` says the record's file was
  * written anew; it stands as it was where its bytes were these
  * already. */
 export function sayApproved(guard: Guard, since: Since, path: string, written: boolean): void {
@@ -529,9 +621,9 @@ export function sayApproved(guard: Guard, since: Since, path: string, written: b
       lines.push(`    ${stepLine(at + 1, { event: step.event, params: step.params }, showFields(stated))}`);
     });
   }
-  // The record holds more than is printed above: every other input,
-  // by the label it is recorded under.
-  const shown = new Set([itemLabel(items.guard.id), itemLabel(items.behavior.id), fileLabel(`${guard.folder}/guard.yaml`)]);
+  // The record holds more than is printed above: each item the two
+  // cite, by the label it is recorded under.
+  const shown = new Set([itemLabel(items.guard.id), itemLabel(items.behavior.id)]);
   const others = Object.keys(guard.inputs).filter((label) => !shown.has(label));
   if (others.length > 0) lines.push("", "Also recorded, not printed here:", ...others.map((label) => `  ${label}`));
   lines.push("");

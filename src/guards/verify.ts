@@ -3,31 +3,38 @@
 
 /*
  * Guards package (guards-12, guards-17 to guards-25, guards-28,
- * guards-36, guards-38, guards-39, guards-42, guards-50 to guards-57),
- * DR-243, DR-244 and DR-252: what `spex verify` does for one guard. It
+ * guards-36, guards-38, guards-39, guards-42, guards-50 to guards-57,
+ * guards-61 to guards-63, guards-71, guards-76), DR-243, DR-244,
+ * DR-252, DR-258 and DR-260: what
+ * `spex verify` does for one guard. It
  * loads the guard and compares its inputs with the approval record.
  * Without the code, TLC reads each translation alone, evaluates the
  * cases under each, compares the translations and model-checks the
  * first one in name order, at the declared values. Where it found
  * nothing wrong, the proofs are checked, for any values (`proofs.ts`).
- * On a copy of the code, the binding's module causes each permitted
- * case and every step of the model once, and the project's tests run
- * with the probes on, writing their records. TLC walks every sequence
- * of records, the module's and the tests', through the model and says
- * of each record whether it was matched, forbidden, not the model's or
- * not legal. The same is done on a copy with each kept fault. This
- * file settles the result and whether the guard passes. It calls no
+ * On a copy of the code, the binding's module causes each case,
+ * permitted and forbidden, in the item's order, and every step of the
+ * model once, and the project's tests run with the probes on, writing
+ * their records. TLC walks every sequence of records, the module's and
+ * the tests', through the model and says of each record whether it was
+ * matched, forbidden, not the model's or not legal. The same is done on
+ * a copy with each kept fault, where each forbidden case is also looked
+ * for as the fault reproducing it: its steps as stated and TLC saying
+ * "forbidden" at its last. This file settles the result and whether the
+ * guard passes. It calls no
  * language model and draws nothing at random. It prints nothing:
- * `report.ts` does. It writes nothing in the project.
+ * `report.ts` does. It writes nothing in the project but the guard's
+ * check record (guards-76).
  */
 
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { changedInput, compareApproval, readApproval, type ApprovalState } from "./approval.js";
+import { compareApproval, readApproval, type ApprovalState, type Inputs } from "./approval.js";
 import {
   checkCases,
+  type CasesCheck,
   checkForm,
   checkModel,
   compareTranslations,
@@ -50,7 +57,10 @@ import { declarationModule } from "./declaration.js";
 import { checkProofs, type ProofCheck } from "./proofs.js";
 import {
   NoTranslation,
+  changedSinceLoaded,
   loadGuard,
+  loadGuardCore,
+  type GuardCore,
   type Binding,
   type BindingKind,
   type Fault,
@@ -58,8 +68,11 @@ import {
   type Limits,
 } from "./files.js";
 import type { ItemIndex } from "./items.js";
+import { bringInStep, noteOwnWrite, type AgentRun, type Brought } from "./agent.js";
+import { ofCodePath } from "./head.js";
 import { applyPatch } from "./patch.js";
 import { lastWords, runProcess, type Ran } from "./processes.js";
+import { codeDigest, modelDigest, readRecord, recordPath, writeRecord, type CheckRecord, type RecordRead, type RecordWrite } from "./record.js";
 import {
   caseOpenings,
   copyValues,
@@ -96,15 +109,15 @@ import {
 
 /** The results a guard can have (guards-23), the highest first. */
 export type Result =
-  | "Conflict in the items"
+  | "Rule broken on the model"
   | "Violated on the code"
   | "Code differs from the model"
   | "Case failed"
   | "Inconclusive"
-  | "Model proved, code tested";
+  | "Rule proved, code validated";
 
 /** The result of a guard that passes. */
-export const PASSING: Result = "Model proved, code tested";
+export const PASSING: Result = "Rule proved, code validated";
 
 /** A record the code gave that the model does not match, with the
  * records before it in its sequence: where it was found, the nearest
@@ -115,8 +128,8 @@ export type Finding = {
   /** The tests' sequence it was found in, by its name; null for a
    * sequence the module caused. */
   sequence: string | null;
-  /** The permitted case the module caused it in, or null. */
-  case: string | null;
+  /** The case the module caused it in, by its kind and label, or null. */
+  case: { kind: Case["kind"]; label: string } | null;
   /** Its place in the sequence, from 1. */
   at: number;
   /** The records before it that are not shown. */
@@ -144,7 +157,7 @@ export type Answer = { translation: string; said: Judged["said"]; model: string 
  * the code gave, and each translation's answer there. */
 export type Dispute = { earlier: number; steps: Shown[]; last: Call; gave: string; answers: Answer[] };
 
-/** A stated effect field of a permitted case the code did not give;
+/** A stated effect field, of those a case compares, the code did not give;
  * `sequence` names the tests' sequence it opened, or is null where
  * the module caused it. */
 export type CaseEffect = { case: string; step: number; field: string; stated: Value; observed: Value; sequence: string | null };
@@ -167,7 +180,7 @@ export type Cause =
 /** What TLC found on the model of the judging translation. */
 export type OnModel =
   | { kind: "checked"; states: number; steps: number; applied: number; collision: string | null }
-  | { kind: "conflict"; steps: Shown[]; last: Call; effect: string }
+  | { kind: "broken"; steps: Shown[]; last: Call; effect: string }
   | { kind: "not checked"; cause: string };
 
 /** The records of one copy, the module's and the tests', as TLC
@@ -211,8 +224,10 @@ export type OnCode = {
   differs: number;
   notReached: number;
   notJudged: number;
-  /** The permitted cases, how many were caused by the module or opened
-   * a sequence of the tests, and how many went as their steps state. */
+  /** The permitted cases; how many cases were caused by the module,
+   * forbidden ones among them, or how many permitted cases opened a
+   * sequence of the tests; and how many permitted cases went as their
+   * steps state. */
   cases: number;
   casesCaused: number;
   casesAsStated: number;
@@ -238,11 +253,38 @@ export type FaultCheck = {
   /** The sequence the reason names, where the translations judge it
    * differently. */
   dispute?: Dispute | null;
+  /** The forbidden cases it reproduced, in the item's order, each with
+   * the first sequence of its copy that reproduced it (guards-71). */
+  reproduced: Reproduced[];
 };
+
+/** A forbidden case a kept fault reproduced, by its label, and the
+ * first sequence that reproduced it, by its name. */
+export type Reproduced = { label: string; sequence: string };
+
+/** A forbidden case of the guard item and the kept faults that
+ * reproduced it, in name order, each with its first sequence. */
+export type ForbiddenCase = { label: string; by: { fault: string; sequence: string }[] };
+
+/** What a block says of bringing a guard in step: that no agent is
+ * named (guards-70), or that the change already revises the guard
+ * (guards-63). */
+export type AgentLine =
+  | { kind: "no agent" }
+  | { kind: "again" }
+  /** What the agent's command changed, added or removed, sorted
+   * (guards-65). */
+  | { kind: "revised"; paths: string[] }
+  | { kind: "nothing" };
 
 /** How a guard's inputs stand; `unreadable` is why its record could
  * not be read. */
-export type Approval = ApprovalState & { unreadable: string | null };
+export type Approval = ApprovalState & {
+  unreadable: string | null;
+  /** The agent's command that brought the guard in step changed or
+   * added its approval record, whatever it holds (guards-65). */
+  wrote?: boolean;
+};
 
 /** Everything found for one guard that could be checked. */
 export type Checked = {
@@ -250,18 +292,28 @@ export type Checked = {
   behavior: string;
   /** The behavior item's statement. */
   statement: string;
+  /** What the block says of bringing the guard in step, after the
+   * sentence; null where it says nothing (guards-63, guards-70). */
+  agent: AgentLine | null;
   approval: Approval;
+  /** What the block says of the check record: why it could not be
+   * read (guards-62), and what the run did to it (guards-76). */
+  record: { unreadable: string | null; wrote: RecordWrite };
+  /** Steps 4 to 6 were not run, as the check record holds them
+   * (guards-63). */
+  notRunAgain: boolean;
   cases: { count: number; permitted: number; forbidden: number; translations: string[]; failures: CaseFailure[] };
   /** How the translations compare; null for a guard with one. */
   compared: Comparison | null;
   /** The translation whose model was checked and judges the code. */
   judging: string;
   model: OnModel | null;
-  /** How the proofs stand, or why they were not checked. */
-  proofs: ProofCheck | { kind: "not checked"; cause: string };
+  /** How the proofs stand, or why they were not checked; `not run
+   * again` where they are taken from the check record (guards-63). */
+  proofs: ProofCheck | { kind: "not checked"; cause: string } | { kind: "not run again" };
   /** The tests on the code, or why there were none. */
   code: OnCode | null;
-  notTested: string | null;
+  notValidated: string | null;
   result: Result;
   /** What left the checks short, in the order they print. */
   causes: Cause[];
@@ -282,9 +334,23 @@ export type Checked = {
   digest: string | null;
   limits: Limits;
   faults: FaultCheck[];
-  /** Why it does not pass; empty where it passes. */
+  /** Each forbidden case, in the item's order, and what reproduced it. */
+  forbidden: ForbiddenCase[];
+  /** Why it does not pass; empty where it passes. The reasons on what
+   * the agent left not committed are added at the end of the run. */
   reasons: string[];
+  /** How the agent's command brought it in step, where one did
+   * (guards-65); null where none ran. */
+  brought: Brought | null;
+  /** Steps 4 to 6 found, in this run, all that a check record's `model`
+   * part says (guards-76). */
+  established: boolean;
 };
+
+/** A guard an agent's command left not checked further (guards-65):
+ * its name and sentence, the agent's lines and the cause of its
+ * result, `Inconclusive`. */
+export type NotFurther = { name: string; behavior: string; statement: string; agent: AgentLine; inconclusive: string };
 
 /** The declaration in TLA+, as a file. */
 const DECLARATION_FILE = "Declaration.tla";
@@ -295,11 +361,16 @@ const MOST_SHOWN = 20;
 export { UNEXPECTED };
 
 /** One guard's part of the report. */
-export type GuardReport = { name: string; cannot: Cannot[] } | Checked;
+export type GuardReport = CannotReport | Checked | NotFurther;
+
+/** A guard that cannot be checked: its causes, and, where an agent's
+ * command ran for it in this run, what that command revised
+ * (guards-18, guards-65). */
+export type CannotReport = { name: string; cannot: Cannot[]; agent?: AgentLine };
 
 /** Whether a guard's report is one that passes. */
 export function passes(report: GuardReport): boolean {
-  return !("cannot" in report) && report.reasons.length === 0;
+  return !("cannot" in report) && !("inconclusive" in report) && report.reasons.length === 0;
 }
 
 // ---------------------------------------------------------------
@@ -404,7 +475,7 @@ function systemCause(error: unknown): string {
  *
  * Every copy of a run holds the same files, so that no result joins
  * what two versions of the code did (guards-12): the binding's folder
- * and the probes as the guard's inputs were read, and, where `held` is
+ * and the probes as they were when the guard was loaded, and, where `held` is
  * the state of the copy of the project's code, the files that copy
  * held. A copy that holds others is not made.
  */
@@ -425,14 +496,14 @@ async function runCopy(
     const cause = error instanceof Error ? error.message : String(error);
     return { digest: null, run: { kind: "binding", cause: `the copy could not be made: ${cause}` } };
   }
-  // The binding's folder as the copy holds it and as the inputs list
-  // it: a file the inputs do not name is a change too, so that no
-  // helper added since the inputs were read enters a copy.
+  // The binding's folder as the copy holds it and as it was when the
+  // guard was loaded: a file not then there is a change too, so that
+  // no helper added since enters a copy.
   const within = `${binding.folder}/`;
   const copied = copy.files.filter((path) => path.startsWith(within));
   const listed = [...new Set([...binding.folderFiles, ...copied])].sort(byText);
   const outside = binding.probes.filter((path) => !path.startsWith(within));
-  const input = changedInput(guard.inputs, copy.folder, [...listed, ...outside]);
+  const input = changedSinceLoaded(binding.loaded, copy.folder, [...listed, ...outside]);
   const moved = input !== null ? `: ${input}` : held !== null && copy.state !== held ? "" : null;
   if (moved !== null) {
     removeCopy(copy);
@@ -566,8 +637,8 @@ function inOrder(table: Table): { row: Row; path: Row[] }[] {
     .sort((a, b) => a.path.length - b.path.length || a.at - b.at);
 }
 
-/** What a sequence of a copy is: the module's for a permitted case or
- * a step of the model, or the tests'. */
+/** What a sequence of a copy is: the module's for a case, permitted or
+ * forbidden, or for a step of the model, or the tests'. */
 type Source = { kind: "case"; entry: Case } | { kind: "step" } | { kind: "tests" };
 
 /** How values are shown: a declared value or another of its set at
@@ -631,6 +702,8 @@ type Assessed = {
   dispute: Dispute | null;
   /** The sequences, for what `--keep` leaves. */
   sequences: Sequence[];
+  /** On a kept fault's copy, the forbidden cases it reproduced. */
+  reproduced: Reproduced[];
 };
 
 /** What a translation says of one sequence, in a report's words. */
@@ -645,9 +718,10 @@ async function assess(
   name: string,
   judging: Translation,
   others: readonly Translation[],
-  permitted: readonly Case[],
+  cases: readonly Case[],
   table: Table,
   run: Extract<CopyRun, { kind: "done" }>,
+  fault: boolean,
 ): Promise<Assessed | { cannot: Cannot[] }> {
   const { binding } = shop.guard;
   const { book, observed, read, tests } = run;
@@ -675,20 +749,21 @@ async function assess(
     }
   };
 
-  // The sequences: each the module caused to its end, its permitted
-  // cases first and then each step of the model, then the tests'.
+  // The sequences: each the module caused to its end, its cases first,
+  // permitted and forbidden in the item's order, and then each step of
+  // the model, then the tests'.
   const sequences: Sequence[] = [];
   const sources: Source[] = [];
-  permitted.forEach((entry, index) => {
+  cases.forEach((entry, index) => {
     const effects = observed.get(index);
     if (effects === undefined) return;
     const calls = entry.steps.map((step) => ({ event: step.event, params: step.params }));
     repeats(calls, effects);
-    sequences.push(moduleSequence(book, moduleCaseName(entry.label), calls, effects));
+    sequences.push(moduleSequence(book, moduleCaseName(entry.kind, entry.label), calls, effects));
     sources.push({ kind: "case", entry });
   });
   rows.forEach(({ row, path }, index) => {
-    const effects = observed.get(permitted.length + index);
+    const effects = observed.get(cases.length + index);
     if (effects === undefined) return;
     const calls = [...path.map((step) => step.call), row.call];
     repeats(calls, effects);
@@ -789,18 +864,21 @@ async function assess(
     return effectShown(call, fields);
   };
 
-  // The permitted cases: the module's own sequences where it has a
-  // module, else every sequence of the tests that opens with one. A
-  // record that differs in a field its step states is a failed case.
-  // One sequence of the tests may open several cases, so it may hold a
-  // failed step of each: every one is kept, whichever case is listed first.
+  // The cases: the module's own sequences where it has a module, else
+  // every sequence of the tests that opens with one. A case compares
+  // every field its steps state, a forbidden case's last step aside,
+  // whose record TLC alone judges (guards-21). A record that differs in
+  // a field the case compares is a failed case. One sequence of the
+  // tests may open several cases, so it may hold a failed step of each:
+  // every one is kept, whichever case is listed first.
   const failedAt = new Map<number, Set<number>>();
   const failed: CaseEffect[] = [];
   const causes: Cause[] = [];
   let casesCaused = 0;
   let casesAsStated = 0;
+  const compares = (entry: Case): number => (entry.kind === "forbidden" ? entry.steps.length - 1 : entry.steps.length);
   const failure = (entry: Case, k: number, sequence: string | null): boolean => {
-    const found = stepFailure(entry.steps, sequences[k].handed, book);
+    const found = stepFailure(entry.steps, sequences[k].handed, book, compares(entry));
     if (found === null) return false;
     failedAt.set(k, (failedAt.get(k) ?? new Set<number>()).add(found.step));
     const declared = events[entry.steps[found.step - 1].event].effect;
@@ -817,24 +895,36 @@ async function assess(
     return true;
   };
   const notSeen: string[] = [];
+  // The tests' sequences that open each forbidden case, on a kept
+  // fault's copy: a forbidden case's steps are the fault's, which the
+  // project's code need not take, so they are not looked for there
+  // (guards-56).
+  const opened = new Map<Case, number[]>();
   if (binding.module) {
     sources.forEach((source, k) => {
       if (source.kind !== "case") return;
-      casesCaused += 1;
-      if (!failure(source.entry, k, null)) casesAsStated += 1;
+      // The line on the permitted cases counts them alone (guards-26).
+      const permitted = source.entry.kind === "permitted";
+      if (permitted) casesCaused += 1;
+      if (!failure(source.entry, k, null) && permitted) casesAsStated += 1;
     });
-  } else {
-    for (const entry of permitted) {
-      const openings = caseOpenings(entry.steps, sequences, book);
-      if (openings.length === 0) {
-        notSeen.push(entry.label);
-        continue;
-      }
-      casesCaused += 1;
-      let any = false;
-      for (const opening of openings) if (failure(entry, opening.sequence, sequences[opening.sequence].name)) any = true;
-      if (!any) casesAsStated += 1;
+  }
+  for (const entry of cases) {
+    const forbidden = entry.kind === "forbidden";
+    // With a module too, the tests' sequences are matched to no case,
+    // a forbidden case's reproduction aside (guards-21).
+    if (forbidden ? !fault || binding.tests === null : binding.module) continue;
+    const openings = caseOpenings(entry.steps, sequences, book, compares(entry));
+    if (forbidden) opened.set(entry, openings.map((opening) => opening.sequence));
+    if (forbidden && binding.module) continue;
+    if (openings.length === 0) {
+      if (!forbidden) notSeen.push(entry.label);
+      continue;
     }
+    if (!forbidden) casesCaused += 1;
+    let any = false;
+    for (const opening of openings) if (failure(entry, opening.sequence, sequences[opening.sequence].name)) any = true;
+    if (!any && !forbidden) casesAsStated += 1;
   }
 
   // What TLC said of each sequence, read into the counts and the
@@ -861,7 +951,7 @@ async function assess(
     differs: 0,
     notReached: 0,
     notJudged: 0,
-    cases: permitted.length,
+    cases: cases.filter((entry) => entry.kind === "permitted").length,
     casesCaused,
     casesAsStated,
     tests: tests === null ? null : { sequences: read?.sequences.length ?? 0, whole: read?.sequences.filter((one) => one.why === null).length ?? 0 },
@@ -880,7 +970,7 @@ async function assess(
     const record = book.records[sequence.handed[answer.matched]];
     return {
       sequence: source.kind === "tests" ? sequence.name : null,
-      case: source.kind === "case" ? source.entry.label : null,
+      case: source.kind === "case" ? { kind: source.entry.kind, label: source.entry.label } : null,
       at: answer.matched + 1,
       earlier,
       steps: before.slice(earlier).map((number) => {
@@ -1010,7 +1100,34 @@ async function assess(
   // forbidden record unjudged.
   const left = unsettledAt === undefined ? undefined : unjudgedBy.get(unsettledAt);
   const unsettled = differently ?? (left === undefined ? null : left.kind === "stopped" ? left.cause : left.kind === "said" ? left.text : null);
-  return { code, notRepeated, causes, halted, unsettled, dispute, sequences };
+
+  // On a kept fault's copy, each forbidden case the fault reproduced
+  // (guards-71): the first sequence, in the copy's order, the module's
+  // for the case or one of the tests that opens with it, whose records
+  // hold every field each step of the case states, the last included,
+  // and at whose record of the case's last step TLC says "forbidden",
+  // under every translation that judges the sequence.
+  const reproduced: Reproduced[] = [];
+  for (const entry of fault ? cases : []) {
+    if (entry.kind !== "forbidden") continue;
+    const seen = [
+      ...sources.flatMap((source, k) => (source.kind === "case" && source.entry === entry ? [k] : [])),
+      ...(opened.get(entry) ?? []),
+    ];
+    const at = seen.find((k) => {
+      const answer = judged[k];
+      return (
+        answer !== null &&
+        answer.said === "forbidden" &&
+        answer.matched === entry.steps.length - 1 &&
+        !unsure.has(k) &&
+        sequences[k].handed.length >= entry.steps.length &&
+        stepFailure(entry.steps, sequences[k].handed, book) === null
+      );
+    });
+    if (at !== undefined) reproduced.push({ label: entry.label, sequence: sequences[at].name });
+  }
+  return { code, notRepeated, causes, halted, unsettled, dispute, sequences, reproduced };
 }
 
 /** What `--keep` leaves of one copy's sequences: one line for each,
@@ -1079,7 +1196,8 @@ function revision(root: string, paths: readonly string[]): string {
 
 /**
  * What a result rests on (guards-23), as DR-244 lists it: that the
- * translations say what the items say, that the declaration says what
+ * translations say what the rule's item says and what the code does,
+ * that the declaration says what
  * the rule is about, that a proof rests on nothing beyond the
  * declaration's assumptions, that the proof system and its solvers
  * are sound, that values outside the declared ones are given to TLC
@@ -1101,11 +1219,11 @@ export function assumptions(proof: Checked["versions"]["proof"], kind: BindingKi
         : "the module reports every event truly and in order: checked in part, by each kept fault";
   const reach =
     kind === "probes"
-      ? "the tests reach the behavior that matters: not checked; the result says how much of the model the records reached"
+      ? "the tests reach the behavior that matters: not checked; the result says how much of the model the records reached, and not that the code met a forbidden case's steps"
       : "the tests reach the behavior that matters: not checked; the module tries each step of the model once";
   return [
-    "the translations say what the items say: checked by the cases, by their agreement and by a person's approval",
-    "the declaration says what the rule is about, its sets as it states them: checked only by a person's approval",
+    "the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model",
+    "the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault",
     "a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files",
     "TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII",
     `the proof system${proof === null ? "" : ` ${proof.version}`} and its solvers are sound: not checked`,
@@ -1125,7 +1243,36 @@ export type Run = {
   tools: () => Promise<Tools>;
   /** The folder of `--keep`, or null. */
   keep: string | null;
+  /** With `--full`, nothing is taken from any check record and no
+   * agent is called (guards-63). */
+  full?: boolean;
+  /** Without `--full` and with `SPEX_AGENT` naming an agent: its words
+   * and what its commands did in the run (guards-64, guards-65); null
+   * otherwise. */
+  agent?: { words: string[]; run: AgentRun; records?: ReadonlyMap<string, RecordRead> } | null;
+  /** Read the tree's items again, after an agent's command revised
+   * the project's files. */
+  reread?: () => void;
 };
+
+/** What the change since a guard's check record calls for on it
+ * (guards-63): what the block says of bringing it in step, and whether
+ * steps 4 to 6 are taken from the record. */
+type Plan = { agent: AgentLine | null; notRunAgain: boolean };
+
+/** Whether an agent's command in this run changed, added or removed
+ * one of the guard's model files, a file of its code or its check
+ * record (guards-63): an item's file counting as a model file. */
+function revisedByAgent(root: string, guard: GuardCore, revised: ReadonlySet<string>): boolean {
+  const own = [`${guard.folder}/guard.yaml`, `${guard.binding.folder}/binding.yaml`, recordPath(guard.name)];
+  const folders = [`${guard.folder}/translations/`, `${guard.folder}/proofs/`];
+  const items = [guard.items.guard, guard.items.behavior, ...guard.items.cited].map((item) => item.file);
+  for (const path of revised) {
+    if (own.includes(path) || items.includes(path) || folders.some((folder) => path.startsWith(folder))) return true;
+    if (ofCodePath(root, guard.binding, path)) return true;
+  }
+  return false;
+}
 
 /** Why a kept fault was not caught on a copy whose module's process
  * did not cause every sequence. */
@@ -1148,8 +1295,60 @@ function shortReason(cause: Cause, limits: Limits): string {
  * Check one guard (guards-17).
  */
 export async function checkGuard(root: string, name: string, run: Run): Promise<GuardReport> {
-  const cannot = (cause: string): GuardReport => ({ name, cannot: [{ cause, note: null, steps: [] }] });
+  // What an agent's command did for this guard in this run, where one
+  // ran: a guard that then cannot be checked still says it (guards-65).
+  let agent: AgentLine | null = null;
+  const ran = (): { agent?: AgentLine } =>
+    agent !== null && (agent.kind === "revised" || agent.kind === "nothing") ? { agent } : {};
+  const cannot = (cause: string): GuardReport => ({ name, cannot: [{ cause, note: null, steps: [] }], ...ran() });
   const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+  // The check record, read and compared with the guard as it stands,
+  // before any agent's command runs for it (guards-62). A guard whose
+  // declaration, guard file or items do not load is one whose model
+  // the change touches, so that step 1 finds the error.
+  const read = readRecord(root, name);
+  // The record as it stood before any agent's command in this run: a
+  // part a run keeps is never one an agent wrote (guards-76).
+  const prior = run.agent?.records?.get(name) ?? read;
+  let core: GuardCore | null = null;
+  try {
+    core = loadGuardCore(root, name, run.index());
+  } catch {
+    core = null;
+  }
+  const full = run.full === true;
+  const agentRun = run.agent?.run ?? null;
+  // A guard whose files an agent's command in this run changed takes
+  // nothing from its record, and is not brought in step again.
+  const byAgent = agentRun !== null && core !== null && revisedByAgent(root, core, agentRun.revised);
+  let stepsOnly = false;
+  let brought: Brought | null = null;
+  if (!full && !byAgent && core !== null) {
+    const model = read.record?.model;
+    const modelAs = model !== undefined && model.spex === spexVersion() && model.sha256 === modelDigest(root, core);
+    const code = read.record?.code;
+    const codeAs = code === undefined || code.sha256 === codeDigest(root, core.binding);
+    if (!codeAs && !modelAs) agent = { kind: "again" };
+    else if (codeAs && modelAs) stepsOnly = true;
+    else if (!codeAs && (run.agent ?? null) === null) {
+      agent = { kind: "no agent" };
+      stepsOnly = true;
+    } else if (!codeAs && run.agent != null) {
+      // Brought in step first (guards-64): what its command did settles
+      // the guard (guards-65), which is then loaded as the command left
+      // it and checked by every step.
+      brought = await bringInStep(root, name, run.agent.words, run.agent.run);
+      if (brought !== null) {
+        agent = brought.revised.length === 0 ? { kind: "nothing" } : { kind: "revised", paths: brought.revised };
+        if (brought.revised.length > 0) run.reread?.();
+        // Rows 1 to 3: not checked further.
+        if (brought.cause !== null) {
+          return { name, behavior: brought.rule.id, statement: brought.rule.statement, agent, inconclusive: brought.cause };
+        }
+      }
+    }
+  }
 
   // 1. Load. A guard with no translation yet has its declaration all
   // the same: `--keep` leaves it in TLA+, for those who draft one.
@@ -1168,15 +1367,28 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
     }
     return cannot(error instanceof GuardError ? error.message : `${UNEXPECTED}${said(error)}`);
   }
+  // The digests of the files the checks read, taken as they are loaded
+  // and compared when the checks end (guards-76).
+  const loaded: Loaded = { model: modelDigest(root, guard), code: codeDigest(root, guard.binding) };
 
   // 2. The inputs against the approval record.
   let approval: Approval;
+  let record: Inputs | null = null;
   try {
-    approval = { ...compareApproval(guard.inputs, readApproval(root, name)), unreadable: null };
+    record = readApproval(root, name);
+    approval = { ...compareApproval(guard.inputs, record), unreadable: null };
   } catch (error) {
     if (!(error instanceof GuardError)) throw error;
     approval = { approved: false, recorded: true, changed: [], added: [], gone: [], unreadable: error.message };
   }
+  // A record of its own the agent's command changed or added is told
+  // as the agent's, whatever it holds (guards-65).
+  if (brought?.wroteRecord) {
+    approval = { approved: false, recorded: true, changed: [], added: [], gone: [], unreadable: null, wrote: true };
+  }
+
+  // The steps the change since the check record calls for (guards-63).
+  const plan: Plan = { agent, notRunAgain: stepsOnly };
 
   // TLC, and where it runs.
   let tools: Tools;
@@ -1195,13 +1407,67 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
       keep: run.keep === null ? null : prepareKeep(run.keep, name),
       version: { tlc: null },
     };
-    return await check(guard, approval, shop);
+    const report = await check(guard, approval, shop, plan);
+    if ("cannot" in report) return { ...report, ...ran() };
+    if (brought !== null) {
+      report.brought = brought;
+      // Another guard's approved item or record changed: this guard
+      // does not pass in this run (guards-65).
+      if (brought.others !== null) report.reasons.push(`the agent changed what a person approves: ${brought.others}`);
+    }
+    // The record that is true of the guard as it stands, written once
+    // its checks end and before the run's end finds what is committed
+    // (guards-76).
+    report.record = { unreadable: read.unreadable, wrote: keepRecord(root, guard, report, stepsOnly ? (read.record?.model ?? null) : null, prior, loaded, run) };
+    return report;
   } catch (error) {
     if (!(error instanceof GuardError)) throw error;
     return cannot(error.message);
   } finally {
     removeFolder(home);
   }
+}
+
+/** The digests of a guard's model files and of its code as the guard
+ * was loaded for its checks: null where they could not be read. */
+type Loaded = { model: string | null; code: string | null };
+
+/**
+ * Write the guard's check record that is true of it as it stands
+ * (guards-76): the `model` part where steps 4 to 6 established it in
+ * this run, or the record's own where they were taken from it; the
+ * `code` part where the guard passes, else the one the record held
+ * before any agent's command in this run (`prior`). A part whose files
+ * changed while the guard was checked, their digest when its checks
+ * end not the one they had when it was loaded, is not written anew:
+ * the record keeps the part `prior` held. Spex's own write is no
+ * agent's doing (guards-65).
+ */
+function keepRecord(
+  root: string,
+  guard: Guard,
+  report: Checked,
+  taken: CheckRecord["model"] | null,
+  prior: RecordRead,
+  loaded: Loaded,
+  run: Run,
+): RecordWrite {
+  const now = readRecord(root, guard.name);
+  const held = prior.record;
+  const part: CheckRecord = {};
+  const { tlc, proof } = report.versions;
+  if (taken !== null) part.model = taken;
+  else if (report.established && tlc !== null && proof !== null) {
+    const sha256 = modelDigest(root, guard);
+    if (sha256 !== null && sha256 === loaded.model) part.model = { proofs: proof.version, sha256, spex: report.versions.spex, tlc };
+    else if (held?.model !== undefined) part.model = held.model;
+  }
+  const code = report.reasons.length === 0 ? codeDigest(root, guard.binding) : null;
+  if (code !== null && code === loaded.code) part.code = { sha256: code };
+  else if (held?.code !== undefined) part.code = held.code;
+  const wrote = writeRecord(root, guard.name, part, now);
+  if (wrote !== null && run.agent != null) noteOwnWrite(root, run.agent.run, recordPath(guard.name));
+  return wrote;
 }
 
 /**
@@ -1255,25 +1521,33 @@ function faultReason(guard: Guard, made: Extract<CopyRun, { kind: "done" }>, ass
   );
 }
 
-async function check(guard: Guard, approval: Approval, shop: Shop): Promise<GuardReport> {
+async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): Promise<{ name: string; cannot: Cannot[] } | Checked> {
   const { name, root, translations, limits } = guard;
   // The first translation in name order: its model is checked and
   // judges the code.
   const judging: Translation = translations[0];
+  // Where the model is as the check record holds it, the form of the
+  // translations, TLC without the code and the proofs are not run
+  // again: what they found is taken from the record, and one run of
+  // TLC lists the model's steps, which the code is tested and judged
+  // against (guards-63).
+  const stepsOnly = plan.notRunAgain;
 
   // 0. Each translation alone, every fault of every one.
-  const forms = await together(translations.map((translation) => checkForm(shop, translation)));
+  const forms = stepsOnly ? [] : await together(translations.map((translation) => checkForm(shop, translation)));
   if (forms.some((faults) => faults.length > 0)) {
     return { name, cannot: forms.flat().map((cause) => ({ cause, note: null, steps: [] })) };
   }
 
   // 1 to 3. Without the code: the model, the translations against
   // each other, the cases. The runs start together.
-  const [model, compared, cases] = await together<[
-    ReturnType<typeof checkModel>,
-    ReturnType<typeof compareTranslations> | null,
-    ReturnType<typeof checkCases>,
-  ]>([checkModel(shop, judging), translations.length > 1 ? compareTranslations(shop) : null, checkCases(shop)]);
+  const [model, compared, cases] = stepsOnly
+    ? [await checkModel(shop, judging, true), null, { kind: "done", failures: [] } as CasesCheck]
+    : await together<[
+        ReturnType<typeof checkModel>,
+        ReturnType<typeof compareTranslations> | null,
+        ReturnType<typeof checkCases>,
+      ]>([checkModel(shop, judging), translations.length > 1 ? compareTranslations(shop) : null, checkCases(shop)]);
   const unreadable: Cannot[] = [];
   // A translation TLC could not go on in is told once: as the model
   // run met it, else the comparison, else the cases.
@@ -1298,55 +1572,67 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
   else if (failures.length > 0) causes.push({ kind: "cases" });
   if (compared?.kind === "differ") causes.push({ kind: "differ" });
   if (compared?.kind === "not compared") causes.push({ kind: "not compared", cause: compared.cause });
-  if (model.kind === "not checked") causes.push({ kind: "stopped", cause: `${model.cause} while it checked the model` });
-  if (model.kind === "checked" && model.applied === 0) causes.push({ kind: "never applied" });
+  // The run that only lists the model's steps checks nothing of the
+  // rule: where it is stopped, the code is not validated, and that the
+  // rule applies is taken from the check record.
+  const listing = stepsOnly && model.kind === "not checked" ? `${model.cause} while it listed the model's steps` : null;
+  if (listing !== null) causes.push({ kind: "stopped", cause: listing });
+  else if (model.kind === "not checked") causes.push({ kind: "stopped", cause: `${model.cause} while it checked the model` });
+  if (!stepsOnly && model.kind === "checked" && model.applied === 0) causes.push({ kind: "never applied" });
 
-  // Why the code is not tested, where it is not: no translation
+  // Why the code is not validated, where it is not: no translation
   // judges it then.
-  const notTested = casesFailed
+  const notValidated = listing !== null
+    ? listing
+    : casesFailed
     ? "the check of cases without the code failed"
     : compared?.kind === "differ"
       ? "the translations differ"
       : compared?.kind === "not compared"
         ? "the translations were not compared"
-        : model.kind === "conflict"
-          ? "the model conflicts with the rule"
+        : model.kind === "broken"
+          ? "the rule is broken on the model"
           : model.kind === "not checked"
             ? "the model was not checked"
-            : model.applied === 0
+            : model.applied === 0 && !stepsOnly
               ? "the rule applies at no step of the model"
               : null;
 
   // The proofs, for any values, where TLC found nothing wrong at the
   // declared values: where it did, a statement is false or its check
   // did not settle, and the result rests on that already. Proofs that
-  // are not accepted leave the code tested all the same.
-  const proofs: Checked["proofs"] =
-    notTested === null ? await checkProofs(shop) : { kind: "not checked", cause: notTested };
+  // are not accepted leave the code validated all the same.
+  const proofs: Checked["proofs"] = stepsOnly
+    ? { kind: "not run again" }
+    : notValidated === null
+      ? await checkProofs(shop)
+      : { kind: "not checked", cause: notValidated };
 
   // Where the proofs are accepted the translations agree for any
   // values; where they are not, every other translation judges the
   // records too (guards-61).
-  const others = proofs.kind === "accepted" ? [] : translations.slice(1);
+  const others = proofs.kind === "accepted" || proofs.kind === "not run again" ? [] : translations.slice(1);
 
   // The revision as the copy of the project's code read it; null
   // where no copy was made, and it is then read at the end.
   let revised: string | null = null;
 
-  // 4 and 5. The permitted cases and every step of the model, and the
+  // 4 and 5. Every case and every step of the model, and the
   // project's tests, on a copy; TLC judges their records.
   let digest: string | null = null;
   let code: OnCode | null = null;
   const faults: FaultCheck[] = [];
-  if (notTested !== null || model.kind !== "checked") {
+  if (notValidated !== null || model.kind !== "checked") {
     for (const fault of guard.faults) {
-      faults.push({ name: fault.name, tried: false, caught: null, reason: notTested });
+      faults.push({ name: fault.name, tried: false, caught: null, reason: notValidated, reproduced: [] });
     }
   } else {
     const { table } = model;
-    const permitted = guard.cases.filter((entry) => entry.kind === "permitted");
+    // Every case, permitted and forbidden, in the item's order, before
+    // the steps of the model (guards-21).
+    const caused = guard.cases;
     const sequences: Call[][] = [
-      ...permitted.map((entry) => entry.steps.map((step) => ({ event: step.event, params: step.params }))),
+      ...caused.map((entry) => entry.steps.map((step) => ({ event: step.event, params: step.params }))),
       ...inOrder(table).map(({ row, path }) => [...path.map((step) => step.call), row.call]),
     ];
     const copied = await runCopy(shop, sequences, null, null);
@@ -1355,7 +1641,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
     if (copied.run.kind === "binding") causes.push({ kind: "binding", cause: copied.run.cause });
     else if (copied.run.kind === "timeout") causes.push({ kind: "timeout", seconds: limits.seconds });
     else if (copied.run.kind === "done") {
-      const assessed = await assess(shop, "records", judging, others, permitted, table, copied.run);
+      const assessed = await assess(shop, "records", judging, others, caused, table, copied.run, false);
       if ("cannot" in assessed) return { name, cannot: assessed.cannot };
       if (shop.keep !== null) keepSequences(shop.keep, "records", assessed, copied.run);
       code = assessed.code;
@@ -1369,30 +1655,32 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
     // so no fault is tried (guards-24).
     const without = digest === null && copied.run.kind === "binding" ? copied.run.cause : null;
     for (const fault of without === null ? [] : guard.faults) {
-      faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${without}` });
+      faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${without}`, reproduced: [] });
     }
     for (const fault of without === null ? guard.faults : []) {
       const patched = await runCopy(shop, sequences, fault, copied.state ?? null);
       const notCaught = (reason: string): void => {
-        faults.push({ name: fault.name, tried: true, caught: null, reason });
+        faults.push({ name: fault.name, tried: true, caught: null, reason, reproduced: [] });
       };
       const made = patched.run;
       if (patched.digest === null && made.kind === "binding") {
-        faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${made.cause}` });
+        faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${made.cause}`, reproduced: [] });
       } else if (made.kind === "patch") notCaught(`the patch does not apply: ${made.cause}`);
       else if (made.kind === "nothing") notCaught("the patch changes nothing");
       else if (made.kind === "binding") notCaught(`the binding failed: ${made.cause}`);
       else if (made.kind === "timeout") notCaught(`a timeout: not done after ${seconds(limits.seconds)}`);
       else {
         const folder = `records-${fault.name}`;
-        const assessed = await assess(shop, folder, judging, others, permitted, table, made);
+        const assessed = await assess(shop, folder, judging, others, caused, table, made, true);
         if ("cannot" in assessed) return { name, cannot: assessed.cannot };
         if (shop.keep !== null) keepSequences(shop.keep, folder, assessed, made);
         const found = assessed.code.violation;
-        if (found !== null) faults.push({ name: fault.name, tried: true, caught: found, reason: null });
+        const { reproduced } = assessed;
+        if (found !== null) faults.push({ name: fault.name, tried: true, caught: found, reason: null, reproduced });
         else {
           const reason = faultReason(guard, made, assessed);
-          faults.push({ name: fault.name, tried: true, caught: null, reason, dispute: reason === assessed.unsettled ? assessed.dispute : null });
+          const dispute = reason === assessed.unsettled ? assessed.dispute : null;
+          faults.push({ name: fault.name, tried: true, caught: null, reason, dispute, reproduced });
         }
       }
     }
@@ -1408,8 +1696,8 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
   const complete =
     code !== null && (!withModule || (code.tested === code.steps && code.casesAsStated === code.cases));
   const result: Result =
-    model.kind === "conflict"
-      ? "Conflict in the items"
+    model.kind === "broken"
+      ? "Rule broken on the model"
       : code?.violation != null
         ? "Violated on the code"
         : code?.difference != null
@@ -1429,20 +1717,39 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
   const reasons: string[] = [];
   if (!approval.approved) reasons.push("not approved");
   if (casesFailed) reasons.push("the check of cases without the code failed");
+  // Where steps 4 to 6 were not run, the translations' agreement is
+  // taken from the check record (guards-25); their number is counted on
+  // the guard as it stands.
   if (translations.length < 2) reasons.push("only one translation");
   if (compared?.kind === "differ") reasons.push("the translations differ");
   if (compared?.kind === "not compared") reasons.push("the translations were not compared");
   if (result !== PASSING) reasons.push(`the result is ${result}`);
   if (faults.length === 0) reasons.push("no kept fault");
-  for (const fault of faults) {
-    if (fault.caught === null) reasons.push(`kept fault ${fault.name} not ${fault.tried ? "caught" : "tried"}`);
-  }
+  // Each kind of reason in name order: every fault not caught, then
+  // every fault not tried (guards-26).
+  for (const fault of faults) if (fault.caught === null && fault.tried) reasons.push(`kept fault ${fault.name} not caught`);
+  for (const fault of faults) if (!fault.tried) reasons.push(`kept fault ${fault.name} not tried`);
+  // Each forbidden case, in the item's order, with the kept faults that
+  // reproduced it, in name order; one that none reproduced keeps the
+  // guard from passing and leaves its result as it is (guards-71).
+  const forbidden: ForbiddenCase[] = guard.cases
+    .filter((entry) => entry.kind === "forbidden")
+    .map((entry) => ({
+      label: entry.label,
+      by: faults.flatMap((fault) =>
+        fault.reproduced.filter((one) => one.label === entry.label).map((one) => ({ fault: fault.name, sequence: one.sequence })),
+      ),
+    }));
+  for (const entry of forbidden) if (entry.by.length === 0) reasons.push(`forbidden case "${entry.label}" reproduced by no kept fault`);
 
   return {
     name,
     behavior: guard.items.behavior.id,
     statement: guard.items.behavior.statement,
+    agent: plan.agent,
     approval,
+    record: { unreadable: null, wrote: null },
+    notRunAgain: plan.notRunAgain,
     cases: {
       count: guard.cases.length,
       permitted: guard.cases.filter((entry) => entry.kind === "permitted").length,
@@ -1464,10 +1771,15 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
         : model,
     proofs,
     code,
-    notTested,
+    notValidated,
     result,
     causes,
-    assumes: assumptions(proof, guard.binding.kind, Object.keys(guard.binding.vocabulary.orders).length > 0),
+    assumes: [
+      ...assumptions(proof, guard.binding.kind, Object.keys(guard.binding.vocabulary.orders).length > 0),
+      // What steps 4 to 6 would have found rests on the check record
+      // (guards-23).
+      ...(stepsOnly ? ["the check record is true of this model: not checked"] : []),
+    ],
     versions: {
       spex: spexVersion(),
       node: process.versions.node,
@@ -1480,7 +1792,20 @@ async function check(guard: Guard, approval: Approval, shop: Shop): Promise<Guar
     digest,
     limits,
     faults,
+    forbidden,
     reasons,
+    brought: null,
+    // Every case as marked under every translation, the translations
+    // in agreement or one, the model checked with the rule applying at
+    // some step, and the proofs accepted (guards-76).
+    established:
+      !stepsOnly &&
+      !casesFailed &&
+      cases.kind === "done" &&
+      (compared === null || compared.kind === "agreement") &&
+      model.kind === "checked" &&
+      model.applied > 0 &&
+      proofs.kind === "accepted",
   };
 }
 

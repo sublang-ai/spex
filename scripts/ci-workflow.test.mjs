@@ -631,13 +631,54 @@ test("release-33: the pre-push check refuses a conflict marker (release-35)", ()
 test("release-33: the pre-push check runs the guards on the CLI its build made (release-35, DR-252)", () => {
   const lines = readFileSync(join(root, "scripts/prepush.sh"), "utf8").split("\n");
   const buildAt = lines.indexOf("npm run -s build");
-  const guardsAt = lines.indexOf("node dist/cli.js verify");
+  const guardsAt = lines.indexOf("env -u SPEX_AGENT node dist/cli.js verify");
   assert.ok(lines.indexOf("node dist/cli.js lint") > buildAt, "lint uses the freshly built CLI");
   assert.ok(guardsAt > buildAt, "the guards run after the build");
   const fetchAt = lines.findIndex((line) => line.includes("bash scripts/proof-system.sh"));
   assert.ok(fetchAt > buildAt && fetchAt < guardsAt, "the proof system is fetched where SPEX_TLAPM names none, before the guards run");
   assert.ok(lines.indexOf('echo "prepush: clean"') > guardsAt);
   assert.ok(lines.includes("set -euo pipefail"), "a guard that does not pass ends the check");
+});
+
+// The pre-push check run with stand-ins for npm, node and npx on the
+// path, each writing its arguments and SPEX_AGENT, so what it hands
+// `spex verify` is seen as the command receives it.
+function prepushRun() {
+  const dir = mkdtempSync(join(tmpdir(), "spex-prepush-verify-"));
+  const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" }).trim();
+  execFileSync("git", ["init", "-q", "-b", "main", dir]);
+  git("config", "user.email", "test@example.com");
+  git("config", "user.name", "test");
+  mkdirSync(join(dir, "scripts"));
+  writeFileSync(join(dir, "scripts/prepush.sh"), readFileSync(join(root, "scripts/prepush.sh")));
+  writeFileSync(join(dir, "a.txt"), "a\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "base");
+  writeFileSync(join(dir, "a.txt"), "b\n");
+  git("commit", "-q", "-am", "change");
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  const log = join(dir, "calls.log");
+  for (const program of ["npm", "node", "npx"]) {
+    writeFileSync(join(bin, program), `#!/usr/bin/env bash\nprintf '%s %s SPEX_AGENT=%s\\n' ${program} "$*" "\${SPEX_AGENT-unset}" >> "${log}"\n`);
+    chmodSync(join(bin, program), 0o755);
+  }
+  const run = spawnSync("bash", [join(dir, "scripts/prepush.sh")], {
+    encoding: "utf8",
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, SPEX_TLAPM: "/nowhere/tlapm", SPEX_AGENT: "claude -p" },
+  });
+  const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
+  rmSync(dir, { recursive: true, force: true });
+  return { run, calls };
+}
+
+test("release-33: the pre-push check runs spex verify without --full and names no agent (release-35, DR-260)", () => {
+  // No origin/main: the check needs no merge base.
+  const { run, calls } = prepushRun();
+  assert.equal(run.status, 0, run.stderr);
+  const verifies = calls.filter((call) => /\bverify\b/.test(call));
+  assert.deepEqual(verifies, ["node dist/cli.js verify SPEX_AGENT=unset"], calls.join("\n"));
+  assert.match(run.stdout, /prepush: clean/);
 });
 
 test("release-33: the Linux parity script names the runners' Node and Git (release-32)", () => {
@@ -987,13 +1028,17 @@ test("release-33: pull requests run the CLI gates; full validation covers the re
   for (const os of ["ubuntu-latest", "macos-latest", "windows-latest"]) assert.ok(matrix.includes(os));
   const steps = ci.jobs.test.steps;
   const commands = steps.map(step => step.run);
-  for (const command of ["npm ci", "npm run build", "node dist/cli.js lint", "npm test", "npm run test:scripts", "node dist/cli.js verify"]) {
+  for (const command of ["npm ci", "npm run build", "node dist/cli.js lint", "npm test", "npm run test:scripts", "node dist/cli.js verify --full"]) {
     assert.ok(commands.includes(command), command);
   }
   const atlas = steps.find(step => step.run?.split("\n").includes("npm run test:skill-atlas"));
   assert.equal(atlas?.if, "runner.os != 'Windows' && matrix.node == 22", "the Skill Atlas browser suite runs on both Linux and macOS");
-  const guards = steps.find(step => step.run === "node dist/cli.js verify");
+  const guards = steps.find(step => step.run === "node dist/cli.js verify --full");
   assert.ok(!guards.if.includes("full"), "every PR verifies the guard");
+  // In full, taking nothing from a check record, and with no agent:
+  // SPEX_AGENT is set nowhere in the workflow (release-34, DR-260).
+  for (const scope of [ci, ci.jobs.test, ...steps]) assert.equal(scope.env?.SPEX_AGENT, undefined, "SPEX_AGENT stays unset");
+  assert.ok(steps.filter(step => /\bverify\b/.test(step.run ?? "")).every(step => step.run === "node dist/cli.js verify --full"), "every run of the guards is in full");
   assert.equal(ci.jobs.checks.if, "always()");
   assert.equal(ci.jobs.checks.needs, "test");
   assert.equal(ci.jobs.checks.steps[0].env.TEST_RESULT, "${{ needs.test.result }}");

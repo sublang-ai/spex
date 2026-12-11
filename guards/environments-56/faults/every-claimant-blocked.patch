@@ -1,0 +1,17 @@
+Planted: where several packages claim one path, every claimant is reported blocked, the one whose copy stands and keeps the path included.
+
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
+@@ -803,7 +803,10 @@ function planSpecs(root: string, sources
+   const blocked = new Set<string>();
+   for (const source of claimants) {
+     const path = placedSpecPath(source.id);
+-    if (claims.has(path) || held.has(path)) blocked.add(source.name);
++    if (claims.has(path) || held.has(path)) {
++      blocked.add(source.name);
++      if (claims.has(path)) blocked.add(claims.get(path)!.name);
++    }
+     else claims.set(path, source);
+   }
+ 

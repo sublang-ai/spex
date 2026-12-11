@@ -49,6 +49,14 @@ files:
   - src
   - tsconfig.json
   - package.json
+# The code the rule depends on: the install's placement of specs, the
+# marker a placed copy opens with, the placement record and the file
+# helpers they read and write through (review.md).
+code:
+  - src/lib/environment/exports.ts
+  - src/lib/environment/marker.ts
+  - src/lib/environment/placed-record.ts
+  - src/lib/files.ts
 commands:
   # The library's TypeScript build, into dist of the copy.
   - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]

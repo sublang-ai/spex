@@ -1,0 +1,16 @@
+Planted: an install moves the first line of a copy the reader edited to the package's new release, so an update changes the edit to bytes that are neither the reader's nor a derivation.
+
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
+@@ -863,6 +863,10 @@ function planSpecs(root: string, sources
+       if (recorded !== null) record[source.name] = recorded;
+       const known = marker?.name === source.name ? marker.version : recorded?.version;
+       const waiting = known !== undefined && known !== source.version ? { waitingVersion: source.version } : {};
++      if (known !== undefined && known !== source.version) {
++        const edited = readFileSync(join(root, ...path.split("/")), "utf8");
++        writes.push({ path, text: `${placedMarker(source.name, source.version)}${edited.slice(edited.indexOf("\n"))}`, digest });
++      }
+       placements.push({ name: source.name, path, state: "edited", waiting: [], ...waiting });
+       continue;
+     }
