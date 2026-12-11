@@ -11,9 +11,9 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { describe, it } from "node:test";
-import { B, GUARD_FILE, GUARD_YAML, RECORD, RECORD_WRITTEN, SRC, git, gone, read, swap, write, useFixture } from "./guards-fixture.test.js";
+import { B, GUARD_FILE, GUARD_YAML, NOT_PROVED, PROVED, RECORD, RECORD_WRITTEN, SRC, git, gone, read, swap, write, useFixture } from "./guards-fixture.test.js";
 import { AGAIN, NO_AGENT, codeMap, fourLines, mapDigest, recordOf, saysThenFour } from "./guards-record-fixture.test.js";
 import { COMMENTED_B, NAMES, PROMPT, changedSinceRecord, notes, standIn, standing, withAgent } from "./guards-agent-fixture.test.js";
 
@@ -22,6 +22,7 @@ useFixture();
 describe("spex verify with an agent that brings the guard in step (guards-68)", { concurrency: 2 }, () => {
   it("runs the agent's command once, at the root, with the prompt, and a command that revises nothing changes nothing", async () => {
     const dir = await changedSinceRecord([SRC, NAMES]);
+    const recordBefore = recordOf(dir);
     const agent = standIn("");
     const before = standing(dir);
     const ran = await withAgent(dir, [], agent);
@@ -37,7 +38,9 @@ describe("spex verify with an agent that brings the guard in step (guards-68)", 
     const { given } = notes(agent);
     assert.equal(given.length, 1, "the stand-in ran once");
     assert.deepEqual(given[0].words, [agent.program], "with the words of SPEX_AGENT after the program");
-    assert.equal(given[0].cwd, dir, "at the root");
+    // By real path: on Windows the root Git names and the suite's temp
+    // folder may spell one folder differently, as a short or a long name.
+    assert.equal(realpathSync.native(given[0].cwd), realpathSync.native(dir), "at the root");
     assert.equal(given[0].agent, false, "without SPEX_AGENT in its environment");
     assert.equal(given[0].input, PROMPT, "reading the prompt");
     assert.ok(given[0].input.endsWith("Commit what you revise, with the check record `spex verify` leaves.\n"));
@@ -45,10 +48,16 @@ describe("spex verify with an agent that brings the guard in step (guards-68)", 
     assert.equal(ran.lines[4], "  Approval: approved", ran.stdout);
     assert.equal(ran.lines[5], RECORD_WRITTEN, ran.stdout);
     fourLines(ran.lines);
-    assert.equal(recordOf(dir)?.code?.sha256, mapDigest(codeMap(dir)), "the record's code digest is that of the changed code");
-    assert.equal(ran.lines.at(-1), "  Passes", ran.stdout);
+    if (PROVED) assert.equal(recordOf(dir)?.code?.sha256, mapDigest(codeMap(dir)), "the record's code digest is that of the changed code");
+    else {
+      // Without a proof system the guard is Inconclusive: the record
+      // keeps the code part it held before the command and loses its
+      // model part (guards-76).
+      assert.deepEqual(recordOf(dir), { code: recordBefore?.code, format: 1 }, "the record's code part as before the command, and no model part");
+    }
+    assert.equal(ran.lines.at(-1), PROVED ? "  Passes" : `  Does not pass — ${NOT_PROVED.join("; ")}`, ran.stdout);
     assert.deepEqual(ran.after, [], "no line after the count where nothing was revised");
-    assert.equal(ran.code, 0, ran.stdout);
+    assert.equal(ran.code, PROVED ? 0 : 1, ran.stdout);
   });
 
   it("runs no agent with SPEX_AGENT empty or with --full, in place of the first run", async () => {
@@ -72,8 +81,8 @@ describe("spex verify with an agent that brings the guard in step (guards-68)", 
     const ran = await withAgent(dir, [], agent);
     assert.equal(notes(agent).given.length, 0, "the stand-in did not run");
     saysThenFour(ran.lines, AGAIN);
-    assert.equal(ran.lines.at(-1), "  Passes", ran.stdout);
-    assert.equal(ran.code, 0, ran.stdout);
+    assert.equal(ran.lines.at(-1), PROVED ? "  Passes" : `  Does not pass — ${NOT_PROVED.join("; ")}`, ran.stdout);
+    assert.equal(ran.code, PROVED ? 0 : 1, ran.stdout);
   });
 
   it(

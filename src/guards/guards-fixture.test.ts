@@ -38,7 +38,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { devNull, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TLC_PIN, findTools, type Tools } from "./tlc.js";
@@ -721,13 +721,22 @@ export async function notAccepted(change: Change, reason: string, env?: Record<s
   assert.equal(ran.code, 1);
 }
 
+/** An empty Git configuration file in the suite's folder. It stands in
+ * for the null device, which Git for Windows cannot read as its global
+ * configuration (`unable to access '\\.\nul'`). */
+export function emptyGitConfig(): string {
+  const file = join(scratch, "empty.gitconfig");
+  if (!existsSync(file)) writeFileSync(file, "");
+  return file;
+}
+
 /** The environment of the suite's own Git commands: author and
  * committer set here, no configuration of the user or the system read,
  * so that no hook, template or signing key of the machine takes part. */
 function gitEnv(): NodeJS.ProcessEnv {
   return {
     ...process.env,
-    GIT_CONFIG_GLOBAL: devNull,
+    GIT_CONFIG_GLOBAL: emptyGitConfig(),
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_AUTHOR_NAME: "Spex Suite",
     GIT_AUTHOR_EMAIL: "suite@example.invalid",
