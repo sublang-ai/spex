@@ -5,8 +5,9 @@
  * Guards package (guards-1, guards-3, guards-10, guards-18), DR-252:
  * a guard's files. A binding's declaration
  * (`guards/bindings/<name>/binding.yaml`) names the values, the
- * events with their params and effects, the files a run copies and
- * the commands that build the copy. The guard file
+ * events with their params and effects, the files a run copies, the
+ * code the rule depends on among them and the commands that build the
+ * copy. The guard file
  * (`guards/<guard>/guard.yaml`) names the binding, fixes the time
  * limit and holds each case of the guard item again as steps. Each
  * translation's proofs are `guards/<guard>/proofs/<name>_proofs.tla`.
@@ -14,9 +15,10 @@
  * throws a GuardError naming the file or item and the cause.
  */
 
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
-import { digest, fileLabel, itemLabel, sortInputs, type Inputs } from "./approval.js";
+import { digest, itemLabel, sortInputs, type Inputs } from "./approval.js";
 import { inside, leftOut } from "./copy.js";
 import { guardItems, readItems, type GuardItems, type ItemCase, type ItemIndex } from "./items.js";
 import { checkNames } from "./declaration.js";
@@ -49,6 +51,11 @@ export type BindingDeclaration = Declaration & {
    * Empty where the declaration names none: no copy can then be made
    * (guards-36). */
   files: string[];
+  /** The code the rule depends on, as `code` names it: files and
+   * folders among `files`, relative to the root. Empty where `code` is
+   * left out or names no path: every file of `files` but a probe is
+   * then the code (guards-3); `isCode` says which a path is. */
+  code: string[];
   /** Commands run in the copy, in order, each an argv list. */
   commands: string[][];
   /** Each probe, a file relative to the root written with `/`, in the
@@ -70,6 +77,10 @@ export type Binding = BindingDeclaration & {
   folder: string;
   /** Every file under the folder, relative to the root, in order. */
   folderFiles: string[];
+  /** The SHA-256 of the bytes each file of the folder and each probe
+   * outside it held when the binding was loaded, by its path: every
+   * copy of a run is held to these (guards-12). */
+  loaded: Record<string, string>;
   /** The folder holds a `binding.mjs`. Without one the guard still
    * loads, and the checks on the code find a failing binding
    * (guards-36). */
@@ -129,7 +140,8 @@ export type Guard = {
   /** In name order, each of a translation; a translation may have
    * none. */
   proofs: Proof[];
-  /** The digest of every approval input, labels in order. */
+  /** The digest of every approval input, labels in order: the guard
+   * item, the behavior item and each item they cite, no file (guards-14). */
   inputs: Inputs;
 };
 
@@ -151,9 +163,41 @@ function typedFields(raw: unknown, vocab: ReturnType<typeof vocabulary>): Record
   return fields;
 }
 
-/** The error for an entry of `files` that is `guards` or under it. */
-function underGuards(entry: string): string {
-  return `files: '${entry}' is under guards/; a binding's folder is copied by itself and is no code under test`;
+/** The error for an entry of `files` or `code` that is `guards` or
+ * under it. */
+function underGuards(entry: string, key = "files"): string {
+  return `${key}: '${entry}' is under guards/; a binding's folder is copied by itself and is no code under test`;
+}
+
+/** The paths of `files`, or of `code`, which is held to the same
+ * rules (guards-3): each inside the project, written with `/`, in no
+ * `node_modules` or `.git` folder, not under guards/ and listed once.
+ * Left out, or `null`, is none. */
+function parsePaths(data: unknown, key: "files" | "code"): string[] {
+  if (data !== undefined && data !== null && !Array.isArray(data)) {
+    throw new GuardError(key === "files" ? "files: expected a list of paths to copy" : "code: expected a list of paths");
+  }
+  const paths: string[] = [];
+  for (const raw of (data ?? []) as unknown[]) {
+    if (typeof raw !== "string") throw new GuardError(`${key}: expected a path, found ${showData(raw)}`);
+    const path = raw.replace(/^(\.\/)+/, "").replace(/\/+$/, "");
+    const parts = path.split("/");
+    const outside =
+      path === "" || path === "." || raw.startsWith("/") || /^[A-Za-z]:/.test(raw) || raw.includes("\\") ||
+      parts.includes("..") || parts.includes(".") || parts.includes("");
+    if (outside) {
+      throw new GuardError(`${key}: '${raw}' must be a path inside the project, written with '/'`);
+    }
+    if (parts.includes("node_modules") || parts.includes(".git")) {
+      throw new GuardError(`${key}: '${raw}' is in a node_modules or .git folder, which a run never copies`);
+    }
+    // The binding's own folder is copied by itself, and no kept fault
+    // may reach a binding or a guard.
+    if (parts[0] === "guards") throw new GuardError(underGuards(raw, key));
+    if (paths.includes(path)) throw new GuardError(`${key}: '${raw}' is listed twice`);
+    paths.push(path);
+  }
+  return paths;
 }
 
 /** A set's order as binding.yaml writes it: `text`, or
@@ -177,7 +221,7 @@ function parseOrder(data: unknown): Order {
 /** Read binding.yaml's text. Errors carry no file name; the caller
  * adds it. */
 export function parseBinding(text: string): BindingDeclaration {
-  const top = mapping(parseYaml(text), ["format", "values", "events", "files", "commands", "probes", "tests"]);
+  const top = mapping(parseYaml(text), ["format", "values", "events", "files", "code", "commands", "probes", "tests"]);
   if (top.format !== 1) throw new GuardError("format must be 1");
 
   const sets: Record<string, string[]> = {};
@@ -220,29 +264,8 @@ export function parseBinding(text: string): BindingDeclaration {
 
   // A declaration may name no files: it loads, and no copy can then
   // be made (guards-36).
-  if (top.files !== undefined && top.files !== null && !Array.isArray(top.files)) {
-    throw new GuardError("files: expected a list of paths to copy");
-  }
-  const files: string[] = [];
-  for (const raw of (top.files ?? []) as unknown[]) {
-    if (typeof raw !== "string") throw new GuardError(`files: expected a path, found ${showData(raw)}`);
-    const path = raw.replace(/^(\.\/)+/, "").replace(/\/+$/, "");
-    const parts = path.split("/");
-    const outside =
-      path === "" || path === "." || raw.startsWith("/") || /^[A-Za-z]:/.test(raw) || raw.includes("\\") ||
-      parts.includes("..") || parts.includes(".") || parts.includes("");
-    if (outside) {
-      throw new GuardError(`files: '${raw}' must be a path inside the project, written with '/'`);
-    }
-    if (parts.includes("node_modules") || parts.includes(".git")) {
-      throw new GuardError(`files: '${raw}' is in a node_modules or .git folder, which a run never copies`);
-    }
-    // The binding's own folder is copied by itself, and no kept fault
-    // may reach a binding or a guard.
-    if (parts[0] === "guards") throw new GuardError(underGuards(raw));
-    if (files.includes(path)) throw new GuardError(`files: '${raw}' is listed twice`);
-    files.push(path);
-  }
+  const files = parsePaths(top.files, "files");
+  const code = parsePaths(top.code, "code");
 
   const commands: string[][] = [];
   if (top.commands !== undefined && top.commands !== null) {
@@ -269,7 +292,7 @@ export function parseBinding(text: string): BindingDeclaration {
   if (tests !== null && probes.length === 0) {
     throw new GuardError("tests: a binding with a test command names each probe, as probes: [<path>, …]");
   }
-  return { vocabulary: vocab, events, files, commands, probes, tests };
+  return { vocabulary: vocab, events, files, code, commands, probes, tests };
 }
 
 /** `probes`: one path or more, each inside the project and written
@@ -356,12 +379,24 @@ function filesUnder(root: string, base: string, folder: string): string[] {
   return found.sort(byText);
 }
 
+/** The SHA-256, in hex, of a file's bytes as they are. */
+function bytesDigest(bytes: Buffer): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+/** Whether `path` is `entry` or under it, by real path, links
+ * followed. */
+function reaches(entry: string, path: string): boolean {
+  return path === entry || path.startsWith(entry + sep);
+}
+
 /**
- * Load the binding `guards/bindings/<name>` and digest every file in
- * its folder. A folder with no `binding.mjs` still loads. Every error
- * is a GuardError starting with the file.
+ * Load the binding `guards/bindings/<name>`, noting the digest each
+ * file of its folder and each probe outside it has now, which every
+ * copy of a run is held to (guards-12). A folder with no `binding.mjs`
+ * still loads. Every error is a GuardError starting with the file.
  */
-export function loadBinding(root: string, name: string): { binding: Binding; inputs: Inputs } {
+export function loadBinding(root: string, name: string): { binding: Binding } {
   const folder = `guards/bindings/${name}`;
   if (!FOLDER_NAME_RE.test(name)) throw new GuardError(`'${name}' cannot be a binding's name`);
   if (!isDir(abs(root, folder))) throw new GuardError(`${folder}: no such binding`);
@@ -370,11 +405,11 @@ export function loadBinding(root: string, name: string): { binding: Binding; inp
 
   const base = realpathSync.native(root);
   const folderFiles = filesUnder(root, base, folder);
-  const inputs: Inputs = {};
+  const loaded: Record<string, string> = {};
   let text = "";
   for (const path of folderFiles) {
     const bytes = readFileSync(abs(root, path));
-    inputs[fileLabel(path)] = digest(bytes);
+    loaded[path] = bytesDigest(bytes);
     if (path === declarationFile) text = bytes.toString("utf8");
   }
   const declaration = within(declarationFile, () => {
@@ -382,13 +417,23 @@ export function loadBinding(root: string, name: string): { binding: Binding; inp
     // Where names differ only in case, or through a link, an entry
     // may lead under guards/ without saying so.
     const guards = realpathSync.native(abs(root, "guards"));
-    for (const path of parsed.files) {
-      if (!existsSync(abs(root, path))) throw new GuardError(`files: '${path}' is not in the project`);
-      const real = realpathSync.native(abs(root, path));
-      if (real === guards || real.startsWith(guards + sep)) throw new GuardError(underGuards(path));
+    const real = (key: "files" | "code", path: string): string => {
+      if (!existsSync(abs(root, path))) throw new GuardError(`${key}: '${path}' is not in the project`);
+      const found = realpathSync.native(abs(root, path));
+      if (reaches(guards, found)) throw new GuardError(underGuards(path, key));
       // A link is followed only where it leads: a path that leads out
       // of the project names files a fresh checkout would lack.
-      if (!inside(base, real)) throw new GuardError(`files: '${path}' leads out of the project`);
+      if (!inside(base, found)) throw new GuardError(`${key}: '${path}' leads out of the project`);
+      return found;
+    };
+    const copied = parsed.files.map((path) => real("files", path));
+    // The code the rule depends on is among what a run copies, links
+    // followed, so a kept fault held to it changes copied code alone.
+    for (const path of parsed.code) {
+      const found = real("code", path);
+      if (!copied.some((entry) => reaches(entry, found))) {
+        throw new GuardError(`code: '${path}' is not among the files a run copies`);
+      }
     }
     for (const path of parsed.probes) {
       const fault = probeFault(root, base, folder, parsed.files, path);
@@ -396,15 +441,83 @@ export function loadBinding(root: string, name: string): { binding: Binding; inp
     }
     return parsed;
   });
-  // A probe outside the binding's folder is an input by its own path.
+  // A probe outside the binding's folder is held by its own path.
   for (const path of declaration.probes) {
-    if (!path.startsWith(`${folder}/`)) inputs[fileLabel(path)] = digest(readFileSync(abs(root, path)));
+    if (!path.startsWith(`${folder}/`)) loaded[path] = bytesDigest(readFileSync(abs(root, path)));
   }
-  // One listing decides what the binding has and what its inputs are.
+  // One listing decides what the binding has and what a copy holds.
   const module = folderFiles.includes(`${folder}/binding.mjs`);
   const tested = declaration.tests !== null;
   const kind: BindingKind = module ? (tested ? "both" : "module") : tested ? "probes" : "neither";
-  return { binding: { ...declaration, name, folder, folderFiles, module, kind }, inputs };
+  return { binding: { ...declaration, name, folder, folderFiles, loaded, module, kind } };
+}
+
+/**
+ * The first of `paths`, each read under `folder` at the path it has
+ * from the root, whose bytes' digest is not the one the binding noted
+ * when it was loaded (guards-12), or null where every one is as it
+ * was. A file that is not there, cannot be read or was not noted has
+ * changed.
+ */
+export function changedSinceLoaded(loaded: Readonly<Record<string, string>>, folder: string, paths: readonly string[]): string | null {
+  for (const path of paths) {
+    let found: string | null;
+    try {
+      found = bytesDigest(readFileSync(abs(folder, path)));
+    } catch {
+      found = null;
+    }
+    if (found === null || !Object.hasOwn(loaded, path) || found !== loaded[path]) return path;
+  }
+  return null;
+}
+
+/**
+ * Whether `path`, relative to the root and written with `/`, is a
+ * file of the code the rule depends on (guards-3): in no
+ * `node_modules` or `.git` folder, its real path one of the binding's
+ * `files` or under one, no probe, and, where `code` names a path, its
+ * real path one of those or under one. Every side is compared by real
+ * path, links followed, as the declaration's paths are when it loads,
+ * so a path written through a link is the file it reaches (guards-11).
+ * A path that does not exist is resolved through the nearest folder
+ * above it that does.
+ */
+export function isCode(root: string, binding: BindingDeclaration, path: string): boolean {
+  if (!amongFilesReal(root, binding.files, path) || isProbeOf(root, binding, path)) return false;
+  if (binding.code.length === 0) return true;
+  const real = realOf(root, path);
+  return binding.code.some((entry) => existsSync(abs(root, entry)) && reaches(realpathSync.native(abs(root, entry)), real));
+}
+
+/** Whether `path` has no `node_modules` or `.git` part and its real
+ * path is an entry of `files` or under one, each by real path. */
+function amongFilesReal(root: string, files: readonly string[], path: string): boolean {
+  const parts = path.split("/");
+  if (parts.includes("node_modules") || parts.includes(".git")) return false;
+  const real = realOf(root, path);
+  return files.some((file) => existsSync(abs(root, file)) && reaches(realpathSync.native(abs(root, file)), real));
+}
+
+/** The real path of `path`, links followed; where it does not exist,
+ * that of the nearest folder above it that does, joined to the rest. */
+function realOf(root: string, path: string): string {
+  const parts = path.split("/");
+  for (let kept = parts.length; kept > 0; kept--) {
+    const head = abs(root, parts.slice(0, kept).join("/"));
+    if (existsSync(head)) return join(realpathSync.native(head), ...parts.slice(kept));
+  }
+  return join(realpathSync.native(root), ...parts);
+}
+
+/** Whether `path` is a probe of the binding: by its own path, by a
+ * link to it, or by a name that differs only in case where the file
+ * system ignores case, each compared by real path (guards-11). */
+function isProbeOf(root: string, binding: BindingDeclaration, path: string): boolean {
+  if (binding.probes.includes(path)) return true;
+  if (!existsSync(abs(root, path))) return false;
+  const real = realpathSync.native(abs(root, path));
+  return binding.probes.some((probe) => existsSync(abs(root, probe)) && realpathSync.native(abs(root, probe)) === real);
 }
 
 // ---------------------------------------------------------------
@@ -535,39 +648,61 @@ function namedFiles(root: string, folder: string, suffix: string): { name: strin
     .sort((a, b) => byText(a.name, b.name));
 }
 
-/** What `loadGuard` reads before the items: the guard file and the
- * binding it names, with their inputs. */
-type GuardHead = {
+/** What a guard is made of before its translations, proofs and kept
+ * faults: its binding's declaration, its guard file with the cases'
+ * steps, and its items with the digest of each. */
+export type GuardCore = {
+  name: string;
   folder: string;
-  guardFile: string;
-  file: GuardFile;
   binding: Binding;
+  file: GuardFile;
+  items: GuardItems;
+  cases: Case[];
   inputs: Inputs;
-  /** Read a file of the guard, relative to the root, and add its
-   * digest to `inputs`. */
-  read: (path: string) => string;
 };
 
-/** The guard's folder, its guard file and its binding. Every error is
- * a GuardError naming the file and the cause. */
-function loadHead(root: string, name: string): GuardHead {
+/**
+ * Load a guard's declaration, guard file and items, each checked as
+ * `loadGuard` checks it, and nothing else of it: a guard that loads so
+ * is one Spex can read for what a change touches (guards-62) and for
+ * what an agent's command did (guards-65), whatever else its folder
+ * holds. With `strict`, an entry of its folder that is no part of a
+ * guard is refused first, as `loadGuard` refuses it.
+ */
+export function loadGuardCore(root: string, name: string, index?: ItemIndex, strict = false): GuardCore {
+  const { folder, guardFile, file, binding } = loadHead(root, name, strict);
+  // No file is an approval input (guards-14): the items alone are.
+  const inputs: Inputs = {};
+  const items = guardItems(index ?? readItems(root), name);
+  for (const item of [items.guard, items.behavior, ...items.cited]) {
+    inputs[itemLabel(item.id)] = digest(item.text);
+  }
+  const cases = within(guardFile, () => caseSteps(items.cases, file.entries));
+  return { name, folder, binding, file, items, cases, inputs };
+}
+
+/** The guard's folder, its guard file and the binding it names, read
+ * before any item. Every error is a GuardError naming the file and
+ * the cause. */
+function loadHead(
+  root: string,
+  name: string,
+  strict: boolean,
+): { folder: string; guardFile: string; file: GuardFile; binding: Binding } {
   const folder = `guards/${name}`;
   const guardFile = `${folder}/guard.yaml`;
   if (!FOLDER_NAME_RE.test(name) || name === "bindings") throw new GuardError(`'${name}' cannot be a guard's name`);
   if (!isFile(abs(root, guardFile))) throw new GuardError(`${guardFile}: not found`);
-  for (const entry of names(abs(root, folder))) {
-    if (!["guard.yaml", "translations", "proofs", "faults", "approval.json"].includes(entry)) {
-      throw new GuardError(
-        `${folder}/${entry}: not part of a guard; its folder holds guard.yaml, translations/, proofs/, faults/ and approval.json`,
-      );
+  if (strict) {
+    for (const entry of names(abs(root, folder))) {
+      if (!["guard.yaml", "translations", "proofs", "faults", "approval.json", "checked.json"].includes(entry)) {
+        throw new GuardError(
+          `${folder}/${entry}: not part of a guard; its folder holds guard.yaml, translations/, proofs/, faults/, approval.json and checked.json`,
+        );
+      }
     }
   }
-  const inputs: Inputs = {};
-  const read = (path: string): string => {
-    const bytes = readFileSync(abs(root, path));
-    inputs[fileLabel(path)] = digest(bytes);
-    return bytes.toString("utf8");
-  };
+  const read = (path: string): string => readFileSync(abs(root, path), "utf8");
 
   let binding: Binding | undefined;
   // A fault in the binding names its own file, not guard.yaml.
@@ -578,7 +713,6 @@ function loadHead(root: string, name: string): GuardHead {
       parseGuardFile(read(guardFile), (bindingName) => {
         try {
           const loaded = loadBinding(root, bindingName);
-          Object.assign(inputs, loaded.inputs);
           binding = loaded.binding;
           return loaded.binding;
         } catch (error) {
@@ -591,70 +725,7 @@ function loadHead(root: string, name: string): GuardHead {
     throw bindingFault ?? error;
   }
   if (binding === undefined) throw new GuardError(`${guardFile}: no binding`);
-  return { folder, guardFile, file, binding, inputs, read };
-}
-
-/** The guard's translations, proofs and kept faults, after its head.
- * Every error is a GuardError naming the file and the cause. */
-function loadRest(root: string, head: GuardHead): Pick<Guard, "translations" | "proofs" | "faults"> {
-  const { folder, read } = head;
-  const declaration = head.binding;
-  const translations: Translation[] = namedFiles(root, `${folder}/translations`, ".tla").map((entry) => {
-    const fault = translationNameFault(entry.name);
-    if (fault !== null) throw new GuardError(`${entry.path}: ${fault}`);
-    return { name: entry.name, file: entry.path, text: read(entry.path) };
-  });
-  if (translations.length === 0) {
-    throw new NoTranslation(`${folder}/translations: no translation; a guard needs two or more`, declaration);
-  }
-
-  // A translation's proofs are read but not digested: they are no
-  // approval input, since every run checks them again.
-  const proofs: Proof[] = namedFiles(root, `${folder}/proofs`, "_proofs.tla").map((entry) => {
-    if (!translations.some((translation) => translation.name === entry.name)) {
-      throw new GuardError(
-        `${entry.path}: no translation ${entry.name}; a proof file is named after the translation it proves`,
-      );
-    }
-    return { name: entry.name, file: entry.path, text: readFileSync(abs(root, entry.path), "utf8") };
-  });
-
-  // A probe is every file that writes a line or works out what one
-  // holds (guards-50), so no kept fault may change one: by its own
-  // path, by a link to it, or by a name that differs only in case
-  // where the file system ignores case, each compared by real path.
-  const probes = new Set(declaration.probes.map((path) => realpathSync.native(abs(root, path))));
-  const isProbe = (path: string): boolean =>
-    declaration.probes.includes(path) ||
-    (existsSync(abs(root, path)) && probes.has(realpathSync.native(abs(root, path))));
-
-  const faults: Fault[] = namedFiles(root, `${folder}/faults`, ".patch").map((entry) => {
-    const patch = within(entry.path, () => {
-      const parsed = parsePatch(read(entry.path));
-      // A kept fault is a defect in the code a run copies, never in
-      // the binding or in an installed dependency. No entry of `files`
-      // is under guards/; a path there is refused here all the same.
-      // Where the declaration names no files yet, it loads (guards-3)
-      // and the failing binding says so; only what holds of any path
-      // is then checked here.
-      for (const changed of parsed.files) {
-        if (isProbe(changed.path)) {
-          throw new GuardError(
-            `${changed.path} is a probe of the binding; a kept fault changes the code, never the binding`,
-          );
-        }
-        const parts = changed.path.split("/");
-        const never = parts[0] === "guards" || parts.includes("node_modules") || parts.includes(".git");
-        if (never || (declaration.files.length > 0 && !amongFiles(declaration.files, changed.path))) {
-          throw new GuardError(`${changed.path} is not among the binding's files`);
-        }
-      }
-      return parsed;
-    });
-    return { name: entry.name, file: entry.path, patch };
-  });
-
-  return { translations, proofs, faults };
+  return { folder, guardFile, file, binding };
 }
 
 /**
@@ -666,55 +737,99 @@ function loadRest(root: string, head: GuardHead): Pick<Guard, "translations" | "
  * item and the cause; the approval record is not read here.
  */
 export function loadGuard(root: string, name: string, index?: ItemIndex): Guard {
-  const head = loadHead(root, name);
-  const items = guardItems(index ?? readItems(root), name);
-  for (const item of [items.guard, items.behavior, ...items.cited]) {
-    head.inputs[itemLabel(item.id)] = digest(item.text);
-  }
-  const cases = within(head.guardFile, () => caseSteps(items.cases, head.file.entries));
-  const { translations, proofs, faults } = loadRest(root, head);
+  const core = loadGuardCore(root, name, index, true);
+  const { folder, binding: declaration, items, file, cases, inputs } = core;
+  const { translations, proofs, faults } = loadRest(root, folder, declaration);
   return {
     name,
     root,
-    folder: head.folder,
+    folder,
     items,
-    binding: head.binding,
-    limits: head.file.limits,
+    binding: declaration,
+    limits: file.limits,
     cases,
     translations,
     faults,
     proofs,
-    inputs: sortInputs(head.inputs),
+    inputs: sortInputs(inputs),
   };
 }
 
 /** A guard's own files, loaded and checked as `loadGuard` checks them,
- * without its items: whatever a case's entry or an item input needs is
- * the caller's to add. */
+ * without its items. */
 export type GuardFiles = Pick<Guard, "folder" | "binding" | "limits" | "translations" | "faults" | "proofs"> & {
   /** The guard file's entries, in its order. */
   entries: GuardFile["entries"];
-  /** The digest of every file input, labels in order; no item input. */
-  inputs: Inputs;
 };
 
 /**
  * Load the files of one guard alone (guards-73): its guard file,
- * binding, translations, proofs and kept faults, with the digest of
- * each file input, reading no spec item. Every error is the GuardError
- * `loadGuard` would throw for the same file.
+ * binding, translations, proofs and kept faults, reading no spec item.
+ * Every error is the GuardError `loadGuard` would throw for the same
+ * file.
  */
 export function loadGuardFiles(root: string, name: string): GuardFiles {
-  const head = loadHead(root, name);
-  const { translations, proofs, faults } = loadRest(root, head);
-  return {
-    folder: head.folder,
-    binding: head.binding,
-    limits: head.file.limits,
-    entries: head.file.entries,
-    translations,
-    faults,
-    proofs,
-    inputs: sortInputs(head.inputs),
-  };
+  const head = loadHead(root, name, true);
+  const rest = loadRest(root, head.folder, head.binding);
+  return { folder: head.folder, binding: head.binding, limits: head.file.limits, entries: head.file.entries, ...rest };
+}
+
+/** The guard's translations, proofs and kept faults. Every error is a
+ * GuardError naming the file and the cause. */
+function loadRest(root: string, folder: string, declaration: Binding): Pick<Guard, "translations" | "proofs" | "faults"> {
+  const read = (path: string): string => readFileSync(abs(root, path), "utf8");
+
+  const translations: Translation[] = namedFiles(root, `${folder}/translations`, ".tla").map((entry) => {
+    const fault = translationNameFault(entry.name);
+    if (fault !== null) throw new GuardError(`${entry.path}: ${fault}`);
+    return { name: entry.name, file: entry.path, text: read(entry.path) };
+  });
+  if (translations.length === 0) {
+    throw new NoTranslation(`${folder}/translations: no translation; a guard needs two or more`, declaration);
+  }
+
+  // A translation's proofs are no approval input: every run checks
+  // them again.
+  const proofs: Proof[] = namedFiles(root, `${folder}/proofs`, "_proofs.tla").map((entry) => {
+    if (!translations.some((translation) => translation.name === entry.name)) {
+      throw new GuardError(
+        `${entry.path}: no translation ${entry.name}; a proof file is named after the translation it proves`,
+      );
+    }
+    return { name: entry.name, file: entry.path, text: readFileSync(abs(root, entry.path), "utf8") };
+  });
+
+  const faults: Fault[] = namedFiles(root, `${folder}/faults`, ".patch").map((entry) => {
+    const patch = within(entry.path, () => {
+      const parsed = parsePatch(read(entry.path));
+      // A kept fault is a defect in the code the rule depends on
+      // (guards-11), never in the binding or in an installed
+      // dependency. No entry of `files` is under guards/; a path there
+      // is refused here all the same. Where the declaration names no
+      // files yet, it loads (guards-3) and the failing binding says
+      // so; only what holds of any path is then checked here. A path
+      // is refused as not among the files, then as a probe, which is
+      // every file that writes a line or works out what one holds
+      // (guards-50), then as not among the code.
+      for (const changed of parsed.files) {
+        const parts = changed.path.split("/");
+        const never = parts[0] === "guards" || parts.includes("node_modules") || parts.includes(".git");
+        if (never || (declaration.files.length > 0 && !amongFilesReal(root, declaration.files, changed.path))) {
+          throw new GuardError(`${changed.path} is not among the binding's files`);
+        }
+        if (isProbeOf(root, declaration, changed.path)) {
+          throw new GuardError(
+            `${changed.path} is a probe of the binding; a kept fault changes the code, never the binding`,
+          );
+        }
+        if (declaration.files.length > 0 && !isCode(root, declaration, changed.path)) {
+          throw new GuardError(`${changed.path} is not among the code the rule depends on`);
+        }
+      }
+      return parsed;
+    });
+    return { name: entry.name, file: entry.path, patch };
+  });
+
+  return { translations, proofs, faults };
 }

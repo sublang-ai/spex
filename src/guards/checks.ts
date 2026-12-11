@@ -641,7 +641,7 @@ export type ModelCheck =
       /** TLC's own estimate of the chance it missed a state. */
       collision: string | null;
     }
-  | { kind: "conflict"; steps: Shown[]; last: Call; effect: string }
+  | { kind: "broken"; steps: Shown[]; last: Call; effect: string }
   | { kind: "not checked"; cause: string }
   | { kind: "cannot"; cannot: Cannot[] };
 
@@ -694,11 +694,13 @@ export function tableOf(declaration: Declaration, states: readonly Record<string
  * Model-check the judging translation in one run of TLC: in every
  * state the model reaches, for every legal event, the model's effect
  * is a declared effect and the rule does not forbid it. The same run
- * writes TLC's table of the model's steps.
+ * writes TLC's table of the model's steps. With `stepsOnly`, where the
+ * check record holds the model check (guards-63), the run lists the
+ * model's steps and checks nothing of the rule.
  */
-export async function checkModel(shop: Shop, translation: Translation): Promise<ModelCheck> {
+export async function checkModel(shop: Shop, translation: Translation, stepsOnly = false): Promise<ModelCheck> {
   const { binding } = shop.guard;
-  const doing = "checking the model";
+  const doing = stepsOnly ? "listing the model's steps" : "checking the model";
   const run = await tlc(
     shop,
     "model",
@@ -706,7 +708,7 @@ export async function checkModel(shop: Shop, translation: Translation): Promise<
     [translation],
     {
       [`${MODEL_MODULE}.tla`]: modelModule(translation.name, binding.vocabulary),
-      [`${MODEL_MODULE}.cfg`]: modelCfg(binding.vocabulary),
+      [`${MODEL_MODULE}.cfg`]: modelCfg(binding.vocabulary, !stepsOnly),
     },
     true,
   );
@@ -731,7 +733,7 @@ export async function checkModel(shop: Shop, translation: Translation): Promise<
     const shown = steps.slice(0, -1).map((step) => shownStep(binding, step));
     const call = callOf(binding, fieldOf(last, "event") ?? "");
     const effect = effectWords(binding, call.event, fieldOf(last, "effect") ?? "");
-    if (invariant === "Kept") return { kind: "conflict", steps: shown, last: call, effect };
+    if (invariant === "Kept") return { kind: "broken", steps: shown, last: call, effect };
     return {
       kind: "cannot",
       cannot: [

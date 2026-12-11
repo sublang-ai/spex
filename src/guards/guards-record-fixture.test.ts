@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+/*
+ * Guards package (guards-66, guards-67, guards-77), DR-260: what the
+ * suites of a guard's check record share. The fixture project of
+ * `guards-fixture.test.ts` is committed to a Git repository the suite
+ * makes, with the check record a first run wrote, and verified again
+ * with `SPEX_AGENT` unset; every run leaves the project's files but
+ * the check record, `git status --porcelain` but that record, `HEAD`
+ * and the index as they were. The suite works out the record's
+ * digests itself, as guards-75 says. This file holds no test: it is
+ * named as one so that it stays out of the published package.
+ */
+
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { existsSync, lstatSync, readFileSync, readdirSync, statSync, utimesSync } from "node:fs";
+import { join } from "node:path";
+import {
+  AGREE,
+  APPROVAL,
+  BINDING,
+  CASES_OK,
+  GUARD,
+  PROOFS_OK,
+  PROVED,
+  RECORD,
+  RECORD_WRITTEN,
+  SPEX_VERSION,
+  TRANSLATION_B,
+  block,
+  commitAll,
+  filesOf,
+  git,
+  project,
+  read,
+  repository,
+  spex,
+  write,
+  type Change,
+  type Ran,
+} from "./guards-fixture.test.js";
+
+/** The line in place of the four lines on the checks without the
+ * code, where the check record holds them (guards-63). */
+export const NOT_RUN_AGAIN = "  Not run again: the model check and the proofs, as the check record holds them.";
+
+/** The eighth assumption, where steps 4 to 6 were not run (guards-23). */
+export const RECORD_ASSUMED = "             the check record is true of this model: not checked";
+
+export const NO_AGENT = "  Not brought in step: SPEX_AGENT names no agent.";
+export const AGAIN = "  Not brought in step again: the change already revises the guard.";
+
+/** The line of a run that removed the guard's check record. */
+export const RECORD_REMOVED = `  Check record: removed, commit the removal of ${RECORD}`;
+
+/** The check record as JSON. */
+export type Recorded = { code?: { sha256: string }; format: number; model?: { proofs: string; sha256: string; spex: string; tlc: string } };
+
+function sha256(bytes: Buffer | string): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+/** The digest of a map from label to digest, as guards-75 takes it:
+ * the SHA-256 of the UTF-8 bytes of its JSON, keys sorted, no white
+ * space. */
+export function mapDigest(map: Record<string, string>): string {
+  const sorted: Record<string, string> = {};
+  for (const key of Object.keys(map).sort()) sorted[key] = map[key];
+  return sha256(Buffer.from(JSON.stringify(sorted), "utf8"));
+}
+
+/** The map of a guard's model files, built by the suite: the
+ * approval record's digests under their `item <id>` labels, the guard
+ * file, the declaration, and each translation and proof file. The
+ * guard is the lock's unless another of the lock's binding is named. */
+export function modelMap(dir: string, guard: string = GUARD): Record<string, string> {
+  const approval = JSON.parse(read(dir, guard === GUARD ? APPROVAL : `guards/${guard}/approval.json`)) as { inputs: Record<string, string> };
+  const map: Record<string, string> = { ...approval.inputs };
+  map["guard.yaml"] = sha256(readFileSync(join(dir, "guards", guard, "guard.yaml")));
+  map["binding.yaml"] = sha256(readFileSync(join(dir, BINDING, "binding.yaml")));
+  for (const folder of ["translations", "proofs"]) {
+    if (!existsSync(join(dir, "guards", guard, folder))) continue;
+    for (const name of readdirSync(join(dir, "guards", guard, folder)).sort()) {
+      map[`${folder}/${name}`] = sha256(readFileSync(join(dir, "guards", guard, folder, name)));
+    }
+  }
+  return map;
+}
+
+/** The map of the lock's code, built by the suite: each file under
+ * `src`, by its path from the root, by the bytes it is read as. */
+export function codeMap(dir: string): Record<string, string> {
+  const map: Record<string, string> = {};
+  const walk = (folder: string, prefix: string): void => {
+    for (const name of readdirSync(folder).sort()) {
+      const path = join(folder, name);
+      if (statSync(path).isDirectory()) walk(path, `${prefix}${name}/`);
+      else map[`${prefix}${name}`] = sha256(readFileSync(path));
+    }
+  };
+  walk(join(dir, "src"), "src/");
+  return map;
+}
+
+/** The guard's check record as it stands, or null where there is none. */
+export function recordOf(dir: string): Recorded | null {
+  const file = join(dir, ...RECORD.split("/"));
+  if (!existsSync(file)) return null;
+  return JSON.parse(readFileSync(file, "utf8")) as Recorded;
+}
+
+/** The text of a record, as guards-75 writes it. */
+export function recordText(record: Recorded): string {
+  const data: Record<string, unknown> = {};
+  if (record.code !== undefined) data.code = { sha256: record.code.sha256 };
+  data.format = record.format;
+  if (record.model !== undefined) {
+    const { proofs, sha256: digest, spex: version, tlc } = record.model;
+    data.model = { proofs, sha256: digest, spex: version, tlc };
+  }
+  return `${JSON.stringify(data, null, 2)}\n`;
+}
+
+/**
+ * The fixture with `change` made, approved, verified once with
+ * `SPEX_AGENT` unset, and with the check record that run wrote
+ * committed to a Git repository of its own. Where the run of the
+ * suite has no proof system, the first run writes no record, and the
+ * suite writes the one a run with one would, by its own digests, with
+ * versions it makes up: the versions of TLC and the proof system are
+ * read and not compared (guards-62).
+ */
+export async function recorded(
+  change: Change = {},
+  options: { approve?: boolean; git?: boolean; before?: (dir: string) => void } = {},
+): Promise<string> {
+  const dir = await project(change, options);
+  options.before?.(dir);
+  const first = await spex(dir, ["verify"], { env: { SPEX_AGENT: null } });
+  assert.equal(first.stderr, "", first.stdout);
+  if (PROVED) assert.ok(block(first.stdout).includes(RECORD_WRITTEN), `the first run writes the check record:\n${first.stdout}`);
+  else {
+    write(dir, RECORD, recordText({ code: { sha256: mapDigest(codeMap(dir)) }, format: 1, model: { proofs: "1.0.0", sha256: mapDigest(modelMap(dir)), spex: SPEX_VERSION, tlc: "2.19" } }));
+  }
+  if (options.git !== false) repository(dir);
+  return dir;
+}
+
+/** The record's bytes, where there is one, and the time it was last
+ * written. */
+export function recordStat(dir: string): { bytes: Buffer; mtime: number } | null {
+  const file = join(dir, ...RECORD.split("/"));
+  try {
+    lstatSync(file);
+  } catch {
+    return null;
+  }
+  return statSync(file).isFile() ? { bytes: readFileSync(file), mtime: statSync(file).mtimeMs } : null;
+}
+
+/** Run `spex verify` with `args` in `dir`, `SPEX_AGENT` unset, and
+ * check that the run left the project's files but the check record,
+ * and in a Git repository `HEAD` and the index, as they were
+ * (guards-28). */
+export async function rerun(
+  dir: string,
+  args: string[] = [],
+  options: { git?: boolean; env?: Record<string, string | null>; stale?: string } = {},
+): Promise<Ran & { lines: string[] }> {
+  const inGit = options.git !== false && existsSync(join(dir, ".git"));
+  const head = inGit ? git(dir, ["rev-parse", "HEAD"]) : "";
+  // A tracked file given another time, its bytes unchanged, leaves the
+  // index out of date, which a Git command that refreshes it would
+  // write (guards-28).
+  if (inGit) git(dir, ["status", "--porcelain"]);
+  if (options.stale !== undefined) {
+    const past = new Date(Date.now() - 3_600_000);
+    utimesSync(join(dir, options.stale), past, past);
+  }
+  const index = join(dir, ".git", "index");
+  const indexBefore = inGit ? { bytes: readFileSync(index), mtime: statSync(index).mtimeMs } : null;
+  const files = filesOf(dir, { records: false });
+  const ran = await spex(dir, ["verify", ...args], { env: { SPEX_AGENT: null, ...options.env } });
+  if (indexBefore !== null) {
+    assert.ok(readFileSync(index).equals(indexBefore.bytes), "the run leaves .git/index as it was");
+    assert.equal(statSync(index).mtimeMs, indexBefore.mtime, "and its time");
+  }
+  assert.deepEqual(filesOf(dir, { records: false }), files, "the run leaves the project's files as they were but the check record");
+  if (inGit) assert.equal(git(dir, ["rev-parse", "HEAD"]), head, "and HEAD");
+  const lines = ran.stdout.includes(GUARD) ? block(ran.stdout) : [];
+  return { ...ran, lines };
+}
+
+/** The block holds the four lines from `Cases, without the code:` to
+ * `Proofs:`, in order, and no line on what was not run again. */
+export function fourLines(lines: string[], exact = true): void {
+  const at = (opening: string): number => {
+    const found = lines.findIndex((line) => line.startsWith(opening));
+    assert.ok(found >= 0, `the block holds ${JSON.stringify(opening)}:\n${lines.join("\n")}`);
+    return found;
+  };
+  const cases = at("  Cases, without the code:");
+  const compared = at("  Translations against each other:");
+  const model = at("  On the model:");
+  const proofs = at("  Proofs:");
+  assert.ok(cases < compared && compared < model && model < proofs, lines.join("\n"));
+  if (exact) {
+    assert.equal(lines[cases], CASES_OK);
+    assert.equal(lines[compared], AGREE);
+    assert.equal(lines[proofs], PROOFS_OK);
+  }
+  assert.ok(!lines.some((line) => line.startsWith("  Not run again")), lines.join("\n"));
+}
+
+/** The block is as with nothing done: no line on the agent, `Approval:
+ * approved`, then the line in place of the four, no `Check record:`
+ * line, and `Passes`. */
+export function asUnchanged(lines: string[]): void {
+  assert.equal(lines[0], `${GUARD} — checks the rule lock-3:`, lines.join("\n"));
+  assert.deepEqual(lines.slice(3, 5), ["  Approval: approved", NOT_RUN_AGAIN], lines.join("\n"));
+  for (const opening of ["  Cases, without the code:", "  Translations against each other:", "  On the model:", "  Proofs:", "  Not brought", "  Check record:"]) {
+    assert.ok(!lines.some((line) => line.startsWith(opening)), `no ${JSON.stringify(opening)} line:\n${lines.join("\n")}`);
+  }
+  assert.equal(lines.at(-1), "  Passes", lines.join("\n"));
+}
+
+/** The block says `line` after the sentence, or no line on the agent
+ * where it is null, then holds the four lines. */
+export function saysThenFour(lines: string[], line: string | null, exact = true): void {
+  if (line === null) assert.ok(!lines.some((one) => one.startsWith("  Not brought")), `no line on the agent:\n${lines.join("\n")}`);
+  else assert.equal(lines[3], line, lines.join("\n"));
+  fourLines(lines, exact);
+}
+
+/** The block says `line` after the sentence, then the line in place of
+ * the four. */
+export function saysThenNotRun(lines: string[], line: string): void {
+  assert.equal(lines[3], line, lines.join("\n"));
+  assert.ok(lines.includes(NOT_RUN_AGAIN), lines.join("\n"));
+  assert.ok(!lines.some((one) => one.startsWith("  Cases, without the code:")), lines.join("\n"));
+}
+
+/** Commit the check record where a run left it changed. */
+export function commitRecord(dir: string): void {
+  commitAll(dir, "the check record");
+}
+
+/** Translation b refusing a take by a user who waits, as the code and
+ * translation a do not: the translations differ. */
+export const DIFFERING_B = TRANSLATION_B.replace("e.who # Holder(s)", "e.who # Holder(s) /\\ e.who \\notin Waiting(s)");

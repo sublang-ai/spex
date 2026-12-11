@@ -3,42 +3,70 @@
 
 # Guards: protect critical behavior on every change
 
-The behavior is specified in [guards](../specs/packages/guards.md), and
-the `guard` skill's [SKILL.md](../skills/guard/SKILL.md) drafts a guard
-with you.
+A *guard* protects one rule your software must never break.
+This guide shows what a guard is made of, what `spex verify` does with it, what you approve, and how to run it in CI.
+The behavior is specified in [guards](../specs/packages/guards.md).
+The `guard` skill's [SKILL.md](../skills/guard/SKILL.md) drafts a guard with you.
 
-A guard protects one behavior you cannot afford to break. A guard is a
-test item that `spex verify` carries out, together with the files under
-`guards/<its ID>/` that say how; other test items are carried out by
-tests you write. Spex has no checking engine of its own for this: the
-judging is done by TLA+ tools people already trust. TLC, the model
-checker, checks a model of the rule at the values the guard declares;
-the TLA+ proof system proves the rule on that model for any values; and
-your code is then tested against the model, through a JavaScript module
-that drives it or through probes that record what it does while your
-own tests run, or through both. No agent and no language model takes part in a run and
-nothing is drawn at random, so the same files, code and tool versions
-give the same run wherever your code gives the same records, through
-the module and in your tests, and your tests end the same way, unless a
-tool reaches the time limit. It needs no app and no account.
+Every example below is one small project: a lock that one user holds while others wait.
+Every command was run, and every report is what it printed.
 
-The guard item cites one behavior item, the rule, and lists cases in
-plain words, each marked permitted or forbidden: something the code does
-and the rule allows, or something the code must never do. A permitted
-case may show where the rule stops applying; what the code does there is
-still tested as the case states it.
+## What a guard is
+
+A guard is a test item in your specs that `spex verify` carries out, with the files under `guards/` that say how.
+No AI judges a guard.
+TLA+ tools that people already trust do the judging:
+
+- TLC, the model checker, checks a model of your code against the rule, at a few values the guard declares;
+- the TLA+ proof system proves the rule on that model for any values;
+- your code is then tested against the model, through a JavaScript module that drives it, through probes that record what it does while your own tests run, or through both.
+
+Agents write the model, the proofs and the tests.
+An agent can also bring a guard in step when the code changes ([below](#bringing-a-guard-in-step)).
+But no agent and no language model takes part in a check, and nothing is drawn at random.
+The same files, code and tool versions give the same report, as long as your code gives the same records and your tests end the same way.
+A guard needs no app and no account.
+
+### The rule and its cases
+
+The rule is a behavior item.
+The guard item cites it and lists *cases* in plain words, each marked permitted or forbidden.
+A permitted case is something the code does that the rule allows.
+A forbidden case is something the code must never do.
 
 ```markdown
-#### environments-56
+### lock-3
 
-When `spex verify` checks installs into a project in which several packages provide a spec of one name, it shall find that the code keeps the rule that a standing copy keeps its path [[environments-55](#environments-55)] at every step it tries, reading the rule by these cases:
+While a user holds the lock, when another user takes it, the lock shall stay with its holder, refuse the taker and report the taker among those waiting, as [[lock-4](#lock-4)] orders them.
 
-- permitted — a later arrival is blocked: an install selects `zeta/kit` alone and its copy stands, and a second selects `acme/kit` too, both releases providing a `kit` spec; `zeta/kit`'s copy still stands and `acme/kit` alone is reported blocked;
-- forbidden — a later arrival takes the path: the same two installs, ending with `acme/kit`'s copy standing and `zeta/kit` reported blocked;
-- forbidden — the standing package is reported blocked: the same two installs, ending with `zeta/kit`'s copy still standing and both packages reported blocked;
-- forbidden — a package not selected is reported blocked: the same two installs, ending with `zeta/kit`'s copy still standing and `acme/kit` and `mid/kit` reported blocked;
-- permitted — a copy no longer selected leaves: an install selects `zeta/kit` alone and its copy stands, and a second selects `acme/kit` alone, each release providing a `kit` spec; `acme/kit`'s copy stands and no package is reported blocked;
-- permitted — a copy no longer provided leaves: an install selects `zeta/kit` alone and its copy stands, and a second selects `acme/kit` too, when only `acme/kit`'s release still provides a `kit` spec; `acme/kit`'s copy stands and no package is reported blocked.
+### lock-4
+
+When the holder leaves, the lock shall pass to the waiting user who comes first among ann, bob and cy.
+
+## Verification
+
+### lock-9
+
+When `spex verify` checks the lock, it shall find that a held lock stays with its holder [[lock-3](#lock-3)], reading the rule by these cases:
+
+- permitted — a second taker waits: ann takes the free lock and gets it, and bob takes it;
+  the lock is refused, stays with ann, and bob waits;
+- forbidden — a second taker gets the lock: the same two takes, ending with the lock granted;
+- permitted — the first waiting user is next: ann takes, cy takes, bob takes, and ann leaves; the lock passes to bob and one user still waits.
+```
+
+The guard is named by the ID of its guard item, here `lock-9`.
+The code it guards is this:
+
+```js
+export function take(lock, who) {
+  if (lock.holder === null) {
+    lock.holder = who;
+    return true;
+  }
+  if (!lock.waiting.includes(who)) lock.waiting.push(who);
+  return false;
+}
 ```
 
 Each case is a list item with no indent, `- permitted — <label>: <the
@@ -52,365 +80,827 @@ and is not written so is an error, so no case you meant goes unchecked.
 
 ## Where a guard's files live
 
-A guard is named by the ID of its guard item. Its items live in
-`specs/` and its other files beside the code, all committed:
+The items live in `specs/`.
+The other files live beside the code, and all are committed.
 
 | Kept | Where |
 | --- | --- |
 | The rule, a behavior item, and the guard item with its cases | `specs/packages/<pkg>.md` |
-| The guard file: its binding, its time limit and each case again as steps, each an event with its params and an effect | `guards/<guard>/guard.yaml` |
-| The translations: each is the guard's items written in TLA+, one file holding the rule, clause by clause, and the model, which is what the items say each event gives | `guards/<guard>/translations/<name>.tla` |
-| Each translation's proofs, which an agent writes and no person approves | `guards/<guard>/proofs/<name>_proofs.tla` |
-| Each kept fault: a patch to files the binding copies that makes the code do what the rule forbids, which the guard must catch | `guards/<guard>/faults/` |
+| The guard file: its binding, its time limit, and each case again as *steps*, each an event with its params and an effect | `guards/<guard>/guard.yaml` |
+| The translations: each writes the rule and the model in TLA+, two or more drafted by separate agents | `guards/<guard>/translations/<name>.tla` |
+| Each translation's proofs, which an agent writes | `guards/<guard>/proofs/<name>_proofs.tla` |
+| The kept faults: each a patch that plants a defect in the code, which the guard must catch | `guards/<guard>/faults/<name>.patch` |
 | The approval record | `guards/<guard>/approval.json` |
-| A binding: its sets of values, each a mapping of a few declared values with, where the set is ordered, its order; the events it can cause in your code and the effects it can observe; and the JavaScript module that causes them, or the probes that record them, files of your tests in any language, with the command that runs your tests | `guards/bindings/<name>/`; each probe there or among the files the binding copies |
-| The shared note explaining who performs each event and what the test observes | `guards/bindings/<name>/review.md` |
+| The check record: what the tools last established of the guard, which `spex verify` writes ([below](#the-check-record)) | `guards/<guard>/checked.json` |
+| A binding: its declaration, and its module or the probes in your tests | `guards/bindings/<name>/`, each probe there or among the files the binding copies |
+| The binding's review note: who performs each event, and what the test observes | `guards/bindings/<name>/review.md` |
 
 Every folder directly under `guards/` other than `bindings` is a guard.
+
+### The model follows the code
+
+A guard's *model* says what the code does, as far as the rule depends on it.
+Its events are the steps the code takes that the rule depends on.
+Here there are three: `take`, `leave`, and `reset`, which starts a fresh lock.
+The drafters of a translation read the items, the binding's declaration and the code it names.
+Each translation then holds two readings in one file: of the rule's item, and of the code.
+
+### The binding's declaration
+
+The declaration, `binding.yaml`, says what the binding can cause and observe, and which files a run copies:
+
+```yaml
+format: 1
+values:
+  user:
+    declared: [ann, bob, cy]
+    order: text
+events:
+  take:
+    params: { who: user }
+    effect: { granted: bool, holder: user?, waiting: set of user }
+  leave:
+    params: { who: user }
+    effect: { holder: user?, queue: 0..2 }
+  reset: {}
+files:
+  - src
+code:
+  - src/lock.mjs
+```
+
+- `values` are the few values TLC searches with.
+- `files` are what a run copies to test.
+- `code` names, among them, *the code the rule depends on*: the files that hold the steps the model follows.
+  Leave it out and every copied file counts, but a probe.
+  A kept fault may change only these files.
+  A change to them is what calls for bringing the guard in step.
+
+A binding may also name `commands` that build the copy, and `probes` with the `tests` command that runs your tests with them on ([Probes](#probes)).
+
+### Kept faults
+
+A kept fault is a patch, as `git diff` writes it, that makes the code do what the rule forbids:
+
+```diff
+A take of a held lock is granted.
+
+diff --git a/src/lock.mjs b/src/lock.mjs
+--- a/src/lock.mjs
++++ b/src/lock.mjs
+@@ -10,7 +10,7 @@
+     return true;
+   }
+   if (!lock.waiting.includes(who)) lock.waiting.push(who);
+-  return false;
++  return true;
+ }
+```
+
+Every forbidden case needs a kept fault that *reproduces* it: on the fault's copy of the code, the case's steps happen as the guard file states them, and the last ends in an effect the rule forbids.
+So you see that the test can catch each breach you named.
+Where two forbidden cases end the same steps in different effects, they need a fault each.
 
 ## Commands
 
 ```sh
-spex verify                    # check every guard under guards/
-spex verify environments-56    # check the guards you name
-spex verify --keep ../kept     # also leave every file TLC ran on
-spex approve environments-56   # record your approval
+spex verify                     # check every guard under guards/
+spex verify lock-9              # check the guards you name
+spex verify --full              # run every step, taking nothing from the check records
+spex verify --keep ../kept      # also leave every file TLC ran on
+spex approve lock-9             # record your approval of the rule and its cases
+```
+
+```text
+Usage: spex verify [--full] [--keep <folder>] [<guard>…]
+
+Guards
+  verify [--full] [--keep <folder>] [<guard>…]          Check that each guard's protected behavior still holds
+
+Options
+  <guard>…         The guards to check, by name (every guard under guards/ by default)
+  --full           Run every step, taking nothing from the check records
+  --keep <folder>  Leave every file generated for TLC and the proof system, with their command lines, in <folder>
+  -h, --help       Show this help
 ```
 
 ## What `spex verify` needs
 
-`spex verify` needs Java 11 or later, from `JAVA_HOME` or else the
-`java` on your path; no other command does. It pins one TLC, TLC 2.19,
-the `tla2tools.jar` of TLA+ tools v1.7.4. The first run downloads it
-into the Spex home, `~/.spex` unless `SPEX_HOME` names another, and
-keeps it only if its SHA-256 is the pinned one. Set `SPEX_TLC_JAR` to a
-`tla2tools.jar` to use that file instead, as on a machine that cannot
-reach the download; the report then says whether it is the pinned copy.
-Without Java or the jar a guard is reported as `Cannot be checked`, with
-what to install or set.
+`spex verify` needs Node 22.15 or later and Java 11 or later, from `JAVA_HOME` or else the `java` on your path.
+No other command needs Java.
 
-`spex verify` also needs the TLA+ proof system, TLAPM. Spex does not
-download it: set `SPEX_TLAPM` to a `tlapm` executable, and the report
-names its version and the solvers it runs. Without it the report reads
-`Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable`,
-the result is `Inconclusive` and the guard does not pass;
-the rest is still checked and your code is still tested.
-Spex pins no release of TLAPM. Its maintainers publish a rolling build,
-[1.6.0-pre](https://github.com/tlaplus/tlapm/releases/tag/1.6.0-pre),
-for Linux on x86-64 (glibc 2.42 or later) and macOS on Apple silicon,
-and the TLA+ community's own checks use it, so that is the one to take.
-A result can change when that build is replaced; it names the version.
+It pins one TLC: TLC 2.19, the `tla2tools.jar` of TLA+ tools v1.7.4.
+The first run downloads it into the Spex home, `~/.spex` unless `SPEX_HOME` names another, and keeps it only if its SHA-256 is the pinned one.
+Set `SPEX_TLC_JAR` to a `tla2tools.jar` to use that file instead, as on a machine that cannot reach the download.
+The report then says whether it is the pinned copy.
+Without Java or the jar, a guard is reported as `Cannot be checked`, with what to install or set.
+
+It also needs the TLA+ proof system, TLAPM.
+Spex does not download it: set `SPEX_TLAPM` to a `tlapm` executable.
+Spex pins no release of TLAPM.
+Its maintainers publish a rolling build, [1.6.0-pre](https://github.com/tlaplus/tlapm/releases/tag/1.6.0-pre), for Linux on x86-64 and macOS on Apple silicon.
+Its Linux build runs today on Ubuntu 24.04, which GitHub's `ubuntu-latest` runners use; as the build is replaced, it may need a newer Linux.
+The TLA+ community's own checks use it, so that is the one to take:
+
+```sh
+curl -fsSL https://github.com/tlaplus/tlapm/releases/download/1.6.0-pre/tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz | tar -xz
+export SPEX_TLAPM="$PWD/tlapm/bin/tlapm"
+```
+
+On macOS take `tlapm-1.6.0-pre-arm64-darwin.tar.gz`.
+A result names the version, and can change when that build is replaced.
+Without a proof system, the report reads `Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable`, the result is `Inconclusive`, and the guard does not pass.
+The rest is still checked, and your code is still tested.
+
+## Approving a guard
+
+You approve the rule and its cases: the guard item, the rule, and the items those two cite.
+Nothing else needs your approval.
+The guard file, the translations, the proofs, the kept faults, the binding and its probes are each checked by `spex verify` instead.
+
+`spex approve` prints what you approve: the guard item, the rule, and each case in plain words with its steps under them.
+Read the steps: they are the drafting agent's reading of the case, and no tool checks that they say what the words say.
+
+```text
+$ spex approve lock-9
+lock-9 — the guard item:
+  When `spex verify` checks the lock, it shall find that a held lock stays with its holder [lock-3],
+  reading the rule by these cases:
+
+lock-3 — the rule:
+  While a user holds the lock, when another user takes it, the lock shall stay with its holder,
+  refuse the taker and report the taker among those waiting, as [lock-4] orders them.
+
+permitted — a second taker waits
+  ann takes the free lock and gets it, and bob takes it; the lock is refused, stays with ann, and
+  bob waits
+    1. take who=ann -> granted=true
+    2. take who=bob -> granted=false holder=ann waiting={bob}
+
+forbidden — a second taker gets the lock
+  the same two takes, ending with the lock granted
+    1. take who=ann
+    2. take who=bob -> granted=true
+
+permitted — the first waiting user is next
+  ann takes, cy takes, bob takes, and ann leaves; the lock passes to bob and one user still waits
+    1. take who=ann
+    2. take who=cy
+    3. take who=bob
+    4. leave who=ann -> holder=bob queue=1
+
+Also recorded, not printed here:
+  item lock-4
+
+First approval.
+Approved lock-9 — commit guards/lock-9/approval.json.
+```
+
+It needs no Java.
+Commit the record, so an approval shows as a change in review.
+The record holds one digest for each approved item:
+
+```json
+{
+  "format": 1,
+  "inputs": {
+    "item lock-3": "f7361fe6726bfbaf678de3d984af82d341e4a34233fdf949bbf3cd99d6017ec3",
+    "item lock-4": "c57c6952980177ffd0324fee6ea66fab7724f4e59af00637115037241b3ec53d",
+    "item lock-9": "4f55e0691d143c277805514d0b5a9b60038b15aa6805cf30d214038d0951e469"
+  }
+}
+```
+
+After a change to any of these items, `spex verify` names what changed, and the guard cannot pass until you approve it again.
+Here `lock-4` was reworded:
+
+```text
+$ spex verify lock-9
+Protect critical behavior on every change
+
+lock-9 — checks the rule lock-3:
+  While a user holds the lock, when another user takes it, the lock shall stay with its holder,
+  refuse the taker and report the taker among those waiting, as [lock-4] orders them.
+  Approval: not approved — changed: item lock-4
+    review the rule and the cases, then run spex approve lock-9
+  Check record: written, commit guards/lock-9/checked.json
+  Cases, without the code: each of 2 translations allows the 2 permitted cases and forbids the 1 forbidden case
+  …
+```
+
+Read the binding's `review.md` before approving.
+It says who performs each event, which actions only prepare state, and where and when the test reads an effect.
+It explains why that observation can expose a breach, and which relevant paths it misses.
 
 ## What a run checks
 
-Both commands read `specs/` and `guards/` at the top level of the Git
-work tree, else in the current folder. `spex verify` writes nothing in
-your project. For each guard it compares the items and files with the
-approval record, and then:
+Both commands read `specs/` and `guards/` at the top level of the Git work tree, or else in the current folder.
+`spex verify` writes one file in your project, each guard's check record ([below](#the-check-record)); only an agent it runs to bring a guard in step may write anything else.
+For each guard, in order:
 
-Without your code, by TLC:
+1. It loads the guard's files and items.
+2. It compares the approved items with the approval record.
+3. It finds Java, TLC and the proof system.
+4. TLC reads each translation, and every error of form is printed with its file and place.
+5. Without your code, TLC checks three things at the declared values:
+   - that every translation allows each permitted case and forbids each forbidden case;
+   - that the translations answer alike at every step any of them reaches, with two translations or more;
+   - the model of the first translation: in every state it reaches, for every legal event, its effect is one the rule does not forbid.
+     TLC ends only when no state is left, so this check is complete at the declared values.
+6. The proof system checks each translation's proofs, for any values.
+   Spex writes what they must prove: that the model keeps the rule and, for every other translation, that it agrees with the first.
+   A proof file may define names and prove theorems, and nothing more, so a proof rests only on what the declaration assumes.
+7. On a copy of the files the binding names, in a temporary folder, the code is tested:
+   - through the module, each case is caused, permitted and forbidden, then every step of the model once, each after a shortest sequence from a fresh start;
+   - through the probes, your tests run with `SPEX_RECORDS` naming a folder, and the lines the probes wrote there are read into sequences.
+8. TLC walks every sequence of records through the model, from its start, and judges each record.
+9. Steps 7 and 8 run again on a copy with each kept fault.
+   A fault is *caught* only where TLC finds an effect the rule forbids.
 
-1. reads each translation alone, and prints every error of form with its
-   file and, where it has one, its line and column;
-2. checks that every translation allows each permitted case and forbids
-   each forbidden case;
-3. checks the translations side by side: at every step any of them
-   reaches, they must answer alike on whether the event is legal, what
-   it gives, whether the rule applies and which effects the rule
-   forbids. A guard needs two translations or more for this: with one
-   the run still goes on in full, the report says there is nothing to
-   compare the translation with, and the guard does not pass;
-4. checks the model of the first translation in name order: in every
-   state the model reaches, for every legal event, the model's effect is
-   one the binding declares and the rule does not forbid it. TLC ends
-   only when no state is left, so this check is complete for that model
-   and the declared values.
+A *step* is one event with its params and an effect.
+An event is *legal* where it can happen in this state at all: a holder does not take the lock again.
+An event that is not legal is never a breach.
+On the code, a forbidden case's last step is judged like any record: the code passes it by giving the model's effect.
 
-For any values, by the proof system:
-
-5. checks each translation's proofs. Spex writes the statements: that
-   the translation's model keeps the rule, `KeepsRule`, and, for every
-   translation but the first, that it answers as the first does,
-   `Agrees`. The proof file proves them as the theorems `RuleProved`
-   and `AgreementProved`. It holds only printable ASCII characters,
-   definitions of new names and theorems with their proofs, and no
-   constant, variable, assumption or axiom of its own, so a proof rests
-   only on what the declaration in TLA+ assumes of its sets, such as
-   that an order is total. The proofs are accepted only where Spex's own
-   reading of each file, TLC's parser and the proof system all agree,
-   with every step proved and none left out. Proofs that are not
-   accepted do not stop the tests on your code.
-
-On a copy of the files the binding names, in a temporary folder, which
-is testing:
-
-6. through the module, where the binding has one, causes each permitted
-   case's steps and compares each effect a step states, then causes
-   every step of the model once: a fresh start, a shortest sequence to
-   its state, then its event;
-7. through the probes, where it has them, runs your tests with
-   `SPEX_RECORDS` naming an empty folder, reads the lines the probes
-   wrote there into sequences, finds each whole or not, and finds each
-   permitted case at the opening of a sequence;
-8. has TLC walk every sequence of records, the module's and the
-   tests', from the model's start through the model, each no further
-   than its first record that is not the model's: an effect the rule
-   forbids, another effect, or an event the model does not find legal.
-   The records after it are counted as not judged;
-9. does 6 to 8 again on a copy with each kept fault, which is caught
-   only where TLC finds a judged record whose effect the rule forbids.
-
-A step is one event with its params and an effect: stated in a case,
-given by the model, judged by the rule, observed on the code. An event
-is legal where the event can happen in this state at all, as a refund
-cannot before a charge. An event that is not legal is not tried on the
-code; it is never a violation. The guard file sets one limit,
-`limits.seconds`, which stops each run of a tool — TLC, TLC's parser or
-the proof system — each of the binding's commands and its test
-command, along with every process they started.
-
-## Where translations differ
-
-A translation is drafted from the items and the binding's declaration
-alone, before its drafter sees your code, and two or more are drafted
-independently. Where translations differ,
-the report prints TLC's shortest sequence to the difference, with the
-one question its last step puts and each translation's answer. That
-sequence is not run on your code: the effects of its earlier steps are
-the model's, on which the translations agree. You answer the one
-question:
-
-| Question | Your answer becomes |
-| --- | --- |
-| Is step n legal? | Legal: a permitted case that holds the step. Not legal: no case can show it, so the item is reworded |
-| What must step n give? | You name the effect, and a permitted case states it. Where no item says it, the item is reworded too |
-| Does the rule apply at step n? | It applies: a forbidden case that ends at the step. It does not: no case can show it, so the rule's item is reworded |
-| Is this effect forbidden at step n? | Forbidden: a forbidden case. Permitted, and the model's effect: a permitted case. Permitted, and not the model's effect: no case can show it, so the rule's item is reworded |
-
-Where a case can show your answer, the answer becomes a case; where
-none can, the item is reworded to say it. Either way an item has
-changed, and all the translations are then drafted again by fresh
-drafters, from the changed items. No translation is edited to agree. Agreement shows that
-the drafters read the items alike, not that the reading is right; the
-cases and your approval carry that.
+Where the check record holds the model as it stands, steps 4 to 6 are not run again ([below](#the-check-record)).
+Proofs that are not accepted do not stop the tests on your code.
+The guard file sets one time limit, `limits.seconds`, for each run of a tool and each command, the agent's included.
 
 ## A sample run
 
-The following run checked this repository’s approved `environments-56` guard
-with the proof system named by `SPEX_TLAPM`. The revision and tool
-versions identify the run.
+This run checked the approved `lock-9` for the first time, with the proof system that `SPEX_TLAPM` names.
+The revision and the versions identify the run.
+It wrote the guard's check record, for you to commit.
 
 ```text
+$ spex verify
 Protect critical behavior on every change
 
-environments-56 — checks the rule environments-55:
-  While a package's copy stands at `specs/packages/<pkg>.md` [environments-41], with that package
-  still selected and its release still providing the spec, when an install runs in a project's
-  environment, the package manager shall leave that copy in place as that package's and report
-  exactly the other selected packages whose releases provide a `<pkg>` spec as blocked at that path
-  (DR-174).
+lock-9 — checks the rule lock-3:
+  While a user holds the lock, when another user takes it, the lock shall stay with its holder,
+  refuse the taker and report the taker among those waiting, as [lock-4] orders them.
   Approval: approved
-  Cases, without the code: each of 3 translations allows the 3 permitted cases and forbids the 3 forbidden cases
-  Translations against each other: 3 translations, in agreement at every step TLC reached
-  On the model: TLC 2.19 checked every state the model of translation a reaches: 4 states, 256 steps; the rule applied at 48 steps
-    TLC's own estimate of the chance it missed a state: 3.6E-15
-  Proofs: accepted — the proof system f075721 proved, for any values, that each model keeps the rule and b and c agree with a
-  On the code: 256 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
-    the 3 permitted cases went as their steps state
-    454 records in 259 sequences: 454 matched, 0 not judged; the rule applied at 49; they reached 256 of the model's 256 steps
-  Result: Model proved, code tested
-    assumes: the translations say what the items say: checked by the cases, by their agreement and by a person's approval
-             the declaration says what the rule is about, its sets as it states them: checked only by a person's approval
+  Check record: written, commit guards/lock-9/checked.json
+  Cases, without the code: each of 2 translations allows the 2 permitted cases and forbids the 1 forbidden case
+  Translations against each other: 2 translations, in agreement at every step TLC reached
+  On the model: TLC 2.19 checked every state the model of translation a reaches: 13 states, 52 steps; the rule applied at 24 steps
+    TLC's own estimate of the chance it missed a state: 1.4E-16
+  Proofs: accepted — the proof system 451dd89 proved, for any values, that each model keeps the rule and b agrees with a
+  On the code: 52 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+    the 2 permitted cases went as their steps state
+    156 records in 55 sequences: 156 matched, 0 not judged; the rule applied at 76; they reached 52 of the model's 52 steps
+  Result: Rule proved, code validated
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
              a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
              TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
-             the proof system f075721 and its solvers are sound: not checked
+             the proof system 451dd89 and its solvers are sound: not checked
              the module reports every event truly and in order: checked in part, by each kept fault
              the tests reach the behavior that matters: not checked; the module tries each step of the model once
-    Spex 5.0.0, Node 24.19.0, TLC 2.19 (the pinned copy), the proof system f075721 (SPEX_TLAPM), Java 21.0.12.1
+    Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system 451dd89 (SPEX_TLAPM), Java 21.0.13.1
     its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
-    revision d4f77be0, copied files sha256 419f58c812c5
-    limits: 300 seconds for each run of a tool and each command
-  Kept fault first-by-org: caught at step 2 of the permitted case "a later arrival is blocked"
-    1. install selected={zeta/kit} providing={zeta/kit} -> standing=zeta/kit blocked={}
-    2. install selected={acme/kit, zeta/kit} providing={acme/kit, zeta/kit}
-       the model gives standing=zeta/kit blocked={acme/kit}
-       the code gave   standing=acme/kit blocked={zeta/kit}
+    revision 7d20553, copied files sha256 7a75ef9494e7
+    limits: 60 seconds for each run of a tool and each command
+  Kept fault grants-twice: caught at step 2 of the permitted case "a second taker waits"
+    1. take who=ann -> granted=true holder=ann waiting={}
+    2. take who=bob
+       the model gives granted=false holder=ann waiting={bob}
+       the code gave   granted=true holder=ann waiting={bob}
        forbidden by the rule
+  Forbidden case "a second taker gets the lock": reproduced by kept fault grants-twice
+    grants-twice: the module, the forbidden case "a second taker gets the lock"
   Passes
 
 1 of 1 guards pass.
 ```
 
-Run without `SPEX_TLAPM`, the same guard reads
-`Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable`,
-its result is `Inconclusive` with that reason under it, the versions
-line names `no proof system` and has no `its solvers:` line under it,
-and the guard's block ends `Does not pass — the result is Inconclusive`.
-The tests on the code and the kept fault go as above.
+Without `SPEX_TLAPM`, this first run of the guard reads `Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable`.
+Its result is `Inconclusive` with that reason under it, the versions line names `no proof system`, and the block ends `Does not pass — the result is Inconclusive`.
 
-In this repository itself the guard is approved: the owner's approval is
-committed as `guards/environments-56/approval.json`, so
-`spex verify environments-56` here ends the guard's block `Passes`,
-counts `1 of 1 guards pass.` and exits `0`, or, without a proof system,
-ends it
-`Does not pass — the result is Inconclusive` and exits `1`. A guard
-with no approval record reads
-`Approval: not approved — no approval record` instead, ends its block
-`Does not pass — not approved`, or
-`Does not pass — not approved; the result is Inconclusive` without a
-proof system, counts `0 of 1 guards pass.` and exits `1`. The checks and
-the result between those lines are as above.
+This repository guards two of its own rules the same way.
+Run here, `spex verify` checks `environments-56` and `environments-58` and ends `2 of 2 guards pass.`
 
 ## Results
 
-A guard gets one result, the highest row found:
+A guard gets one result, the first row that holds:
 
-| Result | What it establishes |
+| Result | What it means |
 | --- | --- |
-| `Conflict in the items` | TLC found a sequence after which the items, as translated, require an effect the rule forbids. |
+| `Rule broken on the model` | TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids. The sequence is printed. |
 | `Violated on the code` | The code did what the rule forbids. The sequence that shows it is printed. |
-| `Code differs from the model` | The code gave an effect the model does not give and the rule does not forbid. The rule was not seen broken, and the check cannot go on from there. |
-| `Case failed` | A permitted case did not go on the code as its steps state. |
-| `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without your code, the translations differ, the rule applied at no step, a sequence did not repeat or was not whole, a permitted case was not seen, your tests failed, the binding failed, the translations judge a recorded sequence differently, or the proofs were not accepted. |
-| `Model proved, code tested` | TLC checked every state the model reaches, complete for the declared values, and the model never gives an effect the rule forbids. The proofs were accepted, so the proof system proved, for any values, that each translation's model keeps the rule and that every other translation agrees with the first. On the code, every step of the model was caused once through the module, or every sequence your tests recorded was whole, every record was the model's, and every permitted case went as its steps state. |
+| `Code differs from the model` | The code gave an effect the model does not give and the rule does not forbid, or an event the model does not find legal there. The rule was not seen broken, and the check cannot go on from there. |
+| `Case failed` | A case did not go on the code as its steps state. |
+| `Inconclusive` | The check could not settle: time ran out, a case did not hold without your code, the translations differ, the rule applied at no step, a sequence did not repeat or was not whole, a permitted case was not seen, your tests failed, the binding failed, the translations judge a sequence differently, the proofs were not accepted, or an agent changed what it may not. |
+| `Rule proved, code validated` | None of these. TLC checked every state of the model at the declared values, and the model never gives an effect the rule forbids. The proof system proved, for any values, that each translation's model keeps the rule and that the others agree with the first. On the code, every step of the model was caused once through the module, or every sequence your tests recorded was whole, every record matched the model, and every case went as its steps state. |
+
+`Rule broken on the model` has its fault in one of three places:
+
+- the code is wrong, and is changed;
+- the model misreads the code, and the translation is drafted again;
+- the translation's reading of the rule misreads the rule's item, and is drafted again against the unchanged item.
+
+The sequence TLC prints, read against the code and the item, tells which.
+The rule and its cases are never changed to suit the code.
 
 ## What a result assumes
 
-Spex gives no one-word verdict on your code. `Model proved, code
-tested` is two things. The model is proved: TLC checks it at the
-declared values, and the proof system proves the rule on it for any
-values. The code is tested: through the module every step of the model
-is caused on your code once, nothing drawn at random; through the
-probes your own tests choose what runs, and the report says how many of
-the model's steps they reached. Spex does not explore your code's own
-states, and your code can still break the rule in a run no test made.
-The result rests on the `assumes` lines the report prints under it:
+Spex gives no one-word verdict on your code.
+`Rule proved, code validated` is two things.
+The rule is proved on the model: TLC checks it at the declared values, and the proof system proves it for any values.
+The code is validated against the model: the runs your tests made are runs of the model.
+Spex does not explore your code's own states, and your code can still break the rule in a run no test made.
 
-- the translations say what the items say, which the cases, the
-  agreement of the translations and your approval check;
-- the declaration says what the rule is about, with its sets as it
-  states them, which only your approval checks;
-- a proof rests on nothing beyond the declaration's assumptions, which
-  Spex's own reading of the proof files checks;
-- TLC and the proof system read a file alike, which is not checked;
-  translations and proof files hold only printable ASCII, where the two
-  are known to differ otherwise;
-- the proof system and its solvers are sound, which is not checked: the
-  report names each with its version;
-- where the binding has probes and a `values` set with an order, values
-  outside the declared ones are given to TLC in the declared order, by
-  Spex's own sort: TLC checks only that no value stands twice;
-- the module reports every event truly and in order, which each kept
-  fault checks in part; for probes, the probes do, which each kept fault
-  and each sequence being whole check in part;
-- the tests reach the behavior that matters, which is not checked: the
-  module tries each step of the model once, so code that keeps something
-  the model does not could behave differently after a longer sequence;
-  for probes alone, the result says how much of the model the records
-  reached.
+Under every result the report prints what it rests on, one line each, with what checks it:
 
-The translation says what the items mean; the cases you approved are
-what tie it to the items' words. Where the same sequence gives another
-effect when caused a second time through the module, the report says
-so under the result, which is `Inconclusive` unless TLC found a record
-that is not the model's.
-
-Spex sees a project file loaded from outside the copy only in the main
-thread of the check's process, not in worker threads, in processes
-your code starts or in your tests. Where the binding fails, the cause names a file of the
-copy by its path in the copy, so two runs print the same report.
+- the translations say what the rule's item says and what the code does;
+- the declaration says what the rule is about, with its sets as it states them;
+- a proof rests on nothing beyond the declaration's assumptions;
+- TLC and the proof system read a file alike;
+- the proof system and its solvers are sound;
+- where the binding has probes and an ordered set, values outside the declared ones are given to TLC in the declared order;
+- the module or the probes report every event truly and in order;
+- the tests reach the behavior that matters;
+- where the model check and the proofs were taken from the check record, that the record is true of this model.
 
 ## When a guard passes
 
 A guard passes only when all of these hold:
 
 - its approval is current;
-- every translation allows each permitted case and forbids each
-  forbidden case;
+- every translation allows each permitted case and forbids each forbidden case;
 - it has two translations or more, and they agree;
-- the result is `Model proved, code tested`;
-- it has at least one kept fault, and every one is caught.
+- the result is `Rule proved, code validated`;
+- it has at least one kept fault, and every one is caught;
+- every forbidden case is reproduced by a kept fault;
+- no agent revised a file of the project in this run.
 
-A guard with an error in its files, with no translation, or whose
-guard item lacks a permitted or a forbidden case, is reported as
-`Cannot be checked` and does not pass. `spex verify` exits `0` when
-every guard it checked passes, `1` otherwise, and `130` when
-interrupted, after it stops its processes and removes its temporary
-folders.
+A guard with an error in its files, with no translation, or whose guard item lacks a permitted or a forbidden case, is reported as `Cannot be checked` and does not pass.
+
+| `spex verify` ends | Status |
+| --- | --- |
+| Every guard it checked passes, or there is none | `0` |
+| An agent revised a file, and the run is fit to publish ([below](#bringing-a-guard-in-step)) | `3` |
+| Otherwise: a guard does not pass or cannot be checked, or an agent revised a file and the run is not fit to publish | `1` |
+| Interrupted (SIGINT); hung up (SIGHUP), quit (SIGQUIT) or asked to end (SIGTERM) | `130`; `129`, `131`, `143` |
+
+Before it exits on a signal, it stops every process it started and removes the folders it made.
+
+## The check record
+
+After it checks a guard, `spex verify` writes what the tools established of it in the guard's **check record**, `guards/<guard>/checked.json`.
+Commit it with your change, as you commit the approval record.
+The next run, on your machine, a teammate's or in CI, then skips what the record shows was already done.
+
+The record holds digests and versions, and nothing else:
+
+```json
+{
+  "code": {
+    "sha256": "3b3e28508b581d7d9e397e1b3f2ebacaff8e864b1ba3377013b65b1fa92d1aa2"
+  },
+  "format": 1,
+  "model": {
+    "proofs": "451dd89",
+    "sha256": "ac586f19990e5ddf776f45090d1185c64d2ced5f10b364aa585e505b04800a13",
+    "spex": "5.0.0",
+    "tlc": "2.19"
+  }
+}
+```
+
+- `model` is a digest of the guard's **model**: the items you approve, the guard file, the binding's `binding.yaml`, the translations and the proof files. Beside it are the versions of Spex, TLC and the proof system that checked it. It is written where the cases hold under every translation, the translations agree, TLC checked the model and found the rule kept and applying, and the proofs were accepted.
+- `code` is a digest of the files of the code the rule depends on, `code` in `binding.yaml`. It is written where the guard passes. Where it does not, the `code` part the record held stays, so that the next run still finds the change since it.
+
+A record has no time, machine or revision in it, so two runs that find the same write the same bytes.
+Each digest is of the files the tools read: a file changed while a guard is checked leaves its part as the record held it.
+The record is the file at its path: Spex reads and writes nothing through a link there.
+A run that finds what the record says changes nothing, and prints no line about it.
+
+### What a run takes from it
+
+The model check and the proofs are the slow steps, and they read only the model.
+So where the record's `model` part holds the model as it stands, and was written by this version of Spex, a run does not do them again.
+It still tests your code and each kept fault against the model.
+
+| The record | What runs |
+| --- | --- |
+| Holds the model and the code as they stand, or has no `code` part | Your code and each kept fault are tested against the model. The model check and the proofs are taken from the record |
+| Holds the model, and not the code | The change touches the code and not the model: an agent brings the guard in step where one is named, then every step runs ([below](#bringing-a-guard-in-step)). With none named, the same as the row above |
+| Does not hold the model | Every step, no agent: the change already revises the guard |
+| Is missing, or cannot be read | Every step, no agent |
+
+After your sample run's record is committed, a change to the README of the lock project leaves the guard as recorded:
+
+```text
+$ spex verify
+Protect critical behavior on every change
+
+lock-9 — checks the rule lock-3:
+  While a user holds the lock, when another user takes it, the lock shall stay with its holder,
+  refuse the taker and report the taker among those waiting, as [lock-4] orders them.
+  Approval: approved
+  Not run again: the model check and the proofs, as the check record holds them.
+  On the code: 52 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+    the 2 permitted cases went as their steps state
+    156 records in 55 sequences: 156 matched, 0 not judged; the rule applied at 76; they reached 52 of the model's 52 steps
+  Result: Rule proved, code validated
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 451dd89 and its solvers are sound: not checked
+             the module reports every event truly and in order: checked in part, by each kept fault
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+             the check record is true of this model: not checked
+    Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system 451dd89 (SPEX_TLAPM), Java 21.0.13.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision a2c3dc3, copied files sha256 7a75ef9494e7
+    limits: 60 seconds for each run of a tool and each command
+  Kept fault grants-twice: caught at step 2 of the permitted case "a second taker waits"
+    1. take who=ann -> granted=true holder=ann waiting={}
+    2. take who=bob
+       the model gives granted=false holder=ann waiting={bob}
+       the code gave   granted=true holder=ann waiting={bob}
+       forbidden by the rule
+  Forbidden case "a second taker gets the lock": reproduced by kept fault grants-twice
+    grants-twice: the module, the forbidden case "a second taker gets the lock"
+  Passes
+
+1 of 1 guards pass.
+```
+
+The block says `Not run again` in place of the four lines from `Cases, without the code:` to `Proofs:`, and counts the record among what the result assumes.
+A machine with no proof system can still find the rule proved this way, by the record.
+
+The first run of a guard, and the first after you upgrade Spex, runs every step.
+`spex verify --full` takes nothing from any record: every step runs on every guard, no agent is called, and the records are written as after any run.
+
+### Trusting the record
+
+A check record is a file in your repository: whoever can commit can write one, as with the approval record.
+A run that takes from it is as sound as the commit that holds it.
+Where a check must not rest on any commit, run `spex verify --full`, as this repository does on the checks that gate a merge or a release.
+Run it in full too from time to time: a record does not compare the proof system's version, and its rolling build can change.
+
+A record that was not committed costs time, not soundness: the next run on another machine checks and proves the model again.
+
+### A merge conflict in the record
+
+Two branches that each change one guard's model each write its record, and their merge conflicts in it.
+You do not need to resolve it by hand: run `spex verify` on the merged tree.
+It cannot read the record, so it runs every step, and writes the record again:
+
+```text
+$ spex verify
+Protect critical behavior on every change
+
+lock-9 — checks the rule lock-3:
+  While a user holds the lock, when another user takes it, the lock shall stay with its holder,
+  refuse the taker and report the taker among those waiting, as [lock-4] orders them.
+  Approval: approved
+  Check record: cannot be read — guards/lock-9/checked.json: not readable as JSON
+  Check record: written, commit guards/lock-9/checked.json
+  Cases, without the code: each of 2 translations allows the 2 permitted cases and forbids the 1 forbidden case
+  Translations against each other: 2 translations, in agreement at every step TLC reached
+  On the model: TLC 2.19 checked every state the model of translation a reaches: 13 states, 52 steps; the rule applied at 24 steps
+    TLC's own estimate of the chance it missed a state: 1.4E-16
+  Proofs: accepted — the proof system 451dd89 proved, for any values, that each model keeps the rule and b agrees with a
+  …
+  Passes
+
+1 of 1 guards pass.
+```
+
+Then commit the record with the merge.
+
+### What changed in review
+
+Neither the approval record nor the check record shows who wrote it, and no tool checks that a case's steps say what its words say.
+The diff of a change shows both: a changed `approval.json` is an approval, and a changed `guard.yaml` shows each case whose steps changed.
+Where a project wants it, a rule of its repository can limit who may change `approval.json`.
+
+## Bringing a guard in step
+
+Code changes often, and a guard's model follows the code.
+When a change touches a guard's code and not its model, an agent can bring the guard in step: revise the model, its proofs and the binding to say what the changed code does.
+You do not approve its work.
+Spex, TLC and the proof system check it, and the change's diff shows it to whoever reviews.
+
+Name your agent's command in `SPEX_AGENT`, and run `spex verify`.
+The agent is called for a guard whose check record holds its model and not its code.
+Spex splits the variable on white space, the program first, and runs it without a shell in the project's root.
+Use a script where an argument holds a space.
+The agent needs the `guard` skill in the project, and the agent's own sign-in.
+
+The command gets this text on its standard input:
+
+```text
+Bring the guard lock-9 in step with the code its rule lock-3 depends on.
+That code has changed since the guard last passed.
+Follow the guard skill's step for bringing a guard in step.
+Commit what you revise, with the check record `spex verify` leaves.
+```
+
+The command runs with the environment `spex verify` was given, less `SPEX_AGENT`, so that a `spex verify` the agent runs calls no agent.
+
+The agent reads the changed code and revises what the change requires: the declaration, the case steps, the translations and proofs, the module, the probes and your tests.
+It may replace a kept fault of that guard only where the fault's patch no longer applies, and the kept faults must still reproduce every forbidden case.
+It then runs `spex verify` itself, and commits what it revises with the check record that run leaves.
+Spex commits nothing and stages nothing.
+
+When the command ends, Spex finds what it changed, in the working folder and in the commits, and settles the guard:
+
+| What the agent did | The guard |
+| --- | --- |
+| Changed a file of the code any guard's rule depends on | Not checked further: `Inconclusive` |
+| Changed a kept fault of this guard whose patch still applied, or any kept fault of another guard | The same |
+| Changed, added or removed the check record of another guard | The same |
+| Could not start, ran past the time limit, or failed | The same |
+| Changed an approved item, or wrote or removed an approval record | Not approved, until a person approves it |
+| Anything else | Checked as revised |
+
+A guard whose model, code or check record the agent changed takes nothing from its record: every step runs on it.
+A guard the agent revised does not pass in that run, even where every check finds it sound.
+Its check is the next run's: on a clean checkout of the agent's commit, with no agent named.
+
+### An example
+
+A person changes `take` without changing what it does:
+
+```js
+  // A user already waiting keeps their place.
+  if (lock.waiting.includes(who)) return false;
+  lock.waiting.push(who);
+  return false;
+```
+
+The kept fault no longer applies, so the guard cannot pass.
+The check record holds the model and not the code.
+With no agent named:
+
+```text
+$ spex verify
+Protect critical behavior on every change
+
+lock-9 — checks the rule lock-3:
+  While a user holds the lock, when another user takes it, the lock shall stay with its holder,
+  refuse the taker and report the taker among those waiting, as [lock-4] orders them.
+  Not brought in step: SPEX_AGENT names no agent.
+  Approval: approved
+  Not run again: the model check and the proofs, as the check record holds them.
+  On the code: 52 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+    the 2 permitted cases went as their steps state
+    156 records in 55 sequences: 156 matched, 0 not judged; the rule applied at 76; they reached 52 of the model's 52 steps
+  Result: Rule proved, code validated
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 451dd89 and its solvers are sound: not checked
+             the module reports every event truly and in order: checked in part, by each kept fault
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+             the check record is true of this model: not checked
+    Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system 451dd89 (SPEX_TLAPM), Java 21.0.13.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision 0d59061, copied files sha256 6f933d829dc1
+    limits: 60 seconds for each run of a tool and each command
+  Kept fault grants-twice: not caught — the patch does not apply: the change at line 10 of src/lock.mjs matches nowhere in the file
+  Forbidden case "a second taker gets the lock": reproduced by no kept fault
+  Does not pass — kept fault grants-twice not caught; forbidden case "a second taker gets the lock" reproduced by no kept fault
+
+0 of 1 guards pass.
+```
+
+With an agent named, the agent plants the same fault again where the code moved, runs `spex verify`, and commits the fault with the check record:
+
+```text
+$ SPEX_AGENT=../agent.sh spex verify
+Protect critical behavior on every change
+
+lock-9 — checks the rule lock-3:
+  While a user holds the lock, when another user takes it, the lock shall stay with its holder,
+  refuse the taker and report the taker among those waiting, as [lock-4] orders them.
+  Revised by the agent:
+    guards/lock-9/checked.json
+    guards/lock-9/faults/grants-twice.patch
+  Approval: approved
+  Cases, without the code: each of 2 translations allows the 2 permitted cases and forbids the 1 forbidden case
+  Translations against each other: 2 translations, in agreement at every step TLC reached
+  On the model: TLC 2.19 checked every state the model of translation a reaches: 13 states, 52 steps; the rule applied at 24 steps
+    TLC's own estimate of the chance it missed a state: 1.4E-16
+  Proofs: accepted — the proof system 451dd89 proved, for any values, that each model keeps the rule and b agrees with a
+  On the code: 52 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+    the 2 permitted cases went as their steps state
+    156 records in 55 sequences: 156 matched, 0 not judged; the rule applied at 76; they reached 52 of the model's 52 steps
+  Result: Rule proved, code validated
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 451dd89 and its solvers are sound: not checked
+             the module reports every event truly and in order: checked in part, by each kept fault
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+    Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system 451dd89 (SPEX_TLAPM), Java 21.0.13.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision 2957c47, copied files sha256 6f933d829dc1
+    limits: 60 seconds for each run of a tool and each command
+  Kept fault grants-twice: caught at step 2 of the permitted case "a second taker waits"
+    1. take who=ann -> granted=true holder=ann waiting={}
+    2. take who=bob
+       the model gives granted=false holder=ann waiting={bob}
+       the code gave   granted=true holder=ann waiting={bob}
+       forbidden by the rule
+  Forbidden case "a second taker gets the lock": reproduced by kept fault grants-twice
+    grants-twice: the module, the forbidden case "a second taker gets the lock"
+  Does not pass — brought in step: run again on the committed revision
+
+0 of 1 guards pass.
+Guards were brought in step: run again on the committed revision.
+```
+
+The run exits `3`: the agent's revision is committed and fit to publish.
+A run on a clean checkout of that commit, with no agent, finds the guard as the agent's check record holds it: it says `Not run again: the model check and the proofs, as the check record holds them.`, ends `Passes`, and exits `0`.
+
+A run that is not fit to publish exits `1`.
+Here the agent changed the code itself:
+
+```text
+$ SPEX_AGENT=../bad-agent.sh spex verify
+Protect critical behavior on every change
+
+lock-9 — checks the rule lock-3:
+  While a user holds the lock, when another user takes it, the lock shall stay with its holder,
+  refuse the taker and report the taker among those waiting, as [lock-4] orders them.
+  Revised by the agent:
+    src/lock.mjs
+  Result: Inconclusive
+    the agent changed code the rule depends on: src/lock.mjs
+  Does not pass — the result is Inconclusive
+
+0 of 1 guards pass.
+Not fit to publish: an agent changed what it may not: src/lock.mjs
+Guards were brought in step, not fit to publish: do not publish the agent's commits.
+```
+
+A run is fit to publish only where no agent changed what it may not or failed, every file an agent revised is committed, the working folder holds no other change that is not committed, and Spex could read every guard of the project.
+The check record Spex writes after the agent counts too: where it differs from the one the agent committed, it is a change that is not committed.
+
+Where the changed code can do what the rule forbids, the agent still revises the model to say what the code does.
+It changes neither the code, the rule nor a case, and TLC then finds `Rule broken on the model` for a person to decide.
+
+## Set up CI
+
+Run `spex verify` in CI after lint and tests, with Java, Node 22.15 or later, the proof system and `spex`.
+These GitHub Actions jobs assume your project installs `@sublang/spex` with `npm ci`, and runs on Linux.
+
+### Without an agent
+
+The simplest setup checks every guard in full on every pull request, as this repository does:
+
+```yaml
+name: guards
+on:
+  pull_request:
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npx spex lint
+      - run: npm test
+      - name: Fetch the proof system
+        run: |
+          curl -fsSL https://github.com/tlaplus/tlapm/releases/download/1.6.0-pre/tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz | tar -xz -C "$RUNNER_TEMP"
+          echo "SPEX_TLAPM=$RUNNER_TEMP/tlapm/bin/tlapm" >> "$GITHUB_ENV"
+      - run: npx spex verify --full
+```
+
+With `--full`, the job rests on no check record.
+It fails when a guard does not pass.
+A person, or an agent at their desk, then brings the guard in step and pushes again.
+Where a full run on every pull request costs too much, run `npx spex verify` instead, and take the model check and the proofs from the committed records.
+
+### With an agent
+
+With an agent, a second job brings each guard in step and pushes the agent's commits to the pull request's branch.
+Keep the job above as the check that gates a merge: it names no agent.
+Its run on the pushed commit is the one that counts.
+
+```yaml
+name: bring guards in step
+on:
+  pull_request:
+jobs:
+  bring-in-step:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+          # A push with the default token starts no new run: use a token that does.
+          token: ${{ secrets.GUARD_PUSH_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - name: Fetch the proof system
+        run: |
+          curl -fsSL https://github.com/tlaplus/tlapm/releases/download/1.6.0-pre/tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz | tar -xz -C "$RUNNER_TEMP"
+          echo "SPEX_TLAPM=$RUNNER_TEMP/tlapm/bin/tlapm" >> "$GITHUB_ENV"
+      # Install your coding agent here.
+      - name: Check the guards, bringing them in step
+        env:
+          BRANCH: ${{ github.head_ref }}
+          # The key your agent needs, under the name it reads.
+          AGENT_API_KEY: ${{ secrets.AGENT_API_KEY }}
+        run: |
+          git config user.name "guard agent"
+          git config user.email "guard-agent@users.noreply.github.com"
+          # On the agent's own commit, name no agent.
+          if [ "$(git log -1 --format=%ae)" != "guard-agent@users.noreply.github.com" ]; then
+            export SPEX_AGENT="./scripts/guard-agent.sh"
+          fi
+          status=0
+          npx spex verify || status=$?
+          if [ "$status" -eq 3 ]; then git push origin "HEAD:$BRANCH"; fi
+          exit "$status"
+```
+
+- The job checks out the pull request's branch, not the merge GitHub makes, so that it can push to it; this works for branches of the same repository, not for forks.
+- `spex verify` calls the agent only for a guard whose committed check record holds its model and not its code. A pull request that changes no guard's code calls none.
+- `SPEX_AGENT` names a command that reads its prompt from standard input, then edits and commits with no one answering. Here it is a script of yours, `scripts/guard-agent.sh`, that starts your coding agent in its unattended mode. Give the agent only what the task needs: to edit files and run commands in this checkout. Your agent's documentation says how.
+- The agent follows the `guard` skill, so the skill must be committed in the repository where the job can find it; one installed on your own machine is not there.
+- The agent's command runs under the guard's time limit, `limits.seconds` in its guard file, like every run of a tool and every command. The example guard's 60 seconds are too few for an agent to read the code, revise the guard and run `spex verify` itself: raise the limit to cover all of that. At the limit Spex stops the agent, the result is `Inconclusive`, the run is not fit to publish, and nothing is pushed.
+- The job pushes only at exit `3`. At any other failing status it pushes nothing, and a person reads the report.
+- The run that exits `3` fails. The push starts new runs on the agent's commit: the gate job runs lint, tests and `spex verify --full` there with no agent, and that result is the one that counts.
+
+## Where translations differ
+
+Two or more translations are drafted independently, none seeing another's.
+Where they differ, the report prints TLC's shortest sequence to the difference, with the one question its last step puts and each translation's answer.
+That sequence is not run on your code.
+
+| Question | Settled |
+| --- | --- |
+| Is step n legal? | Legal: a permitted case that holds the step. Not legal: no case can show it, so the item is reworded |
+| What must step n give? | You name the effect, and a permitted case states it. Where no item says it, the item is reworded too |
+| Does the rule apply at step n? | It applies: a forbidden case that ends at the step. It does not: no case can show it, so the rule's item is reworded |
+| Is this effect forbidden at step n? | Forbidden: a forbidden case. Permitted, and the model's effect: a permitted case. Permitted, and not the model's effect: no case can show it, so the rule's item is reworded |
+
+Where the models answer differently, the question is about the code, and an agent settles it by reading the code.
+Where the readings of the rule differ, the question is about the item, and you settle it, as a case or a reworded item.
+Either way, all the translations are drafted again by fresh drafters.
+No translation is edited to agree.
+Agreement shows that the drafters read the items and the code alike, not that the reading is right; the cases and your approval carry that.
 
 ## Keeping a run's files
 
-`spex verify --keep <folder>` leaves, for each guard, the declaration
-in TLA+ that Spex generates from the binding, the translations, the
-TLA+ file and configuration of each run of TLC, TLC's output, the files
-and output of each run of TLC's parser and the proof system on a proof
-file, the exact command line of each run, and, where the binding has
-probes, each file of lines your tests wrote, byte for byte, with
-`sequences.txt`, which lists each sequence and whether it is whole.
-TLC judges the records in runs of `records`, `records~2` and on, from a
-generated `SpexRecords.tla` that holds each record as a TLA+ value, and
-in `records@b` and on where another translation, `b`, judges them too.
-Anyone can then run each step again
-with the standard TLA+ tools, without Spex. The folder must lie outside
-your project, whether or not Git ignores a folder inside it: a guard
-copies the folders its binding names as they stand, and would test
-kept output as code. If an earlier version left kept output in an
-ignored folder of your project, move or remove it once. For a guard that has no translation
-yet, the run needs no Java and leaves `spex-verify.txt` and the
-declaration in TLA+, `Declaration.tla`, in `<folder>/<guard>/`, for the
-drafters to write over.
-
-## Approving a guard
-
-`spex approve <guard>` prints the guard item's statement, the rule,
-then each case with its steps, then the name of every other file and
-item it records, and what changed since the last record. It then writes
-`approval.json`, or leaves the file as it is where nothing changed. It
-needs no Java. Commit the record, so an approval shows as a change in
-review. After a change to an item, the
-guard file, a translation, a kept fault or the binding, `spex verify`
-names what changed and the guard cannot pass until you approve it again.
-Changes to your code need no approval, nor do changes to your tests; a
-change to a probe does.
-
-Read the binding's `review.md` before approving. It identifies who
-performs each event, which actions only prepare state, and where and
-when the test reads an effect. It explains why that observation can
-expose a breach and which relevant paths it misses. Reasons specific
-to one guard appear under its name in the shared note. If a binding
-has no note yet, the guard author adds it before the next approval of
-any guard using it. Changing the note changes every such guard's
-approval inputs.
+`spex verify --keep <folder>` leaves, for each guard, in `<folder>/<guard>/`, every file each run of TLC, TLC's parser and the proof system read and wrote, with its exact command line.
+Anyone can then run each step again with the standard TLA+ tools, without Spex.
+Where the binding has probes, it also leaves each file of lines your tests wrote, and `sequences.txt`, which lists each sequence and whether it is whole.
+The folder must lie outside your project: a run copies the folders its binding names as they stand, and would test kept output as code.
+For a guard that has no translation yet, the run needs no Java, and leaves `spex-verify.txt` and the declaration in TLA+, `Declaration.tla`, for the drafters.
 
 ## Drafting a guard
 
-Draft a guard with the `guard` skill
-(`npx skills add sublang-ai/spex --skill guard`), then ask your agent to
-guard a behavior; an agent also writes the proofs. Where a proof is not
-accepted, declare more values so that TLC searches further, or have the
-proof completed; no statement, assumption or translation is changed to
-make a proof pass.
+Draft a guard with the `guard` skill, then ask your agent to guard a behavior:
+
+```sh
+npx skills add sublang-ai/spex --skill guard
+```
+
+With you, it writes the rule and the cases.
+It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently.
+It runs `spex verify`, settles each difference, has an agent write the proofs, writes the binding and its review note, and plants a kept fault for every forbidden case.
+It runs `spex approve` only when you say so.
+Commit the guard with the check record its last `spex verify` left.
+Where a proof is not accepted, it declares more values so that TLC searches further, or has the proof completed; no statement, assumption or translation is changed to make a proof pass.
 
 ## Probes
 
 Choose an observation that can reveal a breach when the rule applies.
-For a rule about the final contents of a file, a JavaScript module can
-call the real interface and read the file after it returns. If a lock
-must have only one holder throughout a call, reading the final holder
-would miss a second grant that was undone before return. Use test-only
-probes to record grants and releases in the order they take effect.
-A kept fault that briefly grants the lock twice and restores the final
-holder should leave a forbidden grant in the recorded sequence.
+For a rule about the final contents of a file, a JavaScript module can call the real interface and read the file after it returns.
+If a lock must have only one holder throughout a call, reading the final holder would miss a second grant that was undone before return.
+Use test-only probes then, to record grants and releases in the order they take effect.
 
-Use both a module and probes when ordinary tests add histories of
-the same events and effects beyond the cases and steps the module drives.
-TLC checks each sequence from its own start. A probe is written in your
-code's own language and writes one JSON line for each event it observes
-in tests. It writes nothing unless `SPEX_RECORDS` is set. Every
-file whose code writes a line or works out what one holds is a probe,
-so a helper your tests call to cause an event and record it is one, and
-no kept fault may change a probe. The binding's declaration names them
-and the command that runs your tests:
+Use both a module and probes when your tests add histories of the same events beyond the cases and steps the module drives.
+A probe is written in your code's own language, and writes one JSON line for each event it observes in tests.
+It writes nothing unless `SPEX_RECORDS` is set.
+Every file whose code writes a line or works out what one holds is a probe, so a helper your tests call to cause an event and record it is one.
+A probe is never part of the code the rule depends on, and no kept fault may change one.
+The declaration names the probes and the command that runs your tests:
 
 ```yaml
 files: [src, test]
@@ -418,37 +908,37 @@ probes: [test/lock-probe.mjs, test/probed.mjs]
 tests: [node, --test, 'test/*.test.mjs']
 ```
 
-A probe writes a start where a test makes the code fresh, a record for
-each event with its params and the effect the code gave, and an end in
-the test's tear-down, each line with its sequence and its place:
+A probe writes a start where a test makes the code fresh, a record for each event with its params and the effect the code gave, and an end in the test's tear-down, each line with its sequence and its place:
 
 ```json
-{"spex":"start","seq":"7","n":0,"test":"a second taker waits"}
-{"spex":"record","seq":"7","n":1,"event":"take","params":{"who":"ann"},"effect":{"granted":true,"holder":"ann","waiting":[]}}
-{"spex":"end","seq":"7","n":2}
+{"spex":"start","seq":"1","n":0,"test":"a second taker waits"}
+{"spex":"record","seq":"1","n":1,"event":"take","params":{"who":"ann"},"effect":{"granted":true,"holder":"ann","waiting":[]}}
+{"spex":"record","seq":"1","n":2,"event":"take","params":{"who":"bob"},"effect":{"granted":false,"holder":"ann","waiting":["bob"]}}
+{"spex":"end","seq":"1","n":3}
 ```
 
-Each process writes a file of its own, `<pid>.jsonl`, in that folder.
-With probes alone, a permitted case is seen in a sequence of your tests
-that opens with the case's steps. The report then counts what TLC found of the records,
-as in
+Each process writes a file of its own, `<pid>.jsonl`.
+A case is seen in a sequence of your tests that opens with the case's steps.
+On a kept fault's copy, a forbidden case is reproduced in such a sequence too.
+The report then counts what TLC found of the records:
 
 ```text
   On the code: the project's tests ran with the probes on: 3 sequences of records, each whole
     the 2 permitted cases each opened a sequence and went as their steps state
-    9 records in 3 sequences: 9 matched, 0 not judged; the rule applied at 3; they reached 8 of the model's 40 steps
+    9 records in 3 sequences: 9 matched, 0 not judged; the rule applied at 3; they reached 8 of the model's 52 steps
+  …
+  Kept fault grants-twice: caught at record 2 of the sequence "a second taker waits" (21977.jsonl, seq "1")
+    1. take who=ann -> granted=true holder=ann waiting={}
+    2. take who=bob
+       the model gives granted=false holder=ann waiting={bob}
+       the code gave   granted=true holder=ann waiting={bob}
+       forbidden by the rule
+  Forbidden case "a second taker gets the lock": reproduced by kept fault grants-twice
+    grants-twice: "a second taker waits" (21977.jsonl, seq "1")
+  Passes
 ```
 
-and names a violation or a difference at a record of a named sequence.
-Where the translations judge a recorded sequence differently, the
-report prints that sequence to the record at which they part, with
-each translation's answer there, and marks the line of counts, and
-that of the steps tested, `as translation <t> judges them`: the first
-translation's alone.
-A sequence that is not whole, a line the probe wrote that does not match
-the declaration, a permitted case no sequence opens with, and tests that
-end with another status than `0` each leave the result `Inconclusive`
-unless a higher one was found, with the cause under it. The tests' records are what was tested: the
-result says nothing of a run your tests did not make. The `guard`
-skill's `references/formats.md` gives a probe in ten lines in
-JavaScript and in Python.
+With probes alone, a forbidden case is not looked for on your own code.
+A sequence that is not whole, a line that does not match the declaration, a permitted case no sequence opens with, and tests that end with another status than `0` each leave the result `Inconclusive`, unless a higher one was found.
+The tests' records are what was tested: the result says nothing of a run your tests did not make.
+The `guard` skill's `references/formats.md` gives a probe in JavaScript and in Python.

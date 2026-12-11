@@ -40,7 +40,7 @@ describe("spex verify: a probe that writes what is no line of the binding, more"
     assert.deepEqual(onCode(ran.lines), [
       "  On the code: the project's tests ran with the probes on: 2 sequences of records, each whole",
       PROBES_CASES,
-      "    6 records in 2 sequences: 6 matched, 0 not judged; the rule applied at 3; they reached 5 of the model's 40 steps",
+      "    6 records in 2 sequences: 6 matched, 0 not judged; the rule applied at 3; they reached 5 of the model's 52 steps",
     ], ran.stdout);
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), resultLine("Inconclusive"));
     assert.deepEqual(causes(ran.lines), ["    a failing binding: notes.txt in the folder of records is no file of records", ...PROOFS_CAUSE]);

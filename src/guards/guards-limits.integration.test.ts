@@ -22,6 +22,7 @@ import {
   DECLARATION,
   GUARD_FILE,
   GUARD_YAML,
+  NOT_REPRODUCED_REASON,
   SRC,
   TRANSLATION_A,
   lineOf,
@@ -34,9 +35,9 @@ import {
 useFixture();
 
 describe("spex verify: what reaches the time limit", { concurrency: 3 }, () => {
-  /** What every run prints where the code is not tested. */
+  /** What every run prints where the code is not validated. */
   function untested(ran: { lines: string[]; code: number | null; stdout: string }, why: string): void {
-    assert.equal(lineOf(ran.lines, "  On the code:"), `  On the code: not tested — ${why}`, ran.stdout);
+    assert.equal(lineOf(ran.lines, "  On the code:"), `  On the code: not validated — ${why}`, ran.stdout);
     assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
     assert.equal(lineOf(ran.lines, "  Kept fault"), `  Kept fault grants-twice: not tried — ${why}`);
     assert.ok(ran.lines.includes("    no Git revision, no files copied"), ran.stdout);
@@ -94,9 +95,9 @@ describe("spex verify: what reaches the time limit", { concurrency: 3 }, () => {
     assert.deepEqual(
       [lineOf(ran.lines, "  On the code:"), ...under(ran.lines, "  On the code:")],
       [
-        "  On the code: 40 steps tested, each after a shortest sequence from a fresh start: 0 gave the model's effect, 0 an effect the rule forbids, 0 another effect, 0 not reached, 40 not judged",
+        "  On the code: 52 steps tested, each after a shortest sequence from a fresh start: 0 gave the model's effect, 0 an effect the rule forbids, 0 another effect, 0 not reached, 52 not judged",
         "    the 2 permitted cases went as their steps state",
-        "    112 records in 42 sequences: 0 matched, 112 not judged; the rule applied at 0; they reached 0 of the model's 40 steps",
+        "    156 records in 55 sequences: 0 matched, 156 not judged; the rule applied at 0; they reached 0 of the model's 52 steps",
       ],
       ran.stdout,
     );
@@ -106,7 +107,7 @@ describe("spex verify: what reaches the time limit", { concurrency: 3 }, () => {
       lineOf(ran.lines, "  Kept fault"),
       `  Kept fault grants-twice: not caught — TLC was stopped after ${seconds} seconds while it judged the records`,
     );
-    assert.equal(ran.lines.at(-1), "  Does not pass — only one translation; the result is Inconclusive; kept fault grants-twice not caught");
+    assert.equal(ran.lines.at(-1), `  Does not pass — only one translation; the result is Inconclusive; kept fault grants-twice not caught; ${NOT_REPRODUCED_REASON}`);
     assert.equal(ran.code, 1);
   });
 
@@ -120,7 +121,7 @@ describe("spex verify: what reaches the time limit", { concurrency: 3 }, () => {
       }),
       /TLC was stopped after/,
     );
-    assert.equal(lineOf(slow.lines, "  On the code:"), "  On the code: not tested");
+    assert.equal(lineOf(slow.lines, "  On the code:"), "  On the code: not validated");
     assert.deepEqual(under(slow.lines, "  Result:")[0], `    a timeout: not done after ${seconds} seconds`);
     assert.equal(lineOf(slow.lines, "  Kept fault"), `  Kept fault grants-twice: not caught — a timeout: not done after ${seconds} seconds`);
   });
