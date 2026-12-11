@@ -43,7 +43,7 @@ Specs
   lint [<path>]                                         Check specs/ for structure, IDs and citations
 
 Guards
-  verify [--since <revision>] [--keep <folder>] [<guard>…]   Check that each guard's protected behavior still holds
+  verify [--full] [--keep <folder>] [<guard>…]          Check that each guard's protected behavior still holds
   approve <guard>                                       Record your approval of a guard's rule and cases
 
 spex --version · spex <command> --help · Home: $SPEX_HOME or ~/.spex`;
@@ -133,10 +133,10 @@ const HELP: Readonly<Record<string, Help>> = {
     options: [["<path>", "The folder holding specs/ (the Git repository's top level by default)"]],
   },
   verify: {
-    usage: "spex verify [--since <revision>] [--keep <folder>] [<guard>…]",
+    usage: "spex verify [--full] [--keep <folder>] [<guard>…]",
     options: [
       ["<guard>…", "The guards to check, by name (every guard under guards/ by default)"],
-      ["--since <revision>", "Run on each guard only the steps a change since this Git revision needs", "a revision"],
+      ["--full", "Run every step, taking nothing from the check records"],
       ["--keep <folder>", "Leave every file generated for TLC and the proof system, with their command lines, in <folder>", "a folder"],
     ],
   },

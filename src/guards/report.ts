@@ -142,20 +142,21 @@ function approvalLines(name: string, approval: Checked["approval"]): string[] {
   return [`  Approval: not approved — ${said}`, `    review the rule and the cases, then run spex approve ${name}`];
 }
 
-/** With `--since`, what of the approval record and of the cases'
- * steps differs from the base, each line where it names one
- * (guards-72). */
-function sinceLines(since: Checked["since"]): string[] {
-  if (since === null) return [];
+/** What the block says of the check record, directly after the
+ * approval's lines: that it could not be read (guards-62), and that it
+ * was written, removed or could not be written (guards-76). */
+function recordLines(name: string, record: Checked["record"]): string[] {
+  const path = `guards/${name}/checked.json`;
   const lines: string[] = [];
-  if (since.approved.length > 0) lines.push(`  Approved since ${since.revision}: ${since.approved.join(", ")}`);
-  if (since.cases.length > 0) {
-    lines.push(`  Case steps changed since ${since.revision}: ${since.cases.map((label) => `"${label}"`).join(", ")}`);
-  }
+  if (record.unreadable !== null) lines.push(`  Check record: cannot be read — ${path}: ${record.unreadable}`);
+  const wrote = record.wrote;
+  if (wrote?.kind === "written") lines.push(`  Check record: written, commit ${path}`);
+  else if (wrote?.kind === "removed") lines.push(`  Check record: removed, commit the removal of ${path}`);
+  else if (wrote?.kind === "not written") lines.push(`  Check record: not written — ${wrote.cause}`);
   return lines;
 }
 
-/** With `--since`, what the block says of bringing the guard in step,
+/** What the block says of bringing the guard in step,
  * after the sentence (guards-63, guards-70). */
 function agentLines(agent: Checked["agent"]): string[] {
   if (agent === null) return [];
@@ -172,13 +173,10 @@ function agentLines(agent: Checked["agent"]): string[] {
 }
 
 /** The checks without the code: the four lines on the cases, the
- * translations, the model and the proofs, or, where a change since a
- * base left them as the base holds them, the one line that says so
- * (guards-63). */
+ * translations, the model and the proofs, or, where they are taken
+ * from the check record, the one line that says so (guards-63). */
 function withoutCodeLines(report: Checked): string[] {
-  if (report.notRunAgain !== null) {
-    return [`  Not run again: the model check and the proofs, unchanged since ${report.notRunAgain}.`];
-  }
+  if (report.notRunAgain) return ["  Not run again: the model check and the proofs, as the check record holds them."];
   return [
     ...casesLines(report),
     ...comparedLines(report.compared, report.cases.translations),
@@ -547,7 +545,7 @@ function blockLines(report: GuardReport): string[] {
     ...wrap(report.statement, "  "),
     ...agentLines(report.agent),
     ...approvalLines(report.name, report.approval),
-    ...sinceLines(report.since),
+    ...recordLines(report.name, report.record),
     ...withoutCodeLines(report),
     ...codeLines(report),
     ...resultLines(report),

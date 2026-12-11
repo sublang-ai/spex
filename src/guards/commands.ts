@@ -3,8 +3,8 @@
 
 /*
  * Guards package (guards-16, guards-17, guards-27, guards-41),
- * DR-252: the two commands.
- * `spex verify [--since <revision>] [--keep <folder>] [<guard>…]`
+ * DR-252, DR-260: the two commands.
+ * `spex verify [--full] [--keep <folder>] [<guard>…]`
  * checks every guard, or the ones named, and exits 0 only when each
  * passes. `spex approve <guard>` prints what a person is approving
  * and writes the approval record. Both keep their own exits, as
@@ -22,9 +22,9 @@ import { inside, removeCopies } from "./copy.js";
 import { listGuards, loadGuard, type Guard } from "./files.js";
 import { readItems, type ItemIndex } from "./items.js";
 import { stopProcesses } from "./processes.js";
+import { readRecord } from "./record.js";
 import { agentWords, broughtReasons, headState, newAgentRun, notFit, settleLate } from "./agent.js";
 import { refuse, refuseUse, sayApproved, sayBroughtInStep, sayCount, sayGuard, sayHeading, sayNoGuards, type Since as Approved } from "./report.js";
-import { findChange, resolveSince, type Since } from "./since.js";
 import { findTools, type Tools } from "./tlc.js";
 import { formFaults } from "./translation.js";
 import { GuardError } from "./types.js";
@@ -105,7 +105,7 @@ function keepFault(root: string, keep: string): string | null {
 }
 
 /**
- * `spex verify [--since <revision>] [--keep <folder>] [<guard>…]`
+ * `spex verify [--full] [--keep <folder>] [<guard>…]`
  * (guards-17). Returns the exit status: 0 when every guard it
  * checked passes or there is none, 3 where an agent's command revised
  * a file and the run is fit to publish, else 1. An interrupt stops the
@@ -116,18 +116,11 @@ function keepFault(root: string, keep: string): string | null {
 export async function verify(words: string[]): Promise<number> {
   const args: string[] = [];
   let kept: string | undefined;
-  let revision: string | undefined;
+  let full = false;
   for (let at = 0; at < words.length; at += 1) {
     const word = words[at];
-    if (word === "--since" || word.startsWith("--since=")) {
-      // The revision is kept as typed: the report names it so.
-      const value = word === "--since" ? words[++at] : word.slice("--since=".length);
-      if (value === undefined || value === "") {
-        refuseUse("verify", "--since needs a revision");
-        return 1;
-      }
-      revision = value;
-    } else if (word === "--keep" || word.startsWith("--keep=")) {
+    if (word === "--full") full = true;
+    else if (word === "--keep" || word.startsWith("--keep=")) {
       const value = word === "--keep" ? words[++at] : word.slice("--keep=".length);
       if (value === undefined || value === "") {
         refuseUse("verify", "--keep needs a folder");
@@ -153,16 +146,6 @@ export async function verify(words: string[]): Promise<number> {
   } catch (error) {
     refuse("verify", causeOf(error));
     return 1;
-  }
-  // The base, before any guard is checked (guards-62).
-  let base: string | null = null;
-  if (revision !== undefined) {
-    try {
-      base = resolveSince(root, revision);
-    } catch (error) {
-      refuse("verify", causeOf(error));
-      return 1;
-    }
   }
   const unknown = args.find((name) => !known.includes(name));
   if (unknown !== undefined) {
@@ -243,14 +226,12 @@ export async function verify(words: string[]): Promise<number> {
     // Java and the jar are found once, and only when a guard needs TLC.
     let found: Promise<Tools> | undefined;
     const tools = (): Promise<Tools> => (found ??= findTools());
-    // The change since the base, found once for the run and before any
-    // guard is checked, the guards' files as they stand now (guards-62).
-    const since: Since | null =
-      revision === undefined || base === null ? null : findChange(root, revision, base, names, index);
-    // With `--since`, an agent `SPEX_AGENT` names brings a guard in step
-    // (guards-64); without it, or with no agent named, none is called.
-    const words = since === null ? null : agentWords();
-    const agent = words === null ? null : { words, run: newAgentRun() };
+    // Without `--full`, an agent `SPEX_AGENT` names brings a guard in
+    // step (guards-64); with it, or with no agent named, none is called.
+    const words = full ? null : agentWords();
+    // Each guard's check record as it stood before any agent's command
+    // ran, the one whose parts a run keeps (guards-76).
+    const agent = words === null ? null : { words, run: newAgentRun(), records: new Map(names.map((name) => [name, readRecord(root, name)])) };
     sayHeading();
     let passing = 0;
     // Where an agent may revise the project's files, the blocks are
@@ -263,7 +244,7 @@ export async function verify(words: string[]): Promise<number> {
       // guards after it are checked all the same (guards-17).
       let report: GuardReport;
       try {
-        report = await checkGuard(root, name, { index, tools, keep, since, agent, reread });
+        report = await checkGuard(root, name, { index, tools, keep, full, agent, reread });
       } catch (error) {
         report = { name, cannot: [{ cause: `${UNEXPECTED}${causeOf(error)}`, note: null, steps: [] }] };
       }

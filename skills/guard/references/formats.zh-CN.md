@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=3fface0f54c4e25000f70b8277debeecc8b9afcc6a1ac401d4a0f9132154ae3f own=5148807c0909e98a8f42ab57f85e5f13dd36360b49bd9ad11cb0d776f4681679 -->
+<!-- skill-atlas:source sha256=14cc734a94a84498f0baeaeccfa338280bc062ab9a2d79c4a4b6c0c46d302801 own=fe77f407d993b98a62d55751b56a8357c3dcf1315134b3dad7199eb0d6f24fb2 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -26,6 +26,7 @@
 - [留存缺陷](#留存缺陷)
 - [绑定的审查说明](#绑定的审查说明)
 - [批准记录](#批准记录)
+- [检查记录](#检查记录)
 - [绑定有模块之前](#绑定有模块之前)
 
 ## 文件的位置
@@ -40,13 +41,14 @@
 | 每份转译的证明文件，一个 TLA+ 文件 | `guards/<guard>/proofs/<name>_proofs.tla` |
 | 每个留存缺陷 | `guards/<guard>/faults/<name>.patch` |
 | 批准记录，只由 `spex approve` 写入 | `guards/<guard>/approval.json` |
+| 检查记录，只由 `spex verify` 写入 | `guards/<guard>/checked.json` |
 | 绑定的声明和模块 | `guards/bindings/<binding>/binding.yaml` 和 `binding.mjs` |
 | 共用的绑定审查说明 | `guards/bindings/<binding>/review.md` |
 | 绑定的探针 | 它的声明中 `probes` 所指名的路径：在绑定的文件夹中，或者在一次运行所复制的文件之中，项目的测试从哪里构建就放在哪里 |
 
 - `<guard>` 是守卫条目的 ID，例如 `environments-56`。
 - 直接位于 `guards/` 下、除 `bindings` 之外的每个文件夹都是一个守卫。没有 `guard.yaml` 的文件夹会被报告为 `Cannot be checked — guards/<name>/guard.yaml: not found`，所以不要在那里放别的文件夹。
-- 守卫的文件夹只放 `guard.yaml`、`translations/`、`proofs/`、`faults/` 和 `approval.json`，不放别的东西。`translations/` 只放 `<name>.tla` 文件，`proofs/` 只放 `<name>_proofs.tla` 文件，`faults/` 只放 `<name>.patch` 文件。除 `.DS_Store` 文件之外，任何其他条目都是错误。
+- 守卫的文件夹只放 `guard.yaml`、`translations/`、`proofs/`、`faults/`、`approval.json` 和 `checked.json`，不放别的东西。`translations/` 只放 `<name>.tla` 文件，`proofs/` 只放 `<name>_proofs.tla` 文件，`faults/` 只放 `<name>.patch` 文件。除 `.DS_Store` 文件之外，任何其他条目都是错误。
 - 证明文件的 `<name>` 是该守卫某份转译的名字。不对应任何转译的证明文件是错误：`guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; a proof file is named after the translation it proves`。
 - 绑定的文件夹里有 `binding.yaml`。它可以没有 `binding.mjs`：直到本技能的步骤 6（见[绑定有模块之前](#绑定有模块之前)），以及在绑定只有探针时一直如此（见[探针](#探针)）。绑定文件夹里的文件都不经批准：`spex verify` 在每次运行时检查绑定。
 - 守卫、绑定或留存缺陷的名字由字母、数字、`.`、`_` 和 `-` 组成，以字母或数字开头。转译的名字限制更严（见[转译](#转译)）。
@@ -187,7 +189,7 @@ commands:
 | `values` | 具名的值的集合，每个都是一个由 `declared` 以及（集合有顺序时）`order` 组成的映射。可以省略 |
 | `events` | 绑定能引发什么，以及能从每个事件观察到什么。至少一个事件。`params` 是它的具名输入，`effect` 是从它观察到的具名字段，各带一个类型。两者都可以省略 |
 | `files` | 一次运行会复制的项目文件。项目中存在的路径，从根目录算起，用 `/` 书写，每个只列一次，且不含 `node_modules` 或 `.git` 这一段。任何一项都不能是 `guards` 或位于其下，无论是按名字还是经由链接：绑定的文件夹会单独复制，不是被测代码。跟随链接后通到项目之外的路径会被拒绝：`files: '<path>' leads out of the project`。文件夹会整个复制，但不含任何名为 `node_modules`、`.git` 或 `.DS_Store` 的条目 |
-| `code` | 规则所依赖的代码：一个路径列表，每一项是 `files` 中的一项或位于其下的文件或文件夹，写法与 `files` 的一项相同。省略或为空时，是 `files` 中除探针以外的每个文件。留存缺陷只改动这些文件；其中某个文件改变时，`spex verify --since` 会要求让守卫跟上变更。不被复制的路径会被拒绝：`code: '<path>' is not among the files a run copies` |
+| `code` | 规则所依赖的代码：一个路径列表，每一项是 `files` 中的一项或位于其下的文件或文件夹，写法与 `files` 的一项相同。省略或为空时，是 `files` 中除探针以外的每个文件。留存缺陷只改动这些文件；其中某个文件改变而模型没有改变时，`spex verify` 会要求让守卫跟上变更（[检查记录](#检查记录)）。不被复制的路径会被拒绝：`code: '<path>' is not among the files a run copies` |
 | `commands` | 在副本中依次运行，用来构建它。每条命令是一个词的列表，程序在前，不经 shell 运行，以副本为工作文件夹。第一个词为 `node` 时，运行的是运行 `spex` 的那个 Node。非零退出状态算作绑定失败。每条命令在 `limits.seconds` 秒后被停止，这算作超时。可以省略 |
 | `probes` | 每个探针：一个装着写下一行、或算出一行所含内容的代码的文件，测试调用来引发一个事件并记录它的辅助函数就是这样，只在测试中编译或加载。一个包含一个或多个路径的列表，从根目录算起，用 `/` 书写，每个都是绑定文件夹中或 `files` 之中的一个文件。跟随链接后通到项目之外的路径会被拒绝：`probes: '<path>' leads out of the project`。与 `tests` 同时出现，或者省略（见[探针](#探针)） |
 | `tests` | 在探针开启的情况下运行项目测试的命令，写法与 `commands` 的一项相同。与 `probes` 同时出现，或者省略 |
@@ -1135,7 +1137,37 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 绝不要手工编写或编辑这份记录。
 `spex verify` 会指出此后每一个已改变、新增或消失的条目，在重新获得批准之前守卫不会通过。
 无法按其写法读取的记录（例如合并冲突之后）使守卫成为 `not approved — <path>: <cause>`；`spex approve` 会说明这一点并替换它。
-用例的各步不在批准之内，也没有工具检查它们是否说出了平实文字所说的内容：把各步连同文字一起给用户看；`spex verify --since` 会指出自某个基准以来各步有变化的每个用例（见 [results.md](results.zh-CN.md)）。
+用例的各步不在批准之内，也没有工具检查它们是否说出了平实文字所说的内容：把各步连同文字一起给用户看；各步的改动会显示在 `guard.yaml` 的差异中。
+
+## 检查记录
+
+`spex verify` 检查完守卫之后写入 `guards/<guard>/checked.json`：工具上次对它确立了什么，按它们读过的内容记录。
+把它和守卫一起提交，守卫的每次修订也都连同它一起提交。
+
+```json
+{
+  "code": {
+    "sha256": "<64 个十六进制数字>"
+  },
+  "format": 1,
+  "model": {
+    "proofs": "<证明系统的版本>",
+    "sha256": "<64 个十六进制数字>",
+    "spex": "<Spex 的版本>",
+    "tlc": "<TLC 的版本>"
+  }
+}
+```
+
+- `model.sha256` 是守卫模型文件的摘要：每个被批准的条目（按批准记录对它取摘要的方式）、`guard.yaml`、绑定的 `binding.yaml`，以及 `translations/` 和 `proofs/` 中的每个文件。只有在每份转译下各用例都成立、各转译一致或只有一份、TLC 检查了模型并发现规则得到遵守且在某一步适用、证明被接受时，才写入这一部分。
+- `code.sha256` 是规则所依赖代码（声明中的 `code`）各文件的摘要。只有守卫通过时，才写入这一部分。
+- 两部分都可以缺失。记录中没有时间、机器或修订，只在它的字节改变时才写入。
+
+如果 `model` 部分与现状的模型相符，并且是由这个版本的 Spex 写入的，`spex verify` 就不再运行模型检查和证明，并写出 `Not run again: the model check and the proofs, as the check record holds them.`
+如果它与模型相符而与代码不符，那就是代码改变了而模型没有：守卫需要跟上变更（[SKILL.zh-CN.md](../SKILL.zh-CN.md#让守卫跟上变更)）。
+`spex verify --full` 不从任何记录中取用什么。
+绝不要手写或手改这份记录。
+无法读取的记录（例如合并冲突之后）算作没有记录：运行 `spex verify`，并提交它写入的记录（[results.zh-CN.md](results.zh-CN.md#检查记录)）。
 
 ## 绑定有模块之前
 

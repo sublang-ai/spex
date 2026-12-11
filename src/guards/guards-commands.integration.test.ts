@@ -2,16 +2,17 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-30, guards-34), DR-244 and DR-252: `spex
- * approve`, `spex verify --keep`, the refusals of both commands and
- * an interrupt, in the fixture project of `guards-fixture.test.ts`.
+ * Guards package (guards-30, guards-34), DR-244, DR-252 and DR-260:
+ * `spex approve`, an approval record that is a link, `spex verify
+ * --keep`, the refusals of both commands and an interrupt, in the
+ * fixture project of `guards-fixture.test.ts`.
  */
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { KEPT_FILE, KEPT_MARK, quoted } from "./checks.js";
@@ -159,7 +160,8 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     mkdirSync(dirname(spaced), { recursive: true });
     cpSync(tools.jar, spaced);
     const kept = join(scratch, "kept-4");
-    assert.equal((await spex(dir, ["verify", "--keep", kept], { env: { SPEX_TLC_JAR: spaced } })).code, passing);
+    // With --full, every step runs again, as the first run's (guards-63).
+    assert.equal((await spex(dir, ["verify", "--full", "--keep", kept], { env: { SPEX_TLC_JAR: spaced } })).code, passing);
     const line = read(join(kept, GUARD), "cases/command.txt").trim().split("\n").at(-1) as string;
     assert.ok(line.includes(` -cp '${spaced}' tlc2.TLC `), line);
     if (process.platform !== "win32") {
@@ -416,6 +418,24 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     assert.equal(read(dir, APPROVAL), `${JSON.stringify(record, null, 2)}\n`, "written without the file labels");
   });
 
+  it("an approval record that is a link is not read or written through", { skip: process.platform === "win32" }, async () => {
+    const dir = await project();
+    // The record moved outside the project, a link left in its place.
+    const outside = join(scratch, `approval-outside-${Date.now()}.json`);
+    const text = read(dir, APPROVAL);
+    writeFileSync(outside, text);
+    rmSync(join(dir, ...APPROVAL.split("/")));
+    symlinkSync(outside, join(dir, ...APPROVAL.split("/")));
+    const verified = await spex(dir, ["verify"]);
+    assert.equal(lineOf(block(verified.stdout), "  Approval:"), `  Approval: not approved — ${APPROVAL}: a link, not a file`, verified.stdout);
+    const approved = await spex(dir, ["approve", GUARD]);
+    assert.equal(approved.code, 0, approved.stderr);
+    assert.ok(approved.stdout.includes(`\n\nThe last record cannot be read — ${APPROVAL}: a link, not a file.\nApproved ${GUARD} — commit ${APPROVAL}.\n`), approved.stdout);
+    assert.ok(lstatSync(join(dir, ...APPROVAL.split("/"))).isFile(), "a file in the link's place");
+    assert.equal(read(dir, APPROVAL), text);
+    assert.equal(readFileSync(outside, "utf8"), text, "the file the link led to as it was");
+  });
+
   it("spex approve needs no Java, and refuses a guard whose translation breaks the form, leaving the record as it was", async () => {
     const dir = await project();
     const record = read(dir, APPROVAL);
@@ -434,8 +454,8 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     const dir = await project();
     const files = filesOf(dir);
     const cases: [string[], string][] = [
-      [["verify", "--fast"], "spex verify: unknown option --fast\nUsage: spex verify [--since <revision>] [--keep <folder>] [<guard>…]\n"],
-      [["verify", "--keep"], "spex verify: --keep needs a folder\nUsage: spex verify [--since <revision>] [--keep <folder>] [<guard>…]\n"],
+      [["verify", "--fast"], "spex verify: unknown option --fast\nUsage: spex verify [--full] [--keep <folder>] [<guard>…]\n"],
+      [["verify", "--keep"], "spex verify: --keep needs a folder\nUsage: spex verify [--full] [--keep <folder>] [<guard>…]\n"],
       [["verify", "lock-10"], "spex verify: lock-10 is no guard under guards/\n"],
       [["approve"], "spex approve: missing <guard>\nUsage: spex approve <guard>\n"],
       [["approve", GUARD, "x"], "spex approve: unexpected argument x\nUsage: spex approve <guard>\n"],

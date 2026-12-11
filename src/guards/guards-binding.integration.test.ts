@@ -35,6 +35,7 @@ import {
   useFixture,
   verified,
   write,
+  RECORD,
 } from "./guards-fixture.test.js";
 
 useFixture();
@@ -126,6 +127,8 @@ describe("spex verify: a binding that leaves the tests on the code short", { con
     assert.equal(lineOf(lines, "  On the code:"), "  On the code: 0 of 52 steps tested");
     assert.deepEqual(under(lines, "  On the code:"), ["    0 records in 0 sequences: 0 matched, 0 not judged; the rule applied at 0; they reached 0 of the model's 52 steps"], "the binding failed before any event");
     assert.equal(lineOf(lines, "  Kept fault"), `  Kept fault grants-twice: not caught — the binding failed: ${cause.slice("    a failing binding: ".length)}`);
+    // Each run starts with no check record, so that every step runs (guards-29).
+    write(dir, RECORD, null);
     const second = await spex(dir, ["verify"]);
     assert.equal(second.stdout, first.stdout, "the same inputs give the same report");
   });

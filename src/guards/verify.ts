@@ -4,7 +4,8 @@
 /*
  * Guards package (guards-12, guards-17 to guards-25, guards-28,
  * guards-36, guards-38, guards-39, guards-42, guards-50 to guards-57,
- * guards-61, guards-71), DR-243, DR-244, DR-252 and DR-258: what
+ * guards-61 to guards-63, guards-71, guards-76), DR-243, DR-244,
+ * DR-252, DR-258 and DR-260: what
  * `spex verify` does for one guard. It
  * loads the guard and compares its inputs with the approval record.
  * Without the code, TLC reads each translation alone, evaluates the
@@ -22,7 +23,8 @@
  * "forbidden" at its last. This file settles the result and whether the
  * guard passes. It calls no
  * language model and draws nothing at random. It prints nothing:
- * `report.ts` does. It writes nothing in the project.
+ * `report.ts` does. It writes nothing in the project but the guard's
+ * check record (guards-76).
  */
 
 import { execFileSync } from "node:child_process";
@@ -57,6 +59,8 @@ import {
   NoTranslation,
   changedSinceLoaded,
   loadGuard,
+  loadGuardCore,
+  type GuardCore,
   type Binding,
   type BindingKind,
   type Fault,
@@ -64,10 +68,11 @@ import {
   type Limits,
 } from "./files.js";
 import type { ItemIndex } from "./items.js";
-import { bringInStep, type AgentRun, type Brought } from "./agent.js";
+import { bringInStep, noteOwnWrite, type AgentRun, type Brought } from "./agent.js";
+import { ofCodePath } from "./head.js";
 import { applyPatch } from "./patch.js";
 import { lastWords, runProcess, type Ran } from "./processes.js";
-import { sinceBase, type Since } from "./since.js";
+import { codeDigest, modelDigest, readRecord, recordPath, writeRecord, type CheckRecord, type RecordRead, type RecordWrite } from "./record.js";
 import {
   caseOpenings,
   copyValues,
@@ -271,11 +276,6 @@ export type AgentLine =
   | { kind: "revised"; paths: string[] }
   | { kind: "nothing" };
 
-/** The lines on what differs since a base (guards-72): the IDs of the
- * items approved since it and the labels of the cases whose steps
- * changed, each line printed only where it names one. */
-export type SinceLines = { revision: string; approved: string[]; cases: string[] };
-
 /** How a guard's inputs stand; `unreadable` is why its record could
  * not be read. */
 export type Approval = ApprovalState & {
@@ -291,17 +291,16 @@ export type Checked = {
   behavior: string;
   /** The behavior item's statement. */
   statement: string;
-  /** With `--since`, what the block says of bringing the guard in
-   * step, after the sentence; null where it says nothing (guards-63,
-   * guards-70). */
+  /** What the block says of bringing the guard in step, after the
+   * sentence; null where it says nothing (guards-63, guards-70). */
   agent: AgentLine | null;
   approval: Approval;
-  /** With `--since`, what of the approval record and of the cases'
-   * steps differs from the base (guards-72); null without it. */
-  since: SinceLines | null;
-  /** With `--since`, the revision as the command line gives it where
-   * steps 4 to 6 were not run (guards-63); null where they ran. */
-  notRunAgain: string | null;
+  /** What the block says of the check record: why it could not be
+   * read (guards-62), and what the run did to it (guards-76). */
+  record: { unreadable: string | null; wrote: RecordWrite };
+  /** Steps 4 to 6 were not run, as the check record holds them
+   * (guards-63). */
+  notRunAgain: boolean;
   cases: { count: number; permitted: number; forbidden: number; translations: string[]; failures: CaseFailure[] };
   /** How the translations compare; null for a guard with one. */
   compared: Comparison | null;
@@ -309,8 +308,7 @@ export type Checked = {
   judging: string;
   model: OnModel | null;
   /** How the proofs stand, or why they were not checked; `not run
-   * again` where a change since a base leaves them as the base holds
-   * them (guards-63). */
+   * again` where they are taken from the check record (guards-63). */
   proofs: ProofCheck | { kind: "not checked"; cause: string } | { kind: "not run again" };
   /** The tests on the code, or why there were none. */
   code: OnCode | null;
@@ -343,6 +341,9 @@ export type Checked = {
   /** How the agent's command brought it in step, where one did
    * (guards-65); null where none ran. */
   brought: Brought | null;
+  /** Steps 4 to 6 found, in this run, all that a check record's `model`
+   * part says (guards-76). */
+  established: boolean;
 };
 
 /** A guard an agent's command left not checked further (guards-65):
@@ -1243,23 +1244,36 @@ export type Run = {
   tools: () => Promise<Tools>;
   /** The folder of `--keep`, or null. */
   keep: string | null;
-  /** With `--since`, the change since the base, found once before any
-   * guard; null without it. */
-  since?: Since | null;
-  /** With `--since` and `SPEX_AGENT` naming an agent: its words and
-   * what its commands did in the run (guards-64, guards-65); null
+  /** With `--full`, nothing is taken from any check record and no
+   * agent is called (guards-63). */
+  full?: boolean;
+  /** Without `--full` and with `SPEX_AGENT` naming an agent: its words
+   * and what its commands did in the run (guards-64, guards-65); null
    * otherwise. */
-  agent?: { words: string[]; run: AgentRun } | null;
+  agent?: { words: string[]; run: AgentRun; records?: ReadonlyMap<string, RecordRead> } | null;
   /** Read the tree's items again, after an agent's command revised
    * the project's files. */
   reread?: () => void;
 };
 
-/** What a change since a base calls for on one guard (guards-63):
- * what the block says of bringing it in step, the lines on what
- * differs since the base, and, where neither its code nor its model is
- * touched, the revision steps 4 to 6 are taken from. */
-type Plan = { agent: AgentLine | null; since: SinceLines | null; notRunAgain: string | null };
+/** What the change since a guard's check record calls for on it
+ * (guards-63): what the block says of bringing it in step, and whether
+ * steps 4 to 6 are taken from the record. */
+type Plan = { agent: AgentLine | null; notRunAgain: boolean };
+
+/** Whether an agent's command in this run changed, added or removed
+ * one of the guard's model files, a file of its code or its check
+ * record (guards-63): an item's file counting as a model file. */
+function revisedByAgent(root: string, guard: GuardCore, revised: ReadonlySet<string>): boolean {
+  const own = [`${guard.folder}/guard.yaml`, `${guard.binding.folder}/binding.yaml`, recordPath(guard.name)];
+  const folders = [`${guard.folder}/translations/`, `${guard.folder}/proofs/`];
+  const items = [guard.items.guard, guard.items.behavior, ...guard.items.cited].map((item) => item.file);
+  for (const path of revised) {
+    if (own.includes(path) || items.includes(path) || folders.some((folder) => path.startsWith(folder))) return true;
+    if (ofCodePath(root, guard.binding, path)) return true;
+  }
+  return false;
+}
 
 /** Why a kept fault was not caught on a copy whose module's process
  * did not cause every sequence. */
@@ -1290,18 +1304,42 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   const cannot = (cause: string): GuardReport => ({ name, cannot: [{ cause, note: null, steps: [] }], ...ran() });
   const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-  // With `--since`, a guard whose code the change touches and whose
-  // model it does not is brought in step first, where an agent is
-  // named (guards-64): what its command did settles the guard
-  // (guards-65), and the guard is then loaded as the command left it.
-  const since = run.since ?? null;
-  const touched = since === null ? null : (since.touched.get(name) ?? { code: true, model: true, codePaths: [] });
+  // The check record, read and compared with the guard as it stands,
+  // before any agent's command runs for it (guards-62). A guard whose
+  // declaration, guard file or items do not load is one whose model
+  // the change touches, so that step 1 finds the error.
+  const read = readRecord(root, name);
+  // The record as it stood before any agent's command in this run: a
+  // part a run keeps is never one an agent wrote (guards-76).
+  const prior = run.agent?.records?.get(name) ?? read;
+  let core: GuardCore | null = null;
+  try {
+    core = loadGuardCore(root, name, run.index());
+  } catch {
+    core = null;
+  }
+  const full = run.full === true;
+  const agentRun = run.agent?.run ?? null;
+  // A guard whose files an agent's command in this run changed takes
+  // nothing from its record, and is not brought in step again.
+  const byAgent = agentRun !== null && core !== null && revisedByAgent(root, core, agentRun.revised);
+  let stepsOnly = false;
   let brought: Brought | null = null;
-  if (touched !== null) {
-    if (touched.code && touched.model) agent = { kind: "again" };
-    else if (touched.code && (run.agent ?? null) === null) agent = { kind: "no agent" };
-    else if (touched.code && run.agent != null) {
-      brought = await bringInStep(root, name, touched.codePaths, run.agent.words, run.agent.run);
+  if (!full && !byAgent && core !== null) {
+    const model = read.record?.model;
+    const modelAs = model !== undefined && model.spex === spexVersion() && model.sha256 === modelDigest(root, core);
+    const code = read.record?.code;
+    const codeAs = code === undefined || code.sha256 === codeDigest(root, core.binding);
+    if (!codeAs && !modelAs) agent = { kind: "again" };
+    else if (codeAs && modelAs) stepsOnly = true;
+    else if (!codeAs && (run.agent ?? null) === null) {
+      agent = { kind: "no agent" };
+      stepsOnly = true;
+    } else if (!codeAs && run.agent != null) {
+      // Brought in step first (guards-64): what its command did settles
+      // the guard (guards-65), which is then loaded as the command left
+      // it and checked by every step.
+      brought = await bringInStep(root, name, run.agent.words, run.agent.run);
       if (brought !== null) {
         agent = brought.revised.length === 0 ? { kind: "nothing" } : { kind: "revised", paths: brought.revised };
         if (brought.revised.length > 0) run.reread?.();
@@ -1330,6 +1368,9 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
     }
     return cannot(error instanceof GuardError ? error.message : `${UNEXPECTED}${said(error)}`);
   }
+  // The digests of the files the checks read, taken as they are loaded
+  // and compared when the checks end (guards-76).
+  const loaded: Loaded = { model: modelDigest(root, guard), code: codeDigest(root, guard.binding) };
 
   // 2. The inputs against the approval record.
   let approval: Approval;
@@ -1347,15 +1388,8 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
     approval = { approved: false, recorded: true, changed: [], added: [], gone: [], unreadable: null, wrote: true };
   }
 
-  // With `--since`, the steps the change calls for (guards-63) and
-  // what of the record and the cases' steps differs since the base
-  // (guards-72).
-  const plan: Plan = { agent, since: null, notRunAgain: null };
-  if (since !== null && touched !== null) {
-    if (!touched.code && !touched.model) plan.notRunAgain = since.revision;
-    const atBase = since.atBase.get(name) ?? { approval: null, entries: null };
-    plan.since = { revision: since.revision, ...sinceBase(atBase, record, guard.cases) };
-  }
+  // The steps the change since the check record calls for (guards-63).
+  const plan: Plan = { agent, notRunAgain: stepsOnly };
 
   // TLC, and where it runs.
   let tools: Tools;
@@ -1382,6 +1416,10 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
       // does not pass in this run (guards-65).
       if (brought.others !== null) report.reasons.push(`the agent changed what a person approves: ${brought.others}`);
     }
+    // The record that is true of the guard as it stands, written once
+    // its checks end and before the run's end finds what is committed
+    // (guards-76).
+    report.record = { unreadable: read.unreadable, wrote: keepRecord(root, guard, report, stepsOnly ? (read.record?.model ?? null) : null, prior, loaded, run) };
     return report;
   } catch (error) {
     if (!(error instanceof GuardError)) throw error;
@@ -1389,6 +1427,48 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   } finally {
     removeFolder(home);
   }
+}
+
+/** The digests of a guard's model files and of its code as the guard
+ * was loaded for its checks: null where they could not be read. */
+type Loaded = { model: string | null; code: string | null };
+
+/**
+ * Write the guard's check record that is true of it as it stands
+ * (guards-76): the `model` part where steps 4 to 6 established it in
+ * this run, or the record's own where they were taken from it; the
+ * `code` part where the guard passes, else the one the record held
+ * before any agent's command in this run (`prior`). A part whose files
+ * changed while the guard was checked, their digest when its checks
+ * end not the one they had when it was loaded, is not written anew:
+ * the record keeps the part `prior` held. Spex's own write is no
+ * agent's doing (guards-65).
+ */
+function keepRecord(
+  root: string,
+  guard: Guard,
+  report: Checked,
+  taken: CheckRecord["model"] | null,
+  prior: RecordRead,
+  loaded: Loaded,
+  run: Run,
+): RecordWrite {
+  const now = readRecord(root, guard.name);
+  const held = prior.record;
+  const part: CheckRecord = {};
+  const { tlc, proof } = report.versions;
+  if (taken !== null) part.model = taken;
+  else if (report.established && tlc !== null && proof !== null) {
+    const sha256 = modelDigest(root, guard);
+    if (sha256 !== null && sha256 === loaded.model) part.model = { proofs: proof.version, sha256, spex: report.versions.spex, tlc };
+    else if (held?.model !== undefined) part.model = held.model;
+  }
+  const code = report.reasons.length === 0 ? codeDigest(root, guard.binding) : null;
+  if (code !== null && code === loaded.code) part.code = { sha256: code };
+  else if (held?.code !== undefined) part.code = held.code;
+  const wrote = writeRecord(root, guard.name, part, now);
+  if (wrote !== null && run.agent != null) noteOwnWrite(root, run.agent.run, recordPath(guard.name));
+  return wrote;
 }
 
 /**
@@ -1447,12 +1527,12 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   // The first translation in name order: its model is checked and
   // judges the code.
   const judging: Translation = translations[0];
-  // Where a change since a base touches neither the guard's code nor
-  // its model, the form of the translations, TLC without the code and
-  // the proofs are not run again: what they found is taken from the
-  // base, and one run of TLC lists the model's steps, which the code is
-  // tested and judged against (guards-63).
-  const stepsOnly = plan.notRunAgain !== null;
+  // Where the model is as the check record holds it, the form of the
+  // translations, TLC without the code and the proofs are not run
+  // again: what they found is taken from the record, and one run of
+  // TLC lists the model's steps, which the code is tested and judged
+  // against (guards-63).
+  const stepsOnly = plan.notRunAgain;
 
   // 0. Each translation alone, every fault of every one.
   const forms = stepsOnly ? [] : await together(translations.map((translation) => checkForm(shop, translation)));
@@ -1495,7 +1575,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   if (compared?.kind === "not compared") causes.push({ kind: "not compared", cause: compared.cause });
   // The run that only lists the model's steps checks nothing of the
   // rule: where it is stopped, the code is not validated, and that the
-  // rule applies is taken from the base.
+  // rule applies is taken from the check record.
   const listing = stepsOnly && model.kind === "not checked" ? `${model.cause} while it listed the model's steps` : null;
   if (listing !== null) causes.push({ kind: "stopped", cause: listing });
   else if (model.kind === "not checked") causes.push({ kind: "stopped", cause: `${model.cause} while it checked the model` });
@@ -1639,8 +1719,8 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   if (!approval.approved) reasons.push("not approved");
   if (casesFailed) reasons.push("the check of cases without the code failed");
   // Where steps 4 to 6 were not run, the translations' agreement is
-  // taken from the base (guards-25); their number is counted all the
-  // same, the change touching no translation, so that it is the base's.
+  // taken from the check record (guards-25); their number is counted on
+  // the guard as it stands.
   if (translations.length < 2) reasons.push("only one translation");
   if (compared?.kind === "differ") reasons.push("the translations differ");
   if (compared?.kind === "not compared") reasons.push("the translations were not compared");
@@ -1669,7 +1749,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     statement: guard.items.behavior.statement,
     agent: plan.agent,
     approval,
-    since: plan.since,
+    record: { unreadable: null, wrote: null },
     notRunAgain: plan.notRunAgain,
     cases: {
       count: guard.cases.length,
@@ -1697,8 +1777,9 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     causes,
     assumes: [
       ...assumptions(proof, guard.binding.kind, Object.keys(guard.binding.vocabulary.orders).length > 0),
-      // What steps 4 to 6 would have found rests on the base (guards-23).
-      ...(stepsOnly ? [`the guard passed at ${plan.notRunAgain}: not checked`] : []),
+      // What steps 4 to 6 would have found rests on the check record
+      // (guards-23).
+      ...(stepsOnly ? ["the check record is true of this model: not checked"] : []),
     ],
     versions: {
       spex: spexVersion(),
@@ -1715,6 +1796,17 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     forbidden,
     reasons,
     brought: null,
+    // Every case as marked under every translation, the translations
+    // in agreement or one, the model checked with the rule applying at
+    // some step, and the proofs accepted (guards-76).
+    established:
+      !stepsOnly &&
+      !casesFailed &&
+      cases.kind === "done" &&
+      (compared === null || compared.kind === "agreement") &&
+      model.kind === "checked" &&
+      model.applied > 0 &&
+      proofs.kind === "accepted",
   };
 }
 

@@ -3683,6 +3683,7 @@ describe('the repository\'s skills', () => {
     assert.match(check, /`Rule proved, code validated`/, 'the last step names the passing result');
     assert.match(check, /`spex verify <guard>`/, 'the last step runs spex verify');
     assert.match(check, /`spex approve <guard>` only when the person says so\b/, 'spex approve runs only when the person says so');
+    assert.match(check, /`guards\/<guard>\/` with its check record/, 'the sixth step commits checked.json with the guard');
 
     const text = fs.readFileSync(guard.file, 'utf8');
     const instep = text.slice(text.indexOf('\n## Bringing a guard in step\n'), text.indexOf('\n## Later changes\n'));
@@ -3694,7 +3695,8 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /Change no item, no file of the code any rule depends on, and no approval record, of this guard or any other/, 'what it never changes');
     assert.match(instep, /Change no kept fault of this guard whose patch still applies\. Where one no longer applies, replace it with one that still reproduces each forbidden case it reproduced\. Change no kept fault of another guard, whether its patch applies or not\./, 'a kept fault replaced only where its patch no longer applies, and no other guard\'s');
     assert.match(instep, /Where the changed code can do what the rule forbids, still revise the model to say what the code does\. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the result `Rule broken on the model`, with its sequence, for the person\./, 'a broken rule left for the person');
-    assert.match(instep, /^- Commit what you revise/m, 'it commits what it revises');
+    assert.match(instep, /^- Change no other guard's check record\.$/m, 'no other guard\'s check record');
+    assert.match(instep, /^- Run `spex verify <guard>`, then commit what you revise with the check record `guards\/<guard>\/checked\.json` it leaves/m, 'it runs spex verify and commits what it revises with the check record');
     assert.match(instep, /a later run, on that commit and naming no agent, checks it/, 'for the run that follows to check');
     assert.match(text, /\bWithout subagents\b[^.]*\bthe translations were not independent\b/, 'guard names the fallback without subagents');
     assert.match(text, /\bWhen an item of the guard changes\b[^\n]*\bDraft the translations and their proofs again\b[^\n]*\bbefore you ask for approval\b/, 'a changed item has the translations and their proofs drafted again');

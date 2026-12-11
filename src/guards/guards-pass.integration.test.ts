@@ -46,6 +46,7 @@ import {
   PROOF_NAMED,
   PROOF_VERSION,
   PROVED,
+  RECORD_WRITTEN,
   REPRODUCED,
   SOLVERS,
   SPEC,
@@ -81,23 +82,29 @@ describe("spex verify: the result Rule proved, code validated", { concurrency: 3
       "  refuse the taker and report the taker among those waiting, as [lock-4] orders them.",
     ]);
     assert.equal(STATEMENT_SAID.length > 100, true, "the statement is wrapped");
-    assert.deepEqual(ran.lines.slice(3, 7), ["  Approval: approved", CASES_OK, AGREE, MODEL_OK]);
-    assert.match(ran.lines[7], /^ {4}TLC's own estimate of the chance it missed a state: \S+$/);
+    // The check record is written where the run established a part of
+    // it: without a proof system, it neither checked the proofs nor
+    // passed, and writes none (guards-76).
+    const written = PROVED ? [RECORD_WRITTEN] : [];
+    assert.deepEqual(ran.lines.slice(3, 4 + written.length), ["  Approval: approved", ...written]);
+    const lines = [...ran.lines.slice(0, 4), ...ran.lines.slice(4 + written.length)];
+    assert.deepEqual(lines.slice(4, 7), [CASES_OK, AGREE, MODEL_OK]);
+    assert.match(lines[7], /^ {4}TLC's own estimate of the chance it missed a state: \S+$/);
     // Without a proof system the proofs are not accepted: the code is tested all the same.
     const after = 8 + 5 + PROOFS_CAUSE.length + ASSUMES.length;
-    assert.deepEqual(ran.lines.slice(8, after), [PROOFS_OK, CODE_OK, CASES_ON_CODE, RECORDS_OK, RESULT_OK, ...PROOFS_CAUSE, ...ASSUMES]);
+    assert.deepEqual(lines.slice(8, after), [PROOFS_OK, CODE_OK, CASES_ON_CODE, RECORDS_OK, RESULT_OK, ...PROOFS_CAUSE, ...ASSUMES]);
     assert.equal(
-      ran.lines[after],
+      lines[after],
       `    Spex ${SPEX_VERSION}, Node ${process.versions.node}, TLC ${TLC_PIN.version} (${tools.pinned ? "the pinned copy" : "not the pinned copy"}), ${PROOF_NAMED}, Java ${tools.javaVersion}`,
     );
     // The solvers the proof system names stand under the versions line, only where one was found.
-    assert.deepEqual(ran.lines.slice(after + 1, after + 1 + SOLVERS.length), SOLVERS);
+    assert.deepEqual(lines.slice(after + 1, after + 1 + SOLVERS.length), SOLVERS);
     const rest = after + 1 + SOLVERS.length;
-    assert.match(ran.lines[rest], /^ {4}no Git revision, copied files sha256 [0-9a-f]{12}$/);
-    assert.equal(ran.lines[rest + 1], LIMITS);
+    assert.match(lines[rest], /^ {4}no Git revision, copied files sha256 [0-9a-f]{12}$/);
+    assert.equal(lines[rest + 1], LIMITS);
     const verdict = PROVED ? "  Passes" : `  Does not pass — ${NOT_PROVED.join("; ")}`;
     // The forbidden case stands after the kept fault, reproduced by it in the module's sequence of it.
-    assert.deepEqual(ran.lines.slice(rest + 2), [...FAULT_CAUGHT, ...REPRODUCED, verdict]);
+    assert.deepEqual(lines.slice(rest + 2), [...FAULT_CAUGHT, ...REPRODUCED, verdict]);
     assert.equal(ran.stdout, `${HEADING}\n\n${ran.lines.join("\n")}\n\n${PROVED ? 1 : 0} of 1 guards pass.\n`);
     assert.equal(ran.code, PROVED ? 0 : 1, PROVED ? "every guard passes: exit 0" : "an Inconclusive guard does not pass: exit 1");
   });

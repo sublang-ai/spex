@@ -2,15 +2,16 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-68, guards-69), DR-258: what the suites of an
- * agent that brings a guard in step share. The fixture project of
- * `guards-fixture.test.ts` is committed to a Git repository the suite
- * makes, with a comment added to the lock's code and committed since
- * that base. `SPEX_AGENT` names a stand-in: a Node program the suite
- * writes outside the project, which notes its words, its working folder
- * and its standard input in a file beside it, does what its scenario
- * says, its own Git commands reading no configuration of the machine,
- * and notes how it left the project. This file holds no test: it is
+ * Guards package (guards-68, guards-69), DR-258, DR-260: what the
+ * suites of an agent that brings a guard in step share. The fixture
+ * project of `guards-fixture.test.ts` is committed to a Git repository
+ * the suite makes with the check record a first run wrote, with a
+ * comment then added to the lock's code and committed. `SPEX_AGENT`
+ * names a stand-in: a Node program the suite writes outside the
+ * project, which notes its words, its working folder, its standard
+ * input and whether `SPEX_AGENT` is in its environment in a file beside
+ * it, does what its scenario says, its own Git commands reading no
+ * configuration of the machine, and notes how it left the project. This file holds no test: it is
  * named as one so that it stays out of the published package.
  */
 
@@ -19,8 +20,10 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  CLI,
   CODE,
   FAULT,
+  RECORD,
   GUARD,
   TRANSLATION_A,
   TRANSLATION_B,
@@ -28,6 +31,7 @@ import {
   commitAll,
   git,
   read,
+  repository,
   scratch,
   spex,
   swap,
@@ -35,7 +39,7 @@ import {
   type Change,
   type Ran,
 } from "./guards-fixture.test.js";
-import { based } from "./guards-since-fixture.test.js";
+import { mapDigest, modelMap, recordOf, recordText, recorded } from "./guards-record-fixture.test.js";
 
 /** A second file of the lock's code. */
 export const NAMES = "src/names.mjs";
@@ -106,26 +110,33 @@ export const SECOND: Change = {
 };
 
 /**
- * The fixture, with `extra` made, approved and committed as the base,
- * then a comment added to each of `files` of the lock's code and
- * committed: `--since HEAD~1` names the base. The second guard is
- * approved too where `extra` holds it.
+ * The fixture with `extra` made and approved, verified once, with
+ * `model` then made, the second guard approved too where `extra` holds
+ * it, `base` done, and all of it, the first run's check records among
+ * it, committed; then a comment added to each of `files` of
+ * the lock's code and committed.
  */
-export async function changedSinceBase(
+export async function changedSinceRecord(
   files: readonly string[] = ["src/lock.mjs"],
   extra: Change = {},
-  options: { edit?: (text: string) => string; base?: (dir: string) => void } = {},
+  options: { edit?: (text: string) => string; base?: (dir: string) => void; model?: Change } = {},
 ): Promise<string> {
-  const dir = await based({ [NAMES]: NAMES_CODE, ...extra });
+  const dir = await recorded({ [NAMES]: NAMES_CODE, ...extra }, { git: false });
+  // Model files changed after the first run, with the record's model
+  // digest worked out again by the suite, as a run that passed on them
+  // would write it (guards-75).
+  if (options.model !== undefined) {
+    for (const [path, text] of Object.entries(options.model)) write(dir, path, text);
+    const record = recordOf(dir);
+    assert.ok(record?.model !== undefined, "the first run recorded the model");
+    write(dir, RECORD, recordText({ ...record, model: { ...record.model, sha256: mapDigest(modelMap(dir)) } }));
+  }
   if (Object.hasOwn(extra, OTHER_SPEC_FILE)) {
     const approved = await spex(dir, ["approve", OTHER]);
     assert.equal(approved.code, 0, `the second guard is approved: ${approved.stderr}${approved.stdout}`);
-    commitAll(dir, "the second guard approved");
   }
-  if (options.base !== undefined) {
-    options.base(dir);
-    commitAll(dir, "the base");
-  }
+  options.base?.(dir);
+  repository(dir);
   for (const file of files) write(dir, file, (options.edit ?? commentedJs)(read(dir, file)));
   commitAll(dir, "a change to the code");
   return dir;
@@ -203,7 +214,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 const NOTES = ${JSON.stringify(notes)};
 const input = readFileSync(0, "utf8");
-appendFileSync(NOTES, JSON.stringify({ given: { words: process.argv.slice(1), cwd: process.cwd(), input } }) + "\\n");
+appendFileSync(NOTES, JSON.stringify({ given: { words: process.argv.slice(1), cwd: process.cwd(), input, agent: "SPEX_AGENT" in process.env } }) + "\\n");
 const env = {
   ...process.env,
   GIT_CONFIG_GLOBAL: "/dev/null",
@@ -230,6 +241,16 @@ function commit(paths, message) {
   git(["add", "--", ...paths]);
   git(["commit", "-q", "-m", message]);
 }
+// Run the built spex verify on the guard, as an agent does before it
+// commits, and commit \`paths\` with the check record that run leaves.
+function commitWithRecord(paths, message) {
+  try {
+    execFileSync(process.execPath, [${JSON.stringify(CLI)}, "verify", ${JSON.stringify(GUARD)}], { stdio: "ignore" });
+  } catch {
+    // A guard that does not pass exits 1: the record is written all the same.
+  }
+  commit([...paths, ${JSON.stringify(RECORD)}], message);
+}
 ${STANDING_JS}
 ${body}
 appendFileSync(NOTES, JSON.stringify({ left: standing() }) + "\\n");
@@ -240,12 +261,12 @@ appendFileSync(NOTES, JSON.stringify({ left: standing() }) + "\\n");
 
 /** What the stand-in noted: each time it was given its words, working
  * folder and input, and how it left the project where it ended. */
-export function notes(agent: StandIn): { given: { words: string[]; cwd: string; input: string }[]; left: Standing[] } {
+export function notes(agent: StandIn): { given: { words: string[]; cwd: string; input: string; agent: boolean }[]; left: Standing[] } {
   if (!existsSync(agent.notes)) return { given: [], left: [] };
   const lines = readFileSync(agent.notes, "utf8")
     .split("\n")
     .filter((line) => line !== "")
-    .map((line) => JSON.parse(line) as { given?: { words: string[]; cwd: string; input: string }; left?: Standing });
+    .map((line) => JSON.parse(line) as { given?: { words: string[]; cwd: string; input: string; agent: boolean }; left?: Standing });
   return {
     given: lines.flatMap((line) => (line.given === undefined ? [] : [line.given])),
     left: lines.flatMap((line) => (line.left === undefined ? [] : [line.left])),
@@ -253,23 +274,34 @@ export function notes(agent: StandIn): { given: { words: string[]; cwd: string; 
 }
 
 /** The text the stand-in reads on its standard input (guards-64). */
-export function prompt(paths: readonly string[]): string {
-  return [
-    `Bring the guard ${GUARD} in step with the code its rule lock-3 depends on.`,
-    "The change touches these files of that code:",
-    ...paths,
-    "Follow the guard skill's step for bringing a guard in step.",
-    "Commit what you revise.",
-    "",
-  ].join("\n");
+export const PROMPT = [
+  `Bring the guard ${GUARD} in step with the code its rule lock-3 depends on.`,
+  "That code has changed since the guard last passed.",
+  "Follow the guard skill's step for bringing a guard in step.",
+  "Commit what you revise, with the check record `spex verify` leaves.",
+  "",
+].join("\n");
+
+/** A folder's standing without the guards' check records, the one
+ * file `spex verify` writes (guards-28): its files but those, and the
+ * lines of `git status --porcelain` but theirs. */
+function withoutRecords(at: Standing): Standing {
+  const record = /^guards\/[^/]+\/checked\.json$/;
+  const files = Object.fromEntries(Object.entries(at.files).filter(([path]) => !record.test(path)));
+  const status = at.status
+    .split("\n")
+    .filter((line) => !record.test(line.slice(3)))
+    .join("\n");
+  return { ...at, files, status };
 }
 
 /**
  * Run `spex verify` with `args` in `dir`, `SPEX_AGENT` naming the
- * stand-in, and check that Spex itself changed nothing: the project's
- * files, `HEAD`, `git status --porcelain` and the index are after the
- * run as the stand-in left them, or, where it noted nothing at its
- * end, as they were before the run (guards-64, guards-65).
+ * stand-in, and check that Spex itself changed nothing but the check
+ * records: the project's files, `HEAD`, `git status --porcelain` and the
+ * index are after the run as the stand-in left them, or, where it noted
+ * nothing at its end, as they were before the run (guards-64,
+ * guards-65).
  */
 export async function withAgent(
   dir: string,
@@ -282,20 +314,16 @@ export async function withAgent(
   const ran = await spex(dir, ["verify", ...args], { env: { SPEX_AGENT: command, ...env } });
   const left = typeof agent === "string" ? [] : notes(agent).left;
   const expected = left.length === 0 ? before : left[left.length - 1];
-  const now = standing(dir);
-  assert.deepEqual(now.files, expected.files, "the project's files are as the stand-in left them");
+  const now = withoutRecords(standing(dir));
+  const was = withoutRecords(expected);
+  assert.deepEqual(now.files, was.files, "the project's files are as the stand-in left them, but the check records");
   assert.equal(now.head, expected.head, "and HEAD");
-  assert.equal(now.status, expected.status, "and git status --porcelain");
+  assert.equal(now.status, was.status, "and git status --porcelain");
   assert.equal(now.index, expected.index, "and the index");
   const lines = ran.stdout.split("\n");
   const count = lines.findIndex((line) => / of \d+ guards pass\.$/.test(line));
   assert.ok(count >= 0, ran.stdout);
   return { ...ran, lines: block(ran.stdout), after: lines.slice(count + 1).filter((line) => line !== "") };
-}
-
-/** The base's commit, by `HEAD~1` as the suite commits it. */
-export function baseOf(dir: string): string {
-  return git(dir, ["rev-parse", "HEAD~1"]).trim();
 }
 
 export { CODE };
