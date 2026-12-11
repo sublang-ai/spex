@@ -11,8 +11,9 @@
  * project, which notes its words, its working folder, its standard
  * input and whether `SPEX_AGENT` is in its environment in a file beside
  * it, does what its scenario says, its own Git commands reading no
- * configuration of the machine, and notes how it left the project. This file holds no test: it is
- * named as one so that it stays out of the published package.
+ * configuration of the machine but an empty file of the suite's, and
+ * notes how it left the project. This file holds no test: it is named
+ * as one so that it stays out of the published package.
  */
 
 import assert from "node:assert/strict";
@@ -29,6 +30,7 @@ import {
   TRANSLATION_B,
   block,
   commitAll,
+  emptyGitConfig,
   git,
   read,
   repository,
@@ -217,7 +219,7 @@ const input = readFileSync(0, "utf8");
 appendFileSync(NOTES, JSON.stringify({ given: { words: process.argv.slice(1), cwd: process.cwd(), input, agent: "SPEX_AGENT" in process.env } }) + "\\n");
 const env = {
   ...process.env,
-  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_GLOBAL: ${JSON.stringify(emptyGitConfig())},
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_AUTHOR_NAME: "Stand-in",
   GIT_AUTHOR_EMAIL: "stand-in@example.invalid",

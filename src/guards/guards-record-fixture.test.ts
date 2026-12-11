@@ -17,11 +17,13 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";
+import { parse } from "yaml";
 import {
   AGREE,
   APPROVAL,
   BINDING,
   CASES_OK,
+  DECLARATION,
   GUARD,
   PROOFS_OK,
   PROVED,
@@ -90,18 +92,27 @@ export function modelMap(dir: string, guard: string = GUARD): Record<string, str
 }
 
 /** The map of the lock's code, built by the suite: each file under
- * `src`, by its path from the root, by the bytes it is read as. */
-export function codeMap(dir: string): Record<string, string> {
+ * `src`, by its path from the root, by the bytes it is read as; where
+ * `code` names paths, only the files under one of them (guards-75). */
+export function codeMap(dir: string, code: readonly string[] = []): Record<string, string> {
   const map: Record<string, string> = {};
+  const named = (path: string): boolean => code.length === 0 || code.some((entry) => path === entry || path.startsWith(`${entry}/`));
   const walk = (folder: string, prefix: string): void => {
     for (const name of readdirSync(folder).sort()) {
       const path = join(folder, name);
       if (statSync(path).isDirectory()) walk(path, `${prefix}${name}/`);
-      else map[`${prefix}${name}`] = sha256(readFileSync(path));
+      else if (named(`${prefix}${name}`)) map[`${prefix}${name}`] = sha256(readFileSync(path));
     }
   };
   walk(join(dir, "src"), "src/");
   return map;
+}
+
+/** The paths the binding's declaration names under `code`, none where
+ * it names none. */
+export function declaredCode(dir: string): string[] {
+  const declaration = parse(read(dir, DECLARATION)) as { code?: unknown };
+  return Array.isArray(declaration.code) ? declaration.code.map(String) : [];
 }
 
 /** The guard's check record as it stands, or null where there is none. */
@@ -142,7 +153,7 @@ export async function recorded(
   assert.equal(first.stderr, "", first.stdout);
   if (PROVED) assert.ok(block(first.stdout).includes(RECORD_WRITTEN), `the first run writes the check record:\n${first.stdout}`);
   else {
-    write(dir, RECORD, recordText({ code: { sha256: mapDigest(codeMap(dir)) }, format: 1, model: { proofs: "1.0.0", sha256: mapDigest(modelMap(dir)), spex: SPEX_VERSION, tlc: "2.19" } }));
+    write(dir, RECORD, recordText({ code: { sha256: mapDigest(codeMap(dir, declaredCode(dir))) }, format: 1, model: { proofs: "1.0.0", sha256: mapDigest(modelMap(dir)), spex: SPEX_VERSION, tlc: "2.19" } }));
   }
   if (options.git !== false) repository(dir);
   return dir;
