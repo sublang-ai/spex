@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=c62a7a27ce8d2412b2adbf7fd3bee451e5aba928e02e5bed1aaa61798e92be19 own=7e2a2ac9ffa8bf04d5fb651b1b2903350d7fe5178192d779bd371d445550e7b7 -->
+<!-- skill-atlas:source sha256=1fcffefca79bf216f6ed9802f7e5b9f5c8d607a11f7a085a6f3c17f965575b66 own=ddc3e9aed3c632e3abee0c8e3a099b9a778af2d4a6dacd283aafa3e9b0d40d82 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -951,9 +951,10 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 无论哪一种，守卫都不会通过。
 保留每个缺陷自己的结果和原因。
 如果未改动代码的副本也无法构建或导入某个模块，先解决这个问题，再调查各个缺陷。
-只修正绑定声明中的 `files` 或 `commands`，或绑定的模块，然后再次运行。
+只修正声明中的 `files`、`commands` 或 `tests`，或修正绑定的模块，然后再次运行。
 若问题出在项目自身的代码或构建配置中，就报告给用户。
 只有用户在本次对话中要求修复这个问题，才能单独修复。
+绝不使用命令或模块改写复制来的项目输入文件或撤销留存缺陷。
 绝不为了修复共用的问题而改写补丁。
 
 在它的副本上还会寻找每个禁止用例：在模块为它引发的序列中，以及在以它的各步开头的每个测试序列中。

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=aa16014cc321811efe239331e374a9dfd40330e0de592ff71d3b8597a97735a4 own=d998e1349e0f86e47e8fbef825571e1538c23c4784e7a40ee190648ca4eb78a7 -->
+<!-- skill-atlas:source sha256=81d81d0d7a5b62baeabba8a840529ae7839c0920755d8b8508e3a866c802a565 own=6a39be4f1934cd983397b8edfacf7cfb58429ac675d557b96bba0dba9ca74c26 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -238,6 +238,9 @@ TLC 会在模型到达的每个状态下，用每个事件的参数的已声明�
 因此 `files` 必须列出模块或测试直接或通过其他文件加载的一切背后的项目文件。
 如果代码需要构建，`files` 列出源文件和构建所读取的文件，`commands` 在副本中构建它们，模块则导入这次构建在副本中写出的内容。
 在第一次驱动之前就声明构建命令。如果绑定从 `dist` 导入，确认在干净的副本中构建出了这个路径，绑定也从这里加载。
+`commands` 只用于从副本中的源码构建，`tests` 用于启用探针运行项目测试。
+构建和测试可以生成新的产物和测试数据。
+绝不使用命令或模块改写复制来的项目输入文件或撤销留存缺陷。
 绝不要在 `files` 中列出构建产物：那样运行测试的是上一次的构建而不是代码，并且源文件中的留存缺陷不会改变模块加载的任何东西。
 也绝不要列出 `guards` 或其下的路径：这在守卫加载时是错误。
 

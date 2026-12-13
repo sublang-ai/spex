@@ -3801,9 +3801,15 @@ describe('the repository\'s skills', () => {
     assert.match(check, /order matters[^\n]*two distinct calls outstanding on the same instance/);
     assert.match(check, /Consecutive numbers show only that the records are continuous[^\n]*whole of an actual, bounded attempt at every point the effect could occur/);
     assert.match(check, /Before the first driver run, declare any build `commands`[^\n]*clean copy builds from source[^\n]*Never rely on an old `dist`/);
+    for (const guidance of [check, reference('formats.md')]) {
+      assert.match(guidance, /Use `commands` only to build from the copy's sources and `tests` to run the project's tests with probes/);
+    }
+    for (const guidance of [check, reference('formats.md'), reference('results.md')]) {
+      assert.match(guidance, /Never use a command or the module to rewrite copied project inputs or undo a kept fault/);
+    }
     assert.match(check, /shared build or import failure on the unmodified copy before investigating individual faults[^\n]*Never rewrite a fault[^\n]*each fault's actual outcome/);
     for (const guidance of [check, reference('results.md')]) {
-      assert.match(guidance, /Correct only `files` or `commands` in the binding's declaration or the binding's module and run again/);
+      assert.match(guidance, /Correct only `files`, `commands` or `tests` in the declaration, or the binding's module/);
       assert.match(guidance, /Make a separate fix only if the person asked in this conversation to fix that problem/);
     }
     assert.match(check, /project's own code or build configuration fails, report it to the person/);
