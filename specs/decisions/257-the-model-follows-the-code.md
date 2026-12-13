@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-10).
+Accepted (2026-12-10); revised (2026-12-12).
 Amends [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md).
 
 ## Context
@@ -56,14 +56,22 @@ The code is read next, and the binding's declaration is written from it.
 Independent agents, two at the least, then each draft a translation from the items, the declaration and the declared code, none seeing another's.
 Where TLC finds the translations to differ, the question its distinguishing sequence puts is about the code where the model's answers differ.
 Where the rule's answers differ, the two translations are read first, since `While` reads the model's state: where their rule operators say the same of the item and the answers differ through the state an earlier step left, the question is about the code, and only where the operators themselves read the item differently is it about the item.
-A question about the code is settled by reading the code, and one about the item by the person, as a case or a reworded item.
-Either way all the translations are drafted again by fresh drafters, and no translation is edited to agree.
+The person settles a question about the item, as a case or a reworded item.
+A question about the code is settled by reading the code and correcting the facts the drafters share.
+The binding's declaration names any missing event, input or file.
+Where the missing fact is where to look, a `values` or `events` comment points to the decisive branch in the code.
+The drafters must still read it independently, so they receive no answer from the lead, no votes and no earlier translation.
+
+After either settlement, fresh drafters draft all the translations again from the corrected inputs.
+No translation is edited to agree.
+If the same difference recurs and no fact is missing, drafting stops with the distinguishing sequence and the unresolved question for the person.
+Another draft from the same facts could agree by chance without resolving the difference.
 
 ### What TLC and the proof system find
 
 TLC checks the model against the rule, at the declared values.
 A sequence it finds is the result **Rule broken on the model**: the code, as modeled, can do what the rule forbids.
-It replaces Conflict in the items and stands in its place, above every other result.
+This result takes precedence over every other result.
 The fault it shows lies in one of three places, each with its remedy: the code is wrong and is changed; the model misreads the code and the translation is drafted again; or the translation's three rule operators misread the rule's item and are drafted again against the unchanged item.
 The sequence TLC prints is read against the code and against the item to tell which.
 The rule's item and the cases are not changed to suit the code.
@@ -82,8 +90,7 @@ Spex names what it does by the names the three steps have among those who practi
 | TLC judges the records of the code against the model | the code is **validated** against the model |
 
 The passing result is **Rule proved, code validated**.
-It replaces Model proved, code tested.
-Spex still gives no one-word verdict on the code and never prints “verified” or “valid” of a guard or of the code: validated says that the runs the tests made are runs of the model, and no more.
+Spex gives no one-word verdict on the code and never prints “verified” or “valid” of a guard or of the code: validated says that the runs the tests made are runs of the model, and no more.
 “Verify” stays the command's name, and formal verification the name of the approach.
 
 ## Consequences
