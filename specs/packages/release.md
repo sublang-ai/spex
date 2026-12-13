@@ -74,11 +74,17 @@ When the release workflow completes publishing, it shall create a GitHub release
 
 #### release-55
 
-When preparing a CLI release, the workflow shall pass the artifact policy on the source commit [[git-8](git.md#git-8)] and on the exact prepared release notes before any publication [[release-8](#release-8)], rejecting AI credits and prohibited agent-session links, metadata fields and AI attribution footers [[git-7](git.md#git-7)].
+When preparing a CLI release, the workflow shall pass the artifact policy on the source commit [[git-8](git.md#git-8)] and exact prepared notes before publication [[release-8](#release-8)]:
+
+- For publication require the source to be reachable from protected `main`, where the repository admits commits through the pull-request gate [[release-29](#release-29)].
+- Reject AI credits and prohibited agent-session links, metadata fields, and AI attribution footers in the notes [[git-7](git.md#git-7)].
 
 #### release-56
 
-When a published release is created or edited on GitHub, the artifact policy shall check its current title and notes for the same prohibited material as prepared notes [[release-55](#release-55)] and report any failure on the workflow run.
+When the release audit runs for a GitHub release, it shall check the current title and notes of a published release for the same prohibited material as prepared notes [[release-55](#release-55)] and report any failure on the workflow run:
+
+- On a publication or edit event GitHub delivers, use the event's release ID.
+- On a maintainer dispatch on the default branch, use the requested release ID.
 
 #### release-57
 
@@ -155,14 +161,18 @@ When preparing a CLI release tag, the developer/agent shall run the live migrati
 
 When a pull request into `main` is ready, the maintainer shall ask for a merge on green, and the repository shall merge it with a merge commit once its CI `checks` [[release-44](#release-44)] and `artifact-policy` [[release-58](#release-58)] results succeed on the pull request's head, requiring no re-run for a later move of `main` ([DR-145](../decisions/145-merge-on-green.md), [DR-199](../decisions/199-release-gated-full-validation.md)):
 
-- branch protection requires signed commits and both status checks, with the branch not required to be up to date;
+- the native signed-commit rule covers repository branches, and `main` requires both status checks without requiring the branch to be up to date;
 - a base branch is never deleted while a pull request still targets it;
 - a conflicting pull request merges only once the branch merges `main` and its checks pass again on that head;
-- where the repository can hold no protection, `npm run merge-on-green -- <number>` requires the latest successful results for both checks on the head, then merges naming the head it checked, refusing to act once that head moved or a gate is not green.
+- where the repository can hold no protection, `npm run merge-on-green -- <number>` requires the latest successful results for both checks on the head and rechecks the current title and description immediately before merging that head [[release-58](#release-58)].
 
 #### release-58
 
-When a pull request into `main` opens, reopens, receives a new head or is edited, an independent `artifact-policy` check shall check GitHub verification and AI attribution for every commit introduced by its head [[git-8](git.md#git-8)], and reject the same prohibited material as prepared notes [[release-55](#release-55)] in its current title and description without rerunning the package-validation suites.
+When a pull request opens, reopens, receives a new head or is edited, the artifact policy shall check AI attribution for every commit introduced by its head [[git-4](git.md#git-4)] [[git-7](git.md#git-7)] and reject the same prohibited material as prepared notes [[release-55](#release-55)] in its current title and description:
+
+- Run trusted code from the default branch without executing pull-request code or rerunning package validation.
+- Report the result on the checked head under `artifact-policy` for `main` and under a pull-request-specific name for other base branches.
+- Leave branch commit verification to GitHub's signed-commit ruleset [[release-29](#release-29)].
 
 #### release-30
 
@@ -254,7 +264,7 @@ When the repository-system audit drives isolated workflow fixtures, it shall ver
 
 #### release-59
 
-When the artifact policy integration suite exercises the workflow entry points with GitHub fixtures, it shall verify that PR edits are checked independently and every page of the introduced commit range is checked [[release-58](#release-58)], prepared release notes and their source commit gate publication [[release-55](#release-55)], and a published release edit with a prohibited footer is reported [[release-56](#release-56)] while ordinary product references pass.
+When the artifact policy integration suite exercises the workflow entry points with GitHub fixtures, it shall verify that the trusted job checks PR edits and all pages of the commit range and reports a status for the event head [[release-58](#release-58)], the local merge gate refuses a footer added after a passing status [[release-29](#release-29)], admitted ancestry, a checked source and prepared notes gate publication [[release-55](#release-55)], and a prohibited footer in a published release is reported after an edit event or manual audit [[release-56](#release-56)].
 
 #### release-60
 

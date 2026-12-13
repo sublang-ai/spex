@@ -35,6 +35,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Require admitted source ancestry for publication
+        if: github.event_name == 'push'
+        run: git merge-base --is-ancestor HEAD refs/remotes/origin/main
       - name: Create local candidate tag for branch validation
         if: github.event_name == 'workflow_dispatch'
         shell: bash

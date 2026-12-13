@@ -49,7 +49,7 @@ A commit message shall keep AI attribution exclusively in the credit trailers [[
 
 ### git-8
 
-When a GitHub commit is checked for project admission, the artifact policy shall require GitHub's verified signature result and check the message for permitted AI attribution [[git-4](#git-4)] [[git-7](#git-7)], failing on unavailable evidence and identifying the commit and rule on rejection.
+When checking a prospective release source commit, the artifact policy shall require GitHub's verified signature result and check the message for permitted AI attribution [[git-4](#git-4)] [[git-7](#git-7)], failing on unavailable evidence and identifying the commit and rule on rejection.
 
 ## Verification
 

@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -13,56 +13,83 @@ const head = "b".repeat(40);
 const other = "c".repeat(40);
 const credit = "Co-authored-by: GPT-6.2 Sol (coder) <cligent@sublang.ai>";
 const footer = "🤖 Generated with [Claude Code](https://claude.com/claude-code)";
-const pr = { base: { sha: base }, head: { sha: head }, title: "Improve Claude support", body: null };
+const pr = { base: { sha: base, ref: "main" }, head: { sha: head }, title: "Improve Claude support", body: null };
 const commit = (message, verification = { verified: true }, sha = head) => ({ sha, commit: { message, verification } });
 const comparison = (page) => `compare/${base}...${head}?per_page=100&page=${page}`;
 
-function fixture(t, event = { number: 42, action: "edited", pull_request: { head: { sha: head } } }) {
+const prEvent = { number: 42, action: "edited", repository: { default_branch: "main" }, pull_request: { base: { ref: "main" }, head: { sha: head } } };
+
+function fixture(t, event = prEvent) {
   const dir = mkdtempSync(join(tmpdir(), "spex-artifact-policy-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const eventPath = join(dir, "event.json");
   const recordsPath = join(dir, "records.json");
+  const statusPath = join(dir, "statuses.txt");
   const notesPath = join(dir, "notes.md");
   writeFileSync(eventPath, JSON.stringify(event));
-  writeFileSync(join(dir, "gh"), `#!/usr/bin/env node
-const records = JSON.parse(require("node:fs").readFileSync(process.env.RECORDS, "utf8"));
+  writeFileSync(join(dir, "gh"), String.raw`#!/usr/bin/env node
+const fs = require("node:fs");
+const records = JSON.parse(fs.readFileSync(process.env.RECORDS, "utf8"));
 const endpoint = process.argv[3];
 const prefix = "repos/sublang-ai/spex/";
 const request = endpoint?.startsWith(prefix) ? endpoint.slice(prefix.length) : "";
+if (request.startsWith("statuses/") && process.argv[2] === "api") {
+  fs.appendFileSync(process.env.STATUSES, [request, ...process.argv.slice(4)].join(" ") + "\n");
+  process.stdout.write("{}");
+  process.exit(0);
+}
 if (!Object.hasOwn(records, request) || process.argv[2] !== "api") process.exit(1);
 process.stdout.write(JSON.stringify(records[request]));
 `, { mode: 0o755 });
   return (command, records, notes = "## Fixed\n\n- Work with the Claude Code adapter.\n") => {
     writeFileSync(recordsPath, JSON.stringify(records));
     writeFileSync(notesPath, notes);
-    return spawnSync(process.execPath, [join(import.meta.dirname, "artifact-policy.mjs"), command, head, notesPath], {
+    writeFileSync(statusPath, "");
+    const args = command === "release" ? ["123"] : [head, notesPath];
+    const result = spawnSync(process.execPath, [join(import.meta.dirname, "artifact-policy.mjs"), command, ...args], {
       cwd: dir,
       encoding: "utf8",
-      env: { ...process.env, GITHUB_EVENT_PATH: eventPath, GITHUB_REPOSITORY: "sublang-ai/spex", PATH: `${dir}:${process.env.PATH}`, RECORDS: recordsPath },
+      env: { ...process.env, GITHUB_EVENT_PATH: eventPath, GITHUB_REPOSITORY: "sublang-ai/spex", PATH: `${dir}:${process.env.PATH}`, RECORDS: recordsPath, STATUSES: statusPath },
     });
+    return { ...result, statuses: readFileSync(statusPath, "utf8") };
   };
 }
 
-test("git-9, release-59: artifact policy checks current PR text and signatures through the last commit page", t => {
+test("git-9, release-59: artifact policy checks current PR text and credits through the last commit page", t => {
   const run = fixture(t);
   const records = {
     "pulls/42": { ...pr, body: "Describe `Co-authored-by` handling. Links to [Claude Code](https://claude.ai/code) work." },
     [comparison(1)]: { commits: [commit("chore: prepare the range", { verified: true }, other)], total_commits: 2 },
     [comparison(2)]: { commits: [commit(`feat: support Claude Code\n\n${credit}\nCo-authored-by: Claude Shannon <human@example.org>`)], total_commits: 2 },
   };
-  assert.equal(run("pr", records).status, 0);
+  const accepted = run("pr-status", records);
+  assert.equal(accepted.status, 0, accepted.stderr);
+  assert.match(accepted.statuses, new RegExp(`statuses/${head} -f state=success -f context=artifact-policy`));
   records["pulls/42"].body = `${footer}\nCredit to Coder &lt;claude-code-opus-5-5 medium&gt; and Reviewer &lt;gpt-sol-6 high&gt;.\nCo-authored-by: GPT-6.2 Sol (coder) &lt;cligent@sublang.ai&gt;`;
-  records[comparison(2)].commits[0] = commit("feat: add the check", { verified: false, reason: "unsigned" });
-  const rejected = run("pr", records);
+  records[comparison(2)].commits[0] = commit("feat: add the check\n\nReviewer: GPT-6.1 Sol", { verified: false, reason: "unsigned" });
+  const rejected = run("pr-status", records);
   assert.equal(rejected.status, 1, rejected.stderr);
   assert.match(rejected.stderr, /PR #42 description: line 1 has an AI attribution footer/);
   assert.match(rejected.stderr, /PR #42 description: line 2 has an AI attribution footer/);
   assert.match(rejected.stderr, /PR #42 description: line 3 has an AI co-author credit/);
-  assert.match(rejected.stderr, new RegExp(`${head}.*unsigned`));
+  assert.match(rejected.stderr, new RegExp(`${head}.*AI attribution footer`));
+  assert.doesNotMatch(rejected.stderr, /unsigned/);
+  assert.match(rejected.statuses, new RegExp(`statuses/${head} -f state=failure -f context=artifact-policy`));
   delete records[comparison(2)];
-  assert.equal(run("pr", records).status, 2, "a missing page cannot authorize a merge");
+  assert.equal(run("pr-status", records).status, 2, "a missing page cannot authorize a merge");
   records["pulls/42"].head = { sha: other };
-  assert.match(run("pr", records).stderr, /head moved/);
+  assert.match(run("pr-status", records).stderr, /head or target moved/);
+});
+
+test("release-59: a maintenance pull request receives its own status context", t => {
+  const maintenance = "stable-maintenance";
+  const run = fixture(t, { ...prEvent, pull_request: { ...prEvent.pull_request, base: { ref: maintenance } } });
+  const accepted = run("pr-status", {
+    "pulls/42": { ...pr, base: { ...pr.base, ref: maintenance } },
+    [comparison(1)]: { commits: [commit("fix: update the maintainer guide", null)], total_commits: 1 },
+  });
+  assert.equal(accepted.status, 0, accepted.stderr);
+  assert.match(accepted.statuses, new RegExp(`statuses/${head} -f state=success -f context=artifact-policy/pr-42`));
 });
 
 test("git-9, release-59: the prepared notes and release source both need to pass", t => {
@@ -79,6 +106,8 @@ test("git-9, release-59: the prepared notes and release source both need to pass
     [`fix: trail the credit\n\n${credit}\n continued`, /Git's final trailer block/],
     ["fix: track the session\n\nClaude-Session: opaque", /agent session metadata/],
     ["fix: track the session\n\nSee https://claude.ai/code/session_example", /agent session link/],
+    ["fix: report attribution\n\nCredit to reviewer GPT-6.1 Sol.", /AI attribution footer/],
+    ["fix: report attribution\n\n**Generated with:** Claude Code", /AI attribution footer/],
     [`fix: report attribution\n\n${footer}`, /AI attribution footer/],
   ]) {
     const rejected = run("release-file", records(commit(message)));
@@ -99,4 +128,7 @@ test("release-59: release audit reads the current published text after GitHub ed
   const rejected = run("release-event", records("_Generated by [Claude Code](https://claude.ai/code)_"));
   assert.equal(rejected.status, 1, rejected.stderr);
   assert.match(rejected.stderr, /Release 123 notes: line 1 has an AI attribution footer/);
+  const dispatched = run("release", records("Reviewer: GPT-6.1 Sol"));
+  assert.equal(dispatched.status, 1, dispatched.stderr);
+  assert.match(dispatched.stderr, /Release 123 notes: line 1 has an AI attribution footer/);
 });

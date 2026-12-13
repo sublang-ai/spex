@@ -8,10 +8,10 @@ const sessionField = /^(?:claude|codex|copilot|agent|ai)[ -]session(?:[ -]id)?\s
 const sessionLink = /(?:https?:\/\/(?:[^/?#@\s]+@)?(?:[a-z0-9-]+\.)*(?:(?:claude\.(?:ai|com)(?::\d+)?\/(?:code|chat|share))|(?:(?:chatgpt\.com|chat\.openai\.com)(?::\d+)?\/(?:codex|c|share)))|codex:\/\/threads)\/[^\s/?#<>()[\]"`]/i;
 const aiName = /^(?:(?:Anthropic(?:'s)?\s+)?Claude\b|ChatGPT\b|OpenAI\b|Codex\b|GPT[ -]|(?:GitHub\s+)?Copilot\b|(?:Google\s+)?Gemini\b|Cursor\b|Devin\b|Cligent\b|AI(?:\b|[-_]))/i;
 const claudeProduct = /^Claude(?:[ -](?:Code|Fable|Opus|Haiku|Sonnet|\d)\b|\s*(?=<|$))/i;
-const generated = /^(?:generated|written|created|authored|co-authored|reviewed)\s+(?:with|by|using)\s+[*_`\[]*/i;
+const generated = /^(?:generated|written|created|authored|co-authored|reviewed)\s+(?:with|by|using)(?:\s*:)?[\s*_`\[]+/i;
 const creditLabel = /^co-authored-by\s*:\s*/i;
 const aiAddress = /(?:\bcligent@sublang\.ai\b|\bnoreply@anthropic\.com\b|\b(?:claude|copilot|codex|cursor)(?:\[bot\])?@users\.noreply\.github\.com\b)/i;
-const roleFooter = /^credits?(?:\s+to|:)\s+(?:coder|reviewer|maintainer)\s+(?:<|&lt;)/i;
+const roleFooter = /^(?:credits?(?:\s+to|:)\s+(?:coder|reviewer|maintainer)|(?:coder|reviewer|maintainer)\s*:)[\s*_`]+(?:<|&lt;)?/i;
 const namedCredit = /^Co-authored-by: ([A-Za-z][A-Za-z0-9._-]*(?: [A-Za-z0-9._-]+)*)(?:\[[A-Za-z0-9]+\])? \((?:coder|reviewer|maintainer)\) <cligent@sublang\.ai>$/;
 const placeholder = /(?:^|[ ._-])(?:default|inherit|unknown|auto)(?:$|[ ._-])/i;
 const sha = /^[a-f0-9]{40}$/;
@@ -47,12 +47,12 @@ function textViolations(text, allowCredit) {
   return errors;
 }
 
-function commitViolations(commit) {
+function commitViolations(commit, requireSignature = false) {
   const message = commit.commit?.message;
   if (!sha.test(commit.sha) || typeof message !== "string") throw new Error("GitHub returned an incomplete commit record");
   const errors = textViolations(message, true);
   const verification = commit.commit.verification;
-  if (verification?.verified !== true) errors.push(`GitHub did not verify its signature (${verification?.reason ?? "verification unavailable"})`);
+  if (requireSignature && verification?.verified !== true) errors.push(`GitHub did not verify its signature (${verification?.reason ?? "verification unavailable"})`);
 
   const originalLines = lines(message);
   const messageLines = originalLines.slice(0, originalLines.findLastIndex((line) => /\S/.test(line)) + 1);
@@ -75,10 +75,10 @@ function commitViolations(commit) {
   return errors.map((error) => `Commit ${commit.sha}: ${error}`);
 }
 
-function api(path) {
+function api(path, args = []) {
   const repository = process.env.GITHUB_REPOSITORY;
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository ?? "")) throw new Error("GITHUB_REPOSITORY must name the GitHub repository");
-  return JSON.parse(execFileSync("gh", ["api", `repos/${repository}/${path}`], {
+  return JSON.parse(execFileSync("gh", ["api", `repos/${repository}/${path}`, ...args], {
     encoding: "utf8", maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"],
   }));
 }
@@ -87,19 +87,24 @@ function prefixed(label, errors) {
   return errors.map((error) => `${label}: ${error}`);
 }
 
-function checkPullRequest(event) {
-  const number = event.number;
-  if (!Number.isSafeInteger(number) || number < 1) throw new Error("Missing pull-request number in GitHub event");
+function pullRequestText(label, title, body) {
+  if (typeof title !== "string" || (body !== null && typeof body !== "string")) {
+    throw new Error("GitHub returned incomplete pull-request text");
+  }
+  return [
+    ...prefixed(`${label} title`, textViolations(title, false)),
+    ...prefixed(`${label} description`, textViolations(body ?? "", false)),
+  ];
+}
+
+function checkPullRequest(number, expectedHead, expectedBase) {
   const pr = api(`pulls/${number}`);
   const { base, head, title, body } = pr;
-  if (!sha.test(base?.sha) || !sha.test(head?.sha) || typeof title !== "string" || (body !== null && typeof body !== "string")) {
+  if (!sha.test(base?.sha) || !sha.test(head?.sha)) {
     throw new Error("GitHub returned incomplete pull-request data");
   }
-  if (head.sha !== event.pull_request?.head?.sha) throw new Error("The pull-request head moved; check the current head");
-  const errors = [
-    ...prefixed(`PR #${number} title`, textViolations(title, false)),
-    ...prefixed(`PR #${number} description`, textViolations(body ?? "", false)),
-  ];
+  if (head.sha !== expectedHead || base.ref !== expectedBase) throw new Error("The pull-request head or target moved; check the current pull request");
+  const errors = pullRequestText(`PR #${number}`, title, body);
   const seen = new Set();
   for (let page = 1; ; page++) {
     const { commits, total_commits: total } = api(`compare/${base.sha}...${head.sha}?per_page=100&page=${page}`);
@@ -117,9 +122,29 @@ function checkPullRequest(event) {
   }
 }
 
-function checkPublishedRelease(event) {
-  const id = event.release?.id;
-  if (!Number.isSafeInteger(id) || id < 1) throw new Error("Missing release ID in GitHub event");
+function checkPullRequestStatus(event) {
+  const { number, repository, pull_request: pr } = event;
+  if (!Number.isSafeInteger(number) || number < 1 || !sha.test(pr?.head?.sha) || !pr.base?.ref || !repository?.default_branch) {
+    throw new Error("Missing pull-request identity in GitHub event");
+  }
+  const context = pr.base.ref === repository.default_branch ? "artifact-policy" : `artifact-policy/pr-${number}`;
+  const { GITHUB_RUN_ID: run, GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: repo } = process.env;
+  const details = run && server ? ["-f", `target_url=${server}/${repo}/actions/runs/${run}`] : [];
+  const post = (state) => api(`statuses/${pr.head.sha}`, ["-f", `state=${state}`, "-f", `context=${context}`, ...details]);
+  post("pending");
+  let errors;
+  try {
+    errors = checkPullRequest(number, pr.head.sha, pr.base.ref);
+  } catch (error) {
+    post("error");
+    throw error;
+  }
+  post(errors.length ? "failure" : "success");
+  return errors;
+}
+
+function checkPublishedRelease(id) {
+  if (!/^[1-9]\d*$/.test(id ?? "")) throw new Error("Missing or invalid GitHub release ID");
   const { name, body, draft } = api(`releases/${id}`);
   if (draft === true) return [];
   if (draft !== false || (name !== null && typeof name !== "string") || (body !== null && typeof body !== "string")) {
@@ -136,20 +161,22 @@ function checkReleaseFile(revision, path) {
   const commit = api(`commits/${revision}`);
   if (commit.sha !== revision) throw new Error("GitHub returned a different release source commit");
   const notes = readFileSync(path, "utf8");
-  return [...commitViolations(commit), ...prefixed("Prepared release notes", textViolations(notes, false))];
+  return [...commitViolations(commit, true), ...prefixed("Prepared release notes", textViolations(notes, false))];
 }
 
 try {
   const [command, revision, path] = process.argv.slice(2);
   let errors;
-  if (command === "release-file") {
-    errors = checkReleaseFile(revision, path);
-  } else {
+  if (command === "release-file") errors = checkReleaseFile(revision, path);
+  else if (command === "release") errors = checkPublishedRelease(revision);
+  else if (command === "pr-text") {
+    const { headRefOid, title, body } = JSON.parse(readFileSync(0, "utf8"));
+    if (!sha.test(revision) || headRefOid !== revision) throw new Error("The pull-request head moved; check the current pull request");
+    errors = pullRequestText("Current PR", title, body);
+  } else if (command === "pr-status" || command === "release-event") {
     const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
-    if (command === "pr") errors = checkPullRequest(event);
-    else if (command === "release-event") errors = checkPublishedRelease(event);
-    else throw new Error("Use pr, release-event or release-file <source commit SHA> <notes file>");
-  }
+    errors = command === "pr-status" ? checkPullRequestStatus(event) : checkPublishedRelease(event.release?.id);
+  } else throw new Error("Use pr-status, pr-text <head SHA>, release-event, release <id> or release-file <source commit SHA> <notes file>");
   if (errors.length > 0) {
     console.error(errors.join("\n"));
     process.exitCode = 1;

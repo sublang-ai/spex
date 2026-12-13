@@ -3,35 +3,58 @@
 
 name: Artifact Policy
 on:
-  pull_request:
-    branches: [main]
+  pull_request_target:
     types: [opened, reopened, synchronize, edited]
   release:
     types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      release-id:
+        description: GitHub release ID to audit
+        required: true
+        type: string
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
-  group: artifact-policy-${{ github.event.pull_request.number || format('release-{0}', github.event.release.id) }}
+  group: artifact-policy-${{ github.event.pull_request.number || format('release-{0}', github.event.release.id || inputs.release-id) }}
   cancel-in-progress: true
 
 jobs:
-  artifact-policy:
+  check-pr:
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Report the artifact policy on the pull-request head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/artifact-policy.mjs pr-status
+
+  release-text-audit:
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'release' && github.event.repository.default_branch || github.sha }}
+          ref: refs/heads/${{ github.event.repository.default_branch }}
           persist-credentials: false
-      - name: Check pull request and its commits
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node scripts/artifact-policy.mjs pr
       - name: Check published release text
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/artifact-policy.mjs release-event
+      - name: Check the requested published release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release-id }}
+        run: node scripts/artifact-policy.mjs release "$RELEASE_ID"
