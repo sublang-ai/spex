@@ -17,7 +17,27 @@ The [tests](requests.test.mjs) use a [probe](probe.mjs) alone. Each test starts 
 
 - [Environment](../../../src/commands/environment.ts) selects and caches clients by [canonical origin](../../../src/lib/instance.ts). [home.ts](../../../src/commands/home.ts) connects them to the purpose-specific store and [GitHostClient](../../../src/lib/git-host.ts). Its refresh body and account request pass through the same observation as package requests.
 - [RegistryClient](../../../src/lib/environment/registry.ts) sends package indexes, versions, files, archives, search, org checks and uploads through its request method. Descriptor and directory reads use its separate discovery method. The grant matrix exercises both methods at both ports with every combination of the four slots.
-- The lock test serializes and parses a [lock entry](../../../src/lib/environment/lock.ts) and calls `installRegistries` with it. [installRegistryOrder](../../../src/lib/environment/registries.ts) supplies the recorded origin. The [built-in source](../../../src/lib/environment/builtins.ts) delegates the fixture package to the remote. The longer search and publication sequence adds a different hostname and a refresh.
+- The lock test serializes and parses a [lock entry](../../../src/lib/environment/lock.ts) and calls `installRegistries` with it. [installRegistryOrder](../../../src/lib/environment/registries.ts) supplies the recorded origin. The [built-in source](../../../src/lib/environment/builtins.ts) delegates the fixture package to the remote. The longer search and publication sequence adds a different hostname, `https://mirror.invalid`, and a refresh. That origin is outside the two declared ones; the proofs that the translations agree for any values let its records be judged.
 - The faults exercise a Space fallback, reuse of a cached account across ports and a fallback to the default origin on a locked read. Only the copies change.
 
-The tests drive the package manager after registry selection. They do not run a full resolution or install, interactive sign-in, sign-out, or third-party callers supplying their own token callbacks. Calls run in sequence. The probe observes requests handed to Fetch, including failed requests, and relies on manual redirect handling. It cannot see a transport that bypasses Fetch, network behavior after dispatch, or secrets transformed beyond recognition outside the credential fields it reads.
+The model takes from the registry and the account service that each answers after the send and that its answer reaches the next call only through the home: a refreshed pair, or a refused grant removed. The fixture plays both parties, and every call carries the grant slots as the home holds them at that send.
+
+### The code the rule depends on
+
+The declaration's `code` names six files; the rest of `src` is copied and built, but is not that code.
+
+| File | Why the rule depends on it |
+| --- | --- |
+| [`environment.ts`](../../../src/commands/environment.ts) | `registry()` makes one `RegistryClient` for each canonical origin with the token getter `tokenAt()`, which reads that origin's registry slot and asks `clientAt()`, one registry-purpose client per origin, for its access secret. `registryClientAt()` and `installRegistries()` hand out those clients, and `loginAt()` builds its own registry-purpose client for the account read. Every kept fault patches it. |
+| [`home.ts`](../../../src/commands/home.ts) | `credentialsOf()` opens the slot of a purpose at an origin, and `clientOf()` makes the client that keeps its access secret. |
+| [`git-host.ts`](../../../src/lib/git-host.ts) | `fileCredentialStore()` names the slots, `registry:<origin>` for a registry and the origin alone for a Space. `GitHostClient` gives the access secret of its own slot, sends the refresh secret to its own origin, and removes the pair a registry refused. |
+| [`instance.ts`](../../../src/lib/instance.ts) | `canonicalOrigin()` gives the origin that names a slot, a client and a registry. |
+| [`registries.ts`](../../../src/lib/environment/registries.ts) | `installRegistryOrder()` picks, for a locked source, the registry its lock records, so a locked read goes to that origin with that origin's client. |
+| [`registry.ts`](../../../src/lib/environment/registry.ts) | `RegistryClient.request()` presents the token it is given as `authorization: Bearer` and follows no redirect, so a credential never goes on to another origin; its discovery reads send no credential. |
+
+### Not driven, and so not observed
+
+- a full resolution or install, which reach the same registry clients through resolving and installing code the tests do not run;
+- interactive sign-in and sign-out, and third-party callers that supply their own token getters, such as another host of the library;
+- calls that overlap: the tests make them in sequence;
+- a transport that bypasses `fetch`, the network after dispatch, a redirect followed outside the manual handling, and a secret transformed beyond recognition outside the credential fields the probe reads.
