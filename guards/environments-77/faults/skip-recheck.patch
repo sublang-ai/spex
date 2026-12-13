@@ -1,0 +1,22 @@
+The placement trusts what it found before staging a skill: a folder
+the reader put under the name while the skill was being copied is moved
+aside with the staging copy and removed.
+
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+index c4cb673..0db6ec1 100644
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
+@@ -399,13 +399,6 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
+       copyTree(source, staged);
+       writeFileSync(join(staged, PLACED_MARK), PLACED_MARK_TEXT);
+       chmodSync(join(staged, PLACED_MARK), 0o644);
+-      // A folder the reader put there while the copy was staged is
+-      // theirs too: test again just before moving what stands aside
+-      // (environments-76).
+-      if (readers(name)) {
+-        for (const as of named) report.skipped.push({ name, folder: as });
+-        continue;
+-      }
+       written.push(name);
+       const replaced = join(staging, "old", name);
+       const hadTarget = standing(target);

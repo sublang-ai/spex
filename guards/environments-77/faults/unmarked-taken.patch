@@ -1,0 +1,25 @@
+Restores the defect the mark corrected: a folder the agent folder's
+manifest names counts as placed whether or not it holds the mark, so a
+folder the reader put where a skill was placed is written over, or
+removed once the skill is no longer selected or the placed skills are
+removed.
+
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+index c4cb673..fac050b 100644
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
+@@ -279,13 +279,7 @@ function readExportsManifest(dir: string): ExportsRecord {
+  * earlier version wrote the manifest, a real folder holding the mark.
+  * Any other folder there is the reader's (environments-76). */
+ function placedHere(dir: string, name: string, record: ExportsRecord): boolean {
+-  if (!record.names.includes(name)) return false;
+-  if (!record.marked) return true;
+-  try {
+-    return lstatSync(join(dir, name)).isDirectory() && lstatSync(join(dir, name, PLACED_MARK)).isFile();
+-  } catch {
+-    return false;
+-  }
++  return record.names.includes(name);
+ }
+ 
+ /** The skills a mirror placed in an agent folder and that stand there

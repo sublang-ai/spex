@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# The cases of environments-77 as steps. A step states an effect field
+# only where the case's plain words speak of it.
+format: 1
+binding: skill-placements
+limits: { seconds: 600 }
+cases:
+  - case: your folder under a placed name
+    steps:
+      - event: put
+        params: { skill: kit, agents: false }
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { reader: [kit], placed: [] }
+  - case: your folder written over
+    steps:
+      - event: put
+        params: { skill: kit, agents: false }
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { reader: [] }
+  - case: your folder beside the placed skills
+    steps:
+      - event: put
+        params: { skill: tool, agents: false }
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { reader: [tool], placed: [kit] }
+  - case: your folder cleared away
+    steps:
+      - event: put
+        params: { skill: tool, agents: false }
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { reader: [] }
+  - case: your folder where a skill was placed
+    steps:
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { placed: [kit] }
+      - event: remove
+        params: { skill: kit, agents: false }
+      - event: put
+        params: { skill: kit, agents: false }
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { reader: [kit] }
+  - case: a placed name taken back
+    steps:
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { placed: [kit] }
+      - event: remove
+        params: { skill: kit, agents: false }
+      - event: put
+        params: { skill: kit, agents: false }
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { reader: [] }
+  - case: your folder removed with the skill
+    steps:
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { placed: [kit] }
+      - event: remove
+        params: { skill: kit, agents: false }
+      - event: put
+        params: { skill: kit, agents: false }
+      - event: install
+        params: { selected: [], global: false, arriving: null }
+        effect: { reader: [] }
+  - case: your edit kept
+    steps:
+      - event: put
+        params: { skill: kit, agents: false }
+      - event: edit
+        params: { skill: kit, agents: false }
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { reader: [kit] }
+  - case: an edit to a placed skill written over
+    steps:
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { placed: [kit] }
+      - event: edit
+        params: { skill: kit, agents: false }
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { placed: [kit] }
+  - case: a placed skill no longer selected leaves
+    steps:
+      - event: install
+        params: { selected: [kit, tool], global: false, arriving: null }
+        effect: { placed: [kit, tool] }
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { placed: [kit] }
+  - case: a late arrival
+    steps:
+      - event: install
+        params: { selected: [kit], global: false, arriving: kit }
+        effect: { reader: [kit], placed: [] }
+  - case: a late arrival lost
+    steps:
+      - event: install
+        params: { selected: [kit], global: false, arriving: kit }
+        effect: { reader: [] }
+  - case: placed skills removed
+    steps:
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { placed: [kit] }
+      - event: unpair
+        effect: { placed: [] }
+  - case: your folder kept at removal
+    steps:
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { placed: [kit] }
+      - event: remove
+        params: { skill: kit, agents: false }
+      - event: put
+        params: { skill: kit, agents: false }
+      - event: unpair
+        effect: { reader: [kit] }
+  - case: your folder removed with the placed skills
+    steps:
+      - event: install
+        params: { selected: [kit], global: false, arriving: null }
+        effect: { placed: [kit] }
+      - event: remove
+        params: { skill: kit, agents: false }
+      - event: put
+        params: { skill: kit, agents: false }
+      - event: unpair
+        effect: { reader: [] }
+  - case: your folder at the user level
+    steps:
+      - event: put
+        params: { skill: kit, agents: true }
+      - event: install
+        params: { selected: [kit], global: true, arriving: null }
+        effect: { agentsReader: [kit], placed: [kit] }
+  - case: your folder at the user level written over
+    steps:
+      - event: put
+        params: { skill: kit, agents: true }
+      - event: install
+        params: { selected: [kit], global: true, arriving: null }
+        effect: { agentsReader: [] }

@@ -1,0 +1,17 @@
+A placement removes every skill folder its last placement recorded and
+no longer places, by name alone: a folder the reader put where a skill
+was placed goes with that skill.
+
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+index c4cb673..e4ac7c3 100644
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
+@@ -374,7 +374,7 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
+   // included, is never removed or written over (environments-76).
+   const readers = (name: string): boolean => standing(join(dir, name)) && !placedHere(dir, name, previous);
+   for (const name of previous.names) {
+-    if (names.includes(name) || readers(name)) continue;
++    if (names.includes(name)) continue;
+     rmSync(join(dir, name), { recursive: true, force: true });
+     if (!report.removed.includes(name)) report.removed.push(name);
+   }

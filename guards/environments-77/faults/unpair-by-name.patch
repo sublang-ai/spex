@@ -1,0 +1,16 @@
+The removal of a working folder's placed skills removes every skill
+folder the last placement recorded, by name alone: a folder the reader
+put where a skill was placed goes with the placed skills.
+
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+index c4cb673..abf04e6 100644
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
+@@ -511,7 +511,6 @@ export function removeExports(workingFolder: string): string[] {
+     if (!existsSync(manifest)) continue;
+     const record = readExportsManifest(dir);
+     for (const name of record.names) {
+-      if (standing(join(dir, name)) && !placedHere(dir, name, record)) continue;
+       rmSync(join(dir, name), { recursive: true, force: true });
+       removed.push(name);
+     }
