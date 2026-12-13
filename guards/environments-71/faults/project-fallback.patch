@@ -1,0 +1,13 @@
+Plants a fallback: where every registry the install was handed for a package refuses its release, the install asks the environment's own registry too.
+
+diff --git a/src/lib/environment/install.ts b/src/lib/environment/install.ts
+--- a/src/lib/environment/install.ts
++++ b/src/lib/environment/install.ts
+@@ -379,6 +379,6 @@ async function fetchMissing(options: InstallOptions, name: string, resolution: R
+     let refusal: RegistryError | undefined;
+     const registries = registriesFor(options, source);
+     if (registries.length === 0) reasons.push(`spex.lock records it from ${JSON.stringify(source.registry)}, and this install has no registry for that origin, so none is asked`);
+-    for (const registry of registries) {
++    for (const registry of [...registries, options.registry]) {
+       const left = missing.filter((file) => !store.has(file.sha256));
+       if (left.length === 0) return true;

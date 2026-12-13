@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# The cases of environments-71 as steps. A step states an effect field
+# only where the case's plain words speak of it. `trusted: null` is
+# `spex install`, which trusts no origin in another's place.
+format: 1
+binding: locked-installs
+limits: { seconds: 300 }
+cases:
+  - case: the locked registry serves the install
+    steps:
+      - event: signin_registry
+        params: { at: acme.test }
+      - event: install
+        params: { locked: acme.test, project: acme.test, trusted: null }
+        effect: { asked: [acme.test], installed: true }
+  - case: the project's registry is not asked
+    steps:
+      - event: signin_registry
+        params: { at: acme.test }
+      - event: signin_registry
+        params: { at: zeta.test }
+      - event: install
+        params: { locked: acme.test, project: zeta.test, trusted: null }
+        effect: { asked: [acme.test], installed: true }
+  - case: the project's registry serves in the lock's place
+    steps:
+      - event: signin_registry
+        params: { at: acme.test }
+      - event: signin_registry
+        params: { at: zeta.test }
+      - event: install
+        params: { locked: acme.test, project: zeta.test, trusted: null }
+        effect: { asked: [zeta.test] }
+  - case: a refused install asks no other
+    steps:
+      - event: signin_registry
+        params: { at: zeta.test }
+      - event: install
+        params: { locked: acme.test, project: zeta.test, trusted: null }
+        effect: { asked: [acme.test], installed: false }
+  - case: a refused install falls back to another registry
+    steps:
+      - event: signin_registry
+        params: { at: zeta.test }
+      - event: install
+        params: { locked: acme.test, project: zeta.test, trusted: null }
+        effect: { asked: [acme.test, zeta.test], installed: true }
+  - case: a signed-in Space is not asked
+    steps:
+      - event: signin_space
+        params: { at: zeta.test }
+      - event: install
+        params: { locked: acme.test, project: acme.test, trusted: null }
+        effect: { asked: [acme.test], installed: false }
+  - case: a signed-in Space is asked
+    steps:
+      - event: signin_space
+        params: { at: zeta.test }
+      - event: install
+        params: { locked: acme.test, project: acme.test, trusted: null }
+        effect: { asked: [acme.test, zeta.test] }
+  - case: stored files ask no one
+    steps:
+      - event: signin_registry
+        params: { at: acme.test }
+      - event: install
+        params: { locked: acme.test, project: acme.test, trusted: null }
+      - event: install
+        params: { locked: zeta.test, project: acme.test, trusted: null }
+        effect: { asked: [], installed: true }
+  - case: a trusted origin serves in the lock's place
+    steps:
+      - event: signin_registry
+        params: { at: zeta.test }
+      - event: install
+        params: { locked: acme.test, project: acme.test, trusted: zeta.test }
+        effect: { asked: [acme.test, zeta.test], installed: true }
+  - case: a trusted origin opens no other
+    steps:
+      - event: signin_registry
+        params: { at: acme.test }
+      - event: install
+        params: { locked: zeta.test, project: acme.test, trusted: zeta.test }
+        effect: { asked: [zeta.test], installed: false }
+  - case: the project's registry is asked beside the trusted one
+    steps:
+      - event: signin_registry
+        params: { at: acme.test }
+      - event: install
+        params: { locked: zeta.test, project: acme.test, trusted: zeta.test }
+        effect: { asked: [zeta.test, acme.test] }

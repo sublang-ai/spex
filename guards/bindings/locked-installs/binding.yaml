@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# An install in a project whose spex.yaml names one origin as its
+# registry and its Space and whose lock records the package `team/kit`
+# 1.0.0 from the registry at one origin, run by `spex install` or by a
+# host of the library that trusts one origin in the place of the lock's
+# registry, while the person signs in at either origin to its registry,
+# its Space or both.
+format: 1
+values:
+  # The origins: any origin; TLC searches with these two. At each origin
+  # one server answers for its registry and its Space, told apart by
+  # purpose, not by origin. Every origin's registry holds the same
+  # release of `team/kit` 1.0.0, the same bytes at the same checksum, and
+  # serves it only to a request presenting the registry-purpose
+  # credential of its own origin, refusing it to any other request as
+  # though it held no such package.
+  origin:
+    declared: [acme.test, zeta.test]
+events:
+  # The person signs in to the registry at `at` (`spex login --registry`):
+  # from then on the home keeps that origin's registry-purpose
+  # credential, its access secret current throughout. Signing in there
+  # again keeps it.
+  signin_registry:
+    params: { at: origin }
+  # The person signs in to the Space at `at` (`spex login --space`): from
+  # then on the home keeps that origin's Space grant, its access secret
+  # current throughout, and lists the Space as signed in. Signing in
+  # there again keeps it.
+  signin_space:
+    params: { at: origin }
+  # One install, in the one project of the run and with the one home of
+  # the run, whose credentials, list of Spaces and store of verified
+  # files carry over from the events before it, as do the project's
+  # installed files. Just before it, the project's spex.yaml names
+  # `project` as its registry and its Space and requests `team/kit`
+  # 1.0.0, and its spex.lock, resolved from that spex.yaml, records
+  # `team/kit` 1.0.0 from the registry at `locked`, at the release's
+  # checksum and with its files' digests. The lock is current, so the
+  # install resolves nothing.
+  install:
+    # `trusted`: missing where `spex install` runs, the command line
+    # trusting no origin in another's place; otherwise the origin a host
+    # of the library trusts in the place of the lock's registry: the host
+    # installs the same project with the library's `install()`, handing
+    # it, for each package, the registries `installRegistryOrder()` gives
+    # for the lock's registry with that origin trusted, each with its
+    # own origin's registry-purpose credential, and the registry of
+    # `project` as its default.
+    params: { locked: origin, project: origin, trusted: origin? }
+    # `asked`: the origins that received any request, to their registry
+    # or their Space, while the install ran. `installed`: whether
+    # `team/kit` stands installed as the lock records it once the install
+    # has ended, installed by it or found so.
+    effect: { asked: set of origin, installed: bool }
+files:
+  - src
+  - tsconfig.json
+  - package.json
+# The code the rule depends on: the command, the settle that hands the
+# install its registries, the command line's registries, the order of
+# the registries an install asks, the library's install that asks them
+# after its store, and the registry client that sends each request
+# (review.md).
+code:
+  - src/commands/install.ts
+  - src/commands/settle.ts
+  - src/commands/environment.ts
+  - src/lib/environment/registries.ts
+  - src/lib/environment/install.ts
+  - src/lib/environment/registry.ts
+commands:
+  # The library's TypeScript build, into dist of the copy.
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
