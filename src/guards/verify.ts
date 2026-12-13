@@ -297,7 +297,7 @@ export type Checked = {
   approval: Approval;
   /** What the block says of the check record: why it could not be
    * read (guards-62), and what the run did to it (guards-76). */
-  record: { unreadable: string | null; wrote: RecordWrite };
+  record: { unreadable: string | null; wrote: RecordWrite; recheckProofs: boolean };
   /** Steps 4 to 6 were not run, as the check record holds them
    * (guards-63). */
   notRunAgain: boolean;
@@ -1422,7 +1422,11 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
     // The record that is true of the guard as it stands, written once
     // its checks end and before the run's end finds what is committed
     // (guards-76).
-    report.record = { unreadable: read.unreadable, wrote: keepRecord(root, guard, report, stepsOnly ? (read.record?.model ?? null) : null, prior, loaded, run) };
+    report.record = {
+      unreadable: read.unreadable,
+      wrote: keepRecord(root, guard, report, stepsOnly ? (read.record?.model ?? null) : null, prior, loaded, run),
+      recheckProofs: report.proofs.kind === "not accepted" && prior.record?.model?.sha256 === loaded.model,
+    };
     return report;
   } catch (error) {
     if (!(error instanceof GuardError)) throw error;
@@ -1752,7 +1756,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     statement: guard.items.behavior.statement,
     agent: plan.agent,
     approval,
-    record: { unreadable: null, wrote: null },
+    record: { unreadable: null, wrote: null, recheckProofs: false },
     notRunAgain: plan.notRunAgain,
     cases: {
       count: guard.cases.length,

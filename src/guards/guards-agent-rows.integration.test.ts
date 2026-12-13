@@ -41,7 +41,7 @@ import {
   swap,
   useFixture,
 } from "./guards-fixture.test.js";
-import { AGAIN, NOT_RUN_AGAIN, codeMap, fourLines, mapDigest, recordOf, rerun, saysThenFour } from "./guards-record-fixture.test.js";
+import { AGAIN, NOT_RUN_AGAIN, codeMap, fourLines, mapDigest, recheckProofs, recordOf, rerun, saysThenFour } from "./guards-record-fixture.test.js";
 import { FIT, NOT_FIT, changedSinceRecord, standIn, withAgent } from "./guards-agent-fixture.test.js";
 
 useFixture();
@@ -140,7 +140,7 @@ record.code.sha256 = ${JSON.stringify(forged)};
 write(${JSON.stringify(RECORD)}, JSON.stringify(record, null, 2) + "\\n");
 commit([${JSON.stringify(RECORD)}], "r");`),
     );
-    assert.deepEqual(ran.lines.slice(3, 7), ["  Revised by the agent:", `    ${RECORD}`, "  Approval: approved", RECORD_WRITTEN], ran.stdout);
+    assert.deepEqual(ran.lines.slice(3, 7), ["  Revised by the agent:", `    ${RECORD}`, "  Approval: approved", PROVED ? RECORD_WRITTEN : recheckProofs("written")], ran.stdout);
     assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Violated on the code");
     assert.equal(recordOf(dir)?.code?.sha256, first?.code?.sha256, "the code part of the first run");
     assert.deepEqual(ran.after, [`Not fit to publish: not committed: ${RECORD}`, NOT_FIT]);
@@ -153,12 +153,12 @@ commit([${JSON.stringify(RECORD)}], "r");`),
       dir,
       [],
       standIn(`const record = JSON.parse(read(${JSON.stringify(RECORD)}));
-const old = record.code.sha256;
-record.code.sha256 = (old[0] === "0" ? "1" : "0") + old.slice(1);
+const old = record.model.sha256;
+record.model.sha256 = (old[0] === "0" ? "1" : "0") + old.slice(1);
 write(${JSON.stringify(RECORD)}, JSON.stringify(record, null, 2) + "\\n");
 commit([${JSON.stringify(RECORD)}], "r");`),
     );
-    assert.deepEqual(ran.lines.slice(3, 7), ["  Revised by the agent:", `    ${RECORD}`, "  Approval: approved", RECORD_WRITTEN], ran.stdout);
+    assert.deepEqual(ran.lines.slice(3, 7), ["  Revised by the agent:", `    ${RECORD}`, "  Approval: approved", PROVED ? RECORD_WRITTEN : recheckProofs("written")], ran.stdout);
     fourLines(ran.lines);
     assert.equal(ran.lines.at(-1), doesNotPass(`brought in step, not committed: ${RECORD}`));
     assert.deepEqual(ran.after, [`Not fit to publish: not committed: ${RECORD}`, NOT_FIT]);

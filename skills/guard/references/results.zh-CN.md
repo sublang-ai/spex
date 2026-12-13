@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=d66a7964d36469b1d015035d3bce5274bfbc8a082fe7babb0aa80e9c458c6916 own=f0ec932fb23b4d82ae3ef763ab351970449ff13f00fcff6901eec41e18d777bd -->
+<!-- skill-atlas:source sha256=d6eb5c336571eeea1d0711b5e943e8b6b771b4b1d1a7e2252d926422ab86ea99 own=7703542159e1c67403077dd108cdac759fbaee04548934795bf0a5e4f59cc52f -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -226,6 +226,7 @@ lock-10 — checks the rule lock-3:
 | `The person reviewing the rule and cases can run spex approve <guard> if they agree.` | 打印在每个 `not approved` 之下，写给用户 | 这不是用户的同意；绝不要因为这一行就运行 `spex approve` |
 | `Check record: written, commit guards/<guard>/checked.json` | 这次运行写入了守卫的检查记录，它与原先那里的不同 | 见[检查记录](#检查记录) |
 | `Check record: removed, commit the removal of guards/<guard>/checked.json` | 记录存有这次运行没有确立的部分，并且不再存有任何部分 | 见[检查记录](#检查记录) |
+| `Check record: <action> — guards/<guard>/checked.json. The previous record covered this model. Review the proof failure and rerun spex verify --full <guard> before committing.` | 只剩 `code` 时 `<action>` 是 `written`，没有剩余部分时是 `removed`。相同模型的证明检查失败 | 提交前先检查失败原因并重新验证 |
 | `Check record: cannot be read — guards/<guard>/checked.json: <cause>` | 记录不是 `spex verify` 写入的形式（例如合并冲突之后），所以这次运行没有从中取用任何东西 | 无需操作：这次运行确立某个部分时会重新写入它。见[检查记录](#检查记录) |
 | `Check record: not written — <cause>` | 记录无法写入。结果不因此改变 | 修好原因所指的东西，再运行一次 |
 | `Not run again: the model check and the proofs, as the check record holds them.` | 代替从 `Cases, without the code:` 到 `Proofs:` 的四行：模型与记录所存的一致 | 见[检查记录](#检查记录) |
@@ -1038,7 +1039,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 让守卫跟上变更时不适用这条要求。
 
 检查完一个守卫之后，`spex verify` 写入守卫的**检查记录** `guards/<guard>/checked.json`：工具对这个守卫确立了什么，按它们读过的内容记录（见 [formats.zh-CN.md](formats.zh-CN.md#检查记录)）。
-把它和变更一起提交。
+如果记录行提示重新验证，请按提示操作后再把记录与变更一起提交。
 它有两个部分，每一部分只在被确立时才出现：
 
 - `model`，守卫**模型**的摘要：它的守卫条目、规则以及两者引用的每个条目的文字，它的守卫文件，它的绑定的 `binding.yaml`，以及它的转译和证明，连同 Spex、TLC 和证明系统的版本。在每份转译下各用例都成立、各转译一致、TLC 检查了模型并发现规则得到遵守且在某一步适用、证明被接受时写入。

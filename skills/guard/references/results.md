@@ -224,6 +224,7 @@ Where the binding has a module and probes both, the first line is the module's, 
 | `The person reviewing the rule and cases can run spex approve <guard> if they agree.` | Printed under every `not approved`, for the person | It is not the person's word; never run `spex approve` on this line |
 | `Check record: written, commit guards/<guard>/checked.json` | The run wrote the guard's check record, which differs from what stood there | Follow [The check record](#the-check-record) |
 | `Check record: removed, commit the removal of guards/<guard>/checked.json` | The record held a part this run did not establish, and keeps none | Follow [The check record](#the-check-record) |
+| `Check record: <action> — guards/<guard>/checked.json. The previous record covered this model. Review the proof failure and rerun spex verify --full <guard> before committing.` | `<action>` is `written` for a record retaining only `code` or `removed` if nothing remains. The proof check failed on the same model | Review the failure and recheck before committing |
 | `Check record: cannot be read — guards/<guard>/checked.json: <cause>` | The record is not in the form `spex verify` writes, as after a merge conflict, so the run took nothing from it | Nothing: the run writes it anew where it establishes a part. Follow [The check record](#the-check-record) |
 | `Check record: not written — <cause>` | The record could not be written. No result changes | Mend what the cause names and run again |
 | `Not run again: the model check and the proofs, as the check record holds them.` | In place of the four lines from `Cases, without the code:` to `Proofs:`: the model is as the record holds it | See [The check record](#the-check-record) |
@@ -1036,7 +1037,7 @@ This takes precedence over the commit instructions here and in the CLI report.
 It does not apply when bringing a guard in step.
 
 After it checks a guard, `spex verify` writes the guard's **check record**, `guards/<guard>/checked.json`: what the tools established of the guard, by the content they read ([formats.md](formats.md#the-check-record)).
-Commit it with the change.
+If the record line asks for a recheck, do that before committing the record with the change.
 It has two parts, each present only where it was established:
 
 - `model`, the digest of the guard's **model**: the text of its guard item, its rule and each item either cites, its guard file, its binding's `binding.yaml`, and its translations and proofs, with the versions of Spex, TLC and the proof system. Written where the cases hold under every translation, the translations agree, TLC checked the model and found the rule kept and applying at some step, and the proofs were accepted.

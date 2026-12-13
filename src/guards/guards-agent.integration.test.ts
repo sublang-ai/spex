@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import { readFileSync, realpathSync } from "node:fs";
 import { describe, it } from "node:test";
 import { B, GUARD_FILE, GUARD_YAML, NOT_PROVED, PROVED, RECORD, RECORD_WRITTEN, SRC, git, gone, read, swap, write, useFixture } from "./guards-fixture.test.js";
-import { AGAIN, NO_AGENT, codeMap, fourLines, mapDigest, recordOf, saysThenFour } from "./guards-record-fixture.test.js";
+import { AGAIN, NO_AGENT, codeMap, fourLines, mapDigest, recheckProofs, recordOf, saysThenFour } from "./guards-record-fixture.test.js";
 import { COMMENTED_B, NAMES, PROMPT, changedSinceRecord, notes, standIn, standing, withAgent } from "./guards-agent-fixture.test.js";
 
 useFixture();
@@ -46,7 +46,7 @@ describe("spex verify with an agent that brings the guard in step (guards-68)", 
     assert.ok(given[0].input.endsWith("Commit what you revise, with the check record `spex verify` leaves.\n"));
     assert.equal(ran.lines[3], "  Brought in step: nothing revised.", ran.stdout);
     assert.equal(ran.lines[4], "  Approval: approved", ran.stdout);
-    assert.equal(ran.lines[5], RECORD_WRITTEN, ran.stdout);
+    assert.equal(ran.lines[5], PROVED ? RECORD_WRITTEN : recheckProofs("written"), ran.stdout);
     fourLines(ran.lines);
     if (PROVED) assert.equal(recordOf(dir)?.code?.sha256, mapDigest(codeMap(dir)), "the record's code digest is that of the changed code");
     else {

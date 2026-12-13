@@ -38,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - If the proof system fails on `--version` or `--where`, `spex verify`
   shows the start of its diagnostic along with the last line so a
   stack trace no longer hides the initial error.
+- When a fresh proof check fails for a previously recorded model,
+  `spex verify` reports the record change and asks you to recheck
+  before committing it.
 - The CLI, its guard, the scaffold and the skills build and test from the
   root of this repository, which now holds the one package. The
   [Spex IDE](https://github.com/sublang-ai/spex-ide) has its own
