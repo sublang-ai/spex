@@ -149,7 +149,7 @@ Read these lines of the report ([references/results.md](references/results.md)):
 | `Translations against each other: … in agreement at every step TLC reached` and `On the model: TLC … checked every state …` | Step 5 |
 
 After a count of one the report writes the word in the singular, as `1 failure`.
-Act on the first row that matches and, unless it is the last, run again.
+Act on the first row that matches. Run again after a correction or redraft.
 A translation that a failure under `Cases, without the code` names is still compared with the others, so a distinguishing sequence may be printed beside the failure: delete the failing translation's file and its proof file, where it has one, and run again before you settle anything else.
 Until the translations agree the report reads `Proofs: not checked`, `On the code: not validated` and `Result: Inconclusive`; that is expected.
 
@@ -166,19 +166,28 @@ A question about the model is settled by reading the code; a question about the 
 | `is this effect forbidden at step <k>?` | The code, as for the question above. Otherwise the person: forbidden: a forbidden case; permitted, and the model's effect: a permitted case; permitted, and not the model's effect: no case can show it, so the rule's item is reworded with them |
 
 To tell whether the rule operators read the item alike, compare the `When`, `While` and `Shall` of the two translations: where they say the same of the item and differ only through the state the model operators kept, the question is about the code.
+
+If the same difference recurs and no fact is missing, keep the drafts. Report the distinguishing sequence and unresolved question to the person and stop drafting.
+
+For a question the code settles, return to Step 2 and correct the shared declaration.
+Supply missing events, inputs or declared files. If the issue is where to look, point to the decisive branch in a `values` or `events` comment. Only these two sections of `binding.yaml` reach the Drafters.
+Adjust the case steps if needed without changing what the cases mean.
+
 For a question the person settles:
 
 1. Say the question to the person in plain words: what happened, in order, and what the last step asks. Use no notation, and do not say which translation answered what.
 2. Ask them the question, and wait for their answer. Never choose it yourself.
 3. Settle the difference by their answer, as the table says: a case, its plain words added to the guard item under a new label and its steps to the guard file, where a case can show the answer; a reworded item where none can.
 
-Either way, settled by the code or by the person, delete all the translations and their proof files and return to Step 3, where fresh Drafters draft them again from the same inputs, the changed items among them.
+After either settlement, delete all the translations and their proof files.
+Return to Step 3, regenerate `Declaration.tla` and have fresh Drafters draft every translation again from the updated inputs.
+Give them no account of the disagreement, review note, answer of your own, votes or earlier translations.
 Never edit a translation to make it agree.
 Then run `spex verify <guard>` again.
 An event is legal where the event can happen in this state at all, as a refund cannot before a charge; an event that is not legal is not tried on the code, and it is never a violation.
 results.md shows each question as it is printed and how to settle it.
 
-Repeat until TLC finds the translations to agree: each run prints at most one sequence.
+Proceed to proofs only when TLC finds the translations in agreement.
 Agreement shows the Drafters read the items and the code alike, not that the reading is right; the cases, the person's approval and the code validated against the model carry that.
 If no translation is left, the items or the declaration do not yet say what is meant: correct them, with the person for the items, and return to Step 3 with fresh Drafters.
 
@@ -335,7 +344,7 @@ Without `SPEX_AGENT` the guard is checked as it stands, with `Not brought in ste
 - What the rule requires comes from the items and the person; what the model says comes from the code.
 - A probe records what the code did, never what the model expects, and a kept fault never changes a probe.
 - A translation is kept or dropped whole. Only its Drafter changes it, and only to correct its form.
-- A difference between translations is settled by reading the code or by the person, and fresh Drafters then draft all the translations again.
+- After the code or the person settles a difference, have fresh Drafters draft all translations again. If the same difference recurs with no missing fact, report the sequence and unresolved question and stop.
 - Never change the rule or a case to settle a `Rule broken on the model`. A known breach or a disputed guarantee blocks the offer of a guard. Fix the product separately and only with authority to do so.
 - Plant faults only on copies. An agent bringing a guard in step must never change the product.
 - A proof is completed, never made to pass by changing a statement, an assumption or a translation.

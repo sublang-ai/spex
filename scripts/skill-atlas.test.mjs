@@ -3644,6 +3644,16 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /\| `what does step <k> give\?` \| The code: /, 'both questions about the model');
     assert.match(sequence, /\| `does the rule apply at step <k>\?` \| The code, where the translations' rule operators read the item alike and the answers differ through the state an earlier step left\. Otherwise the person: it applies: a forbidden case that ends at the step; it does not: no case can show it, so the rule's item is reworded/, 'a question about the rule is settled by the code where the rule operators read the item alike, else with the person');
     assert.match(sequence, /\| `is this effect forbidden at step <k>\?` \| The code, as for the question above\. Otherwise the person: forbidden: a forbidden case; permitted, and the model's effect: a permitted case; permitted, and not the model's effect: no case can show it, so the rule's item is reworded/, 'and what each of the person\'s answers becomes');
+    assert.match(sequence, /delete the failing translation's file and its proof file[^\n]*run again before you settle anything else/);
+    assert.match(sequence, /If the same difference recurs and no fact is missing, keep the drafts\. Report the distinguishing sequence and unresolved question to the person and stop drafting/);
+    assert.match(sequence, /For a question the code settles, return to Step 2 and correct the shared declaration/);
+    assert.match(sequence, /Supply missing events, inputs or declared files/);
+    assert.match(sequence, /point to the decisive branch in a `values` or `events` comment/);
+    assert.match(sequence, /Adjust the case steps if needed without changing what the cases mean/);
+    assert.match(sequence, /After either settlement, delete all the translations and their proof files/);
+    assert.match(sequence, /regenerate `Declaration.tla` and have fresh Drafters draft every translation again from the updated inputs/);
+    assert.match(sequence, /Give them no account of the disagreement, review note, answer of your own, votes or earlier translations/);
+    assert.match(reference('results.md'), /point to that branch in the `events` comment for `leave`/);
     assert.match(sequence, /\bNever edit a translation\b/, 'no translation is edited');
     assert.match(sequence, /A \*\*Rule broken on the model\*\* is settled in this step too\./, 'a Rule broken on the model is settled in the fourth step');
     assert.match(sequence, /the code does what the sequence says, and the rule forbids it\. Stop drafting for that rule/);

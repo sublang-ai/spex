@@ -425,18 +425,23 @@ So a question about the model is settled by reading the code, and a question abo
 | --- | --- | --- |
 | `is step <k> legal?` | the code | Read whether the code can be in that state and the event can happen there. Legal is what can happen at all, never what the code declines to do |
 | `what does step <k> give?` | the code | Read what the code gives at that step |
-| `does the rule apply at step <k>?` | the code, where both translations' `When`, `While` and `Shall` say the same of the item and the answers part through the state an earlier step left; otherwise the person | Applies: a forbidden case that ends with the step. Does not: no case can show it, so the rule's item is reworded with the person |
-| `is this effect forbidden at step <k>?` | the same | Forbidden: a forbidden case. Permitted, and the model's effect: a permitted case. Permitted, and not the model's effect: no case can show it, so the rule's item is reworded with the person |
+| `does the rule apply at step <k>?` | the code, where both translations' `When`, `While` and `Shall` say the same of the item and the answers part through the state an earlier step left; otherwise the person | For the person only. Applies: a forbidden case that ends with the step. Does not: no case can show it, so the rule's item is reworded with the person |
+| `is this effect forbidden at step <k>?` | the same | For the person only. Forbidden: a forbidden case. Permitted, and the model's effect: a permitted case. Permitted, and not the model's effect: no case can show it, so the rule's item is reworded with the person |
 
-Either way, fresh Drafters draft all the translations again from the same inputs, the changed items among them: delete the translations and their proof files and return to Step 3.
-Never edit a translation to make it agree.
+If the same difference recurs with no missing fact, keep the drafts. Report the distinguishing sequence and unresolved question to the person and stop drafting.
+
+Where the code settles the question, correct the declaration in Step 2. Supply a missing event, input or file, or point to the decisive branch in a `values` or `events` comment.
+Adjust case steps as needed. Only the person settles item meaning and changes the cases.
 
 For a question the person settles:
 
 1. Say it to the person in plain words, as a case would: what happened, in order, and what the last step asks. Use no notation, and do not say which translation answered what.
 2. Ask them, and wait for their answer. Never choose it yourself.
 3. Add the case or reword the item, as the table says.
-4. Have fresh Drafters draft all the translations again (Step 3), then run again: one run prints one sequence, and the next run prints the next.
+
+After either settlement, delete the translations and proof files, regenerate `Declaration.tla` and have fresh Drafters draft all translations again (Step 3).
+Keep your answer, votes and previous translations out of their inputs. Never edit a translation to make it agree.
+Run `spex verify <guard>` again.
 
 A case need not repeat the printed sequence: it may state any steps that put the same question.
 Where a case was added, it also tells the translations apart without help: one that the answer contradicts fails the check of cases, with the failure named above.
@@ -471,7 +476,8 @@ Where the code could never be in that state, or the event could never happen the
 
 Each translation's model gives another effect.
 Read the code: ann holds the lock and nobody waits; ann leaves. Who holds the lock then?
-Where the effect is one the items speak of, a permitted case that ends with that step and states it shows the answer, and a translation whose model gives another fails it with `at step <k> the model gives …`; a case is the person's, so add it with them.
+If the Drafters missed the branch for an empty queue, point to that branch in the `events` comment for `leave`.
+Leave the cases as the person wrote them.
 
 **`does the rule apply at step <k>?`**
 
@@ -779,7 +785,7 @@ The causes are printed under `Result: Inconclusive`, and under a higher result t
 | `a sequence of records is not whole: <name>: <why>[, and <n> more]` | A sequence the tests wrote lacks a line or holds one too many, so the records after the gap were not judged. `<why>` is the first that holds: `it has no start`, `its start is written twice`, `place 0 is written twice`, `its start cannot be read`, `place <k> is missing`, `place <k> is written twice`, `place <k> cannot be read`, `place <k> is a second start`, `a line stands after its end`, `it has no end` | Mend the probe: each sequence's places count from its start at 0, one more on each record, and its end one past the last. A sequence with no end is often a test that stopped before its tear-down, or a process that ended while it wrote |
 | `a permitted case was not seen on the code: "<label>"` | With probes alone, no sequence of the tests opens with the case's steps | Name or write the test that makes the code fresh and opens with the case |
 | `the rule applied at no record` | TLC judged every record, and at none did the rule apply | The tests do not reach what the rule speaks of: write a test that does |
-| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | The proofs were not accepted, so the translations were compared only at the declared values, and the records hold a value outside them. Every translation then judged the records, and of the sequence `<name>` they say different things, each translation's `<answer>` being `every record matched`, `record <k> forbidden by the rule`, `record <k> not the model's` or `record <k> not legal`. No violation or difference from the model is taken from that sequence, and no kept fault is caught by it. Under the line the sequence is printed to the record at which the translations part, with the effect the code gave there and each translation's answer | The sequence tells two readings apart: settle it as a difference between translations is settled, by the code or by the person ([A distinguishing sequence](#a-distinguishing-sequence)), with all the translations drafted again (Step 3). Or declare the outside value, so that TLC's own comparison of the translations finds the difference |
+| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | The proofs were not accepted, so the translations were compared only at the declared values, and the records hold a value outside them. Every translation then judged the records, and of the sequence `<name>` they say different things, each translation's `<answer>` being `every record matched`, `record <k> forbidden by the rule`, `record <k> not the model's` or `record <k> not legal`. No violation or difference from the model is taken from that sequence, and no kept fault is caught by it. Under the line the sequence is printed to the record at which the translations part, with the effect the code gave there and each translation's answer | You can declare the outside value to have TLC compare at that value. Follow [A distinguishing sequence](#a-distinguishing-sequence), including its stop if the same difference recurs with no missing fact |
 | `a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <name>` | Where the records are judged under every translation, as in the row above, a run of translation `<name>` took longer than the limit. What the first translation found in a sequence that run did not judge is not taken | As for a run of the first translation: declare fewer values or raise `limits.seconds` |
 | `TLC ran out of memory while it judged the records under translation <name>` | The same, where a run of translation `<name>` needed more memory than Java gave it | As for a run of the first translation: have the tests write shorter sequences, or give Java more memory with the person |
 

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=daef281aa6a19f58fd9110fa2b0591d62d9c6c8a7160710f998415a87242daa7 own=b12f6cb9310f2a04e6e2397f4bc679a5bfd16abddf57cee2c3fac0cfca49048b -->
+<!-- skill-atlas:source sha256=8ee4e694d150499c0038cd91868e0692e92d25affb0cb003706daa1bebb7c89a own=581955d8ef161b6f9b4ffd75cf1bcc462c246a330bb76fd59d7da11a6d06d1d2 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -427,18 +427,23 @@ lock-9
 | --- | --- | --- |
 | `is step <k> legal?` | 代码 | 阅读代码能否处于那个状态、事件能否在那里发生。合法指的是根本能够发生的事，绝不是代码拒绝去做的事 |
 | `what does step <k> give?` | 代码 | 阅读代码在那一步给出什么 |
-| `does the rule apply at step <k>?` | 两份转译的 `When`、`While` 和 `Shall` 对条目说法相同，而回答因为更早某一步留下的状态而分歧时，由代码解决；否则由用户解决 | 适用：一个以该步结束的禁止用例。不适用：没有用例能表明它，所以与用户一起改写规则的条目 |
-| `is this effect forbidden at step <k>?` | 同上 | 禁止：一个禁止用例。允许，且是模型的效果：一个允许用例。允许，但不是模型的效果：没有用例能表明它，所以与用户一起改写规则的条目 |
+| `does the rule apply at step <k>?` | 两份转译的 `When`、`While` 和 `Shall` 对条目说法相同，而回答因为更早某一步留下的状态而分歧时，由代码解决；否则由用户解决 | 仅限用户裁定时。适用：一个以该步结束的禁止用例。不适用：没有用例能表明它，所以与用户一起改写规则的条目 |
+| `is this effect forbidden at step <k>?` | 同上 | 仅限用户裁定时。禁止：一个禁止用例。允许，且是模型的效果：一个允许用例。允许，但不是模型的效果：没有用例能表明它，所以与用户一起改写规则的条目 |
 
-无论哪种情况，都由新的 Drafter 依据同样的输入（包括改动过的条目）重新起草所有转译：删除各份转译及其证明文件，回到步骤 3。
-绝不要为了让转译一致而编辑它。
+如果同一分歧再次出现，而且没有遗漏的事实，保留草稿。向用户报告区分序列和未解决的问题，停止起草。
+
+如果问题由代码裁定，就在步骤 2 修正声明。补上遗漏的事件、输入或文件，或在 `values` 或 `events` 的注释中指出起决定作用的代码分支。
+如有必要，按声明调整用例的各步。只有用户能裁定条目的含义、改动用例。
 
 对于由用户解决的问题：
 
 1. 用平实的话把它说给用户听，就像用例那样：依次发生了什么，最后一步问的是什么。不要使用任何记号，也不要说哪份转译回答了什么。
 2. 问他们，并等待他们的回答。绝不要替他们选。
 3. 按下表添加用例或改写条目。
-4. 让新的 Drafter 重新起草所有转译（步骤 3），然后再次运行：一次运行打印一个序列，下一次运行打印下一个。
+
+无论由谁裁定，裁定之后都删除转译及其证明文件，重新生成 `Declaration.tla`，让全新的 Drafter 重新起草全部转译（步骤 3）。
+输入中不要夹带你的答案、表决结果或先前的转译。绝不要为了让转译一致而编辑它。
+再次运行 `spex verify <guard>`。
 
 用例不必重复打印出的序列：它可以写任何提出同一个问题的各步。
 加入了用例时，它也会自行区分各份转译：与答案相矛盾的那一份会在用例检查中失败，失败的说法见上文。
@@ -473,7 +478,8 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 每份转译的模型给出了不同的效果。
 阅读代码：ann 持有锁，没有人等待；ann 离开。这时谁持有锁？
-效果是条目说到的效果时，一个以该步结束并写明它的允许用例会表明答案，而模型给出另一效果的转译会以 `at step <k> the model gives …` 失败；用例属于用户，所以要与用户一起加入。
+如果 Drafter 漏看了队列为空时的分支，在 `events` 中 `leave` 的注释里指出该分支。
+保留用户编写的用例不变。
 
 **`does the rule apply at step <k>?`**
 
@@ -781,7 +787,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `a sequence of records is not whole: <name>: <why>[, and <n> more]` | 测试写下的某个序列缺了一行或多了一行，所以缺口之后的记录没有被判定。`<why>` 是第一个成立的：`it has no start`、`its start is written twice`、`place 0 is written twice`、`its start cannot be read`、`place <k> is missing`、`place <k> is written twice`、`place <k> cannot be read`、`place <k> is a second start`、`a line stands after its end`、`it has no end` | 修补探针：每个序列的位置从开始行的 0 数起，每条记录加一，结束行比最后一条记录多一。没有结束行的序列，往往是测试在收尾之前就停了，或者进程在写入时结束了 |
 | `a permitted case was not seen on the code: "<label>"` | 只有探针时，测试中没有哪个序列以该用例的各步开头 | 指名或编写那个让代码全新开始、并以该用例开头的测试 |
 | `the rule applied at no record` | TLC 判定了每条记录，规则在任何一条上都不适用 | 测试到不了规则所说的情形：编写一个到得了的测试 |
-| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | 证明未被接受，所以各份转译只在声明的值下比较过，而记录中有不在其中的值。于是每份转译都评判了这些记录，并对序列 `<name>` 说法不同，每份转译的 `<answer>` 是 `every record matched`、`record <k> forbidden by the rule`、`record <k> not the model's` 或 `record <k> not legal` 之一。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。这一行之下打印该序列，直到各份转译分歧的那条记录，附上代码在那里给出的效果和每份转译的回答 | 这个序列区分了两种理解：像解决转译之间的差异那样解决它，由代码或由用户解决（见[区分序列](#区分序列)），并重新起草所有转译（步骤 3）。或者声明那个外面的值，让 TLC 自己对转译的比较找出差异 |
+| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | 证明未被接受，所以各份转译只在声明的值下比较过，而记录中有不在其中的值。于是每份转译都评判了这些记录，并对序列 `<name>` 说法不同，每份转译的 `<answer>` 是 `every record matched`、`record <k> forbidden by the rule`、`record <k> not the model's` 或 `record <k> not legal` 之一。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。这一行之下打印该序列，直到各份转译分歧的那条记录，附上代码在那里给出的效果和每份转译的回答 | 可以声明范围外的那个值，让 TLC 在该值下进行比较。按[区分序列](#区分序列)中的做法处理，包括当同一分歧再次出现且没有遗漏的事实时停止起草 |
 | `a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <name>` | 在每份转译都判定记录的情况下（如上一行），转译 `<name>` 的某次运行花的时间超过了限度。对于那次运行没有判定的序列，第一份转译在其中找到的东西不被采用 | 与第一份转译的运行一样：声明更少的值，或调高 `limits.seconds` |
 | `TLC ran out of memory while it judged the records under translation <name>` | 同上，只是转译 `<name>` 的某次运行需要的内存超过了 Java 给它的 | 与第一份转译的运行一样：让测试写下更短的序列，或者与用户一起给 Java 更多内存 |
 

@@ -853,17 +853,21 @@ Two or more translations are drafted independently, none seeing another's.
 Where they differ, the report prints TLC's shortest sequence to the difference, with the one question its last step puts and each translation's answer.
 That sequence is not run on your code.
 
-| Question | Settled |
-| --- | --- |
-| Is step n legal? | Legal: a permitted case that holds the step. Not legal: no case can show it, so the item is reworded |
-| What must step n give? | You name the effect, and a permitted case states it. Where no item says it, the item is reworded too |
-| Does the rule apply at step n? | It applies: a forbidden case that ends at the step. It does not: no case can show it, so the rule's item is reworded |
-| Is this effect forbidden at step n? | Forbidden: a forbidden case. Permitted, and the model's effect: a permitted case. Permitted, and not the model's effect: no case can show it, so the rule's item is reworded |
+If the report also names translations that failed cases, address those failures first and run again before considering a difference.
 
-Where the models answer differently, the question is about the code, and an agent settles it by reading the code.
-Where the readings of the rule differ, the question is about the item, and you settle it, as a case or a reworded item.
-Either way, all the translations are drafted again by fresh drafters.
+| Question | What settles it |
+| --- | --- |
+| Is step n legal? | The code shows whether the event can happen in that state. |
+| What does step n give? | The code shows the effect at that step. |
+| Does the rule apply at step n? | Read the rule operators first, as below. If the question is about the item, you settle it. If the rule applies, add a forbidden case ending at that step. Otherwise reword the item. |
+| Is this effect forbidden at step n? | Again, you settle only a question about the item. Add a forbidden case for a forbidden effect or a permitted case for a permitted effect the model gives. For a permitted effect it does not give, reword the item. |
+
+The rule's `While` can depend on the state left by an earlier step.
+If the rule operators read the item alike and the difference comes from that state, the code settles it.
+When the code settles a difference, the agent corrects missing events, inputs or files in the shared declaration, or points to the decisive branch in a `values` or `events` comment.
+After either settlement fresh drafters draft all translations again without seeing earlier drafts, votes or the agent's answer.
 No translation is edited to agree.
+If the same difference recurs with no missing fact, the agent stops drafting and reports the distinguishing sequence and unresolved question.
 Agreement shows that the drafters read the items and the code alike, not that the reading is right; the cases and your approval carry that.
 
 ## Keeping a run's files
@@ -889,7 +893,8 @@ npx skills add sublang-ai/spex --skill guard
 
 With you, it writes the rule and the cases.
 It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently.
-It runs `spex verify`, settles each difference, has an agent write the proofs, writes the binding and its review note, and keeps a fault for every forbidden case.
+It runs `spex verify` and follows [the steps for differences](#where-translations-differ).
+Once the translations agree, it has an agent write the proofs, writes the binding and its review note, and keeps a fault for every forbidden case.
 It plants faults only on copies and never changes your product to make a fault reproducible.
 The review note lists paths the tests miss. A known breach, even on one of those paths, blocks the offer of a guard even if it passes.
 If the guarantee is in dispute, settle it in the specs first.
