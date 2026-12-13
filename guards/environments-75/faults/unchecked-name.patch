@@ -1,0 +1,22 @@
+Plants a publication that checks no name: neither the folder's meta.yaml as first read nor the release captured for the upload is compared with the package the command names, so whatever package the folder names goes up under that name.
+
+diff --git a/src/commands/publish.ts b/src/commands/publish.ts
+index 45edec3f..3ab0a3bd 100644
+--- a/src/commands/publish.ts
++++ b/src/commands/publish.ts
+@@ -95,7 +95,6 @@ export const publish: Command = async (args) => {
+   // (environments-74).
+   const another = (held: string): Refusal => new Refusal(`${path} holds ${held}, not ${name} — fix the name in its meta.yaml, or publish ${held}`);
+   const held = `${manifest.org}/${manifest.name}`;
+-  if (held !== name) throw another(held);
+   const missing = publishIssues(manifest);
+   if (missing.length > 0) throw new Refusal(`${path} cannot be published: ${issuesText(missing)} — add it to its meta.yaml`);
+ 
+@@ -121,7 +120,6 @@ export const publish: Command = async (args) => {
+     // naming another package (environments-59, environments-74).
+     const captured = await preparePublication(folder);
+     const uploading = `${captured.manifest.org}/${captured.manifest.name}`;
+-    if (uploading !== name) throw another(uploading);
+     version = captured.manifest.version;
+     await registry.publish(name, version, captured.archive);
+   } catch (error) {
