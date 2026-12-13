@@ -3,10 +3,10 @@ during a run: an edit just after the load gives the start digest the
 edited bytes, so the record can name files no check read.
 
 diff --git a/src/guards/verify.ts b/src/guards/verify.ts
-index be3d8ced..0a5494c2 100644
+index 880afa62..0b2ceb91 100644
 --- a/src/guards/verify.ts
 +++ b/src/guards/verify.ts
-@@ -1363,7 +1363,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
+@@ -1369,7 +1369,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
    }
    // The digests of the files the checks read, taken as they are loaded
    // and compared when the checks end (guards-76, guards-79).

@@ -2,10 +2,10 @@ Count failed cases as passing when the run decides whether to
 check the proofs and whether it established the model part.
 
 diff --git a/src/guards/verify.ts b/src/guards/verify.ts
-index be3d8ced..f68ce008 100644
+index 880afa62..6c438d1d 100644
 --- a/src/guards/verify.ts
 +++ b/src/guards/verify.ts
-@@ -1575,7 +1575,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+@@ -1585,7 +1585,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
  
    const causes: Cause[] = [];
    const failures = cases.kind === "done" ? cases.failures : [];
