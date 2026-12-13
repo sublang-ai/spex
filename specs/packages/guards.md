@@ -836,6 +836,7 @@ When `spex approve <guard>` runs, the CLI shall load the one guard named [[guard
 - a blank line stands before what step 2 prints, before each case, before what step 4 prints, where it prints anything, and before what step 5 prints;
 - a sentence and a case's plain words are wrapped at 100 columns and indented two spaces, a step is indented four, and a label of step 4 two;
 - a step prints the effect fields it states and no other;
+- if the review in steps 1 to 5 cannot be printed in full, the record stays as it was and the command fails with the cause [[guards-27](#guards-27)];
 - if step 6 cannot write the record, the review remains on standard output and the command fails with the cause [[guards-27](#guards-27)];
 - a last record that is a link, whatever it leads to, cannot be read, `<cause>` being `a link, not a file`, and step 6 removes the link and writes the record as a file in its place, so that nothing is read or written through a link [[guards-28](#guards-28)];
 - a last record that an earlier version wrote, holding `file <path>` labels besides, is compared without them [[guards-19](#guards-19)], and step 6 writes the record without them;
@@ -2198,7 +2199,8 @@ When `spex verify` or `spex approve` ends, the CLI shall exit with the status of
 | `spex verify`: every guard it checked passes, or there is none [[guards-17](#guards-17)] | `0` | the report [[guards-26](#guards-26)] |
 | `spex verify`: an agent's command revised a file, and the run is fit to publish [[guards-65](#guards-65)] | `3` | the report |
 | `spex verify`: otherwise, a guard does not pass [[guards-25](#guards-25)] or cannot be checked [[guards-18](#guards-18)], or an agent's command changed, added or removed a file [[guards-65](#guards-65)] | `1` | the report |
-| `spex approve`: the record written, or left as it was where its file held the same bytes already [[guards-16](#guards-16)] | `0` | what was approved |
+| `spex approve`: the review printed and the record either written or left as it was where its file held the same bytes already [[guards-16](#guards-16)] | `0` | what was approved, with no error reported if the final `Approved` line cannot be printed |
+| `spex approve`: the review cannot be printed in full [[guards-16](#guards-16)] | `1` | as much of the review as was printed and, on standard error, `spex approve: <what the system said>` |
 | `spex approve`: the record cannot be written [[guards-16](#guards-16)] | `1` | the review and, on standard error, `spex approve: <what the system said>` |
 | `spex approve`: a guard that cannot be checked | `1` | `spex approve: <guard> cannot be checked — <cause>[; <cause>]`, nothing being written |
 | a name that is no guard under `guards/` | `1` | `spex verify: <name> is no guard under guards/`, or the same after `spex approve:`, nothing being checked or written |
@@ -2211,7 +2213,7 @@ When `spex verify` or `spex approve` ends, the CLI shall exit with the status of
 | `spex verify` hung up, by SIGHUP, quit, by SIGQUIT, or asked to end, by SIGTERM | `129`, `131`, `143` | nothing more |
 
 - the usage lines are `Usage: spex verify [--full] [--keep <folder>] [<guard>…]` and `Usage: spex approve <guard>`;
-- except for a failed approval write, a refusal is found before any guard is checked and prints nothing on standard output;
+- except where printing the review or writing the approval fails, a refusal is found before any guard is checked and prints nothing on standard output;
 - before it exits on any of the four signals, `spex verify` stops every process it started and removes every folder it made under the OS temp folder [[guards-12](#guards-12)] [[guards-40](#guards-40)].
 
 #### guards-28
@@ -2275,6 +2277,7 @@ When the built CLI runs `spex approve` in the fixture project of [[guards-29](#g
 
 - with no approval record, it prints the guard's name over the guard item's sentence, the rule's ID over its sentence, then each case in the item's order, though the guard file enters them in another, with its kind, its label, its plain words on joined lines without the mark that ends the entry, and under them its steps with the effect fields they state, then under `Also recorded, not printed here:` the label of the item the rule cites and no other, then `First approval.` and the `Approved` line, and exits `0` [[guards-16](#guards-16)] [[guards-37](#guards-37)] [[guards-10](#guards-10)] [[guards-14](#guards-14)] [[guards-27](#guards-27)];
 - the record is absent through the end of the review and present when the `Approved` line is printed; if writing fails after review, it prints the same review, no `Approved` line, reports the cause on standard error and exits `1` [[guards-16](#guards-16)] [[guards-27](#guards-27)];
+- with the output pipe closed at the review, the command writes no record, reports the cause on standard error and exits `1`; with it closed only at the `Approved` line, it leaves the written record, prints no error and exits `0` [[guards-16](#guards-16)] [[guards-27](#guards-27)];
 - the record it writes holds `format` `1` and, in sorted order, one label for each of the guard item, the rule and the item the rule cites, and none for any file, the guard file, a translation, a proof file, the kept fault and the files of the binding's folder among them, an item's digest being the SHA-256 of its text with LF line endings [[guards-15](#guards-15)] [[guards-14](#guards-14)] [[guards-2](#guards-2)];
 - with the rule's citation of the other item taken out of the rule and of the guard item, it prints no `Also recorded, not printed here:` line [[guards-16](#guards-16)];
 - run again, it ends with the one line that nothing changed and that the record stands as it was, prints no `Approved` line, exits `0` and leaves the record's file untouched, after an edit to a translation it still says that nothing changed, and after an edit to the rule's text it names the rule's label under `changed` and ends with the `Approved` line [[guards-16](#guards-16)] [[guards-19](#guards-19)] [[guards-27](#guards-27)];

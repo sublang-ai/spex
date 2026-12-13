@@ -239,7 +239,9 @@ The guard file, the translations, the proofs, the kept faults, the binding and i
 Before writing the record, `spex approve` prints the guard and rule statements and each case in plain words with its steps.
 It names the other inputs by label only.
 It asks no question and prints `Approved` only after a successful write.
+If Spex cannot print the review, it leaves the record untouched and exits `1`.
 If the write fails, the review remains on standard output and the cause appears on standard error.
+If the output pipe closes only at the `Approved` line, the record has already been written and the command exits `0`.
 Read the steps: they are the drafting agent's reading of the case, and no tool checks that they say what the words say.
 
 ```text

@@ -341,7 +341,7 @@ export async function approve(args: string[]): Promise<number> {
     await sayReview(guard, since, record.path, record.write !== null);
     if (record.write !== null) {
       record.write();
-      sayApproved(name, record.path);
+      await sayApproved(name, record.path);
     }
     return 0;
   } catch (error) {

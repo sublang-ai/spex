@@ -630,9 +630,14 @@ export function sayReview(guard: Guard, since: Since, path: string, willWrite: b
   else if (!since.approved) lines.push("Since the last approval:", ...changes(since).map((line) => `  ${line}`));
   else if (willWrite) lines.push("Nothing changed since the last approval.");
   else lines.push(`Nothing changed since the last approval: ${path} stands as it was.`);
+  return approvalOutput(lines.join("\n"));
+}
+
+function approvalOutput(text: string): Promise<void> {
   return new Promise((resolve, reject) => {
+    // A stream can emit an error after passing it to the callback.
     process.stdout.once("error", reject);
-    process.stdout.write(`${lines.join("\n")}\n`, (error) => {
+    process.stdout.write(`${text}\n`, (error) => {
       if (error) return reject(error);
       process.stdout.off("error", reject);
       resolve();
@@ -640,6 +645,7 @@ export function sayReview(guard: Guard, since: Since, path: string, willWrite: b
   });
 }
 
-export function sayApproved(name: string, path: string): void {
-  out([`Approved ${name} \u2014 commit ${path}.`]);
+export function sayApproved(name: string, path: string): Promise<void> {
+  // Losing the final line cannot undo a successful write.
+  return approvalOutput(`Approved ${name} \u2014 commit ${path}.`).catch(() => {});
 }

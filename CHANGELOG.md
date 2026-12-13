@@ -44,8 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 These bugs affected 8.0.0-beta.2.
 
 - `spex approve` prints the review before writing the approval record
-  and reports success only after the write. The hint in `spex verify`
-  addresses the person reviewing the rule and cases.
+  and reports success only after the write. A broken output pipe stops
+  approval during the review but leaves a written approval successful.
+  The hint in `spex verify` addresses the person reviewing the rule and
+  cases.
 - If the proof system fails on `--version` or `--where`, `spex verify`
   shows the start of its diagnostic along with the last line so a
   stack trace no longer hides the initial error.
