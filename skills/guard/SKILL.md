@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify and approve (npx @sublang/spex where it is not installed) on Node 22.15 or newer, and Java 11 or later for spex verify, whose first run downloads its pinned TLC. A run that checks a guard's proofs, which a passing result needs, also needs the TLA+ proof system, a tlapm executable that SPEX_TLAPM names; without it the result is Inconclusive. The code must be one a JavaScript module can drive, or have tests that a probe in its own language can record from. Independent translations need an agent that can run subagents. Git is needed to bring a guard in step and to restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.3.0"
+  version: "3.4.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -78,6 +78,7 @@ Every file's form is in [references/formats.md](references/formats.md), with one
 Read it before Step 1.
 While drafting, run `spex verify <guard>` with `SPEX_AGENT` unset to check just this guard without calling another agent.
 A change to a translation or proof file already makes Spex check the model and proofs again.
+At any step, if you find a breach in the product or a dispute about what it must guarantee, stop drafting for that rule and follow Step 4, even if you have yet to run Spex.
 
 ### Step 1: Write the items with the person
 
@@ -185,11 +186,17 @@ A **Rule broken on the model** is settled in this step too.
 TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids.
 Read the sequence against the code and against the rule's item, and settle it as the sequence shows:
 
-- the code does what the sequence says, and the rule forbids it: the code is wrong. Show the person the sequence in plain words and change the code with them;
+- the code does what the sequence says, and the rule forbids it. Stop drafting for that rule and follow the instructions below.
 - the model misreads the code: delete the translations and their proof files and have fresh Drafters draft them again from the same inputs;
 - the rule operators misread the item: the same, against the unchanged item.
 
 Never change the rule or a case to settle it, and never edit a translation.
+
+For a breach in the product or a disputed guarantee, withhold the guard until the issue is resolved.
+If the guarantee is disputed, settle the spec with the person first.
+Without authority to fix the product, lead your report to the person with the breach. Show the shortest example in plain words, including what happened and which requirement it breaks.
+If authorized, fix the product separately with a regression test that reaches the breach and fails before the fix. Before changing an exported contract, read its consumers, including those outside the declaration.
+After the fix, resume at Step 2 to review the declaration against the changed code.
 
 ### Step 5: Have the proofs written
 
@@ -234,13 +241,17 @@ Choose evidence that can reveal a breach when the rule applies.
 4. **A sequence.** Write the start where a test makes the code fresh, in the state the model starts in, and the end in its tear-down. Keep the sequence with the instance it is about, so that tests that run at once never write into one sequence.
 5. **The cases.** A module drives every case. With probes alone, name the test whose sequence opens with each permitted case's steps, or write it, and for each forbidden case a test whose sequence, on a kept fault's copy, opens with its steps. Add a longer sequence when it exercises a specific risk beyond the shortest paths.
 6. **The declaration.** Write `commands`, the steps that build the copy, if any; never name built output in `files`. For probes write `probes`, the path of every file that is one, helpers included, and `tests`, the command that runs the narrowest part of the suite that reaches the events.
-7. **The kept faults.** For every forbidden case, write `guards/<guard>/faults/<name>.patch` that reproduces it: on its copy the code does what the case says must never happen. Restore a past defect, plant a small change, or keep a fault already planted; one fault may reproduce several forbidden cases. If the rule holds throughout a call and the final state can hide a breach, choose a fault that breaks the rule during the call and restores the expected state before return. Its patch changes the code the rule depends on, the files `code` names, and no probe, by its path or through a link: it changes the code, never the binding. Leave the project's own code as it was.
+7. **The kept faults.** For every forbidden case, write `guards/<guard>/faults/<name>.patch` that reproduces it: on its copy the code does what the case says must never happen. Plant or restore defects only on copies. Never change the product to make a fault reproducible. One fault may reproduce several forbidden cases. If the rule holds throughout a call and the final state can hide a breach, choose a fault that breaks the rule during the call and restores the expected state before return. Its patch changes the code the rule depends on, the files `code` names, and no probe, by its path or through a link: it changes the code, never the binding.
 8. **Review note.** Write or reuse `guards/bindings/<binding>/review.md`. For each declared event, identify who performs it and point to the implementation or outside action. For setup, say what it prepares. Name each party the code calls and what the model takes from it. For an observation, say what the test reads, where and when it reads it, why it can reveal a breach, and which relevant paths it misses. Keep any guard-specific reason under that guard's name in this shared note. Update it when the mapping changes. If an existing binding lacks a note, write it.
 9. **A first check.** Run `spex verify <guard>`. Mend a probe for a sequence that is not whole or a line that is refused, and never make a probe report what the model expects. Tell the person of a record that is not the model's. Never change a translation.
 
 `spex verify` names a project file that is loaded from outside the copy only where the main thread of the copy's process loads it.
 What a worker thread, a process the code starts, or the project's tests load is not seen: where the code or the tests use any of them, check yourself that they read the copy alone, and tell the person.
 If the code cannot be driven or recorded as declared, so that the sets or events must change, return to Step 2 and write the declaration again, then have the translations drafted again in Step 3: they were drafted from the declaration.
+
+Record relevant paths the tests miss in `review.md` and limit the claim accordingly.
+If you know an example of the unmodified product breaking the rule, even on an unobserved path, or the guarantee is disputed, stop and follow Step 4.
+Do not offer the guard or seek approval even if the report says `Passes` or only approval is missing.
 
 If the proofs are still unchecked for lack of TLAPM, run `spex verify <guard>` for the remaining checks, report the actual result and the unchecked proofs, and stop here until the proof system is available.
 Otherwise run `spex verify <guard>` until its report shows all of these:
@@ -257,7 +268,7 @@ Tell the person those results came from the check record. Still check the curren
 
 [references/results.md](references/results.md) says what every other line means and what to do next.
 
-- `Violated on the code` is the code doing what the rule forbids. Show the person the printed sequence; it is not something to tune away.
+- `Violated on the code` is the code doing what the rule forbids. Show the person the printed sequence and follow Step 4 for a breach in the product.
 - `Code differs from the model` is the code giving an effect the model does not give and the rule does not forbid. Check the module first. Then the model misreads the code: have fresh Drafters draft the translations again. Never edit a translation to fit the code.
 - `Case failed` is a case the code does not act out as its steps state. Check the module, then show the person: the case or the code is wrong, and only the person changes a case.
 - `a sequence did not repeat` means the module or the code keeps something from one sequence to the next, or depends on the clock or on chance. Find it.
@@ -325,7 +336,8 @@ Without `SPEX_AGENT` the guard is checked as it stands, with `Not brought in ste
 - A probe records what the code did, never what the model expects, and a kept fault never changes a probe.
 - A translation is kept or dropped whole. Only its Drafter changes it, and only to correct its form.
 - A difference between translations is settled by reading the code or by the person, and fresh Drafters then draft all the translations again.
-- A `Rule broken on the model` is settled in the code, a model drafted again or rule operators drafted again, never in the rule or a case.
+- Never change the rule or a case to settle a `Rule broken on the model`. A known breach or a disputed guarantee blocks the offer of a guard. Fix the product separately and only with authority to do so.
+- Plant faults only on copies. An agent bringing a guard in step must never change the product.
 - A proof is completed, never made to pass by changing a statement, an assumption or a translation.
 - `spex approve` runs on the person's word in this conversation and on nothing else.
 - Report a result in the report's own words, with what it assumes, and claim nothing beyond it.

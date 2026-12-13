@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=52cb6cac0a298f4640f16cfb43c33f1c8a0586e110376937812a42896f94d3f2 own=1eae6b7ac43dd54028ea06c23063914fe7748732e650664fd391f331162e9eb5 -->
+<!-- skill-atlas:source sha256=daef281aa6a19f58fd9110fa2b0591d62d9c6c8a7160710f998415a87242daa7 own=b12f6cb9310f2a04e6e2397f4bc679a5bfd16abddf57cee2c3fac0cfca49048b -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -632,7 +632,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 | 错误所在 | 做法 |
 | --- | --- |
-| 代码做了序列所说的事，而规则禁止它 | 代码错了。用平实的话把序列讲给用户听，并与用户一起修改代码 |
+| 代码做了序列所说的事，而规则禁止它 | 停止起草，按步骤 4 处理产品违规。违规解决前不要提请用户采用守卫 |
 | 模型误读了代码 | 删除各份转译及其证明文件，让新的 Drafter 依据同样的输入重新起草（步骤 3） |
 | 转译的规则，即它的 `When`、`While` 和 `Shall`，误读了规则的条目 | 同上，对照未改动的条目 |
 
@@ -683,8 +683,9 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 代码在那个序列上破坏了规则。
 用平实的话把这个序列展示给用户。
-如果是代码错了，守卫就完成了它的工作：修正办法是改代码，在改好之前同一条命令会打印同一个序列。
-如果用户说这个序列没有问题，那就是规则的条目说了用户并非本意的东西：与用户一起修正它，并重新起草转译及其证明。
+起草时不要提请用户采用守卫，按步骤 4 处理。若对保证有争议，先与用户一起在规格中确定下来。
+除非获得授权单独修复产品并编写能触发违规的回归测试，否则报告时先说违规，并给出能说明它的最短例子。
+让守卫跟上变更时，产品和条目保持原样。
 不要为了让它消失而改动任何转译、用例或已声明的值。
 
 ## Code differs from the model
@@ -975,7 +976,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 | 原因 | 接下来做什么 |
 | --- | --- |
-| `not approved` | 在起草结束时单独出现，正是你在询问用户之前想要的。否则看 `Approval` 一行 |
+| `not approved` | 见 `Approval` 一行。即使只有这一个原因，若已知产品违规或对保证有争议，也不要提请用户采用守卫 |
 | `the check of cases without the code failed` | 见[用例检查为什么失败](#用例检查为什么失败) |
 | `only one translation` | 守卫只有在两份或更多转译一致时才通过。步骤 3：让新的 Drafter 重新起草各份转译 |
 | `the translations differ`、`the translations were not compared` | 见[区分序列](#区分序列)和[结果为什么是 Inconclusive](#结果为什么是-inconclusive) |

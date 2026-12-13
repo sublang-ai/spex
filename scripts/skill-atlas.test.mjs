@@ -3627,6 +3627,8 @@ describe('the repository\'s skills', () => {
     assert.match(translations, /\bis given the items, the declaration, the declaration in TLA\+, the form of a translation and the declared code, and nothing else, and sees no other Drafter's work\b/, 'a drafter is given the items, the declaration, the declaration in TLA+, the form and the declared code, none seeing another\'s');
     assert.match(translations, /\bthe translations were not independent\b/, 'the third step says when the report names the translations as not independent');
     const text = fs.readFileSync(guard.file, 'utf8');
+    const reference = (name) => fs.readFileSync(path.join(guard.dir, 'references', name), 'utf8');
+    assert.match(text, /At any step, if you find a breach in the product or a dispute [^\n]*stop drafting for that rule/);
     assert.match(text, /While drafting, run `spex verify <guard>` with `SPEX_AGENT` unset/);
     assert.match(text, /A change to a translation or proof file already makes Spex check the model and proofs again/);
     assert.match(sequence, /Run `spex verify <guard>`/, 'the fourth step targets the guard');
@@ -3644,7 +3646,13 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /\| `is this effect forbidden at step <k>\?` \| The code, as for the question above\. Otherwise the person: forbidden: a forbidden case; permitted, and the model's effect: a permitted case; permitted, and not the model's effect: no case can show it, so the rule's item is reworded/, 'and what each of the person\'s answers becomes');
     assert.match(sequence, /\bNever edit a translation\b/, 'no translation is edited');
     assert.match(sequence, /A \*\*Rule broken on the model\*\* is settled in this step too\./, 'a Rule broken on the model is settled in the fourth step');
-    assert.match(sequence, /the code is wrong[^\n]*change the code/, 'by changing the code');
+    assert.match(sequence, /the code does what the sequence says, and the rule forbids it\. Stop drafting for that rule/);
+    assert.match(sequence, /withhold the guard until the issue is resolved/);
+    assert.match(sequence, /If the guarantee is disputed, settle the spec with the person first/);
+    assert.match(sequence, /Without authority to fix the product, lead your report to the person with the breach\. Show the shortest example/);
+    assert.match(sequence, /If authorized, fix the product separately with a regression test that reaches the breach and fails before the fix/);
+    assert.match(sequence, /Before changing an exported contract, read its consumers, including those outside the declaration/);
+    assert.match(sequence, /After the fix, resume at Step 2/);
     assert.match(sequence, /the model misreads the code: delete the translations[^\n]*draft them again/, 'by a model drafted again');
     assert.match(sequence, /the rule operators misread the item: the same, against the unchanged item/, 'or by rule operators drafted again against the unchanged item');
     assert.match(sequence, /Never change the rule or a case to settle it/, 'never by changing the rule or a case');
@@ -3660,9 +3668,17 @@ describe('the repository\'s skills', () => {
     assert.match(proofs, /checks the files in name order and stops at the first failure/);
     assert.match(proofs, /report the drafts as unchecked/);
     for (const file of ['prover-prompt.md', 'prover-prompt.zh-CN.md']) {
-      const prompt = fs.readFileSync(path.join(guard.dir, 'references', file), 'utf8');
+      const prompt = reference(file);
       assert.ok(prompt.includes('`<keep>/<guard>/statements/`'), 'all Provers use the same kept folder');
     }
+    assert.match(check, /Record relevant paths the tests miss in `review.md`/);
+    assert.match(check, /unmodified product breaking the rule, even on an unobserved path, or the guarantee is disputed, stop and follow Step 4/);
+    assert.match(check, /Do not offer the guard or seek approval even if the report says `Passes` or only approval is missing/);
+    for (const guidance of [check, reference('formats.md')]) {
+      assert.match(guidance, /Plant or restore defects only on copies\. Never change the product to make a fault reproducible/);
+    }
+    assert.match(reference('formats.md'), /Edit only the copies/);
+    for (const file of ['formats.md', 'formats.zh-CN.md']) assert.doesNotMatch(reference(file), /git apply -R/);
     assert.match(check, /unchecked for lack of TLAPM, [^\n]+remaining checks[^\n]+stop here/);
     assert.match(check, /Accept `Not run again:[^`]+` in place of the cases, comparison, model and proof lines/);
     assert.match(check, /Tell the person those results came from the check record\. Still check the current result, kept faults and forbidden cases/);
