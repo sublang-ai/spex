@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=bf1708f6a55fd5ad561caba2dcfa4cb4cb8f153da27f43f0cb03f3a94ba5a3eb own=04f9d815c8fc520814f057be0c36ce3163f5f172a4c085d440533f20d471f925 -->
+<!-- skill-atlas:source sha256=66884d28b7ed6c197e7915adaaec7c3f31ce27d3024f69854a2a2137996438e6 own=8525c66a8b6a2c1d34593410bf2b29fbc2fe0ed766526c731216998e036d8df2 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -1146,7 +1146,8 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 
 `spex approve <guard>` 写入 `guards/<guard>/approval.json`：为用户批准的每个条目各记一个摘要，即带着用例的守卫条目、规则，以及两者直接引用的每一个条目。
 记录中别无其他。
-只改动守卫文件、转译、证明文件、留存缺陷、绑定或探针不需要重新批准。运行 `spex verify <guard>` 检查改动。
+只改动守卫文件、转译、证明文件、留存缺陷、绑定或探针不需要重新批准。
+运行 `spex verify <guard>` 检查改动。
 早先版本写下的记录还可能含有文件的摘要：它们被忽略。
 
 代用户批准之前，你要先向用户展示完整的输入。命令不会请求确认。

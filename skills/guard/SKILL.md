@@ -64,7 +64,8 @@ The **person** is the user you work with: they know the behavior, settle every q
 
 Without subagents, draft the translations yourself in separate passes, each from the same inputs alone and without rereading an earlier one, and say in your final report that the translations were not independent.
 Say it in each such translation too, as its first line, before its `MODULE` line: `\* Not drafted independently: one agent drafted every translation of this guard.` The line stays with the guard, so a later reader of the guard sees it.
-Without subagents, write the proof files yourself. They need no independent author because the proof system checks each proof before Spex accepts it.
+Without subagents, write the proof files yourself.
+They need no independent author because the proof system checks each proof before Spex accepts it.
 
 ## Input
 
@@ -144,8 +145,10 @@ Have at least three Drafters, independent agents, each draft one translation.
 A Drafter is given the items, the declaration, the declaration in TLA+, the form of a translation and the declared code, and nothing else, and sees no other Drafter's work.
 A guard needs two or more translations to pass: comparing translations drafted independently is what finds a misreading of the items or of the code that no case shows, and one translation has nothing to be compared with.
 
-Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project. Keep that folder separate from the `--keep` folder and out of the Drafters' inputs.
-This applies even with one translation left, after a change to approved inputs or when the declaration's sets or events change. Adding declared values alone or working on proofs alone needs no redraft.
+Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project.
+Keep that folder separate from the `--keep` folder and out of the Drafters' inputs.
+This applies even with one translation left, after a change to approved inputs or when the declaration's sets or events change.
+Adding declared values alone or working on proofs alone needs no redraft.
 If Step 4 stops on an unresolved difference, leave the drafts in place.
 
 Now take the declaration in TLA+, the file `Declaration.tla` that Spex generates from `binding.yaml`.
@@ -266,9 +269,12 @@ The statements rest only on what the declaration in TLA+ assumes of its sets, so
 
 1. Run `spex verify --keep <folder> <guard>` once with a folder outside the project. Add `--full` only if the check record would skip the proof check and you need the statements. When the proof check begins, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each. This works without proof files or TLAPM. Do not create placeholders or overwrite existing proofs to get the statements.
 2. For each missing proof file, send the Prover the prompt in [references/prover-prompt.md](references/prover-prompt.md), filled in from that same folder. Provers can work in parallel. If a Prover reports a problem instead of a proof, follow the guidance below. Save each proof file returned unchanged, with any header the project requires under its line `---- MODULE <name>_proofs ----`.
-3. If no proof changed, read the kept run's `Proofs:` line or go on to Step 6 for `Not run again:` even without TLAPM. After adding or correcting proofs, run `spex verify <guard>` and read its `Proofs:` line. Spex checks the files in name order and stops at the first failure.
+3. If no proof changed, read the kept run's `Proofs:` line or go on to Step 6 for `Not run again:` even without TLAPM.
+   After adding or correcting proofs, run `spex verify <guard>` and read its `Proofs:` line.
+   Spex checks the files in name order and stops at the first failure.
 
-A fresh proof check needs TLAPM. If the run reports no proof system, have the person set `SPEX_TLAPM` to a working `tlapm` executable and run again, or report the drafts as unchecked and go on to Step 6.
+A fresh proof check needs TLAPM.
+If the run reports no proof system, have the person set `SPEX_TLAPM` to a working `tlapm` executable and run again, or report the drafts as unchecked and go on to Step 6.
 
 `Proofs: accepted — the proof system <v> proved, for any values, …` means every proof file is accepted: go on to Step 6.
 `Proofs: not accepted — <reason>` names the first proof file not accepted and why; results.md lists every reason.
@@ -387,7 +393,8 @@ Read the changed code, then revise what the change requires, and only that:
 - Change no kept fault of this guard whose patch still applies. Where one no longer applies, replace it with one that still reproduces each forbidden case it reproduced. Change no kept fault of another guard, whether its patch applies or not.
 - Change no other guard's check record.
 - Where the changed code can do what the rule forbids, still revise the model to say what the code does. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the result `Rule broken on the model`, with its sequence, for the person.
-- Run `spex verify <guard>`, then commit what you revise with the check record `guards/<guard>/checked.json` it leaves, with Git, in the project. Run with `SPEX_AGENT` unset so it calls no agent, even when a person asked you to bring the guard in step.
+- Run `spex verify <guard>`, then commit what you revise with the check record `guards/<guard>/checked.json` it leaves, with Git, in the project.
+  Run with `SPEX_AGENT` unset so it calls no agent, even when a person asked you to bring the guard in step.
 - Where a question needs the person and no person answers, as when `spex verify` started you, guess no answer and do not wait: commit what you revised so far, and say in your output what is left for the person.
 
 When the command ends, `spex verify` checks what it changed and whether it committed it, then checks the guard as revised.
@@ -403,7 +410,8 @@ Without `SPEX_AGENT` the guard is checked as it stands, with `Not brought in ste
 - When a translation changes, its own proof file, and where it is the first in name order every other proof file, may no longer be accepted: have them written again, from Step 5.
 - When the code the rule depends on changes, bring the guard in step, as above.
 - A second guard on the same interface reuses the binding: start at Step 1 with a new rule and name the same binding in its guard file.
-- A change to a probe, a translation, a kept fault or the binding alone needs no new approval. Run `spex verify <guard>` and check the report's counts to see how much of the model the tests still reach.
+- A change to a probe, a translation, a kept fault or the binding alone needs no new approval.
+  Run `spex verify <guard>` and check the report's counts to see how much of the model the tests still reach.
 
 ## Rules that hold throughout
 
