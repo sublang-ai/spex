@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `spex verify` no longer credits a proof replaced during loading or
   writes a new model record when a cited item changes during a check.
+- `spex verify` reruns the model check and proofs if the model it loads
+  differs from the one it just matched to the check record.
 
 ## [7.0.0] - 2026-12-06
 

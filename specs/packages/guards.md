@@ -1173,6 +1173,7 @@ When `spex verify` checks a guard, the CLI shall run on it the steps of [[guards
 | the change touches its model and not its code | steps 1 to 9 |
 | the change touches neither | steps 1, 2, 3 and 7 to 9: the form of the translations is not checked (step 4), TLC is not run without the code (step 5) and the proofs are not checked (step 6) |
 
+- where the table omits steps 4 to 6 but the digest of the model files loaded in step 1 differs from the recorded one, steps 4 to 6 run too, without reconsidering whether to call an agent [[guards-62](#guards-62)] [[guards-64](#guards-64)];
 - where steps 4 to 6 are not run, the result [[guards-23](#guards-23)] and the pass rule [[guards-25](#guards-25)] take from the check record that every translation allows each permitted case and forbids each forbidden case, that the translations are in agreement, that the model is checked and keeps the rule, the rule applying at some step of it, and that the proofs are accepted;
 - TLC's table of the model's steps, which steps 7 and 8 walk [[guards-22](#guards-22)] [[guards-57](#guards-57)], is then still written, by one run of TLC on the first translation in name order that lists the model's steps and checks nothing of the rule [[guards-40](#guards-40)], a run that does not end complete leaving the code not validated and no kept fault tried, with the cause [[guards-38](#guards-38)] gives, which for a run stopped at the time limit is `a timeout: TLC was stopped after <n> second[s] while it listed the model's steps`;
 - the guard's block then holds, in place of its lines `Cases, without the code:`, `Translations against each other:`, `On the model:` and `Proofs:`, the one line `Not run again: the model check and the proofs, as the check record holds them.` [[guards-26](#guards-26)];
@@ -2532,6 +2533,7 @@ When the built CLI runs `spex verify`, with `SPEX_AGENT` unset, in the fixture p
 | Done after the first run | Asserted |
 | --- | --- |
 | nothing | no line on the agent, no `Check record:` line, `Not run again: the model check and the proofs, as the check record holds them.` in place of the four lines from `Cases, without the code:` to `Proofs:`, `Passes`, and the record's bytes as the first run left them [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-26](#guards-26)] |
+| the proof for `b` made incomplete after comparison with the record and before loading | the four lines, no `Not run again:` line, `Proofs: not accepted`, `Inconclusive`, exit `1` and the record holding only its prior `code` part [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-27](#guards-27)] |
 | nothing, and the run given `--full` | no line on the agent, the four lines, no `Not run again:` line and no `Check record:` line [[guards-63](#guards-63)] [[guards-76](#guards-76)] |
 | a comment added to a file of the lock's code | `Not brought in step: SPEX_AGENT names no agent.` after the sentence [[guards-70](#guards-70)], the line `Not run again:`, `Check record: written, commit guards/lock-9/checked.json` and a record whose `code` digest is that of the changed code and whose `model` part is as it was [[guards-62](#guards-62)] [[guards-76](#guards-76)] [[guards-26](#guards-26)]; a run after it is as with nothing done [[guards-62](#guards-62)] |
 | a new file in the folder of the lock's code | `Not brought in step: SPEX_AGENT names no agent.` after the sentence [[guards-62](#guards-62)] |
@@ -2552,7 +2554,7 @@ When the built CLI runs `spex verify`, with `SPEX_AGENT` unset, in the fixture p
 | a guard file that is not YAML | the guard's name and its `Cannot be checked` line alone, and the record left as it was [[guards-18](#guards-18)] [[guards-76](#guards-76)] |
 | the run given `--since HEAD` | exit `1`, `spex verify: unknown option --since` and the usage line `Usage: spex verify [--full] [--keep <folder>] [<guard>…]` on standard error, nothing on standard output, as for any option the command does not take [[guards-27](#guards-27)] |
 
-- in every row, the project's files after the run are what they were before it but the guard's check record, and in a Git repository `HEAD` and the index are what they were [[guards-28](#guards-28)].
+- in every row, the project's files after the run are what they were before it but the guard's check record and any edit the fixture makes during the run, and in a Git repository `HEAD` and the index are what they were [[guards-28](#guards-28)].
 
 #### guards-67
 

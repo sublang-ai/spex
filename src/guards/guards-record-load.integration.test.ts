@@ -81,3 +81,17 @@ it("restoring the file after loading preserves only the earlier record (guards-7
   assert.equal(ran.code, 0, ran.stdout);
   assert.deepEqual(recordStat(dir)?.bytes, prior.bytes);
 });
+
+it("a proof changed between comparison and loading cancels reuse (guards-66)", async () => {
+  const dir = await recorded();
+  const code = recordOf(dir)?.code;
+  assert.ok(code);
+  const ran = await editAfterRead(dir, PROOF_B_FILE, incomplete, []);
+  fourLines(ran.lines, false);
+  const proofs = lineOf(ran.lines, "  Proofs:");
+  assert.ok(proofs.startsWith("  Proofs: not accepted"), ran.stdout);
+  if (PROVED) assert.equal(proofs, refused);
+  assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
+  assert.equal(ran.code, 1, ran.stdout);
+  assert.deepEqual(recordOf(dir), { code, format: 1 });
+});

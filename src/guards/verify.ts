@@ -1372,6 +1372,9 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   // The digests of the files the checks read, taken as they are loaded
   // and compared when the checks end (guards-76).
   const loaded: Loaded = { model: mapDigest(guard.modelFiles), code: codeDigest(root, guard.binding) };
+  // The comparison decided whether to call an agent. Reuse also
+  // requires the model actually loaded to match the record (guards-63).
+  if (stepsOnly && loaded.model !== read.record?.model?.sha256) stepsOnly = false;
 
   // 2. The inputs against the approval record.
   let approval: Approval;
