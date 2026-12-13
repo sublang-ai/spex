@@ -20,8 +20,11 @@ import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   BINDING,
+  GUARD,
   PROOF_A,
   PROOF_A_FILE,
+  RECORD,
+  SPEX_VERSION,
   block,
   cannot,
   lineOf,
@@ -32,7 +35,9 @@ import {
   tools,
   useFixture,
   notAccepted,
+  write,
 } from "./guards-fixture.test.js";
+import { mapDigest, modelMap, recheckProofs, recordOf, recordText, rerun } from "./guards-record-fixture.test.js";
 
 useFixture();
 
@@ -140,6 +145,19 @@ describe(
       await notAccepted({}, `SPEX_TLAPM (${tlapm}) does not run as tlapm: --version ended with status 2: ps: permission denied … Called from main — set SPEX_TLAPM to a tlapm executable`, {
         SPEX_TLAPM: tlapm,
       });
+    });
+
+    it("a prover that cannot prove a previously recorded model prompts a recheck (guards-77)", async () => {
+      const dir = await project();
+      const model = { proofs: "1.6.0", sha256: mapDigest(modelMap(dir)), spex: SPEX_VERSION, tlc: "2.19" };
+      write(dir, RECORD, recordText({ format: 1, model }));
+      const tlapm = standIn('echo "[ERROR]: Could not prove or check:"; echo "  TRUE"; exit 1');
+      const ran = await rerun(dir, ["--full", GUARD], { env: { SPEX_TLAPM: tlapm } });
+      assert.equal(lineOf(ran.lines, "  Proofs:"), `  Proofs: not accepted — ${PROOF_A_FILE}: the proof system could not prove this step`);
+      assert.equal(lineOf(ran.lines, "  Check record:"), recheckProofs("removed"));
+      assert.equal(recordOf(dir), null);
+      assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
+      assert.equal(ran.code, 1);
     });
 
     it("a step the proof system names no place for, and words it does not accept, leave the proofs not accepted", async () => {

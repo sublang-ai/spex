@@ -151,7 +151,7 @@ function recordLines(name: string, record: Checked["record"]): string[] {
   if (record.unreadable !== null) lines.push(`  Check record: cannot be read — ${path}: ${record.unreadable}`);
   const wrote = record.wrote;
   if (record.recheckProofs && (wrote?.kind === "written" || wrote?.kind === "removed")) {
-    lines.push(`  Check record: ${wrote.kind} — ${path}. The previous record covered this model. Review the proof failure and rerun spex verify --full ${name} before committing.`);
+    lines.push(`  Check record: ${wrote.kind} — ${path}. The previous record covered this model. Review why the proofs were not accepted and rerun spex verify --full ${name} before committing.`);
   } else if (wrote?.kind === "written") lines.push(`  Check record: written, commit ${path}`);
   else if (wrote?.kind === "removed") lines.push(`  Check record: removed, commit the removal of ${path}`);
   else if (wrote?.kind === "not written") lines.push(`  Check record: not written — ${wrote.cause}`);

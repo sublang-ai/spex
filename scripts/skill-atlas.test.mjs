@@ -3788,6 +3788,9 @@ describe('the repository\'s skills', () => {
     }
     assert.match(proofs, /checks the files in name order and stops at the first failure/);
     assert.match(proofs, /report the drafts as unchecked/);
+    for (const file of ['results.md', 'results.zh-CN.md']) {
+      assert.match(reference(file), /The previous record covered this model\. Review why the proofs were not accepted and rerun spex verify --full <guard> before committing\./);
+    }
     assert.match(proofs, /previously accepted step fails[^\n]*reported timeout[^\n]*unproved step[^\n]*Neither alone establishes that load was the cause/);
     assert.match(proofs, /Save the report, tool versions[^\n]*proofs-<n>\/prove\/<n>_proofs\.tlapm/);
     assert.match(proofs, /one fresh check under ordinary load on unchanged inputs with `spex verify --full --keep <fresh-folder> <guard>`/);

@@ -559,9 +559,11 @@ A machine with no proof system can still find the rule proved this way, by the r
 The first run of a guard, and the first after you upgrade Spex, runs every step.
 `spex verify --full` takes nothing from any record: every step runs on every guard, no agent is called, and the records are written as after any run.
 
-If the proof check fails for the same model the previous record covered, Spex still drops the `model` part.
+If Spex does not accept the proofs for the same model the previous record covered, it drops the `model` part even when no prover ran.
 It keeps any previous `code` part and removes the file if nothing remains.
-The `Check record:` line asks you to review the failure and rerun `spex verify --full <guard>` before committing the change.
+The `Check record:` line asks you to review why the proofs were not accepted and rerun `spex verify --full <guard>` before committing the change.
+Read the reason on the `Proofs:` line.
+If no prover was available, set `SPEX_TLAPM` to a working TLAPM before rerunning.
 
 ### Trusting the record
 

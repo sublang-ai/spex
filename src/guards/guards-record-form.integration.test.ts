@@ -63,7 +63,7 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
   });
 
   for (const prior of ["same model alone", "same model and code", "different model alone"]) {
-    it(`a fresh proof failure with the ${prior} recorded (guards-77)`, async () => {
+    it(`no proof system named with the ${prior} recorded (guards-77)`, async () => {
       const dir = await project();
       const same = prior !== "different model alone";
       const sha256 = same ? mapDigest(modelMap(dir)) : "0".repeat(64);
