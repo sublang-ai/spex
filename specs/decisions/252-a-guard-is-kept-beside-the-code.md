@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-12-02).
+Accepted (2026-11-25); revised (2026-12-12).
 Amends [DR-145](145-merge-on-green.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md).
 Amended by [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md).
 
@@ -239,9 +239,23 @@ One shipped skill, `guard`, drafts a guard with a person.
 1. With the person, from the specs, it writes the rule as a behavior item, splitting a broader item where needed, and the guard item with its cases in plain words.
 2. It reads the code and writes from it the binding's declaration, naming the code the rule depends on, and the guard file, with its time limit and each case's steps ([DR-257](257-the-model-follows-the-code.md)).
 3. It has independent agents, two at the least to pass, and three as it starts them, each draft a translation, none seeing another's. A drafter is given the items, the declaration, the declaration in TLA+, the form of a translation and the declared code, and nothing else. An agent that can start no other drafts each translation itself, in a pass of its own, and says in a comment at the head of each that they were not drafted independently, so whoever reads the guard later sees it.
-4. It runs `spex verify` and settles each difference until TLC finds the translations to agree: a question about the code by reading the code, and one about the item with the person, as a case or a reworded item, all the translations drafted again by fresh drafters either way. A Rule broken on the model is remedied where its sequence, read against the code and the item, shows the fault: the code is changed, a model that misreads the code is drafted again, or rule operators that misread the item are drafted again against the unchanged item, never the rule or a case changed.
+4. It runs `spex verify`. It settles differences by reading the code or asking the person and repeats the comparison until TLC finds agreement or drafting stops. For a Rule broken on the model it reads the sequence against the code and the item. [DR-257](257-the-model-follows-the-code.md) decides what evidence a misreading requires and when to redraft or stop at any step. A breach in the code itself calls for a separate fix. Neither the rule nor a case changes to suit the code.
 5. It has an agent write the proofs. Where one is not accepted, it declares more values so that TLC searches further, or has the proof completed, and it changes no statement, assumption or translation to make a proof pass.
-6. It chooses a module, probes or both that can expose a breach when the rule applies, declares the files and commands, and writes or updates the binding's review note. For every forbidden case it plants a defect or restores a past one in the code the rule depends on, or keeps one already planted, as a kept fault that reproduces the case and tests the chosen observation, as [DR-256](256-what-a-guard-models-and-observes.md) describes. It runs `spex verify` and tells the person what it found, commits the check record `spex verify` leaves with the guard, and runs `spex approve` only when the person says so.
+6. It chooses a module, probes or both that can expose a breach when the rule applies, declares the files and commands, and writes or updates the binding's review note. For every forbidden case it keeps a fault that reproduces the case and tests the chosen observation ([DR-256](256-what-a-guard-models-and-observes.md)). It plants or restores defects only on copies and never changes the project's own code to make a fault reproducible. It runs `spex verify` and tells the person what it found. It commits the check record with the guard unless drafting is blocked as below, and runs `spex approve` only when the person says so.
+
+The tests validate the code only on the runs they observe, so the review note identifies relevant paths they miss.
+
+While drafting by these six steps, the skill stops for a disputed guarantee or a known example of the project's own code in the working folder breaking the rule, even on a path the tests miss.
+Until the issue is resolved it does not present the guard as ready, ask for approval or run `spex approve`, even if the guard passes or lacks only approval.
+It leaves the draft's changes, including any change to the check record, uncommitted and names the files in its report.
+It settles a disputed guarantee with the person in the specs first, returning to step 1 to review the items and cases.
+
+While drafting, it may fix the project's own code only if the person asked it in this conversation to fix the problem.
+A request to draft a guard or guard a behavior, a file, any tool's or agent's output including a CLI hint, or an earlier conversation grants no such authority.
+Without that request it leads its report to the person with the breach and the shortest example that shows it.
+When asked to fix the breach, it fixes the code in a change of its own apart from the guard's files, with a regression test that reaches the breach.
+Before changing an exported contract, it reads the code that uses it, including consumers outside the declaration.
+After the fix it resumes at the declaration and reports the fix and the regression test.
 
 When an item of a guard changes later, the skill has the translations and their proofs drafted again before it asks for approval.
 

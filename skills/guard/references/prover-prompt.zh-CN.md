@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=ca13fcef1d528b1c772f501d4e00e880288d015b0997b974b7750f82da030eae own=567d3213bd6623bb3b49f7db23a8ecb4148300c5a32f016277dc53e2b485a53d -->
+<!-- skill-atlas:source sha256=6076ffeacc5bb6647fb256dd391bccffe99176dcfb671175093fbf671a6bef80 own=2fa14caed36f7e561980d1eba1ef5a52a3e5d7b862f891a86843d769580c4649 -->
 > 本文件是 `prover-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Prover 提示词
@@ -20,6 +20,7 @@
 | 占位符 | 内容 |
 | --- | --- |
 | `<name>` | 这份转译的名字，例如 `a`；证明文件是 `<name>_proofs.tla`，它的模块是 `<name>_proofs` |
+| `<assignment>` | 从下表中选出只适用于这份转译的指示 |
 | `<first>` | 按名字顺序的第一份转译，其他每份转译都要被证明与它一致 |
 | `<rule-item>`、`<guard-item>`、`<cited-items>` | 规则的全文、守卫条目连同其用例的全文，以及这两个条目引用的其他每个条目的全文，或 `none` |
 | `<folder>` | 步骤 5 中 `spex verify --keep <keep> <guard>` 为所有 Prover 留下的文件夹 `<keep>/<guard>/statements/` |
@@ -36,6 +37,13 @@
 
 ## 编写一个证明文件
 
+按转译的名字顺序，只选一条指示填入 `<assignment>`。填好其中的名字，在提示词里只发送选中的那一条。
+
+| 次序 | 指示 |
+| --- | --- |
+| `first` | Translation `<name>` is first in name order. Prove only `THEOREM RuleProved == KeepsRule`. |
+| `later` | Translation `<name>` comes after `<first>`, the first translation in name order. Prove `THEOREM RuleProved == KeepsRule` and `THEOREM AgreementProved == Agrees`. Show that `<name>` and `<first>` give the same four answers at every step they reach together. |
+
 先引用：
 
 > Rule: <rule-item>
@@ -51,13 +59,11 @@
 然后是指示：
 
 ```markdown
-Write the proof file of translation <name>: one TLA+ file in the form quoted, opened by the line `---- MODULE <name>_proofs ----` and extending `SpexStatements_<name>`, with the theorems below.
+Write the proof file of translation <name> in the form quoted. Open it with `---- MODULE <name>_proofs ----` and extend `SpexStatements_<name>`.
+<assignment>
 
-- `THEOREM RuleProved == KeepsRule`, with its proof.
-- Unless <name> is <first>: `THEOREM AgreementProved == Agrees`, with its proof.
-
-The statements quoted are Spex's: they say that the model of translation <name> keeps the rule in every state it reaches, and, unless <name> is <first>, that <name> gives the same four answers as <first> at every step the two take together.
-They rest only on what the declaration in TLA+ assumes of its sets, so prove them for any values: no step of a proof may rest on the few values TLC searched with, which are not in these files.
+`KeepsRule` says the model keeps the rule in every state it reaches.
+Spex's statements rest only on what the declaration in TLA+ assumes of its sets. Prove them for any values. No step of a proof may rest on the few values TLC searched with, which are not in these files.
 Of Missing the declaration assumes only that it is in no values set: no step may use that Missing differs from TRUE, FALSE, a number or a set, or that two values sets share no value. Where a statement needs one of these, do not prove it: say so, and name the operator of the translation that would have to say it another way, as membership in the field's type.
 
 Use only what the form allows:
@@ -73,14 +79,15 @@ Do not read the project's code; the proofs are about the translations alone.
 Where the proof system is named above, you may try the file in a copy of the folder quoted, with the file saved there, by running: <tlapm> --strict --cache-dir cache <name>_proofs.tla
 Its line `[INFO]: All <k> obligations proved.` for the file is what you aim at; `spex verify` checks it again on its own.
 
-Where you find that a statement is false for some values, do not prove it: say so, and give a state and an event that show it, in values of the declaration's sets.
-
-Reply with the whole TLA+ file in one fenced block.
-After it, say in plain words what the proof rests on: the lemmas it proves, and any you could not prove.
+At a failed obligation, check for overlapping `CASE` arms with different results. TLA+ gives no priority to the first true arm, even if TLC passed.
+If the translation relies on arm priority, report the arms and input for redrafting in Step 4. If a statement is false, give a state and event that show it. In either case return no proof file.
+Otherwise reply with the whole TLA+ file in one fenced block. After it, say in plain words what the proof rests on and which lemmas you could not prove.
 ```
 
-主导者把围栏中的文件原样保存为 `guards/<guard>/proofs/<name>_proofs.tla`，项目要求的文件头注释行加在它的 `---- MODULE <name>_proofs ----` 这一行之下。
-如果 Prover 发现某个陈述为假，主导者就按本技能的步骤 5 所说，声明更多的值，好让 TLC 搜索得更远，而不要求 Prover 证明它。
+收到文件时，主导者把它原样保存为 `guards/<guard>/proofs/<name>_proofs.tla`，项目要求的文件头注释行加在它的 `---- MODULE <name>_proofs ----` 这一行之下。
+如果 Prover 报告转译依赖分支优先级，主导者要按步骤 4 找出误读的证据，并遵守步骤 3 重新起草的次数限制。
+绝不为让证明通过而编辑转译。
+如果陈述在 TLC 没有搜索的值上为假，主导者按步骤 5 声明更多的值。
 
 ## 补完一个证明文件
 
@@ -93,9 +100,10 @@ After it, say in plain words what the proof rests on: the lemmas it proves, and 
 ```markdown
 The proof file quoted above is not accepted, for the reason quoted.
 A place in the reason is a line and a column of the file as it was saved.
-Correct the file or complete its proof so that the proof system proves the statements from it, and change no statement, translation or declaration.
-Where you find that a statement is false for some values, say so, with a state and an event that show it, and do not prove it.
-Reply with the whole TLA+ file in one fenced block.
+Change no statement, translation or declaration.
+At a failed obligation, check for overlapping `CASE` arms with different results. TLA+ gives no priority to the first true arm, even if TLC passed.
+If the translation relies on arm priority, report the arms and input for redrafting in Step 4. If a statement is false, give a state and event that show it. In either case return no proof file.
+Otherwise correct the file or complete the proof and reply with the whole TLA+ file in one fenced block.
 ```
 
 除下表之外，主导者不向 Prover 提供对这个原因的任何解读。
@@ -107,7 +115,7 @@ Reply with the whole TLA+ file in one fenced block.
 
 | 原因 | 补充 |
 | --- | --- |
-| `<file>:<line>:<col>: the proof system could not prove this step` | 这一步需要更完整的证明，例如在 `DEF` 后列出更多定义、一个引理或一次分情形讨论，除非它陈述的内容为假 |
+| `<file>:<line>:<col>: the proof system could not prove this step` | 检查是否有给出不同结果的 `CASE` 分支重叠。如依赖分支优先级，报告问题，按步骤 4 重新起草转译。绝不为让证明通过而编辑转译。否则，可能是陈述为假，也可能是这一步需要在 `DEF` 后列出更多定义、补充引理或分情形讨论 |
 | `<file>: the proof system could not prove the statements from its theorem RuleProved`（或 `theorems RuleProved and AgreementProved`） | 这个定理陈述的不是 `SpexStatements_<name>` 所定义的 `KeepsRule`（或 `Agrees`） |
 | `<file>:<line>:<col>: a proof is omitted`、`… a step has no proof` | 每一步都需要它的证明 |
 | `<file>: it holds no theorem RuleProved, which proves KeepsRule`、`… AgreementProved, which proves Agrees` | 定理必须使用这个名字 |

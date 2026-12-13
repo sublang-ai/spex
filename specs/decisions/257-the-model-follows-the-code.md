@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-10).
+Accepted (2026-12-10); revised (2026-12-12).
 Amends [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md).
 
 ## Context
@@ -56,20 +56,46 @@ The code is read next, and the binding's declaration is written from it.
 Independent agents, two at the least, then each draft a translation from the items, the declaration and the declared code, none seeing another's.
 Where TLC finds the translations to differ, the question its distinguishing sequence puts is about the code where the model's answers differ.
 Where the rule's answers differ, the two translations are read first, since `While` reads the model's state: where their rule operators say the same of the item and the answers differ through the state an earlier step left, the question is about the code, and only where the operators themselves read the item differently is it about the item.
-A question about the code is settled by reading the code, and one about the item by the person, as a case or a reworded item.
-Either way all the translations are drafted again by fresh drafters, and no translation is edited to agree.
+The person settles a question about the item, as a case or a reworded item.
+A question about the code is settled by reading the code and correcting the facts the drafters share.
+The binding's declaration names any missing event, input or file.
+Where the missing fact is where to look, a `values` or `events` comment points to the decisive branch in the code.
+That comment names only where to read, never what the code does there or which answer is right.
+Comments defining fields may explain their meaning but must not give away the answer either.
+The drafters read the code independently.
+The `guard` skill gives them no answer of its own, no earlier translations and no account of how those translations answered.
+
+After either settlement the skill returns to drafting as described below.
+No translation is edited to agree.
 
 ### What TLC and the proof system find
 
 TLC checks the model against the rule, at the declared values.
 A sequence it finds is the result **Rule broken on the model**: the code, as modeled, can do what the rule forbids.
-It replaces Conflict in the items and stands in its place, above every other result.
-The fault it shows lies in one of three places, each with its remedy: the code is wrong and is changed; the model misreads the code and the translation is drafted again; or the translation's three rule operators misread the rule's item and are drafted again against the unchanged item.
-The sequence TLC prints is read against the code and against the item to tell which.
+This result takes precedence over every other result.
+The skill reads the sequence against the code and the item to tell whether the code breaks the rule, the model misreads the code or the rule operators misread the item.
+Where the code is wrong, it needs a fix apart from the guard.
+Only while drafting and at the person's request may the skill make that fix ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
 The rule's item and the cases are not changed to suit the code.
 
 The proof system proves, for any values, that every translation's model keeps the rule and that every other translation agrees with the first.
 The code is then validated against the model as [DR-244](244-a-guard-is-checked-on-the-implementation.md) decides.
+
+### When to redraft
+
+Agreement among translations can conceal a shared misreading, even one first seen in **Code differs from the model** or **Case failed**.
+Before redrafting for a misreading of the code, the skill names the lines the model contradicts and explains what the code does at that step.
+It checks the declaration for the same gaps as for a difference between translations and corrects any it finds.
+For a misreading of the rule, it names the words of the item that `When`, `While` or `Shall` contradicts and explains how the operator differs.
+The item stands unchanged.
+The skill keeps both readings out of the drafters' inputs.
+
+Each time the skill needs new translations for a guard, fresh drafters draft them all independently.
+After the first draft or a draft from changed inputs, the skill allows at most one redraft of all translations while the inputs stay the same, whatever the reason.
+What counts is a change in the facts the drafters receive, including the words of the items and cases, the declaration and the declared code itself.
+If another redraft on those inputs would be needed, the skill keeps the drafts and stops drafting.
+It reports to the person what it found, including any sequence and unresolved question, and what it read in the code or the item.
+Repeated drafts from the same facts could agree by chance and hide a breach.
 
 ### The words of a result
 
@@ -82,8 +108,7 @@ Spex names what it does by the names the three steps have among those who practi
 | TLC judges the records of the code against the model | the code is **validated** against the model |
 
 The passing result is **Rule proved, code validated**.
-It replaces Model proved, code tested.
-Spex still gives no one-word verdict on the code and never prints “verified” or “valid” of a guard or of the code: validated says that the runs the tests made are runs of the model, and no more.
+Spex gives no one-word verdict on the code and never prints “verified” or “valid” of a guard or of the code: validated says that the runs the tests made are runs of the model, and no more.
 “Verify” stays the command's name, and formal verification the name of the approach.
 
 ## Consequences
