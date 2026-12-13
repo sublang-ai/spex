@@ -153,7 +153,7 @@ spawn(process.execPath, ["-e", ${JSON.stringify(late)}], { detached: true, stdio
       for (let waited = 0; !existsSync(done) && waited < 30; waited += 1) await new Promise((wake) => setTimeout(wake, 1000));
       assert.ok(existsSync(done), "the late process committed");
       const lines = block(ran.stdout);
-      assert.deepEqual(lines.slice(3, 5), ["  Revised by the agent:", `    ${B}`], ran.stdout);
+      assert.deepEqual(lines.slice(3, 6), ["  Revised by the agent:", `    ${B}`, `    ${SRC}`], ran.stdout);
       const all = ran.stdout.split("\n").filter((line) => line !== "");
       assert.ok(all.includes(`Not fit to publish: an agent changed what it may not: ${SRC}`), ran.stdout);
       assert.equal(all.at(-1), NOT_FIT, ran.stdout);

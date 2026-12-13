@@ -165,10 +165,10 @@ function agentLines(agent: Checked["agent"]): string[] {
       return ["  Not brought in step: SPEX_AGENT names no agent."];
     case "again":
       return ["  Not brought in step again: the change already revises the guard."];
-    case "nothing":
-      return ["  Brought in step: nothing revised."];
-    case "revised":
-      return ["  Revised by the agent:", ...agent.paths.map((path) => `    ${path}`)];
+    case "command":
+      return agent.brought.revised.length === 0
+        ? ["  Brought in step: nothing revised."]
+        : ["  Revised by the agent:", ...agent.brought.revised.map((path) => `    ${path}`)];
   }
 }
 

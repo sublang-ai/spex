@@ -36,6 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The README is a short introduction; the command reference, the guard
   guide and the upgrade notes are under [`docs/`](docs).
 
+### Fixed
+
+- `spex verify` lists late changes under the agent command's guard and
+  counts them when deciding whether that guard passes.
+
 ## [7.0.0] - 2026-12-06
 
 Upgrading from 6.x: use Node.js 22.15 or newer, and expect each folder's

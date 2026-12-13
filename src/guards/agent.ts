@@ -352,7 +352,7 @@ export type AgentRun = {
   /** The project as the last command left it, where one ran: what
    * changes after it, before the next command or the run's end, was
    * done by a process that command left running. */
-  last: Picture | null;
+  last: (Picture & { brought: Brought }) | null;
 };
 
 export function newAgentRun(): AgentRun {
@@ -458,7 +458,11 @@ function since(root: string, run: AgentRun, also: Iterable<string> = []): Pictur
   for (const path of done.revised) run.revised.add(path);
   const mayNot = first(done.code) ?? first(done.faults) ?? first(done.approved.map((one) => one.path));
   if (mayNot !== null) run.mayNot.push(mayNot);
-  run.last = now;
+  // Keep each revision with the command that made it. The block and
+  // its pass reasons are finalized only when the run ends.
+  const brought = last.brought;
+  brought.revised = [...new Set([...brought.revised, ...done.revised])].sort(byText);
+  run.last = { ...now, brought };
   return now;
 }
 
@@ -525,7 +529,6 @@ export async function bringInStep(
   // file a guard loads now, and HEAD's tree.
   const after = picture(root, before.paths);
   for (const one of after.unreadable) run.unreadable.add(one);
-  run.last = after;
   const done = judge(root, before, after);
   const { revised, code } = done;
   for (const path of revised) run.revised.add(path);
@@ -573,7 +576,9 @@ export async function bringInStep(
           : null;
   if (mayNot !== null) run.mayNot.push(mayNot);
   if (failed) run.failed = true;
-  return { rule: { id: rule.id, statement: rule.statement }, revised, cause, approves, wroteRecord, others, mayNot, failed };
+  const brought = { rule: { id: rule.id, statement: rule.statement }, revised, cause, approves, wroteRecord, others, mayNot, failed };
+  run.last = { ...after, brought };
+  return brought;
 }
 
 /** The reasons a guard checked as revised does not pass in this run,

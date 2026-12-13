@@ -274,8 +274,7 @@ export type AgentLine =
   | { kind: "again" }
   /** What the agent's command changed, added or removed, sorted
    * (guards-65). */
-  | { kind: "revised"; paths: string[] }
-  | { kind: "nothing" };
+  | { kind: "command"; brought: Brought };
 
 /** How a guard's inputs stand; `unreadable` is why its record could
  * not be read. */
@@ -1298,8 +1297,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   // What an agent's command did for this guard in this run, where one
   // ran: a guard that then cannot be checked still says it (guards-65).
   let agent: AgentLine | null = null;
-  const ran = (): { agent?: AgentLine } =>
-    agent !== null && (agent.kind === "revised" || agent.kind === "nothing") ? { agent } : {};
+  const ran = (): { agent?: AgentLine } => agent?.kind === "command" ? { agent } : {};
   const cannot = (cause: string): GuardReport => ({ name, cannot: [{ cause, note: null, steps: [] }], ...ran() });
   const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -1343,7 +1341,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
         if (brought.revised.length > 0) run.reread?.();
 
         // Keep the command in the report even if checking stops here.
-        agent = brought.revised.length === 0 ? { kind: "nothing" } : { kind: "revised", paths: brought.revised };
+        agent = { kind: "command", brought };
         // Rows 1 to 3: not checked further.
         if (brought.cause !== null) {
           return { name, behavior: brought.rule.id, statement: brought.rule.statement, agent, inconclusive: brought.cause };
