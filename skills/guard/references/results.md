@@ -439,7 +439,7 @@ For a question the person settles:
 2. Ask them, and wait for their answer. Never choose it yourself.
 3. Add the case or reword the item, as the table says.
 
-After either settlement, delete the translations and proof files, regenerate `Declaration.tla` and have fresh Drafters draft all translations again (Step 3).
+After either settlement, return to Step 3 to regenerate `Declaration.tla` and have fresh Drafters draft all translations again.
 Keep your answer, votes and previous translations out of their inputs. Never edit a translation to make it agree.
 Run `spex verify <guard>` again.
 
@@ -639,7 +639,7 @@ Read the sequence against the code and against the rule's item, and settle it wh
 | The fault | Do |
 | --- | --- |
 | The code does what the sequence says, and the rule forbids it | Stop drafting and follow Step 4 for a breach in the product. Withhold the guard until the breach is resolved |
-| The model misreads the code | Delete the translations and their proof files, and have fresh Drafters draft them again from the same inputs (Step 3) |
+| The model misreads the code | Return to Step 3 and have fresh Drafters draft the translations again from the same inputs |
 | The translation's rule, its `When`, `While` and `Shall`, misreads the rule's item | The same, against the unchanged item |
 
 Never settle it by changing the rule's item or a case, and never edit a translation to make it go away.
@@ -717,7 +717,7 @@ The rule was not seen broken, and the check cannot go on from there: every later
 So the guard does not pass.
 
 Check the module or the probe first: a binding that reports the effect wrongly gives the same line.
-Then the model misread the code: delete the translations and their proof files, and have fresh Drafters draft them again from the same inputs (Step 3).
+If the model misread the code, return to Step 3 and have fresh Drafters draft the translations again from the same inputs.
 Where a case states what the code does not do, as here, show the person: either the case is wrong or the code is, and only the person changes a case.
 Never change a translation to fit the code.
 

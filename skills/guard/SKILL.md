@@ -133,9 +133,13 @@ Have at least three Drafters, independent agents, each draft one translation.
 A Drafter is given the items, the declaration, the declaration in TLA+, the form of a translation and the declared code, and nothing else, and sees no other Drafter's work.
 A guard needs two or more translations to pass: comparing translations drafted independently is what finds a misreading of the items or of the code that no case shows, and one translation has nothing to be compared with.
 
-First take the declaration in TLA+, the file `Declaration.tla` that Spex generates from `binding.yaml`.
+Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project. Keep that folder separate from the `--keep` folder and out of the Drafters' inputs.
+This applies even with one translation left, after a change to approved inputs or when the declaration's sets or events change. Adding declared values alone or working on proofs alone needs no redraft.
+If Step 4 stops on an unresolved difference, leave the drafts in place.
+
+Now take the declaration in TLA+, the file `Declaration.tla` that Spex generates from `binding.yaml`.
 Run `spex verify --keep <folder> <guard>`, with a folder outside the project.
-The guard has no translation yet, so the run needs no Java and ends `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more`; it leaves the file at `<folder>/<guard>/Declaration.tla`.
+The guard now has no translation, so the run needs no Java and ends `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more`; it leaves the file at `<folder>/<guard>/Declaration.tla`.
 Any other `Cannot be checked` line names something to correct in the items, the declaration or the guard file first.
 Then send each Drafter the prompt in [references/drafter-prompt.md](references/drafter-prompt.md), filled in as that file shows, with the name of its translation: `a`, `b`, `c` and so on.
 Give them the same complete inputs in a read-only bundle outside the project where supported. Otherwise include the inputs inline.
@@ -197,8 +201,7 @@ For a question the person settles:
 2. Ask them the question, and wait for their answer. Never choose it yourself.
 3. Settle the difference by their answer, as the table says: a case, its plain words added to the guard item under a new label and its steps to the guard file, where a case can show the answer; a reworded item where none can.
 
-After either settlement, delete all the translations and their proof files.
-Return to Step 3, regenerate `Declaration.tla` and have fresh Drafters draft every translation again from the updated inputs.
+After either settlement, return to Step 3, regenerate `Declaration.tla` and have fresh Drafters draft every translation again from the updated inputs.
 Give them no account of the disagreement, review note, answer of your own, votes or earlier translations.
 Never edit a translation to make it agree.
 Then run `spex verify <guard>` again.
@@ -214,7 +217,7 @@ TLC found a sequence after which the model, which says what the code does, gives
 Read the sequence against the code and against the rule's item, and settle it as the sequence shows:
 
 - the code does what the sequence says, and the rule forbids it. Stop drafting for that rule and follow the instructions below.
-- the model misreads the code: delete the translations and their proof files and have fresh Drafters draft them again from the same inputs;
+- the model misreads the code. Return to Step 3 and have fresh Drafters draft the translations again from the same inputs.
 - the rule operators misread the item: the same, against the unchanged item.
 
 Never change the rule or a case to settle it, and never edit a translation.
@@ -223,7 +226,7 @@ For a breach in the product or a disputed guarantee, withhold the guard until th
 If the guarantee is disputed, settle the spec with the person first.
 Without authority to fix the product, lead your report to the person with the breach. Show the shortest example in plain words, including what happened and which requirement it breaks.
 If authorized, fix the product separately with a regression test that reaches the breach and fails before the fix. Before changing an exported contract, read its consumers, including those outside the declaration.
-After the fix, resume at Step 2 to review the declaration against the changed code.
+After the fix, resume at Step 2 to review the declaration against the changed code. Use Step 3 for any redraft.
 
 ### Step 5: Have the proofs written
 
@@ -349,7 +352,7 @@ For shared files, use Step 1's read-only inspection and report other affected gu
 Read the changed code, then revise what the change requires, and only that:
 
 - You may revise the declaration, the case steps in the guard file, the translations, the proofs, the module, the probes and the project's tests.
-- Where the model must change, delete the translations and their proof files and have fresh independent Drafters draft them again as in Step 3, then have the proofs written again as in Step 5.
+- Where the model must change, have fresh independent Drafters redraft the translations as in Step 3, then have the proofs written again as in Step 5.
 - Change no item, no file of the code any rule depends on, and no approval record, of this guard or any other: `spex verify` finds each such change after you, and the guard does not pass.
 - Change no kept fault of this guard whose patch still applies. Where one no longer applies, replace it with one that still reproduces each forbidden case it reproduced. Change no kept fault of another guard, whether its patch applies or not.
 - Change no other guard's check record.
