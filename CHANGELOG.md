@@ -23,6 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   guard's model and code, and the versions that checked them. A later
   run whose model the record holds does not run the model check and the
   proofs again, and still tests your code and each kept fault.
+- When only a guard's code has changed since its recorded check,
+  `spex verify` can call the agent named by `SPEX_AGENT` to bring the
+  guard in step. It reports late revisions under that guard and counts
+  them when deciding whether it passes. The comparison includes ignored
+  files holding approved items and direct citations. A commit changing
+  an approved item invalidates approval for that run even if the working
+  text matches. The same publication rules apply to immediate and late
+  edits, with one prohibited path reported per command that broke them.
 - `spex verify --full` takes nothing from any check record and runs
   every step on every guard, for the checks that gate a merge or a
   release.
@@ -35,17 +43,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository and consumes the published CLI.
 - The README is a short introduction; the command reference, the guard
   guide and the upgrade notes are under [`docs/`](docs).
-
-### Fixed
-
-- `spex verify` lists late changes under the agent command's guard and
-  counts them when deciding whether that guard passes.
-- `spex verify` reports a guard as unapproved if its agent changed an
-  approved item in a commit even when the working text matches.
-- `spex verify` includes ignored files holding a guard's items and
-  direct citations when it lists an agent's revisions.
-- `spex verify` applies the same publication rules to immediate and
-  late revisions, reporting one prohibited path per agent command.
 
 ## [7.0.0] - 2026-12-06
 
