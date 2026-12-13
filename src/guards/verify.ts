@@ -72,7 +72,7 @@ import { bringInStep, noteOwnWrite, type AgentRun, type Brought } from "./agent.
 import { ofCodePath } from "./head.js";
 import { applyPatch } from "./patch.js";
 import { lastWords, runProcess, type Ran } from "./processes.js";
-import { codeDigest, modelDigest, readRecord, recordPath, writeRecord, type CheckRecord, type RecordRead, type RecordWrite } from "./record.js";
+import { codeDigest, mapDigest, modelDigest, readRecord, recordPath, writeRecord, type CheckRecord, type RecordRead, type RecordWrite } from "./record.js";
 import {
   caseOpenings,
   copyValues,
@@ -1371,7 +1371,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   }
   // The digests of the files the checks read, taken as they are loaded
   // and compared when the checks end (guards-76).
-  const loaded: Loaded = { model: modelDigest(root, guard), code: codeDigest(root, guard.binding) };
+  const loaded: Loaded = { model: mapDigest(guard.modelFiles), code: codeDigest(root, guard.binding) };
 
   // 2. The inputs against the approval record.
   let approval: Approval;
@@ -1431,8 +1431,8 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
 }
 
 /** The digests of a guard's model files and of its code as the guard
- * was loaded for its checks: null where they could not be read. */
-type Loaded = { model: string | null; code: string | null };
+ * was loaded for its checks. The code digest can be unreadable. */
+type Loaded = { model: string; code: string | null };
 
 /**
  * Write the guard's check record that is true of it as it stands
@@ -1460,8 +1460,14 @@ function keepRecord(
   const { tlc, proof } = report.versions;
   if (taken !== null) part.model = taken;
   else if (report.established && tlc !== null && proof !== null) {
-    const sha256 = modelDigest(root, guard);
-    if (sha256 !== null && sha256 === loaded.model) part.model = { proofs: proof.version, sha256, spex: report.versions.spex, tlc };
+    let sha256: string | null = null;
+    try {
+      // Include fresh item digests and the binding the guard now names.
+      sha256 = modelDigest(root, loadGuardCore(root, guard.name));
+    } catch {
+      // A guard that no longer loads cannot earn a new model part.
+    }
+    if (sha256 === loaded.model) part.model = { proofs: proof.version, sha256, spex: report.versions.spex, tlc };
     else if (held?.model !== undefined) part.model = held.model;
   }
   const code = report.reasons.length === 0 ? codeDigest(root, guard.binding) : null;

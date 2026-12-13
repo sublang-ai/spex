@@ -143,6 +143,8 @@ export type Guard = {
   /** The digest of every approval input, labels in order: the guard
    * item, the behavior item and each item they cite, no file (guards-14). */
   inputs: Inputs;
+  /** Digests of the exact bytes loaded for checking, by record label. */
+  modelFiles: ReadonlyMap<string, string>;
 };
 
 const FOLDER_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -654,6 +656,7 @@ function namedFiles(root: string, folder: string, suffix: string): { name: strin
 export type GuardCore = {
   name: string;
   folder: string;
+  guardDigest: string;
   binding: Binding;
   file: GuardFile;
   items: GuardItems;
@@ -670,7 +673,7 @@ export type GuardCore = {
  * guard is refused first, as `loadGuard` refuses it.
  */
 export function loadGuardCore(root: string, name: string, index?: ItemIndex, strict = false): GuardCore {
-  const { folder, guardFile, file, binding } = loadHead(root, name, strict);
+  const { folder, guardFile, guardDigest, file, binding } = loadHead(root, name, strict);
   // No file is an approval input (guards-14): the items alone are.
   const inputs: Inputs = {};
   const items = guardItems(index ?? readItems(root), name);
@@ -678,7 +681,7 @@ export function loadGuardCore(root: string, name: string, index?: ItemIndex, str
     inputs[itemLabel(item.id)] = digest(item.text);
   }
   const cases = within(guardFile, () => caseSteps(items.cases, file.entries));
-  return { name, folder, binding, file, items, cases, inputs };
+  return { name, folder, guardDigest, binding, file, items, cases, inputs };
 }
 
 /** The guard's folder, its guard file and the binding it names, read
@@ -688,7 +691,7 @@ function loadHead(
   root: string,
   name: string,
   strict: boolean,
-): { folder: string; guardFile: string; file: GuardFile; binding: Binding } {
+): { folder: string; guardFile: string; guardDigest: string; file: GuardFile; binding: Binding } {
   const folder = `guards/${name}`;
   const guardFile = `${folder}/guard.yaml`;
   if (!FOLDER_NAME_RE.test(name) || name === "bindings") throw new GuardError(`'${name}' cannot be a guard's name`);
@@ -702,7 +705,7 @@ function loadHead(
       }
     }
   }
-  const read = (path: string): string => readFileSync(abs(root, path), "utf8");
+  const bytes = within(guardFile, () => readFileSync(abs(root, guardFile)));
 
   let binding: Binding | undefined;
   // A fault in the binding names its own file, not guard.yaml.
@@ -710,7 +713,7 @@ function loadHead(
   let file: GuardFile;
   try {
     file = within(guardFile, () =>
-      parseGuardFile(read(guardFile), (bindingName) => {
+      parseGuardFile(bytes.toString("utf8"), (bindingName) => {
         try {
           const loaded = loadBinding(root, bindingName);
           binding = loaded.binding;
@@ -725,7 +728,7 @@ function loadHead(
     throw bindingFault ?? error;
   }
   if (binding === undefined) throw new GuardError(`${guardFile}: no binding`);
-  return { folder, guardFile, file, binding };
+  return { folder, guardFile, guardDigest: bytesDigest(bytes), file, binding };
 }
 
 /**
@@ -739,7 +742,10 @@ function loadHead(
 export function loadGuard(root: string, name: string, index?: ItemIndex): Guard {
   const core = loadGuardCore(root, name, index, true);
   const { folder, binding: declaration, items, file, cases, inputs } = core;
-  const { translations, proofs, faults } = loadRest(root, folder, declaration);
+  const modelFiles = new Map(Object.entries(inputs));
+  modelFiles.set("guard.yaml", core.guardDigest);
+  modelFiles.set("binding.yaml", declaration.loaded[`${declaration.folder}/binding.yaml`]);
+  const { translations, proofs, faults } = loadRest(root, folder, declaration, modelFiles);
   return {
     name,
     root,
@@ -752,6 +758,7 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
     faults,
     proofs,
     inputs: sortInputs(inputs),
+    modelFiles,
   };
 }
 
@@ -776,13 +783,17 @@ export function loadGuardFiles(root: string, name: string): GuardFiles {
 
 /** The guard's translations, proofs and kept faults. Every error is a
  * GuardError naming the file and the cause. */
-function loadRest(root: string, folder: string, declaration: Binding): Pick<Guard, "translations" | "proofs" | "faults"> {
-  const read = (path: string): string => readFileSync(abs(root, path), "utf8");
+function loadRest(root: string, folder: string, declaration: Binding, modelFiles?: Map<string, string>): Pick<Guard, "translations" | "proofs" | "faults"> {
+  const readModel = (path: string): string => {
+    const bytes = readFileSync(abs(root, path));
+    modelFiles?.set(path.slice(folder.length + 1), bytesDigest(bytes));
+    return bytes.toString("utf8");
+  };
 
   const translations: Translation[] = namedFiles(root, `${folder}/translations`, ".tla").map((entry) => {
     const fault = translationNameFault(entry.name);
     if (fault !== null) throw new GuardError(`${entry.path}: ${fault}`);
-    return { name: entry.name, file: entry.path, text: read(entry.path) };
+    return { name: entry.name, file: entry.path, text: readModel(entry.path) };
   });
   if (translations.length === 0) {
     throw new NoTranslation(`${folder}/translations: no translation; a guard needs two or more`, declaration);
@@ -796,12 +807,12 @@ function loadRest(root: string, folder: string, declaration: Binding): Pick<Guar
         `${entry.path}: no translation ${entry.name}; a proof file is named after the translation it proves`,
       );
     }
-    return { name: entry.name, file: entry.path, text: readFileSync(abs(root, entry.path), "utf8") };
+    return { name: entry.name, file: entry.path, text: readModel(entry.path) };
   });
 
   const faults: Fault[] = namedFiles(root, `${folder}/faults`, ".patch").map((entry) => {
     const patch = within(entry.path, () => {
-      const parsed = parsePatch(read(entry.path));
+      const parsed = parsePatch(readFileSync(abs(root, entry.path), "utf8"));
       // A kept fault is a defect in the code the rule depends on
       // (guards-11), never in the binding or in an installed
       // dependency. No entry of `files` is under guards/; a path there

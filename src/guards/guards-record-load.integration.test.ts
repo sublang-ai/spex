@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { it } from "node:test";
+import {
+  PASSED, PROOF_B, PROOF_B_FILE, PROVED, SPEC, SPEC_FILE,
+  block, filesOf, lineOf, project, read, spex, swap, useFixture, write,
+} from "./guards-fixture.test.js";
+import { fourLines, recordOf, recordStat, recorded, rerun } from "./guards-record-fixture.test.js";
+
+useFixture();
+
+const incomplete = swap(PROOF_B, "THEOREM AgreementProved == Agrees", "THEOREM AgreementShown == Agrees");
+const refused = `  Proofs: not accepted — ${PROOF_B_FILE}: it holds no theorem AgreementProved, which proves Agrees`;
+const changed = swap(SPEC, "who comes first", "who stands first");
+
+// Change a file just after a real read, independent of how fast TLC runs.
+// For the restore case put the good proof in place when the loader
+// inspects the proof folder, then restore the bad one after the read.
+async function editAfterRead(dir: string, path: string, replacement: string, args: string[], restore = false) {
+  const preload = join(dir, "edit.cjs");
+  write(dir, "edit.cjs", `
+const fs = require("node:fs");
+const trigger = ${JSON.stringify(join(dir, PROOF_B_FILE))};
+let ready = ${!restore};
+const stat = fs.statSync;
+fs.statSync = function (file, ...args) {
+  if (!ready && file === trigger) {
+    fs.writeFileSync(file, ${JSON.stringify(PROOF_B)});
+    ready = true;
+  }
+  return stat(file, ...args);
+};
+const original = fs.readFileSync;
+fs.readFileSync = function (file, ...args) {
+  const contents = original(file, ...args);
+  if (ready && file === trigger) {
+    fs.readFileSync = original;
+    require("node:module").syncBuiltinESMExports();
+    fs.writeFileSync(${JSON.stringify(join(dir, path))}, ${JSON.stringify(replacement)});
+  }
+  return contents;
+};
+require("node:module").syncBuiltinESMExports();
+`);
+  const before = filesOf(dir, { records: false });
+  const ran = await spex(dir, ["verify", ...args], { node: ["--require", preload], env: { SPEX_AGENT: null } });
+  assert.equal(ran.stderr, "", ran.stdout);
+  assert.equal(read(dir, path), replacement, "the edit ran");
+  const after = filesOf(dir, { records: false });
+  assert.deepEqual(after, { ...before, [path]: after[path] }, "only the timed edit and check record can differ");
+  return { ...ran, lines: block(ran.stdout) };
+}
+
+for (const [path, replacement] of [[PROOF_B_FILE, incomplete], [SPEC_FILE, changed]]) {
+  it(`a full run gives no credit for a change to ${path} during loading (guards-77)`, { skip: !PROVED }, async () => {
+    const dir = await project();
+    const ran = await editAfterRead(dir, path, replacement, ["--full"]);
+    fourLines(ran.lines);
+    assert.equal(lineOf(ran.lines, "  Result:"), PASSED);
+    assert.equal(ran.code, 0, ran.stdout);
+    assert.ok(recordOf(dir)?.code);
+    assert.equal(recordOf(dir)?.model, undefined);
+    const next = await rerun(dir);
+    fourLines(next.lines, false);
+    assert.equal(next.code, 1, next.stdout);
+    if (path === PROOF_B_FILE) assert.equal(lineOf(next.lines, "  Proofs:"), refused);
+    else assert.equal(lineOf(next.lines, "  Approval:"), "  Approval: not approved — changed: item lock-4");
+  });
+}
+
+it("restoring the file after loading preserves only the earlier record (guards-77)", { skip: !PROVED }, async () => {
+  const dir = await recorded({ [PROOF_B_FILE]: PROOF_B + "\n" });
+  const prior = recordStat(dir);
+  assert.ok(prior);
+  write(dir, PROOF_B_FILE, incomplete);
+  const ran = await editAfterRead(dir, PROOF_B_FILE, incomplete, ["--full"], true);
+  fourLines(ran.lines);
+  assert.equal(ran.code, 0, ran.stdout);
+  assert.deepEqual(recordStat(dir)?.bytes, prior.bytes);
+});
