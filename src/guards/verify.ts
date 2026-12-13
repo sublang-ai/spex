@@ -1385,6 +1385,10 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   // as the agent's, whatever it holds (guards-65).
   if (brought?.wroteRecord) {
     approval = { approved: false, recorded: true, changed: [], added: [], gone: [], unreadable: null, wrote: true };
+  } else if (approval.approved && brought !== null && brought.changedItems.length > 0) {
+    // The working text can match the approved digest even though the
+    // agent changed the item in the commit (guards-65).
+    approval = { ...approval, approved: false, changed: brought.changedItems };
   }
 
   // The steps the change since the check record calls for (guards-63).

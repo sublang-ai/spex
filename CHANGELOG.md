@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `spex verify` lists late changes under the agent command's guard and
   counts them when deciding whether that guard passes.
+- `spex verify` reports a guard as unapproved if its agent changed an
+  approved item in a commit even when the working text matches.
 
 ## [7.0.0] - 2026-12-06
 

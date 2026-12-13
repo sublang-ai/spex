@@ -18,7 +18,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { approvalPath } from "./approval.js";
+import { approvalPath, itemLabel } from "./approval.js";
 import { seconds } from "./checks.js";
 import { leftOut, makeHome, removeFolder } from "./copy.js";
 import { listGuards, loadGuardCore, type Binding, type Fault, type Limits } from "./files.js";
@@ -324,6 +324,8 @@ export type Brought = {
   cause: string | null;
   /** The command did what the fourth row names. */
   approves: boolean;
+  /** Its own approved items changed in the working folder or in HEAD. */
+  changedItems: string[];
   /** Its own approval record changed or added: step 2 says the agent
    * wrote it. */
   wroteRecord: boolean;
@@ -387,7 +389,13 @@ function recordOf(path: string): string | null {
  * every path changed, added or removed, in the working folder or in
  * the tree `HEAD` names; those of the code; the kept faults; the check
  * records; and the approved items and records, each with its guard. */
-type Done = { revised: string[]; code: string[]; faults: string[]; records: string[]; approved: { path: string; guard: string }[] };
+type Done = {
+  revised: string[];
+  code: string[];
+  faults: string[];
+  records: string[];
+  approved: { path: string; guard: string; item?: string }[];
+};
 
 function judge(root: string, before: Picture, after: Picture & { index: ItemIndex | null }): Done {
   const revisedSet = new Set<string>();
@@ -411,20 +419,14 @@ function judge(root: string, before: Picture, after: Picture & { index: ItemInde
   // The fourth: an approved item of any guard, as the working folder
   // holds it or as the tree `HEAD` names holds it, or any approval
   // record.
-  const approved: { path: string; guard: string }[] = [];
-  const seen = new Set<string>();
-  const add = (path: string, guard: string): void => {
-    if (seen.has(`${guard}\0${path}`)) return;
-    seen.add(`${guard}\0${path}`);
-    approved.push({ path, guard });
-  };
+  const approved: Done["approved"] = [];
   const atHead = new Map<string, [Map<string, string>, Map<string, string>]>();
   for (const [guard, read] of before.guards) {
     for (const item of read.items) {
       const there = after.index?.byId.get(item.id) ?? [];
       if (there.length !== 1 || there[0].text !== item.text) {
-        add(item.file, guard);
-        if (there.length === 1 && there[0].file !== item.file) add(there[0].file, guard);
+        approved.push({ path: item.file, guard, item: item.id });
+        if (there.length === 1 && there[0].file !== item.file) approved.push({ path: there[0].file, guard, item: item.id });
       }
       const was = before.snap.head.get(item.file);
       const now = after.snap.head.get(item.file);
@@ -434,12 +436,12 @@ function judge(root: string, before: Picture, after: Picture & { index: ItemInde
         texts = [itemsOfEntry(root, was, item.file), itemsOfEntry(root, now, item.file)];
         atHead.set(item.file, texts);
       }
-      if (texts[0].get(item.id) !== texts[1].get(item.id)) add(item.file, guard);
+      if (texts[0].get(item.id) !== texts[1].get(item.id)) approved.push({ path: item.file, guard, item: item.id });
     }
   }
   for (const path of revised) {
     const owner = guardOf(path);
-    if (owner !== null && path === approvalPath(owner)) add(path, owner);
+    if (owner !== null && path === approvalPath(owner)) approved.push({ path, guard: owner });
   }
   return { revised, code, faults, records, approved };
 }
@@ -552,6 +554,8 @@ export async function bringInStep(
             : null;
   const approved = done.approved;
   const approves = approved.length > 0;
+  const ownItems = approved.flatMap(({ guard, item }) => guard === name && item !== undefined ? [itemLabel(item)] : []);
+  const changedItems = [...new Set(ownItems)].sort(byText);
   const wroteRecord = revised.includes(approvalPath(name)) && after.snap.files.has(approvalPath(name));
   const others = first(approved.filter((one) => one.guard !== name).map((one) => one.path));
 
@@ -576,7 +580,7 @@ export async function bringInStep(
           : null;
   if (mayNot !== null) run.mayNot.push(mayNot);
   if (failed) run.failed = true;
-  const brought = { rule: { id: rule.id, statement: rule.statement }, revised, cause, approves, wroteRecord, others, mayNot, failed };
+  const brought = { rule: { id: rule.id, statement: rule.statement }, revised, cause, approves, changedItems, wroteRecord, others, mayNot, failed };
   run.last = { ...after, brought };
   return brought;
 }
