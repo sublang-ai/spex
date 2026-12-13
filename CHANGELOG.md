@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   approved item in a commit even when the working text matches.
 - `spex verify` includes ignored files holding a guard's items and
   direct citations when it lists an agent's revisions.
+- `spex verify` applies the same publication rules to immediate and
+  late revisions, reporting one prohibited path per agent command.
 
 ## [7.0.0] - 2026-12-06
 

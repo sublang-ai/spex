@@ -337,7 +337,7 @@ export type Brought = {
   /** The first path of the first of the first, second and fourth rows
    * the command did, for `Not fit to publish: an agent changed what it
    * may not`; null where it did none. */
-  mayNot: string | null;
+  mayNot: Prohibited | null;
   /** It could not start, was stopped, or ended otherwise than with 0. */
   failed: boolean;
 };
@@ -347,20 +347,18 @@ export type Brought = {
 export type AgentRun = {
   /** Every path a command changed, added or removed. */
   revised: Set<string>;
-  /** For each guard block whose command did what the first, second or
-   * fourth row names, in the order of the blocks: the path it names. */
-  mayNot: string[];
-  failed: boolean;
+  /** Commands in block order, including ones whose guard was refused. */
+  commands: Brought[];
   /** The guards of the project that could not be read. */
   unreadable: Set<string>;
   /** The project as the last command left it, where one ran: what
    * changes after it, before the next command or the run's end, was
    * done by a process that command left running. */
-  last: (Picture & { brought: Brought }) | null;
+  last: (Picture & { command: Command }) | null;
 };
 
 export function newAgentRun(): AgentRun {
-  return { revised: new Set(), mayNot: [], failed: false, unreadable: new Set(), last: null };
+  return { revised: new Set(), commands: [], unreadable: new Set(), last: null };
 }
 
 /** The first of `paths` in sorted order, or null. */
@@ -448,11 +446,27 @@ function judge(root: string, before: Picture, after: Picture & { index: ItemInde
   return { revised, code, faults, records, approved };
 }
 
+// Publication uses the guard and the faults that applied before this
+// command, even for a revision first seen after the command returned.
+type Command = { name: string; applying: ReadonlySet<string>; brought: Brought };
+type Prohibited = { row: 1 | 2 | 4; path: string };
+
+function prohibited(done: Done, name: string, applying: ReadonlySet<string>): Prohibited | null {
+  const code = first(done.code);
+  if (code !== null) return { row: 1, path: code };
+  const faultOrRecord = first([
+    ...done.faults.filter((path) => faultOf(path) !== name || applying.has(path)),
+    ...done.records.filter((path) => recordOf(path) !== name),
+  ]);
+  if (faultOrRecord !== null) return { row: 2, path: faultOrRecord };
+  const approved = first(done.approved.map((one) => one.path));
+  return approved === null ? null : { row: 4, path: approved };
+}
+
 /** Find what changed since the last command's picture, where a
  * process it left running went on after it ended, and count it as
- * that command's doing: each path revised, and the first of what the
- * first, second and fourth rows name, any kept fault counting. Hands
- * back the picture of the project now. */
+ * that command's doing. Keep one prohibited path per command, by
+ * row then path, without changing the cause that settled its guard. */
 function since(root: string, run: AgentRun, also: Iterable<string> = []): Picture & { index: ItemIndex | null; unreadable: string[] } {
   const last = run.last;
   const now = picture(root, [...also, ...(last?.paths ?? [])]);
@@ -460,13 +474,14 @@ function since(root: string, run: AgentRun, also: Iterable<string> = []): Pictur
   if (last === null) return now;
   const done = judge(root, last, now);
   for (const path of done.revised) run.revised.add(path);
-  const mayNot = first(done.code) ?? first(done.faults) ?? first(done.approved.map((one) => one.path));
-  if (mayNot !== null) run.mayNot.push(mayNot);
-  // Keep each revision with the command that made it. The block and
-  // its pass reasons are finalized only when the run ends.
-  const brought = last.brought;
+  const { name, applying, brought } = last.command;
+  const late = prohibited(done, name, applying);
+  const prior = brought.mayNot;
+  if (late !== null && (prior === null || late.row < prior.row || (late.row === prior.row && byText(late.path, prior.path) < 0))) {
+    brought.mayNot = late;
+  }
   brought.revised = [...new Set([...brought.revised, ...done.revised])].sort(byText);
-  run.last = { ...now, brought };
+  run.last = { ...now, command: last.command };
   return now;
 }
 
@@ -509,7 +524,9 @@ export async function bringInStep(
   const limit = own.limits.seconds;
   // The kept faults of this guard whose patch applies as the project
   // stands before the command.
-  const applying = new Set(own.faults.filter((fault) => applies(root, fault)).map((fault) => fault.file));
+  const applying = new Set(
+    own.faults.filter((fault) => before.snap.files.has(fault.file) && applies(root, fault)).map((fault) => fault.file),
+  );
 
   const home = makeHome();
   let ran;
@@ -534,16 +551,11 @@ export async function bringInStep(
   const after = picture(root, before.paths);
   for (const one of after.unreadable) run.unreadable.add(one);
   const done = judge(root, before, after);
-  const { revised, code } = done;
+  const { revised } = done;
   for (const path of revised) run.revised.add(path);
 
-  // The second: a kept fault of this guard that applied, changed or
-  // removed, any kept fault of another guard, or another guard's check
-  // record.
-  const ownFaults = done.faults.filter((path) => faultOf(path) === name && before.snap.files.has(path) && applying.has(path));
-  const otherFaults = [...done.faults.filter((path) => faultOf(path) !== name), ...done.records.filter((path) => recordOf(path) !== name)];
+  const mayNot = prohibited(done, name, applying);
   // The third: the command failed.
-  const failed = ran.failed !== null || ran.timedOut || ran.code !== 0;
   const failure =
     ran.failed !== null
       ? `the agent's command could not start: ${ran.failed}`
@@ -562,28 +574,22 @@ export async function bringInStep(
   const others = first(approved.filter((one) => one.guard !== name).map((one) => one.path));
 
   let cause: string | null = null;
-  if (code.length > 0) cause = `the agent changed code the rule depends on: ${first(code)}`;
-  else if (ownFaults.length > 0 || otherFaults.length > 0) {
-    const path = first([...ownFaults, ...otherFaults]) as string;
-    cause = ownFaults.includes(path)
+  if (mayNot?.row === 1) cause = `the agent changed code the rule depends on: ${mayNot.path}`;
+  else if (mayNot?.row === 2) {
+    const { path } = mayNot;
+    cause = faultOf(path) === name
       ? `the agent changed a kept fault that still applied: ${path}`
       : recordOf(path) !== null
         ? `the agent changed another guard's check record: ${path}`
         : `the agent changed another guard's kept fault: ${path}`;
   } else if (failure !== null) cause = failure;
 
-  const mayNot =
-    code.length > 0
-      ? first(code)
-      : ownFaults.length > 0 || otherFaults.length > 0
-        ? first([...ownFaults, ...otherFaults])
-        : approves
-          ? first(approved.map((one) => one.path))
-          : null;
-  if (mayNot !== null) run.mayNot.push(mayNot);
-  if (failed) run.failed = true;
-  const brought = { rule: { id: rule.id, statement: rule.statement }, revised, cause, approves, changedItems, wroteRecord, others, mayNot, failed };
-  run.last = { ...after, brought };
+  const brought = {
+    rule: { id: rule.id, statement: rule.statement },
+    revised, cause, approves, changedItems, wroteRecord, others, mayNot, failed: failure !== null,
+  };
+  run.commands.push(brought);
+  run.last = { ...after, command: { name, applying, brought } };
   return brought;
 }
 
@@ -603,8 +609,10 @@ export function broughtReasons(brought: Brought, head: HeadState): string[] {
  * `Not fit to publish:` line for each cause, in their order. */
 export function notFit(run: AgentRun, head: HeadState): string[] | null {
   const lines: string[] = [];
-  for (const path of run.mayNot) lines.push(`Not fit to publish: an agent changed what it may not: ${path}`);
-  if (run.failed) lines.push("Not fit to publish: an agent's command failed");
+  for (const { mayNot } of run.commands) {
+    if (mayNot !== null) lines.push(`Not fit to publish: an agent changed what it may not: ${mayNot.path}`);
+  }
+  if (run.commands.some((command) => command.failed)) lines.push("Not fit to publish: an agent's command failed");
   const revised = [...run.revised].sort(byText);
   for (const path of revised) if (!head.committed(path)) lines.push(`Not fit to publish: not committed: ${path}`);
   for (const path of head.uncommitted) {
