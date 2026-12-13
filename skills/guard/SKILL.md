@@ -138,6 +138,8 @@ Then write:
 - the binding's declaration, `guards/bindings/<binding>/binding.yaml`: the values, and each event with its params and its effect, named as someone using the behavior would name them, and a comment beside each set, param and effect field that says what it means in the items' words or the code's. Write each `values` set as a mapping: `declared:`, a list of two or three values that TLC searches with, and, where the set is ordered, `order:`, either `text` or `{ parts: "<separator>" }`, with the declared values listed in that order. Name the project files a run copies under `files`, and, under `code`, the files of the code the rule depends on: the only files a kept fault may change, and those whose change asks for the guard to be brought in step. The Drafters read the comments and the code `code` names;
 - the guard file, `guards/<guard>/guard.yaml`: the binding, the time limit, and each case again as steps, under the case's label exactly as the item writes it. A step states only what the case's words speak of.
 
+Field comments explain what the fields mean.
+Never use them to say what the code does in a disputed case or which answer is right.
 Leave the declaration's `commands`, `probes` and `tests`, the module and the probes for Step 6.
 `spex verify` loads the guard without them.
 
@@ -210,6 +212,7 @@ For a question the code settles, return to Step 2 and correct the shared declara
 Supply missing events, inputs or declared files.
 If the issue is where to look, point to the decisive branch in a `values` or `events` comment.
 That comment names only where to read, never what the code does there or which answer is right.
+Keep the disputed behavior and answer out of every declaration comment you add or change.
 Only these two sections of `binding.yaml` reach the Drafters.
 Adjust the case steps if needed without changing what the cases mean.
 
