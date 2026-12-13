@@ -42,7 +42,7 @@ It calls no language model, draws nothing at random and writes nothing in the pr
 It calls an agent only for a guard whose check record holds its model and not its code, where `SPEX_AGENT` names one ([A guard brought in step](#a-guard-brought-in-step)).
 It needs Java 11 or later, from `JAVA_HOME` or else the `java` on the path, and one pinned TLC, TLC 2.19, which the first run downloads to the Spex home, checking its digest.
 Where `SPEX_TLC_JAR` names a `tla2tools.jar`, that one is used.
-For the proofs it needs the TLA+ proof system, the `tlapm` executable that `SPEX_TLAPM` names; Spex finds it in no other way.
+To check proofs it needs the TLA+ proof system, the `tlapm` executable that `SPEX_TLAPM` names.
 
 Without the code, for each guard:
 
@@ -52,7 +52,8 @@ Without the code, for each guard:
 4. **On the model.** TLC checks the model of the first translation in name order at the declared values: in every state the model reaches, for every legal event, the model's effect is a declared effect and the rule does not forbid it. TLC ends only when no state is left, so the check is complete for this model and the declared values.
 5. **Proofs.** Where the first four hold, the proof system checks each translation's proof file, in name order: that each model keeps the rule and that every other translation agrees with the first, for any values. The first proof file not accepted ends this check, with its reason.
 
-Where the guard's check record holds its model as it stands, steps 1 to 5 are not run again: one run of TLC only lists the model's steps for the code to be tested against ([The check record](#the-check-record)).
+When Spex takes the model check and proofs from [the check record](#the-check-record), it skips steps 1 to 5 above and needs no TLAPM.
+One run of TLC lists the model's steps for the code to be tested against.
 
 On a copy of the code, which validates the code against the model, and only where the first four hold:
 
@@ -563,7 +564,7 @@ Never edit a translation to make a proof pass.
 
 | Reason, `<p>` being the proof file | Means | Do next |
 | --- | --- | --- |
-| `no proof system: set SPEX_TLAPM to a tlapm executable` | The run has no proof system | Have the person install TLAPM and set `SPEX_TLAPM` to its `tlapm`. Until then no guard passes |
+| `no proof system: set SPEX_TLAPM to a tlapm executable` | This guard needs a fresh proof check and the run has no proof system | Have the person install TLAPM and set `SPEX_TLAPM` to its `tlapm` |
 | `SPEX_TLAPM names <value>, which is no file — …`, `SPEX_TLAPM (<value>) does not run as tlapm: … — …`, `SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — …` | `SPEX_TLAPM` names no working `tlapm` | Have the person correct `SPEX_TLAPM` |
 | `<p>: not found — every translation needs its proofs` | A translation has no proof file | Step 5 of the skill |
 | `<p>:<line>:<col>: the proof system could not prove this step`, or the same with no place | The proof system did not prove the step at that place | Relay the reason to the Prover. If the translation relies on arm priority, report the arms and input and have it redrafted as in Step 4. For a false statement, declare more values and return to Step 4. Otherwise have the proof completed |
@@ -1266,7 +1267,7 @@ The first line of a report is the heading `Protect critical behavior on every ch
 Follow Step 6. Show the complete inputs and cases with their steps. Stop at `awaiting approval` unless expressly authorized for these inputs in this conversation.
 Run `spex verify <guard>` before and after approval.
 It records what a person approves: the guard item, the rule and each item either cites, and nothing else.
-The translations, the proofs, the kept faults, the binding and the cases' steps in the guard file are not approved: every run checks them again.
+The translations, the proofs, the kept faults, the binding and the cases' steps in the guard file are outside the approval.
 It prints, in order:
 
 1. `<guard> — the guard item:`, and under it the guard item's statement;

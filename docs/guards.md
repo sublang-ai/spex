@@ -196,7 +196,8 @@ Set `SPEX_TLC_JAR` to a `tla2tools.jar` to use that file instead, as on a machin
 The report then says whether it is the pinned copy.
 Without Java or the jar, a guard is reported as `Cannot be checked`, with what to install or set.
 
-It also needs the TLA+ proof system, TLAPM.
+A fresh proof check needs the TLA+ proof system, TLAPM.
+When Spex reuses the model check and accepted proofs from the check record, the guard can pass without TLAPM.
 Spex does not download it: set `SPEX_TLAPM` to a `tlapm` executable.
 Spex pins no release of TLAPM.
 Its maintainers publish a rolling build, [1.6.0-pre](https://github.com/tlaplus/tlapm/releases/tag/1.6.0-pre), for Linux on x86-64 and macOS on Apple silicon.
@@ -210,8 +211,8 @@ export SPEX_TLAPM="$PWD/tlapm/bin/tlapm"
 
 On macOS take `tlapm-1.6.0-pre-arm64-darwin.tar.gz`.
 A result names the version, and can change when that build is replaced.
-Without a proof system, the report reads `Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable`, the result is `Inconclusive`, and the guard does not pass.
-The rest is still checked, and your code is still tested.
+If the proof check runs with `SPEX_TLAPM` unset, the report reads `Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable` and the guard does not pass.
+Spex still tests your code. The result is `Inconclusive` unless the code reveals a higher-priority result.
 
 ## Approving a guard
 

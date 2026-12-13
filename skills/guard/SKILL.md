@@ -2,7 +2,7 @@
 name: guard
 description: Drafts a guard with a person. A guard is a test item that spex verify carries out, together with the files under guards/ that say how. It checks one rule, a behavior item, on every change, through permitted and forbidden cases in plain words that the person approves, a declaration written from the code the rule depends on, translations of the rule and of what that code does into TLA+ drafted by independent agents, a model that the TLC model checker checks at a few declared values and the TLA+ proof system proves for any values, a binding through which the project's real code is validated against that model, and a kept fault for every forbidden case. Also brings a guard in step with a change to its code. Use when the user asks to guard or protect a behavior, to keep a rule from breaking in later changes, to add or redraft a guard, or when spex verify asks to bring a guard in step. Not for running the checks alone, which is spex verify, and not for writing ordinary tests or the behavior's code.
 license: Apache-2.0
-compatibility: Requires the spex command with verify and approve (npx @sublang/spex where it is not installed) on Node 22.15 or newer, and Java 11 or later for spex verify, whose first run downloads its pinned TLC. A run that checks a guard's proofs, which a passing result needs, also needs the TLA+ proof system, a tlapm executable that SPEX_TLAPM names; without it the result is Inconclusive. The code must be one a JavaScript module can drive, or have tests that a probe in its own language can record from. Independent translations need an agent that can run subagents. Git is needed to bring a guard in step and to restore a past defect.
+compatibility: Requires the spex command with verify and approve (npx @sublang/spex where it is not installed) on Node 22.15 or newer, and Java 11 or later for spex verify, whose first run downloads its pinned TLC. A fresh proof check needs the TLA+ proof system, a tlapm executable named by SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. The code must be one a JavaScript module can drive, or have tests that a probe in its own language can record from. Independent translations need an agent that can run subagents. Git is needed to bring a guard in step and to restore a past defect.
 metadata:
   author: sublang-ai
   version: "3.4.0"
@@ -64,7 +64,7 @@ The **person** is the user you work with: they know the behavior, settle every q
 
 Without subagents, draft the translations yourself in separate passes, each from the same inputs alone and without rereading an earlier one, and say in your final report that the translations were not independent.
 Say it in each such translation too, as its first line, before its `MODULE` line: `\* Not drafted independently: one agent drafted every translation of this guard.` The line stays with the guard, so a later reader of the guard sees it.
-Without subagents, write the proof files yourself; the proof system checks them on every run, so they need no independence.
+Without subagents, write the proof files yourself. They need no independent author because the proof system checks each proof before Spex accepts it.
 
 ## Input
 
@@ -238,9 +238,9 @@ The statements rest only on what the declaration in TLA+ assumes of its sets, so
 
 1. Run `spex verify --keep <folder> <guard>` once with a folder outside the project. Add `--full` only if the check record would skip the proof check and you need the statements. When the proof check begins, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each. This works without proof files or TLAPM. Do not create placeholders or overwrite existing proofs to get the statements.
 2. For each missing proof file, send the Prover the prompt in [references/prover-prompt.md](references/prover-prompt.md), filled in from that same folder. Provers can work in parallel. If a Prover reports a problem instead of a proof, follow the guidance below. Save each proof file returned unchanged, with any header the project requires under its line `---- MODULE <name>_proofs ----`.
-3. If no proof changed, read the kept run's `Proofs:` line or go on to Step 6 for `Not run again:`. After adding or correcting proofs, run `spex verify <guard>` and read its `Proofs:` line. Spex checks the files in name order and stops at the first failure.
+3. If no proof changed, read the kept run's `Proofs:` line or go on to Step 6 for `Not run again:` even without TLAPM. After adding or correcting proofs, run `spex verify <guard>` and read its `Proofs:` line. Spex checks the files in name order and stops at the first failure.
 
-Checking needs TLAPM. If the run reports no proof system, have the person set `SPEX_TLAPM` to a working `tlapm` executable and run again, or report the drafts as unchecked and go on to Step 6.
+A fresh proof check needs TLAPM. If the run reports no proof system, have the person set `SPEX_TLAPM` to a working `tlapm` executable and run again, or report the drafts as unchecked and go on to Step 6.
 
 `Proofs: accepted — the proof system <v> proved, for any values, …` means every proof file is accepted: go on to Step 6.
 `Proofs: not accepted — <reason>` names the first proof file not accepted and why; results.md lists every reason.
@@ -373,7 +373,7 @@ Without `SPEX_AGENT` the guard is checked as it stands, with `Not brought in ste
 - When a translation changes, its own proof file, and where it is the first in name order every other proof file, may no longer be accepted: have them written again, from Step 5.
 - When the code the rule depends on changes, bring the guard in step, as above.
 - A second guard on the same interface reuses the binding: start at Step 1 with a new rule and name the same binding in its guard file.
-- A change to a probe, a translation, a kept fault or the binding needs no new approval: `spex verify` checks them on every run, and the report's counts say how much of the model the tests still reach.
+- A change to a probe, a translation, a kept fault or the binding alone needs no new approval. Run `spex verify <guard>` and check the report's counts to see how much of the model the tests still reach.
 
 ## Rules that hold throughout
 
