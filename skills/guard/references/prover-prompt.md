@@ -77,14 +77,14 @@ Do not read the project's code; the proofs are about the translations alone.
 Where the proof system is named above, you may try the file in a copy of the folder quoted, with the file saved there, by running: <tlapm> --strict --cache-dir cache <name>_proofs.tla
 Its line `[INFO]: All <k> obligations proved.` for the file is what you aim at; `spex verify` checks it again on its own.
 
-Where you find that a statement is false for some values, do not prove it: say so, and give a state and an event that show it, in values of the declaration's sets.
-
-Reply with the whole TLA+ file in one fenced block.
-After it, say in plain words what the proof rests on: the lemmas it proves, and any you could not prove.
+At a failed obligation, check for overlapping `CASE` arms with different results. TLA+ gives no priority to the first true arm, even if TLC passed.
+If the translation relies on arm priority, report the arms and input for redrafting in Step 4. If a statement is false, give a state and event that show it. In either case return no proof file.
+Otherwise reply with the whole TLA+ file in one fenced block. After it, say in plain words what the proof rests on and which lemmas you could not prove.
 ```
 
-The lead saves the fenced file unchanged as `guards/<guard>/proofs/<name>_proofs.tla`, with any header comment lines the project requires under its line `---- MODULE <name>_proofs ----`.
-Where the Prover finds a statement false, the lead declares more values so that TLC searches further, as Step 5 of the skill says, and does not ask the Prover to prove it.
+If a file is returned, the lead saves it unchanged as `guards/<guard>/proofs/<name>_proofs.tla`, with any header comment lines the project requires under its line `---- MODULE <name>_proofs ----`.
+Where the Prover reports reliance on arm priority, the lead follows Step 4 for a misreading of the code or item and has fresh Drafters redraft the translations. Never edit a translation to make a proof pass.
+For a false statement at values TLC did not search, the lead declares more values as in Step 5.
 
 ## Complete a proof file
 
@@ -97,9 +97,10 @@ Continue the same Prover where the host allows it; otherwise send a fresh one th
 ```markdown
 The proof file quoted above is not accepted, for the reason quoted.
 A place in the reason is a line and a column of the file as it was saved.
-Correct the file or complete its proof so that the proof system proves the statements from it, and change no statement, translation or declaration.
-Where you find that a statement is false for some values, say so, with a state and an event that show it, and do not prove it.
-Reply with the whole TLA+ file in one fenced block.
+Change no statement, translation or declaration.
+At a failed obligation, check for overlapping `CASE` arms with different results. TLA+ gives no priority to the first true arm, even if TLC passed.
+If the translation relies on arm priority, report the arms and input for redrafting in Step 4. If a statement is false, give a state and event that show it. In either case return no proof file.
+Otherwise correct the file or complete the proof and reply with the whole TLA+ file in one fenced block.
 ```
 
 The lead gives the Prover no reading of the reason beyond the table below.
@@ -111,7 +112,7 @@ What the lead may add, in plain words, to a relayed reason.
 
 | Reason | Add |
 | --- | --- |
-| `<file>:<line>:<col>: the proof system could not prove this step` | That step needs a fuller proof, such as more definitions named after `DEF`, a lemma, or a case split, unless what it states is false |
+| `<file>:<line>:<col>: the proof system could not prove this step` | Check for overlapping `CASE` arms with different results. Report reliance on arm priority for redrafting in Step 4. Never edit a translation to make a proof pass. Otherwise the statement may be false or the step may need more definitions after `DEF`, a lemma or a case split |
 | `<file>: the proof system could not prove the statements from its theorem RuleProved` (or `theorems RuleProved and AgreementProved`) | The theorem does not state `KeepsRule` (or `Agrees`) as `SpexStatements_<name>` defines it |
 | `<file>:<line>:<col>: a proof is omitted`, `… a step has no proof` | Every step needs its proof |
 | `<file>: it holds no theorem RuleProved, which proves KeepsRule`, `… AgreementProved, which proves Agrees` | The theorem must carry that name |

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=2efa06b7fb47ba64fc648043db58776bb7066ecd4939b926c9b7a0accdbdf049 own=c1a0505fca5cc065d7b72df28b58ceff54e68a5595439f1cd1e31a3596278516 -->
+<!-- skill-atlas:source sha256=a88b9a4aadf8b38258165f2c7765563738a29234e10b6c7776a49a042dbec6f0 own=3fe5ed9bf2d736357425388d290c35fc6b620937bb8e74c8449a5f13a66ad14a -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -559,14 +559,16 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 未被接受的证明使结果成为 `Inconclusive`，除非在代码上发现了更靠上的结果；守卫也不通过。
 代码仍然接受验证。
-失败的证明不打印任何序列：它分不清一个在 TLC 没有搜索的值上为假的陈述，和一个缺了一步的证明。
+失败的证明不打印任何序列。可能是陈述在 TLC 没有搜索的值上为假，也可能是证明缺了一步。
+还要在失败的证明义务处检查是否有给出不同结果的 `CASE` 分支重叠。即使 TLC 的检查通过，证明也可能依赖第一个条件为真的分支具有优先权，而 TLA+ 并不保证这一点。
+绝不为让证明通过而编辑转译。
 
 | 原因，`<p>` 是该证明文件 | 含义 | 接下来做什么 |
 | --- | --- | --- |
 | `no proof system: set SPEX_TLAPM to a tlapm executable` | 这次运行没有证明系统 | 请用户安装 TLAPM，并把 `SPEX_TLAPM` 设为它的 `tlapm`。在那之前，任何守卫都不通过 |
 | `SPEX_TLAPM names <value>, which is no file — …`、`SPEX_TLAPM (<value>) does not run as tlapm: … — …`、`SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — …` | `SPEX_TLAPM` 指名的不是一个能工作的 `tlapm` | 请用户改正 `SPEX_TLAPM` |
 | `<p>: not found — every translation needs its proofs` | 某份转译没有证明文件 | 技能的步骤 5 |
-| `<p>:<line>:<col>: the proof system could not prove this step`，或不带位置的同样一行 | 证明系统没有证明那个位置上的这一步 | 把原因转告 Prover，让它完成证明。Prover 发现陈述为假时，声明更多的值，让 TLC 搜索得更远，并回到步骤 4 |
+| `<p>:<line>:<col>: the proof system could not prove this step`，或不带位置的同样一行 | 证明系统没有证明那个位置上的这一步 | 把原因转告 Prover。如果转译依赖分支优先级，报告这些分支和输入，按步骤 4 重新起草转译。如果陈述为假，声明更多的值并回到步骤 4。否则让 Prover 补完整证明 |
 | `<p>: the proof system could not prove the statements from its theorem RuleProved`，或 `theorems RuleProved and AgreementProved` | 这些定理陈述的不是那些陈述所陈述的内容 | 把它转给 Prover |
 | `<p>:<line>:<col>: a proof is omitted`、`<p>:<line>:<col>: a step has no proof` | 漏掉了一个证明 | 把它转给 Prover |
 | `<p>: it holds no theorem RuleProved, which proves KeepsRule`、`<p>: it holds no theorem AgreementProved, which proves Agrees` | 缺少一个定理，或者它用了别的名字 | 把它转给 Prover |

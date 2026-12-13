@@ -557,14 +557,16 @@ The first proof file not accepted ends the check, and its reason is printed afte
 
 Proofs that are not accepted make the result `Inconclusive`, unless a higher result was found on the code, and the guard does not pass.
 The code is still validated.
-A failed proof prints no sequence: it does not tell a statement that is false at values TLC did not search from a proof that lacks a step.
+A failed proof prints no sequence. A statement may be false at values TLC did not search, or the proof may lack a step.
+Also check the failed obligation for overlapping `CASE` arms with different results. TLC can pass even when a proof relies on the first true arm having priority, which TLA+ does not guarantee.
+Never edit a translation to make a proof pass.
 
 | Reason, `<p>` being the proof file | Means | Do next |
 | --- | --- | --- |
 | `no proof system: set SPEX_TLAPM to a tlapm executable` | The run has no proof system | Have the person install TLAPM and set `SPEX_TLAPM` to its `tlapm`. Until then no guard passes |
 | `SPEX_TLAPM names <value>, which is no file — …`, `SPEX_TLAPM (<value>) does not run as tlapm: … — …`, `SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — …` | `SPEX_TLAPM` names no working `tlapm` | Have the person correct `SPEX_TLAPM` |
 | `<p>: not found — every translation needs its proofs` | A translation has no proof file | Step 5 of the skill |
-| `<p>:<line>:<col>: the proof system could not prove this step`, or the same with no place | The proof system did not prove the step at that place | Relay the reason to the Prover to complete the proof. Where the Prover finds the statement false, declare more values, so that TLC searches further, and return to Step 4 |
+| `<p>:<line>:<col>: the proof system could not prove this step`, or the same with no place | The proof system did not prove the step at that place | Relay the reason to the Prover. If the translation relies on arm priority, report the arms and input and have it redrafted as in Step 4. For a false statement, declare more values and return to Step 4. Otherwise have the proof completed |
 | `<p>: the proof system could not prove the statements from its theorem RuleProved`, or `theorems RuleProved and AgreementProved` | The theorems do not state what the statements state | Relay it to the Prover |
 | `<p>:<line>:<col>: a proof is omitted`, `<p>:<line>:<col>: a step has no proof` | A proof was left out | Relay it to the Prover |
 | `<p>: it holds no theorem RuleProved, which proves KeepsRule`, `<p>: it holds no theorem AgreementProved, which proves Agrees` | A theorem is missing or under another name | Relay it to the Prover |

@@ -141,6 +141,7 @@ Then send each Drafter the prompt in [references/drafter-prompt.md](references/d
 Give them the same complete inputs in a read-only bundle outside the project where supported. Otherwise include the inputs inline.
 Include every declared code file under its path. Never substitute summaries or excerpts or narrow `code` to fit.
 Show no Drafter the guard file, another translation or your own view of the answer.
+Ask for disjoint and exhaustive `CASE` arms, with `OTHER` for a fallback and nested `IF` for priority. TLA+ gives no priority to the first true arm. Where overlapping arms give different results, TLC can pass while a proof relying on the first result fails.
 
 Save the TLA+ file of each reply, unchanged, as `guards/<guard>/translations/<name>.tla`, under the name told to its Drafter: the file's line `---- MODULE <name> ----` must name the file.
 Where the project requires a header on its files, such as license lines, add it as TLA+ comment lines, `\*` and the text, under that line and change nothing else.
@@ -233,7 +234,7 @@ The statements rest only on what the declaration in TLA+ assumes of its sets, so
 [references/formats.md](references/formats.md) gives the form of a proof file and the statements.
 
 1. Run `spex verify --keep <folder> <guard>` once with a folder outside the project. Add `--full` only if the check record would skip the proof check and you need the statements. When the proof check begins, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each. This works without proof files or TLAPM. Do not create placeholders or overwrite existing proofs to get the statements.
-2. For each missing proof file, send the Prover the prompt in [references/prover-prompt.md](references/prover-prompt.md), filled in from that same folder. Provers can work in parallel. Save each reply's proof file unchanged, with any header the project requires under its line `---- MODULE <name>_proofs ----`.
+2. For each missing proof file, send the Prover the prompt in [references/prover-prompt.md](references/prover-prompt.md), filled in from that same folder. Provers can work in parallel. If a Prover reports a problem instead of a proof, follow the guidance below. Save each proof file returned unchanged, with any header the project requires under its line `---- MODULE <name>_proofs ----`.
 3. If no proof changed, read the kept run's `Proofs:` line or go on to Step 6 for `Not run again:`. After adding or correcting proofs, run `spex verify <guard>` and read its `Proofs:` line. Spex checks the files in name order and stops at the first failure.
 
 Checking needs TLAPM. If the run reports no proof system, have the person set `SPEX_TLAPM` to a working `tlapm` executable and run again, or report the drafts as unchecked and go on to Step 6.
@@ -241,9 +242,12 @@ Checking needs TLAPM. If the run reports no proof system, have the person set `S
 `Proofs: accepted — the proof system <v> proved, for any values, …` means every proof file is accepted: go on to Step 6.
 `Proofs: not accepted — <reason>` names the first proof file not accepted and why; results.md lists every reason.
 Where the reason is about the file's form, relay it to its Prover to correct.
-Where the proof system could not prove a step, the statement may be false at values TLC did not search, or the proof may lack a step; the report does not say which.
-Relay the reason to the Prover and have the proof completed.
-Where the Prover finds the statement false, it gives the state and event that show it: declare more values of the sets it names, listed in the set's order, so that TLC searches further, and return to Step 4, where TLC then finds a difference or a broken rule at those values.
+Where the proof system could not prove a step, relay the reason to the Prover. The report does not diagnose the failure.
+
+- At the failed obligation, check for overlapping `CASE` arms with different results, even if TLC passed. If the translation relies on arm priority, report the arms and input. Treat the misreading of the code or item as in Step 4. Have fresh Drafters redraft the translations from Step 3 and compare again in Step 4.
+- If the statement is false at values TLC did not search, take the Prover's state and event and declare more values of the sets it names, listed in the set's order. Return to Step 4 so that TLC searches further.
+- If the proof lacks a step, have the proof completed.
+
 Adding declared values leaves the declaration in TLA+ as it was, so the translations need not be drafted again for it.
 Change no statement, assumption or translation to make a proof pass, and never declare fewer values for it.
 

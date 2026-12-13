@@ -508,6 +508,16 @@ The parameters' names are free; their number is not.
 - Where the items rely on an order among values, use `XyzFirst` and `XyzBefore`: they say the same for any values.
 - A `values` set is a type, not a list of who takes part: a translation gives the same answers at a step whatever other values a set holds, since TLC judges every sequence a run records over all the values that run's records hold. Keep who or what takes part in the state, from the events that say so.
 
+### Choosing a branch
+
+Make `CASE` arms disjoint and exhaustive for all inputs, including values beyond those TLC tries.
+In `CASE e.event = "take" -> TRUE [] TRUE -> FALSE`, both arms apply to a take.
+TLC can return `TRUE` and pass the model, but TLA+ gives the first arm no priority, so a proof that requires `TRUE` can fail.
+Spex's form check does not detect overlap.
+
+For a fallback, write `CASE e.event = "take" -> TRUE [] OTHER -> FALSE`.
+Where the code gives one condition priority over another, use nested conditionals such as `IF p THEN x ELSE IF q THEN y ELSE z`.
+
 ### What a translation holds
 
 1. Its module line, `---- MODULE <name> ----`, with four dashes or more either side, and one closing line, `====`, with `<name>` the file's name without `.tla`. Before the module line stand only blank lines and lines that start with `\*`; comment lines after it are free. The word `MODULE` stands nowhere else in the file, not even in a comment or a string.
@@ -736,7 +746,8 @@ Where the proof system has run on the file, `proofs-<n>/prove/` holds `SpexProve
 | its comments | none opened by `(*{`, which the proof system reads as an instruction to a prover, and no `(*{` anywhere in its text |
 
 The proofs are **accepted** only where every proof file holds all of these, TLC's parser reads it, and the proof system proves everything in it and the statements from it: every obligation proved, no proof omitted and no step without a proof.
-A statement that does not hold for some values cannot be proved; the run does not say whether a proof failed for that or for a missing step.
+A failed step may need more proof or reveal a false statement. Also check for overlapping `CASE` arms with different results.
+Report a translation that relies on arm priority for redrafting in Step 4. Never edit it to make a proof pass.
 
 ### An example
 

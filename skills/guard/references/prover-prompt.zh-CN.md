@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=087b270f053bd8cd15a8127760e6e8fd5a28561feea40d3a29de79c52534454d own=d2a5c6e4789b7e852b363867127ab3e794d5366150847dc17c8e76fda1ddb2e8 -->
+<!-- skill-atlas:source sha256=65f1821ed337da7f42200623f43cde90623eec4b841760b7fe6cad85d3dc81d6 own=efcdb8995c31891bfcd0fa8af7e1a2c093ed77d22ec302e60c7278c04379f694 -->
 > 本文件是 `prover-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Prover 提示词
@@ -79,14 +79,14 @@ Do not read the project's code; the proofs are about the translations alone.
 Where the proof system is named above, you may try the file in a copy of the folder quoted, with the file saved there, by running: <tlapm> --strict --cache-dir cache <name>_proofs.tla
 Its line `[INFO]: All <k> obligations proved.` for the file is what you aim at; `spex verify` checks it again on its own.
 
-Where you find that a statement is false for some values, do not prove it: say so, and give a state and an event that show it, in values of the declaration's sets.
-
-Reply with the whole TLA+ file in one fenced block.
-After it, say in plain words what the proof rests on: the lemmas it proves, and any you could not prove.
+At a failed obligation, check for overlapping `CASE` arms with different results. TLA+ gives no priority to the first true arm, even if TLC passed.
+If the translation relies on arm priority, report the arms and input for redrafting in Step 4. If a statement is false, give a state and event that show it. In either case return no proof file.
+Otherwise reply with the whole TLA+ file in one fenced block. After it, say in plain words what the proof rests on and which lemmas you could not prove.
 ```
 
-主导者把围栏中的文件原样保存为 `guards/<guard>/proofs/<name>_proofs.tla`，项目要求的文件头注释行加在它的 `---- MODULE <name>_proofs ----` 这一行之下。
-如果 Prover 发现某个陈述为假，主导者就按本技能的步骤 5 所说，声明更多的值，好让 TLC 搜索得更远，而不要求 Prover 证明它。
+收到文件时，主导者把它原样保存为 `guards/<guard>/proofs/<name>_proofs.tla`，项目要求的文件头注释行加在它的 `---- MODULE <name>_proofs ----` 这一行之下。
+如果 Prover 报告转译依赖分支优先级，主导者就按步骤 4 对误读代码或条目的做法处理，让全新的 Drafter 重新起草各份转译。绝不为让证明通过而编辑转译。
+如果陈述在 TLC 没有搜索的值上为假，主导者按步骤 5 声明更多的值。
 
 ## 补完一个证明文件
 
@@ -99,9 +99,10 @@ After it, say in plain words what the proof rests on: the lemmas it proves, and 
 ```markdown
 The proof file quoted above is not accepted, for the reason quoted.
 A place in the reason is a line and a column of the file as it was saved.
-Correct the file or complete its proof so that the proof system proves the statements from it, and change no statement, translation or declaration.
-Where you find that a statement is false for some values, say so, with a state and an event that show it, and do not prove it.
-Reply with the whole TLA+ file in one fenced block.
+Change no statement, translation or declaration.
+At a failed obligation, check for overlapping `CASE` arms with different results. TLA+ gives no priority to the first true arm, even if TLC passed.
+If the translation relies on arm priority, report the arms and input for redrafting in Step 4. If a statement is false, give a state and event that show it. In either case return no proof file.
+Otherwise correct the file or complete the proof and reply with the whole TLA+ file in one fenced block.
 ```
 
 除下表之外，主导者不向 Prover 提供对这个原因的任何解读。
@@ -113,7 +114,7 @@ Reply with the whole TLA+ file in one fenced block.
 
 | 原因 | 补充 |
 | --- | --- |
-| `<file>:<line>:<col>: the proof system could not prove this step` | 这一步需要更完整的证明，例如在 `DEF` 后列出更多定义、一个引理或一次分情形讨论，除非它陈述的内容为假 |
+| `<file>:<line>:<col>: the proof system could not prove this step` | 检查是否有给出不同结果的 `CASE` 分支重叠。如依赖分支优先级，报告问题，按步骤 4 重新起草转译。绝不为让证明通过而编辑转译。否则，可能是陈述为假，也可能是这一步需要在 `DEF` 后列出更多定义、补充引理或分情形讨论 |
 | `<file>: the proof system could not prove the statements from its theorem RuleProved`（或 `theorems RuleProved and AgreementProved`） | 这个定理陈述的不是 `SpexStatements_<name>` 所定义的 `KeepsRule`（或 `Agrees`） |
 | `<file>:<line>:<col>: a proof is omitted`、`… a step has no proof` | 每一步都需要它的证明 |
 | `<file>: it holds no theorem RuleProved, which proves KeepsRule`、`… AgreementProved, which proves Agrees` | 定理必须使用这个名字 |

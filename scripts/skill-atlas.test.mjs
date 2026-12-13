@@ -3651,9 +3651,19 @@ describe('the repository\'s skills', () => {
     for (const input of [translations, drafter]) {
       assert.match(input, /Never substitute summaries or excerpts or narrow `code` to fit/);
     }
+    assert.match(translations, /disjoint and exhaustive `CASE` arms[^\n]*`OTHER`[^\n]*nested `IF`/);
     for (const file of ['drafter-prompt.md', 'drafter-prompt.zh-CN.md']) {
       const prompt = reference(file).split('```markdown')[1].split('```')[0];
       assert.match(prompt, /Read every supplied input, inline or in the named read-only bundle, including every declared code file/);
+      assert.match(prompt, /`CASE` arms disjoint and exhaustive[^\n]*no priority[^\n]*different results[^\n]*TLC can pass[^\n]*proof[^\n]*fails/);
+      assert.match(prompt, /`\[\] OTHER ->` for a fallback[^\n]*priority[^\n]*nested `IF/);
+    }
+    const format = reference('formats.md');
+    assert.match(format, /`CASE` arms disjoint and exhaustive/);
+    assert.match(format, /TLC can return [^\n]*pass the model[^\n]*no priority[^\n]*proof[^\n]*can fail/);
+    for (const file of ['formats.md', 'formats.zh-CN.md']) {
+      assert.match(reference(file), /CASE e\.event = "take" -> TRUE \[\] OTHER -> FALSE/);
+      assert.match(reference(file), /IF p THEN x ELSE IF q THEN y ELSE z/);
     }
     assert.match(text, /At any step, if you find a breach in the product or a dispute [^\n]*stop drafting for that rule/);
     assert.match(text, /While drafting, run `spex verify <guard>` with `SPEX_AGENT` unset/);
@@ -3705,6 +3715,7 @@ describe('the repository\'s skills', () => {
     assert.match(proofs, /checks the files in name order and stops at the first failure/);
     assert.match(proofs, /report the drafts as unchecked/);
     assert.match(proofs, /Tell each Prover whether its translation is first in name order[^\n]*only for `RuleProved`[^\n]*`RuleProved` and `AgreementProved`[^\n]*naming the first/);
+    assert.match(proofs, /failed obligation[^\n]*overlapping `CASE` arms with different results[^\n]*arm priority[^\n]*report[^\n]*redraft[^\n]*Step 4/);
     for (const file of ['prover-prompt.md', 'prover-prompt.zh-CN.md']) {
       const prompt = reference(file);
       assert.ok(prompt.includes('`<keep>/<guard>/statements/`'), 'all Provers use the same kept folder');
@@ -3718,6 +3729,17 @@ describe('the repository\'s skills', () => {
       const later = fill('b', 'a');
       assert.match(later, /Translation `b` comes after `a`, the first translation in name order/);
       assert.match(later, /`THEOREM RuleProved == KeepsRule` and `THEOREM AgreementProved == Agrees`[^\n]*`b` and `a` give the same four answers/);
+      for (const task of [write, complete]) {
+        assert.match(task, /failed obligation[^\n]*overlapping `CASE` arms with different results/);
+        assert.match(task, /relies on arm priority, report the arms and input for redrafting in Step 4[^\n]*return no proof file/);
+        assert.match(task, /Change no statement,[^\n]*translation/);
+      }
+    }
+    for (const file of ['prover-prompt.md', 'prover-prompt.zh-CN.md', 'results.md', 'results.zh-CN.md']) {
+      const failed = reference(file).split('the proof system could not prove this step`').at(-1).split('\n')[0];
+      assert.match(failed, /arm priority[^\n]*redraft[^\n]*Step 4|分支优先级[^\n]*步骤 4[^\n]*重新起草/);
+      assert.match(reference(file), /overlapping `CASE` arms with different results|给出不同结果的 `CASE` 分支重叠/);
+      assert.match(reference(file), /Never edit a translation to make a proof pass|绝不为让证明通过而编辑转译/);
     }
     assert.match(check, /Record relevant paths the tests miss in `review.md`/);
     assert.match(check, /unmodified product breaking the rule, even on an unobserved path, or the guarantee is disputed, stop and follow Step 4/);
