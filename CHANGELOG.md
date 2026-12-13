@@ -91,6 +91,10 @@ These bugs affected 8.0.0-beta.2.
   processes take a lock on the credential file for that step; a lock
   left by a process that stopped is taken over, and a lock held too
   long ends the write with a plain message and no change.
+- A forced Space `spex login` that signs in and then cannot record the
+  account puts the earlier pair back and revokes the new one only while
+  the new one is still stored, leaving a sign-in or sign-out another
+  process made meanwhile as it is.
 
 ## [7.0.0] - 2026-12-06
 
