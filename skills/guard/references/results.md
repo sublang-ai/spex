@@ -216,9 +216,9 @@ Where the binding has a module and probes both, the first line is the module's, 
 | `Revised by the agent:`, `Brought in step: nothing revised.`, `Not brought in step: SPEX_AGENT names no agent.`, `Not brought in step again: the change already revises the guard.` | For a guard whose code is not as its check record holds it | See [A guard brought in step](#a-guard-brought-in-step) |
 | `Cannot be checked — <cause>` | Something does not load or cannot be read, and nothing else ran for this guard. The block is the guard's name, the agent's lines where an agent's command ran for it, and these lines alone | See [A guard that cannot be checked](#a-guard-that-cannot-be-checked) |
 | `Approval: approved` | The guard item, the rule and each item either cites are as the approval record holds them | Nothing |
-| `Approval: not approved — changed: …; added: …; gone: …` | The named items differ from the record | Before the first approval, nothing. Later, review each named change with the person. Where an item changed, draft the translations and their proofs again. Then ask the person; run `spex approve <guard>` only on their word |
-| `Approval: not approved — no approval record` | The guard was never approved | Finish the draft, then ask the person |
-| `Approval: not approved — the agent wrote the approval record` | The agent that brought the guard in step wrote its approval record, which only a person's word may do | Have the person review the rule and the cases; run `spex approve <guard>` only on their word |
+| `Approval: not approved — changed: …; added: …; gone: …` | The named items differ from the record | Review each named change with the person. Redraft the translations and proofs, then follow Step 6 for approval |
+| `Approval: not approved — no approval record` | There is no approval record | Finish the draft and follow Step 6 |
+| `Approval: not approved — the agent wrote the approval record` | The agent that brought the guard in step wrote its approval record, which only a person's word may do | An agent bringing a guard in step may never approve. Leave approval to the person |
 | `Approval: not approved — <path>: <cause>` | The approval record cannot be read as `spex approve` writes it, as after a merge conflict | Review the guard as for a first approval, then ask the person; `spex approve <guard>` replaces the record |
 | `review the rule and the cases, then run spex approve <guard>` | Printed under every `not approved`, for the person | It is not the person's word; never run `spex approve` on this line |
 | `Check record: written, commit guards/<guard>/checked.json` | The run wrote the guard's check record, which differs from what stood there | Commit it with the change |
@@ -1258,7 +1258,9 @@ The first line of a report is the heading `Protect critical behavior on every ch
 
 ## What spex approve prints
 
-`spex approve <guard>` asks no question and runs neither TLC, nor the proof system, nor the code, so run `spex verify` before it and after it.
+`spex approve <guard>` asks no question and runs neither TLC, nor the proof system, nor the code.
+Follow Step 6. Show the complete inputs and cases with their steps. Stop at `awaiting approval` unless expressly authorized for these inputs in this conversation.
+Run `spex verify <guard>` before and after approval.
 It records what a person approves: the guard item, the rule and each item either cites, and nothing else.
 The translations, the proofs, the kept faults, the binding and the cases' steps in the guard file are not approved: every run checks them again.
 It prints, in order:

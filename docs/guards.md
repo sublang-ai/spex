@@ -215,11 +215,11 @@ The rest is still checked, and your code is still tested.
 
 ## Approving a guard
 
-You approve the rule and its cases: the guard item, the rule, and the items those two cite.
+You approve the whole guard item with its cases, the rule, and every item either cites directly.
 Nothing else needs your approval.
 The guard file, the translations, the proofs, the kept faults, the binding and its probes are each checked by `spex verify` instead.
 
-`spex approve` prints what you approve: the guard item, the rule, and each case in plain words with its steps under them.
+`spex approve` prints the guard and rule statements and each case in plain words with its steps. It names the other inputs by label only.
 Read the steps: they are the drafting agent's reading of the case, and no tool checks that they say what the words say.
 
 ```text
@@ -901,7 +901,9 @@ If the guarantee is in dispute, settle it in the specs first.
 Unless you authorized a fix, the agent leads its report with the breach and the shortest example that shows it.
 With authorization, it fixes the product separately with a regression test that reaches the breach, then revisits the declaration.
 Before changing an exported contract, it reads the code that uses it.
-It runs `spex approve` only when you say so.
+Before splitting an item or changing shared files, it checks which guards depend on them. After editing, it reports affected guards before verification can update their records.
+If only approval is missing, it shows you all the inputs in full and the cases with their steps.
+It stops at `awaiting approval` unless you expressly authorized it to approve those inputs in this conversation.
 Commit the guard with the check record its last `spex verify` left.
 Where a proof is not accepted, it declares more values so that TLC searches further, or has the proof completed; no statement, assumption or translation is changed to make a proof pass.
 

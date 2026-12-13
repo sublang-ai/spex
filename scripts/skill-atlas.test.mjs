@@ -3608,6 +3608,18 @@ describe('the repository\'s skills', () => {
     assert.ok(!atlas.edges.some((e) => e.from === guard.id && e.kind === 'calls'), 'guard calls no other skill');
 
     const [items, declaration, translations, sequence, proofs, check] = guard.steps.map((st) => stepText(guard, st));
+    assert.match(items, /Before splitting or editing an item or changing a shared file, call `readGuards\(root\)` from `@sublang\/spex\/guards`/);
+    assert.match(items, /`item\?\.id`, `rule\?\.id` and each `id` in `cited`/);
+    assert.match(items, /Never trim citations to preserve approval/);
+    assert.match(items, /Before changing shared files[^\n]*each `binding` and its declaration/);
+    assert.match(items, /After editing items or shared files at any step, call `readGuards\(root\)` again before `spex verify` can rewrite check records/);
+    assert.match(items, /Compare all guards[^\n]*Tell the person which guards need attention and why/);
+    for (const field of ['approval.state', 'approval.changed', 'approval.added', 'approval.gone', 'checked.model', 'checked.code', 'checked.versions', 'checked.unreadable', 'problems']) {
+      assert.ok(items.includes('`' + field + '`'), `inspect ${field} before verification`);
+    }
+    assert.match(items, /`none` means no recorded part to compare, `unknown` means the guard could not be read whole/);
+    assert.match(items, /model reuse needs the same Spex version[^\n]*Digest matches alone never establish a pass/);
+    assert.match(items, /Resolve conflicting inputs first\. Never splice digests[^\n]*combined tree[^\n]*`spex verify <guard>` for each affected guard by name with `SPEX_AGENT` unset/);
     assert.match(items, /^With the person, from the specs, write in one spec package:$/m, 'the first step writes the items with the person from the specs');
     assert.match(items, /\*\*rule\*\*, a behavior item[^\n]*split it first/, 'the rule is a behavior item, a broader item split first');
     assert.match(items, /\*\*guard item\*\*[^\n]*\*\*cases\*\*/, 'and the guard item with its cases');
@@ -3730,12 +3742,21 @@ describe('the repository\'s skills', () => {
     assert.match(check, /If the rule allows the behavior the fault introduces, choose a fault that breaks the rule/, 'a defect outside the rule is replaced');
     assert.match(check, /`Rule proved, code validated`/, 'the last step names the passing result');
     assert.match(check, /`spex verify <guard>`/, 'the last step runs spex verify');
-    assert.match(check, /`spex approve <guard>` only when the person says so\b/, 'spex approve runs only when the person says so');
+    assert.match(check, /draft is ready and only approval is missing[^\n]*whole guard item, the whole rule and the full text of every item either cites directly/);
+    assert.match(check, /Show each case's kind and plain words with its steps from `guard.yaml`/);
+    assert.match(check, /Unless the person expressly authorized you to approve these exact inputs in this conversation, report `awaiting approval` and stop without writing an approval record/);
+    assert.match(check, /A drafting request, a CLI hint[^\n]*grants no authority/);
+    assert.match(check, /Only with that delegation run `spex approve <guard>`/);
+    assert.match(check, /After approval, run `spex verify <guard>` again/);
+    assert.match(check, /pending, recorded by the person, recorded by you on their express delegation, or already current[^\n]*Never infer who approved from the record/);
+    assert.match(reference('results.zh-CN.md'), /`awaiting approval`/);
     assert.match(check, /`guards\/<guard>\/` with its check record/, 'the sixth step commits checked.json with the guard');
 
     const instep = text.slice(text.indexOf('\n## Bringing a guard in step\n'), text.indexOf('\n## Later changes\n'));
     assert.ok(instep.length > 0, 'guard has a part for bringing a guard in step, apart from the six steps');
     assert.match(instep, /This part stands apart from the six steps/, 'apart from the six steps');
+    assert.match(instep, /Never run `spex approve` when bringing a guard in step/);
+    assert.match(instep, /report other affected guards\. Verify only your own guard/);
     assert.match(instep, /^Read the changed code/m, 'it reads the changed code');
     assert.match(instep, /You may revise the declaration, the case steps in the guard file, the translations, the proofs, the module, the probes and the project's tests\./, 'what it may revise');
     assert.match(instep, /Where the model must change, delete the translations[^\n]*fresh independent Drafters draft them again/, 'translations drafted again by fresh independent drafters where the model changes');

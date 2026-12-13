@@ -1125,7 +1125,8 @@ Nothing else is in the record.
 The guard file, the translations, the proof files, the kept faults, the binding and the probes are checked by `spex verify` on every run, so they may change without a new approval.
 A record an earlier version wrote may also hold digests of files: they are ignored.
 
-Before it writes, `spex approve` prints what the person is approving: the guard item's statement, the rule's statement, then each case with its kind, its plain words and under them its steps from the guard file.
+Show the person the whole inputs yourself before any delegated approval. The command does not ask for confirmation.
+`spex approve` prints the guard item's statement, the rule's statement, then each case with its kind, plain words and steps from the guard file.
 Under `Also recorded, not printed here:` it then names every other item of the record, one to a line, and prints nothing there where the two items cite no other item.
 It checks each translation's form on its text first, and needs neither Java, nor TLC, nor the proof system.
 Where nothing changed since the last approval it leaves the record as it is and says so.
@@ -1162,7 +1163,8 @@ Where the `model` part holds the model as it stands and was written by this vers
 Where it holds the model and not the code, the code changed and the model did not: the guard is to be brought in step ([SKILL.md](../SKILL.md#bringing-a-guard-in-step)).
 `spex verify --full` takes nothing from any record.
 Never write or edit the record by hand.
-A record that cannot be read, as after a merge conflict, counts as none: run `spex verify` and commit the record it writes ([results.md](results.md#the-check-record)).
+A record that cannot be read, as after a merge conflict, counts as none. Choosing a readable record can allow reuse.
+Resolve the inputs first. Follow Step 1 to inspect and check the affected guards by name in the combined tree, then commit the records Spex writes ([results.md](results.md#the-check-record)).
 
 ## Before the binding has a module
 
