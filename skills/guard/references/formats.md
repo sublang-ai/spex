@@ -1106,7 +1106,8 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
      else claims.set(path, source);
 ```
 
-Plant or restore defects only on copies. Never change the product to make a fault reproducible.
+Plant or restore defects only on copies.
+Never change the project's own code to make a fault reproducible.
 
 1. Make independent copies of the files outside the project. Edit only the copies.
 2. Compare each original with its edited copy. Save the unified diff in `guards/<guard>/faults/<name>.patch`, using `--- a/<path>` and `+++ b/<path>` with the same project-relative path.
