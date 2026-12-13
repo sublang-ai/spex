@@ -116,6 +116,15 @@ These bugs affected 8.0.0-beta.2.
   the publishing-rights check: the release it uploads is checked again
   as captured, and one naming another package is refused naming both,
   with nothing uploaded.
+- An install, and `removeExports()` in `@sublang/spex/environment`, no
+  longer write over or remove a skill folder you put in
+  `.claude/skills/` or `.agents/skills/` where Spex had placed a skill of
+  that name, or put there while an install was placing that skill.
+  **Breaking** for a library consumer reading the stored form: each
+  folder Spex places now holds a `.spex-placed` file, by which an
+  install tells its own folders from yours, and each agent folder's
+  `.spex-exports.json` is written with `format: 2`. See
+  [upgrading](docs/upgrading.md#from-7x).
 
 ## [7.0.0] - 2026-12-06
 

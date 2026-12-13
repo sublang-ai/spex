@@ -22,7 +22,6 @@ import { isAbsolute, join, posix } from "node:path";
 import {
   AGENT_FOLDERS,
   BUILTIN_PACKAGE_NAME,
-  EXPORTS_MANIFEST,
   exportEnvironment,
   GitSourceError,
   install,
@@ -36,6 +35,7 @@ import {
   packageRoot,
   installedDir,
   parseManifestText,
+  placedSkills,
   providedArtifacts,
   recordedPackages,
   RegistryError,
@@ -324,14 +324,10 @@ export function projectFolders(): { folder: string; playbooks: boolean }[] {
 }
 
 /** The skills Spex's last export left in an agent folder of the root,
- * as that folder's manifest names them. */
+ * as that folder's manifest names them and each folder's mark shows
+ * them still Spex's (environments-78). */
 export function exportedIn(root: string, folder: string): string[] {
-  try {
-    const value = JSON.parse(readFileSync(join(root, ...folder.split("/"), EXPORTS_MANIFEST), "utf8")) as { skills?: unknown };
-    return Array.isArray(value.skills) ? value.skills.filter((item): item is string => typeof item === "string") : [];
-  } catch {
-    return [];
-  }
+  return placedSkills(join(root, ...folder.split("/")));
 }
 
 /** Whether a package's files stand as the lock records them

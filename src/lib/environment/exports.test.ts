@@ -28,13 +28,14 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import fs, { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { stringify as stringifyYaml } from "yaml";
 
 import { sha256 } from "../files.js";
-import { exportEnvironment, PlacementReadError, readSpecPlacements, type SpecPlacement } from "./exports.js";
+import { exportEnvironment, PLACED_MARK, PlacementReadError, placedSkills, readSpecPlacements, removeExports, type SpecPlacement } from "./exports.js";
 import type { Lock, Resolution } from "./lock.js";
 import { placedMarker } from "./marker.js";
 import { placedRecordPath, readPlacedRecord } from "./placed-record.js";
@@ -675,4 +676,108 @@ test("environments-6: a support skill is not copied, a peer playbook gets its sk
   // `provides` wrote it: a name no release provides is placed nowhere.
   assert.equal(JSON.stringify(lock), exportsBefore, "[environments-6] an older lock placed as it stands, never rewritten by a placement");
   assert.ok(existsSync(join(root, ".spex", "packages", "acme", "widgets", "skills", "en", "lint", "SKILL.md")), "[environments-6] installed with the rest");
+});
+
+test("environments-76: a folder the reader put where a skill was placed stays through later placements and an unpairing, while a placed folder the reader edited is written again", async () => {
+  const root = scratchRoot(true);
+  const skillMd = (name: string, note: string): string => `---\nname: ${name}\ndescription: The ${name} skill\n---\n\n${note}\n`;
+  const kitRelease = (skills: string[]): Record<string, Resolution> => (skills.length === 0 ? {} : {
+    "acme/kit": installRelease(root, "acme/kit", "1.0.0", Object.fromEntries(skills.map((id) => [id, { kind: "skill" }])),
+      Object.fromEntries(skills.map((id) => [`skills/en/${id}/SKILL.md`, skillMd(id, "Placed.")]))),
+  });
+  const claude = join(root, ".claude", "skills");
+  const agents = join(root, ".agents", "skills");
+  const manifest = (dir: string): unknown => JSON.parse(readFileSync(join(dir, ".spex-exports.json"), "utf8"));
+
+  await place(root, kitRelease(["kit", "tool"]));
+  for (const dir of [claude, agents]) {
+    for (const id of ["kit", "tool"]) {
+      assert.equal(readFileSync(join(dir, id, "SKILL.md"), "utf8"), skillMd(id, "Placed."));
+      assert.ok(statSync(join(dir, id, PLACED_MARK)).isFile(), `[environments-78] ${id} placed in ${dir} holds the mark`);
+    }
+    assert.deepEqual(manifest(dir), { format: 2, skills: ["kit", "tool"] });
+  }
+
+  // The reader removes the placed kit from .claude/skills and puts a
+  // folder of their own in its place.
+  rmSync(join(claude, "kit"), { recursive: true });
+  mkdirSync(join(claude, "kit", "notes"), { recursive: true });
+  writeFileSync(join(claude, "kit", "SKILL.md"), skillMd("kit", "The reader's own."));
+  writeFileSync(join(claude, "kit", "notes", "more.md"), "More.\n");
+  const own = (): string[] => [read(root, ".claude/skills/kit/SKILL.md"), read(root, ".claude/skills/kit/notes/more.md")];
+  const ownBefore = own();
+  const ownStamp = stamp(join(claude, "kit", "SKILL.md"));
+  assert.deepEqual(placedSkills(claude), ["tool"], "[environments-78] a folder without the mark is not the placement's, before any placement reads it");
+
+  const again = await place(root, kitRelease(["kit", "tool"]));
+  assert.deepEqual(own(), ownBefore, "[environments-76] the reader's folder stands byte for byte where a skill was placed");
+  assert.equal(stamp(join(claude, "kit", "SKILL.md")), ownStamp, "[environments-76] its file not written again");
+  assert.equal(existsSync(join(claude, "kit", PLACED_MARK)), false, "[environments-76] nothing added to the reader's folder");
+  assert.deepEqual(again.skipped, [{ name: "kit", folder: ".claude/skills" }], "[environments-76] the skill left out of that agent folder alone, and reported");
+  assert.equal(read(root, ".agents/skills/kit/SKILL.md"), skillMd("kit", "Placed."), "[environments-76] still placed in the other agent folder");
+  assert.deepEqual(manifest(claude), { format: 2, skills: ["tool"] });
+
+  // An install that no longer selects kit leaves the reader's folder.
+  const dropped = await place(root, kitRelease(["tool"]));
+  assert.deepEqual(own(), ownBefore, "[environments-76] the reader's folder stands when the skill is no longer placed");
+  assert.equal(existsSync(join(agents, "kit")), false, "[environments-8] the placed kit leaves the other agent folder");
+  assert.deepEqual(dropped.removed, ["kit"]);
+
+  // A placed folder the reader edited stays the placement's: written again.
+  writeFileSync(join(claude, "tool", "SKILL.md"), skillMd("tool", "Edited."));
+  await place(root, kitRelease(["tool"]));
+  assert.equal(read(root, ".claude/skills/tool/SKILL.md"), skillMd("tool", "Placed."), "[environments-78] a marked folder the reader edited is written again");
+
+  // Unpairing removes what the placement placed and keeps the reader's.
+  assert.deepEqual(removeExports(root), ["tool", "tool"]);
+  assert.deepEqual(own(), ownBefore, "[environments-76] the reader's folder stands after an unpairing");
+  assert.equal(existsSync(join(claude, "tool")), false);
+});
+
+test("environments-78: a folder an earlier version placed, without the mark, is the placement's while that version's manifest names it, and is marked when placed again", async () => {
+  const root = scratchRoot(true);
+  const claude = join(root, ".claude", "skills");
+  mkdirSync(join(claude, "kit"), { recursive: true });
+  writeFileSync(join(claude, "kit", "SKILL.md"), "---\nname: kit\ndescription: An older placement\n---\n");
+  writeFileSync(join(claude, ".spex-exports.json"), `${JSON.stringify({ format: 1, skills: ["kit"] }, null, 2)}\n`);
+  assert.deepEqual(placedSkills(claude), ["kit"]);
+  const kit = installRelease(root, "acme/kit", "1.0.0", { kit: { kind: "skill" } }, { "skills/en/kit/SKILL.md": "---\nname: kit\ndescription: The kit skill\n---\n" });
+  const report = await place(root, { "acme/kit": kit });
+  assert.deepEqual(report.skipped, []);
+  assert.equal(read(root, ".claude/skills/kit/SKILL.md"), "---\nname: kit\ndescription: The kit skill\n---\n", "[environments-78] written again as the placement's");
+  assert.ok(statSync(join(claude, "kit", PLACED_MARK)).isFile(), "[environments-78] and marked");
+  assert.deepEqual(JSON.parse(read(root, ".claude/skills/.spex-exports.json")), { format: 2, skills: ["kit"] });
+});
+
+test("environments-76: a folder the reader puts under a free name while a placement stages that skill stays theirs", async (t) => {
+  const root = scratchRoot(true);
+  const claude = join(root, ".claude", "skills");
+  const own = "---\nname: kit\ndescription: The reader's own kit\n---\n";
+  const kit = installRelease(root, "acme/kit", "1.0.0", { kit: { kind: "skill" } }, { "skills/en/kit/SKILL.md": "---\nname: kit\ndescription: The kit skill\n---\n" });
+  // The reader puts their folder in .claude/skills/ once the placement
+  // has found the name free and copied the skill's first file into its
+  // staging copy beside that agent folder.
+  const staged = join(fs.realpathSync.native(root), ".claude", ".spex-staging-");
+  const copyFile = fs.copyFileSync;
+  let arrived = false;
+  t.mock.method(fs, "copyFileSync", (...args: Parameters<typeof fs.copyFileSync>) => {
+    copyFile(...args);
+    if (!arrived && String(args[1]).startsWith(staged) && String(args[1]).endsWith(join("new", "kit", "SKILL.md"))) {
+      arrived = true;
+      mkdirSync(join(claude, "kit"), { recursive: true });
+      writeFileSync(join(claude, "kit", "SKILL.md"), own);
+    }
+  });
+  syncBuiltinESMExports();
+  t.after(() => {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  });
+  const report = await place(root, { "acme/kit": kit });
+  assert.ok(arrived, "the reader's folder arrived during staging");
+  assert.equal(read(root, ".claude/skills/kit/SKILL.md"), own, "[environments-76] the folder the reader put during staging stands as they wrote it");
+  assert.equal(existsSync(join(claude, "kit", PLACED_MARK)), false, "[environments-76] nothing added to it");
+  assert.deepEqual(report.skipped, [{ name: "kit", folder: ".claude/skills" }], "[environments-76] the skill left out of that agent folder alone, and reported");
+  assert.ok(statSync(join(root, ".agents", "skills", "kit", PLACED_MARK)).isFile(), "placed in the other agent folder");
+  assert.deepEqual(JSON.parse(read(root, ".claude/skills/.spex-exports.json")), { format: 2, skills: [] });
 });
