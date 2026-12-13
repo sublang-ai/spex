@@ -5,11 +5,14 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { it } from "node:test";
 import {
-  GUARD, PASSED, PROOF_B, PROOF_B_FILE, PROVED, SPEC, SPEC_FILE,
+  B, GUARD, PASSED, PROOF_B, PROOF_B_FILE, PROVED, SPEC, SPEC_FILE, SRC,
   block, filesOf, lineOf, project, read, spex, swap, useFixture, write,
 } from "./guards-fixture.test.js";
-import { OTHER, SECOND } from "./guards-agent-fixture.test.js";
-import { asUnchanged, fourLines, recordOf, recordStat, recorded, rerun } from "./guards-record-fixture.test.js";
+import { COMMENTED_B, OTHER, SECOND, commentedJs } from "./guards-agent-fixture.test.js";
+import {
+  NO_AGENT, asUnchanged, codeMap, fourLines, mapDigest, modelMap,
+  recordOf, recordStat, recorded, rerun, saysThenFour,
+} from "./guards-record-fixture.test.js";
 
 useFixture();
 
@@ -81,6 +84,26 @@ it("restoring the file after loading preserves only the earlier record (guards-7
   fourLines(ran.lines);
   assert.equal(ran.code, 0, ran.stdout);
   assert.deepEqual(recordStat(dir)?.bytes, prior.bytes);
+});
+
+it("a later model edit cancels reuse but leaves the no-agent decision intact (guards-66)", async () => {
+  const dir = await recorded();
+  const prior = recordOf(dir);
+  assert.ok(prior?.model && prior.code);
+  write(dir, SRC, commentedJs(read(dir, SRC)));
+  const ran = await editAfterRead(dir, B, COMMENTED_B, []);
+  saysThenFour(ran.lines, NO_AGENT, PROVED);
+  const after = recordOf(dir);
+  if (PROVED) {
+    assert.equal(ran.lines.at(-1), "  Passes", ran.stdout);
+    assert.equal(ran.code, 0, ran.stdout);
+    assert.equal(after?.model?.sha256, mapDigest(modelMap(dir)));
+    assert.notEqual(after?.model?.sha256, prior.model.sha256);
+    assert.equal(after?.code?.sha256, mapDigest(codeMap(dir)));
+  } else {
+    assert.equal(ran.code, 1, ran.stdout);
+    assert.deepEqual(after, { code: prior.code, format: 1 });
+  }
 });
 
 it("a proof changed between comparison and loading cancels reuse (guards-66)", async () => {

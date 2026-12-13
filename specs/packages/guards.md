@@ -1227,7 +1227,7 @@ Commit what you revise, with the check record `spex verify` leaves.
 
 #### guards-70
 
-Where `spex verify` is not given `--full` and the environment variable `SPEX_AGENT` is not set or is empty, when the change since a guard's check record touches its code and not its model [[guards-62](#guards-62)], the CLI shall call no agent, run steps 1, 2, 3 and 7 to 9 [[guards-63](#guards-63)] on the guard as it stands, and say in the guard's block `Not brought in step: SPEX_AGENT names no agent.` [[guards-26](#guards-26)] ([DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md)).
+Where `spex verify` is not given `--full` and the environment variable `SPEX_AGENT` is not set or is empty, when the change since a guard's check record touches its code and not its model [[guards-62](#guards-62)], the CLI shall call no agent, run the steps [[guards-63](#guards-63)] gives for that change on the guard as it stands, and say in the guard's block `Not brought in step: SPEX_AGENT names no agent.` [[guards-26](#guards-26)] ([DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md)).
 
 #### guards-65
 
@@ -2533,6 +2533,7 @@ When the built CLI runs `spex verify`, with `SPEX_AGENT` unset, in the fixture p
 | Done after the first run | Asserted |
 | --- | --- |
 | nothing | no line on the agent, no `Check record:` line, `Not run again: the model check and the proofs, as the check record holds them.` in place of the four lines from `Cases, without the code:` to `Proofs:`, `Passes`, and the record's bytes as the first run left them [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-26](#guards-26)] |
+| a comment added to the lock's code before the run and another to translation `b` between comparison and loading | `Not brought in step: SPEX_AGENT names no agent.`, the four lines and no `Not run again:` line, and where the suite names a proof system, `Passes`, exit `0` and a record with the changed model and code digests [[guards-70](#guards-70)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-27](#guards-27)] |
 | the proof for `b` made incomplete after comparison with the record and before loading | the four lines, no `Not run again:` line, `Proofs: not accepted`, `Inconclusive`, exit `1` and the record holding only its prior `code` part [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-27](#guards-27)] |
 | `lock-4` changed while another guard is checked first, and in a separate run between comparison and loading of `lock-9` | for `lock-9`, `Approval: not approved — changed: item lock-4`, the four lines and no `Not run again:` line [[guards-19](#guards-19)] [[guards-62](#guards-62)] [[guards-63](#guards-63)] |
 | only the package intent changed while another guard is checked first | for `lock-9`, as with nothing done [[guards-62](#guards-62)] |
