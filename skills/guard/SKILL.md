@@ -108,11 +108,14 @@ Include guards that share a changed file even if both digests match. If approved
 ### Step 2: Read the code and write the declaration and the guard file
 
 Now read the code that does what the rule speaks of.
+For a rule about every call, follow each distinct path through wrappers. Identify all relevant writers and where paths converge before the protected effect.
+Can the same instance take another call while the first is pending? If calls must run one at a time, find what enforces that order.
 The model says what that code does, as far as the rule depends on it, so the declaration is written from the code:
 
 - Model as events the steps the code takes that the rule depends on: each place where it reads or changes what the rule speaks of, or what decides what it does next. Model only the operations and state needed to distinguish a permitted outcome from a breach.
 - A call that takes several such steps is several events; where calls can overlap, each event names its call. If a rule holds throughout a call, model the changes that could break it during the call.
 - A way a step can end that the code does not choose, as a network failure, is a param of the event.
+- Identify the source and timing of each param. Treat an external reply as an actual input. Model a later attempt separately and derive the relevant history in `After`. Never have a probe guess the product's decision.
 - Where the code calls another party, a service or a library, write what the model takes from it as that party's behavior: an event of its own, or a param.
 - Make an event at which the rule can apply legal wherever the rule's Where and While clauses can hold, whatever the code decided, or left out, before it. Its effect says whether the code acted, as that nothing was published. `Legal` says what cannot happen at all, never what the code declines to do: then code that does what the rule forbids is a violation, not a difference from the model.
 
@@ -249,6 +252,10 @@ Until Step 6 the report reads `On the code: not validated` and `Result: Inconclu
 [references/formats.md](references/formats.md) gives the form of the module, of a probe's lines and of the declaration's keys, with a binding of each kind.
 
 Choose evidence that can reveal a breach when the rule applies.
+Even reaching every model step can miss a path in the code. Exercise each bypass or explain why it cannot matter.
+Vary each material field alone, holding the others equal. Try absence where it matters.
+Exercise an explicit exception both with and without its condition. With the person, include a permitted case that depends on the exception.
+Where calls can overlap and order matters, try a history with two distinct calls outstanding on the same instance.
 
 | Evidence | When to use it |
 | --- | --- |
@@ -256,15 +263,19 @@ Choose evidence that can reveal a breach when the rule applies.
 | Probes | Use test-only probes when the implementation chooses an action or order that matters to the rule, or when ordinary tests reach a sequence the module cannot faithfully drive. Record actual inputs and effects where they take effect, including refusals or failures the model distinguishes. |
 | Both | Use both when ordinary tests add histories of the same events and effects beyond those the module drives. TLC walks each sequence from its own start. Identify the source of each sequence used as evidence. |
 
+Before the first driver run, declare any build `commands` so the clean copy builds from source. Never rely on an old `dist`.
+
 1. **The module.** If using a driver, write the module, `guards/bindings/<binding>/binding.mjs`, with `start`, one function for each declared event and `stop`. Return the observed effect and start fresh for each sequence.
 2. **Where a probe sees an event.** Start with an existing boundary where the effect can be observed when the rule applies. If no such boundary sees it, use an existing log that does. If neither sees it, add instrumentation compiled only into tests. For overlapping events, preserve the order they take effect when the rule depends on it. For a claim about every change to a resource, explain how you checked that the observation covers all relevant writers. Record any paths that can bypass it and limit the claim accordingly.
 3. **The probe.** Write it in the code's language from the form of the three lines, in a file of its own. It writes nothing unless `SPEX_RECORDS` is set, changes nothing the code does, and reads each effect from the code itself, never from what the test expects. Every file whose code writes a line or works out what one holds is a probe: a helper the tests call to cause an event and record it is one. Keep the code's instance inside such a helper, so that a test only calls the probes with the values each event is caused with; a test that gives a probe what the code returned, or causes an event other than through a probe, is a probe too.
-4. **A sequence.** Write the start where a test makes the code fresh, in the state the model starts in, and the end in its tear-down. Keep the sequence with the instance it is about, so that tests that run at once never write into one sequence.
+4. **A sequence.** Write the start where a test makes the code fresh, in the state the model starts in, and the end in its tear-down. Keep the sequence with the instance it is about, so that tests that run at once never write into one sequence. Consecutive numbers show only that the records are continuous. To report that something did not happen, observe the whole of an actual, bounded attempt at every point the effect could occur.
 5. **The cases.** A module drives every case. With probes alone, name the test whose sequence opens with each permitted case's steps, or write it, and for each forbidden case a test whose sequence, on a kept fault's copy, opens with its steps. Add a longer sequence when it exercises a specific risk beyond the shortest paths.
-6. **The declaration.** Write `commands`, the steps that build the copy, if any; never name built output in `files`. For probes write `probes`, the path of every file that is one, helpers included, and `tests`, the command that runs the narrowest part of the suite that reaches the events.
-7. **The kept faults.** For every forbidden case, write `guards/<guard>/faults/<name>.patch` that reproduces it: on its copy the code does what the case says must never happen. Plant or restore defects only on copies. Never change the product to make a fault reproducible. One fault may reproduce several forbidden cases. If the rule holds throughout a call and the final state can hide a breach, choose a fault that breaks the rule during the call and restores the expected state before return. Its patch changes the code the rule depends on, the files `code` names, and no probe, by its path or through a link: it changes the code, never the binding.
+6. **The declaration.** Keep built output out of `files`. For probes write `probes`, the path of every file that is one, helpers included, and `tests`, the command that runs the narrowest part of the suite that reaches the events.
+7. **The kept faults.** For every forbidden case, write `guards/<guard>/faults/<name>.patch` that reproduces it: on its copy the code does what the case says must never happen. Plant or restore defects only on copies. Never change the product to make a fault reproducible. One fault may reproduce several forbidden cases. Prefer one causal defect. Try removing each independent change in turn. Explain any necessary combination in the patch description. Catching the combination says nothing about catching each part alone. If the rule holds throughout a call and the final state can hide a breach, choose a fault that breaks the rule during the call and restores the expected state before return. Its patch changes the code the rule depends on, the files `code` names, and no probe, by its path or through a link: it changes the code, never the binding.
 8. **Review note.** Write or reuse `guards/bindings/<binding>/review.md`. For each declared event, identify who performs it and point to the implementation or outside action. For setup, say what it prepares. Name each party the code calls and what the model takes from it. For an observation, say what the test reads, where and when it reads it, why it can reveal a breach, and which relevant paths it misses. Keep any guard-specific reason under that guard's name in this shared note. Update it when the mapping changes. If an existing binding lacks a note, write it.
-9. **A first check.** Run `spex verify <guard>`. Mend a probe for a sequence that is not whole or a line that is refused, and never make a probe report what the model expects. Tell the person of a record that is not the model's. Never change a translation.
+   - Trace each `Effect` and `After` branch to the implementation and `When`, `While` and `Shall` to the item. Say which distinctions the model preserves and name a plausible wrong decision each observation would expose.
+   - Give the source and time of each param, where paths converge, any bypasses and what enforces serialization where claimed.
+9. **A first check.** Run `spex verify <guard>`. Fix a shared build or import failure on the unmodified copy before investigating individual faults. Never rewrite a fault to fix that failure. Retain each fault's actual outcome, including `not tried` and `not caught`. Mend a probe for a sequence that is not whole or a line that is refused, and never make a probe report what the model expects. Tell the person of a record that is not the model's. Never change a translation.
 
 `spex verify` names a project file that is loaded from outside the copy only where the main thread of the copy's process loads it.
 What a worker thread, a process the code starts, or the project's tests load is not seen: where the code or the tests use any of them, check yourself that they read the copy alone, and tell the person.
