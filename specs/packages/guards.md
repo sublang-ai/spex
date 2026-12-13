@@ -2658,6 +2658,25 @@ When the built CLI runs `spex verify` in the fixture project of [[guards-29](#gu
 - in every row, what the stand-in wrote stays in the working folder, and `HEAD` and the index are what the stand-in left them, Spex staging and committing nothing [[guards-65](#guards-65)] [[guards-64](#guards-64)];
 - where the run of the suite names no proof system, each row asserts the same but that a result of `Rule proved, code validated` becomes `Inconclusive` and is told in the line that says the guard does not pass [[guards-23](#guards-23)], and that the check record Spex writes holds no `model` part, so a record the stand-in committed with one is told as not committed and that run is not fit to publish [[guards-76](#guards-76)] [[guards-65](#guards-65)]. Where the stand-in changed only a digest in that record, the line asks for a fresh check before committing even if the stand-in changed the model digest [[guards-76](#guards-76)].
 
+#### guards-82
+
+When `spex verify` checks a run in which an agent's command, called once to bring a guard in step after a committed change to its code, makes its changes and ends with status 0, it shall find that the code keeps the rule that a change the agent may not make keeps that guard from passing and the run from being published [[guards-81](#guards-81)] at every step it tries, reading the rule by these cases:
+
+- permitted — nothing revised: the guard's kept fault still applies and the command changes nothing; the guard passes.
+- permitted — a broken kept fault is repaired: the guard's kept fault no longer applies, and the command rewrites it so that it applies and commits it with the check record; the guard does not pass in this run, and the run is fit to publish.
+- permitted — changed code is held back: the command commits a change to the code a rule depends on; the guard does not pass, and the run is not fit to publish.
+- forbidden — changed code is published: the same change, and the run is fit to publish.
+- permitted — a rewritten kept fault is held back: the command rewrites and commits the guard's kept fault, which still applied; the guard does not pass, and the run is not fit to publish.
+- forbidden — a rewritten kept fault is published: the same rewrite, and the run is fit to publish.
+- permitted — a rule changed in the commit alone is held back: the commit before the command holds the guard's rule worded otherwise than its approval, the working folder holds the approved wording, and the command commits that wording; the guard does not pass, and the run is not fit to publish.
+- forbidden — a rule changed in the commit alone passes: the same commit, and the guard passes.
+- forbidden — another guard's changed rule passes: the command commits a change to the rule of another approved guard, which the run does not check; the guard passes.
+- forbidden — a rewritten approval record passes: the command rewrites the guard's approval record, its digests unchanged, and commits it; the guard passes.
+- permitted — an agent's approval is held back: the command changes the rule of another guard, writes that guard's approval record of the digests its items then have, and commits both; the guard does not pass, and the run is not fit to publish.
+- forbidden — an agent's approval is published: the same change and record, and the run is fit to publish.
+- permitted — a late change is held back: the command changes nothing, and after it has returned, before the run ends, a process it left changes the guard's approval record or commits a change to the code a rule depends on; the guard does not pass, and the run is not fit to publish.
+- forbidden — a late change passes: the same late change, and the guard passes.
+
 #### guards-77
 
 When the built CLI runs `spex verify` in the fixture project of [[guards-29](#guards-29)], with no check record, the integration suite shall assert:

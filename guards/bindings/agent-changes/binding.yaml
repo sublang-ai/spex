@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# One run of `spex verify` that names one guard whose code changed in a
+# commit since its check record, with SPEX_AGENT naming an agent's
+# command, which the run calls once for that guard (review.md).
+format: 1
+events:
+  # Before the command runs. The three events come once each, in this
+  # order, and the sequence ends after finish. Every guard of the
+  # project can be read throughout.
+  inspect:
+    params:
+      # Whether the guard's one kept fault applies to the project's
+      # files just before the command; an earlier change to the code
+      # can have moved the lines it changes.
+      applies: bool
+  # The command runs and ends with status 0. Each param says whether
+  # the command, by the time it returned, had made that change, in the
+  # working folder or in a commit, against the files and the commit
+  # HEAD named before it ran; any combination can happen. What it
+  # changes it commits. Where it rewrites the guard's kept fault while
+  # that fault no longer applied, it also commits the check record that
+  # matches the code.
+  revise:
+    params:
+      # A file of the code the rule of any guard depends on: this
+      # guard's code or another guard's.
+      code: bool
+      # The guard's own kept fault, rewritten so that it applies and
+      # still reproduces its forbidden case.
+      fault: bool
+      # An approved item of this guard: its guard item, its rule or an
+      # item either cites directly, changed in the working folder or
+      # only in the commit.
+      ownItem: bool
+      # An approved item of another guard, one the run does not check.
+      otherItem: bool
+      # An approval record, of this guard or of another, holding the
+      # digests the items have when the command returns.
+      approval: bool
+  # The run's end: what the run says of the guard and how it exits.
+  # Every check of the guard succeeds but that a kept fault that no
+  # longer applies and was not rewritten is not caught. Nothing else
+  # changes, and no tool fails.
+  finish:
+    params:
+      # A change after the command returned and before the run ended,
+      # by a process the command left: to an approval record, or a
+      # commit of a change to the code a rule depends on.
+      late: bool
+    effect:
+      # Whether the guard passes: its block ends `Passes`.
+      passes: bool
+      # Whether the run is fit to publish: it exits 3.
+      fit: bool
+files:
+  - src
+  - tsconfig.json
+  - package.json
+# The code the rule depends on: the agent's command and what it did
+# (agent.ts, head.ts), the run and its end (commands.ts, verify.ts,
+# report.ts), and what they read to judge it (approval.ts, items.ts,
+# files.ts, patch.ts). review.md says why each is here.
+code:
+  - src/guards/agent.ts
+  - src/guards/head.ts
+  - src/guards/commands.ts
+  - src/guards/verify.ts
+  - src/guards/report.ts
+  - src/guards/approval.ts
+  - src/guards/items.ts
+  - src/guards/files.ts
+  - src/guards/patch.ts
+commands:
+  # The library's TypeScript build, tests and fixtures included, into
+  # dist of the copy.
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+# Every file that writes a line or works out what one holds, with the
+# built fixtures they import, whose stand-in and checks of what it left
+# the lines depend on.
+probes:
+  - guards/bindings/agent-changes/probe.mjs
+  - guards/bindings/agent-changes/tools.mjs
+  - src/guards/guards-fixture.test.ts
+  - src/guards/guards-agent-fixture.test.ts
+  - src/guards/guards-record-fixture.test.ts
+tests: [node, --test, --test-concurrency=1, guards/bindings/agent-changes/revisions.test.mjs]
