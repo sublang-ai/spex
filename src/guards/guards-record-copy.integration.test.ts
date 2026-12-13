@@ -26,6 +26,9 @@ for (const prior of [false, true]) {
     const dir = await project({ [DECLARATION]: `${BINDING_YAML}commands:\n  - [node, -e, ${JSON.stringify(check)}]\n` });
     const record = recordText({ format: 1, model: modelOf(dir), code: prior ? { sha256: "0".repeat(64) } : undefined });
     write(dir, RECORD, record);
+    // Count the spex-guard- folders (guards-12): one clean copy and
+    // one for the fixture's only kept fault. The commands run too late
+    // to change which bytes get copied.
     // Change the project as the first copy starts. Restore the source
     // once the second copy has read it. Each copy's command above must
     // see the change, while both project digest reads see the original.
