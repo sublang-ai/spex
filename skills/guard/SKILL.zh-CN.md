@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=23baa53139b02bee319abe0cb21a0477168c8a7a6ee2a96650b8d090a3acc84d own=1139e4c914f18bb1eb1f79d081853d1e989b474f9b4db9336db9f04cac2d8f19 -->
+<!-- skill-atlas:source sha256=a02499c368f57829cd81dde4a58d78223433cd0f3be5ed39698b3cb4225ff8f2 own=eb34998823b27fea3d40c50a5ef2cb9b4b28e3fcb0562c2575d1fbf2b2419fe4 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -359,7 +359,7 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 - 不改这个守卫中补丁仍能应用的留存缺陷。某个缺陷不再能应用时，用一个仍再现它所再现的每个禁止用例的缺陷替换它。不改别的守卫的任何留存缺陷，不论它的补丁能否应用。
 - 不改别的守卫的检查记录。
 - 如果变更后的代码可能做出规则禁止的事，仍要修订模型，让它说出代码所做的事。既不改代码，也不改规则或用例，也不为了遵守规则而扭曲任何转译：让结果保持为 `Rule broken on the model`，连同它的序列，留给用户。
-- 运行 `spex verify <guard>`，然后在项目中用 Git 提交你修订的东西，连同它留下的检查记录 `guards/<guard>/checked.json`。照你被启动时的样子运行它：没有为你设置 `SPEX_AGENT`，所以它不会调用代理。
+- 运行 `spex verify <guard>`，然后在项目中用 Git 提交你修订的东西，连同它留下的检查记录 `guards/<guard>/checked.json`。运行时确保 `SPEX_AGENT` 未设置，这样就不会调用代理，即使是用户请你让守卫跟上变更，也要这样做。
 - 如果某个问题需要用户回答而没有人回答（例如是 `spex verify` 启动了你），不要猜测答案，也不要等待：提交你已修订的内容，并在输出中说明还有什么留给用户。
 
 命令结束时，`spex verify` 检查它改了什么、是否提交了，然后按修订后的样子检查守卫。
