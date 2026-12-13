@@ -60,11 +60,13 @@ The person settles a question about the item, as a case or a reworded item.
 A question about the code is settled by reading the code and correcting the facts the drafters share.
 The binding's declaration names any missing event, input or file.
 Where the missing fact is where to look, a `values` or `events` comment points to the decisive branch in the code.
-The drafters must still read it independently, so they receive no answer from the lead, no votes and no earlier translation.
+That comment names only where to read, never what the code does there or which answer is right.
+The drafters read the code independently.
+The skill gives them no answer of its own, no earlier translations and no account of how those translations answered.
 
 After either settlement, fresh drafters draft all the translations again from the corrected inputs.
 No translation is edited to agree.
-If the same difference recurs and no fact is missing, drafting stops with the distinguishing sequence and the unresolved question for the person.
+If the redraft raises the same question and no fact is missing, the skill keeps the drafts, stops drafting and reports the distinguishing sequence and unresolved question to the person.
 Another draft from the same facts could agree by chance without resolving the difference.
 
 ### What TLC and the proof system find

@@ -429,10 +429,11 @@ So a question about the model is settled by reading the code, and a question abo
 | `does the rule apply at step <k>?` | the code, where both translations' `When`, `While` and `Shall` say the same of the item and the answers part through the state an earlier step left; otherwise the person | For the person only. Applies: a forbidden case that ends with the step. Does not: no case can show it, so the rule's item is reworded with the person |
 | `is this effect forbidden at step <k>?` | the same | For the person only. Forbidden: a forbidden case. Permitted, and the model's effect: a permitted case. Permitted, and not the model's effect: no case can show it, so the rule's item is reworded with the person |
 
-If the same difference recurs with no missing fact, keep the drafts. Report the distinguishing sequence and unresolved question to the person and stop drafting.
-
-Where the code settles the question, correct the declaration in Step 2. Supply a missing event, input or file, or point to the decisive branch in a `values` or `events` comment.
-Adjust case steps as needed. Only the person settles item meaning and changes the cases.
+Where the code settles the question, correct the declaration in Step 2.
+Supply a missing event, input or file, or point to the decisive branch in a `values` or `events` comment.
+Name only where to read, never what the code does there or which answer is right.
+Adjust case steps as needed.
+Only the person settles item meaning and changes the cases.
 
 For a question the person settles:
 
@@ -441,8 +442,11 @@ For a question the person settles:
 3. Add the case or reword the item, as the table says.
 
 After either settlement, return to Step 3 to regenerate `Declaration.tla` and have fresh Drafters draft all translations again.
-Keep your answer, votes and previous translations out of their inputs. Never edit a translation to make it agree.
+Keep your answer, previous translations and how they answered out of the Drafters' inputs.
+Never edit a translation to make it agree.
 Run `spex verify <guard>` again.
+If the redraft raises the same question and no fact is missing, keep the drafts.
+Report the distinguishing sequence and unresolved question to the person and stop drafting.
 
 A case need not repeat the printed sequence: it may state any steps that put the same question.
 Where a case was added, it also tells the translations apart without help: one that the answer contradicts fails the check of cases, with the failure named above.
@@ -477,7 +481,8 @@ Where the code could never be in that state, or the event could never happen the
 
 Each translation's model gives another effect.
 Read the code: ann holds the lock and nobody waits; ann leaves. Who holds the lock then?
-If the Drafters missed the branch for an empty queue, point to that branch in the `events` comment for `leave`.
+If the Drafters missed the branch for an empty queue, use `# Read the empty-queue branch of leave.` in the `events` comment for `leave`.
+Name only where to read, never what the code does there or which answer is right.
 Leave the cases as the person wrote them.
 
 **`does the rule apply at step <k>?`**
