@@ -3855,6 +3855,14 @@ describe('the repository\'s skills', () => {
     assert.match(check, /Vary each field the rule names and each other field that changes the outcome, one at a time, holding the others equal\.\s+Try absence where it matters/);
     assert.match(check, /exception both with and without its condition[^\n]*permitted case that depends on the exception/);
     assert.match(check, /order matters[^\n]*two distinct calls outstanding on the same instance/);
+    assert.match(check, /references\/formats\.md#an-outside-action-during-a-call/);
+    assert.match(guardZh, /references\/formats\.zh-CN\.md#调用期间执行外部操作/);
+    assert.match(format, /### An outside action during a call[\s\S]*promise and a release function in the sequence's state[^\n]*signal when staging is complete[^\n]*leaving the install pending/);
+    assert.match(format, /`create` writes[^\n]*reads them back while the install is paused[\s\S]*`finish` releases the wait, awaits the install and reads the destination/);
+    assert.match(format, /`stop\(state\)`[^\n]*release any remaining wait and await outstanding work[^\n]*even if a handler failed/);
+    assert.match(formatZh, /### 调用期间执行外部操作[\s\S]*序列的状态中保留安装的 promise[^\n]*暂存完成时发出信号[^\n]*安装尚未结束/);
+    assert.match(formatZh, /`create` 在安装暂停期间[^\n]*写到目标路径[^\n]*再读回来[\s\S]*`finish` 放行，等待安装结束，再读取目标文件/);
+    assert.match(formatZh, /`stop\(state\)`[^\n]*放行[^\n]*未完成的工作结束[^\n]*处理函数失败/);
     assert.match(check, /Consecutive numbers show only that the records are continuous[^\n]*whole of an actual, bounded attempt at every point the effect could occur/);
     assert.match(check, /Before the first driver run, declare any build `commands`[^\n]*clean copy builds from source[^\n]*Never rely on an old `dist`/);
     for (const guidance of [check, reference('formats.md')]) {

@@ -897,6 +897,19 @@ export function stop(state) {
 - The module reports what the code did. It never holds what should have happened.
 - A **failing binding** is a binding's folder with no `binding.mjs` and a declaration with no `tests` (`no binding.mjs and no tests`), a declaration that names no `files`, a copy that cannot be made, a command that cannot start or ends with a non-zero status, a module that does not load, a missing `start` or event function, a `stop` that is no function, a function that throws, a returned value that is not the declared effect, or a process that ends before every sequence was caused. It makes the result `Inconclusive` and never counts as catching a kept fault. A path its cause names inside the copy is printed relative to the copy, as `src/lock.mjs`, never with the copy's own temporary folder.
 
+### An outside action during a call
+
+Spex awaits each event handler before starting the next.
+Suppose an install must preserve a file another writer creates after staging.
+
+1. `stage` starts the real install in a fresh test folder. Keep its promise and a release function in the sequence's state. A dependency controlled by the test must signal when staging is complete and wait for release. Return the observed staging effect at that signal, leaving the install pending. If the call fails before the signal, report the failure immediately.
+2. `create` writes the other writer's bytes to the destination and reads them back while the install is paused.
+3. `finish` releases the wait, awaits the install and reads the destination to see whose bytes remain. Also try `stage` followed directly by `finish` as a control.
+4. In `stop(state)`, release any remaining wait and await outstanding work before cleanup, even if a handler failed or the sequence ended after `stage`.
+
+A timer cannot establish this order.
+If the implementation chooses the order, run a real test with a controllable dependency and use probes to record the order in which the actions take effect.
+
 ## The probes
 
 Use **probes** for effects whose timing or order the implementation controls, or histories the project's tests reach that the module cannot reproduce faithfully.
