@@ -228,7 +228,7 @@ An unproved step alone does not tell you whether load mattered or whether the st
 Save the report and tool versions, and the failed run's `proofs-<n>/prove/<n>_proofs.tlapm` if you used `--keep` and the prover ran.
 For comparison, run `spex verify --full --keep <fresh-folder> <guard>` once under ordinary load on unchanged inputs, using a new folder outside the project.
 A run reporting `Not run again:` reused recorded proofs.
-Report both outcomes, including any change of failing step.
+If you report the failure to the guard's author, include both outcomes and any change of failing step.
 
 ## Approving a guard
 

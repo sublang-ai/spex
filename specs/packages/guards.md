@@ -1691,7 +1691,10 @@ When `spex verify` finds Java and TLC for a run [[guards-9](#guards-9)], it shal
 | no proof system | the folder `--where` names is no folder | `SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — set SPEX_TLAPM to a tlapm executable` |
 | the proof system | otherwise | — |
 
-- for `--version` and `--where`, take the lines of standard error with leading and trailing whitespace removed and empty lines discarded. With none, omit `: <diagnostic>`. With the first and last equal, give that line once. Otherwise give the first, ` … ` and the last, shortening a first line over 240 Unicode code points to its first 239 followed by `…`;
+- for `--version` and `--where`, trim leading and trailing whitespace from each line of standard error and discard empty lines:
+  - with none left, omit `: <diagnostic>`;
+  - with the first and last equal, give that line once;
+  - otherwise give the first, ` … ` and the last, shortening a first line over 240 Unicode code points to its first 239 followed by `…`;
 - its version is the first line that is not empty of what `--version` prints, and the folder of its standard modules, `TLAPS.tla` among them, the first such line of what `--where` prints, each without the spaces at its two ends;
 - the file is used as it is, and the result names its version, `SPEX_TLAPM` and its solvers [[guards-26](#guards-26)];
 - its solvers are read once, from what the file prints on standard output run with `--config` and stopped after 60 seconds, as `<name> (<version>)` for each line `<name> version == "<version>"`, in the order printed, leaving out the line whose `<name>` is `SMT` and a solver already read, and none where that run cannot start, ends otherwise than with status 0 or prints no such line, which is no cause;
