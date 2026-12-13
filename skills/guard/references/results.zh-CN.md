@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=de4c20b1492b0f7ba3ca7a77a99b4d10bc1ac62646a07d73d830a490a9a43361 own=ecbd06bc6bc6ac58cb97a1b600746a34a10e71d68be94c8c292c17c01dd83899 -->
+<!-- skill-atlas:source sha256=be7fccb5b11efb22fd8334534446810941b84986f8fdd6829a6bcfd740778bdb own=082a25097a68798919411c444ccb4ce1f858fa1021fdc748af9a8b243f025454 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -1084,7 +1084,7 @@ Commit what you revise, with the check record `spex verify` leaves.
 代理修订过的守卫在那次运行中不通过：修订与对它的检查是分开的两次运行。
 一次运行中，如果代理修订了它触及的每个路径，提交了每一个，没有留下其他未提交的改动，没有改动它不能改动的东西，并且它的命令没有失败，这次运行就**适合发布**：它以 `Guards were brought in step: run again on the committed revision.` 结束，退出状态为 `3`。
 Spex 在命令之后写入的检查记录也算在改动之中：它与代理提交的那份不同时，它就是未提交的，这次运行就不适合发布。
-所以代理自己运行 `spex verify`，并把它修订的东西连同那次运行留下的记录一起提交。
+所以代理只对指定的守卫运行 `spex verify <guard>`，并把它修订的东西连同那次运行留下的记录一起提交。
 这里代理在代码移动后的位置重新植入了留存缺陷，并把它连同记录一起提交：
 
 ```text
@@ -1168,7 +1168,7 @@ Guards were brought in step, not fit to publish: do not publish the agent's comm
 | `the agent's command could not start: <cause>`、`… was stopped after <n> seconds`、`… ended with status <n>`、`… was ended before it finished` | 命令失败 | 给用户看；修正 `SPEX_AGENT` 或代理的设置 |
 | `Approval: not approved — the agent wrote the approval record`、`the agent changed what a person approves: <path>` | 代理改动了某个守卫所批准的条目，或某份批准记录 | 只有用户的同意才能批准。丢弃那个改动，或者让用户审查它并批准 |
 | `brought in step, not committed: <path>` | 代理修订了一个路径却没有提交它 | 代理要提交它所修订的东西 |
-| `Not fit to publish: changed outside the agent's revision, not committed: <path>` | 工作文件夹中还有别的东西没有提交。如果这个路径是守卫自己的 `checked.json`，那就是代理没有提交检查记录，或者提交的不是 `spex verify` 随后写入的那一份 | 代理运行 `spex verify`，并把它留下的记录连同修订一起提交。其他情况下，在运行之前提交或丢弃那个改动 |
+| `Not fit to publish: changed outside the agent's revision, not committed: <path>` | 工作文件夹中还有别的东西没有提交。如果这个路径是守卫自己的 `checked.json`，那就是代理没有提交检查记录，或者提交的不是 `spex verify` 随后写入的那一份 | 代理运行 `spex verify <guard>`，并把它留下的记录连同修订一起提交。其他情况下，在运行之前提交或丢弃那个改动 |
 | `the agent changed another guard's check record: <path>` | 代理改动、新增或删除了一个它并非为之被调用的守卫的检查记录 | 丢弃那个改动：只有 `spex verify` 在检查某个守卫的运行中才写入它的记录 |
 | `Not fit to publish: guard <guard> could not be read` | 在某条命令之前或之后，某个守卫的声明、守卫文件或条目无法读取 | 修正该守卫自己的区块所指出的东西 |
 

@@ -357,7 +357,7 @@ Read the changed code, then revise what the change requires, and only that:
 - Change no kept fault of this guard whose patch still applies. Where one no longer applies, replace it with one that still reproduces each forbidden case it reproduced. Change no kept fault of another guard, whether its patch applies or not.
 - Change no other guard's check record.
 - Where the changed code can do what the rule forbids, still revise the model to say what the code does. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the result `Rule broken on the model`, with its sequence, for the person.
-- Run `spex verify <guard>`, then commit what you revise with the check record `guards/<guard>/checked.json` it leaves, with Git, in the project. Run it as you were started: `SPEX_AGENT` is not set for you, so it calls no agent.
+- Run `spex verify <guard>`, then commit what you revise with the check record `guards/<guard>/checked.json` it leaves, with Git, in the project. Run with `SPEX_AGENT` unset so it calls no agent, even when a person asked you to bring the guard in step.
 - Where a question needs the person and no person answers, as when `spex verify` started you, guess no answer and do not wait: commit what you revised so far, and say in your output what is left for the person.
 
 When the command ends, `spex verify` checks what it changed and whether it committed it, then checks the guard as revised.

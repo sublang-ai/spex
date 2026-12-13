@@ -3819,7 +3819,7 @@ describe('the repository\'s skills', () => {
     assert.ok(instep.length > 0, 'guard has a part for bringing a guard in step, apart from the six steps');
     assert.match(instep, /This part stands apart from the six steps/, 'apart from the six steps');
     assert.match(instep, /Never run `spex approve` when bringing a guard in step/);
-    assert.match(instep, /report other affected guards\. Verify only your own guard/);
+    assert.match(instep, /For shared files, use Step 1's read-only inspection and report other affected guards\. Verify only your own guard/);
     assert.match(instep, /^Read the changed code/m, 'it reads the changed code');
     assert.match(instep, /You may revise the declaration, the case steps in the guard file, the translations, the proofs, the module, the probes and the project's tests\./, 'what it may revise');
     assert.match(instep, /Where the model must change, have fresh independent Drafters redraft the translations as in Step 3/, 'translations drafted again by fresh independent drafters where the model changes');
@@ -3828,6 +3828,8 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /Where the changed code can do what the rule forbids, still revise the model to say what the code does\. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the result `Rule broken on the model`, with its sequence, for the person\./, 'a broken rule left for the person');
     assert.match(instep, /^- Change no other guard's check record\.$/m, 'no other guard\'s check record');
     assert.match(instep, /^- Run `spex verify <guard>`, then commit what you revise with the check record `guards\/<guard>\/checked\.json` it leaves/m, 'it runs spex verify and commits what it revises with the check record');
+    assert.match(instep, /Run with `SPEX_AGENT` unset/);
+    assert.match(reference('results.md'), /the agent runs `spex verify <guard>` only for its assigned guard/);
     assert.match(instep, /a later run, on that commit and naming no agent, checks it/, 'for the run that follows to check');
     assert.match(text, /\bWithout subagents\b[^.]*\bthe translations were not independent\b/, 'guard names the fallback without subagents');
     assert.match(text, /\bWhen an item of the guard changes\b[^\n]*\bDraft the translations and their proofs again, from Step 3[^\n]*\bbefore you ask for approval\b/, 'a changed item has the translations and their proofs drafted again');

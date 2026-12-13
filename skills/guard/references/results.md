@@ -1082,7 +1082,7 @@ A guard whose model, code or check record the command changed takes nothing from
 A guard an agent revised does not pass in that run: a revision and its check are separate runs.
 A run in which an agent revised every path it touched, committed each, left no other change uncommitted, changed nothing it may not and whose command did not fail is **fit to publish**: it ends with `Guards were brought in step: run again on the committed revision.` and exits `3`.
 The check record Spex writes after the command counts among the changes: where it differs from the one the agent committed, it is not committed, and the run is not fit to publish.
-So the agent runs `spex verify` itself and commits what it revises with the record that run leaves.
+So the agent runs `spex verify <guard>` only for its assigned guard and commits what it revises with the record that run leaves.
 Here the agent planted the kept fault again where the code moved, and committed it with the record:
 
 ```text
@@ -1166,7 +1166,7 @@ Guards were brought in step, not fit to publish: do not publish the agent's comm
 | `the agent's command could not start: <cause>`, `… was stopped after <n> seconds`, `… ended with status <n>`, `… was ended before it finished` | The command failed | Show the person; correct `SPEX_AGENT` or the agent's setup |
 | `Approval: not approved — the agent wrote the approval record`, `the agent changed what a person approves: <path>` | The agent changed an item a guard approves, or an approval record | Only a person's word approves. Discard that change, or have the person review it and approve |
 | `brought in step, not committed: <path>` | The agent revised a path and did not commit it | The agent commits what it revises |
-| `Not fit to publish: changed outside the agent's revision, not committed: <path>` | Something else in the working folder is not committed. Where the path is the guard's own `checked.json`, the agent committed no check record, or another than the one `spex verify` then wrote | The agent runs `spex verify` and commits the record it leaves with its revision. Otherwise commit or discard the change before the run |
+| `Not fit to publish: changed outside the agent's revision, not committed: <path>` | Something else in the working folder is not committed. Where the path is the guard's own `checked.json`, the agent committed no check record, or another than the one `spex verify` then wrote | The agent runs `spex verify <guard>` and commits the record it leaves with its revision. Otherwise commit or discard the change before the run |
 | `the agent changed another guard's check record: <path>` | The agent changed, added or removed the check record of a guard it was not called for | Discard that change: only `spex verify` writes a guard's record, on a run that checks that guard |
 | `Not fit to publish: guard <guard> could not be read` | A guard's declaration, guard file or items could not be read before or after a command | Correct what the guard's own block names |
 

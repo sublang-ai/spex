@@ -606,7 +606,8 @@ The command runs with the environment `spex verify` was given, less `SPEX_AGENT`
 
 The agent reads the changed code and revises what the change requires: the declaration, the case steps, the translations and proofs, the module, the probes and your tests.
 It may replace a kept fault of that guard only where the fault's patch no longer applies, and the kept faults must still reproduce every forbidden case.
-It then runs `spex verify` itself, and commits what it revises with the check record that run leaves.
+For shared files it reports other affected guards. It never approves.
+It runs `spex verify <guard>` only for the assigned guard and commits its revision with the check record that run leaves.
 Spex commits nothing and stages nothing.
 
 When the command ends, Spex finds what it changed, in the working folder and in the commits, and settles the guard:
