@@ -3377,12 +3377,12 @@ test('the zh-CN catalog holds every text the page looks up, and no other (skill-
   assert.deepEqual(Object.keys(catalog.messages).filter((k) => !keys.has(k)), [], 'zh-CN entries the page never looks up');
 });
 
-// agent-skills-7, agent-skills-8 and agent-skills-14 (specs/packages/agent-skills.md).
+// agent-skills-7, agent-skills-8, agent-skills-14 and agent-skills-18 (specs/packages/agent-skills.md).
 describe('the repository\'s skills', () => {
   const SKILLS = path.join(REPO, 'skills');
   const DESCRIPTION_MAX = 1024; // Agent Skills specification: description at most 1024 characters
   const BODY_MAX_LINES = 500; // Agent Skills specification: SKILL.md body at most 500 lines
-  const SHIPPED = ['code', 'review', 'decide', 'skill-atlas', 'guard'];
+  const SHIPPED = ['code', 'review', 'decide', 'skill-atlas', 'guard', 'guard-candidates'];
   const folders = fs.readdirSync(SKILLS, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name);
   // The repository's skills/ alone: an empty project, no home folder, no plugins and a state folder of its own,
   // so nothing installed on this machine can change what is reported.
@@ -3398,7 +3398,7 @@ describe('the repository\'s skills', () => {
   });
   const byName = (n) => atlas.skills.find((s) => s.name === n);
 
-  test('the scan of skills/ alone reports code, review, decide, skill-atlas and guard (agent-skills-8, agent-skills-14)', () => {
+  test('the scan of skills/ alone reports code, review, decide, skill-atlas, guard and guard-candidates (agent-skills-8, agent-skills-14, agent-skills-18)', () => {
     assert.ok(atlas.roots.every((r) => r.scope === 'extra'), `only skills/ is scanned: ${atlas.roots.map((r) => r.id)}`);
     for (const n of SHIPPED) {
       const skill = byName(n);
@@ -3703,5 +3703,45 @@ describe('the repository\'s skills', () => {
     assert.match(String(guard.frontmatter.compatibility), /\bRequires the spex command\b/, 'the compatibility field says the skill needs the spex command');
     assert.match(String(guard.frontmatter.compatibility), /\bJava 11 or later\b/, 'and Java');
     assert.match(String(guard.frontmatter.compatibility), /\bSPEX_TLAPM\b/, 'and the proof system SPEX_TLAPM names');
+  });
+
+  test('what the scan reads from guard-candidates (agent-skills-18)', () => {
+    const skill = byName('guard-candidates');
+    assert.ok(skill, 'the guard-candidates skill is reported');
+    assert.deepEqual(skill.steps.map((st) => st.title), ['Learn what a guard is here and what is guarded', 'Read every behavior item', 'Set aside what is not a guard\'s work', 'Weigh each remaining requirement', 'Choose n with spread', 'Argue against the list', 'Report']);
+    assert.ok(!atlas.edges.some((e) => e.from === skill.id && e.kind === 'calls'), 'guard-candidates calls no other skill');
+
+    const text = fs.readFileSync(skill.file, 'utf8');
+    assert.match(text, /^`n`, the number of rules to return; 10 where none is given\.$/m, 'its input n, 10 where none is given');
+    assert.match(text, /^Change no file of the project\. Read; do not run the project's tests\.$/m, 'it changes no file and runs no test of the project');
+
+    const [guarded, read, aside, weigh, choose, argue, report] = skill.steps.map((st) => stepText(skill, st));
+    assert.match(guarded, /each folder under `guards\/` is named by its guard item, a test item whose text cites the rule it checks/, 'the first step finds each rule a guard item cites');
+    assert.match(guarded, /These rules are out\. A rule that only restates a guarded one is out with it\./, 'and leaves out those and each that only restates one');
+    assert.match(read, /Read every item of the behavior sections of every package under `specs\/packages\/`, in full/, 'the second step reads every behavior item in full');
+    assert.match(read, /Do not leave out the package that specifies the project's own checking or verification tool/, 'the package of the project\'s own checker included');
+    assert.match(read, /\*\*single requirements\*\*[^\n]*Name a candidate by its item ID and the requirement\./, 'a candidate named by its item ID and one single requirement');
+    assert.match(read, /A candidate is one requirement and no more/, 'one requirement and no more');
+    for (const difficulty of ['a check with one route and no history', 'a plain conjunction or small decision table', 'parsing, text surgery, file-system identity', 'an effect in an outside service', 'wording, layout, formats of output', 'a property of a pure function over its inputs']) {
+      assert.ok(aside.includes(`**${difficulty}**`), `the third step sets aside ${difficulty}`);
+    }
+    assert.match(aside, /Keep a requirement that has \*\*state and order\*\*/, 'keeping state and order');
+    assert.match(aside, /\*\*A barrier on every route\.\*\* Keep, too,/, 'and a barrier on every route');
+    assert.match(weigh, /Score each from 1 to 5 on the four questions, and write one line of evidence for each score\./, 'the fourth step scores from 1 to 5 with evidence');
+    for (const question of ['Loss', 'Escape', 'Fit', 'Fault']) assert.match(weigh, new RegExp(`^\\*\\*${question} — `, 'm'), `on ${question.toLowerCase()}`);
+    assert.match(weigh, /\*\*Last barrier\*\*: raise a rule that nothing else stands behind/, 'raising the last barrier');
+    assert.match(weigh, /A defect you find in today's code is not a score\./, 'and scoring no defect found in today\'s code');
+    assert.match(choose, /Name the project's \*\*kinds of harm\*\*/, 'the fifth step names kinds of harm');
+    assert.match(choose, /For each kind of harm, write down two first picks where both exist/, 'two first picks for each');
+    assert.match(choose, /One operation \(one command or one flow\) holds at most two places/, 'at most two places for one operation');
+    assert.match(choose, /Of two rules resting on the same evidence, keep the \*\*tighter\*\*/, 'the tighter of two rules');
+    assert.match(choose, /where the checker \*\*draws a conclusion from evidence\*\*/, 'the checker\'s conclusions from evidence');
+    assert.match(argue, /With subagents, give a fresh one the candidates of Step 2 \(not your choice\) and Steps 3 to 5[^\n]*without them, do it yourself in a separate pass\./, 'the sixth step has a fresh subagent, or a separate pass, challenge the list');
+    assert.match(argue, /^For each difference ask, in order:$/m, 'asking in order');
+    assert.equal((argue.match(/^\d\. /gm) ?? []).length, 4, 'four questions');
+    for (const part of ['**Already guarded**', '**The n rules**', '**Alternates**: the next five', '**Set aside**']) {
+      assert.ok(report.includes(part), `the seventh step reports ${part}`);
+    }
+    assert.match(report, /which rules a project guards is the person's to decide/, 'and says the choice is the person\'s');
   });
 });

@@ -5,7 +5,7 @@
 
 ## Intent
 
-This package defines the Agent Skills the repository ships from `skills/` and the three workflow skills among them, per [DR-242](../decisions/242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), their `zh-CN` translations per [DR-245](../decisions/245-skills-and-the-atlas-in-the-readers-language.md), their versions per [DR-249](../decisions/249-a-skills-version-rises-with-its-content.md), and the `guard` skill, which drafts a guard with a person and brings it in step with the code, per [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-257](../decisions/257-the-model-follows-the-code.md) and [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md).
+This package defines the Agent Skills the repository ships from `skills/` and the three workflow skills among them, per [DR-242](../decisions/242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), their `zh-CN` translations per [DR-245](../decisions/245-skills-and-the-atlas-in-the-readers-language.md), their versions per [DR-249](../decisions/249-a-skills-version-rises-with-its-content.md), the `guard` skill, which drafts a guard with a person and brings it in step with the code, per [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-257](../decisions/257-the-model-follows-the-code.md) and [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), and the `guard-candidates` skill, which proposes the rules of a project's specs most worth a guard, per [DR-261](../decisions/261-a-skill-proposes-the-rules-to-guard.md).
 It owns their form and procedure, not the atlas that reads them and not the guard a draft becomes [[guards-1](guards.md#guards-1)].
 
 ## External Behavior
@@ -131,6 +131,20 @@ When the `guard` skill is asked to bring a guard in step with the code, by a per
 - where a question needs the person and no person answers, as under `spex verify`, it guesses no answer and waits for none: it commits what it revised so far and says in its output what is left for the person;
 - where the changed code can do what the rule forbids, it still revises the model to say what the code does, changes neither the code, the rule nor a case, and bends no translation to keep the rule, leaving the result Rule broken on the model [[guards-38](guards.md#guards-38)] with its sequence for the person.
 
+### The guard-candidates skill
+
+#### agent-skills-17
+
+When the `guard-candidates` skill is asked which rules of a project's specs to guard, the loading agent shall, changing no file of the project and running none of its tests, report the n rules most worth a guard, 10 where none is given, in these seven steps ([DR-261](../decisions/261-a-skill-proposes-the-rules-to-guard.md)):
+
+1. read the map of the specs, the decision records and package that define guards and one existing guard, and leave out each rule a guard already checks, the behavior item its guard item cites [[guards-1](guards.md#guards-1)] [[guards-2](guards.md#guards-2)], with each rule that only restates one;
+2. read every item of the behavior sections of every package in full, the package of the project's own checker included, and split each item into single requirements, each one candidate cited by every item that states that same requirement, a neighboring requirement being a candidate of its own;
+3. set aside, with its reason, a requirement whose difficulty is a check with one route and no history, a plain conjunction or small decision table, parsing, text surgery or file-system identity, an effect in an outside service, wording, layout or an output format, or a property of a pure function, keeping one with state and order and a barrier on every route, a promise over several routes to one effect that can each change alone;
+4. score each requirement left from 1 to 5, each score with a line of evidence, for its loss if it silently breaks, its escape from tests and review, its fit to a small model with one forbidden effect and to the real code, and a believable one-line fault, then raise a rule that nothing else stands behind or that sits on a default path, lower one that another check enforces again, and score no defect found in today's code;
+5. choose the n by rank with loss leading, spread over the project's kinds of harm: each kind's strongest rule of state and order and strongest barrier on every route first, at most two places for one operation without a reason, two rules on one mechanism only where each can break while the other holds and their losses differ, the tighter of two on the same evidence, the conclusions the project's own checker draws from evidence before how its inputs are prepared, and no rule step 3 set aside;
+6. challenge the list against a second reader's, a fresh subagent given the candidates of step 2 and steps 3 to 5, else a separate pass of its own, settling each difference by whether step 3 sets either aside, which is the last barrier, which is the tighter and which loss is irreversible and reaches others, and check the list once against step 5;
+7. report the rules already guarded; the n rules by kind of harm, each with its item IDs, the requirement in plain words, the harm, why tests miss a break, a model sketch, the fault to keep and what stands behind it; five alternates and the strongest rules set aside, each with its reason; and that which rules to guard is the person's to decide.
+
 ## Verification
 
 #### agent-skills-7
@@ -165,6 +179,19 @@ When the repository's `skills/` alone is scanned by the atlas, the test shall as
 - its sixth step naming `Rule proved, code validated`, `spex verify` and `spex approve`, committing `checked.json` with the guard, writing a missing binding note, and running `spex approve` only when the person says so;
 - its part for bringing a guard in step, apart from the six steps, reading the changed code, revising the declaration, the case steps, the translations, drafted again by fresh independent drafters where the model changes, the proofs, the module, the probes and the project's tests, changing no item, no file of the code a rule depends on, no kept fault of its guard whose patch still applies, no approval record, of its guard or any other, and no other guard's check record, replacing a kept fault of its guard only where its patch no longer applies with one that still reproduces each forbidden case the replaced fault reproduced, changing no kept fault of another guard, running `spex verify` and committing what it revises with the check record that run leaves for the run that follows to check, guessing no answer a person must give where none answers and saying what is left for the person, and, where the changed code can do what the rule forbids, still revising the model to say what the code does, changing neither the code, the rule nor a case and bending no translation, leaving Rule broken on the model for the person [[agent-skills-16](#agent-skills-16)];
 - that an item's change has the translations and their proofs drafted again, and its `compatibility` naming the `spex` command, Java and `SPEX_TLAPM` [[agent-skills-15](#agent-skills-15)].
+
+#### agent-skills-18
+
+When the repository's `skills/` alone is scanned by the atlas, the test shall assert the `guard-candidates` skill reported and what the scan reads from it [[agent-skills-17](#agent-skills-17)]:
+
+- its seven steps in order, with no call to another skill, its input n, 10 where none is given, and that it changes no file of the project and runs none of its tests;
+- its first step leaving out each rule a guard item under `guards/` cites and each that only restates one;
+- its second step reading every behavior item in full, the package of the project's own checker included, and naming a candidate by its item ID and one single requirement;
+- its third step naming the six difficulties it sets aside, and keeping state and order and a barrier on every route;
+- its fourth step scoring loss, escape, fit and fault from 1 to 5, raising the last barrier, and scoring no defect found in today's code;
+- its fifth step naming kinds of harm, two first picks for each, at most two places for one operation, the tighter of two rules, and the checker's conclusions from evidence;
+- its sixth step having a fresh subagent, or a separate pass without one, challenge the list, by four questions in order;
+- its seventh step reporting the rules already guarded, the n rules, five alternates and the rules set aside, and saying the choice is the person's.
 
 ## References
 
