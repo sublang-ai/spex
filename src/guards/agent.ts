@@ -424,7 +424,8 @@ function judge(root: string, before: Picture, after: Picture & { index: ItemInde
   for (const [guard, read] of before.guards) {
     for (const item of read.items) {
       const there = after.index?.byId.get(item.id) ?? [];
-      if (there.length !== 1 || there[0].text !== item.text) {
+      const workingChanged = there.length !== 1 || there[0].text !== item.text;
+      if (workingChanged) {
         approved.push({ path: item.file, guard, item: item.id });
         if (there.length === 1 && there[0].file !== item.file) approved.push({ path: there[0].file, guard, item: item.id });
       }
@@ -436,7 +437,10 @@ function judge(root: string, before: Picture, after: Picture & { index: ItemInde
         texts = [itemsOfEntry(root, was, item.file), itemsOfEntry(root, now, item.file)];
         atHead.set(item.file, texts);
       }
-      if (texts[0].get(item.id) !== texts[1].get(item.id)) approved.push({ path: item.file, guard, item: item.id });
+      // Count a change to this item at this path only once across both trees.
+      if (texts[0].get(item.id) !== texts[1].get(item.id) && !workingChanged) {
+        approved.push({ path: item.file, guard, item: item.id });
+      }
     }
   }
   for (const path of revised) {
