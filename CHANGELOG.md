@@ -32,25 +32,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The CLI, its guard, the scaffold and the skills build and test from the
+  root of this repository, which now holds the one package. The
+  [Spex IDE](https://github.com/sublang-ai/spex-ide) has its own
+  repository and consumes the published CLI.
+- The README is now a short introduction to Spex. The command reference,
+  the guard guide and the upgrade notes are under [`docs/`](docs).
+
+### Fixed
+
+These bugs affected 8.0.0-beta.2.
+
 - `spex approve` prints the review before writing the approval record
   and reports success only after the write. The hint in `spex verify`
   addresses the person reviewing the rule and cases.
 - If the proof system fails on `--version` or `--where`, `spex verify`
   shows the start of its diagnostic along with the last line so a
   stack trace no longer hides the initial error.
-- When a fresh proof check fails for a previously recorded model,
+- When proofs are no longer accepted for a recorded model,
   `spex verify` reports the record change and asks you to recheck
   before committing it.
-- The CLI, its guard, the scaffold and the skills build and test from the
-  root of this repository, which now holds the one package. The
-  [Spex IDE](https://github.com/sublang-ai/spex-ide) has its own
-  repository and consumes the published CLI.
-- The README is now a short introduction to Spex.
-
-### Fixed
-
-These bugs affected 8.0.0-beta.2. The command reference, the guard
-  guide and the upgrade notes are under [`docs/`](docs).
 - `spex verify` lists late changes under the agent command's guard and
   counts them when deciding whether that guard passes.
 - `spex verify` reports a guard as unapproved if its agent changed an
