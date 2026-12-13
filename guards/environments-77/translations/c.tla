@@ -103,9 +103,10 @@ Effect(s, e) ==
     [] e.event = "remove" -> <<>>
 
 \* environments-76, clause by clause.
-\* When: a placement writes an environment's skills into an agent folder
-\* (an install, whether it selects some skills or none), or the package
-\* manager removes the skills it placed there (the removal at unpairing).
+\* When: the package manager changes the skills it places in an agent
+\* folder, by a placement of an environment's skills (an install, whether
+\* it selects some skills or none) or the removal of those it placed (the
+\* removal at unpairing).
 When(e) == e.event \in {"install", "unpair"}
 
 \* environments-76 has no Where or While clause.
