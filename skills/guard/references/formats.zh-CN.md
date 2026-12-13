@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=f335575a1209768ba1f80436fd13a12c103eeb72a8ba750c19df1ef94f9cef78 own=bf12cf888a012dee8ea030817a419de92be05123288d90e5778029b83543169f -->
+<!-- skill-atlas:source sha256=ad1b0d48c0e3938d8f27e6c6311b4b3d69eb2ac18fc3594610b0764d2d2125f3 own=344549f9c1a149bd6d56bca07f05ae3664b953ab4e8aac07c4e22d1e58784616 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -1127,7 +1127,8 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 守卫文件、转译、证明文件、留存缺陷、绑定和探针在每次运行时都由 `spex verify` 检查，所以它们可以改变而无需重新批准。
 早先版本写下的记录还可能含有文件的摘要：它们被忽略。
 
-写入之前，`spex approve` 会打印用户正在批准的内容：守卫条目的语句、规则的语句，然后是每个用例及其类别、它的平实文字，以及文字之下它在守卫文件中的各步。
+代用户批准之前，你要先向用户展示完整的输入。命令不会请求确认。
+`spex approve` 会打印守卫条目的语句、规则的语句，然后是每个用例及其类别、平实文字和守卫文件中对应的各步。
 然后在 `Also recorded, not printed here:` 之下，它列出该记录中其他每个条目，每行一个；两个条目没有引用其他条目时，那里什么也不打印。
 它先在文本上检查每份转译的形式，既不需要 Java，也不需要 TLC 或证明系统。
 如果自上次批准以来没有任何变化，它让记录保持原样，并说明这一点。
@@ -1164,7 +1165,8 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 如果它与模型相符而与代码不符，那就是代码改变了而模型没有：守卫需要跟上变更（[SKILL.zh-CN.md](../SKILL.zh-CN.md#让守卫跟上变更)）。
 `spex verify --full` 不从任何记录中取用什么。
 绝不要手写或手改这份记录。
-无法读取的记录（例如合并冲突之后）算作没有记录：运行 `spex verify`，并提交它写入的记录（[results.zh-CN.md](results.zh-CN.md#检查记录)）。
+无法读取的记录（例如合并冲突之后）算作没有记录。选择一份可读取的记录可能会使先前的检查结果被复用。
+先解决输入冲突。按步骤 1 审查受影响的守卫，在合并后的工作目录中逐个指名检查，再提交 Spex 写入的记录（[results.zh-CN.md](results.zh-CN.md#检查记录)）。
 
 ## 绑定有模块之前
 

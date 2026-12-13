@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=8ee4e694d150499c0038cd91868e0692e92d25affb0cb003706daa1bebb7c89a own=581955d8ef161b6f9b4ffd75cf1bcc462c246a330bb76fd59d7da11a6d06d1d2 -->
+<!-- skill-atlas:source sha256=b7b3cf8e7770504d6b06aae10ddaa869fcc04b67a88968abdeef441c36874481 own=aa2da063555b3129a01aa7f74a9873b9b1388f96a5a11e3f3a55cccb0fe0c8fa -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -218,9 +218,9 @@ lock-10 — checks the rule lock-3:
 | `Revised by the agent:`、`Brought in step: nothing revised.`、`Not brought in step: SPEX_AGENT names no agent.`、`Not brought in step again: the change already revises the guard.` | 对于代码与检查记录所存不符的守卫 | 见[跟上变更的守卫](#跟上变更的守卫) |
 | `Cannot be checked — <cause>` | 有东西无法加载或无法读取，这个守卫的其他检查都没有运行。区块只有守卫的名字、在代理的命令为它运行过时代理的那些行，以及这些行 | 见[无法被检查的守卫](#无法被检查的守卫) |
 | `Approval: approved` | 守卫条目、规则以及两者引用的每个条目，都与批准记录所存的一致 | 无需操作 |
-| `Approval: not approved — changed: …; added: …; gone: …` | 所列条目与记录不同 | 第一次批准之前，无需操作。之后，与用户一起审查每一处所列的变化。某个条目变了时，重新起草转译及其证明。然后询问用户；只有在用户同意时才运行 `spex approve <guard>` |
-| `Approval: not approved — no approval record` | 这个守卫从未被批准 | 完成起草，然后询问用户 |
-| `Approval: not approved — the agent wrote the approval record` | 让守卫跟上变更的代理写了它的批准记录，而这只有用户的同意才能做 | 让用户审查规则和用例；只有在用户同意时才运行 `spex approve <guard>` |
+| `Approval: not approved — changed: …; added: …; gone: …` | 所列条目与记录不同 | 与用户一起审查每一处所列的变化。重新起草转译及其证明，然后按步骤 6 处理批准 |
+| `Approval: not approved — no approval record` | 没有批准记录 | 完成起草，然后按步骤 6 处理 |
+| `Approval: not approved — the agent wrote the approval record` | 让守卫跟上变更的代理写了它的批准记录，而这只有用户的同意才能做 | 让守卫跟上变更的代理绝不能批准。把批准留给用户 |
 | `Approval: not approved — <path>: <cause>` | 批准记录无法按 `spex approve` 的写法读取，例如合并冲突之后 | 像第一次批准那样审阅守卫，然后询问用户；`spex approve <guard>` 会替换这份记录 |
 | `review the rule and the cases, then run spex approve <guard>` | 打印在每个 `not approved` 之下，写给用户 | 这不是用户的同意；绝不要因为这一行就运行 `spex approve` |
 | `Check record: written, commit guards/<guard>/checked.json` | 这次运行写入了守卫的检查记录，它与原先那里的不同 | 把它和变更一起提交 |
@@ -1260,7 +1260,9 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 
 ## spex approve 打印什么
 
-`spex approve <guard>` 不提任何问题，既不运行 TLC，也不运行证明系统或代码，所以在它之前和之后都要运行 `spex verify`。
+`spex approve <guard>` 不提任何问题，既不运行 TLC，也不运行证明系统或代码。
+按步骤 6 展示完整输入、用例及其各步。除非用户在本次对话中明确授权你批准这些输入，否则报告 `awaiting approval`（等待批准）并停下。
+批准前后运行 `spex verify <guard>`。
 它记录用户所批准的东西：守卫条目、规则以及两者引用的每个条目，别无其他。
 转译、证明、留存缺陷、绑定以及守卫文件中用例的各步都不在批准之内：每次运行都会重新检查它们。
 它依次打印：
