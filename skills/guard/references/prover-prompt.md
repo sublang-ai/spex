@@ -18,6 +18,7 @@ Text in angle brackets is filled in by the lead.
 | Placeholder | Holds |
 | --- | --- |
 | `<name>` | The translation's name, as `a`; the proof file is `<name>_proofs.tla` and its module `<name>_proofs` |
+| `<assignment>` | The instruction for this translation alone, selected below |
 | `<first>` | The first translation in name order, which every other translation is proved to agree with |
 | `<rule-item>`, `<guard-item>`, `<cited-items>` | The whole text of the rule, of the guard item with its cases, and of every other item those two cite, or `none` |
 | `<folder>` | The folder `<keep>/<guard>/statements/` that `spex verify --keep <keep> <guard>` left for all Provers in Step 5 |
@@ -34,6 +35,13 @@ One agent can write every proof file in any order, or several can work in parall
 
 ## Write a proof file
 
+For `<assignment>` select just one instruction by the translation's place in name order. Fill in its names and send only that instruction in the prompt.
+
+| Place | Instruction |
+| --- | --- |
+| `first` | Translation `<name>` is first in name order. Prove only `THEOREM RuleProved == KeepsRule`. |
+| `later` | Translation `<name>` comes after `<first>`, the first translation in name order. Prove `THEOREM RuleProved == KeepsRule` and `THEOREM AgreementProved == Agrees`. Show that `<name>` and `<first>` give the same four answers at every step they reach together. |
+
 Quote first:
 
 > Rule: <rule-item>
@@ -49,13 +57,11 @@ Quote first:
 Then the instruction:
 
 ```markdown
-Write the proof file of translation <name>: one TLA+ file in the form quoted, opened by the line `---- MODULE <name>_proofs ----` and extending `SpexStatements_<name>`, with the theorems below.
+Write the proof file of translation <name> in the form quoted. Open it with `---- MODULE <name>_proofs ----` and extend `SpexStatements_<name>`.
+<assignment>
 
-- `THEOREM RuleProved == KeepsRule`, with its proof.
-- Unless <name> is <first>: `THEOREM AgreementProved == Agrees`, with its proof.
-
-The statements quoted are Spex's: they say that the model of translation <name> keeps the rule in every state it reaches, and, unless <name> is <first>, that <name> gives the same four answers as <first> at every step the two take together.
-They rest only on what the declaration in TLA+ assumes of its sets, so prove them for any values: no step of a proof may rest on the few values TLC searched with, which are not in these files.
+`KeepsRule` says the model keeps the rule in every state it reaches.
+Spex's statements rest only on what the declaration in TLA+ assumes of its sets. Prove them for any values. No step of a proof may rest on the few values TLC searched with, which are not in these files.
 Of Missing the declaration assumes only that it is in no values set: no step may use that Missing differs from TRUE, FALSE, a number or a set, or that two values sets share no value. Where a statement needs one of these, do not prove it: say so, and name the operator of the translation that would have to say it another way, as membership in the field's type.
 
 Use only what the form allows:

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=f25112e3c2b22b85904abef86b9342e8b30f099fbbe9fbf6a3af4a3941771166 own=46e3c1abf1d018d37cee777482c26c1bde893cc89ac7800484407738f7a7491c -->
+<!-- skill-atlas:source sha256=f745cc9e96a44e20eb0d2ff650431454a96637c4daed36bb2ea2a140138d9776 own=343cc1bdbfb391c3ccb8713f3906d58213d9cc983b77374d3b10dfccb77caf84 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -650,7 +650,7 @@ Shall(s, e, f) == ~f.granted /\ f.holder = s.holder /\ e.who \in f.waiting
 ## 证明
 
 每份转译都有一个证明文件 `guards/<guard>/proofs/<name>_proofs.tla`，它对任意值证明 Spex 为这份转译生成的**陈述**。
-它由一个代理编写，没有人批准它：`spex verify` 的每次运行都会重新检查它。
+它由一个代理编写，无需批准。Spex 在证明检查这一步检查它。
 本节就是交给 Prover 的内容。
 
 ### 陈述
@@ -703,7 +703,7 @@ Agrees == AgreeSpec => []AgreeAt(first, other)
 - 对第一份转译，文件在 `KeepsRule == …` 那一行之后就结束了：它没有可以与之一致的对象。
 - 这些陈述只以 TLA+ 形式的声明为依据，所以对它们证明的内容，对声明的假定所允许的任意值都成立。
 
-Spex 还生成 `SpexProved_<n>.tla`，它由证明文件的两个定理证明这些陈述，这样证明文件证明的就是这些陈述，而不是它用来替代它们的别的什么：
+Spex 还生成 `SpexProved_<n>.tla`，它由证明文件所需的一个或两个定理证明这些陈述，这样证明文件证明的就是这些陈述，而不是它用来替代它们的别的什么：
 
 ```tla
 ---- MODULE SpexProved_b ----

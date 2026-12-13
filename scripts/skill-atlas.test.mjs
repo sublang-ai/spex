@@ -3704,9 +3704,20 @@ describe('the repository\'s skills', () => {
     assert.match(proofs, /Do not create placeholders or overwrite existing proofs/);
     assert.match(proofs, /checks the files in name order and stops at the first failure/);
     assert.match(proofs, /report the drafts as unchecked/);
+    assert.match(proofs, /Tell each Prover whether its translation is first in name order[^\n]*only for `RuleProved`[^\n]*`RuleProved` and `AgreementProved`[^\n]*naming the first/);
     for (const file of ['prover-prompt.md', 'prover-prompt.zh-CN.md']) {
       const prompt = reference(file);
       assert.ok(prompt.includes('`<keep>/<guard>/statements/`'), 'all Provers use the same kept folder');
+      const [write, complete] = prompt.split('```markdown').slice(1).map((block) => block.split('```')[0]);
+      const assignments = Object.fromEntries([...prompt.matchAll(/^\| `(first|later)` \| (.+) \|$/gm)].map(([, role, line]) => [role, line]));
+      const fill = (name, first) => write.replace('<assignment>', assignments[name === first ? 'first' : 'later'])
+        .replaceAll('<name>', name).replaceAll('<first>', first);
+      const first = fill('a', 'a');
+      assert.match(first, /Translation `a` is first in name order\. Prove only `THEOREM RuleProved == KeepsRule`/);
+      assert.doesNotMatch(first, /\ba`? is `?a\b|\bagree|same four answers/i, 'the first is never asked for agreement');
+      const later = fill('b', 'a');
+      assert.match(later, /Translation `b` comes after `a`, the first translation in name order/);
+      assert.match(later, /`THEOREM RuleProved == KeepsRule` and `THEOREM AgreementProved == Agrees`[^\n]*`b` and `a` give the same four answers/);
     }
     assert.match(check, /Record relevant paths the tests miss in `review.md`/);
     assert.match(check, /unmodified product breaking the rule, even on an unobserved path, or the guarantee is disputed, stop and follow Step 4/);

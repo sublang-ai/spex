@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=ca13fcef1d528b1c772f501d4e00e880288d015b0997b974b7750f82da030eae own=567d3213bd6623bb3b49f7db23a8ecb4148300c5a32f016277dc53e2b485a53d -->
+<!-- skill-atlas:source sha256=087b270f053bd8cd15a8127760e6e8fd5a28561feea40d3a29de79c52534454d own=d2a5c6e4789b7e852b363867127ab3e794d5366150847dc17c8e76fda1ddb2e8 -->
 > 本文件是 `prover-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Prover 提示词
@@ -20,6 +20,7 @@
 | 占位符 | 内容 |
 | --- | --- |
 | `<name>` | 这份转译的名字，例如 `a`；证明文件是 `<name>_proofs.tla`，它的模块是 `<name>_proofs` |
+| `<assignment>` | 从下表中选出只适用于这份转译的指示 |
 | `<first>` | 按名字顺序的第一份转译，其他每份转译都要被证明与它一致 |
 | `<rule-item>`、`<guard-item>`、`<cited-items>` | 规则的全文、守卫条目连同其用例的全文，以及这两个条目引用的其他每个条目的全文，或 `none` |
 | `<folder>` | 步骤 5 中 `spex verify --keep <keep> <guard>` 为所有 Prover 留下的文件夹 `<keep>/<guard>/statements/` |
@@ -36,6 +37,13 @@
 
 ## 编写一个证明文件
 
+按转译的名字顺序，只选一条指示填入 `<assignment>`。填好其中的名字，在提示词里只发送选中的那一条。
+
+| 次序 | 指示 |
+| --- | --- |
+| `first` | Translation `<name>` is first in name order. Prove only `THEOREM RuleProved == KeepsRule`. |
+| `later` | Translation `<name>` comes after `<first>`, the first translation in name order. Prove `THEOREM RuleProved == KeepsRule` and `THEOREM AgreementProved == Agrees`. Show that `<name>` and `<first>` give the same four answers at every step they reach together. |
+
 先引用：
 
 > Rule: <rule-item>
@@ -51,13 +59,11 @@
 然后是指示：
 
 ```markdown
-Write the proof file of translation <name>: one TLA+ file in the form quoted, opened by the line `---- MODULE <name>_proofs ----` and extending `SpexStatements_<name>`, with the theorems below.
+Write the proof file of translation <name> in the form quoted. Open it with `---- MODULE <name>_proofs ----` and extend `SpexStatements_<name>`.
+<assignment>
 
-- `THEOREM RuleProved == KeepsRule`, with its proof.
-- Unless <name> is <first>: `THEOREM AgreementProved == Agrees`, with its proof.
-
-The statements quoted are Spex's: they say that the model of translation <name> keeps the rule in every state it reaches, and, unless <name> is <first>, that <name> gives the same four answers as <first> at every step the two take together.
-They rest only on what the declaration in TLA+ assumes of its sets, so prove them for any values: no step of a proof may rest on the few values TLC searched with, which are not in these files.
+`KeepsRule` says the model keeps the rule in every state it reaches.
+Spex's statements rest only on what the declaration in TLA+ assumes of its sets. Prove them for any values. No step of a proof may rest on the few values TLC searched with, which are not in these files.
 Of Missing the declaration assumes only that it is in no values set: no step may use that Missing differs from TRUE, FALSE, a number or a set, or that two values sets share no value. Where a statement needs one of these, do not prove it: say so, and name the operator of the translation that would have to say it another way, as membership in the field's type.
 
 Use only what the form allows:

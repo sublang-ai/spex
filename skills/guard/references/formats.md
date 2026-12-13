@@ -648,7 +648,7 @@ A guard with one translation is still checked and validated in full, and does no
 ## The proofs
 
 Each translation has a proof file, `guards/<guard>/proofs/<name>_proofs.tla`, that proves the **statements** Spex generates for it, for any values.
-An agent writes it, and no person approves it: every run of `spex verify` checks it again.
+An agent writes it. Approval covers no proof file. Spex checks it in the proof step.
 This section is what a Prover is given.
 
 ### The statements
@@ -701,7 +701,7 @@ Agrees == AgreeSpec => []AgreeAt(first, other)
 - For the first translation the file ends after the line `KeepsRule == …`: it has nothing to agree with.
 - The statements rest on the declaration in TLA+ alone, so what is proved of them holds for any values its assumptions allow.
 
-Spex also generates `SpexProved_<n>.tla`, which proves the statements from the proof file's two theorems, so that what a proof file proves is these statements and nothing it states in their place:
+Spex also generates `SpexProved_<n>.tla`, which proves the statements from the required theorem or theorems in the proof file, so that what a proof file proves is these statements and nothing it states in their place:
 
 ```tla
 ---- MODULE SpexProved_b ----
