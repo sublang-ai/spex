@@ -3928,12 +3928,26 @@ describe('the repository\'s skills', () => {
     assert.match(check, /`probes`/, 'naming the key probes');
     assert.match(check, /`tests`/, 'and the key tests');
     assert.match(check, /\bEvery file whose code writes a line or works out what one holds is a probe: a helper the tests call to cause an event and record it is one\b/, 'every file that writes a line or works out what one holds is a probe');
-    assert.match(check, /each recorded field through direct and indirect imports[^\n]*test helpers[^\n]*`probes` list the source files/);
-    assert.match(guardZh, /记录中的每个字段[^\n]*直接和间接导入[^\n]*测试辅助函数[^\n]*`probes`[^\n]*源文件路径/);
+    assert.match(check, /For a module alone, omit both `probes` and `tests`/);
+    assert.match(guardZh, /绑定只有模块时，省略 `probes` 和 `tests`/);
+    for (const guidance of [check, format]) {
+      assert.match(guidance, /Where the binding has probes, trace each recorded field[^\n]*imports[^\n]*callers that pass observed values/);
+      assert.match(guidance, /Stop at the code under test/);
+      assert.match(guidance, /`probes`[^\n]*compiled or loaded only in tests/);
+      assert.match(guidance, /Never list a file the product loads[^\n]*excludes probes from the code the rule depends on/);
+    }
+    for (const guidance of [guardZh, formatZh]) {
+      assert.match(guidance, /绑定有探针时，追溯记录中的每个字段[^\n]*直接和间接导入[^\n]*调用探针并传入观测值/);
+      assert.match(guidance, /追溯到被测代码就停下/);
+      assert.match(guidance, /`probes`[^\n]*只能?在测试中编译或加载/);
+      assert.match(guidance, /绝不把产品加载的文件列入 `probes`[^\n]*排除在规则所依赖的代码之外/);
+    }
     for (const guidance of [format, formatZh]) {
       assert.match(guidance, /`dist\/observe\.js`[^\n]*`queue`/);
       assert.match(guidance, /`test\/observe\.ts`[^\n]*`probes`[^\n]*`files`/);
     }
+    assert.match(format, /passes its return value to the probe as `granted`, list that test too/);
+    assert.match(formatZh, /把返回值作为 `granted` 传给探针，也要列出该测试文件/);
     assert.match(format, /only calls the probe with `who` stays out of `probes`/);
     assert.match(formatZh, /只用 `who` 调用探针的测试不列入 `probes`/);
     assert.match(check, /For every forbidden case, write `guards\/<guard>\/faults\/<name>\.patch` that reproduces it/, 'a kept fault for every forbidden case reproduces it');

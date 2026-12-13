@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=53d5660d799e1ee056fa8bdfa15b66a299bd56d92a5c462a3353af45d61935be own=0ca8aa981b2c918972ccf7be803331fa8f418ebfbaf4d4e7d00758e1d0c29ca7 -->
+<!-- skill-atlas:source sha256=8a03f13260a588d1d7a42039c8edddd437da603418fafc84d36dd1be5f7590d2 own=f78fd8418f67d5bd291019662b53c3e16ed67cdea645693ffaad6c6915ed109a -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -971,9 +971,14 @@ export async function stop(s) {
 只用引发每个事件所用的值去调用探针的测试不是探针；把代码返回的东西交给探针、或不经探针引发事件的测试，是探针。
 所以把代码的实例放在辅助函数里，测试就仍可自由改动。
 
-对记录中的每个字段，沿探针导入的辅助函数逐一追溯，也要检查这些函数又导入了哪些辅助函数。
+绑定有探针时，追溯记录中的每个字段，既要查探针直接和间接导入的文件，也要查调用探针并传入观测值的文件。
+追溯到被测代码就停下。产品算出的值就是要观测的效果。
+列入 `probes` 的源文件只能在测试中编译或加载。
+绝不把产品加载的文件列入 `probes`。Spex 会把探针排除在规则所依赖的代码之外。
+
 假设下文的锁探针导入 `dist/observe.js`，在 `leave` 时根据 `lock.waiting.length` 算出 `queue`。
 如果这个辅助函数由 `test/observe.ts` 编译而来，就在 `probes` 中列出 `test/observe.ts`，并确保 `files` 包括它或它所在的文件夹。
+如果测试调用 `take`，并把返回值作为 `granted` 传给探针，也要列出该测试文件。
 只用 `who` 调用探针的测试不列入 `probes`。
 
 `spex verify` 在副本上开启探针运行项目的测试，读取测试写下的行，并让 TLC 让每个**记录序列**走过模型。

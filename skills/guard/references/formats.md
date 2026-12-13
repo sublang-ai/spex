@@ -969,9 +969,14 @@ Every file whose code writes a line or works out what one holds is a probe, and 
 A test that only calls the probes, with the values each event is caused with, is none; a test that gives a probe what the code returned, or causes an event other than through a probe, is one.
 So keep the code's instance inside the helper, and the tests stay free to change.
 
-Trace each recorded field through the helpers the probe imports, including helpers they import in turn.
+Where the binding has probes, trace each recorded field through the files the probe imports directly or indirectly and the callers that pass observed values to the probe.
+Stop at the code under test. A value the product computes is the effect you observe.
+Every source file listed under `probes` must be compiled or loaded only in tests.
+Never list a file the product loads. Spex excludes probes from the code the rule depends on.
+
 Suppose the lock probe below imports `dist/observe.js` to compute `queue` from `lock.waiting.length` on `leave`.
 If the build compiles that helper from `test/observe.ts`, list `test/observe.ts` under `probes` and make sure `files` includes it or its folder.
+If a test calls `take` and passes its return value to the probe as `granted`, list that test too.
 A test that only calls the probe with `who` stays out of `probes`.
 
 `spex verify` runs the project's tests on the copy with the probes on, reads the lines they wrote and has TLC walk each **sequence of records** through the model.
