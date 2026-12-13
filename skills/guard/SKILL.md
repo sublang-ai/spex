@@ -189,10 +189,11 @@ A question about the model is settled by reading the code; a question about the 
 
 To tell whether the rule operators read the item alike, compare the `When`, `While` and `Shall` of the two translations: where they say the same of the item and differ only through the state the model operators kept, the question is about the code.
 
-If the same difference recurs and no fact is missing, keep the drafts. Report the distinguishing sequence and unresolved question to the person and stop drafting.
-
 For a question the code settles, return to Step 2 and correct the shared declaration.
-Supply missing events, inputs or declared files. If the issue is where to look, point to the decisive branch in a `values` or `events` comment. Only these two sections of `binding.yaml` reach the Drafters.
+Supply missing events, inputs or declared files.
+If the issue is where to look, point to the decisive branch in a `values` or `events` comment.
+That comment names only where to read, never what the code does there or which answer is right.
+Only these two sections of `binding.yaml` reach the Drafters.
 Adjust the case steps if needed without changing what the cases mean.
 
 For a question the person settles:
@@ -202,9 +203,13 @@ For a question the person settles:
 3. Settle the difference by their answer, as the table says: a case, its plain words added to the guard item under a new label and its steps to the guard file, where a case can show the answer; a reworded item where none can.
 
 After either settlement, return to Step 3, regenerate `Declaration.tla` and have fresh Drafters draft every translation again from the updated inputs.
-Give them no account of the disagreement, review note, answer of your own, votes or earlier translations.
+Keep the disagreement and review note out of their inputs.
+Give them no answer of your own, no earlier translations and no account of how those translations answered.
 Never edit a translation to make it agree.
 Then run `spex verify <guard>` again.
+If the redraft raises the same question and no fact is missing, keep the drafts.
+Report the distinguishing sequence and unresolved question to the person and stop drafting.
+
 An event is legal where the event can happen in this state at all, as a refund cannot before a charge; an event that is not legal is not tried on the code, and it is never a violation.
 results.md shows each question as it is printed and how to settle it.
 

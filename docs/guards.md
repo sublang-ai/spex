@@ -867,9 +867,10 @@ If the report also names translations that failed cases, address those failures 
 The rule's `While` can depend on the state left by an earlier step.
 If the rule operators read the item alike and the difference comes from that state, the code settles it.
 When the code settles a difference, the agent corrects missing events, inputs or files in the shared declaration, or points to the decisive branch in a `values` or `events` comment.
-After either settlement fresh drafters draft all translations again without seeing earlier drafts, votes or the agent's answer.
+That comment names only where to read, never what the code does there or which answer is right.
+After either settlement fresh drafters draft all translations again without seeing earlier drafts, how they answered or the agent's answer.
 No translation is edited to agree.
-If the same difference recurs with no missing fact, the agent stops drafting and reports the distinguishing sequence and unresolved question.
+If the redraft raises the same question with no missing fact, the agent keeps the drafts, stops drafting and reports the distinguishing sequence and unresolved question.
 Agreement shows that the drafters read the items and the code alike, not that the reading is right; the cases and your approval carry that.
 
 ## Keeping a run's files
