@@ -173,6 +173,8 @@ spex verify --keep ../kept      # also leave every file TLC ran on
 spex approve lock-9             # record your approval of the rule and its cases
 ```
 
+With guard names on the command line, Spex checks each guard once, in the order you first name it.
+
 ```text
 Usage: spex verify [--full] [--keep <folder>] [<guard>…]
 

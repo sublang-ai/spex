@@ -151,7 +151,8 @@ export async function verify(words: string[]): Promise<number> {
     refuse("verify", `${unknown} is no guard under guards/`);
     return 1;
   }
-  const names = args.length > 0 ? args : known;
+  // A later mention cannot check an agent's revision in the same run.
+  const names = args.length > 0 ? [...new Set(args)] : known;
   let keep: string | null = null;
   if (kept !== undefined) {
     let fault: string | null;
