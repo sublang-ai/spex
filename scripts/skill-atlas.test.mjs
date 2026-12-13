@@ -3707,6 +3707,9 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /the code does what the sequence says, and the rule forbids it\. Stop drafting for that rule/);
     assert.match(sequence, /#### A breach or disputed guarantee/);
     assert.match(sequence, /Until the issue is resolved, do not present the guard as ready, ask for approval or run `spex approve`/);
+    assert.match(sequence, /Leave the draft's changes uncommitted, including any change to `checked\.json`, even if Spex says to commit the record\.\s+Name the uncommitted files in your report/);
+    assert.match(check, /Unless a breach or dispute blocks the draft, commit the check record/);
+    assert.match(reference('results.md'), /This takes precedence over the commit instructions[^\n]*\s+It does not apply when bringing a guard in step/);
     assert.match(sequence, /If the guarantee is disputed, return to Step 1 and settle it with the person in the specs first/);
     assert.match(sequence, /use Step 3 to redraft if the approval inputs changed/);
     assert.match(sequence, /Fix the project's own code only if the person asked you in this conversation to fix the problem/);

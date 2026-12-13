@@ -222,9 +222,9 @@ Where the binding has a module and probes both, the first line is the module's, 
 | `Approval: not approved — the agent wrote the approval record` | The agent that brought the guard in step wrote its approval record, which only a person's word may do | An agent bringing a guard in step may never approve. Leave approval to the person |
 | `Approval: not approved — <path>: <cause>` | The approval record cannot be read as `spex approve` writes it, as after a merge conflict | Review the guard as for a first approval, then ask the person; `spex approve <guard>` replaces the record |
 | `review the rule and the cases, then run spex approve <guard>` | Printed under every `not approved`, for the person | It is not the person's word; never run `spex approve` on this line |
-| `Check record: written, commit guards/<guard>/checked.json` | The run wrote the guard's check record, which differs from what stood there | Commit it with the change |
-| `Check record: removed, commit the removal of guards/<guard>/checked.json` | The record held a part this run did not establish, and keeps none | Commit the removal |
-| `Check record: cannot be read — guards/<guard>/checked.json: <cause>` | The record is not in the form `spex verify` writes, as after a merge conflict, so the run took nothing from it | Nothing: the run writes it anew where it establishes a part. Commit what it writes |
+| `Check record: written, commit guards/<guard>/checked.json` | The run wrote the guard's check record, which differs from what stood there | Follow [The check record](#the-check-record) |
+| `Check record: removed, commit the removal of guards/<guard>/checked.json` | The record held a part this run did not establish, and keeps none | Follow [The check record](#the-check-record) |
+| `Check record: cannot be read — guards/<guard>/checked.json: <cause>` | The record is not in the form `spex verify` writes, as after a merge conflict, so the run took nothing from it | Nothing: the run writes it anew where it establishes a part. Follow [The check record](#the-check-record) |
 | `Check record: not written — <cause>` | The record could not be written. No result changes | Mend what the cause names and run again |
 | `Not run again: the model check and the proofs, as the check record holds them.` | In place of the four lines from `Cases, without the code:` to `Proofs:`: the model is as the record holds it | See [The check record](#the-check-record) |
 | `Cases, without the code: each of <m> translations allows the <p> permitted cases and forbids the <f> forbidden cases` | Every translation allows each permitted case and forbids each forbidden case. With one translation the line starts `the translation allows` | Nothing |
@@ -1032,6 +1032,10 @@ A guard passes only where all of these hold:
 - no agent revised a file in this run.
 
 ## The check record
+
+While a known breach or disputed guarantee blocks drafting, leave the draft and any check record change uncommitted and name the files in your report.
+This takes precedence over the commit instructions here and in the CLI report.
+It does not apply when bringing a guard in step.
 
 After it checks a guard, `spex verify` writes the guard's **check record**, `guards/<guard>/checked.json`: what the tools established of the guard, by the content they read ([formats.md](formats.md#the-check-record)).
 Commit it with the change.

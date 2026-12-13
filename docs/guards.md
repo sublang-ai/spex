@@ -918,7 +918,8 @@ Before changing an exported contract, it reads the code that uses it.
 Before splitting an item or changing shared files, it checks which guards depend on them. After editing, it reports affected guards before verification can update their records.
 If only approval is missing, it shows you all the inputs in full and the cases with their steps.
 It stops at `awaiting approval` unless you expressly authorized it to approve those inputs in this conversation.
-Commit the guard with the check record its last `spex verify` left.
+While a breach or dispute blocks drafting, the agent leaves the draft and any check record changes uncommitted and names the files in its report.
+Otherwise commit the guard with the check record its last `spex verify` left.
 
 ## Probes
 

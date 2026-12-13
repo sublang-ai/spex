@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=40d6d38888c50502529a309b500a6a89a176cc9f3adb23221bc57c232f254fb1 own=afa6718580fdf7896d5853327972b425102a46d934384c15878efcf3a25c9440 -->
+<!-- skill-atlas:source sha256=c62a7a27ce8d2412b2adbf7fd3bee451e5aba928e02e5bed1aaa61798e92be19 own=7e2a2ac9ffa8bf04d5fb651b1b2903350d7fe5178192d779bd371d445550e7b7 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -224,9 +224,9 @@ lock-10 — checks the rule lock-3:
 | `Approval: not approved — the agent wrote the approval record` | 让守卫跟上变更的代理写了它的批准记录，而这只有用户的同意才能做 | 让守卫跟上变更的代理绝不能批准。把批准留给用户 |
 | `Approval: not approved — <path>: <cause>` | 批准记录无法按 `spex approve` 的写法读取，例如合并冲突之后 | 像第一次批准那样审阅守卫，然后询问用户；`spex approve <guard>` 会替换这份记录 |
 | `review the rule and the cases, then run spex approve <guard>` | 打印在每个 `not approved` 之下，写给用户 | 这不是用户的同意；绝不要因为这一行就运行 `spex approve` |
-| `Check record: written, commit guards/<guard>/checked.json` | 这次运行写入了守卫的检查记录，它与原先那里的不同 | 把它和变更一起提交 |
-| `Check record: removed, commit the removal of guards/<guard>/checked.json` | 记录存有这次运行没有确立的部分，并且不再存有任何部分 | 提交这次删除 |
-| `Check record: cannot be read — guards/<guard>/checked.json: <cause>` | 记录不是 `spex verify` 写入的形式（例如合并冲突之后），所以这次运行没有从中取用任何东西 | 无需操作：这次运行确立某个部分时会重新写入它。提交它写入的内容 |
+| `Check record: written, commit guards/<guard>/checked.json` | 这次运行写入了守卫的检查记录，它与原先那里的不同 | 见[检查记录](#检查记录) |
+| `Check record: removed, commit the removal of guards/<guard>/checked.json` | 记录存有这次运行没有确立的部分，并且不再存有任何部分 | 见[检查记录](#检查记录) |
+| `Check record: cannot be read — guards/<guard>/checked.json: <cause>` | 记录不是 `spex verify` 写入的形式（例如合并冲突之后），所以这次运行没有从中取用任何东西 | 无需操作：这次运行确立某个部分时会重新写入它。见[检查记录](#检查记录) |
 | `Check record: not written — <cause>` | 记录无法写入。结果不因此改变 | 修好原因所指的东西，再运行一次 |
 | `Not run again: the model check and the proofs, as the check record holds them.` | 代替从 `Cases, without the code:` 到 `Proofs:` 的四行：模型与记录所存的一致 | 见[检查记录](#检查记录) |
 | `Cases, without the code: each of <m> translations allows the <p> permitted cases and forbids the <f> forbidden cases` | 每份转译都允许每个允许的用例并禁止每个禁止的用例。只有一份转译时，这一行以 `the translation allows` 开头 | 无 |
@@ -1034,6 +1034,10 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 - 在这次运行中没有代理改动过任何文件。
 
 ## 检查记录
+
+因已知违规或对保证有争议而停止起草时，不要提交草稿或检查记录的改动，并在报告中列出这些文件。
+这条要求优先于本节和 CLI 报告中的提交指示。
+让守卫跟上变更时不适用这条要求。
 
 检查完一个守卫之后，`spex verify` 写入守卫的**检查记录** `guards/<guard>/checked.json`：工具对这个守卫确立了什么，按它们读过的内容记录（见 [formats.zh-CN.md](formats.zh-CN.md#检查记录)）。
 把它和变更一起提交。
