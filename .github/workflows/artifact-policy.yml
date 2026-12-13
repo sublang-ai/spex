@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+name: Artifact Policy
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, closed]
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      release-id:
+        description: GitHub release ID to audit
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check-pr:
+    if: >-
+      github.event_name == 'pull_request_target' &&
+      (github.event.pull_request.base.ref == github.event.repository.default_branch ||
+       github.event.changes.base.ref.from == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        head: >-
+          ${{ fromJSON(github.event.action == 'synchronize' && github.event.before &&
+          github.event.before != github.event.pull_request.head.sha &&
+          format('["{0}","{1}"]', github.event.pull_request.head.sha, github.event.before) ||
+          format('["{0}"]', github.event.pull_request.head.sha)) }}
+    concurrency:
+      group: artifact-policy-head-${{ matrix.head }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Report the artifact policy on all default-branch PRs sharing this head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD: ${{ matrix.head }}
+        run: node scripts/artifact-policy.mjs pr-status "$PR_HEAD"
+
+  check-other-pr:
+    if: >-
+      github.event_name == 'pull_request_target' && github.event.action != 'closed' &&
+      github.event.pull_request.base.ref != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    concurrency:
+      group: artifact-policy-pr-${{ github.event.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Report the artifact policy on this maintenance PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/artifact-policy.mjs pr-status
+
+  release-text-audit:
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Check published release text
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/artifact-policy.mjs release-event
+      - name: Check the requested published release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release-id }}
+        run: node scripts/artifact-policy.mjs release "$RELEASE_ID"

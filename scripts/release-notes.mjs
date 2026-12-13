@@ -61,7 +61,11 @@ export function generatedChanges(root, release, repository, releases) {
     .sort((a, b) => b.published_at.localeCompare(a.published_at));
   const previous = published.find(item => spawnSync("git", ["merge-base", "--is-ancestor", `refs/tags/${item.tag_name}`, "HEAD"], { cwd: root, stdio: "ignore" }).status === 0);
   const log = previous ? git("log", "--reverse", "--format=%H%x09%s", `${previous.tag_name}..HEAD`, "--") : "";
-  const lines = log ? log.split("\n").map(line => { const [sha, ...subject] = line.split("\t"); return `- ${subject.join("\t")} ([${sha.slice(0, 8)}](https://github.com/${repository}/commit/${sha}))`; })
+  const lines = log ? log.split("\n").map(line => {
+    const [sha, ...subject] = line.split("\t");
+    const summary = subject.join("\t").replace(/^(Merge pull request #\d+) from \S+$/, "$1");
+    return `- ${summary} ([${sha.slice(0, 8)}](https://github.com/${repository}/commit/${sha}))`;
+  })
     : [previous ? "- No source commits since the previous published version." : "- First release on this history for this channel."];
   return `## Changes\n\n${lines.join("\n")}\n\nSource: [${commit}](https://github.com/${repository}/commit/${commit}).\n` +
     (previous ? `\n[Full changes](https://github.com/${repository}/compare/${previous.tag_name}...${release.tag})\n` : "");

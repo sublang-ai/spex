@@ -698,9 +698,10 @@ test("release-33: the merge-on-green script requires the newest CI checks gate a
   const script = readFileSync(join(root, "scripts/merge-on-green.sh"), "utf8");
   assert.match(script, /group_by\(\.workflowName\)/, "each workflow's checks grouped");
   assert.match(script, /\(map\(\.run\) \| max\) as \$m \| map\(select\(\.run == \$m\)\)/, "only each workflow's newest run kept");
-  assert.match(script, /--jq "\(\$newest\)"' as \$checks \| \{head: \.headRefOid, mergeable, done: \(\(\$checks\|length\) > 0 and \(\[\$checks\[\] \| \.status\]/, "done read over the newest runs");
-  assert.match(script, /green: \(any\(\$checks\[\]; \.workflowName == "CI" and \.name == "checks" and \.status == "COMPLETED" and \.conclusion == "SUCCESS"\)/, "the newest CI run's checks gate must succeed");
-  assert.match(script, /and \(\[\$checks\[\] \| \.conclusion\] \| all\(\. == "SUCCESS" or \. == "SKIPPED" or \. == "NEUTRAL"\)\)/, "every other newest check green");
+  assert.match(script, /--jq "\(\$newest\)"' as \$checks\s+\| \(\$checks \| length > 0 and all\(\.\[\]; \.status == "COMPLETED"\)\)/, "done read over the newest runs");
+  assert.match(script, /any\(\$checks\[\]; \.workflowName == "CI" and \.name == "checks" and \.status == "COMPLETED" and \.conclusion == "SUCCESS"\)/, "the newest CI run's checks gate must succeed");
+  assert.match(script, /all\(\$checks\[\]; \.conclusion == "SUCCESS" or \.conclusion == "SKIPPED" or \.conclusion == "NEUTRAL"\)/, "every other newest check green");
+  assert.match(script, /green: \(\$complete and \$checksGreen and \$hasPolicy and \(\$policyFailed \| not\)\)/, "artifact policy must succeed");
   assert.match(script, /--jq "\(\$newest\)"' \| \.\[\] \| select\(\(\.conclusion != "SUCCESS"/, "the failing checks listed from the newest runs");
   assert.doesNotMatch(script, /\.statusCheckRollup\[\]/, "no judgment over the whole rollup");
   assert.match(script, /The head moved; run again for the new head/, "a moved head is refused");
@@ -711,6 +712,45 @@ test("release-33: the merge-on-green script requires the newest CI checks gate a
   assert.equal(JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts["merge-on-green"], "bash scripts/merge-on-green.sh");
 });
 
+test("release-59: metadata edits run the artifact policy independently and prepared notes gate publication", () => {
+  const workflow = (name) => parse(readFileSync(join(root, ".github/workflows", `${name}.yml`), "utf8"));
+  const artifact = workflow("artifact-policy");
+  assert.deepEqual(artifact.on.pull_request_target, { types: ["opened", "reopened", "synchronize", "edited", "closed"] });
+  assert.deepEqual(artifact.on.release.types, ["published", "edited"]);
+  assert.equal(artifact.on.workflow_dispatch.inputs["release-id"].required, true);
+  assert.deepEqual(artifact.permissions, { contents: "read" });
+  const pr = artifact.jobs["check-pr"];
+  assert.deepEqual(pr.permissions, { contents: "read", "pull-requests": "read", statuses: "write" });
+  assert.equal(pr.steps[0].with.ref, "refs/heads/${{ github.event.repository.default_branch }}");
+  assert.equal(pr.steps[0].with["persist-credentials"], false);
+  assert.equal(pr.strategy["fail-fast"], false);
+  assert.match(pr.strategy.matrix.head, /github\.event\.action == 'synchronize'.*github\.event\.before/);
+  assert.match(pr.if, /github\.event\.changes\.base\.ref\.from == github\.event\.repository\.default_branch/);
+  assert.deepEqual(pr.concurrency, { group: "artifact-policy-head-${{ matrix.head }}", "cancel-in-progress": false });
+  assert.equal(pr.steps[1].env.PR_HEAD, "${{ matrix.head }}");
+  assert.deepEqual(pr.steps.flatMap((step) => step.run ?? []), ['node scripts/artifact-policy.mjs pr-status "$PR_HEAD"']);
+  const other = artifact.jobs["check-other-pr"];
+  assert.equal(other.concurrency.group, "artifact-policy-pr-${{ github.event.number }}");
+  assert.deepEqual(other.permissions, pr.permissions);
+  assert.deepEqual(other.steps[0], pr.steps[0]);
+  assert.deepEqual(other.steps.flatMap((step) => step.run ?? []), ["node scripts/artifact-policy.mjs pr-status"]);
+  assert.deepEqual(artifact.jobs["release-text-audit"].steps.flatMap((step) => step.run ?? []), [
+    "node scripts/artifact-policy.mjs release-event", 'node scripts/artifact-policy.mjs release "$RELEASE_ID"',
+  ]);
+  assert.ok(!workflow("ci").on.pull_request.types?.includes("edited"));
+
+  const release = workflow("release");
+  const steps = release.jobs.prepare.steps;
+  const ancestry = steps.find((step) => step.run === "git merge-base --is-ancestor HEAD refs/remotes/origin/main");
+  assert.equal(ancestry?.if, "github.event_name == 'push'");
+  const generate = steps.findIndex((step) => step.run?.startsWith("node scripts/release-notes.mjs notes "));
+  const check = steps.findIndex((step) => step.run?.startsWith("node scripts/artifact-policy.mjs release-file "));
+  const upload = steps.findIndex((step) => step.uses?.startsWith("actions/upload-artifact@"));
+  assert.ok(generate >= 0 && generate < check && check < upload);
+  assert.equal(steps[check].if, undefined);
+  assert.ok(release.jobs.release.needs.includes("prepare"));
+});
+
 test("release-33: the merge-on-green script judges each workflow's newest run, keeping a status context judged by its state (release-29)", (t) => {
   if (spawnSync("jq", ["--version"]).error) {
     t.skip("jq is not on PATH: the script's jq filters cannot run");
@@ -718,7 +758,7 @@ test("release-33: the merge-on-green script judges each workflow's newest run, k
   }
   const script = readFileSync(join(root, "scripts/merge-on-green.sh"), "utf8");
   const newest = /^newest='([^']*)'$/m.exec(script)?.[1];
-  const state = /--jq "\(\$newest\)"'( as \$checks [^']*)'/.exec(script)?.[1];
+  const state = /--jq "\(\$newest\)"'( as \$checks\s+[^']*)'/.exec(script)?.[1];
   const failing = /--jq "\(\$newest\)"'( \| \.\[\] [^']*)'/.exec(script)?.[1];
   assert.ok(newest && state && failing, "the script's jq filters");
   const jq = (filter, input) => {
@@ -737,23 +777,34 @@ test("release-33: the merge-on-green script judges each workflow's newest run, k
     check("journeys (ubuntu-latest)", 9973185691, "COMPLETED", "CANCELLED"),
     check("test (ubuntu-latest, 22)", 39980673777, "COMPLETED", "SUCCESS"),
     check("journeys (ubuntu-latest)", 39980673777, "COMPLETED", "SUCCESS"),
+    { __typename: "StatusContext", context: "artifact-policy", state: "SUCCESS" },
     check("checks", 39980673777, "COMPLETED", "SUCCESS"),
   ];
   const context = { __typename: "StatusContext", context: "ci/external", state: "SUCCESS", targetUrl: "https://ci.example.test/build/7" };
   const label = (entry) => `${entry.name ?? entry.context} ${entry.conclusion ?? entry.state}`;
-  const [kept] = jq(newest, { statusCheckRollup: [...checks, context] });
-  assert.deepEqual(kept.map(label).sort(), ["checks SUCCESS", "ci/external SUCCESS", "journeys (ubuntu-latest) SUCCESS", "test (ubuntu-latest, 22) SUCCESS"]);
-  const pr = { headRefOid: "b6bd25a7", mergeable: "MERGEABLE", statusCheckRollup: checks };
-  assert.deepEqual(jq(`(${newest})${state}`, pr), [{ head: "b6bd25a7", mergeable: "MERGEABLE", done: true, green: true }]);
+  const maintenance = { __typename: "StatusContext", context: "artifact-policy/pr-43", state: "FAILURE" };
+  const [kept] = jq(newest, { statusCheckRollup: [...checks, context, maintenance] });
+  assert.deepEqual(kept.map(label).sort(), ["artifact-policy SUCCESS", "checks SUCCESS", "ci/external SUCCESS", "journeys (ubuntu-latest) SUCCESS", "test (ubuntu-latest, 22) SUCCESS"]);
+  const pr = { headRefOid: "b6bd25a7", mergeable: "MERGEABLE", statusCheckRollup: [...checks, maintenance] };
+  const result = (done, green, waitingPolicy = false) => [{ head: pr.headRefOid, mergeable: pr.mergeable, done, green, waitingPolicy }];
+  assert.deepEqual(jq(`(${newest})${state}`, pr), result(true, true));
+  const missingPolicy = { ...pr, statusCheckRollup: checks.filter((entry) => entry.context !== "artifact-policy") };
+  assert.deepEqual(jq(`(${newest})${state}`, missingPolicy), result(false, false, true));
+  const namesake = { ...missingPolicy, statusCheckRollup: [...missingPolicy.statusCheckRollup, { ...check("artifact-policy", 39980673771, "COMPLETED", "SUCCESS"), workflowName: "Artifact Policy" }] };
+  assert.deepEqual(jq(`(${newest})${state}`, namesake), result(false, false, true));
+  const pendingPolicy = { ...pr, statusCheckRollup: [...missingPolicy.statusCheckRollup, { context: "artifact-policy", state: "PENDING" }] };
+  assert.deepEqual(jq(`(${newest})${state}`, pendingPolicy), result(false, false));
+  const failedPolicy = { ...pr, statusCheckRollup: [...missingPolicy.statusCheckRollup, { context: "artifact-policy", state: "FAILURE" }] };
+  assert.deepEqual(jq(`(${newest})${state}`, failedPolicy), result(true, false));
   const red = { statusCheckRollup: [...checks.slice(0, 3), check("journeys (ubuntu-latest)", 39980673777, "COMPLETED", "FAILURE"), checks.at(-1)] };
   assert.deepEqual(jq(`(${newest})${failing}`, red), ["journeys (ubuntu-latest) FAILURE"]);
   // A commit status has no status or conclusion: its state decides both.
-  assert.deepEqual(jq(`(${newest})${state}`, { ...pr, statusCheckRollup: [...checks, context] }), [{ head: "b6bd25a7", mergeable: "MERGEABLE", done: true, green: true }]);
+  assert.deepEqual(jq(`(${newest})${state}`, { ...pr, statusCheckRollup: [...checks, context] }), result(true, true));
   for (const waiting of ["PENDING", "EXPECTED"]) {
-    assert.deepEqual(jq(`(${newest})${state}`, { ...pr, statusCheckRollup: [...checks, { ...context, state: waiting }] }), [{ head: "b6bd25a7", mergeable: "MERGEABLE", done: false, green: false }], waiting);
+    assert.deepEqual(jq(`(${newest})${state}`, { ...pr, statusCheckRollup: [...checks, { ...context, state: waiting }] }), result(false, false), waiting);
   }
   const failed = { ...pr, statusCheckRollup: [...checks, { ...context, state: "FAILURE" }] };
-  assert.deepEqual(jq(`(${newest})${state}`, failed), [{ head: "b6bd25a7", mergeable: "MERGEABLE", done: true, green: false }]);
+  assert.deepEqual(jq(`(${newest})${state}`, failed), result(true, false));
   assert.deepEqual(jq(`(${newest})${failing}`, failed), ["ci/external FAILURE"]);
   // An earlier successful gate, an unrelated workflow's namesake or an
   // optional status context cannot supply a missing gate in the newest CI run.
@@ -762,11 +813,11 @@ test("release-33: the merge-on-green script judges each workflow's newest run, k
     { ...check("checks", 39980673778, "COMPLETED", "SUCCESS"), workflowName: "Other" },
     { ...context, context: "checks" },
   ]) {
-    assert.deepEqual(jq(`(${newest})${state}`, { ...pr, statusCheckRollup: [...checks.slice(0, -1), substitute] }), [{ head: "b6bd25a7", mergeable: "MERGEABLE", done: true, green: false }]);
+    assert.deepEqual(jq(`(${newest})${state}`, { ...pr, statusCheckRollup: [...checks.slice(0, -1), substitute] }), result(true, false));
   }
   for (const conclusion of ["SKIPPED", "NEUTRAL", "FAILURE", "CANCELLED"]) {
     const blocked = { ...pr, statusCheckRollup: [...checks.slice(0, -1), check("checks", 39980673777, "COMPLETED", conclusion)] };
-    assert.deepEqual(jq(`(${newest})${state}`, blocked), [{ head: "b6bd25a7", mergeable: "MERGEABLE", done: true, green: false }], conclusion);
+    assert.deepEqual(jq(`(${newest})${state}`, blocked), result(true, false), conclusion);
     assert.deepEqual(jq(`(${newest})${failing}`, blocked), [`checks ${conclusion}`]);
   }
 });
@@ -810,7 +861,7 @@ test("release-33: merge-on-green refuses missing or skipped CI checks gates even
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GH_PR: fixture, GH_LOG: log },
     });
     assert.equal(run.status, 1, `${name}: ${run.stderr}`);
-    assert.match(run.stderr, /without a successful CI checks gate/, name);
+    assert.match(run.stderr, /without successful CI and artifact-policy gates/, name);
     assert.equal(readFileSync(log, "utf8"), "", `${name}: no merge was attempted`);
     assert.doesNotMatch(run.stdout, /Merged #232/, name);
   }
@@ -835,12 +886,19 @@ test("release-33: the merge-on-green script polls again after a failed or empty 
   ].join("\n"), { mode: 0o755 });
   writeFileSync(join(bin, "sleep"), '#!/usr/bin/env bash\necho "sleep $*" >> "$GH_LOG"\n', { mode: 0o755 });
   const state = (head) => JSON.stringify({ head, mergeable: "MERGEABLE", done: true, green: true });
+  const head = "b".repeat(40);
+  const text = (body) => JSON.stringify({ headRefOid: head, title: "Update documentation", body });
+  const awaitingPolicy = JSON.stringify({ head, done: false, green: false, waitingPolicy: true });
+  const pendingPolicy = JSON.stringify({ head, done: false, green: false, waitingPolicy: false });
   const cases = [
-    { name: "a failed and an empty read, then green", replies: ["2b11055a", "fail", "", state("2b11055a")], status: 0, merged: true },
-    { name: "a failed read, then another head", replies: ["2b11055a", "fail", state("3c22166b")], status: 2, merged: false },
-    { name: "green, then a merge GitHub refuses", replies: ["2b11055a", state("2b11055a")], status: 2, merged: true, refused: true },
+    { name: "a delayed artifact status", replies: [head, awaitingPolicy, pendingPolicy, state(head), text(null)], status: 0, merged: true, waits: true },
+    { name: "an artifact status that stays missing", replies: [head, ...Array(11).fill(awaitingPolicy)], status: 1, merged: false, waits: true, timesOut: true },
+    { name: "a failed and an empty read, then green", replies: [head, "fail", "", state(head), text("Improve Claude Code support.")], status: 0, merged: true },
+    { name: "a failed read, then another head", replies: [head, "fail", state("c".repeat(40))], status: 2, merged: false },
+    { name: "green, then a merge GitHub refuses", replies: [head, state(head), text(null)], status: 2, merged: true, refused: true },
+    { name: "green with a footer in the latest text", replies: [head, state(head), text("Reviewer: GPT-6.2 Sol")], status: 1, merged: false, footer: true },
   ];
-  const merge = "pr merge 232 --merge --match-head-commit 2b11055a";
+  const merge = `pr merge 232 --merge --match-head-commit ${head}`;
   for (const [index, c] of cases.entries()) {
     const log = join(dir, `${index}.log`);
     const count = join(dir, `${index}.count`);
@@ -851,12 +909,12 @@ test("release-33: the merge-on-green script polls again after a failed or empty 
     const refuse = join(dir, `${index}.refuse`);
     if (c.refused) writeFileSync(refuse, "");
     const run = spawnSync("bash", [join(root, "scripts/merge-on-green.sh"), "232"], {
-      encoding: "utf8",
+      encoding: "utf8", timeout: 20000,
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GH_LOG: log, GH_COUNT: count, GH_REPLIES: replies, GH_MERGE_FAIL: refuse },
     });
     const calls = readFileSync(log, "utf8").split("\n").filter(Boolean);
     assert.equal(run.status, c.status, `${c.name}: ${run.stderr}`);
-    assert.equal(calls.includes("sleep 60"), c.replies.includes("fail"), `${c.name}: a failed read, and only a failed read, waits the poll's 60 s and reads again`);
+    assert.equal(calls.includes("sleep 60"), Boolean(c.waits || c.replies.includes("fail")), `${c.name}: pending results and failed reads wait before retrying`);
     // Where the merge went, never how many times (release-31): the checked head, and no other.
     assert.equal(calls.includes(merge), c.merged, `${c.name}: the merge names the checked head`);
     assert.ok(calls.filter((call) => call.startsWith("pr merge ")).every((call) => call === merge), `${c.name}: no merge names another head`);
@@ -866,6 +924,10 @@ test("release-33: the merge-on-green script polls again after a failed or empty 
     } else if (c.refused) {
       assert.match(run.stderr, /GitHub refused the merge; if the head moved, run again for the new head\./, c.name);
       assert.doesNotMatch(run.stdout, /Merged #232/, c.name);
+    } else if (c.footer) {
+      assert.match(run.stderr, /Current PR description: line 1 has an AI attribution footer/, c.name);
+    } else if (c.timesOut) {
+      assert.match(run.stderr, /No artifact-policy status was reported for the head after 10 retries/, c.name);
     } else {
       assert.match(run.stderr, /The head moved; run again for the new head\./, c.name);
     }

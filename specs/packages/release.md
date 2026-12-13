@@ -36,6 +36,7 @@ When assembling release notes, the release workflow shall use a non-empty exact-
 - a stable CLI release takes its changes since the preceding stable CLI release, including changes first published in an intervening beta;
 - without a published ancestor it identifies the first release on that channel's history and its source commit;
 - with no new source commits it explicitly reports the empty range;
+- generated summaries omit source branch names from GitHub merge subjects;
 - an exact-version section is optional, and existing historical sections remain unchanged.
 
 #### release-6
@@ -70,6 +71,24 @@ When the release workflow publishes a scoped package, it shall use `--access pub
 When the release workflow completes publishing, it shall create a GitHub release with the prepared notes [[release-5](#release-5)] and the channel's title ([DR-056](../decisions/056-release-naming.md)):
 
 - CLI: `Spex CLI vMAJOR.MINOR.PATCH` for a stable release, `Spex CLI vMAJOR.MINOR.PATCH-beta.N` for a GitHub prerelease.
+
+#### release-55
+
+When preparing a CLI release, the workflow shall pass the artifact policy on the source commit [[git-8](git.md#git-8)] and exact prepared notes before publication [[release-8](#release-8)]:
+
+- For publication require the source to be reachable from protected `main`, where the repository admits commits through the pull-request gate [[release-29](#release-29)].
+- Reject AI credits and prohibited agent-session links, metadata fields, and AI attribution footers in the notes [[git-7](git.md#git-7)].
+
+#### release-56
+
+When the release audit runs for a GitHub release, it shall check the current title and notes of a published release for the same prohibited material as prepared notes [[release-55](#release-55)] and report any failure on the workflow run:
+
+- On a publication or edit event GitHub delivers, use the event's release ID.
+- On a maintainer dispatch on the default branch, use the requested release ID.
+
+#### release-57
+
+When a regular public release has shipped, maintainers shall preserve its source commit and the published references to it, allowing repairs to release text and to prerelease history where no published stable reference is changed.
 
 #### release-18
 
@@ -108,7 +127,7 @@ The published package shall include a `README.md` that documents what the tool d
 
 #### release-15
 
-When preparing a release tag, the developer/agent shall select an intended committed and pushed source revision, with full channel validation required after the tag is pushed and before publication [[release-18](#release-18)], without requiring a version-only PR, merge commit or prior CI run for that revision ([DR-220](../decisions/220-tags-own-release-versions.md)).
+When preparing a new public release tag, the developer/agent shall select an intended committed and pushed source revision containing the artifact publication gate [[release-55](#release-55)] and the full channel validation required before publication [[release-18](#release-18)], without requiring a version-only PR, merge commit or prior CI run for that revision ([DR-220](../decisions/220-tags-own-release-versions.md)).
 
 #### release-16
 
@@ -140,12 +159,23 @@ When preparing a CLI release tag, the developer/agent shall run the live migrati
 
 #### release-29
 
-When a pull request into `main` is ready, the maintainer shall ask for a merge on green, and the repository shall merge it with a merge commit once its CI `checks` result succeeds on the pull request's head [[release-44](#release-44)], requiring no re-run for a later move of `main` ([DR-145](../decisions/145-merge-on-green.md), [DR-199](../decisions/199-release-gated-full-validation.md)):
+When a pull request into `main` is ready, the maintainer shall ask for a merge on green, and the repository shall merge it with a merge commit once its CI `checks` [[release-44](#release-44)] and `artifact-policy` [[release-58](#release-58)] results succeed on the pull request's head, requiring no re-run for a later move of `main` ([DR-145](../decisions/145-merge-on-green.md), [DR-199](../decisions/199-release-gated-full-validation.md)):
 
-- `checks` is the sole required status check, with the branch not required to be up to date;
+- the native signed-commit rule covers repository branches, and `main` requires both status checks without requiring the branch to be up to date;
 - a base branch is never deleted while a pull request still targets it;
 - a conflicting pull request merges only once the branch merges `main` and its checks pass again on that head;
-- where the repository can hold no protection, `npm run merge-on-green -- <number>` waits for the head's newest CI run and successful `checks` result, then merges naming the head it checked, refusing to act once that head moved or the gate is not green.
+- where the repository can hold no protection, `npm run merge-on-green -- <number>` requires the latest successful results for both checks on the head, ignores dedicated policy statuses from pull requests to other branches, and rechecks the current title and description immediately before merging that head [[release-58](#release-58)].
+- after the other checks succeed, the local merge helper waits for a pending artifact status and retries a missing artifact status for up to ten one-minute polls.
+
+#### release-58
+
+When a pull request opens, reopens, receives a new head, is edited or closes, the artifact policy shall refresh the applicable head statuses against current open pull requests:
+
+- Run trusted code from the default branch without executing pull-request code or rerunning package validation.
+- For `main`, serialize updates to `artifact-policy` per head, including the prior head after a move and the existing head after a close or retarget, and evaluate every open pull request that currently shares that head and targets `main`.
+- For other base branches use a pull-request-specific status for the open pull request.
+- Check the applicable pull requests' current titles and descriptions for the same prohibited material as prepared notes [[release-55](#release-55)] and every introduced commit for allowed AI attribution [[git-4](git.md#git-4)] [[git-7](git.md#git-7)].
+- Use the native signed-commit ruleset in public repositories [[release-29](#release-29)] and require GitHub verification of every introduced commit in private repositories [[git-8](git.md#git-8)].
 
 #### release-30
 
@@ -156,7 +186,7 @@ When a push reaches a pull request's branch, the CI workflow shall cancel the ru
 When a pull request targets `main`, a documentation-only one included, CI shall build the CLI package, run its tests, lint its specs and check its guards through `spex verify --full` [[guards-17](guards.md#guards-17)] [[guards-63](guards.md#guards-63)], taking nothing from a check record and naming no agent in `SPEX_AGENT` [[guards-64](guards.md#guards-64)] ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-255](../decisions/255-two-repositories-spex-and-spex-ide.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md)):
 
 - release validation runs the CLI on each supported platform and Node version, using Java for TLC and the configured proof system for proof checks, and runs `spex verify --full` with `SPEX_AGENT` unset;
-- an explicit manual request may run full validation; one `checks` result gates merge [[release-44](#release-44)].
+- an explicit manual request may run full validation; one `checks` result represents CI validation [[release-44](#release-44)].
 
 #### release-44
 
@@ -217,7 +247,7 @@ When a release candidate tarball is inspected via `npm pack --dry-run`, the insp
 
 #### release-28
 
-When the release-notes integration suite runs the actual notes command over isolated Git histories and published-release records, the suite shall verify exact-version curated notes with pinned repository links, same-channel published ancestor commit ranges, exclusion of drafts/unpublished tags/unrelated branches and stale `[Unreleased]` text, empty ranges, first releases and rejection of a tag naming another revision [[release-5](#release-5)] [[release-16](#release-16)], as well as channel titles, beta identity and npm distribution tags [[release-11](#release-11)] [[release-7](#release-7)].
+When the release-notes integration suite runs the actual notes command over isolated Git histories and published-release records, the suite shall verify exact-version curated notes with pinned repository links, same-channel published ancestor commit ranges, exclusion of drafts/unpublished tags/unrelated branches and stale `[Unreleased]` text, empty ranges, first releases, omission of GitHub merge branch names and rejection of a tag naming another revision [[release-5](#release-5)] [[release-16](#release-16)], as well as channel titles, beta identity and npm distribution tags [[release-11](#release-11)] [[release-7](#release-7)].
 
 ### CLI Publication Coverage
 
@@ -233,7 +263,15 @@ When the release suite exercises CLI tags against publication and adoption fixtu
 
 #### release-33
 
-When the repository-system audit drives isolated workflow fixtures, it shall verify that every pull request selects build, CLI tests, spec lint and guard checks, the guard checks running `spex verify --full` with `SPEX_AGENT` unset, whatever the pull request touches, and the release platform matrix selects the complete CLI validation with `spex verify --full` [[release-34](#release-34)], a newer head supersedes the old one [[release-30](#release-30)], the sole required check reflects every required job [[release-44](#release-44)] [[release-29](#release-29)], cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)], a leaked test resource fails by file name [[release-51](#release-51)], and local gates run their configured checks, the pre-push check's `spex verify` without `--full` and with `SPEX_AGENT` unset [[release-35](#release-35)] [[release-32](#release-32)].
+When the repository-system audit drives isolated workflow fixtures, it shall verify that every pull request selects build, CLI tests, spec lint and guard checks, the guard checks running `spex verify --full` with `SPEX_AGENT` unset, whatever the pull request touches, and the release platform matrix selects the complete CLI validation with `spex verify --full` [[release-34](#release-34)], a newer head supersedes the old one [[release-30](#release-30)], the required CI check reflects every required job [[release-44](#release-44)] and merge-on-green requires both gates, waits for a late or pending artifact result, and stops after bounded retries if it stays missing [[release-29](#release-29)], cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)], a leaked test resource fails by file name [[release-51](#release-51)], and local gates run their configured checks, the pre-push check's `spex verify` without `--full` and with `SPEX_AGENT` unset [[release-35](#release-35)] [[release-32](#release-32)].
+
+#### release-59
+
+When the artifact policy integration suite exercises workflow entry points with GitHub fixtures, it shall verify that the trusted job covers every open main-targeting PR sharing the head even after the triggering PR moves, closes or retargets, checks all pages of the commit range and rejects unverified private-repository commits [[release-58](#release-58)], the local merge gate refuses a footer added after a passing status [[release-29](#release-29)], admitted ancestry, a checked source and prepared notes gate publication [[release-55](#release-55)], and a prohibited footer in a published release is reported after an edit event or manual audit [[release-56](#release-56)].
+
+#### release-60
+
+When maintainers audit release repairs, the repository audit shall verify that each regular release's GitHub tag target and any recorded package provenance source SHA match the respective values recorded before the repair [[release-57](#release-57)].
 
 #### release-45
 

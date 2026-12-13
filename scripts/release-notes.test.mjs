@@ -126,3 +126,13 @@ test("stable CLI notes include changes present in a beta promoted at the same co
   assert.match(notes, /change the CLI contract/);
   assert.match(notes, /compare\/cli-v6\.0\.0\.\.\.cli-v7\.0\.0/);
 });
+
+test("release-28: generated notes omit branch names from GitHub merge summaries", t => {
+  const { root, git, commit } = fixture(t);
+  commit("old stable"); git("tag", "cli-v6.0.0");
+  const merge = commit("Merge pull request #12 from sublang-ai/claude/example"); git("tag", "cli-v6.0.1");
+  const notes = generatedChanges(root, parseTag("cli-v6.0.1"), repository, [published("cli-v6.0.0", "01")]);
+  assert.match(notes, /Merge pull request #12 \(/);
+  assert.ok(notes.includes(`/commit/${merge}`));
+  assert.doesNotMatch(notes, /sublang-ai\/claude\/example/);
+});

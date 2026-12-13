@@ -35,6 +35,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Require admitted source ancestry for publication
+        if: github.event_name == 'push'
+        run: git merge-base --is-ancestor HEAD refs/remotes/origin/main
       - name: Create local candidate tag for branch validation
         if: github.event_name == 'workflow_dispatch'
         shell: bash
@@ -49,6 +52,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/release-notes.mjs notes --tag="$RELEASE_TAG" --repository="$GITHUB_REPOSITORY" --out=release-notes.md
+      - name: Check release source and prepared notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/artifact-policy.mjs release-file "$(git rev-parse HEAD)" release-notes.md
       - name: Verify breaking CLI promotion against the adopted prerelease
         env:
           GH_TOKEN: ${{ github.token }}
