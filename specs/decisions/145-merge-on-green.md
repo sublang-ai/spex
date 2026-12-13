@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-10-23).
+Accepted (2026-10-23); revised (2026-12-12).
 Amends [DR-086](086-tests-in-tiers.md).
 Amended by [DR-185](185-the-suites-a-change-reaches.md), [DR-199](199-release-gated-full-validation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md).
 
@@ -21,9 +21,10 @@ The suites held assumptions the CI platform did not share: an order Git's listin
 ## Decision
 
 - Amends [DR-086](086-tests-in-tiers.md) in the CI check tier: the check is the gate every merge into `main` passes through, run once per pull-request head.
-- `main` is protected: a merge into it requires the CI workflow's one `checks` result ([DR-199](199-release-gated-full-validation.md)) to have passed on the pull request's head, with no requirement that the branch be up to date with `main`, so a green run stands until the branch itself changes.
+- `main` requires signed commits, the CI workflow's `checks` result ([DR-199](199-release-gated-full-validation.md)) and an independent `artifact-policy` result on the pull request's head, with no requirement that the branch be up to date with `main`.
 - A pull request merges by GitHub's auto-merge once its checks pass, the maintainer having asked for the merge when the pull request was ready, so no interval stands between green and merged for `main` to move in; where the repository can hold no protection — a private repository on GitHub's free plan — the maintainer merges through `npm run merge-on-green`, which waits for the checks of the head's newest run and merges the moment they are green.
-- The CI workflow runs one run per pull-request head: a push to the branch cancels the run of the head it supersedes, while a push to `main` cancels nothing.
+- The CI workflow runs once per pull-request head: a push to the branch cancels the run of the head it supersedes, while a push to `main` cancels nothing.
+- The artifact policy checks new commits and current pull-request text independently of CI, so metadata edits cost one small job and leave the CI run alone.
 - A pull request runs the package build, tests, spec lint and guard verification ([DR-185](185-the-suites-a-change-reaches.md)); full validation runs for publication or on request, never on a schedule or after a push to `main` ([DR-199](199-release-gated-full-validation.md)).
 - A base branch is never deleted while a pull request still targets it: GitHub retargets its children only when the base merges, and deleting it closes them.
 - Before a push, the developer/agent runs the pre-push check — no conflict marker left in the tree, `spex lint`, `spex verify` ([DR-252](252-a-guard-is-kept-beside-the-code.md)), the package build and browser test type check — so a push never carries what the first CI minute would refuse, nor a spec item id another branch took.
@@ -34,4 +35,4 @@ The suites held assumptions the CI platform did not share: an order Git's listin
 
 - A red test on `main` blocks every merge until `main` is fixed, which is what keeps `main` green: a fix for `main` is a pull request like any other, and it merges once its own checks pass.
 - `release` states the merge rule, the run per head, the pre-push check and the parity script; its workflow audit asserts the cancellation rule and the required check.
-- The repository's branch protection and auto-merge settings are the operator's to set; the record names them so a person can check them against the specs.
+- The repository operator configures branch protection, including signature verification and both status checks, and auto-merge.

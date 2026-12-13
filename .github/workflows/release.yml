@@ -49,6 +49,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/release-notes.mjs notes --tag="$RELEASE_TAG" --repository="$GITHUB_REPOSITORY" --out=release-notes.md
+      - name: Check release source and prepared notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/artifact-policy.mjs release-file "$(git rev-parse HEAD)" release-notes.md
       - name: Verify breaking CLI promotion against the adopted prerelease
         env:
           GH_TOKEN: ${{ github.token }}

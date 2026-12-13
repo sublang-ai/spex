@@ -27,6 +27,9 @@ Where a commit message includes a body, when writing the body, the commit body s
 
 When AI assists in coding or authoring, the commit message shall include one or more `Co-authored-by` trailers in the final contiguous trailer block recognized by Git, with no blank lines between trailers and each trailer using the format `<model> (<role>) <email>`, where `<role>` is one of `coder|reviewer|maintainer` and `<email>` is `cligent@sublang.ai`:
 
+- Use the actual versioned model name, beginning with an ASCII letter and containing a digit before any bracketed variant suffix, with spaces between words and letters, digits, dots, hyphens or underscores in words.
+- Settings and placeholders such as `default` and role-only credits are invalid.
+
 ```text
 Co-authored-by: GPT-6 Sol (coder) <cligent@sublang.ai>
 Co-authored-by: Claude Opus 5.5 (reviewer) <cligent@sublang.ai>
@@ -35,6 +38,18 @@ Co-authored-by: Claude Opus 5.5 (reviewer) <cligent@sublang.ai>
 ### git-5
 
 Where a commit realizes a recorded intent, the commit message shall reference the intent record by its bare ID in the `IR-<N>` form, in the subject or body.
+
+### git-7
+
+A commit message shall keep AI attribution exclusively in the credit trailers [[git-4](#git-4)], excluding the following markers:
+
+- `Claude-Session` anywhere and agent, AI, Claude, Codex or Copilot session metadata labels.
+- Links with a nonempty session path on `claude.ai` or `claude.com` (`/code/`, `/chat/`, `/share/`), `chatgpt.com` or `chat.openai.com` (`/codex/`, `/c/`, `/share/`), or `codex://threads/`.
+- Standalone AI generation or role-credit lines, including their Markdown forms.
+
+### git-8
+
+When a GitHub commit is checked for project admission, the artifact policy shall require GitHub's verified signature result and check the message for permitted AI attribution [[git-4](#git-4)] [[git-7](#git-7)], failing on unavailable evidence and identifying the commit and rule on rejection.
 
 ## Verification
 
@@ -47,3 +62,7 @@ When a prepared commit is audited, the audit shall assert the commit follows thi
 - any body explains what and why, wrapped at 72 chars [[git-3](#git-3)];
 - an AI-assisted commit's required `Co-authored-by` trailer or trailers appear in Git's parsed trailer block and use the prescribed format [[git-4](#git-4)];
 - a commit realizing a recorded intent references the intent record's ID [[git-5](#git-5)].
+
+### git-9
+
+When the artifact policy integration suite checks GitHub commit fixtures through the command used by the workflows, it shall verify that Git-accepted exact versioned credits and ordinary text pass [[git-4](#git-4)], a placeholder, misplaced credit, agent-session link or AI footer fails [[git-7](#git-7)], and invalid or unavailable verification fails with diagnostics [[git-8](#git-8)].

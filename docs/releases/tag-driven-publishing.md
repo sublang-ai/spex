@@ -7,6 +7,8 @@ A push of a `cli-vX.Y.Z` tag publishes the inspected `@sublang/spex` tarball to 
 
 Prepare the [CLI release checks](../release-smoke.md). The workflow derives the root package and lockfile versions from the tag before running the full CLI matrix. It uses the changelog's exact-version section, or generates notes from published ancestors. Stable CLI notes compare with the previous stable CLI. A GitHub release or npm version already present stops publication.
 
+The workflow checks the source commit's GitHub signature and the exact prepared release notes before publication. Put AI attribution only in commit trailers using the actual model and role. GitHub release publications and edits receive a follow-up text check. [Git workflow](../../specs/packages/git.md)
+
 A breaking change to the executable or a declared export takes a new major version. Publish its beta first. Adopt the exact registry beta in a pull request in `sublang-ai/spex-ide`, run its full workflow on the final PR head, then merge that adoption. The stable CLI tag must name the same source commit as the tested beta.
 
 To check a version in a temporary checkout, run:
@@ -16,3 +18,11 @@ node scripts/release-version.mjs prepare --tag=cli-vX.Y.Z-beta.N
 npm ci
 npm run build
 ```
+
+## GitHub settings
+
+- Require signed commits on repository branches. Require `checks` and `artifact-policy` on `main`, with GitHub Actions as the source for the checks. Leave the up-to-date requirement off.
+- Protect stable published tags against updates and deletions, including historical stable tags where applicable. Exclude prerelease tag patterns so they remain repairable when no stable release relies on their source. Keep published npm references intact.
+- Apply the same signed-commit, tag and artifact rules in each repository that ships independently. Reuse `scripts/artifact-policy.mjs`, the Artifact Policy workflow and the release preparation step that checks the notes file.
+
+GitHub reruns the artifact check when a pull request title or description changes. The status belongs to the commit and the recheck is asynchronous, so complete metadata edits before requesting auto-merge. GitHub likewise accepts release text edits before the audit runs. [Workflow triggers](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows), [Ruleset options](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)

@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+const sessionField = /^(?:claude|codex|copilot|agent|ai)[ -]session(?:[ -]id)?\s*:/i;
+const sessionLink = /(?:https?:\/\/(?:[^/?#@\s]+@)?(?:[a-z0-9-]+\.)*(?:(?:claude\.(?:ai|com)(?::\d+)?\/(?:code|chat|share))|(?:(?:chatgpt\.com|chat\.openai\.com)(?::\d+)?\/(?:codex|c|share)))|codex:\/\/threads)\/[^\s/?#<>()[\]"`]/i;
+const aiName = /^(?:(?:Anthropic(?:'s)?\s+)?Claude\b|ChatGPT\b|OpenAI\b|Codex\b|GPT[ -]|(?:GitHub\s+)?Copilot\b|(?:Google\s+)?Gemini\b|Cursor\b|Devin\b|Cligent\b|AI(?:\b|[-_]))/i;
+const claudeProduct = /^Claude(?:[ -](?:Code|Fable|Opus|Haiku|Sonnet|\d)\b|\s*(?=<|$))/i;
+const generated = /^(?:generated|written|created|authored|co-authored|reviewed)\s+(?:with|by|using)\s+[*_`\[]*/i;
+const creditLabel = /^co-authored-by\s*:\s*/i;
+const aiAddress = /(?:\bcligent@sublang\.ai\b|\bnoreply@anthropic\.com\b|\b(?:claude|copilot|codex|cursor)(?:\[bot\])?@users\.noreply\.github\.com\b)/i;
+const roleFooter = /^credits?(?:\s+to|:)\s+(?:coder|reviewer|maintainer)\s+(?:<|&lt;)/i;
+const namedCredit = /^Co-authored-by: ([A-Za-z][A-Za-z0-9._-]*(?: [A-Za-z0-9._-]+)*)(?:\[[A-Za-z0-9]+\])? \((?:coder|reviewer|maintainer)\) <cligent@sublang\.ai>$/;
+const placeholder = /(?:^|[ ._-])(?:default|inherit|unknown|auto)(?:$|[ ._-])/i;
+const sha = /^[a-f0-9]{40}$/;
+
+function lines(text) {
+  return text.split(/\r?\n/);
+}
+
+function unwrap(line) {
+  return line.trim().replace(/^(?:<!--\s*)?(?:[-*>]+\s+)?(?:[🤖✨]\uFE0F?\s*)?[*_`\[]*/u, "");
+}
+
+function aiCredit(line) {
+  const label = creditLabel.exec(unwrap(line));
+  if (!label) return false;
+  const author = label.input.slice(label[0].length).replace(/^[*_`\[]*/, "");
+  return aiAddress.test(author) || /\((?:coder|reviewer|maintainer)\)/i.test(author) ||
+    (aiName.test(author) && (!/^Claude\b/i.test(author) || claudeProduct.test(author)));
+}
+
+function textViolations(text, allowCredit) {
+  const errors = [];
+  for (const [index, line] of lines(text).entries()) {
+    const mark = (reason) => errors.push(`line ${index + 1} has ${reason}`);
+    const content = unwrap(line);
+    const attribution = generated.exec(content);
+    const roleCredit = roleFooter.exec(content);
+    if (sessionField.test(content) || (allowCredit && /\bclaude-session\b/i.test(line))) mark("agent session metadata");
+    if (sessionLink.test(line)) mark("an agent session link");
+    if ([attribution, roleCredit].some((prefix) => prefix && aiName.test(content.slice(prefix[0].length)))) mark("an AI attribution footer");
+    if (!allowCredit && aiCredit(line)) mark("an AI co-author credit");
+  }
+  return errors;
+}
+
+function commitViolations(commit) {
+  const message = commit.commit?.message;
+  if (!sha.test(commit.sha) || typeof message !== "string") throw new Error("GitHub returned an incomplete commit record");
+  const errors = textViolations(message, true);
+  const verification = commit.commit.verification;
+  if (verification?.verified !== true) errors.push(`GitHub did not verify its signature (${verification?.reason ?? "verification unavailable"})`);
+
+  const originalLines = lines(message);
+  const messageLines = originalLines.slice(0, originalLines.findLastIndex((line) => /\S/.test(line)) + 1);
+  const credits = messageLines.flatMap((line, index) => aiCredit(line) ? [{ line, index }] : []);
+  if (credits.length > 0) {
+    const lastBlank = messageLines.findLastIndex((line) => /^\s*$/.test(line));
+    const parsed = lines(execFileSync("git", ["-c", "trailer.separators=:", "interpret-trailers", "--only-input", "--only-trailers", "--no-unfold"], {
+      input: message, encoding: "utf8",
+    }).trimEnd());
+    const contiguous = lastBlank >= 0 && parsed.length === messageLines.length - lastBlank - 1;
+    for (const { line, index } of credits) {
+      const model = namedCredit.exec(line)?.[1];
+      if (!model || !/\d/.test(model) || placeholder.test(model)) {
+        errors.push(`line ${index + 1} must credit the actual versioned model, role and cligent address`);
+      } else if (!contiguous || index <= lastBlank || !parsed.includes(line) || /^[\t ]/.test(messageLines[index + 1] ?? "")) {
+        errors.push(`line ${index + 1} must be a single-line AI credit in Git's final trailer block`);
+      }
+    }
+  }
+  return errors.map((error) => `Commit ${commit.sha}: ${error}`);
+}
+
+function api(path) {
+  const repository = process.env.GITHUB_REPOSITORY;
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository ?? "")) throw new Error("GITHUB_REPOSITORY must name the GitHub repository");
+  return JSON.parse(execFileSync("gh", ["api", `repos/${repository}/${path}`], {
+    encoding: "utf8", maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"],
+  }));
+}
+
+function prefixed(label, errors) {
+  return errors.map((error) => `${label}: ${error}`);
+}
+
+function checkPullRequest(event) {
+  const number = event.number;
+  if (!Number.isSafeInteger(number) || number < 1) throw new Error("Missing pull-request number in GitHub event");
+  const pr = api(`pulls/${number}`);
+  const { base, head, title, body } = pr;
+  if (!sha.test(base?.sha) || !sha.test(head?.sha) || typeof title !== "string" || (body !== null && typeof body !== "string")) {
+    throw new Error("GitHub returned incomplete pull-request data");
+  }
+  if (head.sha !== event.pull_request?.head?.sha) throw new Error("The pull-request head moved; check the current head");
+  const errors = [
+    ...prefixed(`PR #${number} title`, textViolations(title, false)),
+    ...prefixed(`PR #${number} description`, textViolations(body ?? "", false)),
+  ];
+  const seen = new Set();
+  for (let page = 1; ; page++) {
+    const { commits, total_commits: total } = api(`compare/${base.sha}...${head.sha}?per_page=100&page=${page}`);
+    if (!Array.isArray(commits) || !Number.isSafeInteger(total) || total < 0 || (seen.size < total && commits.length === 0)) {
+      throw new Error("GitHub returned an incomplete pull-request commit range");
+    }
+    for (const commit of commits) {
+      if (seen.has(commit.sha)) throw new Error("GitHub returned repeated commits in the pull-request range");
+      seen.add(commit.sha);
+      errors.push(...commitViolations(commit));
+    }
+    if (seen.size < total) continue;
+    if (seen.size !== total || (total > 0 && !seen.has(head.sha))) throw new Error("GitHub returned an incomplete pull-request commit range");
+    return errors;
+  }
+}
+
+function checkPublishedRelease(event) {
+  const id = event.release?.id;
+  if (!Number.isSafeInteger(id) || id < 1) throw new Error("Missing release ID in GitHub event");
+  const { name, body, draft } = api(`releases/${id}`);
+  if (draft === true) return [];
+  if (draft !== false || (name !== null && typeof name !== "string") || (body !== null && typeof body !== "string")) {
+    throw new Error("GitHub returned incomplete release data");
+  }
+  return [
+    ...prefixed(`Release ${id} title`, textViolations(name ?? "", false)),
+    ...prefixed(`Release ${id} notes`, textViolations(body ?? "", false)),
+  ];
+}
+
+function checkReleaseFile(revision, path) {
+  if (!sha.test(revision) || !path) throw new Error("Use release-file <source commit SHA> <notes file>");
+  const commit = api(`commits/${revision}`);
+  if (commit.sha !== revision) throw new Error("GitHub returned a different release source commit");
+  const notes = readFileSync(path, "utf8");
+  return [...commitViolations(commit), ...prefixed("Prepared release notes", textViolations(notes, false))];
+}
+
+try {
+  const [command, revision, path] = process.argv.slice(2);
+  let errors;
+  if (command === "release-file") {
+    errors = checkReleaseFile(revision, path);
+  } else {
+    const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+    if (command === "pr") errors = checkPullRequest(event);
+    else if (command === "release-event") errors = checkPublishedRelease(event);
+    else throw new Error("Use pr, release-event or release-file <source commit SHA> <notes file>");
+  }
+  if (errors.length > 0) {
+    console.error(errors.join("\n"));
+    process.exitCode = 1;
+  }
+} catch (error) {
+  console.error(`Artifact policy could not run: ${error.message}`);
+  process.exitCode = 2;
+}
