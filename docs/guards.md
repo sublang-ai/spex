@@ -398,7 +398,7 @@ A guard gets one result, the first row that holds:
 `Rule broken on the model` has its fault in one of three places:
 
 - the code is wrong and needs a separate fix with a regression test that reaches the breach.
-- the model misreads the code, and the translation is drafted again.
+- the model misreads the code. Check the shared declaration and correct any gaps before fresh drafters draft the translations again.
 - the translation's reading of the rule misreads the rule's item, and is drafted again against the unchanged item.
 
 The sequence TLC prints, read against the code and the item, tells which.

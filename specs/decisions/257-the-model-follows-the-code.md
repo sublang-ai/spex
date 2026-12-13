@@ -75,7 +75,7 @@ TLC checks the model against the rule, at the declared values.
 A sequence it finds is the result **Rule broken on the model**: the code, as modeled, can do what the rule forbids.
 This result takes precedence over every other result.
 Where the code is wrong, the skill fixes it apart from the guard only if the person asks for that fix ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
-Where the model misreads the code, the translation is drafted again.
+Where the model misreads the code, the skill checks the shared declaration for the same gaps as for a difference and corrects any it finds before fresh drafters draft all translations again.
 Where the translation's three rule operators misread the rule's item, they are drafted again against the unchanged item.
 The sequence TLC prints is read against the code and against the item to tell which.
 The rule's item and the cases are not changed to suit the code.
