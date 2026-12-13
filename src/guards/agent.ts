@@ -73,7 +73,15 @@ type Snapshot = { files: Map<string, string>; head: Map<string, string> };
 /** The project's files and guards as one picture found them: what an
  * agent's command, or a process it left running, did since is found
  * against it. */
-type Picture = { guards: Map<string, Read>; paths: Set<string>; snap: Snapshot; code: Set<string> };
+type Picture = {
+  guards: Map<string, Read>;
+  paths: Set<string>;
+  snap: Snapshot;
+  /** Each path of the code and the guards that depend on it. */
+  code: Map<string, string[]>;
+  /** The guards whose code an agent revised up to this picture. */
+  revisedCode: Set<string>;
+};
 
 function abs(root: string, path: string): string {
   return join(root, ...path.split("/"));
@@ -251,17 +259,21 @@ function picture(root: string, also: Iterable<string> = []): Picture & { index: 
   const read = readGuards(root);
   const paths = projectPaths(root, read.guards, also);
   const snap = snapshot(root, paths);
-  const code = new Set<string>();
+  const code = new Map<string, string[]>();
   for (const path of new Set([...paths, ...snap.head.keys()])) {
-    if (codeOf(root, read.guards, path)) code.add(path);
+    const names = guardsOfCode(root, read.guards, path);
+    if (names.length > 0) code.set(path, names);
   }
-  return { guards: read.guards, paths, snap, code, index: read.index, unreadable: read.unreadable };
+  return { guards: read.guards, paths, snap, code, revisedCode: new Set(), index: read.index, unreadable: read.unreadable };
 }
 
-/** Whether `path` is a file of the code the rule of any of `guards`
- * depends on, read as guards-62 reads it, on the files as they stand. */
-function codeOf(root: string, guards: ReadonlyMap<string, Read>, path: string): boolean {
-  return [...guards.values()].some(({ binding }) => ofCodePath(root, binding, path));
+/** Which guards depend on this code path as the files stand. */
+function guardsOfCode(root: string, guards: ReadonlyMap<string, Read>, path: string): string[] {
+  const names: string[] = [];
+  for (const [name, { binding }] of guards) {
+    if (ofCodePath(root, binding, path)) names.push(name);
+  }
+  return names;
 }
 
 /** Whether a kept fault's patch applies to the project's files as
@@ -404,7 +416,19 @@ function judge(root: string, before: Picture, after: Picture & { index: ItemInde
   // named anew by a declaration the command revised counts; a path the
   // command added is read by the declarations before on the files as
   // they stand.
-  const code = revised.filter((path) => before.code.has(path) || after.code.has(path) || codeOf(root, before.guards, path));
+  // Keep the guards too (guards-63). By a later guard's turn a file
+  // that was its code can already have become a link to a probe.
+  for (const name of before.revisedCode) after.revisedCode.add(name);
+  const code: string[] = [];
+  for (const path of revised) {
+    const names = [
+      ...(before.code.get(path) ?? []),
+      ...(after.code.get(path) ?? []),
+      ...guardsOfCode(root, before.guards, path),
+    ];
+    for (const name of names) after.revisedCode.add(name);
+    if (names.length > 0) code.push(path);
+  }
   const faults = revised.filter((path) => faultOf(path) !== null);
   const records = revised.filter((path) => recordOf(path) !== null);
 

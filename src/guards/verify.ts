@@ -1262,11 +1262,12 @@ type Plan = { agent: AgentLine | null; notRunAgain: boolean };
 /** Whether an agent's command in this run changed, added or removed
  * one of the guard's model files, a file of its code or its check
  * record (guards-63): an item's file counting as a model file. */
-function revisedByAgent(root: string, guard: GuardCore, revised: ReadonlySet<string>): boolean {
+function revisedByAgent(root: string, guard: GuardCore, run: AgentRun): boolean {
+  if (run.last?.revisedCode.has(guard.name)) return true;
   const own = [`${guard.folder}/guard.yaml`, `${guard.binding.folder}/binding.yaml`, recordPath(guard.name)];
   const folders = [`${guard.folder}/translations/`, `${guard.folder}/proofs/`];
   const items = [guard.items.guard, guard.items.behavior, ...guard.items.cited].map((item) => item.file);
-  for (const path of revised) {
+  for (const path of run.revised) {
     if (own.includes(path) || items.includes(path) || folders.some((folder) => path.startsWith(folder))) return true;
     if (ofCodePath(root, guard.binding, path)) return true;
   }
@@ -1322,7 +1323,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   const agentRun = run.agent?.run ?? null;
   // A guard whose files an agent's command in this run changed takes
   // nothing from its record, and is not brought in step again.
-  const byAgent = agentRun !== null && core !== null && revisedByAgent(root, core, agentRun.revised);
+  const byAgent = agentRun !== null && core !== null && revisedByAgent(root, core, agentRun);
   let stepsOnly = false;
   let brought: Brought | null = null;
   if (!full && !byAgent && core !== null) {
