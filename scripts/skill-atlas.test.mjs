@@ -3688,6 +3688,23 @@ describe('the repository\'s skills', () => {
     }
     const format = reference('formats.md');
     const formatZh = reference('formats.zh-CN.md');
+    for (const guidance of [items, format]) {
+      assert.match(guidance, /project's own terms when the rule concerns them[^\n]*model, translation and proof/);
+      assert.match(guidance, /binding's event names, params and value notation out of the items/);
+      assert.match(guidance, /Leave out how this guard checks the rule/);
+      assert.doesNotMatch(guidance, /no item uses the words|none of the words model/i);
+    }
+    for (const guidance of [guardZh, formatZh]) {
+      assert.match(guidance, /规则涉及[^\n]*项目自己的术语[^\n]*模型、转译和证明/);
+      assert.match(guidance, /不写绑定的事件名、参数和值的记号/);
+      assert.match(guidance, /不解释本守卫如何检查规则/);
+      assert.doesNotMatch(guidance, /任何条目也不使用 model/);
+    }
+    assert.match(format, /`model` part of a check record[^\n]*proof system version/);
+    assert.match(formatZh, /检查记录的 `model` 部分[^\n]*证明系统版本/);
+    for (const guidance of [format, formatZh]) {
+      assert.match(guidance, /`event: install`[^\n]*`guard\.yaml`/);
+    }
     assert.match(format, /`CASE` arms disjoint and exhaustive/);
     assert.match(format, /TLC can return [^\n]*pass the model[^\n]*no priority[^\n]*proof[^\n]*can fail/);
     for (const file of ['formats.md', 'formats.zh-CN.md']) {

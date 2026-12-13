@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要支持 verify --full、--keep（包括证明陈述）和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "3.8.0"
+  version: "3.9.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=39d8c14c6459a6046c8adc51242655622025021bc97fb8be747ab1894108c281 own=fe7c7b53643cde8607f2bdbbfa7624907f5fc4d81af3b7e297f7734c5871d8cf -->
+<!-- skill-atlas:source sha256=61e392dc54067e0f2414372710c21b14c9115f483b796c571bfe583bd510aaa1 own=53a7826450cfc6d77ba5c629808aa03c72cab833ba4e68a46d385d71f81929c1 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -121,7 +121,8 @@ node --input-type=module -e 'import { readGuards } from "@sublang/spex/guards"; 
 
 问清楚规则在什么时候必须成立，以及哪些外部操作会改变代码下一步应有的行为：用例要谈到它们。
 用用户的话写每个用例：依次发生了什么，看到了什么。
-条目中不出现任何事件名、参数或值的记号，任何条目也不使用 model、TLC、TLA+、proof 或 translation 这些词。
+规则涉及什么，就用项目自己的术语来写，包括模型、转译和证明。
+条目中不写绑定的事件名、参数和值的记号，也不解释本守卫如何检查规则。
 守卫以守卫条目的 ID 命名。
 在任何步骤编辑条目或共用文件之后，在 `spex verify` 可能改写检查记录之前，再次检查。
 逐个守卫与先前的读取结果比较。告诉用户哪些守卫需要处理，以及原因。遇到不完整的条目时，先核对文件，再排除依赖关系。

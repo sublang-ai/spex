@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify --full, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.8.0"
+  version: "3.9.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -119,7 +119,8 @@ With the person, from the specs, write in one spec package:
 
 Ask the person when the rule must hold, and which outside actions change what the code should do next: the cases speak of them.
 Write each case in the person's words: what happens, in order, and what is seen.
-No event name, param or value notation goes in an item, and no item uses the words model, TLC, TLA+, proof or translation.
+Use the project's own terms when the rule concerns them, including model, translation and proof.
+Keep the binding's event names, params and value notation out of the items. Leave out how this guard checks the rule.
 The guard is named by the guard item's ID.
 After editing items or shared files at any step, repeat the inspection before `spex verify` can rewrite check records.
 Compare all guards with the earlier reading. Tell the person which guards need attention and why. Check incomplete entries against the files before ruling out a dependency.
