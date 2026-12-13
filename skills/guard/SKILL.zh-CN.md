@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=e1b84453640971aed19abad1c6313ac22a99b78ecbb9c1d5a897d165b20fb564 own=f60387893f376a09478ca75f97992a44f751f5a95572527dcd0da1eb926c16ae -->
+<!-- skill-atlas:source sha256=91af4b802dbe1874c28d802856696ad981e2af1971c23ed3817eb4c3cdece8f2 own=5077851741f943566420e634cd1e49df46d98dc3ea173e38453e4a337f2119e9 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -184,7 +184,7 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 | --- | --- |
 | `Cannot be checked — guards/<guard>/translations/<name>.tla…: <cause>` | 把这一行连同它下面打印的内容转给该转译的 Drafter，让它仅凭这个原因改正形式，然后再运行。一次运行会打印每份转译的错误 |
 | `Cannot be checked — <another file, an item, Java or TLC>: <cause>` | 改正被指出的东西，或请用户安装缺少的东西，然后再运行 |
-| `Cases, without the code: <n> cases, <m> translations, <k> failures` | 它下面的每一行指出一个用例、一份在它是允许用例时不允许它或在它是禁止用例时不禁止它的转译，以及是哪一步。如果你怀疑该用例没有说出用户的意思，先向他们核实。然后删除被指出的每份转译的文件，以及它已有的证明文件，以丢弃它 |
+| `Cases, without the code: <n> cases, <m> translations, <k> failures` | 它下面的每一行指出一个用例、一份在它是允许用例时不允许它或在它是禁止用例时不禁止它的转译，以及是哪一步。如果你怀疑该用例没有说出用户的意思，先向他们核实。然后把被指出的每份转译和已有的证明文件移到项目外的新文件夹中，不交给 Drafter |
 | `Translations against each other: … they differ at step <k> of this sequence` | 报告会打印一个**区分序列**：按下文裁定它 |
 | `On the model: Rule broken on the model — …` | 说明代码所做之事的模型给出了一个规则禁止的效果：按下文裁定 |
 | 含有 `TLC was stopped after <n> seconds` 的行 | 见 results.md |
@@ -193,7 +193,8 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 
 计数为一时，报告把那个词写成单数，例如 `1 failure`。
 按第一条符合的行行事。改正或重新起草后再运行。
-被 `Cases, without the code` 之下的失败指出的转译仍会与其他转译比较，所以失败旁边可能还打印着一个区分序列：先删除失败转译的文件，以及它已有的证明文件，并再次运行，然后才去裁定别的事。
+未通过不带代码的用例检查的转译仍会与其他转译比较。
+如果失败旁边还打印了一个区分序列，先按上面所说把失败的转译及其证明移走并再次运行，然后才去裁定别的事。
 在各份转译一致之前，报告显示 `Proofs: not checked`、`On the code: not validated` 和 `Result: Inconclusive`；这在预料之中。
 
 区分序列是 TLC 找到的、通向各份转译回答不同的那一步的最短序列。

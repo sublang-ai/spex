@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=1fcffefca79bf216f6ed9802f7e5b9f5c8d607a11f7a085a6f3c17f965575b66 own=ddc3e9aed3c632e3abee0c8e3a099b9a778af2d4a6dacd283aafa3e9b0d40d82 -->
+<!-- skill-atlas:source sha256=61e412f4dda09590f42aa77289b0a6c5b91e151c8901d2279628031ee52d870a own=1ff8e740864d8316cd85288e66b8c52915ca71e40afe822a75832f74d1730293 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -324,7 +324,7 @@ lock-9
 | --- | --- | --- |
 | `guards/<guard>/translations/<name>.tla:<line>:<col>: <message>`，或没有行号的同样内容 | 转译的形式：它不能含有的一个词或撇号、一个不是可打印 ASCII 的字符、出现在不该出现之处的 `MODULE` 这个词、缺少的或参数个数不对的算子、TLC 的解析器拒绝的文本、它不能加载的文件、TLC 无法求值的表达式、没有尽头地调用自己的定义，或者声明中没有的效果 | 把整行连同它下面的说明和各步转给该转译的 Drafter，让它仅凭这个原因改正形式。绝不要自己改正转译 |
 | `guards/<guard>/translations/<name>.tla: a translation's name is …`、`'<name>' is the name of a file TLC or Spex loads; pick another`、`'<name>' is the name of a proof file; pick another` | 文件的名字 | 给文件改名，并让它的 Drafter 把它的 `---- MODULE <name> ----` 行改成同样的名字 |
-| `guards/<guard>/translations: no translation; a guard needs two or more` | 还没有保存任何转译，或者每一份都已删除 | 技能的步骤 3 |
+| `guards/<guard>/translations: no translation; a guard needs two or more` | 还没有保存任何转译，或者每一份都已移走 | 技能的步骤 3 |
 | `guards/<guard>/translations/<name>.tla: TLC was stopped after <n> seconds while it read the file` | 解析这个文件时超时 | 再运行一次；如果重复出现，把它转给 Drafter |
 | `guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; …`、`<path>: only <name>_proofs.tla files are kept in this folder` | `proofs/` 中某个不是转译证明文件的文件 | 删除它或给它改名；证明文件以它所证明的转译命名 |
 | `guards/<guard>/guard.yaml: <cause>`、`guards/bindings/<binding>/binding.yaml: <cause>`、某个条目或某个补丁 | 某个文件或条目无法加载 | 改正被指出的东西。对于没有对应项的用例、不对应任何用例的项或写了两次的用例，让守卫文件和条目中的标签一致。改动声明的集合或事件（已声明的值除外）就意味着重新起草转译 |
@@ -359,7 +359,7 @@ lock-9
 
 | 失败 | 含义 | 接下来做什么 |
 | --- | --- | --- |
-| `step <n> is not legal` | 这份转译认为那个事件在那里不可能发生 | 用例是用户的话，所以错的是转译：删除它的文件和它的证明文件，以丢弃它。如果你怀疑用例的各步没有说出它的文字所说的意思，先核对它们 |
+| `step <n> is not legal` | 这份转译认为那个事件在那里不可能发生 | 用例是用户的话，所以错的是转译：把它和已有的证明文件移到项目外的新文件夹中，不交给 Drafter。如果你怀疑用例的各步没有说出它的文字所说的意思，先核对它们 |
 | `at step <n> the model gives <effect>` | 转译的模型给出了与某一步所写不同的效果 | 同上。对用例有疑问时，阅读代码：用例写的是代码应当做什么 |
 | `step <n> is forbidden: the model gives <effect>` | 在必须被允许的一步上，这份转译的规则禁止了它自己模型的效果 | 同上 |
 | `the rule does not apply at step <n>` | 在禁止用例的最后一步，这份转译的规则不适用 | 同上 |
@@ -367,7 +367,7 @@ lock-9
 | `translation <name>: the rule applies at no step of a permitted case` | 在那份转译之下，没有哪个允许的用例展示规则在起作用 | 如果只有一份转译这样说，丢弃它。如果每份转译都这样说，就与用户一起添加一个规则在其中适用的允许用例 |
 
 绝不要为了让某个用例成立而编辑转译。
-列出失败的报告也可能同时打印一个区分序列：先删除失败所指的每个文件并再次运行，然后再处理它（见[区分序列](#区分序列)）。
+列出失败的报告也可能同时打印一个区分序列：先按上面所说移走被指出的转译及其证明并再次运行，然后再处理它（见[区分序列](#区分序列)）。
 如果一份转译都不剩，说明条目或声明还没有说出本意：修正它们（条目要与用户一起修正），然后带着新的 Drafter 回到步骤 3。
 
 ## 区分序列
@@ -545,8 +545,8 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
        not run on the code: the effects of the earlier steps are the model's, on which the translations agree
 ```
 
-先处理失败：删除失败所指的每个文件并再次运行，不要处理打印在失败旁边的序列。
-绝不要为了让转译一致而编辑它，也绝不要在没有失败指出它的情况下单独删除某一份。
+先处理失败：把被指出的转译及其证明移到项目外并再次运行，不要处理打印在失败旁边的序列。
+绝不要为了让转译一致而编辑它，也绝不要在没有失败指出它的情况下单独移走某一份。
 如果一份转译都不剩，说明条目或声明还没有说出本意：修正它们（条目要与用户一起修正），然后带着新的 Drafter 回到步骤 3。
 
 ## 证明为什么不被接受

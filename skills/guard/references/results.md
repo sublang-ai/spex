@@ -357,7 +357,7 @@ Each failure names one case, by its kind and its label in quotes, and one transl
 
 | Failure | Means | Do next |
 | --- | --- | --- |
-| `step <n> is not legal` | The translation finds that event cannot happen there | The case is the person's word, so the translation is wrong: drop it, by deleting its file and its proof file. Where you doubt the case's steps say what its words say, check them first |
+| `step <n> is not legal` | The translation finds that event cannot happen there | The case is the person's word, so the translation is wrong: move it and its proof file, if any, to a fresh folder outside the project, out of the Drafters' inputs. Where you doubt the case's steps say what its words say, check them first |
 | `at step <n> the model gives <effect>` | The translation's model gives another effect than a step states | The same. Where you doubt the case, read the code: a case states what the code is to do |
 | `step <n> is forbidden: the model gives <effect>` | The translation's rule forbids its own model's effect at a step that must be allowed | The same |
 | `the rule does not apply at step <n>` | At a forbidden case's last step the translation's rule does not apply | The same |
@@ -365,7 +365,7 @@ Each failure names one case, by its kind and its label in quotes, and one transl
 | `translation <name>: the rule applies at no step of a permitted case` | Under that translation no permitted case shows the rule at work | Where one translation says so, drop it. Where every translation does, add, with the person, a permitted case in which the rule applies |
 
 Never edit a translation to make a case hold.
-A report that lists a failure may print a distinguishing sequence too: delete each file a failure names and run again before you settle it ([A distinguishing sequence](#a-distinguishing-sequence)).
+A report that lists a failure may print a distinguishing sequence too: set aside the named translations and their proofs as above and run again before you settle it ([A distinguishing sequence](#a-distinguishing-sequence)).
 If no translation is left, the items or the declaration do not yet say what is meant: correct them, the items with the person, and return to Step 3 with fresh Drafters.
 
 ## A distinguishing sequence
@@ -543,8 +543,8 @@ Here `b`'s rule allows any effect:
        not run on the code: the effects of the earlier steps are the model's, on which the translations agree
 ```
 
-Act on the failure first: delete each file a failure names and run again, and settle nothing about a sequence printed beside a failure.
-Never edit a translation to make it agree, and never delete one alone without a failure that names it.
+Act on the failure first: move the named translations and their proofs outside the project and run again, and settle nothing about a sequence printed beside a failure.
+Never edit a translation to make it agree, and never drop one alone without a failure that names it.
 If no translation is left, the items or the declaration do not yet say what is meant: correct them, the items with the person, and return to Step 3 with fresh Drafters.
 
 ## Why the proofs are not accepted

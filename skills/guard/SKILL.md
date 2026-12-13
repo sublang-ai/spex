@@ -182,7 +182,7 @@ Read these lines of the report ([references/results.md](references/results.md)):
 | --- | --- |
 | `Cannot be checked — guards/<guard>/translations/<name>.tla…: <cause>` | Relay that line, with what is printed under it, to that translation's Drafter to correct its form from the cause alone, then run again. One run prints the errors of every translation |
 | `Cannot be checked — <another file, an item, Java or TLC>: <cause>` | Correct what is named, or have the person install what is missing, then run again |
-| `Cases, without the code: <n> cases, <m> translations, <k> failures` | Each line under it names a case, a translation that does not allow it where it is permitted or forbid it where it is forbidden, and the step. Where you doubt that the case says what the person means, check it with them first. Then drop each translation named, by deleting its file and its proof file, where it has one |
+| `Cases, without the code: <n> cases, <m> translations, <k> failures` | Each line under it names a case, a translation that does not allow it where it is permitted or forbid it where it is forbidden, and the step. Where you doubt that the case says what the person means, check it with them first. Then move each named translation and its proof file, if any, to a fresh folder outside the project, out of the Drafters' inputs |
 | `Translations against each other: … they differ at step <k> of this sequence` | The report prints one **distinguishing sequence**: settle it as below |
 | `On the model: Rule broken on the model — …` | The model, which says what the code does, gives an effect the rule forbids: settle it as below |
 | a line that holds `TLC was stopped after <n> seconds` | See results.md |
@@ -191,7 +191,8 @@ Read these lines of the report ([references/results.md](references/results.md)):
 
 After a count of one the report writes the word in the singular, as `1 failure`.
 Act on the first row that matches. Run again after a correction or redraft.
-A translation that a failure under `Cases, without the code` names is still compared with the others, so a distinguishing sequence may be printed beside the failure: delete the failing translation's file and its proof file, where it has one, and run again before you settle anything else.
+A translation that fails a case without the code is still compared with the others.
+If a distinguishing sequence appears beside that failure, set the failing translation and its proof aside as above and run again before you settle anything else.
 Until the translations agree the report reads `Proofs: not checked`, `On the code: not validated` and `Result: Inconclusive`; that is expected.
 
 The distinguishing sequence is TLC's shortest sequence to a step at which the translations answer differently.
