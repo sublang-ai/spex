@@ -384,6 +384,37 @@ describe("readGuards: the guards of a project as other tools read them", () => {
     assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "unknown", code: "unknown", versions: null, unreadable: null }, "[guards-73] a guard with a problem has both parts unknown");
   });
 
+  it("an unexpected model digest error is a problem on that guard alone", () => {
+    const dir = project(TWO);
+    const versions = { spex: "9.9.9", tlc: "2.19", proofs: "1.6.0" };
+    write(dir, `guards/${SECOND}/checked.json`, JSON.stringify({ format: 1, model: { ...versions, sha256: "0".repeat(64) } }));
+    const [first, next] = guardsOf(dir);
+    assert.equal(first.name, SECOND); // lock-10 sorts before lock-9.
+    const before = filesOf(dir);
+    // Let the loader read the proof, then fail the digest read in an isolated process.
+    const ran = spawnSync(process.execPath, ["--input-type=module", "-e", `
+      import fs from "node:fs";
+      import { syncBuiltinESMExports } from "node:module";
+      import { readGuards } from "@sublang/spex/guards";
+      const read = fs.readFileSync;
+      let reads = 0;
+      fs.readFileSync = (file, ...args) => {
+        if (file === ${JSON.stringify(join(dir, SECOND_PROOF))} && ++reads === 2) throw new TypeError("unexpected digest read");
+        return read(file, ...args);
+      };
+      syncBuiltinESMExports();
+      console.log(JSON.stringify(readGuards(${JSON.stringify(dir)})));
+    `], { cwd: PACKAGE, encoding: "utf8" });
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.deepEqual(JSON.parse(ran.stdout), [{
+      ...first,
+      approval: { state: "unknown", changed: [], added: [], gone: [] },
+      checked: { model: "unknown", code: "unknown", versions, unreadable: null },
+      problems: ["an error Spex did not expect: unexpected digest read"],
+    }, next]);
+    assert.deepEqual(filesOf(dir), before);
+  });
+
   it("an approval record that is no JSON leaves the state unknown and the rest read", () => {
     const dir = project({}, [GUARD]);
     write(dir, APPROVAL, "{");

@@ -51,6 +51,13 @@ These bugs affected 8.0.0-beta.2. The command reference, the guard
 - `spex verify` applies the same publication rules to immediate and
   late revisions, reporting one prohibited path per agent command.
 
+- `spex verify` no longer credits a proof replaced during loading or
+  writes a new model record when a cited item changes during a check.
+- `spex verify` reruns the model check and proofs if the model it loads
+  differs from the one it just matched to the check record.
+- `spex verify` sees a change to an item while checking an earlier
+  guard or between comparing and loading the guard that cites it.
+
 ## [7.0.0] - 2026-12-06
 
 Upgrading from 6.x: use Node.js 22.15 or newer, and expect each folder's

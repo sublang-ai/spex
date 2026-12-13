@@ -26,9 +26,12 @@ import {
   DECLARATION,
   GUARD,
   PROOFS_OK,
+  PROOF_B,
+  PROOF_B_FILE,
   PROVED,
   RECORD,
   RECORD_WRITTEN,
+  SPEC,
   SPEX_VERSION,
   TRANSLATION_B,
   block,
@@ -39,6 +42,7 @@ import {
   read,
   repository,
   spex,
+  swap,
   write,
   type Change,
   type Ran,
@@ -261,3 +265,45 @@ export function commitRecord(dir: string): void {
 /** Translation b refusing a take by a user who waits, as the code and
  * translation a do not: the translations differ. */
 export const DIFFERING_B = TRANSLATION_B.replace("e.who # Holder(s)", "e.who # Holder(s) /\\ e.who \\notin Waiting(s)");
+
+export const INCOMPLETE_B = swap(PROOF_B, "THEOREM AgreementProved == Agrees", "THEOREM AgreementShown == Agrees");
+export const REFUSED_B = `  Proofs: not accepted — ${PROOF_B_FILE}: it holds no theorem AgreementProved, which proves Agrees`;
+export const CHANGED_ITEM = swap(SPEC, "who comes first", "who stands first");
+
+// Change a file just after a real read, independent of how fast TLC runs.
+// For the restore case put the good proof in place when the loader
+// inspects the proof folder, then restore the bad one after the read.
+export async function editAfterRead(dir: string, path: string, replacement: string, args: string[], { restore = false, trigger = PROOF_B_FILE } = {}) {
+  const preload = join(dir, "edit.cjs");
+  write(dir, "edit.cjs", `
+const fs = require("node:fs");
+const trigger = ${JSON.stringify(join(dir, trigger))};
+let ready = ${!restore};
+const stat = fs.statSync;
+fs.statSync = function (file, ...args) {
+  if (!ready && file === trigger) {
+    fs.writeFileSync(file, ${JSON.stringify(PROOF_B)});
+    ready = true;
+  }
+  return stat(file, ...args);
+};
+const original = fs.readFileSync;
+fs.readFileSync = function (file, ...args) {
+  const contents = original(file, ...args);
+  if (ready && file === trigger) {
+    fs.readFileSync = original;
+    require("node:module").syncBuiltinESMExports();
+    fs.writeFileSync(${JSON.stringify(join(dir, path))}, ${JSON.stringify(replacement)});
+  }
+  return contents;
+};
+require("node:module").syncBuiltinESMExports();
+`);
+  const before = filesOf(dir, { records: false });
+  const ran = await spex(dir, ["verify", ...args], { node: ["--require", preload], env: { SPEX_AGENT: null } });
+  assert.equal(ran.stderr, "", ran.stdout);
+  assert.equal(read(dir, path), replacement, "the edit ran");
+  const after = filesOf(dir, { records: false });
+  assert.deepEqual(after, { ...before, [path]: after[path] }, "only the timed edit and check record can differ");
+  return { ...ran, lines: block(ran.stdout) };
+}

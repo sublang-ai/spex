@@ -153,6 +153,13 @@ export function readRecord(root: string, guard: string): RecordRead {
   }
 }
 
+/** A failed file operation during a model read, as distinct from a
+ * programming error such as an invalid argument to a Node API. */
+export function isFileError(error: unknown): boolean {
+  const failure = error as NodeJS.ErrnoException | null;
+  return typeof failure?.syscall === "string" && typeof failure.code === "string";
+}
+
 /**
  * The digest of a guard's model files (guards-75): its inputs, each
  * under `item <id>` as the approval record takes it, its guard file,
@@ -167,14 +174,15 @@ export function modelDigest(root: string, guard: { folder: string; binding: { fo
     map.set("binding.yaml", sha256(readFileSync(abs(root, `${guard.binding.folder}/binding.yaml`))));
     for (const folder of ["translations", "proofs"]) {
       const at = abs(root, `${guard.folder}/${folder}`);
-      if (!stands(at)) continue;
+      if (lstatSync(at, { throwIfNoEntry: false }) === undefined) continue;
       for (const name of readdirSync(at).sort(byText)) {
         if (leftOut(name)) continue;
         map.set(`${folder}/${name}`, sha256(readFileSync(join(at, name))));
       }
     }
     return mapDigest(map);
-  } catch {
+  } catch (error) {
+    if (!isFileError(error)) throw error;
     return null;
   }
 }
