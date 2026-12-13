@@ -114,7 +114,9 @@ Use these fields when `readGuards` is available.
 - Inspect `checked.model` and `checked.code`. Each compares a digest. `none` means no recorded part to compare, `unknown` means the guard could not be read whole. Check `problems` and `checked.unreadable`. An unreadable check record counts as absent.
 - Inspect `checked.versions` when present. Even with `same` digests, model reuse needs the same Spex version. Spex reports the TLC and proof versions without comparing them. Digest matches alone never establish a pass.
 
-Resolve conflicting inputs first. Never splice digests from different check records. Once the inputs are in place in the combined tree, run `spex verify <guard>` for each affected guard by name with `SPEX_AGENT` unset.
+Resolve any input conflicts first.
+Never splice digests from different check records.
+In the project's working folder, run `spex verify <guard>` for each affected guard by name with `SPEX_AGENT` unset.
 Include guards that share a changed file even if both digests match. If approved inputs changed, follow [Later changes](#later-changes) before seeking approval again.
 
 ### Step 2: Read the code and write the declaration and the guard file

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=81d81d0d7a5b62baeabba8a840529ae7839c0920755d8b8508e3a866c802a565 own=6a39be4f1934cd983397b8edfacf7cfb58429ac675d557b96bba0dba9ca74c26 -->
+<!-- skill-atlas:source sha256=0ac87d4327943d6e62b66c94f6efeac6cf967f94fb1a4d69690287e41791b734 own=ea93271132044bbaf1546845e67bb146fc0500e0b84377ef9b389ff25065631c -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -1192,8 +1192,8 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 `spex verify --full` 不从任何记录中取用什么。
 绝不要手写或手改这份记录。
 无法读取的记录（例如合并冲突之后）算作没有记录。
-先解决输入冲突。
-按步骤 1 审查受影响的守卫，在合并后的工作目录中逐个指名检查，再按[检查记录](results.zh-CN.md#检查记录)中的说明处理 Spex 写入的记录。
+如果输入有冲突，先解决冲突。
+按步骤 1 审查受影响的守卫，在工作目录中逐个指名检查，再按[检查记录](results.zh-CN.md#检查记录)中的说明处理 Spex 写入的记录。
 
 ## 绑定有模块之前
 

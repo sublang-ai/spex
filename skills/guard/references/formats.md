@@ -1190,8 +1190,8 @@ Where it holds the model and not the code, the code changed and the model did no
 `spex verify --full` takes nothing from any record.
 Never write or edit the record by hand.
 A record that cannot be read, as after a merge conflict, counts as none.
-Resolve the inputs first.
-Follow Step 1 to inspect and check the affected guards by name in the combined tree, then follow [the check record instructions](results.md#the-check-record) for what Spex writes.
+Resolve any input conflicts first.
+Follow Step 1 to inspect and check the affected guards by name in the working folder, then follow [the check record instructions](results.md#the-check-record) for what Spex writes.
 
 ## Before the binding has a module
 

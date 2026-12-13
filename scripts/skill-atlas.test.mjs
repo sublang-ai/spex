@@ -3623,7 +3623,7 @@ describe('the repository\'s skills', () => {
     }
     assert.match(items, /`none` means no recorded part to compare, `unknown` means the guard could not be read whole/);
     assert.match(items, /model reuse needs the same Spex version[^\n]*Digest matches alone never establish a pass/);
-    assert.match(items, /Resolve conflicting inputs first\. Never splice digests[^\n]*combined tree[^\n]*`spex verify <guard>` for each affected guard by name with `SPEX_AGENT` unset/);
+    assert.match(items, /Resolve any input conflicts first\.\s+Never splice digests from different check records\.\s+In the project's working folder, run `spex verify <guard>` for each affected guard by name with `SPEX_AGENT` unset/);
     assert.match(items, /^With the person, from the specs, write in one spec package:$/m, 'the first step writes the items with the person from the specs');
     assert.match(items, /\*\*rule\*\*, a behavior item[^\n]*split it first/, 'the rule is a behavior item, a broader item split first');
     assert.match(items, /\*\*guard item\*\*[^\n]*\*\*cases\*\*/, 'and the guard item with its cases');

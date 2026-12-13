@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=aa14e143f7ddcba86c92142a967c725cc1ca61f4ec967a6f94dfe8ce2dd00e9b own=0b1b76968af507f7030d7257abf597c6b8cfe51dcef18e594d6ba32629d0ae93 -->
+<!-- skill-atlas:source sha256=3100dc81d89aff9cef9129f5dd19d7b557de8e99f340e5929a88019c071b56fb own=7536fc6bf1efb5851440f105c87e3f249342ed40da9be4a7994b0a18e6d545d2 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -116,7 +116,9 @@ node --input-type=module -e 'import { readGuards } from "@sublang/spex/guards"; 
 - 查看 `checked.model` 和 `checked.code`。两者各自比较一个摘要。`none` 表示记录中没有可供比较的对应部分，`unknown` 表示未能完整读取守卫。检查 `problems` 和 `checked.unreadable`。无法读取的检查记录视为不存在。
 - 如果存在 `checked.versions`，查看它。即使摘要都是 `same`，复用模型检查结果也要求 Spex 版本相同。Spex 会报告 TLC 和证明系统的版本，但不比较它们。仅凭摘要相符不能断定检查通过。
 
-先解决输入冲突。绝不拼接不同检查记录里的摘要。在合并后的工作目录中准备好输入后，不设置 `SPEX_AGENT`，逐个指名受影响的守卫运行 `spex verify <guard>`。
+如果输入有冲突，先解决冲突。
+绝不拼接不同检查记录里的摘要。
+在项目的工作目录中，不设置 `SPEX_AGENT`，逐个指名受影响的守卫运行 `spex verify <guard>`。
 即使两项摘要都相符，也要包括共享改动文件的守卫。如果已批准的输入有变动，再次请求批准之前先按[之后的变更](#之后的变更)处理。
 
 ### 步骤 2：阅读代码，编写声明和守卫文件
