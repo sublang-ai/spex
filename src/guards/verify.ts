@@ -343,7 +343,7 @@ export type Checked = {
    * (guards-65); null where none ran. */
   brought: Brought | null;
   /** Steps 4 to 6 found, in this run, all that a check record's `model`
-   * part says (guards-76). */
+   * part says (guards-79). */
   established: boolean;
 };
 
@@ -1368,7 +1368,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
     return cannot(error instanceof GuardError ? error.message : `${UNEXPECTED}${said(error)}`);
   }
   // The digests of the files the checks read, taken as they are loaded
-  // and compared when the checks end (guards-76).
+  // and compared when the checks end (guards-76, guards-79).
   const loaded: Loaded = { model: mapDigest(guard.modelFiles), code: codeDigest(root, guard.binding) };
   // The comparison decided whether to call an agent. Reuse also
   // requires the model actually loaded to match the record (guards-63).
@@ -1446,13 +1446,13 @@ type Loaded = { model: string; code: string | null };
 /**
  * Write the guard's check record that is true of it as it stands
  * (guards-76): the `model` part where steps 4 to 6 established it in
- * this run, or the record's own where they were taken from it; the
- * `code` part where the guard passes, else the one the record held
- * before any agent's command in this run (`prior`). A part whose files
- * changed while the guard was checked, their digest when its checks
- * end not the one they had when it was loaded, is not written anew:
- * the record keeps the part `prior` held. Spex's own write is no
- * agent's doing (guards-65).
+ * this run (guards-79), or the record's own where they were taken
+ * from it; the `code` part where the guard passes, else the one the
+ * record held before any agent's command in this run (`prior`). A
+ * part whose files changed while the guard was checked, their digest
+ * when its checks end not the one they had when it was loaded, is not
+ * written anew: the record keeps the part `prior` held. Spex's own
+ * write is no agent's doing (guards-65).
  */
 function keepRecord(
   root: string,
@@ -1818,7 +1818,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     brought: null,
     // Every case as marked under every translation, the translations
     // in agreement or one, the model checked with the rule applying at
-    // some step, and the proofs accepted (guards-76).
+    // some step, and the proofs accepted (guards-79).
     established:
       !stepsOnly &&
       !casesFailed &&
