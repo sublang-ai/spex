@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify --full, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.5.0"
+  version: "3.6.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -69,7 +69,7 @@ The **person** is the user you work with: they know the behavior, settle every q
 
 | Role | Does | Run as |
 | --- | --- | --- |
-| Drafter | Drafts one translation from the items, the declaration, the declaration in TLA+, the form of a translation and the declared code alone | A fresh subagent for each translation, at least three, started in the same turn, that sees no other translation |
+| Drafter | Drafts one translation from the items, the declaration, the declaration in TLA+, the form of a translation and the declared code alone | A fresh subagent for each translation, two by default, started in the same turn, that sees no other translation |
 | Prover | Writes one translation's proof file from the items, the declaration in TLA+, the translations and the statements Spex generates | One subagent, or one for each translation, which needs no code and is given none |
 
 Without subagents, draft the translations yourself in separate passes, each from the same inputs alone and without rereading an earlier one, and say in your final report that the translations were not independent.
@@ -159,7 +159,10 @@ Leave the declaration's `commands`, `probes` and `tests`, the module and the pro
 
 ### Step 3: Have the translations drafted
 
-Have at least three Drafters, independent agents, each draft one translation.
+Start two Drafters by default. They are independent agents, each drafting one translation.
+If the person asks for more readings up front, start all Drafters together. Each additional translation needs its own proof.
+Never drop a translation to save work or decide a difference by majority vote.
+When case failures leave fewer than two translations, use at least three fresh Drafters on the next permitted full redraft to allow for another failed case. This grants no extra redraft.
 A Drafter is given the items, the declaration, the declaration in TLA+, the form of a translation and the declared code, and nothing else, and sees no other Drafter's work.
 A guard needs two or more translations to pass: comparing translations drafted independently is what finds a misreading of the items or of the code that no case shows, and one translation has nothing to be compared with.
 
@@ -182,7 +185,7 @@ Now take the declaration in TLA+, the file `Declaration.tla` that Spex generates
 Run `spex verify --keep <folder> <guard>`, with a folder outside the project.
 The guard now has no translation, so the run needs no Java and ends `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more`; it leaves the file at `<folder>/<guard>/Declaration.tla`.
 Any other `Cannot be checked` line names something to correct in the items, the declaration or the guard file first.
-Then send each Drafter the prompt in [references/drafter-prompt.md](references/drafter-prompt.md), filled in as that file shows, with the name of its translation: `a`, `b`, `c` and so on.
+Then send each Drafter the prompt in [references/drafter-prompt.md](references/drafter-prompt.md), filled in as that file shows, with the name of its translation (`a` and `b` by default, then `c` and so on).
 Give them the same complete inputs in a read-only bundle outside the project where supported. Otherwise include the inputs inline.
 Include every declared code file under its path. Never substitute summaries or excerpts or narrow `code` to fit.
 Show no Drafter the guard file, another translation or your own view of the answer.
