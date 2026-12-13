@@ -1,0 +1,13 @@
+The writer compares pairs only when both reads found one, so it misses a concurrent sign-in or sign-out.
+
+diff --git a/src/lib/git-host.ts b/src/lib/git-host.ts
+--- a/src/lib/git-host.ts
++++ b/src/lib/git-host.ts
+@@ -342,5 +342,6 @@
+       return change(() => {
+         const doc = load() ?? { format: 1, hosts: {} };
+-        if (!samePair(entryOf(doc), expected)) return false;
++        const current = entryOf(doc);
++        if (current && expected && !samePair(current, expected)) return false;
+         return save(doc, next);
+       });

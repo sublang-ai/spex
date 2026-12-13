@@ -80,6 +80,21 @@ When an integration suite creates a scratch home through the published package, 
 - each credential is stored under the proper slot and an unknown credential format stays byte-identical [[storage-19](#storage-19)], and a replaced pair survives a stale write [[storage-66](#storage-66)];
 - the credential file is readable only by the admitted principals on the platform [[storage-57](#storage-57)].
 
+### storage-67
+
+When `spex verify` checks credential writes and removals, it shall find that only a writer whose original read still matches can change the file [[storage-66](#storage-66)] in these cases:
+
+- permitted — first sign-in: a sign-in reads an empty slot and stores a pair while the slot is still empty.
+- permitted — current refresh: a refresh reads a pair and replaces it while all three fields still match.
+- permitted — current sign-out: a sign-out reads a pair and removes it while all three fields still match.
+- permitted — late refresh: a refresh reads a pair, a sign-out removes it and the refresh leaves the file untouched.
+- permitted — same pair again: a request reads a pair, a sign-out removes it and a sign-in restores the identical pair before the registry refuses the request, so the refusal removes it.
+- forbidden — sign-in overwrites a new pair: a sign-in reads an empty slot, another sign-in fills it and the first sign-in overwrites that pair.
+- forbidden — refresh undoes sign-out: a refresh reads a pair, a sign-out removes it and the refresh stores a pair.
+- forbidden — access secret changed: a refresh reads a pair, another writer changes only the access secret and the refresh writes to the file, even briefly.
+- forbidden — expiry changed: a sign-out reads a pair, a new sign-in changes only the access expiry and the sign-out removes the pair.
+- forbidden — refresh secret changed: a request reads a pair, a new sign-in changes only the refresh secret and the registry's refusal of the earlier request removes the new pair.
+
 ### storage-68
 
 When an integration suite changes one credential of a scratch home from this process and from another, it shall verify the credential file's lock:

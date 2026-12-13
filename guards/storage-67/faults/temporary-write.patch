@@ -1,0 +1,20 @@
+When only the access secret changed, the refresh briefly publishes its pair and restores the current pair before reporting the mismatch.
+
+diff --git a/src/lib/git-host.ts b/src/lib/git-host.ts
+--- a/src/lib/git-host.ts
++++ b/src/lib/git-host.ts
+@@ -342,5 +342,13 @@
+       return change(() => {
+         const doc = load() ?? { format: 1, hosts: {} };
+-        if (!samePair(entryOf(doc), expected)) return false;
++        const current = entryOf(doc);
++        if (!samePair(current, expected)) {
++          if (next && current && expected && current.access !== expected.access
++            && current.accessExpiresAt === expected.accessExpiresAt && current.refresh === expected.refresh) {
++            save(doc, next);
++            save(doc, current);
++          }
++          return false;
++        }
+         return save(doc, next);
+       });

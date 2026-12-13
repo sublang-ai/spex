@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 1
+values:
+  # Identities of access secrets. The fixture records labels, never secrets.
+  access:
+    declared: [first, second]
+  # Instants of access expiry in Unix milliseconds, compared for equality.
+  expiry:
+    declared: [early, late]
+  # Identities of refresh secrets, independent of access and expiry.
+  refresh:
+    declared: [original, rotated]
+events:
+  # One outstanding writer to one slot. A round starts with its original
+  # credential read. No other round starts until this writer finishes.
+  # The file supplies access (access secret), expiry (accessExpiresAt)
+  # and refresh (refresh secret). A well-formed slot has all three
+  # fields or none. All missing means the slot was empty.
+  read:
+    params: { access: access?, expiry: expiry?, refresh: refresh? }
+  # An outside action while the writer waits, repeatable between read
+  # and commit. A competing sign-in, refresh or sign-out leaves the slot
+  # with this access secret, expiry and refresh secret, or all three
+  # missing. The same pair can be put back. Other slots are immaterial.
+  outside:
+    params: { access: access?, expiry: expiry?, refresh: refresh? }
+  # The original writer now attempts the atomic comparison and update,
+  # ending the round. The next round has an independent initial file.
+  # remove: sign-out or refusal (next is null), otherwise sign-in or
+  # refresh with a newly issued pair distinct from the original read.
+  # The store is available and the file lock and file operations succeed.
+  commit:
+    params: { remove: bool }
+    # wrote: any publication of the file containing a pair in this slot.
+    # removed: any publication without that slot, including unlinking
+    # the last pair. Both include changes undone before the call returns.
+    effect: { wrote: bool, removed: bool }
+files:
+  - src
+  - tsconfig.json
+  - package.json
+code:
+  - src/lib/git-host.ts
+  - src/lib/files.ts
+  - src/commands/environment.ts
+  - src/lib/environment/registry.ts
+  - src/commands/login.ts
+commands:
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+probes:
+  - guards/bindings/credential-writes/probe.mjs
+tests: [node, --test, guards/bindings/credential-writes/writers.test.mjs]

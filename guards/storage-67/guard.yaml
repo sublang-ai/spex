@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 1
+binding: credential-writes
+limits: { seconds: 300 }
+cases:
+  - case: first sign-in
+    steps:
+      - event: read
+        params: { access: null, expiry: null, refresh: null }
+      - event: commit
+        params: { remove: false }
+        effect: { wrote: true, removed: false }
+  - case: current refresh
+    steps:
+      - event: read
+        params: { access: first, expiry: early, refresh: original }
+      - event: commit
+        params: { remove: false }
+        effect: { wrote: true, removed: false }
+  - case: current sign-out
+    steps:
+      - event: read
+        params: { access: first, expiry: early, refresh: original }
+      - event: commit
+        params: { remove: true }
+        effect: { wrote: false, removed: true }
+  - case: late refresh
+    steps:
+      - event: read
+        params: { access: first, expiry: early, refresh: original }
+      - event: outside
+        params: { access: null, expiry: null, refresh: null }
+      - event: commit
+        params: { remove: false }
+        effect: { wrote: false, removed: false }
+  - case: same pair again
+    steps:
+      - event: read
+        params: { access: first, expiry: early, refresh: original }
+      - event: outside
+        params: { access: null, expiry: null, refresh: null }
+      - event: outside
+        params: { access: first, expiry: early, refresh: original }
+      - event: commit
+        params: { remove: true }
+        effect: { wrote: false, removed: true }
+  - case: sign-in overwrites a new pair
+    steps:
+      - event: read
+        params: { access: null, expiry: null, refresh: null }
+      - event: outside
+        params: { access: first, expiry: early, refresh: original }
+      - event: commit
+        params: { remove: false }
+        effect: { wrote: true }
+  - case: refresh undoes sign-out
+    steps:
+      - event: read
+        params: { access: first, expiry: early, refresh: original }
+      - event: outside
+        params: { access: null, expiry: null, refresh: null }
+      - event: commit
+        params: { remove: false }
+        effect: { wrote: true }
+  - case: access secret changed
+    steps:
+      - event: read
+        params: { access: first, expiry: early, refresh: original }
+      - event: outside
+        params: { access: second, expiry: early, refresh: original }
+      - event: commit
+        params: { remove: false }
+        effect: { wrote: true }
+  - case: expiry changed
+    steps:
+      - event: read
+        params: { access: first, expiry: early, refresh: original }
+      - event: outside
+        params: { access: first, expiry: late, refresh: original }
+      - event: commit
+        params: { remove: true }
+        effect: { removed: true }
+  - case: refresh secret changed
+    steps:
+      - event: read
+        params: { access: first, expiry: early, refresh: original }
+      - event: outside
+        params: { access: first, expiry: early, refresh: rotated }
+      - event: commit
+        params: { remove: true }
+        effect: { removed: true }

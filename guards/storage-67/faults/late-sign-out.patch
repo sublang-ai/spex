@@ -1,0 +1,12 @@
+Sign-out reads the pair again after revocation and removes a concurrent sign-in's pair.
+
+diff --git a/src/lib/git-host.ts b/src/lib/git-host.ts
+--- a/src/lib/git-host.ts
++++ b/src/lib/git-host.ts
+@@ -778,5 +778,5 @@
+       }
+     }
+-    if (!this.credentials.replace(credential, null)) throw new CredentialChanged();
++    if (!this.credentials.replace(await this.credentials.read(), null)) throw new CredentialChanged();
+     onRemoved?.();
+   }
