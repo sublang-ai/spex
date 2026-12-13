@@ -937,8 +937,12 @@ A kept fault is caught only where, on its copy, TLC finds a judged record whose 
 A mere difference from the model, a failed case or a failed test does not catch it.
 It is `not tried` where no copy was made for it, and otherwise `not caught`.
 Either keeps the guard from passing.
-Keep each fault's own result and reason. If the unmodified copy also fails to build or import a module, fix the declaration or binding first and run again.
-Check `files` and `commands` on that copy before diagnosing individual faults. Never rewrite patches to cure a shared import failure.
+Keep each fault's own result and reason.
+If the unmodified copy also fails to build or import a module, resolve that failure before investigating individual faults.
+Correct only `files` or `commands` in the binding's declaration or the binding's module and run again.
+Report a failure in the project's own code or build configuration to the person.
+Make a separate fix only if the person asked in this conversation to fix that problem.
+Never rewrite patches to cure a shared failure.
 
 On its copy each forbidden case is looked for too: in the sequence the module caused for it, and in every sequence of the tests that opens with its steps.
 A fault reproduces the case where the code went through the case's steps as they state and TLC finds the effect at the last step forbidden by the rule.

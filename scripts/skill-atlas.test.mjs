@@ -3784,6 +3784,11 @@ describe('the repository\'s skills', () => {
     assert.match(check, /Consecutive numbers show only that the records are continuous[^\n]*whole of an actual, bounded attempt at every point the effect could occur/);
     assert.match(check, /Before the first driver run, declare any build `commands`[^\n]*clean copy builds from source[^\n]*Never rely on an old `dist`/);
     assert.match(check, /shared build or import failure on the unmodified copy before investigating individual faults[^\n]*Never rewrite a fault[^\n]*each fault's actual outcome/);
+    for (const guidance of [check, reference('results.md')]) {
+      assert.match(guidance, /Correct only `files` or `commands` in the binding's declaration or the binding's module and run again/);
+      assert.match(guidance, /Make a separate fix only if the person asked in this conversation to fix that problem/);
+    }
+    assert.match(check, /project's own code or build configuration fails, report it to the person/);
     assert.match(check, /One fault may reproduce several forbidden cases[^\n]*Prefer one causal defect[^\n]*removing each independent change[^\n]*necessary combination in the patch description[^\n]*catching each part alone/);
     assert.match(check, /Trace each `Effect` and `After` branch to the implementation and `When`, `While` and `Shall` to the item[^\n]*distinctions the model preserves[^\n]*plausible wrong decision/);
     assert.match(check, /source and time of each param, where paths converge, any bypasses and what enforces serialization/);
