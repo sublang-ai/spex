@@ -51,14 +51,19 @@ Each kept fault changes one decision: a row left out of what keeps a run from be
 The 32 tests record 32 sequences of three records.
 They reach 48 of the model's 194 steps: each kind of change alone, several two- and three-change combinations, and both kinds of late change. The other combinations the model allows are claimed by the model and not tested on the code.
 
-Not driven, and so not claimed beyond the model:
+Outside the model, so no step of this guard checks them; where the rule bars them, it does so by its wording alone:
 
-- a change to another guard's kept fault or check record, and a kept fault of this guard added or removed;
-- a file of the code, an item's file or an approval record added or removed, and the approval record of this guard removed;
-- a command that fails, could not start or is stopped, and several commands in one run;
-- a late change to a kept fault or an approved item, a late change after a command that stopped the guard's checks, and a late change by a process the command itself started;
+- a change, addition or removal of another guard's kept fault, and the removal of a kept fault of this guard that applied, both of which the rule bars, and a kept fault of this guard added, which it does not;
+- a change to another guard's check record, which keeps a run from being published by [guards-65](../../../specs/packages/guards.md#guards-65) and not by the rule;
+- a late change to a kept fault or an approved item;
+- a command that fails, could not start or is stopped, and several commands in one run, the guard item naming one command that ends with status 0;
 - a change made and undone in both the working folder and the commit before Spex compares them, concurrent writers and file aliases;
 - a guard that cannot be read, and unrelated uncommitted changes.
+
+In the model but driven by no test, and so claimed by the model alone:
+
+- a file of the code, an item's file or an approval record added or removed, which the model counts as a change, and the approval record of this guard removed;
+- a late change after a command that stopped the guard's checks, and a late change by a process the command itself started, which the binding module stands in for.
 
 The integration suite covers several of these by their exact lines in [guards-69](../../../specs/packages/guards.md#guards-69).
 The tests assume successful local file and Git operations and a stand-in that ends with status 0.
