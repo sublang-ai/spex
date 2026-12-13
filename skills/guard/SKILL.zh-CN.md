@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=496df14638bc1a9abfbc1bcbd159205a690bed9009687163ae7745284faa8e03 own=ef419bce880dad85b20a93506209eb1c87017e5fc35b8b2666a868c18f4f2312 -->
+<!-- skill-atlas:source sha256=4f0191930a85f7421180300beb775a4b2c40cfdaa0d77c01d9256f2fe0365625 own=8d165a44ea746741897d532b510eb89a70892ae53dbe2531e0cd9b7341132d0a -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -342,7 +342,7 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 
 - `Violated on the code` 表示代码做了规则禁止的事。把打印出的序列展示给用户，按[违规或对保证有争议](#违规或对保证有争议)处理。
 - `Code differs from the model` 可能表示代码给出的效果不符合模型但规则允许，也可能表示出现了模型认为不合法的事件。先检查模块，或检查探针和测试。如果模型误读了代码，即使每份转译都一致，也要按步骤 4 处理。绝不为了迁就代码而编辑转译。
-- `Case failed` 是一个代码没有按其各步所述做出来的用例。先检查模块，然后展示给用户：错的要么是用例，要么是代码，而只有用户才能改用例。
+- `Case failed` 表示代码没有按用例所述行事。先检查模块，或检查探针和测试。向用户展示用例与代码之间已确认的差异。只有用户才能改用例。如果模型也误读了代码，按步骤 4 处理。
 - `a sequence did not repeat` 表示模块或代码把某些东西从一个序列留到了下一个序列，或者依赖时钟或偶然。把它找出来。
 - `a sequence of records is not whole` 或 `a probe wrote what is no line of the binding` 要由探针来修补；`a permitted case was not seen on the code` 需要一个以该用例开头的测试。
 - `the tests ended with status <n>` 是项目的某个测试失败了：即使每条记录都匹配，结果仍是 `Inconclusive`。展示给用户。

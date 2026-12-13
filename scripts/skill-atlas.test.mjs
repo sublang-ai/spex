@@ -3721,6 +3721,7 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /the model misreads the code\. Return to Step 2 even if every translation agreed[^\n]*missing events, inputs, files or a pointer to where to read/);
     assert.match(sequence, /Correct any gaps and leave a complete declaration alone[^\n]*Step 3[^\n]*fresh Drafters draft every translation again/);
     assert.match(sequence, /the rule operators misread the item[^\n]*redraft in Step 3 against the unchanged item/);
+    assert.match(check, /`Case failed`[^\n]*Check the module or the probe and test first[^\n]*Show the person any confirmed difference[^\n]*model also misreads the code, follow Step 4/);
     assert.match(check, /`Code differs from the model`[^\n]*Check the module or the probe and test first[^\n]*model misreads the code, follow Step 4 even if every translation agreed/);
     assert.match(reference('results.md'), /If the model misread the code, follow Step 4 even if every translation agreed\.\s+Check the declaration in Step 2/);
     assert.match(sequence, /Never change the rule or a case to settle it/, 'never by changing the rule or a case');

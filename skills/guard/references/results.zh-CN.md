@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=053c93a852004218a97f353ae448914e7a0933fe3ab8e18df04727889a168031 own=0ad370cd30a8797333c3c3c1e5a0c90b19b962a8d34f0b935a229318005fd164 -->
+<!-- skill-atlas:source sha256=a6d880a20ef579ed89167220a66c290d2d1959d2c7a15e678877cc0bf207d0af own=d4b95b58f1832547c66fc6476a1812d017876eb4adf76f01d550cca96ce9250d -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -767,15 +767,17 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 某个用例在代码上没有按它的各步所写进行：某个写明的效果字段不是代码给出的那样。
 这里模型的每一步都给出了模型的效果，各自从它的那一个最短序列出发，而这个用例经由另一个序列到达了模型的同一个状态：代码不会忘记用户到来的顺序，而模型会忘记。
 那一步的记录不是模型的效果，也被这样计数，但它是一个失败的用例，而不是与模型的不同：某条记录在它的用例写明的字段上不同时，结果是 `Case failed`；如果它的效果同时也是规则禁止的，结果就是 `Violated on the code`。
-模型误读了代码，按步骤 4 处理。
-如果声明已经提供了 Drafter 看出到达顺序所需的全部信息，就保留声明不变，在步骤 3 让全新的 Drafter 重新起草。
 
 只有探针时，会在以该用例的各步开头的每个测试序列中寻找这个用例，而这一行会指出那个序列，例如上面的 `Case failed — case "a second taker waits", step 2, field granted: stated false, observed true, in the sequence "TestGrantGap" (4711.jsonl, seq "3")`。
 
-先检查模块：它是否引发了那个事件，并返回了代码实际做的事？
+先检查模块，或检查探针和测试。
+事件是否按所述发生，绑定是否如实报告了代码所做的事？
 那里的错误由你来改正。
 否则展示给用户：要么用例写了代码不会做的事，要么代码错了。
 没有他们的同意，绝不要为了与代码一致而改动用例的文字或它写明的效果。
+
+如果模型也误读了代码，如上面的队列示例所示，按步骤 4 处理。
+如果声明已经提供了 Drafter 看出到达顺序所需的全部信息，就保留声明不变，在步骤 3 让全新的 Drafter 重新起草。
 
 ## 结果为什么是 Inconclusive
 

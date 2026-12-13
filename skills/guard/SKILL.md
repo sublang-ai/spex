@@ -340,7 +340,7 @@ Tell the person those results came from the check record. Still check the curren
 
 - `Violated on the code` is the code doing what the rule forbids. Show the person the printed sequence and follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee).
 - `Code differs from the model` can mean an unexpected effect the rule allows or an event the model says is illegal. Check the module or the probe and test first. If the model misreads the code, follow Step 4 even if every translation agreed. Never edit a translation to fit the code.
-- `Case failed` is a case the code does not act out as its steps state. Check the module, then show the person: the case or the code is wrong, and only the person changes a case.
+- `Case failed` means the code did not act out a case as stated. Check the module or the probe and test first. Show the person any confirmed difference between the case and the code. Only the person changes a case. If the model also misreads the code, follow Step 4.
 - `a sequence did not repeat` means the module or the code keeps something from one sequence to the next, or depends on the clock or on chance. Find it.
 - `a sequence of records is not whole` or `a probe wrote what is no line of the binding` is the probe's to mend; `a permitted case was not seen on the code` needs a test that opens with the case.
 - `the tests ended with status <n>` is a test of the project that failed: the result stays `Inconclusive` even where every record matched. Show the person.
