@@ -179,8 +179,12 @@ When an environment is installed, the package manager shall place the skills, pl
 - the agent folders are the folders where each agent Spex drives reads project-level and user-level skills, as the package manager's agent table states them [[environments-16](#environments-16)];
 - a placed skill, playbook or spec is bound to the environment whose lock placed it: it runs or holds that environment's installed files, or a path source's files where its path resolves for that environment [[environments-2](#environments-2)], never another environment's copy of the same name;
 - when a project and the global environment place one skill name, both keep it, one in the project's agent folder and one in the agent's user-level folder;
-- a placement leaves nothing it did not write: a folder the agent table names holds only the placed skills of that environment beside what the reader put there;
-- a folder the reader put in an agent folder under a placed name stays as it is, that skill left out of that agent folder alone, and a provided artifact whose files the placement does not find, as a path source the working folder lacks [[environments-7](#environments-7)], is placed nowhere.
+- a placement leaves nothing it did not write: a folder the agent table names holds only the placed skills of that environment beside the reader's own folders [[environments-76](#environments-76)];
+- where the reader's own folder [[environments-76](#environments-76)] stands in an agent folder under a placed name, that skill is left out of that agent folder alone, and a provided artifact whose files the placement does not find, as a path source the working folder lacks [[environments-7](#environments-7)], is placed nowhere.
+
+#### environments-76
+
+When a placement writes an environment's skills into an agent folder [[environments-8](#environments-8)] or the package manager removes the skills it placed there, the package manager shall change and remove no skill folder the reader put there, whatever its name, even one the reader put in place of a placed skill or while a placement was under way ([DR-124](../decisions/124-skills-reach-every-agent.md), [DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
 
 #### environments-41
 
@@ -512,6 +516,28 @@ When `spex verify` checks `spex publish` in a project developing `acme/kit`, `ac
 - permitted — a rename during a publication uploads nothing: `spex publish acme/kit` runs, and while it waits for the registry's answer the person rewrites the `meta.yaml` of `acme/kit`'s folder to name `zeta/kit`; it uploads nothing;
 - forbidden — a rename during a publication goes up: the same publication and rewrite, ending with a release naming `zeta/kit` uploaded;
 - permitted — a name another folder claims is published as itself: the person rewrites the `meta.yaml` of `acme/kit`'s folder to name `zeta/kit`, and `spex publish zeta/kit` runs; it uploads a release naming `zeta/kit`.
+
+#### environments-77
+
+When `spex verify` checks installs into a project that is also the user's home, of the project's environment or of the global one, each with a lock selecting the `kit` skill, the `tool` skill, both or neither, of one package, and the removal of the project's placed skills, around which the reader puts a skill folder of their own in `.claude/skills/` or `.agents/skills/`, changes a file in a folder there or removes one, or puts a folder there while an install is placing a skill, it shall find that the code keeps the rule that the package manager changes and removes no skill folder the reader put there [[environments-76](#environments-76)] at every step it tries, reading the rule by these cases, in each of which, where it names neither, the installs are of the project's environment and the reader acts in `.claude/skills/`:
+
+- permitted — your folder under a placed name: the reader puts a `kit` folder of their own, and an install selects `kit`; the reader's folder still stands as they wrote it, and `kit` is not placed there;
+- forbidden — your folder written over: the same two steps, ending with the reader's `kit` folder no longer as they wrote it;
+- permitted — your folder beside the placed skills: the reader puts a `tool` folder of their own, and an install selects `kit`; `kit` is placed and the reader's `tool` folder still stands as they wrote it;
+- forbidden — your folder cleared away: the same two steps, ending with the reader's `tool` folder no longer as they wrote it;
+- permitted — your folder where a skill was placed: an install selects `kit` and places it, the reader removes that folder and puts a `kit` folder of their own there, and an install selects `kit` again; the reader's folder still stands as they wrote it;
+- forbidden — a placed name taken back: the same four steps, ending with the reader's `kit` folder no longer as they wrote it;
+- forbidden — your folder removed with the skill: an install selects `kit` and places it, the reader removes that folder and puts a `kit` folder of their own there, and an install selects neither skill; the reader's folder no longer stands as they wrote it;
+- permitted — your edit kept: the reader puts a `kit` folder of their own and changes a file in it, and an install selects `kit`; the reader's folder still stands as they last wrote it;
+- permitted — an edit to a placed skill written over: an install selects `kit` and places it, the reader changes a file in that folder, and an install selects `kit` again; `kit` stands as placed;
+- permitted — a placed skill no longer selected leaves: an install selects both skills and places them, and an install selects `kit` alone; `kit` alone is placed;
+- permitted — a late arrival: an install selects `kit` where nothing stands under that name, and the reader puts a `kit` folder of their own there while the install is placing `kit`; the reader's folder still stands as they wrote it, and `kit` is not placed there;
+- forbidden — a late arrival lost: the same install, ending with the reader's `kit` folder no longer as they wrote it;
+- permitted — placed skills removed: an install selects `kit` and places it, and the project's placed skills are removed; `kit` is no longer placed;
+- permitted — your folder kept at removal: an install selects `kit` and places it, the reader removes that folder and puts a `kit` folder of their own there, and the project's placed skills are removed; the reader's folder still stands as they wrote it;
+- forbidden — your folder removed with the placed skills: the same four steps, ending with the reader's `kit` folder no longer as they wrote it;
+- permitted — your folder at the user level: the reader puts a `kit` folder of their own in `.agents/skills/`, and an install of the global environment selects `kit`; the reader's folder still stands as they wrote it, and `kit` is placed in `.claude/skills/`;
+- forbidden — your folder at the user level written over: the same two steps, ending with the reader's `kit` folder in `.agents/skills/` no longer as they wrote it.
 
 ## References
 
