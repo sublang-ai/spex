@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=52cb6cac0a298f4640f16cfb43c33f1c8a0586e110376937812a42896f94d3f2 own=1eae6b7ac43dd54028ea06c23063914fe7748732e650664fd391f331162e9eb5 -->
+<!-- skill-atlas:source sha256=bfb37106c77d2931423edd8180c05a66ac383101e1655285c8e0b9634c323a2a own=0d14ba840e358563b5edffd2876d33863bd799fc9d1e26479510acbee8000385 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -44,7 +44,7 @@
 只有当某个守卫的检查记录与它的模型相符、与它的代码不符，并且 `SPEX_AGENT` 指名了一个代理时，它才为那个守卫调用代理（见[跟上变更的守卫](#跟上变更的守卫)）。
 它需要 Java 11 或更高版本，取自 `JAVA_HOME`，否则取路径上的 `java`，还需要它锁定的那一个 TLC，即 TLC 2.19；第一次运行会把它下载到 Spex 主目录，并检查其摘要。
 如果 `SPEX_TLC_JAR` 指名了一个 `tla2tools.jar`，就使用那一个。
-为了证明，它需要 TLA+ 证明系统，即 `SPEX_TLAPM` 指名的那个 `tlapm` 可执行文件；Spex 不用其他任何方式寻找它。
+检查证明需要 TLA+ 证明系统，即 `SPEX_TLAPM` 指向的 `tlapm` 可执行文件。
 
 不用代码，对每个守卫进行：
 
@@ -54,7 +54,8 @@
 4. **在模型上。** TLC 在已声明的值上检查名字顺序中第一份转译的模型：在模型到达的每个状态下，对每个合法的事件，模型的效果都是一种已声明的效果，并且规则不禁止它。只有在没有状态剩下时 TLC 才结束，所以对这个模型和已声明的值而言，这项检查是完整的。
 5. **证明。** 在前四项成立时，证明系统按名字顺序检查每份转译的证明文件：每个模型都遵守规则，并且其他每份转译都与第一份一致，对任意值都如此。第一个未被接受的证明文件会结束这项检查，并给出它的原因。
 
-如果守卫的检查记录与现状的模型相符，第 1 到第 5 项就不再运行：TLC 只运行一次，列出模型的各步，供代码对照测试（见[检查记录](#检查记录)）。
+当 Spex 复用[检查记录](#检查记录)中的模型检查和证明结果时，会跳过上面的第 1 到第 5 项，无需 TLAPM。
+TLC 运行一次，列出模型的各步，供代码对照测试。
 
 在代码的一份副本上（这一步对照模型验证代码），并且只在前四项都成立时：
 
@@ -218,21 +219,21 @@ lock-10 — checks the rule lock-3:
 | `Revised by the agent:`、`Brought in step: nothing revised.`、`Not brought in step: SPEX_AGENT names no agent.`、`Not brought in step again: the change already revises the guard.` | 对于代码与检查记录所存不符的守卫 | 见[跟上变更的守卫](#跟上变更的守卫) |
 | `Cannot be checked — <cause>` | 有东西无法加载或无法读取，这个守卫的其他检查都没有运行。区块只有守卫的名字、在代理的命令为它运行过时代理的那些行，以及这些行 | 见[无法被检查的守卫](#无法被检查的守卫) |
 | `Approval: approved` | 守卫条目、规则以及两者引用的每个条目，都与批准记录所存的一致 | 无需操作 |
-| `Approval: not approved — changed: …; added: …; gone: …` | 所列条目与记录不同 | 第一次批准之前，无需操作。之后，与用户一起审查每一处所列的变化。某个条目变了时，重新起草转译及其证明。然后询问用户；只有在用户同意时才运行 `spex approve <guard>` |
-| `Approval: not approved — no approval record` | 这个守卫从未被批准 | 完成起草，然后询问用户 |
-| `Approval: not approved — the agent wrote the approval record` | 让守卫跟上变更的代理写了它的批准记录，而这只有用户的同意才能做 | 让用户审查规则和用例；只有在用户同意时才运行 `spex approve <guard>` |
+| `Approval: not approved — changed: …; added: …; gone: …` | 所列条目与记录不同 | 与用户一起审查每一处所列的变化。重新起草转译及其证明，然后按步骤 6 处理批准 |
+| `Approval: not approved — no approval record` | 没有批准记录 | 完成起草，然后按步骤 6 处理 |
+| `Approval: not approved — the agent wrote the approval record` | 让守卫跟上变更的代理写了它的批准记录，而这只有用户的同意才能做 | 让守卫跟上变更的代理绝不能批准。把批准留给用户 |
 | `Approval: not approved — <path>: <cause>` | 批准记录无法按 `spex approve` 的写法读取，例如合并冲突之后 | 像第一次批准那样审阅守卫，然后询问用户；`spex approve <guard>` 会替换这份记录 |
 | `review the rule and the cases, then run spex approve <guard>` | 打印在每个 `not approved` 之下，写给用户 | 这不是用户的同意；绝不要因为这一行就运行 `spex approve` |
-| `Check record: written, commit guards/<guard>/checked.json` | 这次运行写入了守卫的检查记录，它与原先那里的不同 | 把它和变更一起提交 |
-| `Check record: removed, commit the removal of guards/<guard>/checked.json` | 记录存有这次运行没有确立的部分，并且不再存有任何部分 | 提交这次删除 |
-| `Check record: cannot be read — guards/<guard>/checked.json: <cause>` | 记录不是 `spex verify` 写入的形式（例如合并冲突之后），所以这次运行没有从中取用任何东西 | 无需操作：这次运行确立某个部分时会重新写入它。提交它写入的内容 |
+| `Check record: written, commit guards/<guard>/checked.json` | 这次运行写入了守卫的检查记录，它与原先那里的不同 | 见[检查记录](#检查记录) |
+| `Check record: removed, commit the removal of guards/<guard>/checked.json` | 记录存有这次运行没有确立的部分，并且不再存有任何部分 | 见[检查记录](#检查记录) |
+| `Check record: cannot be read — guards/<guard>/checked.json: <cause>` | 记录不是 `spex verify` 写入的形式（例如合并冲突之后），所以这次运行没有从中取用任何东西 | 无需操作：这次运行确立某个部分时会重新写入它。见[检查记录](#检查记录) |
 | `Check record: not written — <cause>` | 记录无法写入。结果不因此改变 | 修好原因所指的东西，再运行一次 |
 | `Not run again: the model check and the proofs, as the check record holds them.` | 代替从 `Cases, without the code:` 到 `Proofs:` 的四行：模型与记录所存的一致 | 见[检查记录](#检查记录) |
 | `Cases, without the code: each of <m> translations allows the <p> permitted cases and forbids the <f> forbidden cases` | 每份转译都允许每个允许的用例并禁止每个禁止的用例。只有一份转译时，这一行以 `the translation allows` 开头 | 无 |
 | `Cases, without the code: <n> cases, <m> translations, <k> failures` | 每个失败之后跟着一行 | 见[用例检查为什么失败](#用例检查为什么失败) |
 | `Cases, without the code: not checked — TLC was stopped after <n> seconds while it evaluated the cases` | 超时 | 见[结果为什么是 Inconclusive](#结果为什么是-inconclusive) |
 | `Translations against each other: <m> translations, in agreement at every step TLC reached` | 有两份或更多转译时打印：在声明的值下，它们中任何一份所能到达的任何状态里，TLC 都没有找到它们的回答不同的一步 | 无需操作。一致只说明各个 Drafter 对条目和代码的理解相同，不说明理解正确：这要靠用例、用户的批准和对照模型接受验证的代码 |
-| `Translations against each other: 1 translation, nothing to compare it with` | 守卫只有一份转译。它仍会被完整地检查和验证，但不通过 | 技能的步骤 3：让新的 Drafter 重新起草各份转译，使两份或更多得以比较 |
+| `Translations against each other: 1 translation, nothing to compare it with` | 守卫只有一份转译。它仍会被完整地检查和验证，但不通过 | 按步骤 3 检查能否重新起草 |
 | `Translations against each other: <m> translations, they differ at step <k> of this sequence` | 后面跟着 TLC 找到的通向不同之处的最短序列，以及它最后一步提出的问题和每份转译的回答 | 见[区分序列](#区分序列) |
 | `Translations against each other: <m> translations, not compared — TLC was stopped after <n> seconds` | 超时 | 见[结果为什么是 Inconclusive](#结果为什么是-inconclusive) |
 | `On the model: TLC <v> checked every state the model of translation <name> reaches: <n> states, <n> steps; the rule applied at <n> steps` | TLC 结束时没有状态剩下：在每个状态下，对每个合法的事件，模型的效果都是已声明的效果，并且规则不禁止它 | 规则只在很少几步适用，说明检查得很单薄：与用户一起看看已声明的值 |
@@ -323,7 +324,7 @@ lock-9
 | --- | --- | --- |
 | `guards/<guard>/translations/<name>.tla:<line>:<col>: <message>`，或没有行号的同样内容 | 转译的形式：它不能含有的一个词或撇号、一个不是可打印 ASCII 的字符、出现在不该出现之处的 `MODULE` 这个词、缺少的或参数个数不对的算子、TLC 的解析器拒绝的文本、它不能加载的文件、TLC 无法求值的表达式、没有尽头地调用自己的定义，或者声明中没有的效果 | 把整行连同它下面的说明和各步转给该转译的 Drafter，让它仅凭这个原因改正形式。绝不要自己改正转译 |
 | `guards/<guard>/translations/<name>.tla: a translation's name is …`、`'<name>' is the name of a file TLC or Spex loads; pick another`、`'<name>' is the name of a proof file; pick another` | 文件的名字 | 给文件改名，并让它的 Drafter 把它的 `---- MODULE <name> ----` 行改成同样的名字 |
-| `guards/<guard>/translations: no translation; a guard needs two or more` | 还没有保存任何转译，或者每一份都已删除 | 技能的步骤 3 |
+| `guards/<guard>/translations: no translation; a guard needs two or more` | 还没有保存任何转译，或者每一份都已移走 | 技能的步骤 3 |
 | `guards/<guard>/translations/<name>.tla: TLC was stopped after <n> seconds while it read the file` | 解析这个文件时超时 | 再运行一次；如果重复出现，把它转给 Drafter |
 | `guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; …`、`<path>: only <name>_proofs.tla files are kept in this folder` | `proofs/` 中某个不是转译证明文件的文件 | 删除它或给它改名；证明文件以它所证明的转译命名 |
 | `guards/<guard>/guard.yaml: <cause>`、`guards/bindings/<binding>/binding.yaml: <cause>`、某个条目或某个补丁 | 某个文件或条目无法加载 | 改正被指出的东西。对于没有对应项的用例、不对应任何用例的项或写了两次的用例，让守卫文件和条目中的标签一致。改动声明的集合或事件（已声明的值除外）就意味着重新起草转译 |
@@ -358,7 +359,7 @@ lock-9
 
 | 失败 | 含义 | 接下来做什么 |
 | --- | --- | --- |
-| `step <n> is not legal` | 这份转译认为那个事件在那里不可能发生 | 用例是用户的话，所以错的是转译：删除它的文件和它的证明文件，以丢弃它。如果你怀疑用例的各步没有说出它的文字所说的意思，先核对它们 |
+| `step <n> is not legal` | 这份转译认为那个事件在那里不可能发生 | 用例是用户的话，所以错的是转译：把它和已有的证明文件移到项目外的新文件夹中，不交给 Drafter。如果你怀疑用例的各步没有说出它的文字所说的意思，先核对它们 |
 | `at step <n> the model gives <effect>` | 转译的模型给出了与某一步所写不同的效果 | 同上。对用例有疑问时，阅读代码：用例写的是代码应当做什么 |
 | `step <n> is forbidden: the model gives <effect>` | 在必须被允许的一步上，这份转译的规则禁止了它自己模型的效果 | 同上 |
 | `the rule does not apply at step <n>` | 在禁止用例的最后一步，这份转译的规则不适用 | 同上 |
@@ -366,8 +367,8 @@ lock-9
 | `translation <name>: the rule applies at no step of a permitted case` | 在那份转译之下，没有哪个允许的用例展示规则在起作用 | 如果只有一份转译这样说，丢弃它。如果每份转译都这样说，就与用户一起添加一个规则在其中适用的允许用例 |
 
 绝不要为了让某个用例成立而编辑转译。
-列出失败的报告也可能同时打印一个区分序列：先删除失败所指的每个文件并再次运行，然后再处理它（见[区分序列](#区分序列)）。
-如果一份转译都不剩，说明条目或声明还没有说出本意：修正它们（条目要与用户一起修正），然后带着新的 Drafter 回到步骤 3。
+列出失败的报告也可能同时打印一个区分序列：先按上面所说移走被指出的转译及其证明并再次运行，然后再处理它（见[区分序列](#区分序列)）。
+如果没有转译留下，检查输入，补齐遗漏（条目要与用户一起改），然后回到步骤 3。
 
 ## 区分序列
 
@@ -427,18 +428,25 @@ lock-9
 | --- | --- | --- |
 | `is step <k> legal?` | 代码 | 阅读代码能否处于那个状态、事件能否在那里发生。合法指的是根本能够发生的事，绝不是代码拒绝去做的事 |
 | `what does step <k> give?` | 代码 | 阅读代码在那一步给出什么 |
-| `does the rule apply at step <k>?` | 两份转译的 `When`、`While` 和 `Shall` 对条目说法相同，而回答因为更早某一步留下的状态而分歧时，由代码解决；否则由用户解决 | 适用：一个以该步结束的禁止用例。不适用：没有用例能表明它，所以与用户一起改写规则的条目 |
-| `is this effect forbidden at step <k>?` | 同上 | 禁止：一个禁止用例。允许，且是模型的效果：一个允许用例。允许，但不是模型的效果：没有用例能表明它，所以与用户一起改写规则的条目 |
+| `does the rule apply at step <k>?` | 两份转译的 `When`、`While` 和 `Shall` 对条目说法相同，而回答因为更早某一步留下的状态而分歧时，由代码解决；否则由用户解决 | 仅限用户裁定时。适用：一个以该步结束的禁止用例。不适用：没有用例能表明它，所以与用户一起改写规则的条目 |
+| `is this effect forbidden at step <k>?` | 同上 | 仅限用户裁定时。禁止：一个禁止用例。允许，且是模型的效果：一个允许用例。允许，但不是模型的效果：没有用例能表明它，所以与用户一起改写规则的条目 |
 
-无论哪种情况，都由新的 Drafter 依据同样的输入（包括改动过的条目）重新起草所有转译：删除各份转译及其证明文件，回到步骤 3。
-绝不要为了让转译一致而编辑它。
+如果问题由代码裁定，就在步骤 2 修正声明。
+补上遗漏的事件、输入或文件，或在 `values` 或 `events` 的注释中指出起决定作用的代码分支。
+只说去哪里读，绝不说那里的代码做了什么或哪个答案正确。
+如有必要，按声明调整用例的各步。
+只有用户能裁定条目的含义、改动用例。
 
 对于由用户解决的问题：
 
 1. 用平实的话把它说给用户听，就像用例那样：依次发生了什么，最后一步问的是什么。不要使用任何记号，也不要说哪份转译回答了什么。
 2. 问他们，并等待他们的回答。绝不要替他们选。
 3. 按下表添加用例或改写条目。
-4. 让新的 Drafter 重新起草所有转译（步骤 3），然后再次运行：一次运行打印一个序列，下一次运行打印下一个。
+
+无论由谁裁定，裁定之后都回到步骤 3，检查能否重新起草。
+输入中不要夹带你的答案、先前的转译或它们如何作答的说明。
+绝不要为了让转译一致而编辑它。
+重新起草后，再次运行 `spex verify <guard>`。
 
 用例不必重复打印出的序列：它可以写任何提出同一个问题的各步。
 加入了用例时，它也会自行区分各份转译：与答案相矛盾的那一份会在用例检查中失败，失败的说法见上文。
@@ -473,7 +481,9 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 每份转译的模型给出了不同的效果。
 阅读代码：ann 持有锁，没有人等待；ann 离开。这时谁持有锁？
-效果是条目说到的效果时，一个以该步结束并写明它的允许用例会表明答案，而模型给出另一效果的转译会以 `at step <k> the model gives …` 失败；用例属于用户，所以要与用户一起加入。
+如果 Drafter 漏看了队列为空时的分支，在 `events` 中 `leave` 的注释里写 `# 请读 leave 中队列为空的分支。`。
+只说去哪里读，绝不说那里的代码做了什么或哪个答案正确。
+保留用户编写的用例不变。
 
 **`does the rule apply at step <k>?`**
 
@@ -533,9 +543,9 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
        not run on the code: the effects of the earlier steps are the model's, on which the translations agree
 ```
 
-先处理失败：删除失败所指的每个文件并再次运行，不要处理打印在失败旁边的序列。
-绝不要为了让转译一致而编辑它，也绝不要在没有失败指出它的情况下单独删除某一份。
-如果一份转译都不剩，说明条目或声明还没有说出本意：修正它们（条目要与用户一起修正），然后带着新的 Drafter 回到步骤 3。
+先处理失败：把被指出的转译及其证明移到项目外并再次运行，不要处理打印在失败旁边的序列。
+绝不要为了让转译一致而编辑它，也绝不要在没有失败指出它的情况下单独移走某一份。
+如果没有转译留下，按上文用例失败时的做法检查输入。
 
 ## 证明为什么不被接受
 
@@ -553,14 +563,16 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 未被接受的证明使结果成为 `Inconclusive`，除非在代码上发现了更靠上的结果；守卫也不通过。
 代码仍然接受验证。
-失败的证明不打印任何序列：它分不清一个在 TLC 没有搜索的值上为假的陈述，和一个缺了一步的证明。
+失败的证明不打印任何序列。可能是陈述在 TLC 没有搜索的值上为假，也可能是证明缺了一步。
+还要在失败的证明义务处检查是否有给出不同结果的 `CASE` 分支重叠。即使 TLC 的检查通过，证明也可能依赖第一个条件为真的分支具有优先权，而 TLA+ 并不保证这一点。
+绝不为让证明通过而编辑转译。
 
 | 原因，`<p>` 是该证明文件 | 含义 | 接下来做什么 |
 | --- | --- | --- |
-| `no proof system: set SPEX_TLAPM to a tlapm executable` | 这次运行没有证明系统 | 请用户安装 TLAPM，并把 `SPEX_TLAPM` 设为它的 `tlapm`。在那之前，任何守卫都不通过 |
+| `no proof system: set SPEX_TLAPM to a tlapm executable` | 这个守卫需要实际检查证明，而这次运行没有证明系统 | 请用户安装 TLAPM，并把 `SPEX_TLAPM` 设为它的 `tlapm` |
 | `SPEX_TLAPM names <value>, which is no file — …`、`SPEX_TLAPM (<value>) does not run as tlapm: … — …`、`SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — …` | `SPEX_TLAPM` 指名的不是一个能工作的 `tlapm` | 请用户改正 `SPEX_TLAPM` |
 | `<p>: not found — every translation needs its proofs` | 某份转译没有证明文件 | 技能的步骤 5 |
-| `<p>:<line>:<col>: the proof system could not prove this step`，或不带位置的同样一行 | 证明系统没有证明那个位置上的这一步 | 把原因转告 Prover，让它完成证明。Prover 发现陈述为假时，声明更多的值，让 TLC 搜索得更远，并回到步骤 4 |
+| `<p>:<line>:<col>: the proof system could not prove this step`，或不带位置的同样一行 | 证明系统没有证明那个位置上的这一步 | 把原因转告 Prover。如果转译依赖分支优先级，报告这些分支和输入。按步骤 4 核实证据，并遵守步骤 3 重新起草的次数限制。如果陈述为假，声明更多的值并回到步骤 4。否则让 Prover 补完整证明 |
 | `<p>: the proof system could not prove the statements from its theorem RuleProved`，或 `theorems RuleProved and AgreementProved` | 这些定理陈述的不是那些陈述所陈述的内容 | 把它转给 Prover |
 | `<p>:<line>:<col>: a proof is omitted`、`<p>:<line>:<col>: a step has no proof` | 漏掉了一个证明 | 把它转给 Prover |
 | `<p>: it holds no theorem RuleProved, which proves KeepsRule`、`<p>: it holds no theorem AgreementProved, which proves Agrees` | 缺少一个定理，或者它用了别的名字 | 把它转给 Prover |
@@ -632,11 +644,16 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 | 错误所在 | 做法 |
 | --- | --- |
-| 代码做了序列所说的事，而规则禁止它 | 代码错了。用平实的话把序列讲给用户听，并与用户一起修改代码 |
-| 模型误读了代码 | 删除各份转译及其证明文件，让新的 Drafter 依据同样的输入重新起草（步骤 3） |
-| 转译的规则，即它的 `When`、`While` 和 `Shall`，误读了规则的条目 | 同上，对照未改动的条目 |
+| 代码做了序列所说的事，而规则禁止它 | 停止起草，按[违规或对保证有争议](../SKILL.zh-CN.md#违规或对保证有争议)处理 |
+| 模型误读了代码 | 指出与模型矛盾的代码在哪个文件的哪几行，说明代码在那一步做了什么。回到步骤 2 检查声明有无遗漏 |
+| 规则运算符误读了条目 | 引用条目中与 `When`、`While` 或 `Shall` 矛盾的原文，说明运算符与原文有何出入。条目保持不变 |
 
 绝不要靠改动规则的条目或用例来解决它，也绝不要编辑转译让它消失。
+
+无论是哪种[误读](../SKILL.zh-CN.md#误读)，都不要把你的解读交给 Drafter。
+这个守卫的所有发现都受步骤 3 同一个次数限制约束。
+只要输入不变，无论出于什么原因，全部转译最多重新起草一次。
+如果还需要重新起草，保留草稿，向用户报告发现、相关序列（如有）以及你对代码或条目的解读，然后停止起草。
 
 ## Violated on the code
 
@@ -683,8 +700,11 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 代码在那个序列上破坏了规则。
 用平实的话把这个序列展示给用户。
-如果是代码错了，守卫就完成了它的工作：修正办法是改代码，在改好之前同一条命令会打印同一个序列。
-如果用户说这个序列没有问题，那就是规则的条目说了用户并非本意的东西：与用户一起修正它，并重新起草转译及其证明。
+起草时先停下，按[违规或对保证有争议](../SKILL.zh-CN.md#违规或对保证有争议)处理。
+若对保证有争议，先与用户一起在规格中确定下来。
+除非用户在本次对话中要求你修复项目自身代码中的这次违规，否则报告时先说违规，并给出能说明它的最短例子。
+若用户要求修复，就把修复与守卫文件的改动分开，加上能触发违规的回归测试。
+让守卫跟上变更时，不改动任何条目，也不改动任何规则所依赖的代码文件。
 不要为了让它消失而改动任何转译、用例或已声明的值。
 
 ## Code differs from the model
@@ -709,8 +729,9 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 没有看到规则被破坏，而检查无法从那里继续：那个序列之后的每一步都会从一个模型没有描述的状态出发。
 所以守卫不通过。
 
-先检查模块或探针：错误地报告效果的绑定也会给出同样的一行。
-然后就是模型误读了代码：删除各份转译及其证明文件，让新的 Drafter 依据同样的输入重新起草（步骤 3）。
+先检查模块，或检查探针和测试。
+错误地报告效果的绑定也会给出同样的一行。
+如果模型误读了代码，即使每份转译都一致，也要按步骤 4 找出[证据](../SKILL.zh-CN.md#误读)，并遵守步骤 3 重新起草的次数限制。
 如果某个用例写的是代码不做的事，就像这里，把它给用户看：要么用例错了，要么代码错了，而只有用户能改动用例。
 绝不要为贴合代码而改动转译。
 
@@ -732,7 +753,8 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 持有者再次取了锁，模型说这不可能发生，而代码做了。
 不合法的事件绝不算违反：规则在那里什么也没说。
 先检查探针和测试：不以全新方式、在模型的起始状态下启动代码的测试，会在它的第一条记录上给出这一行。
-否则就是模型的 `Legal` 比代码所能遇到的情况更窄：让各份转译重新起草。
+否则就是模型的 `Legal` 太窄。
+按上文处理意外效果的做法进行同样的检查。
 
 ## Case failed
 
@@ -747,14 +769,20 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 某个用例在代码上没有按它的各步所写进行：某个写明的效果字段不是代码给出的那样。
 这里模型的每一步都给出了模型的效果，各自从它的那一个最短序列出发，而这个用例经由另一个序列到达了模型的同一个状态：代码不会忘记用户到来的顺序，而模型会忘记。
 那一步的记录不是模型的效果，也被这样计数，但它是一个失败的用例，而不是与模型的不同：某条记录在它的用例写明的字段上不同时，结果是 `Case failed`；如果它的效果同时也是规则禁止的，结果就是 `Violated on the code`。
-忘记代码所保存之物的模型误读了代码：让各份转译重新起草，使其状态保存那样东西。
 
 只有探针时，会在以该用例的各步开头的每个测试序列中寻找这个用例，而这一行会指出那个序列，例如上面的 `Case failed — case "a second taker waits", step 2, field granted: stated false, observed true, in the sequence "TestGrantGap" (4711.jsonl, seq "3")`。
 
-先检查模块：它是否引发了那个事件，并返回了代码实际做的事？
+先检查模块，或检查探针和测试。
+事件是否按所述发生，绑定是否如实报告了代码所做的事？
 那里的错误由你来改正。
 否则展示给用户：要么用例写了代码不会做的事，要么代码错了。
 没有他们的同意，绝不要为了与代码一致而改动用例的文字或它写明的效果。
+
+如果模型也误读了代码，按步骤 4 找出[证据](../SKILL.zh-CN.md#误读)，并遵守步骤 3 重新起草的次数限制。
+在队列示例中，引用保留到达顺序的代码行，与模型保存的状态对照。
+如果声明已经提供了 Drafter 看出到达顺序所需的全部信息，就保留声明不变。
+如果 Drafter 已经用这些输入重新起草过一次来解决另一个问题，就保留草稿，停止起草。
+向用户展示用例的步骤、有差异的字段（`holder`）、写明的值和观察到的值（`bob` 和 `cy`），以及你对代码的解读。
 
 ## 结果为什么是 Inconclusive
 
@@ -780,7 +808,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `a sequence of records is not whole: <name>: <why>[, and <n> more]` | 测试写下的某个序列缺了一行或多了一行，所以缺口之后的记录没有被判定。`<why>` 是第一个成立的：`it has no start`、`its start is written twice`、`place 0 is written twice`、`its start cannot be read`、`place <k> is missing`、`place <k> is written twice`、`place <k> cannot be read`、`place <k> is a second start`、`a line stands after its end`、`it has no end` | 修补探针：每个序列的位置从开始行的 0 数起，每条记录加一，结束行比最后一条记录多一。没有结束行的序列，往往是测试在收尾之前就停了，或者进程在写入时结束了 |
 | `a permitted case was not seen on the code: "<label>"` | 只有探针时，测试中没有哪个序列以该用例的各步开头 | 指名或编写那个让代码全新开始、并以该用例开头的测试 |
 | `the rule applied at no record` | TLC 判定了每条记录，规则在任何一条上都不适用 | 测试到不了规则所说的情形：编写一个到得了的测试 |
-| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | 证明未被接受，所以各份转译只在声明的值下比较过，而记录中有不在其中的值。于是每份转译都评判了这些记录，并对序列 `<name>` 说法不同，每份转译的 `<answer>` 是 `every record matched`、`record <k> forbidden by the rule`、`record <k> not the model's` 或 `record <k> not legal` 之一。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。这一行之下打印该序列，直到各份转译分歧的那条记录，附上代码在那里给出的效果和每份转译的回答 | 这个序列区分了两种理解：像解决转译之间的差异那样解决它，由代码或由用户解决（见[区分序列](#区分序列)），并重新起草所有转译（步骤 3）。或者声明那个外面的值，让 TLC 自己对转译的比较找出差异 |
+| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | 证明未被接受，所以各份转译只在声明的值下比较过，而记录中有不在其中的值。于是每份转译都评判了这些记录，并对序列 `<name>` 说法不同，每份转译的 `<answer>` 是 `every record matched`、`record <k> forbidden by the rule`、`record <k> not the model's` 或 `record <k> not legal` 之一。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。这一行之下打印该序列，直到各份转译分歧的那条记录，附上代码在那里给出的效果和每份转译的回答 | 可以声明范围外的那个值，让 TLC 在该值下进行比较。按[区分序列](#区分序列)中的做法处理 |
 | `a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <name>` | 在每份转译都判定记录的情况下（如上一行），转译 `<name>` 的某次运行花的时间超过了限度。对于那次运行没有判定的序列，第一份转译在其中找到的东西不被采用 | 与第一份转译的运行一样：声明更少的值，或调高 `limits.seconds` |
 | `TLC ran out of memory while it judged the records under translation <name>` | 同上，只是转译 `<name>` 的某次运行需要的内存超过了 Java 给它的 | 与第一份转译的运行一样：让测试写下更短的序列，或者与用户一起给 Java 更多内存 |
 
@@ -918,6 +946,13 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 仅仅不同于模型、用例失败或测试失败都不能抓住它。
 没有为它建立副本时，它是 `not tried`，否则是 `not caught`。
 无论哪一种，守卫都不会通过。
+保留每个缺陷自己的结果和原因。
+如果未改动代码的副本也无法构建或导入某个模块，先解决这个问题，再调查各个缺陷。
+只修正声明中的 `files`、`commands` 或 `tests`，或修正绑定的模块，然后再次运行。
+若问题出在项目自身的代码或构建配置中，就报告给用户。
+只有用户在本次对话中要求修复这个问题，才能单独修复。
+绝不使用命令或模块改写复制来的项目输入文件或撤销留存缺陷。
+绝不为了修复共用的问题而改写补丁。
 
 在它的副本上还会寻找每个禁止用例：在模块为它引发的序列中，以及在以它的各步开头的每个测试序列中。
 如果代码按用例所写走完了它的各步，并且 TLC 发现最后一步的效果为规则所禁止，缺陷就再现了这个用例。
@@ -958,7 +993,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `not caught — the code gave no effect the rule forbids in <n> steps tested`，有些步不同时还带有 `; <k> did not give the model's effect`；有探针时为 `… in <n> records judged`，成立时还带有 `; <m> not matched`、`; the tests ended with status <s>` 和 `; the tests left processes running when they ended` | 带着这个留存缺陷，被判定的记录都没有给出规则禁止的效果 | 如果测试没有触发缺陷，就让测试走到能触发缺陷的路径。使用模块时，可以声明缺少的值，为最短路径没有覆盖的事件序列添加一个允许用例，或改选模块能触发且检验同一观测点的缺陷。原缺陷用来暴露暂时违规时，替代它的缺陷仍须在返回前恢复预期状态。如果测试已经触发违规，就在违规发生时记录其效果。如果规则允许该缺陷引起的行为，就另选一个会破坏规则的缺陷 |
 | `not caught — the patch does not apply: <cause>` | 它指名的某个文件没有被复制或不是文本，或者某个改动块在哪里都不匹配：代码已经移动了 | 在今天的代码上写一个替代者，再现同样的禁止用例。在让守卫跟上变更时，只有补丁不再能应用的缺陷才可以被替换 |
 | `not caught — the patch changes nothing` | 打上补丁之后，每个被复制的文件都与原来一样 | 写一个能改变代码所做之事的补丁 |
-| `not caught — the binding failed: <cause>` | 带着这个留存缺陷，某条命令或模块失败了 | 如果原因指出某个值超出了它声明的类型，说明声明对出错的代码返回的东西来说太窄了：放宽它，并重新起草转译。否则选一个让代码仍能构建和运行、只改变它做什么的留存缺陷 |
+| `not caught — the binding failed: <cause>` | 带着这个留存缺陷，某条命令或模块失败了 | 如果原因指出某个值超出了它声明的类型，说明声明对出错的代码返回的东西来说太窄了：放宽它，并重新起草转译。若只有这个缺陷导致失败，选一个让代码仍能构建和运行、只改变它做什么的留存缺陷 |
 | `not caught — a timeout: not done after <n> seconds`、`a timeout: the tests were not done after <n> seconds`、`TLC was stopped after <n> seconds while it judged the records`、`TLC ran out of memory while it judged the records` | 带着这个留存缺陷，某条命令、副本的进程、测试命令或 TLC 被停止了 | 选一个不会让代码挂起的留存缺陷 |
 | `not caught — a project file was loaded from outside the copy: <path>` | 带着这个留存缺陷，模块访问了 `files` 没有列出的项目文件 | 把它加进 `files` |
 | `not caught — the translations judge a sequence of records differently: …`、`TLC was stopped after <n> second[s] while it judged the records under translation <name>`、`TLC ran out of memory while it judged the records under translation <name>` | 带着这个留存缺陷，并非每份判定了记录的转译都找到了被禁止的效果：它们对某个序列的判定不同，或者另一份转译的运行在判定它之前被停止了。它们判定不同的序列打印在这一行之下，与 `Result:` 下的一样 | 见[结果为什么是 Inconclusive](#结果为什么是-inconclusive)下的同样原因 |
@@ -975,9 +1010,9 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 | 原因 | 接下来做什么 |
 | --- | --- |
-| `not approved` | 在起草结束时单独出现，正是你在询问用户之前想要的。否则看 `Approval` 一行 |
+| `not approved` | 见 `Approval` 一行。即使只有这一个原因，若已知项目自身的代码违规或对保证有争议，也不要提请用户采用守卫或请求批准 |
 | `the check of cases without the code failed` | 见[用例检查为什么失败](#用例检查为什么失败) |
-| `only one translation` | 守卫只有在两份或更多转译一致时才通过。步骤 3：让新的 Drafter 重新起草各份转译 |
+| `only one translation` | 守卫只有在两份或更多转译一致时才通过。按步骤 3 检查能否重新起草 |
 | `the translations differ`、`the translations were not compared` | 见[区分序列](#区分序列)和[结果为什么是 Inconclusive](#结果为什么是-inconclusive) |
 | `the result is <result>` | 见[各种结果](#各种结果)；对于带有 `the proofs were not accepted` 的 `Inconclusive`，见[证明为什么不被接受](#证明为什么不被接受) |
 | `no kept fault` | 步骤 6：守卫的每个禁止用例都需要一个留存缺陷 |
@@ -997,6 +1032,10 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 - 在这次运行中没有代理改动过任何文件。
 
 ## 检查记录
+
+因已知违规或对保证有争议而停止起草时，不要提交草稿或检查记录的改动，并在报告中列出这些文件。
+这条要求优先于本节和 CLI 报告中的提交指示。
+让守卫跟上变更时不适用这条要求。
 
 检查完一个守卫之后，`spex verify` 写入守卫的**检查记录** `guards/<guard>/checked.json`：工具对这个守卫确立了什么，按它们读过的内容记录（见 [formats.zh-CN.md](formats.zh-CN.md#检查记录)）。
 把它和变更一起提交。
@@ -1073,7 +1112,7 @@ Commit what you revise, with the check record `spex verify` leaves.
 代理修订过的守卫在那次运行中不通过：修订与对它的检查是分开的两次运行。
 一次运行中，如果代理修订了它触及的每个路径，提交了每一个，没有留下其他未提交的改动，没有改动它不能改动的东西，并且它的命令没有失败，这次运行就**适合发布**：它以 `Guards were brought in step: run again on the committed revision.` 结束，退出状态为 `3`。
 Spex 在命令之后写入的检查记录也算在改动之中：它与代理提交的那份不同时，它就是未提交的，这次运行就不适合发布。
-所以代理自己运行 `spex verify`，并把它修订的东西连同那次运行留下的记录一起提交。
+所以代理只对指定的守卫运行 `spex verify <guard>`，并把它修订的东西连同那次运行留下的记录一起提交。
 这里代理在代码移动后的位置重新植入了留存缺陷，并把它连同记录一起提交：
 
 ```text
@@ -1157,7 +1196,7 @@ Guards were brought in step, not fit to publish: do not publish the agent's comm
 | `the agent's command could not start: <cause>`、`… was stopped after <n> seconds`、`… ended with status <n>`、`… was ended before it finished` | 命令失败 | 给用户看；修正 `SPEX_AGENT` 或代理的设置 |
 | `Approval: not approved — the agent wrote the approval record`、`the agent changed what a person approves: <path>` | 代理改动了某个守卫所批准的条目，或某份批准记录 | 只有用户的同意才能批准。丢弃那个改动，或者让用户审查它并批准 |
 | `brought in step, not committed: <path>` | 代理修订了一个路径却没有提交它 | 代理要提交它所修订的东西 |
-| `Not fit to publish: changed outside the agent's revision, not committed: <path>` | 工作文件夹中还有别的东西没有提交。如果这个路径是守卫自己的 `checked.json`，那就是代理没有提交检查记录，或者提交的不是 `spex verify` 随后写入的那一份 | 代理运行 `spex verify`，并把它留下的记录连同修订一起提交。其他情况下，在运行之前提交或丢弃那个改动 |
+| `Not fit to publish: changed outside the agent's revision, not committed: <path>` | 工作文件夹中还有别的东西没有提交。如果这个路径是守卫自己的 `checked.json`，那就是代理没有提交检查记录，或者提交的不是 `spex verify` 随后写入的那一份 | 代理运行 `spex verify <guard>`，并把它留下的记录连同修订一起提交。其他情况下，在运行之前提交或丢弃那个改动 |
 | `the agent changed another guard's check record: <path>` | 代理改动、新增或删除了一个它并非为之被调用的守卫的检查记录 | 丢弃那个改动：只有 `spex verify` 在检查某个守卫的运行中才写入它的记录 |
 | `Not fit to publish: guard <guard> could not be read` | 在某条命令之前或之后，某个守卫的声明、守卫文件或条目无法读取 | 修正该守卫自己的区块所指出的东西 |
 
@@ -1253,9 +1292,11 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 
 ## spex approve 打印什么
 
-`spex approve <guard>` 不提任何问题，既不运行 TLC，也不运行证明系统或代码，所以在它之前和之后都要运行 `spex verify`。
+`spex approve <guard>` 不提任何问题，既不运行 TLC，也不运行证明系统或代码。
+按步骤 6 展示完整输入、用例及其各步。除非用户在本次对话中明确授权你批准这些输入，否则报告 `awaiting approval`（等待批准）并停下。
+批准前后运行 `spex verify <guard>`。
 它记录用户所批准的东西：守卫条目、规则以及两者引用的每个条目，别无其他。
-转译、证明、留存缺陷、绑定以及守卫文件中用例的各步都不在批准之内：每次运行都会重新检查它们。
+转译、证明、留存缺陷、绑定以及守卫文件中用例的各步都不在批准之内。
 它依次打印：
 
 1. `<guard> — the guard item:`，其下是守卫条目的语句；

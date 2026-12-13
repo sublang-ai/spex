@@ -196,7 +196,8 @@ Set `SPEX_TLC_JAR` to a `tla2tools.jar` to use that file instead, as on a machin
 The report then says whether it is the pinned copy.
 Without Java or the jar, a guard is reported as `Cannot be checked`, with what to install or set.
 
-It also needs the TLA+ proof system, TLAPM.
+A fresh proof check needs the TLA+ proof system, TLAPM.
+When Spex reuses the model check and accepted proofs from the check record, the guard can pass without TLAPM.
 Spex does not download it: set `SPEX_TLAPM` to a `tlapm` executable.
 Spex pins no release of TLAPM.
 Its maintainers publish a rolling build, [1.6.0-pre](https://github.com/tlaplus/tlapm/releases/tag/1.6.0-pre), for Linux on x86-64 and macOS on Apple silicon.
@@ -210,16 +211,17 @@ export SPEX_TLAPM="$PWD/tlapm/bin/tlapm"
 
 On macOS take `tlapm-1.6.0-pre-arm64-darwin.tar.gz`.
 A result names the version, and can change when that build is replaced.
-Without a proof system, the report reads `Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable`, the result is `Inconclusive`, and the guard does not pass.
-The rest is still checked, and your code is still tested.
+If the proof check runs with `SPEX_TLAPM` unset, the report reads `Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable` and the guard does not pass.
+Spex still tests your code.
+The result is `Inconclusive` unless the code reveals a higher-priority result.
 
 ## Approving a guard
 
-You approve the rule and its cases: the guard item, the rule, and the items those two cite.
+You approve the whole guard item with its cases, the rule, and every item either cites directly.
 Nothing else needs your approval.
 The guard file, the translations, the proofs, the kept faults, the binding and its probes are each checked by `spex verify` instead.
 
-`spex approve` prints what you approve: the guard item, the rule, and each case in plain words with its steps under them.
+`spex approve` prints the guard and rule statements and each case in plain words with its steps. It names the other inputs by label only.
 Read the steps: they are the drafting agent's reading of the case, and no tool checks that they say what the words say.
 
 ```text
@@ -396,12 +398,15 @@ A guard gets one result, the first row that holds:
 
 `Rule broken on the model` has its fault in one of three places:
 
-- the code is wrong, and is changed;
-- the model misreads the code, and the translation is drafted again;
-- the translation's reading of the rule misreads the rule's item, and is drafted again against the unchanged item.
+- the code is wrong and needs a separate fix with a regression test that reaches the breach.
+- the model misreads the code. The drafting agent names the lines the model contradicts, explains what the code does there and corrects any omissions in the shared declaration.
+- a rule operator misreads the item. The agent quotes the words that `When`, `While` or `Shall` contradicts and explains how the operator differs. The item stays unchanged.
 
 The sequence TLC prints, read against the code and the item, tells which.
 The rule and its cases are never changed to suit the code.
+
+A model misreading can also show up in `Code differs from the model` or `Case failed`.
+For either misreading the agent keeps its reading from the drafters and applies the [same limit on redrafting](#when-to-redraft).
 
 ## What a result assumes
 
@@ -606,7 +611,9 @@ The command runs with the environment `spex verify` was given, less `SPEX_AGENT`
 
 The agent reads the changed code and revises what the change requires: the declaration, the case steps, the translations and proofs, the module, the probes and your tests.
 It may replace a kept fault of that guard only where the fault's patch no longer applies, and the kept faults must still reproduce every forbidden case.
-It then runs `spex verify` itself, and commits what it revises with the check record that run leaves.
+For shared files it reports other affected guards.
+It never approves.
+It runs `spex verify <guard>` only for the assigned guard and commits its revision with the check record that run leaves.
 Spex commits nothing and stages nothing.
 
 When the command ends, Spex finds what it changed, in the working folder and in the commits, and settles the guard:
@@ -853,18 +860,37 @@ Two or more translations are drafted independently, none seeing another's.
 Where they differ, the report prints TLC's shortest sequence to the difference, with the one question its last step puts and each translation's answer.
 That sequence is not run on your code.
 
-| Question | Settled |
-| --- | --- |
-| Is step n legal? | Legal: a permitted case that holds the step. Not legal: no case can show it, so the item is reworded |
-| What must step n give? | You name the effect, and a permitted case states it. Where no item says it, the item is reworded too |
-| Does the rule apply at step n? | It applies: a forbidden case that ends at the step. It does not: no case can show it, so the rule's item is reworded |
-| Is this effect forbidden at step n? | Forbidden: a forbidden case. Permitted, and the model's effect: a permitted case. Permitted, and not the model's effect: no case can show it, so the rule's item is reworded |
+If the report also names translations that failed cases, address those failures first and run again before considering a difference.
 
-Where the models answer differently, the question is about the code, and an agent settles it by reading the code.
-Where the readings of the rule differ, the question is about the item, and you settle it, as a case or a reworded item.
-Either way, all the translations are drafted again by fresh drafters.
+| Question | What settles it |
+| --- | --- |
+| Is step n legal? | The code shows whether the event can happen in that state. |
+| What does step n give? | The code shows the effect at that step. |
+| Does the rule apply at step n? | Read the rule operators first, as below. If the question is about the item, you settle it. If the rule applies, add a forbidden case ending at that step. Otherwise reword the item. |
+| Is this effect forbidden at step n? | Again, you settle only a question about the item. Add a forbidden case for a forbidden effect or a permitted case for a permitted effect the model gives. For a permitted effect it does not give, reword the item. |
+
+The rule's `While` can depend on the state left by an earlier step.
+If the rule operators read the item alike and the difference comes from that state, the code settles it.
+When the code settles a difference, the agent corrects missing events, inputs or files in the shared declaration, or points to the decisive branch in a `values` or `events` comment.
+That comment names only where to read, never what the code does there or which answer is right.
+After either settlement the agent returns to drafting under the same limit as for a misreading.
 No translation is edited to agree.
-Agreement shows that the drafters read the items and the code alike, not that the reading is right; the cases and your approval carry that.
+Agreement shows only that the drafters read the items and code alike.
+Your cases and approval still matter.
+
+### When to redraft
+
+Fresh drafters draft all translations again without seeing earlier drafts, how they answered or the agent's answer.
+After the first draft or a draft from changed inputs, the skill allows at most one redraft per guard while the inputs stay the same, whatever the reason.
+If another redraft would be needed, the agent keeps the drafts, reports the finding, any sequence and its reading of the code or item to you and stops.
+
+For example, suppose a difference reveals a missing event.
+Adding it to the declaration gives the drafters new information.
+If the new drafts misread the code, fresh drafters can try once more on those inputs.
+Calling a later finding a misreading of the item gives no further attempt.
+A change to the declared code itself gives the drafters new information even if the declaration stays the same.
+So does a change to the items or the words of a case.
+The drafters never see the case steps in `guard.yaml`.
 
 ## Keeping a run's files
 
@@ -889,10 +915,25 @@ npx skills add sublang-ai/spex --skill guard
 
 With you, it writes the rule and the cases.
 It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently.
-It runs `spex verify`, settles each difference, has an agent write the proofs, writes the binding and its review note, and plants a kept fault for every forbidden case.
-It runs `spex approve` only when you say so.
-Commit the guard with the check record its last `spex verify` left.
-Where a proof is not accepted, it declares more values so that TLC searches further, or has the proof completed; no statement, assumption or translation is changed to make a proof pass.
+It runs `spex verify` and follows [the steps for differences](#where-translations-differ).
+Once the translations agree, it has an agent write the proofs, writes the binding and its review note, and keeps a fault for every forbidden case.
+At a failed proof step it checks for overlapping `CASE` arms with different results.
+TLA+ gives the first true arm no priority, even if TLC passed.
+If a translation relies on that priority, the same evidence and [redraft limit](#when-to-redraft) apply.
+Otherwise the agent declares more values so that TLC searches further or has the proof completed. It changes no statement, assumption or translation to make a proof pass.
+It plants faults only on copies and never changes your project's own code to make a fault reproducible.
+The review note lists paths the tests miss.
+A known breach, even on one of those paths, blocks the offer of a guard even if it passes.
+If the guarantee is in dispute, settle it in the specs first.
+Unless you asked the agent in this conversation to fix the breach, it leads its report with the breach and the shortest example that shows it.
+Asking for a guard alone gives no permission to change your code.
+If you requested a fix, it makes the fix in a change apart from the guard with a regression test that reaches the breach, then revisits the declaration.
+Before changing an exported contract, it reads the code that uses it.
+Before splitting an item or changing shared files, it checks which guards depend on them. After editing, it reports affected guards before verification can update their records.
+If only approval is missing, it shows you all the inputs in full and the cases with their steps.
+It stops at `awaiting approval` unless you expressly authorized it to approve those inputs in this conversation.
+While a breach or dispute blocks drafting, the agent leaves the draft and any check record changes uncommitted and names the files in its report.
+Otherwise commit the guard with the check record its last `spex verify` left.
 
 ## Probes
 

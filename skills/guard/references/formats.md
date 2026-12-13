@@ -188,7 +188,7 @@ commands:
 | `values` | Named sets of values, each a mapping of `declared` and, where the set is ordered, `order`. May be left out |
 | `events` | What the binding can cause, and what it can observe of each. At least one event. `params` are its named inputs and `effect` the named fields observed of it, each with a type. Either may be left out |
 | `files` | The project files a run copies. Paths that exist in the project, from the root, written with `/`, each listed once and with no `node_modules` or `.git` part. None is `guards` or under it, by name or through a link: the binding's folder is copied by itself and is no code under test. A path that leads out of the project, links followed, is refused: `files: '<path>' leads out of the project`. A folder is copied whole, without any entry named `node_modules`, `.git` or `.DS_Store` |
-| `code` | The code the rule depends on: a list of paths, each a file or folder that is an entry of `files` or under one, written as an entry of `files` is. Left out or empty, it is every file of `files` but a probe. A kept fault changes only these files, and `spex verify` asks for the guard to be brought in step where one of them changes and its model does not ([The check record](#the-check-record)). A path that is not copied is refused: `code: '<path>' is not among the files a run copies` |
+| `code` | The code the rule depends on: a list of paths, each a file or folder that is an entry of `files` or under one, written as an entry of `files` is. If `code` is omitted or empty, use every file of `files`. Always exclude probes, even under named folders. A kept fault changes only these files, and `spex verify` asks for the guard to be brought in step where one of them changes and its model does not ([The check record](#the-check-record)). A path that is not copied is refused: `code: '<path>' is not among the files a run copies` |
 | `commands` | Run in the copy, in order, to build it. Each a list of words, the program first, run without a shell with the copy as working folder. A first word of `node` runs the Node that runs `spex`. A non-zero exit is a failing binding. Each is stopped after `limits.seconds` seconds, which is a timeout. May be left out |
 | `probes` | Each probe: a file holding code that writes a line or works out what one holds, as a helper the tests call to cause an event and record it does, compiled or loaded only in tests. A list of one path or more, from the root, written with `/`, each a file in the binding's folder or among `files`. A path that leads out of the project, links followed, is refused: `probes: '<path>' leads out of the project`. Stands with `tests`, or is left out ([The probes](#the-probes)) |
 | `tests` | The command that runs the project's tests with the probes on, written as an entry of `commands` is. Stands with `probes`, or is left out |
@@ -218,8 +218,9 @@ Some refusals, each after `guards/bindings/<binding>/binding.yaml: `:
 | `tests` without `probes` | `tests: a binding with a test command names each probe, as probes: [<path>, …]` |
 
 Say in a comment beside each set, param and effect field what it means, in the items' words or the code's, as someone using the behavior would.
+Never use a field comment to say what the code does in a disputed case or which answer is right.
 Say in a comment what a set's order means, where it has one.
-The Drafters are given the `values` and `events` with these comments, and the code `code` names; a name alone can be read in more than one way.
+The Drafters get `values` and `events` with these comments and the whole declared code. A name alone can be read in more than one way.
 
 **Keep the declared values few.**
 TLC tries every event with every combination of its params' declared values, in every state the model reaches, and compares the translations on every declared effect of each.
@@ -235,6 +236,10 @@ Every run tests a copy outside the project: the `files` and the binding's folder
 The copy uses the project's installed dependencies: wherever the project holds a `node_modules` folder, at the root, in a folder above a copied path or in a copied folder, the copy has a link to it at the same place.
 `files` must therefore name the project files behind everything the module or the tests load, directly or through another file.
 Where the code is built, `files` names the sources and what the build reads, `commands` build them in the copy, and the module imports what that build wrote there.
+Before the first driver run, declare the build commands. If the binding imports `dist`, check that a clean copy builds that path and loads it.
+Use `commands` only to build from the copy's sources and `tests` to run the project's tests with probes.
+Builds and tests can create fresh outputs and fixtures.
+Never use a command or the module to rewrite copied project inputs or undo a kept fault.
 Never name built output in `files`: the run would test the last build and not the code, and a kept fault in a source would change nothing the module loads.
 Never name `guards` or a path under it either: that is an error when the guard loads.
 
@@ -507,6 +512,16 @@ The parameters' names are free; their number is not.
 - Where the items rely on an order among values, use `XyzFirst` and `XyzBefore`: they say the same for any values.
 - A `values` set is a type, not a list of who takes part: a translation gives the same answers at a step whatever other values a set holds, since TLC judges every sequence a run records over all the values that run's records hold. Keep who or what takes part in the state, from the events that say so.
 
+### Choosing a branch
+
+Make `CASE` arms disjoint and exhaustive for all inputs, including values beyond those TLC tries.
+In `CASE e.event = "take" -> TRUE [] TRUE -> FALSE`, both arms apply to a take.
+TLC can return `TRUE` and pass the model, but TLA+ gives the first arm no priority, so a proof that requires `TRUE` can fail.
+Spex's form check does not detect overlap.
+
+For a fallback, write `CASE e.event = "take" -> TRUE [] OTHER -> FALSE`.
+Where the code gives one condition priority over another, use nested conditionals such as `IF p THEN x ELSE IF q THEN y ELSE z`.
+
 ### What a translation holds
 
 1. Its module line, `---- MODULE <name> ----`, with four dashes or more either side, and one closing line, `====`, with `<name>` the file's name without `.tla`. Before the module line stand only blank lines and lines that start with `\*`; comment lines after it are free. The word `MODULE` stands nowhere else in the file, not even in a comment or a string.
@@ -647,7 +662,7 @@ A guard with one translation is still checked and validated in full, and does no
 ## The proofs
 
 Each translation has a proof file, `guards/<guard>/proofs/<name>_proofs.tla`, that proves the **statements** Spex generates for it, for any values.
-An agent writes it, and no person approves it: every run of `spex verify` checks it again.
+An agent writes it. Approval covers no proof file. Spex checks it in the proof step.
 This section is what a Prover is given.
 
 ### The statements
@@ -700,7 +715,7 @@ Agrees == AgreeSpec => []AgreeAt(first, other)
 - For the first translation the file ends after the line `KeepsRule == …`: it has nothing to agree with.
 - The statements rest on the declaration in TLA+ alone, so what is proved of them holds for any values its assumptions allow.
 
-Spex also generates `SpexProved_<n>.tla`, which proves the statements from the proof file's two theorems, so that what a proof file proves is these statements and nothing it states in their place:
+Spex also generates `SpexProved_<n>.tla`, which proves the statements from the required theorem or theorems in the proof file, so that what a proof file proves is these statements and nothing it states in their place:
 
 ```tla
 ---- MODULE SpexProved_b ----
@@ -735,7 +750,8 @@ Where the proof system has run on the file, `proofs-<n>/prove/` holds `SpexProve
 | its comments | none opened by `(*{`, which the proof system reads as an instruction to a prover, and no `(*{` anywhere in its text |
 
 The proofs are **accepted** only where every proof file holds all of these, TLC's parser reads it, and the proof system proves everything in it and the statements from it: every obligation proved, no proof omitted and no step without a proof.
-A statement that does not hold for some values cannot be proved; the run does not say whether a proof failed for that or for a missing step.
+A failed step may need more proof or reveal a false statement. Also check for overlapping `CASE` arms with different results.
+Report a translation that relies on arm priority for redrafting in Step 4. Never edit it to make a proof pass.
 
 ### An example
 
@@ -1094,18 +1110,22 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
      else claims.set(path, source);
 ```
 
-To plant a defect and keep it as a kept fault, with the files it touches free of uncommitted changes:
+Plant or restore defects only on copies.
+Never change the project's own code to make a fault reproducible.
 
-1. Edit the code to make the defect.
-2. Write the patch: `git diff --src-prefix=a/ --dst-prefix=b/ -- <paths> > guards/<guard>/faults/<name>.patch`.
-3. Put the code back: `git apply -R guards/<guard>/faults/<name>.patch`.
-4. Add the description above the first `diff --git` line.
+1. Make independent copies of the files outside the project. Edit only the copies.
+2. Compare each original with its edited copy. Save the unified diff in `guards/<guard>/faults/<name>.patch`, using `--- a/<path>` and `+++ b/<path>` with the same project-relative path.
+3. Put the description before the diff.
 
 To restore a past defect that commit `<fix>` corrected: `git diff --src-prefix=a/ --dst-prefix=b/ <fix> <fix>~1 -- <paths> > guards/<guard>/faults/<name>.patch`, then add the description.
 The two prefix options make the patch read the same under any Git setting.
-Where the clone does not hold that commit, as a shallow clone may not, or the patch no longer applies to today's code, plant the same defect by hand.
+Where the clone does not hold that commit, as a shallow clone may not, or the patch no longer applies to today's code, plant the same defect on a copy as above.
 A patch that applies at other lines than it states needs no change.
 Without Git, write the diff by hand in the form above.
+
+Prefer one defect. Try removing each independent change and check whether the fault still reproduces its cases and tests the intended observation.
+For example, two checks may independently reject the same duplicate grant. If both must fail, explain why in the patch description.
+Catching the combination shows the observation detects the combined failure. It says nothing about either change in isolation.
 
 A kept fault must leave the code building and the binding working: it changes what the code does, not whether it runs.
 It must make the code give an effect the rule forbids, with the declared values, at a step of the model or of a case, or at a record the tests write.
@@ -1117,16 +1137,23 @@ Where a rule holds throughout a call and a breach can disappear before return, c
 ## The binding's review note
 
 At Step 6, write or reuse `guards/bindings/<binding>/review.md`. Name the actor and source of each declared event, including outside actions that prepare state. Name each party the code calls and what the model takes from it. Identify where and when the test reads the actual effect, why that observation can expose a breach, and relevant paths it cannot see. Put any guard-specific reason under that guard's name in the shared note.
+Trace each `Effect` and `After` branch to the code and each rule operator to its clause. Show which distinctions the model needs to expose a plausible wrong decision.
+For a rule about every call, show where the paths through different entry points meet before the effect. Account for every writer, paths that bypass the observation and what prevents overlapping calls if they cannot happen.
+Name the source of each param and when it is read. For example, record the reply a service actually sent and observe a subsequent attempt separately. Let `After` carry the reply forward where the rule depends on it.
+To claim no write during an attempt, show what began and ended that attempt and how you observed all writes throughout. Consecutive record numbers cannot reveal a write that never reached the probe.
+
 Keep the note current when the mapping changes. Independent Drafters receive only their usual inputs. For a binding without a note, write it. The CLI needs no note to load or check a guard.
 
 ## The approval record
 
 `spex approve <guard>` writes `guards/<guard>/approval.json`: one digest for each item the person approves, the guard item with its cases, the rule, and every item either cites, one step away.
 Nothing else is in the record.
-The guard file, the translations, the proof files, the kept faults, the binding and the probes are checked by `spex verify` on every run, so they may change without a new approval.
+Changing only the guard file, translations, proof files, kept faults, binding or probes needs no new approval.
+Run `spex verify <guard>` to check the change.
 A record an earlier version wrote may also hold digests of files: they are ignored.
 
-Before it writes, `spex approve` prints what the person is approving: the guard item's statement, the rule's statement, then each case with its kind, its plain words and under them its steps from the guard file.
+Show the person the whole inputs yourself before any delegated approval. The command does not ask for confirmation.
+`spex approve` prints the guard item's statement, the rule's statement, then each case with its kind, plain words and steps from the guard file.
 Under `Also recorded, not printed here:` it then names every other item of the record, one to a line, and prints nothing there where the two items cite no other item.
 It checks each translation's form on its text first, and needs neither Java, nor TLC, nor the proof system.
 Where nothing changed since the last approval it leaves the record as it is and says so.
@@ -1138,7 +1165,7 @@ A case's steps are not approved, and no tool checks that they say what its plain
 ## The check record
 
 `spex verify` writes `guards/<guard>/checked.json` after it checks the guard: what the tools last established of it, by the content they read.
-Commit it with the guard, and with every revision of it.
+Commit it with the guard and each revision unless [a breach or disputed guarantee](../SKILL.md#a-breach-or-disputed-guarantee) blocks drafting.
 
 ```json
 {
@@ -1163,7 +1190,9 @@ Where the `model` part holds the model as it stands and was written by this vers
 Where it holds the model and not the code, the code changed and the model did not: the guard is to be brought in step ([SKILL.md](../SKILL.md#bringing-a-guard-in-step)).
 `spex verify --full` takes nothing from any record.
 Never write or edit the record by hand.
-A record that cannot be read, as after a merge conflict, counts as none: run `spex verify` and commit the record it writes ([results.md](results.md#the-check-record)).
+A record that cannot be read, as after a merge conflict, counts as none.
+Resolve any input conflicts first.
+Follow Step 1 to inspect and check the affected guards by name in the working folder, then follow [the check record instructions](results.md#the-check-record) for what Spex writes.
 
 ## Before the binding has a module
 
