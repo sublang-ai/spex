@@ -3778,7 +3778,7 @@ describe('the repository\'s skills', () => {
     assert.match(check, /\bwrite the module, `guards\/bindings\/<binding>\/binding\.mjs`/, 'the sixth step names the binding\'s module');
     assert.match(check, /a breach when the rule applies/, 'evidence is chosen for the moment a breach is observable');
     assert.match(check, /reaching every model step can miss a path in the code\. Exercise each bypass or explain why it cannot matter/);
-    assert.match(check, /Vary each material field alone, holding the others equal\. Try absence where it matters/);
+    assert.match(check, /Vary each field the rule names and each other field that changes the outcome, one at a time, holding the others equal\.\s+Try absence where it matters/);
     assert.match(check, /exception both with and without its condition[^\n]*permitted case that depends on the exception/);
     assert.match(check, /order matters[^\n]*two distinct calls outstanding on the same instance/);
     assert.match(check, /Consecutive numbers show only that the records are continuous[^\n]*whole of an actual, bounded attempt at every point the effect could occur/);
