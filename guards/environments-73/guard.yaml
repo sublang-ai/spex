@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# The cases of environments-73 as steps. A step states an effect field
+# only where the case's plain words speak of it.
+format: 1
+binding: verified-installs
+limits: { seconds: 300 }
+cases:
+  - case: downloads as the lock records them are installed
+    steps:
+      - event: install
+        params: { altered: [] }
+        effect: { installed: [playbook, skill] }
+  - case: an install stores other bytes
+    steps:
+      - event: install
+        params: { altered: [] }
+        effect: { kept: [playbook, skill] }
+  - case: an altered download fails the install
+    steps:
+      - event: install
+        params: { altered: [skill] }
+        effect: { failed: true, named: skill, installed: [], other: [], kept: [] }
+  - case: an altered download is installed
+    steps:
+      - event: install
+        params: { altered: [skill] }
+        effect: { other: [skill] }
+  - case: an altered playbook download fails the install
+    steps:
+      - event: install
+        params: { altered: [playbook] }
+        effect: { failed: true, named: playbook, installed: [], other: [], kept: [] }
+  - case: a stored file needs no download
+    steps:
+      - event: install
+        params: { altered: [] }
+      - event: install
+        params: { altered: [skill] }
+        effect: { installed: [playbook, skill] }
+  - case: an altered stored file fails the install
+    steps:
+      - event: install
+        params: { altered: [] }
+      - event: alter
+        params: { at: skill }
+      - event: install
+        params: { altered: [] }
+        effect: { failed: true, named: skill, installed: [], other: [], kept: [] }
+  - case: an altered stored file is installed
+    steps:
+      - event: install
+        params: { altered: [] }
+      - event: alter
+        params: { at: skill }
+      - event: install
+        params: { altered: [] }
+        effect: { other: [skill] }
+  - case: an altered stored file is replaced unreported
+    steps:
+      - event: install
+        params: { altered: [] }
+      - event: alter
+        params: { at: skill }
+      - event: install
+        params: { altered: [] }
+        effect: { failed: false, installed: [playbook, skill] }
+  - case: an altered stored file stays in the store
+    steps:
+      - event: install
+        params: { altered: [] }
+      - event: alter
+        params: { at: skill }
+      - event: install
+        params: { altered: [] }
+        effect: { failed: true, named: skill, kept: [skill] }
+  - case: the next install fetches it again
+    steps:
+      - event: install
+        params: { altered: [] }
+      - event: alter
+        params: { at: skill }
+      - event: install
+        params: { altered: [] }
+      - event: install
+        params: { altered: [] }
+        effect: { installed: [playbook, skill] }
+  - case: an altered stored playbook fails the install
+    steps:
+      - event: install
+        params: { altered: [] }
+      - event: alter
+        params: { at: playbook }
+      - event: install
+        params: { altered: [] }
+        effect: { failed: true, named: playbook, installed: [], other: [], kept: [] }
+  - case: two altered stored files fail one install each
+    steps:
+      - event: install
+        params: { altered: [] }
+      - event: alter
+        params: { at: playbook }
+      - event: alter
+        params: { at: skill }
+      - event: install
+        params: { altered: [] }
+        effect: { failed: true, named: playbook, installed: [], kept: [skill] }
+      - event: install
+        params: { altered: [] }
+        effect: { failed: true, named: skill, installed: [], other: [], kept: [] }
+      - event: install
+        params: { altered: [] }
+        effect: { installed: [playbook, skill] }

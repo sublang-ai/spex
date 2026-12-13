@@ -1,0 +1,18 @@
+Plants a copy out of the store that reads the stored bytes without checking them against their digest: a stored file changed behind the store is installed.
+
+diff --git a/src/lib/environment/store.ts b/src/lib/environment/store.ts
+index a455c27..abf136c 100644
+--- a/src/lib/environment/store.ts
++++ b/src/lib/environment/store.ts
+@@ -116,11 +116,6 @@ export class ContentStore {
+   copy(sha256: string, executable: boolean, to: string, what = "file"): void {
+     const from = this.pathOf(sha256);
+     const bytes = readFileSync(from);
+-    const actual = sha256Hex(bytes);
+-    if (actual !== sha256) {
+-      removeTree(from);
+-      throw new DigestError(sha256, actual, `the stored copy of ${what}`);
+-    }
+     const mode = executable ? 0o755 : 0o644;
+     writeFileSync(to, bytes, { flag: "wx", mode });
+     chmodSync(to, mode);

@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# `spex install` of a lock recording `team/kit` 1.0.0, a release of one
+# skill and one playbook, from a registry, each install in a fresh clone
+# of the project and all with one home, whose store of verified files
+# carries over, while each download carrying the skill's or the
+# playbook's file arrives as the registry holds it or altered, and other
+# bytes are written at the store's file of either file's digest between
+# installs.
+format: 1
+values:
+  # The release's two files this binding follows: `playbook`, the
+  # playbook's file playbooks/en/ship/ship.md, and `skill`, the skill's
+  # file skills/en/greet/SKILL.md. The lock lists a release's files in
+  # the order of their paths, the manifest meta.yaml first, and an
+  # install fetches and copies them in that order: the playbook's file
+  # before the skill's. The declaration in TLA+ gives that order as
+  # FileBefore, and the first of some files as FileFirst.
+  file:
+    declared: [playbook, skill]
+    order: text
+events:
+  # `spex install` runs once, in a fresh clone of the project: a folder
+  # holding the project's spex.yaml and spex.lock and nothing installed.
+  # The lock is current, so the install resolves nothing, and records
+  # `team/kit` 1.0.0 from the registry at the release's checksum, with
+  # its three selected files, meta.yaml, the playbook's file and the
+  # skill's file, each at the SHA-256 of the bytes the registry holds for
+  # it. The home is the run's one home, its store as the events before
+  # left it. Its `cache/`, which the package manager may lose at any
+  # time, is emptied just before, so the install asks the registry for
+  # whatever the store lacks.
+  install:
+    # `altered`: the files every download of which, while the install
+    # runs, arrives with other bytes than the registry holds, as from a
+    # proxy or a mirror that changed them: the file's own raw download
+    # and the release archive, which carries every file, so the archive
+    # arrives altered wherever `altered` holds a file. Every other answer
+    # of the registry, the release's checksum and its files' digests and
+    # the manifest's raw download among them, arrives as the registry
+    # gives it.
+    params: { altered: set of file }
+    # `failed`: whether `spex install` failed.
+    # `named`: the file whose path in the release the failure's message
+    # holds; missing where the install did not fail or its message holds
+    # neither file's path.
+    # `installed`: the files the clone then holds at their installed
+    # paths, .spex/packages/team/kit/<path in the release>, with bytes
+    # that match the SHA-256 the lock records for them.
+    # `other`: the files the clone then holds at their installed paths
+    # with bytes that do not match it.
+    # `kept`: the files for whose SHA-256 the store then holds a file at
+    # store/<sha256> whose bytes do not match it.
+    effect: { failed: bool, named: file?, installed: set of file, other: set of file, kept: set of file }
+  # Other bytes are written at store/<sha256>, for the SHA-256 of the
+  # file `at`, in the run's home, as any process could write there,
+  # whether or not the store held the file.
+  alter:
+    params: { at: file }
+files:
+  - src
+  - tsconfig.json
+  - package.json
+# The code the rule depends on: the command, the settle that runs the
+# install and reports its failure, the library's install that fetches,
+# stores and copies each file, and the store that verifies its bytes
+# (review.md).
+code:
+  - src/commands/install.ts
+  - src/commands/settle.ts
+  - src/lib/environment/install.ts
+  - src/lib/environment/store.ts
+commands:
+  # The library's TypeScript build, into dist of the copy.
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
