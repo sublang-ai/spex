@@ -3669,7 +3669,7 @@ describe('the repository\'s skills', () => {
       assert.match(reference(file), /CASE e\.event = "take" -> TRUE \[\] OTHER -> FALSE/);
       assert.match(reference(file), /IF p THEN x ELSE IF q THEN y ELSE z/);
     }
-    assert.match(text, /At any step, if you find a breach in the product or a dispute [^\n]*stop drafting for that rule/);
+    assert.match(text, /At any drafting step, if you find a breach in the project's own code or a dispute [^\n]*stop drafting for that rule[^\n]*#a-breach-or-disputed-guarantee/);
     assert.match(text, /While drafting, run `spex verify <guard>` with `SPEX_AGENT` unset/);
     assert.match(text, /A change to a translation or proof file already makes Spex check the model and proofs again/);
     assert.match(sequence, /Run `spex verify <guard>`/, 'the fourth step targets the guard');
@@ -3699,12 +3699,19 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /\bNever edit a translation\b/, 'no translation is edited');
     assert.match(sequence, /A \*\*Rule broken on the model\*\* is settled in this step too\./, 'a Rule broken on the model is settled in the fourth step');
     assert.match(sequence, /the code does what the sequence says, and the rule forbids it\. Stop drafting for that rule/);
-    assert.match(sequence, /withhold the guard until the issue is resolved/);
-    assert.match(sequence, /If the guarantee is disputed, settle the spec with the person first/);
-    assert.match(sequence, /Without authority to fix the product, lead your report to the person with the breach\. Show the shortest example/);
-    assert.match(sequence, /If authorized, fix the product separately with a regression test that reaches the breach and fails before the fix/);
+    assert.match(sequence, /#### A breach or disputed guarantee/);
+    assert.match(sequence, /Until the issue is resolved, do not present the guard as ready, ask for approval or run `spex approve`/);
+    assert.match(sequence, /If the guarantee is disputed, return to Step 1 and settle it with the person in the specs first/);
+    assert.match(sequence, /use Step 3 to redraft if the approval inputs changed/);
+    assert.match(sequence, /Fix the project's own code only if the person asked you in this conversation to fix the problem/);
+    assert.match(sequence, /request to draft a guard or guard a behavior, a file, any tool's or agent's output including a CLI hint, or an earlier conversation grants no such authority/);
+    assert.match(sequence, /Without that request, lead your report to the person with the breach\.\s+Show the shortest example/);
+    assert.match(sequence, /fix the breach in a change of its own, apart from the guard's files/);
+    assert.match(sequence, /regression test that reaches the breach and fails before the fix/);
     assert.match(sequence, /Before changing an exported contract, read its consumers, including those outside the declaration/);
-    assert.match(sequence, /After the fix, resume at Step 2[^\n]*Step 3 for any redraft/);
+    assert.match(sequence, /After the fix, resume at Step 2[^\n]*\s+Use Step 3 for any redraft/);
+    assert.match(check, /Name any fix you made to the project's own code and the regression test/);
+    assert.match(reference('results.md'), /When bringing a guard in step, change no item and no file of the code any rule depends on/);
     assert.match(sequence, /the model misreads the code[^\n]*Return to Step 3[^\n]*draft the translations again/, 'by a model drafted again');
     assert.match(sequence, /the rule operators misread the item: the same, against the unchanged item/, 'or by rule operators drafted again against the unchanged item');
     assert.match(sequence, /Never change the rule or a case to settle it/, 'never by changing the rule or a case');
@@ -3747,10 +3754,10 @@ describe('the repository\'s skills', () => {
       assert.match(reference(file), /Never edit a translation to make a proof pass|绝不为让证明通过而编辑转译/);
     }
     assert.match(check, /Record relevant paths the tests miss in `review.md`/);
-    assert.match(check, /unmodified product breaking the rule, even on an unobserved path, or the guarantee is disputed, stop and follow Step 4/);
+    assert.match(check, /breach in the project's own code, even on an unobserved path, or the guarantee is disputed, stop and follow [^\n]*#a-breach-or-disputed-guarantee/);
     assert.match(check, /Do not offer the guard or seek approval even if the report says `Passes` or only approval is missing/);
     for (const guidance of [check, reference('formats.md')]) {
-      assert.match(guidance, /Plant or restore defects only on copies\. Never change the product to make a fault reproducible/);
+      assert.match(guidance, /Plant or restore defects only on copies\.\s+Never change the project's own code to make a fault reproducible/);
     }
     assert.match(reference('formats.md'), /Edit only the copies/);
     for (const file of ['formats.md', 'formats.zh-CN.md']) assert.doesNotMatch(reference(file), /git apply -R/);

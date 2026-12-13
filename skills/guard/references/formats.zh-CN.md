@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=0b4d195c498ae4d6757fc5612823d1f519d4431aa8c195197119dc6a347fd658 own=0b74798c13bcb0549d37b8d59f866c73ee8925af162a86e398be54bf23646010 -->
+<!-- skill-atlas:source sha256=5a2e78eccf6cd8c4766ea43360cff2ccdba39ee8e8ec1525d0c0f2d34327a5b6 own=7bfaac4536ec9c5d421961886530f1495aebb47959443bc652487555a4eceaf7 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -1108,7 +1108,8 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
      else claims.set(path, source);
 ```
 
-只在副本上植入或恢复缺陷。绝不为了让缺陷能再现而改动产品。
+只在副本上植入或恢复缺陷。
+绝不为了让缺陷能再现而改动项目自身的代码。
 
 1. 在项目外为这些文件各做一份独立副本。只编辑副本。
 2. 把每个原件与改动后的副本比较。将统一格式的 diff 保存到 `guards/<guard>/faults/<name>.patch`，在 `--- a/<path>` 和 `+++ b/<path>` 中使用同一个相对于项目根目录的路径。

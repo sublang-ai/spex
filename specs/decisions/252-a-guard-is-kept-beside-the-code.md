@@ -241,17 +241,20 @@ One shipped skill, `guard`, drafts a guard with a person.
 3. It has independent agents, two at the least to pass, and three as it starts them, each draft a translation, none seeing another's. A drafter is given the items, the declaration, the declaration in TLA+, the form of a translation and the declared code, and nothing else. An agent that can start no other drafts each translation itself, in a pass of its own, and says in a comment at the head of each that they were not drafted independently, so whoever reads the guard later sees it.
 4. It runs `spex verify`. For a difference settled by the code it corrects the shared declaration, and for one settled by the person it adds a case or rewords the item. After each settlement fresh drafters draft all translations again. It repeats until TLC finds agreement unless the same difference recurs with no missing fact. In that case it stops drafting and reports the distinguishing sequence and unresolved question ([DR-257](257-the-model-follows-the-code.md)). For a Rule broken on the model it reads the sequence against the code and the item. A model that misreads the code is drafted again, as are rule operators that misread the item, against the unchanged item. A breach in the code itself calls for a separate fix. Neither the rule nor a case changes to suit the code.
 5. It has an agent write the proofs. Where one is not accepted, it declares more values so that TLC searches further, or has the proof completed, and it changes no statement, assumption or translation to make a proof pass.
-6. It chooses a module, probes or both that can expose a breach when the rule applies, declares the files and commands, and writes or updates the binding's review note. For every forbidden case it keeps a fault that reproduces the case and tests the chosen observation ([DR-256](256-what-a-guard-models-and-observes.md)). It plants or restores defects only on copies and never changes the product to make a fault reproducible. It runs `spex verify` and tells the person what it found, commits the check record `spex verify` leaves with the guard, and runs `spex approve` only when the person says so.
+6. It chooses a module, probes or both that can expose a breach when the rule applies, declares the files and commands, and writes or updates the binding's review note. For every forbidden case it keeps a fault that reproduces the case and tests the chosen observation ([DR-256](256-what-a-guard-models-and-observes.md)). It plants or restores defects only on copies and never changes the project's own code to make a fault reproducible. It runs `spex verify` and tells the person what it found, commits the check record `spex verify` leaves with the guard, and runs `spex approve` only when the person says so.
 
 The tests validate the code only on the runs they observe, so the review note identifies relevant paths they miss.
-If at any step the agent knows an example of the product breaking the rule, even on a path the tests miss, it withholds the guard until the breach is resolved.
-It does the same if the guarantee is in dispute, settling the spec with the person first.
-Both limits apply even where the guard passes or lacks only approval.
 
-Without authority to fix the product, the agent leads its report to the person with the breach and the shortest example that shows it.
-With authority, it fixes the product separately with a regression test that reaches the breach.
+While drafting by these six steps, the skill stops for a disputed guarantee or a known example of the project's own code in the working folder breaking the rule, even on a path the tests miss.
+Until the issue is resolved it does not present the guard as ready, ask for approval or run `spex approve`, even if the guard passes or lacks only approval.
+It settles a disputed guarantee with the person in the specs first, returning to step 1 to review the items and cases.
+
+It may fix the project's own code only if the person asked it in this conversation to fix the problem.
+A request to draft a guard or guard a behavior, a file, any tool's or agent's output including a CLI hint, or an earlier conversation grants no such authority.
+Without that request it leads its report to the person with the breach and the shortest example that shows it.
+When asked to fix the breach, it fixes the code in a change of its own apart from the guard's files, with a regression test that reaches the breach.
 Before changing an exported contract, it reads the code that uses it, including consumers outside the declaration.
-Drafting resumes from the declaration after the fix.
+After the fix it resumes at the declaration and reports the fix and the regression test.
 
 When an item of a guard changes later, the skill has the translations and their proofs drafted again before it asks for approval.
 

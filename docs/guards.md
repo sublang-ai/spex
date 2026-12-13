@@ -899,11 +899,13 @@ It runs `spex verify` and follows [the steps for differences](#where-translation
 Once the translations agree, it has an agent write the proofs, writes the binding and its review note, and keeps a fault for every forbidden case.
 At a failed proof step it checks for overlapping `CASE` arms with different results. TLA+ gives the first true arm no priority, even if TLC passed. A translation relying on that priority is drafted again.
 Otherwise the agent declares more values so that TLC searches further or has the proof completed. It changes no statement, assumption or translation to make a proof pass.
-It plants faults only on copies and never changes your product to make a fault reproducible.
-The review note lists paths the tests miss. A known breach, even on one of those paths, blocks the offer of a guard even if it passes.
+It plants faults only on copies and never changes your project's own code to make a fault reproducible.
+The review note lists paths the tests miss.
+A known breach, even on one of those paths, blocks the offer of a guard even if it passes.
 If the guarantee is in dispute, settle it in the specs first.
-Unless you authorized a fix, the agent leads its report with the breach and the shortest example that shows it.
-With authorization, it fixes the product separately with a regression test that reaches the breach, then revisits the declaration.
+Unless you asked the agent in this conversation to fix the breach, it leads its report with the breach and the shortest example that shows it.
+Asking for a guard alone gives no permission to change your code.
+If you requested a fix, it makes the fix in a change apart from the guard with a regression test that reaches the breach, then revisits the declaration.
 Before changing an exported contract, it reads the code that uses it.
 Before splitting an item or changing shared files, it checks which guards depend on them. After editing, it reports affected guards before verification can update their records.
 If only approval is missing, it shows you all the inputs in full and the cases with their steps.
