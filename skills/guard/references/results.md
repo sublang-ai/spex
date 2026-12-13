@@ -765,15 +765,17 @@ Follow the same declaration check and redraft as for an unexpected effect above.
 A case did not go on the code as its steps state: a stated effect field was not what the code gave.
 Here every step of the model gave the model's effect, each from its one shortest sequence, and the case reached the same state of the model by another sequence: the code does not forget the order in which users came, and the model does.
 The record at that step is not the model's, and is counted so, but it is a failed case and no difference from the model: where a record differs in a field its case states, the result is `Case failed`; where its effect is also one the rule forbids, `Violated on the code`.
-The model misreads the code, so follow Step 4.
-If the declaration already gives the Drafters everything they need to see the order of arrivals, leave it alone and have fresh Drafters redraft in Step 3.
 
 With probes alone, the case is looked for in every sequence of the tests that opens with its steps, and the line names the sequence, as `Case failed — case "a second taker waits", step 2, field granted: stated false, observed true, in the sequence "TestGrantGap" (4711.jsonl, seq "3")` above.
 
-Check the module first: does it cause that event and return what the code did?
+Check the module or the probe and test first.
+Did the event happen as stated, and did the binding report what the code did?
 A mistake there is yours to correct.
 Otherwise show the person: either the case states something the code does not do, or the code is wrong.
 Never change a case's words or its stated effect to match the code without them.
+
+If the model also misreads the code, as in the queue example, follow Step 4.
+If the declaration already gives the Drafters everything they need to see the order of arrivals, leave it alone and have fresh Drafters redraft in Step 3.
 
 ## Why a result is Inconclusive
 
