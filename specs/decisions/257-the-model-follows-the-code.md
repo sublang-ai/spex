@@ -62,7 +62,7 @@ The binding's declaration names any missing event, input or file.
 Where the missing fact is where to look, a `values` or `events` comment points to the decisive branch in the code.
 That comment names only where to read, never what the code does there or which answer is right.
 The drafters read the code independently.
-The skill gives them no answer of its own, no earlier translations and no account of how those translations answered.
+The `guard` skill gives them no answer of its own, no earlier translations and no account of how those translations answered.
 
 After either settlement, fresh drafters draft all the translations again from the corrected inputs.
 No translation is edited to agree.
@@ -74,7 +74,8 @@ Another draft from the same facts could agree by chance without resolving the di
 TLC checks the model against the rule, at the declared values.
 A sequence it finds is the result **Rule broken on the model**: the code, as modeled, can do what the rule forbids.
 This result takes precedence over every other result.
-Where the code is wrong, the skill fixes it apart from the guard only if the person asks for that fix ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
+Where the code is wrong, it needs a fix apart from the guard.
+Only while drafting and at the person's request may the skill make that fix ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
 Where the model misreads the code, the skill checks the shared declaration for the same gaps as for a difference and corrects any it finds before fresh drafters draft all translations again.
 Where the translation's three rule operators misread the rule's item, they are drafted again against the unchanged item.
 The sequence TLC prints is read against the code and against the item to tell which.
