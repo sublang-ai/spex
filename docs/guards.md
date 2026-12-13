@@ -173,6 +173,8 @@ spex verify --keep ../kept      # also leave every file TLC ran on
 spex approve lock-9             # record your approval of the rule and its cases
 ```
 
+With guard names on the command line, Spex checks each guard once, in the order you first name it.
+
 ```text
 Usage: spex verify [--full] [--keep <folder>] [<guard>…]
 
@@ -495,7 +497,15 @@ The record holds digests and versions, and nothing else:
 ```
 
 - `model` is a digest of the guard's **model**: the items you approve, the guard file, the binding's `binding.yaml`, the translations and the proof files. Beside it are the versions of Spex, TLC and the proof system that checked it. It is written where the cases hold under every translation, the translations agree, TLC checked the model and found the rule kept and applying, and the proofs were accepted.
-- `code` is a digest of the files of the code the rule depends on, `code` in `binding.yaml`. It is written where the guard passes. Where it does not, the `code` part the record held stays, so that the next run still finds the change since it.
+- `code` is a digest of the files of the code the rule depends on, `code` in `binding.yaml`. It can advance only when the guard passes or when being brought in step is the only reason it does not pass.
+  If the code Spex copied for validation differs from the project's code at the start or end of the check, Spex keeps the previous `code` part, or leaves it absent if there was none.
+  This holds even when the project files changed back before the check ended.
+
+A new guard awaiting approval can earn its `model` part even though it cannot yet earn its `code` part.
+`spex approve` writes only the approval.
+After approval, run `spex verify <guard>` to test the code and kept faults again and record the code digest.
+That run can reuse the model check and proofs.
+You can commit the guard, approval and final check record together.
 
 A record has no time, machine or revision in it, so two runs that find the same write the same bytes.
 Each digest is of the files the tools read: a file changed while a guard is checked leaves its part as the record held it.

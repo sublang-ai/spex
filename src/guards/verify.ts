@@ -71,7 +71,7 @@ import { bringInStep, noteOwnWrite, type AgentRun, type Brought } from "./agent.
 import { ofCodePath } from "./head.js";
 import { applyPatch } from "./patch.js";
 import { lastWords, runProcess, type Ran } from "./processes.js";
-import { codeDigest, isFileError, mapDigest, modelDigest, readRecord, recordPath, writeRecord, type CheckRecord, type RecordRead, type RecordWrite } from "./record.js";
+import { codeDigest, codeInputs, isFileError, mapDigest, modelDigest, readRecord, recordPath, writeRecord, type CheckRecord, type RecordRead, type RecordWrite } from "./record.js";
 import {
   caseOpenings,
   copyValues,
@@ -330,6 +330,8 @@ export type Checked = {
   revision: string;
   /** The digest of the copied files; null where no copy was made. */
   digest: string | null;
+  /** The code part alone, from the unpatched copy (guards-76). */
+  copiedCode: string | null;
   limits: Limits;
   faults: FaultCheck[];
   /** Each forbidden case, in the item's order, and what reproduced it. */
@@ -482,14 +484,17 @@ async function runCopy(
   sequences: Call[][],
   fault: Fault | null,
   held: string | null,
-): Promise<{ digest: string | null; state?: string; run: CopyRun; revision?: string }> {
+): Promise<{ digest: string | null; state?: string; run: CopyRun; revision?: string; copiedCode?: string }> {
   const { guard } = shop;
   const { binding, limits } = guard;
   const lacks = lacking(binding);
   if (lacks !== null) return { digest: null, run: { kind: "binding", cause: lacks } };
   let copy: Copy;
+  let copiedCode: string | undefined;
   try {
-    copy = makeCopy(guard.root, [...binding.files, binding.folder]);
+    const inputs = fault === null ? codeInputs(guard.root, binding) : undefined;
+    copy = makeCopy(guard.root, [...binding.files, binding.folder], inputs);
+    copiedCode = inputs?.digest();
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error);
     return { digest: null, run: { kind: "binding", cause: `the copy could not be made: ${cause}` } };
@@ -512,7 +517,7 @@ async function runCopy(
   // it names what was copied: the declared paths, and each place a
   // link among them led to, whose files Git lists elsewhere (guards-26).
   const revised = fault === null ? { revision: revision(guard.root, [...binding.files, binding.folder, ...copy.linked]) } : {};
-  const done = (run: CopyRun) => ({ digest: copy.digest, state: copy.state, run, ...revised });
+  const done = (run: CopyRun) => ({ digest: copy.digest, state: copy.state, run, copiedCode, ...revised });
   // No cause names the copy's fresh folder: a path into the copy is
   // told relative to it, so two runs tell the same cause (guards-36).
   const told = (cause: string): string => relativeToCopy(cause, copy.home);
@@ -1256,11 +1261,12 @@ type Plan = { agent: AgentLine | null; notRunAgain: boolean };
 /** Whether an agent's command in this run changed, added or removed
  * one of the guard's model files, a file of its code or its check
  * record (guards-63): an item's file counting as a model file. */
-function revisedByAgent(root: string, guard: GuardCore, revised: ReadonlySet<string>): boolean {
+function revisedByAgent(root: string, guard: GuardCore, run: AgentRun): boolean {
+  if (run.last?.revisedCode.has(guard.name)) return true;
   const own = [`${guard.folder}/guard.yaml`, `${guard.binding.folder}/binding.yaml`, recordPath(guard.name)];
   const folders = [`${guard.folder}/translations/`, `${guard.folder}/proofs/`];
   const items = [guard.items.guard, guard.items.behavior, ...guard.items.cited].map((item) => item.file);
-  for (const path of revised) {
+  for (const path of run.revised) {
     if (own.includes(path) || items.includes(path) || folders.some((folder) => path.startsWith(folder))) return true;
     if (ofCodePath(root, guard.binding, path)) return true;
   }
@@ -1315,7 +1321,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   const agentRun = run.agent?.run ?? null;
   // A guard whose files an agent's command in this run changed takes
   // nothing from its record, and is not brought in step again.
-  const byAgent = agentRun !== null && core !== null && revisedByAgent(root, core, agentRun.revised);
+  const byAgent = agentRun !== null && core !== null && revisedByAgent(root, core, agentRun);
   let stepsOnly = false;
   let brought: Brought | null = null;
   if (!full && !byAgent && core !== null) {
@@ -1475,7 +1481,7 @@ function keepRecord(
     else if (held?.model !== undefined) part.model = held.model;
   }
   const code = report.reasons.length === 0 ? codeDigest(root, guard.binding) : null;
-  if (code !== null && code === loaded.code) part.code = { sha256: code };
+  if (code !== null && code === loaded.code && code === report.copiedCode) part.code = { sha256: code };
   else if (held?.code !== undefined) part.code = held.code;
   const wrote = writeRecord(root, guard.name, part, now);
   if (wrote !== null && run.agent != null) noteOwnWrite(root, run.agent.run, recordPath(guard.name));
@@ -1632,6 +1638,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   // 4 and 5. Every case and every step of the model, and the
   // project's tests, on a copy; TLC judges their records.
   let digest: string | null = null;
+  let copiedCode: string | null = null;
   let code: OnCode | null = null;
   const faults: FaultCheck[] = [];
   if (notValidated !== null || model.kind !== "checked") {
@@ -1649,6 +1656,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     ];
     const copied = await runCopy(shop, sequences, null, null);
     digest = copied.digest;
+    copiedCode = copied.copiedCode ?? null;
     revised = copied.revision ?? null;
     if (copied.run.kind === "binding") causes.push({ kind: "binding", cause: copied.run.cause });
     else if (copied.run.kind === "timeout") causes.push({ kind: "timeout", seconds: limits.seconds });
@@ -1802,6 +1810,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     },
     revision: revised ?? revision(root, [...guard.binding.files, guard.binding.folder]),
     digest,
+    copiedCode,
     limits,
     faults,
     forbidden,

@@ -17,7 +17,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
-import { isCode, type GuardCore as Guard } from "./files.js";
+import { isCode, isProbeOf, type GuardCore as Guard } from "./files.js";
 import { byText } from "./types.js";
 
 /** One entry of a commit's tree. */
@@ -133,13 +133,15 @@ function gone(root: string, path: string): boolean {
 export function ofCodePath(root: string, binding: Guard["binding"], path: string): boolean {
   try {
     if (isCode(root, binding, path)) return true;
+    const parts = path.split("/");
+    if (parts.includes("node_modules") || parts.includes(".git")) return false;
+    if (!binding.files.some((entry) => under(entry, path))) return false;
+    if (binding.code.length > 0 && !binding.code.some((entry) => under(entry, path))) return false;
+    // The fallback by name must still exclude a link to a probe.
+    return binding.probes.length === 0 || !isProbeOf(root, binding, path);
   } catch {
     return true;
   }
-  const parts = path.split("/");
-  if (parts.includes("node_modules") || parts.includes(".git") || binding.probes.includes(path)) return false;
-  if (!binding.files.some((entry) => under(entry, path))) return false;
-  return binding.code.length === 0 || binding.code.some((entry) => under(entry, path));
 }
 
 /** Each entry of the tree of the commit `HEAD` names, by its path from
