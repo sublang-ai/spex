@@ -387,7 +387,7 @@ When the CLI integration suite requests authorized orgs from the stand-in regist
 
 #### environments-40
 
-When a real package-library integration uses an HTTP fixture with separate grants, it shall verify explicit and missing-registry manifests selecting the independent registry, public reads without a grant, private reads with a registry grant alone [[environments-68](#environments-68)], exact legacy locked-source preservation, and no source or credential fallback to signed-in Spaces or source rehoming on placement [[environments-38](#environments-38)], and unauthenticated descriptor and directory reads [[environments-39](#environments-39)].
+When a real package-library integration uses an HTTP fixture with separate grants, it shall verify explicit and missing-registry manifests selecting the independent registry, public reads without a grant, private reads with a registry grant alone [[environments-68](#environments-68)], no package request to an unrelated default registry or signed-in Space during an exact install [[environments-70](#environments-70)], exact legacy locked-source preservation, and no credential fallback to signed-in Spaces or source rehoming on placement [[environments-38](#environments-38)], and unauthenticated descriptor and directory reads [[environments-39](#environments-39)].
 
 #### environments-43
 

@@ -22,6 +22,7 @@ import {
   gitSource,
   ENGINE_LINKS_EXCLUDE,
   install,
+  InstallError,
   parseRequests,
   publishRelease,
   RegistryClient,
@@ -106,6 +107,25 @@ async function environment(): Promise<Environment> {
     base: { root: workingFolder, lock: result.lock, store: new ContentStore(home), cache, registry: client, git, pathRoot: workingFolder },
   };
 }
+
+test("environments-70: an exact install never asks an unrelated default even if it holds the matching release", async () => {
+  const env = await environment();
+  const source = env.base.lock.packages["acme/ship-kit"]!.source;
+  assert.ok("registry" in source);
+  const file = join(env.workingFolder, "spex.lock");
+  registry.script.clearRequests();
+  for (const recorded of ["https://elsewhere.invalid", "no address"]) {
+    source.registry = recorded;
+    await writeLock(file, env.base.lock);
+    await assert.rejects(installAsOnDisk(env), (error) => error instanceof InstallError && error.message.includes(`spex.lock records it from ${JSON.stringify(recorded)}, and this install has no registry for that origin, so none is asked`));
+    assert.deepEqual(registry.script.requests, []);
+  }
+
+  source.registry = `${registry.url.toUpperCase()}/`;
+  await writeLock(file, env.base.lock);
+  assert.deepEqual((await installAsOnDisk(env)).installed, ["acme/ship-kit"]);
+  assert.equal(registry.script.requests[0], "GET /api/v1/packages/acme/ship-kit/1.0.0");
+});
 
 test("cli-14: an install with no engine places the release's files and prepares or links nothing", async (t) => {
   const env = await environment();

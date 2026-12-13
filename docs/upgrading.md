@@ -16,6 +16,11 @@ The [changelog](../CHANGELOG.md) lists every change of each release.
   `credentials_busy`) where another process holds the credential file
   for longer than a second; nothing was changed, and the write may be
   tried again.
+- Library consumers: `install()` in `@sublang/spex/environment`, handed
+  no `registries`, no longer asks its `registry` about a package the
+  lock records from another registry. Hand `registries` that map each
+  locked source to the registry its lock records and any you trust in
+  its place, as `installRegistryOrder()` gives them.
 
 ## From 6.x
 

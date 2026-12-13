@@ -45,6 +45,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   credential write may throw the new `CredentialsBusy` where another
   process holds the credential file. See
   [upgrading](docs/upgrading.md#from-7x).
+- **Breaking:** `install()` in `@sublang/spex/environment`, handed no
+  `registries`, asks its `registry` about a package only where the lock
+  records that package from the same origin. A package the lock records
+  from any other registry, or from no registry address, fails the
+  install with an `InstallError` that names the recorded registry, and
+  no request is sent. A host that installs from other registries hands
+  `registries`, as the CLI does. See
+  [upgrading](docs/upgrading.md#from-7x).
 
 ### Fixed
 
