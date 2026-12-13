@@ -24,6 +24,9 @@ import {
   GUARD,
   MODULE,
   PROOFS,
+  PROVED,
+  RECORD,
+  SPEC,
   SPEC_FILE,
   SRC,
   TRANSLATIONS,
@@ -34,7 +37,7 @@ import {
   useFixture,
   write,
 } from "./guards-fixture.test.js";
-import { fourLines, rerun } from "./guards-record-fixture.test.js";
+import { fourLines, recordOf, rerun } from "./guards-record-fixture.test.js";
 import { FIT, NAMES, NOT_FIT, OTHER, PROMPT, SECOND, changedSinceRecord, notes, standIn, withAgent } from "./guards-agent-fixture.test.js";
 
 useFixture();
@@ -49,6 +52,9 @@ commit([${JSON.stringify(B)}], "b");`;
 const COMMIT_B_RECORD = COMMIT_B.replace(`commit([${JSON.stringify(B)}], "b");`, `commitWithRecord([${JSON.stringify(B)}], "b");`);
 
 const RULE_WORD = ["the lock shall stay with its holder", "the lock shall remain with its holder"] as const;
+
+// Without a proof system the recheck drops the model part (guards-76).
+const lostModel = PROVED ? [] : [`Not fit to publish: changed outside the agent's revision, not committed: ${RECORD}`];
 
 /** The lines of a block from the agent's lines on, for a guard the
  * agent's command left not checked further. */
@@ -109,8 +115,27 @@ commit(["src2/lock.mjs", ${JSON.stringify(DECLARATION)}, ${JSON.stringify(MODULE
     assert.equal(ran.code, 1);
   });
 
+  it("committing the approved working text over changes to two items names both (guards-69)", async () => {
+    const dir = await changedSinceRecord();
+    const before = recordOf(dir)?.code;
+    assert.ok(before);
+    write(dir, SPEC_FILE, SPEC.replace(...RULE_WORD).replace("who comes first", "who stands first"));
+    commitAll(dir, "different rule and cited item");
+    write(dir, SPEC_FILE, SPEC);
+    const ran = await withAgent(dir, [], standIn(`commit(["${SPEC_FILE}"], "restore both");`));
+    assert.deepEqual(ran.lines.slice(3, 6), [
+      "  Revised by the agent:", `    ${SPEC_FILE}`, "  Approval: not approved — changed: item lock-3, item lock-4",
+    ], ran.stdout);
+    assert.ok(ran.stdout.includes("0 of 1 guards pass."), ran.stdout);
+    assert.deepEqual(recordOf(dir)?.code, before);
+    assert.deepEqual(ran.after, [`Not fit to publish: an agent changed what it may not: ${SPEC_FILE}`, ...lostModel, NOT_FIT]);
+    assert.equal(ran.code, 1);
+  });
+
   it("a rule changed in a commit and restored in the working folder is what a person approves, changed", async () => {
     const dir = await changedSinceRecord();
+    const before = recordOf(dir)?.code;
+    assert.ok(before);
     const ran = await withAgent(
       dir,
       [],
@@ -119,13 +144,13 @@ write(${JSON.stringify(SPEC_FILE)}, old.replace(${JSON.stringify(RULE_WORD[0])},
 commit([${JSON.stringify(SPEC_FILE)}], "the rule");
 write(${JSON.stringify(SPEC_FILE)}, old);`),
     );
-    assert.deepEqual(ran.lines.slice(3, 5), ["  Revised by the agent:", `    ${SPEC_FILE}`], ran.stdout);
+    assert.deepEqual(ran.lines.slice(3, 6), ["  Revised by the agent:", `    ${SPEC_FILE}`, "  Approval: not approved — changed: item lock-3"], ran.stdout);
+    assert.ok(ran.stdout.includes("0 of 1 guards pass."), ran.stdout);
+    assert.deepEqual(recordOf(dir)?.code, before);
     assert.deepEqual(ran.after, [
       `Not fit to publish: an agent changed what it may not: ${SPEC_FILE}`,
       `Not fit to publish: not committed: ${SPEC_FILE}`,
-      // The record Spex wrote, the rule's text in the working folder
-      // being as approved (guards-76).
-      `Not fit to publish: changed outside the agent's revision, not committed: guards/${GUARD}/checked.json`,
+      ...lostModel,
       NOT_FIT,
     ]);
     assert.equal(ran.code, 1);
@@ -153,7 +178,7 @@ spawn(process.execPath, ["-e", ${JSON.stringify(late)}], { detached: true, stdio
       for (let waited = 0; !existsSync(done) && waited < 30; waited += 1) await new Promise((wake) => setTimeout(wake, 1000));
       assert.ok(existsSync(done), "the late process committed");
       const lines = block(ran.stdout);
-      assert.deepEqual(lines.slice(3, 5), ["  Revised by the agent:", `    ${B}`], ran.stdout);
+      assert.deepEqual(lines.slice(3, 6), ["  Revised by the agent:", `    ${B}`, `    ${SRC}`], ran.stdout);
       const all = ran.stdout.split("\n").filter((line) => line !== "");
       assert.ok(all.includes(`Not fit to publish: an agent changed what it may not: ${SRC}`), ran.stdout);
       assert.equal(all.at(-1), NOT_FIT, ran.stdout);
