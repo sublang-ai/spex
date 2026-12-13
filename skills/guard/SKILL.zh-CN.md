@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=a9fcd2001a369ad96e844b36d8cf6c49788298d3d64c80052de0693ab938d2ec own=ee9910e788e934751effaa71b2e9325620e57a755d35ecf5bb931a5b59f6a18a -->
+<!-- skill-atlas:source sha256=496df14638bc1a9abfbc1bcbd159205a690bed9009687163ae7745284faa8e03 own=ef419bce880dad85b20a93506209eb1c87017e5fc35b8b2666a868c18f4f2312 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -85,7 +85,17 @@ Spex 不用其他任何方式寻找证明系统，也不下载任何证明系统
 ### 步骤 1：与用户一起编写条目
 
 在拆分或编辑条目、改动共用文件之前，以项目根目录为参数，调用 `@sublang/spex/guards` 的 `readGuards(root)`。
-检查每个守卫的 `item?.id`、`rule?.id` 以及 `cited` 中的每个 `id`，看有没有该条目的 ID，即使条目来自另一个包也要检查。
+如果 Spex 是项目的依赖，在项目根目录运行以下命令。
+
+```sh
+node --input-type=module -e 'import { readGuards } from "@sublang/spex/guards"; console.log(JSON.stringify(readGuards(process.cwd())))'
+```
+
+如果无法导入（例如只通过 `npx` 运行时），就在编辑前后手动检查。
+逐个阅读 `guards/<guard>/guard.yaml`、对应的绑定和声明、守卫条目、规则、两个条目直接引用的条目，以及批准记录和检查记录。
+在报告中说明做了手动检查、可能存在的依赖关系以及哪些批准或摘要比对无法确定。
+
+使用 `readGuards` 时，检查每个守卫的 `item?.id`、`rule?.id` 以及 `cited` 中的每个 `id`，看有没有该条目的 ID，即使条目来自另一个包也要检查。
 绝不为了保留批准而删减引用。变更共用文件之前，查看各个 `binding` 及其声明，找出使用这些文件的守卫，包括复制的文件、代码、探针和测试。
 
 与用户一起，依据规格，在同一个规格包中写出：
@@ -97,8 +107,9 @@ Spex 不用其他任何方式寻找证明系统，也不下载任何证明系统
 用用户的话写每个用例：依次发生了什么，看到了什么。
 条目中不出现任何事件名、参数或值的记号，任何条目也不使用 model、TLC、TLA+、proof 或 translation 这些词。
 守卫以守卫条目的 ID 命名。
-在任何步骤编辑条目或共用文件之后，在 `spex verify` 可能改写检查记录之前，再次调用 `readGuards(root)`。
+在任何步骤编辑条目或共用文件之后，在 `spex verify` 可能改写检查记录之前，再次检查。
 逐个守卫与先前的读取结果比较。告诉用户哪些守卫需要处理，以及原因。遇到不完整的条目时，先核对文件，再排除依赖关系。
+可以使用 `readGuards` 时，查看以下字段。
 
 - 查看 `approval.state` 和 `approval.changed`、`approval.added`、`approval.gone` 中的输入标签。没有批准记录时，全部输入都算新增。
 - 查看 `checked.model` 和 `checked.code`。两者各自比较一个摘要。`none` 表示记录中没有可供比较的对应部分，`unknown` 表示未能完整读取守卫。检查 `problems` 和 `checked.unreadable`。无法读取的检查记录视为不存在。

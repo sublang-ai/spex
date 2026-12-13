@@ -1185,8 +1185,9 @@ Where the `model` part holds the model as it stands and was written by this vers
 Where it holds the model and not the code, the code changed and the model did not: the guard is to be brought in step ([SKILL.md](../SKILL.md#bringing-a-guard-in-step)).
 `spex verify --full` takes nothing from any record.
 Never write or edit the record by hand.
-A record that cannot be read, as after a merge conflict, counts as none. Choosing a readable record can allow reuse.
-Resolve the inputs first. Follow Step 1 to inspect and check the affected guards by name in the combined tree, then commit the records Spex writes ([results.md](results.md#the-check-record)).
+A record that cannot be read, as after a merge conflict, counts as none.
+Resolve the inputs first.
+Follow Step 1 to inspect and check the affected guards by name in the combined tree, then commit the records Spex writes ([results.md](results.md#the-check-record)).
 
 ## Before the binding has a module
 
