@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `spex verify --full` takes nothing from any check record and runs
   every step on every guard, for the checks that gate a merge or a
   release.
+- `@sublang/spex/environment` exports `placedSkills(dir)`, the skills
+  Spex placed in an agent folder and that still stand there as its own,
+  and `PLACED_MARK`, the name of the `.spex-placed` file each such
+  folder holds.
 
 ### Changed
 
