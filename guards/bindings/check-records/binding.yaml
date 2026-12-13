@@ -61,4 +61,6 @@ commands:
 probes:
   - guards/bindings/check-records/tools.mjs
   - guards/bindings/check-records/probe.mjs
+  - src/guards/guards-fixture.test.ts
+  - src/guards/guards-record-fixture.test.ts
 tests: [node, --test, guards/bindings/check-records/runs.test.mjs]

@@ -7,6 +7,7 @@ The [tests](runs.test.mjs) follow successive calls to [`checkGuard`](../../../sr
 Each sequence starts in a fresh directory without a check record, and an earlier record always comes from a preceding call in the same sequence.
 The fixture omits its module and fault, so a run can earn a `model` part without approval or code validation.
 The tests import the copy's build and fixture by relative paths; their only outside tools are Java and TLC.
+The fixture's sources, [`guards-fixture.test.ts`](../../../src/guards/guards-fixture.test.ts), whose texts make the editions the probe prepares and digests, and [`guards-record-fixture.test.ts`](../../../src/guards/guards-record-fixture.test.ts), whose `recordOf` and `mapDigest` work out `recorded`, are probes the declaration names beside the two in this folder.
 
 | Event | Who acts | What the probe prepares or observes |
 | --- | --- | --- |
