@@ -515,7 +515,7 @@ function realOf(root: string, path: string): string {
 /** Whether `path` is a probe of the binding: by its own path, by a
  * link to it, or by a name that differs only in case where the file
  * system ignores case, each compared by real path (guards-11). */
-function isProbeOf(root: string, binding: BindingDeclaration, path: string): boolean {
+export function isProbeOf(root: string, binding: BindingDeclaration, path: string): boolean {
   if (binding.probes.includes(path)) return true;
   if (!existsSync(abs(root, path))) return false;
   const real = realpathSync.native(abs(root, path));

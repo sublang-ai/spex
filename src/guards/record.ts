@@ -17,7 +17,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inside, leftOut } from "./copy.js";
-import type { Binding } from "./files.js";
+import { isProbeOf, type Binding } from "./files.js";
 import { ofCodePath } from "./head.js";
 import { GuardError, byText, mapping, showData } from "./types.js";
 
@@ -207,6 +207,25 @@ function walk(root: string, base: string, guards: string, path: string, found: S
   } else if (stat.isFile()) found.add(path);
 }
 
+/** Collect the same paths for the project and its validation copy.
+ * Classify them in the project, before links become ordinary files
+ * in the copy. A path under a code folder can itself link to a probe. */
+export function codeInputs(root: string, binding: Binding) {
+  const map = new Map<string, string>();
+  return {
+    exclude: realpathSync.native(abs(root, "guards")),
+    add(path: string, bytes?: Buffer): void {
+      // The binding's separate copy adds no path to the code digest,
+      // even when its folder is a link into a declared source tree.
+      if (path.startsWith(`${binding.folder}/`)) return;
+      if (!ofCodePath(root, binding, path)) return;
+      if (binding.probes.length > 0 && isProbeOf(root, binding, path)) return;
+      map.set(path, sha256(bytes ?? readFileSync(abs(root, path))));
+    },
+    digest: () => mapDigest(map),
+  };
+}
+
 /**
  * The digest of the code the rule depends on (guards-75): each file of
  * it, among the files a run copies, by its path from the root, by the
@@ -216,14 +235,11 @@ function walk(root: string, base: string, guards: string, path: string, found: S
 export function codeDigest(root: string, binding: Binding): string | null {
   try {
     const base = realpathSync.native(root);
-    const guards = realpathSync.native(abs(root, "guards"));
+    const code = codeInputs(root, binding);
     const files = new Set<string>();
-    for (const path of binding.files) walk(root, base, guards, path, files);
-    const map = new Map<string, string>();
-    for (const path of [...files].sort(byText)) {
-      if (ofCodePath(root, binding, path)) map.set(path, sha256(readFileSync(abs(root, path))));
-    }
-    return mapDigest(map);
+    for (const path of binding.files) walk(root, base, code.exclude, path, files);
+    for (const path of [...files].sort(byText)) code.add(path);
+    return code.digest();
   } catch {
     return null;
   }

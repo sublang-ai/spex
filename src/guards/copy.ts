@@ -220,6 +220,10 @@ function linksOn(base: string, path: string, linked: Set<string>): void {
   }
 }
 
+/** The code digest uses the bytes we copy, except under a real
+ * folder (guards/) whose files never count, even through a link. */
+type CodeInputs = { exclude: string; add(path: string, bytes: Buffer): void };
+
 /**
  * Copy `path` (a file or a folder, relative to the root) from the
  * project into the copy. `files` gathers every file copied and
@@ -244,12 +248,14 @@ function copyEntry(
   linked: Set<string>,
   held: readonly string[],
   modes: Map<string, number>,
+  code?: CodeInputs,
 ): void {
   const from = abs(root, path);
   const to = abs(folder, path);
   const stat = statSync(from);
   const real = realpathSync.native(from);
   if (!inside(base, real)) throw new Error(`${path} leads out of the project`);
+  if (code && inside(code.exclude, real)) code = undefined;
   if (real !== expected) {
     linksOn(base, path, linked);
     linked.add(relative(base, real).split(sep).join("/"));
@@ -261,7 +267,7 @@ function copyEntry(
     mkdirSync(to, { recursive: true });
     for (const name of readdirSync(from).sort(byText)) {
       if (leftOut(name)) continue;
-      copyEntry(root, base, folder, `${path}/${name}`, join(real, name), files, folders, linked, [...held, real], modes);
+      copyEntry(root, base, folder, `${path}/${name}`, join(real, name), files, folders, linked, [...held, real], modes, code);
     }
   } else if (stat.isFile()) {
     // A file an earlier declared path already brought is copied once.
@@ -270,7 +276,9 @@ function copyEntry(
     // The file's own mode, whatever the mask of this process: the code
     // in a copy meets its files as the project keeps them, a read-only
     // one read-only.
-    writeFileSync(to, readFileSync(from), { mode: stat.mode & 0o777 });
+    const bytes = readFileSync(from);
+    code?.add(path, bytes);
+    writeFileSync(to, bytes, { mode: stat.mode & 0o777 });
     chmodSync(to, stat.mode & 0o777);
     files.add(path);
   }
@@ -308,7 +316,7 @@ function stateOf(folder: string, digest: string, files: readonly string[], folde
  * `node_modules` gets a link to it, as does the root and each folder
  * above a copied path. An error leaves no folder behind.
  */
-export function makeCopy(root: string, paths: readonly string[]): Copy {
+export function makeCopy(root: string, paths: readonly string[], code?: CodeInputs): Copy {
   const home = realpathSync.native(mkdtempSync(join(tmpdir(), "spex-guard-")));
   live.add(home);
   if (!hooked) {
@@ -339,7 +347,7 @@ export function makeCopy(root: string, paths: readonly string[]): Copy {
         // that is neither a file nor a folder is left out below it.
         mkdirSync(abs(folder, parent), { recursive: true });
       }
-      copyEntry(root, base, folder, path, join(base, ...path.split("/")), files, folders, linked, [], modes);
+      copyEntry(root, base, folder, path, join(base, ...path.split("/")), files, folders, linked, [], modes, code);
     }
     for (const path of folders) {
       const modules = join(abs(root, path), "node_modules");

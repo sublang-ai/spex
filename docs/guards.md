@@ -476,10 +476,17 @@ The record holds digests and versions, and nothing else:
 ```
 
 - `model` is a digest of the guard's **model**: the items you approve, the guard file, the binding's `binding.yaml`, the translations and the proof files. Beside it are the versions of Spex, TLC and the proof system that checked it. It is written where the cases hold under every translation, the translations agree, TLC checked the model and found the rule kept and applying, and the proofs were accepted.
-- `code` is a digest of the files of the code the rule depends on, `code` in `binding.yaml`. It is written where the guard passes. Where it does not, the `code` part the record held stays, so that the next run still finds the change since it.
+- `code` is a digest of the files of the code the rule depends on, `code` in `binding.yaml`. It advances when the guard passes or when being brought in step is the only reason it does not pass. Otherwise the previous `code` part stays, if there was one.
+
+A new guard awaiting approval can earn its `model` part even though it cannot yet earn its `code` part.
+`spex approve` writes only the approval.
+Run `spex verify <guard>` again to test the code and kept faults and record the code digest.
+That run can reuse the model check and proofs.
+You can commit the guard, approval and final check record together.
 
 A record has no time, machine or revision in it, so two runs that find the same write the same bytes.
 Each digest is of the files the tools read: a file changed while a guard is checked leaves its part as the record held it.
+The code must match the copy Spex validated, even if the project files changed back before the check ended.
 The record is the file at its path: Spex reads and writes nothing through a link there.
 A run that finds what the record says changes nothing, and prints no line about it.
 

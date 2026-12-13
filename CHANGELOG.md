@@ -46,6 +46,8 @@ These bugs affected 8.0.0-beta.2. The command reference, the guard
   differs from the one it just matched to the check record.
 - `spex verify` sees a change to an item while checking an earlier
   guard or between comparing and loading the guard that cites it.
+- `spex verify` advances the check record's code digest only if the
+  code it copied matches the project at the start and end of the check.
 
 ## [7.0.0] - 2026-12-06
 
