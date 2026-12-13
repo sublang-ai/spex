@@ -135,7 +135,7 @@ When `spex publish [<org>/<pkg>] [--registry <url>] [--dry-run]` runs, the CLI s
 
 - the override applies to this invocation only and an invalid origin is refused before any registry request;
 - a signed-in dry run and each upload check the org against the selected registry's current authorized namespaces, distinguishing denial from an unavailable answer [[environments-47](environments.md#environments-47)]; an unsigned dry run states that publishing rights are unchecked; sign-in guidance for unsigned previews and missing or expired grants names `spex login --registry <origin>` for the chosen registry [[cli-10](#cli-10)];
-- refused before anything is published, naming the rule: no folder found; a folder whose `meta.yaml` names another package; a folder that is no release; a `meta.yaml` without `description` or `license`; no name given while `spex-packages/` holds no package or several, those listed; the device not signed in for an upload at the selected registry.
+- refused before anything is published, naming the rule: no folder found; a folder whose `meta.yaml` names another package [[environments-74](environments.md#environments-74)]; a folder that is no release; a `meta.yaml` without `description` or `license`; no name given while `spex-packages/` holds no package or several, those listed; the device not signed in for an upload at the selected registry.
 
 ### A device at a service
 
