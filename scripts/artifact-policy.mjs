@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-const sessionField = /^(?:claude|codex|copilot|agent|ai)[ -]session(?:[ -]id)?\s*:/i;
+const sessionField = /^(?:claude|codex|copilot|agent|ai)[ -]session(?:[ -]id)?[*_`]*\s*:/i;
 const sessionLink = /(?:https?:\/\/(?:[^/?#@\s]+@)?(?:[a-z0-9-]+\.)*(?:(?:claude\.(?:ai|com)(?::\d+)?\/(?:code|chat|share))|(?:(?:chatgpt\.com|chat\.openai\.com)(?::\d+)?\/(?:codex|c|share)))|codex:\/\/threads)\/[^\s/?#<>()[\]"`]/i;
 const aiName = /^(?:(?:Anthropic(?:'s)?\s+)?Claude\b|ChatGPT\b|OpenAI\b|Codex\b|GPT[ -]|(?:GitHub\s+)?Copilot\b|(?:Google\s+)?Gemini\b|Cursor\b|Devin\b|Cligent\b|Paperclip\b|AI(?:\b|[-_]))/i;
 const claudeProduct = /^Claude(?:[ -](?:Code|Fable|Opus|Haiku|Sonnet|\d)\b|\s*(?=<|$))/i;
@@ -13,6 +13,7 @@ const creditLabel = /^co-authored-by[*_`]*\s*:\s*/i;
 const aiAddress = /(?:\bcligent@sublang\.ai\b|\bnoreply@(?:anthropic\.com|paperclip\.ing)\b|\b(?:claude|copilot|codex|cursor)(?:\[bot\])?@users\.noreply\.github\.com\b)/i;
 const roleFooter = /^(?:credits?(?:\s+to|:)\s+(?:coder|reviewer|maintainer)\b\s*:?|(?:coder|reviewer|maintainer)[*_`]*\s*:)[\s*_`[]*(?:<|&lt;)?/i;
 const namedCredit = /^Co-authored-by: ([A-Za-z][A-Za-z0-9._-]*(?: [A-Za-z0-9._-]+)*)(?:\[[A-Za-z0-9]+\])? \((?:coder|reviewer|maintainer)\) <cligent@sublang\.ai>$/;
+const placeholderAlias = /^(?:default|inherit|unknown|auto)\d*(?:[._-][a-z0-9]+)*\.?$/i;
 const placeholder = /(?:^|[ ._-])(?:default|inherit|unknown|auto)(?=$|[0-9 ._-])/i;
 const sha = /^[a-f0-9]{40}$/;
 
@@ -31,12 +32,17 @@ function namedAgent(name) {
   return aiName.test(name) && (!humanName.test(name) || claudeProduct.test(name));
 }
 
+function placeholderCredit(author) {
+  const name = author.split(/\s*(?=<|&lt;)/i, 1)[0].trim().replace(/(?:[*_`>]|&gt;)+$/i, "").trimEnd();
+  return placeholderAlias.test(name);
+}
+
 function aiCredit(line) {
   const label = creditLabel.exec(unwrap(line));
   if (!label) return false;
   const author = label.input.slice(label[0].length).replace(/^[*_`[]*/, "");
   return aiAddress.test(author) || /\((?:coder|reviewer|maintainer)\)/i.test(author) ||
-    /^(?:default|inherit|unknown|auto)\d*(?=\s*(?:<|&lt;|$))/i.test(author) || namedAgent(author);
+    placeholderCredit(author) || namedAgent(author);
 }
 
 function textViolations(text, allowCredit) {
@@ -46,10 +52,10 @@ function textViolations(text, allowCredit) {
     const content = unwrap(line);
     const attribution = creditLabel.test(content) ? null : generated.exec(content);
     const roleCredit = roleFooter.exec(content);
-    if (sessionField.test(content) || (allowCredit && /\bclaude-session\b/i.test(line))) mark("agent session metadata");
+    if (sessionField.test(content) || (allowCredit && /(?<![a-z0-9])claude-session(?![a-z0-9])/i.test(line))) mark("agent session metadata");
     if (sessionLink.test(line)) mark("an agent session link");
     const creditedAgent = (prefix) => prefix && namedAgent(content.slice(prefix[0].length));
-    const placeholderRole = roleCredit && placeholder.test(content.slice(roleCredit[0].length).trimEnd());
+    const placeholderRole = roleCredit && placeholderCredit(content.slice(roleCredit[0].length));
     if (creditedAgent(attribution) || creditedAgent(roleCredit) || placeholderRole) mark("an AI attribution footer");
     if (!allowCredit && aiCredit(line)) mark("an AI co-author credit");
   }
@@ -83,13 +89,15 @@ function messageViolations(message) {
   return [...textViolations(message, true), ...trailerViolations(message)];
 }
 
-function checkMessageFile(path) {
-  const message = readFileSync(path, "utf8");
-  const preview = execFileSync("git", ["stripspace", "--strip-comments"], { input: message, encoding: "utf8" });
-  const previewLines = new Set(lines(preview));
-  const removedCredits = lines(message).flatMap((line, index) =>
-    aiCredit(line) && !previewLines.has(line.trimEnd()) ? [`line ${index + 1} has an AI credit in a template comment`] : []);
-  return prefixed("Commit message", [...textViolations(message, true), ...removedCredits, ...trailerViolations(preview)]);
+function checkMessageFile(path, cleanup) {
+  if (cleanup !== undefined && cleanup !== "--strip-comments") {
+    throw new Error("Use commit-message <file> [--strip-comments]");
+  }
+  const raw = readFileSync(path, "utf8");
+  const message = cleanup
+    ? execFileSync("git", ["stripspace", "--strip-comments"], { input: raw, encoding: "utf8" })
+    : raw;
+  return prefixed("Commit message", messageViolations(message));
 }
 
 function checkCommitRange(base, head) {
@@ -248,7 +256,7 @@ try {
   else if (command === "release") errors = checkPublishedRelease(revision);
   else if (command === "commit") errors = checkSourceCommit(revision);
   else if (command === "commit-range") errors = checkCommitRange(revision, path);
-  else if (command === "commit-message" && revision) errors = checkMessageFile(revision);
+  else if (command === "commit-message" && revision) errors = checkMessageFile(revision, path);
   else if (command === "pr-text") {
     const { headRefOid, title, body } = JSON.parse(readFileSync(0, "utf8"));
     if (!sha.test(revision) || headRefOid !== revision) throw new Error("The pull-request head moved; check the current pull request");
@@ -256,7 +264,7 @@ try {
   } else if (command === "pr-status" || command === "release-event") {
     const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
     errors = command === "pr-status" ? checkPullRequestStatus(event, revision) : checkPublishedRelease(event.release?.id);
-  } else throw new Error("Use commit-message <file>, commit-range <base> <head>, commit <sha>, pr-status [shared head SHA], pr-text <head SHA>, release-event, release <id> or release-file <source commit SHA> <notes file>");
+  } else throw new Error("Use commit-message <file> [--strip-comments], commit-range <base> <head>, commit <sha>, pr-status [shared head SHA], pr-text <head SHA>, release-event, release <id> or release-file <source commit SHA> <notes file>");
   if (errors.length > 0) {
     console.error(errors.join("\n"));
     process.exitCode = 1;

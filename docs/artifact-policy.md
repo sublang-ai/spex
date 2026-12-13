@@ -10,8 +10,8 @@ git -C "$policy_source" archive "$policy_revision" \
   scripts/artifact-policy.mjs .github/workflows/artifact-policy.yml |
   tar -xf - -C "$recipient"
 
-for path in scripts/artifact-policy.mjs .github/workflows/artifact-policy.yml; do
-  git -C "$policy_source" show "$policy_revision:$path" | cmp - "$recipient/$path" || exit 1
+for policy_file in scripts/artifact-policy.mjs .github/workflows/artifact-policy.yml; do
+  git -C "$policy_source" show "$policy_revision:$policy_file" | cmp - "$recipient/$policy_file" || exit 1
 done
 ```
 
@@ -20,4 +20,6 @@ For repositories with branch protection, require `artifact-policy` after a pilot
 Call `node scripts/artifact-policy.mjs commit-range <base> <head>` from a local pre-push check to validate stored messages.
 Use `release-file <source SHA> <notes file>` before publishing prepared notes, or `commit <source SHA>` to check the exact GitHub source by itself.
 GitHub commands use authenticated `gh` and `GITHUB_REPOSITORY`.
-The local range needs Node and Git.
+Local commands need Node and Git.
+`commit-message <file>` checks the supplied message as-is.
+Pass `--strip-comments` only when the commit will use Git's comment-stripping cleanup mode.

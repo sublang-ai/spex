@@ -165,6 +165,7 @@ When a pull request into `main` is ready, the maintainer shall ask for a merge o
 - a base branch is never deleted while a pull request still targets it;
 - a conflicting pull request merges only once the branch merges `main` and its checks pass again on that head;
 - where the repository can hold no protection, `npm run merge-on-green -- <number>` requires the latest successful results for both checks on the head, ignores dedicated policy statuses from pull requests to other branches, and rechecks the current title and description immediately before merging that head [[release-58](#release-58)].
+- after the other checks succeed, the local merge helper waits for a pending artifact status and retries a missing artifact status for up to ten one-minute polls.
 
 #### release-58
 
@@ -262,7 +263,7 @@ When the release suite exercises CLI tags against publication and adoption fixtu
 
 #### release-33
 
-When the repository-system audit drives isolated workflow fixtures, it shall verify that every pull request selects build, CLI tests, spec lint and guard checks, the guard checks running `spex verify --full` with `SPEX_AGENT` unset, whatever the pull request touches, and the release platform matrix selects the complete CLI validation with `spex verify --full` [[release-34](#release-34)], a newer head supersedes the old one [[release-30](#release-30)], the required CI check reflects every required job [[release-44](#release-44)] and merge-on-green requires both gates [[release-29](#release-29)], cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)], a leaked test resource fails by file name [[release-51](#release-51)], and local gates run their configured checks, the pre-push check's `spex verify` without `--full` and with `SPEX_AGENT` unset [[release-35](#release-35)] [[release-32](#release-32)].
+When the repository-system audit drives isolated workflow fixtures, it shall verify that every pull request selects build, CLI tests, spec lint and guard checks, the guard checks running `spex verify --full` with `SPEX_AGENT` unset, whatever the pull request touches, and the release platform matrix selects the complete CLI validation with `spex verify --full` [[release-34](#release-34)], a newer head supersedes the old one [[release-30](#release-30)], the required CI check reflects every required job [[release-44](#release-44)] and merge-on-green requires both gates, waits for a late or pending artifact result, and stops after bounded retries if it stays missing [[release-29](#release-29)], cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)], a leaked test resource fails by file name [[release-51](#release-51)], and local gates run their configured checks, the pre-push check's `spex verify` without `--full` and with `SPEX_AGENT` unset [[release-35](#release-35)] [[release-32](#release-32)].
 
 #### release-59
 
