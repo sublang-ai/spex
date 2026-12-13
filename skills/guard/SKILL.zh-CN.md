@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=1bef1cb39f1ef70d2ba552a23ad555dbbb85e7d3d26bbbc53a86842ff7c37146 own=747ef56cd5d22ad65c130f5b7efa0900ce6e67d51200916d2a3efef921425692 -->
+<!-- skill-atlas:source sha256=e1b84453640971aed19abad1c6313ac22a99b78ecbb9c1d5a897d165b20fb564 own=f60387893f376a09478ca75f97992a44f751f5a95572527dcd0da1eb926c16ae -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -41,7 +41,7 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 | --- | --- |
 | `Rule broken on the model` | TLC 找到了一个序列，在它之后，说明代码所做之事的模型给出了一个规则禁止的效果 |
 | `Violated on the code` | 代码做了规则禁止的事；会打印出展示它的序列 |
-| `Code differs from the model` | 代码给出了一个模型不给出、规则也不禁止的效果 |
+| `Code differs from the model` | 代码给出了一个模型不给出、规则也不禁止的效果，或者发生了模型认为在该步不合法的事件 |
 | `Case failed` | 某个用例在代码上没有按它的各步所述进行 |
 | `Inconclusive` | 检查无法得出结论，例如超时、某个用例在不涉及代码时不成立、转译之间不一致、规则在任何一步都不适用、证明未被接受、某个序列没有重现或不完整、测试失败、绑定失败，或者某个代理改了它不得改的东西 |
 | `Rule proved, code validated` | TLC 在已声明的值上检查了模型到达的每个状态，模型从不给出规则禁止的效果。证明系统对任意值证明了每个模型都遵守规则，并且各份转译一致。在代码上，经由模块把模型的每一步各引发了一次，或者测试记录的每个序列都是完整的，并且代码在每条记录上都给出了模型的效果 |
