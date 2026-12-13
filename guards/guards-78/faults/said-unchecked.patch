@@ -1,0 +1,9 @@
+Credit a sequence that matches every stated field whatever TLC says at its last step.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1121,3 +1121,2 @@ async function assess(
+         answer !== null &&
+-        answer.said === "forbidden" &&
+         answer.matched === entry.steps.length - 1 &&

@@ -1,0 +1,10 @@
+Report all cases reproduced so far against each successive fault.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1678,3 +1678,3 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+         const found = assessed.code.violation;
+-        const { reproduced } = assessed;
++        const reproduced = [...(faults.at(-1)?.reproduced ?? []), ...assessed.reproduced];
+         if (found !== null) faults.push({ name: fault.name, tried: true, caught: found, reason: null, reproduced });

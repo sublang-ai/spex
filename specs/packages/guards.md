@@ -2679,6 +2679,23 @@ When the built CLI runs `spex verify` in the fixture project of [[guards-29](#gu
 - on macOS and Linux, with a record holding the current model alone and `guards/bindings/lock` a link to `src/binding`, the run writes the digest of the files under `src`, the binding's files counted at their paths there alone [[guards-75](#guards-75)] [[guards-76](#guards-76)];
 - with a command in the declaration that, the second time it runs, adds a comment to translation `b` and to a file of the lock's code in the project, the run writes no record and prints no `Check record:` line [[guards-76](#guards-76)].
 
+#### guards-78
+
+When `spex verify` checks how Spex credits a kept fault with reproducing a forbidden case, it shall find that one sequence on that copy supplies all the evidence [[guards-72](#guards-72)], reading the rule by these cases:
+
+- permitted — a complete match: the case says Ann gets a lock, Bob asks and is the only one in the queue, then Cy asks and gets the lock while Ann is still named as holder. A sequence does just that and the rule forbids the third result. Spex credits the fault.
+- permitted — a later match: the first sequence differs only in naming Cy as holder at the third request, which the rule forbids. A second sequence matches the case and the rule forbids its third result. Spex credits the fault.
+- permitted — a different holder: only that first sequence runs. Spex gives no credit.
+- forbidden — a different holder counts: Spex credits the fault for that first sequence alone.
+- forbidden — a refusal counts: Cy is refused and left out of the queue, which the rule forbids. Everything else matches and Spex credits the fault.
+- forbidden — another requester counts: Bob asks again in place of Cy. Everything else matches, the rule forbids the third result and Spex credits the fault.
+- forbidden — an earlier breach counts: every stated field matches, but Bob was also granted the lock. The rule forbids that second result and the third goes unjudged. Spex credits the fault.
+- forbidden — a missing waiter counts: Bob is missing from the queue at the second request. The rule forbids that result and the third goes unjudged. Everything else matches and Spex credits the fault.
+- forbidden — an unforbidden result counts: every stated field matches, but the rule does not forbid the third result. Spex credits the fault.
+- forbidden — a disputed result counts: every stated field matches. One check finds the third result forbidden and another disagrees. Spex credits the fault.
+- forbidden — two sequences count as one: the sequence with the earlier breach and the one naming Cy as holder run on the same copy. Spex credits the fault.
+- forbidden — credit carries over: Spex credits a fault for a complete match, then credits the next fault although its own copy produced only the sequence naming Cy as holder.
+
 #### guards-74
 
 When the suite calls `readGuards` through the built package's `@sublang/spex/guards` export on fixture projects it writes to temp folders, the suite shall assert:
