@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=66884d28b7ed6c197e7915adaaec7c3f31ce27d3024f69854a2a2137996438e6 own=8525c66a8b6a2c1d34593410bf2b29fbc2fe0ed766526c731216998e036d8df2 -->
+<!-- skill-atlas:source sha256=aa16014cc321811efe239331e374a9dfd40330e0de592ff71d3b8597a97735a4 own=d998e1349e0f86e47e8fbef825571e1538c23c4784e7a40ee190648ca4eb78a7 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -1163,7 +1163,7 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 ## 检查记录
 
 `spex verify` 检查完守卫之后写入 `guards/<guard>/checked.json`：工具上次对它确立了什么，按它们读过的内容记录。
-把它和守卫一起提交，守卫的每次修订也都连同它一起提交。
+除非因[违规或对保证有争议](../SKILL.zh-CN.md#违规或对保证有争议)停止起草，否则把它与守卫及其每次修订一起提交。
 
 ```json
 {
@@ -1190,7 +1190,7 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 绝不要手写或手改这份记录。
 无法读取的记录（例如合并冲突之后）算作没有记录。
 先解决输入冲突。
-按步骤 1 审查受影响的守卫，在合并后的工作目录中逐个指名检查，再提交 Spex 写入的记录（[results.zh-CN.md](results.zh-CN.md#检查记录)）。
+按步骤 1 审查受影响的守卫，在合并后的工作目录中逐个指名检查，再按[检查记录](results.zh-CN.md#检查记录)中的说明处理 Spex 写入的记录。
 
 ## 绑定有模块之前
 
