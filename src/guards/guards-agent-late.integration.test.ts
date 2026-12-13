@@ -55,6 +55,7 @@ if (text.includes('"left":') && !fs.existsSync(${JSON.stringify(writer.notes)}))
   return { ...ran, dir, lines: block(ran.stdout), all: ran.stdout.trimEnd().split("\n") };
 }
 
+const changeItem = `write("${SPEC_FILE}", read("${SPEC_FILE}").replace("who comes first", "who stands first"));`;
 const changeApproval = `write("${APPROVAL}", read("${APPROVAL}") + "\\n");`;
 const commitCode = `write("${SRC}", read("${SRC}") + "// Late.\\n"); commit(["${SRC}"], "late");`;
 
@@ -75,7 +76,7 @@ describe("spex verify with an agent: late revisions (guards-65)", { concurrency:
   }
 
   for (const [what, path, edit] of [
-    ["a cited item", SPEC_FILE, `write("${SPEC_FILE}", read("${SPEC_FILE}").replace("who comes first", "who stands first"));`],
+    ["a cited item", SPEC_FILE, changeItem],
     ["an approval record", APPROVAL, changeApproval],
     ["the package intent", SPEC_FILE, `write("${SPEC_FILE}", read("${SPEC_FILE}").replace("This package defines", "This package also defines"));`],
   ]) {
@@ -119,6 +120,22 @@ describe("spex verify with an agent: late revisions (guards-65)", { concurrency:
     assert.equal(ran.all.at(-1), FIT, ran.stdout);
     assert.equal(ran.code, 3);
   });
+
+  // The approval path sorts first in both runs. It wins only when the
+  // earlier command's change is in the same row (guards-26).
+  for (const { path, command, winner } of [
+    { path: SPEC_FILE, command: `${changeItem} commit(["${SPEC_FILE}"], "item");`, winner: APPROVAL },
+    { path: SRC, command: commitCode, winner: SRC },
+  ]) {
+    it(`a late approval edit after changing ${path} names only ${winner} as prohibited (guards-69)`, async () => {
+      const ran = await afterReturn(command, changeApproval, path === SRC ? { second: "checked" } : {});
+      assert.deepEqual(ran.lines.slice(3, 6), ["  Revised by the agent:", `    ${APPROVAL}`, `    ${path}`], ran.stdout);
+      assert.deepEqual(ran.all.filter((line) => line.startsWith("Not fit to publish: an agent changed")), [
+        `Not fit to publish: an agent changed what it may not: ${winner}`,
+      ], ran.stdout);
+      assert.equal(ran.code, 1);
+    });
+  }
 
   it("a late code change takes priority for publication alone (guards-69)", async () => {
     const immediate = `write("${FAULT_FILE}", "Changed.\\n" + read("${FAULT_FILE}"));
