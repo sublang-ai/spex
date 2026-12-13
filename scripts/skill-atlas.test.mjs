@@ -3609,10 +3609,14 @@ describe('the repository\'s skills', () => {
 
     const [items, declaration, translations, sequence, proofs, check] = guard.steps.map((st) => stepText(guard, st));
     assert.match(items, /Before splitting or editing an item or changing a shared file, call `readGuards\(root\)` from `@sublang\/spex\/guards`/);
+    assert.match(items, /from the project root\.\s+```sh\s+node --input-type=module -e [^\n]*from "@sublang\/spex\/guards"[^\n]*readGuards\(process\.cwd\(\)\)/);
+    assert.match(items, /If the import is unavailable[^\n]*`npx`[^\n]*inspect by hand before and after edits/);
+    assert.match(items, /`guards\/<guard>\/guard\.yaml`[^\n]*binding and declaration[^\n]*guard item, its rule[^\n]*direct citations[^\n]*approval and check records/);
+    assert.match(items, /Report the manual inspection, possible dependencies and any approval or digest comparisons you cannot establish/);
     assert.match(items, /`item\?\.id`, `rule\?\.id` and each `id` in `cited`/);
     assert.match(items, /Never trim citations to preserve approval/);
     assert.match(items, /Before changing shared files[^\n]*each `binding` and its declaration/);
-    assert.match(items, /After editing items or shared files at any step, call `readGuards\(root\)` again before `spex verify` can rewrite check records/);
+    assert.match(items, /After editing items or shared files at any step, repeat the inspection before `spex verify` can rewrite check records/);
     assert.match(items, /Compare all guards[^\n]*Tell the person which guards need attention and why/);
     for (const field of ['approval.state', 'approval.changed', 'approval.added', 'approval.gone', 'checked.model', 'checked.code', 'checked.versions', 'checked.unreadable', 'problems']) {
       assert.ok(items.includes('`' + field + '`'), `inspect ${field} before verification`);

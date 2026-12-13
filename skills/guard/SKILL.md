@@ -83,7 +83,17 @@ At any drafting step, if you find a breach in the project's own code or a disput
 ### Step 1: Write the items with the person
 
 Before splitting or editing an item or changing a shared file, call `readGuards(root)` from `@sublang/spex/guards` with the project root.
-Look for the ID in every entry's `item?.id`, `rule?.id` and each `id` in `cited`, even in another package.
+Where Spex is a dependency, run this from the project root.
+
+```sh
+node --input-type=module -e 'import { readGuards } from "@sublang/spex/guards"; console.log(JSON.stringify(readGuards(process.cwd())))'
+```
+
+If the import is unavailable, as it can be with `npx` alone, inspect by hand before and after edits.
+Read every `guards/<guard>/guard.yaml`, its binding and declaration, the guard item, its rule, both items' direct citations and the approval and check records.
+Report the manual inspection, possible dependencies and any approval or digest comparisons you cannot establish.
+
+With `readGuards`, look for the ID in every entry's `item?.id`, `rule?.id` and each `id` in `cited`, even in another package.
 Never trim citations to preserve approval. Before changing shared files, check which guards use them by reading each `binding` and its declaration, including copied files, code, probes and tests.
 
 With the person, from the specs, write in one spec package:
@@ -95,8 +105,9 @@ Ask the person when the rule must hold, and which outside actions change what th
 Write each case in the person's words: what happens, in order, and what is seen.
 No event name, param or value notation goes in an item, and no item uses the words model, TLC, TLA+, proof or translation.
 The guard is named by the guard item's ID.
-After editing items or shared files at any step, call `readGuards(root)` again before `spex verify` can rewrite check records.
+After editing items or shared files at any step, repeat the inspection before `spex verify` can rewrite check records.
 Compare all guards with the earlier reading. Tell the person which guards need attention and why. Check incomplete entries against the files before ruling out a dependency.
+Use these fields when `readGuards` is available.
 
 - Read `approval.state` and the input labels in `approval.changed`, `approval.added` and `approval.gone`. With no approval record all inputs count as added.
 - Inspect `checked.model` and `checked.code`. Each compares a digest. `none` means no recorded part to compare, `unknown` means the guard could not be read whole. Check `problems` and `checked.unreadable`. An unreadable check record counts as absent.

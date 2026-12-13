@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=5a2e78eccf6cd8c4766ea43360cff2ccdba39ee8e8ec1525d0c0f2d34327a5b6 own=7bfaac4536ec9c5d421961886530f1495aebb47959443bc652487555a4eceaf7 -->
+<!-- skill-atlas:source sha256=bf1708f6a55fd5ad561caba2dcfa4cb4cb8f153da27f43f0cb03f3a94ba5a3eb own=04f9d815c8fc520814f057be0c36ce3163f5f172a4c085d440533f20d471f925 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -1187,8 +1187,9 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 如果它与模型相符而与代码不符，那就是代码改变了而模型没有：守卫需要跟上变更（[SKILL.zh-CN.md](../SKILL.zh-CN.md#让守卫跟上变更)）。
 `spex verify --full` 不从任何记录中取用什么。
 绝不要手写或手改这份记录。
-无法读取的记录（例如合并冲突之后）算作没有记录。选择一份可读取的记录可能会使先前的检查结果被复用。
-先解决输入冲突。按步骤 1 审查受影响的守卫，在合并后的工作目录中逐个指名检查，再提交 Spex 写入的记录（[results.zh-CN.md](results.zh-CN.md#检查记录)）。
+无法读取的记录（例如合并冲突之后）算作没有记录。
+先解决输入冲突。
+按步骤 1 审查受影响的守卫，在合并后的工作目录中逐个指名检查，再提交 Spex 写入的记录（[results.zh-CN.md](results.zh-CN.md#检查记录)）。
 
 ## 绑定有模块之前
 
