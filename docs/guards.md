@@ -26,7 +26,7 @@ TLA+ tools that people already trust do the judging:
 Agents write the model, the proofs and the tests.
 An agent can also bring a guard in step when the code changes ([below](#bringing-a-guard-in-step)).
 But no agent and no language model takes part in a check, and nothing is drawn at random.
-The same files, code and tool versions give the same report, as long as your code gives the same records and your tests end the same way.
+Where no agent runs and no tool reaches a time limit, the same items, guard files, code, tool versions and check record give the same report if your code produces the same records and your tests end the same way.
 A guard needs no app and no account.
 
 ### The rule and its cases
@@ -220,6 +220,15 @@ If discovery fails, run the executable named by `SPEX_TLAPM` with `--version` an
 Spex shows the first and last nonempty lines of standard error when they differ.
 Some TLAPM builds run `ps` at startup.
 If the host blocks a required command, use a host where the proof system can run with permission.
+
+### If a previously accepted proof step fails
+
+Spex says `the proof system was stopped after <n> seconds` when it enforces the time limit.
+An unproved step alone does not tell you whether load mattered or whether the statement is false.
+Save the report and tool versions, and the failed run's `proofs-<n>/prove/<n>_proofs.tlapm` if you used `--keep` and the prover ran.
+For comparison, run `spex verify --full --keep <fresh-folder> <guard>` once under ordinary load on unchanged inputs, using a new folder outside the project.
+A run reporting `Not run again:` reused recorded proofs.
+Report both outcomes, including any change of failing step.
 
 ## Approving a guard
 

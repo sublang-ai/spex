@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=ccf42497f9e1965f1d8de3eb9ebcf3949a33b3f84c272054c73a4ce838a8781c own=4ef7615caf7b811110abacede94b80cb04ad36703369c2966732cca7ecc09a8f -->
+<!-- skill-atlas:source sha256=5d6840880f3658251e11ae114cf699f349281aba586f56feaf26e10f220856d3 own=da5310278065e97915db6e4165a8cf6b01a19c3e9da0a508cd18807daf69680a -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -327,9 +327,15 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 如果运行报告没有证明系统，请用户把 `SPEX_TLAPM` 设为可用的 `tlapm` 可执行文件，再次运行；或者在报告中说明草稿尚未检查，然后进入步骤 6。
 
 `Proofs: accepted — the proof system <v> proved, for any values, …` 表示每个证明文件都被接受：进入步骤 6。
-`Proofs: not accepted — <reason>` 指出第一个未被接受的证明文件及其原因；results.md 列出了每一种原因。
+`Proofs: not accepted — <reason>` 说明 Spex 为何无法检查证明，或指出第一个未被接受的证明文件及其原因。
+若找不到可用的证明系统，按[证明系统说明](references/results.zh-CN.md)在同一主机上检查可执行文件。
 如果原因与文件的形式有关，就把它转给该文件的 Prover 去改正。
 如果证明系统无法证明某一步，就把原因转给 Prover。报告没有诊断失败的原因。
+
+若原先通过的证明步骤失败，区分报告中的超时与未能证明的步骤。仅凭其中任何一种现象都不能断定原因是机器负载。
+保存报告、工具版本以及保留下来的 `proofs-<n>/prove/<n>_proofs.tlapm`（如有）。
+建议在正常负载下保持输入不变，用 `spex verify --full --keep <fresh-folder> <guard>` 重新检查一次，指定项目外的新文件夹。
+`Not run again:` 表示复用了记录。报告两次结果及失败步骤的变化。不要一直重试直到通过。
 
 若 `proofs-<n>/prove/<n>_proofs.tlapm` 或 Prover 的运行中出现 `Expr.Anon: Recursive`，先查明哪个文件无法载入。
 在 `statements/` 的临时副本中，用 TLAPM 单独载入每份可疑的转译，所用的小模块只扩展那份转译并证明 `THEOREM TestLoad == TRUE OBVIOUS`。
