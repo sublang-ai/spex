@@ -422,6 +422,7 @@ Tell the person those results came from the check record. Still check the curren
 - If a kept fault is `not caught` because no judged effect was forbidden, check whether the test triggered the defect.
   - If the test missed the trigger, exercise that path. With a module, declare missing input values or add a permitted case for a history the shortest paths miss. Alternatively, choose a fault the module can reach that tests the same observation. If the fault is meant to expose a temporary breach, its replacement must also break the rule and restore the expected state before return.
   - If the test triggered a breach, keep the fault and revisit the evidence. Record the forbidden effect where it happens, even if the state is restored before return. Check whether an earlier unmatched record stopped TLC before that effect.
+  - If the test triggered the defect but the behavior still obeyed the rule, compare the reasons for the outcome on the original and faulty copies. Look for an independent check that forced the same outcome. When planting a fault, target just the decision under test. Leave the other checks and the observation intact.
   - If the rule allows the behavior the fault introduces, choose a fault that breaks the rule.
 - Never weaken a case, a translation, a proof's statement or the declared values to get a pass, and never make a probe report what the model expects.
 

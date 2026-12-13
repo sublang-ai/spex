@@ -3946,6 +3946,14 @@ describe('the repository\'s skills', () => {
     assert.match(check, /temporary breach, its replacement must also break the rule and restore the expected state before return/, 'a replacement for a temporary breach exercises the same timing');
     assert.match(check, /If the test triggered a breach, keep the fault and revisit the evidence[^\n]*Record the forbidden effect where it happens/, 'a triggered breach keeps its fault while the observation is repaired');
     assert.match(check, /earlier unmatched record stopped TLC before that effect/, 'an unmatched prefix can prevent TLC from judging the intermediate effect');
+    assert.match(check, /triggered the defect but the behavior still obeyed the rule[^\n]*compare the reasons[^\n]*original and faulty copies[^\n]*independent check[^\n]*same outcome/);
+    assert.match(guardZh, /触发了缺陷，但行为仍符合规则[^\n]*比较原始副本和带缺陷的副本[^\n]*另一项检查[^\n]*相同的结果/);
+    const masked = reference('results.md');
+    const maskedZh = reference('results.zh-CN.md');
+    assert.match(masked, /uncommitted record independently blocks publication/);
+    assert.match(masked, /plant a fault only where that decision uses the shared check\.\s+Leave the early stop, the check for uncommitted files and the probe intact/);
+    assert.match(maskedZh, /记录尚未提交[^\n]*阻止发布/);
+    assert.match(maskedZh, /只在该判断用到这项共用检查的地方植入缺陷。\s+保留提前停止的逻辑、对未提交文件的检查和原有探针/);
     assert.match(check, /If the rule allows the behavior the fault introduces, choose a fault that breaks the rule/, 'a defect outside the rule is replaced');
     assert.match(check, /`Rule proved, code validated`/, 'the last step names the passing result');
     assert.match(check, /`spex verify <guard>`/, 'the last step runs spex verify');
