@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 1
+binding: registry-calls
+limits: { seconds: 300 }
+cases:
+  - case: a Space sign-in alone
+    steps:
+      - event: call
+        params: { to: https://packages.invalid, registries: [], spaces: [https://packages.invalid], discovery: false }
+        effect: { registryFrom: [], spaceFrom: [], other: false }
+  - case: a Space grant goes to the registry
+    steps:
+      - event: call
+        params: { to: https://packages.invalid, registries: [], spaces: [https://packages.invalid], discovery: false }
+        effect: { spaceFrom: [https://packages.invalid] }
+  - case: two accounts at one origin
+    steps:
+      - event: call
+        params: { to: https://packages.invalid, registries: [https://packages.invalid], spaces: [https://packages.invalid], discovery: false }
+        effect: { registryFrom: [https://packages.invalid], spaceFrom: [], other: false }
+  - case: public discovery
+    steps:
+      - event: call
+        params: { to: https://packages.invalid, registries: [https://packages.invalid], spaces: [https://packages.invalid], discovery: true }
+        effect: { registryFrom: [], spaceFrom: [], other: false }
+  - case: two registries on one host
+    steps:
+      - event: call
+        params: { to: https://packages.invalid, registries: [https://packages.invalid, https://packages.invalid:8443], spaces: [], discovery: false }
+        effect: { registryFrom: [https://packages.invalid], spaceFrom: [], other: false }
+      - event: call
+        params: { to: https://packages.invalid:8443, registries: [https://packages.invalid, https://packages.invalid:8443], spaces: [], discovery: false }
+        effect: { registryFrom: [https://packages.invalid:8443], spaceFrom: [], other: false }
+  - case: the first token follows the reader
+    steps:
+      - event: call
+        params: { to: https://packages.invalid, registries: [https://packages.invalid, https://packages.invalid:8443], spaces: [], discovery: false }
+        effect: { registryFrom: [https://packages.invalid], spaceFrom: [], other: false }
+      - event: call
+        params: { to: https://packages.invalid:8443, registries: [https://packages.invalid, https://packages.invalid:8443], spaces: [], discovery: false }
+        effect: { registryFrom: [https://packages.invalid] }
+  - case: a different registry in the lock
+    steps:
+      - event: call
+        params: { to: https://packages.invalid, registries: [https://packages.invalid], spaces: [], discovery: false }
+        effect: { registryFrom: [https://packages.invalid], spaceFrom: [], other: false }
+      - event: call
+        params: { to: https://packages.invalid:8443, registries: [https://packages.invalid], spaces: [], discovery: false }
+        effect: { registryFrom: [], spaceFrom: [], other: false }
+  - case: the locked registry gets another token
+    steps:
+      - event: call
+        params: { to: https://packages.invalid, registries: [https://packages.invalid], spaces: [], discovery: false }
+        effect: { registryFrom: [https://packages.invalid], spaceFrom: [], other: false }
+      - event: call
+        params: { to: https://packages.invalid:8443, registries: [https://packages.invalid], spaces: [], discovery: false }
+        effect: { registryFrom: [https://packages.invalid] }
+  - case: a refused grant
+    steps:
+      - event: call
+        params: { to: https://packages.invalid, registries: [https://packages.invalid], spaces: [https://packages.invalid], discovery: false }
+        effect: { registryFrom: [https://packages.invalid], spaceFrom: [], other: false }
+      - event: call
+        params: { to: https://packages.invalid, registries: [], spaces: [https://packages.invalid], discovery: false }
+        effect: { registryFrom: [], spaceFrom: [], other: false }

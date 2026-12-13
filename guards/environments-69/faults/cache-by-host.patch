@@ -1,0 +1,12 @@
+Planted: two ports share the first registry’s account client while their requests still go to distinct origins.
+
+diff --git a/src/commands/environment.ts b/src/commands/environment.ts
+--- a/src/commands/environment.ts
++++ b/src/commands/environment.ts
+@@ -336,5 +336,5 @@
+   private clientAt(origin: string): GitHostClient {
+     const at = canonicalOrigin(origin);
+-    const key = at;
++    const key = new URL(at).hostname;
+     let client = this.clients.get(key);
+     if (!client) {
