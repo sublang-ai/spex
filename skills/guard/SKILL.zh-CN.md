@@ -2,15 +2,15 @@
 name: guard
 description: 与用户一起起草一个守卫。守卫是 spex verify 执行的一个测试条目，连同 guards/ 下说明如何执行的文件。它在每次变更时检查一条规则（一个行为条目），靠的是用户批准的、用平实的话写成的允许和禁止的用例，一份依据规则所依赖的代码写出的声明，由独立代理起草的、把规则和那段代码所做之事写成 TLA+ 的转译，一个模型（TLC 模型检查器在少数几个已声明的值上检查它，TLA+ 证明系统对任意值证明它），一个绑定（项目的真实代码经由它对照该模型接受验证），以及每个禁止用例各有的留存缺陷。它也让守卫跟上对其代码的变更。当用户要求守卫或保护某项行为、要求某条规则在以后的变更中不被破坏、要求新增或重新起草一个守卫，或者 spex verify 要求让某个守卫跟上变更时使用。不适用于只运行检查（那是 spex verify），也不适用于编写普通测试或该行为的代码。
 license: Apache-2.0
-compatibility: 需要带有 verify 和 approve 的 spex 命令（未安装时用 npx @sublang/spex），Node 22.15 或更新版本，以及 spex verify 所需的 Java 11 或更高版本（它第一次运行时会下载它锁定的 TLC）。实际检查证明需要 TLA+ 证明系统，即 SPEX_TLAPM 指向的 tlapm 可执行文件。即使没有 TLAPM，Spex 也能复用检查记录中已被接受的证明。代码必须能由 JavaScript 模块驱动，或者有测试，让一个用代码自身语言写的探针能从中记录。独立的转译需要能运行子代理的代理。让守卫跟上变更和恢复过去的缺陷需要 Git。
+compatibility: 需要支持 verify --full、--keep（包括证明陈述）和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "3.4.0"
+  version: "3.5.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=40bb3214ab5df3943e18cb08c1753a1367419a9f63c5f9283f6ea630ae0ad46d own=3490e16ae76cc585637a44e4e9e8c73d39188a0f579936351c34920fcbd769aa -->
+<!-- skill-atlas:source sha256=6f23f23c626ed210e4d5a715e61763e02aad48c1a5293da572247e318b897c5a own=48b1b7cae1bfe99db063d43497308fa725ffb6415e19bf877ed173621a9cf550 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -47,6 +47,16 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 | `Rule proved, code validated` | TLC 在已声明的值上检查了模型到达的每个状态，模型从不给出规则禁止的效果。证明系统对任意值证明了每个模型都遵守规则，并且各份转译一致。在代码上，经由模块把模型的每一步各引发了一次，或者测试记录的每个序列都是完整的，并且代码在每条记录上都给出了模型的效果 |
 
 在项目根目录下以 `spex verify` 和 `spex approve` 运行命令；未安装 `spex` 时，以 `npx @sublang/spex verify` 和 `npx @sublang/spex approve` 运行。
+起草前检查 `spex verify --help` 是否同时列出 `--full` 和 `--keep`。使用 `npx` 时，检查 `npx @sublang/spex verify --help`。
+若缺少功能，报告 `spex --version` 或 `npx @sublang/spex --version` 的结果。只在用户同意后切换构建。
+先试 `npx @sublang/spex@latest verify --help`，再用 `npx @sublang/spex@next verify --help` 试预发布版。后续都使用选定的调用方式。
+如果已发布的 CLI 落后于技能，建议使用可信的 [Spex](https://github.com/sublang-ai/spex) 工作副本，检出提供本技能的那次提交。
+如果不知道是哪次提交，使用 `main`，其中 `skills/guard/SKILL.md` 中的 `metadata.version` 应等于或高于当前技能版本。
+在那里运行 `npm ci` 和 `npm run build`，然后在项目根目录下用 `node /path/to/spex/dist/cli.js` 代替 `spex`。再次检查选项。
+源码构建报告的是开发版本。同时给出 `git -C /path/to/spex rev-parse HEAD` 的结果。
+不同提交可能报告相同的开发版本。更换源码提交后，运行 `spex verify --full <guard>`，以免复用另一次提交的检查结果。
+使用 `SPEX_AGENT` 时，确保代理路径下的 `spex` 命令指向选定的构建。
+检查记录保存 CLI 版本。若版本不同，需用 TLAPM 再次检查模型和证明。项目切换版本后，重新运行并提交更新的记录。
 `spex` 命令需要 Node 22.15 或更新版本。
 `spex verify` 还需要 Java 11 或更高版本，取自 `JAVA_HOME`，否则取路径上的 `java`；`spex approve` 不需要。
 它第一次运行时会下载它锁定的那一个 TLC，即 TLC 2.19，并检查其摘要；在连不上它的机器上，由用户把 `SPEX_TLC_JAR` 设为一份副本。
@@ -98,6 +108,10 @@ node --input-type=module -e 'import { readGuards } from "@sublang/spex/guards"; 
 
 使用 `readGuards` 时，检查每个守卫的 `item?.id`、`rule?.id` 以及 `cited` 中的每个 `id`，看有没有该条目的 ID，即使条目来自另一个包也要检查。
 绝不为了保留批准而删减引用。变更共用文件之前，查看各个 `binding` 及其声明，找出使用这些文件的守卫，包括复制的文件、代码、探针和测试。
+
+逐个用例检查读者做判断所需的条件，例如费用属于哪笔还款，或写入何时生效。
+仅当省略某项要求会导致结果有歧义时，才复用已有的要求或写出一条支持性的行为条目。
+在规则中依赖它的地方直接引用它。守卫条目只针对一条规则。把测试夹具的细节留在 `review.md` 中，省略无关行为。
 
 与用户一起，依据规格，在同一个规格包中写出：
 
@@ -298,6 +312,9 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 证明文件的形式和这些陈述见 [references/formats.zh-CN.md](references/formats.zh-CN.md)。
 
 1. 用项目之外的文件夹运行一次 `spex verify --keep <folder> <guard>`。只有在检查记录会使这次运行跳过证明检查、而你又需要陈述时，才加上 `--full`。证明检查一开始，`<folder>/<guard>/statements/` 中就有 `Declaration.tla`、每份转译和各自的 `SpexStatements_<name>.tla`。即使没有证明文件或 TLAPM 也能取得这些文件。不要为了取得陈述而创建占位文件或覆盖已有的证明。
+   旧版 CLI 即使提供两个选项，也可能在缺少证明文件时不输出陈述。
+   若报告显示 `Proofs: accepted` 或 `Proofs: not accepted`，却缺少任何一份陈述，先报告 CLI 版本，按上文所述换用兼容的构建，重新运行并保留文件，再联系任何 Prover。
+   此条不适用于 `Proofs: not checked` 或 `Not run again:`。自动修订时按下文所述，不要切换构建。
 2. 对每个缺少的证明文件，从同一个文件夹取材，填好 [references/prover-prompt.zh-CN.md](references/prover-prompt.zh-CN.md) 中的提示词，发给 Prover。多个 Prover 可以并行工作。如果 Prover 没有给出证明而是报告了问题，按下文处理。把收到的证明文件原样保存，项目要求的文件头加在它的 `---- MODULE <name>_proofs ----` 那一行之下。
 3. 如果证明没有变化，就阅读保留文件的那次运行的 `Proofs:` 行；若显示 `Not run again:`，即使没有 TLAPM 也进入步骤 6。
    添加或更正证明后，运行 `spex verify <guard>`，并阅读它的 `Proofs:` 行。
@@ -310,6 +327,12 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 `Proofs: not accepted — <reason>` 指出第一个未被接受的证明文件及其原因；results.md 列出了每一种原因。
 如果原因与文件的形式有关，就把它转给该文件的 Prover 去改正。
 如果证明系统无法证明某一步，就把原因转给 Prover。报告没有诊断失败的原因。
+
+若 `proofs-<n>/prove/<n>_proofs.tlapm` 或 Prover 的运行中出现 `Expr.Anon: Recursive`，先查明哪个文件无法载入。
+在 `statements/` 的临时副本中，用 TLAPM 单独载入每份可疑的转译，所用的小模块只扩展那份转译并证明 `THEOREM TestLoad == TRUE OBVIOUS`。
+若单独载入某份转译就触发错误，只把它的载入错误转给其 Drafter 修正形式。保留原意和完整的输入范围。
+回到步骤 4 进行比较，并让代理重写受影响的证明。绝不为通过证明而更改转译。
+若仅证明文件触发错误，发给其 Prover。若来源不明，报告失败，保持转译不变。
 
 - 即使 TLC 的检查通过，也要在失败的证明义务处检查是否有给出不同结果的 `CASE` 分支重叠。如果转译依赖分支优先级，报告这些分支和输入，按步骤 4 找出误读的证据，并遵守步骤 3 重新起草的次数限制。
 - 如果陈述在 TLC 没有搜索的值上为假，依据 Prover 给出的状态和事件，为它指出的集合声明更多的值，按该集合的顺序列出。回到步骤 4，让 TLC 搜索得更远。
@@ -407,6 +430,7 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 说出需要提交的文件：规格文件、连同检查记录的 `guards/<guard>/`、`guards/bindings/<binding>/`，以及你编写的每个探针和测试。
 
 你的最终报告要写明守卫及其规则的名字、它的用例及其类别、留下的转译、被丢弃的转译和裁定的每个问题（由代码裁定还是由用户裁定）、使用的是模块、探针还是两者并用、各个留存缺陷及每个缺陷再现的禁止用例、结果及其所依赖的假定、报告中写出的 TLC、证明系统和 Java 的版本、以及这些转译是否独立。
+列出 Spex 版本，若为源码构建，同时列出其提交。
 写明你对项目自身的代码做过哪些修复，以及能触发违规的回归测试。
 根据已知情况，说明批准是尚在等待、由用户记录、由你在用户明确委托下记录，还是已有的批准仍然有效。绝不从记录推断批准者。
 
@@ -417,6 +441,7 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 如果代码改变了而模型没有，而变量 `SPEX_AGENT` 指名了一个代理的命令，`spex verify` 就先运行该命令，并给它一段文字，指名守卫和它的规则，要求执行技能的这一部分。
 用户也可以要求这样做。
 这一部分独立于那六个步骤。让守卫跟上变更时，绝不运行 `spex approve`。
+若是 `spex verify` 启动了你，即使缺少某项功能也不要切换构建。若它没输出所需的陈述，遵守下文的限制，提交已修订的内容并报告证明工作尚待兼容的 CLI。
 涉及共用文件时，按步骤 1 只读检查，报告其他受影响的守卫。只验证自己的守卫。
 
 阅读变更后的代码，然后修订变更所要求的东西，仅此而已：

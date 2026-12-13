@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=d8b465199dfd03bde1dc676fb1c59ddbbd1885fa707cd263076a2c6dd6e61ef4 own=6a3fbc43c8f657a0f8a5e919349143c1b1124afd9f15c40028beda067714d473 -->
+<!-- skill-atlas:source sha256=e3f40421289abd3fe2108b117bb19ae7a0a6e8236916e02ac197d69efde1095f own=593c271447876895b35eb06260c96247c9f1a33986e767b4a9c0736d7f968061 -->
 > 本文件是 `drafter-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Drafter 提示词
@@ -73,6 +73,7 @@ Where the items rely on an order among a set's values, use the declaration's `<S
 Never write `CHOOSE`: choose among values with `<Set>First`, so no answer rests on TLC's own order.
 Make `CASE` arms disjoint and exhaustive for all inputs. TLA+ gives no priority to the first true arm. If overlapping arms give different results, TLC can pass while a proof that depends on the first result fails.
 Use `[] OTHER ->` for a fallback. Where the code gives one condition priority over another, use nested `IF ... THEN ... ELSE`.
+Avoid `RECURSIVE`. TLC can check a model that some TLAPM builds fail to load. Keep the full input domain when writing a nonrecursive definition.
 Never write a prime, `ENABLED` or `UNCHANGED`: a translation speaks of the state it is given, never of the next.
 State no theorem, lemma, constant, variable or assumption: a translation only defines operators.
 Write the word MODULE only in the opening line, and use only printable ASCII characters, comments included.

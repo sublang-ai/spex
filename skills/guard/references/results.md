@@ -579,7 +579,7 @@ Never edit a translation to make a proof pass.
 | `<p>:<line>:<col>: it holds the character U+<hex>: …`, `<p>:<line>:<col>: a comment opened by (*{ …`, `<p>: the word MODULE stands once in the file, …` | The file's text is not of a proof file's form | Relay it to the Prover |
 | `<p>:<line>:<col>: <the parser's message>`, `<p>: <the parser's message>`, `<p>: in the module <Module>: <the parser's message>` | TLC's parser refuses the file | Relay it to the Prover |
 | `<p>: TLC's parser was stopped after <n> seconds …`, `<p>: the proof system was stopped after <n> seconds` | A timeout | Have the Prover split the proof into smaller steps, or raise `limits.seconds` with the person |
-| `the proof system could not start: <cause>`, `<p>: the proof system did not accept it: …` | The proof system did not run, or did not report every obligation of the file proved | Run again with `--keep` and read `<n>_proofs.tlapm` in `proofs-<n>/prove`; relay it to the Prover, or show the person where the proof system itself failed |
+| `the proof system could not start: <cause>`, `<p>: the proof system did not accept it: …` | The proof system did not run or did not prove every obligation | Run again with `--keep`. Read `<n>_proofs.tlapm` in `proofs-<n>/prove`. For `Expr.Anon: Recursive`, isolate the file as in Step 5. A translation that fails to load alone goes to its Drafter for form correction. A proof file goes to its Prover. Report a tool failure to the person. |
 
 Some of these, as printed:
 

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=6076ffeacc5bb6647fb256dd391bccffe99176dcfb671175093fbf671a6bef80 own=2fa14caed36f7e561980d1eba1ef5a52a3e5d7b862f891a86843d769580c4649 -->
+<!-- skill-atlas:source sha256=8a9f816433f6f144355b06adb66357ebc506995ca0f9b924866cb3dba32704af own=ce967c74124730c52ea6708eb7d04162bdb27c8b63f3ee32d900db5e79f8c2e9 -->
 > 本文件是 `prover-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Prover 提示词
@@ -123,4 +123,4 @@ Otherwise correct the file or complete the proof and reply with the whole TLA+ f
 | `<file>:<line>:<col>: <why>; a proof file holds only definitions of new names, and theorems and lemmas with their proofs` | 去掉 `<why>` 指出的东西 |
 | `<file>:<line>:<col>: <the parser's message>` | TLC 的解析器在那个位置拒绝了该文件 |
 | `<file>: the proof system was stopped after <n> seconds` | 证明所用的时间超过了守卫的时间限度：把它们拆成更小的步骤，或者请用户调高 `limits.seconds` |
-| `<file>: the proof system did not accept it: …` | 这是证明系统自己的话；原样转发 |
+| `<file>: the proof system did not accept it: …` | 原样转发证明系统的话。若出现 `Expr.Anon: Recursive`，先按步骤 5 确定文件。单独载入即失败的转译只能由其 Drafter 修正。证明文件的问题交给其 Prover。 |
