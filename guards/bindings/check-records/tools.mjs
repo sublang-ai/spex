@@ -43,9 +43,11 @@ export async function checkForm(shop, translation) {
   return [];
 }
 
-// Outcome 0 has one cause per run: the comparison stopped, a case not
-// as marked, the case check stopped, or the rule applying at no step.
-export const causes = ['compared', 'cases', 'stopped', 'applied'];
+// Outcome 0 has one cause per run: the comparison stopped, the
+// translations differing, a case not as marked, the case check
+// stopped, and on a full search the rule applying at no step, the rule
+// broken on the model, or the search stopped.
+export const causes = ['compared', 'differ', 'cases', 'stopped', 'applied', 'broken', 'unfinished'];
 const failed = cause => run.outcome === 0 && run.cause === cause;
 
 export async function checkCases() {
@@ -59,8 +61,18 @@ export async function checkCases() {
 
 export async function compareTranslations() {
   run.compared = true;
-  return failed('compared') ? { kind: 'not compared', cause: 'comparison stopped' } : { kind: 'agreement' };
+  if (failed('compared')) return { kind: 'not compared', cause: 'comparison stopped' };
+  if (failed('differ')) {
+    return {
+      kind: 'differ', about: 'applies', steps: [], last: TAKE, effect: null, model: null,
+      answers: [{ translation: 'a', answer: 'yes' }, { translation: 'b', answer: 'no' }],
+    };
+  }
+  return { kind: 'agreement' };
 }
+
+// A step of the fixture's model, for the stand-ins' own findings.
+const TAKE = { event: 'take', params: { who: 'ann' } };
 
 // Obtain a real step table once. All edits preserve the first
 // translation, the declared vocabulary and the lock's behavior.
@@ -73,8 +85,13 @@ export async function checkModel(shop, translation, stepsOnly = false) {
   }
   assert.equal(table.kind, 'checked');
   shop.version.tlc = toolsVersion;
-  // A full search that found the rule applying at no step.
-  return !stepsOnly && failed('applied') ? { ...table, applied: 0 } : table;
+  if (stepsOnly) return table;
+  // A full search that found the rule applying at no step, found it
+  // broken, or stopped.
+  if (failed('applied')) return { ...table, applied: 0 };
+  if (failed('broken')) return { kind: 'broken', steps: [], last: TAKE, effect: 'granted: TRUE' };
+  if (failed('unfinished')) return { kind: 'not checked', cause: 'the time limit was reached' };
+  return table;
 }
 
 export async function checkProofs(shop) {

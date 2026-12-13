@@ -36,10 +36,11 @@ events:
       # digest. An editor may have changed them after the last read.
       files: edition
       # What the tools would give if invoked. 0: steps 4 or 5 not all
-      # passed (the comparison stopped, a case not as marked, the case
-      # check stopped, or the rule applying at no step of the model),
-      # 1: checks successful but proofs refused, 2: checks successful
-      # and proofs accepted. A listing alone always succeeds.
+      # passed (the comparison stopped or found the translations
+      # differing, a case not as marked, the case check stopped, or the
+      # model search stopped, found the rule broken or found it applying
+      # at no step), 1: checks successful but proofs refused, 2: checks
+      # successful and proofs accepted. A listing alone always succeeds.
       outcome: 0..2
     effect:
       # The edition named by checked.json's model digest afterwards,

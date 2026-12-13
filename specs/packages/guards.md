@@ -2691,7 +2691,7 @@ When `spex verify` checks successive runs of `spex verify` on one guard, its mod
 - forbidden — an edit inherits the result: the same full run records the edited files as checked;
 - permitted — the rule remains unproved: a first run passes the checks but cannot prove the rule; it records no files as checked;
 - forbidden — an unproved rule counts: that run records the files as checked;
-- permitted — a failed check: in a first run, the comparison or the check of cases stops, a case is not as marked, or the rule applies at no step of the model; it records no files as checked;
+- permitted — a failed check: in a first run, the comparison stops or finds the translations differing, the check of cases stops, a case is not as marked, or the search of the model stops, finds the rule broken or finds it applying at no step; it records no files as checked;
 - forbidden — a failed check counts: that run records the files as checked;
 - permitted — a previous entry survives: after the first run, a full run loads edited files, checks them and proves the rule, and the original files are back by its end; the record keeps the original files.
 
