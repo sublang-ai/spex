@@ -874,6 +874,11 @@ Where the binding has probes, it also leaves each file of lines your tests wrote
 The folder must lie outside your project: a run copies the folders its binding names as they stand, and would test kept output as code.
 For a guard that has no translation yet, the run needs no Java, and leaves `spex-verify.txt` and the declaration in TLA+, `Declaration.tla`, for the drafters.
 
+Once the run reaches the proof check, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each.
+You can draft all missing proofs in any order from that one run, even with no proof files or TLAPM installed.
+Spex needs TLAPM to check the proofs and stops at the first failure in name order.
+Use `spex verify --full --keep <folder> <guard>` if a check record would skip the proof check.
+
 ## Drafting a guard
 
 Draft a guard with the `guard` skill, then ask your agent to guard a behavior:

@@ -713,16 +713,13 @@ THEOREM SpexAgrees == Agrees BY AgreementProved
 
 For the first translation it has no line `THEOREM SpexAgrees …`.
 
-To see a translation's statements, save its proof file as these three lines and run `spex verify --keep <folder> <guard>`, with a folder outside the project:
+Run `spex verify --keep <folder> <guard>` once with a folder outside the project.
+When the proof check begins, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and each translation's `SpexStatements_<n>.tla`.
+No proof files or proof system are needed to get these statements.
+Add `--full` if a check record would skip the proof check.
 
-```tla
----- MODULE b_proofs ----
-EXTENDS SpexStatements_b, TLAPS
-====
-```
-
-The proofs are taken in name order, and the first proof file not accepted ends the check, so the run reaches a translation only once the proofs of those before it are accepted.
-It then leaves `<folder>/<guard>/proofs-<n>/parse/`, which holds `SpexStatements_<n>.tla`, `Declaration.tla`, every translation and the proof file.
+Write the proofs in any order. Spex checks them in name order and stops at the first failure.
+Where TLC's parser ran, `<folder>/<guard>/proofs-<n>/parse/` holds `SpexStatements_<n>.tla`, `Declaration.tla`, every translation and the proof file.
 Where the proof system has run on the file, `proofs-<n>/prove/` holds `SpexProved_<n>.tla` too, and the proof system's output in `<n>_proofs.tlapm`.
 
 ### What a proof file holds

@@ -21,7 +21,6 @@ import {
   A,
   APPROVAL,
   B,
-  PROOF_B_FILE,
   BINDING_MJS,
   DECLARATION,
   FAULT_FILE,
@@ -31,8 +30,11 @@ import {
   HEADING,
   MODULE,
   NEXT,
+  PROOFS,
   PROOFS_OK,
+  PROOF_A_FILE,
   PROOF_B,
+  PROOF_B_FILE,
   PROVED,
   SPEC,
   SPEC_FILE,
@@ -66,6 +68,30 @@ function itemText(spec: string, id: string): string {
   return (next < 0 ? rest : rest.slice(0, next + 1)).replace(/\n+$/, "");
 }
 
+/** A drafter gets all the statements together, without a proof file
+ * or a command for a tool that did not run. */
+function checkStatements(dir: string, folder: string, names: string[]): void {
+  const statements = join(folder, "statements");
+  assert.deepEqual(
+    readdirSync(statements).sort(),
+    ["Declaration.tla", ...names.flatMap((name) => [`${name}.tla`, `SpexStatements_${name}.tla`])].sort(),
+  );
+  assert.equal(read(statements, "Declaration.tla"), read(folder, "model/Declaration.tla"));
+  for (const name of names) {
+    assert.equal(read(statements, `${name}.tla`), read(dir, `${TRANSLATIONS}/${name}.tla`));
+    const text = read(statements, `SpexStatements_${name}.tla`);
+    assert.ok(text.startsWith(`---- MODULE SpexStatements_${name} ----\n`));
+    assert.ok(text.includes(`EXTENDS Declaration\nT == INSTANCE ${name}\n`));
+    assert.ok(text.includes("KeepsRule == RuleSpec => []RuleAt(state)\n"));
+    if (name === names[0]) {
+      assert.ok(text.endsWith("KeepsRule == RuleSpec => []RuleAt(state)\n====\n"));
+    } else {
+      assert.ok(text.includes(`F == INSTANCE ${names[0]}\n`));
+      assert.ok(text.endsWith("Agrees == AgreeSpec => []AgreeAt(first, other)\n====\n"));
+    }
+  }
+}
+
 describe("spex verify and spex approve: the commands", { concurrency: 3 }, () => {
   it("spex verify --keep leaves every generated file with the command line that reruns TLC", async () => {
     const dir = await project();
@@ -88,6 +114,7 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
         "records-grants-twice",
         "sequences.txt",
         "sequences-grants-twice.txt",
+        "statements",
         KEPT_FILE,
         ...(PROVED ? ["proofs-a", "proofs-b"] : []),
       ].sort(),
@@ -229,13 +256,38 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
   });
 
   // guards-40, guards-41
+  it("spex verify --keep leaves all three translations' statements before the first missing or unfinished proof stops the check", async () => {
+    const names = ["a", "b", "c"];
+    const dir = await project({ [PROOFS]: null, [`${TRANSLATIONS}/c.tla`]: swap(TRANSLATION_B, "MODULE b", "MODULE c") });
+    const keep = join(scratch, "kept-statements");
+    const folder = join(keep, GUARD);
+    for (const missing of [true, false]) {
+      if (!missing) {
+        for (const name of names) {
+          write(dir, `${PROOFS}/${name}_proofs.tla`, `---- MODULE ${name}_proofs ----\nEXTENDS SpexStatements_${name}\n====\n`);
+        }
+      }
+      const before = filesOf(dir);
+      const ran = await spex(dir, ["verify", "--keep", keep]);
+      assert.equal(ran.code, 1, ran.stdout);
+      const why = missing ? "not found — every translation needs its proofs" : "it holds no theorem RuleProved, which proves KeepsRule";
+      assert.equal(lineOf(block(ran.stdout), "  Proofs:"), PROVED ? `  Proofs: not accepted — ${PROOF_A_FILE}: ${why}` : PROOFS_OK);
+      checkStatements(dir, folder, names);
+      const parsed = PROVED && !missing;
+      assert.deepEqual(readdirSync(folder).filter((name) => name.startsWith("proofs-")), parsed ? ["proofs-a"] : []);
+      if (parsed) assert.deepEqual(readdirSync(join(folder, "proofs-a")), ["parse"]);
+      assert.deepEqual(filesOf(dir), before);
+    }
+  });
+
   it("spex verify --keep leaves, for each translation's proofs, the files of TLC's parser and of the proof system with their command lines", async () => {
     const dir = await project();
     const keep = join(scratch, "kept-5");
     const ran = await spex(dir, ["verify", "--keep", keep]);
+    checkStatements(dir, join(keep, GUARD), ["a", "b"]);
     const folder = join(keep, GUARD, "proofs-b");
     if (!PROVED) {
-      // Without a proof system (SPEX_TLAPM unset) no tool runs on the proofs, and nothing of them is kept.
+      // Without a proof system the statements are kept but no tool runs on the proofs.
       assert.equal(lineOf(block(ran.stdout), "  Proofs:"), PROOFS_OK);
       assert.equal(existsSync(folder), false);
       assert.equal(ran.code, 1);
@@ -258,6 +310,7 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     ]);
     assert.deepEqual(readdirSync(join(folder, "parse", "java-tmp")), [], "the parser's temp folder is left empty");
     assert.equal(read(folder, "parse/b_proofs.tla"), PROOF_B);
+    assert.equal(read(folder, "parse/SpexStatements_b.tla"), read(join(keep, GUARD), "statements/SpexStatements_b.tla"));
     assert.deepEqual(readdirSync(join(folder, "prove")).sort(), [
       "Declaration.tla",
       "SpexProved_b.tla",

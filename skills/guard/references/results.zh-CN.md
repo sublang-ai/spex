@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=e88d9d256f0b4e647495ce74712f3c3d3e44f6248ec37ba92307655df3a2341a own=677ee39bb767383e38b0e13df1c9467dd369086f25a59f4af92f0b28218ef8fc -->
+<!-- skill-atlas:source sha256=52cb6cac0a298f4640f16cfb43c33f1c8a0586e110376937812a42896f94d3f2 own=1eae6b7ac43dd54028ea06c23063914fe7748732e650664fd391f331162e9eb5 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -1027,7 +1027,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 ```
 
 这时它的 `assumes:` 各行以 `the check record is true of this model: not checked` 结束：结果依赖于存有这份记录的提交。
-对它有疑问时，或者证明系统的构建已经改变时，运行 `spex verify --full`：它不从任何记录中取用什么，不调用代理，并像任何一次运行之后那样写入记录。
+如果需要重新进行检查记录会让它跳过的检查，例如更换了证明系统之后，就运行 `spex verify --full <guard>`。它不调用代理，只更新这个守卫的记录。
 
 不是 `spex verify` 所写形式的记录算作没有记录。
 两个各自改变了守卫模型的分支合并之后，记录中有一处冲突；运行会说明这一点，检查一切，并重新写入它：
@@ -1163,9 +1163,10 @@ Guards were brought in step, not fit to publish: do not publish the agent's comm
 
 ## 保留工具运行过的东西
 
-`spex verify --keep <folder> [<guard>…]` 会为每个到达 TLC 的守卫留下 `<folder>/<guard>/`，其中有文件 `spex-verify.txt`（它标明这个文件夹是 `spex verify` 留下的），并且每次运行各有一个文件夹：
+`spex verify --keep <folder> [<guard>…]` 会为每个到达 TLC 的守卫留下 `<folder>/<guard>/`。
+文件 `spex-verify.txt` 标明这个文件夹是 `spex verify` 留下的。
 
-| 文件夹 | 那次运行 |
+| 文件夹 | 内容 |
 | --- | --- |
 | `form-<translation>` | 单独读取一份转译 |
 | `cases` | 每份转译之下的用例 |
@@ -1173,11 +1174,12 @@ Guards were brought in step, not fit to publish: do not publish the agent's comm
 | `model` | 第一份转译的模型，TLC 列出其各步的表在 `SpexModel.dump` 中 |
 | `records`、`records~<k>`、`records-<fault>`、`records-<fault>~<k>` | 项目代码和每个留存缺陷副本的记录，由 TLC 依据 `SpexRecords.tla` 判定，每 100,000 条记录或 20,000 条不同的记录一次运行 |
 | `lines`、`lines-<fault>` | 测试写下的每个 `<name>.jsonl` 文件，逐字节不变 |
+| `statements/` | 证明检查一开始就有 `Declaration.tla`、每份转译和各自的 `SpexStatements_<n>.tla`，即使没有证明文件或 TLAPM 也一样 |
 | `proofs-<n>/parse` | TLC 的解析器读取转译 `<n>` 的证明文件，带有 `SpexStatements_<n>.tla`、`Declaration.tla` 和每份转译 |
 | `proofs-<n>/prove` | 证明系统处理那个证明文件，带有 `SpexProved_<n>.tla`，它的输出在 `<n>_proofs.tlapm` 中 |
 
 如果另一份转译也判定了记录，它的各次运行保留在运行名字后面加上 `@<translation>` 的文件夹中，如 `records@b` 和 `records-<fault>@b`。
-只有检查到达了的证明文件才有 `proofs-<n>` 文件夹：按名字顺序直到第一个未被接受的那一个为止。
+只有工具实际处理过的证明文件才有 `proofs-<n>` 文件夹。
 在这些文件夹旁边，`sequences.txt` 和 `sequences-<fault>.txt` 列出每个序列，附上它的运行、它在其中的编号、它的名字、它是否完整、它的记录以及交给 TLC 的记录，然后是每条被拒绝的行，以及测试命令及其状态和秒数。
 对于既有模块又有探针的绑定，模块的序列在前，然后是测试的：
 
@@ -1196,7 +1198,7 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 ```
 
 这样，`lines/` 中的一行可以在 `sequences.txt` 中、在 `SpexRecords.tla` 里它的序列上方的注释中找到，它的记录则在那个文件的 `SpexRecord` 中。
-每个文件夹里有它的工具读取的文件、它们的输出，以及 `command.txt`，即确切的命令行。
+工具每次运行的文件夹里有它读取的文件、它的输出，以及 `command.txt`，即确切的命令行。
 模型那次运行的：
 
 ```text
@@ -1230,7 +1232,8 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 
 对于还没有转译的守卫，这次运行到不了 TLC，也不需要 Java。
 它以 `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more` 结束，并留下 `<folder>/<guard>/`，其中有 `spex-verify.txt` 和 `Declaration.tla`，即 TLA+ 形式的声明。
-步骤 3 从那里取得它交给各个 Drafter 的文件（见 [formats.md](formats.zh-CN.md)），`proofs-<n>/parse` 则是步骤 5 取得交给 Prover 的陈述的地方。
+步骤 3 从那里取得它交给各个 Drafter 的文件（见 [formats.md](formats.zh-CN.md)）。
+步骤 5 从一次运行的 `statements/` 中取得每份转译的陈述。如果检查记录会使这次运行跳过证明检查，就加上 `--full`。
 
 ## 命令如何结束
 
