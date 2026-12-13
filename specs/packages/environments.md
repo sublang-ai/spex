@@ -184,7 +184,7 @@ When an environment is installed, the package manager shall place the skills, pl
 
 #### environments-76
 
-When a placement writes an environment's skills into an agent folder [[environments-8](#environments-8)] or the package manager removes the skills it placed there, the package manager shall change and remove no skill folder the reader put there, whatever its name, even one the reader put in place of a placed skill or while a placement was under way ([DR-124](../decisions/124-skills-reach-every-agent.md), [DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
+When the package manager changes the skills it places in an agent folder, by a placement of an environment's skills [[environments-8](#environments-8)] or the removal of those it placed, it shall change and remove no skill folder the reader put there, whatever its name, even one the reader put in place of a placed skill or while a placement was under way ([DR-124](../decisions/124-skills-reach-every-agent.md), [DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
 
 #### environments-41
 
@@ -349,8 +349,9 @@ When a placement mirrors a skill into an agent folder [[environments-8](#environ
 
 #### environments-78
 
-When a placement writes a skill folder into an agent folder [[environments-8](#environments-8)], the package manager shall write in it, beside the skill's files, a file `.spex-placed` saying that Spex placed it, and take a folder there as one it placed only where that file stands in it and the agent folder's `.spex-exports.json`, in which each placement records with `format: 2` the names it wrote there, names it, so a folder the reader put where a skill was placed stays the reader's [[environments-76](#environments-76)] ([DR-124](../decisions/124-skills-reach-every-agent.md)):
+When a placement writes a skill folder into an agent folder [[environments-8](#environments-8)], the package manager shall write in it, beside the skill's files, a file `.spex-placed` saying that Spex placed it, and take a folder there as one it placed only where that file stands in it and the agent folder's `.spex-exports.json` names it, so a folder the reader put where a skill was placed stays the reader's [[environments-76](#environments-76)] ([DR-124](../decisions/124-skills-reach-every-agent.md)):
 
+- each placement records in `.spex-exports.json`, with `format: 2`, the names it wrote there;
 - a placed folder whose other files the reader changed is still one it placed, written again whole [[environments-30](#environments-30)] where the skill is still placed there, and removed where it no longer is;
 - a folder named by a `.spex-exports.json` of `format: 1`, which a version marking no folder wrote, is taken as placed without the file, so the next placement there writes it again with the file.
 
