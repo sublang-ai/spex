@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=be7fccb5b11efb22fd8334534446810941b84986f8fdd6829a6bcfd740778bdb own=082a25097a68798919411c444ccb4ce1f858fa1021fdc748af9a8b243f025454 -->
+<!-- skill-atlas:source sha256=c1993af3539aa748c948a69a19af3456443e600005dad2b662794875ab554bef own=4122303f275397447ea12c60baf1c90ca30a9075e87a27d6c8bb5f2cde89afe7 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -44,7 +44,7 @@
 只有当某个守卫的检查记录与它的模型相符、与它的代码不符，并且 `SPEX_AGENT` 指名了一个代理时，它才为那个守卫调用代理（见[跟上变更的守卫](#跟上变更的守卫)）。
 它需要 Java 11 或更高版本，取自 `JAVA_HOME`，否则取路径上的 `java`，还需要它锁定的那一个 TLC，即 TLC 2.19；第一次运行会把它下载到 Spex 主目录，并检查其摘要。
 如果 `SPEX_TLC_JAR` 指名了一个 `tla2tools.jar`，就使用那一个。
-为了证明，它需要 TLA+ 证明系统，即 `SPEX_TLAPM` 指名的那个 `tlapm` 可执行文件；Spex 不用其他任何方式寻找它。
+检查证明需要 TLA+ 证明系统，即 `SPEX_TLAPM` 指向的 `tlapm` 可执行文件。
 
 不用代码，对每个守卫进行：
 
@@ -54,7 +54,8 @@
 4. **在模型上。** TLC 在已声明的值上检查名字顺序中第一份转译的模型：在模型到达的每个状态下，对每个合法的事件，模型的效果都是一种已声明的效果，并且规则不禁止它。只有在没有状态剩下时 TLC 才结束，所以对这个模型和已声明的值而言，这项检查是完整的。
 5. **证明。** 在前四项成立时，证明系统按名字顺序检查每份转译的证明文件：每个模型都遵守规则，并且其他每份转译都与第一份一致，对任意值都如此。第一个未被接受的证明文件会结束这项检查，并给出它的原因。
 
-如果守卫的检查记录与现状的模型相符，第 1 到第 5 项就不再运行：TLC 只运行一次，列出模型的各步，供代码对照测试（见[检查记录](#检查记录)）。
+当 Spex 复用[检查记录](#检查记录)中的模型检查和证明结果时，会跳过上面的第 1 到第 5 项，无需 TLAPM。
+TLC 运行一次，列出模型的各步，供代码对照测试。
 
 在代码的一份副本上（这一步对照模型验证代码），并且只在前四项都成立时：
 
@@ -565,7 +566,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 | 原因，`<p>` 是该证明文件 | 含义 | 接下来做什么 |
 | --- | --- | --- |
-| `no proof system: set SPEX_TLAPM to a tlapm executable` | 这次运行没有证明系统 | 请用户安装 TLAPM，并把 `SPEX_TLAPM` 设为它的 `tlapm`。在那之前，任何守卫都不通过 |
+| `no proof system: set SPEX_TLAPM to a tlapm executable` | 这个守卫需要实际检查证明，而这次运行没有证明系统 | 请用户安装 TLAPM，并把 `SPEX_TLAPM` 设为它的 `tlapm` |
 | `SPEX_TLAPM names <value>, which is no file — …`、`SPEX_TLAPM (<value>) does not run as tlapm: … — …`、`SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — …` | `SPEX_TLAPM` 指名的不是一个能工作的 `tlapm` | 请用户改正 `SPEX_TLAPM` |
 | `<p>: not found — every translation needs its proofs` | 某份转译没有证明文件 | 技能的步骤 5 |
 | `<p>:<line>:<col>: the proof system could not prove this step`，或不带位置的同样一行 | 证明系统没有证明那个位置上的这一步 | 把原因转告 Prover。如果转译依赖分支优先级，报告这些分支和输入，按步骤 4 重新起草转译。如果陈述为假，声明更多的值并回到步骤 4。否则让 Prover 补完整证明 |
@@ -1268,7 +1269,7 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 按步骤 6 展示完整输入、用例及其各步。除非用户在本次对话中明确授权你批准这些输入，否则报告 `awaiting approval`（等待批准）并停下。
 批准前后运行 `spex verify <guard>`。
 它记录用户所批准的东西：守卫条目、规则以及两者引用的每个条目，别无其他。
-转译、证明、留存缺陷、绑定以及守卫文件中用例的各步都不在批准之内：每次运行都会重新检查它们。
+转译、证明、留存缺陷、绑定以及守卫文件中用例的各步都不在批准之内。
 它依次打印：
 
 1. `<guard> — the guard item:`，其下是守卫条目的语句；

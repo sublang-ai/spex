@@ -3712,7 +3712,7 @@ describe('the repository\'s skills', () => {
     assert.match(proofs, /each missing proof file, [^\n]+ in any order/);
     assert.match(proofs, /`spex verify --keep <folder> <guard>` once/);
     assert.match(proofs, /Add `--full` only if the check record would skip the proof check and you need the statements/);
-    assert.match(proofs, /If no proof changed, read the kept run's `Proofs:` line or go on to Step 6 for `Not run again:`/);
+    assert.match(proofs, /If no proof changed, read the kept run's `Proofs:` line or go on to Step 6 for `Not run again:` even without TLAPM/);
     assert.match(proofs, /After adding or correcting proofs, run `spex verify <guard>`/);
     assert.match(proofs, /`<folder>\/<guard>\/statements\/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each/);
     assert.match(proofs, /without proof files or TLAPM/);
@@ -3835,7 +3835,8 @@ describe('the repository\'s skills', () => {
     assert.match(text, /\bWhen an item of the guard changes\b[^\n]*\bDraft the translations and their proofs again, from Step 3[^\n]*\bbefore you ask for approval\b/, 'a changed item has the translations and their proofs drafted again');
     assert.match(String(guard.frontmatter.compatibility), /\bRequires the spex command\b/, 'the compatibility field says the skill needs the spex command');
     assert.match(String(guard.frontmatter.compatibility), /\bJava 11 or later\b/, 'and Java');
-    assert.match(String(guard.frontmatter.compatibility), /\bSPEX_TLAPM\b/, 'and the proof system SPEX_TLAPM names');
+    assert.match(String(guard.frontmatter.compatibility), /fresh proof check needs [^.]*\bSPEX_TLAPM\b/);
+    assert.match(String(guard.frontmatter.compatibility), /reuse accepted proofs from the check record without TLAPM/);
   });
 
   test('what the scan reads from guard-candidates (agent-skills-18)', () => {

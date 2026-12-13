@@ -1143,7 +1143,7 @@ Keep the note current when the mapping changes. Independent Drafters receive onl
 
 `spex approve <guard>` writes `guards/<guard>/approval.json`: one digest for each item the person approves, the guard item with its cases, the rule, and every item either cites, one step away.
 Nothing else is in the record.
-The guard file, the translations, the proof files, the kept faults, the binding and the probes are checked by `spex verify` on every run, so they may change without a new approval.
+Changing only the guard file, translations, proof files, kept faults, binding or probes needs no new approval. Run `spex verify <guard>` to check the change.
 A record an earlier version wrote may also hold digests of files: they are ignored.
 
 Show the person the whole inputs yourself before any delegated approval. The command does not ask for confirmation.
