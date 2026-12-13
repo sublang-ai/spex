@@ -1025,7 +1025,7 @@ Where nothing changed since the record was committed, from the guard's `Approval
 ```
 
 Its `assumes:` lines then end with `the check record is true of this model: not checked`: the result rests on the commit that holds the record.
-Where you doubt it, or where the proof system's build has changed, run `spex verify --full`: it takes nothing from any record, calls no agent, and writes the records as after any run.
+If you need a fresh check that the record would skip, for example after a change of proof system, run `spex verify --full <guard>`. It calls no agent and updates only this guard's record.
 
 A record that is not in the form `spex verify` writes counts as none.
 After two branches that each changed the guard's model are merged, the record holds a conflict; the run says so, checks everything, and writes it anew:
@@ -1161,9 +1161,10 @@ Guards were brought in step, not fit to publish: do not publish the agent's comm
 
 ## Keeping what the tools ran
 
-`spex verify --keep <folder> [<guard>…]` leaves, for each guard that reaches TLC, `<folder>/<guard>/` with the file `spex-verify.txt`, which marks the folder as kept by `spex verify`, and one folder for each run:
+`spex verify --keep <folder> [<guard>…]` leaves `<folder>/<guard>/` for each guard that reaches TLC.
+The file `spex-verify.txt` marks the folder as kept by `spex verify`.
 
-| Folder | The run |
+| Folder | Contents |
 | --- | --- |
 | `form-<translation>` | one translation read alone |
 | `cases` | the cases under every translation |
@@ -1171,11 +1172,12 @@ Guards were brought in step, not fit to publish: do not publish the agent's comm
 | `model` | the model of the first translation, with TLC's table of its steps in `SpexModel.dump` |
 | `records`, `records~<k>`, `records-<fault>`, `records-<fault>~<k>` | the records of the project's code and of each kept fault's copy, judged by TLC from `SpexRecords.tla`, in a run for each 100,000 records or 20,000 different ones |
 | `lines`, `lines-<fault>` | each `<name>.jsonl` file the tests wrote, byte for byte |
+| `statements/` | once the proof check starts, `Declaration.tla`, every translation and each translation's `SpexStatements_<n>.tla`, even without proof files or TLAPM |
 | `proofs-<n>/parse` | TLC's parser on translation `<n>`'s proof file, with `SpexStatements_<n>.tla`, `Declaration.tla` and every translation |
 | `proofs-<n>/prove` | the proof system on that proof file, with `SpexProved_<n>.tla` and its output in `<n>_proofs.tlapm` |
 
 Where another translation judged the records, its runs are kept in folders named with `@<translation>` after the run's name, as `records@b` and `records-<fault>@b`.
-A `proofs-<n>` folder is there only for the proof files the check reached: those in name order up to the first not accepted.
+Only proof files on which a tool ran have a `proofs-<n>` folder.
 Beside the folders, `sequences.txt` and `sequences-<fault>.txt` list each sequence with its run, its number there, its name, whether it is whole, its records and those handed to TLC, then each refused line and the test command with its status and seconds.
 Of a binding with a module and probes, the module's sequences come first, then the tests':
 
@@ -1194,7 +1196,7 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 ```
 
 So a line in `lines/` is found in `sequences.txt`, in the comment above its sequence in `SpexRecords.tla`, and its record in that file's `SpexRecord`.
-Each folder holds the files its tools read, their output and `command.txt`, the exact command lines.
+Each tool run's folder holds the files its tools read, their output and `command.txt`, the exact command lines.
 That of the model's run:
 
 ```text
@@ -1228,7 +1230,8 @@ Offer it to the person where they want to see what was checked.
 
 For a guard that has no translation yet, the run reaches no TLC and needs no Java.
 It ends `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more`, and leaves `<folder>/<guard>/` with `spex-verify.txt` and `Declaration.tla`, the declaration in TLA+.
-That is where Step 3 takes the file it gives the Drafters ([formats.md](formats.md)), and `proofs-<n>/parse` is where Step 5 takes the statements it gives a Prover.
+That is where Step 3 takes the file it gives the Drafters ([formats.md](formats.md)).
+Step 5 takes every translation's statements from `statements/` in one run. Add `--full` if a check record would skip the proof check.
 
 ## How the command ends
 

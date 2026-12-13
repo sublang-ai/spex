@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=68efdcdd2c8ddadeb7a8cd84e52a532481a4ccd8140df491b78a7c2239169ba7 own=b1b75dcfa5938e5a0cd0a1e491597ba94f2be0afda64cdb4550b0917aeee727d -->
+<!-- skill-atlas:source sha256=53939c167bc5fcbc239880008742c598f28eb9efbd06e4a780dc070a925360e1 own=a41858b74c7391b993624a13ec99f2a38237c0987d388dced6066c65e269b2a3 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -715,16 +715,13 @@ THEOREM SpexAgrees == Agrees BY AgreementProved
 
 对第一份转译，它没有 `THEOREM SpexAgrees …` 那一行。
 
-要看到一份转译的陈述，就把它的证明文件保存为下面三行，并运行 `spex verify --keep <folder> <guard>`，用一个项目之外的文件夹：
+用项目之外的文件夹运行一次 `spex verify --keep <folder> <guard>`。
+证明检查一开始，`<folder>/<guard>/statements/` 中就有 `Declaration.tla`、每份转译和各自的 `SpexStatements_<n>.tla`。
+取得这些陈述无需证明文件或证明系统。
+如果检查记录会使这次运行跳过证明检查，就加上 `--full`。
 
-```tla
----- MODULE b_proofs ----
-EXTENDS SpexStatements_b, TLAPS
-====
-```
-
-证明按名字顺序进行，第一个未被接受的证明文件会结束这项检查，所以只有在它之前的转译的证明都被接受之后，这次运行才会到达这份转译。
-随后它留下 `<folder>/<guard>/proofs-<n>/parse/`，其中有 `SpexStatements_<n>.tla`、`Declaration.tla`、每份转译和这个证明文件。
+可以按任意顺序编写证明。Spex 按名字顺序检查，遇到第一个失败就停止。
+如果 TLC 的解析器已运行，`<folder>/<guard>/proofs-<n>/parse/` 中有 `SpexStatements_<n>.tla`、`Declaration.tla`、每份转译和这个证明文件。
 如果证明系统已在该文件上运行过，`proofs-<n>/prove/` 中还有 `SpexProved_<n>.tla`，以及证明系统的输出 `<n>_proofs.tlapm`。
 
 ### 一个证明文件包含什么

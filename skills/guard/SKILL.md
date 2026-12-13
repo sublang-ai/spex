@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify and approve (npx @sublang/spex where it is not installed) on Node 22.15 or newer, and Java 11 or later for spex verify, whose first run downloads its pinned TLC. A run that checks a guard's proofs, which a passing result needs, also needs the TLA+ proof system, a tlapm executable that SPEX_TLAPM names; without it the result is Inconclusive. The code must be one a JavaScript module can drive, or have tests that a probe in its own language can record from. Independent translations need an agent that can run subagents. Git is needed to bring a guard in step and to restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.2.0"
+  version: "3.3.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -48,9 +48,9 @@ Run the commands from the project's root as `spex verify` and `spex approve`, or
 The `spex` command needs Node 22.15 or newer.
 `spex verify` also needs Java 11 or later, from `JAVA_HOME` or else the `java` on the path; `spex approve` does not.
 Its first run downloads the one TLC it pins, TLC 2.19, and checks its digest; on a machine that cannot reach it, the person sets `SPEX_TLC_JAR` to a copy.
-For the proofs it needs the proof system: the person installs TLAPM and sets `SPEX_TLAPM` to its `tlapm` executable.
+To check the proofs it needs the proof system. The person installs TLAPM and sets `SPEX_TLAPM` to its `tlapm` executable.
 Spex finds the proof system in no other way and downloads none.
-Without it the proofs are not accepted and the result is `Inconclusive`, while the code is still validated.
+When the proof check runs without it, the proofs are not accepted, but Spex still checks the code.
 
 ## Roles
 
@@ -76,6 +76,8 @@ To bring a guard in step with a change to its code, follow [Bringing a guard in 
 
 Every file's form is in [references/formats.md](references/formats.md), with one guard worked through.
 Read it before Step 1.
+While drafting, run `spex verify <guard>` with `SPEX_AGENT` unset to check just this guard without calling another agent.
+A change to a translation or proof file already makes Spex check the model and proofs again.
 
 ### Step 1: Write the items with the person
 
@@ -129,7 +131,10 @@ Where you drafted the translations yourself, your final report says the translat
 
 ### Step 4: Settle each distinguishing sequence
 
-Run `spex verify <guard>` and read these lines of its report ([references/results.md](references/results.md)):
+Run `spex verify <guard>`. If it says `Not run again:`, the check record already holds the model check and accepted proofs.
+In that case, return to Step 3 if only one translation remains. Otherwise, with the recorded proofs accepted, go on to Step 6 unless you need the statements in Step 5 or a fresh comparison.
+For a fresh comparison skipped by the record, run `spex verify --full <guard>`.
+Read these lines of the report ([references/results.md](references/results.md)):
 
 | Line | Next |
 | --- | --- |
@@ -188,22 +193,17 @@ Never change the rule or a case to settle it, and never edit a translation.
 
 ### Step 5: Have the proofs written
 
-Have an agent write each translation's proof file, `guards/<guard>/proofs/<name>_proofs.tla`, in name order.
+Have an agent write each missing proof file, `guards/<guard>/proofs/<name>_proofs.tla`, in any order.
 A proof file proves the **statements** Spex generates for its translation: `KeepsRule`, that in every state the model reaches, at every legal event at which the rule applies, the rule holds of the model's effect; and, for every translation but the first in name order, `Agrees`, that it gives the same four answers as the first.
 It proves them under two theorems: `RuleProved`, from which the proof system proves `KeepsRule`, and, for every translation but the first, `AgreementProved`, from which it proves `Agrees`.
 The statements rest only on what the declaration in TLA+ assumes of its sets, so what is proved holds for any values.
 [references/formats.md](references/formats.md) gives the form of a proof file and the statements.
 
-This step needs the proof system, a `tlapm` executable that `SPEX_TLAPM` names.
-Without it a run prints `Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable` and keeps no `proofs-<name>` folder, so there are no statements to give a Prover.
-Have the person install TLAPM and set `SPEX_TLAPM`; or save no proof file, say in your final report that the proofs were not written, and go on to Step 6.
+1. Run `spex verify --keep <folder> <guard>` once with a folder outside the project. Add `--full` only if the check record would skip the proof check and you need the statements. When the proof check begins, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each. This works without proof files or TLAPM. Do not create placeholders or overwrite existing proofs to get the statements.
+2. For each missing proof file, send the Prover the prompt in [references/prover-prompt.md](references/prover-prompt.md), filled in from that same folder. Provers can work in parallel. Save each reply's proof file unchanged, with any header the project requires under its line `---- MODULE <name>_proofs ----`.
+3. If no proof changed, read the kept run's `Proofs:` line or go on to Step 6 for `Not run again:`. After adding or correcting proofs, run `spex verify <guard>` and read its `Proofs:` line. Spex checks the files in name order and stops at the first failure.
 
-For each translation, in name order:
-
-1. Save the proof file as three lines: `---- MODULE <name>_proofs ----`, `EXTENDS SpexStatements_<name>, TLAPS` and `====`.
-2. Run `spex verify --keep <folder> <guard>`, with a folder outside the project. It ends with `Proofs: not accepted — guards/<guard>/proofs/<name>_proofs.tla: it holds no theorem RuleProved, which proves KeepsRule`, and leaves the folder `<folder>/<guard>/proofs-<name>/parse/`, which holds `SpexStatements_<name>.tla` with the statements, `Declaration.tla` and every translation.
-3. Send the Prover the prompt in [references/prover-prompt.md](references/prover-prompt.md), filled in as that file shows, and save the proof file of its reply unchanged, with any header the project requires under its line `---- MODULE <name>_proofs ----`.
-4. Run `spex verify <guard>` and read its `Proofs:` line.
+Checking needs TLAPM. If the run reports no proof system, have the person set `SPEX_TLAPM` to a working `tlapm` executable and run again, or report the drafts as unchecked and go on to Step 6.
 
 `Proofs: accepted — the proof system <v> proved, for any values, …` means every proof file is accepted: go on to Step 6.
 `Proofs: not accepted — <reason>` names the first proof file not accepted and why; results.md lists every reason.
@@ -242,14 +242,18 @@ Choose evidence that can reveal a breach when the rule applies.
 What a worker thread, a process the code starts, or the project's tests load is not seen: where the code or the tests use any of them, check yourself that they read the copy alone, and tell the person.
 If the code cannot be driven or recorded as declared, so that the sets or events must change, return to Step 2 and write the declaration again, then have the translations drafted again in Step 3: they were drafted from the declaration.
 
-Run `spex verify <guard>` until its report shows all of these:
+If the proofs are still unchecked for lack of TLAPM, run `spex verify <guard>` for the remaining checks, report the actual result and the unchecked proofs, and stop here until the proof system is available.
+Otherwise run `spex verify <guard>` until its report shows all of these:
 
 - `Cases, without the code:` with every translation allowing the permitted cases and forbidding the forbidden ones, and two translations or more `in agreement at every step TLC reached`;
 - `On the model: TLC … checked every state the model … reaches`;
 - `Proofs: accepted — …`;
 - `Result: Rule proved, code validated`;
 - every kept fault `caught`, and every forbidden case `reproduced by kept fault …`;
-- a block that ends `Does not pass — not approved`, with no other reason.
+- a block that ends `Does not pass — not approved` with no other reason, or `Passes` if the approval is already current.
+
+Accept `Not run again: the model check and the proofs, as the check record holds them.` in place of the cases, comparison, model and proof lines.
+Tell the person those results came from the check record. Still check the current result, kept faults and forbidden cases.
 
 [references/results.md](references/results.md) says what every other line means and what to do next.
 

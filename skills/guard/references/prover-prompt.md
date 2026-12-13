@@ -20,7 +20,7 @@ Text in angle brackets is filled in by the lead.
 | `<name>` | The translation's name, as `a`; the proof file is `<name>_proofs.tla` and its module `<name>_proofs` |
 | `<first>` | The first translation in name order, which every other translation is proved to agree with |
 | `<rule-item>`, `<guard-item>`, `<cited-items>` | The whole text of the rule, of the guard item with its cases, and of every other item those two cite, or `none` |
-| `<folder>` | The folder `<keep>/<guard>/proofs-<name>/parse/` that `spex verify --keep <keep> <guard>` left, as Step 5 of the skill says |
+| `<folder>` | The folder `<keep>/<guard>/statements/` that `spex verify --keep <keep> <guard>` left for all Provers in Step 5 |
 | `<statements>` | The whole file `SpexStatements_<name>.tla` from that folder |
 | `<declaration-in-tla>` | The whole file `Declaration.tla` from that folder |
 | `<translations>` | Every translation from that folder, each under its file's name |
@@ -30,7 +30,7 @@ Text in angle brackets is filled in by the lead.
 | `<reason>` | The `Proofs: not accepted — …` line `spex verify` printed, without its `Proofs: not accepted — ` |
 
 Give a Prover no code and no path into the code: a proof is about the translations alone, and needs nothing else.
-The Prover may be one agent for every translation, in turn; nothing is gained by keeping Provers apart, since the proof system checks what they write.
+One agent can write every proof file in any order, or several can work in parallel.
 
 ## Write a proof file
 

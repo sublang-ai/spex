@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要带有 verify 和 approve 的 spex 命令（未安装时用 npx @sublang/spex），Node 22.15 或更新版本，以及 spex verify 所需的 Java 11 或更高版本（它第一次运行时会下载它锁定的 TLC）。检查守卫证明的运行（得到通过的结果需要这种运行）还需要 TLA+ 证明系统，即 SPEX_TLAPM 指向的一个 tlapm 可执行文件；没有它，结果是 Inconclusive。代码必须能由 JavaScript 模块驱动，或者有测试，让一个用代码自身语言写的探针能从中记录。独立的转译需要能运行子代理的代理。让守卫跟上变更和恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "3.2.0"
+  version: "3.3.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=f1ad3c9d27f2a1ab8091cc87cf486c6a925756401b8addf59397685901d74e20 own=4416f2500b82f9b3e7834dd5d64e79efd080662677a130bc8b55f024e1ddad69 -->
+<!-- skill-atlas:source sha256=158a11e62cca57ae44ce0be2f890a30aabf5b05cb6437b1946a84cbb117d8f38 own=50b98762c1165cffd863b02694e7fd96aeea705db6e9049cd211115afbab0f13 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -50,9 +50,9 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 `spex` 命令需要 Node 22.15 或更新版本。
 `spex verify` 还需要 Java 11 或更高版本，取自 `JAVA_HOME`，否则取路径上的 `java`；`spex approve` 不需要。
 它第一次运行时会下载它锁定的那一个 TLC，即 TLC 2.19，并检查其摘要；在连不上它的机器上，由用户把 `SPEX_TLC_JAR` 设为一份副本。
-为了证明，它需要证明系统：由用户安装 TLAPM，并把 `SPEX_TLAPM` 设为它的 `tlapm` 可执行文件。
+检查证明需要证明系统。由用户安装 TLAPM，并把 `SPEX_TLAPM` 设为它的 `tlapm` 可执行文件。
 Spex 不用其他任何方式寻找证明系统，也不下载任何证明系统。
-没有它，证明不被接受，结果是 `Inconclusive`，但代码仍会被验证。
+检查证明时如果没有它，证明不被接受，但 Spex 仍会检查代码。
 
 ## 角色
 
@@ -78,6 +78,8 @@ Spex 不用其他任何方式寻找证明系统，也不下载任何证明系统
 
 每个文件的形式都在 [references/formats.zh-CN.md](references/formats.zh-CN.md) 中，并以一个守卫为例从头走了一遍。
 在步骤 1 之前先读它。
+起草时，不设置 `SPEX_AGENT`，运行 `spex verify <guard>`，这样只检查这个守卫，也不会调用其他代理。
+一旦转译或证明文件有变化，Spex 就会重新检查模型和证明。
 
 ### 步骤 1：与用户一起编写条目
 
@@ -131,7 +133,10 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 
 ### 步骤 4：裁定每一个区分序列
 
-运行 `spex verify <guard>`，并阅读其报告中的这几行（见 [references/results.zh-CN.md](references/results.zh-CN.md)）：
+运行 `spex verify <guard>`。如果显示 `Not run again:`，说明检查记录已有模型检查结果，证明也已被接受。
+这时，如果只剩一份转译，就回到步骤 3。否则，既然记录表明证明已被接受，除非需要步骤 5 的陈述或要重新比较，就进入步骤 6。
+如果检查记录让这次运行跳过了比较，而你需要重新比较，就运行 `spex verify --full <guard>`。
+阅读报告中的以下几行（见 [references/results.zh-CN.md](references/results.zh-CN.md)）：
 
 | 行 | 下一步 |
 | --- | --- |
@@ -190,22 +195,17 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 
 ### 步骤 5：让证明被写出来
 
-让一个代理按名字顺序编写每份转译的证明文件 `guards/<guard>/proofs/<name>_proofs.tla`。
+让代理按任意顺序编写每个缺少的证明文件 `guards/<guard>/proofs/<name>_proofs.tla`。
 证明文件证明 Spex 为它的转译生成的**陈述**：`KeepsRule`，即在模型到达的每个状态下，在规则适用的每个合法事件上，规则对模型的效果成立；对于按名字顺序除第一份之外的每份转译，还有 `Agrees`，即它给出与第一份相同的四个回答。
 它在两个定理之下证明它们：`RuleProved`，证明系统由它证明 `KeepsRule`；对于除第一份之外的每份转译，还有 `AgreementProved`，证明系统由它证明 `Agrees`。
 这些陈述只依赖 TLA+ 形式的声明对其集合所作的假定，所以证明的内容对任意值都成立。
 证明文件的形式和这些陈述见 [references/formats.zh-CN.md](references/formats.zh-CN.md)。
 
-这一步需要证明系统，即由 `SPEX_TLAPM` 指定的 `tlapm` 可执行文件。
-没有它，一次运行会打印 `Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable`，并且不保留 `proofs-<name>` 文件夹，所以没有陈述可以交给 Prover。
-请用户安装 TLAPM 并设置 `SPEX_TLAPM`；或者不保存任何证明文件，在你的最终报告中说明证明没有编写，然后进入步骤 6。
+1. 用项目之外的文件夹运行一次 `spex verify --keep <folder> <guard>`。只有在检查记录会使这次运行跳过证明检查、而你又需要陈述时，才加上 `--full`。证明检查一开始，`<folder>/<guard>/statements/` 中就有 `Declaration.tla`、每份转译和各自的 `SpexStatements_<name>.tla`。即使没有证明文件或 TLAPM 也能取得这些文件。不要为了取得陈述而创建占位文件或覆盖已有的证明。
+2. 对每个缺少的证明文件，从同一个文件夹取材，填好 [references/prover-prompt.zh-CN.md](references/prover-prompt.zh-CN.md) 中的提示词，发给 Prover。多个 Prover 可以并行工作。把每份回复中的证明文件原样保存，项目要求的文件头加在它的 `---- MODULE <name>_proofs ----` 那一行之下。
+3. 如果证明没有变化，就阅读保留文件的那次运行的 `Proofs:` 行；若显示 `Not run again:`，则进入步骤 6。添加或更正证明后，运行 `spex verify <guard>`，并阅读它的 `Proofs:` 行。Spex 按名字顺序检查文件，遇到第一个失败就停止。
 
-对每份转译，按名字顺序：
-
-1. 把证明文件保存为三行：`---- MODULE <name>_proofs ----`、`EXTENDS SpexStatements_<name>, TLAPS` 和 `====`。
-2. 运行 `spex verify --keep <folder> <guard>`，用一个项目之外的文件夹。它以 `Proofs: not accepted — guards/<guard>/proofs/<name>_proofs.tla: it holds no theorem RuleProved, which proves KeepsRule` 结束，并留下文件夹 `<folder>/<guard>/proofs-<name>/parse/`，其中有含着陈述的 `SpexStatements_<name>.tla`、`Declaration.tla` 和每份转译。
-3. 把 [references/prover-prompt.zh-CN.md](references/prover-prompt.zh-CN.md) 中的提示词按该文件所示填好后发给 Prover，并把它回复中的证明文件原样保存，项目要求的文件头加在它的 `---- MODULE <name>_proofs ----` 那一行之下。
-4. 运行 `spex verify <guard>`，并阅读它的 `Proofs:` 行。
+检查时需要 TLAPM。如果运行报告没有证明系统，请用户把 `SPEX_TLAPM` 设为可用的 `tlapm` 可执行文件，再次运行；或者在报告中说明草稿尚未检查，然后进入步骤 6。
 
 `Proofs: accepted — the proof system <v> proved, for any values, …` 表示每个证明文件都被接受：进入步骤 6。
 `Proofs: not accepted — <reason>` 指出第一个未被接受的证明文件及其原因；results.md 列出了每一种原因。
@@ -244,14 +244,18 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 工作线程、代码启动的进程或项目的测试加载了什么是看不到的：如果代码或测试使用其中任何一种，你要自己检查它们只读取副本，并告诉用户。
 如果代码无法按声明驱动或记录，以致必须改变集合或事件，就回到步骤 2 重写声明，再在步骤 3 让转译重新起草：转译是依据声明起草的。
 
-运行 `spex verify <guard>`，直到它的报告显示以下全部内容：
+如果因缺少 TLAPM 而仍未检查证明，运行 `spex verify <guard>` 完成其余检查，报告实际结果并指出证明尚未检查，停在这里，等证明系统可用后再继续。
+否则，运行 `spex verify <guard>`，直到它的报告显示以下全部内容：
 
 - `Cases, without the code:`，其中每份转译都允许各个允许用例并禁止各个禁止用例，并且有两份或更多转译 `in agreement at every step TLC reached`；
 - `On the model: TLC … checked every state the model … reaches`；
 - `Proofs: accepted — …`；
 - `Result: Rule proved, code validated`；
 - 每个留存缺陷都是 `caught`，每个禁止用例都是 `reproduced by kept fault …`；
-- 该守卫的区块以 `Does not pass — not approved` 结束，没有其他原因。
+- 该守卫的区块以 `Does not pass — not approved` 结束，没有其他原因；如果批准仍然有效，则以 `Passes` 结束。
+
+出现 `Not run again: the model check and the proofs, as the check record holds them.` 时，用这一行代替用例、比较、模型和证明的各行。
+告诉用户这些结果取自检查记录。仍须检查本次运行的结果、留存缺陷和禁止用例。
 
 其余每一行的含义以及接下来该做什么，见 [references/results.zh-CN.md](references/results.zh-CN.md)。
 
