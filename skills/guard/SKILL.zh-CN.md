@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=076199793fdc0de0f96a1c6a89583f170207fe0c0fa7544661fea52ce37c0c97 own=6fbe1533cfe46931f0e3aabe3f6da49a86fd029badc5be4430cb1d3217effad1 -->
+<!-- skill-atlas:source sha256=c11383be74e43eeca431fe71ccab05814894043c8cf6a1b3ff309fdf01d2f0be own=eae4eb86326deffa44a3e06a5a88cba7f9bdefd0dc6a27e3786f4fabbca4c7d8 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -230,7 +230,7 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 
 让代理按任意顺序编写每个缺少的证明文件 `guards/<guard>/proofs/<name>_proofs.tla`。
 证明文件证明 Spex 为它的转译生成的**陈述**：`KeepsRule`，即在模型到达的每个状态下，在规则适用的每个合法事件上，规则对模型的效果成立；对于按名字顺序除第一份之外的每份转译，还有 `Agrees`，即它给出与第一份相同的四个回答。
-它在两个定理之下证明它们：`RuleProved`，证明系统由它证明 `KeepsRule`；对于除第一份之外的每份转译，还有 `AgreementProved`，证明系统由它证明 `Agrees`。
+告诉每个 Prover 它的转译按名字顺序是否排在第一。对第一份，只要求用 `RuleProved` 证明 `KeepsRule`。对其余每一份，要求证明 `RuleProved` 和 `AgreementProved`，并指明 `Agrees` 要与之比较的第一份转译的名字。
 这些陈述只依赖 TLA+ 形式的声明对其集合所作的假定，所以证明的内容对任意值都成立。
 证明文件的形式和这些陈述见 [references/formats.zh-CN.md](references/formats.zh-CN.md)。
 

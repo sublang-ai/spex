@@ -228,7 +228,7 @@ After the fix, resume at Step 2 to review the declaration against the changed co
 
 Have an agent write each missing proof file, `guards/<guard>/proofs/<name>_proofs.tla`, in any order.
 A proof file proves the **statements** Spex generates for its translation: `KeepsRule`, that in every state the model reaches, at every legal event at which the rule applies, the rule holds of the model's effect; and, for every translation but the first in name order, `Agrees`, that it gives the same four answers as the first.
-It proves them under two theorems: `RuleProved`, from which the proof system proves `KeepsRule`, and, for every translation but the first, `AgreementProved`, from which it proves `Agrees`.
+Tell each Prover whether its translation is first in name order. For the first, ask only for `RuleProved` to prove `KeepsRule`. For each later translation ask for `RuleProved` and `AgreementProved`, naming the first translation for `Agrees`.
 The statements rest only on what the declaration in TLA+ assumes of its sets, so what is proved holds for any values.
 [references/formats.md](references/formats.md) gives the form of a proof file and the statements.
 
