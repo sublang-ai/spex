@@ -226,6 +226,7 @@ When the packed CLI runs `publish` in a scratch environment with stand-in regist
 - `--dry-run` prints the registry's own display name [[cli-22](#cli-22)] and the declared files, publishing nothing [[cli-9](#cli-9)];
 - an unsigned dry run reports unchecked rights, an authorized signed-in preview succeeds, an omitted org or empty list refuses with the claim page, an unavailable authorization answer refuses as unable to check, and permission lost after preview refuses the upload [[cli-9](#cli-9)];
 - a publish lands the release there and prints its page, including with no name and one package under `spex-packages/` [[cli-9](#cli-9)];
+- a `meta.yaml` rewritten to name another org's package while the registry answers the org check is refused naming both, uploading nothing [[cli-9](#cli-9)];
 - no folder, a mismatched manifest name, a missing license, several packages with no name and a signed-out upload each refuse without publishing [[cli-9](#cli-9)].
 
 #### cli-17

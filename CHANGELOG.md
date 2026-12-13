@@ -111,6 +111,11 @@ These bugs affected 8.0.0-beta.2.
   are now replaced at their own path: a symbolic link stays a link and
   its target is refreshed, while another path hard-linked to the file
   keeps its bytes.
+- `spex publish <org>/<pkg>` no longer uploads another package when the
+  folder's `meta.yaml` is changed to name it while the registry answers
+  the publishing-rights check: the release it uploads is checked again
+  as captured, and one naming another package is refused naming both,
+  with nothing uploaded.
 
 ## [7.0.0] - 2026-12-06
 
