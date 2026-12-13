@@ -1153,7 +1153,7 @@ When `spex verify` comes to a guard, before the guard is brought in step [[guard
 | the change **touches the model** of the guard | where its model files are not as recorded, as they are not where the guard has no check record or one that cannot be read |
 | the change **touches the code** of the guard | where its code is not as recorded |
 
-- the digests are taken of the guard's files as they stand in the working folder when the guard's turn comes, before any agent's command runs for it;
+- the digests are taken of the guard's files as they stand in the working folder when the guard's turn comes, before any agent's command runs for it, the items read afresh for that comparison and again at step 1 [[guards-17](#guards-17)];
 - a file of the model files or of the code that cannot be read leaves no digest, and the part compared with it does not hold;
 - a guard whose guard file, binding declaration or items do not load is taken as one whose model the change touches, so that step 1 finds the error [[guards-17](#guards-17)];
 - a record that cannot be read is told in the block of a guard that could be checked, directly after the `Approval:` line and the line under it, as `Check record: cannot be read — guards/<guard>/checked.json: <why>` [[guards-26](#guards-26)], whether or not `--full` is given;
@@ -2534,6 +2534,8 @@ When the built CLI runs `spex verify`, with `SPEX_AGENT` unset, in the fixture p
 | --- | --- |
 | nothing | no line on the agent, no `Check record:` line, `Not run again: the model check and the proofs, as the check record holds them.` in place of the four lines from `Cases, without the code:` to `Proofs:`, `Passes`, and the record's bytes as the first run left them [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-26](#guards-26)] |
 | the proof for `b` made incomplete after comparison with the record and before loading | the four lines, no `Not run again:` line, `Proofs: not accepted`, `Inconclusive`, exit `1` and the record holding only its prior `code` part [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-27](#guards-27)] |
+| `lock-4` changed while another guard is checked first, and in a separate run between comparison and loading of `lock-9` | for `lock-9`, `Approval: not approved — changed: item lock-4`, the four lines and no `Not run again:` line [[guards-19](#guards-19)] [[guards-62](#guards-62)] [[guards-63](#guards-63)] |
+| only the package intent changed while another guard is checked first | for `lock-9`, as with nothing done [[guards-62](#guards-62)] |
 | nothing, and the run given `--full` | no line on the agent, the four lines, no `Not run again:` line and no `Check record:` line [[guards-63](#guards-63)] [[guards-76](#guards-76)] |
 | a comment added to a file of the lock's code | `Not brought in step: SPEX_AGENT names no agent.` after the sentence [[guards-70](#guards-70)], the line `Not run again:`, `Check record: written, commit guards/lock-9/checked.json` and a record whose `code` digest is that of the changed code and whose `model` part is as it was [[guards-62](#guards-62)] [[guards-76](#guards-76)] [[guards-26](#guards-26)]; a run after it is as with nothing done [[guards-62](#guards-62)] |
 | a new file in the folder of the lock's code | `Not brought in step: SPEX_AGENT names no agent.` after the sentence [[guards-62](#guards-62)] |

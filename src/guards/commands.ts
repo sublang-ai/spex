@@ -20,7 +20,6 @@ import { compareApproval, readApproval, writeApproval } from "./approval.js";
 import { keptBySpex } from "./checks.js";
 import { inside, removeCopies } from "./copy.js";
 import { listGuards, loadGuard, type Guard } from "./files.js";
-import { readItems, type ItemIndex } from "./items.js";
 import { stopProcesses } from "./processes.js";
 import { readRecord } from "./record.js";
 import { agentWords, broughtReasons, headState, newAgentRun, notFit, settleLate } from "./agent.js";
@@ -216,13 +215,6 @@ export async function verify(words: string[]): Promise<number> {
     return (): void => void process.off(signal, stop);
   });
   try {
-    // The tree's items are read once, and only when a guard is loaded;
-    // again where an agent's command revised the project's files.
-    let items: ItemIndex | undefined;
-    const index = (): ItemIndex => (items ??= readItems(root));
-    const reread = (): void => {
-      items = undefined;
-    };
     // Java and the jar are found once, and only when a guard needs TLC.
     let found: Promise<Tools> | undefined;
     const tools = (): Promise<Tools> => (found ??= findTools());
@@ -244,7 +236,7 @@ export async function verify(words: string[]): Promise<number> {
       // guards after it are checked all the same (guards-17).
       let report: GuardReport;
       try {
-        report = await checkGuard(root, name, { index, tools, keep, full, agent, reread });
+        report = await checkGuard(root, name, { tools, keep, full, agent });
       } catch (error) {
         report = { name, cannot: [{ cause: `${UNEXPECTED}${causeOf(error)}`, note: null, steps: [] }] };
       }

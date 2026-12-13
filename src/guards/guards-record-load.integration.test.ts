@@ -5,10 +5,11 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { it } from "node:test";
 import {
-  PASSED, PROOF_B, PROOF_B_FILE, PROVED, SPEC, SPEC_FILE,
+  GUARD, PASSED, PROOF_B, PROOF_B_FILE, PROVED, SPEC, SPEC_FILE,
   block, filesOf, lineOf, project, read, spex, swap, useFixture, write,
 } from "./guards-fixture.test.js";
-import { fourLines, recordOf, recordStat, recorded, rerun } from "./guards-record-fixture.test.js";
+import { OTHER, SECOND } from "./guards-agent-fixture.test.js";
+import { asUnchanged, fourLines, recordOf, recordStat, recorded, rerun } from "./guards-record-fixture.test.js";
 
 useFixture();
 
@@ -19,11 +20,11 @@ const changed = swap(SPEC, "who comes first", "who stands first");
 // Change a file just after a real read, independent of how fast TLC runs.
 // For the restore case put the good proof in place when the loader
 // inspects the proof folder, then restore the bad one after the read.
-async function editAfterRead(dir: string, path: string, replacement: string, args: string[], restore = false) {
+async function editAfterRead(dir: string, path: string, replacement: string, args: string[], { restore = false, trigger = PROOF_B_FILE } = {}) {
   const preload = join(dir, "edit.cjs");
   write(dir, "edit.cjs", `
 const fs = require("node:fs");
-const trigger = ${JSON.stringify(join(dir, PROOF_B_FILE))};
+const trigger = ${JSON.stringify(join(dir, trigger))};
 let ready = ${!restore};
 const stat = fs.statSync;
 fs.statSync = function (file, ...args) {
@@ -76,7 +77,7 @@ it("restoring the file after loading preserves only the earlier record (guards-7
   const prior = recordStat(dir);
   assert.ok(prior);
   write(dir, PROOF_B_FILE, incomplete);
-  const ran = await editAfterRead(dir, PROOF_B_FILE, incomplete, ["--full"], true);
+  const ran = await editAfterRead(dir, PROOF_B_FILE, incomplete, ["--full"], { restore: true });
   fourLines(ran.lines);
   assert.equal(ran.code, 0, ran.stdout);
   assert.deepEqual(recordStat(dir)?.bytes, prior.bytes);
@@ -94,4 +95,23 @@ it("a proof changed between comparison and loading cancels reuse (guards-66)", a
   assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
   assert.equal(ran.code, 1, ran.stdout);
   assert.deepEqual(recordOf(dir), { code, format: 1 });
+});
+
+const earlier = `guards/${OTHER}/translations/a.tla`;
+for (const [when, trigger] of [["during the preceding guard", earlier], ["between comparison and loading", PROOF_B_FILE]]) {
+  it(`reads a cited item changed ${when} (guards-66)`, async () => {
+    const dir = await recorded(trigger === earlier ? SECOND : {});
+    const args = trigger === earlier ? [OTHER, GUARD] : [GUARD];
+    const ran = await editAfterRead(dir, SPEC_FILE, changed, args, { trigger });
+    assert.equal(lineOf(ran.lines, "  Approval:"), "  Approval: not approved — changed: item lock-4", ran.stdout);
+    fourLines(ran.lines, PROVED);
+    assert.equal(ran.code, 1, ran.stdout);
+  });
+}
+
+it("an edit outside the items during the preceding guard leaves reuse intact (guards-66)", async () => {
+  const dir = await recorded(SECOND);
+  const intent = swap(SPEC, "This package defines", "This package also defines");
+  const ran = await editAfterRead(dir, SPEC_FILE, intent, [OTHER, GUARD], { trigger: earlier });
+  asUnchanged(ran.lines);
 });

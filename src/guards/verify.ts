@@ -67,7 +67,6 @@ import {
   type Guard,
   type Limits,
 } from "./files.js";
-import type { ItemIndex } from "./items.js";
 import { bringInStep, noteOwnWrite, type AgentRun, type Brought } from "./agent.js";
 import { ofCodePath } from "./head.js";
 import { applyPatch } from "./patch.js";
@@ -1237,8 +1236,6 @@ export function assumptions(proof: Checked["versions"]["proof"], kind: BindingKi
 
 /** What a run of `spex verify` shares between its guards. */
 export type Run = {
-  /** The tree's items, read once. */
-  index: () => ItemIndex;
   /** Java and the jar, found once; a GuardError where they are not. */
   tools: () => Promise<Tools>;
   /** The folder of `--keep`, or null. */
@@ -1250,9 +1247,6 @@ export type Run = {
    * and what its commands did in the run (guards-64, guards-65); null
    * otherwise. */
   agent?: { words: string[]; run: AgentRun; records?: ReadonlyMap<string, RecordRead> } | null;
-  /** Read the tree's items again, after an agent's command revised
-   * the project's files. */
-  reread?: () => void;
 };
 
 /** What the change since a guard's check record calls for on it
@@ -1311,13 +1305,15 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   // The record as it stood before any agent's command in this run: a
   // part a run keeps is never one an agent wrote (guards-76).
   const prior = run.agent?.records?.get(name) ?? read;
-  let core: GuardCore | null = null;
-  try {
-    core = loadGuardCore(root, name, run.index());
-  } catch {
-    core = null;
-  }
   const full = run.full === true;
+  let core: GuardCore | null = null;
+  if (!full && read.record !== null) {
+    try {
+      core = loadGuardCore(root, name);
+    } catch {
+      // The load below reports the error.
+    }
+  }
   const agentRun = run.agent?.run ?? null;
   // A guard whose files an agent's command in this run changed takes
   // nothing from its record, and is not brought in step again.
@@ -1340,8 +1336,6 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
       // it and checked by every step.
       brought = await bringInStep(root, name, run.agent.words, run.agent.run);
       if (brought !== null) {
-        if (brought.revised.length > 0) run.reread?.();
-
         // Keep the command in the report even if checking stops here.
         agent = brought.revised.length === 0 ? { kind: "nothing" } : { kind: "revised", paths: brought.revised };
         // Rows 1 to 3: not checked further.
@@ -1356,7 +1350,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   // the same: `--keep` leaves it in TLA+, for those who draft one.
   let guard: Guard;
   try {
-    guard = loadGuard(root, name, run.index());
+    guard = loadGuard(root, name);
   } catch (error) {
     if (error instanceof NoTranslation && run.keep !== null) {
       try {

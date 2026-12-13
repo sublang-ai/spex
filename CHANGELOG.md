@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   writes a new model record when a cited item changes during a check.
 - `spex verify` reruns the model check and proofs if the model it loads
   differs from the one it just matched to the check record.
+- `spex verify` sees a change to an item while checking an earlier
+  guard or between comparing and loading the guard that cites it.
 
 ## [7.0.0] - 2026-12-06
 
