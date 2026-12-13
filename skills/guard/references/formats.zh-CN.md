@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=4eecdf71f86263d1cc7cfe1ce05c96c6a7eff95ca5b69794d31e653466f4d386 own=cd7e607404225aef312c3c57a3af76b394cebeb70ff9bafdf253312376c263cc -->
+<!-- skill-atlas:source sha256=53d5660d799e1ee056fa8bdfa15b66a299bd56d92a5c462a3353af45d61935be own=0ca8aa981b2c918972ccf7be803331fa8f418ebfbaf4d4e7d00758e1d0c29ca7 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -970,6 +970,12 @@ export async function stop(s) {
 凡是其代码写下一行、或算出一行所含内容的文件，都是探针，声明要逐一指名：测试调用来引发一个事件并记录它的辅助函数就是一个。
 只用引发每个事件所用的值去调用探针的测试不是探针；把代码返回的东西交给探针、或不经探针引发事件的测试，是探针。
 所以把代码的实例放在辅助函数里，测试就仍可自由改动。
+
+对记录中的每个字段，沿探针导入的辅助函数逐一追溯，也要检查这些函数又导入了哪些辅助函数。
+假设下文的锁探针导入 `dist/observe.js`，在 `leave` 时根据 `lock.waiting.length` 算出 `queue`。
+如果这个辅助函数由 `test/observe.ts` 编译而来，就在 `probes` 中列出 `test/observe.ts`，并确保 `files` 包括它或它所在的文件夹。
+只用 `who` 调用探针的测试不列入 `probes`。
+
 `spex verify` 在副本上开启探针运行项目的测试，读取测试写下的行，并让 TLC 让每个**记录序列**走过模型。
 如果项目测试能为同样的事件和效果补充其他历程，就同时使用模块和探针。
 模块驱动用例和模型的各步。TLC 从每个序列自己的起点开始检查，报告标明序列来自哪里。

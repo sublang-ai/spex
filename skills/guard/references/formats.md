@@ -968,6 +968,12 @@ A probe is a small file in the code's language, compiled or loaded only in tests
 Every file whose code writes a line or works out what one holds is a probe, and the declaration names each: a helper the tests call to cause an event and record it is one.
 A test that only calls the probes, with the values each event is caused with, is none; a test that gives a probe what the code returned, or causes an event other than through a probe, is one.
 So keep the code's instance inside the helper, and the tests stay free to change.
+
+Trace each recorded field through the helpers the probe imports, including helpers they import in turn.
+Suppose the lock probe below imports `dist/observe.js` to compute `queue` from `lock.waiting.length` on `leave`.
+If the build compiles that helper from `test/observe.ts`, list `test/observe.ts` under `probes` and make sure `files` includes it or its folder.
+A test that only calls the probe with `who` stays out of `probes`.
+
 `spex verify` runs the project's tests on the copy with the probes on, reads the lines they wrote and has TLC walk each **sequence of records** through the model.
 Use both the module and probes when the project's tests supply additional histories of the same events and effects.
 The module drives the cases and model steps. TLC checks each sequence from its own start and the report identifies its source.

@@ -3928,6 +3928,14 @@ describe('the repository\'s skills', () => {
     assert.match(check, /`probes`/, 'naming the key probes');
     assert.match(check, /`tests`/, 'and the key tests');
     assert.match(check, /\bEvery file whose code writes a line or works out what one holds is a probe: a helper the tests call to cause an event and record it is one\b/, 'every file that writes a line or works out what one holds is a probe');
+    assert.match(check, /each recorded field through direct and indirect imports[^\n]*test helpers[^\n]*`probes` list the source files/);
+    assert.match(guardZh, /记录中的每个字段[^\n]*直接和间接导入[^\n]*测试辅助函数[^\n]*`probes`[^\n]*源文件路径/);
+    for (const guidance of [format, formatZh]) {
+      assert.match(guidance, /`dist\/observe\.js`[^\n]*`queue`/);
+      assert.match(guidance, /`test\/observe\.ts`[^\n]*`probes`[^\n]*`files`/);
+    }
+    assert.match(format, /only calls the probe with `who` stays out of `probes`/);
+    assert.match(formatZh, /只用 `who` 调用探针的测试不列入 `probes`/);
     assert.match(check, /For every forbidden case, write `guards\/<guard>\/faults\/<name>\.patch` that reproduces it/, 'a kept fault for every forbidden case reproduces it');
     assert.match(check, /Its patch changes the code the rule depends on[^\n]*\band no probe, by its path or through a link: it changes the code, never the binding\b/, 'a kept fault changes the code the rule depends on and no probe');
     assert.match(check, /\bMend a probe\b[^\n]*\bnever make a probe report what the model expects\b/, 'a probe is mended, never made to report what the model expects');
