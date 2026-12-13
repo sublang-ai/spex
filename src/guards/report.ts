@@ -139,7 +139,7 @@ function approvalLines(name: string, approval: Checked["approval"]): string[] {
   const said = approval.wrote
     ? "the agent wrote the approval record"
     : approval.unreadable ?? (approval.recorded ? changes(approval).join("; ") : "no approval record");
-  return [`  Approval: not approved — ${said}`, `    review the rule and the cases, then run spex approve ${name}`];
+  return [`  Approval: not approved — ${said}`, `    The person reviewing the rule and cases can run spex approve ${name} if they agree.`];
 }
 
 /** What the block says of the check record, directly after the
@@ -599,13 +599,9 @@ export function sayBroughtInStep(notFit: readonly string[] | null): void {
  * text for one that could not be read. */
 export type Since = ApprovalState | string | null;
 
-/** Print what a person is approving, and that it is recorded: the
- * guard item's statement, the rule's, then each case in the item's
- * order, its plain words above its steps, then the label of each item
- * the two cite, which the record holds too. `written` says the record's file was
- * written anew; it stands as it was where its bytes were these
- * already. */
-export function sayApproved(guard: Guard, since: Since, path: string, written: boolean): void {
+/** Finish printing what a person is approving before the caller
+ * replaces the record, even when standard output is a pipe. */
+export function sayReview(guard: Guard, since: Since, path: string, willWrite: boolean): Promise<void> {
   const { items } = guard;
   const lines = [
     `${guard.name} \u2014 the guard item:`,
@@ -630,8 +626,18 @@ export function sayApproved(guard: Guard, since: Since, path: string, written: b
   if (since === null) lines.push("First approval.");
   else if (typeof since === "string") lines.push(`The last record cannot be read \u2014 ${since}.`);
   else if (!since.approved) lines.push("Since the last approval:", ...changes(since).map((line) => `  ${line}`));
-  else if (written) lines.push("Nothing changed since the last approval.");
+  else if (willWrite) lines.push("Nothing changed since the last approval.");
   else lines.push(`Nothing changed since the last approval: ${path} stands as it was.`);
-  if (written) lines.push(`Approved ${guard.name} \u2014 commit ${path}.`);
-  out(lines);
+  return new Promise((resolve, reject) => {
+    process.stdout.once("error", reject);
+    process.stdout.write(`${lines.join("\n")}\n`, (error) => {
+      if (error) return reject(error);
+      process.stdout.off("error", reject);
+      resolve();
+    });
+  });
+}
+
+export function sayApproved(name: string, path: string): void {
+  out([`Approved ${name} \u2014 commit ${path}.`]);
 }

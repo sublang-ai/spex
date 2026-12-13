@@ -16,7 +16,7 @@ import * as nodeModule from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { resolveBase } from "../resolve-base.js";
-import { compareApproval, readApproval, writeApproval } from "./approval.js";
+import { compareApproval, prepareApproval, readApproval } from "./approval.js";
 import { keptBySpex } from "./checks.js";
 import { inside, removeCopies } from "./copy.js";
 import { listGuards, loadGuard, type Guard } from "./files.js";
@@ -24,7 +24,7 @@ import { readItems, type ItemIndex } from "./items.js";
 import { stopProcesses } from "./processes.js";
 import { readRecord } from "./record.js";
 import { agentWords, broughtReasons, headState, newAgentRun, notFit, settleLate } from "./agent.js";
-import { refuse, refuseUse, sayApproved, sayBroughtInStep, sayCount, sayGuard, sayHeading, sayNoGuards, type Since as Approved } from "./report.js";
+import { refuse, refuseUse, sayApproved, sayBroughtInStep, sayCount, sayGuard, sayHeading, sayNoGuards, sayReview, type Since as Approved } from "./report.js";
 import { findTools, type Tools } from "./tlc.js";
 import { formFaults } from "./translation.js";
 import { GuardError } from "./types.js";
@@ -288,7 +288,7 @@ export async function verify(words: string[]): Promise<number> {
 
 /**
  * `spex approve <guard>` (guards-16). Returns the exit status: 0 with
- * the record written, else 1 with nothing written. It runs no check
+ * the record written or already current, else 1. It runs no TLC
  * and asks no question.
  */
 export async function approve(args: string[]): Promise<number> {
@@ -337,8 +337,12 @@ export async function approve(args: string[]): Promise<number> {
       if (!(error instanceof GuardError)) throw error;
       since = error.message;
     }
-    const record = writeApproval(root, name, guard.inputs);
-    sayApproved(guard, since, record.path, record.written);
+    const record = prepareApproval(root, name, guard.inputs);
+    await sayReview(guard, since, record.path, record.write !== null);
+    if (record.write !== null) {
+      record.write();
+      sayApproved(name, record.path);
+    }
     return 0;
   } catch (error) {
     refuse("approve", causeOf(error));

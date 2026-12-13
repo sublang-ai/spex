@@ -221,7 +221,7 @@ Where the binding has a module and probes both, the first line is the module's, 
 | `Approval: not approved — no approval record` | There is no approval record | Finish the draft and follow Step 6 |
 | `Approval: not approved — the agent wrote the approval record` | The agent that brought the guard in step wrote its approval record, which only a person's word may do | An agent bringing a guard in step may never approve. Leave approval to the person |
 | `Approval: not approved — <path>: <cause>` | The approval record cannot be read as `spex approve` writes it, as after a merge conflict | Review the guard as for a first approval, then ask the person; `spex approve <guard>` replaces the record |
-| `review the rule and the cases, then run spex approve <guard>` | Printed under every `not approved`, for the person | It is not the person's word; never run `spex approve` on this line |
+| `The person reviewing the rule and cases can run spex approve <guard> if they agree.` | Printed under every `not approved`, for the person | It is not the person's word; never run `spex approve` on this line |
 | `Check record: written, commit guards/<guard>/checked.json` | The run wrote the guard's check record, which differs from what stood there | Follow [The check record](#the-check-record) |
 | `Check record: removed, commit the removal of guards/<guard>/checked.json` | The record held a part this run did not establish, and keeps none | Follow [The check record](#the-check-record) |
 | `Check record: cannot be read — guards/<guard>/checked.json: <cause>` | The record is not in the form `spex verify` writes, as after a merge conflict, so the run took nothing from it | Nothing: the run writes it anew where it establishes a part. Follow [The check record](#the-check-record) |
@@ -1306,7 +1306,9 @@ It prints, in order:
 
 Where nothing changed since the last approval, it writes nothing and ends, in place of 5 and 6, with the one line `Nothing changed since the last approval: guards/<guard>/approval.json stands as it was.`
 Where the record held the same digests in a file laid out otherwise, as one an earlier version wrote with digests of files beside those of the items, it prints `Nothing changed since the last approval.` at 5 and writes the record again.
-It exits `0`. On a guard that cannot be checked it exits `1` with the cause and writes nothing.
+On success it exits `0`.
+A failed write leaves the review through step 5 on standard output, reports the cause on standard error and exits `1` without an `Approved` line.
+On a guard that cannot be checked it exits `1` with the cause and writes nothing.
 The steps are printed under each case so that the person can see they say what the words say: no tool checks that.
 
 What it printed for the made-up guard:

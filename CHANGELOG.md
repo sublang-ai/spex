@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `spex approve` prints the review before writing the approval record
+  and reports success only after the write. The hint in `spex verify`
+  addresses the person reviewing the rule and cases.
 - The CLI, its guard, the scaffold and the skills build and test from the
   root of this repository, which now holds the one package. The
   [Spex IDE](https://github.com/sublang-ai/spex-ide) has its own

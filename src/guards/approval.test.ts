@@ -22,7 +22,7 @@ import {
   parseApproval,
   readApproval,
   sortInputs,
-  writeApproval,
+  prepareApproval,
 } from "./approval.js";
 import { GuardError } from "./types.js";
 
@@ -139,7 +139,10 @@ describe("guards-19: approval: a record an earlier version wrote", () => {
     try {
       mkdirSync(join(root, "guards", "e-1"), { recursive: true });
       writeFileSync(join(root, "guards", "e-1", "approval.json"), legacy);
-      assert.deepEqual(writeApproval(root, "e-1", readApproval(root, "e-1")!), { path: "guards/e-1/approval.json", written: true });
+      const record = prepareApproval(root, "e-1", readApproval(root, "e-1")!);
+      assert.equal(readFileSync(join(root, record.path), "utf8"), legacy);
+      assert.ok(record.write);
+      record.write();
       assert.equal(readFileSync(join(root, "guards", "e-1", "approval.json"), "utf8"), approvalText(items));
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -179,9 +182,12 @@ describe("guards-15: approval: the record's file", () => {
     try {
       mkdirSync(join(root, "guards", "e-1"), { recursive: true });
       assert.equal(readApproval(root, "e-1"), null);
-      assert.deepEqual(writeApproval(root, "e-1", inputs), { path: "guards/e-1/approval.json", written: true });
+      const record = prepareApproval(root, "e-1", inputs);
+      assert.equal(record.path, "guards/e-1/approval.json");
+      assert.ok(record.write);
+      record.write();
       assert.equal(readFileSync(join(root, "guards", "e-1", "approval.json"), "utf8"), approvalText(inputs));
-      assert.deepEqual(writeApproval(root, "e-1", inputs), { path: "guards/e-1/approval.json", written: false }, "a record that holds these bytes stands as it was");
+      assert.equal(prepareApproval(root, "e-1", inputs).write, null, "a record that holds these bytes stands as it was");
       assert.deepEqual(readApproval(root, "e-1"), inputs);
       assert.equal(compareApproval(inputs, readApproval(root, "e-1")).approved, true);
 

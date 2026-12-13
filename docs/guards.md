@@ -222,7 +222,10 @@ You approve the whole guard item with its cases, the rule, and every item either
 Nothing else needs your approval.
 The guard file, the translations, the proofs, the kept faults, the binding and its probes are each checked by `spex verify` instead.
 
-`spex approve` prints the guard and rule statements and each case in plain words with its steps. It names the other inputs by label only.
+Before writing the record, `spex approve` prints the guard and rule statements and each case in plain words with its steps.
+It names the other inputs by label only.
+It asks no question and prints `Approved` only after a successful write.
+If the write fails, the review remains on standard output and the cause appears on standard error.
 Read the steps: they are the drafting agent's reading of the case, and no tool checks that they say what the words say.
 
 ```text
@@ -286,7 +289,7 @@ lock-9 — checks the rule lock-3:
   While a user holds the lock, when another user takes it, the lock shall stay with its holder,
   refuse the taker and report the taker among those waiting, as [lock-4] orders them.
   Approval: not approved — changed: item lock-4
-    review the rule and the cases, then run spex approve lock-9
+    The person reviewing the rule and cases can run spex approve lock-9 if they agree.
   Check record: written, commit guards/lock-9/checked.json
   Cases, without the code: each of 2 translations allows the 2 permitted cases and forbids the 1 forbidden case
   …

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=7134c871a498b68dc300b4ad8625a7c4dabb7b642cd1f89e9d87f738a0d959d6 own=b299c5a68555c2a526dfaf8d9e1b1ee1b7796a3312a94e2b0d236b9777e217c1 -->
+<!-- skill-atlas:source sha256=2bfeb510f74a18c44327356c2d26ccbbeb066fa575d5c718e2137e490cb0e8bf own=191b05a04b0222c4c0e76980e4ff17b709cd042802faeb4dd58e06435d9232ac -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -223,7 +223,7 @@ lock-10 — checks the rule lock-3:
 | `Approval: not approved — no approval record` | 没有批准记录 | 完成起草，然后按步骤 6 处理 |
 | `Approval: not approved — the agent wrote the approval record` | 让守卫跟上变更的代理写了它的批准记录，而这只有用户的同意才能做 | 让守卫跟上变更的代理绝不能批准。把批准留给用户 |
 | `Approval: not approved — <path>: <cause>` | 批准记录无法按 `spex approve` 的写法读取，例如合并冲突之后 | 像第一次批准那样审阅守卫，然后询问用户；`spex approve <guard>` 会替换这份记录 |
-| `review the rule and the cases, then run spex approve <guard>` | 打印在每个 `not approved` 之下，写给用户 | 这不是用户的同意；绝不要因为这一行就运行 `spex approve` |
+| `The person reviewing the rule and cases can run spex approve <guard> if they agree.` | 打印在每个 `not approved` 之下，写给用户 | 这不是用户的同意；绝不要因为这一行就运行 `spex approve` |
 | `Check record: written, commit guards/<guard>/checked.json` | 这次运行写入了守卫的检查记录，它与原先那里的不同 | 见[检查记录](#检查记录) |
 | `Check record: removed, commit the removal of guards/<guard>/checked.json` | 记录存有这次运行没有确立的部分，并且不再存有任何部分 | 见[检查记录](#检查记录) |
 | `Check record: cannot be read — guards/<guard>/checked.json: <cause>` | 记录不是 `spex verify` 写入的形式（例如合并冲突之后），所以这次运行没有从中取用任何东西 | 无需操作：这次运行确立某个部分时会重新写入它。见[检查记录](#检查记录) |
@@ -1308,7 +1308,9 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 
 如果自上次批准以来没有任何变化，它什么都不写，并以这一行代替第 5 和第 6 项结束：`Nothing changed since the last approval: guards/<guard>/approval.json stands as it was.`
 如果记录在一个布局不同的文件中存有同样的摘要，例如早先版本在条目的摘要旁边还写了文件的摘要，它会在第 5 项打印 `Nothing changed since the last approval.`，并重新写入记录。
-它以 `0` 退出。对于无法被检查的守卫，它以 `1` 退出并给出原因，什么都不写。
+成功时以 `0` 退出。
+如果写入失败，标准输出中保留至第 5 步的审阅内容，标准错误中给出原因，命令以 `1` 退出，不打印 `Approved` 行。
+对于无法被检查的守卫，它以 `1` 退出并给出原因，什么都不写。
 在每个用例之下打印各步，是为了让用户能看到它们说的是文字所说的内容：没有工具检查这一点。
 
 它为那个虚构守卫打印的内容：
