@@ -3624,6 +3624,9 @@ describe('the repository\'s skills', () => {
     assert.match(items, /\*\*rule\*\*, a behavior item[^\n]*split it first/, 'the rule is a behavior item, a broader item split first');
     assert.match(items, /\*\*guard item\*\*[^\n]*\*\*cases\*\*/, 'and the guard item with its cases');
     assert.match(declaration, /^Now read the code that does what the rule speaks of\.$/m, 'the second step reads the code');
+    assert.match(declaration, /every call[^\n]*each distinct path through wrappers[^\n]*all relevant writers[^\n]*converge before the protected effect/);
+    assert.match(declaration, /same instance take another call while the first is pending[^\n]*find what enforces that order/);
+    assert.match(declaration, /external reply as an actual input[^\n]*later attempt separately[^\n]*history in `After`[^\n]*Never have a probe guess/);
     assert.match(declaration, /Model as events the steps the code takes that the rule depends on/, 'events are the steps the code takes that the rule depends on');
     assert.match(declaration, /A call that takes several such steps is several events; where calls can overlap, each event names its call/, 'a call of several steps is several events naming their call');
     assert.match(declaration, /A way a step can end that the code does not choose[^\n]*is a param of the event/, 'a way a step can end that the code does not choose is a param');
@@ -3712,6 +3715,16 @@ describe('the repository\'s skills', () => {
     assert.match(proofs, /\bChange no statement, assumption or translation to make a proof pass\b/, 'no statement, assumption or translation is changed to make a proof pass');
     assert.match(check, /\bwrite the module, `guards\/bindings\/<binding>\/binding\.mjs`/, 'the sixth step names the binding\'s module');
     assert.match(check, /a breach when the rule applies/, 'evidence is chosen for the moment a breach is observable');
+    assert.match(check, /reaching every model step can miss a path in the code\. Exercise each bypass or explain why it cannot matter/);
+    assert.match(check, /Vary each material field alone, holding the others equal\. Try absence where it matters/);
+    assert.match(check, /exception both with and without its condition[^\n]*permitted case that depends on the exception/);
+    assert.match(check, /order matters[^\n]*two distinct calls outstanding on the same instance/);
+    assert.match(check, /Consecutive numbers show only that the records are continuous[^\n]*whole of an actual, bounded attempt at every point the effect could occur/);
+    assert.match(check, /Before the first driver run, declare any build `commands`[^\n]*clean copy builds from source[^\n]*Never rely on an old `dist`/);
+    assert.match(check, /shared build or import failure on the unmodified copy before investigating individual faults[^\n]*Never rewrite a fault[^\n]*each fault's actual outcome/);
+    assert.match(check, /One fault may reproduce several forbidden cases[^\n]*Prefer one causal defect[^\n]*removing each independent change[^\n]*necessary combination in the patch description[^\n]*catching each part alone/);
+    assert.match(check, /Trace each `Effect` and `After` branch to the implementation and `When`, `While` and `Shall` to the item[^\n]*distinctions the model preserves[^\n]*plausible wrong decision/);
+    assert.match(check, /source and time of each param, where paths converge, any bypasses and what enforces serialization/);
     assert.match(check, /real call's final result[^\n]*representative inputs[^\n]*read the effect from the implementation or the resource/, 'the module measures the actual result for representative inputs');
     assert.match(check, /input prepared by the test, use its real producer or check the fields the call uses against that producer/, 'prepared inputs come from or are checked against their real producer');
     assert.match(check, /test-only probes when the implementation chooses an action or order/, 'probes observe an action or order chosen by the implementation');

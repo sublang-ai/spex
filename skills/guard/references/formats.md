@@ -235,6 +235,7 @@ Every run tests a copy outside the project: the `files` and the binding's folder
 The copy uses the project's installed dependencies: wherever the project holds a `node_modules` folder, at the root, in a folder above a copied path or in a copied folder, the copy has a link to it at the same place.
 `files` must therefore name the project files behind everything the module or the tests load, directly or through another file.
 Where the code is built, `files` names the sources and what the build reads, `commands` build them in the copy, and the module imports what that build wrote there.
+Before the first driver run, declare the build commands. If the binding imports `dist`, check that a clean copy builds that path and loads it.
 Never name built output in `files`: the run would test the last build and not the code, and a kept fault in a source would change nothing the module loads.
 Never name `guards` or a path under it either: that is an error when the guard loads.
 
@@ -1106,6 +1107,10 @@ Where the clone does not hold that commit, as a shallow clone may not, or the pa
 A patch that applies at other lines than it states needs no change.
 Without Git, write the diff by hand in the form above.
 
+Prefer one defect. Try removing each independent change and check whether the fault still reproduces its cases and tests the intended observation.
+For example, two checks may independently reject the same duplicate grant. If both must fail, explain why in the patch description.
+Catching the combination shows the observation detects the combined failure. It says nothing about either change in isolation.
+
 A kept fault must leave the code building and the binding working: it changes what the code does, not whether it runs.
 It must make the code give an effect the rule forbids, with the declared values, at a step of the model or of a case, or at a record the tests write.
 A kept fault that only makes the code differ from the model, in a way the rule does not forbid, is not caught.
@@ -1116,6 +1121,11 @@ Where a rule holds throughout a call and a breach can disappear before return, c
 ## The binding's review note
 
 At Step 6, write or reuse `guards/bindings/<binding>/review.md`. Name the actor and source of each declared event, including outside actions that prepare state. Name each party the code calls and what the model takes from it. Identify where and when the test reads the actual effect, why that observation can expose a breach, and relevant paths it cannot see. Put any guard-specific reason under that guard's name in the shared note.
+Trace each `Effect` and `After` branch to the code and each rule operator to its clause. Show which distinctions the model needs to expose a plausible wrong decision.
+For a rule about every call, show where the paths through different entry points meet before the effect. Account for every writer, paths that bypass the observation and what prevents overlapping calls if they cannot happen.
+Name the source of each param and when it is read. For example, record the reply a service actually sent and observe a subsequent attempt separately. Let `After` carry the reply forward where the rule depends on it.
+To claim no write during an attempt, show what began and ended that attempt and how you observed all writes throughout. Consecutive record numbers cannot reveal a write that never reached the probe.
+
 Keep the note current when the mapping changes. Independent Drafters receive only their usual inputs. For a binding without a note, write it. The CLI needs no note to load or check a guard.
 
 ## The approval record

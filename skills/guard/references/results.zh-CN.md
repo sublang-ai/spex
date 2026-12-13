@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=b7b3cf8e7770504d6b06aae10ddaa869fcc04b67a88968abdeef441c36874481 own=aa2da063555b3129a01aa7f74a9873b9b1388f96a5a11e3f3a55cccb0fe0c8fa -->
+<!-- skill-atlas:source sha256=2efa06b7fb47ba64fc648043db58776bb7066ecd4939b926c9b7a0accdbdf049 own=c1a0505fca5cc065d7b72df28b58ceff54e68a5595439f1cd1e31a3596278516 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -925,6 +925,8 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 仅仅不同于模型、用例失败或测试失败都不能抓住它。
 没有为它建立副本时，它是 `not tried`，否则是 `not caught`。
 无论哪一种，守卫都不会通过。
+保留每个缺陷自己的结果和原因。如果未改动代码的副本也无法构建或导入某个模块，先修正声明或绑定，然后再运行。
+先检查该副本的 `files` 和 `commands`，再调查各个缺陷。绝不为了修复共用的导入问题而改写补丁。
 
 在它的副本上还会寻找每个禁止用例：在模块为它引发的序列中，以及在以它的各步开头的每个测试序列中。
 如果代码按用例所写走完了它的各步，并且 TLC 发现最后一步的效果为规则所禁止，缺陷就再现了这个用例。
@@ -965,7 +967,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `not caught — the code gave no effect the rule forbids in <n> steps tested`，有些步不同时还带有 `; <k> did not give the model's effect`；有探针时为 `… in <n> records judged`，成立时还带有 `; <m> not matched`、`; the tests ended with status <s>` 和 `; the tests left processes running when they ended` | 带着这个留存缺陷，被判定的记录都没有给出规则禁止的效果 | 如果测试没有触发缺陷，就让测试走到能触发缺陷的路径。使用模块时，可以声明缺少的值，为最短路径没有覆盖的事件序列添加一个允许用例，或改选模块能触发且检验同一观测点的缺陷。原缺陷用来暴露暂时违规时，替代它的缺陷仍须在返回前恢复预期状态。如果测试已经触发违规，就在违规发生时记录其效果。如果规则允许该缺陷引起的行为，就另选一个会破坏规则的缺陷 |
 | `not caught — the patch does not apply: <cause>` | 它指名的某个文件没有被复制或不是文本，或者某个改动块在哪里都不匹配：代码已经移动了 | 在今天的代码上写一个替代者，再现同样的禁止用例。在让守卫跟上变更时，只有补丁不再能应用的缺陷才可以被替换 |
 | `not caught — the patch changes nothing` | 打上补丁之后，每个被复制的文件都与原来一样 | 写一个能改变代码所做之事的补丁 |
-| `not caught — the binding failed: <cause>` | 带着这个留存缺陷，某条命令或模块失败了 | 如果原因指出某个值超出了它声明的类型，说明声明对出错的代码返回的东西来说太窄了：放宽它，并重新起草转译。否则选一个让代码仍能构建和运行、只改变它做什么的留存缺陷 |
+| `not caught — the binding failed: <cause>` | 带着这个留存缺陷，某条命令或模块失败了 | 如果原因指出某个值超出了它声明的类型，说明声明对出错的代码返回的东西来说太窄了：放宽它，并重新起草转译。若只有这个缺陷导致失败，选一个让代码仍能构建和运行、只改变它做什么的留存缺陷 |
 | `not caught — a timeout: not done after <n> seconds`、`a timeout: the tests were not done after <n> seconds`、`TLC was stopped after <n> seconds while it judged the records`、`TLC ran out of memory while it judged the records` | 带着这个留存缺陷，某条命令、副本的进程、测试命令或 TLC 被停止了 | 选一个不会让代码挂起的留存缺陷 |
 | `not caught — a project file was loaded from outside the copy: <path>` | 带着这个留存缺陷，模块访问了 `files` 没有列出的项目文件 | 把它加进 `files` |
 | `not caught — the translations judge a sequence of records differently: …`、`TLC was stopped after <n> second[s] while it judged the records under translation <name>`、`TLC ran out of memory while it judged the records under translation <name>` | 带着这个留存缺陷，并非每份判定了记录的转译都找到了被禁止的效果：它们对某个序列的判定不同，或者另一份转译的运行在判定它之前被停止了。它们判定不同的序列打印在这一行之下，与 `Result:` 下的一样 | 见[结果为什么是 Inconclusive](#结果为什么是-inconclusive)下的同样原因 |
