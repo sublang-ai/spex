@@ -3,7 +3,7 @@ Plants a fallback: where every registry the install was handed for a package ref
 diff --git a/src/lib/environment/install.ts b/src/lib/environment/install.ts
 --- a/src/lib/environment/install.ts
 +++ b/src/lib/environment/install.ts
-@@ -379,6 +379,6 @@ async function fetchMissing(options: InstallOptions, name: string, resolution: R
+@@ -382,6 +382,6 @@ async function fetchMissing(options: InstallOptions, name: string, resolution: R
      let refusal: RegistryError | undefined;
      const registries = registriesFor(options, source);
      if (registries.length === 0) reasons.push(`spex.lock records it from ${JSON.stringify(source.registry)}, and this install has no registry for that origin, so none is asked`);
