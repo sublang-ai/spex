@@ -39,7 +39,7 @@ A guard gets one result, the highest row found:
 | --- | --- |
 | `Rule broken on the model` | TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids |
 | `Violated on the code` | The code did what the rule forbids; the sequence that shows it is printed |
-| `Code differs from the model` | The code gave an effect the model does not give and the rule does not forbid |
+| `Code differs from the model` | The code gave an unexpected effect the rule allows or performed an event the model says is illegal at that step |
 | `Case failed` | A case did not go on the code as its steps state |
 | `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without the code, the translations differ, the rule applied at no step, the proofs were not accepted, a sequence did not repeat or was not whole, the tests failed, the binding failed, or an agent changed what it may not change |
 | `Rule proved, code validated` | TLC checked every state the model reaches at the declared values, and the model never gives an effect the rule forbids. The proof system proved, for any values, that each model keeps the rule and that the translations agree. On the code, every step of the model was caused once through the module, or every sequence the tests recorded was whole, and the code gave the model's effect at every record |

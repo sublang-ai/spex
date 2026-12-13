@@ -3738,6 +3738,9 @@ describe('the repository\'s skills', () => {
     assert.match(reference('results.zh-CN.md'), /没有遗漏的事实时，针对这一矛盾最多重新起草一次/);
     assert.match(sequence, /the rule operators misread the item[^\n]*redraft in Step 3 against the unchanged item/);
     assert.match(check, /`Case failed`[^\n]*Check the module or the probe and test first[^\n]*Show the person any confirmed difference[^\n]*model also misreads the code, follow Step 4[^\n]*#a-model-misreading/);
+    for (const guidance of [text.split('## Roles')[0], check]) {
+      assert.match(guidance, /`Code differs from the model`[^\n]*unexpected effect the rule allows[^\n]*event the model says is illegal/);
+    }
     assert.match(check, /`Code differs from the model`[^\n]*Check the module or the probe and test first[^\n]*model misreads the code, follow Step 4[^\n]*#a-model-misreading[^\n]*even if every translation agreed/);
     assert.match(check, /case steps, the differing field and its stated and observed values/);
     assert.match(reference('results.md'), /If the redraft still loses that order, keep the drafts and stop/);
