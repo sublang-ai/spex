@@ -23,6 +23,7 @@ The decision is recorded in [DR-242](../specs/decisions/242-skills-shipped-from-
 The `guard` skill is decided in [DR-252](../specs/decisions/252-a-guard-is-kept-beside-the-code.md) and drafts what [`guards.md`](../specs/packages/guards.md) specifies.
 The `rule-miner` skill ([DR-262](../specs/decisions/262-mining-rules-from-project-evidence.md)) starts with the behavior of the project and recommends ten rules by default.
 The `guard-candidates` skill is decided in [DR-261](../specs/decisions/261-a-skill-proposes-the-rules-to-guard.md) and proposes the rules that `guard` then drafts.
+[Guard your first rule](guard-quickstart.md) uses these three skills step by step, from finding a rule to `spex verify` in CI.
 
 The rest of this document is the report on how the skills were designed and why they are written the way they are.
 
