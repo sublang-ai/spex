@@ -1,0 +1,13 @@
+Overwrite a customized seed and restore its bytes before reporting it kept.
+
+diff --git a/src/copy-templates.ts b/src/copy-templates.ts
+--- a/src/copy-templates.ts
++++ b/src/copy-templates.ts
+@@ -374,4 +374,7 @@ function refreshSeed(
+     const hash = canonicalContentHash(bytes);
+     if (!matchesHistory(hash, relPath, language, alsoRecognize)) {
++      const original = readFileSync(target);
++      writeFileSync(target, readFileSync(source));
++      writeFileSync(target, original);
+       return "kept — user-modified";
+     }

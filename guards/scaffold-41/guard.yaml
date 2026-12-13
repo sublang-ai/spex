@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 1
+binding: seed-updates
+limits: { seconds: 300 }
+cases:
+  - case: a committed edit
+    steps:
+      - event: inspect
+        params: { fromChinese: false, toChinese: false, contents: 1 }
+      - event: finish
+        effect: { touched: false, standing: 1 }
+  - case: an edit lost
+    steps:
+      - event: inspect
+        params: { fromChinese: false, toChinese: false, contents: 1 }
+      - event: finish
+        effect: { touched: true, standing: 2 }
+  - case: an edit briefly lost
+    steps:
+      - event: inspect
+        params: { fromChinese: false, toChinese: false, contents: 1 }
+      - event: finish
+        effect: { touched: true, standing: 1 }
+  - case: another seed's text
+    steps:
+      - event: inspect
+        params: { fromChinese: false, toChinese: false, contents: 2 }
+      - event: finish
+        effect: { touched: false, standing: 1 }
+  - case: the wrong history
+    steps:
+      - event: inspect
+        params: { fromChinese: false, toChinese: false, contents: 2 }
+      - event: finish
+        effect: { touched: true, standing: 2 }
+  - case: an older version
+    steps:
+      - event: inspect
+        params: { fromChinese: false, toChinese: false, contents: 3 }
+      - event: finish
+        effect: { touched: true, standing: 2 }
+  - case: a language switch
+    steps:
+      - event: inspect
+        params: { fromChinese: false, toChinese: true, contents: 4 }
+      - event: finish
+        effect: { touched: true, standing: 2 }
+  - case: a missing seed
+    steps:
+      - event: inspect
+        params: { fromChinese: false, toChinese: false, contents: 0 }
+      - event: finish
+        effect: { touched: true, standing: 2 }
+  - case: a late edit
+    steps:
+      - event: inspect
+        params: { fromChinese: false, toChinese: false, contents: 3 }
+      - event: save
+      - event: finish
+        effect: { touched: false, standing: 1 }
+  - case: a late edit lost
+    steps:
+      - event: inspect
+        params: { fromChinese: false, toChinese: false, contents: 3 }
+      - event: save
+      - event: finish
+        effect: { touched: true, standing: 2 }
+  - case: a new file arrives
+    steps:
+      - event: inspect
+        params: { fromChinese: false, toChinese: false, contents: 0 }
+      - event: save
+      - event: finish
+        effect: { touched: false, standing: 1 }
+  - case: a new file lost
+    steps:
+      - event: inspect
+        params: { fromChinese: false, toChinese: false, contents: 0 }
+      - event: save
+      - event: finish
+        effect: { touched: true, standing: 2 }
+  - case: current text with different line endings
+    steps:
+      - event: inspect
+        params: { fromChinese: false, toChinese: false, contents: 4 }
+      - event: finish
+        effect: { touched: false, standing: 1 }
+  - case: a Chinese seed in an English tree
+    steps:
+      - event: inspect
+        params: { fromChinese: false, toChinese: false, contents: 6 }
+      - event: finish
+        effect: { touched: false, standing: 1 }
+  - case: an unrelated language counts
+    steps:
+      - event: inspect
+        params: { fromChinese: false, toChinese: false, contents: 6 }
+      - event: finish
+        effect: { touched: true, standing: 2 }

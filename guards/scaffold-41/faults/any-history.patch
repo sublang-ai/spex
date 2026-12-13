@@ -1,0 +1,12 @@
+Accept a bundled version of any seed in any language as a match.
+
+diff --git a/src/copy-templates.ts b/src/copy-templates.ts
+--- a/src/copy-templates.ts
++++ b/src/copy-templates.ts
+@@ -373,5 +373,5 @@ function refreshSeed(
+     }
+     const hash = canonicalContentHash(bytes);
+-    if (!matchesHistory(hash, relPath, language, alsoRecognize)) {
++    if (!SEED_FILES.some(path => matchesHistory(hash, path, language, SUPPORTED_LANGUAGES))) {
+       return "kept — user-modified";
+     }

@@ -1,0 +1,13 @@
+Read blank lines at the end of a file as one line end when it is hashed, so
+a bundled version with blank lines added still reads as that version.
+
+diff --git a/src/copy-templates.ts b/src/copy-templates.ts
+--- a/src/copy-templates.ts
++++ b/src/copy-templates.ts
+@@ -283,5 +283,5 @@ export function canonicalContentHash(data: Buffer): string {
+ function canonicalHashInput(data: Buffer): Buffer | string {
+   if (data.includes(0)) return data;
+-  return data.toString("utf-8").replace(/\r\n?/g, "\n");
++  return data.toString("utf-8").replace(/\r\n?/g, "\n").replace(/\n+$/, "\n");
+ }
+ 
