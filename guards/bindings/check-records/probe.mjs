@@ -76,11 +76,11 @@ export async function probe(t, runs, path = PROOF_B_FILE) {
   }
   line('start', { test: t.name });
   const results = [];
-  for (const { initial, loaded, final, full, outcome } of runs) {
+  for (const { initial, loaded, final, full, outcome, cause } of runs) {
     place(initial);
     line('record', { event: 'begin', params: { files: initial, full } });
     const skipped = await check(root, {
-      full, outcome,
+      full, outcome, cause,
       beforeLoad() { place(loaded); },
       afterLoad(guard) {
         // Check that the editor acted at the intended boundary.

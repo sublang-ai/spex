@@ -83,7 +83,7 @@ cases:
       - event: finish
         params: { files: original, outcome: 1 }
         effect: { recorded: original }
-  - case: an unfinished check
+  - case: a failed check
     steps:
       - event: begin
         params: { files: original, full: false }
@@ -93,7 +93,7 @@ cases:
       - event: finish
         params: { files: original, outcome: 0 }
         effect: { recorded: null }
-  - case: an unfinished check counts
+  - case: a failed check counts
     steps:
       - event: begin
         params: { files: original, full: false }

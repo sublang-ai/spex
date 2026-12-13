@@ -43,14 +43,23 @@ export async function checkForm(shop, translation) {
   return [];
 }
 
+// Outcome 0 has one cause per run: the comparison stopped, a case not
+// as marked, the case check stopped, or the rule applying at no step.
+export const causes = ['compared', 'cases', 'stopped', 'applied'];
+const failed = cause => run.outcome === 0 && run.cause === cause;
+
 export async function checkCases() {
   run.cases = true;
+  if (failed('stopped')) return { kind: 'stopped', cause: 'the time limit was reached' };
+  if (failed('cases')) {
+    return { kind: 'done', failures: [{ case: null, kind: null, translation: 'a', found: 'a case not as marked' }] };
+  }
   return { kind: 'done', failures: [] };
 }
 
 export async function compareTranslations() {
   run.compared = true;
-  return run.outcome === 0 ? { kind: 'not compared', cause: 'comparison stopped' } : { kind: 'agreement' };
+  return failed('compared') ? { kind: 'not compared', cause: 'comparison stopped' } : { kind: 'agreement' };
 }
 
 // Obtain a real step table once. All edits preserve the first
@@ -64,7 +73,8 @@ export async function checkModel(shop, translation, stepsOnly = false) {
   }
   assert.equal(table.kind, 'checked');
   shop.version.tlc = toolsVersion;
-  return table;
+  // A full search that found the rule applying at no step.
+  return !stepsOnly && failed('applied') ? { ...table, applied: 0 } : table;
 }
 
 export async function checkProofs(shop) {
@@ -78,6 +88,7 @@ let tools, checkGuard;
 export async function check(root, actions) {
   checkGuard ??= await instrument();
   tools ??= await findTools();
+  assert.equal(causes.includes(actions.cause), actions.outcome === 0);
   run = { ...actions, forms: [], cases: false, compared: false, proofs: false };
   const report = await checkGuard(root, 'lock-9', {
     keep: null,
@@ -92,6 +103,8 @@ export async function check(root, actions) {
   assert.deepEqual(run.forms, run.listed ? [] : ['a', 'b']);
   assert.equal(run.cases, !run.listed);
   assert.equal(run.compared, !run.listed);
-  assert.equal(run.proofs, !run.listed && run.outcome !== 0);
+  // Whether the proofs are asked for after a failed check is the
+  // code's: TLC judges what the run then records.
+  if (run.listed) assert.equal(run.proofs, false);
   return run.listed;
 }

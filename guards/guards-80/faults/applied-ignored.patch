@@ -1,0 +1,28 @@
+Count a model on which the rule applies at no step as checked: the
+run goes on to the proofs and counts as established. Both places
+must drop the condition, since either alone keeps the model part
+unwritten.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+index be3d8ced..8bd0ba8d 100644
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1602,9 +1602,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+           ? "the rule is broken on the model"
+           : model.kind === "not checked"
+             ? "the model was not checked"
+-            : model.applied === 0 && !stepsOnly
+-              ? "the rule applies at no step of the model"
+-              : null;
++            : null;
+ 
+   // The proofs, for any values, where TLC found nothing wrong at the
+   // declared values: where it did, a statement is false or its check
+@@ -1812,7 +1810,6 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+       cases.kind === "done" &&
+       (compared === null || compared.kind === "agreement") &&
+       model.kind === "checked" &&
+-      model.applied > 0 &&
+       proofs.kind === "accepted",
+   };
+ }
