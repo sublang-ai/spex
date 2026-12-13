@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=1b65f47526d17b18206f8e3131187cee74cac98ff1bae8393fe7d9bdb561be4b own=f0254aad0c6b86f12f8532559b15a3dedf5278a156c471639213857171f3f2af -->
+<!-- skill-atlas:source sha256=32beef73d1f5d711a78793dea83917c414c89fad4568f9500f21371008835aa6 own=ade21cba61bc888f4a981234cedf44e344082cea7928b3a8fa15c04f924ddedb -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -121,8 +121,8 @@ node --input-type=module -e 'import { readGuards } from "@sublang/spex/guards"; 
 
 问清楚规则在什么时候必须成立，以及哪些外部操作会改变代码下一步应有的行为：用例要谈到它们。
 用用户的话写每个用例：依次发生了什么，看到了什么。
-规则涉及什么，就用项目自己的术语来写，包括模型、转译和证明。
-条目中不写绑定的事件名、参数和值的记号，也不解释本守卫如何检查规则。
+只有在指称项目用户熟悉的事物时，条目中才能使用模型、转译、证明、TLC 或 TLA+ 这样的术语。
+绝不在条目中提及本守卫自身的模型、转译或证明。不解释本守卫如何检查规则。不写绑定的事件名、参数和值的记号。
 守卫以守卫条目的 ID 命名。
 在任何步骤编辑条目或共用文件之后，在 `spex verify` 可能改写检查记录之前，再次检查。
 逐个守卫与先前的读取结果比较。告诉用户哪些守卫需要处理，以及原因。遇到不完整的条目时，先核对文件，再排除依赖关系。

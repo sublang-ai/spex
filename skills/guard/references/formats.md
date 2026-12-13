@@ -93,7 +93,8 @@ The example's rule cites `environments-41`, the item that says how an install pl
 - The label runs from the dash to the first colon: `:`, or in an entry written with `允许` or `禁止` the first of `:` and `：`. It is the case's name everywhere else, so keep it short, and give no two cases of one item the same label.
 - The rest, to the end of the entry, is the case in plain words: what happens, in order, and what is seen. One `;` or `.` at its end is dropped, and in an entry written with `允许` or `禁止` one `；` or `。` as well.
 - An item has at least one permitted and one forbidden case.
-- Write for someone who reads only the specs. Use the project's own terms when the rule concerns them, including model, translation and proof. For example, the `model` part of a check record names the proof system version that accepted the proofs.
+- Write for someone who reads only the specs. A name the behavior's users know, such as a package's, is plain words.
+- Use a term such as model, translation, proof, TLC or TLA+ in an item only if it names something the project's own users know. For example, in Spex the `model` part of a check record names the proof system version that accepted the proofs. Never refer to this guard's own model, translations or proofs.
 - Leave out how this guard checks the rule. Keep the binding's event names, params and value notation out of the items. In the install example, the case says which packages the person selects. The step with `event: install` belongs in `guard.yaml`.
 - A change to a case's words changes the guard item, so it needs approval again.
 

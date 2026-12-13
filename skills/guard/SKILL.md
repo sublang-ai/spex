@@ -119,8 +119,8 @@ With the person, from the specs, write in one spec package:
 
 Ask the person when the rule must hold, and which outside actions change what the code should do next: the cases speak of them.
 Write each case in the person's words: what happens, in order, and what is seen.
-Use the project's own terms when the rule concerns them, including model, translation and proof.
-Keep the binding's event names, params and value notation out of the items. Leave out how this guard checks the rule.
+Use a term such as model, translation, proof, TLC or TLA+ in an item only if it names something the project's own users know.
+Never refer to this guard's own model, translations or proofs. Leave out how this guard checks the rule. Keep the binding's event names, params and value notation out of the items.
 The guard is named by the guard item's ID.
 After editing items or shared files at any step, repeat the inspection before `spex verify` can rewrite check records.
 Compare all guards with the earlier reading. Tell the person which guards need attention and why. Check incomplete entries against the files before ruling out a dependency.

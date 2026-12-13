@@ -3689,17 +3689,21 @@ describe('the repository\'s skills', () => {
     const format = reference('formats.md');
     const formatZh = reference('formats.zh-CN.md');
     for (const guidance of [items, format]) {
-      assert.match(guidance, /project's own terms when the rule concerns them[^\n]*model, translation and proof/);
+      assert.match(guidance, /model, translation, proof, TLC or TLA\+[^\n]*only if it names something the project's own users know/);
+      assert.match(guidance, /Never refer to this guard's own model, translations or proofs/);
       assert.match(guidance, /binding's event names, params and value notation out of the items/);
       assert.match(guidance, /Leave out how this guard checks the rule/);
       assert.doesNotMatch(guidance, /no item uses the words|none of the words model/i);
     }
     for (const guidance of [guardZh, formatZh]) {
-      assert.match(guidance, /规则涉及[^\n]*项目自己的术语[^\n]*模型、转译和证明/);
+      assert.match(guidance, /只有[^\n]*项目用户熟悉的事物[^\n]*才能使用模型、转译、证明、TLC 或 TLA\+/);
+      assert.match(guidance, /绝不在条目中提及本守卫自身的模型、转译或证明/);
       assert.match(guidance, /不写绑定的事件名、参数和值的记号/);
       assert.match(guidance, /不解释本守卫如何检查规则/);
       assert.doesNotMatch(guidance, /任何条目也不使用 model/);
     }
+    assert.match(format, /name the behavior's users know, such as a package's, is plain words/);
+    assert.match(formatZh, /熟悉的名称，例如包名，就是平实的说法/);
     assert.match(format, /`model` part of a check record[^\n]*proof system version/);
     assert.match(formatZh, /检查记录的 `model` 部分[^\n]*证明系统版本/);
     for (const guidance of [format, formatZh]) {
