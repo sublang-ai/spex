@@ -2681,6 +2681,20 @@ When the built CLI runs `spex verify` in the fixture project of [[guards-29](#gu
 - on macOS and Linux, with a record holding the current model alone and `guards/bindings/lock` a link to `src/binding`, the run writes the digest of the files under `src`, the binding's files counted at their paths there alone [[guards-75](#guards-75)] [[guards-76](#guards-76)];
 - with a command in the declaration that, the second time it runs, adds a comment to translation `b` and to a file of the lock's code in the project, the run writes no record and prints no `Check record:` line [[guards-76](#guards-76)] [[guards-79](#guards-79)].
 
+#### guards-80
+
+When `spex verify` checks successive runs of `spex verify` on one guard, its model files left as they are or edited just before a run loads them or just after, it shall find that a check record names as checked only the model files a run checked and proved [[guards-79](#guards-79)], reading the rule by these cases:
+
+- permitted — unchanged files: a first run checks the files, proves the rule and records them; the next run takes those checks from the record for the same files and keeps it;
+- permitted — an edit before loading: after that first run, the files are edited just before the next run loads them; that run checks the edited files, proves the rule and records them;
+- permitted — an edit after loading: a full run with no record loads the files, and they are edited just after; the checks pass and the rule is proved for the files as loaded, and the run records neither version;
+- forbidden — an edit inherits the result: the same full run records the edited files as checked;
+- permitted — the rule remains unproved: a first run passes the checks but cannot prove the rule; it records no files as checked;
+- forbidden — an unproved rule counts: that run records the files as checked;
+- permitted — an unfinished check: a first run stops before its checks are complete; it records no files as checked;
+- forbidden — an unfinished check counts: that run records the files as checked;
+- permitted — a previous entry survives: after the first run, a full run loads edited files, checks them and proves the rule, and the original files are back by its end; the record keeps the original files.
+
 #### guards-74
 
 When the suite calls `readGuards` through the built package's `@sublang/spex/guards` export on fixture projects it writes to temp folders, the suite shall assert:
