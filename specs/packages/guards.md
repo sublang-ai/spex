@@ -955,7 +955,7 @@ When `spex verify` compares a guard's inputs [[guards-14](#guards-14)] with its 
 
 | Named as | When |
 | --- | --- |
-| `changed` | a label is in both, with another digest, or the items would otherwise be approved and the agent changed the item as in [[guards-65](#guards-65)] |
+| `changed` | a label is in both, with another digest |
 | `added` | a label is among the inputs and not in the record |
 | `gone` | a label is in the record and not among the inputs |
 | `no approval record` | there is no record at all |
@@ -1243,7 +1243,7 @@ When the command that brings a guard in step ends [[guards-64](#guards-64)], wit
 - a path is one the command changed, added or removed where the working folder holds it after the command otherwise than before, or where the tree of the commit `HEAD` names after the command holds it otherwise than the tree of the commit `HEAD` named before, a path held by only one of the two counting, so that a commit the command made counts though it restored the working file, an approved item being read from both commits where its file's entry differs;
 - a path is of the code [[guards-3](#guards-3)] where it is so by the declarations and files as they were before the command, by those as it left them, or by the earlier declarations over the files as it left them, so that code moved by a change to a declaration counts;
 - what differs, when the next command starts or the run ends, from what a command left is that command's doing, a process it started having outlived it, and counts in the guard's list of revisions, its reasons for not passing [[guards-25](#guards-25)] and the run's fitness to publish, without changing the row that settled the guard or repeating its checks;
-- for late changes the second row uses the same guard and the same set of faults that applied before the command ran;
+- the second row judges a change found later against the guard the command was called for, a kept fault of that guard counting only if its patch applied before the command ran;
 - `<path>` in a row's cause or reason is the first in sorted order of the paths that the row names, and `<cause>` as for a command of the binding [[guards-36](#guards-36)];
 - in every row, the guard's block lists under `Revised by the agent:` every path the command changed, added or removed, one to a line in sorted order, or says `Brought in step: nothing revised.` [[guards-26](#guards-26)];
 - a guard not checked further has its name line, the sentence, the agent's line or lines, `Result: Inconclusive` with its cause and `Does not pass — the result is Inconclusive` alone;
