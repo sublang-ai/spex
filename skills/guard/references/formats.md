@@ -890,7 +890,7 @@ export function stop(state) {
 - Each function may return at once or as a promise.
 - An event function is given params in declared values, and returns an object with every declared effect field, each a value of its type. An event that declares no effect field may return nothing.
 - The module runs from the copy, so it reaches the project's code by relative path alone.
-- Every sequence starts from a fresh state. A run causes each permitted case, then each step of the model after a shortest sequence to its state, and causes some sequences more than once: keep nothing between sequences outside what `start` returns, and let nothing depend on the clock, a random number or the order of a folder's listing.
+- Every sequence starts from a fresh state. A run causes each permitted and forbidden case, then each step of the model after a shortest sequence to its state, and causes some sequences more than once: keep nothing between sequences outside what `start` returns, and let nothing depend on the clock, a random number or the order of a folder's listing.
 - What the code does next must depend only on the events caused since `start`. Each step of the model is tried from one sequence, and another sequence to the same state of the model is taken to give the same effect.
 - Where the behavior depends on a clock or a restart, make that an event the module causes.
 - The commands and the copy's process are given the OS temp-folder variables pointing inside the copy's own fresh folder, so what the module leaves under the OS temp folder goes with the copy.
@@ -900,12 +900,61 @@ export function stop(state) {
 ### An outside action during a call
 
 Spex awaits each event handler before starting the next.
-Suppose an install must preserve a file another writer creates after staging.
+The `installs` module above reads the file after `exportEnvironment` returns.
+Suppose a different project's async `install(file, confirm)` already awaits confirmation after staging.
+It must preserve a file another writer creates before confirmation.
+Let the module control the existing `confirm` argument.
+Never add a hook to project code.
 
-1. `stage` starts the real install in a fresh test folder. Keep its promise and a release function in the sequence's state. A dependency controlled by the test must signal when staging is complete and wait for release. Return the observed staging effect at that signal, leaving the install pending. If the call fails before the signal, report the failure immediately.
+1. `stage` saves the install promise and a release function in the sequence's state. Wait for the staging signal or the call to settle, whichever comes first. At the signal return `{ status: 'paused' }` with the install still pending. Return a modeled failure as a declared effect, here `full` for `ENOSPC`. Let an unexpected error throw as a failing binding.
 2. `create` writes the other writer's bytes to the destination and reads them back while the install is paused.
-3. `finish` releases the wait, awaits the install and reads the destination to see whose bytes remain. Also try `stage` followed directly by `finish` as a control.
-4. In `stop(state)`, release any remaining wait and await outstanding work before cleanup, even if a handler failed or the sequence ended after `stage`.
+3. `finish` releases the wait, awaits the install and reads the destination to see whose bytes remain.
+4. In `stop(state)`, release any pending call and wait for it to settle, ignoring its rejection during cleanup. This applies even if a handler failed or the sequence ended after `stage`.
+
+For a control, Spex drives `stage` then `finish` if that is the shortest path it picks for the step ending in `finish`.
+If the rule and model allow that sequence but Spex misses it, add a permitted case with the person.
+
+In this `binding.mjs` sketch, imports and synchronous file helpers are omitted.
+`freshDestination` gives a path in a new temporary folder and `cleanUp` removes that folder.
+`createIfAbsent` returns whether it created the file.
+`readBack` reads the actual contents or returns `null` if absent.
+
+```js
+export function start() {
+  return { file: freshDestination() };
+}
+
+export const events = {
+  async stage(s) {
+    const staged = Promise.withResolvers();
+    const go = Promise.withResolvers();
+    s.release = () => go.resolve(true);
+    s.call = install(s.file, () => {
+      staged.resolve('paused');
+      return go.promise;
+    }).then(() => 'done', error => {
+      if (error.code === 'ENOSPC') return 'full';
+      throw error;
+    });
+    return { status: await Promise.race([staged.promise, s.call]) };
+  },
+  create(s) {
+    const created = createIfAbsent(s.file, 'outside');
+    return { created, contents: readBack(s.file) };
+  },
+  async finish(s) {
+    s.release();
+    const status = await s.call;
+    return { status, contents: readBack(s.file) };
+  },
+};
+
+export async function stop(s) {
+  s.release?.();
+  if (s.call) await Promise.allSettled([s.call]);
+  cleanUp(s.file);
+}
+```
 
 A timer cannot establish this order.
 If the implementation chooses the order, run a real test with a controllable dependency and use probes to record the order in which the actions take effect.

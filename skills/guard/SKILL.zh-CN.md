@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=48f524b6ddfa6978d12b97644be41f54fd079a68671f7829af28d0b4593bcc12 own=0283f4ea9265db993b8923cefb3beef3b320ef54db35982cf654b6c5b210226e -->
+<!-- skill-atlas:source sha256=c4e9ade51cf467ec6aa313e2b9a5a7af82946ce55fff2bacf8e48dbace976bb4 own=c34930faaf81cb4c4ffce875a48e9b5d41d0ce40a21e44645b052f99471de376 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -363,7 +363,7 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 如果字段缺失也有影响，就试试缺失时的情况。
 对明文规定的例外，既要测试条件成立的情况，也要测试条件不成立的情况。与用户一起加入一个依赖该例外的允许用例。
 如果调用可以重叠且顺序有影响，试一段同一实例上两个不同的调用都尚未完成的历程。
-如果需要在[调用期间执行外部操作](references/formats.zh-CN.md#调用期间执行外部操作)，参看示例中模块如何在一个事件里暂停真实调用，在另一个事件里让它继续。
+如果需要在[调用期间执行外部操作](references/formats.zh-CN.md#调用期间执行外部操作)，且模块能控制顺序，就通过已有的接口在一个事件中暂停真实调用，在另一个事件中放行。
 
 | 证据 | 何时使用 |
 | --- | --- |

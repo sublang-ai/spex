@@ -3857,12 +3857,16 @@ describe('the repository\'s skills', () => {
     assert.match(check, /order matters[^\n]*two distinct calls outstanding on the same instance/);
     assert.match(check, /references\/formats\.md#an-outside-action-during-a-call/);
     assert.match(guardZh, /references\/formats\.zh-CN\.md#调用期间执行外部操作/);
-    assert.match(format, /### An outside action during a call[\s\S]*promise and a release function in the sequence's state[^\n]*signal when staging is complete[^\n]*leaving the install pending/);
+    assert.match(format, /### An outside action during a call[\s\S]*existing `confirm` argument\.\s+Never add a hook to project code/);
+    assert.match(format, /install promise and a release function in the sequence's state[^\n]*staging signal or the call to settle[^\n]*modeled failure as a declared effect[^\n]*unexpected error throw as a failing binding/);
     assert.match(format, /`create` writes[^\n]*reads them back while the install is paused[\s\S]*`finish` releases the wait, awaits the install and reads the destination/);
-    assert.match(format, /`stop\(state\)`[^\n]*release any remaining wait and await outstanding work[^\n]*even if a handler failed/);
-    assert.match(formatZh, /### 调用期间执行外部操作[\s\S]*序列的状态中保留安装的 promise[^\n]*暂存完成时发出信号[^\n]*安装尚未结束/);
+    assert.match(format, /`stop\(state\)`[^\n]*release any pending call and wait for it to settle, ignoring its rejection[^\n]*even if a handler failed/);
+    assert.match(format, /Spex drives `stage` then `finish`[^\n]*shortest path[\s\S]*add a permitted case with the person/);
+    assert.match(formatZh, /### 调用期间执行外部操作[\s\S]*模块控制已有的 `confirm` 参数。\s+绝不在项目代码中添加钩子/);
+    assert.match(formatZh, /序列的状态中保存安装的 promise[^\n]*暂存完成的信号或调用结束[^\n]*失败作为已声明的效果返回[^\n]*意外错误抛出，按绑定失败处理/);
     assert.match(formatZh, /`create` 在安装暂停期间[^\n]*写到目标路径[^\n]*再读回来[\s\S]*`finish` 放行，等待安装结束，再读取目标文件/);
-    assert.match(formatZh, /`stop\(state\)`[^\n]*放行[^\n]*未完成的工作结束[^\n]*处理函数失败/);
+    assert.match(formatZh, /`stop\(state\)`[^\n]*放行[^\n]*等它结束再清理[^\n]*忽略该调用的拒绝[^\n]*处理函数失败/);
+    assert.match(formatZh, /Spex[^\n]*最短路径是 `stage` 后紧接 `finish`[\s\S]*和用户一起添加一个允许用例/);
     assert.match(check, /Consecutive numbers show only that the records are continuous[^\n]*whole of an actual, bounded attempt at every point the effect could occur/);
     assert.match(check, /Before the first driver run, declare any build `commands`[^\n]*clean copy builds from source[^\n]*Never rely on an old `dist`/);
     for (const guidance of [check, reference('formats.md')]) {

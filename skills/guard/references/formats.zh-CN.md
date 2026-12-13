@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=1d27ae924f28b234bd51999c0dcf933a2c1d24909fc399bbe650036a899487fd own=d782a441f19faf7e87131615577f3dd1bf4665d97b2ff525f5dbee77b48c50ab -->
+<!-- skill-atlas:source sha256=b41e79bfdaf7cc00df05a6fc6e68c40bc60b4bf0bdc663deff8be8b10c8e1f9d own=ebff5d5fca58f581d4aefb7f9b0ccc9f2e0d0eb148c7972e11f0f32ef2a64f5a -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -892,7 +892,7 @@ export function stop(state) {
 - 每个函数可以立即返回，也可以返回一个 promise。
 - 事件函数接收以已声明的值给出的参数，返回的对象包含每一个已声明的效果字段，每个字段都是其类型的一个值。没有声明任何效果字段的事件可以什么都不返回。
 - 模块在副本中运行，所以它只能通过相对路径访问项目的代码。
-- 每个序列都从全新的状态开始。一次运行会引发每个允许的用例，然后在通向其状态的一个最短序列之后引发模型的每一步，并且有些序列会被引发不止一次：除了 `start` 返回的内容之外，不要在序列之间保留任何东西，也不要让任何东西依赖时钟、随机数或文件夹列出条目的顺序。
+- 每个序列都从全新的状态开始。一次运行会引发每个允许用例和禁止用例，然后在通向其状态的一个最短序列之后引发模型的每一步，并且有些序列会被引发不止一次：除了 `start` 返回的内容之外，不要在序列之间保留任何东西，也不要让任何东西依赖时钟、随机数或文件夹列出条目的顺序。
 - 代码接下来做什么，必须只取决于 `start` 之后引发的事件。模型的每一步只从一个序列出发尝试，而通向模型同一状态的另一个序列被认为会给出同样的效果。
 - 如果行为依赖时钟或重启，就把它做成模块引发的一个事件。
 - 各条命令和副本的进程得到的操作系统临时文件夹变量指向副本自己那个全新文件夹的内部，所以模块留在操作系统临时文件夹下的东西会随副本一起消失。
@@ -902,12 +902,61 @@ export function stop(state) {
 ### 调用期间执行外部操作
 
 Spex 等每个事件处理函数结束才启动下一个。
-假设安装必须保留另一写入方在暂存完成后创建的文件。
+上面的 `installs` 模块在 `exportEnvironment` 返回后读取文件。
+假设另一个项目的异步函数 `install(file, confirm)` 在暂存后本来就要等待确认。
+它必须保留另一写入方在确认前创建的文件。
+让模块控制已有的 `confirm` 参数。
+绝不在项目代码中添加钩子。
 
-1. `stage` 在全新的测试文件夹中启动真实安装。在序列的状态中保留安装的 promise 和一个放行函数。让测试可控的依赖在暂存完成时发出信号，然后等待放行。收到信号就返回观测到的暂存效果，此时安装尚未结束。如果安装提前失败，立即报告失败。
+1. `stage` 在序列的状态中保存安装的 promise 和一个放行函数。等待暂存完成的信号或调用结束，以先发生的为准。收到信号就返回 `{ status: 'paused' }`，此时安装尚未结束。把模型区分的失败作为已声明的效果返回，这里遇到 `ENOSPC` 就返回 `full`。让意外错误抛出，按绑定失败处理。
 2. `create` 在安装暂停期间把另一写入方的字节写到目标路径，再读回来。
-3. `finish` 放行，等待安装结束，再读取目标文件，看留下的是谁写的字节。另试一次在 `stage` 之后直接执行 `finish` 作为对照。
-4. 在 `stop(state)` 中，先放行仍在等待的操作并等未完成的工作结束，再清理，即使某个处理函数失败或序列在 `stage` 之后就结束也要这样做。
+3. `finish` 放行，等待安装结束，再读取目标文件，看留下的是谁写的字节。
+4. 在 `stop(state)` 中，放行尚未结束的调用，等它结束再清理。清理时忽略该调用的拒绝，即使某个处理函数失败或序列在 `stage` 之后就结束也要这样做。
+
+如果 Spex 为以 `finish` 结束的那一步选中的最短路径是 `stage` 后紧接 `finish`，它就会驱动这个序列，可用作对照。
+如果规则和模型都允许这个序列，但 Spex 没有走到，就和用户一起添加一个允许用例。
+
+下面的 `binding.mjs` 示例省略了导入和同步文件操作辅助函数。
+`freshDestination` 给出全新临时文件夹中的一个路径，`cleanUp` 删除该文件夹。
+`createIfAbsent` 返回是否创建了文件。
+`readBack` 读取实际内容，文件不存在时返回 `null`。
+
+```js
+export function start() {
+  return { file: freshDestination() };
+}
+
+export const events = {
+  async stage(s) {
+    const staged = Promise.withResolvers();
+    const go = Promise.withResolvers();
+    s.release = () => go.resolve(true);
+    s.call = install(s.file, () => {
+      staged.resolve('paused');
+      return go.promise;
+    }).then(() => 'done', error => {
+      if (error.code === 'ENOSPC') return 'full';
+      throw error;
+    });
+    return { status: await Promise.race([staged.promise, s.call]) };
+  },
+  create(s) {
+    const created = createIfAbsent(s.file, 'outside');
+    return { created, contents: readBack(s.file) };
+  },
+  async finish(s) {
+    s.release();
+    const status = await s.call;
+    return { status, contents: readBack(s.file) };
+  },
+};
+
+export async function stop(s) {
+  s.release?.();
+  if (s.call) await Promise.allSettled([s.call]);
+  cleanUp(s.file);
+}
+```
 
 计时器无法证明这一顺序。
 如果顺序由实现决定，就用可控的依赖运行真实测试，用探针记录各操作实际生效的顺序。

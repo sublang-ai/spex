@@ -361,7 +361,7 @@ Vary each field the rule names and each other field that changes the outcome, on
 Try absence where it matters.
 Exercise an explicit exception both with and without its condition. With the person, include a permitted case that depends on the exception.
 Where calls can overlap and order matters, try a history with two distinct calls outstanding on the same instance.
-For [an outside action during a call](references/formats.md#an-outside-action-during-a-call), see how a module can pause and release a real call across events.
+For [an outside action during a call](references/formats.md#an-outside-action-during-a-call), use the real interface to pause and release the call across events where the module can control the order.
 
 | Evidence | When to use it |
 | --- | --- |
