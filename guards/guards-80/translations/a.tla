@@ -9,9 +9,9 @@ EXTENDS Declaration
 \*             (record.ts writeRecord; with no code part, a record exists
 \*             only while it holds a model part);
 \*   reuse   - the comparison at the run's start found the record's model
-\*             as the files stand (verify.ts:1321-1327);
-\*   loaded  - the edition loadGuard read in this run (verify.ts:1351, 1366);
-\*   skipped - steps 4 to 6 are taken from the record (verify.ts:1369);
+\*             as the files stand (checkGuard: modelAs, then stepsOnly);
+\*   loaded  - the edition loadGuard read in this run (checkGuard: loadGuard(root, name));
+\*   skipped - steps 4 to 6 are taken from the record (checkGuard: stepsOnly after loadGuard);
 \*   proven  - the editions some run loaded and found to pass steps 4 to 6.
 \*             The code does not keep this. The rule's history needs it.
 Start ==
@@ -25,32 +25,32 @@ Legal(s, e) ==
     [] e.event = "finish" -> s.phase = "loaded"
     [] OTHER              -> FALSE
 
-\* verify.ts:1308-1327: without --full and with a readable record, the
+\* checkGuard, before loadGuard: without --full and with a readable record, the
 \* model part's digest is compared with the model files as they stand;
 \* the code part is absent, so codeAs holds and a matching model sets
 \* stepsOnly. (e.files in Edition already excludes rec = Missing.)
 Reuse(s, e) == ~e.full /\ s.rec = e.files
 
-\* verify.ts:1369: reuse also requires the model actually loaded to match
+\* checkGuard, after loadGuard: reuse also requires the model actually loaded to match
 \* the recorded digest.
 Skip(s, e) == s.reuse /\ s.rec = e.files
 
-\* verify.ts:1809-1816: established only where steps 4 to 6 ran and found
+\* check, `established`: established only where steps 4 to 6 ran and found
 \* the cases, agreement, model and proofs all as required (outcome 2).
 Established(s, e) == ~s.skipped /\ e.outcome = 2
 
-\* verify.ts:1447-1476 keepRecord, with no code part.
+\* keepRecord, with no code part.
 Recorded(s, e) ==
-  \* verify.ts:1460: steps taken from the record keep its model part.
+  \* keepRecord, `if (taken !== null)`: steps taken from the record keep its model part.
   IF s.skipped THEN s.rec
-  \* verify.ts:1461-1471: established in this run.
+  \* keepRecord, `else if (report.established ...)`: established in this run.
   ELSE IF Established(s, e)
-       THEN \* verify.ts:1470: the files at the end are the ones loaded.
+       THEN \* keepRecord, `sha256 === loaded.model`: the files at the end are the ones loaded.
             IF e.files = s.loaded THEN s.loaded
-            \* verify.ts:1471: else the part the record held before the run,
+            \* keepRecord, `held?.model`: else the part the record held before the run,
             \* or none where it held none.
             ELSE s.rec
-  \* verify.ts:1461 not taken, record.ts:246-251: neither part, so a
+  \* that branch not taken, writeRecord: neither part, so a
   \* record that held a part is removed.
   ELSE Missing
 
