@@ -3,7 +3,7 @@
 
 # Skills shipped from this repository
 
-Six Agent Skills live under [`skills/`](../skills), each installable on its own:
+Seven Agent Skills live under [`skills/`](../skills), each installable on its own:
 
 ```bash
 npx skills add sublang-ai/spex --skill skill-atlas
@@ -16,10 +16,12 @@ npx skills add sublang-ai/spex --skill skill-atlas
 | [`review`](../skills/review/SKILL.md) | Reviews committed work in up to three rounds between an independent Reviewer and a Coder |
 | [`decide`](../skills/decide/SKILL.md) | Turns a topic into decision records or spec items from two independent proposals, then has them reviewed |
 | [`guard`](../skills/guard/SKILL.md) | Drafts a guard with a person: one rule with permitted and forbidden cases in plain words, a binding's declaration written from the code, translations of the items and the code into TLA+ drafted and compared by independent agents, their proofs, a binding to the real code through a module or probes in the project's tests, and a kept fault for every forbidden case, for `spex verify` to check on every change with TLC and the TLA+ proof system; and brings a guard in step when its code changes |
+| [`rule-miner`](../skills/rule-miner/SKILL.md) | Ranks unguarded rules from code, tests, production changes and past fixes, even without `specs/`. Explains what to observe and which historical failures each rule could catch. |
 | [`guard-candidates`](../skills/guard-candidates/SKILL.md) | Proposes the rules of a project's specs most worth a guard and not guarded yet, ten unless you say otherwise: it reads every behavior item, sets aside what ordinary tests check better, weighs the rest by what a silent break loses, why tests would miss it and how a guard fits, spreads the choice over the kinds of harm, and reports each rule with a model sketch and a fault to keep, with alternates and the rules set aside |
 
 The decision is recorded in [DR-242](../specs/decisions/242-skills-shipped-from-the-repository-and-an-atlas-of-them.md); the behavior is specified in [`skill-atlas.md`](../specs/packages/skill-atlas.md) and [`agent-skills.md`](../specs/packages/agent-skills.md).
 The `guard` skill is decided in [DR-252](../specs/decisions/252-a-guard-is-kept-beside-the-code.md) and drafts what [`guards.md`](../specs/packages/guards.md) specifies.
+The `rule-miner` skill ([DR-262](../specs/decisions/262-mining-rules-from-project-evidence.md)) starts with the behavior of the project and recommends ten rules by default.
 The `guard-candidates` skill is decided in [DR-261](../specs/decisions/261-a-skill-proposes-the-rules-to-guard.md) and proposes the rules that `guard` then drafts.
 
 The rest of this document is the report on how the skills were designed and why they are written the way they are.
@@ -72,8 +74,8 @@ Each row names a guideline and where to see it.
 | Guideline | How the skills show it |
 | --- | --- |
 | **The description decides whether a skill is ever used**: third person, what it does and when, the words a user would say | Every description says what the skill does, then `Use when…` with the phrases a user would say. The three workflow skills add `Not for…`: `code` and `decide` point at each other and at `review`, which keeps three related skills from stealing each other's requests. `guard` adds it too: running the checks is `spex verify`, not the skill; and `guard-candidates`: drafting a guard is `guard` |
-| **Name**: lowercase, hyphens, equal to the folder | `skill-atlas`, `code`, `review`, `decide`, `guard`, `guard-candidates`; checked by a test |
-| **Concise: the context window is shared** — say only what the model does not already know | The six `SKILL.md` files are 76 to 333 lines against a 500-line ceiling. None explains what git, a subagent or a code review is |
+| **Name**: lowercase, hyphens, equal to the folder | `skill-atlas`, `code`, `review`, `decide`, `guard`, `guard-candidates`, `rule-miner`. A test checks all seven names |
+| **Concise: the context window is shared** — say only what the model does not already know | All seven `SKILL.md` files fit within the 500-line limit. None explains what git, a subagent or a code review is |
 | **Progressive disclosure**: a short `SKILL.md` that links to detail read only when needed | `skill-atlas` keeps the JSON shapes in `references/data-model.md` the deep-read procedure in `references/deep-read.md` and the translation procedure in `references/translate.md`; the workflow skills keep every relayed prompt in `references/`; `guard` keeps every file's form in `references/formats.md`, the report's lines in `references/results.md` and the Drafter's prompt in `references/drafter-prompt.md`; `guard-candidates` has no reference file, its whole procedure being its `SKILL.md` of 144 lines. An agent answering "open the atlas" reads 136 lines |
 | **References one level deep** | Every reference file is linked from `SKILL.md` itself; none is reachable only through another. Checked by a test |
 | **A table of contents on longer reference files** | `data-model.md`, `reviewer-round.md`, `coder-phases.md` and `guard`'s three reference files open with one |
@@ -104,6 +106,7 @@ Every skill but `guard-candidates` has a *Customizing* section naming plain file
 | `code` | `coder-phases.md` | How work is sized, which conventions the Coder consults, what a commit must contain |
 | `review` | `reviewer-round.md`, `coder-disposition.md` | What a Reviewer flags, what a Coder may reject |
 | `decide` | `prompts.md` | What a proposal covers, which records the synthesis writes |
+| `rule-miner` | [`ranking.md`](../skills/rule-miner/references/ranking.md) | How to weigh the consequences of a breach, reach, fixes, test assertions and recent changes |
 | `guard` | `drafter-prompt.md` | What each Drafter is told when it drafts a translation |
 | | `formats.md`, `results.md` | The files `spex` reads and the report it prints, changed only when `spex` changes |
 
@@ -150,7 +153,7 @@ What was run on the delivered files, and what it showed:
 
 | Check | Result |
 | --- | --- |
-| `node --test scripts/skill-atlas.test.mjs` | 134 tests pass, one of them skipped where the suite runs as root: the scan over fixture skill folders, a folder two roots name by one path listed once, differing skills of one name reported as one note naming their folders and no agent, a plugin's copy of a skill, linked or byte for byte the same, one skill reached by its plugin's name, a link to a shared name reaching the caller's sibling, each insight's level, translations and annotations, the server, the `pipelines`, `pin` and `digest` commands, the export, the form of every skill under `skills/`, and what the scan reads from `code`, `review`, `decide`, `guard` and `guard-candidates` |
+| `node --test scripts/skill-atlas.test.mjs` | Covers the scan over fixture skill folders, a folder two roots name by one path listed once, differing skills of one name reported as one note naming their folders and no agent, a plugin's copy of a skill, linked or byte for byte the same, one skill reached by its plugin's name, a link to a shared name reaching the caller's sibling, each insight's level, translations and annotations, the server, the `pipelines`, `pin` and `digest` commands, the export, the form of every skill under `skills/`, and what the scan reads from `code`, `review`, `decide`, `guard`, `guard-candidates` and `rule-miner` |
 | `npm run test:skill-atlas` | 43 browser journeys pass against the real server: groupings, steps, dependencies with a mention neither drawn nor counted, a card's counts shown only where not zero and its folders counted and named, the shown cards' steps opened and closed together, problems marked and counted apart from notes, a selected or focused skill's dependencies, and an insight's skills' all of them, drawn over the dimmed rest, a property's fields a row each, Rescan busy, the details opened by a selection alone and closed back to it, to the very card a skill in two phases was opened from, Help with the legend and the keys, the toolbar at a phone's width, a followed dependency, a folder above the working folder, details, search, filter, focus, insights, an unresolved call listed and an unresolved mention not, frontmatter in error, a name with different versions noted with both folders and compared side by side, any two of three versions compared, versions in any folders noted alike naming no agent, a comparison showing a line's ending and a `SKILL.md` the same in both, 2,002 lines differing only in the first and last, and texts too far apart to pair left unmarked, markup shown as text, pipelines with an edit undone, notes in two pipelines undone apart, a save as the page is hidden, the save conflict, a refused deletion keeping the served page's presets, the unreadable file, the read-only exported page, a skill in its original language, one in Arabic marked alike in its details and its file, the page in Chinese, an annotation written from another text, an atlas reporting no languages, a translation under a compatible tag, one behind its source under the first tag read over a current one under a later tag, a translation refreshed in the state folder over a skill's own behind its source, annotation words over a translation, a language chosen from the page's menu |
 | `spex lint` | No errors in the new decision record and packages |
 | A scan of a real machine | 88 skill folders across 8 locations read as 32 skills and 56 identical copies (copies then compared by `SKILL.md` alone); every one of the links reported as a call is a real one, and `code` and `decide` both link to `review` from the step that invokes it |

@@ -6,6 +6,7 @@
 ## Intent
 
 This package defines the Agent Skills the repository ships from `skills/` and the three workflow skills among them, per [DR-242](../decisions/242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), their `zh-CN` translations per [DR-245](../decisions/245-skills-and-the-atlas-in-the-readers-language.md), their versions per [DR-249](../decisions/249-a-skills-version-rises-with-its-content.md), the `guard` skill, which drafts a guard with a person and brings it in step with the code, per [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-257](../decisions/257-the-model-follows-the-code.md) and [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), and the `guard-candidates` skill, which proposes the rules of a project's specs most worth a guard, per [DR-261](../decisions/261-a-skill-proposes-the-rules-to-guard.md).
+It also defines how `rule-miner` discovers behaviors worth guarding from project evidence, per [DR-262](../decisions/262-mining-rules-from-project-evidence.md).
 It owns their form and procedure, not the atlas that reads them and not the guard a draft becomes [[guards-1](guards.md#guards-1)].
 
 ## External Behavior
@@ -177,6 +178,22 @@ When the `guard-candidates` skill is asked which rules of a project's specs to g
 6. challenge the list against a second reader's, a fresh subagent given the candidates of step 2 and steps 3 to 5, else a separate pass of its own, settling each difference by whether step 3 sets either aside, which is the last barrier, which is the tighter and which loss is irreversible and reaches others, and check the list once against step 5;
 7. report the rules already guarded; the n rules by kind of harm, each with its item IDs, the requirement in plain words, the harm, why tests miss a break, a model sketch, the fault to keep and what stands behind it; five alternates and the strongest rules set aside, each with its reason; and that which rules to guard is the person's to decide.
 
+### The rule-miner skill
+
+#### agent-skills-19
+
+When asked to infer rules worth guarding from project evidence, including one without `specs/`, the `rule-miner` skill shall recommend up to the requested number of distinct unguarded behaviors, ten by default, without changing the project:
+
+- infer intended behavior from the project's ordinary operations, implementation and available tests or documentation, making assumptions explicit;
+- exclude equivalent rules identified by a guard folder [[guards-1](guards.md#guards-1)] and its Verification item's same-file behavior citation [[guards-2](guards.md#guards-2)] regardless of approval or check status, setting possible matches with unresolved coverage aside;
+- compare the consequence and reach of a breach and the value of checking a history of observable events, using the ranking guidance [[agent-skills-2](#agent-skills-2)];
+- use available tests to identify repeatedly asserted outcomes and the failures those assertions could miss, distinguishing shared fixtures from independent scenarios;
+- sample recent production changes, when available, to find repeated edits to the decision behind a rule, accounting for mechanical and unrelated edits;
+- explain how these observations affected selection, keeping critical behaviors eligible even with few tests or changes and counting each defect only once across sources;
+- use available defect and change history to weigh independent serious failures, separating recorded priority from inferred impact and reporting gaps in the sample;
+- count a historical detection only for a confirmed repair whose prior behavior would likely violate the specific proposed rule in an observable case, identifying the fix and distinguishing the estimate from an executed check;
+- give each rule's scope, source evidence, rationale, permitted and forbidden examples and an observable effect, explaining the closest exclusions and any shortfall.
+
 ## Verification
 
 #### agent-skills-7
@@ -241,6 +258,10 @@ When the repository's `skills/` alone is scanned by the atlas, the test shall as
 - its fifth step naming kinds of harm, two first picks for each, at most two places for one operation, the tighter of two rules, and the checker's conclusions from evidence;
 - its sixth step having a fresh subagent, or a separate pass without one, challenge the list, by four questions in order;
 - its seventh step reporting the rules already guarded, the n rules, five alternates and the rules set aside, and saying the choice is the person's.
+
+#### agent-skills-20
+
+When the atlas scans the repository's `skills/` alone, the test shall assert that `rule-miner` appears as an independent skill, with steps for assessing existing coverage, finding and comparing behaviors, weighing confirmed fixes, comparing test assertions with recent changes where available and reporting how the evidence affected the recommendations [[agent-skills-19](#agent-skills-19)], and no call to another skill.
 
 ## References
 

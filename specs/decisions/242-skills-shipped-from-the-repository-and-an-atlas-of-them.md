@@ -6,7 +6,7 @@
 ## Status
 
 Accepted (2026-11-21).
-Amended by [DR-245](245-skills-and-the-atlas-in-the-readers-language.md), [DR-248](248-the-atlas-shows-dependencies-and-differing-versions.md), [DR-249](249-a-skills-version-rises-with-its-content.md), [DR-250](250-the-atlas-arranges-pipelines.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-261](261-a-skill-proposes-the-rules-to-guard.md).
+Amended by [DR-245](245-skills-and-the-atlas-in-the-readers-language.md), [DR-248](248-the-atlas-shows-dependencies-and-differing-versions.md), [DR-249](249-a-skills-version-rises-with-its-content.md), [DR-250](250-the-atlas-arranges-pipelines.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-261](261-a-skill-proposes-the-rules-to-guard.md), [DR-262](262-mining-rules-from-project-evidence.md).
 
 ## Context
 

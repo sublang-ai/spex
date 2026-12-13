@@ -3377,12 +3377,12 @@ test('the zh-CN catalog holds every text the page looks up, and no other (skill-
   assert.deepEqual(Object.keys(catalog.messages).filter((k) => !keys.has(k)), [], 'zh-CN entries the page never looks up');
 });
 
-// agent-skills-7, agent-skills-8, agent-skills-14 and agent-skills-18 (specs/packages/agent-skills.md).
+// agent-skills-7, agent-skills-8, agent-skills-14, agent-skills-18 and agent-skills-20 (specs/packages/agent-skills.md).
 describe('the repository\'s skills', () => {
   const SKILLS = path.join(REPO, 'skills');
   const DESCRIPTION_MAX = 1024; // Agent Skills specification: description at most 1024 characters
   const BODY_MAX_LINES = 500; // Agent Skills specification: SKILL.md body at most 500 lines
-  const SHIPPED = ['code', 'review', 'decide', 'skill-atlas', 'guard', 'guard-candidates'];
+  const SHIPPED = ['code', 'review', 'decide', 'skill-atlas', 'guard', 'guard-candidates', 'rule-miner'];
   const folders = fs.readdirSync(SKILLS, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name);
   // The repository's skills/ alone: an empty project, no home folder, no plugins and a state folder of its own,
   // so nothing installed on this machine can change what is reported.
@@ -3398,7 +3398,7 @@ describe('the repository\'s skills', () => {
   });
   const byName = (n) => atlas.skills.find((s) => s.name === n);
 
-  test('the scan of skills/ alone reports code, review, decide, skill-atlas, guard and guard-candidates (agent-skills-8, agent-skills-14, agent-skills-18)', () => {
+  test('the scan of skills/ alone reports code, review, decide, skill-atlas, guard, guard-candidates and rule-miner (agent-skills-8, agent-skills-14, agent-skills-18, agent-skills-20)', () => {
     assert.ok(atlas.roots.every((r) => r.scope === 'extra'), `only skills/ is scanned: ${atlas.roots.map((r) => r.id)}`);
     for (const n of SHIPPED) {
       const skill = byName(n);
@@ -3897,6 +3897,35 @@ describe('the repository\'s skills', () => {
     assert.match(String(guard.frontmatter.compatibility), /\bJava 11 or later\b/, 'and Java');
     assert.match(String(guard.frontmatter.compatibility), /fresh proof check needs [^.]*\bSPEX_TLAPM\b/);
     assert.match(String(guard.frontmatter.compatibility), /reuse accepted proofs from the check record without TLAPM/);
+  });
+
+  test('the scan exposes rule-miner as an independent workflow (agent-skills-20)', () => {
+    const find = byName('rule-miner');
+    assert.ok(find, 'the rule-miner skill is reported');
+    assert.deepEqual(find.steps.map((step) => step.title), [
+      'Check existing coverage',
+      'Trace the main operations',
+      'Review the defect history',
+      'Compare assertions with recent changes',
+      'Shape each rule',
+      'Report the shortlist',
+    ]);
+    const history = stepText(find, find.steps[2]);
+    const signals = stepText(find, find.steps[3]);
+    const report = stepText(find, find.steps[5]);
+    assert.match(history, /continue from code/i, 'discovery can proceed without a defect tracker');
+    assert.match(history, /production (?:fix|repair)/i, 'require a production repair');
+    assert.match(history, /violation of (?:this|that) exact rule/i, 'credit only direct matches');
+    assert.match(signals, /distinct workflows/i, 'sample separate paths through the tests');
+    assert.match(signals, /assertions/i, 'inspect what tests establish');
+    assert.match(signals, /production edits by issue or merged change/i, 'group related changes');
+    assert.match(signals, /trace them to the decision/i, 'relate changes to the rule');
+    assert.match(report, /which choices these signals changed/i, 'explain the effect on selection');
+    assert.match(report, /official priorit/i, 'report recorded priorities');
+    assert.match(report, /inferred impact/i, 'distinguish assessed impact');
+    assert.match(report, /estimates/i, 'distinguish likely detections from executed checks');
+    assert.ok(!atlas.edges.some((edge) => edge.from === find.id && edge.kind === 'calls'),
+      'selecting candidates requires no other skill');
   });
 
   test('what the scan reads from guard-candidates (agent-skills-18)', () => {
