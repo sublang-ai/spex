@@ -212,11 +212,11 @@ export function prepareKeep(keep: string, guard: string): string {
     join(folder, KEPT_FILE),
     [
       KEPT_MARK,
-      `The files spex verify generated for the guard ${guard}, one folder for each run of TLC,`,
-      "and for each translation's proofs one folder for TLC's parser and one for the proof system.",
+      `The files spex verify generated for the guard ${guard}.`,
+      "When the proof check starts, statements/ holds the statements to prove for every translation.",
+      "Each run of TLC, its parser or the proof system has its command lines in its folder's command.txt.",
       "lines/ holds the files of records the tests wrote, as they wrote them, and sequences.txt",
       "names each sequence with its run; lines-<fault>/ and sequences-<fault>.txt are a kept fault's.",
-      "Each folder's command.txt holds the command lines its tools were run with there.",
       "",
     ].join("\n"),
   );

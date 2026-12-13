@@ -103,7 +103,7 @@ describe("spex verify after a run wrote the check record: the steps a change cal
     const ran = await rerun(dir, ["--keep", keep]);
     assert.equal(ran.code, 0, ran.stdout);
     const kept = readdirSync(join(keep, GUARD));
-    for (const folder of ["form-a", "form-b", "cases", "compare", "proofs-a", "proofs-b"]) {
+    for (const folder of ["form-a", "form-b", "cases", "compare", "statements", "proofs-a", "proofs-b"]) {
       assert.ok(!kept.includes(folder), `no ${folder} folder: ${kept.join(", ")}`);
     }
     assert.ok(existsSync(join(keep, GUARD, "model", "SpexModel.dump")));

@@ -3626,7 +3626,11 @@ describe('the repository\'s skills', () => {
     assert.match(translations, /`guards\/<guard>\/translations\/<name>\.tla`/, 'a translation is saved as <name>.tla');
     assert.match(translations, /\bis given the items, the declaration, the declaration in TLA\+, the form of a translation and the declared code, and nothing else, and sees no other Drafter's work\b/, 'a drafter is given the items, the declaration, the declaration in TLA+, the form and the declared code, none seeing another\'s');
     assert.match(translations, /\bthe translations were not independent\b/, 'the third step says when the report names the translations as not independent');
-    assert.match(sequence, /`spex verify <guard>`/, 'the fourth step runs spex verify');
+    const text = fs.readFileSync(guard.file, 'utf8');
+    assert.match(text, /While drafting, run `spex verify <guard>` with `SPEX_AGENT` unset/);
+    assert.match(text, /A change to a translation or proof file already makes Spex check the model and proofs again/);
+    assert.match(sequence, /Run `spex verify <guard>`/, 'the fourth step targets the guard');
+    assert.match(sequence, /For a fresh comparison skipped by the record, run `spex verify --full <guard>`/);
     assert.match(sequence, /\bdistinguishing sequence\b/, 'which prints the distinguishing sequence');
     assert.match(sequence, /\bthe one question that step puts\b/, 'with the one question its last step puts');
     assert.ok(guard.steps[3].tags.some((tg) => tg.id === 'human.question'), 'the fourth step asks the user');
@@ -3645,6 +3649,24 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /the rule operators misread the item: the same, against the unchanged item/, 'or by rule operators drafted again against the unchanged item');
     assert.match(sequence, /Never change the rule or a case to settle it/, 'never by changing the rule or a case');
     assert.match(proofs, /`guards\/<guard>\/proofs\/<name>_proofs\.tla`/, 'the fifth step has the proof files written as <name>_proofs.tla');
+    assert.match(proofs, /each missing proof file, [^\n]+ in any order/);
+    assert.match(proofs, /`spex verify --keep <folder> <guard>` once/);
+    assert.match(proofs, /Add `--full` only if the check record would skip the proof check and you need the statements/);
+    assert.match(proofs, /If no proof changed, read the kept run's `Proofs:` line or go on to Step 6 for `Not run again:`/);
+    assert.match(proofs, /After adding or correcting proofs, run `spex verify <guard>`/);
+    assert.match(proofs, /`<folder>\/<guard>\/statements\/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each/);
+    assert.match(proofs, /without proof files or TLAPM/);
+    assert.match(proofs, /Do not create placeholders or overwrite existing proofs/);
+    assert.match(proofs, /checks the files in name order and stops at the first failure/);
+    assert.match(proofs, /report the drafts as unchecked/);
+    for (const file of ['prover-prompt.md', 'prover-prompt.zh-CN.md']) {
+      const prompt = fs.readFileSync(path.join(guard.dir, 'references', file), 'utf8');
+      assert.ok(prompt.includes('`<keep>/<guard>/statements/`'), 'all Provers use the same kept folder');
+    }
+    assert.match(check, /unchecked for lack of TLAPM, [^\n]+remaining checks[^\n]+stop here/);
+    assert.match(check, /Accept `Not run again:[^`]+` in place of the cases, comparison, model and proof lines/);
+    assert.match(check, /Tell the person those results came from the check record\. Still check the current result, kept faults and forbidden cases/);
+    assert.match(check, /`Does not pass — not approved` with no other reason, or `Passes` if the approval is already current/);
     assert.match(proofs, /`RuleProved`/, 'naming RuleProved');
     assert.match(proofs, /`AgreementProved`/, 'and AgreementProved');
     assert.match(proofs, /\bdeclare more values\b/, 'a false statement has more values declared');
@@ -3685,7 +3707,6 @@ describe('the repository\'s skills', () => {
     assert.match(check, /`spex approve <guard>` only when the person says so\b/, 'spex approve runs only when the person says so');
     assert.match(check, /`guards\/<guard>\/` with its check record/, 'the sixth step commits checked.json with the guard');
 
-    const text = fs.readFileSync(guard.file, 'utf8');
     const instep = text.slice(text.indexOf('\n## Bringing a guard in step\n'), text.indexOf('\n## Later changes\n'));
     assert.ok(instep.length > 0, 'guard has a part for bringing a guard in step, apart from the six steps');
     assert.match(instep, /This part stands apart from the six steps/, 'apart from the six steps');

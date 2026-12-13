@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=65c4137f5e128f9c57d7968e1f9857304245a24089f32579068b908ab765a428 own=1cb15f8624852224756a85e216ceb95e2723ec5e0a2d8879e4ddfa0a5b61a7ad -->
+<!-- skill-atlas:source sha256=ca13fcef1d528b1c772f501d4e00e880288d015b0997b974b7750f82da030eae own=567d3213bd6623bb3b49f7db23a8ecb4148300c5a32f016277dc53e2b485a53d -->
 > 本文件是 `prover-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Prover 提示词
@@ -22,7 +22,7 @@
 | `<name>` | 这份转译的名字，例如 `a`；证明文件是 `<name>_proofs.tla`，它的模块是 `<name>_proofs` |
 | `<first>` | 按名字顺序的第一份转译，其他每份转译都要被证明与它一致 |
 | `<rule-item>`、`<guard-item>`、`<cited-items>` | 规则的全文、守卫条目连同其用例的全文，以及这两个条目引用的其他每个条目的全文，或 `none` |
-| `<folder>` | `spex verify --keep <keep> <guard>` 留下的文件夹 `<keep>/<guard>/proofs-<name>/parse/`，见本技能的步骤 5 |
+| `<folder>` | 步骤 5 中 `spex verify --keep <keep> <guard>` 为所有 Prover 留下的文件夹 `<keep>/<guard>/statements/` |
 | `<statements>` | 该文件夹中的整个文件 `SpexStatements_<name>.tla` |
 | `<declaration-in-tla>` | 该文件夹中的整个文件 `Declaration.tla` |
 | `<translations>` | 该文件夹中的每份转译，各自放在其文件名之下 |
@@ -32,7 +32,7 @@
 | `<reason>` | `spex verify` 打印的那一行 `Proofs: not accepted — …`，去掉开头的 `Proofs: not accepted — ` |
 
 不要给 Prover 代码，也不要给通向代码的路径：证明只关乎各份转译，不需要别的。
-Prover 可以是同一个代理，依次处理每份转译；让各个 Prover 彼此分开没有好处，因为证明系统会检查它们写的东西。
+可以由一个代理按任意顺序编写所有证明文件，也可以由多个代理并行编写。
 
 ## 编写一个证明文件
 
