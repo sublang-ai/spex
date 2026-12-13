@@ -3964,15 +3964,31 @@ describe('the repository\'s skills', () => {
     assert.match(check, /temporary breach, its replacement must also break the rule and restore the expected state before return/, 'a replacement for a temporary breach exercises the same timing');
     assert.match(check, /If the test triggered a breach, keep the fault and revisit the evidence[^\n]*Record the forbidden effect where it happens/, 'a triggered breach keeps its fault while the observation is repaired');
     assert.match(check, /earlier unmatched record stopped TLC before that effect/, 'an unmatched prefix can prevent TLC from judging the intermediate effect');
-    assert.match(check, /triggered the defect but the behavior still obeyed the rule[^\n]*compare the reasons[^\n]*original and faulty copies[^\n]*independent check[^\n]*same outcome/);
-    assert.match(guardZh, /触发了缺陷，但行为仍符合规则[^\n]*比较原始副本和带缺陷的副本[^\n]*另一项检查[^\n]*相同的结果/);
     const masked = reference('results.md');
     const maskedZh = reference('results.zh-CN.md');
+    for (const guidance of [check, masked]) {
+      assert.match(guidance, /triggered the defect without a breach[^\n]*original and faulty copies gave the same allowed result, compare the reasons/);
+      assert.match(guidance, /different result that the rule still allows, choose a fault that breaks the rule/);
+      assert.match(guidance, /only a combination exposes the forbidden effect[^\n]*keep it as one fault/);
+      assert.match(guidance, /why each change is needed in the patch description[^\n]*item 7/);
+      assert.match(guidance, /Never disable a check in the project itself/);
+    }
+    for (const guidance of [guardZh, maskedZh]) {
+      assert.match(guidance, /触发了缺陷却没有引发违规[^\n]*原始副本和带缺陷的副本[^\n]*规则允许的同一结果[^\n]*比较两者的原因/);
+      assert.match(guidance, /不同的结果，但规则仍允许这个结果[^\n]*另选一个会破坏规则的缺陷/);
+      assert.match(guidance, /只有组合改动才能暴露被禁止的效果[^\n]*合为一个留存缺陷/);
+      assert.match(guidance, /补丁说明中解释每处改动为何必要[^\n]*第 7 项/);
+      assert.match(guidance, /绝不[^\n]*在项目本身禁用检查/);
+    }
+    assert.match(check, /independent check that forced that result[^\n]*On a copy, try changing just the decision/);
+    assert.match(guardZh, /另一项检查单独就能导致该结果[^\n]*在副本上试着只改动/);
+    assert.match(masked, /Spex's guard on its own verifier[^\n]*both copies can refuse publication/);
     assert.match(masked, /uncommitted record independently blocks publication/);
     assert.match(masked, /plant a fault only where that decision uses the shared check\.\s+Leave the early stop, the check for uncommitted files and the probe intact/);
+    assert.match(maskedZh, /Spex 检查自身验证工具的守卫[^\n]*两个副本可能都拒绝发布/);
+    assert.match(maskedZh, /在带缺陷的副本上[^\n]*写入新的检查记录/);
     assert.match(maskedZh, /记录尚未提交[^\n]*阻止发布/);
     assert.match(maskedZh, /只在该判断用到这项共用检查的地方植入缺陷。\s+保留提前停止的逻辑、对未提交文件的检查和原有探针/);
-    assert.match(check, /If the rule allows the behavior the fault introduces, choose a fault that breaks the rule/, 'a defect outside the rule is replaced');
     assert.match(check, /`Rule proved, code validated`/, 'the last step names the passing result');
     assert.match(check, /`spex verify <guard>`/, 'the last step runs spex verify');
     assert.match(check, /draft is ready and only approval is missing[^\n]*whole guard item, the whole rule and the full text of every item either cites directly/);
