@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   counts them when deciding whether that guard passes.
 - `spex verify` reports a guard as unapproved if its agent changed an
   approved item in a commit even when the working text matches.
+- `spex verify` includes ignored files holding a guard's items and
+  direct citations when it lists an agent's revisions.
 
 ## [7.0.0] - 2026-12-06
 

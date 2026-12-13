@@ -221,7 +221,9 @@ function projectPaths(root: string, guards: ReadonlyMap<string, Read>, also: Ite
   const paths = new Set<string>([...listed(root), ...also]);
   // Every guard's folder and every binding's folder, with all they hold.
   walk(root, "guards", paths);
-  for (const { binding } of guards.values()) {
+  for (const { binding, items } of guards.values()) {
+    // Approved items can live in spec files Git ignores.
+    for (const item of items) paths.add(item.file);
     // The files the declaration copies, the tests the test command
     // runs among them, and every probe.
     for (const path of [...binding.files, ...binding.probes]) walk(root, path, paths);

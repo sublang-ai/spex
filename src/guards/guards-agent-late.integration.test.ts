@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { it } from "node:test";
-import { APPROVAL, BINDING_YAML, DECLARATION, GUARD, RESULT_OK, SRC, TRANSLATION_A, block, lineOf, spex, swap, useFixture } from "./guards-fixture.test.js";
+import { APPROVAL, BINDING_YAML, DECLARATION, GUARD, RESULT_OK, SPEC_FILE, SRC, TRANSLATION_A, block, git, lineOf, spex, swap, useFixture } from "./guards-fixture.test.js";
 import { NOT_FIT, OTHER, SECOND, changedSinceRecord, standIn } from "./guards-agent-fixture.test.js";
 
 useFixture();
@@ -22,7 +22,7 @@ const gate = swap(
 // Trigger a second writer from the kept fault's copy, after the agent
 // has recorded how it left the project. Neither the first verify nor
 // one run by the agent itself can trigger it. No timing assumptions.
-async function afterReturn(command: string, late: string, nextGuard = false) {
+async function afterReturn(command: string, late: string, { nextGuard = false, ignored = "" } = {}) {
   const agent = standIn(command);
   const writer = standIn(late);
   const js = `const fs = require("node:fs");
@@ -37,8 +37,13 @@ if (text.includes('"left":') && !fs.existsSync(${JSON.stringify(writer.notes)}))
 }`;
   const dir = await changedSinceRecord([SRC], {
     ...(nextGuard ? { ...SECOND, [`guards/${OTHER}/translations/a.tla`]: gate } : {}),
+    ...(ignored ? { ".gitignore": `/${ignored}\n` } : {}),
     [DECLARATION]: `${BINDING_YAML}commands:\n  - [node, -e, ${JSON.stringify(js)}]\n`,
   });
+  if (ignored) {
+    assert.equal(git(dir, ["ls-files", "--", ignored]), "");
+    assert.equal(git(dir, ["check-ignore", "--", ignored]).trim(), ignored);
+  }
   const names = nextGuard ? [GUARD, OTHER] : [GUARD];
   const ran = await spex(dir, ["verify", ...names], { env: { SPEX_AGENT: agent.command } });
   assert.ok(existsSync(writer.notes), ran.stdout + ran.stderr);
@@ -64,8 +69,26 @@ for (const [path, edit] of [[APPROVAL, changeApproval], [SRC, commitCode]]) {
   });
 }
 
+for (const [what, path, edit] of [
+  ["a cited item", SPEC_FILE, `write("${SPEC_FILE}", read("${SPEC_FILE}").replace("who comes first", "who stands first"));`],
+  ["an approval record", APPROVAL, changeApproval],
+  ["the package intent", SPEC_FILE, `write("${SPEC_FILE}", read("${SPEC_FILE}").replace("This package defines", "This package also defines"));`],
+]) {
+  it(`a late change to ${what} counts even in an ignored file (guards-69)`, async () => {
+    const ran = await afterReturn("", edit, { ignored: path });
+    assert.deepEqual(ran.lines.slice(3, 5), ["  Revised by the agent:", `    ${path}`], ran.stdout);
+    assert.ok(ran.lines.at(-1)?.endsWith(`brought in step, not committed: ${path}`), ran.stdout);
+    assert.ok(ran.all.includes("0 of 1 guards pass."), ran.stdout);
+    const prohibited = ran.all.filter((line) => line.startsWith("Not fit to publish: an agent changed"));
+    assert.deepEqual(prohibited, what === "the package intent" ? [] : [`Not fit to publish: an agent changed what it may not: ${path}`]);
+    assert.ok(ran.all.includes(`Not fit to publish: not committed: ${path}`), ran.stdout);
+    assert.equal(ran.all.at(-1), NOT_FIT);
+    assert.equal(ran.code, 1);
+  });
+}
+
 it("a late path joins the block even when the command failed (guards-69)", async () => {
-  const ran = await afterReturn("process.exitCode = 3;", changeApproval, true);
+  const ran = await afterReturn("process.exitCode = 3;", changeApproval, { nextGuard: true });
   assert.deepEqual(ran.lines.slice(3, 7), [
     "  Revised by the agent:", `    ${APPROVAL}`, "  Result: Inconclusive", "    the agent's command ended with status 3",
   ], ran.stdout);
