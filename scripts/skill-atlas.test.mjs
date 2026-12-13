@@ -3687,6 +3687,7 @@ describe('the repository\'s skills', () => {
       assert.match(prompt, /`\[\] OTHER ->` for a fallback[^\n]*priority[^\n]*nested `IF/);
     }
     const format = reference('formats.md');
+    const formatZh = reference('formats.zh-CN.md');
     assert.match(format, /`CASE` arms disjoint and exhaustive/);
     assert.match(format, /TLC can return [^\n]*pass the model[^\n]*no priority[^\n]*proof[^\n]*can fail/);
     for (const file of ['formats.md', 'formats.zh-CN.md']) {
@@ -3826,7 +3827,12 @@ describe('the repository\'s skills', () => {
       assert.match(reference(file), /overlapping `CASE` arms with different results|给出不同结果的 `CASE` 分支重叠/);
       assert.match(reference(file), /Never edit a translation to make a proof pass|绝不为让证明通过而编辑转译/);
     }
-    assert.match(check, /Record relevant paths the tests miss in `review.md`/);
+    assert.match(check, /In `review.md`[^\n]*known relevant paths the tests did not exercise separately from paths the observation cannot see/);
+    assert.match(check, /Summarize material gaps of both kinds for the person and limit the claim/);
+    assert.match(guardZh, /`review.md`[^\n]*分开列出[^\n]*测试没有走到[^\n]*观测点看不到/);
+    assert.match(guardZh, /向用户概述这两类缺口[^\n]*限定能作出的判断/);
+    assert.match(format, /CLI alone may reach every model step[^\n]*background job untested[\s\S]*writes directly to the file bypasses the probe/);
+    assert.match(formatZh, /测试只经过 CLI[^\n]*模型的每一步[^\n]*没有测试后台任务[\s\S]*直接写文件[^\n]*绕过探针/);
     assert.match(check, /breach in the project's own code, even on an unobserved path, or the guarantee is disputed, stop and follow [^\n]*#a-breach-or-disputed-guarantee/);
     assert.match(check, /Do not offer the guard or seek approval even if the report says `Passes` or only approval is missing/);
     for (const guidance of [check, reference('formats.md')]) {
@@ -3872,7 +3878,7 @@ describe('the repository\'s skills', () => {
     assert.match(check, /\| Probes \|[^\n]*ordinary tests reach a sequence the module cannot faithfully drive/, 'probes can capture histories only ordinary tests can reach faithfully');
     assert.match(check, /Use both when ordinary tests add histories of the same events and effects/, 'ordinary tests can add probe sequences to module coverage');
     assert.match(check, /Write or reuse `guards\/bindings\/<binding>\/review\.md`/, 'a shared note records where each event is observed');
-    assert.match(check, /who performs it and point to the implementation or outside action[^\n]*what it prepares[^\n]*Name each party the code calls and what the model takes from it[^\n]*what the test reads, where and when it reads it[^\n]*why it can reveal a breach[^\n]*paths it misses/, 'the note identifies actors, their actions, setup, called parties, measurements, timing, rationale and limits');
+    assert.match(check, /who performs it and point to the implementation or outside action[^\n]*what it prepares[^\n]*Name each party the code calls and what the model takes from it[^\n]*what the test reads, where and when it reads it[^\n]*why it can reveal a breach/, 'the note identifies actors, their actions, setup, called parties, measurements, timing and rationale');
     assert.match(check, /every change to a resource[^\n]*covers all relevant writers[^\n]*paths that can bypass it and limit the claim/, 'a claim about every change accounts for all relevant writers and bypass paths');
     assert.match(check, /guard-specific reason under that guard's name in this shared note/, 'guard-specific reasons are identified in the shared note');
     assert.match(check, /Update it when the mapping changes/, 'the note tracks changes to the event mapping');
@@ -3880,7 +3886,6 @@ describe('the repository\'s skills', () => {
     assert.match(check, /fault that breaks the rule during the call and restores the expected state before return/, 'the fault can expose a temporary breach');
     assert.match(check, /\bIt writes nothing unless `SPEX_RECORDS` is set\b/, 'a probe writes nothing unless SPEX_RECORDS is set');
     assert.match(check, /With probes alone, name the test whose sequence opens with each permitted case's steps, or write it, and for each forbidden case a test whose sequence, on a kept fault's copy, opens with its steps/, 'with probes alone, a test opens with each permitted case and, on a kept fault\'s copy, with each forbidden case');
-    const formatZh = reference('formats.zh-CN.md');
     assert.match(check, /two different actions count toward the same case[^\n]*rule or case[^\n]*events or their params[^\n]*replacing a folder[^\n]*must not count/);
     assert.match(guardZh, /两种不同的操作[^\n]*同一个用例[^\n]*事件或其参数[^\n]*不能算作替换/);
     assert.match(format, /two actions could count toward the same case[\s\S]*`edit` and `replace` or a param[\s\S]*neither satisfy a permitted replacement case nor reproduce a forbidden one/);
