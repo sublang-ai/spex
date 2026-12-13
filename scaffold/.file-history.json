@@ -46,7 +46,7 @@
     "sha256-77625a315ac14eb6fd5f3c0697f121646ba8c0d976a98c3b51f27f3422cd1afb",
     "sha256-648eb12f6dd2dd5b9c9cebc14708de1a6d2184b698dfeacce93102995878e14a",
     "sha256-f4bdc7cf1ea7be17575fb189abb9fa3cfbc9eeb8a7bccefbbffdbea3d4210608",
-    "sha256-1e72d90f504da9e679478d77f451a10173cfed266d94562bf0116f2a1797c129"
+    "sha256-206a9a10512a7db476b380c3e77fd9defd95e7a101dd11175d890884f01b0597"
   ],
   "specs/packages/licensing.md": [
     "sha256-ff6ce317bf51fb2f4a20dde8790a79f2a1237f6b5835c74e619f6e3d1647ab50",
@@ -74,7 +74,7 @@
   "i18n/zh/specs/packages/git.md": [
     "sha256-a22cc1cc543e0fa56cc42be4a96383b7866235d7b9bd1c27e2d4bb95e67b5667",
     "sha256-e00173422f3eb58ad5052ee315663fbff4362ad897c54f18aeafe8970db76e58",
-    "sha256-cad9eea2296eb2e808e120e91cd5a98a15d38a6c8e10cfec8ded65577c245e6b"
+    "sha256-2aabf3edeb3a971d1fb6f5a4bec94519e7743d6dab3563a02325fb16ecb9e428"
   ],
   "i18n/zh/specs/packages/licensing.md": [
     "sha256-b8219306bb5f6e33a548430c96301f0fa6b14bad36f3cb5ef72dc5338ea81aba",
