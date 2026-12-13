@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=39d8c14c6459a6046c8adc51242655622025021bc97fb8be747ab1894108c281 own=34fc25ac6af45cbe42882c9efc41d9329f1b32e80d0753a6dbae2a430450dbb3 -->
+<!-- skill-atlas:source sha256=39d8c14c6459a6046c8adc51242655622025021bc97fb8be747ab1894108c281 own=fe7c7b53643cde8607f2bdbbfa7624907f5fc4d81af3b7e297f7734c5871d8cf -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -62,7 +62,7 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 它第一次运行时会下载它锁定的那一个 TLC，即 TLC 2.19，并检查其摘要；在连不上它的机器上，由用户把 `SPEX_TLC_JAR` 设为一份副本。
 检查证明需要证明系统。由用户安装 TLAPM，并把 `SPEX_TLAPM` 设为它的 `tlapm` 可执行文件。
 Spex 不用其他任何方式寻找证明系统，也不下载任何证明系统。
-如果重新检查证明时没有可用的 TLAPM，证明不被接受，Spex 仍会检查代码。
+如果实际检查证明时没有可用的 TLAPM，证明不被接受，Spex 仍会检查代码。
 除非 Spex 报告了优先级更高的问题，否则结果是 `Inconclusive`。
 
 ## 角色
