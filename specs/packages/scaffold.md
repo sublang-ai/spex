@@ -54,7 +54,7 @@ Where the `scaffold` subcommand is invoked without `--update`, when it writes `s
 | `<license>` | `Apache-2.0` when the root `LICENSE` is the bundled text, written by this run or already there [[scaffold-36](#scaffold-36)] | kept, with the same warning |
 
 - A placeholder never resolves to the template's own holder, and the bundled files keep their upstream SPDX lines.
-- An existing `specs/packages/licensing.md` is left as it is [[scaffold-4](#scaffold-4)]; a pinned seed no longer matches a bundled version, so `--update` keeps it as user-modified [[scaffold-11](#scaffold-11)].
+- An existing `specs/packages/licensing.md` is left as it is [[scaffold-4](#scaffold-4)]; a pinned seed no longer matches a bundled version, so `--update` keeps it as user-modified [[scaffold-11](#scaffold-11)] [[scaffold-40](#scaffold-40)].
 
 ### Update
 
@@ -65,8 +65,8 @@ Where the `scaffold` subcommand is invoked with `--update` and no `<path>` argum
 1. Write every **framework file** from the bundled template, creating framework files that are missing in older specs trees:
    - when the framework file being replaced holds content that matches no recognized bundled version — a genuine user modification rather than an older pristine version — the CLI still replaces it, reports it with an `(overwritten — user-modified)` indicator, and warns clearly before completing, naming the file and pointing the user to where the change can be reviewed and reconciled;
    - unmodified and older-pristine framework files are replaced without this warning or indicator.
-2. For every **seed file**, refresh it with the bundled template when the user has not customized it — that is, when the working-tree content matches a previously distributed bundled version of that file, or when the seed is absent:
-   - customized seeds are left unmodified and reported as `(kept — user-modified)`;
+2. Refresh each **seed file** from the bundled template if it is absent or still matches a bundled version of that seed [[scaffold-40](#scaffold-40)]:
+   - report a customized seed as `(kept — user-modified)`;
    - absent seeds are reported as `(created)`;
    - users who do not want a refreshed or newly created seed remove it after `--update`.
 3. Reconcile the selected agent-instruction targets per [[scaffold-5](#scaffold-5)].
@@ -74,6 +74,12 @@ Where the `scaffold` subcommand is invoked with `--update` and no `<path>` argum
 5. Print per-file indicators, a clear completion message that points to `spex lint`, and one copy-paste-ready structure-reconciliation prompt: the ordinary merge prompt, or the migration prompt of [[scaffold-26](#scaffold-26)] on a tree carrying a legacy generation:
    - per-file indicators are the only path-level summary printed to stdout for the run, with exactly one indicator line per path, and no path summary follows the selected structure-reconciliation prompt;
    - the stderr diagnostics of step 1 are not stdout path-level summaries and are exempt from this rule.
+
+#### scaffold-40
+
+While an existing seed file [[scaffold-19](#scaffold-19)] matches no bundled version of that same seed, when `spex scaffold --update` runs, the CLI shall leave the file in place byte for byte without overwriting it even temporarily:
+
+- A match uses the canonical content hash [[scaffold-21](#scaffold-21)] and the histories recognized for this update [[scaffold-22](#scaffold-22)], including both languages on a switch [[scaffold-39](#scaffold-39)].
 
 #### scaffold-12
 
@@ -149,7 +155,7 @@ Where `--update` switches the tree's authoring language, the CLI shall write the
 
 - both languages' bundled versions count as pristine for the run, so a file bundled in the source language converts rather than reporting as user-modified ([[scaffold-14](#scaffold-14)], [[scaffold-23](#scaffold-23)]);
 - files with no overlay for the target language stay at their English bundled version ([[scaffold-31](#scaffold-31)]);
-- a customized seed is kept and a customized framework file replaced, as in any update ([[scaffold-11](#scaffold-11)]);
+- a customized seed is kept [[scaffold-40](#scaffold-40)] and a customized framework file replaced, as in any update ([[scaffold-11](#scaffold-11)]);
 - the run reports the switch and prints `scaffold/language-switch-prompt.md`, the agent prompt for translating the project's own specs, since translation is judgment work rather than CLI work;
 - `--lang` also settles the language of a tree whose own declaration cannot ([[scaffold-53](#scaffold-53)]), so neither the stop nor its warning applies.
 
@@ -264,10 +270,10 @@ The manifest schema is a flat JSON object mapping POSIX relative paths to arrays
 
 #### scaffold-22
 
-Where `isPristine(basePath, relPath, language)` is called, it shall classify the target file against the recorded bundled history:
+Where `isPristine(basePath, relPath, language, alsoRecognize)` is called, it shall classify the target file against the recorded bundled history:
 
 1. it returns `"missing"` when no file exists at `<basePath>/<relPath>`;
-2. otherwise, it computes the canonical SHA-256 hash of the file's content and returns `"pristine"` when the hash is a member of the history for either the English base path or the caller-provided active-language overlay path ([[scaffold-21](#scaffold-21)]), or `"modified"` otherwise.
+2. otherwise, it computes the canonical SHA-256 hash of the file's content and returns `"pristine"` when the hash is a member of the history for either the English base path or the active-language overlay path [[scaffold-21](#scaffold-21)], including any source language supplied in `alsoRecognize` on a switch [[scaffold-39](#scaffold-39)], or `"modified"` otherwise.
 
 #### scaffold-47
 
@@ -281,7 +287,7 @@ Where `getLegacyFileHistory(relPath)` is called, it shall load the bundled `scaf
 Where `refreshPristineSeeds()` is called with a base path and active language, it shall, for each seed path returned by `getSeedSpecFiles()`, consult `isPristine` ([[scaffold-22](#scaffold-22)]) and refresh or report the seed:
 
 - on `"pristine"`, when the target's canonical SHA-256 differs from the active-language bundled template's, it overwrites the target and reports the path with an `(updated)` indicator; when they match, it leaves the target unwritten and reports the path with an `(unchanged)` indicator;
-- on `"modified"`, it leaves the target file unmodified and reports the path with a `(kept — user-modified)` indicator;
+- on `"modified"`, it preserves the seed [[scaffold-40](#scaffold-40)] and reports the path with a `(kept — user-modified)` indicator;
 - on `"missing"`, it creates target parent directories as needed, writes the active-language bundled template, and reports the path with a `(created)` indicator — users who do not want a seed remove it after `--update`.
 
 ### Update Orchestration
@@ -346,6 +352,26 @@ Where `reconcileAgentSpecs()` is called with selected targets, it shall read `sc
 
 ### Update Coverage
 
+#### scaffold-41
+
+When `spex verify` checks scaffold updates, it shall find that the CLI preserves a person's changes to a seed [[scaffold-40](#scaffold-40)] in these cases:
+
+- permitted — a committed edit: the person commits an edit to a seed in an English project. The update leaves every byte in place throughout.
+- forbidden — an edit lost: the same update replaces the edited seed with the bundled template.
+- forbidden — an edit briefly lost: the same update overwrites the edited seed and restores it before returning.
+- permitted — another seed's text: the person replaces a seed with the bundled text of a different seed. The update leaves that text untouched.
+- forbidden — the wrong history: the same update replaces that text with the template for the path.
+- permitted — an older version: the update replaces an earlier bundled version of the seed with the current template.
+- permitted — a language switch: the update switches an untouched English seed to the Chinese template.
+- permitted — a missing seed: the update creates the missing file from its template.
+- permitted — a late edit: after the update finds an older bundled version, the person edits the seed before the replacement. The update leaves the edit untouched.
+- forbidden — a late edit lost: the same update overwrites the late edit with the current template.
+- permitted — a new file arrives: the update finds no seed. The person saves their own file there before creation and the update leaves it untouched.
+- forbidden — a new file lost: the same update overwrites the person's new file with the template.
+- permitted — current text with different line endings: the update leaves the current bundled seed with its existing Windows line endings.
+- permitted — a Chinese seed in an English tree: an ordinary English update leaves the Chinese text untouched.
+- forbidden — an unrelated language counts: the ordinary English update replaces that Chinese text with the English template.
+
 #### scaffold-24
 
 Where `--update` is exercised ([[scaffold-11](#scaffold-11)]), the test suite shall cover each row of the state matrix below — the framework ([[scaffold-14](#scaffold-14)]) and seed ([[scaffold-23](#scaffold-23)]) refresh paths — asserting both (a) the printed indicator for that path and (b) the post-run file-system state, so that an over-eager indicator cannot pass while bytes remain unchanged or vice versa:
@@ -361,7 +387,7 @@ Where `--update` is exercised ([[scaffold-11](#scaffold-11)]), the test suite sh
 | framework | file absent (including missing parent directories) | `(updated)` | bytes equal bundled current |
 | seed | hash is in history and equals bundled current | `(unchanged)` | bytes unchanged |
 | seed | hash is in history but not current | `(updated)` | bytes equal bundled current |
-| seed | hash is not in history | `(kept — user-modified)` | bytes unchanged |
+| seed | hash is not in history | `(kept — user-modified)` | bytes unchanged [[scaffold-40](#scaffold-40)] |
 | seed | file absent (including missing parent directories) | `(created)` | bytes equal bundled current |
 
 #### scaffold-25
@@ -409,7 +435,7 @@ Where the `scaffold` subcommand is exercised with language selection, the test s
 
 - the Chinese fresh scaffold case asserts that translated specs contain no source-pin comments [[scaffold-32](#scaffold-32)] and that template selection excludes the source-pin manifest and leaves fallback files byte-identical to their English templates [[scaffold-31](#scaffold-31)];
 - the Chinese fresh scaffold includes the translated meta rules, structure decision, index, Git and licensing packages, and starter intent with the Chinese authoring declaration and localized record/package headings [[scaffold-28](#scaffold-28)];
-- the localized update case asserts that released pristine Chinese framework and seed files with inline source pins [[scaffold-21](#scaffold-21)] update to the current templates without pin comments [[scaffold-32](#scaffold-32)] or a user-modification warning [[scaffold-18](#scaffold-18)], that a customized seed stays byte-identical [[scaffold-23](#scaffold-23)], and that a subsequent update reports the refreshed framework and seed files unchanged [[scaffold-14](#scaffold-14)] [[scaffold-23](#scaffold-23)];
+- the localized update case asserts that released pristine Chinese framework and seed files with inline source pins [[scaffold-21](#scaffold-21)] update to the current templates without pin comments [[scaffold-32](#scaffold-32)] or a user-modification warning [[scaffold-18](#scaffold-18)], that a customized seed stays byte-identical [[scaffold-40](#scaffold-40)], and that a subsequent update reports the refreshed framework and seed files unchanged [[scaffold-14](#scaffold-14)] [[scaffold-23](#scaffold-23)];
 - the language-switch cases assert that `--update --lang` converts the overlay-bearing bundled files in both directions with no user-modified warning and prints the translation prompt, and that a code matching the declared language is an ordinary update ([[scaffold-39](#scaffold-39)]);
 - the undeterminable-language cases assert that a Chinese tree whose marker line was damaged stops the update with nothing written, that a tree with no `specs/meta.md` proceeds as `en` with a warning, and that each diagnostic states the marker, commit, and rerun steps its recovery needs before the test performs exactly those steps and reaches the Chinese overlay ([[scaffold-53](#scaffold-53)]).
 
