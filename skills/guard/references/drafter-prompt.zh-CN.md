@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=ed1ab1b27c649d13db186a1664c7ebd8188ad63bb9c601276323276a97b4c889 own=30ab85a638900a00a977ca03ee9d6d612f892c4b7ad0ab7f275d6c3a01aadb34 -->
+<!-- skill-atlas:source sha256=d8b465199dfd03bde1dc676fb1c59ddbbd1885fa707cd263076a2c6dd6e61ef4 own=6a3fbc43c8f657a0f8a5e919349143c1b1124afd9f15c40028beda067714d473 -->
 > 本文件是 `drafter-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Drafter 提示词
@@ -71,6 +71,8 @@ Each set in the declaration in TLA+ is any set of values, not only the few the d
 A set is a type, not a list of who takes part: give the same answers whatever other values a set holds, and keep who or what takes part in the state, from the events that say so; never ask something of a whole set, as whether every one of its values has done something or whether an unused one is left.
 Where the items rely on an order among a set's values, use the declaration's `<Set>Before(x, y)`, that `x` comes before `y`, and `<Set>First(S)`, the member of a nonempty set `S` that comes first.
 Never write `CHOOSE`: choose among values with `<Set>First`, so no answer rests on TLC's own order.
+Make `CASE` arms disjoint and exhaustive for all inputs. TLA+ gives no priority to the first true arm. If overlapping arms give different results, TLC can pass while a proof that depends on the first result fails.
+Use `[] OTHER ->` for a fallback. Where the code gives one condition priority over another, use nested `IF ... THEN ... ELSE`.
 Never write a prime, `ENABLED` or `UNCHANGED`: a translation speaks of the state it is given, never of the next.
 State no theorem, lemma, constant, variable or assumption: a translation only defines operators.
 Write the word MODULE only in the opening line, and use only printable ASCII characters, comments included.

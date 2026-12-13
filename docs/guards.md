@@ -895,6 +895,8 @@ With you, it writes the rule and the cases.
 It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently.
 It runs `spex verify` and follows [the steps for differences](#where-translations-differ).
 Once the translations agree, it has an agent write the proofs, writes the binding and its review note, and keeps a fault for every forbidden case.
+At a failed proof step it checks for overlapping `CASE` arms with different results. TLA+ gives the first true arm no priority, even if TLC passed. A translation relying on that priority is drafted again.
+Otherwise the agent declares more values so that TLC searches further or has the proof completed. It changes no statement, assumption or translation to make a proof pass.
 It plants faults only on copies and never changes your product to make a fault reproducible.
 The review note lists paths the tests miss. A known breach, even on one of those paths, blocks the offer of a guard even if it passes.
 If the guarantee is in dispute, settle it in the specs first.
@@ -905,7 +907,6 @@ Before splitting an item or changing shared files, it checks which guards depend
 If only approval is missing, it shows you all the inputs in full and the cases with their steps.
 It stops at `awaiting approval` unless you expressly authorized it to approve those inputs in this conversation.
 Commit the guard with the check record its last `spex verify` left.
-Where a proof is not accepted, it declares more values so that TLC searches further, or has the proof completed; no statement, assumption or translation is changed to make a proof pass.
 
 ## Probes
 

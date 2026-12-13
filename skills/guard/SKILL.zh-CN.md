@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=c11383be74e43eeca431fe71ccab05814894043c8cf6a1b3ff309fdf01d2f0be own=eae4eb86326deffa44a3e06a5a88cba7f9bdefd0dc6a27e3786f4fabbca4c7d8 -->
+<!-- skill-atlas:source sha256=92d8327005a4f8e7c0b93ddbdfb4737b96e282eaa4acc0ce2554ce76294a4f2e own=f2423ae38b9a93a067d3e974eb47752a794a43ffdaec5a2ed93331bb8e73dd19 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -143,6 +143,7 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 如果宿主支持，就在项目外把同样的完整输入放在一个只读文件包中供每个 Drafter 读取。否则，在提示词中直接给出全部输入。
 在各自的路径下给出声明的每个代码文件。绝不用摘要或节选代替，也不为适应篇幅而缩小 `code` 的范围。
 不要向任何 Drafter 展示守卫文件、其他转译或你自己对答案的看法。
+要求 `CASE` 的各分支互斥且覆盖所有输入。默认分支用 `OTHER`，优先级用嵌套的 `IF`。TLA+ 不给第一个条件为真的分支优先权。如果重叠分支给出不同结果，TLC 的检查可能通过，而依赖第一个结果的证明却可能失败。
 
 把每个回复中的 TLA+ 文件原样保存为 `guards/<guard>/translations/<name>.tla`，用告诉它的 Drafter 的那个名字：文件中 `---- MODULE <name> ----` 那一行必须写着文件的名字。
 如果项目要求文件带有文件头，例如许可证行，就把它作为 TLA+ 注释行（`\*` 加上文本）加在那一行之下，其他一概不改。
@@ -235,7 +236,7 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 证明文件的形式和这些陈述见 [references/formats.zh-CN.md](references/formats.zh-CN.md)。
 
 1. 用项目之外的文件夹运行一次 `spex verify --keep <folder> <guard>`。只有在检查记录会使这次运行跳过证明检查、而你又需要陈述时，才加上 `--full`。证明检查一开始，`<folder>/<guard>/statements/` 中就有 `Declaration.tla`、每份转译和各自的 `SpexStatements_<name>.tla`。即使没有证明文件或 TLAPM 也能取得这些文件。不要为了取得陈述而创建占位文件或覆盖已有的证明。
-2. 对每个缺少的证明文件，从同一个文件夹取材，填好 [references/prover-prompt.zh-CN.md](references/prover-prompt.zh-CN.md) 中的提示词，发给 Prover。多个 Prover 可以并行工作。把每份回复中的证明文件原样保存，项目要求的文件头加在它的 `---- MODULE <name>_proofs ----` 那一行之下。
+2. 对每个缺少的证明文件，从同一个文件夹取材，填好 [references/prover-prompt.zh-CN.md](references/prover-prompt.zh-CN.md) 中的提示词，发给 Prover。多个 Prover 可以并行工作。如果 Prover 没有给出证明而是报告了问题，按下文处理。把收到的证明文件原样保存，项目要求的文件头加在它的 `---- MODULE <name>_proofs ----` 那一行之下。
 3. 如果证明没有变化，就阅读保留文件的那次运行的 `Proofs:` 行；若显示 `Not run again:`，则进入步骤 6。添加或更正证明后，运行 `spex verify <guard>`，并阅读它的 `Proofs:` 行。Spex 按名字顺序检查文件，遇到第一个失败就停止。
 
 检查时需要 TLAPM。如果运行报告没有证明系统，请用户把 `SPEX_TLAPM` 设为可用的 `tlapm` 可执行文件，再次运行；或者在报告中说明草稿尚未检查，然后进入步骤 6。
@@ -243,9 +244,12 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 `Proofs: accepted — the proof system <v> proved, for any values, …` 表示每个证明文件都被接受：进入步骤 6。
 `Proofs: not accepted — <reason>` 指出第一个未被接受的证明文件及其原因；results.md 列出了每一种原因。
 如果原因与文件的形式有关，就把它转给该文件的 Prover 去改正。
-如果证明系统无法证明某一步，那可能是陈述在 TLC 没有搜索的值上为假，也可能是证明缺了一步；报告不说是哪一种。
-把原因转给 Prover，让它把证明补完整。
-如果 Prover 发现陈述为假，它会给出展示这一点的状态和事件：为它指出的集合声明更多的值，按该集合的顺序列出，好让 TLC 搜索得更远，然后回到步骤 4，TLC 届时会在那些值上找到一个差异或一条被破坏的规则。
+如果证明系统无法证明某一步，就把原因转给 Prover。报告没有诊断失败的原因。
+
+- 即使 TLC 的检查通过，也要在失败的证明义务处检查是否有给出不同结果的 `CASE` 分支重叠。如果转译依赖分支优先级，报告这些分支和输入，按步骤 4 对误读代码或条目的做法处理。回到步骤 3，让全新的 Drafter 重新起草各份转译，再按步骤 4 比较。
+- 如果陈述在 TLC 没有搜索的值上为假，依据 Prover 给出的状态和事件，为它指出的集合声明更多的值，按该集合的顺序列出。回到步骤 4，让 TLC 搜索得更远。
+- 如果证明缺了一步，让 Prover 补完整。
+
 增加已声明的值不会改变 TLA+ 形式的声明，所以转译不必因此重新起草。
 绝不要为了让证明通过而改变陈述、假定或转译，也绝不要为此减少已声明的值。
 

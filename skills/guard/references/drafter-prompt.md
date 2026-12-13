@@ -69,6 +69,8 @@ Each set in the declaration in TLA+ is any set of values, not only the few the d
 A set is a type, not a list of who takes part: give the same answers whatever other values a set holds, and keep who or what takes part in the state, from the events that say so; never ask something of a whole set, as whether every one of its values has done something or whether an unused one is left.
 Where the items rely on an order among a set's values, use the declaration's `<Set>Before(x, y)`, that `x` comes before `y`, and `<Set>First(S)`, the member of a nonempty set `S` that comes first.
 Never write `CHOOSE`: choose among values with `<Set>First`, so no answer rests on TLC's own order.
+Make `CASE` arms disjoint and exhaustive for all inputs. TLA+ gives no priority to the first true arm. If overlapping arms give different results, TLC can pass while a proof that depends on the first result fails.
+Use `[] OTHER ->` for a fallback. Where the code gives one condition priority over another, use nested `IF ... THEN ... ELSE`.
 Never write a prime, `ENABLED` or `UNCHANGED`: a translation speaks of the state it is given, never of the next.
 State no theorem, lemma, constant, variable or assumption: a translation only defines operators.
 Write the word MODULE only in the opening line, and use only printable ASCII characters, comments included.
