@@ -148,11 +148,26 @@ The instruction files from `spex scaffold` tell your agent to read the specs bef
 There is no fixed process: you don't have to change your own workflow.
 Ask for changes as usual: the agent records new decisions and intents, updates the packages, and changes the code to match.
 
+### Find rules to guard
+
+Even without a `specs/` folder, [`rule-miner`](skills/rule-miner/SKILL.md) can recommend rules from your code, tests, change history and issue reports.
+
+```sh
+npx skills add sublang-ai/spex --skill rule-miner
+```
+
+Ask your agent, “Use rule-miner to find the five most valuable rules to guard in this project.”
+It looks for serious failures a guard could have caught and checks what today's tests might miss.
+You can point it to a tracker export with issue IDs, priorities and resolutions.
+Each suggestion includes an allowed example, a forbidden outcome and where to observe the difference.
+The skill leaves your project unchanged.
+
+To choose among requirements already written in your spec packages, install [`guard-candidates`](skills/guard-candidates/SKILL.md) with `npx skills add sublang-ai/spex --skill guard-candidates`.
+
 ### How to guard a rule
 
 Choose a red line your software must never break, such as no double charge, no release without approval, or no access to another tenant's data.
 Start with one that is costly to break, fits in one sentence and involves code your tests can run.
-To have your agent propose the rules of your specs most worth a guard, add the `guard-candidates` skill with `npx skills add sublang-ai/spex --skill guard-candidates` and ask it which rules to guard.
 
 1. Install Java 11 or later and the TLA+ proof system, which `spex verify` needs ([setup](docs/guards.md#what-spex-verify-needs)).
 2. Add the `guard` skill, the instructions your agent follows to guard a rule:
