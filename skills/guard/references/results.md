@@ -50,7 +50,7 @@ Without the code, for each guard:
 2. **Cases.** TLC checks that every translation allows each permitted case and forbids each forbidden case, and that under every translation the rule applies at some step of a permitted case.
 3. **Translations against each other.** TLC checks all translations side by side at the declared values: at every step any of them reaches they must give the same four answers, compared in this order: whether the event is legal, what the model's effect is, whether the rule applies, and whether an effect is forbidden, the last for every declared effect. A guard needs two translations or more: one has nothing to be compared with, and the guard then does not pass.
 4. **On the model.** TLC checks the model of the first translation in name order at the declared values: in every state the model reaches, for every legal event, the model's effect is a declared effect and the rule does not forbid it. TLC ends only when no state is left, so the check is complete for this model and the declared values.
-5. **Proofs.** Where the first four hold, the proof system checks each translation's proof file, in name order: that each model keeps the rule and that every other translation agrees with the first, for any values. The first proof file not accepted ends this check, with its reason.
+5. **Proofs.** Where the first four hold, Spex reports if no proof system is available. Otherwise it checks each translation's proof file in name order to establish that each model keeps the rule and that every other translation agrees with the first, for any values. The first proof file not accepted ends this check, with its reason.
 
 When Spex takes the model check and proofs from [the check record](#the-check-record), it skips steps 1 to 5 above and needs no TLAPM.
 One run of TLC lists the model's steps for the code to be tested against.
@@ -221,9 +221,10 @@ Where the binding has a module and probes both, the first line is the module's, 
 | `Approval: not approved — no approval record` | There is no approval record | Finish the draft and follow Step 6 |
 | `Approval: not approved — the agent wrote the approval record` | The agent that brought the guard in step wrote its approval record, which only a person's word may do | An agent bringing a guard in step may never approve. Leave approval to the person |
 | `Approval: not approved — <path>: <cause>` | The approval record cannot be read as `spex approve` writes it, as after a merge conflict | Review the guard as for a first approval, then ask the person; `spex approve <guard>` replaces the record |
-| `review the rule and the cases, then run spex approve <guard>` | Printed under every `not approved`, for the person | It is not the person's word; never run `spex approve` on this line |
+| `The person reviewing the rule and cases can run spex approve <guard> if they agree.` | Printed under every `not approved`, for the person | It is not the person's word; never run `spex approve` on this line |
 | `Check record: written, commit guards/<guard>/checked.json` | The run wrote the guard's check record, which differs from what stood there | Follow [The check record](#the-check-record) |
 | `Check record: removed, commit the removal of guards/<guard>/checked.json` | The record held a part this run did not establish, and keeps none | Follow [The check record](#the-check-record) |
+| `Check record: <action> — guards/<guard>/checked.json. The previous record covered this model. Review why the proofs were not accepted and rerun spex verify --full <guard> before committing.` | `<action>` is `written` for a record retaining only `code` or `removed` if nothing remains. Spex did not accept the proofs for the same model | Read the reason on the `Proofs:` line. If no prover was available, set `SPEX_TLAPM` to a working TLAPM before rechecking |
 | `Check record: cannot be read — guards/<guard>/checked.json: <cause>` | The record is not in the form `spex verify` writes, as after a merge conflict, so the run took nothing from it | Nothing: the run writes it anew where it establishes a part. Follow [The check record](#the-check-record) |
 | `Check record: not written — <cause>` | The record could not be written. No result changes | Mend what the cause names and run again |
 | `Not run again: the model check and the proofs, as the check record holds them.` | In place of the four lines from `Cases, without the code:` to `Proofs:`: the model is as the record holds it | See [The check record](#the-check-record) |
@@ -239,7 +240,7 @@ Where the binding has a module and probes both, the first line is the module's, 
 | `On the model: Rule broken on the model — …` | The model, which says what the code does, gives an effect the rule forbids | See [Rule broken on the model](#rule-broken-on-the-model) |
 | `On the model: not checked — TLC was stopped after <n> seconds` | A timeout | See [Why a result is Inconclusive](#why-a-result-is-inconclusive) |
 | `Proofs: accepted — the proof system <v> proved, for any values, that each model keeps the rule and <b> agrees with <a>` | Every proof file was accepted: each model keeps the rule, and every translation after the first agrees with the first, for any values. With one translation the line ends `that the model keeps the rule`; with more, `and <b>, <c> and <d> agree with <a>` | Nothing |
-| `Proofs: not accepted — <reason>` | The first proof file not accepted, and why | See [Why the proofs are not accepted](#why-the-proofs-are-not-accepted) |
+| `Proofs: not accepted — <reason>` | Why Spex could not check the proofs or why it did not accept a proof file | See [Why the proofs are not accepted](#why-the-proofs-are-not-accepted) |
 | `Proofs: not checked — <why>` | The checks without the code did not all hold, so no proof was checked. `<why>` is as on the `On the code` line | See the line the reason names |
 | `On the code: <n> steps tested, each after a shortest sequence from a fresh start: each gave the model's effect` | Every step of the model was caused on the copy once, and the observed effect equalled the model's each time. For a model of one step the line reads `1 step tested, after a shortest sequence from a fresh start: it gave the model's effect` | Nothing |
 | `On the code: <n> steps tested, …: <a> gave the model's effect, <b> an effect the rule forbids, <c> another effect, <d> not reached` | Some did not. A step is not reached where an earlier record of its sequence was already not matched. The line ends `, <e> not judged` where TLC was stopped, or ran out of memory, while it judged the records, before it reached those steps. The counts add up to the steps tested | See the result |
@@ -547,8 +548,10 @@ If no translation is left, follow the same check of inputs as for a failed case 
 
 ## Why the proofs are not accepted
 
-The proofs are checked only where the checks without the code all hold, and the proof files in name order.
-The first proof file not accepted ends the check, and its reason is printed after `Proofs: not accepted — ` and again under `Result:`:
+Spex reaches the proof check only when the preceding checks without the code hold.
+If no proof system is available, Spex reports why before checking any proof file.
+Otherwise it checks the files in name order and stops at the first one it cannot accept.
+In either case, Spex prints the reason after `Proofs: not accepted — ` and again under `Result:`, even if a higher-priority finding determines the result.
 
 ```text
   Proofs: not accepted — guards/lock-9/proofs/a_proofs.tla:10:21: the proof system could not prove this step
@@ -568,7 +571,7 @@ Never edit a translation to make a proof pass.
 | Reason, `<p>` being the proof file | Means | Do next |
 | --- | --- | --- |
 | `no proof system: set SPEX_TLAPM to a tlapm executable` | This guard needs a fresh proof check and the run has no proof system | Have the person install TLAPM and set `SPEX_TLAPM` to its `tlapm` |
-| `SPEX_TLAPM names <value>, which is no file — …`, `SPEX_TLAPM (<value>) does not run as tlapm: … — …`, `SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — …` | `SPEX_TLAPM` names no working `tlapm` | Have the person correct `SPEX_TLAPM` |
+| `SPEX_TLAPM names <value>, which is no file — …`, `SPEX_TLAPM (<value>) does not run as tlapm: … — …`, `SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — …` | `SPEX_TLAPM` names no working `tlapm` | Check the path. Try `--version` and `--where` on that executable in the same environment. Some builds run `ps` at startup. If a required command is blocked, ask the person for a host where it is permitted |
 | `<p>: not found — every translation needs its proofs` | A translation has no proof file | Step 5 of the skill |
 | `<p>:<line>:<col>: the proof system could not prove this step`, or the same with no place | The proof system did not prove the step at that place | Relay the reason to the Prover. If the translation relies on arm priority, report the arms and input. Check the evidence in Step 4 and the redraft limit in Step 3. For a false statement, declare more values and return to Step 4. Otherwise have the proof completed |
 | `<p>: the proof system could not prove the statements from its theorem RuleProved`, or `theorems RuleProved and AgreementProved` | The theorems do not state what the statements state | Relay it to the Prover |
@@ -799,7 +802,7 @@ The causes are printed under `Result: Inconclusive`, and under a higher result t
 | `a failing binding: <cause>` | The binding lacks both its module and its probes (`no binding.mjs and no tests`) or its `files` (`the declaration names no files`), the copy could not be made, as where `the project's files changed while the guard was checked[: <path>]` or `<path> leads out of the project`, a command or the test command could not start, a command ended with a non-zero status, the module did not load or lacks an export, a function threw, a returned value is not the declared effect, the copy's process ended before every sequence was caused, a probe wrote a line that is refused, the folder of records holds an entry that is no `<name>.jsonl` file, `the folder of records could not be read: <cause>`, or the tests wrote no sequence. A path the cause names inside the copy is relative to the copy. The project's files changed where a file of the binding's folder or a probe changed, was added or is gone since the guard was loaded, or the copied files changed before a kept fault's copy was made. A path leads out of the project through a link that leaves it. The folder of records could not be read where the tests removed the folder `SPEX_RECORDS` names or left a file of it unreadable, and none of their lines was read | Before Step 6, `no binding.mjs and no tests` is expected. Where the project's files changed, run again once nothing is editing the project. Where a path leads out of the project, keep the file in the project. Where the folder of records could not be read, mend the tests. Otherwise correct the module, the probe, `files`, `commands` or `tests`. Where the cause names a value outside its declared type, the declaration may be too narrow for what the code returns: changing its sets or events means drafting the translations again |
 | `a project file loaded from outside the copy: <path>` | The module, or code it loads, reached a project file that `files` does not name. This is seen in the main thread of the copy's process alone | Add it to `files` |
 | `a sequence did not repeat: caused again, its last step gave another effect` | Through the module, the same events from a fresh start gave two effects; both are printed, as `first` and `again`. TLC judges both records, so the result above it is often `Code differs from the model` | Find what the module or the code keeps from one sequence to the next, or what depends on the clock, a random number or the order of a listing. Correct the module; where it is the code's own behavior, make its cause an event, or tell the person the behavior cannot be validated this way |
-| `the proofs were not accepted: <reason>` | A proof file was not accepted | See [Why the proofs are not accepted](#why-the-proofs-are-not-accepted) |
+| `the proofs were not accepted: <reason>` | The proof system was unavailable or Spex could not accept a proof file | See [Why the proofs are not accepted](#why-the-proofs-are-not-accepted) |
 | `the tests ended with status <n>[: <cause>]`, `the tests were ended before they finished[: <cause>]` | The test command failed, or a signal ended it, `<cause>` being the last line of its standard error. Its records were judged all the same | A test of the project failed: show the person. The result stays `Inconclusive` even where every record matched |
 | `the tests left processes running when they ended` | The test command ended, whatever its status, while a process it started still ran. Spex stopped that process before it read the lines, so whatever it had yet to write is missing. It can only see such a process in the test command's group, or on Linux one that holds the copy's folder in its environment; on macOS one that started a session of its own, and on Windows any, goes unseen | Find the test or the harness that starts a process and does not wait for it, as a server, a worker or a watcher, and have it wait for that process or stop it before the tests end |
 | `a timeout: the tests were not done after <n> seconds` | The test command was stopped at `limits.seconds`, and all it started. The lines written so far were judged | Find the test that never ends; raise `seconds` only where the suite is slow for good reason |
@@ -1036,7 +1039,7 @@ This takes precedence over the commit instructions here and in the CLI report.
 It does not apply when bringing a guard in step.
 
 After it checks a guard, `spex verify` writes the guard's **check record**, `guards/<guard>/checked.json`: what the tools established of the guard, by the content they read ([formats.md](formats.md#the-check-record)).
-Commit it with the change.
+If the record line asks for a recheck, do that before committing the record with the change.
 It has two parts, each present only where it was established:
 
 - `model`, the digest of the guard's **model**: the text of its guard item, its rule and each item either cites, its guard file, its binding's `binding.yaml`, and its translations and proofs, with the versions of Spex, TLC and the proof system. Written where the cases hold under every translation, the translations agree, TLC checked the model and found the rule kept and applying at some step, and the proofs were accepted.
@@ -1306,7 +1309,9 @@ It prints, in order:
 
 Where nothing changed since the last approval, it writes nothing and ends, in place of 5 and 6, with the one line `Nothing changed since the last approval: guards/<guard>/approval.json stands as it was.`
 Where the record held the same digests in a file laid out otherwise, as one an earlier version wrote with digests of files beside those of the items, it prints `Nothing changed since the last approval.` at 5 and writes the record again.
-It exits `0`. On a guard that cannot be checked it exits `1` with the cause and writes nothing.
+On success it exits `0`.
+A failed write leaves the review through step 5 on standard output, reports the cause on standard error and exits `1` without an `Approved` line.
+On a guard that cannot be checked it exits `1` with the cause and writes nothing.
 The steps are printed under each case so that the person can see they say what the words say: no tool checks that.
 
 What it printed for the made-up guard:

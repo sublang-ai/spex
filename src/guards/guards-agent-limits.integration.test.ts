@@ -210,7 +210,7 @@ commit([${JSON.stringify(APPROVAL)}], "a");`),
       "  Revised by the agent:",
       `    ${APPROVAL}`,
       "  Approval: not approved — the agent wrote the approval record",
-      `    review the rule and the cases, then run spex approve ${GUARD}`,
+      `    The person reviewing the rule and cases can run spex approve ${GUARD} if they agree.`,
     ], ran.stdout);
     fourLines(ran.lines);
     assert.equal(ran.lines.at(-1), `  Does not pass — ${["not approved", ...NOT_PROVED].join("; ")}`);

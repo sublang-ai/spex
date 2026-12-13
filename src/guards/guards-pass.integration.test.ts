@@ -215,7 +215,7 @@ describe("spex verify: the result Rule proved, code validated", { concurrency: 3
 
   it("without an approval, with a changed input, without a kept fault or with one not caught it does not pass", async () => {
     const fresh = await verified({}, { approve: false });
-    assert.deepEqual(under(fresh.lines, "  Approval:"), [`    review the rule and the cases, then run spex approve ${GUARD}`]);
+    assert.deepEqual(under(fresh.lines, "  Approval:"), [`    The person reviewing the rule and cases can run spex approve ${GUARD} if they agree.`]);
     assert.equal(lineOf(fresh.lines, "  Approval:"), "  Approval: not approved — no approval record");
     assert.equal(lineOf(fresh.lines, "  Result:"), RESULT_OK, "the result does not rest on the approval");
     assert.equal(fresh.lines.at(-1), `  Does not pass — ${["not approved", ...NOT_PROVED].join("; ")}`);

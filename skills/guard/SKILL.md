@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify --full, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.6.0"
+  version: "3.7.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -325,9 +325,15 @@ A fresh proof check needs TLAPM.
 If the run reports no proof system, have the person set `SPEX_TLAPM` to a working `tlapm` executable and run again, or report the drafts as unchecked and go on to Step 6.
 
 `Proofs: accepted — the proof system <v> proved, for any values, …` means every proof file is accepted: go on to Step 6.
-`Proofs: not accepted — <reason>` names the first proof file not accepted and why; results.md lists every reason.
+`Proofs: not accepted — <reason>` explains why Spex could not check the proofs or names the first proof file not accepted and why.
+For a discovery failure, follow [the proof system guidance](references/results.md) to check the executable on the same host.
 Where the reason is about the file's form, relay it to its Prover to correct.
 Where the proof system could not prove a step, relay the reason to the Prover. The report does not diagnose the failure.
+
+If a previously accepted step fails, distinguish a reported timeout from an unproved step. Neither alone establishes that load was the cause.
+Save the report, tool versions and, if kept, `proofs-<n>/prove/<n>_proofs.tlapm`.
+Suggest one fresh check under ordinary load on unchanged inputs with `spex verify --full --keep <fresh-folder> <guard>`, naming a new folder outside the project.
+`Not run again:` means reuse. Report both outcomes and any change of failing step. Never retry until it passes.
 
 For `Expr.Anon: Recursive` in `proofs-<n>/prove/<n>_proofs.tlapm` or a Prover's run, check which file fails to load.
 In a scratch copy of `statements/`, load each suspect translation separately with TLAPM using a small module that extends just that translation and proves `THEOREM TestLoad == TRUE OBVIOUS`.

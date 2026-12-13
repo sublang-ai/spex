@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { lstatSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { B, BINDING_YAML, DECLARATION, GUARD, PROVED, RECORD, RECORD_WRITTEN, SPEX_VERSION, SRC, block, filesOf, lineOf, project, scratch, spex, useFixture, write } from "./guards-fixture.test.js";
-import { DIFFERING_B, NOT_RUN_AGAIN, RECORD_REMOVED, codeMap, mapDigest, modelMap, recordOf, recordStat, recordText, rerun } from "./guards-record-fixture.test.js";
+import { DIFFERING_B, NOT_RUN_AGAIN, RECORD_REMOVED, codeMap, mapDigest, modelMap, recheckProofs, recordOf, recordStat, recordText, rerun } from "./guards-record-fixture.test.js";
 
 useFixture();
 
@@ -61,6 +61,24 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
     assert.ok(ran.lines.includes(RECORD_REMOVED), ran.stdout);
     assert.equal(recordOf(dir), null);
   });
+
+  for (const prior of ["same model alone", "same model and code", "different model alone"]) {
+    it(`no proof system named with the ${prior} recorded (guards-77)`, async () => {
+      const dir = await project();
+      const same = prior !== "different model alone";
+      const sha256 = same ? mapDigest(modelMap(dir)) : "0".repeat(64);
+      const model = { proofs: "1.0.0", sha256, spex: SPEX_VERSION, tlc: "2.19" };
+      const code = prior === "same model and code" ? { sha256: mapDigest(codeMap(dir)) } : undefined;
+      write(dir, RECORD, recordText({ format: 1, model, code }));
+      const ran = await rerun(dir, ["--full", GUARD], { env: { SPEX_TLAPM: null } });
+      const expected = same ? recheckProofs(code ? "written" : "removed") : RECORD_REMOVED;
+      assert.deepEqual(ran.lines.filter((line) => line.startsWith("  Check record:")), [expected], ran.stdout);
+      assert.equal(lineOf(ran.lines, "  Proofs:"), "  Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable");
+      assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
+      assert.equal(ran.code, 1);
+      assert.deepEqual(recordOf(dir), code ? { format: 1, code } : null);
+    });
+  }
 
   it("a record that is a folder cannot be read and cannot be written, and changes no result", async () => {
     const plain = await project();

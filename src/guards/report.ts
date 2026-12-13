@@ -139,7 +139,7 @@ function approvalLines(name: string, approval: Checked["approval"]): string[] {
   const said = approval.wrote
     ? "the agent wrote the approval record"
     : approval.unreadable ?? (approval.recorded ? changes(approval).join("; ") : "no approval record");
-  return [`  Approval: not approved — ${said}`, `    review the rule and the cases, then run spex approve ${name}`];
+  return [`  Approval: not approved — ${said}`, `    The person reviewing the rule and cases can run spex approve ${name} if they agree.`];
 }
 
 /** What the block says of the check record, directly after the
@@ -150,7 +150,9 @@ function recordLines(name: string, record: Checked["record"]): string[] {
   const lines: string[] = [];
   if (record.unreadable !== null) lines.push(`  Check record: cannot be read — ${path}: ${record.unreadable}`);
   const wrote = record.wrote;
-  if (wrote?.kind === "written") lines.push(`  Check record: written, commit ${path}`);
+  if (record.recheckProofs && (wrote?.kind === "written" || wrote?.kind === "removed")) {
+    lines.push(`  Check record: ${wrote.kind} — ${path}. The previous record covered this model. Review why the proofs were not accepted and rerun spex verify --full ${name} before committing.`);
+  } else if (wrote?.kind === "written") lines.push(`  Check record: written, commit ${path}`);
   else if (wrote?.kind === "removed") lines.push(`  Check record: removed, commit the removal of ${path}`);
   else if (wrote?.kind === "not written") lines.push(`  Check record: not written — ${wrote.cause}`);
   return lines;
@@ -599,13 +601,9 @@ export function sayBroughtInStep(notFit: readonly string[] | null): void {
  * text for one that could not be read. */
 export type Since = ApprovalState | string | null;
 
-/** Print what a person is approving, and that it is recorded: the
- * guard item's statement, the rule's, then each case in the item's
- * order, its plain words above its steps, then the label of each item
- * the two cite, which the record holds too. `written` says the record's file was
- * written anew; it stands as it was where its bytes were these
- * already. */
-export function sayApproved(guard: Guard, since: Since, path: string, written: boolean): void {
+/** Finish printing what a person is approving before the caller
+ * replaces the record, even when standard output is a pipe. */
+export function sayReview(guard: Guard, since: Since, path: string, willWrite: boolean): Promise<void> {
   const { items } = guard;
   const lines = [
     `${guard.name} \u2014 the guard item:`,
@@ -630,8 +628,24 @@ export function sayApproved(guard: Guard, since: Since, path: string, written: b
   if (since === null) lines.push("First approval.");
   else if (typeof since === "string") lines.push(`The last record cannot be read \u2014 ${since}.`);
   else if (!since.approved) lines.push("Since the last approval:", ...changes(since).map((line) => `  ${line}`));
-  else if (written) lines.push("Nothing changed since the last approval.");
+  else if (willWrite) lines.push("Nothing changed since the last approval.");
   else lines.push(`Nothing changed since the last approval: ${path} stands as it was.`);
-  if (written) lines.push(`Approved ${guard.name} \u2014 commit ${path}.`);
-  out(lines);
+  return approvalOutput(lines.join("\n"));
+}
+
+function approvalOutput(text: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    // A stream can emit an error after passing it to the callback.
+    process.stdout.once("error", reject);
+    process.stdout.write(`${text}\n`, (error) => {
+      if (error) return reject(error);
+      process.stdout.off("error", reject);
+      resolve();
+    });
+  });
+}
+
+export function sayApproved(name: string, path: string): Promise<void> {
+  // Losing the final line cannot undo a successful write.
+  return approvalOutput(`Approved ${name} \u2014 commit ${path}.`).catch(() => {});
 }

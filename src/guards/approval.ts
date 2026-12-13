@@ -136,18 +136,20 @@ export function readApproval(root: string, guard: string): Inputs | null {
   }
 }
 
-/** Write a guard's approval record. Returns its path from the root,
- * and whether the file was written: one that holds these bytes
- * already is left as it is. */
-export function writeApproval(root: string, guard: string, inputs: Inputs): { path: string; written: boolean } {
+/** Decide what the review should say without changing the file. Only
+ * a byte-identical record needs no write after the review. */
+export function prepareApproval(root: string, guard: string, inputs: Inputs): { path: string; write: (() => void) | null } {
   const path = approvalPath(guard);
   const file = join(root, ...path.split("/"));
   const text = approvalText(inputs);
   const stat = lstatSync(file, { throwIfNoEntry: false });
-  if (stat?.isFile() === true && readFileSync(file, "utf8") === text) return { path, written: false };
-  // Nothing is written through a link: the link is removed and the
-  // record written as a file in its place (guards-28).
-  if (stat?.isSymbolicLink() === true) rmSync(file);
-  writeFileSync(file, text);
-  return { path, written: true };
+  if (stat?.isFile() === true && readFileSync(file, "utf8") === text) return { path, write: null };
+  return {
+    path,
+    write() {
+      // Check again after the review. Never write through a link (guards-28).
+      if (lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) rmSync(file);
+      writeFileSync(file, text);
+    },
+  };
 }

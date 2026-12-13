@@ -61,6 +61,11 @@ export const AGAIN = "  Not brought in step again: the change already revises th
 /** The line of a run that removed the guard's check record. */
 export const RECORD_REMOVED = `  Check record: removed, commit the removal of ${RECORD}`;
 
+/** The proofs were not accepted for a model the previous record held. */
+export function recheckProofs(action: "written" | "removed"): string {
+  return `  Check record: ${action} — ${RECORD}. The previous record covered this model. Review why the proofs were not accepted and rerun spex verify --full ${GUARD} before committing.`;
+}
+
 /** The check record as JSON. */
 export type Recorded = { code?: { sha256: string }; format: number; model?: { proofs: string; sha256: string; spex: string; tlc: string } };
 

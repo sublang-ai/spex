@@ -26,7 +26,7 @@ TLA+ tools that people already trust do the judging:
 Agents write the model, the proofs and the tests.
 An agent can also bring a guard in step when the code changes ([below](#bringing-a-guard-in-step)).
 But no agent and no language model takes part in a check, and nothing is drawn at random.
-The same files, code and tool versions give the same report, as long as your code gives the same records and your tests end the same way.
+Where no agent runs and no tool reaches a time limit, the same items, guard files, code, tool versions and check record give the same report if your code produces the same records and your tests end the same way.
 A guard needs no app and no account.
 
 ### The rule and its cases
@@ -216,13 +216,32 @@ If the proof check runs with `SPEX_TLAPM` unset, the report reads `Proofs: not a
 Spex still tests your code.
 The result is `Inconclusive` unless the code reveals a higher-priority result.
 
+If discovery fails, run the executable named by `SPEX_TLAPM` with `--version` and `--where` in the same environment.
+Spex shows the first and last nonempty lines of standard error when they differ.
+Some TLAPM builds run `ps` at startup.
+If the host blocks a required command, use a host where the proof system can run with permission.
+
+### If a previously accepted proof step fails
+
+Spex says `the proof system was stopped after <n> seconds` when it enforces the time limit.
+An unproved step alone does not tell you whether load mattered or whether the statement is false.
+Save the report and tool versions, and the failed run's `proofs-<n>/prove/<n>_proofs.tlapm` if you used `--keep` and the prover ran.
+For comparison, run `spex verify --full --keep <fresh-folder> <guard>` once under ordinary load on unchanged inputs, using a new folder outside the project.
+A run reporting `Not run again:` reused recorded proofs.
+If you report the failure to the guard's author, include both outcomes and any change of failing step.
+
 ## Approving a guard
 
 You approve the whole guard item with its cases, the rule, and every item either cites directly.
 Nothing else needs your approval.
 The guard file, the translations, the proofs, the kept faults, the binding and its probes are each checked by `spex verify` instead.
 
-`spex approve` prints the guard and rule statements and each case in plain words with its steps. It names the other inputs by label only.
+Before writing the record, `spex approve` prints the guard and rule statements and each case in plain words with its steps.
+It names the other inputs by label only.
+It asks no question and prints `Approved` only after a successful write.
+If Spex cannot print the review, it leaves the record untouched and exits `1`.
+If the write fails, the review remains on standard output and the cause appears on standard error.
+If the output pipe closes only at the `Approved` line, the record has already been written and the command exits `0`.
 Read the steps: they are the drafting agent's reading of the case, and no tool checks that they say what the words say.
 
 ```text
@@ -286,7 +305,7 @@ lock-9 — checks the rule lock-3:
   While a user holds the lock, when another user takes it, the lock shall stay with its holder,
   refuse the taker and report the taker among those waiting, as [lock-4] orders them.
   Approval: not approved — changed: item lock-4
-    review the rule and the cases, then run spex approve lock-9
+    The person reviewing the rule and cases can run spex approve lock-9 if they agree.
   Check record: written, commit guards/lock-9/checked.json
   Cases, without the code: each of 2 translations allows the 2 permitted cases and forbids the 1 forbidden case
   …
@@ -541,6 +560,12 @@ A machine with no proof system can still find the rule proved this way, by the r
 
 The first run of a guard, and the first after you upgrade Spex, runs every step.
 `spex verify --full` takes nothing from any record: every step runs on every guard, no agent is called, and the records are written as after any run.
+
+If Spex does not accept the proofs for the same model the previous record covered, it drops the `model` part even when no prover ran.
+It keeps any previous `code` part and removes the file if nothing remains.
+The `Check record:` line asks you to review why the proofs were not accepted and rerun `spex verify --full <guard>` before committing the change.
+Read the reason on the `Proofs:` line.
+If no prover was available, set `SPEX_TLAPM` to a working TLAPM before rerunning.
 
 ### Trusting the record
 

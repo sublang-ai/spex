@@ -3788,6 +3788,17 @@ describe('the repository\'s skills', () => {
     }
     assert.match(proofs, /checks the files in name order and stops at the first failure/);
     assert.match(proofs, /report the drafts as unchecked/);
+    for (const file of ['results.md', 'results.zh-CN.md']) {
+      assert.match(reference(file), /The previous record covered this model\. Review why the proofs were not accepted and rerun spex verify --full <guard> before committing\./);
+    }
+    assert.match(proofs, /previously accepted step fails[^\n]*reported timeout[^\n]*unproved step[^\n]*Neither alone establishes that load was the cause/);
+    assert.match(proofs, /Save the report, tool versions[^\n]*proofs-<n>\/prove\/<n>_proofs\.tlapm/);
+    assert.match(proofs, /one fresh check under ordinary load on unchanged inputs with `spex verify --full --keep <fresh-folder> <guard>`/);
+    assert.match(proofs, /`Not run again:` means reuse[^\n]*Report both outcomes[^\n]*Never retry until it passes/);
+    assert.match(guardZh, /原先通过的证明步骤失败[^\n]*超时与未能证明的步骤[^\n]*不能断定原因是机器负载/);
+    assert.match(guardZh, /保存报告、工具版本[^\n]*proofs-<n>\/prove\/<n>_proofs\.tlapm/);
+    assert.match(guardZh, /正常负载下保持输入不变[^\n]*`spex verify --full --keep <fresh-folder> <guard>` 重新检查一次/);
+    assert.match(guardZh, /`Not run again:` 表示复用了记录[^\n]*报告两次结果[^\n]*不要一直重试直到通过/);
     assert.match(proofs, /Tell each Prover whether its translation is first in name order[^\n]*only for `RuleProved`[^\n]*`RuleProved` and `AgreementProved`[^\n]*naming the first/);
     assert.match(proofs, /failed obligation[^\n]*overlapping `CASE` arms with different results[^\n]*arm priority[^\n]*report[^\n]*Step 4 for evidence[^\n]*Step 3 for the redraft limit/);
     for (const file of ['prover-prompt.md', 'prover-prompt.zh-CN.md']) {

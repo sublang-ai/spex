@@ -438,6 +438,70 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     assert.equal(fourth.code, 0);
   });
 
+  it("spex approve finishes the review before writing and reports success only after writing", async () => {
+    const dir = await project({}, { approve: false });
+    // Observe the record in the CLI process. Waiting for the parent to
+    // receive stdout would race the write. Block the second run's write
+    // with a real directory at the record path once the review is out.
+    write(dir, "observe.cjs", `
+const fs = require("node:fs");
+const file = ${JSON.stringify(APPROVAL)};
+const write = process.stdout.write.bind(process.stdout);
+process.stdout.write = (text, ...args) => {
+  if (text.startsWith("Approved ")) fs.copyFileSync(file, "at-success");
+  if (!text.endsWith("First approval.\\n")) return write(text, ...args);
+  const done = args.at(-1);
+  return write(text, () => {
+    fs.writeFileSync("at-review", fs.existsSync(file) ? "present" : "absent");
+    if (process.env.BLOCK_WRITE) fs.mkdirSync(file);
+    done();
+  });
+};
+`);
+    const node = ["--require", join(dir, "observe.cjs")];
+    const ran = await spex(dir, ["approve", GUARD], { node, env: { BLOCK_WRITE: null } });
+    assert.equal(ran.code, 0, ran.stderr);
+    assert.equal(read(dir, "at-review"), "absent");
+    assert.equal(read(dir, "at-success"), read(dir, APPROVAL));
+    write(dir, APPROVAL, null);
+    const failed = await spex(dir, ["approve", GUARD], { node, env: { BLOCK_WRITE: "1" } });
+    assert.equal(failed.code, 1);
+    assert.equal(failed.stdout, ran.stdout.slice(0, ran.stdout.indexOf("Approved ")));
+    assert.match(failed.stderr, /^spex approve: .*approval\.json/);
+    assert.ok(statSync(join(dir, APPROVAL)).isDirectory());
+  });
+
+  it("a broken output pipe stops approval at the review but leaves a written approval successful", async () => {
+    const dir = await project({}, { approve: false });
+    // Fail the stream at the chosen write without racing a pipe reader.
+    write(dir, "pipe.cjs", `
+const { Writable } = require("node:stream");
+const stdout = process.stdout;
+const pipe = new Writable({
+  write(chunk, encoding, done) {
+    if (process.env.BREAK_AT === "review" || chunk.toString().startsWith("Approved ")) {
+      done(Object.assign(new Error("write EPIPE"), { code: "EPIPE" }));
+    } else {
+      stdout.write(chunk, done);
+    }
+  },
+});
+Object.defineProperty(process, "stdout", { value: pipe });
+`);
+    const node = ["--require", join(dir, "pipe.cjs")];
+    const review = await spex(dir, ["approve", GUARD], { node, env: { BREAK_AT: "review" } });
+    assert.equal(review.code, 1);
+    assert.equal(review.stderr, "spex approve: write EPIPE\n");
+    assert.equal(review.stdout, "");
+    assert.ok(!existsSync(join(dir, APPROVAL)));
+
+    const success = await spex(dir, ["approve", GUARD], { node, env: { BREAK_AT: "success" } });
+    assert.equal(success.code, 0, success.stderr);
+    assert.equal(success.stderr, "");
+    assert.ok(success.stdout.endsWith("First approval.\n"), success.stdout);
+    assert.equal(JSON.parse(read(dir, APPROVAL)).format, 1);
+  });
+
   it("spex approve prints no other item where the rule and the guard item cite none", async () => {
     const dir = await project({ [SPEC_FILE]: swap(SPEC, ", as [[lock-4](#lock-4)] orders them.", ", first come first served.") }, { approve: false });
     const ran = await spex(dir, ["approve", GUARD]);

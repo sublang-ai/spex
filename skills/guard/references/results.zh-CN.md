@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=7134c871a498b68dc300b4ad8625a7c4dabb7b642cd1f89e9d87f738a0d959d6 own=b299c5a68555c2a526dfaf8d9e1b1ee1b7796a3312a94e2b0d236b9777e217c1 -->
+<!-- skill-atlas:source sha256=128b85619580492ff8c2aec893b79107a1163a089c9fd38ddea565a3ee842c5c own=76caa21c822df72691a00737f5a72956367a3e1387cf333ba917a5d5a112bc26 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -52,7 +52,7 @@
 2. **用例。** TLC 检查每份转译都允许每个允许的用例并禁止每个禁止的用例，并且在每份转译之下，规则都在某个允许用例的某一步适用。
 3. **转译之间。** TLC 在已声明的值上把所有转译并排检查：在它们之中任何一份到达的每一步上，它们必须给出同样的四个回答，按这个顺序比较：事件是否合法、模型的效果是什么、规则是否适用、某个效果是否被禁止，最后一项针对每一种已声明的效果。守卫需要两份或更多转译：单独一份没有可比较的对象，这时守卫不通过。
 4. **在模型上。** TLC 在已声明的值上检查名字顺序中第一份转译的模型：在模型到达的每个状态下，对每个合法的事件，模型的效果都是一种已声明的效果，并且规则不禁止它。只有在没有状态剩下时 TLC 才结束，所以对这个模型和已声明的值而言，这项检查是完整的。
-5. **证明。** 在前四项成立时，证明系统按名字顺序检查每份转译的证明文件：每个模型都遵守规则，并且其他每份转译都与第一份一致，对任意值都如此。第一个未被接受的证明文件会结束这项检查，并给出它的原因。
+5. **证明。** 前四项成立后，如果没有可用的证明系统，Spex 会报告原因。否则，它按名字顺序检查每份转译的证明文件，以确认每个模型都遵守规则，并且其他每份转译都与第一份一致，对任意值都如此。第一个未被接受的证明文件会结束这项检查，并给出它的原因。
 
 当 Spex 复用[检查记录](#检查记录)中的模型检查和证明结果时，会跳过上面的第 1 到第 5 项，无需 TLAPM。
 TLC 运行一次，列出模型的各步，供代码对照测试。
@@ -223,9 +223,10 @@ lock-10 — checks the rule lock-3:
 | `Approval: not approved — no approval record` | 没有批准记录 | 完成起草，然后按步骤 6 处理 |
 | `Approval: not approved — the agent wrote the approval record` | 让守卫跟上变更的代理写了它的批准记录，而这只有用户的同意才能做 | 让守卫跟上变更的代理绝不能批准。把批准留给用户 |
 | `Approval: not approved — <path>: <cause>` | 批准记录无法按 `spex approve` 的写法读取，例如合并冲突之后 | 像第一次批准那样审阅守卫，然后询问用户；`spex approve <guard>` 会替换这份记录 |
-| `review the rule and the cases, then run spex approve <guard>` | 打印在每个 `not approved` 之下，写给用户 | 这不是用户的同意；绝不要因为这一行就运行 `spex approve` |
+| `The person reviewing the rule and cases can run spex approve <guard> if they agree.` | 打印在每个 `not approved` 之下，写给用户 | 这不是用户的同意；绝不要因为这一行就运行 `spex approve` |
 | `Check record: written, commit guards/<guard>/checked.json` | 这次运行写入了守卫的检查记录，它与原先那里的不同 | 见[检查记录](#检查记录) |
 | `Check record: removed, commit the removal of guards/<guard>/checked.json` | 记录存有这次运行没有确立的部分，并且不再存有任何部分 | 见[检查记录](#检查记录) |
+| `Check record: <action> — guards/<guard>/checked.json. The previous record covered this model. Review why the proofs were not accepted and rerun spex verify --full <guard> before committing.` | 只剩 `code` 时 `<action>` 是 `written`，没有剩余部分时是 `removed`。Spex 未接受同一模型的证明 | 查看 `Proofs:` 行上的原因。如果没有可用的证明系统，先用 `SPEX_TLAPM` 指定可用的 TLAPM，再重新检查 |
 | `Check record: cannot be read — guards/<guard>/checked.json: <cause>` | 记录不是 `spex verify` 写入的形式（例如合并冲突之后），所以这次运行没有从中取用任何东西 | 无需操作：这次运行确立某个部分时会重新写入它。见[检查记录](#检查记录) |
 | `Check record: not written — <cause>` | 记录无法写入。结果不因此改变 | 修好原因所指的东西，再运行一次 |
 | `Not run again: the model check and the proofs, as the check record holds them.` | 代替从 `Cases, without the code:` 到 `Proofs:` 的四行：模型与记录所存的一致 | 见[检查记录](#检查记录) |
@@ -241,7 +242,7 @@ lock-10 — checks the rule lock-3:
 | `On the model: Rule broken on the model — …` | 说明代码做什么的模型给出了一个规则禁止的效果 | 见 [Rule broken on the model](#rule-broken-on-the-model) |
 | `On the model: not checked — TLC was stopped after <n> seconds` | 超时 | 见[结果为什么是 Inconclusive](#结果为什么是-inconclusive) |
 | `Proofs: accepted — the proof system <v> proved, for any values, that each model keeps the rule and <b> agrees with <a>` | 每个证明文件都被接受了：每个模型都遵守规则，并且第一份之后的每份转译都与第一份一致，对任意值都如此。只有一份转译时，这一行以 `that the model keeps the rule` 结尾；转译更多时，以 `and <b>, <c> and <d> agree with <a>` 结尾 | 无 |
-| `Proofs: not accepted — <reason>` | 第一个未被接受的证明文件，以及原因 | 见[证明为什么不被接受](#证明为什么不被接受) |
+| `Proofs: not accepted — <reason>` | Spex 无法检查证明或未接受某个证明文件的原因 | 见[证明为什么不被接受](#证明为什么不被接受) |
 | `Proofs: not checked — <why>` | 不用代码的检查没有全部成立，所以没有检查任何证明。`<why>` 与 `On the code` 一行中的相同 | 看这个原因所指的那一行 |
 | `On the code: <n> steps tested, each after a shortest sequence from a fresh start: each gave the model's effect` | 模型的每一步都在副本上引发了一次，观察到的效果每次都等于模型的效果。模型只有一步时，这一行是 `1 step tested, after a shortest sequence from a fresh start: it gave the model's effect` | 无 |
 | `On the code: <n> steps tested, …: <a> gave the model's effect, <b> an effect the rule forbids, <c> another effect, <d> not reached` | 有些不是这样。如果某一步所在序列中更早的一条记录已经不匹配，这一步就没有被到达。如果 TLC 在判定记录时被停止或内存不足，没能到达那些步，这一行以 `, <e> not judged` 结尾。各项计数加起来等于被测试的步数 | 看结果 |
@@ -549,8 +550,10 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 ## 证明为什么不被接受
 
-只有在不用代码的检查全部成立时才检查证明，并按名字顺序检查各个证明文件。
-第一个未被接受的证明文件会结束这项检查，它的原因打印在 `Proofs: not accepted — ` 之后，并在 `Result:` 之下再打印一次：
+只有前面不用代码的检查都通过后，Spex 才进入证明检查。
+如果没有可用的证明系统，Spex 会报告原因，此时还未检查任何证明文件。
+否则，它按名字顺序检查各个证明文件，遇到第一个无法接受的文件就停止。
+在这两种情况下，Spex 都会在 `Proofs: not accepted — ` 之后打印原因，并在 `Result:` 之下再打印一次，即使结果由优先级更高的发现决定也一样。
 
 ```text
   Proofs: not accepted — guards/lock-9/proofs/a_proofs.tla:10:21: the proof system could not prove this step
@@ -570,7 +573,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | 原因，`<p>` 是该证明文件 | 含义 | 接下来做什么 |
 | --- | --- | --- |
 | `no proof system: set SPEX_TLAPM to a tlapm executable` | 这个守卫需要实际检查证明，而这次运行没有证明系统 | 请用户安装 TLAPM，并把 `SPEX_TLAPM` 设为它的 `tlapm` |
-| `SPEX_TLAPM names <value>, which is no file — …`、`SPEX_TLAPM (<value>) does not run as tlapm: … — …`、`SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — …` | `SPEX_TLAPM` 指名的不是一个能工作的 `tlapm` | 请用户改正 `SPEX_TLAPM` |
+| `SPEX_TLAPM names <value>, which is no file — …`、`SPEX_TLAPM (<value>) does not run as tlapm: … — …`、`SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — …` | `SPEX_TLAPM` 指名的不是一个能工作的 `tlapm` | 核对路径，在相同的环境中分别用 `--version` 和 `--where` 运行该可执行文件。有些版本启动时会运行 `ps`。如果某条必要的命令被禁止，请用户提供允许运行它的主机 |
 | `<p>: not found — every translation needs its proofs` | 某份转译没有证明文件 | 技能的步骤 5 |
 | `<p>:<line>:<col>: the proof system could not prove this step`，或不带位置的同样一行 | 证明系统没有证明那个位置上的这一步 | 把原因转告 Prover。如果转译依赖分支优先级，报告这些分支和输入。按步骤 4 核实证据，并遵守步骤 3 重新起草的次数限制。如果陈述为假，声明更多的值并回到步骤 4。否则让 Prover 补完整证明 |
 | `<p>: the proof system could not prove the statements from its theorem RuleProved`，或 `theorems RuleProved and AgreementProved` | 这些定理陈述的不是那些陈述所陈述的内容 | 把它转给 Prover |
@@ -801,7 +804,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `a failing binding: <cause>` | 绑定既缺少模块也缺少探针（`no binding.mjs and no tests`），或缺少 `files`（`the declaration names no files`）；副本无法制作，例如 `the project's files changed while the guard was checked[: <path>]` 或 `<path> leads out of the project`；某个命令或测试命令无法启动；某个命令以非零状态结束；模块无法加载或缺少某个导出；某个函数抛出异常；返回的值不是声明的效果；副本的进程在每个序列都被引发之前就结束了；探针写了一条被拒绝的行；记录文件夹中有一项不是 `<name>.jsonl` 文件；`the folder of records could not be read: <cause>`；或者测试没有写下任何序列。原因中指出的副本内路径相对于副本。绑定文件夹中的某个文件或某个探针在守卫加载之后被改动、新增或消失，或者复制的文件在制作某个留存缺陷的副本之前改变了，就是项目的文件改变了。路径经由一个离开项目的链接时，就是它通向项目之外。测试删除了 `SPEX_RECORDS` 所指的文件夹，或使其中某个文件无法读取，并且它们的行一条也没有被读到时，就是记录文件夹无法读取 | 步骤 6 之前，`no binding.mjs and no tests` 是预料之中的。项目的文件改变时，等没有东西在编辑项目时再次运行。路径通向项目之外时，把文件放在项目里。记录文件夹无法读取时，修好测试。否则修正模块、探针、`files`、`commands` 或 `tests`。原因指出某个值不在其声明的类型中时，声明对代码返回的东西可能太窄：改动它的集合或事件就意味着重新起草转译 |
 | `a project file loaded from outside the copy: <path>` | 模块或它加载的代码访问了 `files` 没有列出的项目文件。这只在副本进程的主线程中看得到 | 把它加进 `files` |
 | `a sequence did not repeat: caused again, its last step gave another effect` | 经由模块，从全新起点开始的同样事件给出了两个效果；两个都会打印出来，分别为 `first` 和 `again`。TLC 会评判这两条记录，所以它上面的结果往往是 `Code differs from the model` | 找出模块或代码在一个序列到下一个序列之间保存了什么，或者什么取决于时钟、随机数或某个列表的顺序。修正模块；如果那是代码自身的行为，就把它的原因做成一个事件，或者告诉用户这个行为无法这样验证 |
-| `the proofs were not accepted: <reason>` | 某个证明文件未被接受 | 见[证明为什么不被接受](#证明为什么不被接受) |
+| `the proofs were not accepted: <reason>` | 没有可用的证明系统，或 Spex 未接受某个证明文件 | 见[证明为什么不被接受](#证明为什么不被接受) |
 | `the tests ended with status <n>[: <cause>]`、`the tests were ended before they finished[: <cause>]` | 测试命令失败了，或者被一个信号结束，`<cause>` 是它标准错误的最后一行。它的记录照样被判定 | 项目的某个测试失败了：展示给用户。即使每条记录都匹配，结果仍是 `Inconclusive` |
 | `the tests left processes running when they ended` | 测试命令结束时（无论状态如何），它启动的某个进程仍在运行。Spex 在读取记录行之前停止了该进程，所以它还没写的内容都缺失了。Spex 只能看到测试命令进程组里的这类进程，或在 Linux 上环境中带有副本文件夹的进程；在 macOS 上开启了自己会话的进程，以及在 Windows 上的任何这类进程，都看不到 | 找出启动了进程却不等它结束的测试或测试框架，例如服务器、工作进程或监视进程，让它在测试结束前等待该进程结束或将其停止 |
 | `a timeout: the tests were not done after <n> seconds` | 测试命令在 `limits.seconds` 时被停止，它启动的一切也随之停止。到那时写下的行都被判定了 | 找出永不结束的那个测试；只有在测试套件确实有理由很慢时才调高 `seconds` |
@@ -1038,7 +1041,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 让守卫跟上变更时不适用这条要求。
 
 检查完一个守卫之后，`spex verify` 写入守卫的**检查记录** `guards/<guard>/checked.json`：工具对这个守卫确立了什么，按它们读过的内容记录（见 [formats.zh-CN.md](formats.zh-CN.md#检查记录)）。
-把它和变更一起提交。
+如果记录行提示重新验证，请按提示操作后再把记录与变更一起提交。
 它有两个部分，每一部分只在被确立时才出现：
 
 - `model`，守卫**模型**的摘要：它的守卫条目、规则以及两者引用的每个条目的文字，它的守卫文件，它的绑定的 `binding.yaml`，以及它的转译和证明，连同 Spex、TLC 和证明系统的版本。在每份转译下各用例都成立、各转译一致、TLC 检查了模型并发现规则得到遵守且在某一步适用、证明被接受时写入。
@@ -1308,7 +1311,9 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 
 如果自上次批准以来没有任何变化，它什么都不写，并以这一行代替第 5 和第 6 项结束：`Nothing changed since the last approval: guards/<guard>/approval.json stands as it was.`
 如果记录在一个布局不同的文件中存有同样的摘要，例如早先版本在条目的摘要旁边还写了文件的摘要，它会在第 5 项打印 `Nothing changed since the last approval.`，并重新写入记录。
-它以 `0` 退出。对于无法被检查的守卫，它以 `1` 退出并给出原因，什么都不写。
+成功时以 `0` 退出。
+如果写入失败，标准输出中保留至第 5 步的审阅内容，标准错误中给出原因，命令以 `1` 退出，不打印 `Approved` 行。
+对于无法被检查的守卫，它以 `1` 退出并给出原因，什么都不写。
 在每个用例之下打印各步，是为了让用户能看到它们说的是文字所说的内容：没有工具检查这一点。
 
 它为那个虚构守卫打印的内容：

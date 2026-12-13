@@ -20,8 +20,11 @@ import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   BINDING,
+  GUARD,
   PROOF_A,
   PROOF_A_FILE,
+  RECORD,
+  SPEX_VERSION,
   block,
   cannot,
   lineOf,
@@ -32,7 +35,9 @@ import {
   tools,
   useFixture,
   notAccepted,
+  write,
 } from "./guards-fixture.test.js";
+import { mapDigest, modelMap, recheckProofs, recordOf, recordText, rerun } from "./guards-record-fixture.test.js";
 
 useFixture();
 
@@ -130,6 +135,28 @@ describe(
       // The helper stays for the whole run, so a fault's own copy would meet it too: this line
       // holds with or without the rule that no fault is tried without a copy of the code.
       assert.equal(lineOf(lines, "  Kept fault"), `  Kept fault grants-twice: not tried — the binding failed: ${cause}`, "a fault's copy would meet the same change");
+      assert.equal(ran.code, 1);
+    });
+
+    it("a failed discovery reports the cause before the last stack line and still checks the code", async () => {
+      const tlapm = standIn("exit 1", {
+        version: 'echo "ps: permission denied" >&2; echo "Raised at startup" >&2; echo "Called from main" >&2; exit 2;',
+      });
+      await notAccepted({}, `SPEX_TLAPM (${tlapm}) does not run as tlapm: --version ended with status 2: ps: permission denied … Called from main — set SPEX_TLAPM to a tlapm executable`, {
+        SPEX_TLAPM: tlapm,
+      });
+    });
+
+    it("a prover that cannot prove a previously recorded model prompts a recheck (guards-77)", async () => {
+      const dir = await project();
+      const model = { proofs: "1.6.0", sha256: mapDigest(modelMap(dir)), spex: SPEX_VERSION, tlc: "2.19" };
+      write(dir, RECORD, recordText({ format: 1, model }));
+      const tlapm = standIn('echo "[ERROR]: Could not prove or check:"; echo "  TRUE"; exit 1');
+      const ran = await rerun(dir, ["--full", GUARD], { env: { SPEX_TLAPM: tlapm } });
+      assert.equal(lineOf(ran.lines, "  Proofs:"), `  Proofs: not accepted — ${PROOF_A_FILE}: the proof system could not prove this step`);
+      assert.equal(lineOf(ran.lines, "  Check record:"), recheckProofs("removed"));
+      assert.equal(recordOf(dir), null);
+      assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
       assert.equal(ran.code, 1);
     });
 
