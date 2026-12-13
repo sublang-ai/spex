@@ -313,7 +313,8 @@ lock-9 — checks the rule lock-3:
 
 Read the binding's `review.md` before approving.
 It says who performs each event, which actions only prepare state, and where and when the test reads an effect.
-It explains why that observation can expose a breach, and which relevant paths it misses.
+It explains why that observation can expose a breach.
+It lists known relevant paths the tests did not exercise separately from paths the observation cannot see.
 
 ## What a run checks
 
