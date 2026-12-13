@@ -399,11 +399,16 @@ A guard gets one result, the first row that holds:
 `Rule broken on the model` has its fault in one of three places:
 
 - the code is wrong and needs a separate fix with a regression test that reaches the breach.
-- the model misreads the code. Check the shared declaration and correct any gaps before fresh drafters draft the translations again.
+- the model misreads the code. Identify the lines that contradict the model and review the shared declaration for omissions.
 - the translation's reading of the rule misreads the rule's item, and is drafted again against the unchanged item.
 
 The sequence TLC prints, read against the code and the item, tells which.
 The rule and its cases are never changed to suit the code.
+
+A model misreading can also show up in `Code differs from the model` or `Case failed`.
+The drafting agent corrects any gaps in the declaration before fresh drafters draft every translation again.
+With no missing fact, it allows at most one redraft for the same contradiction.
+If it recurs, the agent keeps the drafts, reports the sequence and its reading of the cited code to you and stops.
 
 ## What a result assumes
 

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=a6d880a20ef579ed89167220a66c290d2d1959d2c7a15e678877cc0bf207d0af own=d4b95b58f1832547c66fc6476a1812d017876eb4adf76f01d550cca96ce9250d -->
+<!-- skill-atlas:source sha256=40d6d38888c50502529a309b500a6a89a176cc9f3adb23221bc57c232f254fb1 own=afa6718580fdf7896d5853327972b425102a46d934384c15878efcf3a25c9440 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -647,10 +647,16 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | 错误所在 | 做法 |
 | --- | --- |
 | 代码做了序列所说的事，而规则禁止它 | 停止起草，按[违规或对保证有争议](../SKILL.zh-CN.md#违规或对保证有争议)处理 |
-| 模型误读了代码 | 按由代码裁定问题的做法，在步骤 2 复查声明。补齐遗漏后，在步骤 3 让全新的 Drafter 重新起草每份转译 |
+| 模型误读了代码 | 指出与模型矛盾的代码行，按[模型误读代码](../SKILL.zh-CN.md#模型误读代码)处理 |
 | 转译的规则，即它的 `When`、`While` 和 `Shall`，误读了规则的条目 | 在步骤 3 让全新的 Drafter 依据未改动的条目重新起草 |
 
 绝不要靠改动规则的条目或用例来解决它，也绝不要编辑转译让它消失。
+
+对于这个结果以及 `Code differs from the model` 或 `Case failed`，说明在与模型有出入的那一步，所引用的代码做了什么。
+不要把这个解读交给 Drafter。
+在步骤 2 复查共用的声明，补齐遗漏后再由全新的 Drafter 重新起草所有转译。
+没有遗漏的事实时，针对这一矛盾最多重新起草一次。
+如果同一矛盾再次出现，即使报告的结果名称变了，也要保留草稿，向用户报告序列和你对所引用代码的解读，停止起草。
 
 ## Violated on the code
 
@@ -726,10 +732,9 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 没有看到规则被破坏，而检查无法从那里继续：那个序列之后的每一步都会从一个模型没有描述的状态出发。
 所以守卫不通过。
 
-先检查模块或探针：错误地报告效果的绑定也会给出同样的一行。
-如果模型误读了代码，即使每份转译都一致，也要按步骤 4 处理。
-在步骤 2 检查声明是否缺少事件、输入、文件或指明去哪里读的注释。
-补齐遗漏后，在步骤 3 让全新的 Drafter 重新起草每份转译。
+先检查模块，或检查探针和测试。
+错误地报告效果的绑定也会给出同样的一行。
+如果模型误读了代码，即使每份转译都一致，也要遵守步骤 4 [重新起草的限制](../SKILL.zh-CN.md#模型误读代码)。
 如果某个用例写的是代码不做的事，就像这里，把它给用户看：要么用例错了，要么代码错了，而只有用户能改动用例。
 绝不要为贴合代码而改动转译。
 
@@ -776,8 +781,11 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 否则展示给用户：要么用例写了代码不会做的事，要么代码错了。
 没有他们的同意，绝不要为了与代码一致而改动用例的文字或它写明的效果。
 
-如果模型也误读了代码，如上面的队列示例所示，按步骤 4 处理。
-如果声明已经提供了 Drafter 看出到达顺序所需的全部信息，就保留声明不变，在步骤 3 让全新的 Drafter 重新起草。
+如果模型也误读了代码，遵守步骤 4 [重新起草的限制](../SKILL.zh-CN.md#模型误读代码)。
+在队列示例中，引用保留到达顺序的代码行，与模型保存的状态对照。
+如果声明已经提供了 Drafter 看出到达顺序所需的全部信息，就保留声明不变。
+如果重新起草后仍然丢失该顺序，就保留草稿，停止起草。
+向用户展示用例的步骤、有差异的字段（`holder`）、写明的值和观察到的值（`bob` 和 `cy`），以及你对代码的解读。
 
 ## 结果为什么是 Inconclusive
 
@@ -803,7 +811,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `a sequence of records is not whole: <name>: <why>[, and <n> more]` | 测试写下的某个序列缺了一行或多了一行，所以缺口之后的记录没有被判定。`<why>` 是第一个成立的：`it has no start`、`its start is written twice`、`place 0 is written twice`、`its start cannot be read`、`place <k> is missing`、`place <k> is written twice`、`place <k> cannot be read`、`place <k> is a second start`、`a line stands after its end`、`it has no end` | 修补探针：每个序列的位置从开始行的 0 数起，每条记录加一，结束行比最后一条记录多一。没有结束行的序列，往往是测试在收尾之前就停了，或者进程在写入时结束了 |
 | `a permitted case was not seen on the code: "<label>"` | 只有探针时，测试中没有哪个序列以该用例的各步开头 | 指名或编写那个让代码全新开始、并以该用例开头的测试 |
 | `the rule applied at no record` | TLC 判定了每条记录，规则在任何一条上都不适用 | 测试到不了规则所说的情形：编写一个到得了的测试 |
-| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | 证明未被接受，所以各份转译只在声明的值下比较过，而记录中有不在其中的值。于是每份转译都评判了这些记录，并对序列 `<name>` 说法不同，每份转译的 `<answer>` 是 `every record matched`、`record <k> forbidden by the rule`、`record <k> not the model's` 或 `record <k> not legal` 之一。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。这一行之下打印该序列，直到各份转译分歧的那条记录，附上代码在那里给出的效果和每份转译的回答 | 可以声明范围外的那个值，让 TLC 在该值下进行比较。按[区分序列](#区分序列)中的做法处理，包括当同一分歧再次出现且没有遗漏的事实时停止起草 |
+| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | 证明未被接受，所以各份转译只在声明的值下比较过，而记录中有不在其中的值。于是每份转译都评判了这些记录，并对序列 `<name>` 说法不同，每份转译的 `<answer>` 是 `every record matched`、`record <k> forbidden by the rule`、`record <k> not the model's` 或 `record <k> not legal` 之一。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。这一行之下打印该序列，直到各份转译分歧的那条记录，附上代码在那里给出的效果和每份转译的回答 | 可以声明范围外的那个值，让 TLC 在该值下进行比较。按[区分序列](#区分序列)中的做法处理，包括重新起草后仍然出现同一个问题且没有遗漏的事实时停止起草 |
 | `a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <name>` | 在每份转译都判定记录的情况下（如上一行），转译 `<name>` 的某次运行花的时间超过了限度。对于那次运行没有判定的序列，第一份转译在其中找到的东西不被采用 | 与第一份转译的运行一样：声明更少的值，或调高 `limits.seconds` |
 | `TLC ran out of memory while it judged the records under translation <name>` | 同上，只是转译 `<name>` 的某次运行需要的内存超过了 Java 给它的 | 与第一份转译的运行一样：让测试写下更短的序列，或者与用户一起给 Java 更多内存 |
 
