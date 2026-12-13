@@ -212,7 +212,8 @@ export SPEX_TLAPM="$PWD/tlapm/bin/tlapm"
 On macOS take `tlapm-1.6.0-pre-arm64-darwin.tar.gz`.
 A result names the version, and can change when that build is replaced.
 If the proof check runs with `SPEX_TLAPM` unset, the report reads `Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable` and the guard does not pass.
-Spex still tests your code. The result is `Inconclusive` unless the code reveals a higher-priority result.
+Spex still tests your code.
+The result is `Inconclusive` unless the code reveals a higher-priority result.
 
 ## Approving a guard
 
@@ -607,7 +608,8 @@ The command runs with the environment `spex verify` was given, less `SPEX_AGENT`
 
 The agent reads the changed code and revises what the change requires: the declaration, the case steps, the translations and proofs, the module, the probes and your tests.
 It may replace a kept fault of that guard only where the fault's patch no longer applies, and the kept faults must still reproduce every forbidden case.
-For shared files it reports other affected guards. It never approves.
+For shared files it reports other affected guards.
+It never approves.
 It runs `spex verify <guard>` only for the assigned guard and commits its revision with the check record that run leaves.
 Spex commits nothing and stages nothing.
 

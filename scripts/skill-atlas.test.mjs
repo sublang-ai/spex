@@ -3647,7 +3647,7 @@ describe('the repository\'s skills', () => {
     assert.match(translations, /\bthe translations were not independent\b/, 'the third step says when the report names the translations as not independent');
     const text = fs.readFileSync(guard.file, 'utf8');
     const reference = (name) => fs.readFileSync(path.join(guard.dir, 'references', name), 'utf8');
-    assert.match(translations, /Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project[^\n]*out of the Drafters' inputs[\s\S]*Run `spex verify --keep <folder> <guard>`/);
+    assert.match(translations, /Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project\.\s+Keep that folder[^\n]*out of the Drafters' inputs[\s\S]*Run `spex verify --keep <folder> <guard>`/);
     assert.match(translations, /one translation left[^\n]*change to approved inputs[^\n]*declaration's sets or events change/);
     assert.match(translations, /Adding declared values alone or working on proofs alone needs no redraft/);
     assert.match(translations, /If Step 4 stops on an unresolved difference, leave the drafts in place/);
