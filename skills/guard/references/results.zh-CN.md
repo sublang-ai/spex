@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=2bfeb510f74a18c44327356c2d26ccbbeb066fa575d5c718e2137e490cb0e8bf own=191b05a04b0222c4c0e76980e4ff17b709cd042802faeb4dd58e06435d9232ac -->
+<!-- skill-atlas:source sha256=d66a7964d36469b1d015035d3bce5274bfbc8a082fe7babb0aa80e9c458c6916 own=f0ec932fb23b4d82ae3ef763ab351970449ff13f00fcff6901eec41e18d777bd -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -570,7 +570,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | 原因，`<p>` 是该证明文件 | 含义 | 接下来做什么 |
 | --- | --- | --- |
 | `no proof system: set SPEX_TLAPM to a tlapm executable` | 这个守卫需要实际检查证明，而这次运行没有证明系统 | 请用户安装 TLAPM，并把 `SPEX_TLAPM` 设为它的 `tlapm` |
-| `SPEX_TLAPM names <value>, which is no file — …`、`SPEX_TLAPM (<value>) does not run as tlapm: … — …`、`SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — …` | `SPEX_TLAPM` 指名的不是一个能工作的 `tlapm` | 请用户改正 `SPEX_TLAPM` |
+| `SPEX_TLAPM names <value>, which is no file — …`、`SPEX_TLAPM (<value>) does not run as tlapm: … — …`、`SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — …` | `SPEX_TLAPM` 指名的不是一个能工作的 `tlapm` | 核对路径，在相同的环境中分别用 `--version` 和 `--where` 运行该可执行文件。有些版本启动时会运行 `ps`。如果某条必要的命令被禁止，请用户提供允许运行它的主机 |
 | `<p>: not found — every translation needs its proofs` | 某份转译没有证明文件 | 技能的步骤 5 |
 | `<p>:<line>:<col>: the proof system could not prove this step`，或不带位置的同样一行 | 证明系统没有证明那个位置上的这一步 | 把原因转告 Prover。如果转译依赖分支优先级，报告这些分支和输入。按步骤 4 核实证据，并遵守步骤 3 重新起草的次数限制。如果陈述为假，声明更多的值并回到步骤 4。否则让 Prover 补完整证明 |
 | `<p>: the proof system could not prove the statements from its theorem RuleProved`，或 `theorems RuleProved and AgreementProved` | 这些定理陈述的不是那些陈述所陈述的内容 | 把它转给 Prover |

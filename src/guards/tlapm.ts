@@ -73,13 +73,26 @@ export function endedAs(status: number | null): string {
 /** A line of the stack the proof system prints where it ends badly. */
 const STACK_LINE = /^(?:Raised|Re-raised|Called) (?:at|from|by) /;
 
+/** A failed discovery can end with a stack trace. Preserve the last
+ * line and show the start of the diagnostic before it (guards-47). */
+function discoveryDiagnostic(stderr: string): string {
+  const lines = stderr.split("\n").map((line) => line.trim()).filter(Boolean);
+  const first = lines[0];
+  const last = lines.at(-1);
+  if (last === undefined) return "";
+  if (first === last) return last;
+  const points = [...first];
+  const start = points.length > 240 ? points.slice(0, 239).join("") + "…" : first;
+  return `${start} … ${last}`;
+}
+
 /** The first line a program printed for one of its options, or why
  * there is none. */
 function askOf(program: string, option: string, env: NodeJS.ProcessEnv): { said: string } | { failed: string } {
   const ran = spawnSync(program, [option], { env: tlapmEnv(env), encoding: "utf8", timeout: 60_000, windowsHide: true });
   if (ran.error !== undefined) return { failed: ran.error.message };
   if (ran.status !== 0) {
-    const words = `${ran.stderr ?? ""}`.trim().split("\n").at(-1) ?? "";
+    const words = discoveryDiagnostic(ran.stderr ?? "");
     return { failed: `${option} ${endedAs(ran.status)}${words === "" ? "" : `: ${words}`}` };
   }
   const said = `${ran.stdout ?? ""}`.split("\n").map((line) => line.trim()).find((line) => line !== "") ?? "";

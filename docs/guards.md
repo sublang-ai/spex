@@ -216,6 +216,11 @@ If the proof check runs with `SPEX_TLAPM` unset, the report reads `Proofs: not a
 Spex still tests your code.
 The result is `Inconclusive` unless the code reveals a higher-priority result.
 
+If discovery fails, run the executable named by `SPEX_TLAPM` with `--version` and `--where` in the same environment.
+Spex shows the first and last nonempty lines of standard error when they differ.
+Some TLAPM builds run `ps` at startup.
+If the host blocks a required command, use a host where the proof system can run with permission.
+
 ## Approving a guard
 
 You approve the whole guard item with its cases, the rule, and every item either cites directly.

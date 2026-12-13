@@ -133,6 +133,15 @@ describe(
       assert.equal(ran.code, 1);
     });
 
+    it("a failed discovery reports the cause before the last stack line and still checks the code", async () => {
+      const tlapm = standIn("exit 1", {
+        version: 'echo "ps: permission denied" >&2; echo "Raised at startup" >&2; echo "Called from main" >&2; exit 2;',
+      });
+      await notAccepted({}, `SPEX_TLAPM (${tlapm}) does not run as tlapm: --version ended with status 2: ps: permission denied … Called from main — set SPEX_TLAPM to a tlapm executable`, {
+        SPEX_TLAPM: tlapm,
+      });
+    });
+
     it("a step the proof system names no place for, and words it does not accept, leave the proofs not accepted", async () => {
       await notAccepted({}, `${PROOF_A_FILE}: the proof system could not prove this step`, {
         SPEX_TLAPM: standIn('echo "[ERROR]: Could not prove or check:"; echo "  TRUE"; exit 1'),

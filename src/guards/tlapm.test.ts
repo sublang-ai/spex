@@ -159,6 +159,29 @@ describe("tlapm: finding the proof system", () => {
     });
   });
 
+  it("shows how discovery failed before the last line of a stack", { skip: process.platform === "win32" }, () => {
+    const limit = "🧪".repeat(240);
+    const cases = [
+      ["--version", "  \r\n cause \r\ntrace\r\n last\t\r\n \r\n", ": cause … last"],
+      ["--where", " \n \t\n", ""],
+      ["--where", " same\ntrace\n same ", ": same"],
+      ["--version", `${limit}\nend`, `: ${limit} … end`],
+      ["--version", `${limit}a\n${limit}b`, `: ${"🧪".repeat(239)}… … ${limit}b`],
+      ["--where", `${limit}a\n${limit}a`, `: ${limit}a`],
+    ];
+    for (const [option, message, diagnostic] of cases) {
+      const bySignal = option === "--where";
+      const program = standIn("discovery", `if [ "$1" != "${option}" ]; then echo 1.0; exit 0; fi
+printf '%s' '${message}' >&2
+${bySignal ? "kill -9 $$" : "exit 3"}`);
+      const ended = bySignal ? "was ended before it finished" : "ended with status 3";
+      assert.deepEqual(findProofSystem({ SPEX_TLAPM: program }), {
+        kind: "none",
+        cause: `SPEX_TLAPM (${program}) does not run as tlapm: ${option} ${ended}${diagnostic} — set SPEX_TLAPM to a tlapm executable`,
+      });
+    }
+  });
+
   it("runs with fixed options and without the variables through which tlapm takes options", () => {
     assert.deepEqual(tlapmArgs("a_proofs", "SpexProved_a"), ["--strict", "--cache-dir", "cache", "a_proofs.tla", "SpexProved_a.tla"]);
     assert.deepEqual(tlapmEnv({ PATH: "/bin", TLAPM_CACHE_DIR: "/x", TLAPM_SMT_SOLVER: "z3", HOME: "/h" }), { PATH: "/bin", HOME: "/h" });
