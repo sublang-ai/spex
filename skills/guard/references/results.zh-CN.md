@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=f87f704dd91f00d4ce562379b7ff821887306c56f13d6025e4062b3b8cff8286 own=c14772c48db4d8865dce0747394a97729a4b7a101ef723ba649cef674d9140a6 -->
+<!-- skill-atlas:source sha256=128b85619580492ff8c2aec893b79107a1163a089c9fd38ddea565a3ee842c5c own=76caa21c822df72691a00737f5a72956367a3e1387cf333ba917a5d5a112bc26 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -52,7 +52,7 @@
 2. **用例。** TLC 检查每份转译都允许每个允许的用例并禁止每个禁止的用例，并且在每份转译之下，规则都在某个允许用例的某一步适用。
 3. **转译之间。** TLC 在已声明的值上把所有转译并排检查：在它们之中任何一份到达的每一步上，它们必须给出同样的四个回答，按这个顺序比较：事件是否合法、模型的效果是什么、规则是否适用、某个效果是否被禁止，最后一项针对每一种已声明的效果。守卫需要两份或更多转译：单独一份没有可比较的对象，这时守卫不通过。
 4. **在模型上。** TLC 在已声明的值上检查名字顺序中第一份转译的模型：在模型到达的每个状态下，对每个合法的事件，模型的效果都是一种已声明的效果，并且规则不禁止它。只有在没有状态剩下时 TLC 才结束，所以对这个模型和已声明的值而言，这项检查是完整的。
-5. **证明。** 在前四项成立时，证明系统按名字顺序检查每份转译的证明文件：每个模型都遵守规则，并且其他每份转译都与第一份一致，对任意值都如此。第一个未被接受的证明文件会结束这项检查，并给出它的原因。
+5. **证明。** 前四项成立后，如果没有可用的证明系统，Spex 会报告原因。否则，它按名字顺序检查每份转译的证明文件，以确认每个模型都遵守规则，并且其他每份转译都与第一份一致，对任意值都如此。第一个未被接受的证明文件会结束这项检查，并给出它的原因。
 
 当 Spex 复用[检查记录](#检查记录)中的模型检查和证明结果时，会跳过上面的第 1 到第 5 项，无需 TLAPM。
 TLC 运行一次，列出模型的各步，供代码对照测试。
@@ -242,7 +242,7 @@ lock-10 — checks the rule lock-3:
 | `On the model: Rule broken on the model — …` | 说明代码做什么的模型给出了一个规则禁止的效果 | 见 [Rule broken on the model](#rule-broken-on-the-model) |
 | `On the model: not checked — TLC was stopped after <n> seconds` | 超时 | 见[结果为什么是 Inconclusive](#结果为什么是-inconclusive) |
 | `Proofs: accepted — the proof system <v> proved, for any values, that each model keeps the rule and <b> agrees with <a>` | 每个证明文件都被接受了：每个模型都遵守规则，并且第一份之后的每份转译都与第一份一致，对任意值都如此。只有一份转译时，这一行以 `that the model keeps the rule` 结尾；转译更多时，以 `and <b>, <c> and <d> agree with <a>` 结尾 | 无 |
-| `Proofs: not accepted — <reason>` | 第一个未被接受的证明文件，以及原因 | 见[证明为什么不被接受](#证明为什么不被接受) |
+| `Proofs: not accepted — <reason>` | Spex 无法检查证明或未接受某个证明文件的原因 | 见[证明为什么不被接受](#证明为什么不被接受) |
 | `Proofs: not checked — <why>` | 不用代码的检查没有全部成立，所以没有检查任何证明。`<why>` 与 `On the code` 一行中的相同 | 看这个原因所指的那一行 |
 | `On the code: <n> steps tested, each after a shortest sequence from a fresh start: each gave the model's effect` | 模型的每一步都在副本上引发了一次，观察到的效果每次都等于模型的效果。模型只有一步时，这一行是 `1 step tested, after a shortest sequence from a fresh start: it gave the model's effect` | 无 |
 | `On the code: <n> steps tested, …: <a> gave the model's effect, <b> an effect the rule forbids, <c> another effect, <d> not reached` | 有些不是这样。如果某一步所在序列中更早的一条记录已经不匹配，这一步就没有被到达。如果 TLC 在判定记录时被停止或内存不足，没能到达那些步，这一行以 `, <e> not judged` 结尾。各项计数加起来等于被测试的步数 | 看结果 |
@@ -550,8 +550,10 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 ## 证明为什么不被接受
 
-只有在不用代码的检查全部成立时才检查证明，并按名字顺序检查各个证明文件。
-第一个未被接受的证明文件会结束这项检查，它的原因打印在 `Proofs: not accepted — ` 之后，并在 `Result:` 之下再打印一次：
+只有前面不用代码的检查都通过后，Spex 才进入证明检查。
+如果没有可用的证明系统，Spex 会报告原因，此时还未检查任何证明文件。
+否则，它按名字顺序检查各个证明文件，遇到第一个无法接受的文件就停止。
+在这两种情况下，Spex 都会在 `Proofs: not accepted — ` 之后打印原因，并在 `Result:` 之下再打印一次，即使结果由优先级更高的发现决定也一样。
 
 ```text
   Proofs: not accepted — guards/lock-9/proofs/a_proofs.tla:10:21: the proof system could not prove this step
@@ -802,7 +804,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `a failing binding: <cause>` | 绑定既缺少模块也缺少探针（`no binding.mjs and no tests`），或缺少 `files`（`the declaration names no files`）；副本无法制作，例如 `the project's files changed while the guard was checked[: <path>]` 或 `<path> leads out of the project`；某个命令或测试命令无法启动；某个命令以非零状态结束；模块无法加载或缺少某个导出；某个函数抛出异常；返回的值不是声明的效果；副本的进程在每个序列都被引发之前就结束了；探针写了一条被拒绝的行；记录文件夹中有一项不是 `<name>.jsonl` 文件；`the folder of records could not be read: <cause>`；或者测试没有写下任何序列。原因中指出的副本内路径相对于副本。绑定文件夹中的某个文件或某个探针在守卫加载之后被改动、新增或消失，或者复制的文件在制作某个留存缺陷的副本之前改变了，就是项目的文件改变了。路径经由一个离开项目的链接时，就是它通向项目之外。测试删除了 `SPEX_RECORDS` 所指的文件夹，或使其中某个文件无法读取，并且它们的行一条也没有被读到时，就是记录文件夹无法读取 | 步骤 6 之前，`no binding.mjs and no tests` 是预料之中的。项目的文件改变时，等没有东西在编辑项目时再次运行。路径通向项目之外时，把文件放在项目里。记录文件夹无法读取时，修好测试。否则修正模块、探针、`files`、`commands` 或 `tests`。原因指出某个值不在其声明的类型中时，声明对代码返回的东西可能太窄：改动它的集合或事件就意味着重新起草转译 |
 | `a project file loaded from outside the copy: <path>` | 模块或它加载的代码访问了 `files` 没有列出的项目文件。这只在副本进程的主线程中看得到 | 把它加进 `files` |
 | `a sequence did not repeat: caused again, its last step gave another effect` | 经由模块，从全新起点开始的同样事件给出了两个效果；两个都会打印出来，分别为 `first` 和 `again`。TLC 会评判这两条记录，所以它上面的结果往往是 `Code differs from the model` | 找出模块或代码在一个序列到下一个序列之间保存了什么，或者什么取决于时钟、随机数或某个列表的顺序。修正模块；如果那是代码自身的行为，就把它的原因做成一个事件，或者告诉用户这个行为无法这样验证 |
-| `the proofs were not accepted: <reason>` | 某个证明文件未被接受 | 见[证明为什么不被接受](#证明为什么不被接受) |
+| `the proofs were not accepted: <reason>` | 没有可用的证明系统，或 Spex 未接受某个证明文件 | 见[证明为什么不被接受](#证明为什么不被接受) |
 | `the tests ended with status <n>[: <cause>]`、`the tests were ended before they finished[: <cause>]` | 测试命令失败了，或者被一个信号结束，`<cause>` 是它标准错误的最后一行。它的记录照样被判定 | 项目的某个测试失败了：展示给用户。即使每条记录都匹配，结果仍是 `Inconclusive` |
 | `the tests left processes running when they ended` | 测试命令结束时（无论状态如何），它启动的某个进程仍在运行。Spex 在读取记录行之前停止了该进程，所以它还没写的内容都缺失了。Spex 只能看到测试命令进程组里的这类进程，或在 Linux 上环境中带有副本文件夹的进程；在 macOS 上开启了自己会话的进程，以及在 Windows 上的任何这类进程，都看不到 | 找出启动了进程却不等它结束的测试或测试框架，例如服务器、工作进程或监视进程，让它在测试结束前等待该进程结束或将其停止 |
 | `a timeout: the tests were not done after <n> seconds` | 测试命令在 `limits.seconds` 时被停止，它启动的一切也随之停止。到那时写下的行都被判定了 | 找出永不结束的那个测试；只有在测试套件确实有理由很慢时才调高 `seconds` |
