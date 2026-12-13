@@ -3902,6 +3902,12 @@ describe('the repository\'s skills', () => {
     assert.match(guardZh, /两种不同的操作[^\n]*同一个用例[^\n]*事件或其参数[^\n]*不能算作替换/);
     assert.match(format, /two actions could count toward the same case[\s\S]*`edit` and `replace` or a param[\s\S]*neither satisfy a permitted replacement case nor reproduce a forbidden one/);
     assert.match(formatZh, /两种操作[^\n]*同一个用例[\s\S]*`edit` 和 `replace`[^\n]*参数[\s\S]*仅靠编辑既不能[^\n]*也不能/);
+    for (const guidance of [check, format]) {
+      assert.match(guidance, /To add an event or param, return to Step 2 to revise the declaration and have all translations drafted again in Step 3/);
+    }
+    for (const guidance of [guardZh, formatZh]) {
+      assert.match(guidance, /添加事件或参数，就回到步骤 2 修改声明，再在步骤 3 让所有转译重新起草/);
+    }
     assert.match(check, /`probes`/, 'naming the key probes');
     assert.match(check, /`tests`/, 'and the key tests');
     assert.match(check, /\bEvery file whose code writes a line or works out what one holds is a probe: a helper the tests call to cause an event and record it is one\b/, 'every file that writes a line or works out what one holds is a probe');

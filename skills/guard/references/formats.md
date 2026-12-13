@@ -978,6 +978,12 @@ The module drives the cases and model steps. TLC checks each sequence from its o
 | yes | yes | both | through the module |
 | no | no | neither | a failing binding, `no binding.mjs and no tests` |
 
+Check whether two actions could count toward the same case.
+For example, if a probe records both editing a file and replacing its folder as `put` with the same params, either sequence can open with the steps of a replacement case.
+If the rule or case distinguishes these actions, use separate events such as `edit` and `replace` or a param that identifies the actual action.
+Check that an edit alone can neither satisfy a permitted replacement case nor reproduce a forbidden one on a kept fault's copy.
+To add an event or param, return to Step 2 to revise the declaration and have all translations drafted again in Step 3.
+
 ### The three lines
 
 ```json
@@ -1200,11 +1206,6 @@ Where a rule holds throughout a call and a breach can disappear before return, c
 
 At Step 6, write or reuse `guards/bindings/<binding>/review.md`. Name the actor and source of each declared event, including outside actions that prepare state. Name each party the code calls and what the model takes from it. Identify where and when the test reads the actual effect and why that observation can expose a breach. Put any guard-specific reason under that guard's name in the shared note.
 Trace each `Effect` and `After` branch to the code and each rule operator to its clause. Show which distinctions the model needs to expose a plausible wrong decision.
-
-Check whether two actions could count toward the same case.
-For example, if a probe records both editing a file and replacing its folder as `put` with the same params, either sequence can open with the steps of a replacement case.
-If the rule or case distinguishes these actions, use separate events such as `edit` and `replace` or a param that identifies the actual action.
-Check that an edit alone can neither satisfy a permitted replacement case nor reproduce a forbidden one on a kept fault's copy.
 
 List untested paths separately from paths the observation cannot see.
 Suppose the CLI and a background job both call `save`.

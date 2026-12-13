@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=b41e79bfdaf7cc00df05a6fc6e68c40bc60b4bf0bdc663deff8be8b10c8e1f9d own=ebff5d5fca58f581d4aefb7f9b0ccc9f2e0d0eb148c7972e11f0f32ef2a64f5a -->
+<!-- skill-atlas:source sha256=b60539f2f0dfb6610d31addfe3588b82e2bac56e8bebdd9bd6b59c32df8f05f5 own=9365e2d7fc94b7857f94f26964f0d175569a9027e5be2b0f321843252d3529a9 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -980,6 +980,12 @@ export async function stop(s) {
 | 有 | 有 | 两者 | 经由模块 |
 | 无 | 无 | 都没有 | 绑定失败，`no binding.mjs and no tests` |
 
+检查两种操作会不会都算作演练了同一个用例。
+例如，如果探针把编辑文件和替换其所在的文件夹都记录成参数相同的 `put`，那么两个序列都可能以替换用例的各步开头。
+如果规则或用例区分这两种操作，就使用不同的事件，如 `edit` 和 `replace`，或用参数指明实际操作。
+确认仅靠编辑既不能满足以替换文件夹为步骤的允许用例，也不能在留存缺陷的副本上再现以替换文件夹为步骤的禁止用例。
+如需添加事件或参数，就回到步骤 2 修改声明，再在步骤 3 让所有转译重新起草。
+
 ### 三种行
 
 ```json
@@ -1202,11 +1208,6 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 
 在步骤 6 中编写或复用 `guards/bindings/<binding>/review.md`。对每个已声明的事件写明谁执行它、它源于何处，包括用于准备状态的外部操作。写出代码调用的每一方，以及模型从它那里取用什么。说明测试在何处、何时读取实际效果，为什么这项观测能揭示违规。只适用于某个守卫的理由，在这份共用说明中写在该守卫名下。
 把 `Effect` 和 `After` 的每个分支追溯到代码，把每个规则运算符追溯到相应条款。说明模型需要保留哪些区别，才能揭示一个可能出现的错误决定。
-
-检查两种操作会不会都算作演练了同一个用例。
-例如，如果探针把编辑文件和替换其所在的文件夹都记录成参数相同的 `put`，那么两个序列都可能以替换用例的各步开头。
-如果规则或用例区分这两种操作，就使用不同的事件，如 `edit` 和 `replace`，或用参数指明实际操作。
-如果用例要求替换文件夹，确认仅靠编辑既不能满足这样的允许用例，也不能在留存缺陷的副本上再现这样的禁止用例。
 
 把测试没有走到的路径和观测点看不到的路径分开列出。
 假设 CLI 和后台任务都调用 `save`。
