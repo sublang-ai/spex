@@ -3689,7 +3689,8 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /\| `what does step <k> give\?` \| The code: /, 'both questions about the model');
     assert.match(sequence, /\| `does the rule apply at step <k>\?` \| The code, where the translations' rule operators read the item alike and the answers differ through the state an earlier step left\. Otherwise the person: it applies: a forbidden case that ends at the step; it does not: no case can show it, so the rule's item is reworded/, 'a question about the rule is settled by the code where the rule operators read the item alike, else with the person');
     assert.match(sequence, /\| `is this effect forbidden at step <k>\?` \| The code, as for the question above\. Otherwise the person: forbidden: a forbidden case; permitted, and the model's effect: a permitted case; permitted, and not the model's effect: no case can show it, so the rule's item is reworded/, 'and what each of the person\'s answers becomes');
-    assert.match(sequence, /delete the failing translation's file and its proof file[^\n]*run again before you settle anything else/);
+    assert.match(sequence, /move each named translation and its proof file[^\n]*outside the project, out of the Drafters' inputs/);
+    assert.match(sequence, /distinguishing sequence appears beside that failure[^\n]*run again before you settle anything else/);
     assert.match(sequence, /Then run `spex verify <guard>` again\.\s+If the redraft raises the same question and no fact is missing, keep the drafts\.\s+Report the distinguishing sequence and unresolved question to the person and stop drafting/);
     assert.match(sequence, /For a question the code settles, return to Step 2 and correct the shared declaration/);
     assert.match(sequence, /Supply missing events, inputs or declared files/);
