@@ -1796,7 +1796,7 @@ SpexUserBefore(x, y) ==
 
 #### guards-41
 
-When `spex verify --keep <folder>` or `--keep=<folder>` runs, the CLI shall leave in `<folder>/<guard>/`, for each guard that reaches TLC, every file of each run of TLC, TLC's parser and the proof system [[guards-40](#guards-40)] with the exact command lines, so that anyone can make each run again without Spex ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
+When `spex verify --keep <folder>` or `--keep=<folder>` runs, the CLI shall leave in `<folder>/<guard>/`, for each guard that reaches TLC, every file of each run of TLC, TLC's parser and the proof system [[guards-40](#guards-40)] with the exact command lines to repeat those runs without Spex, plus the statements to prove [[guards-44](#guards-44)] if the proof check runs ([DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md)):
 
 | Left | Holds |
 | --- | --- |
@@ -1804,7 +1804,7 @@ When `spex verify --keep <folder>` or `--keep=<folder>` runs, the CLI shall leav
 | one folder for each run of TLC, named as [[guards-40](#guards-40)] names it, each run of records among them | `Declaration.tla`, the translations used, the generated `.tla` and `.cfg`, `<Name>.out`, `<Name>.err`, `<Name>.user`, for the model `SpexModel.dump`, an empty `java-tmp/` and `command.txt` |
 | `lines/`, and `lines-<fault>/` for a kept fault's copy, where the binding has `tests` | each `<name>.jsonl` file of the folder of records as the tests wrote it, byte for byte [[guards-50](#guards-50)] |
 | `sequences.txt`, and `sequences-<fault>.txt` for a kept fault's copy, where the copy has a sequence of records | one line for each sequence, `<run> <number there>: <name>: whole` or `not whole: <why>`, then `; <r> record[s], <h> handed to TLC` [[guards-52](#guards-52)]; then one line `refused: <file>:<line>: <cause>` for each line read into no sequence or refused [[guards-51](#guards-51)]; then, where the tests ran, the test command as run, each word quoted, with its status and its seconds |
-| `statements/`, when step 6 runs [[guards-17](#guards-17)], even where there is no proof system or no proof file or the check stops at the first failure [[guards-46](#guards-46)] | `Declaration.tla` [[guards-8](#guards-8)], every translation and each translation's `SpexStatements_<n>.tla` [[guards-44](#guards-44)] alone |
+| `statements/`, when step 6 runs [[guards-17](#guards-17)], whatever the proof check finds [[guards-46](#guards-46)] | `Declaration.tla` [[guards-8](#guards-8)], every translation and each translation's `SpexStatements_<n>.tla` [[guards-44](#guards-44)] alone |
 | `proofs-<n>/parse`, for each proof file TLC's parser ran on, and `proofs-<n>/prove`, for each the proof system ran on | the files the folder held before its runs, the outputs of its runs, `java-tmp/`, or `cache/` and `tmp/`, left empty, and `command.txt` |
 | `command.txt` | two comment lines, then each command line as run, each word quoted as a shell takes it, the XML line ending ` > <n>_proofs.xml` |
 

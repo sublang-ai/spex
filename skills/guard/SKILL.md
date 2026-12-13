@@ -60,7 +60,8 @@ The `spex` command needs Node 22.15 or newer.
 Its first run downloads the one TLC it pins, TLC 2.19, and checks its digest; on a machine that cannot reach it, the person sets `SPEX_TLC_JAR` to a copy.
 To check the proofs it needs the proof system. The person installs TLAPM and sets `SPEX_TLAPM` to its `tlapm` executable.
 Spex finds the proof system in no other way and downloads none.
-When the proof check runs without it, the proofs are not accepted, but Spex still checks the code.
+If a fresh proof check runs without a working TLAPM, the proofs are not accepted and Spex still checks the code.
+The result is `Inconclusive` unless Spex reports a higher-priority finding.
 
 ## Roles
 
