@@ -1,0 +1,124 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
+
+# Guard your first rule
+
+The whole path on one page: find a rule worth guarding, have your agent draft its guard, approve it, and check it on every change.
+The [README](../README.md#how-to-guard-a-rule) shows the idea on a worked example, and [Guards](guards.md) is the full guide.
+
+## Before you start
+
+| You need | How |
+| --- | --- |
+| Node.js 22.15 or later and the `spex` command | `npm install -g @sublang/spex`, or put `npx @sublang/spex` in place of `spex` below |
+| A coding agent in your project's folder | Claude Code, Codex, Gemini CLI, Kimi Code or OpenCode; one that can run subagents drafts the model independently more than once, which the guard relies on |
+| Java 11 or later | From `JAVA_HOME`, or the `java` on your path |
+| The TLA+ proof system | Download it and set `SPEX_TLAPM`, as below |
+| Code a JavaScript module can call, or tests that can record what it does | The guard validates your real code through one or both |
+
+```sh
+# Linux on x86-64; on macOS on Apple silicon take tlapm-1.6.0-pre-arm64-darwin.tar.gz
+mkdir -p ~/.local
+curl -fsSL https://github.com/tlaplus/tlapm/releases/download/1.6.0-pre/tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz | tar -xz -C ~/.local
+export SPEX_TLAPM="$HOME/.local/tlapm/bin/tlapm"
+```
+
+Set `SPEX_TLAPM` in the shell that starts your agent, or in your shell profile.
+
+Spex downloads its model checker, TLC, on the first run.
+[What `spex verify` needs](guards.md#what-spex-verify-needs) has the details.
+
+## 1. Add the skills
+
+```sh
+npx skills add sublang-ai/spex --skill guard
+```
+
+`guard` drafts a guard.
+To find a rule first, add `rule-miner` or `guard-candidates` the same way (step 2 says which).
+Both only recommend rules and change no file.
+
+## 2. Find a rule
+
+Skip this step if you already know your red line.
+Otherwise ask your agent:
+
+| Your project | Ask |
+| --- | --- |
+| Has spec packages under `specs/` | “Use guard-candidates to find the five rules most worth guarding.” |
+| Has no specs, or you want evidence from code, tests and history | “Use rule-miner to find the five most valuable rules to guard in this project.” |
+
+Pick one rule from the answer.
+A good first rule is costly to break, fits in one sentence and involves code your tests can run.
+
+## 3. Have the guard drafted
+
+Name the rule to your agent, as a spec item or in plain words:
+
+```text
+Guard this: an order is never charged twice.
+```
+
+The agent first settles two spec items with you: the *rule*, and the *guard item* with permitted and forbidden *cases* in plain words.
+It then works on its own: it models the code the rule depends on, has the model checked and the rule proved, and connects your code to the model through a module that calls it, probes in your tests, or both.
+For every forbidden case it keeps a *kept fault*, a patch that plants the break in a copy of your code, to show the guard catches it.
+It may come back with a question the code or the rule's words do not settle.
+If it finds that your code already breaks the rule, it reports that first and offers no guard; it changes your code only if you ask.
+
+A finished draft stops at `awaiting approval`, with its files in place:
+
+| Where | What |
+| --- | --- |
+| `specs/packages/<pkg>.md` | The rule and the guard item with its cases |
+| `guards/<guard>/`, named by the guard item's ID, such as `payments-3` | The guard file with each case's steps, the translations (the model in TLA+), their proofs, the kept faults and the check record |
+| `guards/bindings/<name>/` | How the guard reaches your code, with a review note of what the tests miss |
+
+## 4. Approve the rule and its cases
+
+Approval is your decision: no tool can check that the rule and cases say what you mean, or that a case's steps match its words.
+Read them first, in the spec file and in what your agent showed when it stopped.
+Once you agree:
+
+```sh
+spex approve <guard>
+```
+
+The command asks no question: it prints the rule, the guard item and every case with its steps, and records your approval at once in `guards/<guard>/approval.json`.
+If a printed step is not what the case says, delete that file and have your agent correct the case.
+
+## 5. Verify and commit
+
+```sh
+spex verify <guard>
+```
+
+| The guard's block ends | Meaning |
+| --- | --- |
+| `Passes` | The rule is proved on the model, two or more translations agree, your code is validated against the model, every kept fault is caught and every forbidden case reproduced, and your approval is current |
+| `Does not pass — …` | The reason follows; [Results](guards.md#results) explains each one |
+| `Cannot be checked` | Something is missing, such as Java, or a file is in error |
+
+Commit the spec file, `guards/<guard>/` with `approval.json` and `checked.json`, the binding's folder and any test or probe the agent wrote.
+
+`Passes` means what it says and no more: Spex does not explore your code's own states, so a run that no test makes can still break the rule ([what a result assumes](guards.md#what-a-result-assumes)).
+
+## 6. Check every change
+
+Add Spex to the project with `npm install --save-dev @sublang/spex`, and run it in CI after lint and tests, with Java and the proof system there:
+
+```sh
+npx spex verify --full
+```
+
+Without that dependency write `npx @sublang/spex verify --full`: a bare `npx spex` fetches an unrelated package.
+
+[Set up CI](guards.md#set-up-ci) has a ready GitHub Actions job.
+Locally, `spex verify` with no guard named checks them all and reuses what the committed check records already hold.
+
+## When things change
+
+| What changed | What to do |
+| --- | --- |
+| Code the rule depends on | `spex verify` tests the changed code against the model as it stands. If the two no longer match, ask your agent to [bring the guard in step](guards.md#bringing-a-guard-in-step), then commit the revision with the new `checked.json` |
+| The rule, a case, or an item either cites | Ask your agent to update the guard: it has the model and proofs drafted again. Then run `spex approve <guard>` again, since the earlier approval no longer counts |
+| The code breaks the rule | `spex verify` prints the sequence that shows it; fix the code, not the rule |

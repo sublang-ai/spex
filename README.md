@@ -218,13 +218,12 @@ Start with one that is costly to break, fits in one sentence and involves code y
 
 ### Recheck every change in CI
 
-Run `spex verify` in CI after lint and tests, with Java, the proof
-system and a coding agent available there. It runs step 7 of the flow
-on every change, and fails when a tested run breaks the rule or when the
-rule or its cases change without your approval.
+Run `spex verify --full` in CI after lint and tests, with Java and the proof system available there.
+On every change it tests your code against the model, and fails when a tested run breaks the rule, when the code no longer fits the model, or when the rule or its cases change without your approval.
+A coding agent in CI is optional: it can bring a guard in step with a change to the code, as step 7 describes.
 
-This repository guards its own rules the same way:
-[`guards/`](guards). [Guards](docs/guards.md) explains guards in full.
+This repository guards its own rules the same way: [`guards/`](guards).
+[Guard your first rule](docs/guard-quickstart.md) is the whole path on one page, from finding a rule to CI, and [Guards](docs/guards.md) explains guards in full.
 
 ## Development
 
