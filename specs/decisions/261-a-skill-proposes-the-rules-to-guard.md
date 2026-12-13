@@ -13,8 +13,8 @@ Amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md).
 - A guard is costly to draft and to approve, so a project guards a few critical rules ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)); which ones is the person's choice, among hundreds of items.
 - The `guard` skill starts from a rule already chosen ([DR-252](252-a-guard-is-kept-beside-the-code.md)); nothing helps choose it.
 - Choosing by eye misses rules that matter: the strongest often sit deep in the longest package, a promise over every route to one effect reads like a simple check at each call, and the package of the project's own checker is easily skipped.
-- For this repository two agents of different vendors, proposing independently over three rounds, agreed on ten reference rules most worth a guard, kept in `docs/guard-candidates/`.
-  Skills drafted from both and revised over five rounds were each run by clean agents of both vendors on a fresh clone; the joined version matched 8 and 10 of the 10 reference rules, more than any other, and a later rewrite matched fewer with each agent.
+- For this repository two agents of different vendors, proposing independently over three rounds, agreed on ten reference rules most worth a guard; the owner replaced one, and the list is kept in `docs/guard-candidates/reference.md`.
+  Skills drafted from both and revised over five rounds were each run by clean agents of both vendors on a fresh clone; the joined version matched 8 and 10 of the 10 rules the agents had agreed, 8 and 9 of the list as it stands, more than any other, and a later rewrite matched fewer with each agent.
 - Considered and declined:
   - a `spex` command that ranks rules: the weighing is judgment over the specs and the code, and the command line calls no language model ([DR-252](252-a-guard-is-kept-beside-the-code.md));
   - a step of the `guard` skill: that skill drafts one guard with a person over one rule, while choosing reads the whole tree, changes nothing and runs seldom;
