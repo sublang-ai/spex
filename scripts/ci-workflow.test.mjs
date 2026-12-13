@@ -715,16 +715,25 @@ test("release-33: the merge-on-green script requires the newest CI checks gate a
 test("release-59: metadata edits run the artifact policy independently and prepared notes gate publication", () => {
   const workflow = (name) => parse(readFileSync(join(root, ".github/workflows", `${name}.yml`), "utf8"));
   const artifact = workflow("artifact-policy");
-  assert.deepEqual(artifact.on.pull_request_target, { types: ["opened", "reopened", "synchronize", "edited"] });
+  assert.deepEqual(artifact.on.pull_request_target, { types: ["opened", "reopened", "synchronize", "edited", "closed"] });
   assert.deepEqual(artifact.on.release.types, ["published", "edited"]);
-  assert.match(artifact.concurrency.group, /pull_request\.base\.ref == github\.event\.repository\.default_branch && github\.event\.pull_request\.head\.sha/);
   assert.equal(artifact.on.workflow_dispatch.inputs["release-id"].required, true);
   assert.deepEqual(artifact.permissions, { contents: "read" });
   const pr = artifact.jobs["check-pr"];
   assert.deepEqual(pr.permissions, { contents: "read", "pull-requests": "read", statuses: "write" });
   assert.equal(pr.steps[0].with.ref, "refs/heads/${{ github.event.repository.default_branch }}");
   assert.equal(pr.steps[0].with["persist-credentials"], false);
-  assert.deepEqual(pr.steps.flatMap((step) => step.run ?? []), ["node scripts/artifact-policy.mjs pr-status"]);
+  assert.equal(pr.strategy["fail-fast"], false);
+  assert.match(pr.strategy.matrix.head, /github\.event\.action == 'synchronize'.*github\.event\.before/);
+  assert.match(pr.if, /github\.event\.changes\.base\.ref\.from == github\.event\.repository\.default_branch/);
+  assert.deepEqual(pr.concurrency, { group: "artifact-policy-head-${{ matrix.head }}", "cancel-in-progress": false });
+  assert.equal(pr.steps[1].env.PR_HEAD, "${{ matrix.head }}");
+  assert.deepEqual(pr.steps.flatMap((step) => step.run ?? []), ['node scripts/artifact-policy.mjs pr-status "$PR_HEAD"']);
+  const other = artifact.jobs["check-other-pr"];
+  assert.equal(other.concurrency.group, "artifact-policy-pr-${{ github.event.number }}");
+  assert.deepEqual(other.permissions, pr.permissions);
+  assert.deepEqual(other.steps[0], pr.steps[0]);
+  assert.deepEqual(other.steps.flatMap((step) => step.run ?? []), ["node scripts/artifact-policy.mjs pr-status"]);
   assert.deepEqual(artifact.jobs["release-text-audit"].steps.flatMap((step) => step.run ?? []), [
     "node scripts/artifact-policy.mjs release-event", 'node scripts/artifact-policy.mjs release "$RELEASE_ID"',
   ]);
@@ -773,9 +782,10 @@ test("release-33: the merge-on-green script judges each workflow's newest run, k
   ];
   const context = { __typename: "StatusContext", context: "ci/external", state: "SUCCESS", targetUrl: "https://ci.example.test/build/7" };
   const label = (entry) => `${entry.name ?? entry.context} ${entry.conclusion ?? entry.state}`;
-  const [kept] = jq(newest, { statusCheckRollup: [...checks, context] });
+  const maintenance = { __typename: "StatusContext", context: "artifact-policy/pr-43", state: "FAILURE" };
+  const [kept] = jq(newest, { statusCheckRollup: [...checks, context, maintenance] });
   assert.deepEqual(kept.map(label).sort(), ["artifact-policy SUCCESS", "checks SUCCESS", "ci/external SUCCESS", "journeys (ubuntu-latest) SUCCESS", "test (ubuntu-latest, 22) SUCCESS"]);
-  const pr = { headRefOid: "b6bd25a7", mergeable: "MERGEABLE", statusCheckRollup: checks };
+  const pr = { headRefOid: "b6bd25a7", mergeable: "MERGEABLE", statusCheckRollup: [...checks, maintenance] };
   assert.deepEqual(jq(`(${newest})${state}`, pr), [{ head: "b6bd25a7", mergeable: "MERGEABLE", done: true, green: true }]);
   const missingPolicy = { ...pr, statusCheckRollup: checks.filter((entry) => entry.context !== "artifact-policy") };
   assert.deepEqual(jq(`(${newest})${state}`, missingPolicy), [{ head: "b6bd25a7", mergeable: "MERGEABLE", done: true, green: false }]);

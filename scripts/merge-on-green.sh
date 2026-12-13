@@ -6,7 +6,8 @@
 # stand-in for `gh pr merge --auto` elsewhere.
 # GitHub's rollup keeps the checks of every run on the head, so only each
 # workflow's newest run is judged; a status context has no run, stays,
-# and is judged by its state. The latest `checks` and `artifact-policy`
+# and is judged by its state. Maintenance PR policy contexts do not
+# govern the default branch. The latest `checks` and `artifact-policy`
 # results must both succeed. The merge names the head checked, so a
 # push between the read and the merge is refused, not merged.
 # (A close and reopen adds a run; a re-run replaces its own run's checks.)
@@ -15,7 +16,7 @@
 #   npm run merge-on-green -- <number>
 set -euo pipefail
 number="${1:?pull request number}"
-newest='.statusCheckRollup | map(. + {run: (((.detailsUrl // "") | capture("/runs/(?<r>[0-9]+)")? | .r | tonumber) // 0), name: (.name // .context), status: (.status // (if .state == "PENDING" or .state == "EXPECTED" then "PENDING" else "COMPLETED" end)), conclusion: (.conclusion // .state)}) | group_by(.workflowName) | map((map(.run) | max) as $m | map(select(.run == $m))) | add // []'
+newest='.statusCheckRollup | map(select((.context // "") | startswith("artifact-policy/pr-") | not)) | map(. + {run: (((.detailsUrl // "") | capture("/runs/(?<r>[0-9]+)")? | .r | tonumber) // 0), name: (.name // .context), status: (.status // (if .state == "PENDING" or .state == "EXPECTED" then "PENDING" else "COMPLETED" end)), conclusion: (.conclusion // .state)}) | group_by(.workflowName) | map((map(.run) | max) as $m | map(select(.run == $m))) | add // []'
 policy="$(dirname "$0")/artifact-policy.mjs"
 head="$(gh pr view "$number" --json headRefOid --jq .headRefOid)"
 echo "Waiting for the checks of #$number at ${head:0:8}"

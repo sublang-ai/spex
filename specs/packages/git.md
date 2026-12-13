@@ -45,15 +45,19 @@ A commit message shall keep AI attribution exclusively in the credit trailers [[
 
 - `Claude-Session` anywhere and agent, AI, Claude, Codex or Copilot session metadata labels.
 - Links with a nonempty session path on `claude.ai` or `claude.com` (`/code/`, `/chat/`, `/share/`), `chatgpt.com` or `chat.openai.com` (`/codex/`, `/c/`, `/share/`), or `codex://threads/`.
-- Standalone AI generation or role-credit lines, including their Markdown forms.
+- Standalone AI generation or role-credit lines, including Markdown forms and compact or hyphenated tool bylines such as `Made-with: Cursor`.
 
 ### git-8
 
-When checking a prospective release source commit, the artifact policy shall require GitHub's verified signature result and check the message for permitted AI attribution [[git-4](#git-4)] [[git-7](#git-7)], failing on unavailable evidence and identifying the commit and rule on rejection.
+When checking a named GitHub source commit, the artifact policy shall require GitHub's verified signature result and check the message for permitted AI attribution [[git-4](#git-4)] [[git-7](#git-7)], failing on unavailable evidence and identifying the commit and rule on rejection.
 
 ### git-10
 
-When the artifact policy receives a local commit-message file, it shall check it for the same permitted AI attribution [[git-4](#git-4)] [[git-7](#git-7)] after stripping Git's template comments, without contacting GitHub.
+When the artifact policy receives a local commit-message file, it shall check the original text for forbidden AI attribution [[git-7](#git-7)] and validate its permitted credits in the trailer layout after removing Git template comments [[git-4](#git-4)], without contacting GitHub or assuming Git will discard lines containing attribution.
+
+### git-12
+
+When the artifact policy receives a local base and head, it shall check the stored messages of the commits reachable from the head and not from the base, including merge commits, for permitted AI attribution [[git-4](#git-4)] [[git-7](#git-7)] without contacting GitHub, failing if Git marks the repository shallow.
 
 ## Verification
 
@@ -73,4 +77,8 @@ When the artifact policy integration suite checks GitHub commit fixtures through
 
 ### git-11
 
-When the integration suite checks a commit-message file through the local command, it shall verify that exact AI credits and human co-authors pass and that a tool-generated footer or generic model alias fails [[git-10](#git-10)].
+When the integration suite checks a commit-message file through the local command, it shall verify that exact AI credits, human co-authors and ordinary template comments pass and that prohibited metadata on a comment-like line, a tool-generated footer or a generic model alias fails [[git-10](#git-10)].
+
+### git-13
+
+When the integration suite checks committed history through the local range command, it shall verify that the message Git saved after editing, `-m` or `-F` determines the result, including messages in merged history, and that a shallow history cannot pass [[git-12](#git-12)].

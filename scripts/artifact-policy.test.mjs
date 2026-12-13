@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +18,7 @@ const commit = (message, verification = { verified: true }, sha = head) => ({ sh
 const comparison = (page) => `compare/${base}...${head}?per_page=100&page=${page}`;
 const open = (page) => `pulls?state=open&base=main&per_page=100&page=${page}`;
 
-const prEvent = { number: 42, action: "edited", repository: { default_branch: "main" }, pull_request: { base: { ref: "main" }, head: { sha: head } } };
+const prEvent = { number: 42, action: "edited", repository: { default_branch: "main", private: false }, pull_request: { base: { ref: "main" }, head: { sha: head } } };
 
 function fixture(t, event = prEvent) {
   const dir = mkdtempSync(join(tmpdir(), "spex-artifact-policy-"));
@@ -42,11 +42,16 @@ if (request.startsWith("statuses/") && process.argv[2] === "api") {
 if (!Object.hasOwn(records, request) || process.argv[2] !== "api") process.exit(1);
 process.stdout.write(JSON.stringify(records[request]));
 `, { mode: 0o755 });
-  return (command, records, notes = "## Fixed\n\n- Work with the Claude Code adapter.\n") => {
+  return (command, records, notes = "## Fixed\n\n- Work with the Claude Code adapter.\n", commandArgs) => {
     writeFileSync(recordsPath, JSON.stringify(records));
     writeFileSync(notesPath, notes);
     writeFileSync(statusPath, "");
-    const args = command === "release" ? ["123"] : command === "commit-message" ? [notesPath] : [head, notesPath];
+    const args = commandArgs ?? {
+      "commit": [head],
+      "commit-message": [notesPath],
+      "release": ["123"],
+      "release-file": [head, notesPath],
+    }[command] ?? [];
     const result = spawnSync(process.execPath, [join(import.meta.dirname, "artifact-policy.mjs"), command, ...args], {
       cwd: dir,
       encoding: "utf8",
@@ -79,7 +84,9 @@ test("git-9, release-59: artifact policy checks current PR text and credits thro
   delete records[comparison(2)];
   assert.equal(run("pr-status", records).status, 2, "a missing page cannot authorize a merge");
   records[open(1)][0].head = { sha: other };
-  assert.match(run("pr-status", records).stderr, /head or target moved/);
+  const absent = run("pr-status", records);
+  assert.equal(absent.status, 0, absent.stderr);
+  assert.equal(absent.statuses, "");
 });
 
 test("release-59: a clean PR cannot publish a green status for a shared head with another failing PR", t => {
@@ -99,11 +106,59 @@ test("release-59: a clean PR cannot publish a green status for a shared head wit
   assert.equal(run("pr-status", records).status, 0);
 });
 
+test("release-59: refresh the old shared head after the event PR moves, closes or retargets", t => {
+  const oldRecords = {
+    [open(1)]: [{ ...pr, number: 43, body: "Made with [Cursor](https://cursor.com)" }],
+    [comparison(1)]: { commits: [commit("fix: refresh the sibling policy")], total_commits: 1 },
+  };
+  const moved = { ...prEvent.pull_request, head: { sha: other } };
+  for (const event of [
+    prEvent,
+    { ...prEvent, action: "synchronize", before: head, pull_request: moved },
+    { ...prEvent, action: "closed" },
+    { ...prEvent, changes: { base: { ref: { from: "main" } } }, pull_request: { ...prEvent.pull_request, base: { ref: "maintenance" } } },
+  ]) {
+    const run = fixture(t, event);
+    const failed = run("pr-status", oldRecords, "", [head]);
+    assert.equal(failed.status, 1, failed.stderr);
+    assert.match(failed.stderr, /PR #43 description: line 1 has an AI attribution footer/);
+    assert.match(failed.statuses, new RegExp(`statuses/${head} -f state=failure -f context=artifact-policy`));
+    const clean = run("pr-status", { ...oldRecords, [open(1)]: [{ ...pr, number: 43 }] }, "", [head]);
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.match(clean.statuses, new RegExp(`statuses/${head} -f state=success -f context=artifact-policy`));
+  }
+  const movedRun = fixture(t, { ...prEvent, action: "synchronize", before: head, pull_request: moved });
+  const updated = movedRun("pr-status", {
+    ...oldRecords,
+    [open(1)]: [...oldRecords[open(1)], { ...pr, head: { sha: other }, title: "Reviewer: default" }],
+    [`compare/${base}...${other}?per_page=100&page=1`]: { commits: [commit("fix: move the PR", undefined, other)], total_commits: 1 },
+  }, "", [other]);
+  assert.equal(updated.status, 1, updated.stderr);
+  assert.match(updated.stderr, /PR #42 title: line 1 has an AI attribution footer/);
+  assert.doesNotMatch(updated.stderr, /PR #43/);
+  assert.match(updated.statuses, new RegExp(`statuses/${other} -f state=failure -f context=artifact-policy`));
+});
+
+test("release-59: a private repository requires GitHub verification of every introduced commit", t => {
+  const run = fixture(t, { ...prEvent, repository: { ...prEvent.repository, private: true } });
+  const records = {
+    [open(1)]: [pr],
+    [comparison(1)]: { commits: [commit("fix: check the signature", { verified: false, reason: "unsigned" }, other)], total_commits: 2 },
+    [comparison(2)]: { commits: [commit("fix: retain the branch head")], total_commits: 2 },
+  };
+  const rejected = run("pr-status", records);
+  assert.equal(rejected.status, 1, rejected.stderr);
+  assert.match(rejected.stderr, new RegExp(`Commit ${other}: GitHub did not verify its signature \\(unsigned\\)`));
+  assert.match(rejected.statuses, /state=failure -f context=artifact-policy/);
+  records[comparison(1)].commits[0].commit.verification.verified = true;
+  assert.equal(run("pr-status", records).status, 0);
+});
+
 test("release-59: a maintenance pull request receives its own status context", t => {
   const maintenance = "stable-maintenance";
   const run = fixture(t, { ...prEvent, pull_request: { ...prEvent.pull_request, base: { ref: maintenance } } });
   const accepted = run("pr-status", {
-    "pulls/42": { ...pr, base: { ...pr.base, ref: maintenance } },
+    "pulls/42": { ...pr, state: "open", base: { ...pr.base, ref: maintenance } },
     [comparison(1)]: { commits: [commit("fix: update the maintainer guide", null)], total_commits: 1 },
   });
   assert.equal(accepted.status, 0, accepted.stderr);
@@ -129,6 +184,7 @@ test("git-9, release-59: the prepared notes and release source both need to pass
     ["fix: report attribution\n\n**Generated with:** Claude Code", /AI attribution footer/],
     ["fix: report attribution\n\n**Reviewer**: GPT-6.1 Sol", /AI attribution footer/],
     ["fix: report attribution\n\n<sub>Generated by Cursor</sub>", /AI attribution footer/],
+    ["fix: report attribution\n\nMade-with: Cursor", /AI attribution footer/],
     ["fix: report attribution\n\nCo-authored-by: Paperclip <noreply@paperclip.ing>", /actual versioned model/],
     [`fix: report attribution\n\n${footer}`, /AI attribution footer/],
   ]) {
@@ -137,6 +193,9 @@ test("git-9, release-59: the prepared notes and release source both need to pass
     assert.match(rejected.stderr, error);
   }
   assert.match(run("release-file", records(commit("fix: verify the source", null))).stderr, /verification unavailable/);
+  assert.match(run("commit", records(commit("fix: verify the source", { verified: false, reason: "unsigned" }))).stderr, /unsigned/);
+  assert.equal(run("commit", records(commit("fix: verify the source"))).status, 0);
+  assert.equal(run("commit", records(commit("fix: check the exact revision", { verified: true }, other))).status, 2);
   const badNotes = run("release-file", records(commit("chore: prepare the release")), `## Fixed\n\n${footer}`);
   assert.equal(badNotes.status, 1, badNotes.stderr);
   assert.match(badNotes.stderr, /Prepared release notes: line 3/);
@@ -146,11 +205,57 @@ test("git-11: the local message command reuses policy and leaves human co-author
   const run = fixture(t);
   const accepted = run("commit-message", {}, `fix: credit the contributors\n\n${credit}\nCo-authored-by: Devin Townsend <devin@example.org>\n# Git template comment\n`);
   assert.equal(accepted.status, 0, accepted.stderr);
-  for (const invalid of ["<sub>Generated by Cursor</sub>", credit.replace("GPT-6.2 Sol", "default6")]) {
+  for (const invalid of ["<sub>Generated by Cursor</sub>", "MadeWith:Cursor", "# Claude-Session: kept by Git", credit.replace("GPT-6.2 Sol", "default6")]) {
     const rejected = run("commit-message", {}, `fix: credit the contributors\n\n${invalid}\n`);
     assert.equal(rejected.status, 1, rejected.stderr);
     assert.match(rejected.stderr, /Commit message: line 3/);
   }
+});
+
+test("git-13: the offline range validates stored messages from the editor, -m, -F and a merge", t => {
+  const dir = mkdtempSync(join(tmpdir(), "spex-artifact-history-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", [
+    "-c", "user.name=Tester", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false",
+    "-c", "core.hooksPath=/dev/null", "-c", "core.editor=node editor.cjs", "-c", "core.commentChar=#", ...args,
+  ], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const run = (base, head) => spawnSync(process.execPath, [
+    join(import.meta.dirname, "artifact-policy.mjs"), "commit-range", base, head,
+  ], { cwd: dir, encoding: "utf8" });
+  const edited = `fix: save the edited message\n\n# Claude-Session: removed by Git\n\n${credit}\n`;
+  writeFileSync(join(dir, "editor.cjs"), `require("node:fs").writeFileSync(process.argv[2], ${JSON.stringify(edited)});\n`);
+  git("init", "--initial-branch=main");
+  git("commit", "--allow-empty", "-m", "chore: create the baseline\n\nMade-with: Cursor");
+  const baseline = git("rev-parse", "HEAD");
+  git("commit", "--allow-empty");
+  const editedHead = git("rev-parse", "HEAD");
+  assert.doesNotMatch(git("show", "-s", "--format=%B"), /Claude-Session/);
+  const empty = run("main", "HEAD");
+  assert.equal(empty.status, 0, empty.stderr);
+  const editorRange = run(baseline, editedHead);
+  assert.equal(editorRange.status, 0, editorRange.stderr);
+  git("switch", "-c", "topic");
+  git("commit", "--allow-empty", "-m", "fix: save the command message\n\n# Claude-Session: kept by Git");
+  const flagMessage = git("rev-parse", "HEAD");
+  writeFileSync(join(dir, "message.txt"), "fix: save the file message\n\n# Claude-Session: kept from file\n");
+  git("commit", "--allow-empty", "-F", "message.txt");
+  const fileMessage = git("rev-parse", "HEAD");
+  git("switch", "main");
+  git("merge", "--no-ff", "-m", "fix: merge the topic\n\nMade-with: Cursor", "topic");
+  const merge = git("rev-parse", "HEAD");
+  const stored = run(baseline, "main");
+  assert.equal(stored.status, 1, stored.stderr);
+  assert.match(stored.stderr, new RegExp(`Commit ${flagMessage}: .*agent session metadata`));
+  assert.match(stored.stderr, new RegExp(`Commit ${fileMessage}: .*agent session metadata`));
+  assert.match(stored.stderr, new RegExp(`Commit ${merge}: .*AI attribution footer`));
+  assert.doesNotMatch(stored.stderr, new RegExp(`${baseline}|${editedHead}`));
+  assert.equal(run("--not", "HEAD").status, 2);
+  git("clone", "--depth=1", "file://" + dir, "shallow");
+  const shallow = spawnSync(process.execPath, [
+    join(import.meta.dirname, "artifact-policy.mjs"), "commit-range", "HEAD", "HEAD",
+  ], { cwd: join(dir, "shallow"), encoding: "utf8" });
+  assert.equal(shallow.status, 2, shallow.stderr);
+  assert.match(shallow.stderr, /requires complete Git history/);
 });
 
 test("release-59: release audit reads the current published text after GitHub edits", t => {
@@ -161,7 +266,7 @@ test("release-59: release audit reads the current published text after GitHub ed
   const rejected = run("release-event", records("_Generated by [Claude Code](https://claude.ai/code)_"));
   assert.equal(rejected.status, 1, rejected.stderr);
   assert.match(rejected.stderr, /Release 123 notes: line 1 has an AI attribution footer/);
-  const dispatched = run("release", records("Reviewer: GPT-6.1 Sol"));
+  const dispatched = run("release", records("Made with [Cursor](https://cursor.com)"));
   assert.equal(dispatched.status, 1, dispatched.stderr);
   assert.match(dispatched.stderr, /Release 123 notes: line 1 has an AI attribution footer/);
 });
