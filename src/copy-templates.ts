@@ -3,17 +3,25 @@
 
 import { createHash } from "node:crypto";
 import {
+  constants,
   copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
+  realpathSync,
   rmdirSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import { dirname, join, posix, relative } from "node:path";
 import { getScaffoldDir } from "./bundled-scaffold.js";
+import {
+  readVersioned,
+  VersionConflictError,
+  writeVersionedBytes,
+  writeWorkingBytes,
+} from "./lib/files.js";
 
 export const SUPPORTED_LANGUAGES = ["en", "zh"] as const;
 export type ScaffoldLanguage = (typeof SUPPORTED_LANGUAGES)[number];
@@ -32,6 +40,27 @@ const SEED_FILES = [
 ] as const;
 
 export type PristineState = "pristine" | "modified" | "missing";
+
+/** Where a write to `file` lands: the file a symbolic link names, so
+ * the link stays a link, else `file` itself, whose rename never writes
+ * through another hard-linked path (SCAF-10, SCAF-14). */
+function writeTarget(file: string): string | null {
+  try {
+    return realpathSync(file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+/** Replace a spec or agent file at its own path, through a symbolic
+ * link, or create it where none stands (SCAF-10, SCAF-14). */
+export function writeInPlace(file: string, bytes: Buffer | string): void {
+  const target = writeTarget(file);
+  if (target === null) writeFileSync(file, bytes);
+  else writeWorkingBytes(target, bytes);
+}
+
 type SeedIndicator =
   | "created"
   | "updated"
@@ -265,11 +294,18 @@ export function isPristine(
 ): PristineState {
   const target = join(basePath, relPath);
   if (!existsSync(target)) return "missing";
-  return getRecognizedFileHistory(relPath, language, alsoRecognize).includes(
-    hashFile(target),
-  )
+  return matchesHistory(hashFile(target), relPath, language, alsoRecognize)
     ? "pristine"
     : "modified";
+}
+
+function matchesHistory(
+  hash: string,
+  relPath: string,
+  language: ScaffoldLanguage,
+  alsoRecognize?: readonly ScaffoldLanguage[],
+): boolean {
+  return getRecognizedFileHistory(relPath, language, alsoRecognize).includes(hash);
 }
 
 // SCAF-14. Returns the framework paths that were overwritten while
@@ -290,7 +326,7 @@ export function overwriteFrameworkSpecFiles(
       continue;
     }
     mkdirSync(dirname(target), { recursive: true });
-    copyFileSync(source, target);
+    writeInPlace(target, readFileSync(source));
     if (state === "modified") {
       replacedUserModified.push(relPath);
       console.log(`  ${relPath} (overwritten — user-modified)`);
@@ -307,21 +343,50 @@ export function refreshPristineSeeds(
 ): void {
   const language = options.language ?? "en";
   for (const relPath of SEED_FILES) {
-    const state = isPristine(basePath, relPath, language, options.alsoRecognize);
-    if (state === "modified") {
-      console.log(`  ${relPath} (kept — user-modified)`);
-      continue;
+    let result: SeedIndicator | null = null;
+    // A file changed meanwhile but still a bundled version is read
+    // again; a customized one is kept (SCAF-23, DR-111).
+    for (let attempt = 0; result === null; attempt++) {
+      result = refreshSeed(basePath, relPath, language, options.alsoRecognize, attempt < 2);
     }
-    const target = join(basePath, relPath);
-    const source = getBundledSpecFilePath(relPath, language);
-    if (state === "pristine" && hashFile(target) === hashFile(source)) {
-      console.log(`  ${relPath} (unchanged)`);
-      continue;
+    console.log(`  ${relPath} (${result})`);
+  }
+}
+
+function refreshSeed(
+  basePath: string,
+  relPath: string,
+  language: ScaffoldLanguage,
+  alsoRecognize: readonly ScaffoldLanguage[] | undefined,
+  retry: boolean,
+): SeedIndicator | null {
+  const target = join(basePath, relPath);
+  // Classify and authorize the write from the same read. A second read
+  // here could give a later edit the earlier file's pristine status.
+  const { bytes, version } = readVersioned(target);
+  const source = getBundledSpecFilePath(relPath, language);
+  try {
+    if (bytes === null) {
+      mkdirSync(dirname(target), { recursive: true });
+      copyFileSync(source, target, constants.COPYFILE_EXCL);
+      return "created";
     }
-    mkdirSync(dirname(target), { recursive: true });
-    copyFileSync(source, target);
-    console.log(
-      `  ${relPath} (${state === "missing" ? "created" : "updated"})`,
-    );
+    const hash = canonicalContentHash(bytes);
+    if (!matchesHistory(hash, relPath, language, alsoRecognize)) {
+      return "kept — user-modified";
+    }
+    const template = readFileSync(source);
+    if (hash === canonicalContentHash(template)) return "unchanged";
+    writeVersionedBytes(writeTarget(target) ?? target, template, version);
+    return "updated";
+  } catch (error) {
+    const conflict = bytes === null
+      ? (error as NodeJS.ErrnoException).code === "EEXIST"
+      : error instanceof VersionConflictError;
+    if (conflict && isPristine(basePath, relPath, language, alsoRecognize) === "modified") {
+      return "kept — user-modified";
+    }
+    if (conflict && retry) return null;
+    throw error;
   }
 }

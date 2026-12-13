@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { isatty } from "node:tty";
 import type { Heading } from "mdast";
 import { getScaffoldDir } from "./bundled-scaffold.js";
+import { writeInPlace } from "./copy-templates.js";
 import { headingText, parseMarkdown, startOffset } from "./markdown.js";
 
 const SECTION_TITLE = "Specs (Source of Truth)";
@@ -240,13 +241,13 @@ function processFile(
       return "skipped";
     }
     const updated = existing.slice(0, start) + specsContent + existing.slice(end);
-    writeFileSync(filePath, updated);
+    writeInPlace(filePath, updated);
     return "updated";
   }
 
   // Heading absent — append
   const separator = existing.endsWith("\n") ? "\n" : "\n\n";
-  writeFileSync(filePath, existing + separator + specsContent);
+  writeInPlace(filePath, existing + separator + specsContent);
   return "updated";
 }
 
@@ -284,7 +285,7 @@ function removeManagedSection(filePath: string): "removed" | null {
       : before !== ""
         ? `${before}${lineEnding}`
         : after;
-  writeFileSync(filePath, updated);
+  writeInPlace(filePath, updated);
   return "removed";
 }
 

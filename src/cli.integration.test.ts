@@ -6,12 +6,15 @@ import assert from "node:assert/strict";
 import { execSync, spawnSync } from "node:child_process";
 import {
   existsSync,
+  linkSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -1171,6 +1174,128 @@ describe("CLI integration", () => {
       assert.ok(result.stdout.includes("git diff -- specs"));
       assert.ok(result.stdout.includes("spex lint"));
       assert.ok(result.stdout.includes(readBundledMergePrompt()));
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  for (const present of [true, false]) {
+    it(`update: keeps a seed ${present ? "edited after inspection" : "created during refresh"}`, t => {
+      const dir = makeTmp();
+      t.after(() => rmSync(dir, { recursive: true, force: true }));
+      initGit(dir);
+      const path = "specs/map.md";
+      write(dir, "specs/meta.md", readFileSync(bundledPath("specs/meta.md")));
+      if (present) write(dir, path, readFileSync(legacyFixture(path)));
+      gitCommit(dir, "before the edit");
+
+      // Interleave a save after reading the old map or preparing its parent.
+      write(dir, "save.cjs", `
+        const fs = require("node:fs");
+        const method = "${present ? "readFileSync" : "mkdirSync"}";
+        const original = fs[method];
+        fs[method] = (file, ...args) => {
+          const result = original(file, ...args);
+          if (file === ${JSON.stringify(join(dir, present ? path : "specs"))}) {
+            fs[method] = original;
+            require("node:module").syncBuiltinESMExports();
+            fs.writeFileSync("specs/map.md", "My new entry");
+          }
+          return result;
+        };
+        require("node:module").syncBuiltinESMExports();
+      `);
+      const result = spawnSync(process.execPath, [
+        "--require", "./save.cjs", CLI, "scaffold", "--update",
+      ], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(readFileSync(join(dir, path), "utf8"), "My new entry");
+      assert.equal(parseIndicators(result.stdout).get(path), "kept — user-modified");
+    });
+  }
+
+  it("update: refreshing framework and agent files leaves a hard-linked seed alone", t => {
+    const dir = makeTmp();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    initGit(dir);
+    const map = join(dir, "specs/map.md");
+    const edit = "# My project\n";
+    write(dir, "specs/map.md", edit);
+    const decision = "specs/decisions/000-spec-structure-format.md";
+    mkdirSync(dirname(join(dir, decision)));
+    linkSync(map, join(dir, decision));
+    linkSync(map, join(dir, "AGENTS.md"));
+    gitCommit(dir, "shared file");
+    const result = run(["scaffold", "--update", "--agents=codex"], { cwd: dir });
+    assert.equal(result.exitCode, 0, result.stderr);
+    assert.equal(readFileSync(map, "utf8"), edit);
+    assert.deepEqual(readFileSync(join(dir, decision)), readFileSync(bundledPath(decision)));
+    assert.match(readFileSync(join(dir, "AGENTS.md"), "utf8"), /Specs \(Source of Truth\)/);
+  });
+
+  it("update: links stay links and their targets are refreshed", t => {
+    const dir = makeTmp();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    initGit(dir);
+    run(["scaffold", "--agents=claude,codex"], { cwd: dir });
+    // A seed and a framework file kept elsewhere at older bundled versions,
+    // and Claude's instructions shared with the other agents.
+    const decision = "specs/decisions/000-spec-structure-format.md";
+    write(dir, "shared/map.md", readFileSync(legacyFixture("specs/map.md")));
+    write(dir, "shared/decision.md", "# An older decision\n");
+    rmSync(join(dir, "specs/map.md"));
+    rmSync(join(dir, decision));
+    rmSync(join(dir, "CLAUDE.md"));
+    symlinkSync("../shared/map.md", join(dir, "specs/map.md"));
+    symlinkSync("../../shared/decision.md", join(dir, decision));
+    symlinkSync("AGENTS.md", join(dir, "CLAUDE.md"));
+    writeFileSync(join(dir, "AGENTS.md"), "# Team notes\n");
+    execSync("git add -A", { cwd: dir, stdio: "ignore" });
+    execSync('git commit -m "shared files"', { cwd: dir, stdio: "ignore" });
+
+    const result = run(["scaffold", "--update", "--agents=claude,codex"], { cwd: dir });
+    assert.equal(result.exitCode, 0, result.stderr);
+    for (const path of ["specs/map.md", decision, "CLAUDE.md"]) {
+      assert.ok(lstatSync(join(dir, path)).isSymbolicLink(), `${path} stays a link`);
+    }
+    assert.equal(parseIndicators(result.stdout).get("specs/map.md"), "updated");
+    assert.deepEqual(readFileSync(join(dir, "shared/map.md")), readFileSync(bundledPath("specs/map.md")));
+    assert.deepEqual(readFileSync(join(dir, "shared/decision.md")), readFileSync(bundledPath(decision)));
+    const agents = readFileSync(join(dir, "AGENTS.md"), "utf8");
+    assert.match(agents, /^# Team notes\n/);
+    assert.equal(agents.match(/## Specs \(Source of Truth\)/g)?.length, 1);
+  });
+
+  // SCAF-40 across histories: an older text with a person's change is no
+  // bundled version, an older seed beside a changed one is refreshed in
+  // the same run, and a second run leaves both as they are.
+  it("update: keeps a changed older map beside a refreshed older Git package", () => {
+    const dir = makeTmp();
+    try {
+      initGit(dir);
+      run(["scaffold", "--agents=claude"], { cwd: dir });
+      gitCommit(dir, "scaffold");
+      const map = join(dir, "specs/map.md");
+      const git = join(dir, "specs/packages/git.md");
+      const changed = Buffer.concat([readFileSync(legacyFixture("specs/map.md")), Buffer.from("\n")]);
+      writeFileSync(map, changed);
+      writeFileSync(git, readFileSync(join(ROOT, "src/__fixtures__/scaffold-3.0.0/specs/packages/git.md")));
+      gitCommit(dir, "older map with a blank line, older Git package");
+
+      const first = run(["scaffold", "--update", "--agents=claude"], { cwd: dir });
+      assert.equal(first.exitCode, 0, first.stderr);
+      assert.equal(parseIndicators(first.stdout).get("specs/map.md"), "kept — user-modified");
+      assert.equal(parseIndicators(first.stdout).get("specs/packages/git.md"), "updated");
+      assert.deepEqual(readFileSync(map), changed);
+      assert.deepEqual(readFileSync(git), readFileSync(bundledPath("specs/packages/git.md")));
+      gitCommit(dir, "update");
+
+      const second = run(["scaffold", "--update", "--agents=claude"], { cwd: dir });
+      assert.equal(second.exitCode, 0, second.stderr);
+      assert.equal(parseIndicators(second.stdout).get("specs/map.md"), "kept — user-modified");
+      assert.equal(parseIndicators(second.stdout).get("specs/packages/git.md"), "unchanged");
+      assert.deepEqual(readFileSync(map), changed);
+      assert.deepEqual(readFileSync(git), readFileSync(bundledPath("specs/packages/git.md")));
     } finally {
       rmSync(dir, { recursive: true });
     }

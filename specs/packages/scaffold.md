@@ -241,7 +241,8 @@ Where `overwriteFrameworkSpecFiles()` is called with a base path and active lang
 - on `"pristine"` with a canonical SHA-256 that differs from the bundled template's (an older recognized version), it overwrites the target and reports an `(updated)` indicator;
 - on `"modified"` (content matching no recognized bundled version), it overwrites the target, reports an `(overwritten — user-modified)` indicator, and includes the path in its returned list;
 - framework files are refreshed unconditionally ([[scaffold-19](#scaffold-19)]), so the `"modified"` case still overwrites;
-- the returned list of overwritten user-modified paths drives the warning required by [[scaffold-18](#scaffold-18)] and is empty when no target was overwritten while user-modified.
+- the returned list of overwritten user-modified paths drives the warning required by [[scaffold-18](#scaffold-18)] and is empty when no target was overwritten while user-modified;
+- an existing target is replaced at its own path, so another path hard-linked to it keeps its bytes, while a symbolic link stays a link and its target is replaced.
 
 #### scaffold-20
 
@@ -284,11 +285,13 @@ Where `getLegacyFileHistory(relPath)` is called, it shall load the bundled `scaf
 
 #### scaffold-23
 
-Where `refreshPristineSeeds()` is called with a base path and active language, it shall, for each seed path returned by `getSeedSpecFiles()`, consult `isPristine` ([[scaffold-22](#scaffold-22)]) and refresh or report the seed:
+Where `refreshPristineSeeds()` is called with a base path and active language, it shall classify each seed [[scaffold-20](#scaffold-20)] by the same content check as `isPristine` [[scaffold-22](#scaffold-22)] and refresh or report it:
 
 - on `"pristine"`, when the target's canonical SHA-256 differs from the active-language bundled template's, it overwrites the target and reports the path with an `(updated)` indicator; when they match, it leaves the target unwritten and reports the path with an `(unchanged)` indicator;
 - on `"modified"`, it preserves the seed [[scaffold-40](#scaffold-40)] and reports the path with a `(kept — user-modified)` indicator;
-- on `"missing"`, it creates target parent directories as needed, writes the active-language bundled template, and reports the path with a `(created)` indicator — users who do not want a seed remove it after `--update`.
+- on `"missing"`, it creates target parent directories as needed, writes the active-language bundled template, and reports the path with a `(created)` indicator.
+- A replacement checks the exact bytes read for classification again just before publication [DR-111](../decisions/111-the-core-coordinates-as-git-does.md), and creation requires a still absent file. A customized seed found at either check takes the `"modified"` outcome; a seed found changed to another bundled version is classified again.
+- A replacement publishes at the file a symbolic link names, so the link stays a link.
 
 ### Update Orchestration
 
@@ -346,7 +349,8 @@ Where `reconcileAgentSpecs()` is called with selected targets, it shall read `sc
 - detection parses each file as Markdown and matches the H2 heading `Specs (Source of Truth)` case-sensitively, so a lookalike inside a code fence neither starts the section nor ends it;
 - replacement or removal spans from that heading to the next H2 heading or end of file, preserving all content outside the managed section;
 - removal rejoins the survivors with the line-ending style the surviving content evidences, never the removed section's;
-- when a selected file has no matching heading, the managed content is appended.
+- when a selected file has no matching heading, the managed content is appended;
+- an existing file is rewritten at its own path, so another path hard-linked to it keeps its bytes, while a symbolic link stays a link and its target is rewritten.
 
 ## Verification
 
@@ -378,6 +382,8 @@ Where `--update` is exercised ([[scaffold-11](#scaffold-11)]), the test suite sh
 
 - Hash comparisons use the canonical content hash from [[scaffold-21](#scaffold-21)].
 - A text file with CRLF line endings and otherwise bundled-current content remains in the bundled-current cell and preserves its existing bytes.
+- The customized seed cases include an edit saved after the first read and a file arriving during creation [[scaffold-23](#scaffold-23)].
+- A framework file and an agent file hard-linked to a customized seed are refreshed while the seed keeps its bytes [[scaffold-14](#scaffold-14)] [[scaffold-10](#scaffold-10)], and a framework file, a seed and an agent file that are symbolic links stay links whose targets are refreshed [[scaffold-14](#scaffold-14)] [[scaffold-23](#scaffold-23)] [[scaffold-10](#scaffold-10)].
 
 | File class | Working-tree state vs manifest | Indicator | Post-run file-system state |
 | --- | --- | --- | --- |
