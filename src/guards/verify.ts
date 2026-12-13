@@ -1340,8 +1340,10 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
       // it and checked by every step.
       brought = await bringInStep(root, name, run.agent.words, run.agent.run);
       if (brought !== null) {
-        agent = brought.revised.length === 0 ? { kind: "nothing" } : { kind: "revised", paths: brought.revised };
         if (brought.revised.length > 0) run.reread?.();
+
+        // Keep the command in the report even if checking stops here.
+        agent = brought.revised.length === 0 ? { kind: "nothing" } : { kind: "revised", paths: brought.revised };
         // Rows 1 to 3: not checked further.
         if (brought.cause !== null) {
           return { name, behavior: brought.rule.id, statement: brought.rule.statement, agent, inconclusive: brought.cause };
