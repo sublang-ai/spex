@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-11-30).
+Accepted (2026-11-25); revised (2026-12-12).
 Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md).
 
 ## Context
@@ -93,14 +93,11 @@ Before any proof, TLC checks three things without the code, and each failure com
 
 1. **The cases.** Every translation must allow each permitted case and forbid each forbidden case, and the rule must apply in some permitted case.
 2. **The translations against each other.** Two or more are drafted independently, each from the items, the declaration and the declared code, none seeing another's ([DR-257](257-the-model-follows-the-code.md)). A model drafted beside faulty code can follow the fault [[5]], and it then breaks the rule or a case, which come from the specs alone. TLC runs them side by side, and at every step they must give the same four answers.
-3. **The model against the rule.** In every state the model reaches, the model's effect must not be one the rule forbids. A sequence TLC finds is the result **Rule broken on the model**: the code, as modeled, can do what the rule forbids. It is remedied where the sequence, read against the code and the item, shows the fault to lie: the code is changed, a model that misreads the code is drafted again, or rule operators that misread the item are drafted again against the unchanged item; the rule's item and the cases are never changed to suit the code ([DR-257](257-the-model-follows-the-code.md)).
+3. **The model against the rule.** In every state the model reaches, the model's effect must not be one the rule forbids. A sequence TLC finds is the result **Rule broken on the model**: the code, as modeled, can do what the rule forbids. The sequence is read against the code and the item to locate the fault and follow the remedy in [DR-257](257-the-model-follows-the-code.md).
 
 Where TLC finds translations to differ at the declared values, its shortest sequence to the difference is the **distinguishing sequence**.
 Spex prints it with the one question its last step puts and each translation's answer.
-Where the models' answers differ, as to whether the event is legal or what its effect is, the question is about the code, and it is settled by reading the code.
-Where the rule's answers differ, as to whether the rule applies or an effect is forbidden, the two translations are read first, since `While` reads the model's state: where their rule operators say the same of the item and the answers differ through the state an earlier step left, the question is about the code, and it is settled by reading the code.
-Only where the rule operators themselves read the item differently is the question about the item, and a person answers it: where a case can show the answer, the answer becomes a case; where none can, the item is reworded to say it.
-Either way all the translations are drafted again by fresh drafters, and no translation is edited to agree.
+The skill follows [DR-257](257-the-model-follows-the-code.md) to tell whether the question is about the code or the item, settle it and decide when to stop drafting.
 
 ### The proof holds for any values
 
