@@ -3643,6 +3643,10 @@ describe('the repository\'s skills', () => {
     assert.match(translations, /\bthe translations were not independent\b/, 'the third step says when the report names the translations as not independent');
     const text = fs.readFileSync(guard.file, 'utf8');
     const reference = (name) => fs.readFileSync(path.join(guard.dir, 'references', name), 'utf8');
+    assert.match(translations, /Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project[^\n]*out of the Drafters' inputs[\s\S]*Run `spex verify --keep <folder> <guard>`/);
+    assert.match(translations, /one translation left[^\n]*change to approved inputs[^\n]*declaration's sets or events change/);
+    assert.match(translations, /Adding declared values alone or working on proofs alone needs no redraft/);
+    assert.match(translations, /If Step 4 stops on an unresolved difference, leave the drafts in place/);
     const drafter = reference('drafter-prompt.md');
     assert.match(translations, /same complete inputs in a read-only bundle outside the project[^\n]*inline/);
     assert.match(translations, /every declared code file under its path/);
@@ -3687,7 +3691,8 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /Supply missing events, inputs or declared files/);
     assert.match(sequence, /point to the decisive branch in a `values` or `events` comment/);
     assert.match(sequence, /Adjust the case steps if needed without changing what the cases mean/);
-    assert.match(sequence, /After either settlement, delete all the translations and their proof files/);
+    assert.match(sequence, /After either settlement, return to Step 3/);
+    assert.match(sequence, /One translation is left[^\n]*return to Step 3/);
     assert.match(sequence, /regenerate `Declaration.tla` and have fresh Drafters draft every translation again from the updated inputs/);
     assert.match(sequence, /Give them no account of the disagreement, review note, answer of your own, votes or earlier translations/);
     assert.match(reference('results.md'), /point to that branch in the `events` comment for `leave`/);
@@ -3699,8 +3704,8 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /Without authority to fix the product, lead your report to the person with the breach\. Show the shortest example/);
     assert.match(sequence, /If authorized, fix the product separately with a regression test that reaches the breach and fails before the fix/);
     assert.match(sequence, /Before changing an exported contract, read its consumers, including those outside the declaration/);
-    assert.match(sequence, /After the fix, resume at Step 2/);
-    assert.match(sequence, /the model misreads the code: delete the translations[^\n]*draft them again/, 'by a model drafted again');
+    assert.match(sequence, /After the fix, resume at Step 2[^\n]*Step 3 for any redraft/);
+    assert.match(sequence, /the model misreads the code[^\n]*Return to Step 3[^\n]*draft the translations again/, 'by a model drafted again');
     assert.match(sequence, /the rule operators misread the item: the same, against the unchanged item/, 'or by rule operators drafted again against the unchanged item');
     assert.match(sequence, /Never change the rule or a case to settle it/, 'never by changing the rule or a case');
     assert.match(proofs, /`guards\/<guard>\/proofs\/<name>_proofs\.tla`/, 'the fifth step has the proof files written as <name>_proofs.tla');
@@ -3817,7 +3822,7 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /report other affected guards\. Verify only your own guard/);
     assert.match(instep, /^Read the changed code/m, 'it reads the changed code');
     assert.match(instep, /You may revise the declaration, the case steps in the guard file, the translations, the proofs, the module, the probes and the project's tests\./, 'what it may revise');
-    assert.match(instep, /Where the model must change, delete the translations[^\n]*fresh independent Drafters draft them again/, 'translations drafted again by fresh independent drafters where the model changes');
+    assert.match(instep, /Where the model must change, have fresh independent Drafters redraft the translations as in Step 3/, 'translations drafted again by fresh independent drafters where the model changes');
     assert.match(instep, /Change no item, no file of the code any rule depends on, and no approval record, of this guard or any other/, 'what it never changes');
     assert.match(instep, /Change no kept fault of this guard whose patch still applies\. Where one no longer applies, replace it with one that still reproduces each forbidden case it reproduced\. Change no kept fault of another guard, whether its patch applies or not\./, 'a kept fault replaced only where its patch no longer applies, and no other guard\'s');
     assert.match(instep, /Where the changed code can do what the rule forbids, still revise the model to say what the code does\. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the result `Rule broken on the model`, with its sequence, for the person\./, 'a broken rule left for the person');
@@ -3825,7 +3830,7 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /^- Run `spex verify <guard>`, then commit what you revise with the check record `guards\/<guard>\/checked\.json` it leaves/m, 'it runs spex verify and commits what it revises with the check record');
     assert.match(instep, /a later run, on that commit and naming no agent, checks it/, 'for the run that follows to check');
     assert.match(text, /\bWithout subagents\b[^.]*\bthe translations were not independent\b/, 'guard names the fallback without subagents');
-    assert.match(text, /\bWhen an item of the guard changes\b[^\n]*\bDraft the translations and their proofs again\b[^\n]*\bbefore you ask for approval\b/, 'a changed item has the translations and their proofs drafted again');
+    assert.match(text, /\bWhen an item of the guard changes\b[^\n]*\bDraft the translations and their proofs again, from Step 3[^\n]*\bbefore you ask for approval\b/, 'a changed item has the translations and their proofs drafted again');
     assert.match(String(guard.frontmatter.compatibility), /\bRequires the spex command\b/, 'the compatibility field says the skill needs the spex command');
     assert.match(String(guard.frontmatter.compatibility), /\bJava 11 or later\b/, 'and Java');
     assert.match(String(guard.frontmatter.compatibility), /\bSPEX_TLAPM\b/, 'and the proof system SPEX_TLAPM names');
