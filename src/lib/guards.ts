@@ -77,7 +77,7 @@ export interface GuardTranslationRef extends GuardFileRef {
 /** How a guard's inputs stand against its approval record:
  * `approved` where nothing changed, was added or is gone; `changed`
  * where something did; `none` where there is no record; `unknown`
- * where the guard's files, its items or its record are not loaded. */
+ * where the entry holds a problem. */
 export type GuardApprovalState = "approved" | "changed" | "none" | "unknown";
 
 /** A guard's approval, each list holding input labels (`item <id>`) in
@@ -224,44 +224,32 @@ function readGuard(root: string, name: string, index: ItemIndex | null, unread: 
 
   // The approval record is read whatever else is, so that one that
   // cannot be read is told.
-  let record: Inputs | null = null;
-  let recordRead = true;
-  try {
-    record = readApproval(root, name);
-  } catch (error) {
-    recordRead = false;
-    const cause = causeOf(error);
-    if (!problems.includes(cause)) problems.push(cause);
-  }
-  const inputs: Inputs = {};
+  const record = attempt(problems, () => readApproval(root, name));
   let approval: GuardApproval = { state: "unknown", changed: [], added: [], gone: [] };
-  // The approval is told only of a guard read whole: `spex approve`
-  // and `spex verify` compare no guard they cannot load.
-  if (problems.length === 0 && files !== null && ruled !== null && cited !== null && recordRead) {
-    for (const item of [ruled.guard, ruled.behavior, ...cited]) inputs[itemLabel(item.id)] = digest(item.text);
-    const state = compareApproval(inputs, record);
-    approval = {
-      state: !state.recorded ? "none" : state.approved ? "approved" : "changed",
-      changed: state.changed,
-      added: state.added,
-      gone: state.gone,
-    };
-  }
-
-  // The check record, compared as `spex verify` compares it: of a
-  // guard read whole alone, and one that cannot be read counts as none.
-  let checked: GuardChecked = { model: "unknown", code: "unknown", versions: null, unreadable: null };
+  const checked: GuardChecked = { model: "unknown", code: "unknown", versions: null, unreadable: null };
   if (problems.length === 0 && files !== null && ruled !== null && cited !== null) {
+    const inputs: Inputs = {};
+    for (const item of [ruled.guard, ruled.behavior, ...cited]) inputs[itemLabel(item.id)] = digest(item.text);
     const read = readRecord(root, name);
     const model = read.record?.model;
     const code = read.record?.code;
     const core = { folder: files.folder, binding: files.binding, inputs };
-    checked = {
-      model: model === undefined ? "none" : model.sha256 === modelDigest(root, core) ? "same" : "changed",
-      code: code === undefined ? "none" : code.sha256 === codeDigest(root, files.binding) ? "same" : "changed",
-      versions: model === undefined ? null : { spex: model.spex, tlc: model.tlc, proofs: model.proofs },
-      unreadable: read.unreadable,
-    };
+    const current = model === undefined ? null : attempt(problems, () => modelDigest(root, core));
+    // Keep the record's own fields even if the digest read failed.
+    // Only a guard read whole has approval and check states.
+    checked.unreadable = read.unreadable;
+    if (model !== undefined) checked.versions = { spex: model.spex, tlc: model.tlc, proofs: model.proofs };
+    if (problems.length === 0) {
+      checked.model = model === undefined ? "none" : model.sha256 === current ? "same" : "changed";
+      checked.code = code === undefined ? "none" : code.sha256 === codeDigest(root, files.binding) ? "same" : "changed";
+      const state = compareApproval(inputs, record);
+      approval = {
+        state: !state.recorded ? "none" : state.approved ? "approved" : "changed",
+        changed: state.changed,
+        added: state.added,
+        gone: state.gone,
+      };
+    }
   }
 
   return plain({

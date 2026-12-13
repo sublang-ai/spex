@@ -1168,7 +1168,7 @@ When `spex verify` checks a guard, the CLI shall run on it the steps of [[guards
 | --- | --- |
 | `--full` is given | steps 1 to 9, no agent being called |
 | an agent's command in this run changed, added or removed one of the guard's model files, a file of its code or its check record [[guards-65](#guards-65)] | steps 1 to 9, no agent being called for it again |
-| the change touches the guard's code and not its model | where `SPEX_AGENT` names an agent, the guard brought in step [[guards-64](#guards-64)], then steps 1 to 9; where it names none, steps 1, 2, 3 and 7 to 9 [[guards-70](#guards-70)] |
+| the change touches the guard's code and not its model | where `SPEX_AGENT` names an agent, the guard brought in step [[guards-64](#guards-64)], then steps 1 to 9; where it names none, steps 1, 2, 3 and 7 to 9 |
 | the change touches its code and its model | steps 1 to 9, on the guard as the change already revises it, no agent being called |
 | the change touches its model and not its code | steps 1 to 9 |
 | the change touches neither | steps 1, 2, 3 and 7 to 9: the form of the translations is not checked (step 4), TLC is not run without the code (step 5) and the proofs are not checked (step 6) |
@@ -2238,6 +2238,7 @@ When a consumer calls `readGuards(<root>)` of the published `@sublang/spex/guard
 - the items and the guard's files are read apart, so a guard whose files do not load still gives its `item`, `rule`, `cited` and the kinds, labels and plain words of its cases, and a guard whose items cannot be read gives its `name` and `problems`;
 - a citation of an ID that no item or several items have is a problem and leaves the rule and every other cited item read, such an ID counting as a behavior item where any item of that ID is one of the guard item's file;
 - a root with no `guards/` folder, or no guard in it, gives an empty list;
+- an unexpected error taking a model digest is a problem on that guard alone, with the versions read from its check record still given;
 - `checked` says what the committed check record holds of the guard as it stands, and nothing of what a run of `spex verify` would find.
 
 ## Verification
@@ -2648,6 +2649,7 @@ When the suite calls `readGuards` through the built package's `@sublang/spex/gua
 - for a guard whose rule cites an item and an ID no item has, with an approval record and without one, for one whose rule cites an item and an ID two items have, and for one whose guard item cites its rule and such an ID outside its file's behavior sections, the entry keeps its rule and each cited item that is read, holds the error as a problem and has the state `unknown`, and for a guard item that cites such an ID one of whose items is a behavior item of its file beside its rule, `rule` is `null` [[guards-73](#guards-73)];
 - for an approved guard whose guard file then loses one case's entry, and for one whose guard item then loses its forbidden cases, the state is `unknown` and the error is a problem, the first keeping every case with the steps of each case the guard file still holds and `steps` `null` for the other, the second holding no case [[guards-73](#guards-73)];
 - for a guard with no check record, `checked` holds `none` for both parts, no versions and `unreadable` `null`; with the record `spex verify` writes for a passing guard written by the suite from the digests it takes itself, both are `same` with the record's versions; with a translation then edited, `model` is `changed` and `code` `same`; with a file of the code then edited, `code` is `changed`; with a record holding a `model` part alone, `code` is `none`; with a record that is no JSON, both are `none` and `unreadable` says why, the approval state as before; and for a guard with a problem both are `unknown` [[guards-73](#guards-73)];
+- for an unexpected error reading a proof for the first guard's model digest, the entry keeps its translations and recorded versions, gives the error as a problem and the approval and both check states as `unknown`, and the second guard's entry is unchanged [[guards-73](#guards-73)];
 - for an approval record that is no JSON, the state is `unknown` and the error is a problem, the rest of the entry being read [[guards-73](#guards-73)];
 - a project with no `guards/` folder, and one whose `guards/` holds `bindings` alone, give an empty list [[guards-73](#guards-73)];
 - the project's files are the same after the call as before it, byte for byte [[guards-73](#guards-73)].

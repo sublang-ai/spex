@@ -33,10 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   root of this repository, which now holds the one package. The
   [Spex IDE](https://github.com/sublang-ai/spex-ide) has its own
   repository and consumes the published CLI.
-- The README is a short introduction; the command reference, the guard
-  guide and the upgrade notes are under [`docs/`](docs).
+- The README is now a short introduction to Spex.
 
 ### Fixed
+
+These bugs affected 8.0.0-beta.2. The command reference, the guard
+  guide and the upgrade notes are under [`docs/`](docs).
 
 - `spex verify` no longer credits a proof replaced during loading or
   writes a new model record when a cited item changes during a check.
