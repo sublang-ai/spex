@@ -127,7 +127,7 @@ The published package shall include a `README.md` that documents what the tool d
 
 #### release-15
 
-When preparing a release tag, the developer/agent shall select an intended committed and pushed source revision, with full channel validation required after the tag is pushed and before publication [[release-18](#release-18)], without requiring a version-only PR, merge commit or prior CI run for that revision ([DR-220](../decisions/220-tags-own-release-versions.md)).
+When preparing a new public release tag, the developer/agent shall select an intended committed and pushed source revision containing the artifact publication gate [[release-55](#release-55)] and the full channel validation required before publication [[release-18](#release-18)], without requiring a version-only PR, merge commit or prior CI run for that revision ([DR-220](../decisions/220-tags-own-release-versions.md)).
 
 #### release-16
 
@@ -171,7 +171,8 @@ When a pull request into `main` is ready, the maintainer shall ask for a merge o
 When a pull request opens, reopens, receives a new head or is edited, the artifact policy shall check AI attribution for every commit introduced by its head [[git-4](git.md#git-4)] [[git-7](git.md#git-7)] and reject the same prohibited material as prepared notes [[release-55](#release-55)] in its current title and description:
 
 - Run trusted code from the default branch without executing pull-request code or rerunning package validation.
-- Report the result on the checked head under `artifact-policy` for `main` and under a pull-request-specific name for other base branches.
+- For `main`, report `artifact-policy` on the checked head only after checking the current title and description of every open pull request into `main` that shares that head.
+- For other base branches use a pull-request-specific status name.
 - Leave branch commit verification to GitHub's signed-commit ruleset [[release-29](#release-29)].
 
 #### release-30
@@ -264,11 +265,11 @@ When the repository-system audit drives isolated workflow fixtures, it shall ver
 
 #### release-59
 
-When the artifact policy integration suite exercises the workflow entry points with GitHub fixtures, it shall verify that the trusted job checks PR edits and all pages of the commit range and reports a status for the event head [[release-58](#release-58)], the local merge gate refuses a footer added after a passing status [[release-29](#release-29)], admitted ancestry, a checked source and prepared notes gate publication [[release-55](#release-55)], and a prohibited footer in a published release is reported after an edit event or manual audit [[release-56](#release-56)].
+When the artifact policy integration suite exercises workflow entry points with GitHub fixtures, it shall verify that the trusted job takes into account every open main-targeting PR sharing the head and all pages of the commit range [[release-58](#release-58)], the local merge gate refuses a footer added after a passing status [[release-29](#release-29)], admitted ancestry, a checked source and prepared notes gate publication [[release-55](#release-55)], and a prohibited footer in a published release is reported after an edit event or manual audit [[release-56](#release-56)].
 
 #### release-60
 
-When maintainers audit release repairs, the repository audit shall verify the regular releases' published GitHub tag and package provenance references still point to the original source commits [[release-57](#release-57)].
+When maintainers audit release repairs, the repository audit shall verify that each regular release's GitHub tag target and any recorded package provenance source SHA match the respective values recorded before the repair [[release-57](#release-57)].
 
 #### release-45
 

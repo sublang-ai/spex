@@ -717,6 +717,7 @@ test("release-59: metadata edits run the artifact policy independently and prepa
   const artifact = workflow("artifact-policy");
   assert.deepEqual(artifact.on.pull_request_target, { types: ["opened", "reopened", "synchronize", "edited"] });
   assert.deepEqual(artifact.on.release.types, ["published", "edited"]);
+  assert.match(artifact.concurrency.group, /pull_request\.base\.ref == github\.event\.repository\.default_branch && github\.event\.pull_request\.head\.sha/);
   assert.equal(artifact.on.workflow_dispatch.inputs["release-id"].required, true);
   assert.deepEqual(artifact.permissions, { contents: "read" });
   const pr = artifact.jobs["check-pr"];

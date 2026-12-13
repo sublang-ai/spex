@@ -51,6 +51,10 @@ A commit message shall keep AI attribution exclusively in the credit trailers [[
 
 When checking a prospective release source commit, the artifact policy shall require GitHub's verified signature result and check the message for permitted AI attribution [[git-4](#git-4)] [[git-7](#git-7)], failing on unavailable evidence and identifying the commit and rule on rejection.
 
+### git-10
+
+When the artifact policy receives a local commit-message file, it shall check it for the same permitted AI attribution [[git-4](#git-4)] [[git-7](#git-7)] after stripping Git's template comments, without contacting GitHub.
+
 ## Verification
 
 ### git-6
@@ -66,3 +70,7 @@ When a prepared commit is audited, the audit shall assert the commit follows thi
 ### git-9
 
 When the artifact policy integration suite checks GitHub commit fixtures through the command used by the workflows, it shall verify that Git-accepted exact versioned credits and ordinary text pass [[git-4](#git-4)], a placeholder, misplaced credit, agent-session link or AI footer fails [[git-7](#git-7)], and invalid or unavailable verification fails with diagnostics [[git-8](#git-8)].
+
+### git-11
+
+When the integration suite checks a commit-message file through the local command, it shall verify that exact AI credits and human co-authors pass and that a tool-generated footer or generic model alias fails [[git-10](#git-10)].
