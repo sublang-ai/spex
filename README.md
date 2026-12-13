@@ -152,6 +152,7 @@ Ask for changes as usual: the agent records new decisions and intents, updates t
 
 Choose a red line your software must never break, such as no double charge, no release without approval, or no access to another tenant's data.
 Start with one that is costly to break, fits in one sentence and involves code your tests can run.
+To have your agent propose the rules of your specs most worth a guard, add the `guard-candidates` skill with `npx skills add sublang-ai/spex --skill guard-candidates` and ask it which rules to guard.
 
 1. Install Java 11 or later and the TLA+ proof system, which `spex verify` needs ([setup](docs/guards.md#what-spex-verify-needs)).
 2. Add the `guard` skill, the instructions your agent follows to guard a rule:
