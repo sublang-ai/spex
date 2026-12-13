@@ -71,7 +71,7 @@ import { bringInStep, noteOwnWrite, type AgentRun, type Brought } from "./agent.
 import { ofCodePath } from "./head.js";
 import { applyPatch } from "./patch.js";
 import { lastWords, runProcess, type Ran } from "./processes.js";
-import { codeDigest, mapDigest, modelDigest, readRecord, recordPath, writeRecord, type CheckRecord, type RecordRead, type RecordWrite } from "./record.js";
+import { codeDigest, isFileError, mapDigest, modelDigest, readRecord, recordPath, writeRecord, type CheckRecord, type RecordRead, type RecordWrite } from "./record.js";
 import {
   caseOpenings,
   copyValues,
@@ -1461,8 +1461,9 @@ function keepRecord(
     try {
       // Include fresh item digests and the binding the guard now names.
       sha256 = modelDigest(root, loadGuardCore(root, guard.name));
-    } catch {
+    } catch (error) {
       // A guard that no longer loads cannot earn a new model part.
+      if (!(error instanceof GuardError) && !isFileError(error)) throw error;
     }
     if (sha256 === loaded.model) part.model = { proofs: proof.version, sha256, spex: report.versions.spex, tlc };
     else if (held?.model !== undefined) part.model = held.model;

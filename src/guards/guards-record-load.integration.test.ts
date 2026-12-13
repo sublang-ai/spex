@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { it } from "node:test";
 import {
-  B, GUARD, PASSED, PROOF_B, PROOF_B_FILE, PROVED, SPEC, SPEC_FILE, SRC,
+  B, GUARD, GUARD_FILE, PASSED, PROOF_B, PROOF_B_FILE, PROVED, SPEC, SPEC_FILE, SRC,
   block, filesOf, lineOf, project, read, spex, swap, useFixture, write,
 } from "./guards-fixture.test.js";
 import { COMMENTED_B, OTHER, SECOND, commentedJs } from "./guards-agent-fixture.test.js";
@@ -85,6 +85,46 @@ it("restoring the file after loading preserves only the earlier record (guards-7
   assert.equal(ran.code, 0, ran.stdout);
   assert.deepEqual(recordStat(dir)?.bytes, prior.bytes);
 });
+
+it("a malformed guard at the closing read earns no new model part (guards-77)", { skip: !PROVED }, async () => {
+  const dir = await project();
+  const ran = await editAfterRead(dir, GUARD_FILE, "format: [", ["--full"]);
+  assert.equal(ran.code, 0, ran.stdout);
+  assert.ok(recordOf(dir)?.code);
+  assert.equal(recordOf(dir)?.model, undefined);
+});
+
+// In a full run the first read loads the guard. The next one is the
+// closing comparison. Exercise both the core load and the digest walk.
+for (const [path, missing] of [[GUARD_FILE, true], [GUARD_FILE, false], [PROOF_B_FILE, false]] as const) {
+  it(`closing read of ${path}: ${missing ? "missing file" : "unexpected error"} (guards-77)`, { skip: !PROVED }, async () => {
+    const dir = await project();
+    write(dir, "fail-read.cjs", `
+const fs = require("node:fs");
+const read = fs.readFileSync;
+let reads = 0;
+fs.readFileSync = function (file, ...args) {
+  if (file === ${JSON.stringify(join(dir, path))} && ++reads === 2) {
+    if (${missing}) return read(file + ".absent", ...args);
+    throw new TypeError("unexpected closing read");
+  }
+  return read(file, ...args);
+};
+require("node:module").syncBuiltinESMExports();
+`);
+    const ran = await spex(dir, ["verify", "--full"], { node: ["--require", join(dir, "fail-read.cjs")] });
+    const lines = block(ran.stdout);
+    if (missing) {
+      assert.equal(ran.code, 0, ran.stdout);
+      assert.ok(recordOf(dir)?.code);
+      assert.equal(recordOf(dir)?.model, undefined);
+    } else {
+      assert.equal(ran.code, 1, ran.stdout);
+      assert.deepEqual(lines, [GUARD, "  Cannot be checked — an error Spex did not expect: unexpected closing read"]);
+      assert.equal(recordOf(dir), null);
+    }
+  });
+}
 
 it("a later model edit cancels reuse but leaves the no-agent decision intact (guards-66)", async () => {
   const dir = await recorded();
