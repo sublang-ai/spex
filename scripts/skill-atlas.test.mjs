@@ -3880,6 +3880,11 @@ describe('the repository\'s skills', () => {
     assert.match(check, /fault that breaks the rule during the call and restores the expected state before return/, 'the fault can expose a temporary breach');
     assert.match(check, /\bIt writes nothing unless `SPEX_RECORDS` is set\b/, 'a probe writes nothing unless SPEX_RECORDS is set');
     assert.match(check, /With probes alone, name the test whose sequence opens with each permitted case's steps, or write it, and for each forbidden case a test whose sequence, on a kept fault's copy, opens with its steps/, 'with probes alone, a test opens with each permitted case and, on a kept fault\'s copy, with each forbidden case');
+    const formatZh = reference('formats.zh-CN.md');
+    assert.match(check, /two different actions count toward the same case[^\n]*rule or case[^\n]*events or their params[^\n]*replacing a folder[^\n]*must not count/);
+    assert.match(guardZh, /两种不同的操作[^\n]*同一个用例[^\n]*事件或其参数[^\n]*不能算作替换/);
+    assert.match(format, /two actions could count toward the same case[\s\S]*`edit` and `replace` or a param[\s\S]*neither satisfy a permitted replacement case nor reproduce a forbidden one/);
+    assert.match(formatZh, /两种操作[^\n]*同一个用例[\s\S]*`edit` 和 `replace`[^\n]*参数[\s\S]*仅靠编辑既不能[^\n]*也不能/);
     assert.match(check, /`probes`/, 'naming the key probes');
     assert.match(check, /`tests`/, 'and the key tests');
     assert.match(check, /\bEvery file whose code writes a line or works out what one holds is a probe: a helper the tests call to cause an event and record it is one\b/, 'every file that writes a line or works out what one holds is a probe');
