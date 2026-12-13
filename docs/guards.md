@@ -396,8 +396,8 @@ A guard gets one result, the first row that holds:
 
 `Rule broken on the model` has its fault in one of three places:
 
-- the code is wrong, and is changed;
-- the model misreads the code, and the translation is drafted again;
+- the code is wrong and needs a separate fix with a regression test that reaches the breach.
+- the model misreads the code, and the translation is drafted again.
 - the translation's reading of the rule misreads the rule's item, and is drafted again against the unchanged item.
 
 The sequence TLC prints, read against the code and the item, tells which.
@@ -889,7 +889,13 @@ npx skills add sublang-ai/spex --skill guard
 
 With you, it writes the rule and the cases.
 It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently.
-It runs `spex verify`, settles each difference, has an agent write the proofs, writes the binding and its review note, and plants a kept fault for every forbidden case.
+It runs `spex verify`, settles each difference, has an agent write the proofs, writes the binding and its review note, and keeps a fault for every forbidden case.
+It plants faults only on copies and never changes your product to make a fault reproducible.
+The review note lists paths the tests miss. A known breach, even on one of those paths, blocks the offer of a guard even if it passes.
+If the guarantee is in dispute, settle it in the specs first.
+Unless you authorized a fix, the agent leads its report with the breach and the shortest example that shows it.
+With authorization, it fixes the product separately with a regression test that reaches the breach, then revisits the declaration.
+Before changing an exported contract, it reads the code that uses it.
 It runs `spex approve` only when you say so.
 Commit the guard with the check record its last `spex verify` left.
 Where a proof is not accepted, it declares more values so that TLC searches further, or has the proof completed; no statement, assumption or translation is changed to make a proof pass.

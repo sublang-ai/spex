@@ -1094,16 +1094,15 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
      else claims.set(path, source);
 ```
 
-To plant a defect and keep it as a kept fault, with the files it touches free of uncommitted changes:
+Plant or restore defects only on copies. Never change the product to make a fault reproducible.
 
-1. Edit the code to make the defect.
-2. Write the patch: `git diff --src-prefix=a/ --dst-prefix=b/ -- <paths> > guards/<guard>/faults/<name>.patch`.
-3. Put the code back: `git apply -R guards/<guard>/faults/<name>.patch`.
-4. Add the description above the first `diff --git` line.
+1. Make independent copies of the files outside the project. Edit only the copies.
+2. Compare each original with its edited copy. Save the unified diff in `guards/<guard>/faults/<name>.patch`, using `--- a/<path>` and `+++ b/<path>` with the same project-relative path.
+3. Put the description before the diff.
 
 To restore a past defect that commit `<fix>` corrected: `git diff --src-prefix=a/ --dst-prefix=b/ <fix> <fix>~1 -- <paths> > guards/<guard>/faults/<name>.patch`, then add the description.
 The two prefix options make the patch read the same under any Git setting.
-Where the clone does not hold that commit, as a shallow clone may not, or the patch no longer applies to today's code, plant the same defect by hand.
+Where the clone does not hold that commit, as a shallow clone may not, or the patch no longer applies to today's code, plant the same defect on a copy as above.
 A patch that applies at other lines than it states needs no change.
 Without Git, write the diff by hand in the form above.
 

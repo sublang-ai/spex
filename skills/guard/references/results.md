@@ -630,7 +630,7 @@ Read the sequence against the code and against the rule's item, and settle it wh
 
 | The fault | Do |
 | --- | --- |
-| The code does what the sequence says, and the rule forbids it | The code is wrong. Say the sequence to the person in plain words, and change the code with them |
+| The code does what the sequence says, and the rule forbids it | Stop drafting and follow Step 4 for a breach in the product. Withhold the guard until the breach is resolved |
 | The model misreads the code | Delete the translations and their proof files, and have fresh Drafters draft them again from the same inputs (Step 3) |
 | The translation's rule, its `When`, `While` and `Shall`, misreads the rule's item | The same, against the unchanged item |
 
@@ -681,8 +681,9 @@ Where another translation that judged the sequence gives another effect at that 
 
 The code breaks the rule on that sequence.
 Show the person the sequence in plain words.
-If the code is wrong, the guard has done its work: the fix is a change to the code, and the same command prints the same sequence until it is made.
-If the person says the sequence is fine, the rule's item says something they did not mean: correct it with them and draft the translations and their proofs again.
+While drafting, withhold the guard and follow Step 4. Settle a disputed guarantee with the person in the specs first.
+Unless authorized to fix the product separately with a regression test that reaches the breach, lead the report with the breach and the shortest example that shows it.
+When bringing a guard in step, leave the product and items unchanged.
 Change no translation, case or declared value to make it go away.
 
 ## Code differs from the model
@@ -973,7 +974,7 @@ A patch that names a path outside the declaration's `code`, a probe, or that is 
 
 | Reason | Do next |
 | --- | --- |
-| `not approved` | Alone, at the end of a draft, it is what you want before you ask the person. Otherwise see the `Approval` line |
+| `not approved` | See the `Approval` line. Even when this is the only reason, withhold the guard for a known breach or disputed guarantee |
 | `the check of cases without the code failed` | See [Why the check of cases fails](#why-the-check-of-cases-fails) |
 | `only one translation` | A guard passes only with two translations or more in agreement. Step 3: have fresh Drafters draft the translations again |
 | `the translations differ`, `the translations were not compared` | See [A distinguishing sequence](#a-distinguishing-sequence) and [Why a result is Inconclusive](#why-a-result-is-inconclusive) |

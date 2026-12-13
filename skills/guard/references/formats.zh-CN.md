@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=53939c167bc5fcbc239880008742c598f28eb9efbd06e4a780dc070a925360e1 own=a41858b74c7391b993624a13ec99f2a38237c0987d388dced6066c65e269b2a3 -->
+<!-- skill-atlas:source sha256=f335575a1209768ba1f80436fd13a12c103eeb72a8ba750c19df1ef94f9cef78 own=bf12cf888a012dee8ea030817a419de92be05123288d90e5778029b83543169f -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -1096,16 +1096,15 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
      else claims.set(path, source);
 ```
 
-要植入一个毛病并把它保留为留存缺陷，先确保它涉及的文件没有未提交的改动，然后：
+只在副本上植入或恢复缺陷。绝不为了让缺陷能再现而改动产品。
 
-1. 编辑代码，造出缺陷。
-2. 写出补丁：`git diff --src-prefix=a/ --dst-prefix=b/ -- <paths> > guards/<guard>/faults/<name>.patch`。
-3. 把代码改回去：`git apply -R guards/<guard>/faults/<name>.patch`。
-4. 在第一个 `diff --git` 行之上加上说明。
+1. 在项目外为这些文件各做一份独立副本。只编辑副本。
+2. 把每个原件与改动后的副本比较。将统一格式的 diff 保存到 `guards/<guard>/faults/<name>.patch`，在 `--- a/<path>` 和 `+++ b/<path>` 中使用同一个相对于项目根目录的路径。
+3. 在 diff 前写上说明。
 
 要恢复提交 `<fix>` 修正过的一个过去的缺陷：`git diff --src-prefix=a/ --dst-prefix=b/ <fix> <fix>~1 -- <paths> > guards/<guard>/faults/<name>.patch`，然后加上说明。
 这两个前缀选项使补丁在任何 Git 设置下读起来都一样。
-如果克隆中没有那个提交（浅克隆就可能没有），或者该补丁已无法应用到现在的代码上，就手工植入同样的缺陷。
+如果克隆中没有那个提交（浅克隆就可能没有），或者该补丁已无法应用到现在的代码上，就按上述做法在副本上植入同样的缺陷。
 能应用、只是所在行与它写明的不同的补丁无需改动。
 没有 Git 时，按上面的形式手写 diff。
 
