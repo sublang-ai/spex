@@ -150,6 +150,7 @@ Keep that folder separate from the `--keep` folder and out of the Drafters' inpu
 This applies even with one translation left, after a change to approved inputs or when the declaration's sets or events change.
 Adding declared values alone or working on proofs alone needs no redraft.
 If Step 4 stops on an unresolved difference, leave the drafts in place.
+Do the same for a recurring contradiction between the model and the code.
 
 Now take the declaration in TLA+, the file `Declaration.tla` that Spex generates from `binding.yaml`.
 Run `spex verify --keep <folder> <guard>`, with a folder outside the project.
@@ -236,10 +237,24 @@ TLC found a sequence after which the model, which says what the code does, gives
 Read the sequence against the code and against the rule's item, and settle it as the sequence shows:
 
 - the code does what the sequence says, and the rule forbids it. Stop drafting for that rule and follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee).
-- the model misreads the code. Return to Step 2 even if every translation agreed. Check for missing events, inputs, files or a pointer to where to read, as for a question the code settles above. Correct any gaps and leave a complete declaration alone. In Step 3 have fresh Drafters draft every translation again.
+- the model misreads the code. Follow [A model misreading](#a-model-misreading) below, even if every translation agreed.
 - the rule operators misread the item. Have fresh Drafters redraft in Step 3 against the unchanged item.
 
 Never change the rule or a case to settle it, and never edit a translation.
+
+#### A model misreading
+
+For `Rule broken on the model`, `Code differs from the model` or `Case failed`, first name the file and lines that contradict the model.
+Explain what the code does at that step and how the model differs.
+Without that evidence, do not redraft on the assumption that the model is wrong.
+Keep your reading out of the Drafters' inputs.
+
+Return to Step 2 and check for missing events, inputs, files or a pointer to where to read.
+Correct any gaps and leave a complete declaration alone.
+In Step 3 have fresh Drafters draft every translation again, then resume at Step 4.
+With no missing fact, allow at most one redraft for that contradiction.
+If the same contradiction recurs, even under a different result, keep the drafts.
+Report the sequence, the cited lines and your reading of the code to the person and stop drafting.
 
 #### A breach or disputed guarantee
 
@@ -345,8 +360,8 @@ Tell the person those results came from the check record. Still check the curren
 [references/results.md](references/results.md) says what every other line means and what to do next.
 
 - `Violated on the code` is the code doing what the rule forbids. Show the person the printed sequence and follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee).
-- `Code differs from the model` can mean an unexpected effect the rule allows or an event the model says is illegal. Check the module or the probe and test first. If the model misreads the code, follow Step 4 even if every translation agreed. Never edit a translation to fit the code.
-- `Case failed` means the code did not act out a case as stated. Check the module or the probe and test first. Show the person any confirmed difference between the case and the code. Only the person changes a case. If the model also misreads the code, follow Step 4.
+- `Code differs from the model` can mean an unexpected effect the rule allows or an event the model says is illegal. Check the module or the probe and test first. If the model misreads the code, follow Step 4's [limit on redrafting](#a-model-misreading) even if every translation agreed. Never edit a translation to fit the code.
+- `Case failed` means the code did not act out a case as stated. Check the module or the probe and test first. Show the person any confirmed difference between the case and the code. Give the case steps, the differing field and its stated and observed values. Only the person changes a case. If the model also misreads the code, follow Step 4's [limit on redrafting](#a-model-misreading).
 - `a sequence did not repeat` means the module or the code keeps something from one sequence to the next, or depends on the clock or on chance. Find it.
 - `a sequence of records is not whole` or `a probe wrote what is no line of the binding` is the probe's to mend; `a permitted case was not seen on the code` needs a test that opens with the case.
 - `the tests ended with status <n>` is a test of the project that failed: the result stays `Inconclusive` even where every record matched. Show the person.
@@ -418,7 +433,7 @@ Without `SPEX_AGENT` the guard is checked as it stands, with `Not brought in ste
 - What the rule requires comes from the items and the person; what the model says comes from the code.
 - A probe records what the code did, never what the model expects, and a kept fault never changes a probe.
 - A translation is kept or dropped whole. Only its Drafter changes it, and only to correct its form.
-- After the code or the person settles a difference, have fresh Drafters draft all translations again. If the same difference recurs with no missing fact, report the sequence and unresolved question and stop.
+- After the code or the person settles a difference, have fresh Drafters draft all translations again. If the redraft raises the same question with no missing fact, keep the drafts, report the sequence and unresolved question to the person and stop.
 - Never change the rule or a case to settle a `Rule broken on the model`. Follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee) before offering a guard or making a code fix.
 - Plant faults only on copies. An agent bringing a guard in step changes no file of the code any rule depends on.
 - A proof is completed, never made to pass by changing a statement, an assumption or a translation.

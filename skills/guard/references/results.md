@@ -645,10 +645,16 @@ Read the sequence against the code and against the rule's item, and settle it wh
 | The fault | Do |
 | --- | --- |
 | The code does what the sequence says, and the rule forbids it | Stop drafting and follow [A breach or disputed guarantee](../SKILL.md#a-breach-or-disputed-guarantee) |
-| The model misreads the code | Review the declaration in Step 2 as for a question the code settles. Correct any gaps, then have fresh Drafters draft every translation again in Step 3 |
+| The model misreads the code | Identify the lines that contradict the model and follow [A model misreading](../SKILL.md#a-model-misreading) |
 | The translation's rule, its `When`, `While` and `Shall`, misreads the rule's item | Have fresh Drafters redraft in Step 3 against the unchanged item |
 
 Never settle it by changing the rule's item or a case, and never edit a translation to make it go away.
+
+For this result and for `Code differs from the model` or `Case failed`, explain what the cited code does at the step where the model differs.
+Keep that reading out of the Drafters' inputs.
+Review the shared declaration in Step 2 and correct any gaps before a fresh redraft of all translations.
+With no missing fact, allow at most one redraft for that contradiction.
+If the same contradiction recurs, even under a different result, keep the drafts, report the sequence and your reading of the cited code to the person and stop drafting.
 
 ## Violated on the code
 
@@ -724,10 +730,9 @@ The code gave an effect the model does not give and the rule does not forbid.
 The rule was not seen broken, and the check cannot go on from there: every later step of that sequence would start from a state the model does not describe.
 So the guard does not pass.
 
-Check the module or the probe first: a binding that reports the effect wrongly gives the same line.
-If the model misread the code, follow Step 4 even if every translation agreed.
-Check the declaration in Step 2 for missing events, inputs, files or a pointer to where to read.
-Correct any gaps before fresh Drafters draft every translation again in Step 3.
+Check the module or the probe and test first.
+A binding that reports the effect wrongly gives the same line.
+If the model misread the code, follow Step 4's [limit on redrafting](../SKILL.md#a-model-misreading) even if every translation agreed.
 Where a case states what the code does not do, as here, show the person: either the case is wrong or the code is, and only the person changes a case.
 Never change a translation to fit the code.
 
@@ -774,8 +779,11 @@ A mistake there is yours to correct.
 Otherwise show the person: either the case states something the code does not do, or the code is wrong.
 Never change a case's words or its stated effect to match the code without them.
 
-If the model also misreads the code, as in the queue example, follow Step 4.
-If the declaration already gives the Drafters everything they need to see the order of arrivals, leave it alone and have fresh Drafters redraft in Step 3.
+If the model also misreads the code, follow Step 4's [limit on redrafting](../SKILL.md#a-model-misreading).
+In the queue example, cite the lines that preserve arrival order and compare them with the state the model kept.
+If the declaration already gives the Drafters everything they need to see the order, leave it alone.
+If the redraft still loses that order, keep the drafts and stop.
+Show the person the case steps, the differing field (`holder`), its stated and observed values (`bob` and `cy`), and your reading of the code.
 
 ## Why a result is Inconclusive
 
@@ -801,7 +809,7 @@ The causes are printed under `Result: Inconclusive`, and under a higher result t
 | `a sequence of records is not whole: <name>: <why>[, and <n> more]` | A sequence the tests wrote lacks a line or holds one too many, so the records after the gap were not judged. `<why>` is the first that holds: `it has no start`, `its start is written twice`, `place 0 is written twice`, `its start cannot be read`, `place <k> is missing`, `place <k> is written twice`, `place <k> cannot be read`, `place <k> is a second start`, `a line stands after its end`, `it has no end` | Mend the probe: each sequence's places count from its start at 0, one more on each record, and its end one past the last. A sequence with no end is often a test that stopped before its tear-down, or a process that ended while it wrote |
 | `a permitted case was not seen on the code: "<label>"` | With probes alone, no sequence of the tests opens with the case's steps | Name or write the test that makes the code fresh and opens with the case |
 | `the rule applied at no record` | TLC judged every record, and at none did the rule apply | The tests do not reach what the rule speaks of: write a test that does |
-| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | The proofs were not accepted, so the translations were compared only at the declared values, and the records hold a value outside them. Every translation then judged the records, and of the sequence `<name>` they say different things, each translation's `<answer>` being `every record matched`, `record <k> forbidden by the rule`, `record <k> not the model's` or `record <k> not legal`. No violation or difference from the model is taken from that sequence, and no kept fault is caught by it. Under the line the sequence is printed to the record at which the translations part, with the effect the code gave there and each translation's answer | You can declare the outside value to have TLC compare at that value. Follow [A distinguishing sequence](#a-distinguishing-sequence), including its stop if the same difference recurs with no missing fact |
+| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | The proofs were not accepted, so the translations were compared only at the declared values, and the records hold a value outside them. Every translation then judged the records, and of the sequence `<name>` they say different things, each translation's `<answer>` being `every record matched`, `record <k> forbidden by the rule`, `record <k> not the model's` or `record <k> not legal`. No violation or difference from the model is taken from that sequence, and no kept fault is caught by it. Under the line the sequence is printed to the record at which the translations part, with the effect the code gave there and each translation's answer | You can declare the outside value to have TLC compare at that value. Follow [A distinguishing sequence](#a-distinguishing-sequence), including its stop if the redraft raises the same question with no missing fact |
 | `a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <name>` | Where the records are judged under every translation, as in the row above, a run of translation `<name>` took longer than the limit. What the first translation found in a sequence that run did not judge is not taken | As for a run of the first translation: declare fewer values or raise `limits.seconds` |
 | `TLC ran out of memory while it judged the records under translation <name>` | The same, where a run of translation `<name>` needed more memory than Java gave it | As for a run of the first translation: have the tests write shorter sequences, or give Java more memory with the person |
 

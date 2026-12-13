@@ -76,13 +76,23 @@ A sequence it finds is the result **Rule broken on the model**: the code, as mod
 This result takes precedence over every other result.
 Where the code is wrong, it needs a fix apart from the guard.
 Only while drafting and at the person's request may the skill make that fix ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
-Where the model misreads the code, the skill checks the shared declaration for the same gaps as for a difference and corrects any it finds before fresh drafters draft all translations again.
+Where the model misreads the code, the limit on redrafting below applies.
 Where the translation's three rule operators misread the rule's item, they are drafted again against the unchanged item.
 The sequence TLC prints is read against the code and against the item to tell which.
 The rule's item and the cases are not changed to suit the code.
 
 The proof system proves, for any values, that every translation's model keeps the rule and that every other translation agrees with the first.
 The code is then validated against the model as [DR-244](244-a-guard-is-checked-on-the-implementation.md) decides.
+
+### When the model misreads the code
+
+For **Rule broken on the model**, **Code differs from the model** or **Case failed**, agreement among the translations can conceal a shared misreading.
+Before attributing a finding to the model, the skill identifies the lines of code that contradict it and explains what the code does at the disputed step.
+It keeps this reading out of the drafters' inputs.
+It checks the declaration for the same gaps as for a difference between translations and corrects any it finds before fresh drafters draft all translations again.
+With no missing fact, it allows at most one such redraft for that contradiction.
+If the same contradiction recurs, even under a different result, the skill keeps the drafts, reports the sequence and its reading of the cited code to the person and stops drafting.
+Repeated drafts from the same facts could hide a breach by chance.
 
 ### The words of a result
 

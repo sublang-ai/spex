@@ -3718,12 +3718,22 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /After the fix, resume at Step 2[^\n]*\s+Use Step 3 for any redraft/);
     assert.match(check, /Name any fix you made to the project's own code and the regression test/);
     assert.match(reference('results.md'), /When bringing a guard in step, change no item and no file of the code any rule depends on/);
-    assert.match(sequence, /the model misreads the code\. Return to Step 2 even if every translation agreed[^\n]*missing events, inputs, files or a pointer to where to read/);
-    assert.match(sequence, /Correct any gaps and leave a complete declaration alone[^\n]*Step 3[^\n]*fresh Drafters draft every translation again/);
+    assert.match(text, /If the redraft raises the same question with no missing fact, keep the drafts, report the sequence and unresolved question to the person and stop/);
+    assert.match(sequence, /the model misreads the code\.[^\n]*#a-model-misreading[^\n]*even if every translation agreed/);
+    assert.match(sequence, /`Rule broken on the model`, `Code differs from the model` or `Case failed`[^\n]*file and lines that contradict the model/);
+    assert.match(sequence, /Without that evidence, do not redraft[^\n]*\s+Keep your reading out of the Drafters' inputs/);
+    assert.match(sequence, /Step 2 and check for missing events, inputs, files or a pointer to where to read/);
+    assert.match(sequence, /Correct any gaps and leave a complete declaration alone\.\s+In Step 3 have fresh Drafters draft every translation again/);
+    for (const guidance of [sequence, reference('results.md')]) {
+      assert.match(guidance, /With no missing fact, allow at most one redraft for that contradiction/);
+      assert.match(guidance, /If the same contradiction recurs, even under a different result, keep the drafts[.,]\s+[Rr]eport the sequence[^\n]*reading of the (cited )?code to the person and stop drafting/);
+    }
+    assert.match(reference('results.zh-CN.md'), /没有遗漏的事实时，针对这一矛盾最多重新起草一次/);
     assert.match(sequence, /the rule operators misread the item[^\n]*redraft in Step 3 against the unchanged item/);
-    assert.match(check, /`Case failed`[^\n]*Check the module or the probe and test first[^\n]*Show the person any confirmed difference[^\n]*model also misreads the code, follow Step 4/);
-    assert.match(check, /`Code differs from the model`[^\n]*Check the module or the probe and test first[^\n]*model misreads the code, follow Step 4 even if every translation agreed/);
-    assert.match(reference('results.md'), /If the model misread the code, follow Step 4 even if every translation agreed\.\s+Check the declaration in Step 2/);
+    assert.match(check, /`Case failed`[^\n]*Check the module or the probe and test first[^\n]*Show the person any confirmed difference[^\n]*model also misreads the code, follow Step 4[^\n]*#a-model-misreading/);
+    assert.match(check, /`Code differs from the model`[^\n]*Check the module or the probe and test first[^\n]*model misreads the code, follow Step 4[^\n]*#a-model-misreading[^\n]*even if every translation agreed/);
+    assert.match(check, /case steps, the differing field and its stated and observed values/);
+    assert.match(reference('results.md'), /If the redraft still loses that order, keep the drafts and stop/);
     assert.match(sequence, /Never change the rule or a case to settle it/, 'never by changing the rule or a case');
     assert.match(proofs, /`guards\/<guard>\/proofs\/<name>_proofs\.tla`/, 'the fifth step has the proof files written as <name>_proofs.tla');
     assert.match(proofs, /each missing proof file, [^\n]+ in any order/);
