@@ -231,7 +231,7 @@ Where the binding has a module and probes both, the first line is the module's, 
 | `Cases, without the code: <n> cases, <m> translations, <k> failures` | One line follows for each failure | See [Why the check of cases fails](#why-the-check-of-cases-fails) |
 | `Cases, without the code: not checked — TLC was stopped after <n> seconds while it evaluated the cases` | A timeout | See [Why a result is Inconclusive](#why-a-result-is-inconclusive) |
 | `Translations against each other: <m> translations, in agreement at every step TLC reached` | Printed for two translations or more: TLC found no step, in any state any of them reaches at the declared values, at which their answers differ | Nothing. Agreement shows the Drafters read the items and the code alike, not that the reading is right: the cases, the person's approval and the code validated against the model carry that |
-| `Translations against each other: 1 translation, nothing to compare it with` | The guard has one translation. It is still checked and validated in full, and it does not pass | Step 3 of the skill: have fresh Drafters draft the translations again, so that two or more are compared |
+| `Translations against each other: 1 translation, nothing to compare it with` | The guard has one translation. It is still checked and validated in full, and it does not pass | Check in Step 3 whether you can redraft |
 | `Translations against each other: <m> translations, they differ at step <k> of this sequence` | TLC's shortest sequence to a difference follows, with the question its last step puts and each translation's answer | See [A distinguishing sequence](#a-distinguishing-sequence) |
 | `Translations against each other: <m> translations, not compared — TLC was stopped after <n> seconds` | A timeout | See [Why a result is Inconclusive](#why-a-result-is-inconclusive) |
 | `On the model: TLC <v> checked every state the model of translation <name> reaches: <n> states, <n> steps; the rule applied at <n> steps` | TLC ended with no state left: in every state, for every legal event, the model's effect is a declared one and the rule does not forbid it | A rule that applied at few steps is thinly checked: look at the declared values with the person |
@@ -366,7 +366,7 @@ Each failure names one case, by its kind and its label in quotes, and one transl
 
 Never edit a translation to make a case hold.
 A report that lists a failure may print a distinguishing sequence too: set aside the named translations and their proofs as above and run again before you settle it ([A distinguishing sequence](#a-distinguishing-sequence)).
-If no translation is left, the items or the declaration do not yet say what is meant: correct them, the items with the person, and return to Step 3 with fresh Drafters.
+If no translation is left, check the inputs and correct any omissions (with the person for the items), then return to Step 3.
 
 ## A distinguishing sequence
 
@@ -441,12 +441,10 @@ For a question the person settles:
 2. Ask them, and wait for their answer. Never choose it yourself.
 3. Add the case or reword the item, as the table says.
 
-After either settlement, return to Step 3 to regenerate `Declaration.tla` and have fresh Drafters draft all translations again.
+After either settlement, return to Step 3 to check whether you can redraft.
 Keep your answer, previous translations and how they answered out of the Drafters' inputs.
 Never edit a translation to make it agree.
-Run `spex verify <guard>` again.
-If the redraft raises the same question and no fact is missing, keep the drafts.
-Report the distinguishing sequence and unresolved question to the person and stop drafting.
+After a redraft run `spex verify <guard>` again.
 
 A case need not repeat the printed sequence: it may state any steps that put the same question.
 Where a case was added, it also tells the translations apart without help: one that the answer contradicts fails the check of cases, with the failure named above.
@@ -545,7 +543,7 @@ Here `b`'s rule allows any effect:
 
 Act on the failure first: move the named translations and their proofs outside the project and run again, and settle nothing about a sequence printed beside a failure.
 Never edit a translation to make it agree, and never drop one alone without a failure that names it.
-If no translation is left, the items or the declaration do not yet say what is meant: correct them, the items with the person, and return to Step 3 with fresh Drafters.
+If no translation is left, follow the same check of inputs as for a failed case above.
 
 ## Why the proofs are not accepted
 
@@ -572,7 +570,7 @@ Never edit a translation to make a proof pass.
 | `no proof system: set SPEX_TLAPM to a tlapm executable` | This guard needs a fresh proof check and the run has no proof system | Have the person install TLAPM and set `SPEX_TLAPM` to its `tlapm` |
 | `SPEX_TLAPM names <value>, which is no file — …`, `SPEX_TLAPM (<value>) does not run as tlapm: … — …`, `SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — …` | `SPEX_TLAPM` names no working `tlapm` | Have the person correct `SPEX_TLAPM` |
 | `<p>: not found — every translation needs its proofs` | A translation has no proof file | Step 5 of the skill |
-| `<p>:<line>:<col>: the proof system could not prove this step`, or the same with no place | The proof system did not prove the step at that place | Relay the reason to the Prover. If the translation relies on arm priority, report the arms and input and have it redrafted as in Step 4. For a false statement, declare more values and return to Step 4. Otherwise have the proof completed |
+| `<p>:<line>:<col>: the proof system could not prove this step`, or the same with no place | The proof system did not prove the step at that place | Relay the reason to the Prover. If the translation relies on arm priority, report the arms and input. Check the evidence in Step 4 and the redraft limit in Step 3. For a false statement, declare more values and return to Step 4. Otherwise have the proof completed |
 | `<p>: the proof system could not prove the statements from its theorem RuleProved`, or `theorems RuleProved and AgreementProved` | The theorems do not state what the statements state | Relay it to the Prover |
 | `<p>:<line>:<col>: a proof is omitted`, `<p>:<line>:<col>: a step has no proof` | A proof was left out | Relay it to the Prover |
 | `<p>: it holds no theorem RuleProved, which proves KeepsRule`, `<p>: it holds no theorem AgreementProved, which proves Agrees` | A theorem is missing or under another name | Relay it to the Prover |
@@ -645,16 +643,15 @@ Read the sequence against the code and against the rule's item, and settle it wh
 | The fault | Do |
 | --- | --- |
 | The code does what the sequence says, and the rule forbids it | Stop drafting and follow [A breach or disputed guarantee](../SKILL.md#a-breach-or-disputed-guarantee) |
-| The model misreads the code | Identify the lines that contradict the model and follow [A model misreading](../SKILL.md#a-model-misreading) |
-| The translation's rule, its `When`, `While` and `Shall`, misreads the rule's item | Have fresh Drafters redraft in Step 3 against the unchanged item |
+| The model misreads the code | Name the file and lines that contradict the model and explain what the code does at that step. Review the declaration in Step 2 for omissions |
+| A rule operator misreads the item | Quote the words of the item that `When`, `While` or `Shall` contradicts and explain how the operator differs. Leave the item unchanged |
 
 Never settle it by changing the rule's item or a case, and never edit a translation to make it go away.
 
-For this result and for `Code differs from the model` or `Case failed`, explain what the cited code does at the step where the model differs.
-Keep that reading out of the Drafters' inputs.
-Review the shared declaration in Step 2 and correct any gaps before a fresh redraft of all translations.
-With no missing fact, allow at most one redraft for that contradiction.
-If the same contradiction recurs, even under a different result, keep the drafts, report the sequence and your reading of the cited code to the person and stop drafting.
+For either [misreading](../SKILL.md#a-misreading), keep your reading out of the Drafters' inputs.
+Apply Step 3's limit across all findings for this guard.
+With unchanged inputs you can redraft all translations at most once, whatever the reason.
+If another redraft would be needed, keep the drafts, report the finding, any sequence and your reading of the code or item to the person and stop drafting.
 
 ## Violated on the code
 
@@ -732,7 +729,7 @@ So the guard does not pass.
 
 Check the module or the probe and test first.
 A binding that reports the effect wrongly gives the same line.
-If the model misread the code, follow Step 4's [limit on redrafting](../SKILL.md#a-model-misreading) even if every translation agreed.
+If the model misread the code, follow Step 4 for [evidence](../SKILL.md#a-misreading) and Step 3 for the redraft limit even if every translation agreed.
 Where a case states what the code does not do, as here, show the person: either the case is wrong or the code is, and only the person changes a case.
 Never change a translation to fit the code.
 
@@ -755,7 +752,7 @@ The holder took the lock again, which the model says cannot happen, and the code
 An event that is not legal is never a violation: the rule says nothing there.
 Check the probe and the test first: a test that does not start the code fresh, in the state the model starts in, gives this line at its first record.
 Otherwise the model's `Legal` is too narrow.
-Follow the same declaration check and redraft as for an unexpected effect above.
+Follow the same checks as for an unexpected effect above.
 
 ## Case failed
 
@@ -779,10 +776,10 @@ A mistake there is yours to correct.
 Otherwise show the person: either the case states something the code does not do, or the code is wrong.
 Never change a case's words or its stated effect to match the code without them.
 
-If the model also misreads the code, follow Step 4's [limit on redrafting](../SKILL.md#a-model-misreading).
+If the model also misreads the code, follow Step 4 for [evidence](../SKILL.md#a-misreading) and Step 3 for the redraft limit.
 In the queue example, cite the lines that preserve arrival order and compare them with the state the model kept.
 If the declaration already gives the Drafters everything they need to see the order, leave it alone.
-If the redraft still loses that order, keep the drafts and stop.
+If the Drafters already redrafted on these inputs to settle a different question, keep the drafts and stop.
 Show the person the case steps, the differing field (`holder`), its stated and observed values (`bob` and `cy`), and your reading of the code.
 
 ## Why a result is Inconclusive
@@ -809,7 +806,7 @@ The causes are printed under `Result: Inconclusive`, and under a higher result t
 | `a sequence of records is not whole: <name>: <why>[, and <n> more]` | A sequence the tests wrote lacks a line or holds one too many, so the records after the gap were not judged. `<why>` is the first that holds: `it has no start`, `its start is written twice`, `place 0 is written twice`, `its start cannot be read`, `place <k> is missing`, `place <k> is written twice`, `place <k> cannot be read`, `place <k> is a second start`, `a line stands after its end`, `it has no end` | Mend the probe: each sequence's places count from its start at 0, one more on each record, and its end one past the last. A sequence with no end is often a test that stopped before its tear-down, or a process that ended while it wrote |
 | `a permitted case was not seen on the code: "<label>"` | With probes alone, no sequence of the tests opens with the case's steps | Name or write the test that makes the code fresh and opens with the case |
 | `the rule applied at no record` | TLC judged every record, and at none did the rule apply | The tests do not reach what the rule speaks of: write a test that does |
-| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | The proofs were not accepted, so the translations were compared only at the declared values, and the records hold a value outside them. Every translation then judged the records, and of the sequence `<name>` they say different things, each translation's `<answer>` being `every record matched`, `record <k> forbidden by the rule`, `record <k> not the model's` or `record <k> not legal`. No violation or difference from the model is taken from that sequence, and no kept fault is caught by it. Under the line the sequence is printed to the record at which the translations part, with the effect the code gave there and each translation's answer | You can declare the outside value to have TLC compare at that value. Follow [A distinguishing sequence](#a-distinguishing-sequence), including its stop if the redraft raises the same question with no missing fact |
+| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | The proofs were not accepted, so the translations were compared only at the declared values, and the records hold a value outside them. Every translation then judged the records, and of the sequence `<name>` they say different things, each translation's `<answer>` being `every record matched`, `record <k> forbidden by the rule`, `record <k> not the model's` or `record <k> not legal`. No violation or difference from the model is taken from that sequence, and no kept fault is caught by it. Under the line the sequence is printed to the record at which the translations part, with the effect the code gave there and each translation's answer | You can declare the outside value to have TLC compare at that value. Follow [A distinguishing sequence](#a-distinguishing-sequence) |
 | `a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <name>` | Where the records are judged under every translation, as in the row above, a run of translation `<name>` took longer than the limit. What the first translation found in a sequence that run did not judge is not taken | As for a run of the first translation: declare fewer values or raise `limits.seconds` |
 | `TLC ran out of memory while it judged the records under translation <name>` | The same, where a run of translation `<name>` needed more memory than Java gave it | As for a run of the first translation: have the tests write shorter sequences, or give Java more memory with the person |
 
@@ -1013,7 +1010,7 @@ A patch that names a path outside the declaration's `code`, a probe, or that is 
 | --- | --- |
 | `not approved` | See the `Approval` line. Even when this is the only reason, do not offer the guard or seek approval for a known breach or disputed guarantee |
 | `the check of cases without the code failed` | See [Why the check of cases fails](#why-the-check-of-cases-fails) |
-| `only one translation` | A guard passes only with two translations or more in agreement. Step 3: have fresh Drafters draft the translations again |
+| `only one translation` | A guard passes only with two translations or more in agreement. Check in Step 3 whether you can redraft |
 | `the translations differ`, `the translations were not compared` | See [A distinguishing sequence](#a-distinguishing-sequence) and [Why a result is Inconclusive](#why-a-result-is-inconclusive) |
 | `the result is <result>` | See [The results](#the-results); for `Inconclusive` with `the proofs were not accepted`, see [Why the proofs are not accepted](#why-the-proofs-are-not-accepted) |
 | `no kept fault` | Step 6: a guard needs a kept fault for every forbidden case |

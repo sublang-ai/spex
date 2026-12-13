@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=61e412f4dda09590f42aa77289b0a6c5b91e151c8901d2279628031ee52d870a own=1ff8e740864d8316cd85288e66b8c52915ca71e40afe822a75832f74d1730293 -->
+<!-- skill-atlas:source sha256=bfb37106c77d2931423edd8180c05a66ac383101e1655285c8e0b9634c323a2a own=0d14ba840e358563b5edffd2876d33863bd799fc9d1e26479510acbee8000385 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -233,7 +233,7 @@ lock-10 — checks the rule lock-3:
 | `Cases, without the code: <n> cases, <m> translations, <k> failures` | 每个失败之后跟着一行 | 见[用例检查为什么失败](#用例检查为什么失败) |
 | `Cases, without the code: not checked — TLC was stopped after <n> seconds while it evaluated the cases` | 超时 | 见[结果为什么是 Inconclusive](#结果为什么是-inconclusive) |
 | `Translations against each other: <m> translations, in agreement at every step TLC reached` | 有两份或更多转译时打印：在声明的值下，它们中任何一份所能到达的任何状态里，TLC 都没有找到它们的回答不同的一步 | 无需操作。一致只说明各个 Drafter 对条目和代码的理解相同，不说明理解正确：这要靠用例、用户的批准和对照模型接受验证的代码 |
-| `Translations against each other: 1 translation, nothing to compare it with` | 守卫只有一份转译。它仍会被完整地检查和验证，但不通过 | 技能的步骤 3：让新的 Drafter 重新起草各份转译，使两份或更多得以比较 |
+| `Translations against each other: 1 translation, nothing to compare it with` | 守卫只有一份转译。它仍会被完整地检查和验证，但不通过 | 按步骤 3 检查能否重新起草 |
 | `Translations against each other: <m> translations, they differ at step <k> of this sequence` | 后面跟着 TLC 找到的通向不同之处的最短序列，以及它最后一步提出的问题和每份转译的回答 | 见[区分序列](#区分序列) |
 | `Translations against each other: <m> translations, not compared — TLC was stopped after <n> seconds` | 超时 | 见[结果为什么是 Inconclusive](#结果为什么是-inconclusive) |
 | `On the model: TLC <v> checked every state the model of translation <name> reaches: <n> states, <n> steps; the rule applied at <n> steps` | TLC 结束时没有状态剩下：在每个状态下，对每个合法的事件，模型的效果都是已声明的效果，并且规则不禁止它 | 规则只在很少几步适用，说明检查得很单薄：与用户一起看看已声明的值 |
@@ -368,7 +368,7 @@ lock-9
 
 绝不要为了让某个用例成立而编辑转译。
 列出失败的报告也可能同时打印一个区分序列：先按上面所说移走被指出的转译及其证明并再次运行，然后再处理它（见[区分序列](#区分序列)）。
-如果一份转译都不剩，说明条目或声明还没有说出本意：修正它们（条目要与用户一起修正），然后带着新的 Drafter 回到步骤 3。
+如果没有转译留下，检查输入，补齐遗漏（条目要与用户一起改），然后回到步骤 3。
 
 ## 区分序列
 
@@ -443,12 +443,10 @@ lock-9
 2. 问他们，并等待他们的回答。绝不要替他们选。
 3. 按下表添加用例或改写条目。
 
-无论由谁裁定，裁定之后都回到步骤 3，重新生成 `Declaration.tla`，让全新的 Drafter 重新起草全部转译。
+无论由谁裁定，裁定之后都回到步骤 3，检查能否重新起草。
 输入中不要夹带你的答案、先前的转译或它们如何作答的说明。
 绝不要为了让转译一致而编辑它。
-再次运行 `spex verify <guard>`。
-如果重新起草后仍然出现同一个问题，而且没有遗漏的事实，保留草稿。
-向用户报告区分序列和未解决的问题，停止起草。
+重新起草后，再次运行 `spex verify <guard>`。
 
 用例不必重复打印出的序列：它可以写任何提出同一个问题的各步。
 加入了用例时，它也会自行区分各份转译：与答案相矛盾的那一份会在用例检查中失败，失败的说法见上文。
@@ -547,7 +545,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 先处理失败：把被指出的转译及其证明移到项目外并再次运行，不要处理打印在失败旁边的序列。
 绝不要为了让转译一致而编辑它，也绝不要在没有失败指出它的情况下单独移走某一份。
-如果一份转译都不剩，说明条目或声明还没有说出本意：修正它们（条目要与用户一起修正），然后带着新的 Drafter 回到步骤 3。
+如果没有转译留下，按上文用例失败时的做法检查输入。
 
 ## 证明为什么不被接受
 
@@ -574,7 +572,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `no proof system: set SPEX_TLAPM to a tlapm executable` | 这个守卫需要实际检查证明，而这次运行没有证明系统 | 请用户安装 TLAPM，并把 `SPEX_TLAPM` 设为它的 `tlapm` |
 | `SPEX_TLAPM names <value>, which is no file — …`、`SPEX_TLAPM (<value>) does not run as tlapm: … — …`、`SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — …` | `SPEX_TLAPM` 指名的不是一个能工作的 `tlapm` | 请用户改正 `SPEX_TLAPM` |
 | `<p>: not found — every translation needs its proofs` | 某份转译没有证明文件 | 技能的步骤 5 |
-| `<p>:<line>:<col>: the proof system could not prove this step`，或不带位置的同样一行 | 证明系统没有证明那个位置上的这一步 | 把原因转告 Prover。如果转译依赖分支优先级，报告这些分支和输入，按步骤 4 重新起草转译。如果陈述为假，声明更多的值并回到步骤 4。否则让 Prover 补完整证明 |
+| `<p>:<line>:<col>: the proof system could not prove this step`，或不带位置的同样一行 | 证明系统没有证明那个位置上的这一步 | 把原因转告 Prover。如果转译依赖分支优先级，报告这些分支和输入。按步骤 4 核实证据，并遵守步骤 3 重新起草的次数限制。如果陈述为假，声明更多的值并回到步骤 4。否则让 Prover 补完整证明 |
 | `<p>: the proof system could not prove the statements from its theorem RuleProved`，或 `theorems RuleProved and AgreementProved` | 这些定理陈述的不是那些陈述所陈述的内容 | 把它转给 Prover |
 | `<p>:<line>:<col>: a proof is omitted`、`<p>:<line>:<col>: a step has no proof` | 漏掉了一个证明 | 把它转给 Prover |
 | `<p>: it holds no theorem RuleProved, which proves KeepsRule`、`<p>: it holds no theorem AgreementProved, which proves Agrees` | 缺少一个定理，或者它用了别的名字 | 把它转给 Prover |
@@ -647,16 +645,15 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | 错误所在 | 做法 |
 | --- | --- |
 | 代码做了序列所说的事，而规则禁止它 | 停止起草，按[违规或对保证有争议](../SKILL.zh-CN.md#违规或对保证有争议)处理 |
-| 模型误读了代码 | 指出与模型矛盾的代码行，按[模型误读代码](../SKILL.zh-CN.md#模型误读代码)处理 |
-| 转译的规则，即它的 `When`、`While` 和 `Shall`，误读了规则的条目 | 在步骤 3 让全新的 Drafter 依据未改动的条目重新起草 |
+| 模型误读了代码 | 指出与模型矛盾的代码在哪个文件的哪几行，说明代码在那一步做了什么。回到步骤 2 检查声明有无遗漏 |
+| 规则运算符误读了条目 | 引用条目中与 `When`、`While` 或 `Shall` 矛盾的原文，说明运算符与原文有何出入。条目保持不变 |
 
 绝不要靠改动规则的条目或用例来解决它，也绝不要编辑转译让它消失。
 
-对于这个结果以及 `Code differs from the model` 或 `Case failed`，说明在与模型有出入的那一步，所引用的代码做了什么。
-不要把这个解读交给 Drafter。
-在步骤 2 复查共用的声明，补齐遗漏后再由全新的 Drafter 重新起草所有转译。
-没有遗漏的事实时，针对这一矛盾最多重新起草一次。
-如果同一矛盾再次出现，即使报告的结果名称变了，也要保留草稿，向用户报告序列和你对所引用代码的解读，停止起草。
+无论是哪种[误读](../SKILL.zh-CN.md#误读)，都不要把你的解读交给 Drafter。
+这个守卫的所有发现都受步骤 3 同一个次数限制约束。
+只要输入不变，无论出于什么原因，全部转译最多重新起草一次。
+如果还需要重新起草，保留草稿，向用户报告发现、相关序列（如有）以及你对代码或条目的解读，然后停止起草。
 
 ## Violated on the code
 
@@ -734,7 +731,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 先检查模块，或检查探针和测试。
 错误地报告效果的绑定也会给出同样的一行。
-如果模型误读了代码，即使每份转译都一致，也要遵守步骤 4 [重新起草的限制](../SKILL.zh-CN.md#模型误读代码)。
+如果模型误读了代码，即使每份转译都一致，也要按步骤 4 找出[证据](../SKILL.zh-CN.md#误读)，并遵守步骤 3 重新起草的次数限制。
 如果某个用例写的是代码不做的事，就像这里，把它给用户看：要么用例错了，要么代码错了，而只有用户能改动用例。
 绝不要为贴合代码而改动转译。
 
@@ -757,7 +754,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 不合法的事件绝不算违反：规则在那里什么也没说。
 先检查探针和测试：不以全新方式、在模型的起始状态下启动代码的测试，会在它的第一条记录上给出这一行。
 否则就是模型的 `Legal` 太窄。
-按上文处理意外效果的做法，复查声明并重新起草。
+按上文处理意外效果的做法进行同样的检查。
 
 ## Case failed
 
@@ -781,10 +778,10 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 否则展示给用户：要么用例写了代码不会做的事，要么代码错了。
 没有他们的同意，绝不要为了与代码一致而改动用例的文字或它写明的效果。
 
-如果模型也误读了代码，遵守步骤 4 [重新起草的限制](../SKILL.zh-CN.md#模型误读代码)。
+如果模型也误读了代码，按步骤 4 找出[证据](../SKILL.zh-CN.md#误读)，并遵守步骤 3 重新起草的次数限制。
 在队列示例中，引用保留到达顺序的代码行，与模型保存的状态对照。
 如果声明已经提供了 Drafter 看出到达顺序所需的全部信息，就保留声明不变。
-如果重新起草后仍然丢失该顺序，就保留草稿，停止起草。
+如果 Drafter 已经用这些输入重新起草过一次来解决另一个问题，就保留草稿，停止起草。
 向用户展示用例的步骤、有差异的字段（`holder`）、写明的值和观察到的值（`bob` 和 `cy`），以及你对代码的解读。
 
 ## 结果为什么是 Inconclusive
@@ -811,7 +808,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `a sequence of records is not whole: <name>: <why>[, and <n> more]` | 测试写下的某个序列缺了一行或多了一行，所以缺口之后的记录没有被判定。`<why>` 是第一个成立的：`it has no start`、`its start is written twice`、`place 0 is written twice`、`its start cannot be read`、`place <k> is missing`、`place <k> is written twice`、`place <k> cannot be read`、`place <k> is a second start`、`a line stands after its end`、`it has no end` | 修补探针：每个序列的位置从开始行的 0 数起，每条记录加一，结束行比最后一条记录多一。没有结束行的序列，往往是测试在收尾之前就停了，或者进程在写入时结束了 |
 | `a permitted case was not seen on the code: "<label>"` | 只有探针时，测试中没有哪个序列以该用例的各步开头 | 指名或编写那个让代码全新开始、并以该用例开头的测试 |
 | `the rule applied at no record` | TLC 判定了每条记录，规则在任何一条上都不适用 | 测试到不了规则所说的情形：编写一个到得了的测试 |
-| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | 证明未被接受，所以各份转译只在声明的值下比较过，而记录中有不在其中的值。于是每份转译都评判了这些记录，并对序列 `<name>` 说法不同，每份转译的 `<answer>` 是 `every record matched`、`record <k> forbidden by the rule`、`record <k> not the model's` 或 `record <k> not legal` 之一。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。这一行之下打印该序列，直到各份转译分歧的那条记录，附上代码在那里给出的效果和每份转译的回答 | 可以声明范围外的那个值，让 TLC 在该值下进行比较。按[区分序列](#区分序列)中的做法处理，包括重新起草后仍然出现同一个问题且没有遗漏的事实时停止起草 |
+| `the translations judge a sequence of records differently: <name>: <a>: <answer>; <b>: <answer>[, and <n> more]` | 证明未被接受，所以各份转译只在声明的值下比较过，而记录中有不在其中的值。于是每份转译都评判了这些记录，并对序列 `<name>` 说法不同，每份转译的 `<answer>` 是 `every record matched`、`record <k> forbidden by the rule`、`record <k> not the model's` 或 `record <k> not legal` 之一。不从那个序列得出违反或与模型的差异，也没有留存缺陷因它而被抓住。这一行之下打印该序列，直到各份转译分歧的那条记录，附上代码在那里给出的效果和每份转译的回答 | 可以声明范围外的那个值，让 TLC 在该值下进行比较。按[区分序列](#区分序列)中的做法处理 |
 | `a timeout: TLC was stopped after <n> second[s] while it judged the records under translation <name>` | 在每份转译都判定记录的情况下（如上一行），转译 `<name>` 的某次运行花的时间超过了限度。对于那次运行没有判定的序列，第一份转译在其中找到的东西不被采用 | 与第一份转译的运行一样：声明更少的值，或调高 `limits.seconds` |
 | `TLC ran out of memory while it judged the records under translation <name>` | 同上，只是转译 `<name>` 的某次运行需要的内存超过了 Java 给它的 | 与第一份转译的运行一样：让测试写下更短的序列，或者与用户一起给 Java 更多内存 |
 
@@ -1015,7 +1012,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | --- | --- |
 | `not approved` | 见 `Approval` 一行。即使只有这一个原因，若已知项目自身的代码违规或对保证有争议，也不要提请用户采用守卫或请求批准 |
 | `the check of cases without the code failed` | 见[用例检查为什么失败](#用例检查为什么失败) |
-| `only one translation` | 守卫只有在两份或更多转译一致时才通过。步骤 3：让新的 Drafter 重新起草各份转译 |
+| `only one translation` | 守卫只有在两份或更多转译一致时才通过。按步骤 3 检查能否重新起草 |
 | `the translations differ`、`the translations were not compared` | 见[区分序列](#区分序列)和[结果为什么是 Inconclusive](#结果为什么是-inconclusive) |
 | `the result is <result>` | 见[各种结果](#各种结果)；对于带有 `the proofs were not accepted` 的 `Inconclusive`，见[证明为什么不被接受](#证明为什么不被接受) |
 | `no kept fault` | 步骤 6：守卫的每个禁止用例都需要一个留存缺陷 |

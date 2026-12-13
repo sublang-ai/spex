@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=65f1821ed337da7f42200623f43cde90623eec4b841760b7fe6cad85d3dc81d6 own=efcdb8995c31891bfcd0fa8af7e1a2c093ed77d22ec302e60c7278c04379f694 -->
+<!-- skill-atlas:source sha256=6076ffeacc5bb6647fb256dd391bccffe99176dcfb671175093fbf671a6bef80 own=2fa14caed36f7e561980d1eba1ef5a52a3e5d7b862f891a86843d769580c4649 -->
 > 本文件是 `prover-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Prover 提示词
@@ -85,7 +85,8 @@ Otherwise reply with the whole TLA+ file in one fenced block. After it, say in p
 ```
 
 收到文件时，主导者把它原样保存为 `guards/<guard>/proofs/<name>_proofs.tla`，项目要求的文件头注释行加在它的 `---- MODULE <name>_proofs ----` 这一行之下。
-如果 Prover 报告转译依赖分支优先级，主导者就按步骤 4 对误读代码或条目的做法处理，让全新的 Drafter 重新起草各份转译。绝不为让证明通过而编辑转译。
+如果 Prover 报告转译依赖分支优先级，主导者要按步骤 4 找出误读的证据，并遵守步骤 3 重新起草的次数限制。
+绝不为让证明通过而编辑转译。
 如果陈述在 TLC 没有搜索的值上为假，主导者按步骤 5 声明更多的值。
 
 ## 补完一个证明文件

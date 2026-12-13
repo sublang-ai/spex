@@ -65,35 +65,37 @@ Comments defining fields may explain their meaning but must not give away the an
 The drafters read the code independently.
 The `guard` skill gives them no answer of its own, no earlier translations and no account of how those translations answered.
 
-After either settlement, fresh drafters draft all the translations again from the corrected inputs.
+After either settlement the skill returns to drafting as described below.
 No translation is edited to agree.
-If the redraft raises the same question and no fact is missing, the skill keeps the drafts, stops drafting and reports the distinguishing sequence and unresolved question to the person.
-Another draft from the same facts could agree by chance without resolving the difference.
 
 ### What TLC and the proof system find
 
 TLC checks the model against the rule, at the declared values.
 A sequence it finds is the result **Rule broken on the model**: the code, as modeled, can do what the rule forbids.
 This result takes precedence over every other result.
+The skill reads the sequence against the code and the item to tell whether the code breaks the rule, the model misreads the code or the rule operators misread the item.
 Where the code is wrong, it needs a fix apart from the guard.
 Only while drafting and at the person's request may the skill make that fix ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
-Where the model misreads the code, the limit on redrafting below applies.
-Where the translation's three rule operators misread the rule's item, they are drafted again against the unchanged item.
-The sequence TLC prints is read against the code and against the item to tell which.
 The rule's item and the cases are not changed to suit the code.
 
 The proof system proves, for any values, that every translation's model keeps the rule and that every other translation agrees with the first.
 The code is then validated against the model as [DR-244](244-a-guard-is-checked-on-the-implementation.md) decides.
 
-### When the model misreads the code
+### When to redraft
 
-For **Rule broken on the model**, **Code differs from the model** or **Case failed**, agreement among the translations can conceal a shared misreading.
-Before attributing a finding to the model, the skill identifies the lines of code that contradict it and explains what the code does at the disputed step.
-It keeps this reading out of the drafters' inputs.
-It checks the declaration for the same gaps as for a difference between translations and corrects any it finds before fresh drafters draft all translations again.
-With no missing fact, it allows at most one such redraft for that contradiction.
-If the same contradiction recurs, even under a different result, the skill keeps the drafts, reports the sequence and its reading of the cited code to the person and stops drafting.
-Repeated drafts from the same facts could hide a breach by chance.
+Agreement among translations can conceal a shared misreading, even one first seen in **Code differs from the model** or **Case failed**.
+Before redrafting for a misreading of the code, the skill names the lines the model contradicts and explains what the code does at that step.
+It checks the declaration for the same gaps as for a difference between translations and corrects any it finds.
+For a misreading of the rule, it names the words of the item that `When`, `While` or `Shall` contradicts and explains how the operator differs.
+The item stands unchanged.
+The skill keeps both readings out of the drafters' inputs.
+
+Each time the skill needs new translations for a guard, fresh drafters draft them all independently.
+After the first draft or a draft from changed inputs, the skill allows at most one redraft of all translations while the inputs stay the same, whatever the reason.
+What counts is a change in the facts the drafters receive, including the words of the items and cases, the declaration and the declared code itself.
+If another redraft on those inputs would be needed, the skill keeps the drafts and stops drafting.
+It reports to the person what it found, including any sequence and unresolved question, and what it read in the code or the item.
+Repeated drafts from the same facts could agree by chance and hide a breach.
 
 ### The words of a result
 

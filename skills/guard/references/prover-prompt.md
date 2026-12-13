@@ -83,7 +83,8 @@ Otherwise reply with the whole TLA+ file in one fenced block. After it, say in p
 ```
 
 If a file is returned, the lead saves it unchanged as `guards/<guard>/proofs/<name>_proofs.tla`, with any header comment lines the project requires under its line `---- MODULE <name>_proofs ----`.
-Where the Prover reports reliance on arm priority, the lead follows Step 4 for a misreading of the code or item and has fresh Drafters redraft the translations. Never edit a translation to make a proof pass.
+Where the Prover reports reliance on arm priority, the lead follows Step 4 for evidence of a misreading and Step 3 for the redraft limit.
+Never edit a translation to make a proof pass.
 For a false statement at values TLC did not search, the lead declares more values as in Step 5.
 
 ## Complete a proof file
