@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=0ac87d4327943d6e62b66c94f6efeac6cf967f94fb1a4d69690287e41791b734 own=ea93271132044bbaf1546845e67bb146fc0500e0b84377ef9b389ff25065631c -->
+<!-- skill-atlas:source sha256=2e0c9ee57345b7a012ed106206e9ca7fb87a602328e3c8580b1286e31fca8847 own=5ef2a1d9c88b3112eebc9ceacf659901f2345d6b03c87d661e50c99605c99ddd -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -220,6 +220,7 @@ commands:
 | 有 `tests` 而没有 `probes` | `tests: a binding with a test command names each probe, as probes: [<path>, …]` |
 
 在每个集合、参数和效果字段旁加一条注释，用条目或代码的说法、按使用该行为的人的理解说明它的含义。
+绝不在字段注释中写明代码在有争议的情形下做了什么或哪个答案正确。
 如果某个集合有顺序，就在注释中说明这个顺序的含义。
 Drafter 拿到的是带有这些注释的 `values` 和 `events`，以及全部声明的代码。单凭一个名字可以有不止一种理解。
 

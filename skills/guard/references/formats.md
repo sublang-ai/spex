@@ -218,6 +218,7 @@ Some refusals, each after `guards/bindings/<binding>/binding.yaml: `:
 | `tests` without `probes` | `tests: a binding with a test command names each probe, as probes: [<path>, …]` |
 
 Say in a comment beside each set, param and effect field what it means, in the items' words or the code's, as someone using the behavior would.
+Never use a field comment to say what the code does in a disputed case or which answer is right.
 Say in a comment what a set's order means, where it has one.
 The Drafters get `values` and `events` with these comments and the whole declared code. A name alone can be read in more than one way.
 

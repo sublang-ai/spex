@@ -3699,6 +3699,10 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /One translation is left[^\n]*return to Step 3/);
     assert.match(sequence, /regenerate `Declaration.tla` and have fresh Drafters draft every translation again from the updated inputs/);
     assert.match(sequence, /Keep the disagreement and review note out of their inputs\.\s+Give them no answer of your own, no earlier translations and no account of how those translations answered/);
+    for (const guidance of [declaration, reference('formats.md')]) {
+      assert.match(guidance, /Never use (them|a field comment) to say what the code does in a disputed case or which answer is right/);
+    }
+    assert.match(sequence, /Keep the disputed behavior and answer out of every declaration comment you add or change/);
     assert.match(sequence, /That comment names only where to read, never what the code does there or which answer is right/);
     assert.match(reference('results.md'), /`# Read the empty-queue branch of leave\.` in the `events` comment for `leave`\.\s+Name only where to read, never what the code does there or which answer is right/);
     assert.match(reference('results.zh-CN.md'), /只说去哪里读，绝不说那里的代码做了什么或哪个答案正确/);

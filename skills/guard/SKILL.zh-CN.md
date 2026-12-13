@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=3100dc81d89aff9cef9129f5dd19d7b557de8e99f340e5929a88019c071b56fb own=7536fc6bf1efb5851440f105c87e3f249342ed40da9be4a7994b0a18e6d545d2 -->
+<!-- skill-atlas:source sha256=1bef1cb39f1ef70d2ba552a23ad555dbbb85e7d3d26bbbc53a86842ff7c37146 own=747ef56cd5d22ad65c130f5b7efa0900ce6e67d51200916d2a3efef921425692 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -140,6 +140,8 @@ node --input-type=module -e 'import { readGuards } from "@sublang/spex/guards"; 
 - 绑定的声明 `guards/bindings/<binding>/binding.yaml`：各个值，以及每个事件及其参数和效果，按使用该行为的人会用的说法命名，并在每个集合、参数和效果字段旁加一条注释，用条目或代码的说法说明它的含义。把每个 `values` 集合写成一个映射：`declared:`，即 TLC 用来搜索的两三个值的列表；如果该集合有顺序，再加上 `order:`，取 `text` 或 `{ parts: "<separator>" }`，并按那个顺序列出已声明的值。在 `files` 之下指名一次运行复制的项目文件，在 `code` 之下指名规则所依赖的代码的文件：只有这些文件可以被留存缺陷改动，它们一变，就要求让守卫跟上变更。Drafter 会读到这些注释和 `code` 指名的代码；
 - 守卫文件 `guards/<guard>/guard.yaml`：绑定、时间限度，以及把每个用例再写成各步，放在与条目所写完全相同的用例标签之下。一步只写明用例的文字谈到的东西。
 
+字段注释用来说明字段的含义。
+绝不在其中写明代码在有争议的情形下做了什么或哪个答案正确。
 声明的 `commands`、`probes` 和 `tests`，以及模块和探针，都留到步骤 6。
 没有它们，`spex verify` 也能加载守卫。
 
@@ -212,6 +214,7 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 补上遗漏的事件、输入或应声明的文件。
 如果问题在于该看哪里，就在 `values` 或 `events` 的注释中指出起决定作用的代码分支。
 这条注释只说去哪里读，绝不说那里的代码做了什么或哪个答案正确。
+在声明中新增或改动的任何注释都不得透露有争议的行为或答案。
 Drafter 只能看到 `binding.yaml` 中的这两部分。
 如有必要，调整用例的各步，保持用例含义不变。
 

@@ -61,6 +61,7 @@ A question about the code is settled by reading the code and correcting the fact
 The binding's declaration names any missing event, input or file.
 Where the missing fact is where to look, a `values` or `events` comment points to the decisive branch in the code.
 That comment names only where to read, never what the code does there or which answer is right.
+Comments defining fields may explain their meaning but must not give away the answer either.
 The drafters read the code independently.
 The `guard` skill gives them no answer of its own, no earlier translations and no account of how those translations answered.
 
