@@ -17,7 +17,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inside, leftOut } from "./copy.js";
-import { isProbeOf, type Binding } from "./files.js";
+import type { Binding } from "./files.js";
 import { ofCodePath } from "./head.js";
 import { GuardError, byText, mapping, showData } from "./types.js";
 
@@ -219,7 +219,6 @@ export function codeInputs(root: string, binding: Binding) {
       // even when its folder is a link into a declared source tree.
       if (path.startsWith(`${binding.folder}/`)) return;
       if (!ofCodePath(root, binding, path)) return;
-      if (binding.probes.length > 0 && isProbeOf(root, binding, path)) return;
       map.set(path, sha256(bytes ?? readFileSync(abs(root, path))));
     },
     digest: () => mapDigest(map),

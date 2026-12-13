@@ -48,6 +48,9 @@ These bugs affected 8.0.0-beta.2. The command reference, the guard
   guard or between comparing and loading the guard that cites it.
 - `spex verify` advances the check record's code digest only if the
   code it copied matches the project at the start and end of the check.
+- `spex verify` excludes links to probes when it computes the code
+  digest and checks an agent's edits. A check record that counted
+  such a link shows a code change until Spex updates its `code` part.
 - `spex verify` checks a guard named several times just once, in order
   of first mention. An agent's revision can no longer appear to pass
   on a repeated check in the same run.

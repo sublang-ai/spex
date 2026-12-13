@@ -62,24 +62,28 @@ require("node:module").syncBuiltinESMExports();
   });
 }
 
-it("the copy counts a code link but excludes links to a probe and a guard (guards-77)", { skip: process.platform === "win32" }, async () => {
-  const dir = await project({
-    [DECLARATION]: `${PBINDING_YAML}code: [src]\n`,
-    [PROBE]: PROBE_MJS,
-    [HELPER]: PROBED,
-    [TESTS]: TESTS_MJS,
-    "lib/extra.mjs": "export const extra = 1;\n",
+for (const explicit of [true, false]) {
+  it(`with code ${explicit ? "naming src" : "omitted"}, the copy excludes links to a probe and a guard (guards-77)`, { skip: process.platform === "win32" }, async () => {
+    const dir = await project({
+      [DECLARATION]: explicit ? `${PBINDING_YAML}code: [src]\n` : PBINDING_YAML,
+      [PROBE]: PROBE_MJS,
+      [HELPER]: PROBED,
+      [TESTS]: TESTS_MJS,
+      "lib/extra.mjs": "export const extra = 1;\n",
+    });
+    const files = filesOf(dir);
+    symlinkSync("../lib/extra.mjs", join(dir, "src/extra.mjs"));
+    symlinkSync(`../${PROBE}`, join(dir, "src/probe.mjs"));
+    symlinkSync(`../guards/${GUARD}`, join(dir, "src/guard"));
+    write(dir, RECORD, recordText({ format: 1, model: modelOf(dir) }));
+    const ran = await spex(dir, ["verify"], { env: { ...TEST_ENV, SPEX_AGENT: null } });
+    assert.equal(ran.stderr, "", ran.stdout);
+    assert.equal(ran.code, 0, ran.stdout);
+    const code: Record<string, string> = { [SRC]: files[SRC], "src/extra.mjs": files["lib/extra.mjs"] };
+    if (!explicit) code[TESTS] = files[TESTS];
+    assert.equal(recordOf(dir)?.code?.sha256, mapDigest(code));
   });
-  const files = filesOf(dir);
-  symlinkSync("../lib/extra.mjs", join(dir, "src/extra.mjs"));
-  symlinkSync(`../${PROBE}`, join(dir, "src/probe.mjs"));
-  symlinkSync(`../guards/${GUARD}`, join(dir, "src/guard"));
-  write(dir, RECORD, recordText({ format: 1, model: modelOf(dir) }));
-  const ran = await spex(dir, ["verify"], { env: { ...TEST_ENV, SPEX_AGENT: null } });
-  assert.equal(ran.stderr, "", ran.stdout);
-  assert.equal(ran.code, 0, ran.stdout);
-  assert.equal(recordOf(dir)?.code?.sha256, mapDigest({ [SRC]: files[SRC], "src/extra.mjs": files["lib/extra.mjs"] }));
-});
+}
 
 it("a binding linked into src contributes only its paths under src (guards-77)", { skip: process.platform === "win32" }, async () => {
   const dir = await project();
