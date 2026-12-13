@@ -71,6 +71,7 @@ Where the items rely on an order among a set's values, use the declaration's `<S
 Never write `CHOOSE`: choose among values with `<Set>First`, so no answer rests on TLC's own order.
 Make `CASE` arms disjoint and exhaustive for all inputs. TLA+ gives no priority to the first true arm. If overlapping arms give different results, TLC can pass while a proof that depends on the first result fails.
 Use `[] OTHER ->` for a fallback. Where the code gives one condition priority over another, use nested `IF ... THEN ... ELSE`.
+Avoid `RECURSIVE`. TLC can check a model that some TLAPM builds fail to load. Keep the full input domain when writing a nonrecursive definition.
 Never write a prime, `ENABLED` or `UNCHANGED`: a translation speaks of the state it is given, never of the next.
 State no theorem, lemma, constant, variable or assumption: a translation only defines operators.
 Write the word MODULE only in the opening line, and use only printable ASCII characters, comments included.

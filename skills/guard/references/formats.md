@@ -528,7 +528,7 @@ Where the code gives one condition priority over another, use nested conditional
 2. The name is a lowercase letter, then lowercase letters, digits and `_`. It does not end in `_proofs` and does not start with `spex`, and it is none of `declaration`, `naturals`, `integers`, `reals`, `finitesets`, `sequences`, `bags`, `tlc`, `tlcext`, `randomization`, `realtime`, `toolbox`, `tlaps`, `naturalsinduction`, `wellfoundedinduction`, `finitesettheorems`, `sequencetheorems`, `functiontheorems`, `functions`, `folds` and `bagstheorems`.
 3. `EXTENDS Declaration` and, where needed, `Naturals`, `Integers`, `FiniteSets` and `Sequences`. `Declaration` already extends the last three. A translation loads nothing else.
 4. The seven operators.
-5. Operators of its own where it needs them, with `LET` and `RECURSIVE` if it likes, under names the declaration in TLA+ and the files it loads do not define.
+5. Operators of its own where it needs them, with `LET` if needed, under names the declaration in TLA+ and the files it loads do not define. Avoid `RECURSIVE`. TLC can check a model that some TLAPM builds fail to load with `Expr.Anon: Recursive`. Keep the full input domain when writing a nonrecursive definition.
 6. Above each branch, the ID of the item, or the place in the code, it translates, in a TLA+ comment. Comments, `\* …` to the end of the line and `(* … *)`, are free and are not read.
 
 Every character of the file is printable ASCII, from space to `~`, or a line end, comments and strings included; there is no TAB.

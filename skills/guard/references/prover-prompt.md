@@ -121,4 +121,4 @@ What the lead may add, in plain words, to a relayed reason.
 | `<file>:<line>:<col>: <why>; a proof file holds only definitions of new names, and theorems and lemmas with their proofs` | Take out what `<why>` names |
 | `<file>:<line>:<col>: <the parser's message>` | TLC's parser refuses the file at that place |
 | `<file>: the proof system was stopped after <n> seconds` | The proofs took longer than the guard's time limit: split them into smaller steps, or have the person raise `limits.seconds` |
-| `<file>: the proof system did not accept it: …` | The proof system's own words; relay them as they are |
+| `<file>: the proof system did not accept it: …` | Relay the proof system's own words. For `Expr.Anon: Recursive`, first isolate the file as in Step 5. Only the Drafter corrects a translation that fails to load alone. Send a proof file failure to its Prover. |

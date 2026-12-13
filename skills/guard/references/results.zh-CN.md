@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=bfb37106c77d2931423edd8180c05a66ac383101e1655285c8e0b9634c323a2a own=0d14ba840e358563b5edffd2876d33863bd799fc9d1e26479510acbee8000385 -->
+<!-- skill-atlas:source sha256=7134c871a498b68dc300b4ad8625a7c4dabb7b642cd1f89e9d87f738a0d959d6 own=b299c5a68555c2a526dfaf8d9e1b1ee1b7796a3312a94e2b0d236b9777e217c1 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -581,7 +581,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `<p>:<line>:<col>: it holds the character U+<hex>: …`、`<p>:<line>:<col>: a comment opened by (*{ …`、`<p>: the word MODULE stands once in the file, …` | 这个文件的文本不是证明文件的形式 | 把它转给 Prover |
 | `<p>:<line>:<col>: <the parser's message>`、`<p>: <the parser's message>`、`<p>: in the module <Module>: <the parser's message>` | TLC 的解析器拒绝了这个文件 | 把它转给 Prover |
 | `<p>: TLC's parser was stopped after <n> seconds …`、`<p>: the proof system was stopped after <n> seconds` | 超时 | 让 Prover 把证明拆成更小的步骤，或者与用户一起调高 `limits.seconds` |
-| `the proof system could not start: <cause>`、`<p>: the proof system did not accept it: …` | 证明系统没有运行，或者没有报告该文件的每个证明义务都已证明 | 带上 `--keep` 再运行一次，并阅读 `proofs-<n>/prove` 中的 `<n>_proofs.tlapm`；把它转给 Prover，或者向用户展示证明系统自身在哪里出了错 |
+| `the proof system could not start: <cause>`、`<p>: the proof system did not accept it: …` | 证明系统没有运行或没有证明全部证明义务 | 带上 `--keep` 再次运行。阅读 `proofs-<n>/prove` 中的 `<n>_proofs.tlapm`。若出现 `Expr.Anon: Recursive`，按步骤 5 确定文件。单独载入即失败的转译交由其 Drafter 修正形式。证明文件交给其 Prover。工具故障报告给用户。 |
 
 其中一些打印出来的样子：
 

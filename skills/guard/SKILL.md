@@ -2,10 +2,10 @@
 name: guard
 description: Drafts a guard with a person. A guard is a test item that spex verify carries out, together with the files under guards/ that say how. It checks one rule, a behavior item, on every change, through permitted and forbidden cases in plain words that the person approves, a declaration written from the code the rule depends on, translations of the rule and of what that code does into TLA+ drafted by independent agents, a model that the TLC model checker checks at a few declared values and the TLA+ proof system proves for any values, a binding through which the project's real code is validated against that model, and a kept fault for every forbidden case. Also brings a guard in step with a change to its code. Use when the user asks to guard or protect a behavior, to keep a rule from breaking in later changes, to add or redraft a guard, or when spex verify asks to bring a guard in step. Not for running the checks alone, which is spex verify, and not for writing ordinary tests or the behavior's code.
 license: Apache-2.0
-compatibility: Requires the spex command with verify and approve (npx @sublang/spex where it is not installed) on Node 22.15 or newer, and Java 11 or later for spex verify, whose first run downloads its pinned TLC. A fresh proof check needs the TLA+ proof system, a tlapm executable named by SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. The code must be one a JavaScript module can drive, or have tests that a probe in its own language can record from. Independent translations need an agent that can run subagents. Git is needed to bring a guard in step and to restore a past defect.
+compatibility: Requires the spex command with verify --full, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.4.0"
+  version: "3.5.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -45,6 +45,16 @@ A guard gets one result, the highest row found:
 | `Rule proved, code validated` | TLC checked every state the model reaches at the declared values, and the model never gives an effect the rule forbids. The proof system proved, for any values, that each model keeps the rule and that the translations agree. On the code, every step of the model was caused once through the module, or every sequence the tests recorded was whole, and the code gave the model's effect at every record |
 
 Run the commands from the project's root as `spex verify` and `spex approve`, or as `npx @sublang/spex verify` and `npx @sublang/spex approve` where `spex` is not installed.
+Check `spex verify --help` for both `--full` and `--keep` before drafting. With `npx`, check `npx @sublang/spex verify --help`.
+If a feature is missing, report `spex --version` or `npx @sublang/spex --version`. Switch builds only with the person's agreement.
+Try `npx @sublang/spex@latest verify --help` first, then the prerelease with `npx @sublang/spex@next verify --help`. Use the selected invocation throughout.
+If the published CLI lags the skill, offer a trusted [Spex](https://github.com/sublang-ai/spex) checkout at the commit the skill came from.
+If that commit is unknown, use `main` with the same or a newer `metadata.version` in `skills/guard/SKILL.md`.
+Run `npm ci` and `npm run build` there, then use `node /path/to/spex/dist/cli.js` in place of `spex` from the project's root. Check the options again.
+Source builds report a development version. Include `git -C /path/to/spex rev-parse HEAD` with it.
+Several commits can report the same development version. Run `spex verify --full <guard>` after changing the source checkout to avoid reusing a check from another commit.
+When using `SPEX_AGENT`, make the chosen build available as `spex` on the agent's path.
+The check record holds the CLI version. A different version checks the model and proofs again and needs TLAPM. Rerun and commit the refreshed record when the project switches.
 The `spex` command needs Node 22.15 or newer.
 `spex verify` also needs Java 11 or later, from `JAVA_HOME` or else the `java` on the path; `spex approve` does not.
 Its first run downloads the one TLC it pins, TLC 2.19, and checks its digest; on a machine that cannot reach it, the person sets `SPEX_TLC_JAR` to a copy.
@@ -96,6 +106,10 @@ Report the manual inspection, possible dependencies and any approval or digest c
 
 With `readGuards`, look for the ID in every entry's `item?.id`, `rule?.id` and each `id` in `cited`, even in another package.
 Never trim citations to preserve approval. Before changing shared files, check which guards use them by reading each `binding` and its declaration, including copied files, code, probes and tests.
+
+Check what a reader needs to decide each case, such as which payment owns a fee or when a write takes effect.
+Reuse an existing requirement or write a supporting behavior item only if leaving it out would make the outcome ambiguous.
+Cite it directly in the rule where it matters. Keep the guard item focused on one rule. Leave fixture details in `review.md` and unrelated behavior out.
 
 With the person, from the specs, write in one spec package:
 
@@ -296,6 +310,9 @@ The statements rest only on what the declaration in TLA+ assumes of its sets, so
 [references/formats.md](references/formats.md) gives the form of a proof file and the statements.
 
 1. Run `spex verify --keep <folder> <guard>` once with a folder outside the project. Add `--full` only if the check record would skip the proof check and you need the statements. When the proof check begins, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each. This works without proof files or TLAPM. Do not create placeholders or overwrite existing proofs to get the statements.
+   An older CLI can offer both options and still omit statements when a proof file is missing.
+   If the report says `Proofs: accepted` or `Proofs: not accepted` and any statement is missing, report the CLI version and repeat the kept run with a compatible build as above before contacting any Prover.
+   This does not apply to `Proofs: not checked` or `Not run again:`. For an automated repair, do not switch builds as directed below.
 2. For each missing proof file, send the Prover the prompt in [references/prover-prompt.md](references/prover-prompt.md), filled in from that same folder. Provers can work in parallel. If a Prover reports a problem instead of a proof, follow the guidance below. Save each proof file returned unchanged, with any header the project requires under its line `---- MODULE <name>_proofs ----`.
 3. If no proof changed, read the kept run's `Proofs:` line or go on to Step 6 for `Not run again:` even without TLAPM.
    After adding or correcting proofs, run `spex verify <guard>` and read its `Proofs:` line.
@@ -308,6 +325,12 @@ If the run reports no proof system, have the person set `SPEX_TLAPM` to a workin
 `Proofs: not accepted — <reason>` names the first proof file not accepted and why; results.md lists every reason.
 Where the reason is about the file's form, relay it to its Prover to correct.
 Where the proof system could not prove a step, relay the reason to the Prover. The report does not diagnose the failure.
+
+For `Expr.Anon: Recursive` in `proofs-<n>/prove/<n>_proofs.tlapm` or a Prover's run, check which file fails to load.
+In a scratch copy of `statements/`, load each suspect translation separately with TLAPM using a small module that extends just that translation and proves `THEOREM TestLoad == TRUE OBVIOUS`.
+If a translation alone triggers the error, relay only its load error to its Drafter as a form correction. Preserve meaning and the full input domain.
+Return to Step 4 for comparison and have the affected proofs written again. Never change a translation to make a proof pass.
+If only the proof file triggers the error, send it to its Prover. If the source is unclear, report the failure without changing a translation.
 
 - At the failed obligation, check for overlapping `CASE` arms with different results, even if TLC passed. If the translation relies on arm priority, report the arms and input. Follow Step 4 for evidence of a misreading and Step 3 for the redraft limit.
 - If the statement is false at values TLC did not search, take the Prover's state and event and declare more values of the sets it names, listed in the set's order. Return to Step 4 so that TLC searches further.
@@ -405,6 +428,7 @@ Unless a breach or dispute blocks the draft, commit the check record `guards/<gu
 Name the files to commit: the spec file, `guards/<guard>/` with its check record, `guards/bindings/<binding>/` and each probe and test you wrote.
 
 Your final report names the guard and its rule, its cases with their kinds, the translations that stand, those dropped and each question settled, by the code or by the person, the module, probes or both, the kept faults and the forbidden cases each reproduces, the result with what it assumes, the versions of TLC, the proof system and Java the report names, and whether the translations were independent.
+Include the Spex version and, for a source build, its commit.
 Name any fix you made to the project's own code and the regression test that reaches the breach.
 Report approval as pending, recorded by the person, recorded by you on their express delegation, or already current, as far as you know. Never infer who approved from the record.
 
@@ -415,6 +439,7 @@ A change to the code a rule depends on can leave its guard behind: the model no 
 Where the code changed and the model did not, and the variable `SPEX_AGENT` names an agent's command, `spex verify` runs that command first, with text that names the guard and its rule and asks for this part of the skill.
 A person may ask for it too.
 This part stands apart from the six steps. Never run `spex approve` when bringing a guard in step.
+When `spex verify` started you, do not switch builds even if a feature is missing. If it omits required statements, commit what you revised so far under the restrictions below and report that the proofs await a compatible CLI.
 For shared files, use Step 1's read-only inspection and report other affected guards. Verify only your own guard.
 
 Read the changed code, then revise what the change requires, and only that:

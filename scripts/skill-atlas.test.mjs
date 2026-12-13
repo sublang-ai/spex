@@ -3608,6 +3608,8 @@ describe('the repository\'s skills', () => {
     assert.ok(!atlas.edges.some((e) => e.from === guard.id && e.kind === 'calls'), 'guard calls no other skill');
 
     const [items, declaration, translations, sequence, proofs, check] = guard.steps.map((st) => stepText(guard, st));
+    assert.match(items, /Reuse an existing requirement or write a supporting behavior item only if leaving it out would make the outcome ambiguous/);
+    assert.match(items, /Cite it directly in the rule[^\n]*guard item focused on one rule/);
     assert.match(items, /Before splitting or editing an item or changing a shared file, call `readGuards\(root\)` from `@sublang\/spex\/guards`/);
     assert.match(items, /from the project root\.\s+```sh\s+node --input-type=module -e [^\n]*from "@sublang\/spex\/guards"[^\n]*readGuards\(process\.cwd\(\)\)/);
     assert.match(items, /If the import is unavailable[^\n]*`npx`[^\n]*inspect by hand before and after edits/);
@@ -3672,6 +3674,7 @@ describe('the repository\'s skills', () => {
     for (const file of ['drafter-prompt.md', 'drafter-prompt.zh-CN.md']) {
       const prompt = reference(file).split('```markdown')[1].split('```')[0];
       assert.match(prompt, /Read every supplied input, inline or in the named read-only bundle, including every declared code file/);
+      assert.match(prompt, /Avoid `RECURSIVE`[^\n]*TLC[^\n]*TLAPM[^\n]*full input domain/);
       assert.match(prompt, /`CASE` arms disjoint and exhaustive[^\n]*no priority[^\n]*different results[^\n]*TLC can pass[^\n]*proof[^\n]*fails/);
       assert.match(prompt, /`\[\] OTHER ->` for a fallback[^\n]*priority[^\n]*nested `IF/);
     }
@@ -3679,6 +3682,7 @@ describe('the repository\'s skills', () => {
     assert.match(format, /`CASE` arms disjoint and exhaustive/);
     assert.match(format, /TLC can return [^\n]*pass the model[^\n]*no priority[^\n]*proof[^\n]*can fail/);
     for (const file of ['formats.md', 'formats.zh-CN.md']) {
+      assert.match(reference(file), /`RECURSIVE`[^\n]*TLC[^\n]*TLAPM[^\n]*`Expr.Anon: Recursive`[^\n]*(full input domain|完整的输入范围)/);
       assert.match(reference(file), /CASE e\.event = "take" -> TRUE \[\] OTHER -> FALSE/);
       assert.match(reference(file), /IF p THEN x ELSE IF q THEN y ELSE z/);
     }
@@ -3766,6 +3770,14 @@ describe('the repository\'s skills', () => {
     assert.match(proofs, /`<folder>\/<guard>\/statements\/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each/);
     assert.match(proofs, /without proof files or TLAPM/);
     assert.match(proofs, /Do not create placeholders or overwrite existing proofs/);
+    assert.match(proofs, /`Proofs: accepted` or `Proofs: not accepted`[^\n]*statement is missing[^\n]*report the CLI version[^\n]*repeat the kept run[^\n]*before contacting any Prover/);
+    assert.match(proofs, /does not apply to `Proofs: not checked` or `Not run again:`/);
+    assert.match(proofs, /`Expr.Anon: Recursive`[^\n]*proofs-<n>/);
+    assert.match(proofs, /translation alone triggers the error[^\n]*its Drafter as a form correction[^\n]*full input domain/);
+    assert.match(proofs, /Return to Step 4 for comparison and have the affected proofs written again/);
+    for (const file of ['results.md', 'results.zh-CN.md', 'prover-prompt.md', 'prover-prompt.zh-CN.md']) {
+      assert.match(reference(file), /`Expr.Anon: Recursive`[^\n]*Drafter[^\n]*Prover/);
+    }
     assert.match(proofs, /checks the files in name order and stops at the first failure/);
     assert.match(proofs, /report the drafts as unchecked/);
     assert.match(proofs, /Tell each Prover whether its translation is first in name order[^\n]*only for `RuleProved`[^\n]*`RuleProved` and `AgreementProved`[^\n]*naming the first/);
@@ -3895,6 +3907,16 @@ describe('the repository\'s skills', () => {
     assert.match(text, /\bWhen an item of the guard changes\b[^\n]*\bDraft the translations and their proofs again, from Step 3[^\n]*\bbefore you ask for approval\b/, 'a changed item has the translations and their proofs drafted again');
     assert.match(String(guard.frontmatter.compatibility), /\bRequires the spex command\b/, 'the compatibility field says the skill needs the spex command');
     assert.match(String(guard.frontmatter.compatibility), /\bJava 11 or later\b/, 'and Java');
+    assert.match(text, /`spex verify --help`[^\n]*`--full` and `--keep`[^\n]*`npx @sublang\/spex verify --help`/);
+    assert.match(text, /`spex --version` or `npx @sublang\/spex --version`/);
+    assert.match(text, /Switch builds only with the person's agreement/);
+    assert.match(text, /@latest verify --help[^\n]*@next verify --help/);
+    assert.match(text, /commit is unknown[^\n]*`main`[^\n]*`metadata.version`/);
+    assert.match(text, /Run `npm ci` and `npm run build`[^\n]*`node \/path\/to\/spex\/dist\/cli\.js`/);
+    assert.ok(text.includes('`git -C /path/to/spex rev-parse HEAD`'));
+    assert.match(text, /different version checks the model and proofs again and needs TLAPM/);
+    assert.match(text, /same development version[^\n]*`spex verify --full <guard>`/);
+    assert.match(instep, /do not switch builds[^\n]*commit what you revised[^\n]*proofs await a compatible CLI/);
     assert.match(String(guard.frontmatter.compatibility), /fresh proof check needs [^.]*\bSPEX_TLAPM\b/);
     assert.match(String(guard.frontmatter.compatibility), /reuse accepted proofs from the check record without TLAPM/);
   });

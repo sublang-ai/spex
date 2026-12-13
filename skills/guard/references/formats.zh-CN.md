@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=2e0c9ee57345b7a012ed106206e9ca7fb87a602328e3c8580b1286e31fca8847 own=5ef2a1d9c88b3112eebc9ceacf659901f2345d6b03c87d661e50c99605c99ddd -->
+<!-- skill-atlas:source sha256=edfe455761784b66fe48279325fb230ca3fa059d67ca15ea2fbcc11cf50093d3 own=ccb86e72d8ec081b7cd7d628ff8edb1f8df937b8a6197040b1f2300cb03afcf9 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -530,7 +530,7 @@ Spex 的形式检查不会发现分支重叠。
 2. 这个名字是一个小写字母，后跟小写字母、数字和 `_`。它不以 `_proofs` 结尾，不以 `spex` 开头，也不能是 `declaration`、`naturals`、`integers`、`reals`、`finitesets`、`sequences`、`bags`、`tlc`、`tlcext`、`randomization`、`realtime`、`toolbox`、`tlaps`、`naturalsinduction`、`wellfoundedinduction`、`finitesettheorems`、`sequencetheorems`、`functiontheorems`、`functions`、`folds` 或 `bagstheorems`。
 3. `EXTENDS Declaration`，以及在需要时的 `Naturals`、`Integers`、`FiniteSets` 和 `Sequences`。`Declaration` 已经扩展了后三个。转译不加载其他任何东西。
 4. 那七个算子。
-5. 需要时它自己的算子，愿意的话可以用 `LET` 和 `RECURSIVE`，其名字不能是 TLA+ 形式的声明和它加载的文件已经定义的。
+5. 需要时它自己的算子，可以用 `LET`，其名字不能是 TLA+ 形式的声明和它加载的文件已经定义的。尽量避免 `RECURSIVE`。即使 TLC 能检查模型，有些版本的 TLAPM 也会在载入时报告 `Expr.Anon: Recursive`。改用非递归定义时，保留完整的输入范围。
 6. 在每个分支之上，用一条 TLA+ 注释写出它所转译的条目的 ID 或代码中的位置。注释（到行尾的 `\* …` 和 `(* … *)`）可以随意写，不会被读取。
 
 文件的每个字符都是从空格到 `~` 的可打印 ASCII 字符或换行，注释和字符串也是如此；没有 TAB。
