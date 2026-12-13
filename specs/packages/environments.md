@@ -254,7 +254,7 @@ While the home holds the selected registry credential, when the package manager 
 When the package manager resolves or installs from a registry, it shall read the registry's version index for every spec package of the graph, read a version resource only for each version it picks, fetch files by the raw-file URLs or the release archive, and use the registry credential [[environments-68](#environments-68)] when held, including for an older lock [[environments-38](#environments-38)] ([DR-104](../decisions/104-spec-package-format-and-client-environments.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
 
 - the access secret is kept current before each call [[git-host-31](git-host.md#git-host-31)], and an answer that it expired is reported as a failure of that operation; a private namespace the account may read installs and a public one needs no credential;
-- the registry answering `invalid_token`, `token_revoked` or `reauth_required` removes only the credential its call presented [[git-host-31](git-host.md#git-host-31)] and fails that call;
+- the registry answering `invalid_token`, `token_revoked` or `reauth_required` removes only the credential its call presented [[git-host-31](git-host.md#git-host-31)], while it is still the pair stored [[storage-66](storage.md#storage-66)], and fails that call;
 - a release whose `format` the package manager does not know is refused naming it; a registry answer the package manager cannot read, or a digest that does not match, installs nothing and is reported;
 - the Git host controls who reads a spex repository and the registry who downloads; neither grants the other, so a person lacking the registry's permission is told which spec package they cannot fetch.
 

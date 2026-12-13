@@ -320,12 +320,20 @@ export class Environment {
     return (this.home?.instances ?? []).filter((entry) => this.signedInAt(entry.origin)).map((entry) => entry.origin);
   }
 
-  /** The package registry's access secret, kept current by its scoped
-   * client (environments-12), independent of any Space sign-in. */
-  async tokenAt(origin: string): Promise<string | null> {
+  /** Bind each refusal to the very pair used by this request. Only
+   * the access secret goes to the registry (environments-12). */
+  async tokenAt(origin: string) {
     if (!(await credentialsOf(this.homeDir, origin, "registry").read())) return null;
     try {
-      return await this.clientAt(origin).accessSecret();
+      const client = this.clientAt(origin);
+      const used = await client.accessCredential();
+      if (!used) return null;
+      return {
+        access: used.access,
+        refused: async () => {
+          if (!(await client.signOutRefused(used))) throw new CredentialChanged();
+        },
+      };
     } catch (error) {
       throw new Error(hostCause(error, await this.registryName(origin)));
     }
@@ -363,9 +371,6 @@ export class Environment {
       const remote = new RegistryClient({
         url: at,
         token: () => this.tokenAt(at),
-        refused: async (token) => {
-          if (!(await this.clientAt(at).signOutRefused(token))) throw new CredentialChanged();
-        },
       });
       registry = { remote, source: compositeRegistry(this.seed(), remote) };
       this.registries.set(key, registry);

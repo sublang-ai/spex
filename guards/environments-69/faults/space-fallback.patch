@@ -4,9 +4,9 @@ diff --git a/src/commands/environment.ts b/src/commands/environment.ts
 --- a/src/commands/environment.ts
 +++ b/src/commands/environment.ts
 @@ -324,5 +324,5 @@
-    * client (environments-12), independent of any Space sign-in. */
-   async tokenAt(origin: string): Promise<string | null> {
+    * the access secret goes to the registry (environments-12). */
+   async tokenAt(origin: string) {
 -    if (!(await credentialsOf(this.homeDir, origin, "registry").read())) return null;
 +    if (!(await credentialsOf(this.homeDir, origin, "registry").read())) return (await credentialsOf(this.homeDir, origin).read())?.access ?? null;
      try {
-       return await this.clientAt(origin).accessSecret();
+       const client = this.clientAt(origin);

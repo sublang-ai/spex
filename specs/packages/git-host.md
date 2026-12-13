@@ -23,7 +23,7 @@ When the library creates `home.yaml` [[storage-2](storage.md#storage-2)], it sha
 When a caller starts a device sign-in for a registry or Space, the shared client shall send the device label and public client ID `spex` to the selected origin, return its user code, verification URI, expiry and poll interval, and poll the scoped token endpoint [[git-host-31](#git-host-31)]:
 
 - it prefers the verification URI completed with the user code when provided, uses the specified interval and backs off on slow-down;
-- the pair is stored only after a token and the corresponding account have been read and the starting pair is still current; denial, expiry or cancellation stores nothing.
+- the pair is stored only after a token and the corresponding account have been read and the starting pair is still current [[storage-66](storage.md#storage-66)]; denial, expiry or cancellation stores nothing.
 
 ### Reads and Writes
 
@@ -38,7 +38,7 @@ When a caller requests Git credentials for a package source from a signed-in Spa
 The shared sign-in client shall bind each authorization, device, token, refresh and revoke request to its `registry` or `space` scope, defaulting an omitted client scope to `space`, and keep credentials independently by canonical origin and purpose, treating legacy origin-only entries solely as Space credentials ([DR-168](../decisions/168-independent-package-registry.md)):
 
 - registry sign-in reads its account through the registry account API, acquires no host description or Git origin, and registers no Space;
-- refresh, refusal and sign-out affect only the selected purpose's credential, even when both share an origin.
+- refresh, refusal and sign-out affect only the selected purpose's credential, even when both share an origin, and use the complete pair that the call used [[storage-66](storage.md#storage-66)], including when a registry caller reports a refusal.
 
 ## Verification
 

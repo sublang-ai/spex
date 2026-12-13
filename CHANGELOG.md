@@ -38,6 +38,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository and consumes the published CLI.
 - The README is now a short introduction to Spex. The command reference,
   the guard guide and the upgrade notes are under [`docs/`](docs).
+- **Breaking:** `GitHostClient.signOutRefused` in
+  `@sublang/spex/git-host` takes the pair a call presented, from the new
+  `accessCredential()`, in place of its access secret: an access secret
+  alone cannot tell a refused pair from a newer one that shares it. A
+  credential write may throw the new `CredentialsBusy` where another
+  process holds the credential file. See
+  [upgrading](docs/upgrading.md#from-7x).
 
 ### Fixed
 
@@ -77,6 +84,13 @@ These bugs affected 8.0.0-beta.2.
 - `spex verify` checks a guard named several times just once, in order
   of first mention. An agent's revision can no longer appear to pass
   on a repeated check in the same run.
+- A credential write or removal happens only while the stored pair is
+  the one its writer read, across Spex processes as well as within one:
+  a late refresh, sign-in, sign-out or registry refusal no longer
+  overwrites or removes a pair another process stored meanwhile. The
+  processes take a lock on the credential file for that step; a lock
+  left by a process that stopped is taken over, and a lock held too
+  long ends the write with a plain message and no change.
 
 ## [7.0.0] - 2026-12-06
 

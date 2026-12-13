@@ -43,11 +43,15 @@ The home file shall encode `home.yaml` as exactly `{format, device, origin, inst
 
 The credential store shall encode `local/credentials.yaml` as exactly `{format: 1, hosts: {<slot>: {access, accessExpiresAt, refresh}}}`, created owner-only [[storage-57](#storage-57)]: keyed by `registry:<origin>` for an independent registry grant and by the instance's origin for a Space grant [[storage-2](#storage-2)], legacy origin-only entries remaining Space grants, the app token that instance issued to this device, its access secret with its expiry in Unix milliseconds, and its refresh secret, written at its sign-in and at every refresh and removed at its sign-out or on its refusal, each as a versioned write of that instance's pair ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
 
-- a write names the pair its writer read, or none; in one step, the file is read, that instance's pair compared with the named one in every field, and the file replaced only where they are equal, every other instance's pair kept and the file removed with the last pair;
-- where the pairs differ, nothing is written and the writer is told the pair changed meanwhile;
+- each write or removal compares and updates the slot in one step across writers [[storage-66](#storage-66)], reporting a mismatch to the writer, keeping every other slot and removing the file with the last pair;
+- writers share a lock on the file for that step alone, taking over a lock whose holder no longer runs on this machine or has held it for ten seconds, and otherwise, where they cannot take it within one second, failing without a change and telling the person another Spex process is changing the file;
 - a malformed entry for that instance is refused by every read and write, except that a sign-out which could not read it removes it in one step, every other instance's pair kept, unless a well-formed pair stands there by then, which stays;
 - a file of another format, or with no hosts map, is refused and left as it is, no refusal, diagnostic or warning repeating the file's content and the format named only where it is a number;
 - no credential enters a tracked file.
+
+### storage-66
+
+While a credential slot [[storage-19](#storage-19)] differs from the writer's original read in whether a pair is present or in its access secret, access expiry or refresh secret, when the writer tries to store or remove a pair, Spex shall leave the credential file untouched ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)).
 
 ### storage-57
 
@@ -73,5 +77,13 @@ The shared registry account metadata store shall keep only each registry's canon
 When an integration suite creates a scratch home through the published package, signs in at a registry and a Space at one origin and changes one credential, it shall verify the shared files from disk:
 
 - the selected home holds the account and package paths under the specified root [[storage-63](#storage-63)], the home file preserves the creation origin and its other entries on a Space account change [[storage-2](#storage-2)], and the public registry metadata holds no secret [[storage-51](#storage-51)];
-- each credential is stored under the proper slot, a replaced pair survives a stale write, and an unknown credential format stays byte-identical [[storage-19](#storage-19)];
+- each credential is stored under the proper slot and an unknown credential format stays byte-identical [[storage-19](#storage-19)], and a replaced pair survives a stale write [[storage-66](#storage-66)];
 - the credential file is readable only by the admitted principals on the platform [[storage-57](#storage-57)].
+
+### storage-68
+
+When an integration suite changes one credential of a scratch home from this process and from another, it shall verify the credential file's lock:
+
+- a second process's removal attempted while a refresh publishes fails without a change, and that removal of the replaced pair, tried again, changes nothing [[storage-19](#storage-19)] [[storage-66](#storage-66)];
+- a lock left by a process of this machine that no longer runs, or held for longer than ten seconds, is taken over and the write takes effect [[storage-19](#storage-19)];
+- a lock a running process has just taken ends the write with the message that another Spex process is changing the file, the file unchanged and the lock kept [[storage-19](#storage-19)].
