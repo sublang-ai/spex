@@ -645,8 +645,8 @@ Read the sequence against the code and against the rule's item, and settle it wh
 | The fault | Do |
 | --- | --- |
 | The code does what the sequence says, and the rule forbids it | Stop drafting and follow [A breach or disputed guarantee](../SKILL.md#a-breach-or-disputed-guarantee) |
-| The model misreads the code | Return to Step 3 and have fresh Drafters draft the translations again from the same inputs |
-| The translation's rule, its `When`, `While` and `Shall`, misreads the rule's item | The same, against the unchanged item |
+| The model misreads the code | Review the declaration in Step 2 as for a question the code settles. Correct any gaps, then have fresh Drafters draft every translation again in Step 3 |
+| The translation's rule, its `When`, `While` and `Shall`, misreads the rule's item | Have fresh Drafters redraft in Step 3 against the unchanged item |
 
 Never settle it by changing the rule's item or a case, and never edit a translation to make it go away.
 
@@ -725,7 +725,9 @@ The rule was not seen broken, and the check cannot go on from there: every later
 So the guard does not pass.
 
 Check the module or the probe first: a binding that reports the effect wrongly gives the same line.
-If the model misread the code, return to Step 3 and have fresh Drafters draft the translations again from the same inputs.
+If the model misread the code, follow Step 4 even if every translation agreed.
+Check the declaration in Step 2 for missing events, inputs, files or a pointer to where to read.
+Correct any gaps before fresh Drafters draft every translation again in Step 3.
 Where a case states what the code does not do, as here, show the person: either the case is wrong or the code is, and only the person changes a case.
 Never change a translation to fit the code.
 
@@ -747,7 +749,8 @@ Where the model does not find the event legal there, a line says so in place of 
 The holder took the lock again, which the model says cannot happen, and the code did it.
 An event that is not legal is never a violation: the rule says nothing there.
 Check the probe and the test first: a test that does not start the code fresh, in the state the model starts in, gives this line at its first record.
-Otherwise the model's `Legal` is narrower than what the code can meet: have the translations drafted again.
+Otherwise the model's `Legal` is too narrow.
+Follow the same declaration check and redraft as for an unexpected effect above.
 
 ## Case failed
 
@@ -762,7 +765,8 @@ Otherwise the model's `Legal` is narrower than what the code can meet: have the 
 A case did not go on the code as its steps state: a stated effect field was not what the code gave.
 Here every step of the model gave the model's effect, each from its one shortest sequence, and the case reached the same state of the model by another sequence: the code does not forget the order in which users came, and the model does.
 The record at that step is not the model's, and is counted so, but it is a failed case and no difference from the model: where a record differs in a field its case states, the result is `Case failed`; where its effect is also one the rule forbids, `Violated on the code`.
-A model that forgets what the code keeps misreads the code: have the translations drafted again, with a state that keeps it.
+The model misreads the code, so follow Step 4.
+If the declaration already gives the Drafters everything they need to see the order of arrivals, leave it alone and have fresh Drafters redraft in Step 3.
 
 With probes alone, the case is looked for in every sequence of the tests that opens with its steps, and the line names the sequence, as `Case failed — case "a second taker waits", step 2, field granted: stated false, observed true, in the sequence "TestGrantGap" (4711.jsonl, seq "3")` above.
 

@@ -222,8 +222,8 @@ TLC found a sequence after which the model, which says what the code does, gives
 Read the sequence against the code and against the rule's item, and settle it as the sequence shows:
 
 - the code does what the sequence says, and the rule forbids it. Stop drafting for that rule and follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee).
-- the model misreads the code. Return to Step 3 and have fresh Drafters draft the translations again from the same inputs.
-- the rule operators misread the item: the same, against the unchanged item.
+- the model misreads the code. Return to Step 2 even if every translation agreed. Check for missing events, inputs, files or a pointer to where to read, as for a question the code settles above. Correct any gaps and leave a complete declaration alone. In Step 3 have fresh Drafters draft every translation again.
+- the rule operators misread the item. Have fresh Drafters redraft in Step 3 against the unchanged item.
 
 Never change the rule or a case to settle it, and never edit a translation.
 
@@ -264,7 +264,7 @@ A fresh proof check needs TLAPM. If the run reports no proof system, have the pe
 Where the reason is about the file's form, relay it to its Prover to correct.
 Where the proof system could not prove a step, relay the reason to the Prover. The report does not diagnose the failure.
 
-- At the failed obligation, check for overlapping `CASE` arms with different results, even if TLC passed. If the translation relies on arm priority, report the arms and input. Treat the misreading of the code or item as in Step 4. Have fresh Drafters redraft the translations from Step 3 and compare again in Step 4.
+- At the failed obligation, check for overlapping `CASE` arms with different results, even if TLC passed. If the translation relies on arm priority, report the arms and input. Treat the misreading of the code or item as in Step 4. After the redraft, compare again in Step 4.
 - If the statement is false at values TLC did not search, take the Prover's state and event and declare more values of the sets it names, listed in the set's order. Return to Step 4 so that TLC searches further.
 - If the proof lacks a step, have the proof completed.
 
@@ -327,7 +327,7 @@ Tell the person those results came from the check record. Still check the curren
 [references/results.md](references/results.md) says what every other line means and what to do next.
 
 - `Violated on the code` is the code doing what the rule forbids. Show the person the printed sequence and follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee).
-- `Code differs from the model` is the code giving an effect the model does not give and the rule does not forbid. Check the module first. Then the model misreads the code: have fresh Drafters draft the translations again. Never edit a translation to fit the code.
+- `Code differs from the model` can mean an unexpected effect the rule allows or an event the model says is illegal. Check the module or the probe and test first. If the model misreads the code, follow Step 4 even if every translation agreed. Never edit a translation to fit the code.
 - `Case failed` is a case the code does not act out as its steps state. Check the module, then show the person: the case or the code is wrong, and only the person changes a case.
 - `a sequence did not repeat` means the module or the code keeps something from one sequence to the next, or depends on the clock or on chance. Find it.
 - `a sequence of records is not whole` or `a probe wrote what is no line of the binding` is the probe's to mend; `a permitted case was not seen on the code` needs a test that opens with the case.

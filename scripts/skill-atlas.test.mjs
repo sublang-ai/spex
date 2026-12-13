@@ -3714,8 +3714,11 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /After the fix, resume at Step 2[^\n]*\s+Use Step 3 for any redraft/);
     assert.match(check, /Name any fix you made to the project's own code and the regression test/);
     assert.match(reference('results.md'), /When bringing a guard in step, change no item and no file of the code any rule depends on/);
-    assert.match(sequence, /the model misreads the code[^\n]*Return to Step 3[^\n]*draft the translations again/, 'by a model drafted again');
-    assert.match(sequence, /the rule operators misread the item: the same, against the unchanged item/, 'or by rule operators drafted again against the unchanged item');
+    assert.match(sequence, /the model misreads the code\. Return to Step 2 even if every translation agreed[^\n]*missing events, inputs, files or a pointer to where to read/);
+    assert.match(sequence, /Correct any gaps and leave a complete declaration alone[^\n]*Step 3[^\n]*fresh Drafters draft every translation again/);
+    assert.match(sequence, /the rule operators misread the item[^\n]*redraft in Step 3 against the unchanged item/);
+    assert.match(check, /`Code differs from the model`[^\n]*Check the module or the probe and test first[^\n]*model misreads the code, follow Step 4 even if every translation agreed/);
+    assert.match(reference('results.md'), /If the model misread the code, follow Step 4 even if every translation agreed\.\s+Check the declaration in Step 2/);
     assert.match(sequence, /Never change the rule or a case to settle it/, 'never by changing the rule or a case');
     assert.match(proofs, /`guards\/<guard>\/proofs\/<name>_proofs\.tla`/, 'the fifth step has the proof files written as <name>_proofs.tla');
     assert.match(proofs, /each missing proof file, [^\n]+ in any order/);
