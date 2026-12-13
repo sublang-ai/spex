@@ -236,6 +236,9 @@ The copy uses the project's installed dependencies: wherever the project holds a
 `files` must therefore name the project files behind everything the module or the tests load, directly or through another file.
 Where the code is built, `files` names the sources and what the build reads, `commands` build them in the copy, and the module imports what that build wrote there.
 Before the first driver run, declare the build commands. If the binding imports `dist`, check that a clean copy builds that path and loads it.
+Use `commands` only to build from the copy's sources and `tests` to run the project's tests with probes.
+Builds and tests can create fresh outputs and fixtures.
+Never use a command or the module to rewrite copied project inputs or undo a kept fault.
 Never name built output in `files`: the run would test the last build and not the code, and a kept fault in a source would change nothing the module loads.
 Never name `guards` or a path under it either: that is an error when the guard loads.
 

@@ -949,9 +949,10 @@ It is `not tried` where no copy was made for it, and otherwise `not caught`.
 Either keeps the guard from passing.
 Keep each fault's own result and reason.
 If the unmodified copy also fails to build or import a module, resolve that failure before investigating individual faults.
-Correct only `files` or `commands` in the binding's declaration or the binding's module and run again.
+Correct only `files`, `commands` or `tests` in the declaration, or the binding's module, and run again.
 Report a failure in the project's own code or build configuration to the person.
 Make a separate fix only if the person asked in this conversation to fix that problem.
+Never use a command or the module to rewrite copied project inputs or undo a kept fault.
 Never rewrite patches to cure a shared failure.
 
 On its copy each forbidden case is looked for too: in the sequence the module caused for it, and in every sequence of the tests that opens with its steps.
