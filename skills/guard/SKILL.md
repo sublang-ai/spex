@@ -279,7 +279,8 @@ Until Step 6 the report reads `On the code: not validated` and `Result: Inconclu
 
 Choose evidence that can reveal a breach when the rule applies.
 Even reaching every model step can miss a path in the code. Exercise each bypass or explain why it cannot matter.
-Vary each material field alone, holding the others equal. Try absence where it matters.
+Vary each field the rule names and each other field that changes the outcome, one at a time, holding the others equal.
+Try absence where it matters.
 Exercise an explicit exception both with and without its condition. With the person, include a permitted case that depends on the exception.
 Where calls can overlap and order matters, try a history with two distinct calls outstanding on the same instance.
 

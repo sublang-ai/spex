@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=9f7a73f175938b4aef11cba70b2a3f973c55997504fa686ee1a85a875e78fa05 own=b1eb8dbb2e8235f9488f100c08229c1b240ce7b6ae9eb6094baba0c4ddfe7f7b -->
+<!-- skill-atlas:source sha256=a9fcd2001a369ad96e844b36d8cf6c49788298d3d64c80052de0693ab938d2ec own=ee9910e788e934751effaa71b2e9325620e57a755d35ecf5bb931a5b59f6a18a -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -281,7 +281,8 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 
 选择能在规则应当成立时揭示违规的证据。
 即使到达模型的每一步，仍可能遗漏代码中的路径。对每条绕行路径进行测试，或说明它为什么无关。
-每次只改变一个影响结果的字段，其余保持相同。如果字段缺失也有影响，就试试缺失时的情况。
+逐一改变规则点名的每个字段以及其他会影响结果的字段，每次只改一个，其余保持相同。
+如果字段缺失也有影响，就试试缺失时的情况。
 对明文规定的例外，既要测试条件成立的情况，也要测试条件不成立的情况。与用户一起加入一个依赖该例外的允许用例。
 如果调用可以重叠且顺序有影响，试一段同一实例上两个不同的调用都尚未完成的历程。
 
