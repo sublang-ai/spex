@@ -3647,10 +3647,19 @@ describe('the repository\'s skills', () => {
     assert.match(translations, /\bthe translations were not independent\b/, 'the third step says when the report names the translations as not independent');
     const text = fs.readFileSync(guard.file, 'utf8');
     const reference = (name) => fs.readFileSync(path.join(guard.dir, 'references', name), 'utf8');
+    assert.match(translations, /Use fresh Drafters for every redraft/);
     assert.match(translations, /Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project\.\s+Keep that folder[^\n]*out of the Drafters' inputs[\s\S]*Run `spex verify --keep <folder> <guard>`/);
     assert.match(translations, /one translation left[^\n]*change to approved inputs[^\n]*declaration's sets or events change/);
     assert.match(translations, /Adding declared values alone or working on proofs alone needs no redraft/);
-    assert.match(translations, /If Step 4 stops on an unresolved difference, leave the drafts in place/);
+    const beforeMove = translations.split('Before a full redraft, move')[0];
+    assert.match(beforeMove, /Before any redraft, compare[^\n]*for this guard/);
+    assert.match(beforeMove, /declared code itself[^\n]*declaration[^\n]*items with the words of the cases\.\s+The steps in `guard\.yaml` are outside their inputs/);
+    assert.match(beforeMove, /first draft or a draft from changed inputs[^\n]*at most one redraft of all translations on unchanged inputs, whatever the reason/);
+    assert.match(beforeMove, /different result, question or citation gives no further attempt/);
+    for (const guidance of [beforeMove, reference('results.md')]) {
+      assert.match(guidance, /another redraft would be needed, keep the drafts[.,]\s+[Rr]eport the finding, any sequence[^\n]*reading of the code or item to the person and stop drafting/);
+    }
+    assert.match(translations, /form correction[^\n]*proof work or a rerun neither uses nor renews/);
     const drafter = reference('drafter-prompt.md');
     assert.match(translations, /same complete inputs in a read-only bundle outside the project[^\n]*inline/);
     assert.match(translations, /every declared code file under its path/);
@@ -3691,14 +3700,14 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /\| `is this effect forbidden at step <k>\?` \| The code, as for the question above\. Otherwise the person: forbidden: a forbidden case; permitted, and the model's effect: a permitted case; permitted, and not the model's effect: no case can show it, so the rule's item is reworded/, 'and what each of the person\'s answers becomes');
     assert.match(sequence, /move each named translation and its proof file[^\n]*outside the project, out of the Drafters' inputs/);
     assert.match(sequence, /distinguishing sequence appears beside that failure[^\n]*run again before you settle anything else/);
-    assert.match(sequence, /Then run `spex verify <guard>` again\.\s+If the redraft raises the same question and no fact is missing, keep the drafts\.\s+Report the distinguishing sequence and unresolved question to the person and stop drafting/);
+    assert.match(sequence, /Then run `spex verify <guard>` again/);
     assert.match(sequence, /For a question the code settles, return to Step 2 and correct the shared declaration/);
     assert.match(sequence, /Supply missing events, inputs or declared files/);
     assert.match(sequence, /point to the decisive branch in a `values` or `events` comment/);
     assert.match(sequence, /Adjust the case steps if needed without changing what the cases mean/);
     assert.match(sequence, /After either settlement, return to Step 3/);
-    assert.match(sequence, /One translation is left[^\n]*return to Step 3/);
-    assert.match(sequence, /regenerate `Declaration.tla` and have fresh Drafters draft every translation again from the updated inputs/);
+    assert.match(sequence, /One translation is left[^\n]*Return to Step 3 to check whether you can redraft/);
+    assert.match(sequence, /If you can redraft, regenerate `Declaration.tla` and have fresh Drafters draft every translation again/);
     assert.match(sequence, /Keep the disagreement and review note out of their inputs\.\s+Give them no answer of your own, no earlier translations and no account of how those translations answered/);
     for (const guidance of [declaration, reference('formats.md')]) {
       assert.match(guidance, /Never use (them|a field comment) to say what the code does in a disputed case or which answer is right/);
@@ -3726,25 +3735,27 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /After the fix, resume at Step 2[^\n]*\s+Use Step 3 for any redraft/);
     assert.match(check, /Name any fix you made to the project's own code and the regression test/);
     assert.match(reference('results.md'), /When bringing a guard in step, change no item and no file of the code any rule depends on/);
-    assert.match(text, /If the redraft raises the same question with no missing fact, keep the drafts, report the sequence and unresolved question to the person and stop/);
-    assert.match(sequence, /the model misreads the code\.[^\n]*#a-model-misreading[^\n]*even if every translation agreed/);
-    assert.match(sequence, /`Rule broken on the model`, `Code differs from the model` or `Case failed`[^\n]*file and lines that contradict the model/);
-    assert.match(sequence, /Without that evidence, do not redraft[^\n]*\s+Keep your reading out of the Drafters' inputs/);
-    assert.match(sequence, /Step 2 and check for missing events, inputs, files or a pointer to where to read/);
-    assert.match(sequence, /Correct any gaps and leave a complete declaration alone\.\s+In Step 3 have fresh Drafters draft every translation again/);
+    assert.match(text, /Apply Step 3's limit to every redraft/);
+    assert.match(sequence, /the model misreads the code\.[^\n]*#a-misreading[^\n]*even if every translation agreed/);
+    assert.match(sequence, /the rule operators misread the item[^\n]*#a-misreading[^\n]*unchanged item/);
     for (const guidance of [sequence, reference('results.md')]) {
-      assert.match(guidance, /With no missing fact, allow at most one redraft for that contradiction/);
-      assert.match(guidance, /If the same contradiction recurs, even under a different result, keep the drafts[.,]\s+[Rr]eport the sequence[^\n]*reading of the (cited )?code to the person and stop drafting/);
+      assert.match(guidance, /file and lines that contradict the model[^\n]*what the code does at that step/);
+      assert.match(guidance, /quote the words of the item that `When`, `While` or `Shall` contradicts[^\n]*how the operator differs[^\n]*leave the item unchanged/i);
+      assert.match(guidance, /keep your reading out of the Drafters' inputs/i);
     }
-    assert.match(reference('results.zh-CN.md'), /没有遗漏的事实时，针对这一矛盾最多重新起草一次/);
-    assert.match(sequence, /the rule operators misread the item[^\n]*redraft in Step 3 against the unchanged item/);
-    assert.match(check, /`Case failed`[^\n]*Check the module or the probe and test first[^\n]*Show the person any confirmed difference[^\n]*model also misreads the code, follow Step 4[^\n]*#a-model-misreading/);
+    assert.match(sequence, /Without that evidence, do not redraft for a misreading/);
+    assert.match(sequence, /Step 2 and check for missing events, inputs, files or a pointer to where to read/);
+    assert.match(sequence, /Correct any gaps and leave a complete declaration alone/);
+    assert.match(sequence, /In either case return to Step 3 and apply its limit before redrafting/);
+    assert.match(reference('results.md'), /unchanged inputs[^\n]*at most once, whatever the reason/);
+    assert.match(reference('results.zh-CN.md'), /只要输入不变，无论出于什么原因，全部转译最多重新起草一次/);
+    assert.match(check, /`Case failed`[^\n]*Check the module or the probe and test first[^\n]*Show the person any confirmed difference[^\n]*model also misreads the code, follow Step 4[^\n]*#a-misreading[^\n]*Step 3 for the redraft limit/);
     for (const guidance of [text.split('## Roles')[0], check]) {
       assert.match(guidance, /`Code differs from the model`[^\n]*unexpected effect the rule allows[^\n]*event the model says is illegal/);
     }
-    assert.match(check, /`Code differs from the model`[^\n]*Check the module or the probe and test first[^\n]*model misreads the code, follow Step 4[^\n]*#a-model-misreading[^\n]*even if every translation agreed/);
+    assert.match(check, /`Code differs from the model`[^\n]*Check the module or the probe and test first[^\n]*model misreads the code, follow Step 4[^\n]*#a-misreading[^\n]*Step 3 for the redraft limit[^\n]*even if every translation agreed/);
     assert.match(check, /case steps, the differing field and its stated and observed values/);
-    assert.match(reference('results.md'), /If the redraft still loses that order, keep the drafts and stop/);
+    assert.match(reference('results.md'), /already redrafted on these inputs to settle a different question, keep the drafts and stop/);
     assert.match(sequence, /Never change the rule or a case to settle it/, 'never by changing the rule or a case');
     assert.match(proofs, /`guards\/<guard>\/proofs\/<name>_proofs\.tla`/, 'the fifth step has the proof files written as <name>_proofs.tla');
     assert.match(proofs, /each missing proof file, [^\n]+ in any order/);
@@ -3758,7 +3769,7 @@ describe('the repository\'s skills', () => {
     assert.match(proofs, /checks the files in name order and stops at the first failure/);
     assert.match(proofs, /report the drafts as unchecked/);
     assert.match(proofs, /Tell each Prover whether its translation is first in name order[^\n]*only for `RuleProved`[^\n]*`RuleProved` and `AgreementProved`[^\n]*naming the first/);
-    assert.match(proofs, /failed obligation[^\n]*overlapping `CASE` arms with different results[^\n]*arm priority[^\n]*report[^\n]*redraft[^\n]*Step 4/);
+    assert.match(proofs, /failed obligation[^\n]*overlapping `CASE` arms with different results[^\n]*arm priority[^\n]*report[^\n]*Step 4 for evidence[^\n]*Step 3 for the redraft limit/);
     for (const file of ['prover-prompt.md', 'prover-prompt.zh-CN.md']) {
       const prompt = reference(file);
       assert.ok(prompt.includes('`<keep>/<guard>/statements/`'), 'all Provers use the same kept folder');
@@ -3780,7 +3791,7 @@ describe('the repository\'s skills', () => {
     }
     for (const file of ['prover-prompt.md', 'prover-prompt.zh-CN.md', 'results.md', 'results.zh-CN.md']) {
       const failed = reference(file).split('the proof system could not prove this step`').at(-1).split('\n')[0];
-      assert.match(failed, /arm priority[^\n]*redraft[^\n]*Step 4|分支优先级[^\n]*步骤 4[^\n]*重新起草/);
+      assert.match(failed, /arm priority[^\n]*(?:redraft[^\n]*Step 4|Step 4[^\n]*redraft limit in Step 3)|分支优先级[^\n]*步骤 4[^\n]*重新起草/);
       assert.match(reference(file), /overlapping `CASE` arms with different results|给出不同结果的 `CASE` 分支重叠/);
       assert.match(reference(file), /Never edit a translation to make a proof pass|绝不为让证明通过而编辑转译/);
     }

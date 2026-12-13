@@ -399,16 +399,14 @@ A guard gets one result, the first row that holds:
 `Rule broken on the model` has its fault in one of three places:
 
 - the code is wrong and needs a separate fix with a regression test that reaches the breach.
-- the model misreads the code. Identify the lines that contradict the model and review the shared declaration for omissions.
-- the translation's reading of the rule misreads the rule's item, and is drafted again against the unchanged item.
+- the model misreads the code. The drafting agent names the lines the model contradicts, explains what the code does there and corrects any omissions in the shared declaration.
+- a rule operator misreads the item. The agent quotes the words that `When`, `While` or `Shall` contradicts and explains how the operator differs. The item stays unchanged.
 
 The sequence TLC prints, read against the code and the item, tells which.
 The rule and its cases are never changed to suit the code.
 
 A model misreading can also show up in `Code differs from the model` or `Case failed`.
-The drafting agent corrects any gaps in the declaration before fresh drafters draft every translation again.
-With no missing fact, it allows at most one redraft for the same contradiction.
-If it recurs, the agent keeps the drafts, reports the sequence and its reading of the cited code to you and stops.
+For either misreading the agent keeps its reading from the drafters and applies the [same limit on redrafting](#when-to-redraft).
 
 ## What a result assumes
 
@@ -875,10 +873,24 @@ The rule's `While` can depend on the state left by an earlier step.
 If the rule operators read the item alike and the difference comes from that state, the code settles it.
 When the code settles a difference, the agent corrects missing events, inputs or files in the shared declaration, or points to the decisive branch in a `values` or `events` comment.
 That comment names only where to read, never what the code does there or which answer is right.
-After either settlement fresh drafters draft all translations again without seeing earlier drafts, how they answered or the agent's answer.
+After either settlement the agent returns to drafting under the same limit as for a misreading.
 No translation is edited to agree.
-If the redraft raises the same question with no missing fact, the agent keeps the drafts, stops drafting and reports the distinguishing sequence and unresolved question.
-Agreement shows that the drafters read the items and the code alike, not that the reading is right; the cases and your approval carry that.
+Agreement shows only that the drafters read the items and code alike.
+Your cases and approval still matter.
+
+### When to redraft
+
+Fresh drafters draft all translations again without seeing earlier drafts, how they answered or the agent's answer.
+After the first draft or a draft from changed inputs, the skill allows at most one redraft per guard while the inputs stay the same, whatever the reason.
+If another redraft would be needed, the agent keeps the drafts, reports the finding, any sequence and its reading of the code or item to you and stops.
+
+For example, suppose a difference reveals a missing event.
+Adding it to the declaration gives the drafters new information.
+If the new drafts misread the code, fresh drafters can try once more on those inputs.
+Calling a later finding a misreading of the item gives no further attempt.
+A change to the declared code itself gives the drafters new information even if the declaration stays the same.
+So does a change to the items or the words of a case.
+The drafters never see the case steps in `guard.yaml`.
 
 ## Keeping a run's files
 
@@ -905,7 +917,9 @@ With you, it writes the rule and the cases.
 It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently.
 It runs `spex verify` and follows [the steps for differences](#where-translations-differ).
 Once the translations agree, it has an agent write the proofs, writes the binding and its review note, and keeps a fault for every forbidden case.
-At a failed proof step it checks for overlapping `CASE` arms with different results. TLA+ gives the first true arm no priority, even if TLC passed. A translation relying on that priority is drafted again.
+At a failed proof step it checks for overlapping `CASE` arms with different results.
+TLA+ gives the first true arm no priority, even if TLC passed.
+If a translation relies on that priority, the same evidence and [redraft limit](#when-to-redraft) apply.
 Otherwise the agent declares more values so that TLC searches further or has the proof completed. It changes no statement, assumption or translation to make a proof pass.
 It plants faults only on copies and never changes your project's own code to make a fault reproducible.
 The review note lists paths the tests miss.

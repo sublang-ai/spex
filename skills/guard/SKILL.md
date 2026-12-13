@@ -149,12 +149,20 @@ Have at least three Drafters, independent agents, each draft one translation.
 A Drafter is given the items, the declaration, the declaration in TLA+, the form of a translation and the declared code, and nothing else, and sees no other Drafter's work.
 A guard needs two or more translations to pass: comparing translations drafted independently is what finds a misreading of the items or of the code that no case shows, and one translation has nothing to be compared with.
 
+Before any redraft, compare what the Drafters would receive with what they received for this guard last time.
+Count changes to the facts they read, including the declared code itself, the declaration and the items with the words of the cases.
+The steps in `guard.yaml` are outside their inputs.
+After the first draft or a draft from changed inputs, allow at most one redraft of all translations on unchanged inputs, whatever the reason.
+A different result, question or citation gives no further attempt.
+If another redraft would be needed, keep the drafts.
+Report the finding, any sequence and unresolved question, and your reading of the code or item to the person and stop drafting.
+
+Use fresh Drafters for every redraft.
 Before a full redraft, move all existing translations and proof files of this guard to a fresh folder outside the project.
 Keep that folder separate from the `--keep` folder and out of the Drafters' inputs.
 This applies even with one translation left, after a change to approved inputs or when the declaration's sets or events change.
 Adding declared values alone or working on proofs alone needs no redraft.
-If Step 4 stops on an unresolved difference, leave the drafts in place.
-Do the same for a recurring contradiction between the model and the code.
+A form correction by the original Drafter, proof work or a rerun neither uses nor renews that one redraft.
 
 Now take the declaration in TLA+, the file `Declaration.tla` that Spex generates from `binding.yaml`.
 Run `spex verify --keep <folder> <guard>`, with a folder outside the project.
@@ -186,7 +194,7 @@ Read these lines of the report ([references/results.md](references/results.md)):
 | `Translations against each other: … they differ at step <k> of this sequence` | The report prints one **distinguishing sequence**: settle it as below |
 | `On the model: Rule broken on the model — …` | The model, which says what the code does, gives an effect the rule forbids: settle it as below |
 | a line that holds `TLC was stopped after <n> seconds` | See results.md |
-| `Translations against each other: 1 translation, nothing to compare it with` | One translation is left, and a guard passes only with two or more in agreement: return to Step 3 and have fresh Drafters draft the translations again |
+| `Translations against each other: 1 translation, nothing to compare it with` | One translation is left, and a guard passes only with two or more in agreement. Return to Step 3 to check whether you can redraft |
 | `Translations against each other: … in agreement at every step TLC reached` and `On the model: TLC … checked every state …` | Step 5 |
 
 After a count of one the report writes the word in the singular, as `1 failure`.
@@ -223,44 +231,41 @@ For a question the person settles:
 2. Ask them the question, and wait for their answer. Never choose it yourself.
 3. Settle the difference by their answer, as the table says: a case, its plain words added to the guard item under a new label and its steps to the guard file, where a case can show the answer; a reworded item where none can.
 
-After either settlement, return to Step 3, regenerate `Declaration.tla` and have fresh Drafters draft every translation again from the updated inputs.
+After either settlement, return to Step 3.
+If you can redraft, regenerate `Declaration.tla` and have fresh Drafters draft every translation again.
 Keep the disagreement and review note out of their inputs.
 Give them no answer of your own, no earlier translations and no account of how those translations answered.
 Never edit a translation to make it agree.
 Then run `spex verify <guard>` again.
-If the redraft raises the same question and no fact is missing, keep the drafts.
-Report the distinguishing sequence and unresolved question to the person and stop drafting.
 
 An event is legal where the event can happen in this state at all, as a refund cannot before a charge; an event that is not legal is not tried on the code, and it is never a violation.
 results.md shows each question as it is printed and how to settle it.
 
 Proceed to proofs only when TLC finds the translations in agreement.
 Agreement shows the Drafters read the items and the code alike, not that the reading is right; the cases, the person's approval and the code validated against the model carry that.
-If no translation is left, the items or the declaration do not yet say what is meant: correct them, with the person for the items, and return to Step 3 with fresh Drafters.
+If no translation is left, check the inputs and correct any omissions (with the person for the items), then return to Step 3.
 
 A **Rule broken on the model** is settled in this step too.
 TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids.
 Read the sequence against the code and against the rule's item, and settle it as the sequence shows:
 
 - the code does what the sequence says, and the rule forbids it. Stop drafting for that rule and follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee).
-- the model misreads the code. Follow [A model misreading](#a-model-misreading) below, even if every translation agreed.
-- the rule operators misread the item. Have fresh Drafters redraft in Step 3 against the unchanged item.
+- the model misreads the code. Follow [A misreading](#a-misreading) below, even if every translation agreed.
+- the rule operators misread the item. Follow [A misreading](#a-misreading) against the unchanged item.
 
 Never change the rule or a case to settle it, and never edit a translation.
 
-#### A model misreading
+#### A misreading
 
-For `Rule broken on the model`, `Code differs from the model` or `Case failed`, first name the file and lines that contradict the model.
-Explain what the code does at that step and how the model differs.
-Without that evidence, do not redraft on the assumption that the model is wrong.
+Before redrafting for a misreading, show where the translation differs from its source.
+
+- For the model, name the file and lines that contradict the model. Explain what the code does at that step and how the model differs. Return to Step 2 and check for missing events, inputs, files or a pointer to where to read. Correct any gaps and leave a complete declaration alone.
+- For the rule, quote the words of the item that `When`, `While` or `Shall` contradicts. Explain how the operator differs and leave the item unchanged.
+
+Without that evidence, do not redraft for a misreading.
 Keep your reading out of the Drafters' inputs.
-
-Return to Step 2 and check for missing events, inputs, files or a pointer to where to read.
-Correct any gaps and leave a complete declaration alone.
-In Step 3 have fresh Drafters draft every translation again, then resume at Step 4.
-With no missing fact, allow at most one redraft for that contradiction.
-If the same contradiction recurs, even under a different result, keep the drafts.
-Report the sequence, the cited lines and your reading of the code to the person and stop drafting.
+In either case return to Step 3 and apply its limit before redrafting.
+After a redraft, compare again in Step 4.
 
 #### A breach or disputed guarantee
 
@@ -304,7 +309,7 @@ If the run reports no proof system, have the person set `SPEX_TLAPM` to a workin
 Where the reason is about the file's form, relay it to its Prover to correct.
 Where the proof system could not prove a step, relay the reason to the Prover. The report does not diagnose the failure.
 
-- At the failed obligation, check for overlapping `CASE` arms with different results, even if TLC passed. If the translation relies on arm priority, report the arms and input. Treat the misreading of the code or item as in Step 4. After the redraft, compare again in Step 4.
+- At the failed obligation, check for overlapping `CASE` arms with different results, even if TLC passed. If the translation relies on arm priority, report the arms and input. Follow Step 4 for evidence of a misreading and Step 3 for the redraft limit.
 - If the statement is false at values TLC did not search, take the Prover's state and event and declare more values of the sets it names, listed in the set's order. Return to Step 4 so that TLC searches further.
 - If the proof lacks a step, have the proof completed.
 
@@ -371,8 +376,8 @@ Tell the person those results came from the check record. Still check the curren
 [references/results.md](references/results.md) says what every other line means and what to do next.
 
 - `Violated on the code` is the code doing what the rule forbids. Show the person the printed sequence and follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee).
-- `Code differs from the model` can mean an unexpected effect the rule allows or an event the model says is illegal. Check the module or the probe and test first. If the model misreads the code, follow Step 4's [limit on redrafting](#a-model-misreading) even if every translation agreed. Never edit a translation to fit the code.
-- `Case failed` means the code did not act out a case as stated. Check the module or the probe and test first. Show the person any confirmed difference between the case and the code. Give the case steps, the differing field and its stated and observed values. Only the person changes a case. If the model also misreads the code, follow Step 4's [limit on redrafting](#a-model-misreading).
+- `Code differs from the model` can mean an unexpected effect the rule allows or an event the model says is illegal. Check the module or the probe and test first. If the model misreads the code, follow Step 4 for [evidence](#a-misreading) and Step 3 for the redraft limit even if every translation agreed. Never edit a translation to fit the code.
+- `Case failed` means the code did not act out a case as stated. Check the module or the probe and test first. Show the person any confirmed difference between the case and the code. Give the case steps, the differing field and its stated and observed values. Only the person changes a case. If the model also misreads the code, follow Step 4 for [evidence](#a-misreading) and Step 3 for the redraft limit.
 - `a sequence did not repeat` means the module or the code keeps something from one sequence to the next, or depends on the clock or on chance. Find it.
 - `a sequence of records is not whole` or `a probe wrote what is no line of the binding` is the probe's to mend; `a permitted case was not seen on the code` needs a test that opens with the case.
 - `the tests ended with status <n>` is a test of the project that failed: the result stays `Inconclusive` even where every record matched. Show the person.
@@ -445,7 +450,7 @@ Without `SPEX_AGENT` the guard is checked as it stands, with `Not brought in ste
 - What the rule requires comes from the items and the person; what the model says comes from the code.
 - A probe records what the code did, never what the model expects, and a kept fault never changes a probe.
 - A translation is kept or dropped whole. Only its Drafter changes it, and only to correct its form.
-- After the code or the person settles a difference, have fresh Drafters draft all translations again. If the redraft raises the same question with no missing fact, keep the drafts, report the sequence and unresolved question to the person and stop.
+- Apply Step 3's limit to every redraft, whatever prompted it.
 - Never change the rule or a case to settle a `Rule broken on the model`. Follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee) before offering a guard or making a code fix.
 - Plant faults only on copies. An agent bringing a guard in step changes no file of the code any rule depends on.
 - A proof is completed, never made to pass by changing a statement, an assumption or a translation.
