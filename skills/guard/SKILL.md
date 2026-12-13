@@ -138,6 +138,8 @@ Run `spex verify --keep <folder> <guard>`, with a folder outside the project.
 The guard has no translation yet, so the run needs no Java and ends `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more`; it leaves the file at `<folder>/<guard>/Declaration.tla`.
 Any other `Cannot be checked` line names something to correct in the items, the declaration or the guard file first.
 Then send each Drafter the prompt in [references/drafter-prompt.md](references/drafter-prompt.md), filled in as that file shows, with the name of its translation: `a`, `b`, `c` and so on.
+Give them the same complete inputs in a read-only bundle outside the project where supported. Otherwise include the inputs inline.
+Include every declared code file under its path. Never substitute summaries or excerpts or narrow `code` to fit.
 Show no Drafter the guard file, another translation or your own view of the answer.
 
 Save the TLA+ file of each reply, unchanged, as `guards/<guard>/translations/<name>.tla`, under the name told to its Drafter: the file's line `---- MODULE <name> ----` must name the file.

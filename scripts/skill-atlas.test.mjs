@@ -3643,6 +3643,18 @@ describe('the repository\'s skills', () => {
     assert.match(translations, /\bthe translations were not independent\b/, 'the third step says when the report names the translations as not independent');
     const text = fs.readFileSync(guard.file, 'utf8');
     const reference = (name) => fs.readFileSync(path.join(guard.dir, 'references', name), 'utf8');
+    const drafter = reference('drafter-prompt.md');
+    assert.match(translations, /same complete inputs in a read-only bundle outside the project[^\n]*inline/);
+    assert.match(translations, /every declared code file under its path/);
+    assert.match(drafter, /read-only bundle outside the project[^\n]*same bundle[^\n]*inline/);
+    assert.match(drafter, /every file at or under a `code` path in full, each under its path[^\n]*omitted or empty, use `files`[^\n]*exclude probes/);
+    for (const input of [translations, drafter]) {
+      assert.match(input, /Never substitute summaries or excerpts or narrow `code` to fit/);
+    }
+    for (const file of ['drafter-prompt.md', 'drafter-prompt.zh-CN.md']) {
+      const prompt = reference(file).split('```markdown')[1].split('```')[0];
+      assert.match(prompt, /Read every supplied input, inline or in the named read-only bundle, including every declared code file/);
+    }
     assert.match(text, /At any step, if you find a breach in the product or a dispute [^\n]*stop drafting for that rule/);
     assert.match(text, /While drafting, run `spex verify <guard>` with `SPEX_AGENT` unset/);
     assert.match(text, /A change to a translation or proof file already makes Spex check the model and proofs again/);

@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=b501daab357b0b8e3f57377d82ec367c80a70a5a43bbc4923c752a591484e9c6 own=01135244c8ffa422c434b5ceb41c16e6584f88f4f6908498badf7ed58bd7bff2 -->
+<!-- skill-atlas:source sha256=076199793fdc0de0f96a1c6a89583f170207fe0c0fa7544661fea52ce37c0c97 own=6fbe1533cfe46931f0e3aabe3f6da49a86fd029badc5be4430cb1d3217effad1 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -140,6 +140,8 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 守卫此时还没有转译，所以这次运行不需要 Java，并以 `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more` 结束；它把该文件留在 `<folder>/<guard>/Declaration.tla`。
 任何其他的 `Cannot be checked` 行都指出了条目、声明或守卫文件中要先改正的东西。
 然后把 [references/drafter-prompt.zh-CN.md](references/drafter-prompt.zh-CN.md) 中的提示词按该文件所示填好后发给每一个 Drafter，并带上它那份转译的名字：`a`、`b`、`c` 等。
+如果宿主支持，就在项目外把同样的完整输入放在一个只读文件包中供每个 Drafter 读取。否则，在提示词中直接给出全部输入。
+在各自的路径下给出声明的每个代码文件。绝不用摘要或节选代替，也不为适应篇幅而缩小 `code` 的范围。
 不要向任何 Drafter 展示守卫文件、其他转译或你自己对答案的看法。
 
 把每个回复中的 TLA+ 文件原样保存为 `guards/<guard>/translations/<name>.tla`，用告诉它的 Drafter 的那个名字：文件中 `---- MODULE <name> ----` 那一行必须写着文件的名字。

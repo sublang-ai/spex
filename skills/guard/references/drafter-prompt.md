@@ -21,7 +21,7 @@ Text in angle brackets is filled in by the lead.
 | `<guard-item>` | The guard item's whole text, from its heading, with every case |
 | `<cited-items>` | The whole text of every other item those two cite, or `none` |
 | `<declaration>` | The `values` and `events` of `binding.yaml` with their comments, and nothing else of that file |
-| `<code>` | The **declared code**: the whole text of every file the declaration's `code` names, each under its path, or, where `code` is left out, of every file `files` names but a probe |
+| `<code>` | The **declared code**. Give every file at or under a `code` path in full, each under its path. If `code` is omitted or empty, use `files` instead. Always exclude probes, even under named folders |
 | `<declaration-in-tla>` | The declaration in TLA+: the whole file `Declaration.tla` that `spex verify --keep` left, as [formats.md](formats.md) says |
 | `<format>` | The section *A translation* of [formats.md](formats.md), word for word |
 | `<translation>` | The Drafter's translation as it was saved |
@@ -32,7 +32,8 @@ A Drafter is an independent agent: it drafts from the items, the declaration, th
 
 ## Draft a translation
 
-Quote first:
+Where the host supports it, put only the following inputs in a read-only bundle outside the project. Give every Drafter the path to the same bundle. Otherwise quote all the inputs inline.
+Never substitute summaries or excerpts or narrow `code` to fit.
 
 > Rule: <rule-item>
 > Guard item, with its cases: <guard-item>
@@ -45,12 +46,12 @@ Quote first:
 Then the instruction:
 
 ```markdown
-Draft one translation: one TLA+ file in the format quoted, opened by the line `---- MODULE <name> ----`.
-A translation holds the rule, written in TLA+ clause by clause as its item reads, and the model, which says what the quoted code does at each event, as far as the rule depends on it.
+Draft one translation: one TLA+ file in the supplied format, opened by the line `---- MODULE <name> ----`.
+A translation holds the rule, written in TLA+ clause by clause as its item reads, and the model, which says what the supplied code does at each event, as far as the rule depends on it.
 
-Work from the quoted items, the declaration, the declaration in TLA+ and the quoted code alone.
-Do not read any other file of the project, its tests, its history or any file under guards/, and do not look for another translation.
-Take what the rule requires from the items' words, and what each event gives from what the quoted code does, not from how you expect software to behave or from what the rule requires.
+Read every supplied input, inline or in the named read-only bundle, including every declared code file.
+Work from these inputs alone. Do not consult files or tests outside these inputs, read project history or look for another translation.
+Take what the rule requires from the items' words, and what each event gives from what the supplied code does, not from how you expect software to behave or from what the rule requires.
 The cases show what the items' author means: your translation must allow each permitted case and forbid each forbidden case.
 Where the items or the code leave something open, choose what you find most faithful to them and go on; do not ask.
 
@@ -58,7 +59,7 @@ Define the seven operators, under these names and with these parameters:
 - `Start`, `Legal(s, e)`, `Effect(s, e)` and `After(s, e)`, the model: its starting state, when the event `e` can happen in the state `s` at all, the one effect the code gives there, and the state after it;
 - `When(e)`, `While(s, e)` and `Shall(s, e, f)`, the rule, clause by clause as its item reads: its trigger, its conditions in the state before the event, and whether the effect `f` is what it requires.
 
-Let the model say what the quoted code does, and the rule only what the quoted items say.
+Let the model say what the supplied code does, and the rule only what the supplied items say.
 Say that an event is not legal only where it cannot happen in that state at all, never where the code declines to act: an event at which the rule can apply is legal wherever the rule's Where and While clauses can hold, whatever the code decided, or left out, before it, and its effect says whether the code acted. What the rule forbids belongs in `Shall`, never in `Legal`.
 Write `Shall` to judge every declared effect of the event, not only the one your model gives.
 Keep in the state only what the code keeps and a later event depends on, so that the model reaches finitely many states.
