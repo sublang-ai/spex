@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要支持 verify --full、--keep（包括证明陈述）和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "3.5.0"
+  version: "3.6.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=6f23f23c626ed210e4d5a715e61763e02aad48c1a5293da572247e318b897c5a own=48b1b7cae1bfe99db063d43497308fa725ffb6415e19bf877ed173621a9cf550 -->
+<!-- skill-atlas:source sha256=541c1c022b1f800842c5341518f2fd9ec7bc90ed585ed92b2ceaa98eced5ed3c own=7391510e74b6f654591cb50bfac9d158ad8752edcba9ca53553e0d44e318a999 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -71,7 +71,7 @@ Spex 不用其他任何方式寻找证明系统，也不下载任何证明系统
 
 | 角色 | 职责 | 运行方式 |
 | --- | --- | --- |
-| Drafter | 仅依据条目、声明、TLA+ 形式的声明、转译的形式和声明的代码起草一份转译 | 每份转译一个全新的子代理，至少三个，在同一轮次中启动，不看其他转译 |
+| Drafter | 仅依据条目、声明、TLA+ 形式的声明、转译的形式和声明的代码起草一份转译 | 每份转译一个全新的子代理，默认两个，在同一轮次中启动，不看其他转译 |
 | Prover | 依据条目、TLA+ 形式的声明、各份转译和 Spex 生成的陈述，编写一份转译的证明文件 | 一个子代理，或者每份转译一个子代理，它不需要代码，也不给它代码 |
 
 没有子代理时，由你亲自分几遍起草转译，每一遍都仅依据同样的输入，且不重读先前的转译，并在最终报告中说明这些转译并不独立。
@@ -161,7 +161,10 @@ node --input-type=module -e 'import { readGuards } from "@sublang/spex/guards"; 
 
 ### 步骤 3：让转译被起草出来
 
-让至少三个 Drafter（彼此独立的代理）各自起草一份转译。
+默认启动两个 Drafter。它们是彼此独立的代理，各自起草一份转译。
+如果用户事先要求更多份独立解读，就在同一轮启动所有 Drafter。每多一份转译，都需要一份相应的证明。
+绝不为省事而丢弃转译，也绝不按多数票裁决分歧。
+如果用例失败后剩下的转译不足两份，下次允许全部重新起草时，用至少三个全新的 Drafter，以便再有一份未通过用例时仍可比较。这不会增加重新起草的次数。
 Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和声明的代码，别无其他，也看不到其他 Drafter 的成果。
 守卫要有两份或更多转译才能通过：把各自独立起草的转译相互比较，才能发现没有用例能显示出来的对条目或对代码的误读，而单独一份转译没有可比较的对象。
 
@@ -184,7 +187,7 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 运行 `spex verify --keep <folder> <guard>`，用一个项目之外的文件夹。
 守卫此时没有转译，所以这次运行不需要 Java，并以 `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more` 结束；它把该文件留在 `<folder>/<guard>/Declaration.tla`。
 任何其他的 `Cannot be checked` 行都指出了条目、声明或守卫文件中要先改正的东西。
-然后把 [references/drafter-prompt.zh-CN.md](references/drafter-prompt.zh-CN.md) 中的提示词按该文件所示填好后发给每一个 Drafter，并带上它那份转译的名字：`a`、`b`、`c` 等。
+然后把 [references/drafter-prompt.zh-CN.md](references/drafter-prompt.zh-CN.md) 中的提示词按该文件所示填好后发给每一个 Drafter，并带上它那份转译的名字（默认为 `a`、`b`，再依次用 `c` 等）。
 如果宿主支持，就在项目外把同样的完整输入放在一个只读文件包中供每个 Drafter 读取。否则，在提示词中直接给出全部输入。
 在各自的路径下给出声明的每个代码文件。绝不用摘要或节选代替，也不为适应篇幅而缩小 `code` 的范围。
 不要向任何 Drafter 展示守卫文件、其他转译或你自己对答案的看法。

@@ -3642,7 +3642,15 @@ describe('the repository\'s skills', () => {
     assert.match(declaration, /`order:`/, 'and, where ordered, its order');
     assert.match(declaration, /under `code`, the files of the code the rule depends on/, 'the code the rule depends on under code');
     assert.match(translations, /\bindependent agents\b/, 'the translations come from independent agents');
-    assert.match(translations, /\bat least three Drafters\b/, 'three as the skill starts them');
+    assert.match(translations, /Start two Drafters by default/, 'two by default');
+    assert.match(translations, /asks for more readings up front, start all Drafters together/, 'extra readings requested before drafting');
+    assert.match(translations, /case failures leave fewer than two translations, use at least three fresh Drafters on the next permitted full redraft[^\n]*no extra redraft/, 'an insufficient pair after case failures');
+    assert.match(translations, /Never drop a translation to save work or decide a difference by majority vote/, 'no voting or pruning');
+    const guardZh = fs.readFileSync(path.join(guard.dir, 'SKILL.zh-CN.md'), 'utf8');
+    assert.match(guardZh, /默认启动两个 Drafter/, 'zh-CN two by default');
+    assert.match(guardZh, /事先要求更多份独立解读，就在同一轮启动所有 Drafter/, 'zh-CN extra readings requested before drafting');
+    assert.match(guardZh, /用例失败后剩下的转译不足两份，下次允许全部重新起草时，用至少三个全新的 Drafter[^\n]*不会增加重新起草的次数/, 'zh-CN an insufficient pair after case failures');
+    assert.match(guardZh, /绝不为省事而丢弃转译，也绝不按多数票裁决分歧/, 'zh-CN no voting or pruning');
     assert.match(translations, /\bA guard needs two or more translations to pass\b/, 'two at the least');
     assert.match(translations, /`guards\/<guard>\/translations\/<name>\.tla`/, 'a translation is saved as <name>.tla');
     assert.match(translations, /\bis given the items, the declaration, the declaration in TLA\+, the form of a translation and the declared code, and nothing else, and sees no other Drafter's work\b/, 'a drafter is given the items, the declaration, the declaration in TLA+, the form and the declared code, none seeing another\'s');
