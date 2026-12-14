@@ -97,9 +97,9 @@ A binding that fails, by an error, a record outside its declaration, a line a pr
 Such a line spoils its own sequence from its place on and no other, so what TLC finds in the other records stands.
 The command that runs the project's tests is judged by its records and not its exit status.
 Where it fails, is stopped at the time limit or cannot start, a violation, a difference or a failed case that the records give stands, with the cause under it, and without one the result is Inconclusive on the code.
-On a kept fault's copy the fault is caught where a judged record's effect is one the rule forbids, whatever the status, and is not caught otherwise.
-A kept fault reproduces a forbidden case where the case's steps are seen on the fault's copy and the last ends in an effect the rule forbids, in the sequence the module caused or in any sequence of the tests that opens with them, so a forbidden case's steps are those the fault's copy takes.
-Where the binding has a module, each forbidden case's steps are caused on the copy of the code as a permitted case's are, its last step's record judged as any record; with probes alone a forbidden case is not looked for among the code's sequences, and Spex does not establish that the code was given what reproduced the case on a fault's copy: the same test command runs on both copies, and an effect the rule forbids in any sequence of the code is a violation.
+Whatever the status, a kept fault is caught by the first violation on its copy that the project's own code did not also give ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)).
+On either copy a forbidden case can be seen in the sequence the module caused for it or in any sequence of the tests that opens with it.
+Where the project's code takes the case to its forbidden effect, the report gives that sequence in place of any credit to a kept fault.
 The declared files are the code the guard reaches, and a result names their digest.
 Every copy of a run holds the same copied files: the binding's folder and the probes as the run read them, with no file more, and each kept fault's copy what the copy of the code held.
 A copy that holds others is not made, so no result joins what two versions of the code did, and without a copy of the project's code no kept fault is tried.
