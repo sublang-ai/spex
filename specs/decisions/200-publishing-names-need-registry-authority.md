@@ -18,21 +18,25 @@ Where a Space and registry share an origin, `/account/orgs` can open the Space a
 ## Decision
 
 Use one list of authorized namespaces from the registry account selected under [DR-216](216-registry-and-space-accounts-stay-apart.md) for both personal and organization names.
-Suggest only names in a successful reply.
-Default an untouched Org field to the first in name order and leave it empty without a reply or with an empty list.
-On a registry or account change, refresh suggestions and untouched defaults and ignore late replies for the old selection.
-Preserve manual entries and never rename an existing package, manifest, folder or released identity automatically.
+Suggest every name in a successful reply and no others.
+Preserve a manual entry and otherwise use the package’s explicit Org if it differs from `local`.
+Only when neither applies, default the Org field to the first name in sorted order or leave it empty if the list is empty or unavailable.
+On a registry or account change, refresh suggestions and defaults and ignore late replies for the old selection.
+Never rename an existing package, manifest, folder or released identity automatically.
 
 Check the org against the registry’s current list on each signed-in preview and each upload.
 Only a listed `name` counts, regardless of provider or namespace path.
-Distinguish a denial, including an empty list, from an unreadable answer or an expired grant.
+Distinguish a denial, including an empty list, from an unreadable answer or an expired or revoked grant.
 Refuse the signed-in preview or upload in all three cases.
 The registry has final say even after a successful check.
 
-Allow authoring, a one-shot compile and offline export without a grant.
+Allow authoring without a publishing Org or a registry grant.
+A one-shot compile also needs no grant.
+Offline `spex export` requires `<org>/<pkg>` but no grant.
 Without sign-in, allow a local preview but refuse an upload.
 Mark rights as unchecked on export and on a signed-out preview.
-Direct authors to `<origin>/account/orgs?scope=registry` for that registry in authoring, export and publication guidance.
+When giving guidance on claiming a name, direct authors to `<origin>/account/orgs?scope=registry` at the selected registry.
+Give that guidance on successful export and when the requested org is absent from the registry’s list.
 
 ## Consequences
 

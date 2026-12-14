@@ -29,7 +29,7 @@ Never follow a redirect to another origin on an authenticated read, even if the 
 
 Allow anonymous public reads.
 Private reads and publication require the registry’s own grant and current permission.
-Use the registry’s authorized namespaces, with provider metadata where supplied, for publishing names ([DR-200](200-publishing-names-need-registry-authority.md)).
+Keep the full list of authorized namespaces and any provider metadata the registry supplies for publishing names ([DR-200](200-publishing-names-need-registry-authority.md)).
 
 When a package resolves again to the locked version and checksum, keep the lock’s registry origin in canonical form if it names one.
 For registry downloads during installation, ask only the locked registry or one the host explicitly trusts in its place.
