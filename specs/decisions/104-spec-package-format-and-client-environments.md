@@ -12,10 +12,12 @@ Amended by [DR-124](124-skills-reach-every-agent.md), [DR-161](161-an-applet-is-
 
 Source material can lead to a spec in the GEARS form [[meta-6](../meta.md#meta-6)] and to skills, playbooks and applets.
 Each step is optional.
-A project can share a spec and the tools made from it across clones, while each person chooses which artifacts to install and in which language.
+A project commits its artifact and language choices in `spex.yaml` and the resulting selection in `spex.lock` so every clone can install the same tools.
+Each person can make separate choices in the global environment.
 Keeping each artifact in its native layout lets its own tools read it, including Agent Skills [[1]].
 Spex separates requests from exact versions as Cargo does [[4]], supports registry, path and Git sources [[5]], installs dependencies with their package as npm does [[10]] and caches distinct files once as pnpm does [[6]].
-The registry defines the dependency checks [[8]], transport [[9]] and release format it accepts [[11]].
+Spex defines the spec package format and the environments that use it.
+The registry defines its dependency checks [[8]] and transport [[9]] and adopts the Spex format for releases [[11]].
 
 ## Decision
 
