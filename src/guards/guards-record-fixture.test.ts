@@ -282,11 +282,17 @@ export async function editAfterRead(dir: string, path: string, replacement: stri
   const preload = join(dir, "edit.cjs");
   write(dir, "edit.cjs", `
 const fs = require("node:fs");
-const trigger = ${JSON.stringify(join(dir, trigger))};
+// On Windows Git can spell the project root differently from Node's
+// temp folder. Match the same file during both inspection and reading.
+const trigger = fs.realpathSync.native(${JSON.stringify(join(dir, trigger))});
+const isTrigger = file => {
+  try { return typeof file === "string" && fs.realpathSync.native(file) === trigger; }
+  catch { return false; } // Leave missing paths to the original stat.
+};
 let ready = ${!restore};
 const stat = fs.statSync;
 fs.statSync = function (file, ...args) {
-  if (!ready && file === trigger) {
+  if (!ready && isTrigger(file)) {
     fs.writeFileSync(file, ${JSON.stringify(PROOF_B)});
     ready = true;
   }
@@ -295,7 +301,7 @@ fs.statSync = function (file, ...args) {
 const original = fs.readFileSync;
 fs.readFileSync = function (file, ...args) {
   const contents = original(file, ...args);
-  if (ready && file === trigger) {
+  if (ready && isTrigger(file)) {
     fs.readFileSync = original;
     require("node:module").syncBuiltinESMExports();
     fs.writeFileSync(${JSON.stringify(join(dir, path))}, ${JSON.stringify(replacement)});

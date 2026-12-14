@@ -759,7 +759,9 @@ export function git(dir: string, args: string[]): string {
 /** Commit everything in `dir` that Git does not ignore. */
 export function commitAll(dir: string, message: string): void {
   git(dir, ["add", "-A"]);
-  git(dir, ["commit", "-q", "--allow-empty", "-m", message]);
+  // Detached maintenance can remove .git/objects/maintenance.lock
+  // between filesOf's directory listing and its stat of that entry.
+  git(dir, ["-c", "maintenance.auto=false", "commit", "-q", "--allow-empty", "-m", message]);
 }
 
 /** Make `dir` a Git repository of its own and commit what it holds. */
