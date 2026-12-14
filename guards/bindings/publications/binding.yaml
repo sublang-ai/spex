@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# `spex publish` in a project developing three spec packages, each built
+# by `spex export` into its own folder spex-packages/<org>/<pkg>/, on a
+# device signed in for publishing at the registry the project's
+# spex.yaml names, as an account that registry lets publish to every
+# org, while the person rewrites a folder's meta.yaml to name one of the
+# three packages, between publications or while a publication waits for
+# the registry's answer to which orgs that account may publish to.
+format: 1
+values:
+  # A spec package `<org>/<pkg>`; TLC searches with these three, two of
+  # one org and two of one name. The project has a folder for each,
+  # spex-packages/<org>/<pkg>/, which `spex export` built for it from
+  # one skill, with a description and a license, and spex.yaml requests
+  # none of them, so a publication naming a package takes that
+  # package's folder.
+  package:
+    declared: [acme/kit, acme/tool, zeta/kit]
+events:
+  # The person rewrites the meta.yaml of the folder of `folder`,
+  # spex-packages/<org>/<pkg>/ for that package, so that its org and
+  # name name the package `names`, leaving the rest of the file and
+  # every other file of the folder as they were. At the start each
+  # folder's meta.yaml names that folder's own package.
+  write:
+    params: { folder: package, names: package }
+  # `spex publish <name>` runs once in the project, signed in for
+  # publishing at the project's registry as an account that registry
+  # lets publish to every org.
+  publish:
+    # `name`: the package the command names, whose folder it publishes.
+    # `rename`: the package that the person rewrites the meta.yaml of
+    # the folder of `name` to name, as `write` does, while the
+    # publication runs: while it waits for the registry's answer to
+    # which orgs the account may publish to, where it sends the
+    # registry that question, and otherwise just as it ends. Missing
+    # where the person rewrites nothing.
+    params: { name: package, rename: package? }
+    # `uploaded`: the packages named, by their org and name, in the
+    # meta.yaml of each release the publication sent to the registry,
+    # whatever the registry answered; empty where it sent none.
+    effect: { uploaded: set of package }
+files:
+  - src
+  - tsconfig.json
+  - package.json
+# The code the rule depends on: the command, which finds the folder,
+# reads and checks its manifest, asks the registry for the account's
+# orgs and uploads the release it captured; the capture of the release
+# for publication; and the reading of a release folder and its manifest
+# (review.md).
+code:
+  - src/commands/publish.ts
+  - src/lib/environment/archive.ts
+  - src/lib/environment/format.ts
+commands:
+  # The library's TypeScript build, into dist of the copy.
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]

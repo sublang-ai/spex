@@ -230,11 +230,15 @@ When an install runs in a project's environment, the package manager shall keep 
 
 When given a package name for preview or publication, the package manager shall capture the named release from the environment's development folder and validate the bytes before upload ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
 
-- a publish names a spec package `<org>/<pkg>` and uploads the declared release files of its folder — the folder of the environment's path request for that name where it has one, else `spex-packages/<org>/<pkg>/` — only, after the same checks the library makes on a release [[environments-1](#environments-1)], to the selected registry [[environments-38](#environments-38)] as the account holding a registry-scoped grant at that unchanged origin [[environments-68](#environments-68)] ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)); a folder whose manifest names another spec package is refused naming both;
+- a publish names a spec package `<org>/<pkg>` and uploads the declared release files of its folder — the folder of the environment's path request for that name where it has one, else `spex-packages/<org>/<pkg>/` — only, after the same checks the library makes on a release [[environments-1](#environments-1)], to the selected registry [[environments-38](#environments-38)] as the account holding a registry-scoped grant at that unchanged origin [[environments-68](#environments-68)] ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)); a folder whose manifest names another spec package is refused naming both [[environments-74](#environments-74)];
 - publication may explicitly supply an org and a nonempty trimmed single-line license for a release snapshot, its preview naming both; the snapshot changes only its captured `meta.yaml`, leaving the source package, its folder, environment requests and lock unchanged;
 - a publication validates and uploads the same captured release bytes, refusing a source changed while capturing; a preview returns the archive checksum, uploads nothing and writes no source or environment file;
 - a manifest without a `description` or a `license` after any explicit publication fields, which the registry requires, is refused naming each missing field before any upload, its preview included;
 - a root may hold any number of spec packages under development, two orgs' packages of one name apart.
+
+#### environments-74
+
+When the package manager is given a spec package name `<org>/<pkg>` for publication, `<org>` being the org that publication explicitly supplies where it supplies one [[environments-59](#environments-59)], the package manager shall upload no release whose manifest names another spec package, whatever the folder's `meta.yaml` names as the publication begins or comes to name while it runs ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
 
 #### environments-47
 
@@ -495,6 +499,19 @@ When `spex verify` checks `spex install` of a lock recording `team/kit` 1.0.0, a
 - permitted — the next install fetches it again: the same three steps and a third install alike; it installs both files;
 - permitted — an altered stored playbook fails the install: an install runs, every download arriving as the registry holds it, other bytes are written over the playbook's stored file, and a second install runs alike; it fails naming that file, installs no file and leaves no altered bytes in the store;
 - permitted — two altered stored files fail one install each: an install runs, every download arriving as the registry holds it, other bytes are written over the playbook's and then the skill's stored files, and three more installs run alike; the second fails naming the playbook's file, installs no file and leaves the skill's altered bytes stored, which it never copied, the third fails naming the skill's file, installs no file and leaves no altered bytes in the store, and the fourth installs both files.
+
+#### environments-75
+
+When `spex verify` checks `spex publish` in a project developing `acme/kit`, `acme/tool` and `zeta/kit`, each built by `spex export` into its own folder under `spex-packages/`, on a device signed in for publishing at the project's registry as an account that may publish to every org, the person rewriting a folder's `meta.yaml` to name one of these packages between publications or while a publication waits for the registry's answer to which orgs that account may publish to, it shall find that the code keeps the rule that a publication uploads no release whose manifest names another package [[environments-74](#environments-74)] at every step it tries, reading the rule by these cases:
+
+- permitted — a package is published as itself: `spex publish acme/kit` runs; it uploads a release naming `acme/kit`;
+- permitted — a folder naming another org's package is refused: the person rewrites the `meta.yaml` of `acme/kit`'s folder to name `zeta/kit`, and `spex publish acme/kit` runs; it uploads nothing;
+- forbidden — another org's package goes up under the name: the same two steps, ending with a release naming `zeta/kit` uploaded;
+- permitted — a folder naming another package of the org is refused: the person rewrites the `meta.yaml` of `acme/kit`'s folder to name `acme/tool`, and `spex publish acme/kit` runs; it uploads nothing;
+- forbidden — another package of the org goes up under the name: the same two steps, ending with a release naming `acme/tool` uploaded;
+- permitted — a rename during a publication uploads nothing: `spex publish acme/kit` runs, and while it waits for the registry's answer the person rewrites the `meta.yaml` of `acme/kit`'s folder to name `zeta/kit`; it uploads nothing;
+- forbidden — a rename during a publication goes up: the same publication and rewrite, ending with a release naming `zeta/kit` uploaded;
+- permitted — a name another folder claims is published as itself: the person rewrites the `meta.yaml` of `acme/kit`'s folder to name `zeta/kit`, and `spex publish zeta/kit` runs; it uploads a release naming `zeta/kit`.
 
 ## References
 

@@ -135,7 +135,7 @@ When `spex publish [<org>/<pkg>] [--registry <url>] [--dry-run]` runs, the CLI s
 
 - the override applies to this invocation only and an invalid origin is refused before any registry request;
 - a signed-in dry run and each upload check the org against the selected registry's current authorized namespaces, distinguishing denial from an unavailable answer [[environments-47](environments.md#environments-47)]; an unsigned dry run states that publishing rights are unchecked; sign-in guidance for unsigned previews and missing or expired grants names `spex login --registry <origin>` for the chosen registry [[cli-10](#cli-10)];
-- refused before anything is published, naming the rule: no folder found; a folder whose `meta.yaml` names another package; a folder that is no release; a `meta.yaml` without `description` or `license`; no name given while `spex-packages/` holds no package or several, those listed; the device not signed in for an upload at the selected registry.
+- refused before anything is published, naming the rule: no folder found; a folder whose `meta.yaml` names another package [[environments-74](environments.md#environments-74)]; a folder that is no release; a `meta.yaml` without `description` or `license`; no name given while `spex-packages/` holds no package or several, those listed; the device not signed in for an upload at the selected registry.
 
 ### A device at a service
 
@@ -226,6 +226,7 @@ When the packed CLI runs `publish` in a scratch environment with stand-in regist
 - `--dry-run` prints the registry's own display name [[cli-22](#cli-22)] and the declared files, publishing nothing [[cli-9](#cli-9)];
 - an unsigned dry run reports unchecked rights, an authorized signed-in preview succeeds, an omitted org or empty list refuses with the claim page, an unavailable authorization answer refuses as unable to check, and permission lost after preview refuses the upload [[cli-9](#cli-9)];
 - a publish lands the release there and prints its page, including with no name and one package under `spex-packages/` [[cli-9](#cli-9)];
+- a `meta.yaml` rewritten to name another org's package while the registry answers the org check is refused naming both, uploading nothing [[cli-9](#cli-9)];
 - no folder, a mismatched manifest name, a missing license, several packages with no name and a signed-out upload each refuse without publishing [[cli-9](#cli-9)].
 
 #### cli-17

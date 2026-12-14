@@ -1110,6 +1110,29 @@ test("cli-16: publish by name to the registry spex.yaml names, named by its own 
   assert.match(await okAt(PUBLISHER, dir, "publish"), new RegExp(`^Publishing acme/hello@0\\.2\\.0 to ${REGISTRY}$`, "m"), "[cli-9] the one package");
   assert.equal(uploads().length, 2);
 
+  // A meta.yaml rewritten to name another org's package while the
+  // registry answers the org check: what is uploaded is checked again as
+  // captured, so nothing naming the other package goes up
+  // (environments-74).
+  const text = readFileSync(meta, "utf8");
+  const before = registry.script.received.length;
+  registry.script.delayOrgs(1_000);
+  try {
+    let ended = false;
+    const running = spexAt(PUBLISHER, dir, "publish", "acme/hello").finally(() => { ended = true; });
+    while (!ended && !registry.script.received.slice(before).some((request) => request.path === "/api/v1/account/orgs")) {
+      await new Promise((resolveWait) => setTimeout(resolveWait, 5));
+    }
+    writeFileSync(meta, text.replace("org: acme", "org: zeta"));
+    const renamed = await running;
+    assert.equal(renamed.code, 1, renamed.stdout + renamed.stderr);
+    assert.match(renamed.stderr, /^spex publish: spex-packages\/acme\/hello holds zeta\/hello, not acme\/hello — fix the name in its meta\.yaml, or publish zeta\/hello$/m, "[cli-9] a meta.yaml renamed meanwhile is refused naming both");
+    assert.equal(uploads().length, 2, "[cli-9] nothing naming another package is uploaded");
+  } finally {
+    registry.script.delayOrgs(0);
+    writeFileSync(meta, text);
+  }
+
   // Each refusal, before any upload.
   cpSync(join(dir, "spex-packages", "acme", "hello"), join(dir, "spex-packages", "acme", "other"), { recursive: true });
   await makeRelease(join(dir, "spex-packages", "acme", "bare"), { format: 2, org: "acme", name: "bare", version: "0.1.0", description: "Bare", artifacts: { greet: skill } }, { "skills/en/greet/SKILL.md": GREET_MD });

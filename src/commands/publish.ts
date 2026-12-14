@@ -19,8 +19,8 @@ import {
   isPackageName,
   isPathRequest,
   packageNameRefusal,
+  preparePublication,
   publishIssues,
-  publishRelease,
   readRelease,
   type Manifest,
 } from "../lib/environment/index.js";
@@ -91,8 +91,11 @@ export const publish: Command = async (args) => {
     if (error instanceof FormatError) throw new Refusal(`${path} is not a package: ${issuesText(error.issues)} — fix it, then retry`);
     throw new Refusal(error instanceof Error ? error.message : String(error));
   }
+  // A folder whose meta.yaml names another package uploads nothing
+  // (environments-74).
+  const another = (held: string): Refusal => new Refusal(`${path} holds ${held}, not ${name} — fix the name in its meta.yaml, or publish ${held}`);
   const held = `${manifest.org}/${manifest.name}`;
-  if (held !== name) throw new Refusal(`${path} holds ${held}, not ${name} — fix the name in its meta.yaml, or publish ${held}`);
+  if (held !== name) throw another(held);
   const missing = publishIssues(manifest);
   if (missing.length > 0) throw new Refusal(`${path} cannot be published: ${issuesText(missing)} — add it to its meta.yaml`);
 
@@ -111,10 +114,18 @@ export const publish: Command = async (args) => {
     return;
   }
   const registry = env.registryAt(instance);
+  let version = manifest.version;
   try {
-    await publishRelease(registry, folder);
+    // The release uploaded is the one captured here, its name checked
+    // again, so a meta.yaml rewritten since it was read sends nothing
+    // naming another package (environments-59, environments-74).
+    const captured = await preparePublication(folder);
+    const uploading = `${captured.manifest.org}/${captured.manifest.name}`;
+    if (uploading !== name) throw another(uploading);
+    version = captured.manifest.version;
+    await registry.publish(name, version, captured.archive);
   } catch (error) {
-    throw await env.registryRefusal(error, { origin: instance, scope: "registry", operation: "publish", version: manifest.version });
+    throw await env.registryRefusal(error, { origin: instance, scope: "registry", operation: "publish", version });
   }
   // The package's page at the registry.
   console.log(`Published: ${registry.url}/${held}`);

@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# The cases of environments-75 as steps. A step states an effect field
+# only where the case's plain words speak of it.
+format: 1
+binding: publications
+limits: { seconds: 300 }
+cases:
+  - case: a package is published as itself
+    steps:
+      - event: publish
+        params: { name: acme/kit, rename: null }
+        effect: { uploaded: [acme/kit] }
+  - case: a folder naming another org's package is refused
+    steps:
+      - event: write
+        params: { folder: acme/kit, names: zeta/kit }
+      - event: publish
+        params: { name: acme/kit, rename: null }
+        effect: { uploaded: [] }
+  - case: another org's package goes up under the name
+    steps:
+      - event: write
+        params: { folder: acme/kit, names: zeta/kit }
+      - event: publish
+        params: { name: acme/kit, rename: null }
+        effect: { uploaded: [zeta/kit] }
+  - case: a folder naming another package of the org is refused
+    steps:
+      - event: write
+        params: { folder: acme/kit, names: acme/tool }
+      - event: publish
+        params: { name: acme/kit, rename: null }
+        effect: { uploaded: [] }
+  - case: another package of the org goes up under the name
+    steps:
+      - event: write
+        params: { folder: acme/kit, names: acme/tool }
+      - event: publish
+        params: { name: acme/kit, rename: null }
+        effect: { uploaded: [acme/tool] }
+  - case: a rename during a publication uploads nothing
+    steps:
+      - event: publish
+        params: { name: acme/kit, rename: zeta/kit }
+        effect: { uploaded: [] }
+  - case: a rename during a publication goes up
+    steps:
+      - event: publish
+        params: { name: acme/kit, rename: zeta/kit }
+        effect: { uploaded: [zeta/kit] }
+  - case: a name another folder claims is published as itself
+    steps:
+      - event: write
+        params: { folder: acme/kit, names: zeta/kit }
+      - event: publish
+        params: { name: zeta/kit, rename: null }
+        effect: { uploaded: [zeta/kit] }
