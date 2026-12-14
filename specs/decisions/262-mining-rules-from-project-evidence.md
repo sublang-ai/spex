@@ -5,28 +5,26 @@
 
 ## Status
 
-Accepted (2026-12-13).
+Accepted (2026-12-13); revised (2026-12-14).
 Amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md).
 
 ## Context
 
-A project can have years of fixes and tests before anyone writes a spec package.
-The `guard-candidates` skill ([DR-261](261-a-skill-proposes-the-rules-to-guard.md)) starts from requirements already stated in those packages.
-Teams also need a way to infer which behaviors are worth specifying and guarding.
+`guard-candidates` ([DR-261](261-a-skill-proposes-the-rules-to-guard.md)) starts from requirements stated in spec packages.
+A project may need to infer rules worth specifying and guarding from years of fixes and tests before it has a spec package.
 
 ## Decision
 
-Ship `rule-miner` as an independent, read-only skill for discovering rules in code, tests and project history, including projects without `specs/`.
-It excludes equivalent guarded rules and proposes observable cases for a person to consider.
-The person can then specify a rule and draft its guard with the `guard` skill ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
-
-Use the consequence and reach of a failure, past repairs and the value of checking a history of events to compare candidates.
+Ship `rule-miner` as an independent, read-only skill that infers rules from available code, tests and project history, even without `specs/`.
+Exclude equivalent guarded rules and propose observable cases for a person to weigh.
+The person can specify a recommended rule and draft its guard with `guard` ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
+Compare harm, reach, past repairs and the value of checking a history of events.
 Inspect assertions and edits to the decisions behind them to see what a guard could add.
-A regression test and the change it accompanies are evidence of the same incident.
-Keep the ranking guidance adjustable so a project can reflect its own priorities.
+Count a regression test and the change it accompanies as one incident.
+Keep ranking adjustable to project priorities.
 
 ## Consequences
 
-A project can start from the evidence it has. Missing history limits the estimates of past detections.
+Missing history limits estimates of past detections.
 Changing the ranking guidance can change the shortlist.
 A recommendation still needs confirmation of intent and a comparison with the running code before anyone can claim a guard detects a failure.
