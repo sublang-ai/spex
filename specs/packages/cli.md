@@ -107,7 +107,7 @@ When `spex list` or its alias `spex ls` runs, the CLI shall print the environmen
 
 #### cli-7
 
-When `spex search <query>` runs, the CLI shall ask the environment's registry, presenting the selected registry grant as resolving does [[environments-12](environments.md#environments-12)], for the packages matching the query and print each package found with its description and versions, newest first.
+When `spex search <query>` runs, the CLI shall ask the environment's registry, presenting the selected registry grant when held [[environments-68](environments.md#environments-68)], for the packages matching the query and print each package found with its description and versions, newest first.
 
 ### A package of your own
 
@@ -131,7 +131,7 @@ When `spex export <org>/<pkg>` runs — `--spec <file>` and `--skill <folder>`, 
 
 #### cli-9
 
-When `spex publish [<org>/<pkg>] [--registry <url>] [--dry-run]` runs, the CLI shall publish the package's folder — the folder of the environment's path request for that name where it has one, else `spex-packages/<org>/<pkg>/` under the root [[environments-59](environments.md#environments-59)], and with no name the one package folder under `spex-packages/` — to the canonical origin given by `--registry`, else the environment's `registry` in `spex.yaml`, else `https://spex.sublang.ai` [[environments-38](environments.md#environments-38)], using only the registry-purpose credential at the chosen origin [[environments-12](environments.md#environments-12)] and printing `Publishing <org>/<pkg>@<version> to <registry>`, the registry named as [[cli-22](#cli-22)] names it, with a dry run listing the declared files and publishing nothing, and a publish printing the package's page at the registry, `<origin>/<org>/<pkg>` ([DR-222](../decisions/222-cli-publication-registry-override.md)):
+When `spex publish [<org>/<pkg>] [--registry <url>] [--dry-run]` runs, the CLI shall publish the package's folder — the folder of the environment's path request for that name where it has one, else `spex-packages/<org>/<pkg>/` under the root [[environments-59](environments.md#environments-59)], and with no name the one package folder under `spex-packages/` — to the canonical origin given by `--registry`, else the environment's `registry` in `spex.yaml`, else `https://spex.sublang.ai` [[environments-38](environments.md#environments-38)], using only the registry-purpose credential at the chosen origin [[environments-68](environments.md#environments-68)] and printing `Publishing <org>/<pkg>@<version> to <registry>`, the registry named as [[cli-22](#cli-22)] names it, with a dry run listing the declared files and publishing nothing, and a publish printing the package's page at the registry, `<origin>/<org>/<pkg>` ([DR-222](../decisions/222-cli-publication-registry-override.md)):
 
 - the override applies to this invocation only and an invalid origin is refused before any registry request;
 - a signed-in dry run and each upload check the org against the selected registry's current authorized namespaces, distinguishing denial from an unavailable answer [[environments-47](environments.md#environments-47)]; an unsigned dry run states that publishing rights are unchecked; sign-in guidance for unsigned previews and missing or expired grants names `spex login --registry <origin>` for the chosen registry [[cli-10](#cli-10)];

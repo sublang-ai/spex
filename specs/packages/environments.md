@@ -139,7 +139,7 @@ When a solution stands, the package manager shall select, within it, in this ord
 When asked to install an environment, the package manager shall install the lock's selected files under `<root>/.spex/packages/<org>/<pkg>/` at their release paths as copies from the store under the home, atomically ([DR-104](../decisions/104-spec-package-format-and-client-environments.md), [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-251](../decisions/251-installs-copy-from-the-store.md)):
 
 - the store is a cache of verified bytes: it keeps each distinct file once under `store/<sha256>`, written once after its digest is verified and read-only, and keeps a file while a lock of an environment the home knows [[environments-26](#environments-26)] selects it; an install fetches only the selected files the store lacks, a file's former copy under `store/x/<sha256>`, where an earlier release kept an executable file's bytes, taken first as the stored file where the store lacks it and the copy matches its digest, and copies each selected file out of the store as an ordinary writable file of mode `0755` where the lock marks it executable and `0644` otherwise, sharing nothing with the store or another environment, so a file leaving the store, or an edit in one environment, breaks no other installed tree; a stored file whose bytes no longer match its digest when an install copies it is removed and fails that install naming it, for the next install to fetch it again; `cache/` holds fetched archives and metadata and may be deleted at any time;
-- a spec package from a registry is fetched only from the canonical registry its lock records, or an explicitly trusted origin mapping, at the locked version and checksum, with that registry's registry-purpose credential or anonymously [[environments-38](#environments-38)], a missing source address or unavailable release refusing the install without scanning signed-in Spaces — except the built-in spec package `sublang/playbooks`, which is served first from this device's seed at the locked version where the seed's files carry the digests the lock records for them, its archive's checksum aside, and, where no seed and no registry serves it, is left out of the install as not installed while the rest installs, until a host supplies its matching seed ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md));
+- a spec package from a registry is fetched only from the canonical registry its lock records, or an explicitly trusted origin mapping [[environments-38](#environments-38)], at the locked version and checksum, with that registry's credential or anonymously [[environments-68](#environments-68)], a missing source address or unavailable release refusing the install without scanning signed-in Spaces — except the built-in spec package `sublang/playbooks`, which is served first from this device's seed at the locked version where the seed's files carry the digests the lock records for them, its archive's checksum aside, and, where no seed and no registry serves it, is left out of the install as not installed while the rest installs, until a host supplies its matching seed ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md), [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md));
 - a file is fetched by any transport the registry serving it offers — the release archive, or raw files — or from the Git source at the locked commit, and stored only when its SHA-256 matches the lock's `files`; the portable-path rules [[environments-1](#environments-1)] are re-checked; no code runs;
 - a path source copies nothing: its files are used where its path resolves [[environments-2](#environments-2)] — in a working folder, each running its own, or in the global records repository, each device running the copy its clone syncs —; a device lacking the folder reports it missing, and the environment stays otherwise installed;
 - the new installed files are complete, prepared privately, before they replace the old ones; a failure before that replacement commits leaves the last files in place and reports its cause;
@@ -218,7 +218,7 @@ When an install runs in a project's environment, the package manager shall keep 
 
 When given a package name for preview or publication, the package manager shall capture the named release from the environment's development folder and validate the bytes before upload ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
 
-- a publish names a spec package `<org>/<pkg>` and uploads the declared release files of its folder — the folder of the environment's path request for that name where it has one, else `spex-packages/<org>/<pkg>/` — only, after the same checks the library makes on a release [[environments-1](#environments-1)], to the selected registry [[environments-38](#environments-38)] as the account holding a registry-scoped grant at that unchanged origin [[environments-12](#environments-12)] ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)); a folder whose manifest names another spec package is refused naming both;
+- a publish names a spec package `<org>/<pkg>` and uploads the declared release files of its folder — the folder of the environment's path request for that name where it has one, else `spex-packages/<org>/<pkg>/` — only, after the same checks the library makes on a release [[environments-1](#environments-1)], to the selected registry [[environments-38](#environments-38)] as the account holding a registry-scoped grant at that unchanged origin [[environments-68](#environments-68)] ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)); a folder whose manifest names another spec package is refused naming both;
 - publication may explicitly supply an org and a nonempty trimmed single-line license for a release snapshot, its preview naming both; the snapshot changes only its captured `meta.yaml`, leaving the source package, its folder, environment requests and lock unchanged;
 - a publication validates and uploads the same captured release bytes, refusing a source changed while capturing; a preview returns the archive checksum, uploads nothing and writes no source or environment file;
 - a manifest without a `description` or a `license` after any explicit publication fields, which the registry requires, is refused naming each missing field before any upload, its preview included;
@@ -242,7 +242,7 @@ When a publication or its preview is requested, the package manager shall establ
 
 #### environments-27
 
-While the home holds the selected registry credential, when the package manager asks the registry for the orgs its account may publish to, it shall send one `GET /api/v1/account/orgs` to that registry presenting only its registry-purpose app token as resolving and installing do [[environments-12](#environments-12)], and take a `200` whose `orgs` lists each org's `name`, its provider namespace `path`, the account's `role` and optional identity `provider`, independent of Space affiliation, sorted by name, as the answer ([DR-120](../decisions/120-the-instance-is-the-space.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
+While the home holds the selected registry credential, when the package manager asks the registry for the orgs its account may publish to, it shall send one `GET /api/v1/account/orgs` to that registry presenting its registry-purpose app token [[environments-68](#environments-68)], and take a `200` whose `orgs` lists each org's `name`, its provider namespace `path`, the account's `role` and optional identity `provider`, independent of Space affiliation, sorted by name, as the answer ([DR-120](../decisions/120-the-instance-is-the-space.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
 
 - the library’s org lookup defaults to a two-second timeout, accepts a caller-supplied timeout, and returns no answer on failure or timeout, distinct from an empty list returned by the registry;
 - publishing-rights checks [[environments-47](#environments-47)] wait up to thirty seconds and refuse with a readable error when the registry grant is missing or the registry gives no valid answer, preserving a valid empty `orgs` list as a successful empty answer.
@@ -251,11 +251,16 @@ While the home holds the selected registry credential, when the package manager 
 
 #### environments-12
 
-When the package manager resolves or installs from a registry, it shall read the registry's version index for every spec package of the graph, read a version resource only for each version it picks, fetch files by the raw-file URLs or the release archive, and present only that registry's registry-purpose token where one is held and none otherwise, including an install from an older lock [[environments-38](#environments-38)], the access secret kept current before each call [[git-host-31](git-host.md#git-host-31)], an answer that it expired reported as a failure of that operation — so a private namespace the account there may read installs and a public one needs no credential ([DR-104](../decisions/104-spec-package-format-and-client-environments.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
+When the package manager resolves or installs from a registry, it shall read the registry's version index for every spec package of the graph, read a version resource only for each version it picks, fetch files by the raw-file URLs or the release archive, and use the registry credential [[environments-68](#environments-68)] when held, including for an older lock [[environments-38](#environments-38)] ([DR-104](../decisions/104-spec-package-format-and-client-environments.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
 
+- the access secret is kept current before each call [[git-host-31](git-host.md#git-host-31)], and an answer that it expired is reported as a failure of that operation; a private namespace the account may read installs and a public one needs no credential;
 - the registry answering `invalid_token`, `token_revoked` or `reauth_required` removes only the credential its call presented [[git-host-31](git-host.md#git-host-31)] and fails that call;
 - a release whose `format` the package manager does not know is refused naming it; a registry answer the package manager cannot read, or a digest that does not match, installs nothing and is reported;
 - the Git host controls who reads a spex repository and the registry who downloads; neither grants the other, so a person lacking the registry's permission is told which spec package they cannot fetch.
+
+#### environments-68
+
+When the package manager calls a registry, it shall send either no credential or only a registry-purpose credential issued by the receiving origin, never a Space grant even at the same origin or a token from another origin ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)).
 
 #### environments-13
 
@@ -287,11 +292,11 @@ When adding or removing a package request, the package manager shall edit the en
 
 #### environments-38
 
-The package manager shall select the package service independently from Space, using the canonical `registry` origin in `spex.yaml`, else `https://spex.sublang.ai`, for resolution, search, default publishing and account context, with registry-purpose credentials alone for private reads, publishing and authorized namespaces ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)):
+The package manager shall select the package service independently from Space, using the canonical `registry` origin in `spex.yaml`, else `https://spex.sublang.ai`, for resolution, search, default publishing and account context, with credentials scoped to that registry [[environments-68](#environments-68)] for private reads, publishing and authorized namespaces ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)):
 
 - new manifests explicitly name the public registry as `registry`; existing manifests without that field select it without being rewritten by a read;
 - `space`, the home's default or signed-in instances, account names, project keys and placement changes select no registry or publishing namespace;
-- exact installs ask only the lock's recorded registry and any explicitly trusted origin mapping, never every signed-in Space, verifying the locked version, checksum and file digests without rewriting source origins or using a Space grant;
+- exact installs ask only the lock's recorded registry and any explicitly trusted origin mapping, never every signed-in Space, verifying the locked version, checksum and file digests without rewriting source origins;
 - an explicit registry choice remains unchanged across Space placement and execution-place changes; changing that choice preserves existing lock provenance, and package resolution retains exact source identity as [[environments-5](#environments-5)] states;
 - existing credentials remain assigned to their original purpose, never promoted or copied between purposes, and a registry refusal signs out no Space [[git-host-31](git-host.md#git-host-31)];
 - selecting a registry does not change the credential used to fetch a Git source: the package manager uses the credential its caller supplies for that repository or falls back to this device’s Git [[environments-13](#environments-13)].
@@ -355,7 +360,7 @@ When an integration suite installs locked environments on a scratch home, it sha
 - a Git source at a branch resolves to its commit, installs from that commit through the stand-in host's credential, and the lock holds the commit alone [[environments-13](#environments-13)];
 - an existing Git lock selecting compiler-owned files installs those files at their locked digests without changing the lock, and a registry archive holding them is read and installed whole [[environments-3](#environments-3)] [[environments-7](#environments-7)];
 - a Git source resolved with this device's Git set to convert line endings to CRLF locks each file at the digest of the bytes the repository holds, and a second home installs that lock from the repository with those bytes [[environments-45](#environments-45)];
-- a private namespace at the stand-in registry installs with its registry-purpose app token and refuses without one, including where only a Space token is held, naming the spec package, a resolution with no token ending in the registry's answer, not a conflict [[environments-12](#environments-12)] [[environments-5](#environments-5)].
+- a private namespace at the stand-in registry installs with its registry-purpose app token and refuses without one, including where only a Space token is held [[environments-68](#environments-68)], naming the spec package, a resolution with no token ending in the registry's answer, not a conflict [[environments-12](#environments-12)] [[environments-5](#environments-5)].
 
 #### environments-54
 
@@ -378,7 +383,7 @@ When the CLI integration suite requests authorized orgs from the stand-in regist
 
 #### environments-40
 
-When a real package-library integration uses an HTTP fixture with separate grants, it shall verify explicit and missing-registry manifests selecting the independent registry, public reads without a grant, private reads with a registry grant alone, exact legacy locked-source preservation, and no source or credential fallback to signed-in Spaces or source rehoming on placement [[environments-38](#environments-38)], and unauthenticated descriptor and directory reads [[environments-39](#environments-39)].
+When a real package-library integration uses an HTTP fixture with separate grants, it shall verify explicit and missing-registry manifests selecting the independent registry, public reads without a grant, private reads with a registry grant alone [[environments-68](#environments-68)], exact legacy locked-source preservation, and no source or credential fallback to signed-in Spaces or source rehoming on placement [[environments-38](#environments-38)], and unauthenticated descriptor and directory reads [[environments-39](#environments-39)].
 
 #### environments-43
 
@@ -430,6 +435,20 @@ When `spex verify` checks installs into a project whose lock holds `acme/kit`, f
 - permitted — an untouched copy follows its release: an install places 1.0.0's spec and an install runs with the lock at 2.0.0; 2.0.0's spec stands at the path;
 - permitted — an untouched copy leaves with its package: an install places 1.0.0's spec and an install runs whose lock no longer holds `acme/kit`; no file stands at the path;
 - permitted — an untouched copy leaves when its release drops the spec: an install places 1.0.0's spec and an install runs with the lock at 2.0.0, whose release provides no `kit` spec; no file stands at the path.
+
+#### environments-69
+
+When `spex verify` checks calls to registries, it shall find that each request carries only credentials allowed for its destination [[environments-68](#environments-68)] at every step it tries, reading the rule by these cases:
+
+- permitted — a Space sign-in alone: with only a Space grant at a registry's origin, a package read there carries no credential;
+- forbidden — a Space grant goes to the registry: the same read carries the Space grant;
+- permitted — two accounts at one origin: with both grants there, a package read carries only the registry token;
+- permitted — public discovery: with both grants there, a request for the registry's public description carries no credential;
+- permitted — two registries on one host: with a registry token for each of two ports on one host, a package read at the first port and then one at the second each carry only that port's token;
+- forbidden — the first token follows the reader: the same two reads each carry the first registry's token;
+- permitted — a different registry in the lock: with only the first registry's token, a read there carries that token and a read from an older lock naming the second port carries no credential;
+- forbidden — the locked registry gets another token: the same two reads each carry the first registry's token;
+- permitted — a refused grant: with both grants at one origin, a read carries only the registry token, the registry revokes it and the next read there carries no credential.
 
 ## References
 

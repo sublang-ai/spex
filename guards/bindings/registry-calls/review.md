@@ -1,0 +1,43 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
+
+# What the registry calls binding observes
+
+The [tests](requests.test.mjs) use a [probe](probe.mjs) alone. Each test starts a new [Environment](../../../src/commands/environment.ts) with its own project and Spex home, keeps the same clients across calls and ends the sequence in teardown. The command builds the copied sources. All project imports resolve relative to this binding in that copy.
+
+| Step | Actor and observation |
+| --- | --- |
+| Setup | The fixture supplies the project registry and uses [home-file.ts](../../../src/lib/home-file.ts) and [fileCredentialStore](../../../src/lib/git-host.ts) to set up registry and Space accounts. Each synthetic access and refresh secret is associated with its issuer and purpose at issue time. Space grants occupy the legacy origin slots. |
+| `call` | The package manager sends one request. The probe replaces `fetch` and takes the destination from the request URL. It reads the current grant slots directly from the scratch home's YAML and distinguishes the two discovery paths. Before answering, it records which issued secrets occur in the URL, header values or body. It flags unrecognized authorization and refresh credentials, cookies and proxy authorization separately. No secret is written to a record. |
+| Answer | The fixture supplies a search result that prompts another read and a listed publishing namespace. It returns a new pair for a refresh secret of the requested scope at its issuing origin. One test returns a revocation on the first read. The real client updates the store. Each subsequent send is observed afresh, including the read after a refusal. |
+
+## environments-69
+
+[The rule](../../../specs/packages/environments.md#environments-68) applies at dispatch. The probe sees an intermediate call even when the client catches an error or a later call succeeds. Issuers are looked up independently of the intended destination and the slot the client chose. A request can expose several issuers or both purposes. Neither a missing header nor a successful response establishes that a request was anonymous.
+
+- [Environment](../../../src/commands/environment.ts) selects and caches clients by [canonical origin](../../../src/lib/instance.ts). [home.ts](../../../src/commands/home.ts) connects them to the purpose-specific store and [GitHostClient](../../../src/lib/git-host.ts). Its refresh body and account request pass through the same observation as package requests.
+- [RegistryClient](../../../src/lib/environment/registry.ts) sends package indexes, versions, files, archives, search, org checks and uploads through its request method. Descriptor and directory reads use its separate discovery method. The grant matrix exercises both methods at both ports with every combination of the four slots.
+- The lock test serializes and parses a [lock entry](../../../src/lib/environment/lock.ts) and calls `installRegistries` with it. [installRegistryOrder](../../../src/lib/environment/registries.ts) supplies the recorded origin. The [built-in source](../../../src/lib/environment/builtins.ts) delegates the fixture package to the remote. The longer search and publication sequence adds a different hostname, `https://mirror.invalid`, and a refresh. That origin is outside the two declared ones; the proofs that the translations agree for any values let its records be judged.
+- The faults exercise a Space fallback, reuse of a cached account across ports and a fallback to the default origin on a locked read. Only the copies change.
+
+The model takes from the registry and the account service that each answers after the send and that its answer reaches the next call only through the home: a refreshed pair, or a refused grant removed. The fixture plays both parties, and every call carries the grant slots as the home holds them at that send.
+
+### The code the rule depends on
+
+The declaration's `code` names six files; the rest of `src` is copied and built, but is not that code.
+
+| File | Why the rule depends on it |
+| --- | --- |
+| [`environment.ts`](../../../src/commands/environment.ts) | `registry()` makes one `RegistryClient` for each canonical origin with the token getter `tokenAt()`, which reads that origin's registry slot and asks `clientAt()`, one registry-purpose client per origin, for its access secret. `registryClientAt()` and `installRegistries()` hand out those clients, and `loginAt()` builds its own registry-purpose client for the account read. Every kept fault patches it. |
+| [`home.ts`](../../../src/commands/home.ts) | `credentialsOf()` opens the slot of a purpose at an origin, and `clientOf()` makes the client that keeps its access secret. |
+| [`git-host.ts`](../../../src/lib/git-host.ts) | `fileCredentialStore()` names the slots, `registry:<origin>` for a registry and the origin alone for a Space. `GitHostClient` gives the access secret of its own slot, sends the refresh secret to its own origin, and removes the pair a registry refused. |
+| [`instance.ts`](../../../src/lib/instance.ts) | `canonicalOrigin()` gives the origin that names a slot, a client and a registry. |
+| [`registries.ts`](../../../src/lib/environment/registries.ts) | `installRegistryOrder()` picks, for a locked source, the registry its lock records, so a locked read goes to that origin with that origin's client. |
+| [`registry.ts`](../../../src/lib/environment/registry.ts) | `RegistryClient.request()` presents the token it is given as `authorization: Bearer` and follows no redirect, so a credential never goes on to another origin; its discovery reads send no credential. |
+
+### Not driven, and so not observed
+
+- a full resolution or install, which reach the same registry clients through resolving and installing code the tests do not run;
+- interactive sign-in and sign-out, and third-party callers that supply their own token getters, such as another host of the library;
+- calls that overlap: the tests make them in sequence;
+- a transport that bypasses `fetch`, the network after dispatch, a redirect followed outside the manual handling, and a secret transformed beyond recognition outside the credential fields the probe reads.

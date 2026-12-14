@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 1
+values:
+  # A canonical origin (scheme, host and port). The first and second
+  # registries in the cases differ only by port.
+  origin:
+    declared: [https://packages.invalid, https://packages.invalid:8443]
+events:
+  # One outbound request from the package manager, observed at fetch.
+  # Each request is a separate call, including a refresh before a read,
+  # a read after a refusal and a request to a locked source. The service
+  # answers after the send. Its answer and changes to the home between
+  # sends are reflected in the next call's inputs.
+  call:
+    params:
+      # The receiving origin of the actual request URL.
+      to: origin
+      # Origins with a registry grant and origins with a Space grant in
+      # the home for this call. Each grant has its own distinct secrets.
+      # The fixture supplies well-formed pairs, current or refreshed by
+      # their issuer. A refusal removes the refused registry grant.
+      registries: set of origin
+      spaces: set of origin
+      # A public descriptor or Space directory lookup through discovery.
+      # Other calls use the environment's registry client or its scoped
+      # account client (including a refresh with a held grant).
+      discovery: bool
+    effect:
+      # Issuers of all registry credentials and of all Space credentials
+      # actually sent, respectively, including a refresh secret in a body.
+      registryFrom: set of origin
+      spaceFrom: set of origin
+      # A credential that cannot be attributed to either kind of grant.
+      other: bool
+files:
+  - src
+  - tsconfig.json
+  - package.json
+# Registry and client selection, scoped credential store and refresh,
+# origin identity, locked source selection and HTTP requests.
+code:
+  - src/commands/environment.ts
+  - src/commands/home.ts
+  - src/lib/git-host.ts
+  - src/lib/instance.ts
+  - src/lib/environment/registries.ts
+  - src/lib/environment/registry.ts
+commands:
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+probes:
+  - guards/bindings/registry-calls/probe.mjs
+tests: [node, --test, guards/bindings/registry-calls/requests.test.mjs]
