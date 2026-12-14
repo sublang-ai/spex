@@ -4121,40 +4121,67 @@ describe('the repository\'s skills', () => {
   test('what the scan reads from guard-candidates (agent-skills-18)', () => {
     const skill = byName('guard-candidates');
     assert.ok(skill, 'the guard-candidates skill is reported');
-    assert.deepEqual(skill.steps.map((st) => st.title), ['Learn what a guard is here and what is guarded', 'Read every behavior item', 'Set aside what is not a guard\'s work', 'Weigh each remaining requirement', 'Choose n with spread', 'Argue against the list', 'Report']);
+    assert.deepEqual(skill.steps.map((st) => st.title), [
+      'Establish what a guard can check here',
+      'Find the requirements before ranking them',
+      'Decide where a model adds value',
+      'Weigh each candidate',
+      'Choose n with spread',
+      'Challenge the cutoff',
+      'Report',
+    ]);
     assert.ok(!atlas.edges.some((e) => e.from === skill.id && e.kind === 'calls'), 'guard-candidates calls no other skill');
-
     const text = fs.readFileSync(skill.file, 'utf8');
-    assert.match(text, /^`n`, the number of rules to return; 10 where none is given\.$/m, 'its input n, 10 where none is given');
-    assert.match(text, /^Change no file of the project\. Read; do not run the project's tests\.$/m, 'it changes no file and runs no test of the project');
+    assert.match(text, /Choose the `n` behavior requirements.*Default to 10\./);
+    assert.match(text, /without changing the project or running its tests/);
 
-    const [guarded, read, aside, weigh, choose, argue, report] = skill.steps.map((st) => stepText(skill, st));
-    assert.match(guarded, /each folder under `guards\/` is named by its guard item, a test item whose text cites the rule it checks/, 'the first step finds each rule a guard item cites');
-    assert.match(guarded, /These rules are out\. A rule that only restates a guarded one is out with it\./, 'and leaves out those and each that only restates one');
-    assert.match(read, /Read every item of the behavior sections of every package under `specs\/packages\/`, in full/, 'the second step reads every behavior item in full');
-    assert.match(read, /Do not leave out the package that specifies the project's own checking or verification tool/, 'the package of the project\'s own checker included');
-    assert.match(read, /\*\*single requirements\*\*[^\n]*Name a candidate by its item ID and the requirement\./, 'a candidate named by its item ID and one single requirement');
-    assert.match(read, /A candidate is one requirement and no more/, 'one requirement and no more');
-    for (const difficulty of ['a check with one route and no history', 'a plain conjunction or small decision table', 'parsing, text surgery, file-system identity', 'an effect in an outside service', 'wording, layout, formats of output', 'a property of a pure function over its inputs']) {
-      assert.ok(aside.includes(`**${difficulty}**`), `the third step sets aside ${difficulty}`);
+    const [guarded, read, model, weigh, choose, challenge, report] = skill.steps.map((st) => stepText(skill, st));
+    assert.match(guarded, /For every existing guard, follow its test item.*read the cases/);
+    assert.match(guarded, /precise promise protected\. Exclude that promise and its restatements\./);
+    assert.match(guarded, /Other clauses of the same item.*remain eligible/);
+
+    assert.match(read, /Read every behavior item of every spec package in full.*project's own checking and automation tools/);
+    assert.match(read, /inventory before pruning.*one line per consequential requirement.*scored low or set aside.*without a per-reader cutoff/);
+    assert.match(read, /item ID, operation or mode, effect, and condition/);
+    assert.match(read, /different harm possible, give each its own inventory line, observation and fault/);
+    assert.match(read, /Different ways of triggering one prohibition belong together/);
+
+    const [modelChecks, exclusions] = model.split('Set aside, with a reason');
+    assert.ok(exclusions, 'step 3 gives reasons for exclusions after testing where a model adds value');
+    assert.match(modelChecks, /same final action is legitimate in one history and wrong in another/);
+    assert.match(modelChecks, /all checks can pass on one version while the action affects another/);
+    assert.match(modelChecks, /independently changeable ways of producing one effect/);
+    assert.match(modelChecks, /independently establish the claim from events and compare it with the real verdict/);
+    assert.match(exclusions, /isolated predicate.*direct property tests or exhaustive fixtures/);
+    assert.match(exclusions, /Parsing, text surgery or filesystem identity.*assume away/);
+    assert.match(exclusions, /outside service that a local binding cannot observe/);
+    assert.match(exclusions, /Wording, layout or presentation whose failure is immediately apparent/);
+
+    assert.match(weigh, /Score Loss, Escape, Fit and Fault from 1 to 5 each\. Keep a short reason for each score/);
+    assert.match(weigh, /Give priority to the rule where the last opportunity to prevent the loss disappears/);
+    assert.match(weigh, /Finding a defect today earns no points/);
+
+    assert.match(choose, /Rank by loss first.*Do not add the four numbers/);
+    assert.match(choose, /For each serious kind of harm.*strongest rule of state and order and its strongest barrier on every route/);
+    assert.match(choose, /strongest eligible pick for each serious harm before repeating a kind/);
+    assert.match(choose, /For a system that checks or approves work,.*own first pick wherever an ordinary path relies on it without independent verification/);
+    for (const pick of ['A conclusion later work reuses', 'A conclusion automation acts on', 'Evidence that a check can detect failure']) {
+      assert.ok(choose.includes(pick), `separate first pick for ${pick}`);
     }
-    assert.match(aside, /Keep a requirement that has \*\*state and order\*\*/, 'keeping state and order');
-    assert.match(aside, /\*\*A barrier on every route\.\*\* Keep, too,/, 'and a barrier on every route');
-    assert.match(weigh, /Score each from 1 to 5 on the four questions, and write one line of evidence for each score\./, 'the fourth step scores from 1 to 5 with evidence');
-    for (const question of ['Loss', 'Escape', 'Fit', 'Fault']) assert.match(weigh, new RegExp(`^\\*\\*${question} — `, 'm'), `on ${question.toLowerCase()}`);
-    assert.match(weigh, /\*\*Last barrier\*\*: raise a rule that nothing else stands behind/, 'raising the last barrier');
-    assert.match(weigh, /A defect you find in today's code is not a score\./, 'and scoring no defect found in today\'s code');
-    assert.match(choose, /Name the project's \*\*kinds of harm\*\*/, 'the fifth step names kinds of harm');
-    assert.match(choose, /For each kind of harm, write down two first picks where both exist/, 'two first picks for each');
-    assert.match(choose, /One operation \(one command or one flow\) holds at most two places/, 'at most two places for one operation');
-    assert.match(choose, /Of two rules resting on the same evidence, keep the \*\*tighter\*\*/, 'the tighter of two rules');
-    assert.match(choose, /where the checker \*\*draws a conclusion from evidence\*\*/, 'the checker\'s conclusions from evidence');
-    assert.match(argue, /With subagents, give a fresh one the candidates of Step 2 \(not your choice\) and Steps 3 to 5[^\n]*without them, do it yourself in a separate pass\./, 'the sixth step has a fresh subagent, or a separate pass, challenge the list');
-    assert.match(argue, /^For each difference ask, in order:$/m, 'asking in order');
-    assert.equal((argue.match(/^\d\. /gm) ?? []).length, 4, 'four questions');
-    for (const part of ['**Already guarded**', '**The n rules**', '**Alternates**: the next five', '**Set aside**']) {
-      assert.ok(report.includes(part), `the seventh step reports ${part}`);
-    }
-    assert.match(report, /which rules a project guards is the person's to decide/, 'and says the choice is the person\'s');
+    assert.match(choose, /two rules on one mechanism only when each can break while the other holds and the losses differ/);
+    assert.match(choose, /Each place beyond two on one operation needs a loss the others leave fully open/);
+
+    assert.match(challenge, /fresh reader the pooled inventory, including rejected candidates.*Withhold your ranking.*independent selection/);
+    assert.match(challenge, /Without subagents, make a separate pass/);
+    assert.match(challenge, /even where the lists agree/);
+    assert.match(challenge, /^1\. Reread the whole items behind the finalists/m);
+    assert.match(challenge, /^2\. Reconsider serious exclusions and low scores/m);
+    assert.match(challenge, /^3\. Compare the strongest omission in each kind of harm with the weakest finalist/m);
+
+    assert.deepEqual([...report.matchAll(/^- \*\*([^.]+)\.\*\*/gm)].map((m) => m[1]),
+      ['Already guarded', 'The n rules', 'Alternates', 'Set aside']);
+    assert.match(report, /next five eligible rules where available/);
+    assert.match(report, /If fewer than `n` qualify, explain the shortfall/);
+    assert.match(report, /The person decides which rules deserve a guard/);
   });
 });

@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `guard-candidates` 1.3.0 now pools requirements across packages and
+  checks its shortlist against a second reading that includes rejected rules.
 - Pull requests now run `spex verify` to validate the code and kept
   faults while reusing model checks and proofs from matching committed
   records. Release validation still runs `spex verify --full`.
