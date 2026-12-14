@@ -5,9 +5,9 @@
 
 ## Status
 
-Accepted (2026-11-21).
+Accepted (2026-11-21); revised (2026-12-14).
 Amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md).
-Amended by [DR-247](247-a-refreshed-translation-is-the-one-read.md), [DR-248](248-the-atlas-shows-dependencies-and-differing-versions.md), [DR-250](250-the-atlas-arranges-pipelines.md).
+Amended by [DR-247](247-a-refreshed-translation-is-the-one-read.md), [DR-248](248-the-atlas-shows-dependencies-and-differing-versions.md).
 
 ## Context
 
