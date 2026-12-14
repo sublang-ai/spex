@@ -13,9 +13,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync, statSync } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { withFileLockSync } from "@openclaw/fs-safe/file-lock";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { makePrivateDirectory, writeApplicationBytes } from "./files.js";
 import { canonicalOrigin } from "./instance.js";
@@ -238,6 +240,47 @@ export interface CredentialStore {
   removeMalformed?(): boolean;
 }
 
+/** How long a writer waits for another to finish its one-step change
+ * of the credential file (storage-19). */
+const CREDENTIAL_LOCK_WAIT_MS = 1000;
+/** A lock held this long belongs to a writer that stopped: the step it
+ * guards is one synchronous read and write. */
+const CREDENTIAL_LOCK_STALE_MS = 10_000;
+
+/** Another writer held the credential file's lock for longer than a
+ * writer waits (storage-19): nothing was changed. Local; not the host's. */
+export class CredentialsBusy extends Error {
+  readonly code = "credentials_busy";
+  constructor(file: string) {
+    super(`Another Spex process is changing ${file} — nothing was changed; retry`);
+    this.name = "CredentialsBusy";
+  }
+}
+
+/** Whether a credential lock's holder has ended (storage-19): a process
+ * of this machine that no longer runs, or a lock older than any one step
+ * takes, which also covers a holder on another machine or a reused
+ * process ID. */
+function lockEnded(lockPath: string, payload: unknown, nowMs: number): boolean {
+  if (isRecord(payload) && payload.host === hostname() && Number.isSafeInteger(payload.pid) && payload.pid !== process.pid) {
+    try {
+      process.kill(payload.pid as number, 0);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ESRCH") return true;
+    }
+  }
+  const created = isRecord(payload) && typeof payload.createdAt === "string" ? Date.parse(payload.createdAt) : Number.NaN;
+  let since = created;
+  if (!Number.isFinite(since)) {
+    try {
+      since = statSync(lockPath).mtimeMs;
+    } catch {
+      return false;
+    }
+  }
+  return nowMs - since > CREDENTIAL_LOCK_STALE_MS;
+}
+
 /** Whether two pairs are one, compared in every field. */
 function samePair(a: StoredCredential | null, b: StoredCredential | null): boolean {
   if (a === null || b === null) return a === b;
@@ -261,8 +304,8 @@ export function credentialsPath(homeDir: string): string {
  * guessed at or overwritten, and no refusal or warning repeats the file's
  * content, a secret among it: the format is named only where it is a
  * number. Other instances' entries are kept; removing
- * the last one removes the file. Every access is synchronous, so a
- * replacement's read, comparison and rename leave no await between them.
+ * the last one removes the file. Writers in every process take the same
+ * lock for the comparison and publication, never across a network call.
  */
 export function fileCredentialStore(homeDir: string, hostUrl: string, scope: AuthScope = "space"): CredentialStore {
   const dir = join(homeDir, "local");
@@ -320,21 +363,39 @@ export function fileCredentialStore(homeDir: string, hostUrl: string, scope: Aut
       rmSync(file, { force: true });
       return true;
     }
-    makePrivateDirectory(dir);
     writeApplicationBytes(file, stringifyYaml({ format: 1, hosts: doc.hosts }));
     return true;
+  }
+
+  function change(update: () => boolean): boolean {
+    makePrivateDirectory(dir);
+    try {
+      return withFileLockSync(file, {
+        payload: () => ({ pid: process.pid, host: hostname(), createdAt: new Date().toISOString() }),
+        timeoutMs: CREDENTIAL_LOCK_WAIT_MS,
+        staleMs: CREDENTIAL_LOCK_STALE_MS,
+        staleRecovery: "remove-if-unchanged",
+        shouldReclaim: ({ lockPath, payload, nowMs }) => lockEnded(lockPath, payload, nowMs),
+        shouldRemoveStaleLock: ({ lockPath, payload }) => lockEnded(lockPath, payload, Date.now()),
+      }, update);
+    } catch (error) {
+      if ((error as { code?: unknown }).code === "file_lock_timeout") throw new CredentialsBusy(file);
+      throw error;
+    }
   }
 
   return {
     read: async () => entryOf(load()),
     replace: (expected, next) => {
-      const doc = load() ?? { format: 1, hosts: {} };
-      if (!samePair(entryOf(doc), expected)) return false;
-      // The same-pair CAS is also a synchronous, write-free continuity check.
-      if (samePair(expected, next)) return true;
-      return save(doc, next);
+      // Same-pair continuity checks only read, even in an empty home.
+      if (samePair(expected, next)) return samePair(entryOf(load()), expected);
+      return change(() => {
+        const doc = load() ?? { format: 1, hosts: {} };
+        if (!samePair(entryOf(doc), expected)) return false;
+        return save(doc, next);
+      });
     },
-    removeMalformed: () => {
+    removeMalformed: () => change(() => {
       const doc = load();
       if (doc === null) return true;
       try {
@@ -343,7 +404,7 @@ export function fileCredentialStore(homeDir: string, hostUrl: string, scope: Aut
         return save(doc, null);
       }
       return true;
-    },
+    }),
   };
 }
 
@@ -845,9 +906,14 @@ export class GitHostClient {
    * An unreachable host or a rate limit is thrown as the host answered.
    */
   async accessSecret(): Promise<string | null> {
+    return (await this.accessCredential())?.access ?? null;
+  }
+
+  /** Keep the exact pair used by a call that can report a refusal. */
+  async accessCredential(): Promise<StoredCredential | null> {
     if ((await this.credentials.read()) === null) return null;
     try {
-      return (await this.current()).access;
+      return await this.current();
     } catch (error) {
       if (error instanceof HostError && error.kind === "reauth") return null;
       throw error;
@@ -856,7 +922,7 @@ export class GitHostClient {
 
   /**
    * A client of the same host outside this one — the registry
-   * (environments-12) — was refused `access` with a code that signs the
+   * (environments-12) — was refused `used` with a code that signs the
    * device out: as a refusal of this client's own call does,
    * the pair that presented it is removed and the device signed out of
    * this host alone in one step, `onSignedOut` called; true then. Where
@@ -864,10 +930,8 @@ export class GitHostClient {
    * sign-out meanwhile — nothing is removed or said, and false comes
    * back: the call stands refused as changed meanwhile.
    */
-  async signOutRefused(access: string): Promise<boolean> {
-    const stored = await this.credentials.read();
-    if (stored === null || stored.access !== access) return false;
-    return !(this.signOutLocally(stored, new HostError("reauth")) instanceof CredentialChanged);
+  async signOutRefused(used: StoredCredential): Promise<boolean> {
+    return !(this.signOutLocally(used, new HostError("reauth")) instanceof CredentialChanged);
   }
 
   // -------------------------------------------------------------------------
@@ -1261,6 +1325,8 @@ function asSignInError(error: unknown): HostError {
     }
     return signInError("refused", { code: error.code, words: error.words, status: error.status });
   }
+  // Another writer held the file: nothing stored, as when one changed it.
+  if (error instanceof CredentialsBusy) return signInError("stopped", { code: error.code });
   return new HostError("unreachable", { cause: "unreachable" });
 }
 

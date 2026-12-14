@@ -5,6 +5,18 @@
 
 The [changelog](../CHANGELOG.md) lists every change of each release.
 
+## From 7.x
+
+- Library consumers: `GitHostClient.signOutRefused` in
+  `@sublang/spex/git-host` takes the credential pair a registry call
+  presented, from the new `accessCredential()`, in place of its access
+  secret alone. Keep the pair from `accessCredential()` with each call
+  and pass that pair when the registry refuses it.
+- A credential write may now throw `CredentialsBusy` (code
+  `credentials_busy`) where another process holds the credential file
+  for longer than a second; nothing was changed, and the write may be
+  tried again.
+
 ## From 6.x
 
 Spex 7.0 adds guards (`spex verify`, `spex approve`) and needs Node.js

@@ -146,7 +146,8 @@ When `spex login [--registry <url> | --space <url>] [--force]` runs, the CLI sha
 - both flags together are refused before any write or network request;
 - registry login reads the public descriptor [[environments-39](environments.md#environments-39)], stores only its registry credential and records no Space;
 - explicit Space login keeps the instance account/default registration and same-account admission rules and saves the Git address when the Space reports one, advancing the home to format 3 on the first such write [[storage-2](storage.md#storage-2)];
-- an existing selected credential is reported without replacement unless `--force`; a failed flow preserves its prior credential, and a replaced credential is revoked after successful replacement.
+- an existing selected credential is reported without replacement unless `--force`, and a replaced credential is revoked after successful replacement;
+- a failed flow preserves its prior credential, rolling back a Space sign-in that could not be recorded only while its issued pair still stands [[storage-66](storage.md#storage-66)].
 
 #### cli-11
 
@@ -230,6 +231,10 @@ When the packed CLI runs `publish` in a scratch environment with stand-in regist
 #### cli-17
 
 When the packed CLI installed into a scratch prefix runs `login`, `whoami` and `logout` against a scoped service fixture at one origin, the integration suite shall assert registry login by default, explicit Space login recording the reported Git address and preserving the other grant, mutually exclusive target flags refused, an existing credential reported unless forced, no Space registration from registry login [[cli-10](#cli-10)], `whoami` printing the registry account by default or the selected account alone with a flag, each by display name with `@<login>` or `signed out`, marking the default Space on its explicit report, without secrets [[cli-12](#cli-12)] [[cli-22](#cli-22)], and registry logout preserving the Space credential and home entry [[cli-11](#cli-11)].
+
+#### cli-8
+
+When a forced Space login signs in against an HTTP fixture and then fails to record the account, the integration suite shall verify, with the issued pair left as it was, replaced or removed meanwhile, that the prior pair is restored and the issued pair revoked only where it was left as it was, and that the replacement or the removal otherwise stands with nothing revoked [[cli-10](#cli-10)].
 
 #### cli-18
 

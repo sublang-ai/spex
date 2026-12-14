@@ -3,10 +3,10 @@ Planted: a locked source without a grant borrows the home’s default origin’s
 diff --git a/src/commands/environment.ts b/src/commands/environment.ts
 --- a/src/commands/environment.ts
 +++ b/src/commands/environment.ts
-@@ -363,5 +363,5 @@
+@@ -371,5 +371,5 @@
        const remote = new RegistryClient({
          url: at,
 -        token: () => this.tokenAt(at),
 +        token: async () => await this.tokenAt(at) ?? this.tokenAt(this.defaultOrigin()),
-         refused: async (token) => {
-           if (!(await this.clientAt(at).signOutRefused(token))) throw new CredentialChanged();
+       });
+       registry = { remote, source: compositeRegistry(this.seed(), remote) };

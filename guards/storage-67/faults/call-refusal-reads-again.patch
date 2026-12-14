@@ -1,0 +1,12 @@
+The client's own refused call reads the pair again and removes whatever pair stands by then, a newer one included.
+
+diff --git a/src/lib/git-host.ts b/src/lib/git-host.ts
+--- a/src/lib/git-host.ts
++++ b/src/lib/git-host.ts
+@@ -1031,5 +1031,5 @@ export class GitHostClient {
+         }
+         if (answer.status === 401 || REAUTH_CODES.has(codeOf(answer) ?? "")) {
+-          throw this.signOutLocally(credential, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
++          throw this.signOutLocally((await this.credentials.read()) ?? credential, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
+         }
+         if (answer.status < 200 || answer.status >= 300) throw answerError(answer);

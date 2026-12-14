@@ -236,9 +236,10 @@ export interface SpaceDirectoryEntry { origin: string; displayName: string; sign
 
 export interface RegistryClientOptions {
   url: string;
-  /** The independent registry grant; a getter that throws fails the call as
-   * `unavailable`. */
-  token?: () => Promise<string | null>;
+  /** The independent registry grant. A request-specific refusal hook
+   * can retain the version of the grant used, even across concurrent
+   * calls. A getter that throws fails the call as `unavailable`. */
+  token?: () => Promise<string | { access: string; refused: () => Promise<void> } | null>;
   /** Told the token a call presented when the registry refused it with
    * one of `SIGN_OUT_CODES`, before that call fails (environments-12):
    * awaited; where it throws — the token no longer the registry's stored
@@ -251,7 +252,7 @@ export interface RegistryClientOptions {
 /** The package service over HTTP (environments-12). */
 export class RegistryClient implements RegistrySource {
   readonly url: string;
-  private readonly token?: () => Promise<string | null>;
+  private readonly token?: RegistryClientOptions["token"];
   private readonly refused?: (token: string, code: string) => void | Promise<void>;
   private readonly fetcher: typeof fetch;
 
@@ -297,8 +298,13 @@ export class RegistryClient implements RegistrySource {
     const host = registryHost(this.url);
     const at = { registry: this.url };
     let token: string | null = null;
+    let refused = this.refused;
     try {
-      token = this.token ? await this.token() : null;
+      const grant = this.token ? await this.token() : null;
+      if (grant && typeof grant !== "string") {
+        token = grant.access;
+        refused = grant.refused;
+      } else token = grant;
     } catch (error) {
       // No token to be had: the call fails as one the registry could
       // not be asked, so a caller with another registry moves on.
@@ -332,9 +338,9 @@ export class RegistryClient implements RegistrySource {
     if (response.status === 401) {
       // A refusal answers the token this call presented; a
       // hook that throws says why the call fails instead.
-      if (token && code !== undefined && SIGN_OUT_CODES.includes(code) && this.refused) {
+      if (token && code !== undefined && SIGN_OUT_CODES.includes(code) && refused) {
         try {
-          await this.refused(token, code);
+          await refused(token, code);
         } catch (error) {
           const refusal = new RegistryError("unauthenticated", name, `${about}${error instanceof Error ? error.message : String(error)}`, code, undefined, answered);
           refusal.cause = error;

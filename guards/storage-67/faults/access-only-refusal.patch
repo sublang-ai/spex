@@ -1,0 +1,12 @@
+Restores the behavior before 3901040d. On registry refusal, the client checks only the access secret before removing the current pair.
+
+diff --git a/src/lib/git-host.ts b/src/lib/git-host.ts
+--- a/src/lib/git-host.ts
++++ b/src/lib/git-host.ts
+@@ -883,3 +883,5 @@
+   async signOutRefused(used: StoredCredential): Promise<boolean> {
+-    return !(this.signOutLocally(used, new HostError("reauth")) instanceof CredentialChanged);
++    const stored = await this.credentials.read();
++    if (stored === null || stored.access !== used.access) return false;
++    return !(this.signOutLocally(stored, new HostError("reauth")) instanceof CredentialChanged);
+   }

@@ -91,7 +91,18 @@ export const login: Command = async (args, interrupt) => {
     }
   }
 
-  const client = clientOf(origin, credentials, undefined, scope);
+  // Keep both sides of the device flow's successful write. The pair
+  // can change before the flow starts or while the description arrives.
+  let issued: StoredCredential | null = null;
+  const client = clientOf(origin, {
+    read: () => credentials.read(),
+    replace(expected, next) {
+      if (!credentials.replace(expected, next)) return false;
+      held = expected;
+      issued = next;
+      return true;
+    },
+  }, undefined, scope);
   // The registry's or Space's display name, read while the person
   // approves; a sign-in goes on where it does not answer.
   const described = scope === "registry"
@@ -178,9 +189,7 @@ export const login: Command = async (args, interrupt) => {
         return withDisplayName(next, origin, displayName ?? instanceAt(next, origin)?.displayName ?? null, gitOrigin) ?? next;
       });
     } catch (error) {
-      // Nothing recorded, so the pair the sign-in replaced is put back
-      // and the device just signed in is revoked from memory alone.
-      const issued = await credentials.read().catch(() => null);
+      // Roll back and revoke only while this sign-in's pair still stands.
       if (issued && credentials.replace(issued, held)) {
         await clientOf(origin, heldOnly(issued)).signOut().catch(() => undefined);
       }
