@@ -17,8 +17,6 @@ import {
   FAULT_CAUGHT,
   GETS,
   NEXT,
-  NOT_REPRODUCED,
-  NOT_REPRODUCED_REASON,
   REPRODUCED,
   SPEC,
   SPEC_FILE,
@@ -70,8 +68,11 @@ describe("spex verify: the tests on a copy of the code", { concurrency: 3 }, () 
       "every result states what it assumes",
     );
     assert.equal(lineOf(ran.lines, "  Kept fault"), "  Kept fault grants-twice: not caught — the patch does not apply: the change at line 10 of src/lock.mjs matches nowhere in the file");
-    assert.equal(lineOf(ran.lines, "  Forbidden case"), NOT_REPRODUCED);
-    assert.equal(ran.lines.at(-1), `  Does not pass — the result is Violated on the code; kept fault grants-twice not caught; ${NOT_REPRODUCED_REASON}`);
+    assert.deepEqual([lineOf(ran.lines, "  Forbidden case"), ...under(ran.lines, "  Forbidden case")], [
+      `  Forbidden case "${GETS}": the code as it stands does this`,
+      `    the module, the forbidden case "${GETS}"`,
+    ]);
+    assert.equal(ran.lines.at(-1), "  Does not pass — the result is Violated on the code; kept fault grants-twice not caught");
     assert.equal(ran.code, 1);
   });
 

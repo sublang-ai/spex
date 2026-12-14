@@ -493,19 +493,22 @@ function faultLines(report: Checked): string[] {
   return lines;
 }
 
-/** Each forbidden case, in the item's order: the kept faults that
- * reproduced it, and under it the first sequence each reproduced it in,
- * or that none did (guards-71). */
+/** Each forbidden case in the item's order, with the first sequence
+ * that showed it on the code or on each fault's copy (guards-71). */
 function forbiddenLines(report: Checked): string[] {
   const lines: string[] = [];
   for (const entry of report.forbidden) {
-    const opening = `  Forbidden ${caseWords(null, entry.label)}: reproduced by`;
+    const opening = `  Forbidden ${caseWords(null, entry.label)}:`;
+    if (entry.onCode !== null) {
+      lines.push(`${opening} the code as it stands does this`, `    ${entry.onCode}`);
+      continue;
+    }
     if (entry.by.length === 0) {
-      lines.push(`${opening} no kept fault`);
+      lines.push(`${opening} reproduced by no kept fault`);
       continue;
     }
     const names = entry.by.map((one) => one.fault).join(", ");
-    lines.push(`${opening} kept ${entry.by.length === 1 ? "fault" : "faults"} ${names}`);
+    lines.push(`${opening} reproduced by kept ${entry.by.length === 1 ? "fault" : "faults"} ${names}`);
     for (const one of entry.by) lines.push(`    ${one.fault}: ${one.sequence}`);
   }
   return lines;
