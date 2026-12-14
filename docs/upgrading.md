@@ -21,6 +21,16 @@ The [changelog](../CHANGELOG.md) lists every change of each release.
   lock records from another registry. Hand `registries` that map each
   locked source to the registry its lock records and any you trust in
   its place, as `installRegistryOrder()` gives them.
+- Each skill folder an install places in `.claude/skills/` or
+  `.agents/skills/` now holds a `.spex-placed` file, and the agent
+  folder's `.spex-exports.json` is written with `format: 2`. A folder
+  counts as Spex's only while it holds that file and the manifest names
+  it; any other folder there is yours and is left as it is. Folders an
+  earlier release placed, under a manifest of `format: 1`, are still
+  Spex's and are marked at the next install. A tool that compares a
+  placed folder with its source file by file passes over
+  `.spex-placed`, and one that reads `.spex-exports.json` accepts
+  `format: 2`, or uses `placedSkills()` from `@sublang/spex/environment`.
 
 ## From 6.x
 

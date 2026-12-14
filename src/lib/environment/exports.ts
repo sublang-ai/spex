@@ -65,6 +65,13 @@ export const BUILTIN_PACKAGE_NAME = "sublang/playbooks";
 /** The manifest an export leaves in each agent folder it writes. */
 export const EXPORTS_MANIFEST = ".spex-exports.json";
 
+/** The file a mirror writes in each skill folder it places, beside the
+ * skill's files: a later mirror takes a folder as its own only while
+ * the file stands in it, so a folder the reader put where a skill was
+ * placed stays the reader's (environments-76, environments-78). */
+export const PLACED_MARK = ".spex-placed";
+const PLACED_MARK_TEXT = "Placed by Spex: each install writes this skill folder again. A folder you put here in its place is yours, and Spex leaves it as it is.\n";
+
 /** A managed block of a working folder's `info/exclude`: the exports,
  * or the engine links a compile provisions. */
 export type ExcludeBlock = "exports" | "engine links";
@@ -250,25 +257,54 @@ export function specSkill(options: { name: string; packageName: string; version:
   ].join("\n");
 }
 
-function readExportsManifest(dir: string): string[] {
+/** An agent folder's manifest: the skills the last mirror there wrote,
+ * and whether that mirror marked each folder it wrote (format 2); one
+ * written before folders were marked names its folders alone. */
+interface ExportsRecord { names: string[]; marked: boolean }
+
+function readExportsManifest(dir: string): ExportsRecord {
   const file = join(dir, EXPORTS_MANIFEST);
-  if (!existsSync(file)) return [];
+  if (!existsSync(file)) return { names: [], marked: true };
   try {
-    const value = JSON.parse(readFileSync(file, "utf8")) as { skills?: unknown };
-    return Array.isArray(value.skills) ? value.skills.filter((item): item is string => typeof item === "string") : [];
+    const value = JSON.parse(readFileSync(file, "utf8")) as { format?: unknown; skills?: unknown };
+    const names = Array.isArray(value.skills) ? value.skills.filter((item): item is string => typeof item === "string") : [];
+    return { names, marked: value.format !== 1 };
   } catch {
-    return [];
+    return { names: [], marked: true };
   }
 }
 
+/** Whether a skill folder of an agent folder is one a mirror placed
+ * (environments-78): named by the folder's manifest and, unless an
+ * earlier version wrote the manifest, a real folder holding the mark.
+ * Any other folder there is the reader's (environments-76). */
+function placedHere(dir: string, name: string, record: ExportsRecord): boolean {
+  if (!record.names.includes(name)) return false;
+  if (!record.marked) return true;
+  try {
+    return lstatSync(join(dir, name)).isDirectory() && lstatSync(join(dir, name, PLACED_MARK)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** The skills a mirror placed in an agent folder and that stand there
+ * as it placed them, by the folder's manifest and each folder's mark
+ * (environments-78). */
+export function placedSkills(dir: string): string[] {
+  const record = readExportsManifest(dir);
+  return record.names.filter((name) => placedHere(dir, name, record));
+}
+
 /** Whether two folders hold the same files, bytes and executable bits:
- * what copyTree writes from one it would write from the other. */
-function sameTree(a: string, b: string): boolean {
+ * what copyTree writes from one it would write from the other, the
+ * entry `skip` at the top of either passed over. */
+function sameTree(a: string, b: string, skip?: string): boolean {
   let left: string[];
   let right: string[];
   try {
-    left = readdirSync(a).sort();
-    right = readdirSync(b).sort();
+    left = readdirSync(a).filter((name) => name !== skip).sort();
+    right = readdirSync(b).filter((name) => name !== skip).sort();
   } catch {
     return false;
   }
@@ -334,8 +370,11 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
   mkdirSync(location, { recursive: true });
   const dir = realpathSync.native(location);
   const previous = readExportsManifest(dir);
-  for (const name of previous) {
-    if (names.includes(name)) continue;
+  // A folder the reader put there, one where a skill was placed
+  // included, is never removed or written over (environments-76).
+  const readers = (name: string): boolean => standing(join(dir, name)) && !placedHere(dir, name, previous);
+  for (const name of previous.names) {
+    if (names.includes(name) || readers(name)) continue;
     rmSync(join(dir, name), { recursive: true, force: true });
     if (!report.removed.includes(name)) report.removed.push(name);
   }
@@ -347,15 +386,27 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
   try {
     for (const name of names) {
       const target = join(dir, name);
-      if (standing(target) && !previous.includes(name)) {
+      if (readers(name)) {
+        for (const as of named) report.skipped.push({ name, folder: as });
+        continue;
+      }
+      const source = join(skillsDir, name);
+      if (standing(join(target, PLACED_MARK)) && sameTree(source, target, PLACED_MARK)) {
+        written.push(name);
+        continue;
+      }
+      const staged = join(staging, "new", name);
+      copyTree(source, staged);
+      writeFileSync(join(staged, PLACED_MARK), PLACED_MARK_TEXT);
+      chmodSync(join(staged, PLACED_MARK), 0o644);
+      // A folder the reader put there while the copy was staged is
+      // theirs too: test again just before moving what stands aside
+      // (environments-76).
+      if (readers(name)) {
         for (const as of named) report.skipped.push({ name, folder: as });
         continue;
       }
       written.push(name);
-      const source = join(skillsDir, name);
-      if (sameTree(source, target)) continue;
-      const staged = join(staging, "new", name);
-      copyTree(source, staged);
       const replaced = join(staging, "old", name);
       const hadTarget = standing(target);
       if (hadTarget) {
@@ -373,7 +424,7 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
     rmSync(staging, { recursive: true, force: true });
   }
   const manifest = join(dir, EXPORTS_MANIFEST);
-  const text = `${JSON.stringify({ format: 1, skills: written.sort() }, null, 2)}\n`;
+  const text = `${JSON.stringify({ format: 2, skills: written.sort() }, null, 2)}\n`;
   let current: string | null = null;
   try { current = readFileSync(manifest, "utf8"); } catch { current = null; }
   if (current !== text) writeFileSync(manifest, text);
@@ -458,7 +509,9 @@ export function removeExports(workingFolder: string): string[] {
     const dir = join(workingFolder, ...folder.split("/"));
     const manifest = join(dir, EXPORTS_MANIFEST);
     if (!existsSync(manifest)) continue;
-    for (const name of readExportsManifest(dir)) {
+    const record = readExportsManifest(dir);
+    for (const name of record.names) {
+      if (standing(join(dir, name)) && !placedHere(dir, name, record)) continue;
       rmSync(join(dir, name), { recursive: true, force: true });
       removed.push(name);
     }

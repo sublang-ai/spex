@@ -116,7 +116,12 @@ nowhere. Installed skills reach every agent. Each one is placed in
 `.claude/skills/<name>/` for Claude Code and `.agents/skills/<name>/` for
 Codex, Gemini CLI, Kimi Code and OpenCode. A playbook's launch skill
 goes to `.claude/skills/` only. A folder of yours under the same name
-stays as it is, and the command says it left that skill out.
+stays as it is, and the command says it left that skill out. Each
+folder Spex places holds a `.spex-placed` file, and the next install
+writes that folder again over any edit; to keep a skill of your own
+under its name, remove the folder and put yours in its place. A copy of
+a placed folder that keeps its `.spex-placed` file is still taken as
+Spex's, so leave that file out of a folder you mean to keep.
 
 A package's spec is placed in your `specs/` as
 `specs/packages/<pkg>.md`, its first line naming the package and

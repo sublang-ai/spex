@@ -179,8 +179,12 @@ When an environment is installed, the package manager shall place the skills, pl
 - the agent folders are the folders where each agent Spex drives reads project-level and user-level skills, as the package manager's agent table states them [[environments-16](#environments-16)];
 - a placed skill, playbook or spec is bound to the environment whose lock placed it: it runs or holds that environment's installed files, or a path source's files where its path resolves for that environment [[environments-2](#environments-2)], never another environment's copy of the same name;
 - when a project and the global environment place one skill name, both keep it, one in the project's agent folder and one in the agent's user-level folder;
-- a placement leaves nothing it did not write: a folder the agent table names holds only the placed skills of that environment beside what the reader put there;
-- a folder the reader put in an agent folder under a placed name stays as it is, that skill left out of that agent folder alone, and a provided artifact whose files the placement does not find, as a path source the working folder lacks [[environments-7](#environments-7)], is placed nowhere.
+- a placement leaves nothing it did not write: a folder the agent table names holds only the placed skills of that environment beside the reader's own folders [[environments-76](#environments-76)];
+- where the reader's own folder [[environments-76](#environments-76)] stands in an agent folder under a placed name, that skill is left out of that agent folder alone, and a provided artifact whose files the placement does not find, as a path source the working folder lacks [[environments-7](#environments-7)], is placed nowhere.
+
+#### environments-76
+
+When the package manager changes the skills it places in an agent folder, by a placement of an environment's skills [[environments-8](#environments-8)] or the removal of those it placed, it shall change and remove no skill folder the reader put there, whatever its name, even one the reader put in place of a placed skill or while a placement was under way ([DR-124](../decisions/124-skills-reach-every-agent.md), [DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
 
 #### environments-41
 
@@ -343,6 +347,14 @@ The library shall keep the agent folder table that placements read [[environment
 
 When a placement mirrors a skill into an agent folder [[environments-8](#environments-8)], the package manager shall leave a folder whose files already match as it is and replace a changed one whole, renaming a complete copy staged beside the agent folder into place and restoring the replaced one where that rename fails, so a run reading the folder meanwhile never finds a skill half-written, a changed one being absent only between two renames ([DR-124](../decisions/124-skills-reach-every-agent.md)).
 
+#### environments-78
+
+When a placement writes a skill folder into an agent folder [[environments-8](#environments-8)], the package manager shall write in it, beside the skill's files, a file `.spex-placed` saying that Spex placed it, and take a folder there as one it placed only where that file stands in it and the agent folder's `.spex-exports.json` names it, so a folder the reader put where a skill was placed stays the reader's [[environments-76](#environments-76)] ([DR-124](../decisions/124-skills-reach-every-agent.md)):
+
+- each placement records in `.spex-exports.json`, with `format: 2`, the names it wrote there;
+- a placed folder whose other files the reader changed is still one it placed, written again whole [[environments-30](#environments-30)] where the skill is still placed there, and removed where it no longer is;
+- a folder named by a `.spex-exports.json` of `format: 1`, which a version marking no folder wrote, is taken as placed without the file, so the next placement there writes it again with the file.
+
 #### environments-18
 
 The library shall ship a stand-in registry in its public testing export: an in-process HTTP server serving the registry's version index, version resources, raw files and release archives from a directory of releases, answering at each stand-in instance set to relay to it, so one registry may stand behind several instances, with scripted yank, suppression, private namespaces honouring registry-purpose tokens alone, a scripted `token_revoked` answer to one registry grant, the orgs listed for a registry-purpose app token — any other token, or none, refused `401` — answered after a scripted delay, and a publish endpoint that checks the release archive against the package format [[environments-1](#environments-1)], requires the published name and version to match its manifest, and stores the archive only when its publishing fields are valid [[environments-59](#environments-59)].
@@ -391,6 +403,7 @@ When an integration suite places an installed environment's skills into a workin
 - a generated skill per playbook stands in `.claude/skills/` and not in `.agents/skills/`, and a generated playbook's or spec's `name` stays the string it is placed under even where YAML would read it as another type [[environments-16](#environments-16)]; it names the spec package, version and id and runs that playbook in the working folder [[environments-8](#environments-8)] [[environments-16](#environments-16)], its `description` within 1024 characters and saying it is not for an agent already playing a role in a playbook, and its body ending by sending such a player back to the step it was given [[environments-16](#environments-16)]; the project's and the global skill of one name both stand [[environments-8](#environments-8)] [[environments-16](#environments-16)];
 - a path source's spec requested in the global environment stands as a generated skill under `<org>-<pkg>` in the scratch user home's `.claude/skills/`, its `<pkg>.md` byte-equal to the clone's spec file and its `SKILL.md` naming the org, name, version and description [[environments-8](#environments-8)] [[environments-16](#environments-16)];
 - a folder the reader put under a placed name in the working folder's `.agents/skills/`, and one in the user home's `.agents/skills/`, stands byte for byte while the skill stands in each other agent folder, and a placement into a working folder whose `.agents/skills` links to its `.claude/skills` leaves such a folder there as it is [[environments-8](#environments-8)];
+- each folder a placement writes into an agent folder holds `.spex-placed` [[environments-78](#environments-78)]; a folder the reader put where a skill was placed stands byte for byte through a later placement of that skill, reported left out of that agent folder alone, through one that no longer selects it and through the removal of the placed skills, and one the reader puts under a free name while a placement copies that skill stands byte for byte, reported left out of that agent folder alone [[environments-76](#environments-76)]; a placed folder the reader edited is written again, and one a manifest of `format: 1` names is written again with the file [[environments-78](#environments-78)];
 - a later placement removes a skill the lock no longer selects and leaves a reader-placed skill beside it [[environments-8](#environments-8)], leaves an unchanged skill's files as they were, stands a changed skill whole with no staging copy left behind, and, where the changed skill cannot be moved or renaming its new copy in fails, leaves the previous one standing whole [[environments-30](#environments-30)];
 
 #### environments-28
@@ -512,6 +525,28 @@ When `spex verify` checks `spex publish` in a project developing `acme/kit`, `ac
 - permitted — a rename during a publication uploads nothing: `spex publish acme/kit` runs, and while it waits for the registry's answer the person rewrites the `meta.yaml` of `acme/kit`'s folder to name `zeta/kit`; it uploads nothing;
 - forbidden — a rename during a publication goes up: the same publication and rewrite, ending with a release naming `zeta/kit` uploaded;
 - permitted — a name another folder claims is published as itself: the person rewrites the `meta.yaml` of `acme/kit`'s folder to name `zeta/kit`, and `spex publish zeta/kit` runs; it uploads a release naming `zeta/kit`.
+
+#### environments-77
+
+When `spex verify` checks installs into a project that is also the user's home, of the project's environment or of the global one, each with a lock selecting the `kit` skill, the `tool` skill, both or neither, of one package, and the removal of the project's placed skills, around which the reader puts a skill folder of their own in `.claude/skills/` or `.agents/skills/`, changes a file in a folder there or removes one, or puts a folder there while an install is placing a skill, it shall find that the code keeps the rule that the package manager changes and removes no skill folder the reader put there [[environments-76](#environments-76)] at every step it tries, reading the rule by these cases, in each of which, where it names neither, the installs are of the project's environment and the reader acts in `.claude/skills/`:
+
+- permitted — your folder under a placed name: the reader puts a `kit` folder of their own, and an install selects `kit`; the reader's folder still stands as they wrote it, and `kit` is not placed there;
+- forbidden — your folder written over: the same two steps, ending with the reader's `kit` folder no longer as they wrote it;
+- permitted — your folder beside the placed skills: the reader puts a `tool` folder of their own, and an install selects `kit`; `kit` is placed and the reader's `tool` folder still stands as they wrote it;
+- forbidden — your folder cleared away: the same two steps, ending with the reader's `tool` folder no longer as they wrote it;
+- permitted — your folder where a skill was placed: an install selects `kit` and places it, the reader removes that folder and puts a `kit` folder of their own there, and an install selects `kit` again; the reader's folder still stands as they wrote it;
+- forbidden — a placed name taken back: the same four steps, ending with the reader's `kit` folder no longer as they wrote it;
+- forbidden — your folder removed with the skill: an install selects `kit` and places it, the reader removes that folder and puts a `kit` folder of their own there, and an install selects neither skill; the reader's folder no longer stands as they wrote it;
+- permitted — your edit kept: the reader puts a `kit` folder of their own and changes a file in it, and an install selects `kit`; the reader's folder still stands as they last wrote it;
+- permitted — an edit to a placed skill written over: an install selects `kit` and places it, the reader changes a file in that folder, and an install selects `kit` again; `kit` stands as placed;
+- permitted — a placed skill no longer selected leaves: an install selects both skills and places them, and an install selects `kit` alone; `kit` alone is placed;
+- permitted — a late arrival: an install selects `kit` where nothing stands under that name, and the reader puts a `kit` folder of their own there while the install is placing `kit`; the reader's folder still stands as they wrote it, and `kit` is not placed there;
+- forbidden — a late arrival lost: the same install, ending with the reader's `kit` folder no longer as they wrote it;
+- permitted — placed skills removed: an install selects `kit` and places it, and the project's placed skills are removed; `kit` is no longer placed;
+- permitted — your folder kept at removal: an install selects `kit` and places it, the reader removes that folder and puts a `kit` folder of their own there, and the project's placed skills are removed; the reader's folder still stands as they wrote it;
+- forbidden — your folder removed with the placed skills: the same four steps, ending with the reader's `kit` folder no longer as they wrote it;
+- permitted — your folder at the user level: the reader puts a `kit` folder of their own in `.agents/skills/`, and an install of the global environment selects `kit`; the reader's folder still stands as they wrote it, and `kit` is placed in `.claude/skills/`;
+- forbidden — your folder at the user level written over: the same two steps, ending with the reader's `kit` folder in `.agents/skills/` no longer as they wrote it.
 
 ## References
 

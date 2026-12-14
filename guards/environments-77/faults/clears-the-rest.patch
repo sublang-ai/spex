@@ -1,0 +1,19 @@
+The placement clears from the agent folder every skill folder it does
+not place now, the reader's among them, where it should remove only
+the folders it placed there.
+
+diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
+index c4cb673..ff215b3 100644
+--- a/src/lib/environment/exports.ts
++++ b/src/lib/environment/exports.ts
+@@ -373,8 +373,8 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
+   // A folder the reader put there, one where a skill was placed
+   // included, is never removed or written over (environments-76).
+   const readers = (name: string): boolean => standing(join(dir, name)) && !placedHere(dir, name, previous);
+-  for (const name of previous.names) {
+-    if (names.includes(name) || readers(name)) continue;
++  for (const name of readdirSync(dir)) {
++    if (names.includes(name) || name.startsWith(".")) continue;
+     rmSync(join(dir, name), { recursive: true, force: true });
+     if (!report.removed.includes(name)) report.removed.push(name);
+   }

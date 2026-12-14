@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# Installs through the library's exportEnvironment into a project that
+# is also the user's home, from the project's own lock or from the
+# global environment's, each selecting skills of one package, acme/kit,
+# and the removal of the project's placed skills through removeExports,
+# with the reader putting, changing and removing skill folders in the
+# agent folders .claude/skills/ and .agents/skills/ between them, and
+# putting one while an install is placing a skill.
+format: 1
+values:
+  # A skill name. The package acme/kit provides a skill of each name,
+  # and the reader may put a folder of their own under any of them.
+  # TLC searches with these two.
+  skill:
+    declared: [kit, tool]
+events:
+  # One install. `selected`: the skills of acme/kit that the lock
+  # selects; where it selects none, the lock holds no package. `global`:
+  # true for an install of the global environment, with its own lock,
+  # into the user's home, whose user-level .claude/skills/ and
+  # .agents/skills/ it writes; false for an install of the project's
+  # environment into the project, whose project-level .claude/skills/
+  # and .agents/skills/ it writes. The project is the user's home, so
+  # both write the same two agent folders. `arriving`: a skill under
+  # whose name, in .claude/skills/, the reader puts a folder of their
+  # own, holding a SKILL.md and a second file, while the install is
+  # placing that skill: once it has begun copying the skill's files for
+  # that folder and before it returns; missing where the reader puts
+  # none. Should the install copy nothing for that folder, the reader
+  # puts it there once the install has returned.
+  install:
+    params: { selected: set of skill, global: bool, arriving: skill? }
+    # Read once the install has returned. `reader`: the skills under
+    # whose name a folder the reader put stands in .claude/skills/
+    # holding exactly the files the reader last wrote in it, with their
+    # bytes, and no other file. `placed`: the skills under whose name a
+    # folder stands in .claude/skills/ whose SKILL.md is the package's
+    # SKILL.md of that skill, as its release holds it. `agentsReader` and
+    # `agentsPlaced`: the same in .agents/skills/.
+    effect: { reader: set of skill, placed: set of skill, agentsReader: set of skill, agentsPlaced: set of skill }
+  # The removal of the skills placed in the project's agent folders,
+  # which a host calls when it stops pairing a working folder: every
+  # skill placed there goes.
+  unpair:
+    # Read once the removal has returned, as for an install.
+    effect: { reader: set of skill, placed: set of skill, agentsReader: set of skill, agentsPlaced: set of skill }
+  # The reader puts a folder of their own, holding a SKILL.md and a
+  # second file, under the skill's name, where nothing stands under that
+  # name. `agents`: in .agents/skills/, else in .claude/skills/.
+  put:
+    params: { skill: skill, agents: bool }
+  # The reader changes the SKILL.md of the folder that stands under the
+  # skill's name, whoever put that folder there. `agents` as for put.
+  edit:
+    params: { skill: skill, agents: bool }
+  # The reader removes the folder that stands under the skill's name,
+  # whoever put that folder there. `agents` as for put.
+  remove:
+    params: { skill: skill, agents: bool }
+files:
+  - src
+  - tsconfig.json
+  - package.json
+# The code the rule depends on: the placement of skills into agent
+# folders and their removal, with how each tells a folder Spex placed
+# from the reader's, and the agent table that names those folders
+# (review.md).
+code:
+  - src/lib/environment/exports.ts
+  - src/lib/environment/agent-folders.ts
+commands:
+  # The library's TypeScript build, into dist of the copy.
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
