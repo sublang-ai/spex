@@ -5,79 +5,76 @@
 
 ## Status
 
-Accepted.
-Amended by [DR-101](101-chinese-scaffolds-for-chinese-only-teams.md), [DR-234](234-translation-source-pins-stay-in-the-overlay.md).
+Accepted (2026-06-18); revised (2026-12-14).
 
 ## Context
 
-- `spex scaffold` emits English-only specs templates.
-- Teams authoring in another language need its writable syntax without forking the tool.
-- Teams working only in that language also need to read the authoring rules and starter specs.
-- English remains canonical.
-- The first non-English target is Chinese (`zh`).
+Teams need to write specs in their own language without maintaining a fork.
+A team working only in Chinese also needs to read the rules, use the Git and licensing packages and adapt the starter intent.
+Translations must track the English requirements without burdening readers with the hashes maintainers use for review.
 
 ## Decision
 
-### Language selection
+### Authoring language
 
-- `spex scaffold [--lang <code>] [<path>]` selects the language for a fresh scaffold.
-- `--lang` defaults to `en`; the initial supported codes are `{en, zh}`.
-- `zh` means Simplified Chinese (`zh-Hans` [[2]]).
-- Unsupported codes abort non-zero and list the supported codes.
-- The authoring language is set by the first scaffold. In create mode, absent `specs/meta.md` uses the explicit `--lang`, or `en` when omitted. An existing `specs/meta.md` makes its meta-27 declaration active, or `en` when the file predates meta-27. An explicit `--lang` that mismatches the active language aborts non-zero rather than silently skipping the existing file under [[scaffold-4](../packages/scaffold.md#scaffold-4)].
-- `spex scaffold --update --lang <code>` switches an existing scaffold's language, rewriting the bundled specs in the target language and leaving the project's own specs to a printed translation prompt [[scaffold-39](../packages/scaffold.md#scaffold-39)].
-- `spex scaffold --update` without `--lang` reads the language from the existing meta-27 declaration (see [Language as a spec item](#language-as-a-spec-item)).
+`spex scaffold` supports `en` and `zh`, with `zh` denoting Simplified Chinese (`zh-Hans` [[2]]).
+The CLI rejects an unsupported code with a nonzero exit and lists the supported codes.
+On creation `--lang` selects the language, defaulting to `en`.
+On creation, where `specs/meta.md` already exists, its declaration governs, with `en` assumed in the absence of a declaration.
+On creation a conflicting explicit `--lang` causes a nonzero exit before writing [[scaffold-29](../packages/scaffold.md#scaffold-29)] because skipping the existing file [[scaffold-4](../packages/scaffold.md#scaffold-4)] would silently leave a different authoring language in force.
 
-### Localization model
+Authors, including agents, read `meta.md` and write new project specs in the language declared by [[meta-27](../meta.md#meta-27)].
+Before overwriting framework files, `spex scaffold --update` reads that declaration to select templates without separate configuration.
+Without `--lang`, an undeclared `meta.md` matching a bundled English version means `en` silently.
+An unrecognized file without a declaration stops the update before it can overwrite a localized tree, while a missing file prompts a warning and repair in English [[scaffold-53](../packages/scaffold.md#scaffold-53)].
 
-- English under `scaffold/` is the complete, canonical source.
-- Localized files live in a sparse overlay `scaffold/i18n/<lang>/` that mirrors the same relative paths.
-- Bundled file resolution uses the overlay when present and falls back to English otherwise.
-- Localization adds meta-27 (declaring `en`) to the English base once as a language-neutral hook; later languages add overlay files only and do not edit the English base.
+### Coverage
 
-### Localization scope
+English under `scaffold/specs/` is complete and canonical.
+To translate templates into a new language, add overlay files under `scaffold/i18n/<lang>/` and never edit the English base.
+Use whole files at the same relative paths under `specs/` to avoid inserting translated regions.
+Resolution is per file, falling back to English at any missing path [[scaffold-31](../packages/scaffold.md#scaffold-31)].
 
-- A language overlay translates the complete bundled spec tree ([DR-101](101-chinese-scaffolds-for-chinese-only-teams.md)); the root license text, the managed agent-instruction marker and body, and tool-facing support prompts stay in their current language.
-- Item and record IDs, filenames, machine-readable markers, code syntax and citation targets keep their canonical forms.
-- Every localized item body or non-item file that differs from English is source-pinned; file titles are the only unpinned difference.
-- No word-level glossary ships.
-- [DR-000](000-spec-structure-format.md) defers DR/IR headings, the GWT mapping and GEARS clause forms to the active `meta.md`, so localized scaffolds cannot make framework documents disagree.
+Translate the human-readable content of the full bundled spec tree.
+For Chinese this includes the meta rules, structure decision, index, Git and licensing packages and starter intent [[scaffold-28](../packages/scaffold.md#scaffold-28)].
+Keep the meanings, filenames, item and record IDs, machine-readable markers, code syntax and citation targets.
+In `map.md` and the other files outside `meta.md` preserve the Markdown link targets.
+The Chinese `meta.md` links to the Chinese GEARS reference.
+The root `LICENSE`, managed agent-instruction marker and body, and tool prompts stay outside the translation.
 
-### Authoritative translations
+[DR-000](000-spec-structure-format.md) defers record headings, GEARS forms and the Given-When-Then mapping to the active `meta.md` so the localized framework documents cannot disagree.
+The Chinese forms of [[meta-6](../meta.md#meta-6)] and [[meta-7](../meta.md#meta-7)] follow the published GEARS reference [[1]] for the clauses (静态前置条件、状态前置条件、触发条件、所要求的行为) and mapping.
+The localized `meta.md` fixes the wording without a separate glossary.
 
-- Localized meta-6 and meta-7 draw on the published Chinese GEARS reference [[1]], which defines the clause meanings (静态前置条件 / 状态前置条件 / 触发条件 / 所要求的行为) and the GWT mapping.
-- Exact Chinese wording is fixed in localized `meta.md`, not by this DR, so it stays anchored to the cited reference without a separate glossary.
+### Translation review
 
-### Language as a spec item
+Keep English source pins only in `scaffold/i18n/<lang>/source-pins.json`, never in the translated Markdown [[scaffold-32](../packages/scaffold.md#scaffold-32)].
+Scaffolding and updating deliver the translated Markdown without the manifest.
+Key pins by the English path relative to `scaffold/`.
+For `meta.md` include every item, pin the whole file for translated non-item content and pin each changed item body separately under `specs/meta.md#<item-id>`.
+For every other translated file use one whole-file pin.
+A title change alone needs no pin.
+The drift checks flag missing items and stale pins so an English change calls for translation review.
 
-- meta-27 is a new framework item: spec content added for a project shall be authored in the language it declares; bundled instructions may remain English.
-- `--update` reads the same item to select localized templates, keeping the language self-described in `meta.md` with no separate marker or configuration file.
-- Agents read `meta.md` — reinforced by the `agent-specs.txt` pointer and `map.md` — before authoring: `--lang zh` writes a localized `meta.md` carrying meta-27, so new specs are authored in Chinese.
-- Before overwriting framework files, `--update` resolves the language from the existing meta-27 declaration, or from `--lang` when given — which switches the tree [[scaffold-39](../packages/scaffold.md#scaffold-39)] — and stops rather than guessing where an existing `meta.md` declares none [[scaffold-53](../packages/scaffold.md#scaffold-53)].
+### Updating a project
 
-### Overlay form and drift guard
+`scaffold/.file-history.json` records English and localized files separately under their bundled paths, including `i18n/<lang>/specs/`.
+Keep released hashes in order, including those of translations with inline pins, so an older untouched file still counts as pristine.
+After a release, the next change adds one working entry for the current file and further edits replace only that entry until release [[scaffold-21](../packages/scaffold.md#scaffold-21)].
+Intermediate edits need no entries because users receive released templates.
 
-- Localized files are full overlay files, not injected regions.
-- Each language keeps its per-item and whole-file source pins in a manifest beside its `specs/` directory, never in the translated Markdown ([DR-234](234-translation-source-pins-stay-in-the-overlay.md)); the drift guard checks `meta.md` item completeness and those pins, and translated `map.md` preserves the English index's link targets.
-
-### File-history manifest
-
-- Localized overlay files are recorded in `scaffold/.file-history.json` under their overlay paths (for example, `i18n/zh/specs/map.md`). This extends [[scaffold-21](../packages/scaffold.md#scaffold-21)] from `scaffold/specs/` to `i18n/<lang>/` while preserving its per-path rule for base and overlay entries: the final hash equals that file's current bundled content.
-- `--update` pristine detection ([[scaffold-22](../packages/scaffold.md#scaffold-22)]) becomes language-aware: a target is pristine when it matches a recognized version under its English base path or active-language overlay path.
-- The manifest records one hash per *released* version plus one working entry for the current bundled content, rewritten in place between releases ([[scaffold-21](../packages/scaffold.md#scaffold-21)]). Pristine detection asks whether a target file is an untouched copy of something we shipped, and only a released version can be in a target tree, so a hash for an intermediate commit can never match: appending per commit grew the manifest without adding reachable states — `specs/meta.md` reached 48 entries against 3 released contents — and buried the released hashes that do the work.
+An update recognizes pristine copies from English and the active language [[scaffold-22](../packages/scaffold.md#scaffold-22)].
+Only `spex scaffold --update --lang <code>` switches languages [[scaffold-39](../packages/scaffold.md#scaffold-39)].
+A matching code gives an ordinary update.
+A different code makes both languages count for pristine detection so untouched seeds convert.
+An explicit choice when the source is unknown switches without the stop or warning and recognizes all bundled languages.
+Updates replace framework files, warning on customizations, and keep customized seeds.
+A switch reports the change and prints a prompt for translating the project’s own specs, which calls for the author’s judgment.
 
 ## Consequences
 
-- English remains the source of truth; localization is additive and opt-in.
-- Generated specs are readable entirely in the target language, while requirement meanings stay those of the English source.
-- GEARS terminology matches the published reference, avoiding a maintained glossary.
-- Exact Chinese clause renderings live in localized `meta.md` (meta-6), informed by the cited reference [[1]]; this DR does not pin individual renderings such as `shall`.
-- The authoring language is self-described in `meta.md`, so `--update` needs no hidden state.
-- New languages are added by adding an `i18n/<lang>/` overlay.
-- Full overlays duplicate canonical content, so the drift guard enforces source freshness per translated item or file; region injection was set aside for whole-file simplicity.
-- `--update` must resolve the language before overwriting framework files.
-- The authoring language is set by the first scaffold and changed afterwards only by `--update --lang` [[scaffold-39](../packages/scaffold.md#scaffold-39)]; on the create path a mismatched `--lang` still errors rather than silently diverging.
-- The interface language is a separate choice sharing these language codes (the “The Interface Speaks the Reader's Language” decision).
+A Chinese-only team can read and adapt the entire scaffolded spec tree.
+The requirements and their relationships remain those of the English source.
 
 ## References
 

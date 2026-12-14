@@ -5,29 +5,26 @@
 
 ## Status
 
-Accepted.
+Accepted (2026-08-04); revised (2026-12-14).
 Amends [DR-012](012-spec-package-files.md), [DR-017](017-intent-records.md).
 
 ## Context
 
-- Spec-generation migration requires judgment, so it cannot be reduced to CLI rewrites.
-- The earlier mechanical migration of [DR-012](012-spec-package-files.md) and [DR-017](017-intent-records.md) restructured legacy trees in the CLI, and the installable migration skill chosen after it duplicates an agent prompt while adding installation and agent-specific discovery steps.
-- The published CLI does not ship the repository's `skills/` or `docs/` directories, so its guidance points installed users at files they do not have.
+Migrating a spec tree calls for judgment about which behaviors belong together and what a citation means after a move.
+A separate skill would duplicate the instructions and require installation and discovery specific to each agent.
+The published CLI omits the repository’s `skills/` and `docs/`, so pointing there would send installed users to files they lack.
 
 ## Decision
 
-The scaffold detects a legacy tree, refreshes the framework and gives the developer the migration prompt. An agent applies the structural migration.
+Bundle one self-contained, agent-neutral migration prompt with the CLI.
+When `spex scaffold --update` detects a legacy directory or an old-generation marker, it refreshes the framework and prints that prompt in place of the ordinary merge prompt [[scaffold-26](../packages/scaffold.md#scaffold-26)].
+The CLI leaves legacy content untouched.
+An AI agent applies the prompt to every legacy spec tree in the repository, preserving its meaning and record state.
 
-- The CLI shall bundle one self-contained, agent-neutral migration prompt and print it when `spex scaffold --update` detects a legacy spec generation.
-
-- A legacy update shall print that migration prompt instead of the ordinary update merge prompt.
-
-- The CLI shall continue to refresh the spec law without restructuring legacy content; an AI agent applies the printed prompt, `spex lint` is the sole mechanical gate, and human review closes the migration.
-
-- The migration skill, its separate guide, and its skill-local checker shall retire.
+The agent reconciles legacy content with the current package layout ([DR-000](000-spec-structure-format.md)) and moves legacy `iterations/` records into `intents/`.
+Use `spex lint` as the sole mechanical gate and finish with human review.
 
 ## Consequences
 
-- Any capable AI agent can migrate a tree without installing or discovering a skill.
-- The instructions users receive are shipped with the CLI and cannot drift from its guidance.
-- Legacy updates print a longer prompt, but only when that judgment work is required.
+A developer can give any capable agent the instructions printed by the installed CLI, with no separate guide to drift from them.
+Only legacy trees need the longer prompt.
