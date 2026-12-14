@@ -57,10 +57,10 @@ One run of TLC lists the model's steps for the code to be tested against.
 
 On a copy of the code, which validates the code against the model, and only where the first four hold:
 
-6. **Through the module**, where the binding has one: each case's steps are caused, the forbidden ones too, and each stated effect field compared; then every step of the model is caused once: a fresh start, a shortest sequence to its state, then its event.
-7. **Through the probes**, where it has them: the project's tests run in the copy, with `SPEX_RECORDS` naming an empty folder, and the lines they write are read into sequences, each found whole or not. With probes alone, Spex looks for each permitted case at the opening of a test sequence and compares its stated effect fields. With both sources, the module covers the cases. TLC still judges the test sequences.
+6. **Through the module**, where the binding has one, Spex causes each case's steps. It compares each stated effect field for a case failure except at the last step of a forbidden case, where TLC judges the observed effect. Then it causes every step of the model once, each after a shortest sequence from a fresh start.
+7. **Through the probes**, where it has them: the project's tests run in the copy, with `SPEX_RECORDS` naming an empty folder, and the lines they write are read into sequences, each found whole or not. With probes alone, Spex looks for each permitted case at the opening of a test sequence and compares its stated effect fields. With both sources, the module covers the permitted cases. Even with a module, Spex looks for forbidden cases at the start of test sequences. On the project's code this only names breaches. A missing opening or a mismatch adds no failure.
 8. **The records.** TLC walks every sequence, the module's and the tests', from the model's start through the model of the first translation, each no further than its first record that is not matched: an effect the rule forbids, an effect that is not the model's, or an event the model does not find legal. The records after it are counted as `not judged`.
-9. **Kept faults.** Steps 6 to 8 run again on a copy with each kept fault. A fault is caught only where TLC finds a judged record's effect forbidden by the rule. On that copy each forbidden case is looked for too: a fault **reproduces** a forbidden case where the code goes through the case's steps as they state and the effect at its last step is one the rule forbids.
+9. **Kept faults.** Steps 6 to 8 run again on a copy with each kept fault. Spex compares the violations on that copy with those on the project's own code to tell [which faults were caught and which cases they reproduced](#kept-faults-and-forbidden-cases).
 
 Proofs that are not accepted do not keep the code from being validated.
 A **step** is one event with its params and an effect: stated in a case, given by the model, judged by the rule, observed on the code.
@@ -261,8 +261,9 @@ Where the binding has a module and probes both, the first line is the module's, 
 | `its solvers: …` | The solvers the proof system names, each with its version, or `it names none`. Printed only where the run has a proof system | Nothing |
 | `revision <commit> [with changes], copied files sha256 <digest>` | The code that was validated: the Git commit, `with changes` where a copied file, or what a link among them led to elsewhere in the project, differs from it, and the first 12 hex digits of the copied files' digest. Without Git the line starts `no Git revision`; where no copy was made it ends `no files copied` | Nothing |
 | `limits: <n> seconds for each run of a tool and each command` | The time limit of the guard file | Nothing |
-| `Kept fault <name>: caught at step <k> of …`, `caught at record <k> of the sequence <name>` | On the copy with the fault, the code gave an effect the rule forbids; the sequence follows, with the model's effect and the observed effect at its last step | Nothing |
+| `Kept fault <name>: caught at step <k> of …`, `caught at record <k> of the sequence <name>` | The sequence below shows the first violation on this copy absent from the project's own code, with the model's effect and the observed effect at its last step | Nothing |
 | `Kept fault <name>: not tried — <reason>`, `not caught — <reason>` | The guard did not catch that fault | See [Kept faults and forbidden cases](#kept-faults-and-forbidden-cases) |
+| `Forbidden case "<label>": the code as it stands does this` | The project's own code reached the forbidden effect. Its first such sequence is named below | See [Violated on the code](#violated-on-the-code) |
 | `Forbidden case "<label>": reproduced by kept fault <name>`, with the sequence under it | A kept fault made the code do what the case says must never happen | Nothing |
 | `Forbidden case "<label>": reproduced by no kept fault` | No kept fault made the code do it | See [Kept faults and forbidden cases](#kept-faults-and-forbidden-cases) |
 | `Passes` | The guard passes | Nothing |
@@ -609,7 +610,7 @@ A guard gets one result: the highest row of this table that a run finds.
 | `Code differs from the model` | The code gave an effect the model does not give and the rule does not forbid, or did an event the model does not find legal there |
 | `Case failed` | A case did not go on the code as its steps state |
 | `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without the code, the translations differ, the rule applied at no step, the proofs were not accepted, a sequence did not repeat or was not whole, a permitted case was not seen, the tests failed, the binding failed, or an agent changed what it may not or its command failed |
-| `Rule proved, code validated` | TLC checked every state the model reaches, complete for the declared values, and the model never gives an effect the rule forbids. The proof system proved, for any values, that each model keeps the rule and that every other translation agrees with the first. On the code, every step of the model was caused once through the module, or every sequence the tests wrote was whole, every record was the model's, and every case went as its steps state |
+| `Rule proved, code validated` | TLC checked every state the model reaches, complete for the declared values, and the model never gives an effect the rule forbids. The proof system proved, for any values, that each model keeps the rule and that every other translation agrees with the first. On the code, every step of the model was caused once through the module, or every sequence the tests wrote was whole, every record was the model's, and every permitted case and all but the last step of each forbidden case the module caused went as stated |
 
 Report a result in these words, with what it assumes.
 `Rule proved, code validated` is no proof about the code: the code can still break the rule in a run no test made.
@@ -677,9 +678,15 @@ From the `On the code:` line to the result:
 On the copy, a step gave an effect the rule forbids.
 The report prints the sequence with the observed effects, the model's effect and the code's at its last step, and `forbidden by the rule`.
 It is found at a step of the model, `of this sequence`, or at a step of a case.
-Only the first violation is printed; the counts tell how many steps gave a forbidden effect, and how many were not reached because an earlier step of their sequence had already gone another way.
+Only the first violation is printed under `On the code:`. The counts include the other violations.
+Even when that first violation is in a permitted case, the report names each forbidden case the code itself carried out, in the order the guard item lists them.
 
-Where the binding has probes, it is found at a record of a sequence the tests wrote, here the second record of a test's sequence:
+```text
+  Forbidden case "a second taker gets the lock": the code as it stands does this
+    the module, the forbidden case "a second taker gets the lock"
+```
+
+A probe can also show a violation, here at the second record of a test's sequence.
 
 ```text
   On the code: the project's tests ran with the probes on: 3 sequences of records, 2 whole
@@ -939,11 +946,14 @@ The report's `assumes:` lines say what every result takes for granted, each with
 | `the tests reach the behavior that matters: not checked; the result says how much of the model the records reached, and not that the code met a forbidden case's steps` | With probes alone: the project's tests chose what ran, and the line of counts says how many of the model's steps they reached |
 | `the check record is true of this model: not checked` | Where the model check and the proofs were taken from the check record: that they held on this model is not checked again. A full run, `spex verify --full`, rests on no record |
 
-The kept faults show that the same check, on code with a known defect, sees the rule broken, and that each forbidden case can happen on the code.
+On a passing run the kept faults show that the same check, on code with a known defect, sees the rule broken, and that each forbidden case can happen on the code.
 
 ## Kept faults and forbidden cases
 
-A kept fault is caught only where, on its copy, TLC finds a judged record whose effect the rule forbids.
+A kept fault is caught at the first violation on its copy that Spex did not find anywhere on the project's own code.
+On either copy, TLC must say `"forbidden"` at the record under every translation that judges the sequence.
+Compare every record from the fresh start through that record. The events, params and observed effects must all match for two violations to be the same.
+Compare values by their types, so the order of a set's members makes no difference. Ignore sequence names, sources and later records.
 A mere difference from the model, a failed case or a failed test does not catch it.
 It is `not tried` where no copy was made for it, and otherwise `not caught`.
 Either keeps the guard from passing.
@@ -955,9 +965,11 @@ Make a separate fix only if the person asked in this conversation to fix that pr
 Never use a command or the module to rewrite copied project inputs or undo a kept fault.
 Never rewrite patches to cure a shared failure.
 
-On its copy each forbidden case is looked for too: in the sequence the module caused for it, and in every sequence of the tests that opens with its steps.
-A fault reproduces the case where the code went through the case's steps as they state and TLC finds the effect at the last step forbidden by the rule.
-Every forbidden case must be reproduced by some kept fault, or the guard does not pass: a forbidden case that no fault reproduces is one no check has shown the guard would catch.
+On each copy Spex looks for each forbidden case in the sequence the module caused for it and in every test sequence that opens with its steps.
+Each step must match every field it states, including at the last step, where TLC must find a violation.
+If the project's code does this, the report names its first such sequence and credits no fault for the case, even one caught elsewhere.
+The result already rules out a pass, so `Does not pass` gives no separate reason for that case.
+Otherwise a fault **reproduces** the case only through a violation absent from the project's own code. The report names the first sequence that shows this for each such fault.
 
 A fault caught and one not caught, from a run with both:
 
@@ -1006,6 +1018,7 @@ Never disable a check in the project itself. Leave the probe intact when plantin
 | --- | --- | --- |
 | `not tried — the check of cases without the code failed`, `the translations differ`, `the translations were not compared`, `the rule is broken on the model`, `the model was not checked`, `the rule applies at no step of the model` | The checks without the code did not all hold, so no copy was made | See the line the reason names |
 | `not tried — the binding failed: <cause>` | The binding failed before a copy stood: it has no module and no probes, as before Step 6, its declaration names no `files`, or the copy could not be made, the fault's or that of the project's code, without which no kept fault is tried | Before Step 6, nothing. Otherwise correct what the cause names |
+| `not caught — every violation on this copy was also found on the code as it stands` | TLC found violations, all present without the fault. No sequence follows | Report the breach in the project's code. This run did not show that the guard catches the fault |
 | `not caught — the code gave no effect the rule forbids in <n> steps tested`, with `; <k> did not give the model's effect` where some differed; with probes, `… in <n> records judged`, with `; <m> not matched`, `; the tests ended with status <s>` and `; the tests left processes running when they ended` where they hold | With the kept fault, no record judged gave an effect the rule forbids | If the test missed the trigger, exercise that path. For a module, declare missing values, add a permitted case for a history the shortest paths miss, or choose a reachable fault that tests the same observation. A replacement for a temporary breach must still restore the expected state before return. If the test triggered a breach, record its effect where it happens. If the test triggered the defect without a breach and both copies gave the same allowed result, compare their reasons as above. If the defect gave a different result that the rule still allows, choose a fault that breaks the rule |
 | `not caught — the patch does not apply: <cause>` | A file it names was not copied or is not text, or a hunk matches nowhere: the code has moved | Write a replacement on today's code that reproduces the same forbidden cases. While bringing a guard in step, only a fault whose patch no longer applies may be replaced |
 | `not caught — the patch changes nothing` | After the patch every copied file is as it was | Write a patch that changes what the code does |
@@ -1018,7 +1031,7 @@ For `Forbidden case "<label>": reproduced by no kept fault`:
 
 - Where every kept fault is `not tried`, settle what kept them from being tried first.
 - Otherwise write a kept fault that makes the code do what the case says must never happen, or mend the one meant to. With a module, the module causes the case on each fault's copy; with probes alone, a test must open with the case's steps on the fault's copy.
-- A fault that breaks the rule elsewhere is caught but does not reproduce this case.
+- A violation found only on a fault's copy can catch it elsewhere without reproducing this case.
 
 A patch that names a path outside the declaration's `code`, a probe, or that is no unified diff of the kind allowed, is not one of these: the guard is `Cannot be checked` ([formats.md](formats.md)).
 
@@ -1044,7 +1057,7 @@ A guard passes only where all of these hold:
 - it has two translations or more, and they agree;
 - the result is `Rule proved, code validated`, which needs the proofs accepted;
 - it has at least one kept fault, and every one is caught;
-- every forbidden case is reproduced by a kept fault;
+- the kept faults reproduce every forbidden case the project's own code did not carry out;
 - no agent revised a file in this run.
 
 ## The check record
