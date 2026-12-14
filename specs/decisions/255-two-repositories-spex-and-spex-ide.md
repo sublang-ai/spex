@@ -5,8 +5,8 @@
 
 ## Status
 
-Accepted (2026-12-05); revised (2026-12-07).
-Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-185](185-the-suites-a-change-reaches.md), [DR-199](199-release-gated-full-validation.md), [DR-220](220-tags-own-release-versions.md), [DR-253](253-a-test-file-that-outlives-its-tests-fails-by-name.md).
+Accepted (2026-12-05); revised (2026-12-14).
+Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-220](220-tags-own-release-versions.md), [DR-253](253-a-test-file-that-outlives-its-tests-fails-by-name.md).
 
 ## Context
 
@@ -91,9 +91,8 @@ The division is the package line: `spex` keeps the published `@sublang/spex` pac
 ### Checks
 
 - Each repository protects its own `main` behind one `checks` result and merges on green.
-- `spex` has one package, so every pull request builds it and runs its tests, the spec lint and `spex verify`; its full validation is the platform matrix before a CLI release.
-- `spex-ide` keeps the selection of the suites a change reaches, among its own workspaces; documentation alone runs the spec lint of the installed CLI.
-- The cache of the pinned TLC jar stays with `spex`; the Electron and dugite caches go with `spex-ide`.
+- The CLI's one package follows [DR-199](199-release-gated-full-validation.md) for pull requests and full release validation. Its TLC cache belongs here ([DR-228](228-ci-keeps-its-downloads.md)).
+- `spex-ide` selects suites by affected workspace and lints documentation-only changes with the installed CLI. It runs its own full validation before an app release.
 - A test goes with the side whose rule it checks.
   That the core holds no copy of the library, and that the example's `meta.md` matches the scaffold's, are checked in `spex-ide` against the installed package.
 - The Skill Atlas page's browser tests go with the skill to `spex`, with a browser as a development dependency only.
@@ -132,7 +131,6 @@ The division is the package line: `spex` keeps the published `@sublang/spex` pac
 ### Effect on earlier decisions
 
 - [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md): the core imports the library from the registry package, not from the workspace; one library and two hosts stand.
-- [DR-185](185-the-suites-a-change-reaches.md) and [DR-199](199-release-gated-full-validation.md): the selection, the documentation rule and each channel's full validation apply per repository as above.
 - [DR-220](220-tags-own-release-versions.md): each repository prepares its one channel's version from its tag, and the CLI channel admits prerelease tags.
 - [DR-253](253-a-test-file-that-outlives-its-tests-fails-by-name.md): the core's runner preloads the exit guard from the installed package.
 

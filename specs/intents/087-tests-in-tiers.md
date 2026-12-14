@@ -9,7 +9,8 @@ Completed on `ir-087-tests-in-tiers` and merged to `main` in 12856ef on 2026-09-
 
 ## Intent
 
-Implement [DR-086](../decisions/086-tests-in-tiers.md) and DR-087: smoke coverage of the three fresh-user scenarios, the gates by tier, beta app releases, the fresh-user review of the interface, and the removal of low-return tests.
+Cover the three fresh-user scenarios, set the gates by tier, support beta app releases under DR-087, review the interface as a fresh user and remove low-return tests.
+[DR-199](../decisions/199-release-gated-full-validation.md) records the current CLI checks for pull requests and releases.
 
 ## Deliverables
 
