@@ -127,8 +127,8 @@ Selection, within a solution:
 
 ### Installing
 
-- The store, under the home, is a cache of verified bytes: it keeps each distinct file once, named by its SHA-256, written once after its digest is verified and kept while a lock of an environment the home knows selects it; an install copies each selected file out of it, verified again, as an ordinary file ([DR-251](251-installs-copy-from-the-store.md)). `cache/` holds fetched archives and metadata and may be deleted. Registry credentials live in `local/credentials.yaml`.
-- Installing keeps only the selected files. It fetches them by any transport the registry offers [[9]] or from the repository at the locked commit, and stores a file only when its SHA-256 matches the lock's `files`, taken from the registry's file list [[9]] or, for a Git source, at resolution. It re-checks the portable-path rules. It runs no code.
+- For registry and Git sources, install only the selected files, checking portable paths and each file's SHA-256 against the lock. The digest comes from the registry's file list [[9]] or the Git tree at the locked commit. Use the verified store under the home as [DR-251](251-installs-copy-from-the-store.md) decides. Installation runs no package code.
+- `cache/` holds disposable archives and metadata. Registry credentials live in `local/credentials.yaml`.
 - An environment changes atomically: the new installed files are complete before they replace the old ones.
 - An aliased skill is copied with its `name` rewritten, because Agent Skills requires a skill's `name` to match its folder's name [[1]]. Verified files are never changed.
 
