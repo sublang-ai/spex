@@ -96,7 +96,7 @@ A request names one source:
 | Path | `path` | A folder relative to and inside the environment’s root ([DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md)) |
 | Git | `git`, `rev`, optional `path` | A repository the Git host or this device's Git can read, at a branch, tag or commit, with an optional folder inside |
 
-- A request may add `select`, a list of `{artifact, language}`, and `alias`, the id of a skill or playbook to the Agent Skills name [[1]] its skill is exported under.
+- A request may add `select`, a list of `{artifact, language}`, and `alias`, the id of a skill, playbook or spec to the Agent Skills name [[1]] its skill is exported under.
 - A direct request fixes the source of that spec package for everything that requires it. Every other spec package comes from the registry.
 
 ### The lock: `spex.lock`
@@ -109,7 +109,7 @@ A request names one source:
 
 - A resolution holds the exact `source`: a registry version and archive checksum; a path with the version, dependencies and `requires` its manifest states; or a repository and commit. It also holds `required-by`, which spec packages required it; `artifacts`, each selected artifact with its chosen language and whether that was a fallback, both shown where environments are listed; `files`, every selected file with its SHA-256 and executable flag; and `exports`, exported names to artifact ids.
 - A path source records no files. It is used where it is, as path dependencies are in Cargo [[5]] and npm [[10]]: nothing is copied into `.spex/packages/`, each working folder runs its own files, and a device whose working folder lacks it reports it missing.
-- A lock is stale when its `requests` digest no longer matches `spex.yaml`, or a path source's manifest no longer states the version, dependencies and `requires` the lock recorded or no longer holds an artifact the lock selected. A stale lock installs nothing new; the last files stay, and Spex asks you to resolve again. A lock changes only when you change `spex.yaml` or ask Spex to resolve again.
+- A lock is stale when its `requests` digest no longer matches `spex.yaml`, or a path source's manifest no longer states the version, dependencies and `requires` the lock recorded or no longer holds an artifact the lock selected. Installing directly from a stale lock leaves the previous files in place and requires resolution. The CLI’s `install` resolves a missing or stale lock first ([DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
 
 ### Resolution
 
