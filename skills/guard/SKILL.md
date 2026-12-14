@@ -1,11 +1,11 @@
 ---
 name: guard
-description: Drafts a guard with a person. A guard is a test item that spex verify carries out, together with the files under guards/ that say how. It checks one rule, a behavior item, on every change, through permitted and forbidden cases in plain words that the person approves, a declaration written from the code the rule depends on, translations of the rule and of what that code does into TLA+ drafted by independent agents, a model that the TLC model checker checks at a few declared values and the TLA+ proof system proves for any values, a binding through which the project's real code is validated against that model, and a kept fault for every forbidden case. Also brings a guard in step with a change to its code. Use when the user asks to guard or protect a behavior, to keep a rule from breaking in later changes, to add or redraft a guard, or when spex verify asks to bring a guard in step. Not for running the checks alone, which is spex verify, and not for writing ordinary tests or the behavior's code.
+description: Drafts or strengthens a Spex guard with a person. Use when asked to protect a behavior, resume a guard by rule or guard ID, require test probes, extend a guard's driver, redraft a guard, or bring it in step after a code change. A guard pairs approved cases with independent TLA+ translations and checked proofs. It validates real code through a driver, test-only probes, or both. For checks alone run spex verify.
 license: Apache-2.0
 compatibility: Requires the spex command with verify --full, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.9.0"
+  version: "3.10.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -80,8 +80,8 @@ They need no independent author because the proof system checks each proof befor
 
 ## Input
 
-The behavior to protect: a spec item, or a plain description where the project has no specs yet.
-A guard checks one rule; choose one whose breaking would matter, such as an approval, a charge or an entitlement.
+Take one behavior in plain words, a rule ID or a guard ID and any evidence the person requires, such as “require probes in the retry tests”.
+Use Step 1's inspection to find an existing guard before drafting. To strengthen it, [resume that guard](references/evidence.md#resume-a-guard).
 To bring a guard in step with a change to its code, follow [Bringing a guard in step](#bringing-a-guard-in-step) instead of the steps below.
 
 ## Workflow
@@ -138,6 +138,7 @@ Include guards that share a changed file even if both digests match. If approved
 ### Step 2: Read the code and write the declaration and the guard file
 
 Now read the code that does what the rule speaks of.
+[Compare actual tests with the proposed driver](references/evidence.md#compare-the-sources) before settling the events.
 For a rule about every call, follow each distinct path through wrappers. Identify all relevant writers and where paths converge before the protected effect.
 Can the same instance take another call while the first is pending? If calls must run one at a time, find what enforces that order.
 The model says what that code does, as far as the rule depends on it, so the declaration is written from the code:
@@ -356,7 +357,7 @@ Until Step 6 the report reads `On the code: not validated` and `Result: Inconclu
 
 [references/formats.md](references/formats.md) gives the form of the module, of a probe's lines and of the declaration's keys, with a binding of each kind.
 
-Choose evidence that can reveal a breach when the rule applies.
+Choose evidence that can reveal a breach when the rule applies. [Record the choice and check each source](references/evidence.md), including any required probes.
 Even reaching every model step can miss a path in the code. Exercise each bypass or explain why it cannot matter.
 Vary each field the rule names and each other field that changes the outcome, one at a time, holding the others equal.
 Try absence where it matters.
@@ -368,7 +369,7 @@ For [an outside action during a call](references/formats.md#an-outside-action-du
 | --- | --- |
 | Module | When a real call's final result can show the breach, drive the call with representative inputs and read the effect from the implementation or the resource it changed. For an input prepared by the test, use its real producer or check the fields the call uses against that producer. |
 | Probes | Use test-only probes when the implementation chooses an action or order that matters to the rule, or when ordinary tests reach a sequence the module cannot faithfully drive. Record actual inputs and effects where they take effect, including refusals or failures the model distinguishes. |
-| Both | Use both when ordinary tests add histories of the same events and effects beyond those the module drives. TLC walks each sequence from its own start. Identify the source of each sequence used as evidence. |
+| Both | Use both when ordinary tests add histories of the same events and effects beyond those the module drives, or expose a distinct risk on another path or at another boundary. TLC walks each sequence from its own start. Identify the source of each sequence used as evidence. |
 
 Before the first driver run, declare any build `commands` so the clean copy builds from source. Never rely on an old `dist`.
 Use `commands` only to build from the copy's sources and `tests` to run the project's tests with probes.
@@ -486,7 +487,7 @@ Without `SPEX_AGENT` the guard is checked as it stands, with `Not brought in ste
 - When the code the rule depends on changes, bring the guard in step, as above.
 - A second guard on the same interface reuses the binding: start at Step 1 with a new rule and name the same binding in its guard file.
 - A change to a probe, a translation, a kept fault or the binding alone needs no new approval.
-  Run `spex verify <guard>` and check the report's counts to see how much of the model the tests still reach.
+  Run `spex verify <guard>`. With probes, use `--keep` to [check the contribution](references/evidence.md#check-the-contribution) of each test the review note relies on, even when the driver reaches every model step.
 
 ## Rules that hold throughout
 
@@ -502,6 +503,5 @@ Without `SPEX_AGENT` the guard is checked as it stands, with `Not brought in ste
 
 ## Customizing
 
-The details are plain files in `references/`.
 `drafter-prompt.md` is what each Drafter is told, and `prover-prompt.md` what each Prover is told; edit them to change how a translation or a proof is written.
 `formats.md` and `results.md` describe the files `spex` reads and the report it prints, so change them only when `spex` changes.

@@ -4035,6 +4035,46 @@ describe('the repository\'s skills', () => {
     assert.match(String(guard.frontmatter.compatibility), /reuse accepted proofs from the check record without TLAPM/);
   });
 
+  test('guard routes new and returning users to evidence from real tests (agent-skills-14)', () => {
+    const guard = byName('guard');
+    const source = fs.readFileSync(guard.file, 'utf8');
+    const zh = fs.readFileSync(path.join(guard.dir, 'SKILL.zh-CN.md'), 'utf8');
+    const check = stepText(guard, guard.steps[5]);
+    const evidence = (suffix) => fs.readFileSync(path.join(guard.dir, 'references', `evidence${suffix}.md`), 'utf8');
+    const enGuide = evidence('');
+    const zhGuide = evidence('.zh-CN');
+
+    assert.match(guard.frontmatter.description, /resume a guard by rule or guard ID.*require test probes/);
+    assert.match(source.split('## Workflow')[0], /references\/evidence\.md#resume-a-guard/);
+    assert.match(stepText(guard, guard.steps[1]), /actual tests.*proposed driver.*before settling the events/);
+    assert.match(check, /references\/evidence\.md/);
+    assert.match(check, /Use both.*another path or at another boundary/);
+    assert.match(source.split('## Later changes')[1], /evidence\.md#check-the-contribution.*each test the review note relies on/);
+    assert.match(zh.split('## 之后的变更')[1], /审查说明所依赖的测试.*evidence\.zh-CN\.md#核实探针提供的证据/);
+    assert.match(zh, /规则 ID 或守卫 ID[\s\S]*references\/evidence\.zh-CN\.md#继续完善已有守卫/);
+    assert.match(zh, /确定事件之前.*比较实际测试与拟用的驱动模块/);
+    assert.match(zh, /其他路径或边界.*两者并用/);
+
+    for (const guide of [enGuide, zhGuide]) {
+      for (const key of ['approval.json', 'SPEX_TLAPM', 'binding.yaml', 'review.md', 'SPEX_RECORDS',
+        'spex verify --keep <folder> <guard>', 'lines/*.jsonl', 'sequences.txt', 'SpexRecords.user']) {
+        assert.ok(guide.includes('`' + key + '`'), `the evidence guide names ${key}`);
+      }
+    }
+    assert.match(enGuide, /already supply the evidence.*stop/);
+    assert.match(enGuide, /Step 6.*driver, existing probes.*current approval/);
+    assert.match(enGuide, /fresh checks.*no redraft.*Verify each affected guard by name/);
+    assert.match(enGuide, /tests considered.*why you chose one or both/);
+    assert.match(enGuide, /whole, nonempty sequence.*combined record counts cannot/);
+    assert.match(enGuide, /unmet.*`Passes`/);
+    assert.match(zhGuide, /已经提供了所需证据.*停下/);
+    assert.match(zhGuide, /步骤 6.*驱动模块、已有探针.*当前有效的批准/);
+    assert.match(zhGuide, /重新检查模型和证明.*无需重新起草.*验证受影响的守卫/);
+    assert.match(zhGuide, /考虑过的测试.*为什么选用其中一种或两者并用/);
+    assert.match(zhGuide, /完整、非空序列.*记录总数.*无法证明/);
+    assert.match(zhGuide, /`Passes`.*未满足/);
+  });
+
   test('the scan exposes rule-miner as an independent workflow (agent-skills-20)', () => {
     const find = byName('rule-miner');
     assert.ok(find, 'the rule-miner skill is reported');

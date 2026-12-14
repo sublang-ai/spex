@@ -972,6 +972,22 @@ It stops at `awaiting approval` unless you expressly authorized it to approve th
 While a breach or dispute blocks drafting, the agent leaves the draft and any check record changes uncommitted and names the files in its report.
 Otherwise commit the guard with the check record its last `spex verify` left.
 
+## Strengthen an existing guard
+
+Ask the agent in plain words, for example “Use guard on lock-3 again. Keep the driver and require probes in the queue tests.”
+You can also name the guard (`lock-9`) or describe the rule.
+The skill checks what the current binding already observes, keeps working evidence and adds any missing probes.
+If the tests cannot supply the requested evidence, the agent explains what remains unmet even if `spex verify` prints `Passes`.
+
+For example, the lock driver reaches all 52 model steps. Its shortest paths never have Bob try three times while Ann holds the lock.
+A queue test can check that Bob gets the lock once Ann leaves yet miss a mistaken grant on his third attempt.
+Recording each attempt and its result lets TLC catch the error at the fourth record, counting Ann's initial take.
+Look for the named test in the binding's review note and the [retained sequences](#keeping-a-runs-files). The report combines driver and test counts.
+
+Adding probes to an unchanged interface leaves the approved items, translations and proof files intact.
+Editing `binding.yaml` makes Spex check the model and proofs again, so have TLAPM available.
+If the test reaches another writer outside the declared code or needs a different event, the agent revisits the declaration and translations.
+
 ## Probes
 
 Choose an observation that can reveal a breach when the rule applies.
@@ -979,7 +995,7 @@ For a rule about the final contents of a file, a JavaScript module can call the 
 If a lock must have only one holder throughout a call, reading the final holder would miss a second grant that was undone before return.
 Use test-only probes then, to record grants and releases in the order they take effect.
 
-Use both a module and probes when your tests add histories of the same events beyond the cases and steps the module drives.
+Use both a module and probes when your tests reach additional histories or can reveal a different failure through the same events, such as a failed database commit hidden by a simulated store.
 A probe is written in your code's own language, and writes one JSON line for each event it observes in tests.
 It writes nothing unless `SPEX_RECORDS` is set.
 Every file whose code writes a line or works out what one holds is a probe, so a helper your tests call to cause an event and record it is one.

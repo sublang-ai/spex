@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-08).
+Accepted (2026-12-08), revised (2026-12-13).
 Amends [DR-244](244-a-guard-is-checked-on-the-implementation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md).
 Amended by [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md).
 
@@ -34,14 +34,15 @@ For the lock example, observing actual grants and releases in the order they tak
 ### Connect the model to the running code
 
 Declare the events, inputs and effects from the code, after the rule and the cases are settled and before drafting the independent translations.
-Once the translations agree and their proofs are written, choose evidence that can reveal a breach at the moment the rule applies [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
-Use the following criteria to choose a module, probes or both for the binding defined in [DR-244](244-a-guard-is-checked-on-the-implementation.md).
+Before settling the events, compare the proposed driver with the project's actual tests and identify where a breach would be observable [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
+Even a driver that reaches every model step can miss a history, another implementation path or the effect on a real resource that the fixture replaces.
+Once translations agree and the proofs are written, use the following criteria to choose a module, probes or both for the binding defined in [DR-244](244-a-guard-is-checked-on-the-implementation.md).
 
 | Evidence | When it supports the rule |
 | --- | --- |
 | Driver (binding module) | The driver can establish the relevant modeled states, call a real interface with representative inputs, and measure the protected result when the operation has completed. If an input is prepared by the test, use its real producer or check the fields the operation relies on against that producer. |
 | Test-only probes | A real test reaches histories a driver cannot reproduce faithfully, or the implementation chooses an action or order that matters to the rule. A probe records each relevant event where its effect becomes observable, including a refusal or failure when the model distinguishes it. |
-| Both | The driver exercises the cases and reachable model steps at the declared values. Probes supply additional histories from ordinary tests of the same operations and effects. Replay each sequence from its own start and identify its source. |
+| Both | Keep the driver's cases and model steps and add probes when a test can faithfully observe a distinct risk through the same events and effects. A different writer or a real commit can add evidence even for the same sequence of inputs. Replay each sequence from its own start and identify its source. |
 
 For each step in a sequence, record the event, its actual inputs and the observed effect.
 TLC replays the sequence from the model’s starting state and reports the first record the model cannot explain [[guards-55](../packages/guards.md#guards-55)].
@@ -60,6 +61,8 @@ For that fault, identify the forbidden intermediate effect in the recorded seque
 
 When choosing the evidence, in the drafting workflow of [DR-252](252-a-guard-is-kept-beside-the-code.md), the author writes one short note per binding at `guards/bindings/<name>/review.md`.
 If an existing binding has no note, the author writes one when next revising a guard that uses it.
+Record which tests were considered and what each source adds or why one suffices.
+For probes, identify an actual test sequence and its relevant effects in the check, since the combined counts alone cannot show what the tests contributed.
 For each declared event, name who performs it and point to the code that performs it or the outside action it represents.
 For an event with a measured effect, point to where the test reads it and say what it reads and when.
 For an event that only prepares state, say what it prepares.
@@ -68,6 +71,14 @@ Name each party the code calls whose behavior the model takes, and what the mode
 Guards sharing a binding reuse the same `review.md`, with any reason specific to one guard recorded under that guard's name.
 Update the note when the mapping changes so a reviewer of the change can check it against the source.
 Independent model drafters receive only the inputs specified in [[agent-skills-13](../packages/agent-skills.md#agent-skills-13)].
+
+### Strengthen an existing guard
+
+A person can ask for more evidence for a rule that already has a guard, including requiring probes in ordinary tests [[agent-skills-21](../packages/agent-skills.md#agent-skills-21)].
+Resume work on that guard and retain the evidence it already has.
+A request for probes requires an observed test sequence even if the driver alone passes.
+If the tests cannot supply that evidence, explain the gap.
+The request changes neither the CLI pass criteria nor what the person approves.
 
 ## Consequences
 
