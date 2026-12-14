@@ -201,8 +201,8 @@ export async function settle(env: Environment, mode: SettleMode): Promise<Settle
   const locked = mode === "resolve" ? env.readLockForUpdate() : env.readLock();
   if (read === null && locked === null) return null;
   const { root, requestsFile, lockFile } = env;
-  // The environment's registry: the one its `spex.yaml` names, else its
-  // Space's in a file naming none (environments-2, environments-38).
+  // Use the registry named in `spex.yaml` or the public default
+  // (environments-2, environments-38).
   const target = env.registryOf(read?.requests ?? null);
   const context = { origin: target.origin, scope: target.scope };
   const instance = target.origin;
