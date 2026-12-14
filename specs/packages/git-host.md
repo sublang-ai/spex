@@ -35,7 +35,7 @@ When a caller requests Git credentials for a package source from a signed-in Spa
 
 #### git-host-31
 
-The shared sign-in client shall bind each authorization, device, token, refresh and revoke request to its `registry` or `space` scope, defaulting an omitted client scope to `space`, and keep credentials independently by canonical origin and purpose, treating legacy origin-only entries solely as Space credentials ([DR-168](../decisions/168-independent-package-registry.md)):
+The shared sign-in client shall bind each authorization, device, token, refresh and revoke request to its `registry` or `space` scope, defaulting an omitted client scope to `space`, and keep credentials independently by canonical origin and purpose, treating legacy origin-only entries solely as Space credentials ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)):
 
 - registry sign-in reads its account through the registry account API, acquires no host description or Git origin, and registers no Space;
 - refresh, refusal and sign-out affect only the selected purpose's credential, even when both share an origin, and use the complete pair that the call used [[storage-66](storage.md#storage-66)], including when a registry caller reports a refusal.

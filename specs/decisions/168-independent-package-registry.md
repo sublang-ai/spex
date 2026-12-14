@@ -11,39 +11,30 @@ Amended by [DR-200](200-publishing-names-need-registry-authority.md), [DR-216](2
 
 ## Context
 
-The owner directed that package management and Space management be separated, preserving existing accounts and records.
-The package manager is already one library used by the standalone CLI and IDE.
-However, an environment's `space` also selected its registry, publishing destination, account and credential.
-Registry failures could sign out the Space, and origin-only credential slots cannot represent independent registry and Space grants at the same URL.
-The owner requires one public default registry, isolated Spaces and independent package permissions.
+A project can use the same packages in several Spaces.
+Even at one origin, access to the project’s records says nothing about who may download a private release or publish under its name.
+Identical bytes at two registries do not transfer ownership of a namespace or permission to use it.
 
 ## Decision
 
-Package resolution and publishing use the environment’s registry and its registry-purpose credentials.
-Space authorization is scoped separately.
+A Space holds records.
+A registry supplies immutable package releases and controls namespace ownership, private reads and publication.
+Keep `registry` independent of `space` in `spex.yaml` and select the service and grant by purpose ([DR-216](216-registry-and-space-accounts-stay-apart.md)).
 
-- A registry supplies immutable packages and controls namespace ownership, publication and private reads.
-  A Space holds a person's records.
-  The same origin may offer both registry and Space capabilities.
+Read the registry descriptor and Space directory without credentials.
+A directory entry grants no trust to receive credentials.
+Read the sign-in providers from the descriptor.
+The canonical registry authenticates through GitHub.com or GitLab.com.
+Never forward credentials across origins on a redirect.
 
-- `spex.yaml` names the package registry independently as `registry: <origin>`.
-  New environments record `https://spex.sublang.ai` as the default registry; an explicitly chosen registry is preserved across Space placement.
-  `space` selects record sync and the preferred credential broker for Git sources, never the registry.
+Allow anonymous public reads.
+Private reads and publication require the registry’s own grant and current permission.
+Use the registry’s authorized namespaces, with provider metadata where supplied, for publishing names ([DR-200](200-publishing-names-need-registry-authority.md)).
 
-- A manifest without `registry` selects the public registry ([DR-216](216-registry-and-space-accounts-stay-apart.md)).
-  Installs keep the lock's source origin, version, checksums and provenance, using the locked registry or an explicitly trusted equivalent source, not every signed-in Space; matching bytes alone never transfer namespace ownership or permission.
-
-- Registry sign-in and Space sign-in are separate grants, credential slots, refresh and sign-out operations even when their origins are equal.
-  Existing origin-only credentials remain Space credentials and are not promoted to registry credentials.
-  A registry failure cannot sign out a Space, and a Space failure cannot sign out the registry.
-
-- Public packages need no account.
-  The canonical registry authenticates through GitHub.com or GitLab.com; private reads and publication need that registry's own grant and live namespace permission.
-  A person with only a Space sign-in can install public packages; no Space account creates registry authority.
-
-- Publishing offers all registry namespaces the registry account may publish to, with provider metadata.
+When resolving again to the same version and checksum, keep the registry origin recorded in the lock.
+For registry downloads during installation, ask only that origin or one the host explicitly trusts in its place.
+For those downloads verify the locked version, checksum and file digests without changing the recorded source.
 
 ## Consequences
 
-Compatibility registry reads remain served at old origins until their data and client migration are verified; authenticated reads are never redirected across origins.
-Integration and live acceptance cover independent same-origin sign-in, refresh and sign-out; anonymous public installs; private installation and publication; manifests without `registry`; two Spaces using one registry; and directory discovery.
+Neither the current registry choice nor a list of signed-in Spaces supplies a fallback when the locked registry refuses a release.
