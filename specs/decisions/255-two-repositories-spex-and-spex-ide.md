@@ -13,6 +13,9 @@ Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-1
 The owner asked to divide the one repository in two: `spex`, holding every function of Spex that works from the command line, guards included, and `spex-ide`, holding the graphical interface.
 The owner also decided that both repositories hold the history up to the division, that reaching a home's records and the Space sync from the command line is not a goal, and that `@sublang/spex` may depend on Cligent, or on Playbook, where a function needs it.
 
+The products need independent validation and release schedules.
+The packaged app must identify the exact published CLI it carries, which a local workspace version cannot guarantee.
+
 Measured on the tree of 2026-12-05:
 
 - The code depends one way.
@@ -21,9 +24,6 @@ Measured on the tree of 2026-12-05:
   Its runtime dependencies are `yaml`, four Markdown parsing packages and `@openclaw/fs-safe`.
 - The core is the interface's backend, not a library.
   Its entry is the service with its WebSocket protocol; 14 of its 54 modules, 3,400 of 41,800 lines, are free of the service, the sessions and the engine, and nothing but the interface, the shells and the journeys consumes it.
-- One repository couples the two release channels where they share nothing.
-  A change to the CLI runs every suite of the app, the CLI's release validation builds every workspace, and the packaged app carries the workspace's build of the CLI under whatever version its source holds: 5.0.0 while `cli-v6.0.0` is published.
-- The two sides do change together: of the last 300 commits, 56 touched the CLI and 27 of those also touched the core, the interface or a shell.
 - The specs divide by package as the code does: 6 packages specify the CLI side, 17 the app side, 3 state the conventions every project keeps, and 3 (`environments`, `git-host`, `storage`) specify one function hosted on both sides.
   Only 5 citations run from an app-side package to a CLI-side one, and none the other way.
 - Their items do not divide so yet.
@@ -51,18 +51,14 @@ The division is the package line: `spex` keeps the published `@sublang/spex` pac
 
 ### The repositories and their history
 
-- The existing repository stays `spex`: it keeps its name, its tags, its releases and the npm package's source address.
-- `spex-ide` began as a complete copy of `spex`'s history, with the `app-v*` tags, at the division of 2026-12-06.
-  It adopted `@sublang/spex` 7.0.0, the last release published from the undivided tree.
-- Each repository removed the other's files by ordinary commits; no history is rewritten in either.
-- In `spex` the package is at the repository's root, as one package with no workspaces; the scaffold ships from `scaffold/` with no staged copy.
-- Releases already published stay where they are; new app releases publish from `spex-ide`.
-  The first of those takes as its predecessor the last app release published from `spex`, so its notes list the changes since that one.
-- An issue belongs in the repository its subject is in; those open at the division moved there.
+- Both repositories preserve the shared history through the division without rewriting it. `spex-ide` retains the `app-v*` tags.
+- `spex` keeps its name, tags, published releases and npm source address. Its single root package ships `scaffold/` directly.
+- App releases publish from `spex-ide`. Its first app release takes the last one published in `spex` as the starting point for its notes.
+- An issue belongs in the repository its subject is in.
 
 ### The contract between them
 
-- `spex-ide` takes `@sublang/spex` from the npm registry at a declared version range, locked with its integrity value.
+- The IDE consumes the same library as the CLI ([DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md)). It takes `@sublang/spex` from npm at a declared version range, locked with its integrity value.
   Its committed files name no workspace link, path, Git address or tarball for it.
   The registry-only gate checks that the core, both shells and the browser journeys resolve the same version from the npm registry with matching integrity at every resolved path.
   Playbook's and the compiler's own copies are theirs, and the gate does not count them.
@@ -71,22 +67,19 @@ The division is the package line: `spex` keeps the published `@sublang/spex` pac
   `spex.yaml` and `spex.lock` are the package inputs they share, and a version refuses one whose format is newer than it knows.
   What either leaves under `.spex/` and in `specs/`, the other takes by its contents, never by which host wrote it: an install keeps a tree whose record and files match the lock and replaces any other [[environments-7](../packages/environments.md#environments-7)], and a placed spec is its package's or the project's by its bytes and the placement record [[environments-41](../packages/environments.md#environments-41)].
 - Neither repository names a file of the other by path.
-  What the app's tests need from the CLI ships in its `testing` export: the stand-in registry and the test runners' exit guard.
+  The CLI's `testing` export supplies the stand-in registry and the exit guard ([DR-253](253-a-test-file-that-outlives-its-tests-fails-by-name.md)) that the core's test runner preloads from the installed package.
 - Each shell names as its scaffold command the installed `@sublang/spex` entry on its own executable.
   The installed package always carries its built entry, so nothing runs the registry's `npx`: with no entry found, creating a project is refused naming the package.
 - The engine gate of the “The Compiler Shares the App's Engine” decision goes with `spex-ide`, which holds the Playbook, Cligent, slc and agent SDKs it checks.
 
 ### Releasing and adopting
 
-- `spex` keeps the `cli-v*` channel and `spex-ide` the `app-v*` channel, each deriving its version from its tag.
-- The CLI gains prereleases: a `cli-vX.Y.Z-beta.N` tag publishes to npm under the `next` tag, never `latest`, and as a GitHub pre-release.
-  A stable release's notes list the changes since the stable release before it, whatever prereleases lie between.
-- `spex-ide` adopts a CLI release by a pull request that changes its range and lock and moves its spec references to that release's tag, whose checks find every item they name there.
-- A CLI release that breaks the executable or an export is published first as a prerelease.
-  `spex-ide` adopts that on a pull request that passes the app's full validation, because a pull request's selected checks run neither the journeys nor the packaged desktop.
-  The stable tag then names the commit that prerelease named.
-- A stable app release locks a stable CLI release; a beta app release may lock a prerelease.
-- For work on both at once, `spex-ide` installs a tarball packed from a `spex` checkout without saving it.
+- Each repository derives its version from its own tags ([DR-220](220-tags-own-release-versions.md)). The CLI uses `cli-v*` and the app uses `app-v*`.
+- A numbered CLI beta (`cli-vX.Y.Z-beta.N`) publishes under `next` on npm and as a GitHub prerelease. A stable CLI release publishes under `latest`.
+- An adoption pull request in `spex-ide` updates the version range, lock and spec references. Its checks resolve every cited item at the adopted tag.
+- A breaking CLI release needs a published beta first. Ordinary IDE pull request checks omit journeys and the packaged desktop, so require a merged adoption pull request whose final head passed full IDE validation with that exact beta. The stable CLI tag must name the beta's commit.
+- A stable app release locks a stable CLI release. A beta app release may lock a CLI prerelease.
+- For joint development, `spex-ide` can install a locally packed CLI tarball without saving it.
 
 ### Checks
 
@@ -128,20 +121,9 @@ The division is the package line: `spex` keeps the published `@sublang/spex` pac
 - **A separate library package beneath the CLI.**
   One package with declared exports already serves both hosts.
 
-### Effect on earlier decisions
-
-- [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md): the core imports the library from the registry package, not from the workspace; one library and two hosts stand.
-- [DR-220](220-tags-own-release-versions.md): each repository prepares its one channel's version from its tag, and the CLI channel admits prerelease tags.
-- [DR-253](253-a-test-file-that-outlives-its-tests-fails-by-name.md): the core's runner preloads the exit guard from the installed package.
-
 ## Consequences
 
-- A change that needs both sides lands twice: in `spex` with a release or a prerelease, then in `spex-ide` by adoption.
-  About three in ten of the recent commits to the core were of this kind.
-- The executable and the library's exports become a contract kept by version, with one consumer to prove each break against before it is stable.
-- A CLI change no longer runs the app's suites, and a CLI release builds no workspace of the app.
-- The packaged app carries one published CLI, named by its version.
+- A change spanning the repositories lands in `spex` first and reaches `spex-ide` by adoption of a published version. The packaged app carries that version.
 - A library phrase added in `spex` needs its translation in `spex-ide` when that release is adopted; the app's build refuses the adoption until it is there.
 - The spec format has readers in both repositories: the CLI's lint and the spec view's reader.
   A change to the format reaches the app by a CLI release and an adoption.
-- The app's earlier release pages stay in `spex`; the signing credentials, the branch protection and the caches are set up again in `spex-ide`.
