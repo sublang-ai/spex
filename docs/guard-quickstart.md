@@ -117,6 +117,9 @@ Locally, `spex verify` with no guard named checks them all and reuses what the c
 
 ## When things change
 
+To strengthen a guard, name the rule or guard again. For example, ask “Use guard on the duplicate charge rule again. Keep the driver and require probes in our payment retry tests.”
+The agent [checks what those tests add](guards.md#strengthen-an-existing-guard) and reuses the existing guard.
+
 | What changed | What to do |
 | --- | --- |
 | Code the rule depends on | `spex verify` tests the changed code against the model as it stands. If the two no longer match, ask your agent to [bring the guard in step](guards.md#bringing-a-guard-in-step), then commit the revision with the new `checked.json` |
