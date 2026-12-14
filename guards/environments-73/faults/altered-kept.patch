@@ -1,0 +1,14 @@
+Plants a copy out of the store that refuses a stored file no longer matching its digest but leaves it in the store: the install fails, and every later install fails alike.
+
+diff --git a/src/lib/environment/store.ts b/src/lib/environment/store.ts
+index a455c27..1a60444 100644
+--- a/src/lib/environment/store.ts
++++ b/src/lib/environment/store.ts
+@@ -118,7 +118,6 @@ export class ContentStore {
+     const bytes = readFileSync(from);
+     const actual = sha256Hex(bytes);
+     if (actual !== sha256) {
+-      removeTree(from);
+       throw new DigestError(sha256, actual, `the stored copy of ${what}`);
+     }
+     const mode = executable ? 0o755 : 0o644;

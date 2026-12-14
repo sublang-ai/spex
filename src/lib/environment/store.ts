@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// The content-addressed store under the home (environments-7, DR-104,
-// DR-251): a cache of verified bytes, each distinct file once, named by
-// its SHA-256, written once after its digest is verified. An install
-// copies a file out, its digest checked again as it is read, so an
-// installed tree shares nothing with the store. A stored file is written
-// read-only against an edit by mistake; nothing relies on that mark. A
-// file stays while a lock of an environment the home knows selects it.
+// The content-addressed store under the home (environments-7,
+// environments-72, DR-104, DR-251): a cache of verified bytes, each
+// distinct file once, named by its SHA-256, written once after its
+// digest is verified. An install copies a file out, its digest checked
+// again as it is read, so an installed tree shares nothing with the
+// store. A stored file is written read-only against an edit by mistake;
+// nothing relies on that mark. A file stays while a lock of an
+// environment the home knows selects it.
 
 import { randomUUID } from "node:crypto";
 import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync, writeSync } from "node:fs";
@@ -111,7 +112,7 @@ export class ContentStore {
    * writable file, executable or not as the lock says, whatever the
    * umask. The bytes are checked against their digest as they are read:
    * a stored file that no longer matches is removed and nothing is
-   * written (environments-7). */
+   * written (environments-72). */
   copy(sha256: string, executable: boolean, to: string, what = "file"): void {
     const from = this.pathOf(sha256);
     const bytes = readFileSync(from);

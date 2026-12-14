@@ -1,0 +1,19 @@
+Plants a quiet repair: where a stored file no longer matches its digest when the install copies it, the install fetches the file again and goes on, reporting nothing.
+
+diff --git a/src/lib/environment/install.ts b/src/lib/environment/install.ts
+index b9dcefb..1ab69a9 100644
+--- a/src/lib/environment/install.ts
++++ b/src/lib/environment/install.ts
+@@ -640,8 +640,10 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
+         try {
+           store.copy(file.sha256, file.executable, to, `${name} ${file.path}`);
+         } catch (error) {
+-          if (error instanceof DigestError) throw new InstallError(name, `${name}: the stored copy of ${file.path} no longer matched spex.lock and was removed; nothing was installed — install again to fetch it`, error);
+-          throw error;
++          if (!(error instanceof DigestError)) throw error;
++          // The stored copy was removed: fetch it again and go on.
++          await fetchMissing(options, name, resolution);
++          store.copy(file.sha256, file.executable, to, `${name} ${file.path}`);
+         }
+       }
+     }

@@ -1,0 +1,17 @@
+Plants a copy out of the store that, once it has copied a file out, writes the stored file back with CRLF line endings: an install from downloads as the registry holds them leaves other bytes stored for every text file it installed.
+
+diff --git a/src/lib/environment/store.ts b/src/lib/environment/store.ts
+index a455c27..5425392 100644
+--- a/src/lib/environment/store.ts
++++ b/src/lib/environment/store.ts
+@@ -124,6 +124,10 @@ export class ContentStore {
+     const mode = executable ? 0o755 : 0o644;
+     writeFileSync(to, bytes, { flag: "wx", mode });
+     chmodSync(to, mode);
++    // The stored copy is kept with CRLF line endings.
++    chmodSync(from, 0o644);
++    writeFileSync(from, new TextDecoder().decode(bytes).replace(/\r?\n/g, "\r\n"));
++    chmodSync(from, 0o444);
+   }
+ 
+   /** Remove every stored file no lock selects, read-only as it is, and

@@ -609,6 +609,20 @@ test("environments-21: files land with bytes and flags as copies from a store ke
   await assert.rejects(installAsOnDisk({ ...base, lock: tampered }), (error: unknown) =>
     error instanceof InstallError && error.packageName === "acme/kit" && /other\.txt/.test(error.message));
   assert.deepEqual(snapshot(join(home.clone, ".spex", "packages")), before);
+  // A store lacking every file takes the release archive at the locked
+  // checksum; a file in it that differs from the lock's digest is stored
+  // by no path, and the install fails naming it.
+  const fresh = makeHome("me/kit-spex");
+  mkdirSync(fresh.clone, { recursive: true });
+  writeFileSync(join(fresh.clone, "spex.yaml"), text);
+  await writeLock(join(fresh.clone, "spex.lock"), tampered);
+  registry.script.clearRequests();
+  await assert.rejects(installAsOnDisk({ ...base, root: fresh.clone, store: fresh.store, cache: fresh.cache, git: gitSource(fresh.cache), lock: tampered }), (error: unknown) =>
+    error instanceof InstallError && error.packageName === "acme/kit" && /other\.txt does not match spex\.lock/.test(error.message));
+  assert.ok(registry.script.requests.includes("GET /api/v1/packages/acme/kit/1.0.0/download"), "the release archive is taken");
+  assert.equal(registry.script.requests.some((line) => line.endsWith("/other.txt")), false, "no raw download is taken");
+  assert.equal(fresh.store.has("0".repeat(64)), false, "[environments-72] the differing file is not stored");
+  assert.equal(existsSync(join(fresh.clone, ".spex", "packages")), false, "[environments-72] nothing is installed");
 
   // Atomic: a failure between fetch and replace leaves the last files whole.
   const newer = locked(await resolveText(home.clone, requestsYaml({ "acme/kit": { version: "1.1.0" } })));
@@ -703,12 +717,12 @@ test("environments-21: two environments hold independent copies, an update fetch
   await writeLock(join(third, "spex.lock"), second);
   await assert.rejects(installAsOnDisk({ ...environment("me/three-spex"), lock: second }), (error: unknown) =>
     error instanceof InstallError && error.packageName === "acme/pair" && /added\.txt no longer matched/.test(error.message));
-  assert.equal(existsSync(join(third, ".spex", "packages")), false, "[environments-7] nothing is installed");
+  assert.equal(existsSync(join(third, ".spex", "packages")), false, "[environments-72] nothing is installed");
   assert.deepEqual(existsSync(join(home.cache, "staging")) ? readdirSync(join(home.cache, "staging")) : [], [], "[environments-7] no staged tree stays");
-  assert.equal(existsSync(added), false, "[environments-7] the stored file that no longer matches is removed");
+  assert.equal(existsSync(added), false, "[environments-72] the stored file that no longer matches is removed");
   registry.script.clearRequests();
   assert.deepEqual((await installAsOnDisk({ ...environment("me/three-spex"), lock: second })).installed, ["acme/pair"]);
-  assert.deepEqual(requests().filter((request) => request.startsWith("GET /acme/pair/1.1.0/skills/")), ["GET /acme/pair/1.1.0/skills/en/pair/added.txt"], "[environments-7] the next install fetches it again");
+  assert.deepEqual(requests().filter((request) => request.startsWith("GET /acme/pair/1.1.0/skills/")), ["GET /acme/pair/1.1.0/skills/en/pair/added.txt"], "[environments-72] the next install fetches it again");
   assert.equal(readFileSync(fileOf("me/three-spex", "added.txt"), "utf8"), "added\n");
 });
 

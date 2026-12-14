@@ -1,0 +1,27 @@
+Plants a store that checks no digest: it keeps whatever bytes it is given under the file's digest and copies them out unchecked, so an altered download is stored and installed as the locked file.
+
+diff --git a/src/lib/environment/store.ts b/src/lib/environment/store.ts
+index a455c27..cb28ae8 100644
+--- a/src/lib/environment/store.ts
++++ b/src/lib/environment/store.ts
+@@ -61,8 +61,6 @@ export class ContentStore {
+   /** Store bytes under their digest, verified first; written once. */
+   put(bytes: Uint8Array, sha256: string, what = "file"): string {
+     const target = this.pathOf(sha256);
+-    const actual = sha256Hex(bytes);
+-    if (actual !== sha256) throw new DigestError(sha256, actual, what);
+     if (existsSync(target)) return target;
+     mkdirSync(this.root, { recursive: true });
+     const temporary = join(this.root, `.tmp-${randomUUID()}`);
+@@ -116,11 +114,6 @@ export class ContentStore {
+   copy(sha256: string, executable: boolean, to: string, what = "file"): void {
+     const from = this.pathOf(sha256);
+     const bytes = readFileSync(from);
+-    const actual = sha256Hex(bytes);
+-    if (actual !== sha256) {
+-      removeTree(from);
+-      throw new DigestError(sha256, actual, `the stored copy of ${what}`);
+-    }
+     const mode = executable ? 0o755 : 0o644;
+     writeFileSync(to, bytes, { flag: "wx", mode });
+     chmodSync(to, mode);

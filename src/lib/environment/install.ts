@@ -349,6 +349,9 @@ async function cachedArchive(cache: string, registry: RegistrySource, name: stri
   return bytes;
 }
 
+/** Store a file's fetched bytes only where they match the lock's
+ * digest; any other bytes fail the install naming the file
+ * (environments-72). */
 function putVerified(store: ContentStore, name: string, file: LockedFile, bytes: Uint8Array): void {
   try {
     store.put(bytes, file.sha256, `${name} ${file.path}`);
