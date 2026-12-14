@@ -63,9 +63,12 @@ The list describes the folder’s files as they stand, including edited specs an
 Develop, export and publish a package in the same folder, `spex-packages/<org>/<pkg>/` under the root.
 Using the full name keeps packages from different organizations apart.
 
-A host can supply a local seed for `sublang/playbooks` so it works offline.
-A host preparing a fresh project manifest starts without that request.
-The seed supplies files independently of the project’s requests, so a project that adds the package can remove it like any other.
+A host that supplies built-in playbooks requests `sublang/playbooks` when it creates the global environment.
+Projects can use those global playbooks, so a fresh project needs no request of its own.
+If a project adds the package, it can remove that request like any other.
+
+When an environment’s lock selects `sublang/playbooks` from a registry, the installer first tries the device’s seed for missing files so installation can work offline.
+The seed must match the locked version and every selected file’s digest.
 
 `scaffold` and `lint` have their own contracts, as do `verify` ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)) and `approve` ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
 

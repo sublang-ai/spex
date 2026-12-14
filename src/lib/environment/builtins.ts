@@ -340,14 +340,11 @@ function builtinResolution(pkg: BuiltinPackage, registryUrl: string): Lock["pack
 }
 
 /**
- * A new environment at its root: the global
- * records repository, or a project's working folder at its pairing.
- * `spex.yaml` requests the built-in spec package where it does not —
- * with `space` naming the environment's instance where one is given, the
- * caller giving the instance its spex repository is placed at wherever
- * it has one — and, where that is all it requests and no lock stands,
- * its lock, so the first commit holding either holds both. Returns
- * whether `spex.yaml` was written.
+ * A host uses this for the initial global environment (DR-165).
+ * Add the built-in request if missing, including the supplied Space
+ * where the manifest names none. If this is the only request and no
+ * lock exists, write the lock so both files can be committed together.
+ * Return whether `spex.yaml` was written.
  */
 export function prepareBuiltinEnvironment(root: string, pkg: BuiltinPackage, registryUrl: string, space: string | null = null): boolean {
   const wrote = ensureBuiltinRequest(root, pkg.version, space);
@@ -464,8 +461,9 @@ export function ensureBuiltinRequest(root: string, version: string, space: strin
 
 /**
  * Prepare a new project's environment at pairing (DR-165). Start with
- * the public registry (environments-38) and no requests, even for the
- * built-in package. Name the Space where the project has one.
+ * the public registry (environments-38) and no requests. The global
+ * environment supplies the built-in playbooks. Name the project's
+ * Space where it has one.
  * Leave a missing root or an existing `spex.yaml` alone. Exclusive
  * creation preserves a concurrent write. Return whether we wrote it.
  */
