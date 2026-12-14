@@ -17,8 +17,9 @@ Where a Space and registry share an origin, `/account/orgs` can open the Space a
 
 ## Decision
 
-Use the registry account selected under [DR-216](216-registry-and-space-accounts-stay-apart.md) for both personal and organization namespaces.
-Suggest only the names that account may publish to, with the first in name order as the untouched Org default and no default if none are available.
+Use one list of authorized namespaces from the registry account selected under [DR-216](216-registry-and-space-accounts-stay-apart.md) for both personal and organization names.
+Suggest only names in a successful reply.
+Default an untouched Org field to the first in name order and leave it empty without a reply or with an empty list.
 On a registry or account change, refresh suggestions and untouched defaults and ignore late replies for the old selection.
 Preserve manual entries and never rename an existing package, manifest, folder or released identity automatically.
 

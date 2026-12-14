@@ -31,6 +31,8 @@ Prefix an instance’s keys with its `@host` folder, appending `_<port>` for a n
 The `@` distinguishes the folder from ordinary path segments, and an allowed host contains no `_`.
 Since the folder omits the scheme, refuse a new origin whose folder matches a listed instance’s.
 
+A retained instance accepts only its recorded account, even after sign-out.
+Refuse to forget an instance while it is signed in.
 Keep the last Git address the Space reported, including its base path but without credentials, query or fragment, across sign-out and sign-in.
 Advance `home.yaml` to format 3 on first saving that address.
 Keep `signedOut` a boolean so readers that validate that field can still read the retained account.
