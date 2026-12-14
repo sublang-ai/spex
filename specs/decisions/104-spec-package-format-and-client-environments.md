@@ -5,21 +5,22 @@
 
 ## Status
 
-Accepted (2026-10-04); revised (2026-10-06).
+Accepted (2026-10-04); revised (2026-12-14).
 Amended by [DR-113](113-a-projects-environment-lives-in-its-working-folder.md), [DR-124](124-skills-reach-every-agent.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-172](172-surfaces-a-fresh-user-reads.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-251](251-installs-copy-from-the-store.md).
 
 ## Context
 
-- Spex decides the spec package format and the environments; spex.pub, the registry, keeps the dependency declaration it checks [[8]] and its interface [[9]], and takes the format in its own decision record [[11]].
-- This record builds on the “The Home and Its Records Repositories” decision, which defines the home's global and project records and the working folders.
-- Spex's work forms one pipeline. Source material, such as a description or an intent, becomes a spec in the GEARS form [[meta-6](../meta.md#meta-6)]. A spec becomes skills, playbooks and applets, which are browser-server applications. Each phase is optional.
-- The purpose: you install any subset of this, in the language you want, for one project or for yourself, and every clone of a project gets the same tools.
-- The Agent Skills specification [[1]] fixes a skill folder's layout. Playbooks and applets have native layouts. The spec package format holds each in its own layout instead of restating it.
-- Spex copies four things from package managers: Cargo keeps requests apart from the exact lock [[4]]; a Cargo dependency comes from a registry, a local path or a Git repository [[5]]; npm installs a package with the packages it depends on [[10]]; and pnpm keeps each distinct file once in one store [[6]].
+Source material can lead to a spec in the GEARS form [[meta-6](../meta.md#meta-6)] and to skills, playbooks and applets.
+Each step is optional.
+A project can share a spec and the tools made from it across clones, while each person chooses which artifacts to install and in which language.
+Keeping each artifact in its native layout lets its own tools read it, including Agent Skills [[1]].
+Spex separates requests from exact versions as Cargo does [[4]], supports registry, path and Git sources [[5]], installs dependencies with their package as npm does [[10]] and caches distinct files once as pnpm does [[6]].
+The registry defines the dependency checks [[8]], transport [[9]] and release format it accepts [[11]].
 
 ## Decision
 
-The library owns the versioned package metadata, requests, locks, resolution, immutable content store and installation of exports. It validates package contents and publishes declared release files to the registry.
+The library validates a versioned release and publishes only its declared files.
+It resolves requests into an exact lock from which each checkout can install the same selection.
 
 ### A spec package
 
@@ -37,12 +38,12 @@ The library owns the versioned package metadata, requests, locks, resolution, im
 | `specs/<language>/<pkg>.md` | The spec: one spec file in the form of [[meta-30](../meta.md#meta-30)], with its sections, item ids and citations kept whole |
 | `skills/<language>/<id>/` | A skill: an Agent Skills folder [[1]] whose `SKILL.md` name is `<id>` |
 | `playbooks/<language>/<id>/` | A playbook: a workflow in Playbook's native layout, with the text the compiler reads, its compiled module and what the compiler wrote beside them |
-| `applets/<id>/` | An applet: a browser-server application in its native layout ([DR-161](161-an-applet-is-a-page-the-ide-serves.md)) |
+| `applets/<id>/` | A static web application entered at the regular file `index.html` in this folder ([DR-161](161-an-applet-is-a-page-the-ide-serves.md)) |
 
 - The manifest and the folders name the same artifacts and languages. Every file is under one artifact or is one of the three root files: `meta.yaml`, `README.md` and `LICENSE`.
 - Paths are portable: components of at most 255 bytes, no control characters, none of `/ \ : * ? " < > |`, no trailing dot or space, no Windows device name [[3]], unique after NFC and case folding. Links and special files are rejected.
 - A release keeps, per file, its path, its bytes and one executable flag. Nothing else.
-- A playbook's or an applet's native dependencies stay in its native files. Spex does not replace npm, Cargo or other language tools.
+- Native dependencies stay in the artifact's files. The release includes everything an applet needs to be served as it stands.
 
 ### The manifest
 
@@ -145,11 +146,6 @@ Selection, within a solution:
 | Registry API | `/api/v1` [[9]] | Transport, independent of the format |
 
 - A breaking change raises `format`. A compatible addition is an `x-` prefixed field a reader ignores. A reader refuses a format it does not know.
-
-## Consequences
-
-- Acceptance checks: a whole spec file published and installed unchanged; a translation chosen by the environment's language and a fallback recorded; what a playbook requires installed with it, and an unresolvable dependency reported before running; the same lock installed on two devices; a stale lock after changed requests or a changed path-source manifest; a path source missing on a device reported; two working folders of one project each running their own path source; a Git source at a commit; conflicting version requirements named; a generated skill running the exact playbook in the project's working folder; the built-in spec package working offline; a skill and a playbook of one name refused in one environment until one is aliased; compile, request and launch in one flow.
-- spex.pub's DR-017 [[11]] retires the `mode` of its DR-013 [[8]] and validates the one-file spec, the language folders, and the playbook and applet kinds.
 
 ## References
 
