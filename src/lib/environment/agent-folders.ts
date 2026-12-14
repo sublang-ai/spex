@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// The agent folder table (environments-16, DR-124, DR-130, DR-165): per
+// The agent folder table (environments-16, DR-124, DR-165): per
 // agent Spex drives, the home folders that show this device has it,
 // whether the skill generated for a playbook goes there, and the folder
 // where it reads project-level skills, relative to a working folder, and
 // the one where it reads user-level skills, relative to the user's home,
 // as Cligent's published native-skill support states them: Claude Code
 // reads `.claude/skills`, the other four `.agents/skills`. The table is
-// the library's own data, so the command line carries no agent SDK; a
-// test of the core checks the folders against Cligent's.
+// the library's own data, so the command line carries no agent SDK.
+// Review Cligent's published folders at adoption.
 
 export interface AgentFolders {
   /** Relative to the user's home, each written with a leading `~/`:

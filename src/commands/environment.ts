@@ -173,7 +173,7 @@ export class Environment {
       return { requests: parseRequests(text), text, version };
     } catch (error) {
       if (error instanceof RequestsError && error.newerFormat !== undefined) throw new Refusal("spex.yaml is from a newer Spex — update Spex");
-      // The same words as the Packages tab's (DR-172).
+      // The same words as the Packages tab's (DR-165).
       throw new Refusal(`${(error as Error).message} — fix the file, then retry`);
     }
   }

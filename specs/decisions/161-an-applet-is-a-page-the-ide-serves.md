@@ -1,28 +1,29 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
 
-# DR-161: An Applet Is a Page the IDE Serves
+# DR-161: An Applet Is a Static Page
 
 ## Status
 
-Accepted (2026-10-29).
+Accepted (2026-10-29); revised (2026-12-14).
 Amends [DR-104](104-spec-package-format-and-client-environments.md).
 Amended by [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
 
 ## Context
 
-- The owner's goal is that a spec package in every form — a spec, a skill, a playbook, a playbook with an applet showing a local page — publishes and installs end to end for a fresh user, the IDE showing the applet through an embedded browser component with no setup.
-- DR-104 made `applets/<id>/` an artifact kind — "a browser-server application in its native layout; nothing more about applets is decided here". The core accepts and installs the files, the Playbooks surface lists the kind, the registry stores it, and nothing opens one.
-- The owner's case: a playbook does the work and an applet shows a local page over it — a report, a board, a drawing of what the agents produced — and the IDE should show that page itself, through an embedded browser component, as soon as the package is installed.
-- The core's endpoint carries WebSocket alone; the UI reads files through protocol commands and blob URLs; the desktop renderer is a `file://` page whose policy frames nothing, and the served page stands at the shell's own origin.
-- A page from an installed package is someone else's code running inside the reader's IDE. It must reach neither the control plane — the endpoint's token — nor the home, nor the network with what it reads.
-- The simple, reliable thing is a static page: nothing to build, start, port or stop, and nothing that runs outside the browser.
+A playbook can produce a report or a drawing that a reader wants to open as soon as the package is installed.
+A page supplied by a publisher is untrusted code.
+The host must keep its controls, credentials and home files out of the page’s reach and prevent it from sending what it reads over the network.
+Building it or starting a server supplied by the package would run that code outside the browser and require setup on each device.
 
 ## Decision
 
-Package applet exports declare the entry to be installed and made available to a host. The package validation confines those exports to the released applet’s files.
+An applet is a static web application.
+The manifest names the applet, and its entry is always a regular file at `applets/<id>/index.html`.
+Package validation rejects an applet without that entry.
 
 ## Consequences
 
-- The stand-in registry's fixtures gain a release with an applet.
-- The Spex Space guide describes the layout and what an applet can read; the registry's checks are unchanged.
+For a registry or Git package, the installer supplies the applet’s files unchanged.
+A path source uses the applet folder in place.
+Neither requires a build or a server supplied by the package.

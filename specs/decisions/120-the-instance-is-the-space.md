@@ -5,8 +5,8 @@
 
 ## Status
 
-Accepted (2026-10-12) on the owner's correction.
-Amended by [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-150](150-spex-space-product-and-destination.md), [DR-172](172-surfaces-a-fresh-user-reads.md).
+Accepted (2026-10-12); revised (2026-12-14).
+Amended by [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-150](150-spex-space-product-and-destination.md).
 
 ## Context
 
@@ -17,7 +17,8 @@ Amended by [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-150](150-
 
 ## Decision
 
-Identify a Space by its origin. A registry and a Space have separate purposes and credentials even when their origins match.
+Identify a Space by its origin.
+A registry and a Space have separate purposes and credentials even when their origins match.
 
 ## Consequences
 

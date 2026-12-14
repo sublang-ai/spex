@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-21).
+Accepted (2026-11-21); revised (2026-12-14).
 Amended by [DR-245](245-skills-and-the-atlas-in-the-readers-language.md), [DR-248](248-the-atlas-shows-dependencies-and-differing-versions.md), [DR-249](249-a-skills-version-rises-with-its-content.md), [DR-250](250-the-atlas-arranges-pipelines.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-261](261-a-skill-proposes-the-rules-to-guard.md), [DR-262](262-mining-rules-from-project-evidence.md).
 
 ## Context
@@ -13,9 +13,8 @@ Amended by [DR-245](245-skills-and-the-atlas-in-the-readers-language.md), [DR-24
 - Agent Skills [[1]] are folders holding a `SKILL.md` that many coding agents load; the `skills` CLI [[2]] installs them from a repository's `skills/` folder with `npx skills add`.
 - A person with dozens of skills cannot tell from a list of names what each does, which call which, where a person must answer, or which to reach for at a given point in their work.
   The agent's own listing shows a name and a description per skill and nothing of their structure.
-- The built-in playbooks `code`, `review` and `decide` run only through Spex, on players the Captain dispatches.
-  A person without Spex, or showing what a skill of several steps and roles looks like, has no form of them to install.
-- Spex places a launcher skill named after each placed playbook into the agent folders of a paired working folder ([DR-124](124-skills-reach-every-agent.md), [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md)): `code`, `review` and `decide` among them, each starting its playbook.
+- A person can use `code`, `review` and `decide` as skills without a host to run the corresponding playbooks.
+- When a package provides a playbook, Spex places its launcher under the playbook’s id or alias in Claude Code’s skill folders ([DR-174](174-what-a-package-provides-is-placed.md), [DR-124](124-skills-reach-every-agent.md)). A skill of the same name would compete with that launcher.
 - Names considered for the facility: `skill-map`, `skill-visualizer`, `skillscope`, `skillviz` and `skillx` each already name a published tool for agent skills; `skill-atlas` names none, and an atlas is a set of maps at several scales.
 - Considered and declined:
   - reading every skill with a model on each scan: slow and costly for a hundred skills, and different on each run; a pattern scan is instant and repeatable, and a reader's corrections are kept in a file beside it;

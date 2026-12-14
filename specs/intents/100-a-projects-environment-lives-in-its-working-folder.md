@@ -9,11 +9,11 @@ Closed (2026-12-05). The accepted working-folder design and migration landed in 
 
 ## Intent
 
-Implement [DR-113](../decisions/113-a-projects-environment-lives-in-its-working-folder.md): a project's `spex.yaml` and `spex.lock` at the root of its working folder, committed with the code by the reader; a group's in its spex repository as before; path sources relative to the root; a lock changed from outside installed; the one-time move out of each project's clone; the listing saying when an environment is this device's.
+Implement the working-folder decision now in [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md): a project's `spex.yaml` and `spex.lock` at the root of its working folder, committed with the code by the reader; a group's in its spex repository as before; path sources relative to the root; a lock changed from outside installed; the one-time move out of each project's clone; the listing saying when an environment is this device's.
 
 ## Deliverables
 
-- [x] DR-113 and the amended items in `environments`, `storage`, `projects`, `space` and `playbook-library`, lint-clean.
+- [x] The working-folder decision and the amended items in `environments`, `storage`, `projects`, `space` and `playbook-library`, lint-clean.
 - [ ] The core reads and writes a project's environment at its working folder's root and a group's in its clone, stages, commits and ignores nothing, and resolves a path source against the root.
 - [ ] Pairing a working folder writes an environment requesting the built-in spec package where the folder holds none and installs from the one it holds.
 - [ ] A lock the working folder's files changed from outside is installed at the next read; a manifest changed alone marks the lock stale.
@@ -23,7 +23,7 @@ Implement [DR-113](../decisions/113-a-projects-environment-lives-in-its-working-
 
 ## Tasks
 
-1. Record DR-113, amend the specs and write this record.
+1. Record the working-folder decision, amend the specs and write this record.
 2. Move the environment's location into the core — the working folder's root for a project, the clone for a group, the Git stance, the reads and the path base, the commands unchanged in shape — with its core suites.
 3. Write the environment at pairing where the folder holds none, install from one it holds, and install a lock a use's read finds changed, with their suites.
 4. Add the environment migration with its receipt, and the units' change in the sync's plan and the Sync tab, with their suites.
