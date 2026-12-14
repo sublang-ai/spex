@@ -8,7 +8,7 @@
 // environment's root holding `.spex/` with a `.gitignore` of `*`, so Git
 // ignores the installed tree (environments-26). A registry
 // package is fetched from the first of the registries asked that serves
-// its release at the locked version and checksum (DR-127); the built-in
+// its release at the locked version and checksum (DR-168); the built-in
 // spec package is served first from this device's seed where its files
 // carry the lock's digests, whatever archive checksum the lock records. Where no seed and no registry serves the built-in,
 // a host shipping no seed, as the command line, may leave it out as not

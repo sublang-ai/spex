@@ -100,7 +100,7 @@ export interface HostRepository {
   name: string;
   path: string;
   group: HostNamespace;
-  /** The Git URL the core hands to Git alone (DR-120). */
+  /** Git remote for transport and matching a clone within this Space (DR-127). */
   remoteUrl: string;
   archived: boolean;
   empty: boolean;
@@ -298,7 +298,7 @@ export function credentialsPath(homeDir: string): string {
  * The app token of one instance in `local/credentials.yaml`, exactly
  * `{format: 1, hosts: {<origin>: {access, accessExpiresAt, refresh}}}`
  * Space entries keyed by canonical origin; registry entries keyed by
- * `registry:<origin>` (DR-168), with no implicit scope upgrade,
+ * `registry:<origin>` (DR-216), with no implicit scope upgrade,
  * written atomically with owner-only permissions under a `local/` made
  * owner-only (storage-19). A file of another format is refused, never
  * guessed at or overwritten, and no refusal or warning repeats the file's

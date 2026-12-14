@@ -5,28 +5,39 @@
 
 ## Status
 
-Accepted (2026-11-02).
+Accepted (2026-11-02); revised (2026-12-14).
 Amends [DR-168](168-independent-package-registry.md), [DR-174](174-what-a-package-provides-is-placed.md).
-Amended by [DR-202](202-registry-guidance-keeps-account-scope.md), [DR-216](216-registry-and-space-accounts-stay-apart.md).
+Amended by [DR-216](216-registry-and-space-accounts-stay-apart.md).
 
 ## Context
 
-Issue #328 reported a publishing-name gap.
-A suggested publishing name could come from the operating-system username, which says nothing about the account's authority at the package registry.
-The authoring default could put that name into a manifest, folder and Git release before the author learned that the registry would refuse it.
-Publication previews validated release files without checking the selected registry account's namespaces.
+A local username says nothing about who may publish under that name.
+Using it as a default can put an unavailable name in a manifest, folder and release before the author learns of the conflict.
+Where a Space and registry share an origin, `/account/orgs` can open the Space account or send authors through package management before they reach the registry account.
 
 ## Decision
 
-Validate publishing authority over the package’s namespace against the environment’s registry account before publishing. Sign-in and namespace guidance name that registry.
+Use one list of authorized namespaces from the registry account selected under [DR-216](216-registry-and-space-accounts-stay-apart.md) for both personal and organization names.
+Suggest every name in a successful reply and no others.
+Preserve a manual entry and otherwise use the package’s existing publishing Org.
+Only when neither applies, default the Org field to the first name in sorted order or leave it empty if the list is empty or unavailable.
+On a registry or account change, refresh suggestions and defaults and ignore late replies for the old selection.
+Never rename an existing package, manifest, folder or released identity automatically.
 
-- Successful namespace answers from the selected registry account alone establish suggested publishing destinations ([DR-216](216-registry-and-space-accounts-stay-apart.md)); personal and organization namespaces use the same client contract.
-  A change of selected registry or account refreshes suggestions and untouched defaults, preserving manual names and ignoring former-account replies.
+Check the org against the registry’s current list on each signed-in preview and each upload.
+Only a listed `name` counts, regardless of provider or namespace path.
+Distinguish a denial, including an empty list, from an unreadable answer or an expired or revoked grant.
+Refuse the signed-in preview or upload in all three cases.
+The registry has final say even after a successful check.
 
-- Existing package names, manifests, folders and released identities are not renamed automatically.
-  Registry-side personal claims do not grant a local username that belongs to someone else.
+Allow authoring without a publishing Org or a registry grant.
+A one-shot compile also needs no grant.
+Offline `spex export` requires `<org>/<pkg>` but no grant.
+Without sign-in, allow a local preview but refuse an upload.
+Mark rights as unchecked on export and on a signed-out preview.
+When giving guidance on claiming a name, direct authors to `<origin>/account/orgs?scope=registry` at the selected registry.
 
 ## Consequences
 
-Authors can work offline and see the publishing constraint before their first release.
-Integration coverage distinguishes authorized, denied, unavailable and unsigned previews and proves refused operations upload nothing.
+Authors can prepare a package offline and check its name before release.
+A successful preview gives no right to a later upload.

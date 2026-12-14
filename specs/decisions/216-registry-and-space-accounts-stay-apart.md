@@ -5,37 +5,42 @@
 
 ## Status
 
-Accepted (2026-11-03) on the owner's direction.
+Accepted (2026-11-03); revised (2026-12-14).
 Amends [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-168](168-independent-package-registry.md), [DR-200](200-publishing-names-need-registry-authority.md).
-Amended by [DR-222](222-cli-publication-registry-override.md).
 
 ## Context
 
-- The owner directed that package management, playbook authoring and publishing use only the registry account, and Space work only the Space account.
-- Legacy manifests without `registry` still selected a Space's origin and credential for package operations.
-- Authoring could suggest a Space namespace as a publishing Org, including while no registry account was signed in.
-- Distinct sign-in controls cannot express independent accounts while defaults, suggestions or installation fallback still cross that boundary.
+A registry and a Space can share an origin ([DR-168](168-independent-package-registry.md)).
+An address alone cannot say which account supplied a grant.
+A publisher may also need a different destination for one release without moving the project’s dependencies.
 
 ## Decision
 
-Use the explicitly selected registry or the public default independently of Space. Keep the account purpose with each credential and default CLI account report.
+### Choosing the registry
 
-- Package operations select the explicit `registry` in `spex.yaml`, else `https://spex.sublang.ai`, independent of `space`, placement and the home's Spaces; a CLI publication may name its registry for one invocation ([DR-222](222-cli-publication-registry-override.md)).
-  Package account displays, sign-in, namespace suggestions and publishing links use that registry alone; Space accounts, names and addresses supply none of them.
-  `spex whoami` defaults to the selected registry; a Space account is reported only through `--space`.
+Use `registry` in `spex.yaml` for resolution, search, account context and publication, defaulting to `https://spex.sublang.ai`.
+Record the public default in new manifests and apply it on reading a missing field without rewriting the file.
+Neither Space placement nor sign-in chooses a registry or changes an explicit choice.
+Changing the registry leaves locked sources intact ([DR-168](168-independent-package-registry.md)).
 
-- Every registry operation uses registry-purpose credentials or anonymous access, never a Space grant, including when the origins are equal and when reading an older lock.
-  Signing in, refreshing or signing out either account changes no credential or account state of the other.
+For `spex publish`, including `--dry-run`, use `--registry <url>` if given, then the project’s registry, then the public default.
+The override lasts for that invocation alone, leaving the manifest, dependency sources and IDE publication unchanged.
+Use the selected origin for the registry grant, authorization and sign-in guidance.
+Offline export points to the registry its printed publish commands will use.
+[DR-200](200-publishing-names-need-registry-authority.md) governs suggested names, rights checks and claim links.
 
-- Publication suggests only namespaces authorized by the selected registry account, the first by name as its untouched Org default, or an empty field without an answer; authoring and a one-shot compile need no namespace grant (the “Write a Playbook Before Publishing” decision).
-  Account and registry changes refresh untouched fields; manually entered names and existing packages remain as they are.
+### Keeping accounts separate
 
-- Existing manifests, credentials and package names are not rewritten merely because this rule changes.
-  Explicit registry choices remain; exact installs retain the lock's source origin, version, checksum and file digests, requesting only that registry or an explicitly trusted mapping, with a registry grant where needed.
-  Space placement never rehomes a package source, and matching bytes transfer no authority.
-  Old private sources may require their own registry sign-in; choosing a different future package destination requires an explicit `registry` choice.
+Key credentials by canonical origin and purpose.
+Keep origin-only entries as Space grants and registry account metadata apart from the Space entries in `home.yaml`.
+Sign-in, refresh, refusal and sign-out for one purpose leave the other’s credentials and account state alone.
+Use only a grant for the registry being contacted or anonymous access for registry requests, including reads for older locks.
+
+Default `spex login`, `spex logout` and `spex whoami` to the selected registry.
+Use `--registry` to name another registry and `--space` to select a Space instead.
+The shared sign-in client defaults an omitted scope to Space.
 
 ## Consequences
 
-- New and legacy environments have the same registry-account boundary without losing their locked provenance or Space accounts.
-- Offline authoring needs no Org; publication still requires fresh registry authorization.
+A Space sign-in cannot grant publishing rights.
+A private package in an older lock may require a separate sign-in at its recorded registry.

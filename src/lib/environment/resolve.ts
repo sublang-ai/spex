@@ -11,7 +11,7 @@
 // version index alone; a version resource is read only for each version
 // picked. Each registry package records the registry asked, or keeps
 // the one the lock being replaced records where it resolves to the
-// version and checksum recorded there (environments-5, DR-127): only the
+// version and checksum recorded there (environments-5, DR-168): only the
 // label is kept, never the solution. Within the solution, artifacts,
 // languages, files and exports are selected in the record's four steps,
 // the exports naming only what each release provides (environments-1),
