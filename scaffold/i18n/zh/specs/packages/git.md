@@ -25,16 +25,28 @@
 
 ### git-4
 
-当 AI 协助编码或编写内容，提交信息应在 Git 识别的末尾连续尾注块中包含一个或多个 `Co-authored-by` 尾注，尾注之间无空行，且每个尾注采用 `<model> (<role>) <email>` 格式，其中 `<role>` 为 `coder|reviewer|maintainer` 中的一种，`<email>` 为 `cligent@sublang.ai`：
+当 AI 协助编码、撰写或审阅时，提交信息应在 Git 识别的末尾连续尾注块中，为每位已知实际模型的 AI 贡献者添加一条 `Co-authored-by: <model> (<role>) <email>` 尾注：
+
+- 使用实际参与的具体模型版本、`coder`、`reviewer` 或 `maintainer` 中的一种角色，以及项目指定的 AI 署名邮箱。
+- 需要署名而项目尚未指定 AI 署名邮箱时，先请维护者指定邮箱，再创建提交。示例邮箱仅用于说明格式，不得从无关配置推断署名邮箱。
+- 无法确认模型时，省略该贡献者的 AI 署名，不用推测值、配置值或 `default`、`unknown` 等占位值代替。
+- 普通的人类共同作者尾注可出现在同一尾注块中。
 
 ```text
-Co-authored-by: GPT-6 Sol (coder) <cligent@sublang.ai>
-Co-authored-by: Claude Opus 5.5 (reviewer) <cligent@sublang.ai>
+Co-authored-by: GPT-6.2 Sol (coder) <ai-attribution@example.org>
 ```
 
 ### git-5
 
 给定提交实现了已记录的意图，提交信息应在主题行或正文中以 `IR-<N>` 形式的纯 ID 引用意图记录。
+
+### git-7
+
+提交信息应只在 AI 共同作者尾注中保留 AI 署名 [[git-4](#git-4)]，并省去工具生成的署名行。
+
+### git-8
+
+提交信息应省去私有的智能体会话标识符和指向智能体会话的链接。
 
 ## 验证
 
@@ -45,5 +57,8 @@ Co-authored-by: Claude Opus 5.5 (reviewer) <cligent@sublang.ai>
 - 提交记录已配置的 `user.name` 和 `user.email` [[git-1](#git-1)]；
 - 主题行遵循 `<type>(<scope>)<!>: <subject>` 格式 [[git-2](#git-2)]；
 - 正文如存在，应解释改了什么以及为什么修改，并以 72 字符为换行上限 [[git-3](#git-3)]；
-- AI 协助完成的提交所要求的一个或多个 `Co-authored-by` 尾注出现在 Git 解析出的尾注块中，并采用规定格式 [[git-4](#git-4)]；
+- Git 解析出的末尾尾注块为每位模型已确认的 AI 贡献者包含所需的共同作者尾注，使用该模型版本、贡献者的角色和项目指定的邮箱 [[git-4](#git-4)]。
+- 无法确认模型的 AI 贡献者不应有 AI 共同作者尾注 [[git-4](#git-4)]。
+- AI 署名只出现在这些尾注中，提交信息不含工具生成的署名行 [[git-7](#git-7)]；
+- 提交信息不含私有的智能体会话标识符或指向智能体会话的链接 [[git-8](#git-8)]；
 - 实现已记录意图的提交引用该意图记录的 ID [[git-5](#git-5)]。
