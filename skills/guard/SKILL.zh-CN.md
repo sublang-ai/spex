@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要支持 verify --full、--keep（包括证明陈述）和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "3.10.0"
+  version: "3.10.1"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=f06b56a5671fb8f07dc3f1e3c2c0806742e929b3a29e315c66e55745995026ba own=d1f3b4b2703cde827b0d2606fcc9eb62ec6f57b6849570a5611d38e198e92dd1 -->
+<!-- skill-atlas:source sha256=1469cd64cdce26bba67c17ae861ef782bf084ec38cdcb3b8c40ed30ccf7115bc own=87eaa6e4b0a217953a1a08437705f0fbfaea9afffca1b8d3d719d1957480ad61 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard

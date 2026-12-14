@@ -4061,6 +4061,16 @@ describe('the repository\'s skills', () => {
         assert.ok(guide.includes('`' + key + '`'), `the evidence guide names ${key}`);
       }
     }
+    for (const [guide, excluded, meaning, contribution, coverage] of [
+      [enGuide, 'including writers the review excludes', 'the meaning of each field',
+        'production path, history or observable effect', 'Report matches beyond the declared values separately'],
+      [zhGuide, '审查说明中排除的写入路径', '各字段含义',
+        '生产代码路径、操作历程或可观测效果', '单独报告超出声明值的匹配记录'],
+    ]) {
+      assert.ok(guide.includes(excluded) && guide.indexOf(excluded) < guide.indexOf('\n3. '),
+        'the guard checks excluded writers before deciding the existing evidence is sufficient');
+      for (const phrase of [meaning, contribution, coverage]) assert.ok(guide.includes(phrase), phrase);
+    }
     assert.match(enGuide, /already supply the evidence.*stop/);
     assert.match(enGuide, /Step 6.*driver, existing probes.*current approval/);
     assert.match(enGuide, /fresh checks.*no redraft.*Verify each affected guard by name/);

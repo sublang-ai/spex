@@ -984,6 +984,11 @@ A queue test can check that Bob gets the lock once Ann leaves yet miss a mistake
 Recording each attempt and its result lets TLC catch the error at the fourth record, counting Ann's initial take.
 Look for the named test in the binding's review note and the [retained sequences](#keeping-a-runs-files). The report combines driver and test counts.
 
+On a return visit, check the rule against paths the previous driver skipped, including other writers.
+For instance, a verified command might share a ledger with a scheduled job that writes directly to the database.
+A test may reuse an event only if it observes the same operation and effect. A queued write cannot stand for a committed row.
+Test records can match beyond the declared values. Report these separately from the number of model steps reached.
+
 Adding probes to an unchanged interface leaves the approved items, translations and proof files intact.
 Editing `binding.yaml` makes Spex check the model and proofs again, so have TLAPM available.
 If the test reaches another writer outside the declared code or needs a different event, the agent revisits the declaration and translations.
