@@ -98,8 +98,9 @@ In the package above, you can choose `payments-2` as the rule to guard.
   Agents use your tests, or add tests of their own, to run your real code and record each step the rule depends on.
   TLC checks each recorded step against the model.
 7. **Continuous verification.**
-  From then on, `spex verify` checks every change.
-  If the change touches code the rule depends on, agents update the model, proofs and tests, and steps 4 to 6 run again; otherwise only step 6 runs.
+  From then on, `spex verify` validates the code on every change (step 6).
+  It reuses the model check and proofs (steps 4 and 5) when the guard's check record matches the model and Spex version.
+  For a change to the guarded code alone, you can name an agent in `SPEX_AGENT` to update the guard. Spex then runs steps 4 to 6 again.
 
 Agents write the model, proofs and tests, but no AI judges them:
 Spex, TLC and the TLA+ proof system do. The approach is known as lightweight formal methods [[1]],
@@ -218,11 +219,15 @@ Start with one that is costly to break, fits in one sentence and involves code y
 
 ### Recheck every change in CI
 
-Run `spex verify --full` in CI after lint and tests, with Java and the proof system available there.
-On every change it tests your code against the model, and fails when a tested run breaks the rule, when the code no longer fits the model, or when the rule or its cases change without your approval.
-A coding agent in CI is optional: it can bring a guard in step with a change to the code, as step 7 describes.
+Commit the check record (`guards/<guard>/checked.json`) with each guard.
+Run `spex verify` on every change after lint and tests, with Java and the proof system available in CI.
+It tests your code and each kept fault against the model, even when it reuses the model check and proofs.
+It fails if a tested run breaks the rule, the code no longer fits the model, or the rule or its cases change without your approval.
 
-This repository guards its own rules the same way: [`guards/`](guards).
+Run `spex verify --full` before a release and when you change how you install or pin TLC or the proof system.
+A full run checks every guard from scratch.
+
+This repository [checks its own guards](guards) on every pull request and in full for releases, with no agent.
 [Guard your first rule](docs/guard-quickstart.md) is the whole path on one page, from finding a rule to CI, and [Guards](docs/guards.md) explains guards in full.
 
 ## Development
