@@ -35,7 +35,7 @@ The author’s relative links cannot be assumed to resolve in another project.
 
 A request can narrow the selection with `select`.
 Every selected artifact the package does not provide, including support for another artifact, installs without a placement.
-A reader’s own skill folder blocks that placement in that folder alone.
+If the reader’s own folder occupies the name of a provided or generated skill, Spex skips that skill only in the affected agent folder.
 
 ### A placed spec is Spex's copy, derived once per install
 
@@ -52,7 +52,7 @@ A reader’s own skill folder blocks that placement in that folder alone.
 ### In the global environment a spec is a generated skill
 
 - For every spec the global environment provides, Spex writes a skill, as it does for a playbook: the spec file in its chosen language, copied byte for byte as `<pkg>.md`, beside a `SKILL.md` saying what the spec package is — its org, name, version and description.
-- The skill is named `<org>-<pkg>`, falling back to `<pkg>` if the longer name exceeds the Agent Skills limit [[1]]. A request may alias the generated skill.
+- Name the generated skill `<org>-<pkg>` to reduce the risk of a clash with the package’s own skills and playbook launchers, which default to their artifact ids. Fall back to `<pkg>` if the longer name exceeds the Agent Skills limit [[1]]. A request may alias the generated skill.
 - It goes where the other exports go, is bound like them to the environment whose lock exported it, counts among the skill names whose clash is refused, and leaves when the lock no longer selects it.
 - An agent reads a copy: an edit to it changes nothing installed, and the next export writes it again.
 
