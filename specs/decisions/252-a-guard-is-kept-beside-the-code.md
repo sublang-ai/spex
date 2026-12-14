@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-12-13).
+Accepted (2026-11-25); revised (2026-12-14).
 Amends [DR-145](145-merge-on-green.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md).
 Amended by [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md).
 
@@ -34,7 +34,7 @@ Considered and declined:
 This record is the first stage of [DR-243](243-guards-protect-critical-behavior-on-every-change.md) and [DR-244](244-a-guard-is-checked-on-the-implementation.md): the command line and one skill, no IDE.
 It extends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md) with `spex approve`.
 It amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md) in what a shipped skill may need: the `guard` skill needs the `spex` command, Java and, for its proofs, the proof system.
-It extends [DR-145](145-merge-on-green.md) and [DR-199](199-release-gated-full-validation.md) with `spex verify` in this repository's checks, run with `--full` on every pull request and in release validation.
+It extends [DR-145](145-merge-on-green.md) and [DR-199](199-release-gated-full-validation.md) with guard checks before a push, on every pull request and in release validation.
 
 ### Where a guard is kept
 
@@ -227,10 +227,11 @@ The CLI's tests of guards use the real tools and the machine's Java, and a missi
 They check the proofs with the proof system `SPEX_TLAPM` names for their run, and where it names none they assert the proofs not accepted for want of one.
 CI restores TLC through its download caches ([DR-228](228-ci-keeps-its-downloads.md)), and each run of the guards in CI, and the one before a push where `SPEX_TLAPM` names no proof system, fetches the proof system's rolling build for the host, again only where the release holds a newer file.
 Several working folders share one kept copy and may check at once, so a fetch unpacks each build in a folder of its own and removes none until a day after a newer one replaced it, the day of a build starting when the fetch that replaces it names its own.
-This repository runs `spex verify --full` on its own guards in its pull-request checks, as its release validation runs it, so that what gates a merge or a release rests on no check record ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)).
-Before a push, in a check that gates no merge, it runs `spex verify`; and it names no agent: a guard that needs bringing in step is brought in step before the push.
-In CI that is one step on Linux alone, because once per change is enough.
-The proof system that step fetched is named to the steps after it, so the CLI's tests of guards on that row check what the real proof system accepts and refuses on every change that reaches them.
+This repository runs `spex verify` before a push and on every pull request, and `spex verify --full` in release validation ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)).
+These checks name no agent.
+A guard that needs bringing in step is brought in step before the push.
+CI checks the repository's guards once, on Linux.
+It fetches the proof system before the CLI tests so that those tests check what the real proof system accepts and refuses even when every guard can reuse its proofs.
 
 ### Drafting
 

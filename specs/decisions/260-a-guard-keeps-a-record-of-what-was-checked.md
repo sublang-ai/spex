@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-11).
+Accepted (2026-12-11); revised (2026-12-14).
 Amends [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md).
 
 ## Context
@@ -48,6 +48,7 @@ A part is written of the files the tools read: one whose files changed while the
 | Its `model` part holds the model's digest and this version of Spex | The model is not checked and the proofs are not run again. The code is validated against the model, on the code and on each kept fault. |
 | It does not | Everything runs. |
 
+The recorded versions of TLC and the proof system identify the tools that ran but do not decide reuse.
 Where the model is as the record holds it and the code is not, the change touches the code and not the model: the agent `SPEX_AGENT` names brings the guard in step, as [DR-258](258-a-guard-keeps-in-step-with-the-code.md) decides, and where none is named everything but the model check and the proofs runs on the guard as it stands.
 Where neither is as the record holds it, the change already revises the guard and no agent is called.
 A guard with no record, or whose record cannot be read, has everything run and no agent called.
@@ -65,7 +66,8 @@ It is evidence that a tool ran only as far as the project trusts its commits.
 
 - A run in which an agent's command changed a guard's model, code or check record takes nothing from that guard's record: every step runs on it, and Spex writes the record it finds.
 - A record an agent committed that differs from the one Spex then writes leaves an uncommitted change, so the run is not fit to publish ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)); an agent therefore runs `spex verify` itself and commits the record it leaves.
-- A project that wants a check no commit can stand in for runs `spex verify --full` where it gates a merge or a release.
+- This repository trusts committed records for `spex verify` before a push and on every pull request. Release validation runs `spex verify --full` on the prepared tree so that publication depends on a fresh model check and proof for every guard.
+- A project that cannot trust the records in a proposed change runs `spex verify --full` before merging it.
 - A service that runs the checks and keeps their records, for projects that want that guarantee without the cost of a full run on every change, is left to a later decision.
 
 ### What Spex writes
@@ -81,4 +83,3 @@ A record that cannot be written is told in the guard's block and changes no resu
 - Two branches that change one guard's model each write its record, and their merge conflicts in it; running `spex verify` on the merged tree writes the record again.
 - A record that is not committed costs time, not soundness: the next run on another machine checks and proves the model again.
 - A check that takes from a record is as sound as the commit that holds it. A full run rests on no record.
-- This repository's pull-request and release checks run `spex verify --full` and name no agent, and its pre-push check runs `spex verify`.

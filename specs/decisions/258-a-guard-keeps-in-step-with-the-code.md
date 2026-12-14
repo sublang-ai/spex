@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-10).
+Accepted (2026-12-10); revised (2026-12-14).
 Amends [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md).
 Amended by [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md).
 
@@ -63,17 +63,17 @@ It **touches the model** where an approved item, the guard file, a translation, 
 
 | The change | What runs |
 | --- | --- |
-| Touches the code and not the model | An agent brings the guard in step, where one is named. The model is then checked, the rule proved and the code validated. |
+| Touches the code and not the model | Where an agent is named, it brings the guard in step, then the model is checked, the rule proved and the code validated. With no agent, the code and each kept fault are tested against the model as it stands, taking the model check and proofs from the record. |
 | Touches the code and the model | The guard was already revised in this change, so no agent is called. The model is checked, the rule proved and the code validated. |
 | Touches the model and not the code | The model is checked, the rule proved and the code validated. |
 | Touches neither | The code is validated against the model, on the code and on each kept fault. The model is not checked and the proofs are not run again. |
 
 A change that touches both was revised by a person or by an agent's earlier commit, so an agent that revised the model is not called again for the same change.
-The last row rests on the record: what TLC and the proof system found of the model's files as the record holds them.
-A result that rests on it says so.
+A result that takes the model check and proofs from the record says so.
 `spex verify --full` takes nothing from any record: everything runs and no agent is called, as when a guard is first drafted.
 A record names the version of Spex that wrote it and is taken by no other.
-A project runs `spex verify --full` where a change touches what installs or fixes the version of TLC or the proof system, and from time to time, since the proof system's build can change under an unchanged guard ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
+A project runs `spex verify --full` before a release and when it changes how it installs or pins TLC or the proof system.
+It also runs it from time to time, since the proof system's build can change under an unchanged guard ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
 
 ### Bringing a guard in step
 
@@ -100,7 +100,7 @@ The record Spex writes is a change like any other, so an agent runs `spex verify
 The run that checks the agent's commit names no agent and takes from the guard's record what any run takes.
 Where the changed code can do what the rule forbids, the agent still revises the model to say what the changed code does, changes neither the code, the rule nor a case, and bends no translation to keep the rule: TLC finds Rule broken on the model, prints the sequence, and the person decides.
 
-Where no agent is named, a change that touches the code and not the model runs everything but the model check and the proofs on the guard as it stands, and says that the guard was not brought in step.
+Where no agent is named, a change that touches the code and not the model is reported as not brought in step.
 The guard passes or fails by what the tools find.
 
 ### In CI
@@ -112,6 +112,11 @@ Otherwise the report says why the run is not fit to publish, and its last line s
 The job pushes the agent's commits only at that status; at any other failing status it pushes nothing, and a person reads the report.
 The result that counts is then that of a run on a clean checkout of the pushed commit, with no agent named, where lint and tests run again on what the agent revised.
 
+This repository names no agent in CI.
+Every pull request runs `spex verify`, whatever files changed.
+Release validation runs `spex verify --full`.
+For a change to the tools or their installation, a maintainer can request full validation separately.
+
 ## Consequences
 
 - A person reads the rule and the cases once, and again only when they change. A change to the code asks nothing of them while the rule holds.
@@ -122,4 +127,3 @@ The result that counts is then that of a run on a clean checkout of the pushed c
 - Forbidden cases that state different effects of the same steps cannot be reproduced by one fault that does the same each time, so such a guard needs a kept fault for each; this repository's two guards keep one for each set of steps that needs one ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
 - A run that calls an agent is not repeatable, and a run without one is, as before.
 - A guard in a project with no agent named works as it did, less the approval of its other files.
-- This repository's own pull-request and release checks name no agent and run `spex verify --full`, so that what gates a merge or a release rests on no record; a guard that needs revising is revised before the push.
