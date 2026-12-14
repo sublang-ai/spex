@@ -1087,20 +1087,35 @@ test("release-33: pull requests run the CLI gates; full validation covers the re
   assert.deepEqual(ci.on.pull_request, { branches: ["main"] });
   assert.equal(ci.concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}");
   const matrix = ci.jobs.test.strategy.matrix.include;
-  for (const os of ["ubuntu-latest", "macos-latest", "windows-latest"]) assert.ok(matrix.includes(os));
+  const plans = matrix.match(/fromJSON\(inputs\.full && '([^']+)' \|\| '([^']+)'\)/);
+  assert.ok(plans, "the full input selects the release or pull-request matrix");
+  const [release, regular] = plans.slice(1).map(plan => JSON.parse(plan));
+  for (const os of ["ubuntu-latest", "macos-latest", "windows-latest"]) assert.ok(release.some(row => row.os === os));
+  for (const plan of [regular, release]) {
+    assert.equal(plan.filter(row => row.os === "ubuntu-latest" && row.node === 22).length, 1, "one guard job in each matrix");
+  }
   const steps = ci.jobs.test.steps;
   const commands = steps.map(step => step.run);
-  for (const command of ["npm ci", "npm run build", "node dist/cli.js lint", "npm test", "npm run test:scripts", "node dist/cli.js verify --full"]) {
+  for (const command of ["npm ci", "npm run build", "node dist/cli.js lint", "npm test", "npm run test:scripts"]) {
     assert.ok(commands.includes(command), command);
   }
   const atlas = steps.find(step => step.run?.split("\n").includes("npm run test:skill-atlas"));
   assert.equal(atlas?.if, "runner.os != 'Windows' && matrix.node == 22", "the Skill Atlas browser suite runs on both Linux and macOS");
-  const guards = steps.find(step => step.run === "node dist/cli.js verify --full");
-  assert.ok(!guards.if.includes("full"), "every PR verifies the guard");
-  // In full, taking nothing from a check record, and with no agent:
-  // SPEX_AGENT is set nowhere in the workflow (release-34, DR-260).
+  // Pull requests supply no full input. The release workflow supplies
+  // boolean true (release-45), as can a manual run.
+  assert.equal(ci.on.workflow_call.inputs.full.type, "boolean");
+  assert.equal(ci.on.workflow_dispatch.inputs.full.type, "boolean");
+  const linux22 = "runner.os == 'Linux' && matrix.node == 22";
+  const proof = steps.find(step => step.run?.includes("scripts/proof-system.sh"));
+  assert.equal(proof?.if, linux22, "both modes need the proof system for tests and fresh proofs");
+  assert.ok(steps.indexOf(proof) < commands.indexOf("npm test"));
+  const guards = steps.filter(step => /\bverify\b/.test(step.run ?? ""));
+  assert.deepEqual(guards.map(step => [step.if, step.run]), [
+    [`${linux22} && !inputs.full`, "env -u SPEX_AGENT node dist/cli.js verify"],
+    [`${linux22} && inputs.full`, "env -u SPEX_AGENT node dist/cli.js verify --full"],
+  ], "verify by record on every pull request and in full for releases and explicit full runs");
+  for (const step of guards) assert.ok(!step["continue-on-error"], "a failing guard blocks validation");
   for (const scope of [ci, ci.jobs.test, ...steps]) assert.equal(scope.env?.SPEX_AGENT, undefined, "SPEX_AGENT stays unset");
-  assert.ok(steps.filter(step => /\bverify\b/.test(step.run ?? "")).every(step => step.run === "node dist/cli.js verify --full"), "every run of the guards is in full");
   assert.equal(ci.jobs.checks.if, "always()");
   assert.equal(ci.jobs.checks.needs, "test");
   assert.equal(ci.jobs.checks.steps[0].env.TEST_RESULT, "${{ needs.test.result }}");

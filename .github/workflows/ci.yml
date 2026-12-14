@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       full:
-        description: Run the CLI release platform matrix
+        description: Run the CLI release platform matrix and verify guards in full
         type: boolean
         default: true
 
@@ -75,8 +75,11 @@ jobs:
         if: runner.os == 'Linux' && matrix.node == 22
         run: npm run test:scripts
       - name: Verify repository guards
-        if: runner.os == 'Linux' && matrix.node == 22
-        run: node dist/cli.js verify --full
+        if: runner.os == 'Linux' && matrix.node == 22 && !inputs.full
+        run: env -u SPEX_AGENT node dist/cli.js verify
+      - name: Verify repository guards in full
+        if: runner.os == 'Linux' && matrix.node == 22 && inputs.full
+        run: env -u SPEX_AGENT node dist/cli.js verify --full
       - name: Skill Atlas in Chromium
         if: runner.os != 'Windows' && matrix.node == 22
         run: |
