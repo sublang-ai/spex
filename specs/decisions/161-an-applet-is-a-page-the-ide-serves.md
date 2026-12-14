@@ -24,4 +24,6 @@ Package validation rejects an applet without that entry.
 
 ## Consequences
 
-A host serves only the files released in that applet folder, unchanged, with no build or package server to start.
+For a registry or Git package, the installer supplies the applet’s files unchanged.
+A path source uses the applet folder in place.
+Neither requires a build or a server supplied by the package.

@@ -31,7 +31,7 @@ The author’s relative links cannot be assumed to resolve in another project.
 | spec | in a project, `specs/packages/<pkg>.md` under a root holding `specs/`; in the global environment, whose root holds none, a generated skill (below) in the user-level agent folders |
 | skill | the agent folders for the environment |
 | playbook | a generated skill under the playbook’s id or alias, naming its exact package and version and running it in the session’s working folder ([DR-124](124-skills-reach-every-agent.md)) |
-| applet | released files for the host ([DR-161](161-an-applet-is-a-page-the-ide-serves.md)) |
+| applet | the installed applet folder or the path source’s folder in place ([DR-161](161-an-applet-is-a-page-the-ide-serves.md)) |
 
 A request can narrow the selection with `select`.
 Every selected artifact the package does not provide, including support for another artifact, installs without a placement.
