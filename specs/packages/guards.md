@@ -797,7 +797,7 @@ When the CLI reads a guard's inputs, for `spex approve` and for `spex verify` al
 | a translation | the cases, the comparison of translations [[guards-39](#guards-39)], the proofs [[guards-46](#guards-46)] and the code validated against the model [[guards-22](#guards-22)] [[guards-55](#guards-55)] |
 | a proof file | the proof system, with Spex's check of what a proof file may hold [[guards-46](#guards-46)] |
 | the binding's declaration, module and probes | every kept fault caught through them [[guards-24](#guards-24)], and a sequence of records that is not whole keeping the code from being validated, though a violation among the records it hands TLC stands [[guards-52](#guards-52)] [[guards-23](#guards-23)] |
-| a kept fault | its patch changing only the code the rule depends on [[guards-11](#guards-11)], its being caught only by an effect the rule forbids [[guards-24](#guards-24)], and every forbidden case, which a person approves, being reproduced by a kept fault [[guards-71](#guards-71)] |
+| a kept fault | its patch changing only the code the rule depends on [[guards-11](#guards-11)], its being caught only by a violation the project's code did not also give [[guards-24](#guards-24)], and for a pass every forbidden case, which a person approves, being reproduced by a kept fault, with no credit for a case the code itself does [[guards-71](#guards-71)] [[guards-25](#guards-25)] |
 
 #### guards-15
 
