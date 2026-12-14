@@ -7,7 +7,7 @@
 
 Accepted (2026-11-01); revised (2026-12-14).
 Amends [DR-012](012-spec-package-files.md), [DR-104](104-spec-package-format-and-client-environments.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-172](172-surfaces-a-fresh-user-reads.md).
-Amended by [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-200](200-publishing-names-need-registry-authority.md).
+Amended by [DR-200](200-publishing-names-need-registry-authority.md).
 
 ## Context
 
@@ -38,7 +38,7 @@ The package declares its provided files. Installation derives and records placem
 | --- | --- |
 | spec | in a project, `specs/packages/<pkg>.md` under a root holding `specs/`; in the global environment, whose root holds none, a generated skill (below) in the user-level agent folders |
 | skill | the agent folders, as today |
-| playbook | with its generated skill; it runs with its roles bound by default ([DR-176](176-global-playbooks-and-a-placed-playbook-runs.md)) |
+| playbook | a generated skill under the playbook’s id or alias, naming its exact package and version and running it in the session’s working folder ([DR-124](124-skills-reach-every-agent.md)) |
 | applet | its tab, as today |
 
 - An artifact not provided is installed and placed nowhere.

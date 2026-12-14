@@ -7,7 +7,7 @@
 
 Accepted (2026-10-29); revised (2026-12-14).
 Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-124](124-skills-reach-every-agent.md), [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-130](130-playbook-17-11-0-cligent-0-36-0-slc-0-19-0-adoption.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md).
-Amended by [DR-168](168-independent-package-registry.md), [DR-172](172-surfaces-a-fresh-user-reads.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-251](251-installs-copy-from-the-store.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
+Amended by [DR-168](168-independent-package-registry.md), [DR-172](172-surfaces-a-fresh-user-reads.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-251](251-installs-copy-from-the-store.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
 
 ## Context
 
@@ -46,7 +46,7 @@ Beside `scaffold`, `lint`, `verify` ([DR-243](243-guards-protect-critical-behavi
 | Verb | Meaning |
 | --- | --- |
 | `add <org>/<pkg>[@<requirement>]`, `add <org>/<pkg> --path <folder>` | record a request and install it; without a requirement, a caret at the newest version the registry lists |
-| `remove <org>/<pkg>` (`rm`) | drop a request and install what remains |
+| `remove <org>/<pkg>` (`rm`) | drop any requested package, including `sublang/playbooks`, and install what remains |
 | `install` (`i`) | materialize the lock, resolving first where it is missing or stale |
 | `update` | resolve again from `spex.yaml` and install |
 | `list` (`ls`), `search <query>` | read the environment; search the registry |
@@ -57,6 +57,10 @@ Beside `scaffold`, `lint`, `verify` ([DR-243](243-guards-protect-critical-behavi
 `add` changes the request, while `install` uses the project’s existing requests.
 Develop, export and publish a package in the same folder, `spex-packages/<org>/<pkg>/` under the root.
 Using the full name keeps packages from different organizations apart.
+
+A host can supply a local seed for `sublang/playbooks` so it works offline.
+A host preparing a fresh project manifest starts without that request.
+The seed supplies files independently of the project’s requests, so a project that adds the package can remove it like any other.
 
 ### The environment's Space
 

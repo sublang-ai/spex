@@ -7,7 +7,7 @@
 // left in `specs/` as the project's own and read as edited, in the words
 // `spex list` uses (environments-41, DR-172). A package
 // `spex.yaml` does not add is refused before any write; the built-in
-// one is removed as any other (DR-176).
+// one is removed as any other (DR-165).
 
 import { RequestsError, setRequest } from "../lib/environment/index.js";
 import { VersionConflictError } from "../lib/files.js";

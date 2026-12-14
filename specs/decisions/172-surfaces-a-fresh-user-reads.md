@@ -5,9 +5,9 @@
 
 ## Status
 
-Accepted (2026-10-31) on the owner's direction to make every package and Space operation easy to understand for a person who installed Spex today, favoring simple and reliable over complete.
+Accepted (2026-10-31); revised (2026-12-14).
 Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-120](120-the-instance-is-the-space.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-168](168-independent-package-registry.md).
-Amended by [DR-174](174-what-a-package-provides-is-placed.md), [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md).
+Amended by [DR-174](174-what-a-package-provides-is-placed.md).
 
 ## Context
 

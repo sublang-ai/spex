@@ -411,7 +411,7 @@ test("cli-15: remove takes the package out of spex.yaml, the files and the skill
   assert.equal(refused.code, 1);
   assert.equal(refused.stderr, "spex rm: demo/other is not in spex.yaml — spex list shows what is added\n", "[cli-3] a package spex.yaml does not add is refused");
   assert.deepEqual(snapshot(WORK), before, "[cli-3] nothing written");
-  // The built-in spec package is removed as any other (DR-176): this
+  // The built-in spec package is removed as any other (DR-165): this
   // folder does not add it, so it is refused as any package not added.
   const builtin = await spex(WORK, "remove", "sublang/playbooks");
   assert.equal(builtin.code, 1);
@@ -671,7 +671,7 @@ test("cli-15: the built-in spec package a lock holds installs from this device's
   assert.match(await okAt(home, second, "install"), /^Installed sublang\/playbooks 18\.1\.0$/m, "[cli-4] installed from the seed");
   assert.deepEqual(snapshot(join(second, ".spex", "packages")), snapshot(join(dir, ".spex", "packages")));
   assert.match(await okAt(home, second, "list"), /^ {2}sublang\/playbooks +18\.1\.0 +built in +installed$/m, "[cli-6] the built-in row reads built in");
-  // Removed as any other package (DR-176): the request, the lock's entry
+  // Removed as any other package (DR-165): the request, the lock's entry
   // and the installed files go, the rest stays.
   const removed = await okAt(home, second, "remove", "sublang/playbooks");
   assert.match(removed, /^Removed sublang\/playbooks 18\.1\.0$/m, "[cli-3] the built-in removable as any other");

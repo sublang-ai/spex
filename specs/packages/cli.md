@@ -77,7 +77,7 @@ When `spex add <org>/<pkg>[@<version>]` or `spex add <org>/<pkg> --path <folder>
 
 #### cli-3
 
-When `spex remove <org>/<pkg>` or its alias `spex rm` runs, the CLI shall drop the request from `spex.yaml` [[environments-65](environments.md#environments-65)], resolve, install and place [[environments-5](environments.md#environments-5)] [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package the lock lost, refusing before any write a name `spex.yaml` does not request, the built-in package removable as any other ([DR-176](../decisions/176-global-playbooks-and-a-placed-playbook-runs.md)).
+When `spex remove <org>/<pkg>` or its alias `spex rm` runs, the CLI shall drop the request from `spex.yaml` [[environments-65](environments.md#environments-65)], resolve, install and place [[environments-5](environments.md#environments-5)] [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package the lock lost, refusing before any write a name `spex.yaml` does not request, the built-in package removable as any other ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
 
 #### cli-4
 

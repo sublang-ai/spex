@@ -463,14 +463,11 @@ export function ensureBuiltinRequest(root: string, version: string, space: strin
 }
 
 /**
- * A new project's environment at its pairing (DR-176): where
- * the working folder holds no `spex.yaml`, one naming the public
- * registry as every new file does (environments-38), `space` where the
- * project's spex repository is placed at an instance, and
- * requesting nothing — the built-in spec package is a global package,
- * never a project's request. Created exclusively, so a
- * file written meanwhile stands; a root that does not exist is left as
- * it is. Returns whether it wrote.
+ * Prepare a new project's environment at pairing (DR-165). Start with
+ * the public registry (environments-38) and no requests, even for the
+ * built-in package. Name the Space where the project has one.
+ * Leave a missing root or an existing `spex.yaml` alone. Exclusive
+ * creation preserves a concurrent write. Return whether we wrote it.
  */
 export function prepareProjectEnvironment(root: string, space: string | null = null): boolean {
   if (!existsSync(root)) return false;
