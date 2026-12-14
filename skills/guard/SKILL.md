@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify --full, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.10.1"
+  version: "3.10.2"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -32,13 +32,13 @@ Without the code, TLC, the model checker of the TLA+ tools, checks at the **decl
 TLAPM, the TLA+ proof system, then checks the proof files: that each translation's model keeps the rule and that every other translation agrees with the first, for any values, not only the declared ones.
 On a copy of the code, it validates the code against the model: through the module it causes each case and then every step of the model once, and through the probes it runs the project's tests and reads the lines they write.
 TLC walks every **sequence of records**, from a fresh start, through the model, and the code must give the model's effect at each record.
-It does the same on a copy with each kept fault, which must make the code do what a forbidden case says.
+It repeats these checks on a copy with each kept fault. Catching a fault takes a violation that Spex did not also find on the project's own code.
 A guard gets one result, the highest row found:
 
 | Result | Means |
 | --- | --- |
 | `Rule broken on the model` | TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids |
-| `Violated on the code` | The code did what the rule forbids; the sequence that shows it is printed |
+| `Violated on the code` | Spex shows the first violation and names each forbidden case the code carried out |
 | `Code differs from the model` | The code gave an unexpected effect the rule allows or performed an event the model says is illegal at that step |
 | `Case failed` | A case did not go on the code as its steps state |
 | `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without the code, the translations differ, the rule applied at no step, the proofs were not accepted, a sequence did not repeat or was not whole, the tests failed, the binding failed, or an agent changed what it may not change |
@@ -416,13 +416,14 @@ Tell the person those results came from the check record. Still check the curren
 
 [references/results.md](references/results.md) says what every other line means and what to do next.
 
-- `Violated on the code` is the code doing what the rule forbids. Show the person the printed sequence and follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee).
+- `Violated on the code` shows the first violation. Show the person that sequence and each `Forbidden case "<label>": the code as it stands does this` with its sequence. Follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee).
 - `Code differs from the model` can mean an unexpected effect the rule allows or an event the model says is illegal. Check the module or the probe and test first. If the model misreads the code, follow Step 4 for [evidence](#a-misreading) and Step 3 for the redraft limit even if every translation agreed. Never edit a translation to fit the code.
 - `Case failed` means the code did not act out a case as stated. Check the module or the probe and test first. Show the person any confirmed difference between the case and the code. Give the case steps, the differing field and its stated and observed values. Only the person changes a case. If the model also misreads the code, follow Step 4 for [evidence](#a-misreading) and Step 3 for the redraft limit.
 - `a sequence did not repeat` means the module or the code keeps something from one sequence to the next, or depends on the clock or on chance. Find it.
 - `a sequence of records is not whole` or `a probe wrote what is no line of the binding` is the probe's to mend; `a permitted case was not seen on the code` needs a test that opens with the case.
 - `the tests ended with status <n>` is a test of the project that failed: the result stays `Inconclusive` even where every record matched. Show the person.
 - `reproduced by no kept fault` under a forbidden case: write a kept fault that reproduces it, or mend the one meant to.
+- `not caught — every violation on this copy was also found on the code as it stands` means the run showed a breach in the project's code and gave no evidence of catching this fault.
 - If a kept fault is `not caught` because no judged effect was forbidden, check whether the test triggered the defect.
   - If the test missed the trigger, exercise that path. With a module, declare missing input values or add a permitted case for a history the shortest paths miss. Alternatively, choose a fault the module can reach that tests the same observation. If the fault is meant to expose a temporary breach, its replacement must also break the rule and restore the expected state before return.
   - If the test triggered a breach, keep the fault and revisit the evidence. Record the forbidden effect where it happens, even if the state is restored before return. Check whether an earlier unmatched record stopped TLC before that effect.
@@ -430,7 +431,7 @@ Tell the person those results came from the check record. Still check the curren
   - If the defect gave a different result that the rule still allows, choose a fault that breaks the rule.
 - Never weaken a case, a translation, a proof's statement or the declared values to get a pass, and never make a probe report what the model expects.
 
-Then tell the person what it found: each case in plain words with its kind, each kept fault with the sequence that caught it and the forbidden cases it reproduced, the result with its counts, and every one of the report's `assumes` lines.
+Then tell the person what it found: each case in plain words with its kind, each kept fault with its outcome and, if caught, the sequence that caught it and any forbidden cases it reproduced, the result with its counts, and every one of the report's `assumes` lines.
 Say which part is which: TLC checked the model completely at the declared values; the proof system proved, for any values, that each model keeps the rule and that the translations agree; the code was validated against the model on every step of the model at the declared values, each from one sequence, or on the sequences the project's tests recorded, of which the report says how much of the model they reached.
 `Rule proved, code validated` is no proof about the code: the code can still break the rule in a run no test made.
 Never say that the code or the guard is verified, valid or proved.

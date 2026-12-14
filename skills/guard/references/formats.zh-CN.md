@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=5c019269c642d53a1ff82c98592fac6c27b5a136959fc4a2f5a24d8a435808c3 own=2da9c6d1e609ccfdbec755be9eb3af5d60cc5c9f37e266728d75830e3811ea05 -->
+<!-- skill-atlas:source sha256=b3c7f4db5e827ec0ade6e76c56344b28b31acdff92ef9b6a49943e82a89947a4 own=e5d45f290d08a0c5fdd78f00498e2876a98a0eb92ce55a626e1bb06d35ad35fd -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -1213,8 +1213,10 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 留存缺陷必须让代码仍能构建、绑定仍能工作：它改变的是代码做什么，而不是代码能否运行。
 它必须让代码用已声明的值，在模型的某一步、某个用例的某一步，或测试写下的某条记录上，给出一个规则禁止的效果。
 只是让代码以规则并不禁止的方式不同于模型的留存缺陷，不会被抓住。
-在模块为该用例引发的序列中，或在以该用例的各步开头的测试序列中，如果每一步都给出该步所写的字段，并且规则在最后一步禁止其效果，留存缺陷就再现了这个禁止用例。
-报告在每个禁止用例之下列出再现它的留存缺陷，或者写 `reproduced by no kept fault`；那时守卫不通过（见 [results.md](results.zh-CN.md)）。
+在每份副本上，Spex 都检查模块为该禁止用例引发的序列，以及以该用例各步开头的每个测试序列。
+每一步都必须给出该步写明的所有字段的值，而且在判定该序列的每份转译下，TLC 都必须在用例最后一步给出 `"forbidden"`。
+如果项目自身的代码做到了这一点，报告就写明 `the code as it stands does this`，并列出第一个这样的序列。这个用例不算由任何留存缺陷再现。
+否则，报告会列出通过项目自身代码上未见的违规再现该用例的每个留存缺陷及其第一个这样的序列，或写明 `reproduced by no kept fault`（见 [results.md](results.zh-CN.md)）。
 如果规则在整个调用期间都必须成立，而违规可能在返回前消失，就选择一个在调用期间破坏规则、又在返回前恢复预期状态的缺陷。在抓住缺陷的序列中，找出规则禁止的中间效果。
 
 ## 绑定的审查说明
