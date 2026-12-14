@@ -5,49 +5,29 @@
 
 ## Status
 
-Accepted (2026-12-10); revised (2026-12-11).
+Accepted (2026-12-10); revised (2026-12-14).
 
 ## Context
 
-A reader of the specs, and first the spec view of the IDE, needs to know which items are guarded, by which guard, and what that guard is made of.
-The relationship already stands in two places a tool reads without judging any wording: a guard is a folder `guards/<id>/` [[guards-1](../packages/guards.md#guards-1)], and its guard item cites one behavior item of its file, the rule [[guards-2](../packages/guards.md#guards-2)].
-Only `spex verify` reads it so far, and prints it as text.
+Readers need to find which items a guard protects and inspect the supporting evidence without running the checks.
+The guard folder [[guards-1](../packages/guards.md#guards-1)] and the guard item's citation [[guards-2](../packages/guards.md#guards-2)] already identify that relationship, so a separate mark would add upkeep.
 
 ## Decision
 
-### No mark and no wording
+Infer coverage from those folders and citations alone, never from a mark, sentence form, subject or phrase.
+A Verification item with cases but no corresponding guard folder remains an ordinary test item.
+One rule may have several guards.
 
-- Which items are guarded is read from the `guards/` folders and the guard items' citations alone.
-- No item carries a mark for it, and no sentence form, subject or phrase of an item decides it.
-- A Verification item with a case list and no folder of its ID is a test item like any other.
-- A rule may have several guards, and a guard has one rule.
-
-### One reader in the library
-
-- `@sublang/spex` exports one function for it, `readGuards`, in the module `@sublang/spex/guards` [[guards-73](../packages/guards.md#guards-73)].
-- It uses the code `spex verify` loads a guard with, so the two never read a guard differently.
-- It only reads files: it runs nothing, writes nothing and keeps nothing, so a host calls it at each use.
-- Its result is plain JSON, so a host can pass it over a connection unchanged.
-
-### What the reader gives
-
-The spec view is the reader's first user, and its needs set the result:
-
-| Need of the view | Given |
-| --- | --- |
-| mark a guarded item and lead to its guard | the guard item and the rule by ID, path and line |
-| show what the guard depends on | the cited items |
-| show the cases a person approved | each case's kind, label, plain words and steps |
-| open the model, the proofs, the binding and the kept faults | their names and paths, not their text |
-| say whether the guard stands as approved | the approval state with the inputs that changed |
-| say whether the model and the code stand as last checked | each part of the check record compared with the guard, with the versions that checked the model |
-| show a guard that is broken, not hide it | what could be read, with each error |
-
-- The reader gives the relationships and their state, and a host reads a file's text by its path.
-- The reader runs no check: of a check it gives what the committed check record holds ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)), each part compared with the guard as it stands.
+Export one public reader, `readGuards` from `@sublang/spex/guards`, sharing the loading code with `spex verify` so the two never interpret a guard differently [[guards-73](../packages/guards.md#guards-73)].
+`readGuards` reads files alone, runs no checks, starts no process, writes nothing and retains nothing between calls.
+A host calls it at each use.
+Return one entry per guard in plain JSON a host can transmit unchanged.
+Include the guard item and rule by ID, path and line, the items directly cited, each current case's kind, label, words and steps, and paths to translations, proofs, bindings and faults.
+Give the approval state and changed inputs, compare the check record's digests with the current model files and code and include recorded versions where available.
+Return what could be read even for a broken guard, with the problems found.
 
 ## Consequences
 
-- Guarding a rule adds no upkeep to its item: the folder and the citation that `spex verify` needs are all there is.
-- What a view shows of a check is as true as the committed record, which whoever can commit can write.
-- The export is part of the package's public contract, and its fields change as a release does.
+Hosts read file contents by path.
+A digest match alone establishes no pass, and the evidence is only as trustworthy as the record ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)).
+The export and its fields are part of the package's public release contract.
