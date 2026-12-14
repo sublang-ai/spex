@@ -1,0 +1,10 @@
+Plants the environment's own registry ahead of the one the lock records among the registries the command line hands an install, so `spex install` asks it first.
+
+diff --git a/src/commands/environment.ts b/src/commands/environment.ts
+--- a/src/commands/environment.ts
++++ b/src/commands/environment.ts
+@@ -391,3 +391,3 @@
+   installRegistries(instance: string, source: RegistrySourceLock): RegistrySource[] {
+-    return installRegistryOrder(instance, source.registry, [])
++    return [{ origin: instance }, ...installRegistryOrder(instance, source.registry, [])]
+       .map((entry) => ("origin" in entry ? this.registryAt(entry.origin) : compositeRegistry(this.seed(), unaskedRegistry(entry.unasked))));
