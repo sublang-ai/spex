@@ -191,7 +191,7 @@ When CI validates a pull request to `main`, a release or a revision checked on r
 
 #### release-44
 
-When a CI invocation reaches its final result, its `checks` job shall evaluate the selected plan even after a dependency fails or is skipped, succeeding only when classification and every selected job succeeded and every unselected job was skipped [[release-34](#release-34)], with any failure, cancellation, missing result or unexpected skip blocking success and no stand-in job impersonating a suite ([DR-199](../decisions/199-release-gated-full-validation.md)).
+When a CI invocation reaches its final result, its `checks` job shall always evaluate the aggregate result of the `test` matrix [[release-34](#release-34)] and succeed only on `success`, with failure, cancellation, a skip or a missing result blocking success and no stand-in job substituting for a suite ([DR-199](../decisions/199-release-gated-full-validation.md)).
 
 #### release-35
 
@@ -267,7 +267,8 @@ When the release suite exercises CLI tags against publication and adoption fixtu
 When the repository-system audit drives isolated workflow fixtures, it shall verify the merge gate and its local checks:
 
 - every pull request selects build, CLI tests, spec lint and plain `spex verify`, whatever it touches, and full validation selects the release platform matrix and `spex verify --full`, each checking the repository's guards once on Linux with Node 22 and `SPEX_AGENT` unset [[release-34](#release-34)];
-- a newer head supersedes the old one [[release-30](#release-30)] and the required CI check reflects every required job [[release-44](#release-44)];
+- a newer head supersedes the old one [[release-30](#release-30)];
+- `checks` always evaluates the `test` matrix result, accepting success and rejecting failure, cancellation, a skip and a missing result [[release-44](#release-44)];
 - merge-on-green requires both gates, waits for a late or pending artifact result, and stops after bounded retries if it stays missing [[release-29](#release-29)];
 - cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)];
 - a leaked test resource fails by file name [[release-51](#release-51)];
