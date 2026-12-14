@@ -19,7 +19,8 @@ The owner requires one public default registry, isolated Spaces and independent 
 
 ## Decision
 
-Package resolution and publishing use the environment’s registry and its registry-purpose credentials. Space authorization is scoped separately.
+Package resolution and publishing use the environment’s registry and its registry-purpose credentials.
+Space authorization is scoped separately.
 
 - A registry supplies immutable packages and controls namespace ownership, publication and private reads.
   A Space holds a person's records.

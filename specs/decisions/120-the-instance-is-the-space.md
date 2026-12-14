@@ -17,7 +17,8 @@ Amended by [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-150](150-
 
 ## Decision
 
-Identify a Space by its origin. A registry and a Space have separate purposes and credentials even when their origins match.
+Identify a Space by its origin.
+A registry and a Space have separate purposes and credentials even when their origins match.
 
 ## Consequences
 
