@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify --full, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.8.0"
+  version: "3.9.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -119,7 +119,8 @@ With the person, from the specs, write in one spec package:
 
 Ask the person when the rule must hold, and which outside actions change what the code should do next: the cases speak of them.
 Write each case in the person's words: what happens, in order, and what is seen.
-No event name, param or value notation goes in an item, and no item uses the words model, TLC, TLA+, proof or translation.
+Use a term such as model, translation, proof, TLC or TLA+ in an item only if it names something the project's own users know.
+Never refer to this guard's own model, translations or proofs. Leave out how this guard checks the rule. Keep the binding's event names, params and value notation out of the items.
 The guard is named by the guard item's ID.
 After editing items or shared files at any step, repeat the inspection before `spex verify` can rewrite check records.
 Compare all guards with the earlier reading. Tell the person which guards need attention and why. Check incomplete entries against the files before ruling out a dependency.
@@ -380,7 +381,10 @@ Never use a command or the module to rewrite copied project inputs or undo a kep
 4. **A sequence.** Write the start where a test makes the code fresh, in the state the model starts in, and the end in its tear-down. Keep the sequence with the instance it is about, so that tests that run at once never write into one sequence. Consecutive numbers show only that the records are continuous. To report that something did not happen, observe the whole of an actual, bounded attempt at every point the effect could occur.
 5. **The cases.** A module drives every case. With probes alone, name the test whose sequence opens with each permitted case's steps, or write it, and for each forbidden case a test whose sequence, on a kept fault's copy, opens with its steps. Add a longer sequence when it exercises a specific risk beyond the shortest paths.
    - Could two different actions count toward the same case? Preserve any distinction the rule or case makes between them in the events or their params. If a case calls for replacing a folder, editing a file inside it must not count. To add an event or param, return to Step 2 to revise the declaration and have all translations drafted again in Step 3.
-6. **The declaration.** Keep built output out of `files`. For probes write `probes`, the path of every file that is one, helpers included, and `tests`, the command that runs the narrowest part of the suite that reaches the events.
+6. **The declaration.** Keep built output out of `files`. For a module alone, omit both `probes` and `tests`.
+   Where the binding has probes, trace each recorded field through direct and indirect imports and callers that pass observed values to the probe. Map built files back to their sources.
+   Stop at the code under test. Under `probes` list the sources that record or compute the fields, all compiled or loaded only in tests. Never list a file the product loads. Spex excludes probes from the code the rule depends on.
+   Cover probe sources outside the binding's folder with `files`. Under `tests` give the command that runs the narrowest part of the suite that reaches the events.
 7. **The kept faults.** For every forbidden case, write `guards/<guard>/faults/<name>.patch` that reproduces it: on its copy the code does what the case says must never happen. Plant or restore defects only on copies. Never change the project's own code to make a fault reproducible. One fault may reproduce several forbidden cases. Prefer one causal defect. Try removing each independent change in turn. Explain any necessary combination in the patch description. Catching the combination says nothing about catching each part alone. If the rule holds throughout a call and the final state can hide a breach, choose a fault that breaks the rule during the call and restores the expected state before return. Its patch changes the code the rule depends on, the files `code` names, and no probe, by its path or through a link: it changes the code, never the binding.
 8. **Review note.** Write or reuse `guards/bindings/<binding>/review.md`. For each declared event, identify who performs it and point to the implementation or outside action. For setup, say what it prepares. Name each party the code calls and what the model takes from it. For an observation, say what the test reads, where and when it reads it and why it can reveal a breach. Keep any guard-specific reason under that guard's name in this shared note. Update it when the mapping changes. If an existing binding lacks a note, write it.
    - Trace each `Effect` and `After` branch to the implementation and `When`, `While` and `Shall` to the item. Say which distinctions the model preserves and name a plausible wrong decision each observation would expose.
@@ -421,7 +425,8 @@ Tell the person those results came from the check record. Still check the curren
 - If a kept fault is `not caught` because no judged effect was forbidden, check whether the test triggered the defect.
   - If the test missed the trigger, exercise that path. With a module, declare missing input values or add a permitted case for a history the shortest paths miss. Alternatively, choose a fault the module can reach that tests the same observation. If the fault is meant to expose a temporary breach, its replacement must also break the rule and restore the expected state before return.
   - If the test triggered a breach, keep the fault and revisit the evidence. Record the forbidden effect where it happens, even if the state is restored before return. Check whether an earlier unmatched record stopped TLC before that effect.
-  - If the rule allows the behavior the fault introduces, choose a fault that breaks the rule.
+  - If the test triggered the defect without a breach and the original and faulty copies gave the same allowed result, compare the reasons. Look for an independent check that forced that result. On a copy, try changing just the decision under test. Leave the observation intact. If only a combination exposes the forbidden effect, keep it as one fault and explain why each change is needed in the patch description (item 7). Never disable a check in the project itself.
+  - If the defect gave a different result that the rule still allows, choose a fault that breaks the rule.
 - Never weaken a case, a translation, a proof's statement or the declared values to get a pass, and never make a probe report what the model expects.
 
 Then tell the person what it found: each case in plain words with its kind, each kept fault with the sequence that caught it and the forbidden cases it reproduced, the result with its counts, and every one of the report's `assumes` lines.

@@ -3688,6 +3688,27 @@ describe('the repository\'s skills', () => {
     }
     const format = reference('formats.md');
     const formatZh = reference('formats.zh-CN.md');
+    for (const guidance of [items, format]) {
+      assert.match(guidance, /model, translation, proof, TLC or TLA\+[^\n]*only if it names something the project's own users know/);
+      assert.match(guidance, /Never refer to this guard's own model, translations or proofs/);
+      assert.match(guidance, /binding's event names, params and value notation out of the items/);
+      assert.match(guidance, /Leave out how this guard checks the rule/);
+      assert.doesNotMatch(guidance, /no item uses the words|none of the words model/i);
+    }
+    for (const guidance of [guardZh, formatZh]) {
+      assert.match(guidance, /只有[^\n]*项目用户熟悉的事物[^\n]*才能使用模型、转译、证明、TLC 或 TLA\+/);
+      assert.match(guidance, /绝不在条目中提及本守卫自身的模型、转译或证明/);
+      assert.match(guidance, /不写绑定的事件名、参数和值的记号/);
+      assert.match(guidance, /不解释本守卫如何检查规则/);
+      assert.doesNotMatch(guidance, /任何条目也不使用 model/);
+    }
+    assert.match(format, /name the behavior's users know, such as a package's, is plain words/);
+    assert.match(formatZh, /熟悉的名称，例如包名，就是平实的说法/);
+    assert.match(format, /`model` part of a check record[^\n]*proof system version/);
+    assert.match(formatZh, /检查记录的 `model` 部分[^\n]*证明系统版本/);
+    for (const guidance of [format, formatZh]) {
+      assert.match(guidance, /`event: install`[^\n]*`guard\.yaml`/);
+    }
     assert.match(format, /`CASE` arms disjoint and exhaustive/);
     assert.match(format, /TLC can return [^\n]*pass the model[^\n]*no priority[^\n]*proof[^\n]*can fail/);
     for (const file of ['formats.md', 'formats.zh-CN.md']) {
@@ -3911,6 +3932,28 @@ describe('the repository\'s skills', () => {
     assert.match(check, /`probes`/, 'naming the key probes');
     assert.match(check, /`tests`/, 'and the key tests');
     assert.match(check, /\bEvery file whose code writes a line or works out what one holds is a probe: a helper the tests call to cause an event and record it is one\b/, 'every file that writes a line or works out what one holds is a probe');
+    assert.match(check, /For a module alone, omit both `probes` and `tests`/);
+    assert.match(guardZh, /绑定只有模块时，省略 `probes` 和 `tests`/);
+    for (const guidance of [check, format]) {
+      assert.match(guidance, /Where the binding has probes, trace each recorded field[^\n]*imports[^\n]*callers that pass observed values/);
+      assert.match(guidance, /Stop at the code under test/);
+      assert.match(guidance, /`probes`[^\n]*compiled or loaded only in tests/);
+      assert.match(guidance, /Never list a file the product loads[^\n]*excludes probes from the code the rule depends on/);
+    }
+    for (const guidance of [guardZh, formatZh]) {
+      assert.match(guidance, /绑定有探针时，追溯记录中的每个字段[^\n]*直接和间接导入[^\n]*调用探针并传入观测值/);
+      assert.match(guidance, /追溯到被测代码就停下/);
+      assert.match(guidance, /`probes`[^\n]*只能?在测试中编译或加载/);
+      assert.match(guidance, /绝不把产品加载的文件列入 `probes`[^\n]*排除在规则所依赖的代码之外/);
+    }
+    for (const guidance of [format, formatZh]) {
+      assert.match(guidance, /`dist\/observe\.js`[^\n]*`queue`/);
+      assert.match(guidance, /`test\/observe\.ts`[^\n]*`probes`[^\n]*`files`/);
+    }
+    assert.match(format, /passes its return value to the probe as `granted`, list that test too/);
+    assert.match(formatZh, /把返回值作为 `granted` 传给探针，也要列出该测试文件/);
+    assert.match(format, /only calls the probe with `who` stays out of `probes`/);
+    assert.match(formatZh, /只用 `who` 调用探针的测试不列入 `probes`/);
     assert.match(check, /For every forbidden case, write `guards\/<guard>\/faults\/<name>\.patch` that reproduces it/, 'a kept fault for every forbidden case reproduces it');
     assert.match(check, /Its patch changes the code the rule depends on[^\n]*\band no probe, by its path or through a link: it changes the code, never the binding\b/, 'a kept fault changes the code the rule depends on and no probe');
     assert.match(check, /\bMend a probe\b[^\n]*\bnever make a probe report what the model expects\b/, 'a probe is mended, never made to report what the model expects');
@@ -3921,7 +3964,31 @@ describe('the repository\'s skills', () => {
     assert.match(check, /temporary breach, its replacement must also break the rule and restore the expected state before return/, 'a replacement for a temporary breach exercises the same timing');
     assert.match(check, /If the test triggered a breach, keep the fault and revisit the evidence[^\n]*Record the forbidden effect where it happens/, 'a triggered breach keeps its fault while the observation is repaired');
     assert.match(check, /earlier unmatched record stopped TLC before that effect/, 'an unmatched prefix can prevent TLC from judging the intermediate effect');
-    assert.match(check, /If the rule allows the behavior the fault introduces, choose a fault that breaks the rule/, 'a defect outside the rule is replaced');
+    const masked = reference('results.md');
+    const maskedZh = reference('results.zh-CN.md');
+    for (const guidance of [check, masked]) {
+      assert.match(guidance, /triggered the defect without a breach[^\n]*original and faulty copies gave the same allowed result, compare the reasons/);
+      assert.match(guidance, /different result that the rule still allows, choose a fault that breaks the rule/);
+      assert.match(guidance, /only a combination exposes the forbidden effect[^\n]*keep it as one fault/);
+      assert.match(guidance, /why each change is needed in the patch description[^\n]*item 7/);
+      assert.match(guidance, /Never disable a check in the project itself/);
+    }
+    for (const guidance of [guardZh, maskedZh]) {
+      assert.match(guidance, /触发了缺陷却没有引发违规[^\n]*原始副本和带缺陷的副本[^\n]*规则允许的同一结果[^\n]*比较两者的原因/);
+      assert.match(guidance, /不同的结果，但规则仍允许这个结果[^\n]*另选一个会破坏规则的缺陷/);
+      assert.match(guidance, /只有组合改动才能暴露被禁止的效果[^\n]*合为一个留存缺陷/);
+      assert.match(guidance, /补丁说明中解释每处改动为何必要[^\n]*第 7 项/);
+      assert.match(guidance, /绝不[^\n]*在项目本身禁用检查/);
+    }
+    assert.match(check, /independent check that forced that result[^\n]*On a copy, try changing just the decision/);
+    assert.match(guardZh, /另一项检查单独就能导致该结果[^\n]*在副本上试着只改动/);
+    assert.match(masked, /Spex's guard on its own verifier[^\n]*both copies can refuse publication/);
+    assert.match(masked, /uncommitted record independently blocks publication/);
+    assert.match(masked, /plant a fault only where that decision uses the shared check\.\s+Leave the early stop, the check for uncommitted files and the probe intact/);
+    assert.match(maskedZh, /Spex 检查自身验证工具的守卫[^\n]*两个副本可能都拒绝发布/);
+    assert.match(maskedZh, /在带缺陷的副本上[^\n]*写入新的检查记录/);
+    assert.match(maskedZh, /记录尚未提交[^\n]*阻止发布/);
+    assert.match(maskedZh, /只在该判断用到这项共用检查的地方植入缺陷。\s+保留提前停止的逻辑、对未提交文件的检查和原有探针/);
     assert.match(check, /`Rule proved, code validated`/, 'the last step names the passing result');
     assert.match(check, /`spex verify <guard>`/, 'the last step runs spex verify');
     assert.match(check, /draft is ready and only approval is missing[^\n]*whole guard item, the whole rule and the full text of every item either cites directly/);

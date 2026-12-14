@@ -93,7 +93,9 @@ The example's rule cites `environments-41`, the item that says how an install pl
 - The label runs from the dash to the first colon: `:`, or in an entry written with `允许` or `禁止` the first of `:` and `：`. It is the case's name everywhere else, so keep it short, and give no two cases of one item the same label.
 - The rest, to the end of the entry, is the case in plain words: what happens, in order, and what is seen. One `;` or `.` at its end is dropped, and in an entry written with `允许` or `禁止` one `；` or `。` as well.
 - An item has at least one permitted and one forbidden case.
-- Use no event name, param or value notation in a case, and none of the words model, TLC, TLA+, proof and translation in any item: someone who reads only the specs must understand it. A name the behavior's users know, such as a package's, is plain words.
+- Write for someone who reads only the specs. A name the behavior's users know, such as a package's, is plain words.
+- Use a term such as model, translation, proof, TLC or TLA+ in an item only if it names something the project's own users know. For example, in Spex the `model` part of a check record names the proof system version that accepted the proofs. Never refer to this guard's own model, translations or proofs.
+- Leave out how this guard checks the rule. Keep the binding's event names, params and value notation out of the items. In the install example, the case says which packages the person selects. The step with `event: install` belongs in `guard.yaml`.
 - A change to a case's words changes the guard item, so it needs approval again.
 
 The example's two items, in `specs/packages/environments.md`:
@@ -967,6 +969,17 @@ A probe is a small file in the code's language, compiled or loaded only in tests
 Every file whose code writes a line or works out what one holds is a probe, and the declaration names each: a helper the tests call to cause an event and record it is one.
 A test that only calls the probes, with the values each event is caused with, is none; a test that gives a probe what the code returned, or causes an event other than through a probe, is one.
 So keep the code's instance inside the helper, and the tests stay free to change.
+
+Where the binding has probes, trace each recorded field through the files the probe imports directly or indirectly and the callers that pass observed values to the probe.
+Stop at the code under test. A value the product computes is the effect you observe.
+Every source file listed under `probes` must be compiled or loaded only in tests.
+Never list a file the product loads. Spex excludes probes from the code the rule depends on.
+
+Suppose the lock probe below imports `dist/observe.js` to compute `queue` from `lock.waiting.length` on `leave`.
+If the build compiles that helper from `test/observe.ts`, list `test/observe.ts` under `probes` and make sure `files` includes it or its folder.
+If a test calls `take` and passes its return value to the probe as `granted`, list that test too.
+A test that only calls the probe with `who` stays out of `probes`.
+
 `spex verify` runs the project's tests on the copy with the probes on, reads the lines they wrote and has TLC walk each **sequence of records** through the model.
 Use both the module and probes when the project's tests supply additional histories of the same events and effects.
 The module drives the cases and model steps. TLC checks each sequence from its own start and the report identifies its source.
