@@ -1,0 +1,16 @@
+Class the map, specs/map.md, as a framework file, which an update refreshes
+whatever it holds, rather than as the seed it is.
+
+diff --git a/src/copy-templates.ts b/src/copy-templates.ts
+--- a/src/copy-templates.ts
++++ b/src/copy-templates.ts
+@@ -31,8 +31,8 @@ const FRAMEWORK_FILES = [
+   "specs/meta.md",
+   "specs/decisions/000-spec-structure-format.md",
++  "specs/map.md",
+ ] as const;
+ 
+ const SEED_FILES = [
+-  "specs/map.md",
+   "specs/intents/000-spdx-headers.md",
+   "specs/packages/git.md",

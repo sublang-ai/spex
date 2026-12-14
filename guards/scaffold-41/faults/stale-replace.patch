@@ -1,0 +1,12 @@
+Replace a pristine seed without checking that it still holds the bytes read.
+
+diff --git a/src/copy-templates.ts b/src/copy-templates.ts
+--- a/src/copy-templates.ts
++++ b/src/copy-templates.ts
+@@ -378,5 +378,5 @@ function refreshSeed(
+     const template = readFileSync(source);
+     if (hash === canonicalContentHash(template)) return "unchanged";
+-    writeVersionedBytes(writeTarget(target) ?? target, template, version);
++    writeInPlace(target, template);
+     return "updated";
+   } catch (error) {

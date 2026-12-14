@@ -103,6 +103,14 @@ These bugs affected 8.0.0-beta.2.
   account puts the earlier pair back and revokes the new one only while
   the new one is still stored, leaving a sign-in or sign-out another
   process made meanwhile as it is.
+- `spex scaffold --update` no longer overwrites a seed file you save
+  while it runs: it replaces a seed only while the file still holds the
+  bytes it judged to be a bundled version, and creates a missing seed
+  only while none stands there, keeping your file as
+  `(kept — user-modified)` otherwise. Framework, seed and agent files
+  are now replaced at their own path: a symbolic link stays a link and
+  its target is refreshed, while another path hard-linked to the file
+  keeps its bytes.
 
 ## [7.0.0] - 2026-12-06
 

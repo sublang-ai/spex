@@ -1,0 +1,11 @@
+Copy the template over an edited seed even while reporting it kept.
+
+diff --git a/src/copy-templates.ts b/src/copy-templates.ts
+--- a/src/copy-templates.ts
++++ b/src/copy-templates.ts
+@@ -374,4 +374,5 @@ function refreshSeed(
+     const hash = canonicalContentHash(bytes);
+     if (!matchesHistory(hash, relPath, language, alsoRecognize)) {
++      copyFileSync(source, target);
+       return "kept — user-modified";
+     }

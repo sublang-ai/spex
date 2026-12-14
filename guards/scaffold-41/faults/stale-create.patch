@@ -1,0 +1,12 @@
+Create a missing seed even where a file arrived after the seed was read.
+
+diff --git a/src/copy-templates.ts b/src/copy-templates.ts
+--- a/src/copy-templates.ts
++++ b/src/copy-templates.ts
+@@ -369,5 +369,5 @@ function refreshSeed(
+     if (bytes === null) {
+       mkdirSync(dirname(target), { recursive: true });
+-      copyFileSync(source, target, constants.COPYFILE_EXCL);
++      copyFileSync(source, target);
+       return "created";
+     }

@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 1
+events:
+  # One update of one seed per sequence. First the CLI inspects the tree
+  # and the seed. Git reports a clean tree. Every seed has both templates.
+  inspect:
+    params:
+      # The language in meta.md and the language requested for the update.
+      # False means English, true means Chinese. Equal means no switch.
+      fromChinese: bool
+      toChinese: bool
+      # Contents at this path, by canonical SHA-256, before any CLI write.
+      # 0 absent, 1 personal edit, 2 another seed's template (neither 1
+      # nor 2 is in this path's histories), 3 earlier English, 4 current
+      # English, 5 earlier Chinese, 6 current Chinese. The two histories
+      # are disjoint. Current includes different line endings.
+      contents: 0..6
+
+  # Optional once after inspect, for any initial contents. After the
+  # target read (or absence) and before any publication, a person saves
+  # new bytes in neither history, distinct from whatever was there.
+  save: {}
+
+  # Last, once after inspect with or without save. This covers every
+  # outcome, including a skip or a refused write. No other outside
+  # changes, hash collisions or I/O failures. The baseline is the file
+  # at inspection, or the person's new file when they save.
+  finish:
+    effect:
+      # Did the CLI write to, replace or remove this seed at any point,
+      # including a change undone before return? Creation also counts.
+      touched: bool
+      # At return: 0 absent, 1 original file with exact baseline bytes,
+      # 2 new or changed file with the target template bytes, 3 any
+      # other file. Restoring the original bytes in place gives 1.
+      standing: 0..3
+files:
+  - src
+  - scaffold
+  - tsconfig.json
+  - package.json
+code:
+  - src/scaffold.ts
+  - src/copy-templates.ts
+  - src/bundled-scaffold.ts
+  - src/append-agent-specs.ts
+  - src/lib/files.ts
+  - scaffold/.file-history.json
+commands:
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+probes:
+  - guards/bindings/seed-updates/probe.mjs
+tests: [node, --test, guards/bindings/seed-updates/updates.test.mjs]
