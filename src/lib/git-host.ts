@@ -100,7 +100,7 @@ export interface HostRepository {
   name: string;
   path: string;
   group: HostNamespace;
-  /** The Git URL the core hands to Git alone (DR-120). */
+  /** The Git URL the core hands to Git alone (DR-127). */
   remoteUrl: string;
   archived: boolean;
   empty: boolean;

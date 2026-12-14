@@ -13,7 +13,7 @@ The shared client implements registry and Space authorization, purpose-scoped cr
 
 #### git-host-1
 
-When the library creates `home.yaml` [[storage-2](storage.md#storage-2)], it shall record there, as the origin the home is created with, the origin of a nonempty `SPEX_HOST_URL` environment variable at that one moment, else `https://spex.sublang.ai` ([DR-150](../decisions/150-spex-space-product-and-destination.md), [DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
+When the library creates `home.yaml` [[storage-2](storage.md#storage-2)], it shall record there, as the origin the home is created with, the origin of a nonempty `SPEX_HOST_URL` environment variable at that one moment, else `https://spex.sublang.ai` ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)):
 
 - the recorded origin is read from `home.yaml` on every start; the variable changes an existing home's never;
 - a variable holding a URL the origin rule refuses [[storage-2](storage.md#storage-2)] refuses creating the home naming the variable, writing no `home.yaml`.

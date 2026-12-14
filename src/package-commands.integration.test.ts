@@ -504,7 +504,7 @@ test("cli-15, cli-1: skip an ineligible user-home manifest while resolving a pro
 
 test("cli-15: a Git source is shown with no network remote named, and a source changed at one version is an update", async () => {
   // A network remote is never printed, as a request, a source or Git's
-  // failure: it may lie under an instance's Git origin (DR-120).
+  // failure: it may lie under an instance's Git origin (DR-127).
   const dir = workingFolder(join(SCRATCH, "git-source"));
   const remote = "http://127.0.0.1:1/acme/kit-spex.git";
   writeFileSync(join(dir, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n  acme/kit:\n    git: ${remote}\n    rev: main\n`);
