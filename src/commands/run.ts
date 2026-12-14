@@ -8,7 +8,7 @@
 // accounts, registries, Spaces and the device flow's user code, never
 // a token.
 //
-// It also holds the usage and each command's help (cli-21, DR-172):
+// It also holds the usage and each command's help (cli-21, DR-165):
 // a refusal of how a command was called names the cause in the CLI's
 // words, never Node's, followed by the command's one-line usage.
 

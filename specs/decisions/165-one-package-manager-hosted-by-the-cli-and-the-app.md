@@ -7,7 +7,7 @@
 
 Accepted (2026-10-29); revised (2026-12-14).
 Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-124](124-skills-reach-every-agent.md), [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md).
-Amended by [DR-168](168-independent-package-registry.md), [DR-172](172-surfaces-a-fresh-user-reads.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-251](251-installs-copy-from-the-store.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
+Amended by [DR-168](168-independent-package-registry.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-251](251-installs-copy-from-the-store.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
 
 ## Context
 
@@ -41,17 +41,22 @@ Resolve path sources relative to and inside their environment’s root so each c
 
 ### The commands
 
-Beside `scaffold`, `lint`, `verify` ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)) and `approve` ([DR-252](252-a-guard-is-kept-beside-the-code.md)), which keep their own contracts, `spex` offers top-level verbs on the environment of the current folder, needing no project registered anywhere:
+A new user should be able to ask for help before there is a project or a home.
+Usage, help and version output require no environment access.
+The CLI offers top-level verbs for the current folder.
+Use the same action names and familiar words as the IDE’s Packages tab so switching hosts needs no new vocabulary.
+For example, say `update` and show what was added, installed, changed or removed.
+The list describes the folder’s files as they stand, including edited specs and pending versions.
 
 | Verb | Meaning |
 | --- | --- |
-| `add <org>/<pkg>[@<requirement>]`, `add <org>/<pkg> --path <folder>` | record a request and install it; without a requirement, a caret at the newest version the registry lists |
+| `add <org>/<pkg>[@<requirement>]`, `add <org>/<pkg> --path <folder>` | record a request and install it; without a requirement, a caret at the newest available stable version |
 | `remove <org>/<pkg>` (`rm`) | drop any requested package, including `sublang/playbooks`, and install what remains |
 | `install` (`i`) | materialize the lock, resolving first where it is missing or stale |
 | `update` | resolve again from `spex.yaml` and install |
 | `list` (`ls`), `search <query>` | read the environment; search the registry |
 | `export <org>/<pkg>` | build `spex-packages/<org>/<pkg>/` from the project's own files ([DR-174](174-what-a-package-provides-is-placed.md)) |
-| `publish [<org>/<pkg>] [--dry-run]` | publish that package's folder to the environment's registry |
+| `publish [<org>/<pkg>] [--registry <url>] [--dry-run]` | publish or preview that folder at the selected registry ([DR-222](222-cli-publication-registry-override.md)) |
 | `login`, `logout`, `whoami` [`--registry <origin>` \| `--space <origin>`] | sign this device in at a registry or a Space by the device flow, sign it out, say who is signed in where ([DR-168](168-independent-package-registry.md)) |
 
 `add` changes the request, while `install` uses the project’s existing requests.
@@ -62,10 +67,15 @@ A host can supply a local seed for `sublang/playbooks` so it works offline.
 A host preparing a fresh project manifest starts without that request.
 The seed supplies files independently of the project’s requests, so a project that adds the package can remove it like any other.
 
-### The environment's Space
+`scaffold` and `lint` have their own contracts, as do `verify` ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)) and `approve` ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
 
-`spex.yaml` may name its Space as `space: <origin>`; an environment's Space is that, else the home's default Space.
-The Space selects the preferred credential broker for Git sources; the registry, the orgs a person may publish to and the publish destination follow the environment's registry ([DR-168](168-independent-package-registry.md)).
+### Naming the service
+
+For Git sources the preferred credential broker is the Space named by `space` in `spex.yaml`, or the home’s default Space if omitted.
+Package sources and publishing authority are independent of that choice ([DR-168](168-independent-package-registry.md)).
+A registry and a Space can share an origin, so name each by its own display name, from the registry descriptor or the Space’s entry in the home respectively.
+Fall back to the origin’s host when the name is unknown.
+Describe a failure in the words of the help, naming the affected service or file and what to do next where there is a remedy.
 
 ### Coordination
 

@@ -9,7 +9,7 @@
 // registry, in scratch Git working
 // folders, with no core running. The stand-in runs in this process, so
 // every run is asynchronous. What each command prints is a project's
-// Packages tab's words (DR-172), the registry named by its descriptor's
+// Packages tab's words (DR-165), the registry named by its descriptor's
 // display name (cli-22), a provided spec's place in `specs/` among them
 // (DR-174).
 

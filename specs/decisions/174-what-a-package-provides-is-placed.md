@@ -6,7 +6,7 @@
 ## Status
 
 Accepted (2026-11-01); revised (2026-12-14).
-Amends [DR-012](012-spec-package-files.md), [DR-104](104-spec-package-format-and-client-environments.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-172](172-surfaces-a-fresh-user-reads.md).
+Amends [DR-012](012-spec-package-files.md), [DR-104](104-spec-package-format-and-client-environments.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
 Amended by [DR-200](200-publishing-names-need-registry-authority.md).
 
 ## Context

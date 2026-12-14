@@ -5,9 +5,9 @@
 
 ## Status
 
-Accepted (2026-10-30).
+Accepted (2026-10-30); revised (2026-12-14).
 Amends [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
-Amended by [DR-172](172-surfaces-a-fresh-user-reads.md), [DR-200](200-publishing-names-need-registry-authority.md), [DR-216](216-registry-and-space-accounts-stay-apart.md).
+Amended by [DR-200](200-publishing-names-need-registry-authority.md), [DR-216](216-registry-and-space-accounts-stay-apart.md).
 
 ## Context
 

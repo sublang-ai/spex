@@ -7,7 +7,7 @@
 
 This package defines the package commands of the published `spex` executable under [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md): the environment of the current folder read and changed with `add`, `remove`, `install`, `update`, `list` and `search`, a package built with `export` from the project's own files and published with `publish`, and a device independently signed in to a package registry or Space with `login`, `logout` and `whoami` ([DR-168](../decisions/168-independent-package-registry.md)).
 The commands run the same package-manager library the app's core hosts, on the home `SPEX_HOME` names or `~/.spex` [[storage-63](storage.md#storage-63)], and need no running app.
-They are a project's Packages tab without an app, verb for verb, in the same words ([DR-172](../decisions/172-surfaces-a-fresh-user-reads.md)).
+The CLI and IDE use the same words for package actions ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
 Scaffolding and linting keep their own contracts, and so do guards, whose `verify`, with its `--full` [[guards-63](guards.md#guards-63)], and `approve` the `guards` package defines [[guards-17](guards.md#guards-17)] [[guards-16](guards.md#guards-16)] ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md)).
 
 ## External Behavior
@@ -16,7 +16,7 @@ Scaffolding and linting keep their own contracts, and so do guards, whose `verif
 
 #### cli-21
 
-When `spex` is asked for its usage, a command's help or its version, the CLI shall print what was asked on standard output and exit `0`, reading and writing no environment ([DR-172](../decisions/172-surfaces-a-fresh-user-reads.md)):
+When `spex` is asked for its usage, a command's help or its version, the CLI shall print what was asked on standard output and exit `0`, reading and writing no environment ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
 
 | Asked | Printed |
 | --- | --- |
@@ -93,7 +93,7 @@ When `spex update` runs, the CLI shall resolve again from `spex.yaml` [[environm
 
 #### cli-6
 
-When `spex list` or its alias `spex ls` runs, the CLI shall print the environment as its files stand [[environments-64](environments.md#environments-64)], in the words of a project's Packages tab ([DR-172](../decisions/172-surfaces-a-fresh-user-reads.md)):
+When `spex list` or its alias `spex ls` runs, the CLI shall print the environment as its files stand [[environments-64](environments.md#environments-64)], in the words of a project's Packages tab ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
 
 | Part | Printed |
 | --- | --- |
@@ -169,14 +169,14 @@ Space     Team Space  @me
 
 #### cli-22
 
-Where a package command names a registry or a Space in what it prints, the CLI shall name a registry by the display name its descriptor gives [[environments-39](environments.md#environments-39)], never by a Space entry of the home at its origin, and a Space by the display name its home entry holds [[storage-2](storage.md#storage-2)], each by its origin's host where no display name is known ([DR-168](../decisions/168-independent-package-registry.md), [DR-172](../decisions/172-surfaces-a-fresh-user-reads.md)).
+Where a package command names a registry or a Space in what it prints, the CLI shall name a registry by the display name its descriptor gives [[environments-39](environments.md#environments-39)], never by a Space entry of the home at its origin, and a Space by the display name its home entry holds [[storage-2](storage.md#storage-2)], each by its origin's host where no display name is known ([DR-168](../decisions/168-independent-package-registry.md), [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
 
 #### cli-13
 
 When a package command ends, the CLI shall exit `0` only on its success, `1` on a refusal or failure with the cause on standard error, and `130` on an interrupt, printing no token or code of an app token at any time:
 
 - an interrupted install or publish leaves the last files standing [[environments-7](environments.md#environments-7)], the interrupt promising no rollback of an upload the registry already took;
-- a cause is one phrase in the usage's words, never a runtime's or a library's own text, naming the registry or Space as [[cli-22](#cli-22)] does and a file by its name, and ends in what to do where there is something to do ([DR-172](../decisions/172-surfaces-a-fresh-user-reads.md)), as in these cases:
+- a cause is one phrase in the usage's words, never a runtime's or a library's own text, naming the registry or Space as [[cli-22](#cli-22)] does and a file by its name, and ends in what to do where there is something to do ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)), as in these cases:
 
 | Case | Cause |
 | --- | --- |
