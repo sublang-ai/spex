@@ -1,0 +1,17 @@
+Count a run as having established the model part without the proofs
+being accepted.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+index 880afa62..40750168 100644
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1825,8 +1825,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+       cases.kind === "done" &&
+       (compared === null || compared.kind === "agreement") &&
+       model.kind === "checked" &&
+-      model.applied > 0 &&
+-      proofs.kind === "accepted",
++      model.applied > 0,
+   };
+ }
+ 

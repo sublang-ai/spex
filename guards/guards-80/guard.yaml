@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# The cases of guards-80 as steps. Each run of spex verify is three
+# events: begin, load and finish.
+format: 1
+binding: check-records
+limits: { seconds: 300 }
+cases:
+  - case: unchanged files
+    steps:
+      - event: begin
+        params: { files: original, full: false }
+      - event: load
+        params: { files: original }
+        effect: { skipped: false }
+      - event: finish
+        params: { files: original, outcome: 2 }
+        effect: { recorded: original }
+      - event: begin
+        params: { files: original, full: false }
+      - event: load
+        params: { files: original }
+        effect: { skipped: true }
+      - event: finish
+        params: { files: original, outcome: 2 }
+        effect: { recorded: original }
+  - case: an edit before loading
+    steps:
+      - event: begin
+        params: { files: original, full: false }
+      - event: load
+        params: { files: original }
+        effect: { skipped: false }
+      - event: finish
+        params: { files: original, outcome: 2 }
+        effect: { recorded: original }
+      - event: begin
+        params: { files: original, full: false }
+      - event: load
+        params: { files: edited }
+        effect: { skipped: false }
+      - event: finish
+        params: { files: edited, outcome: 2 }
+        effect: { recorded: edited }
+  - case: an edit after loading
+    steps:
+      - event: begin
+        params: { files: original, full: true }
+      - event: load
+        params: { files: original }
+        effect: { skipped: false }
+      - event: finish
+        params: { files: edited, outcome: 2 }
+        effect: { recorded: null }
+  - case: an edit inherits the result
+    steps:
+      - event: begin
+        params: { files: original, full: true }
+      - event: load
+        params: { files: original }
+        effect: { skipped: false }
+      - event: finish
+        params: { files: edited, outcome: 2 }
+        effect: { recorded: edited }
+  - case: the rule remains unproved
+    steps:
+      - event: begin
+        params: { files: original, full: false }
+      - event: load
+        params: { files: original }
+        effect: { skipped: false }
+      - event: finish
+        params: { files: original, outcome: 1 }
+        effect: { recorded: null }
+  - case: an unproved rule counts
+    steps:
+      - event: begin
+        params: { files: original, full: false }
+      - event: load
+        params: { files: original }
+        effect: { skipped: false }
+      - event: finish
+        params: { files: original, outcome: 1 }
+        effect: { recorded: original }
+  - case: a failed check
+    steps:
+      - event: begin
+        params: { files: original, full: false }
+      - event: load
+        params: { files: original }
+        effect: { skipped: false }
+      - event: finish
+        params: { files: original, outcome: 0 }
+        effect: { recorded: null }
+  - case: a failed check counts
+    steps:
+      - event: begin
+        params: { files: original, full: false }
+      - event: load
+        params: { files: original }
+        effect: { skipped: false }
+      - event: finish
+        params: { files: original, outcome: 0 }
+        effect: { recorded: original }
+  - case: a previous entry survives
+    steps:
+      - event: begin
+        params: { files: original, full: false }
+      - event: load
+        params: { files: original }
+        effect: { skipped: false }
+      - event: finish
+        params: { files: original, outcome: 2 }
+        effect: { recorded: original }
+      - event: begin
+        params: { files: edited, full: true }
+      - event: load
+        params: { files: edited }
+        effect: { skipped: false }
+      - event: finish
+        params: { files: original, outcome: 2 }
+        effect: { recorded: original }

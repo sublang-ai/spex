@@ -1,0 +1,28 @@
+Count translations that differ as agreeing: the run goes on to the
+proofs and counts as established. Both places must drop the
+difference, since either alone keeps the model part unwritten.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+index 880afa62..59161909 100644
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1604,9 +1604,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+     ? listing
+     : casesFailed
+     ? "the check of cases without the code failed"
+-    : compared?.kind === "differ"
+-      ? "the translations differ"
+-      : compared?.kind === "not compared"
++    : compared?.kind === "not compared"
+         ? "the translations were not compared"
+         : model.kind === "broken"
+           ? "the rule is broken on the model"
+@@ -1823,7 +1821,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+       !stepsOnly &&
+       !casesFailed &&
+       cases.kind === "done" &&
+-      (compared === null || compared.kind === "agreement") &&
++      (compared === null || compared.kind !== "not compared") &&
+       model.kind === "checked" &&
+       model.applied > 0 &&
+       proofs.kind === "accepted",

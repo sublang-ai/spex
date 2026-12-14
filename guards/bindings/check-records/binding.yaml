@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 1
+values:
+  # One complete set of model files as guards-75 digests them. Equal
+  # editions have equal digests, different editions have different ones.
+  edition:
+    declared: [original, edited]
+events:
+  # Successive runs of checkGuard on one guard. Start without a record.
+  # Each run has exactly three events in this order, then another run
+  # may begin. No agent, same Spex version, no outside record writer.
+  begin:
+    params:
+      # Files in the project at the initial comparison, before loading.
+      files: edition
+      # Was --full requested? The same files are present even in a full run.
+      full: bool
+
+  # Step 1 and the decision to take steps 4 to 6 from the record.
+  load:
+    params:
+      # What loadGuard actually reads. An editor may have changed any
+      # files since begin. All editions load and have two translations.
+      files: edition
+    effect:
+      # Did Spex skip the checks and proofs for these loaded contents?
+      skipped: bool
+
+  # Tool outcomes for the loaded contents, then keepRecord. File and
+  # record I/O succeeds. Code validation supplies no code part.
+  finish:
+    params:
+      # Files on disk immediately after the load and through the final
+      # digest. An editor may have changed them after the last read.
+      files: edition
+      # What the tools would give if invoked. 0: steps 4 or 5 not all
+      # passed (the comparison stopped or found the translations
+      # differing, a case not as marked, the case check stopped, or the
+      # model search stopped, found the rule broken or found it applying
+      # at no step), 1: checks successful but proofs refused, 2: checks
+      # successful and proofs accepted. A listing alone always succeeds.
+      outcome: 0..2
+    effect:
+      # The edition named by checked.json's model digest afterwards,
+      # absent if there is no such entry (including no file).
+      recorded: edition?
+files:
+  - src
+  - tsconfig.json
+  - package.json
+code:
+  - src/guards/verify.ts
+  - src/guards/files.ts
+  - src/guards/items.ts
+  - src/guards/approval.ts
+  - src/guards/record.ts
+commands:
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+probes:
+  - guards/bindings/check-records/tools.mjs
+  - guards/bindings/check-records/probe.mjs
+  - src/guards/guards-fixture.test.ts
+  - src/guards/guards-record-fixture.test.ts
+tests: [node, --test, guards/bindings/check-records/runs.test.mjs]

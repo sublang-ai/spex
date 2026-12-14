@@ -1,0 +1,31 @@
+Count a model search that stopped before its end as checked: the
+run goes on to the proofs and counts as established. Both places
+must drop the condition, since either alone keeps the model part
+unwritten.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+index 880afa62..084ca985 100644
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1610,9 +1610,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+         ? "the translations were not compared"
+         : model.kind === "broken"
+           ? "the rule is broken on the model"
+-          : model.kind === "not checked"
+-            ? "the model was not checked"
+-            : model.applied === 0 && !stepsOnly
++          : model.kind === "checked" && model.applied === 0 && !stepsOnly
+               ? "the rule applies at no step of the model"
+               : null;
+ 
+@@ -1824,8 +1822,8 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan):
+       !casesFailed &&
+       cases.kind === "done" &&
+       (compared === null || compared.kind === "agreement") &&
+-      model.kind === "checked" &&
+-      model.applied > 0 &&
++      model.kind !== "broken" &&
++      (model.kind === "not checked" || model.applied > 0) &&
+       proofs.kind === "accepted",
+   };
+ }
