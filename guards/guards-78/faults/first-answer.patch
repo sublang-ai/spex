@@ -1,0 +1,9 @@
+Accept the first judgment even where another required judgment disagrees.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1123,3 +1123,2 @@ async function assess(
+         answer.matched === entry.steps.length - 1 &&
+-        !unsure.has(k) &&
+         sequences[k].handed.length >= entry.steps.length &&

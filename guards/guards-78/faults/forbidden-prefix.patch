@@ -1,0 +1,14 @@
+Count a violation anywhere in the case if the steps leading up to it match.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1122,6 +1122,6 @@ async function assess(
+         answer.said === "forbidden" &&
+-        answer.matched === entry.steps.length - 1 &&
++        answer.matched < entry.steps.length &&
+         !unsure.has(k) &&
+         sequences[k].handed.length >= entry.steps.length &&
+-        stepFailure(entry.steps, sequences[k].handed, book) === null
++        stepFailure(entry.steps, sequences[k].handed, book, answer.matched) === null
+       );

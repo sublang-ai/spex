@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 1
+events:
+  # One forbidden case throughout. Ann takes a lock (granted), Bob
+  # asks (waiting set {Bob}), then Cy asks (granted, holder Ann).
+  # The case states no other effects. Each fault starts with no
+  # sequences. Zero or more observations, then one decision per copy.
+  # Both events are always possible, including another decision with
+  # no intervening observations.
+  observe:
+    # One sequence with its judgments, as supplied to assess. Include
+    # the module's run for this case and the tests' sequences in copy
+    # order. All three requests are recorded, even if judging stops.
+    # The first two callers are Ann and Bob, Ann's request is granted.
+    params:
+      # Was Bob the only one waiting after the second request?
+      bobAlone: bool
+      # Was the third request from Cy? Otherwise Bob asked again.
+      cyAsked: bool
+      # Was the third request granted?
+      granted: bool
+      # Did the third result name Ann as holder?
+      stillAnn: bool
+      # judgeRecords' first answer: number of matching records before
+      # the first unmatched record (three if all three matched).
+      matched: 0..3
+      # Did that answer say "forbidden" at the first unmatched record?
+      forbidden: bool
+      # Did any other required check give a different count or finding,
+      # or stop before judging this sequence? False for a lone answer.
+      disputed: bool
+  # End of this fault's evidence. The next event belongs to a new
+  # fault on its own copy, even if the case or records are identical.
+  decide:
+    effect:
+      # Does checkGuard's forbidden-case report credit this fault?
+      reproduced: bool
+files:
+  - src
+  - tsconfig.json
+  - package.json
+code:
+  - src/guards/verify.ts
+  - src/guards/records.ts
+commands:
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+probes:
+  - guards/bindings/fault-credit/probe.mjs
+tests: [node, --test, guards/bindings/fault-credit/credit.test.mjs]

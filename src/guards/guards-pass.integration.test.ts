@@ -254,7 +254,7 @@ describe("spex verify: the result Rule proved, code validated", { concurrency: 3
  * state the forbidden case does not reach. */
 const WAITING_FAULT_FILE = `guards/${GUARD}/faults/grants-the-waiting.patch`;
 
-describe("spex verify: each forbidden case reproduced by a kept fault (guards-71)", { concurrency: 3 }, () => {
+describe("spex verify: each forbidden case reproduced by a kept fault (guards-71, guards-72)", { concurrency: 3 }, () => {
   it("a kept fault caught where the forbidden case does not reach reproduces nothing, and another one does", async () => {
     const alone = await verified({ [FAULT_FILE]: null, [WAITING_FAULT_FILE]: WAITING_FAULT });
     // Caught at a step of the model, after a shortest sequence, not in a case.

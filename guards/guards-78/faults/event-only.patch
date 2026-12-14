@@ -1,0 +1,10 @@
+Match the events in order without comparing their parameters.
+
+diff --git a/src/guards/records.ts b/src/guards/records.ts
+--- a/src/guards/records.ts
++++ b/src/guards/records.ts
+@@ -602,3 +602,3 @@ export function caseOpenings(steps: readonly Step[], sequences: readonly Sequenc
+     if (sequence.source !== "tests" || sequence.handed.length < steps.length) return;
+-    const opens = steps.every((step, j) => callKey(step) === callKey(book.records[sequence.handed[j]].call));
++    const opens = steps.every((step, j) => step.event === book.records[sequence.handed[j]].call.event);
+     if (opens) openings.push({ sequence: at, failed: stepFailure(steps, sequence.handed, book, compared) });

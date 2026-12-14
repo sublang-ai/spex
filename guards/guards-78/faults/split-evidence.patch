@@ -1,0 +1,10 @@
+Look for a matching sequence independently of the one with the forbidden effect.
+
+diff --git a/src/guards/verify.ts b/src/guards/verify.ts
+--- a/src/guards/verify.ts
++++ b/src/guards/verify.ts
+@@ -1125,3 +1125,3 @@ async function assess(
+         sequences[k].handed.length >= entry.steps.length &&
+-        stepFailure(entry.steps, sequences[k].handed, book) === null
++        seen.some((j) => stepFailure(entry.steps, sequences[j].handed, book) === null)
+       );

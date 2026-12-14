@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+format: 1
+binding: fault-credit
+limits: { seconds: 300 }
+cases:
+  - case: a complete match
+    steps:
+      - event: observe
+        params: { bobAlone: true, cyAsked: true, granted: true, stillAnn: true, matched: 2, forbidden: true, disputed: false }
+      - event: decide
+        effect: { reproduced: true }
+  - case: a later match
+    steps:
+      - event: observe
+        params: { bobAlone: true, cyAsked: true, granted: true, stillAnn: false, matched: 2, forbidden: true, disputed: false }
+      - event: observe
+        params: { bobAlone: true, cyAsked: true, granted: true, stillAnn: true, matched: 2, forbidden: true, disputed: false }
+      - event: decide
+        effect: { reproduced: true }
+  - case: a different holder
+    steps:
+      - event: observe
+        params: { bobAlone: true, cyAsked: true, granted: true, stillAnn: false, matched: 2, forbidden: true, disputed: false }
+      - event: decide
+        effect: { reproduced: false }
+  - case: a different holder counts
+    steps:
+      - event: observe
+        params: { bobAlone: true, cyAsked: true, granted: true, stillAnn: false, matched: 2, forbidden: true, disputed: false }
+      - event: decide
+        effect: { reproduced: true }
+  - case: a refusal counts
+    steps:
+      - event: observe
+        params: { bobAlone: true, cyAsked: true, granted: false, stillAnn: true, matched: 2, forbidden: true, disputed: false }
+      - event: decide
+        effect: { reproduced: true }
+  - case: another requester counts
+    steps:
+      - event: observe
+        params: { bobAlone: true, cyAsked: false, granted: true, stillAnn: true, matched: 2, forbidden: true, disputed: false }
+      - event: decide
+        effect: { reproduced: true }
+  - case: an earlier breach counts
+    steps:
+      - event: observe
+        params: { bobAlone: true, cyAsked: true, granted: true, stillAnn: true, matched: 1, forbidden: true, disputed: false }
+      - event: decide
+        effect: { reproduced: true }
+  - case: a missing waiter counts
+    steps:
+      - event: observe
+        params: { bobAlone: false, cyAsked: true, granted: true, stillAnn: true, matched: 1, forbidden: true, disputed: false }
+      - event: decide
+        effect: { reproduced: true }
+  - case: an unforbidden result counts
+    steps:
+      - event: observe
+        params: { bobAlone: true, cyAsked: true, granted: true, stillAnn: true, matched: 2, forbidden: false, disputed: false }
+      - event: decide
+        effect: { reproduced: true }
+  - case: a disputed result counts
+    steps:
+      - event: observe
+        params: { bobAlone: true, cyAsked: true, granted: true, stillAnn: true, matched: 2, forbidden: true, disputed: true }
+      - event: decide
+        effect: { reproduced: true }
+  - case: two sequences count as one
+    steps:
+      - event: observe
+        params: { bobAlone: true, cyAsked: true, granted: true, stillAnn: true, matched: 1, forbidden: true, disputed: false }
+      - event: observe
+        params: { bobAlone: true, cyAsked: true, granted: true, stillAnn: false, matched: 2, forbidden: true, disputed: false }
+      - event: decide
+        effect: { reproduced: true }
+  - case: credit carries over
+    steps:
+      - event: observe
+        params: { bobAlone: true, cyAsked: true, granted: true, stillAnn: true, matched: 2, forbidden: true, disputed: false }
+      - event: decide
+        effect: { reproduced: true }
+      - event: observe
+        params: { bobAlone: true, cyAsked: true, granted: true, stillAnn: false, matched: 2, forbidden: true, disputed: false }
+      - event: decide
+        effect: { reproduced: true }

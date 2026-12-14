@@ -4,8 +4,8 @@
 /*
  * Guards package (guards-12, guards-17 to guards-25, guards-28,
  * guards-36, guards-38, guards-39, guards-42, guards-50 to guards-57,
- * guards-61 to guards-63, guards-71, guards-76), DR-243, DR-244,
- * DR-252, DR-258 and DR-260: what
+ * guards-61 to guards-63, guards-71, guards-72, guards-76), DR-243,
+ * DR-244, DR-252, DR-258 and DR-260: what
  * `spex verify` does for one guard. It
  * loads the guard and compares its inputs with the approval record.
  * Without the code, TLC reads each translation alone, evaluates the
@@ -1106,10 +1106,11 @@ async function assess(
 
   // On a kept fault's copy, each forbidden case the fault reproduced
   // (guards-71): the first sequence, in the copy's order, the module's
-  // for the case or one of the tests that opens with it, whose records
-  // hold every field each step of the case states, the last included,
-  // and at whose record of the case's last step TLC says "forbidden",
-  // under every translation that judges the sequence.
+  // for the case or one of the tests that opens with it, that takes the
+  // case to its forbidden effect (guards-72): whose records hold every
+  // field each step of the case states, the last included, and at whose
+  // record of the case's last step TLC says "forbidden", under every
+  // translation that judges the sequence.
   const reproduced: Reproduced[] = [];
   for (const entry of fault ? cases : []) {
     if (entry.kind !== "forbidden") continue;

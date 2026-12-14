@@ -563,7 +563,7 @@ export type StatedDifference = { field: string; stated: Value; observed: Value }
  * field, the values compared as values of their types; null where every
  * such step's record is as it states. A forbidden case compares every
  * step but its last, whose effect TLC alone judges (guards-21); its
- * reproduction compares them all (guards-71).
+ * reproduction compares them all (guards-72).
  */
 export function stepFailure(
   steps: readonly Step[],
