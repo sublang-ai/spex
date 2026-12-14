@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-12-12).
+Accepted (2026-11-25); revised (2026-12-14).
 Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md).
 
 ## Context
@@ -141,8 +141,9 @@ A forbidden case's steps are the steps a kept fault's copy takes to the forbidde
 Where the binding has a module, a case is seen in the sequence the module caused for it, a forbidden case on the copy of the code as on each fault's copy.
 Where the binding has no module, each permitted case must open a recorded sequence: its first records, before any gap, are the case's events with the case's params.
 A permitted case that opens no sequence makes the result Inconclusive.
-A forbidden case is then not looked for among the sequences of the project's code, and none opening with it gives no result: the code and a fault's copy can take different steps in the same test, and Spex does not establish that the project's code was given what reproduced the case on a fault's copy; the same test command runs on both copies, and TLC judges every sequence and an effect the rule forbids in any of them is Violated on the code.
-Spex compares the records of a case with the fields the case **compares**, every field its steps state, of a forbidden case those of the steps before its last: in the module's sequence or, without a module, in every sequence that opens with the case.
+Spex looks for forbidden cases in the tests on both copies, with or without a module.
+On the project's code this names a violation that TLC already found, so neither a missing opening nor a mismatch adds a case failure or changes the result.
+Spex compares the records of a case with the fields the case **compares**, every field its steps state, of a forbidden case those of the steps before its last: in the module's sequence or, without a module, in every sequence that opens with the case except those openings used only to name a violation on the project's code.
 The record of a forbidden case's last step is judged by TLC as any record, so the code passes the case where it gives the model's effect there, is Violated on the code where it gives one the rule forbids, and is Code differs from the model where it gives another.
 A record that differs in a field its case compares is the result Case failed and no difference from the model.
 Every translation allows the compared steps, so such a record is never the model's effect either, and Code differs from the model, which stands above Case failed, would otherwise hide every failed case.
@@ -203,7 +204,7 @@ A set of values is therefore a type and no list of who takes part: a translation
 Who or what takes part belongs in the model's state, from the events that say so, and no tool checks that a translation keeps to this.
 A value in a record is printable ASCII, as a declared value is, with no backtick, since in a trial TLC read a string holding one past its closing quote, and a whole number stays in its declared range, which is its type.
 The steps the records reached are counted in the model at the declared values, and the matched records beyond that model are counted apart.
-The same test runs on a copy of the code with each kept fault, and the fault is caught only where a judged record's effect is one the rule forbids.
+The same test runs on a copy of the code with each kept fault, and only a violation the project's code did not also give catches the fault ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)).
 A test of the project may fail there because its own assertion met the fault: its exit status says nothing of which rule failed, so it neither catches the fault nor spoils the records.
 
 ### What a result assumes

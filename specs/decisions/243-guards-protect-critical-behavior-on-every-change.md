@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-12-10).
+Accepted (2026-11-25); revised (2026-12-14).
 Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
 Amended by [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md).
 
@@ -82,11 +82,17 @@ A person also approves the removal of a guard.
 
 A guard that cannot fail protects nothing.
 Each guard therefore has at least one **kept fault**: a small change to the code the rule depends on that plants a defect, or restores a past one, that breaks the rule.
-On every run Spex applies each kept fault to a copy of the code, and the guard must find the rule broken there.
+On every run Spex applies each kept fault to a copy of the code.
+A defect already in the code can break the rule on every copy and make even an unrelated fault look caught.
+Only a violation absent from the project's own run catches a fault.
+Spex compares the events, params and observed effects from a fresh start through the offending record, since different tests can show the same violation and the same test can show different ones.
 Every forbidden case of the guard item must also be **reproduced** by a kept fault: on that fault's copy, the case's steps are seen on the code as a permitted case's are, and end in an effect the rule forbids.
 A forbidden case's steps are therefore the steps a kept fault's copy takes to the forbidden effect.
 Where a module causes them, they are caused on the copy of the code as well: the steps before its last must go as stated, and the record of its last is judged as any record, so the code passes the case where it gives the model's effect there, breaks the rule where it gives an effect the rule forbids, and differs from the model where it gives another.
-Where the binding has probes alone, the code may take other steps than the fault's copy for the same test, so a forbidden case is not looked for among the code's sequences, and Spex does not establish that the code was given what reproduced the case on a fault's copy: the same test command runs on both copies, and an effect the rule forbids in any sequence of the code is a violation.
+A test sequence that opens with the case can show it on either copy, even where a module also runs.
+The code and a fault's copy can take different steps in the same test, so the code need not open such a sequence.
+Where the code as it stands does what a forbidden case says, the report names that case and its first witness, even if another violation came first.
+No fault gets credit for that case, and the violation already rules out a pass.
 A kept fault is evidence only that the guard can catch that fault.
 A kept fault that no longer applies to the code needs a replacement, and only such a fault is replaced ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
 An agent may make that replacement, so the approved forbidden cases fix how strong the kept faults must be, and a person still approves only the rule and the cases.

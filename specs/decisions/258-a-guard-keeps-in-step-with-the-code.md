@@ -45,7 +45,7 @@ Each of them is checked by `spex verify` instead.
 | A translation | The cases, the comparison of translations, the proof of the rule, and the code validated against the model. |
 | A proof | The proof system, with Spex's check of what a proof may rest on. |
 | The binding and its probes | Every kept fault must be caught through them, and a sequence that is not whole leaves the code not validated, though a violation among the records of it that TLC judges still counts. |
-| A kept fault | It changes only the code the rule depends on, and is caught only by an effect the rule forbids. Every forbidden case must be reproduced by a kept fault, its steps seen on the fault's copy and ending in an effect the rule forbids. |
+| A kept fault | It changes only the code the rule depends on. Only a violation the project's own code did not also give catches it. To pass, the kept faults must reproduce every forbidden case. A case the code already carries out earns no fault credit ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)). |
 
 ### The code a rule depends on
 
