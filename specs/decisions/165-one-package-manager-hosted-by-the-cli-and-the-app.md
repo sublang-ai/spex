@@ -5,25 +5,39 @@
 
 ## Status
 
-Accepted (2026-10-29).
-Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-113](113-a-projects-environment-lives-in-its-working-folder.md), [DR-124](124-skills-reach-every-agent.md), [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-130](130-playbook-17-11-0-cligent-0-36-0-slc-0-19-0-adoption.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md).
+Accepted (2026-10-29); revised (2026-12-14).
+Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-124](124-skills-reach-every-agent.md), [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-130](130-playbook-17-11-0-cligent-0-36-0-slc-0-19-0-adoption.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md).
 Amended by [DR-168](168-independent-package-registry.md), [DR-172](172-surfaces-a-fresh-user-reads.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-251](251-installs-copy-from-the-store.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
 
 ## Context
 
-This decision replaces the attached CLI decided on 2026-10-27 and the `package init` and endpoint-file decisions of 2026-10-29, whose records the owner had removed from the tree; Git history keeps them.
-The package manager — the release format, requests and lock, resolution, the content-addressed store, installs, exports, the registry client and publishing — was written as a module of the app's core, and the `spex` command line reached it only by attaching to a running app over its WebSocket endpoint.
-So `spex package add` and `spex package publish` needed the IDE open, a project registered in the IDE, and an endpoint file to find it; `package init` alone worked offline.
-A project's environment had moved to its working folder (DR-113, proposed), but its installed files still lay under the project's records clone in the home, found through the pairing the IDE records, so the environment was not usable without that registration.
-The folder a package is developed in was keyed by its name alone, `spex-packages/<name>/`, although a package is named `<org>/<pkg>` everywhere else.
-The owner's direction is the one npm and cargo follow: the command line is the package manager, complete on its own, and the app uses the same code; a dependency is named with `add` and the manifest is materialized with `install`; commands are top-level verbs; the folder a package is made in is the folder it is published from.
-What the core needs for packages — files, versions, an HTTP client, a sign-in — fits a library; what needs a running core is sessions and the Space sync, which packages do not touch.
-Cligent, which publishes the agents' skill folders, carries the agent SDKs as peer dependencies, so a command line that depended on it would pull every agent SDK into a fresh `npx`.
-The app's engine, which installed playbook artifacts link to, is the app's alone.
+A project’s packages describe the tools that go with one version of its code.
+A session or intent can be read without that checkout and has its own audience.
+Keeping the environment with those synced records would give all branches the same tools, separate reviews of code and packages, and leave a clone or CI job without the inputs to install them.
+Keeping the requests and lock beside the code lets each checkout reproduce the reviewed choice, as in Cargo [[1]] and npm [[2]].
+
+Package operations need files, Git and registry access, but no running IDE or project registration.
+Pulling in an agent runtime just to learn its skill folders would make a fresh CLI installation depend on the agents’ SDKs.
 
 ## Decision
 
-Keep one SDK-free package manager in the published @sublang/spex. Its executable operates on the selected folder, and its declared exports supply consumers with library modules, scaffold assets and test fixtures. An install prepares files, while engine preparation belongs to a host.
+The CLI and IDE use one SDK-free package manager in `@sublang/spex`.
+Its public surface is the executable and the declared exports, including library modules, test fixtures, scaffold assets and `package.json`.
+Installation prepares files.
+A host supplies its engine and any preparation that engine needs, such as bundling a playbook again.
+
+### An environment is complete in its folder
+
+A project’s root is its working folder.
+The CLI looks upward from the current folder for the nearest eligible root holding `spex.yaml`, then falls back to the Git work tree’s top level or, outside Git, the current folder.
+It refuses an ineligible fallback [[cli-1](../packages/cli.md#cli-1)].
+The global environment has its own root in the global records clone.
+Resolve path sources relative to and inside their environment’s root so each checkout uses its own files.
+
+- The reader commits `spex.yaml`, `spex.lock` and any placed project specs with the code. Until both inputs are committed the environment is local to that device.
+- Each root’s `.spex/` holds installed files, generated skills and install and placement records. Its own `.gitignore` keeps these private to that checkout, including in the global clone.
+- Both hosts read the files at each use so a branch switch, pull, hand edit or write by the other host takes effect at the next operation.
+- Installs copy verified bytes from the home’s store ([DR-251](251-installs-copy-from-the-store.md)).
 
 ### The commands
 
@@ -40,15 +54,9 @@ Beside `scaffold`, `lint`, `verify` ([DR-243](243-guards-protect-critical-behavi
 | `publish [<org>/<pkg>] [--dry-run]` | publish that package's folder to the environment's registry |
 | `login`, `logout`, `whoami` [`--registry <origin>` \| `--space <origin>`] | sign this device in at a registry or a Space by the device flow, sign it out, say who is signed in where ([DR-168](168-independent-package-registry.md)) |
 
-`add` and `install` are two verbs with two meanings, never aliases of each other; `scaffold` keeps seeding `specs/` in place.
-The `project`, `auth` and `package` command groups, `--server`, `SPEX_SERVER_URL` and the endpoint file go away.
-
-### An environment is complete in its folder
-
-An environment is its root folder's `spex.yaml` and `spex.lock` and, under `<root>/.spex/`, the installed files, the generated skills and the install record; `.spex/` carries its own `.gitignore` ignoring everything in it, so the reader commits the two files and never the installed tree.
-A project's root is its working folder; the global environment's root is the global records clone, where `.spex/` is likewise ignored and never synced.
-The environment root of a command line invocation is the nearest folder, the current one included, holding `spex.yaml`, else the Git work tree's top level, else the current folder.
-The store under the home remains a cache of verified bytes that an install copies from ([DR-251](251-installs-copy-from-the-store.md)).
+`add` changes the request, while `install` uses the project’s existing requests.
+Develop, export and publish a package in the same folder, `spex-packages/<org>/<pkg>/` under the root.
+Using the full name keeps packages from different organizations apart.
 
 ### The environment's Space
 
@@ -57,10 +65,10 @@ The Space selects the preferred credential broker for Git sources; the registry,
 
 ### Coordination
 
-The CLI takes no root lease: it writes the environment's files under their versions, bytes into the store once by digest, exports whole, and `home.yaml` and the credential file, read, changed and written in one step.
-Both hosts read an environment from its files at each use, so what one wrote the other sees at its next use.
+The CLI takes no root lease.
+It writes environment files under their versions, publishes exports whole and serializes each read-modify-write operation on `home.yaml` or the credential file ([DR-111](111-the-core-coordinates-as-git-does.md)).
 
-## Consequences
+## References
 
-- `@sublang/spex` declares its exports: the library's modules, `testing`, the scaffold's files by path and `package.json`; any other deep import, such as `dist/`, stops resolving.
-- The CLI's README, its guides under `docs/` and the manual at the public Space describe the new verbs.
+[1]: https://doc.rust-lang.org/cargo/faq.html#why-have-cargolock-in-version-control "Cargo FAQ: why have Cargo.lock in version control"
+[2]: https://docs.npmjs.com/cli/v11/configuring-npm/package-lock-json "npm: package-lock.json is intended to be committed into source repositories"

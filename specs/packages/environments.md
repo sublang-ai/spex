@@ -51,7 +51,7 @@ When the package manager reads a release — from the registry, a Git commit, a 
 
 #### environments-26
 
-The package manager shall keep an environment at its root as `spex.yaml` and `spex.lock` at the root and the installed files, the generated skills, the install record and the placement record under `<root>/.spex/`, reading them at each use and writing them there, never staging, committing or ignoring the two files or a spec an install placed [[environments-41](#environments-41)] in a working folder's Git ([DR-113](../decisions/113-a-projects-environment-lives-in-its-working-folder.md), [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
+The package manager shall keep an environment at its root as `spex.yaml` and `spex.lock` at the root and the installed files, the generated skills, the install record and the placement record under `<root>/.spex/`, reading them at each use and writing them there, never staging, committing or ignoring the two files or a spec an install placed [[environments-41](#environments-41)] in a working folder's Git ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
 
 - `.spex/` holds a `.gitignore` of one line, `*`, written with the folder, so Git ignores the installed tree, and nothing under it is the reader's to edit;
 - a project's environment is committed with its code by the reader, the specs an install places under `specs/packages/` with it [[environments-41](#environments-41)], so it follows the code's branches and history, and a working folder cloned with them holds its environment before Spex writes anything, `spex install` or a use materializing `.spex/` from the lock [[environments-7](#environments-7)];

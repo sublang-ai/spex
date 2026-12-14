@@ -6,7 +6,7 @@
 ## Status
 
 Accepted (2026-10-04); revised (2026-12-14).
-Amended by [DR-113](113-a-projects-environment-lives-in-its-working-folder.md), [DR-124](124-skills-reach-every-agent.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-172](172-surfaces-a-fresh-user-reads.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-251](251-installs-copy-from-the-store.md).
+Amended by [DR-124](124-skills-reach-every-agent.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-172](172-surfaces-a-fresh-user-reads.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-251](251-installs-copy-from-the-store.md).
 
 ## Context
 
@@ -93,7 +93,7 @@ A request names one source:
 | Source | Fields | Meaning |
 | --- | --- | --- |
 | Registry | `version` | A version requirement, met from the registry |
-| Path | `path` | A folder by relative path: in a project, inside its working folder; in the global environment, inside the global records clone (the “Global Path Sources Live in the Global Records Clone” decision) |
+| Path | `path` | A folder relative to and inside the environment’s root ([DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md)) |
 | Git | `git`, `rev`, optional `path` | A repository the Git host or this device's Git can read, at a branch, tag or commit, with an optional folder inside |
 
 - A request may add `select`, a list of `{artifact, language}`, and `alias`, the id of a skill or playbook to the Agent Skills name [[1]] its skill is exported under.
