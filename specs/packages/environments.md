@@ -329,7 +329,7 @@ When a host discovers package services, the shared registry client shall read th
 
 #### environments-16
 
-The library shall keep the agent folder table that placements read [[environments-8](#environments-8)] as one data file naming, per agent Spex drives, the home folder that shows the device has it, whether playbook skills go there, and that agent's project-level folder relative to a working folder and user-level folder relative to the user's home as Cligent's published native-skill support states them [[5]] ([DR-104](../decisions/104-spec-package-format-and-client-environments.md), [DR-124](../decisions/124-skills-reach-every-agent.md), [DR-130](../decisions/130-playbook-17-11-0-cligent-0-36-0-slc-0-19-0-adoption.md), [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
+The library shall keep the agent folder table that placements read [[environments-8](#environments-8)] as one data file naming, per agent Spex drives, the home folder that shows the device has it, whether playbook skills go there, and that agent's project-level folder relative to a working folder and user-level folder relative to the user's home as Cligent's published native-skill support states them [[5]] ([DR-104](../decisions/104-spec-package-format-and-client-environments.md), [DR-124](../decisions/124-skills-reach-every-agent.md), [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
 
 | Agent | Home folder | Project-level | User-level | Playbook skills |
 | --- | --- | --- | --- | --- |

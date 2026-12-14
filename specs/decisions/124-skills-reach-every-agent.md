@@ -5,49 +5,35 @@
 
 ## Status
 
-Accepted (2026-10-19).
+Accepted (2026-10-19); revised (2026-12-14).
 Amends [DR-104](104-spec-package-format-and-client-environments.md).
-Amended by [DR-130](130-playbook-17-11-0-cligent-0-36-0-slc-0-19-0-adoption.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
+Amended by [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
 
 ## Context
 
-- The owner directed that skills reach agents through the spec packages environments install.
-- Spex exports an environment's skills, playbook skills and specs into `.claude/skills` and `~/.claude/skills` alone, the one agent its table names until Cligent says where each agent reads skills.
-- Cligent's DR-036 names the folders each agent reads and leaves persistent installation to the host, which copies a skill into `.claude/skills` for Claude Code or `.agents/skills` for Codex, Gemini CLI, Kimi Code and OpenCode [[1]].
-- Each of the four reads `.agents/skills` in the user's home as well as in the project: Codex from the working directory up to its repository's root, Kimi Code at its repository's root, Gemini CLI in a trusted working directory, and OpenCode up to its worktree's root, OpenCode reading `.claude/skills` too [[2]] [[3]] [[4]] [[5]].
-- Gemini CLI denies a headless run's skill activation unless the run's approval mode is yolo, which Cligent maps from `auto` and `bypass`, the only modes Spex admits [[6]] [[7]].
-- A player of the 2026-10-11 workshop followed a playbook skill written for a person's own agent, and Codex invokes a skill whose description matches without being asked [[2]].
-- An export deletes and rewrites each mirrored skill folder, so a run starting meanwhile can find a skill missing or half-written.
-- The table drops an agent whose home folder is absent, and with it the project-level export.
+Agents discover persistent skills in their own folders and leave installation to the host [[1]].
+Their search rules differ.
+Codex searches up to the repository root [[2]], Kimi Code reads the root [[3]], Gemini CLI requires a trusted working directory [[4]] and OpenCode also reads Claude Code’s folder [[5]].
+Placing a skill does not authorize activation, which can depend on the runtime’s approval mode [[6]] [[7]].
+
+A playbook launcher is meant for a person’s agent.
+A player could follow it during a playbook, and a runtime such as Codex can invoke a matching skill unasked [[2]].
 
 ## Decision
 
-Place native skills in the published project- and user-level folders for each supported runtime. Project placements are independent of the agents installed on this device. Global placement follows local agent discovery.
+Spex delivers skills through native folders, with no per-run list.
+Keep a table in the library of each supported agent’s home, project and user folders and whether to place playbook launchers there.
+Review the folders against Cligent’s published `NATIVE_SKILL_SUPPORT` [[8]] at adoption so they track runtime discovery without adding Cligent or agent SDKs to the CLI.
 
-- **The folders.** Claude Code reads `.claude/skills` in a working folder and `~/.claude/skills`; Codex, Gemini CLI, Kimi Code and OpenCode read `.agents/skills` and `~/.agents/skills`. The table is Spex's own, checked against Cligent's native-skill support ([DR-130](130-playbook-17-11-0-cligent-0-36-0-slc-0-19-0-adoption.md)), and names every agent Spex drives. Two folders a link makes one are written once, with playbook skills where either takes them.
+- Place ordinary skills in `.claude/skills` for Claude Code and `.agents/skills` for Codex, Gemini CLI, Kimi Code and OpenCode.
+- In a project, populate both under the working folder regardless of which agents this device has. A shared lock must give every checkout the same tools. Exclude placements locally in `.git/info/exclude`.
+- For global skills, use the corresponding folders under the user’s home only where a reader’s home folder exists. Never create an agent’s home to install skills.
+- Place generated playbook launchers only in Claude Code’s folders. If the user links the two folders together, write once and keep the launchers there even though other agents can see them.
 
-- **Project level.** A project's environment exports into both folders of every paired working folder, whatever agents the device has, each listed in the folder's `.git/info/exclude`.
-
-- **User level.** The global environment exports into `~/.claude/skills` where `~/.claude` exists, and into `~/.agents/skills` where the home folder of any of its readers exists; Spex never creates an agent's own home folder.
-
-- **Playbook skills stay with Claude Code.** The skill generated for a playbook goes only into Claude Code's folders; every other skill goes into both.
-
-- **An unchanged skill stays.** A mirrored skill folder whose files match is left as it is, and a changed one is replaced whole by renaming a complete copy into place, the replaced one restored where that rename fails.
-
-- **Names are strings.** A generated or rewritten `name` is written as a YAML string, since four of the agents read a skill by that name.
-
-- **One channel.** Spex passes no skills per run (the “Modules and Skills Come from Environments” decision), so each skill reaches an agent through the folder it reads.
-
-Considered and declined:
-
-- Waiting for Cligent to publish the folders as data: its decision already names them.
-
-## Consequences
-
-- A skill or spec a spec package installs reaches all five agents in a project's folder and a person's own agents on the device.
-- Kimi Code reads a working folder's `.agents/skills` only where the folder is its repository's root.
-- A changed skill is absent from an agent folder for the moment between two renames, since Node's file system API offers no atomic exchange of two folders.
-- Where a person links `.agents/skills` to `.claude/skills`, the playbook skills stand where all five agents read, since Claude Code's folder takes them; the link is the person's choice, and Spex keeps Claude Code's skills whole.
+Leave a matching skill alone.
+Replace a changed folder with a complete copy and restore the old folder if the rename fails.
+A reader can miss the skill between renames, but cannot see half a copy.
+Write generated or rewritten names as YAML strings so agents read the intended name.
 
 ## References
 
@@ -58,3 +44,4 @@ Considered and declined:
 [5]: https://opencode.ai/docs/skills/ "OpenCode Agent Skills"
 [6]: https://github.com/google-gemini/gemini-cli/blob/v0.61.0/packages/core/src/policy/policies/write.toml#L96-L108 "Gemini CLI 0.61.0 headless activate_skill denial"
 [7]: https://github.com/google-gemini/gemini-cli/blob/v0.61.0/packages/core/src/policy/policies/yolo.toml "Gemini CLI 0.61.0 yolo allow"
+[8]: https://github.com/sublang-ai/cligent/blob/v0.36.0/specs/decisions/037-per-run-native-skill-switch.md "Cligent DR-037: Per-Run Native Skill Switch"
