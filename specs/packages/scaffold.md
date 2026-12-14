@@ -122,7 +122,7 @@ Where plain `scaffold` targets a tree whose `specs/` contains a legacy directory
 Where the `scaffold` subcommand is invoked without `--update`, when `--lang <code>` is provided, the CLI shall generate the specs from the bundled templates for that language [[scaffold-31](#scaffold-31)]:
 
 - supported language codes are `en` and `zh`, with `zh` meaning Simplified Chinese;
-- the Chinese overlay translates the complete bundled spec tree's human-readable content while preserving requirement meanings, identifiers, machine-readable markers, code syntax, and citation targets ([DR-101](../decisions/101-chinese-scaffolds-for-chinese-only-teams.md));
+- the Chinese overlay translates the complete bundled spec tree's human-readable content while preserving requirement meanings, identifiers, machine-readable markers, code syntax, and citation targets ([DR-001](../decisions/001-scaffold-localization.md));
 - when `--lang` is omitted and no existing `specs/meta.md` declares an authoring language, the CLI uses `en`;
 - when an unsupported language code is provided, the CLI exits non-zero and lists the supported language codes.
 
@@ -333,7 +333,7 @@ When a fresh scaffold or update selects project spec templates, the CLI shall us
 
 #### scaffold-32
 
-Where a localized bundled spec overlay exists, it shall store its translation source pins exclusively in `scaffold/i18n/<lang>/source-pins.json`, with exactly the entries required by its translations ([DR-234](../decisions/234-translation-source-pins-stay-in-the-overlay.md)):
+Where a localized bundled spec overlay exists, it shall store its translation source pins exclusively in `scaffold/i18n/<lang>/source-pins.json`, with exactly the entries required by its translations ([DR-001](../decisions/001-scaffold-localization.md)):
 
 - Each key names an English file relative to `scaffold/`, with a heading fragment for an item. Each value is its canonical `sha256-<digest>` [[scaffold-21](#scaffold-21)]. A file title alone requires no pin.
 - A localized `meta.md` includes every English `meta-*` item. Each changed item body has a pin keyed by `specs/meta.md#<item-id>` for its English source item. Translated non-item content has a pin keyed by `specs/meta.md` for the whole English file.
