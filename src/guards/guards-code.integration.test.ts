@@ -15,7 +15,9 @@ import {
   ASSUMES,
   CODE,
   FAULT_CAUGHT,
+  FAULT_FILE,
   GETS,
+  GUARD,
   NEXT,
   REPRODUCED,
   SPEC,
@@ -73,6 +75,43 @@ describe("spex verify: the tests on a copy of the code", { concurrency: 3 }, () 
       `    the module, the forbidden case "${GETS}"`,
     ]);
     assert.equal(ran.lines.at(-1), "  Does not pass — the result is Violated on the code; kept fault grants-twice not caught");
+    assert.equal(ran.code, 1);
+  });
+
+  it("the module catches only the fault that also transfers the held lock to cy", async () => {
+    const code = swap(CODE, `${QUEUES}  return false;`, `${QUEUES}  return true;`);
+    const patch = (version: string) => `diff --git a/src/lock.mjs b/src/lock.mjs
+--- a/src/lock.mjs
++++ b/src/lock.mjs
+@@ -1,4 +1,4 @@
+-export const version = "original";
++export const version = "${version}";
+ const ORDER = ["ann", "bob", "cy"];
+
+ export function create() {
+`;
+    const ran = await verified({
+      [SRC]: `export const version = "original";
+${swap(code, QUEUES, `${QUEUES}  if (version === "cy" && who === "cy") lock.holder = who;\n`)}`,
+      [FAULT_FILE]: null,
+      [`guards/${GUARD}/faults/same.patch`]: patch("same"),
+      [`guards/${GUARD}/faults/cy.patch`]: patch("cy"),
+    });
+    assert.equal(lineOf(ran.lines, "  Kept fault same:"), "  Kept fault same: not caught — every violation on this copy was also found on the code as it stands");
+    assert.deepEqual(under(ran.lines, "  Kept fault same:"), []);
+    assert.equal(lineOf(ran.lines, "  Kept fault cy:"), `  Kept fault cy: caught at step 2 of the permitted case "${NEXT}"`);
+    assert.deepEqual(under(ran.lines, "  Kept fault cy:"), [
+      "    1. take who=ann -> granted=true holder=ann waiting={}",
+      "    2. take who=cy",
+      "       the model gives granted=false holder=ann waiting={cy}",
+      "       the code gave   granted=true holder=cy waiting={cy}",
+      "       forbidden by the rule",
+    ]);
+    assert.deepEqual([lineOf(ran.lines, "  Forbidden case"), ...under(ran.lines, "  Forbidden case")], [
+      `  Forbidden case "${GETS}": the code as it stands does this`,
+      `    the module, the forbidden case "${GETS}"`,
+    ]);
+    assert.equal(ran.lines.at(-1), "  Does not pass — the result is Violated on the code; kept fault same not caught");
     assert.equal(ran.code, 1);
   });
 
