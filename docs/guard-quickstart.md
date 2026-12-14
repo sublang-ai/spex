@@ -107,13 +107,15 @@ Commit the spec file, `guards/<guard>/` with `approval.json` and `checked.json`,
 Add Spex to the project with `npm install --save-dev @sublang/spex`, and run it in CI after lint and tests, with Java and the proof system there:
 
 ```sh
-npx spex verify --full
+npx spex verify
 ```
 
-Without that dependency write `npx @sublang/spex verify --full`: a bare `npx spex` fetches an unrelated package.
+Spex tests your code and each kept fault on every change.
+For each guard whose committed record matches the model and Spex version, it reuses the model check and proofs.
+Run `npx spex verify --full` before a release and when you change how you install or pin TLC or the proof system.
 
+Without the project dependency, use `npx @sublang/spex verify` or `npx @sublang/spex verify --full` because a bare `npx spex` fetches an unrelated package.
 [Set up CI](guards.md#set-up-ci) has a ready GitHub Actions job.
-Locally, `spex verify` with no guard named checks them all and reuses what the committed check records already hold.
 
 ## When things change
 

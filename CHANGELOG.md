@@ -27,8 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `spex verify` can call the agent named by `SPEX_AGENT` to bring the
   guard in step.
 - `spex verify --full` takes nothing from any check record and runs
-  every step on every guard, for the checks that gate a merge or a
-  release.
+  every step on every guard. Use it for releases and when you change
+  how you install or pin TLC or the proof system.
 - `@sublang/spex/environment` exports `placedSkills(dir)`, the skills
   Spex placed in an agent folder and that still stand there as its own,
   and `PLACED_MARK`, the name of the `.spex-placed` file each such
@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Pull requests now run `spex verify` to validate the code and kept
+  faults while reusing model checks and proofs from matching committed
+  records. Release validation still runs `spex verify --full`.
 - The CLI, its guard, the scaffold and the skills build and test from the
   root of this repository, which now holds the one package. The
   [Spex IDE](https://github.com/sublang-ai/spex-ide) has its own

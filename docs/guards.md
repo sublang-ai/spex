@@ -521,7 +521,7 @@ It still tests your code and each kept fault against the model.
 
 | The record | What runs |
 | --- | --- |
-| Holds the model and the code as they stand, or has no `code` part | Your code and each kept fault are tested against the model. The model check and the proofs are taken from the record |
+| Holds the model and either matches the code or has no `code` part | Your code and each kept fault are tested against the model. The model check and the proofs are taken from the record |
 | Holds the model, and not the code | The change touches the code and not the model: an agent brings the guard in step where one is named, then every step runs ([below](#bringing-a-guard-in-step)). With none named, the same as the row above |
 | Does not hold the model | Every step, no agent: the change already revises the guard |
 | Is missing, or cannot be read | Every step, no agent |
@@ -582,8 +582,11 @@ If no prover was available, set `SPEX_TLAPM` to a working TLAPM before rerunning
 
 A check record is a file in your repository: whoever can commit can write one, as with the approval record.
 A run that takes from it is as sound as the commit that holds it.
-Where a check must not rest on any commit, run `spex verify --full`, as this repository does on the checks that gate a merge or a release.
-Run it in full too from time to time: a record does not compare the proof system's version, and its rolling build can change.
+Review changes to `checked.json` with the guard.
+If you cannot trust a proposed record, run `spex verify --full` before merging.
+Spex compares the model's digest and its own version when deciding whether to reuse a check.
+It records the versions of TLC and the proof system without comparing them.
+Run a full check from time to time because the proof system's rolling build can change even when your files stay the same.
 
 A record that was not committed costs time, not soundness: the next run on another machine checks and proves the model again.
 
@@ -795,12 +798,18 @@ It changes neither the code, the rule nor a case, and TLC then finds `Rule broke
 
 ## Set up CI
 
-Run `spex verify` in CI after lint and tests, with Java, Node 22.15 or later, the proof system and `spex`.
+Run `spex verify` on every change after lint and tests, with Java, Node 22.15 or later, the proof system and `spex`.
+Run `spex verify --full` on the tree you intend to release and when you change how you install or pin TLC or the proof system.
+This repository runs plain `spex verify` on every pull request and checks all guards in full for releases.
+For a tool change in this repository, request a separate run of the CI workflow on the branch with `full` selected.
+
 These GitHub Actions jobs assume your project installs `@sublang/spex` with `npm ci`, and runs on Linux.
 
 ### Without an agent
 
-The simplest setup checks every guard in full on every pull request, as this repository does:
+This job tests your code and each kept fault against the model on every pull request.
+It reuses the model check and proofs for each guard whose [check record](#the-check-record) matches the model and Spex version.
+If a record is missing, unreadable or no longer matches the model or Spex version, Spex runs every step for that guard.
 
 ```yaml
 name: guards
@@ -825,13 +834,12 @@ jobs:
         run: |
           curl -fsSL https://github.com/tlaplus/tlapm/releases/download/1.6.0-pre/tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz | tar -xz -C "$RUNNER_TEMP"
           echo "SPEX_TLAPM=$RUNNER_TEMP/tlapm/bin/tlapm" >> "$GITHUB_ENV"
-      - run: npx spex verify --full
+      - run: env -u SPEX_AGENT npx spex verify
 ```
 
-With `--full`, the job rests on no check record.
-It fails when a guard does not pass.
-A person, or an agent at their desk, then brings the guard in step and pushes again.
-Where a full run on every pull request costs too much, run `npx spex verify` instead, and take the model check and the proofs from the committed records.
+If only the code changed, the job checks it against the model as it stands.
+If the guard fails, read the report and fix the code or bring the guard in step before pushing again.
+For release validation, use `npx spex verify --full` in the last step so every model check and proof runs again.
 
 ### With an agent
 
@@ -889,7 +897,7 @@ jobs:
 - The agent follows the `guard` skill, so the skill must be committed in the repository where the job can find it; one installed on your own machine is not there.
 - The agent's command runs under the guard's time limit, `limits.seconds` in its guard file, like every run of a tool and every command. The example guard's 60 seconds are too few for an agent to read the code, revise the guard and run `spex verify` itself: raise the limit to cover all of that. At the limit Spex stops the agent, the result is `Inconclusive`, the run is not fit to publish, and nothing is pushed.
 - The job pushes only at exit `3`. At any other failing status it pushes nothing, and a person reads the report.
-- The run that exits `3` fails. The push starts new runs on the agent's commit: the gate job runs lint, tests and `spex verify --full` there with no agent, and that result is the one that counts.
+- The run that exits `3` fails. The push starts new runs on the agent's commit. The job that gates the merge runs lint, tests and `spex verify` there with no agent, and that result is the one that counts.
 
 ## Where translations differ
 
