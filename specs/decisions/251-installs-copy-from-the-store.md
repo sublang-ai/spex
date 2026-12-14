@@ -27,17 +27,17 @@ The store writes files read-only as a precaution.
 If either check fails, name the file and fail the install with the old tree intact.
 Remove a corrupt stored file so the next install fetches it again.
 
-## Consequences
-
-An edit or removal in one installed tree leaves the cache and other environments untouched.
-Even so, `.spex/` is generated.
-An install checks the install record and the presence of files, so an edit can persist until the lock changes or the tree is deleted and installed again.
-
 ### Existing installations and collection
 
 - A linked tree (install record format 1) remains usable until the next install replaces it with copies (format 2). Removal clears read-only marks as needed on Windows and follows no links.
 - Where the store lacks a digest, an install can reuse a verified copy from `store/x/<sha256>`.
 - Collection retains files selected by any known environment’s lock, even a stale lock or one whose folder is absent. Before removing `store/x/`, it adopts missing selected files after verification. A digest mismatch discards that copy. An I/O failure during adoption leaves it for a later collection and is reported.
+
+## Consequences
+
+An edit or removal in one installed tree leaves the cache and other environments untouched.
+Even so, `.spex/` is generated.
+An install checks the install record and the presence of files, so an edit can persist until the lock changes or the tree is deleted and installed again.
 
 ## References
 
