@@ -21,10 +21,12 @@ On Windows protect them and the home’s root at creation with a descriptor gran
 
 Spex promises no other entry owner-only protection.
 Admit existing entries despite wider permissions.
-Apply the private-storage check only where the caller relies on the entry’s integrity.
+Do not check their permissions at startup, before a write or before creating or migrating configuration or storage.
+
+Apply the private-storage check only where a spec item calls for it because the operation relies on the entry’s integrity.
 On POSIX require the current user as owner and no group or other permission bits.
 On Windows require one of the three principals above as owner and refuse any grant allowing another principal to change the entry, its contents, its descriptor or its owner.
-Read, execute and synchronize grants alone pass the Windows check.
+Additional grants limited to read, execute and synchronize rights do not by themselves fail the Windows check.
 If ownership or permissions cannot be read in full, the check fails.
 
 Write the environment’s files, including those under `.spex/`, as ordinary files of their folder.
