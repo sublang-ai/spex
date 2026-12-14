@@ -25,6 +25,8 @@ Serialize a read, change and write that must preserve other changes to the same 
 Keep that coordination local to the update so unrelated work can proceed.
 For example, a credential update must preserve other slots and refuse a concurrent change to its own slot.
 
+## Consequences
+
 The IDE core owns the running IDE.
 A command operating on files needs no lease over the whole home.
 

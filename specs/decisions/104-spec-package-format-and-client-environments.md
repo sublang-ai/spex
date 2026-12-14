@@ -147,6 +147,11 @@ Selection, within a solution:
 
 - A breaking change raises `format`. A compatible addition is an `x-` prefixed field a reader ignores. A reader refuses a format it does not know.
 
+## Consequences
+
+A lock fixes versions and languages across devices, including any fallback to the original language.
+A path dependency still uses the checkout’s own files, so two branches can run different work in progress under the same path.
+
 ## References
 
 [1]: https://agentskills.io/specification "Agent Skills specification"

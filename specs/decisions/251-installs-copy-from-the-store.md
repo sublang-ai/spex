@@ -27,6 +27,8 @@ The store writes files read-only as a precaution.
 If either check fails, name the file and fail the install with the old tree intact.
 Remove a corrupt stored file so the next install fetches it again.
 
+## Consequences
+
 An edit or removal in one installed tree leaves the cache and other environments untouched.
 Even so, `.spex/` is generated.
 An install checks the install record and the presence of files, so an edit can persist until the lock changes or the tree is deleted and installed again.

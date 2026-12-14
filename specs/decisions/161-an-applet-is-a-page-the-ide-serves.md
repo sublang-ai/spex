@@ -21,4 +21,7 @@ Building it or starting a server supplied by the package would run that code out
 An applet is a static web application.
 The manifest names the applet, and its entry is always a regular file at `applets/<id>/index.html`.
 Package validation rejects an applet without that entry.
+
+## Consequences
+
 A host serves only the files released in that applet folder, unchanged, with no build or package server to start.

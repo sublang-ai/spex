@@ -28,12 +28,16 @@ Review the folders against Cligent’s published `NATIVE_SKILL_SUPPORT` [[8]] at
 - Place ordinary skills in `.claude/skills` for Claude Code and `.agents/skills` for Codex, Gemini CLI, Kimi Code and OpenCode.
 - In a project, populate both under the working folder regardless of which agents this device has. A shared lock must give every checkout the same tools. Exclude placements locally in `.git/info/exclude`.
 - For global skills, use the corresponding folders under the user’s home only where a reader’s home folder exists. Never create an agent’s home to install skills.
-- Place generated playbook launchers only in Claude Code’s folders. If the user links the two folders together, write once and keep the launchers there even though other agents can see them.
+- Place generated playbook launchers only in Claude Code’s folders. Where links make two folders one, write it once, including launchers if either takes them.
 
 Leave a matching skill alone.
 Replace a changed folder with a complete copy and restore the old folder if the rename fails.
-A reader can miss the skill between renames, but cannot see half a copy.
 Write generated or rewritten names as YAML strings so agents read the intended name.
+
+## Consequences
+
+A reader can miss the skill between renames, but cannot see half a copy.
+If a user links Claude Code’s folder to the other runtimes’ folder, those runtimes can also see the launchers.
 
 ## References
 

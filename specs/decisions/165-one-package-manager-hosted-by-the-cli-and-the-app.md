@@ -82,6 +82,12 @@ Describe a failure in the words of the help, naming the affected service or file
 The CLI takes no root lease.
 It writes environment files under their versions, publishes exports whole and serializes each read-modify-write operation on `home.yaml` or the credential file ([DR-111](111-the-core-coordinates-as-git-does.md)).
 
+## Consequences
+
+A clone can install from committed files without access to the author’s synced records.
+The IDE can use the same operations through the package’s declared exports.
+Consumers cannot rely on deep imports from `dist/`.
+
 ## References
 
 [1]: https://doc.rust-lang.org/cargo/faq.html#why-have-cargolock-in-version-control "Cargo FAQ: why have Cargo.lock in version control"
