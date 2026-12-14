@@ -3,11 +3,10 @@
 
 // `spex remove <org>/<pkg>`, or `spex rm` (cli-3, environments-65): take
 // the package out of `spex.yaml`, resolve, install and export what
-// remains, and print each package removed, an edited copy of its spec
-// left in `specs/` as the project's own and read as edited, in the words
-// `spex list` uses (environments-41, DR-165). A package
-// `spex.yaml` does not add is refused before any write; the built-in
-// one is removed as any other (DR-165).
+// remains, and print each package removed. Leave an edited spec in
+// `specs/` as the project's own and report it as edited, as `spex list`
+// does (environments-41, DR-174). Refuse an unrequested package before
+// any write. Remove a built-in request like any other (DR-165).
 
 import { RequestsError, setRequest } from "../lib/environment/index.js";
 import { VersionConflictError } from "../lib/files.js";
