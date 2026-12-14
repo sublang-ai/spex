@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify --full, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.7.0"
+  version: "3.8.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -60,7 +60,8 @@ The `spex` command needs Node 22.15 or newer.
 Its first run downloads the one TLC it pins, TLC 2.19, and checks its digest; on a machine that cannot reach it, the person sets `SPEX_TLC_JAR` to a copy.
 To check the proofs it needs the proof system. The person installs TLAPM and sets `SPEX_TLAPM` to its `tlapm` executable.
 Spex finds the proof system in no other way and downloads none.
-When the proof check runs without it, the proofs are not accepted, but Spex still checks the code.
+If a fresh proof check runs without a working TLAPM, the proofs are not accepted and Spex still checks the code.
+The result is `Inconclusive` unless Spex reports a higher-priority finding.
 
 ## Roles
 
@@ -360,6 +361,7 @@ Vary each field the rule names and each other field that changes the outcome, on
 Try absence where it matters.
 Exercise an explicit exception both with and without its condition. With the person, include a permitted case that depends on the exception.
 Where calls can overlap and order matters, try a history with two distinct calls outstanding on the same instance.
+For [an outside action during a call](references/formats.md#an-outside-action-during-a-call), use the real interface to pause and release the call across events where the module can control the order.
 
 | Evidence | When to use it |
 | --- | --- |
@@ -377,9 +379,10 @@ Never use a command or the module to rewrite copied project inputs or undo a kep
 3. **The probe.** Write it in the code's language from the form of the three lines, in a file of its own. It writes nothing unless `SPEX_RECORDS` is set, changes nothing the code does, and reads each effect from the code itself, never from what the test expects. Every file whose code writes a line or works out what one holds is a probe: a helper the tests call to cause an event and record it is one. Keep the code's instance inside such a helper, so that a test only calls the probes with the values each event is caused with; a test that gives a probe what the code returned, or causes an event other than through a probe, is a probe too.
 4. **A sequence.** Write the start where a test makes the code fresh, in the state the model starts in, and the end in its tear-down. Keep the sequence with the instance it is about, so that tests that run at once never write into one sequence. Consecutive numbers show only that the records are continuous. To report that something did not happen, observe the whole of an actual, bounded attempt at every point the effect could occur.
 5. **The cases.** A module drives every case. With probes alone, name the test whose sequence opens with each permitted case's steps, or write it, and for each forbidden case a test whose sequence, on a kept fault's copy, opens with its steps. Add a longer sequence when it exercises a specific risk beyond the shortest paths.
+   - Could two different actions count toward the same case? Preserve any distinction the rule or case makes between them in the events or their params. If a case calls for replacing a folder, editing a file inside it must not count. To add an event or param, return to Step 2 to revise the declaration and have all translations drafted again in Step 3.
 6. **The declaration.** Keep built output out of `files`. For probes write `probes`, the path of every file that is one, helpers included, and `tests`, the command that runs the narrowest part of the suite that reaches the events.
 7. **The kept faults.** For every forbidden case, write `guards/<guard>/faults/<name>.patch` that reproduces it: on its copy the code does what the case says must never happen. Plant or restore defects only on copies. Never change the project's own code to make a fault reproducible. One fault may reproduce several forbidden cases. Prefer one causal defect. Try removing each independent change in turn. Explain any necessary combination in the patch description. Catching the combination says nothing about catching each part alone. If the rule holds throughout a call and the final state can hide a breach, choose a fault that breaks the rule during the call and restores the expected state before return. Its patch changes the code the rule depends on, the files `code` names, and no probe, by its path or through a link: it changes the code, never the binding.
-8. **Review note.** Write or reuse `guards/bindings/<binding>/review.md`. For each declared event, identify who performs it and point to the implementation or outside action. For setup, say what it prepares. Name each party the code calls and what the model takes from it. For an observation, say what the test reads, where and when it reads it, why it can reveal a breach, and which relevant paths it misses. Keep any guard-specific reason under that guard's name in this shared note. Update it when the mapping changes. If an existing binding lacks a note, write it.
+8. **Review note.** Write or reuse `guards/bindings/<binding>/review.md`. For each declared event, identify who performs it and point to the implementation or outside action. For setup, say what it prepares. Name each party the code calls and what the model takes from it. For an observation, say what the test reads, where and when it reads it and why it can reveal a breach. Keep any guard-specific reason under that guard's name in this shared note. Update it when the mapping changes. If an existing binding lacks a note, write it.
    - Trace each `Effect` and `After` branch to the implementation and `When`, `While` and `Shall` to the item. Say which distinctions the model preserves and name a plausible wrong decision each observation would expose.
    - Give the source and time of each param, where paths converge, any bypasses and what enforces serialization where claimed.
 9. **A first check.** Run `spex verify <guard>`. Check a shared build or import failure on the unmodified copy before investigating individual faults. Correct only `files`, `commands` or `tests` in the declaration, or the binding's module, and run again. If the project's own code or build configuration fails, report it to the person. Make a separate fix only if the person asked in this conversation to fix that problem. Never rewrite a fault to fix that failure. Retain each fault's actual outcome, including `not tried` and `not caught`. Mend a probe for a sequence that is not whole or a line that is refused, and never make a probe report what the model expects. Tell the person of a record that is not the model's. Never change a translation.
@@ -388,7 +391,8 @@ Never use a command or the module to rewrite copied project inputs or undo a kep
 What a worker thread, a process the code starts, or the project's tests load is not seen: where the code or the tests use any of them, check yourself that they read the copy alone, and tell the person.
 If the code cannot be driven or recorded as declared, so that the sets or events must change, return to Step 2 and write the declaration again, then have the translations drafted again in Step 3: they were drafted from the declaration.
 
-Record relevant paths the tests miss in `review.md` and limit the claim accordingly.
+In `review.md`, list known relevant paths the tests did not exercise separately from paths the observation cannot see.
+Summarize material gaps of both kinds for the person and limit the claim accordingly.
 If you know of a breach in the project's own code, even on an unobserved path, or the guarantee is disputed, stop and follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee).
 Do not offer the guard or seek approval even if the report says `Passes` or only approval is missing.
 

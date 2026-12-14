@@ -890,12 +890,74 @@ export function stop(state) {
 - Each function may return at once or as a promise.
 - An event function is given params in declared values, and returns an object with every declared effect field, each a value of its type. An event that declares no effect field may return nothing.
 - The module runs from the copy, so it reaches the project's code by relative path alone.
-- Every sequence starts from a fresh state. A run causes each permitted case, then each step of the model after a shortest sequence to its state, and causes some sequences more than once: keep nothing between sequences outside what `start` returns, and let nothing depend on the clock, a random number or the order of a folder's listing.
+- Every sequence starts from a fresh state. A run causes each permitted and forbidden case, then each step of the model after a shortest sequence to its state, and causes some sequences more than once: keep nothing between sequences outside what `start` returns, and let nothing depend on the clock, a random number or the order of a folder's listing.
 - What the code does next must depend only on the events caused since `start`. Each step of the model is tried from one sequence, and another sequence to the same state of the model is taken to give the same effect.
 - Where the behavior depends on a clock or a restart, make that an event the module causes.
 - The commands and the copy's process are given the OS temp-folder variables pointing inside the copy's own fresh folder, so what the module leaves under the OS temp folder goes with the copy.
 - The module reports what the code did. It never holds what should have happened.
 - A **failing binding** is a binding's folder with no `binding.mjs` and a declaration with no `tests` (`no binding.mjs and no tests`), a declaration that names no `files`, a copy that cannot be made, a command that cannot start or ends with a non-zero status, a module that does not load, a missing `start` or event function, a `stop` that is no function, a function that throws, a returned value that is not the declared effect, or a process that ends before every sequence was caused. It makes the result `Inconclusive` and never counts as catching a kept fault. A path its cause names inside the copy is printed relative to the copy, as `src/lock.mjs`, never with the copy's own temporary folder.
+
+### An outside action during a call
+
+Spex awaits each event handler before starting the next.
+The `installs` module above reads the file after `exportEnvironment` returns.
+Suppose a different project's async `install(file, confirm)` already awaits confirmation after staging.
+It must preserve a file another writer creates before confirmation.
+Let the module control the existing `confirm` argument.
+Never add a hook to project code.
+
+1. `stage` saves the install promise and a release function in the sequence's state. Wait for the staging signal or the call to settle, whichever comes first. At the signal return `{ status: 'paused' }` with the install still pending. Return a modeled failure as a declared effect, here `full` for `ENOSPC`. Let an unexpected error throw as a failing binding.
+2. `create` writes the other writer's bytes to the destination and reads them back while the install is paused.
+3. `finish` releases the wait, awaits the install and reads the destination to see whose bytes remain.
+4. In `stop(state)`, release any pending call and wait for it to settle, ignoring its rejection during cleanup. This applies even if a handler failed or the sequence ended after `stage`.
+
+For a control, Spex drives `stage` then `finish` if that is the shortest path it picks for the step ending in `finish`.
+If the rule and model allow that sequence but Spex misses it, add a permitted case with the person.
+
+In this `binding.mjs` sketch, imports and synchronous file helpers are omitted.
+`freshDestination` gives a path in a new temporary folder and `cleanUp` removes that folder.
+`createIfAbsent` returns whether it created the file.
+`readBack` reads the actual contents or returns `null` if absent.
+
+```js
+export function start() {
+  return { file: freshDestination() };
+}
+
+export const events = {
+  async stage(s) {
+    const staged = Promise.withResolvers();
+    const go = Promise.withResolvers();
+    s.release = () => go.resolve(true);
+    s.call = install(s.file, () => {
+      staged.resolve('paused');
+      return go.promise;
+    }).then(() => 'done', error => {
+      if (error.code === 'ENOSPC') return 'full';
+      throw error;
+    });
+    return { status: await Promise.race([staged.promise, s.call]) };
+  },
+  create(s) {
+    const created = createIfAbsent(s.file, 'outside');
+    return { created, contents: readBack(s.file) };
+  },
+  async finish(s) {
+    s.release();
+    const status = await s.call;
+    return { status, contents: readBack(s.file) };
+  },
+};
+
+export async function stop(s) {
+  s.release?.();
+  if (s.call) await Promise.allSettled([s.call]);
+  cleanUp(s.file);
+}
+```
+
+A timer cannot establish this order.
+If the implementation chooses the order, run a real test with a controllable dependency and use probes to record the order in which the actions take effect.
 
 ## The probes
 
@@ -915,6 +977,12 @@ The module drives the cases and model steps. TLC checks each sequence from its o
 | no | yes | probes | in a sequence of the tests that opens with the case |
 | yes | yes | both | through the module |
 | no | no | neither | a failing binding, `no binding.mjs and no tests` |
+
+Check whether two actions could count toward the same case.
+For example, if a probe records both editing a file and replacing its folder as `put` with the same params, either sequence can open with the steps of a replacement case.
+If the rule or case distinguishes these actions, use separate events such as `edit` and `replace` or a param that identifies the actual action.
+Check that an edit alone can neither satisfy a permitted replacement case nor reproduce a forbidden one on a kept fault's copy.
+To add an event or param, return to Step 2 to revise the declaration and have all translations drafted again in Step 3.
 
 ### The three lines
 
@@ -1136,8 +1204,14 @@ Where a rule holds throughout a call and a breach can disappear before return, c
 
 ## The binding's review note
 
-At Step 6, write or reuse `guards/bindings/<binding>/review.md`. Name the actor and source of each declared event, including outside actions that prepare state. Name each party the code calls and what the model takes from it. Identify where and when the test reads the actual effect, why that observation can expose a breach, and relevant paths it cannot see. Put any guard-specific reason under that guard's name in the shared note.
+At Step 6, write or reuse `guards/bindings/<binding>/review.md`. Name the actor and source of each declared event, including outside actions that prepare state. Name each party the code calls and what the model takes from it. Identify where and when the test reads the actual effect and why that observation can expose a breach. Put any guard-specific reason under that guard's name in the shared note.
 Trace each `Effect` and `After` branch to the code and each rule operator to its clause. Show which distinctions the model needs to expose a plausible wrong decision.
+
+List untested paths separately from paths the observation cannot see.
+Suppose the CLI and a background job both call `save`.
+Tests through the CLI alone may reach every model step while leaving the background job untested.
+A probe on `save` could see a write from either caller, but a recovery routine that writes directly to the file bypasses the probe even if the tests run it.
+
 For a rule about every call, show where the paths through different entry points meet before the effect. Account for every writer, paths that bypass the observation and what prevents overlapping calls if they cannot happen.
 Name the source of each param and when it is read. For example, record the reply a service actually sent and observe a subsequent attempt separately. Let `After` carry the reply forward where the rule depends on it.
 To claim no write during an attempt, show what began and ended that attempt and how you observed all writes throughout. Consecutive record numbers cannot reveal a write that never reached the probe.

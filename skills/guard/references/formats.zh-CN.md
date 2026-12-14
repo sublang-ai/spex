@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=edfe455761784b66fe48279325fb230ca3fa059d67ca15ea2fbcc11cf50093d3 own=ccb86e72d8ec081b7cd7d628ff8edb1f8df937b8a6197040b1f2300cb03afcf9 -->
+<!-- skill-atlas:source sha256=b60539f2f0dfb6610d31addfe3588b82e2bac56e8bebdd9bd6b59c32df8f05f5 own=9365e2d7fc94b7857f94f26964f0d175569a9027e5be2b0f321843252d3529a9 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -892,12 +892,74 @@ export function stop(state) {
 - 每个函数可以立即返回，也可以返回一个 promise。
 - 事件函数接收以已声明的值给出的参数，返回的对象包含每一个已声明的效果字段，每个字段都是其类型的一个值。没有声明任何效果字段的事件可以什么都不返回。
 - 模块在副本中运行，所以它只能通过相对路径访问项目的代码。
-- 每个序列都从全新的状态开始。一次运行会引发每个允许的用例，然后在通向其状态的一个最短序列之后引发模型的每一步，并且有些序列会被引发不止一次：除了 `start` 返回的内容之外，不要在序列之间保留任何东西，也不要让任何东西依赖时钟、随机数或文件夹列出条目的顺序。
+- 每个序列都从全新的状态开始。一次运行会引发每个允许用例和禁止用例，然后在通向其状态的一个最短序列之后引发模型的每一步，并且有些序列会被引发不止一次：除了 `start` 返回的内容之外，不要在序列之间保留任何东西，也不要让任何东西依赖时钟、随机数或文件夹列出条目的顺序。
 - 代码接下来做什么，必须只取决于 `start` 之后引发的事件。模型的每一步只从一个序列出发尝试，而通向模型同一状态的另一个序列被认为会给出同样的效果。
 - 如果行为依赖时钟或重启，就把它做成模块引发的一个事件。
 - 各条命令和副本的进程得到的操作系统临时文件夹变量指向副本自己那个全新文件夹的内部，所以模块留在操作系统临时文件夹下的东西会随副本一起消失。
 - 模块报告代码做了什么。它从不保存本应发生什么。
 - **绑定失败**是指：绑定的文件夹里没有 `binding.mjs` 且声明中没有 `tests`（`no binding.mjs and no tests`）、声明没有列出任何 `files`、副本无法建立、某条命令无法启动或以非零状态结束、模块无法加载、缺少 `start` 或某个事件函数、`stop` 不是函数、函数抛出异常、返回值不是已声明的效果，或者进程在引发完每个序列之前结束。它使结果成为 `Inconclusive`，并且永远不算抓住了留存缺陷。它的原因所指名的副本内的路径，按相对于副本的路径打印，例如 `src/lock.mjs`，绝不带上副本自己的临时文件夹。
+
+### 调用期间执行外部操作
+
+Spex 等每个事件处理函数结束才启动下一个。
+上面的 `installs` 模块在 `exportEnvironment` 返回后读取文件。
+假设另一个项目的异步函数 `install(file, confirm)` 在暂存后本来就要等待确认。
+它必须保留另一写入方在确认前创建的文件。
+让模块控制已有的 `confirm` 参数。
+绝不在项目代码中添加钩子。
+
+1. `stage` 在序列的状态中保存安装的 promise 和一个放行函数。等待暂存完成的信号或调用结束，以先发生的为准。收到信号就返回 `{ status: 'paused' }`，此时安装尚未结束。把模型区分的失败作为已声明的效果返回，这里遇到 `ENOSPC` 就返回 `full`。让意外错误抛出，按绑定失败处理。
+2. `create` 在安装暂停期间把另一写入方的字节写到目标路径，再读回来。
+3. `finish` 放行，等待安装结束，再读取目标文件，看留下的是谁写的字节。
+4. 在 `stop(state)` 中，放行尚未结束的调用，等它结束再清理。清理时忽略该调用的拒绝，即使某个处理函数失败或序列在 `stage` 之后就结束也要这样做。
+
+如果 Spex 为以 `finish` 结束的那一步选中的最短路径是 `stage` 后紧接 `finish`，它就会驱动这个序列，可用作对照。
+如果规则和模型都允许这个序列，但 Spex 没有走到，就和用户一起添加一个允许用例。
+
+下面的 `binding.mjs` 示例省略了导入和同步文件操作辅助函数。
+`freshDestination` 给出全新临时文件夹中的一个路径，`cleanUp` 删除该文件夹。
+`createIfAbsent` 返回是否创建了文件。
+`readBack` 读取实际内容，文件不存在时返回 `null`。
+
+```js
+export function start() {
+  return { file: freshDestination() };
+}
+
+export const events = {
+  async stage(s) {
+    const staged = Promise.withResolvers();
+    const go = Promise.withResolvers();
+    s.release = () => go.resolve(true);
+    s.call = install(s.file, () => {
+      staged.resolve('paused');
+      return go.promise;
+    }).then(() => 'done', error => {
+      if (error.code === 'ENOSPC') return 'full';
+      throw error;
+    });
+    return { status: await Promise.race([staged.promise, s.call]) };
+  },
+  create(s) {
+    const created = createIfAbsent(s.file, 'outside');
+    return { created, contents: readBack(s.file) };
+  },
+  async finish(s) {
+    s.release();
+    const status = await s.call;
+    return { status, contents: readBack(s.file) };
+  },
+};
+
+export async function stop(s) {
+  s.release?.();
+  if (s.call) await Promise.allSettled([s.call]);
+  cleanUp(s.file);
+}
+```
+
+计时器无法证明这一顺序。
+如果顺序由实现决定，就用可控的依赖运行真实测试，用探针记录各操作实际生效的顺序。
 
 ## 探针
 
@@ -917,6 +979,12 @@ export function stop(state) {
 | 无 | 有 | 探针 | 在以该用例开头的测试序列中 |
 | 有 | 有 | 两者 | 经由模块 |
 | 无 | 无 | 都没有 | 绑定失败，`no binding.mjs and no tests` |
+
+检查两种操作会不会都算作演练了同一个用例。
+例如，如果探针把编辑文件和替换其所在的文件夹都记录成参数相同的 `put`，那么两个序列都可能以替换用例的各步开头。
+如果规则或用例区分这两种操作，就使用不同的事件，如 `edit` 和 `replace`，或用参数指明实际操作。
+确认仅靠编辑既不能满足以替换文件夹为步骤的允许用例，也不能在留存缺陷的副本上再现以替换文件夹为步骤的禁止用例。
+如需添加事件或参数，就回到步骤 2 修改声明，再在步骤 3 让所有转译重新起草。
 
 ### 三种行
 
@@ -1138,8 +1206,14 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 
 ## 绑定的审查说明
 
-在步骤 6 中编写或复用 `guards/bindings/<binding>/review.md`。对每个已声明的事件写明谁执行它、它源于何处，包括用于准备状态的外部操作。写出代码调用的每一方，以及模型从它那里取用什么。说明测试在何处、何时读取实际效果，为什么这项观测能揭示违规，以及它看不到哪些相关路径。只适用于某个守卫的理由，在这份共用说明中写在该守卫名下。
+在步骤 6 中编写或复用 `guards/bindings/<binding>/review.md`。对每个已声明的事件写明谁执行它、它源于何处，包括用于准备状态的外部操作。写出代码调用的每一方，以及模型从它那里取用什么。说明测试在何处、何时读取实际效果，为什么这项观测能揭示违规。只适用于某个守卫的理由，在这份共用说明中写在该守卫名下。
 把 `Effect` 和 `After` 的每个分支追溯到代码，把每个规则运算符追溯到相应条款。说明模型需要保留哪些区别，才能揭示一个可能出现的错误决定。
+
+把测试没有走到的路径和观测点看不到的路径分开列出。
+假设 CLI 和后台任务都调用 `save`。
+如果测试只经过 CLI，即使到达了模型的每一步，也没有测试后台任务。
+设在 `save` 上的探针能看到这两个调用方发起的写入，但如果恢复程序直接写文件，即使测试运行了它，也会绕过探针。
+
 如果规则涵盖每一次调用，说明从不同入口出发的路径在效果发生之前在哪里会合。说明每个写入方、绕过观测点的路径，以及调用无法重叠时防止重叠的机制。
 写明每个参数的来源和读取时刻。例如，记录服务实际发出的回复，另外观测随后的一次尝试。如果规则依赖这份回复，由 `After` 保留它。
 要断言某次尝试期间没有写入，说明这次尝试在什么情况下开始和结束，以及如何在整个期间观测所有写入。连续的记录编号无法揭示根本没经过探针的写入。
