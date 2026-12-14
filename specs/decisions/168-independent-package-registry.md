@@ -11,8 +11,8 @@ Amended by [DR-200](200-publishing-names-need-registry-authority.md), [DR-216](2
 
 ## Context
 
-A project can use the same packages in several Spaces.
-Even at one origin, access to the project’s records says nothing about who may download a private release or publish under its name.
+Projects in different Spaces can use the same registry.
+Even when the two services share an origin, access to a project’s records grants no right to download a private release or publish under a registry namespace.
 Identical bytes at two registries do not transfer ownership of a namespace or permission to use it.
 
 ## Decision
@@ -25,14 +25,14 @@ Read the registry descriptor and Space directory without credentials.
 A directory entry grants no trust to receive credentials.
 Read the sign-in providers from the descriptor.
 The canonical registry authenticates through GitHub.com or GitLab.com.
-Never forward credentials across origins on a redirect.
+Never follow a redirect to another origin on an authenticated read, even if the next request would omit the credential.
 
 Allow anonymous public reads.
 Private reads and publication require the registry’s own grant and current permission.
 Use the registry’s authorized namespaces, with provider metadata where supplied, for publishing names ([DR-200](200-publishing-names-need-registry-authority.md)).
 
-When resolving again to the same version and checksum, keep the registry origin recorded in the lock.
-For registry downloads during installation, ask only that origin or one the host explicitly trusts in its place.
+When a package resolves again to the locked version and checksum, keep the lock’s registry origin in canonical form if it names one.
+For registry downloads during installation, ask only the locked registry or one the host explicitly trusts in its place.
 For those downloads verify the locked version, checksum and file digests without changing the recorded source.
 
 ## Consequences
