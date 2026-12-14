@@ -1190,13 +1190,20 @@ describe("CLI integration", () => {
       gitCommit(dir, "before the edit");
 
       // Interleave a save after reading the old map or preparing its parent.
+      // The CLI names the file from Git's root, which on Windows can spell
+      // the folder differently from this test, so compare real paths.
       write(dir, "save.cjs", `
         const fs = require("node:fs");
         const method = "${present ? "readFileSync" : "mkdirSync"}";
         const original = fs[method];
+        const watched = fs.realpathSync.native(${JSON.stringify(present ? path : "specs")});
+        const isWatched = file => {
+          try { return typeof file === "string" && fs.realpathSync.native(file) === watched; }
+          catch { return false; }
+        };
         fs[method] = (file, ...args) => {
           const result = original(file, ...args);
-          if (file === ${JSON.stringify(join(dir, present ? path : "specs"))}) {
+          if (isWatched(file)) {
             fs[method] = original;
             require("node:module").syncBuiltinESMExports();
             fs.writeFileSync("specs/map.md", "My new entry");
