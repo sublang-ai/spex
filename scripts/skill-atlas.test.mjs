@@ -4061,6 +4061,20 @@ describe('the repository\'s skills', () => {
         assert.ok(guide.includes('`' + key + '`'), `the evidence guide names ${key}`);
       }
     }
+    for (const [guide, excluded, meaning, contribution, coverage] of [
+      [enGuide, 'operations that delete or expire state', 'the meaning of each field',
+        'production path, history or observable effect', 'Report matches beyond the declared values separately'],
+      [zhGuide, '删除规则所依赖的状态或使其过期', '各字段含义',
+        '生产代码路径、操作历程或可观测效果', '单独报告超出声明值的匹配记录'],
+    ]) {
+      assert.ok(guide.includes(excluded) && guide.indexOf(excluded) < guide.indexOf('\n3. '),
+        'the guard checks excluded writers before deciding the existing evidence is sufficient');
+      for (const phrase of [meaning, contribution, coverage]) assert.ok(guide.includes(phrase), phrase);
+    }
+    assert.match(enGuide, /writers the review excludes.*expire state.*cannot narrow the rule/);
+    assert.match(enGuide, /guarantee the item leaves open.*Step 1/);
+    assert.match(zhGuide, /审查说明中排除的写入路径.*过期.*不能缩小规则的适用范围/);
+    assert.match(zhGuide, /条目未明确的保证.*步骤 1/);
     assert.match(enGuide, /already supply the evidence.*stop/);
     assert.match(enGuide, /Step 6.*driver, existing probes.*current approval/);
     assert.match(enGuide, /fresh checks.*no redraft.*Verify each affected guard by name/);
