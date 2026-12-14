@@ -271,7 +271,7 @@ export type Staleness = { stale: false } | { stale: true; reasons: string[] };
  * longer states the version, dependencies and `requires` it recorded or
  * lacks an artifact it selected. A path source missing on this device
  * (`null`) is missing, not stale. Each reason is a phrase of a project's
- * Packages tab (DR-172): a folder package "changed in" its folder, with
+ * Packages tab (DR-165): a folder package "changed in" its folder, with
  * what changed. */
 export function lockStaleness(
   lock: Lock,

@@ -10,44 +10,21 @@ Amends [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-1
 
 ## Context
 
-The owner asked to divide the one repository in two: `spex`, holding every function of Spex that works from the command line, guards included, and `spex-ide`, holding the graphical interface.
-The owner also decided that both repositories hold the history up to the division, that reaching a home's records and the Space sync from the command line is not a goal, and that `@sublang/spex` may depend on Cligent, or on Playbook, where a function needs it.
+The IDE needs a service for sessions, records and a connected interface.
+The package manager works from files, Git and registry access alone.
+The IDE can depend on that library without making every CLI installation carry the backend and engine.
 
 The products need independent validation and release schedules.
 The packaged app must identify the exact published CLI it carries, which a local workspace version cannot guarantee.
-
-Measured on the tree of 2026-12-05:
-
-- The code depends one way.
-  The core, the shells and the journeys import seven exports of `@sublang/spex` (`environment`, `files`, `git-host`, `home-file`, `instance`, `words`, `testing`) and run its executable to scaffold a project; nothing in `packages/cli` imports the core, the interface or a shell.
-- `@sublang/spex` is the lowest layer of the stack: Playbook and slc both depend on it, and it depends on neither, nor on Cligent.
-  Its runtime dependencies are `yaml`, four Markdown parsing packages and `@openclaw/fs-safe`.
-- The core is the interface's backend, not a library.
-  Its entry is the service with its WebSocket protocol; 14 of its 54 modules, 3,400 of 41,800 lines, are free of the service, the sessions and the engine, and nothing but the interface, the shells and the journeys consumes it.
-- The specs divide by package as the code does: 6 packages specify the CLI side, 17 the app side, 3 state the conventions every project keeps, and 3 (`environments`, `git-host`, `storage`) specify one function hosted on both sides.
-  Only 5 citations run from an app-side package to a CLI-side one, and none the other way.
-- Their items do not divide so yet.
-  The CLI-side packages cite the three shared ones 47 times, and some of the items they cite state the shared behavior as the core's: `cli-6` relies on `environments-14`, the reply to `environment.get`, and `cli-10` on `git-host-3`, a sign-in on the server shell.
-  `cli-19` asserts a rule of the core's own sources.
 
 ## Decision
 
 ### The boundary
 
-The division is the package line: `spex` keeps the published `@sublang/spex` package, and `spex-ide` takes everything that depends on the core.
-
-| Repository | Holds |
-| --- | --- |
-| `spex` | the `@sublang/spex` package at its root (the `spex` executable and the library), with `scaffold/`, `guards/`, `skills/` |
-| `spex-ide` | `packages/core`, `packages/ui`, `apps/desktop`, `apps/server`, `e2e`, `demo/` |
-
-- No module moved across that line for the division.
-  The home's records, the Space sync and the spec view's reader of the spec tree stay in the core.
-- A later function belongs in `spex` where it works on specs, guards, packages or accounts with files and Git, and in `spex-ide` where it reads or writes a home's records or serves a connected interface.
-- `@sublang/spex` never depends on the core.
-- The verbs it has today need no agent runtime and no provider set up, and stay so.
-  The verbs that draft specs or suggest guards with an agent belong to `spex`.
-  What they depend on, and how the package carries it, is decided with the first of them; a dependency on Playbook is a cycle to resolve there, because Playbook depends on `@sublang/spex`.
+- `spex` owns the executable and library in the root `@sublang/spex` package, its scaffold, guards and skills. Functions that work on specs, guards, packages or accounts with files and Git belong here.
+- `spex-ide` owns the core, interface, desktop and server shells, journeys and demo. Reading or writing a home’s records, Space sync and the spec view’s reader belong with the connected interface.
+- `@sublang/spex` never depends on the core. The existing CLI commands stay usable without an agent runtime or provider setup.
+- Commands that draft specs or suggest guards using agents also belong in `spex`. They may need Cligent or Playbook. Choose how to carry those dependencies when needed, resolving the cycle first if using Playbook, which itself depends on `@sublang/spex`.
 
 ### The repositories and their history
 
@@ -70,7 +47,7 @@ The division is the package line: `spex` keeps the published `@sublang/spex` pac
   The CLI's `testing` export supplies the stand-in registry and the exit guard ([DR-253](253-a-test-file-that-outlives-its-tests-fails-by-name.md)) that the core's test runner preloads from the installed package.
 - Each shell names as its scaffold command the installed `@sublang/spex` entry on its own executable.
   The installed package always carries its built entry, so nothing runs the registry's `npx`: with no entry found, creating a project is refused naming the package.
-- The engine gate of the “The Compiler Shares the App's Engine” decision goes with `spex-ide`, which holds the Playbook, Cligent, slc and agent SDKs it checks.
+- `spex-ide` checks that the versions of Playbook, Cligent, slc and the agent SDKs it ships agree.
 
 ### Releasing and adopting
 
@@ -93,13 +70,9 @@ The division is the package line: `spex` keeps the published `@sublang/spex` pac
 ### Specs
 
 - Each repository has its own `specs/` tree, with `meta.md` taken from the scaffold, which `spex` owns.
-- `spex` keeps `cli`, `lint`, `scaffold`, `guards`, `agent-skills` and `skill-atlas`; `spex-ide` keeps the 17 app-side packages.
-- `environments`, `git-host` and `storage` are divided.
-  Each keeps its name and its item IDs in both repositories; each item lives in one, with the code that implements it, and neither repository reuses an ID the other holds.
-- A behavior the library implements is stated in `spex`, whichever host its item names today.
-  An item of any package that states a requirement of each side keeps its ID on the side of its subject, and the other requirement becomes a new item on the other side.
-- Those new items took their IDs before the division, where one tree allocated them.
-  Since then a divided package takes new items in one repository only, the one holding more of its items; the other keeps the items it has and states a later requirement of that subject in a package of its own.
+- Each repository owns the specs of the code it implements. `spex` keeps `cli`, `lint`, `scaffold`, `guards`, `agent-skills` and `skill-atlas`, and `spex-ide` keeps app-specific packages. A library behavior belongs in `spex` whichever host uses it.
+- `environments`, `git-host` and `storage` retain their names and item IDs across the split. Each item lives in only one repository. Where a requirement spans both sides, the ID stays with its subject and the other side gets a separate requirement.
+- Only the repository holding the larger share of a divided package allocates new items there. The other keeps its items and adds later requirements in its own packages. Neither reuses an ID held by the other.
 - `git`, `licensing` and `release` state conventions of a project: each repository holds them, with the items that apply to it, and numbers its later items on its own, as any two projects do.
 - Specs reference one way, as the code depends: a `spex-ide` item may reference a `spex` item; no `spex` item references `spex-ide`.
 - Such a reference is a numbered external reference [[meta-19](../meta.md#meta-19)] to the item's anchor in the `spex` repository at the tag of the adopted release, the form the specs already use for items of Playbook and Cligent.
@@ -113,7 +86,7 @@ The division is the package line: `spex` keeps the published `@sublang/spex` pac
 ### Declined
 
 - **The core in `spex`.**
-  It would put the app's backend and the whole engine under the CLI, divide three times as many spec items between the repositories, and split Playbook from slc and the shells that must agree with it.
+  It would put the app's backend and the whole engine under the CLI and separate Playbook from the compiler and shells that must agree with it.
 - **A records package in `spex`.**
   Without the command line reaching records, nothing there would use it, and extracting it is larger than the division itself.
 - **Placing the CLI's specs in `spex-ide` as installed spec packages.**

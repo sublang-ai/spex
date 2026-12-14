@@ -11,7 +11,7 @@
 // and the version checks of the app's settle, without its state,
 // announcements or catalog: every write is a versioned write, refused
 // where its file changed meanwhile (DR-111). What it prints speaks a
-// project's Packages tab's words (DR-172): added, installed, updated,
+// project's Packages tab's words (DR-165): added, installed, updated,
 // removed, the registry by its name, skills for agents, and beneath a
 // package providing a spec where that spec stands in `specs/` with the
 // packages its links wait for (cli-6, environments-41, DR-174).
@@ -426,7 +426,7 @@ export function skillLines(root: string, lock: Lock, name: string, state: Packag
 /** A provided spec's place as a line, in a project's Packages tab's
  * words (cli-6, environments-41), an edited copy naming the newer
  * release's version where one waits; an edited copy its package no
- * longer places, the project's own now, reads as edited too (DR-172). */
+ * longer places, the project's own now, reads as edited too (DR-174). */
 export function specText(placement: SpecPlacement): string {
   switch (placement.state) {
     case "placed": return `spec in ${placement.path}`;
