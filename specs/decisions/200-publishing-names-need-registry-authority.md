@@ -19,7 +19,7 @@ Where a Space and registry share an origin, `/account/orgs` can open the Space a
 
 Use one list of authorized namespaces from the registry account selected under [DR-216](216-registry-and-space-accounts-stay-apart.md) for both personal and organization names.
 Suggest every name in a successful reply and no others.
-Preserve a manual entry and otherwise use the package’s explicit Org if it differs from `local`.
+Preserve a manual entry and otherwise use the package’s existing publishing Org.
 Only when neither applies, default the Org field to the first name in sorted order or leave it empty if the list is empty or unavailable.
 On a registry or account change, refresh suggestions and defaults and ignore late replies for the old selection.
 Never rename an existing package, manifest, folder or released identity automatically.
@@ -36,7 +36,6 @@ Offline `spex export` requires `<org>/<pkg>` but no grant.
 Without sign-in, allow a local preview but refuse an upload.
 Mark rights as unchecked on export and on a signed-out preview.
 When giving guidance on claiming a name, direct authors to `<origin>/account/orgs?scope=registry` at the selected registry.
-Give that guidance on successful export and when the requested org is absent from the registry’s list.
 
 ## Consequences
 
