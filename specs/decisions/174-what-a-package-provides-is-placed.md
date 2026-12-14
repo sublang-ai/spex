@@ -5,30 +5,22 @@
 
 ## Status
 
-Accepted (2026-11-01); revised (2026-12-07).
-Amends [DR-012](012-spec-package-files.md), [DR-104](104-spec-package-format-and-client-environments.md), [DR-113](113-a-projects-environment-lives-in-its-working-folder.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-172](172-surfaces-a-fresh-user-reads.md).
-Amended by [DR-176](176-global-playbooks-and-a-placed-playbook-runs.md), [DR-200](200-publishing-names-need-registry-authority.md).
+Accepted (2026-11-01); revised (2026-12-14).
+Amends [DR-012](012-spec-package-files.md), [DR-104](104-spec-package-format-and-client-environments.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
+Amended by [DR-200](200-publishing-names-need-registry-authority.md).
 
 ## Context
 
-- A design review of the package operations started from one gap: a spec package's spec could reach a project's agents as knowledge, but never its `specs/` as law.
-- A release holds one spec.
-  Installed only in the spex repository's clone, outside the working folder, it is read by no agent there, since agents read the skills in their own folders.
-- Exported to agents as a generated skill, a spec still never reached a project's `specs/`, where the project's own specs could cite it, the linter could check it and a reader would look for it.
-  A package under development at `spex-packages/<org>/<pkg>/` has the same gap: its spec is never a spec of the project developing it.
-- A release's spec carries relative citations to peer files that exist only in its author's tree; outside that tree they resolve nowhere, and no step — publish, install, export — checks them.
-- `spex new` copies or moves files into a package folder once, requests the folder by path and cannot be run again; it reads like `scaffold`, and moving a file out of the tree surprises.
-- An install exports every selected artifact: a playbook's support skills reach the agents' folders, and a spec a playbook was compiled `from` is exported as knowledge though it is that playbook's source.
-- A spec has two honest forms, a package's own documentation — a skill's instructions, a playbook's source — and a project's law, and the review settled who decides: not the consumer, through a flag or a request key, but the author, in the manifest.
-- The owner asked that `specs/` stay plain Markdown any editor or agent reads without extra knowledge, and that a citation export cannot carry be warned about and dropped, never refused.
+A release can carry both an artifact for the reader and the material used to build it.
+Only the author knows whether a spec should become a project requirement or stay a playbook’s source.
+A project needs its adopted specs where editors, agents and the linter read them, and its own edits must survive the next install.
+The author’s relative links cannot be assumed to resolve in another project.
 
 ## Decision
 
-The package declares its provided files. Installation derives and records placements in the environment, preserving project-owned changes. Export derives a releasable package from project files and rewrites citations across its boundary.
-
 ### The author declares what the package provides
 
-- `meta.yaml` gains `provides`, a list of artifact kinds the project is offered: `[spec]` for a spec package, `[skill]` for a skill, `[playbook, skill]` for a playbook also callable through a skill of its own. Absent, every kind the package holds; an empty list is refused.
+- `meta.yaml` may declare `provides`, a list of artifact kinds the project is offered: `[spec]` for a spec package, `[skill]` for a skill, `[playbook, skill]` for a playbook also callable through a skill of its own. Absent, every kind the package holds; an empty list is refused.
 - An artifact a sibling names in `from`, or one a sibling of another kind names in `requires`, is that sibling's support and is never offered, whatever `provides` says: a playbook's source spec stays its source, a skill a playbook requires stays the playbook's; a playbook a playbook requires is a peer, offered on its own.
 - Kinds, not ids: `provides` reads as the package's nature; `requires` already gives per-artifact precision where it is needed.
 
@@ -37,21 +29,22 @@ The package declares its provided files. Installation derives and records placem
 | Kind, when provided | Where an install places it |
 | --- | --- |
 | spec | in a project, `specs/packages/<pkg>.md` under a root holding `specs/`; in the global environment, whose root holds none, a generated skill (below) in the user-level agent folders |
-| skill | the agent folders, as today |
-| playbook | with its generated skill; it runs with its roles bound by default ([DR-176](176-global-playbooks-and-a-placed-playbook-runs.md)) |
-| applet | its tab, as today |
+| skill | the agent folders for the environment |
+| playbook | a generated skill under the playbook’s id or alias, naming its exact package and version and running it in the session’s working folder ([DR-124](124-skills-reach-every-agent.md)) |
+| applet | the installed applet folder or the path source’s folder in place ([DR-161](161-an-applet-is-a-page-the-ide-serves.md)) |
 
-- An artifact not provided is installed and placed nowhere.
-- A request narrows what it takes with `select`, as today. No consumer verb is added: `add` is the import.
+A request can narrow the selection with `select`.
+Every selected artifact the package does not provide, including support for another artifact, installs without a placement.
+If the reader’s own folder occupies the name of a provided or generated skill, Spex skips that skill only in the affected agent folder.
 
 ### A placed spec is Spex's copy, derived once per install
 
-- It is written from the release's spec file in its chosen language, opening with one comment line — `<!-- Placed by Spex from <org>/<pkg> <version>; an edit makes this file yours. -->` — so a reader, an agent, the linter and a fresh clone know the file without `.spex/`, its citations rewritten (below), its path, package, version and hash recorded in the install record, and committed with the code by the reader like `spex.yaml` and `spex.lock`, so a fresh clone installs to no diff and a version move shows the adopted spec's change in review.
+- It is written from the release's spec file in its chosen language, opening with one comment line — `<!-- Placed by Spex from <org>/<pkg> <version>; an edit makes this file yours. -->` — so a reader, an agent, the linter and a fresh clone know the file without `.spex/`, its citations rewritten (below), its path, package, version and hash recorded in the placement record, and committed with the code by the reader like `spex.yaml` and `spex.lock`, so a fresh clone installs to no diff and a version move shows the adopted spec's change in review.
 - A file whose bytes equal the derivation is the package's copy, record or no record; one equal to the hash last recorded is rewritten when the derivation moves; any other is edited: the install leaves it standing, places nothing over it and reports it, naming the version that waits — the moment a person or an agent merges.
 - Spex writes LF, and an install pins `spex.yaml`, `spex.lock` and `specs/packages/*.md` to LF in the project's `.gitattributes`, so a checkout on any device holds the bytes the lock and the record digest.
-- The copy leaves when the package is removed or no longer provides its spec, unless edited: then it is the project's own, and that is how a project forks a spec.
+- The copy leaves when the package is removed or no longer provides its spec, unless edited: then it stays as the project’s own and is reported as edited.
 - A file of that basename already in `specs/` that is not this package's copy blocks the placement, reported; of two packages of one `<pkg>`, the one whose copy already stands is placed, else the first by `<org>`, and the other is not. No alias renames a placed spec: its basename is its identity.
-- Where the marker line names one selected package providing the spec and the record another, the file is the copy of the package its marker line names: the file is committed with the code, and the record is one device's memory of it.
+- Where the marker line names one selected package providing the spec and the record another, the marker wins because the file travels with the code and the record is local to one checkout.
 - Only a file is a copy: a folder or a link at the path blocks the placement and stands for no link.
 - An install that cannot read what the placement rests on, as the record, a file it must judge or a folder it must search under `specs/`, fails naming it before it writes or removes a placed spec or the record: a read that fails shows neither an absence nor an edit.
 - A project's root without `specs/` places no spec and reports it, naming `spex scaffold`.
@@ -59,7 +52,7 @@ The package declares its provided files. Installation derives and records placem
 ### In the global environment a spec is a generated skill
 
 - For every spec the global environment provides, Spex writes a skill, as it does for a playbook: the spec file in its chosen language, copied byte for byte as `<pkg>.md`, beside a `SKILL.md` saying what the spec package is — its org, name, version and description.
-- The skill is named `<org>-<pkg>`, so it takes no name the package's own skills and playbooks export under their ids; where that is longer than an Agent Skills name allows [[1]], `<pkg>`; `alias` names a spec's id and renames it like any other export.
+- Name the generated skill `<org>-<pkg>` to reduce the risk of a clash with the package’s own skills and playbook launchers, which default to their artifact ids. Fall back to `<pkg>` if the longer name exceeds the Agent Skills limit [[1]]. A request may alias the generated skill.
 - It goes where the other exports go, is bound like them to the environment whose lock exported it, counts among the skill names whose clash is refused, and leaves when the lock no longer selects it.
 - An agent reads a copy: an edit to it changes nothing installed, and the next export writes it again.
 
@@ -70,20 +63,16 @@ The package declares its provided files. Installation derives and records placem
 - Place, release to tree: an address whose package's spec stands in this `specs/` becomes a relative link; one whose package does not is removed, the phrase kept, with a warning naming the package and `spex add <org>/<pkg>` to link them; a relative link to `meta.md` is kept as it is. Placed specs are derived again whenever the set of placed specs changes, so adding the cited package later makes its links appear.
 - A publish uploads the folder as it is; the registry reads no prose.
 
-### `spex export` builds the package from the project; `spex new` retires
+### Export from the project
 
-- `spex export <org>/<pkg>`, with `--spec <file>` and `--skill <folder>` naming the project's own files on a first export and on any export adding an artifact, builds `spex-packages/<org>/<pkg>/` in the release layout by copying: the author's files stay where they are, in `specs/` and the agent folders, with their relative links, where editors, the linter and the Specs tab read them.
-- A first export writes `meta.yaml` with `provides` from the kinds given, the description and the license as `new` derived them, and the version `0.1.0`; a later export keeps the manifest, which the author edits, and refreshes each artifact from the project by identity — the spec `<pkg>.md` wherever it stands under `specs/`, unique by [[meta-10](../meta.md#meta-10)]; a skill from the agent folder holding a folder of its name that Spex did not place.
-- A playbook the authoring session compiles in the folder is left as it is: the folder is that playbook's home already.
-- An export requests nothing: the author's project has the files in place. The folder is published as before, by name.
+- `spex export <org>/<pkg>` copies the project’s own files into `spex-packages/<org>/<pkg>/` so editors and lint still see the originals and their relative links. Export makes no request for the files already in the project.
+- Name artifacts with `--spec` and `--skill` on first export and when adding them. The first manifest records the kinds provided, description, license and version `0.1.0`.
+- Later exports preserve the author’s manifest and refresh artifacts by identity. Find the unique `<pkg>.md` under `specs/` [[meta-10](../meta.md#meta-10)] and the author’s skill by name in an agent folder, excluding installed copies. A playbook already in the release folder stays there.
 
 ## Consequences
 
-- The environments, command line and lint items are amended in one change with this record: the manifest's field, selection and placement, the install record, the usage with `export` in `new`'s place, `list`'s spec lines, the causes, the map warning's exemption, and their verification; retired item ids are never reused.
-- A manifest without `provides` offers every kind it holds: a spec-only package's spec lands in each consumer's `specs/` at their next install, which is the change intended; a playbook compiled `from` its spec keeps that spec as its source.
-- In a project, no generated spec skill is written; the global environment keeps it, so a spec added for yourself still reaches every session on this device.
-- The linter knows a placed spec by its first line, so a placed spec unlisted in `map.md` draws no warning on any checkout, and the project's own files draw it as before.
-- The registry checks a manifest's fields and refuses one it does not know, so its own check accepts `provides` in a change of its own before a manifest naming the field is published there; the stand-in registry shares the library's check and needs nothing.
+The marker identifies a placed spec even in a fresh clone.
+A placed spec absent from `map.md` therefore draws no warning, while the project’s own files still do.
 
 ## References
 
