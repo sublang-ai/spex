@@ -1,0 +1,56 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
+
+# Mining project evidence
+
+Use these passes to fill gaps in the inventory and to weigh past failures. Apply the same scope and guard exclusions throughout. For an evidence review of a stated rule, start with that requirement. For a gap, start from the operation.
+
+## Trace the main operations
+
+Identify what people entrust to this system. Trace the ordinary operations that change each primary record from request to durable effect, through correction, undo and reprocessing. Trace shared controls separately, including independent approval, limits, retry recognition and scheduled completion. Whether an otherwise qualified participant may complete their own pending action is a product rule. Compare the code with tests and documentation. Label uncertain intent. For a project without broad specs, seek a pool at least twice the requested size where possible before pruning. Keep shared controls and less active areas visible.
+
+**Compare effects across operations.** Trace one event into each record it changes. Derive expected changes independently from the inputs. Check intermediate results as well as totals. Could every record balance and still attribute a change to the wrong owner? Could every existing record be correct while a required one is missing? Include all writers with the same obligation, even when they use different names. For corrections, trace which dependent effects must change together and which must survive.
+
+For work reported complete, derive the expected set independently. Try a missing member and a repeated member separately. An at-most-once check accepts doing nothing. If both histories break one promised result, state the full obligation and credit repairs in each direction only for the cases they demonstrate.
+
+**Preserve attribution.** When a change is distributed among several records, reconcile the source, the links and the actual changes at each destination. Try exchanging two equal contributions. If the totals still agree, which stored relation reveals the wrong assignment? Keep that relation in the rule when the links say which changes belong to the source. A check of totals alone would be weaker.
+
+## Review the defect history
+
+Use available version history, issue reports, merged changes and regression tests. With none, continue from code and report historical support as unknown.
+
+Start with the highest official defect priorities regardless of resolution. Search history for the issue key. Screen the next tier for recurrence or serious consequences. Bound large reviews and report the sample. Without priorities, label impact as inferred.
+
+For shared controls and related writers, search beyond recent changes by outcome and symbol, including older names. For each serious repair look for the same failure in another operation. Recent fixes to a response can obscure older repairs to the effect itself.
+
+Read each production diff. Record the trigger and the old, observable wrong result. Support a candidate, create one or explain the exclusion. Collapse aliases, backports, follow-ups and the accompanying test into one event. Attribute a defect to the rule that most directly detects it.
+
+Credit a confirmed production fix only when the trigger could reach a violation of this exact rule in a model and a case would very likely distinguish the old effect from the repaired one in the application. Separate opposite directions. Refusing a permitted action provides no evidence of allowing a forbidden one. Exclude fixes confined to an exception outside the proposed scope, test-only changes and nearby symptoms. When joint review is requested, count only agreed matches.
+
+## Compare assertions with recent changes
+
+Make a provisional shortlist by harm, reach, confirmed failures and value of checking a history. Include the closest alternatives in this comparison.
+
+Survey where tests concentrate. Sample distinct workflows in the leading suites. Follow shared helpers to the assertions. Which outcomes do they compare directly, and what wrong result could still pass? Collapse repeated setup, parameter rows and common endings. Check whether tests read committed state, a response or a mock.
+
+Choose a recent window ending at the last active revision. Group production edits by issue or merged change. Discount bulk edits, generated files, renames and formatting. Inspect diffs in frequently changed areas and trace them to the decision that could break the rule. A shared file can contain many unrelated decisions.
+
+Where changes and assertions concentrate, what should connect separately tested views after a correction? Also look for changing decisions with few direct assertions. Check new candidates against history. Revisit quiet paths found while tracing the main operations on harm, reach and what tests leave open. Use whatever evidence exists.
+
+## Shape each rule
+
+State one obligation with its trigger, scope and exceptions across the supported routes and writers. Find a permitted history and a forbidden outcome differing in one decisive fact. Where could a driver or test probe observe the actual result?
+
+Merge routes and examples of the same obligation. For example, missing and repeated records both violate the required multiplicity. Split checks that can fail independently, such as multiplicity and the destination of an existing record. Keep their evidence separate.
+
+## Challenge inferred rules
+
+For each pattern of independent serious fixes, name the shared promise and compare it with the weakest finalist. Try the smallest history combining two conditions that tests exercise separately. What actual loss follows before anyone can repair it? A correct total can conceal a wrong distribution or an obligation that moved in time.
+
+Challenge speculative histories equally. If a patch fixed a local decision and direct fixtures now settle it, what evidence supports a more serious history that those fixtures miss? When the consequences are comparable, favor repeated demonstrated losses across paths over a hypothetical extension of one incident. Keep a quiet rule when a single failure would be materially worse.
+
+## Return the evidence with each rule
+
+Add counts of distinct serious fixes by official priority with issue or commit IDs and a short reason for each match. Separate inferred impact. Show zero for no qualifying match in the reviewed sample and unknown for unavailable evidence. Deduplicate any overall total. Label likely detections as estimates.
+
+For each rule, briefly identify a relevant assertion and a substantive edit where available. State the window and grouping. Explain which choices these signals changed, or why none. Distinguish missing evidence from an observed gap.
