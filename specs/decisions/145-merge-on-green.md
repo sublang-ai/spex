@@ -6,7 +6,7 @@
 ## Status
 
 Accepted (2026-10-23); revised (2026-12-14).
-Amended by [DR-199](199-release-gated-full-validation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md).
+Amended by [DR-199](199-release-gated-full-validation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-264](264-checks-for-skills-and-documentation.md).
 
 ## Context
 
@@ -21,7 +21,7 @@ Running superseded heads delays the result that matters.
 - Where branch protection is unavailable, `npm run merge-on-green` waits for the latest results on that head and rechecks the pull request text before merging.
 - Run CI once per pull request head. A new head cancels its predecessor's run alone. Check introduced commits and current pull request text separately so metadata edits leave CI running.
 - Keep a base branch while any pull request targets it. Deleting it can close the dependent pull requests.
-- Before pushing, check for conflict markers, lint the specs, build the package, check the guards ([DR-252](252-a-guard-is-kept-beside-the-code.md)) and type-check the browser tests to catch early failures locally.
+- Before pushing, check for conflict markers, lint the specs, build the package, run the script tests or check the guards according to [DR-264](264-checks-for-skills-and-documentation.md) and type-check the browser tests.
 - Keep suites deterministic across platforms and load. Compare listings in a defined order, wait for events without assuming timing, check where tool calls go without counting them, and keep a scripted fault active through the call under test.
 - Offer `npm run test:linux` with CI's Node and Git versions to reproduce platform differences before pushing.
 

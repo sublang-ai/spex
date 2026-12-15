@@ -820,7 +820,8 @@ It changes neither the code, the rule nor a case, and TLC then finds `Rule broke
 
 Run `spex verify` on every change after lint and tests, with Java, Node 22.15 or later, the proof system and `spex`.
 Run `spex verify --full` on the tree you intend to release and when you change how you install or pin TLC or the proof system.
-This repository runs plain `spex verify` on every pull request and checks all guards in full for releases.
+This repository runs plain `spex verify` on pull requests except for [selected documentation and skill changes](../specs/packages/release.md#release-63).
+It checks all guards in full for releases.
 For a tool change in this repository, request a separate run of the CI workflow on the branch with `full` selected.
 
 These GitHub Actions jobs assume your project installs `@sublang/spex` with `npm ci`, and runs on Linux.
