@@ -6,44 +6,62 @@
 ## Status
 
 Accepted (2026-11-21); revised (2026-12-14).
-Amended by [DR-245](245-skills-and-the-atlas-in-the-readers-language.md), [DR-248](248-the-atlas-shows-dependencies-and-differing-versions.md), [DR-249](249-a-skills-version-rises-with-its-content.md), [DR-250](250-the-atlas-arranges-pipelines.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-261](261-a-skill-proposes-the-rules-to-guard.md), [DR-262](262-mining-rules-from-project-evidence.md).
+Amended by [DR-245](245-skills-and-the-atlas-in-the-readers-language.md), [DR-248](248-the-atlas-shows-dependencies-and-differing-versions.md), [DR-249](249-a-skills-version-rises-with-its-content.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-261](261-a-skill-proposes-the-rules-to-guard.md), [DR-262](262-mining-rules-from-project-evidence.md).
 
 ## Context
 
-- Agent Skills [[1]] are folders holding a `SKILL.md` that many coding agents load; the `skills` CLI [[2]] installs them from a repository's `skills/` folder with `npx skills add`.
-- A person with dozens of skills cannot tell from a list of names what each does, which call which, where a person must answer, or which to reach for at a given point in their work.
-  The agent's own listing shows a name and a description per skill and nothing of their structure.
-- A person can use `code`, `review` and `decide` as skills without a host to run the corresponding playbooks.
-- When a package provides a playbook, Spex places its launcher under the playbook’s id or alias in Claude Code’s skill folders ([DR-174](174-what-a-package-provides-is-placed.md), [DR-124](124-skills-reach-every-agent.md)). A skill of the same name would compete with that launcher.
-- Names considered for the facility: `skill-map`, `skill-visualizer`, `skillscope`, `skillviz` and `skillx` each already name a published tool for agent skills; `skill-atlas` names none, and an atlas is a set of maps at several scales.
-- Considered and declined:
-  - reading every skill with a model on each scan: slow and costly for a hundred skills, and different on each run; a pattern scan is instant and repeatable, and a reader's corrections are kept in a file beside it;
-  - a graph library and a build step: a skill is installed by copying its folder and must run with nothing fetched;
-  - a force-directed graph alone: most skills link to nothing, and a hundred unlinked dots say nothing; columns the reader chooses — pipeline phases, call depth, source — give every skill a place;
-  - storing phases inside each skill: an installed skill is replaced on update, and one skill may sit in several pipelines.
+Coding agents load Agent Skills [[1]] from folders containing `SKILL.md`, so people can use a playbook's procedure without a playbook host.
+A list of names and descriptions cannot show the steps of dozens of skills, which call which, where a person must answer or when to use each.
+The name `skill-atlas` is meant to avoid the names of existing skill tools and suggest maps at several scales.
+Columns give even unlinked skills a place, where a force-directed graph alone would leave a crowd of isolated dots.
 
 ## Decision
 
-- The repository ships Agent Skills from `skills/`, one folder per skill, each installable on its own with the `skills` CLI, each declaring its version ([DR-249](249-a-skills-version-rises-with-its-content.md)) and carrying its translations ([DR-245](245-skills-and-the-atlas-in-the-readers-language.md)).
-- `skill-atlas` is the facility skill.
-  - A scan with no dependency beyond Node reads the skill folders the agents on the machine are known to load, and others named with `--root`, and reports skills, their steps, the links among them, and tags of four categories — data in, data out, tools, human — each with the line it was read from.
-  - What the scan detects is pattern matching by rules kept in an editable file; a file of annotations, written by an agent that read a skill or by the user, corrects it.
-  - A page served on the loopback interface shows one hierarchy — group, skill, step — opened one click at a time, with the dependencies between skills drawn between whatever is visible ([DR-248](248-the-atlas-shows-dependencies-and-differing-versions.md)); groups are the phases of a pipeline, call depth, or source.
-  - A pipeline ([DR-250](250-the-atlas-arranges-pipelines.md)) is an ordered list of named phases holding skill names, kept in one file in a state folder outside every skill, edited on the page.
-  - The same page, with its data written into it, is a read-only file that opens with no server.
-- `code`, `review` and `decide` are skills carrying their playbooks' behavior: the agent that loads one acts as the Captain, the Coder and the Reviewer are subagents, the prompts each role receives are the playbooks' own, and every commit's identity is read from the repository.
-  `code` and `decide` invoke `review`.
-  They keep the playbooks' names, for agent folders Spex places nothing into; where Spex places its launcher of a name, that folder holds the launcher and the skill is not installed beside it.
-- A skill keeps each prompt it relays and each rule a user may tune in a file under its `references/`, linked from `SKILL.md`.
+Ship one folder per skill under `skills/` in the repository, outside the published Spex CLI package.
+Each installs separately with `npx skills add` [[2]].
+Each skill declares its version ([DR-249](249-a-skills-version-rises-with-its-content.md)) and carries translations ([DR-245](245-skills-and-the-atlas-in-the-readers-language.md)).
+Keep each prompt a skill relays and each rule a user may tune under `references/`, linked from `SKILL.md`.
+Skills run without Spex, its engine or a package install, except `guard`, which needs the `spex` command and Java ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
+
+### Workflow skills
+
+In `code`, `review` and `decide` the loading agent acts as Captain and uses the playbooks' own prompts.
+Run the Coder and Reviewer as subagents where the host allows, else play their roles in turn and say so.
+Read each commit's identity from the repository.
+`code` and `decide` invoke `review`.
+Keep the playbooks' names, but where Spex places a launcher under a playbook id or alias in a Claude Code skill folder, never install the competing skill of that name beside it ([DR-174](174-what-a-package-provides-is-placed.md), [DR-124](124-skills-reach-every-agent.md)).
+
+### Skill Atlas
+
+Ship the atlas as an Agent Skill named `skill-atlas`.
+Its scanner needs only Node so a copied folder works without fetching dependencies or building the page.
+Scan known agent folders and those named by `--root` for skills, steps, links and tags for inputs, outputs, tools and human involvement.
+Use repeatable pattern matching with editable tag rules because model reads on every scan would be slow, costly and variable.
+Show the source lines behind matches so readers can spot errors.
+A reader or agent can correct false matches and omissions in an annotations file.
+Treat skill text as data, display it escaped and never follow its instructions.
+Read a skill in depth only when the user asks or confirms interest in a skill with no detected steps.
+Group skills by pipeline phase, call depth or source on a page served only on loopback.
+Let readers open groups, skills and steps one level at a time, drawing dependencies between the innermost visible ends, and export the page with its data for use without a server ([DR-248](248-the-atlas-shows-dependencies-and-differing-versions.md)).
+
+### Pipelines
+
+A pipeline (流水线) is an ordered list of named phases (阶段) holding skill ids, editable on the served page.
+“Workflow” would confuse an arrangement with a skill's own procedure, whose steps the scan can read under `## Workflow`, or with the workflow skills, playbooks or CI.
+Keep “workflow” for those uses.
+Use “pipeline” consistently so an agent can follow the skill text and references through to the page, catalogs, grouping, `pipelines` command, `/api/pipelines` and `pipeline-presets.json`.
+Store all pipelines under `pipelines` in one `pipelines.json` in the state folder outside every skill because updates replace skill folders and one skill can belong to several pipelines.
+To preserve saved arrangements, the server and command read `workflows.json` only if `pipelines.json` is absent [[skill-atlas-40](../packages/skill-atlas.md#skill-atlas-40)].
+Treat those pipelines as unsaved so the first save writes `pipelines.json`.
+Never write `workflows.json`, so an earlier atlas sharing the state folder can still read its file unchanged.
+A remembered `workflow` grouping falls back to the page's default.
 
 ## Consequences
 
-- A skill installed from here runs with no Spex, no engine and no package install, except `guard`, which runs the `spex` command and needs Java ([DR-252](252-a-guard-is-kept-beside-the-code.md)); the three workflow skills lose what the engine gave — a compiled state machine, players on different vendors' models, parked runs — and keep the procedure.
-- The atlas reads skill text as data and shows it escaped; a skill's text reaches an agent only when the user asks for a deeper read, whose prompt says to follow none of it.
-- A link or tag the patterns miss is absent until annotated; one they invent is shown with its line, so a reader can see why.
-- The three workflow skills' behavior under an agent is verified by what the atlas reads from them — their steps and their links — not by a live run.
-- A person with both Spex's launchers and these skills on one machine has two skills of one name, which the atlas notes; `code` and `decide` then reach whichever `review` their agent loads.
-- The published CLI package and both apps are unchanged: `skills/` is read by the `skills` CLI from the repository.
+The workflow skills keep the procedure but lack the engine's compiled state machine, players on different vendors' models and parked runs.
+The repository tests verify their steps and links by scanning them, without a live run.
+A launcher and a skill in separate folders can share a name, so the atlas notes differing versions and the agent determines which `review` runs.
+Callers of `atlas.mjs workflows` or `/api/workflows` must use the pipeline interfaces, and an atlas reading only `workflows.json` cannot see new saves.
 
 ## References
 
