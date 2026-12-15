@@ -130,8 +130,9 @@ Identify counts as the first translation's where any verdict, matched length or 
 Every permitted case must be seen on the code because the person approved it ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
 Where a module is present, compare each case on the unmodified copy against the sequence the module drove for it.
 With probes alone, compare every test sequence opening with a permitted case's events and params before any gap.
-With probes alone an unseen permitted case gives cause for an inconclusive result, and forbidden cases are not sought on the unmodified copy.
-Running the same test command there and on a fault's copy cannot establish that the inputs or steps were the same, though TLC judges the sequences on both.
+With probes alone an unseen permitted case gives cause for an inconclusive result.
+Seek forbidden cases in the tests of the unmodified copy too, with or without a module, only to name a case the code itself carries out [[guards-71](../packages/guards.md#guards-71)].
+Never fail a case or require an opening there, because the same test command can take different steps on a fault's copy.
 Compare every stated effect field except at the last step of a forbidden case, which TLC judges like any record.
 The first mismatch in a compared field in a sequence fails the case and suppresses a mere effect difference at that record, even in another field, but never a violation.
 Otherwise the model's agreement with the stated fields would cause a difference to hide every such failure.
@@ -139,9 +140,12 @@ Otherwise the model's agreement with the stated fields would cause a difference 
 Validation requires a successful binding run, every model step reached through the module where present, whole sequences with every record matching, the rule applying at least once and successful case comparisons [[guards-23](../packages/guards.md#guards-23)].
 
 Apply the copy and test status rules of [DR-252](252-a-guard-is-kept-beside-the-code.md) to each kept fault.
-Only a judged forbidden effect catches the fault, never a failed case or a mere difference.
+Only a violation the unmodified copy did not also give catches the fault, never a failed case or a mere difference [[guards-24](../packages/guards.md#guards-24)].
+Otherwise a breach already in the code would make even an unrelated fault look caught.
+Treat two violations as the same where every event, param and observed effect matches from the fresh start through the forbidden record.
 An inapplicable patch or one changing nothing leaves the fault uncaught.
 A fault can **reproduce** a forbidden case through the module sequence for that case or any probe sequence on that copy opening with its events and params, even with both sources [[guards-71](../packages/guards.md#guards-71)].
+Credit no fault for a case the unmodified copy takes to its forbidden effect, and name that case in the report with its first sequence there.
 Every stated field must match at every step including the last, and every judging translation must find the last effect forbidden there [[guards-72](../packages/guards.md#guards-72)].
 
 ### What the result assumes

@@ -222,8 +222,11 @@ test("new users", (t) => {
     ], ran.stdout);
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Violated on the code");
     assert.ok(!ran.stdout.includes("judge a sequence of records differently"), ran.stdout);
-    // The kept fault's copy replays the same lines: caught there, and printed alike.
-    assert.deepEqual(keptFault(ran.lines), ['  Kept fault grants-twice: caught at record 2 of the sequence "TestFourth" (4711.jsonl, seq "3")', ...shown.map((line) => `    ${line}`)]);
+    // The kept fault's copy replays the same violation. It supplies no
+    // evidence that the tests can catch the fault.
+    assert.deepEqual(keptFault(ran.lines), [
+      "  Kept fault grants-twice: not caught — every violation on this copy was also found on the code as it stands",
+    ]);
     assert.equal(ran.code, 1);
   });
 
