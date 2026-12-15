@@ -47,6 +47,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository and consumes the published CLI.
 - The README is now a short introduction to Spex. The command reference,
   the guard guide and the upgrade notes are under [`docs/`](docs).
+- The `guard` skill 3.10.3 reports missing CLI options or proof
+  statements and stops without trying other builds. The
+  [quickstart](docs/guard-quickstart.md#use-a-source-checkout) explains
+  how to use the CLI and skill from one checkout.
 - **Breaking:** `GitHostClient.signOutRefused` in
   `@sublang/spex/git-host` takes the pair a call presented, from the new
   `accessCredential()`, in place of its access secret: an access secret

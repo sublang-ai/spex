@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify --full, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.10.2"
+  version: "3.10.3"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -46,12 +46,7 @@ A guard gets one result, the highest row found:
 
 Run the commands from the project's root as `spex verify` and `spex approve`, or as `npx @sublang/spex verify` and `npx @sublang/spex approve` where `spex` is not installed.
 Check `spex verify --help` for both `--full` and `--keep` before drafting. With `npx`, check `npx @sublang/spex verify --help`.
-If a feature is missing, report `spex --version` or `npx @sublang/spex --version`. Switch builds only with the person's agreement.
-Try `npx @sublang/spex@latest verify --help` first, then the prerelease with `npx @sublang/spex@next verify --help`. Use the selected invocation throughout.
-If the published CLI lags the skill, offer a trusted [Spex](https://github.com/sublang-ai/spex) checkout at the commit the skill came from.
-If that commit is unknown, use `main` with the same or a newer `metadata.version` in `skills/guard/SKILL.md`.
-Run `npm ci` and `npm run build` there, then use `node /path/to/spex/dist/cli.js` in place of `spex` from the project's root. Check the options again.
-Source builds report a development version. Include `git -C /path/to/spex rev-parse HEAD` with it.
+If either option is missing, report the missing options and the output of `spex --version` or `npx @sublang/spex --version`. Stop without switching builds.
 Several commits can report the same development version. Run `spex verify --full <guard>` after changing the source checkout to avoid reusing a check from another commit.
 When using `SPEX_AGENT`, make the chosen build available as `spex` on the agent's path.
 The check record holds the CLI version. A different version checks the model and proofs again and needs TLAPM. Rerun and commit the refreshed record when the project switches.
@@ -316,9 +311,8 @@ The statements rest only on what the declaration in TLA+ assumes of its sets, so
 [references/formats.md](references/formats.md) gives the form of a proof file and the statements.
 
 1. Run `spex verify --keep <folder> <guard>` once with a folder outside the project. Add `--full` only if the check record would skip the proof check and you need the statements. When the proof check begins, `<folder>/<guard>/statements/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each. This works without proof files or TLAPM. Do not create placeholders or overwrite existing proofs to get the statements.
-   An older CLI can offer both options and still omit statements when a proof file is missing.
-   If the report says `Proofs: accepted` or `Proofs: not accepted` and any statement is missing, report the CLI version and repeat the kept run with a compatible build as above before contacting any Prover.
-   This does not apply to `Proofs: not checked` or `Not run again:`. For an automated repair, do not switch builds as directed below.
+   If the report says `Proofs: accepted` or `Proofs: not accepted` and any statement is missing, report the CLI version and the missing statements. Stop before contacting any Prover.
+   This does not apply to `Proofs: not checked` or `Not run again:`. For an automated repair, follow the instructions below.
 2. For each missing proof file, send the Prover the prompt in [references/prover-prompt.md](references/prover-prompt.md), filled in from that same folder. Provers can work in parallel. If a Prover reports a problem instead of a proof, follow the guidance below. Save each proof file returned unchanged, with any header the project requires under its line `---- MODULE <name>_proofs ----`.
 3. If no proof changed, read the kept run's `Proofs:` line or go on to Step 6 for `Not run again:` even without TLAPM.
    After adding or correcting proofs, run `spex verify <guard>` and read its `Proofs:` line.

@@ -9,7 +9,7 @@
 // bin — never node dist/cli.js.
 // The global install resolves the tarball's runtime dependencies
 // against the registry/npm cache; that network touch is acceptable
-// for the local pre-release gate (this never runs in CI). Assumes
+// both locally and during full release validation. Assumes
 // `npm run build` already produced dist and scaffold/.
 // The scratch dir is removed on success and kept (path printed) on
 // failure for debugging.
@@ -168,6 +168,39 @@ try {
     usage.status === 0 && usage.stdout.includes("Usage: spex"),
     "`spex` on PATH did not print usage",
   );
+
+  begin("guard-compatibility");
+  const help = exec("spex", ["verify", "--help"], { cwd: scratch }).stdout;
+  for (const flag of ["--full", "--keep"]) {
+    assert(help.includes(flag), `installed spex verify lacks ${flag} required by the guard skill`);
+  }
+  // Full CI provides TLAPM. Reuse only the fixture files from the build,
+  // exercising the installed CLI for every command, including approval.
+  if (env.SPEX_TLAPM) {
+    begin("guard-verification");
+    const { FILES, GUARD, RECORD, FAULT_FILE, write } = await import("../dist/guards/guards-fixture.test.js");
+    const cwd = initRepo("guard");
+    for (const [file, contents] of Object.entries(FILES)) write(cwd, file, contents);
+    const kept = join(scratch, "kept");
+    const guardEnv = { ...env };
+    delete guardEnv.SPEX_AGENT;
+    const options = { cwd, env: guardEnv };
+    exec("spex", ["approve", GUARD], options);
+    const pass = exec("spex", ["verify", "--full", "--keep", kept, GUARD], options);
+    assert(pass.stdout.includes("1 of 1 guards pass."), pass.stdout);
+    assert(existsSync(join(cwd, RECORD)), `missing ${RECORD}`);
+    for (const name of ["a", "b"]) {
+      const statement = join(kept, GUARD, "statements", `SpexStatements_${name}.tla`);
+      assert(existsSync(statement), `missing ${statement}`);
+    }
+
+    git(cwd, "apply", FAULT_FILE);
+    const fail = spex(["verify", GUARD], options);
+    assert(
+      fail.status === 1 && fail.stdout.includes("Result: Violated on the code"),
+      `expected a violation on the faulty lock:\n${fail.stdout}${fail.stderr}`,
+    );
+  }
 
   begin("fresh-scaffold");
   const fresh = initRepo("fresh");
