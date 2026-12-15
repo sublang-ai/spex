@@ -38,9 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `guard-candidates` 1.3.0 now pools requirements across packages and
   checks its shortlist against a second reading that includes rejected rules.
-- Pull requests now run `spex verify` to validate the code and kept
-  faults while reusing model checks and proofs from matching committed
-  records. Release validation still runs `spex verify --full`.
+- [Documentation and skill changes](specs/packages/release.md#release-63)
+  get a shorter pre-push check and CI run. Other pull requests run the
+  CLI tests and `spex verify` in parallel, reusing recorded model checks
+  and proofs where they match. Releases still run `spex verify --full`.
 - The CLI, its guard, the scaffold and the skills build and test from the
   root of this repository, which now holds the one package. The
   [Spex IDE](https://github.com/sublang-ai/spex-ide) has its own

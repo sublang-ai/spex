@@ -631,7 +631,7 @@ test("release-33: the pre-push check refuses a conflict marker (release-35)", ()
 test("release-33: the pre-push check runs the guards on the CLI its build made (release-35, DR-252)", () => {
   const lines = readFileSync(join(root, "scripts/prepush.sh"), "utf8").split("\n");
   const buildAt = lines.indexOf("npm run -s build");
-  const guardsAt = lines.indexOf("env -u SPEX_AGENT node dist/cli.js verify");
+  const guardsAt = lines.findIndex(line => line.trim() === "env -u SPEX_AGENT node dist/cli.js verify");
   assert.ok(lines.indexOf("node dist/cli.js lint") > buildAt, "lint uses the freshly built CLI");
   assert.ok(guardsAt > buildAt, "the guards run after the build");
   const fetchAt = lines.findIndex((line) => line.includes("bash scripts/proof-system.sh"));
@@ -643,7 +643,7 @@ test("release-33: the pre-push check runs the guards on the CLI its build made (
 // The pre-push check run with stand-ins for npm, node and npx on the
 // path, each writing its arguments and SPEX_AGENT, so what it hands
 // `spex verify` is seen as the command receives it.
-function prepushRun() {
+function prepushRun(docs = false) {
   const dir = mkdtempSync(join(tmpdir(), "spex-prepush-verify-"));
   const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" }).trim();
   execFileSync("git", ["init", "-q", "-b", "main", dir]);
@@ -651,21 +651,24 @@ function prepushRun() {
   git("config", "user.name", "test");
   mkdirSync(join(dir, "scripts"));
   writeFileSync(join(dir, "scripts/prepush.sh"), readFileSync(join(root, "scripts/prepush.sh")));
-  writeFileSync(join(dir, "a.txt"), "a\n");
-  git("add", "-A");
-  git("commit", "-q", "-m", "base");
-  writeFileSync(join(dir, "a.txt"), "b\n");
-  git("commit", "-q", "-am", "change");
-  const bin = join(dir, "bin");
+  writeFileSync(join(dir, "scripts/ci-scope.mjs"), readFileSync(join(root, "scripts/ci-scope.mjs")));
+  writeFileSync(join(dir, "README.md"), "a\n");
+  const bin = join(dir, ".git", "bin");
   mkdirSync(bin);
-  const log = join(dir, "calls.log");
+  const log = join(dir, ".git", "calls.log");
   for (const program of ["npm", "node", "npx"]) {
-    writeFileSync(join(bin, program), `#!/usr/bin/env bash\nprintf '%s %s SPEX_AGENT=%s\\n' ${program} "$*" "\${SPEX_AGENT-unset}" >> "${log}"\n`);
+    const delegate = program === "node" ? `if [[ "$1" == scripts/ci-scope.mjs ]]; then exec "${process.execPath}" "$@"; fi` : "";
+    writeFileSync(join(bin, program), `#!/usr/bin/env bash\n${delegate}\nprintf '%s %s SPEX_AGENT=%s\\n' ${program} "$*" "\${SPEX_AGENT-unset}" >> "${log}"\n`);
     chmodSync(join(bin, program), 0o755);
   }
+  git("add", "-A");
+  git("commit", "-q", "-m", "base");
+  if (docs) git("update-ref", "refs/remotes/origin/main", "HEAD");
+  writeFileSync(join(dir, "README.md"), "b\n");
+  git("commit", "-q", "-am", "change");
   const run = spawnSync("bash", [join(dir, "scripts/prepush.sh")], {
     encoding: "utf8",
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, SPEX_TLAPM: "/nowhere/tlapm", SPEX_AGENT: "claude -p" },
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, SPEX_TLAPM: docs ? "" : "/nowhere/tlapm", SPEX_AGENT: "claude -p" },
   });
   const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
   rmSync(dir, { recursive: true, force: true });
@@ -679,6 +682,14 @@ test("release-33: the pre-push check runs spex verify without --full and names n
   const verifies = calls.filter((call) => /\bverify\b/.test(call));
   assert.deepEqual(verifies, ["node dist/cli.js verify SPEX_AGENT=unset"], calls.join("\n"));
   assert.match(run.stdout, /prepush: clean/);
+});
+
+test("release-33: pre-push substitutes the script tests for guard verification on documentation", () => {
+  const { run, calls } = prepushRun(true);
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(calls.map(line => line.split(" SPEX_AGENT=")[0]), [
+    "npm run -s build", "node dist/cli.js lint", "npm run test:scripts", "npx --no-install tsc --project browser",
+  ]);
 });
 
 test("release-33: the Linux parity script names the runners' Node and Git (release-32)", () => {
@@ -1082,47 +1093,118 @@ test("release-33: the proof system for the guards is the rolling build, by name 
   assert.match(script, /-z "\$tar"/, "a kept file is fetched again only where the release holds a newer one");
 });
 
-test("release-33: pull requests run the CLI gates; full validation covers the release platforms", () => {
+test("release-33: the CI plan selects jobs from the tested merge and keeps release coverage", (t) => {
   const ci = parse(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"));
   assert.deepEqual(ci.on.pull_request, { branches: ["main"] });
   assert.equal(ci.concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}");
-  const matrix = ci.jobs.test.strategy.matrix.include;
-  const plans = matrix.match(/fromJSON\(inputs\.full && '([^']+)' \|\| '([^']+)'\)/);
-  assert.ok(plans, "the full input selects the release or pull-request matrix");
-  const [release, regular] = plans.slice(1).map(plan => JSON.parse(plan));
-  for (const os of ["ubuntu-latest", "macos-latest", "windows-latest"]) assert.ok(release.some(row => row.os === os));
-  for (const plan of [regular, release]) {
-    assert.equal(plan.filter(row => row.os === "ubuntu-latest" && row.node === 22).length, 1, "one guard job in each matrix");
-  }
-  const steps = ci.jobs.test.steps;
-  const commands = steps.map(step => step.run);
-  for (const command of ["npm ci", "npm run build", "node dist/cli.js lint", "npm test", "npm run test:scripts"]) {
-    assert.ok(commands.includes(command), command);
-  }
-  const atlas = steps.find(step => step.run?.split("\n").includes("npm run test:skill-atlas"));
-  assert.equal(atlas?.if, "runner.os != 'Windows' && matrix.node == 22", "the Skill Atlas browser suite runs on both Linux and macOS");
-  // Pull requests supply no full input. The release workflow supplies
-  // boolean true (release-45), as can a manual run.
   assert.equal(ci.on.workflow_call.inputs.full.type, "boolean");
   assert.equal(ci.on.workflow_dispatch.inputs.full.type, "boolean");
+  const { plan, test: matrix } = ci.jobs;
+  const select = plan.steps.find(step => step.id === "select");
+  assert.equal(select.env.FULL, "${{ inputs.full }}");
+  assert.equal(select.env.BASE_SHA, "${{ github.event.pull_request.base.sha }}");
+  assert.equal(plan.outputs.include, "${{ steps.select.outputs.include }}");
+  assert.equal(matrix.needs, "plan");
+  assert.equal(matrix.strategy.matrix.include, "${{ fromJSON(needs.plan.outputs.include) }}");
+  assert.equal(matrix.strategy["fail-fast"], false);
+
+  // Run the workflow's actual selection command over a two-parent merge.
+  const dir = mkdtempSync(join(tmpdir(), "spex-ci-plan-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+  git("init", "-q", "-b", "main");
+  git("config", "user.name", "test");
+  git("config", "user.email", "test@example.com");
+  mkdirSync(join(dir, "scripts"));
+  const selector = "scripts/ci-scope.mjs";
+  writeFileSync(join(dir, selector), readFileSync(join(root, selector)));
+  git("add", ".");
+  git("commit", "-qm", "base");
+  const base = git("rev-parse", "HEAD");
+  function merge(branch, path, contents) {
+    git("switch", "-qc", branch, base);
+    writeFileSync(join(dir, path), contents);
+    git("add", ".");
+    git("commit", "-qm", branch);
+    git("switch", "-q", "main");
+    git("merge", "-q", "--no-ff", branch, "-m", "test merge");
+  }
+  function run(event, full, baseSha = base) {
+    const output = join(dir, ".git", "output");
+    writeFileSync(output, "");
+    execFileSync("bash", ["-eo", "pipefail", "-c", select.run], {
+      cwd: dir, env: { ...process.env, FULL: full, BASE_SHA: baseSha,
+        GITHUB_EVENT_NAME: event, GITHUB_SHA: git("rev-parse", "HEAD"), GITHUB_OUTPUT: output },
+    });
+    const line = readFileSync(output, "utf8").trim();
+    assert.match(line, /^include=\[.+\]$/);
+    return JSON.parse(line.slice("include=".length));
+  }
+  merge("docs", "README.md", "edited");
+  const linux = { os: "ubuntu-latest", node: 22 };
+  const regular = [{ ...linux, suite: "cli" }, { ...linux, suite: "guards" }];
+  assert.deepEqual(run("pull_request", ""), [{ ...linux, suite: "docs" }]);
+  assert.deepEqual(run("pull_request", "", git("rev-parse", "docs")), regular, "wrong base");
+  assert.deepEqual(run("workflow_dispatch", "false"), [linux]);
+  const release = [linux, { os: "ubuntu-latest", node: 24 }, { os: "macos-latest", node: 22 },
+    { os: "macos-latest", node: 24 }, { os: "windows-latest", node: 22 }];
+  for (const event of ["workflow_dispatch", "push"]) assert.deepEqual(run(event, "true"), release);
+  const prior = git("rev-parse", "HEAD");
+  merge("code", "source.ts", "changed");
+  assert.deepEqual(run("pull_request", "", prior), regular);
+  const before = git("rev-parse", "HEAD");
+  merge("selection", selector, 'console.log("docs");');
+  assert.deepEqual(run("pull_request", "", before), regular, "selector cannot reduce its own checks");
+});
+
+test("release-33: skill checks always run, CLI and guard jobs split only for standard PRs", () => {
+  const ci = parse(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"));
+  const steps = ci.jobs.test.steps;
+  function when(command) {
+    const step = steps.find(step => step.run === command || step.uses === command);
+    assert.ok(step, command);
+    return step.if;
+  }
   const linux22 = "runner.os == 'Linux' && matrix.node == 22";
+  for (const command of ["npm ci", "npm run build"]) assert.equal(when(command), undefined);
+  const cli = "matrix.suite != 'guards'";
+  const tools = "matrix.suite != 'docs'";
+  assert.equal(when("node dist/cli.js lint"), cli);
+  assert.equal(when("actions/setup-java@v4"), tools);
+  assert.equal(when("./.github/actions/download-caches"), tools);
   const proof = steps.find(step => step.run?.includes("scripts/proof-system.sh"));
-  assert.equal(proof?.if, linux22, "both modes need the proof system for tests and fresh proofs");
-  assert.ok(steps.indexOf(proof) < commands.indexOf("npm test"));
+  assert.equal(proof.if, `${tools} && ${linux22}`);
+  assert.ok(steps.indexOf(proof) < steps.findIndex(step => step.run === "npm test"));
+  assert.equal(when("npm test"), `${tools} && ${cli}`);
+  assert.equal(when("npm run test:scripts"), `${cli} && ${linux22}`);
+  assert.ok(statSync(join(root, "scripts/skill-atlas.test.mjs")).isFile(), "the skill suite must be present");
+  const atlas = steps.find(step => step.run?.split("\n").includes("npm run test:skill-atlas"));
+  assert.equal(atlas.if, `${cli} && runner.os != 'Windows' && matrix.node == 22`);
   const guards = steps.filter(step => /\bverify\b/.test(step.run ?? ""));
   assert.deepEqual(guards.map(step => [step.if, step.run]), [
-    [`${linux22} && !inputs.full`, "env -u SPEX_AGENT node dist/cli.js verify"],
+    [`${linux22} && !inputs.full && (github.event_name != 'pull_request' || matrix.suite == 'guards')`, "env -u SPEX_AGENT node dist/cli.js verify"],
     [`${linux22} && inputs.full`, "env -u SPEX_AGENT node dist/cli.js verify --full"],
-  ], "verify by record on every pull request and in full for releases and explicit full runs");
-  for (const step of guards) assert.ok(!step["continue-on-error"], "a failing guard blocks validation");
-  for (const scope of [ci, ci.jobs.test, ...steps]) assert.equal(scope.env?.SPEX_AGENT, undefined, "SPEX_AGENT stays unset");
-  assert.equal(ci.jobs.checks.if, "always()");
-  assert.equal(ci.jobs.checks.needs, "test");
-  assert.equal(ci.jobs.checks.steps[0].env.TEST_RESULT, "${{ needs.test.result }}");
-  assert.equal(ci.jobs.checks.steps[0].run, 'test "$TEST_RESULT" = success');
+  ]);
+  assert.equal(when("npm run smoke"), `inputs.full && ${linux22}`);
+  for (const scope of [ci, ci.jobs.plan, ci.jobs.test, ...steps]) {
+    assert.equal(scope.env?.SPEX_AGENT, undefined);
+    assert.ok(!scope["continue-on-error"]);
+  }
+});
+
+test("release-33: checks requires both the plan and the selected matrix to succeed", () => {
+  const { checks } = parse(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")).jobs;
+  assert.equal(checks.if, "always()");
+  assert.deepEqual(checks.needs, ["plan", "test"]);
+  const gate = checks.steps[0];
+  assert.deepEqual(gate.env, { PLAN_RESULT: "${{ needs.plan.result }}", TEST_RESULT: "${{ needs.test.result }}" });
   for (const result of ["success", "failure", "skipped", "cancelled", ""]) {
-    const checked = spawnSync("bash", ["-e", "-c", ci.jobs.checks.steps[0].run], { env: { ...process.env, TEST_RESULT: result } });
-    assert.equal(checked.status === 0, result === "success", result);
+    for (const key of Object.keys(gate.env)) {
+      const checked = spawnSync("bash", ["-e", "-c", gate.run], {
+        env: { PLAN_RESULT: "success", TEST_RESULT: "success", [key]: result },
+      });
+      assert.equal(checked.status === 0, result === "success", `${key}=${result}`);
+    }
   }
 });
 
