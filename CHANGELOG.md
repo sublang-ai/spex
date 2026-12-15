@@ -67,6 +67,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 These bugs affected 8.0.0-beta.2.
 
+- `spex verify` names each forbidden case your code already carries out
+  and the sequence that shows it. Kept faults get no credit for those
+  cases. A fault is caught only by a violation absent from the run on
+  your code.
 - `spex approve` prints the review before writing the approval record
   and reports success only after the write. A broken output pipe stops
   approval during the review but leaves a written approval successful.

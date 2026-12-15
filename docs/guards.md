@@ -159,8 +159,10 @@ diff --git a/src/lock.mjs b/src/lock.mjs
  }
 ```
 
-Every forbidden case needs a kept fault that *reproduces* it: on the fault's copy of the code, the case's steps happen as the guard file states them, and the last ends in an effect the rule forbids.
-So you see that the test can catch each breach you named.
+For a guard to pass, its kept faults must *reproduce* every forbidden case.
+On a fault's copy, one sequence must match the case's events, params and every stated field at every step.
+At the last step, every translation judging the sequence must find the observed effect forbidden.
+If your code already does what the case says, Spex [names the breach](#results) and credits no fault for that case.
 Where two forbidden cases end the same steps in different effects, they need a fault each.
 
 ## Commands
@@ -341,7 +343,7 @@ For each guard, in order:
    - through the probes, your tests run with `SPEX_RECORDS` naming a folder, and the lines the probes wrote there are read into sequences.
 8. TLC walks every sequence of records through the model, from its start, and judges each record.
 9. Steps 7 and 8 run again on a copy with each kept fault.
-   A fault is *caught* only where TLC finds an effect the rule forbids.
+   A fault is *caught* at the first violation on its copy that TLC did not also find on your code.
 
 A *step* is one event with its params and an effect.
 An event is *legal* where it can happen in this state at all: a holder does not take the lock again.
@@ -413,11 +415,29 @@ A guard gets one result, the first row that holds:
 | Result | What it means |
 | --- | --- |
 | `Rule broken on the model` | TLC found a sequence after which the model, which says what the code does, gives an effect the rule forbids. The sequence is printed. |
-| `Violated on the code` | The code did what the rule forbids. The sequence that shows it is printed. |
+| `Violated on the code` | The code did what the rule forbids. Spex prints the sequence up to the first violation and names each forbidden case your code carried out. |
 | `Code differs from the model` | The code gave an effect the model does not give and the rule does not forbid, or an event the model does not find legal there. The rule was not seen broken, and the check cannot go on from there. |
 | `Case failed` | A case did not go on the code as its steps state. |
 | `Inconclusive` | The check could not settle: time ran out, a case did not hold without your code, the translations differ, the rule applied at no step, a sequence did not repeat or was not whole, a permitted case was not seen, your tests failed, the binding failed, the translations judge a sequence differently, the proofs were not accepted, or an agent changed what it may not. |
-| `Rule proved, code validated` | None of these. TLC checked every state of the model at the declared values, and the model never gives an effect the rule forbids. The proof system proved, for any values, that each translation's model keeps the rule and that the others agree with the first. On the code, every step of the model was caused once through the module, or every sequence your tests recorded was whole, every record matched the model, and every case went as its steps state. |
+| `Rule proved, code validated` | None of these. TLC checked every state of the model at the declared values, and the model never gives an effect the rule forbids. The proof system proved, for any values, that each translation's model keeps the rule and that the others agree with the first. On the code, every step of the model was caused once through the module, or every sequence your tests recorded was whole, every record matched the model, and every permitted case and all but the last step of each forbidden case the module caused went as stated. |
+
+The first violation can turn up in a permitted case, such as “a second taker waits”.
+Look below the kept faults for every forbidden case your code carried out, in the guard item's order.
+Each names the first sequence that shows it.
+Here the lock already grants a second take, and the patch adds no other violation.
+
+```text
+  Kept fault grants-twice: not caught — every violation on this copy was also found on the code as it stands
+  Forbidden case "a second taker gets the lock": the code as it stands does this
+    the module, the forbidden case "a second taker gets the lock"
+  Does not pass — the result is Violated on the code; kept fault grants-twice not caught
+```
+
+Spex compares every event, its params and the observed effect from a fresh start through the forbidden record.
+The same steps can appear under different test names or come from the module on one copy and a probe on the other.
+If every violation was already present, no sequence follows the fault's line.
+If the fault also causes a different violation, Spex shows the first such sequence under the fault.
+The case your code carried out already rules out a pass, so it adds no separate reason about missing reproduction.
 
 `Rule broken on the model` has its fault in one of three places:
 
@@ -1031,8 +1051,9 @@ A probe writes a start where a test makes the code fresh, a record for each even
 ```
 
 Each process writes a file of its own, `<pid>.jsonl`.
-A case is seen in a sequence of your tests that opens with the case's steps.
-On a kept fault's copy, a forbidden case is reproduced in such a sequence too.
+A test sequence opens with a case if its first records have the case's events and params in order.
+Spex looks for forbidden cases this way on your code and on each fault's copy, even when a module also runs.
+It checks the module's sequence for the case first.
 The report then counts what TLC found of the records:
 
 ```text
@@ -1051,7 +1072,8 @@ The report then counts what TLC found of the records:
   Passes
 ```
 
-With probes alone, a forbidden case is not looked for on your own code.
+Your tests can take different paths with and without a fault.
+On your code, a test that opens with a forbidden case can identify a violation, but no test has to open with it and a mismatch with that case adds no `Case failed` line.
 A sequence that is not whole, a line that does not match the declaration, a permitted case no sequence opens with, and tests that end with another status than `0` each leave the result `Inconclusive`, unless a higher one was found.
 The tests' records are what was tested: the result says nothing of a run your tests did not make.
 The `guard` skill's `references/formats.md` gives a probe in JavaScript and in Python.

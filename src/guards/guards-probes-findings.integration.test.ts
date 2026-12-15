@@ -10,10 +10,12 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { GUARD_YAML, NOT_REPRODUCED_REASON, PROOFS_CAUSE, swap, useFixture } from "./guards-fixture.test.js";
+import { GETS, GUARD_YAML, NEXT, NOT_REPRODUCED_REASON, PROOFS_CAUSE, swap, useFixture } from "./guards-fixture.test.js";
 import {
+  BOTH,
   CASES_LINES,
   NEXT_RECORDS,
+  PFILES,
   PGUARD_FILE,
   PROBES_CASES,
   TESTS,
@@ -21,6 +23,7 @@ import {
   WAITS_RECORDS,
   causes,
   endLine,
+  forbiddenCase,
   keptFault,
   leave,
   onCode,
@@ -120,7 +123,44 @@ test("the holder takes again", (t) => {
     );
     assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Violated on the code");
     assert.deepEqual(causes(ran.lines), ['    a sequence of records is not whole: "TestGrantGap" (4711.jsonl, seq "3"): place 3 is missing', ...PROOFS_CAUSE]);
+    assert.deepEqual(forbiddenCase(ran.lines), [
+      `  Forbidden case "${GETS}": the code as it stands does this`,
+      '    "TestGrantGap" (4711.jsonl, seq "3")',
+    ]);
     assert.equal(ran.code, 1);
+  });
+
+  it("the tests alone show the breach on the code, so the same grant through the module cannot catch the fault", async () => {
+    const grant = sequence("3", "TestGrant", [take("ann", true, "ann", []), take("bob", true, "ann", ["bob"])]);
+    const ran = await probesVerified(replay({ "4711.jsonl": CASES_LINES + grant }, BOTH));
+    assert.deepEqual(forbiddenCase(ran.lines), [
+      `  Forbidden case "${GETS}": the code as it stands does this`,
+      '    "TestGrant" (4711.jsonl, seq "3")',
+    ]);
+    // The module grants Bob the lock in both cases of the same two
+    // takes. Only its grant to Cy in the next case catches the fault.
+    assert.deepEqual(keptFault(ran.lines), [
+      `  Kept fault grants-twice: caught at step 2 of the permitted case "${NEXT}"`,
+      "    1. take who=ann -> granted=true holder=ann waiting={}",
+      "    2. take who=cy",
+      "       the model gives granted=false holder=ann waiting={cy}",
+      "       the code gave   granted=true holder=ann waiting={cy}",
+      "       forbidden by the rule",
+    ], ran.stdout);
+    assert.equal(ran.lines.at(-1), verdict("Violated on the code"));
+  });
+
+  it("a mismatch before the forbidden case's last step in a test adds no failed case on the code", async () => {
+    const guard = swap(PFILES[PGUARD_FILE], `  - case: ${GETS}
+    steps:
+      - { event: take, params: { who: ann } }`, `  - case: ${GETS}
+    steps:
+      - { event: take, params: { who: ann }, effect: { holder: ann } }`);
+    const wrongHolder = sequence("3", "TestHolder", [take("ann", true, null, []), WAITS_RECORDS[1]]);
+    const ran = await probesVerified(replay({ "4711.jsonl": CASES_LINES + wrongHolder }, { [PGUARD_FILE]: guard }));
+    assert.equal(ran.lines.find((line) => line.startsWith("  Result:")), "  Result: Code differs from the model");
+    assert.ok(!ran.stdout.includes("Case failed"), ran.stdout);
+    assert.equal(ran.lines.at(-1), verdict("Code differs from the model", ["kept fault grants-twice not caught", NOT_REPRODUCED_REASON]));
   });
 
   it("a test that opens a case and reports another value of a field it states is Case failed, and no difference", async () => {

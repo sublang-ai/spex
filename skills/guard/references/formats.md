@@ -1211,8 +1211,10 @@ Catching the combination shows the observation detects the combined failure. It 
 A kept fault must leave the code building and the binding working: it changes what the code does, not whether it runs.
 It must make the code give an effect the rule forbids, with the declared values, at a step of the model or of a case, or at a record the tests write.
 A kept fault that only makes the code differ from the model, in a way the rule does not forbid, is not caught.
-It reproduces a forbidden case where, in the sequence the module causes for the case, or in a sequence of the tests that opens with the case's steps, each step gives the fields the step states and the rule forbids the effect at the last step.
-The report names, under each forbidden case, the kept faults that reproduced it, or says `reproduced by no kept fault`; then the guard does not pass ([results.md](results.md)).
+On each copy Spex checks the sequence the module causes for the forbidden case and every test sequence that opens with its steps.
+Every step must give the values of all the fields it states, and TLC must say `"forbidden"` at the case's last step under every translation that judges the sequence.
+If the project's own code does this, the report says `the code as it stands does this` and names the first such sequence. No fault gets credit for that case.
+Otherwise the report names each fault that reproduces the case through a violation absent from the project's own code, with its first such sequence, or says `reproduced by no kept fault` (see [results.md](results.md)).
 Where a rule holds throughout a call and a breach can disappear before return, choose a fault that breaks the rule during the call and restores the expected state before return. Locate the forbidden intermediate effect in the sequence that caught it.
 
 ## The binding's review note

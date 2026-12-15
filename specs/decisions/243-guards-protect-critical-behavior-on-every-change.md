@@ -71,7 +71,7 @@ Require all of these conditions [[guards-25](../packages/guards.md#guards-25)].
 - Every translation allows every permitted case and forbids every forbidden case.
 - The result is **Rule proved, code validated**.
 - There is at least one kept fault and the guard catches each one.
-- Each forbidden case is reproduced by at least one kept fault as defined in [DR-244](244-a-guard-is-checked-on-the-implementation.md).
+- Each forbidden case the code does not itself carry out is reproduced by at least one kept fault as defined in [DR-244](244-a-guard-is-checked-on-the-implementation.md).
 - No agent bringing this guard in step revised a project file in the run.
 
 The command succeeds only if every guard it checks passes and no such agent revised a project file, since a later command can change files an earlier check read.
