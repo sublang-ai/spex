@@ -3382,7 +3382,7 @@ describe('the repository\'s skills', () => {
   const SKILLS = path.join(REPO, 'skills');
   const DESCRIPTION_MAX = 1024; // Agent Skills specification: description at most 1024 characters
   const BODY_MAX_LINES = 500; // Agent Skills specification: SKILL.md body at most 500 lines
-  const SHIPPED = ['code', 'review', 'decide', 'skill-atlas', 'guard', 'guard-candidates', 'rule-miner'];
+  const SHIPPED = ['code', 'review', 'decide', 'skill-atlas', 'guard', 'guard-candidates'];
   const folders = fs.readdirSync(SKILLS, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name);
   // The repository's skills/ alone: an empty project, no home folder, no plugins and a state folder of its own,
   // so nothing installed on this machine can change what is reported.
@@ -3398,7 +3398,7 @@ describe('the repository\'s skills', () => {
   });
   const byName = (n) => atlas.skills.find((s) => s.name === n);
 
-  test('the scan of skills/ alone reports code, review, decide, skill-atlas, guard, guard-candidates and rule-miner (agent-skills-8, agent-skills-14, agent-skills-18, agent-skills-20)', () => {
+  test('the scan of skills/ alone reports code, review, decide, skill-atlas, guard and guard-candidates (agent-skills-8, agent-skills-14, agent-skills-18, agent-skills-20)', () => {
     assert.ok(atlas.roots.every((r) => r.scope === 'extra'), `only skills/ is scanned: ${atlas.roots.map((r) => r.id)}`);
     for (const n of SHIPPED) {
       const skill = byName(n);
@@ -4090,33 +4090,32 @@ describe('the repository\'s skills', () => {
     assert.match(zhGuide, /`Passes`.*未满足/);
   });
 
-  test('the scan exposes rule-miner as an independent workflow (agent-skills-20)', () => {
-    const find = byName('rule-miner');
-    assert.ok(find, 'the rule-miner skill is reported');
-    assert.deepEqual(find.steps.map((step) => step.title), [
-      'Check existing coverage',
-      'Trace the main operations',
-      'Review the defect history',
-      'Compare assertions with recent changes',
-      'Shape each rule',
-      'Report the shortlist',
-    ]);
-    const history = stepText(find, find.steps[2]);
-    const signals = stepText(find, find.steps[3]);
-    const report = stepText(find, find.steps[5]);
-    assert.match(history, /continue from code/i, 'discovery can proceed without a defect tracker');
-    assert.match(history, /production (?:fix|repair)/i, 'require a production repair');
-    assert.match(history, /violation of (?:this|that) exact rule/i, 'credit only direct matches');
-    assert.match(signals, /distinct workflows/i, 'sample separate paths through the tests');
-    assert.match(signals, /assertions/i, 'inspect what tests establish');
-    assert.match(signals, /production edits by issue or merged change/i, 'group related changes');
-    assert.match(signals, /trace them to the decision/i, 'relate changes to the rule');
-    assert.match(report, /which choices these signals changed/i, 'explain the effect on selection');
-    assert.match(report, /official priorit/i, 'report recorded priorities');
-    assert.match(report, /inferred impact/i, 'distinguish assessed impact');
-    assert.match(report, /estimates/i, 'distinguish likely detections from executed checks');
-    assert.ok(!atlas.edges.some((edge) => edge.from === find.id && edge.kind === 'calls'),
-      'selecting candidates requires no other skill');
+  test('guard-candidates includes discovery from project evidence (agent-skills-20)', () => {
+    assert.equal(byName('rule-miner'), undefined, 'only one selection entry');
+    const skill = byName('guard-candidates');
+    const inventory = stepText(skill, skill.steps[1]);
+    assert.match(inventory, /operation, its routes and effects to the promises actually stated/);
+    assert.match(inventory, /every uncovered operation or clause/);
+    assert.match(inventory, /no specs or only specs supporting existing guards/i);
+    assert.match(inventory, /without Git or a tracker/);
+    assert.match(inventory, /one inventory before ranking.*inferred promises.*flag the conflict/);
+    for (const guide of ['project-evidence.md', 'ranking.md']) {
+      assert.ok(inventory.includes(`(references/${guide})`), `step 2 links ${guide}`);
+    }
+    const criteria = fs.readFileSync(path.join(skill.dir, 'references/ranking.md'), 'utf8');
+    assert.match(criteria, /same order with or without history.*loss, escape, fit and fault.*close comparisons/);
+    const guide = fs.readFileSync(path.join(skill.dir, 'references/project-evidence.md'), 'utf8');
+    assert.match(guide, /continue from code/i, 'discovery can proceed without a defect tracker');
+    assert.match(guide, /intermediate results.*all writers with the same obligation/);
+    assert.match(guide, /expected set independently.*missing member.*repeated member/);
+    assert.match(guide, /the source, the links and the actual changes at each destination/);
+    assert.match(guide, /independent serious fixes.*weakest finalist/);
+    assert.match(guide, /confirmed production fix.*violation of this exact rule/i);
+    assert.match(guide, /distinct workflows.*assertions/i, 'inspect actual assertions across paths');
+    assert.match(guide, /production edits by issue or merged change.*trace them to the decision/i);
+    assert.match(guide, /official priorit.*inferred impact.*zero.*unknown.*estimates/i);
+    assert.match(guide, /which choices these signals changed/i);
+    assert.match(stepText(skill, skill.steps[6]), /one ranked list.*how it affected selection/);
   });
 
   test('what the scan reads from guard-candidates (agent-skills-18)', () => {
@@ -4137,13 +4136,16 @@ describe('the repository\'s skills', () => {
     assert.match(text, /without changing the project or running its tests/);
 
     const [guarded, read, model, weigh, choose, challenge, report] = skill.steps.map((st) => stepText(skill, st));
+    assert.ok(skill.steps[0].tags.some((tag) => tag.id === 'human.question'));
+    assert.match(guarded, /missing context.*ask the user once.*issues, PRs.*Continue with available evidence/i);
+    assert.match(guarded, /regardless of approval or check status.*unresolved matches aside/);
     assert.match(guarded, /For every existing guard, follow its test item.*read the cases/);
     assert.match(guarded, /precise promise protected\. Exclude that promise and its restatements\./);
     assert.match(guarded, /Other clauses of the same item.*remain eligible/);
 
     assert.match(read, /Read every behavior item of every spec package in full.*project's own checking and automation tools/);
     assert.match(read, /inventory before pruning.*one line per consequential requirement.*scored low or set aside.*without a per-reader cutoff/);
-    assert.match(read, /item ID, operation or mode, effect, and condition/);
+    assert.match(read, /item ID or source, operation or mode, effect, and condition/);
     assert.match(read, /different harm possible, give each its own inventory line, observation and fault/);
     assert.match(read, /Different ways of triggering one prohibition belong together/);
 
@@ -4159,12 +4161,16 @@ describe('the repository\'s skills', () => {
     assert.match(exclusions, /Wording, layout or presentation whose failure is immediately apparent/);
 
     assert.match(weigh, /Score Loss, Escape, Fit and Fault from 1 to 5 each\. Keep a short reason for each score/);
+    assert.match(weigh, /no relevant test.*hypothetical.*Missing tests alone/);
     assert.match(weigh, /Give priority to the rule where the last opportunity to prevent the loss disappears/);
     assert.match(weigh, /Finding a defect today earns no points/);
 
     assert.match(choose, /Rank by loss first.*Do not add the four numbers/);
     assert.match(choose, /For each serious kind of harm.*strongest rule of state and order and its strongest barrier on every route/);
     assert.match(choose, /strongest eligible pick for each serious harm before repeating a kind/);
+    assert.match(choose, /irreplaceable work.*ownership through replacement and later removal/);
+    assert.match(choose, /Identity at commitment.*equally valid object/);
+    assert.match(choose, /Integrity at use.*another writer can intervene/);
     assert.match(choose, /For a system that checks or approves work,.*own first pick wherever an ordinary path relies on it without independent verification/);
     for (const pick of ['A conclusion later work reuses', 'A conclusion automation acts on', 'Evidence that a check can detect failure']) {
       assert.ok(choose.includes(pick), `separate first pick for ${pick}`);

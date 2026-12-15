@@ -7,10 +7,13 @@ The whole path on one page: find a rule worth guarding, have your agent draft it
 The [README](../README.md#how-to-guard-a-rule) shows the idea on a worked example, and [Guards](guards.md) is the full guide.
 
 > [!IMPORTANT]
-> This guide requires `spex verify --full` and `--keep` with proof statements.
+> Drafting and checking a guard requires `spex verify --full` and `--keep` with proof statements.
 > The CLI on npm can lag behind `main`. To follow `main`, [use the CLI and skill from one checkout](#use-a-source-checkout).
 
 ## Before you start
+
+To find a rule, you only need a coding agent with read access to the project and the `guard-candidates` skill from step 1.
+For drafting and checking a guard, set up the tools below.
 
 | You need | How |
 | --- | --- |
@@ -34,29 +37,33 @@ Spex downloads its model checker, TLC, on the first run.
 
 ## 1. Add the skills
 
+To find a rule, install `guard-candidates`. It recommends rules without changing any files.
+
+```sh
+npx skills add sublang-ai/spex --skill guard-candidates
+```
+
+To draft a guard for the rule you choose, install `guard`. If you [use a source checkout](#use-a-source-checkout), follow its install instructions and skip this command.
+
 ```sh
 npx skills add sublang-ai/spex --skill guard
 ```
 
-`guard` drafts a guard.
-To find a rule first, add `rule-miner` or `guard-candidates` the same way (step 2 says which).
-Both only recommend rules and change no file.
-
 ## 2. Find a rule
 
-Skip this step if you already know your red line.
-Otherwise ask your agent:
+If you already know your red line, skip to step 3.
+Otherwise ask your agent, “Use guard-candidates to find the five rules most worth guarding.”
 
-| Your project | Ask |
-| --- | --- |
-| Has spec packages under `specs/` | “Use guard-candidates to find the five rules most worth guarding.” |
-| Has no specs, or you want evidence from code, tests and history | “Use rule-miner to find the five most valuable rules to guard in this project.” |
+The agent checks existing guards and compares your specs, if any, with the operations your project supports.
+Even if the specs cover only rules you already guard, it can suggest new ones from the code, tests and history.
+If it asks for more context, you can point it to relevant pull requests or an issue export with IDs, priorities and resolutions, or let it proceed with what it has.
 
 Pick one rule from the answer.
 A good first rule is costly to break, fits in one sentence and involves code your tests can run.
 
 ## 3. Have the guard drafted
 
+If the project has no `specs/` yet, run `spex scaffold` once in the project root.
 Name the rule to your agent, as a spec item or in plain words:
 
 ```text

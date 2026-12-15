@@ -151,19 +151,18 @@ Ask for changes as usual: the agent records new decisions and intents, updates t
 
 ### Find rules to guard
 
-Even without a `specs/` folder, [`rule-miner`](skills/rule-miner/SKILL.md) can recommend rules from your code, tests, change history and issue reports.
+Use [`guard-candidates`](skills/guard-candidates/SKILL.md) to choose what to guard, even if you have no specs yet.
 
 ```sh
-npx skills add sublang-ai/spex --skill rule-miner
+npx skills add sublang-ai/spex --skill guard-candidates
 ```
 
-Ask your agent, “Use rule-miner to find the five most valuable rules to guard in this project.”
-It looks for serious failures a guard could have caught and checks what today's tests might miss.
-You can point it to a tracker export with issue IDs, priorities and resolutions.
-Each suggestion includes an allowed example, a forbidden outcome and where to observe the difference.
+Ask your agent, “Use guard-candidates to find the five most valuable rules to guard in this project.”
+It checks what your guards already protect, reads the requirements you have and infers missing rules from code, tests and change history.
+It may ask for issue reports or pull requests that could change the ranking.
+Where it can trace a fix, it estimates which past failures a guard could have caught.
+You get one shortlist with examples of what should pass and fail, what ordinary tests might miss and where to observe the difference.
 The skill leaves your project unchanged.
-
-To choose among requirements already written in your spec packages, install [`guard-candidates`](skills/guard-candidates/SKILL.md) with `npx skills add sublang-ai/spex --skill guard-candidates`.
 
 ### How to guard a rule
 

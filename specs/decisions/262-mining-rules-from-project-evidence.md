@@ -10,12 +10,16 @@ Amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md).
 
 ## Context
 
-`guard-candidates` ([DR-261](261-a-skill-proposes-the-rules-to-guard.md)) starts from requirements stated in spec packages.
-A project may need to infer rules worth specifying and guarding from years of fixes and tests before it has a spec package.
+Years of fixes and tests may precede the first spec package.
+Even an extensive package may omit a writer or cover only the examples used by a guard.
+A project can also lack history or keep priorities and incidents in a separate tracker.
 
 ## Decision
 
-Ship `rule-miner` as an independent, read-only skill that infers rules from available code, tests and project history, even without `specs/`.
+Keep evidence gathering inside `guard-candidates` ([DR-261](261-a-skill-proposes-the-rules-to-guard.md)) with linked instructions for mining and adjustable ranking criteria.
+Ask once for missing evidence that could change the selection, such as issue or pull request sources, and continue with what is available.
+Infer rules from operations, documentation, tests and production changes, labeling assumptions and conflicts with written requirements.
+Use the same method for a gap within an operation and for a project without `specs/`.
 Exclude equivalent guarded rules and propose observable cases for a person to weigh.
 The person can specify a recommended rule and draft its guard with `guard` ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
 Compare harm, reach, past repairs and the value of checking a history of events.

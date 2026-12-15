@@ -36,8 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `guard-candidates` 1.3.0 now pools requirements across packages and
-  checks its shortlist against a second reading that includes rejected rules.
+- `guard-candidates` 2.0.0 replaces `rule-miner` and recommends rules
+  whether your specs cover all, some or none of the project. Install it
+  with `npx skills add sublang-ai/spex --skill guard-candidates` and
+  [ask for one shortlist](README.md#find-rules-to-guard). See the
+  [upgrade guide](docs/upgrading.md#from-rule-miner) to keep your ranking preferences.
 - [Documentation and skill changes](specs/packages/release.md#release-63)
   get a shorter pre-push check and CI run. Other pull requests run the
   CLI tests and `spex verify` in parallel, reusing recorded model checks
