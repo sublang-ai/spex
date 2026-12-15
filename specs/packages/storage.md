@@ -68,7 +68,7 @@ The shared file library shall create `local/`, each file an item names owner-onl
 
 ### storage-51
 
-The shared registry account metadata store shall keep only each registry's canonical origin, display name and public account identity in owner-only `local/registry-accounts.json`, with registry credentials exclusively in their purpose-scoped slots [[storage-19](#storage-19)], never creating or modifying a Space entry in `home.yaml` ([DR-168](../decisions/168-independent-package-registry.md)).
+The shared registry account metadata store shall keep only each registry's canonical origin, display name and public account identity in owner-only `local/registry-accounts.json`, with registry credentials exclusively in their purpose-scoped slots [[storage-19](#storage-19)], never creating or modifying a Space entry in `home.yaml` ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)).
 
 ## Verification
 

@@ -5,29 +5,32 @@
 
 ## Status
 
-Accepted.
+Accepted (2026-07-25); revised (2026-12-14).
 Amended by [DR-022](022-prompt-based-migration.md).
 
 ## Context
 
-- AI-driven development shrinks an "iteration" to a single realized intent; the sprint-heritage name no longer describes what `specs/iterations/` holds: a goal, a decomposition into one-commit tasks, and a done/not-done ledger.
-- Project management shifts toward intent management: while an intent is tracked, a human needs an in-repo answer to "what was intended, what is done, what is not."
-- The vocabulary already converges on *intent* everywhere but the directory name: the CODE playbook receives work as a Boss coding intent and files an IR exactly when one exceeds a single commit, and playbook registry entries carry an `intent` field.
-- A spec package's `## Intent` section is the same concept at a different time-scale: the standing purpose that accumulated realizations serve.
-  Records are the flow; spec items are the stock.
+A package’s Intent states its standing purpose.
+For a particular change, a reader needs to know what was intended, what is done and what remains.
+That tracking can end without losing the design or the required behavior.
 
 ## Decision
 
-- `specs/iterations/` becomes `specs/intents/`, and an IR is an **intent record** [[meta-1](../meta.md#meta-1)].
-  The acronym, existing item IDs, and `<NNN>-<kebab-case>.md` naming are unchanged, so existing `IR-<N>` references stay valid wherever they were already allowed — commits and issues, never another spec [[meta-18](../meta.md#meta-18)].
-- Recording stays flexible and duplication-free [[meta-28](../meta.md#meta-28)]: an intent realized in a single commit needs no record; one spanning commits or requiring prior tracking gets an IR whose tasks are each sized to one commit [[meta-5](../meta.md#meta-5)]; the record carries only what is needed to understand the intent and its state, citing commits and issues rather than duplicating them.
-- A commit realizing a recorded intent references it by bare ID (`IR-<N>`) in the subject or body [[git-5](../packages/git.md#git-5)], the way issue keys are conventionally embedded in commit messages; no trailer key is needed.
-- Intent records stay on the management plane: no other spec cites an IR — not the map, not a peer IR [[meta-18](../meta.md#meta-18)] — so behavior truth remains reimplementable from spec items alone and each IR stays independently disposable.
-- A legacy tree migrates through the prompt `spex scaffold --update` prints for an agent to apply. The CLI lints the current layout.
+Track an intent in an intent record (IR) if it spans commits or needs tracking before work begins.
+Otherwise a single commit suffices.
+Record only what explains the intent and its progress.
+Size each task to one commit [[meta-5](../meta.md#meta-5)].
+Refer to commits and issues instead of duplicating their contents.
+
+Use `specs/intents/<NNN>-<kebab-case>.md` [[meta-1](../meta.md#meta-1)] and keep the record number stable so commit and issue references survive a move.
+A commit realizing a recorded intent gives the bare `IR-<N>` in its subject or body [[git-5](../packages/git.md#git-5)] with no need for a separate trailer.
+No other spec, including the map or another IR, may cite or name it [[meta-18](../meta.md#meta-18)].
+
+In historical decision and intent records, keep “iteration” where it means a work cycle.
+So a project can check its records before migration, `spex lint` reads IRs in `specs/iterations/` without warning about that directory when `specs/intents/` is absent.
+It warns when both directories exist because they split one set of records, and rejects duplicate IR numbers across the set [[lint-4](../packages/lint.md#lint-4)].
 
 ## Consequences
 
-- One word spans the Boss intent, the intent record, and the package Intent section — episodic want, tracked realization, and standing purpose.
-- Downstream trees keep linting and rendering while un-migrated; migration itself is agent work behind the printed prompt.
-- The playbook prompts that name `@specs/iterations` need the dual-path treatment in their own repository, mirroring their layout-agnostic spec-item handling.
-- Historical DR and IR prose keeps the word "iteration" where it meant a work cycle; only the record type and directory are renamed, and record path citations are rewritten because dead links serve nobody.
+An IR is disposable [[meta-28](../meta.md#meta-28)].
+Its removal leaves the decisions, behavior and all spec citations intact.

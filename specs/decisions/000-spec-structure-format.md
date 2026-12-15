@@ -6,7 +6,7 @@
 
 ## Status
 
-Accepted.
+Accepted (2026-03-12); revised (2026-12-14).
 Amended by [DR-046](046-decision-record-evolution.md).
 
 ## Context
@@ -81,7 +81,7 @@ DRs and items are persistent and may cite each other.
 A DR references a spec item only to support what the DR itself states, never to carry content it leaves unsaid.
 
 IRs may cite DRs and items, but no other spec may cite or name an IR.
-`map.md` indexes decisions and spec packages, and is kept in sync as files change.
+`map.md` indexes DRs and spec packages, and is kept in sync as those files change.
 
 ## Consequences
 

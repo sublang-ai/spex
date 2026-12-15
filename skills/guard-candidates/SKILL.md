@@ -1,11 +1,10 @@
 ---
 name: guard-candidates
-description: Finds the n rules of a project's specs that are most valuable and critical to protect with a guard and are not guarded yet (n is 10 unless the user says otherwise). Reads every behavior item under specs/, leaves out what a guard already checks, weighs each remaining requirement by what is lost if it silently breaks, by how likely tests and review miss the break, and by how well a small model and the real code fit a guard, then spreads the choice over the project's kinds of harm and reports each rule with its defense, a model sketch and a fault to keep, with alternates and exclusions. Use when the user asks which rules to guard, what to protect with formal verification or spex verify, or where to start with guards in a project that has a specs/ tree. Not for drafting a guard, which is the guard skill.
+description: Recommends up to n of the most valuable unguarded behavior requirements from a project's Spex specifications, ten by default. Use when asked which rules to guard, where to start with guards, or what to prioritize for formal verification. Weighs the cost of a silent failure, gaps in ordinary tests and review, and the feasibility of checking the real code against a small model. Reports the recommended rules, model sketches, faults, alternates and exclusions. Not for drafting a guard, which is the guard skill.
 license: Apache-2.0
-compatibility: Needs a project with a specs/ tree of spec packages (behavior items and test items) and read access to its code. Independent readers need an agent that can run subagents; without them the lead reads in separate passes.
 metadata:
   author: sublang-ai
-  version: "1.0.0"
+  version: "1.3.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -13,132 +12,116 @@ metadata:
 
 # Guard candidates
 
-Find the n rules most worth a guard: the requirements of the project's specs whose silent breaking would cost the most, that tests and review are least likely to catch, and that a guard can actually check.
+Choose the `n` behavior requirements most worth a guard. Default to 10. Read the specs, code and tests without changing the project or running its tests.
 
-A **guard** checks one **rule**, a single behavior requirement of the specs, on every change: the rule is proved on a small model of events and their effects, and the project's real code is tested against that model, with a small defect kept as a **fault** the guard must catch.
-A guard is expensive to draft and to approve, so a project guards a few rules; this skill chooses them.
+A **guard** protects one **rule** on every change. It proves the rule on a small model of events and effects and checks the real implementation against the model. A small, plausible defect kept as a **fault** must make the guard fail. Drafting and approving a guard takes work. Look for serious losses that ordinary tests and review can easily miss and a guard can prevent.
 
-## Input
+## 1. Establish what a guard can check here
 
-`n`, the number of rules to return; 10 where none is given.
+Read the spec index, the decisions and specifications defining guards, and an existing guard if available. Find out what the model must expose and what a binding can drive and observe on the real code.
 
-## Workflow
+For every existing guard, follow its test item to the behavior requirement and read the cases. Record the item ID and the precise promise protected. Exclude that promise and its restatements. Other clauses of the same item and similar operations on other resources remain eligible. Ordinary tests alone do not establish guard coverage.
 
-Change no file of the project. Read; do not run the project's tests.
+## 2. Find the requirements before ranking them
 
-### Step 1: Learn what a guard is here and what is guarded
+Read every behavior item of every spec package in full, including long packages and the project's own checking and automation tools. Follow cross-references. Use the current specs to establish the requirements and the implementation to locate their effects.
 
-Read `specs/map.md`, then the decision records and the spec package that define guards (search `specs/decisions/` and `specs/packages/` for "guard"), and one existing guard under `guards/` where there is one.
-Note what this project's guard can observe: what a binding drives or records, and what a model must expose.
+Only the lead assigns readers. With subagents, divide the packages among them, splitting long ones. Give every reader the read-only instructions, the exclusions from section 1 and sections 2 through 5. Without subagents, use separate passes.
 
-List every rule already guarded: each folder under `guards/` is named by its guard item, a test item whose text cites the rule it checks; read that item in its spec file and take the rule's ID.
-These rules are out. A rule that only restates a guarded one is out with it.
+Build a **compact inventory before pruning**. Each reader returns one line per consequential requirement, including any scored low or set aside and why, plus scores and evidence for the strongest candidates. Pool these inventories without a per-reader cutoff. Both later readings can miss an entire kind of loss if they see only local favorites.
 
-### Step 2: Read every behavior item
+In the inventory, give the item ID, operation or mode, effect, and condition that must hold for the effect to be allowed. Read bullets and table rows individually. For each consequential operation, follow it from the person's choice to what actually happens. Ask these questions wherever they apply.
 
-Read every item of the behavior sections of every package under `specs/packages/`, in full, the long packages included: the strongest candidates often sit deep in the longest file.
-With subagents, give each a share of the packages (split a package of more than about a thousand lines), this skill's Step 3 and Step 4 as its instructions, and ask for its ten strongest candidates with scores, not padded.
-Do not leave out the package that specifies the project's own checking or verification tool, if it has one: its rules count like any others.
+- **Who learns what?** Separate where a request may go, what it may carry, and what may be accepted from the reply. Suppose the request has no secret attached, fails, and its reply is discarded. Could the contact alone disclose something? Compare open-ended searches with operations bound by a prior choice. Account for every attempt, including fallbacks.
+- **Who may change what?** Distinguish creation, replacement and removal. Inspect each operation that can write over existing work, including maintenance modes. Hold the name fixed and vary who supplied the present contents. Something originally generated can become a person's own work. What evidence still permits replacement?
+- **Whose decision takes effect?** Separate permission to begin from permission to finish. Follow delayed successes, refusals and cleanup through their last write. What if someone else changed just one relevant fact while the operation waited? Compare the identity the person chose with the identity acted on.
+- **What is now believed?** List the conclusions a system reports, records or acts on and the rule governing each. Trace each claim back to the observations that justify it and forward to whoever relies on it. Separate making the claim from deciding to use it.
 
-For each item, find the **single requirements** in it: an item often holds several, in bullets or table rows, and the one worth a guard is usually one bullet, split out. Name a candidate by its item ID and the requirement.
-Where two items in different packages state the same requirement, it is one candidate, cited by both.
-A candidate is one requirement and no more: do not fold a second requirement into a candidate because it concerns the same thing. What a request carries and where a request is sent, what is sent and what is stored, which source is asked and what is accepted from it, whether an act is allowed and whether it still applies when it lands, are separate candidates, each to be weighed alone.
-Cite under a candidate only items that state that same requirement; an item that states a neighboring one is a candidate of its own, not an "also".
+**Start with a permitted run.** Wherever the inventory lists a condition for the whole operation to proceed, assume it holds. What can still go wrong with an individual action? In a batch, can two members require different treatment solely because of their histories? For a choice, try two equally eligible targets, only one of which was chosen. Give any clause that distinguishes them its own line alongside the general precondition.
 
-### Step 3: Set aside what is not a guard's work
+**Split different promises.** Try to break A while keeping B completely, then reverse them. If each leaves a different harm possible, give each its own inventory line, observation and fault. Two such rules take two places if selected, even when one call exposes both. An item cited for one clause can be the primary source for another. Merge restatements across packages and cite only the items defining that rule.
 
-A rule can matter a great deal and still be a poor guard. Set aside, with the reason, a requirement whose difficulty is any of these:
+**Keep the whole promise.** Different ways of triggering one prohibition belong together. If any of several changes invalidates a decision, include every specified class of change and what that invalidation means for the result. One fault may exercise just one case. Its scope must not narrow the rule.
 
-- **a check with one route and no history**: whether some content is well formed, a path is confined, a set equals another, decided at one place from its inputs alone. Property tests and fixtures do better. This reason is narrow; see "A barrier on every route" below before using it;
-- **a plain conjunction or small decision table** that ordinary tests can exhaust;
-- **parsing, text surgery, file-system identity** (links, normalization, case, modes): a small model assumes away the very distinctions that cause the defects;
-- **an effect in an outside service** (a hosted workflow, a remote's own enforcement): a binding on local code would show too little;
-- **wording, layout, formats of output**, and anything whose break is seen at once by whoever uses it;
-- **a property of a pure function over its inputs** (a solver, a sorter): exhaustive small-scope or property tests check the function itself, with no model in between.
+## 3. Decide where a model adds value
 
-Keep a requirement that has **state and order**: it holds or breaks depending on what happened before, or on which of two things happened first.
+Apply these tests to the specified effect before excluding a candidate. Describe two histories an ordinary test might treat alike but the rule must distinguish.
 
-**A barrier on every route.** Keep, too, a requirement that looks like a simple check at each call but is a promise over every way one effect can come about: no value belonging to one party reaches another party; nothing is used unless it matches what a record names; only the source a record names is asked.
-The state of such a rule is what belongs to whom and what was recorded; its events are the routes: each source, transport, entry point, reuse of an earlier result, fallback, retry and redirect; its forbidden effect is one line.
-The code may check it at one place today; the rule is broken by the next route added that does not pass that place, and a test per route does not exist for a route not yet written.
-This holds where the routes are several pieces of code that can each be changed alone; a check that one shared handler applies to every request, with no second way in, is a check with one route.
-Do not set such a rule aside because "every route ends in one check" or "the value is fixed at the start": that is how the code keeps the rule today, not a reason the rule needs no guard. Weigh it in Step 4 like the others; where its loss is a secret disclosed or unverified content used, it usually ranks high.
+**State and order.** Keep a rule if the same final action is legitimate in one history and wrong in another. Vary what happened between a read and a write, who acted last, what an earlier run recorded, or what changed after a successful check. Find the commit point where the decision takes effect.
 
-### Step 4: Weigh each remaining requirement
+**Try a fault that keeps every check.** Before dismissing a shared or repeated comparison, write down what was chosen, what each check saw and what the action finally used or changed. Try one plausible refactor that reads again by name after validation, or saves a decision earlier and reuses it after a wait. If the underlying value can change in between, model that change as an event. The refactor is the only fault. If all checks can pass on one version while the action affects another in violation of the rule, weigh the rule as state and order. A test that fails when a check is removed can still pass here.
 
-Score each from 1 to 5 on the four questions, and write one line of evidence for each score.
+**A barrier on every route.** Keep a rule that must hold across independently changeable ways of producing one effect. Trace sources, entry points, transports, previously stored results, retries and redirects. Several routes can converge on one correct check today. Ask whether one route could supply a different value, reuse an earlier result or bypass that check while the others still work. Observe what actually arrives or is used. Several callers that all supply the same kind of input to one unavoidable, history-free decision are weaker evidence.
 
-**Loss — what does a person lose if this silently breaks?** Highest where the loss is irreversible, silent and reaches others:
+**Evidence for a conclusion.** A history is still a history when a pure function reads it all at once. Can every observation be true while the conclusion is false? Try two attempts, each missing a different part of the evidence. For example, two laps that missed different checkpoints can cover the course between them without either being a complete lap. If the claim requires one qualifying history, vary which events belong together, their order and where the decisive outcome occurred. Keep the rule when a model can independently establish the claim from events and compare it with the real verdict.
 
-- a secret or credential sent to a place it was not granted for, or a private name or record disclosed;
-- something published or sent under a name the person did not mean;
-- a person's own work destroyed or overwritten: files they wrote, not copies the tool can make again;
-- bytes installed or run that are not the ones named and verified;
-- **false assurance**: the project's own checker, verifier, approval or record saying something was checked, proved, approved or caught when it was not. Where the project ships a tool others rely on for trust, this ranks with the losses above;
-- authority crossed: an automated agent or a stale actor doing what only a person, or the current holder, may do.
+Set aside, with a reason, requirements whose essential difficulty remains one of the following.
 
-Lower where the loss is one local edit, an arrangement or setting the person can make again, something still recoverable from version control, is seen at once, or is put right by the next run; but note that "the next run repairs it" does not undo what was done with the wrong state meanwhile.
+- An isolated predicate, solver, sorter, conjunction or small decision table that direct property tests or exhaustive fixtures can check. Show why history, attribution and independently changeable routes add nothing before using this exclusion.
+- Parsing, text surgery or filesystem identity where the model would assume away the hard distinctions, such as links, normalization or case. A decision about ownership may be observable using ordinary distinct values even when editing the contents is hard to model.
+- An effect under the control of an outside service that a local binding cannot observe. The project's own decision to send something can still qualify.
+- Wording, layout or presentation whose failure is immediately apparent.
 
-**Escape — why would tests and review miss the break?** Highest for:
+## 4. Weigh each candidate
 
-- a **stale answer**: an operation that read something, waited, and acts on what it read after someone else changed it (compare-and-swap, a check then an awaited call then a second read);
-- an **overtaken operation**: two runs of the same operation, the slower finishing last;
-- a **commit point**: the step where prepared work replaces what stood (a tree swapped in, a file renamed into place, a record written). The rule is that it happens only while everything the work was prepared from still stands; a test that runs one operation alone never sees it break;
-- **evidence for a decision**: where the project concludes something from evidence, ask whether a partial match could count as a whole one, whether evidence for one claim could stand in for another, whether the same evidence could count twice, and whether the conclusion could outlive its grounds. Every observation is true and the conclusion is still wrong;
-- **bookkeeping across runs**: what one run records decides what a later run does or skips, or what it may delete;
-- **several paths to one effect**: the rule must hold on every route (each transport, each cache hit, each entry point), and fixtures cover the common one;
-- a rule whose break is hidden by a success: the request succeeds, the install works, the check passes.
+Score Loss, Escape, Fit and Fault from 1 to 5 each. Keep a short reason for each score. Use the same standard for code that looks correct and code where you notice a defect today.
 
-Look at the code: an `await` between a check and the act it guards, a second read of the same file, a fallback list, a record written at the end of a run, are where these live.
+**Loss.** What does someone lose if this silently breaks? Use the most serious credible history permitted by the surrounding rules. Assume other checks work. Describe the loss at the effect itself and any established use before repair. A short window for the failure affects how often it can happen. Score the consequences assuming it did happen.
 
-**Fit — can a guard check it?** Highest where a model of a handful of events and a few values states one **forbidden effect**; the real code can be driven from a test with stand-ins the project already has, or a hook already sits at the critical step; and the effect can be observed where it lands (the request received, the file on disk, the status returned). Write the model sketch — state, events, the forbidden effect — in three lines; if you cannot, the fit is low.
+- Give 5 to silent disclosure of private information, unintended publication, destruction of unique work, use of unverified material as trusted, a change of effective authority contrary to the holder's decision, or false assurance that others rely on without independent checking.
+- Judge a delayed action as if someone performed it directly. Restoring withdrawn access or displacing a newer grant changes who has authority. The ability to repeat a setup step does not reduce that loss to inconvenience.
+- Ask what can restore the **exact** work present at the instant of a destructive write. Version control and a clean state observed earlier give no protection to an edit saved since. Regenerating the original still loses that edit.
+- Give 4 to serious but recoverable harm or substantial exposure with a further barrier. Use 1–3 for readily reconstructed state, visible inconvenience and smaller losses. If a replaceable result is temporarily wrong, identify who uses it and what that use costs. Count harm before repair, distinguishing a demonstrated consequence from a possible further mistake.
 
-**Fault — is there one small, believable defect?** Name the one-line change a refactor could make that breaks the rule and that the guard would catch: a comparison narrowed to one field, a fallback added, a check dropped from one path, a record written one condition too early. No believable fault, no candidate.
+**Escape.** Why might ordinary tests and review miss the break? Name a test that would still pass and the change of history or route that exposes the fault. Look for stale answers, overtaken operations, waits between validation and use, bookkeeping across runs, partial evidence and unusual paths to an apparent success. Read what fixtures actually assert. Score high when even a straightforward test of the requirement misses the distinction. An absent but decisive one-case fixture adds little reason to invest in a guard.
 
-Then two adjustments:
+**Fit.** Sketch the state, the events and one forbidden effect in three lines. Identify how a module, existing fixture or small probe could drive the real decision and observe the effect where it lands. Stand-ins can supply inputs and capture effects. The implementation must make the decision. Score high when a handful of values and events suffice and the observation is faithful.
 
-- **Last barrier**: raise a rule that nothing else stands behind; lower one that another check enforces again (a server that refuses the same thing, a later step that verifies it). Ask of each "if this breaks, what catches it next?" and write the answer. Be exact: a second check counts only if it can tell the bad case from the good one — a server cannot know what the person asked for, and a later run cannot tell a record a person wrote from one a program wrote.
-- **Reach**: raise a rule that sits on the default path of every install, publication or check.
+**Fault.** Name one small change a refactor might make, such as narrowing a comparison, trying one more destination or acting on an earlier snapshot. Say which observation would expose it. Score its plausibility and precision. Without a credible fault or a way to check the real effect, set the rule aside.
 
-A defect you find in today's code is not a score. Report it, but rank the rule by what its breaking costs and by what a guard adds: a rule whose code is right today and whose silent breaking discloses a secret outranks a rule whose code is wrong today and whose breaking loses a setting.
+**Last barrier.** With the proposed fault present, what independent check can still distinguish the bad history from the good one before the loss? Name it and the routes it covers. A check that would accept either target, or that saw only an earlier version, cannot prevent that substitution. Give priority to the rule where the last opportunity to prevent the loss disappears.
 
-### Step 5: Choose n with spread
+**Reach.** Identify how often the effect occurs and who depends on it. Use reach and the convenience of existing test hooks to settle close comparisons once the consequences and the value added by a guard are comparable. Finding a defect today earns no points.
 
-Name the project's **kinds of harm**, from the losses you found (typically four to six, such as: credentials and disclosure; what is installed or published; a person's own files; trust in the checker's results).
-Then choose:
+## 5. Choose n with spread
 
-1. Rank the candidates by their scores with the adjustments. Loss leads: among rules a guard fits, a higher loss is not outweighed by a more interesting order of events.
-2. For each kind of harm, write down two first picks where both exist: its strongest rule of **state and order** (a stale answer, an overtaken operation or commit point, bookkeeping across runs) and its strongest **barrier on every route**. For the state-and-order pick prefer the rule at the step where the harm becomes real over a rule about an earlier decision of the same operation. The two kinds of rule fail in different ways and neither stands in for the other. First picks take their places before anything else; where they exceed n, the lowest scores among them become the first alternates.
-3. Fill the remaining places by rank. One operation (one command or one flow) holds at most two places, unless a third rule guards a loss the first two leave fully open.
-4. Two rules on one mechanism both stay only where **each can break while the other holds** and the losses differ (which credential is sent, and where a request is sent, are two; a write guarded twice at two steps is one — keep the step where the harm lands).
-5. Of two rules resting on the same evidence, keep the **tighter**: the one whose holding makes a break of the other harmless.
-6. Where the project's own checker is a candidate's subject, prefer the rule at the point where the checker **draws a conclusion from evidence** (what counts as checked, caught, reproduced, approved, fit to release) over a rule about how its inputs or working copies are prepared: a wrong conclusion is the false assurance itself, and a badly prepared input is one of several ways to reach it.
-   List every conclusion the checker reports and the rule that governs each. Three kinds come first, because nothing looks at them again, and each is a first pick of the false-assurance kind where the project has it: the conclusion a **later run reuses** without checking again; the conclusion **automation acts on** (a status that lets something be pushed, merged or released); and the checker's **evidence that it can fail** (a planted defect caught, a negative example reproduced), where a loose match would report a check as effective that catches nothing. A conclusion a person reads and confirms each time comes after these.
-7. Do not let the largest package crowd the list, and do not shut it out: a package that specifies a trust mechanism usually earns two or three places, rarely more.
-8. Do not fill a place with a rule only because its kind is unrepresented, if Step 3 set it aside.
+Name the project's kinds of harm by who loses what. Group different causes of the same harm. Keep distinct interests visible even when the same operation puts them at risk.
 
-### Step 6: Argue against the list
+**Rank by loss first.** Among rules a guard can check, compare the losses in words even when both scored 5. Prefer a direct, irreversible loss with no further barrier over damage to replaceable state whose lasting cost depends on another action. Then compare what ordinary tests miss, how faithfully a guard can check the effect and the strength of the fault. Use reach to break remaining ties. Do not add the four numbers.
 
-Before reporting, challenge the list as a second reader would. With subagents, give a fresh one the candidates of Step 2 (not your choice) and Steps 3 to 5, take its n, and settle each place where the two lists differ; without them, do it yourself in a separate pass.
-For each difference ask, in order:
+**Choose first picks.** For each serious kind of harm, nominate its strongest rule of state and order and its strongest barrier on every route where they exist. One rule may earn both. Prefer the decision that commits the harm over earlier preparation.
 
-1. Is either rule set aside by Step 3 when the test is applied to it as strictly as to the others? Apply to your own favorite the objection you made to another.
-   And the reverse: go through the rules you set aside whose loss you would score 5. For each, is it a barrier on every route? If so it comes back as a candidate and is compared with the weakest rule on the list.
-2. Does one stand as the last barrier where the other has a check behind it?
-3. Is one the tighter of two on the same evidence?
-4. Which loss is irreversible and reaches other people?
+When several operations risk the same kind of harm, compare their conditions explicitly. A decision that depends on how ownership changed over time usually gains more from a guard than one settled by testing for existence. Where independent operations can each destroy different irreplaceable work, bring the strongest protection for each to the comparison even if both depend on state and order.
 
-Then check the finished list once against Step 5: every kind of harm has its first picks or a written reason why not, no operation holds a third place without its reason, and no rule on the list has a loss you scored below 4 while a rule with loss 5 that a guard fits sits among the alternates.
+For a system that checks or approves work, use the inventory of conclusions from section 2. Prefer the conclusions others trust over how their inputs are prepared. Give each of the following its own first pick wherever an ordinary path relies on it without independent verification.
 
-Change the list where the answer goes against it. The rules that lose are the alternates.
+- **A conclusion later work reuses.** Compare the rule for making the assertion with the rule for using it. Suppose the reader follows its rule perfectly. Could it accept an apparently matching assertion about work that never justified it? If so, prefer the rule governing what the writer may attest to. State that rule at the write and show the later reliance in the harm and model. If the assertion is sound and only its use can go wrong, choose the reader.
+- **A conclusion automation acts on.** Trace the action back to the decision that authorizes it. Collect all alternative grounds for the same veto, including those outside the example used for the fault. State how the veto affects both the immediate verdict and any permission derived from it where the specs require both.
+- **Evidence that a check can detect failure.** Distinguish detecting some failure from demonstrating the particular failure claimed. Try a history that satisfies the broad finding while leaving the specific claim unsupported. Prefer the more discriminating requirement when the system gives credit for that specific claim.
 
-### Step 7: Report
+Take the strongest eligible pick for each serious harm before repeating a kind. Then compare remaining first picks by rank and fill any open places from the rest. If picks exceed `n`, use the same ranking to decide the cutoff. Spread cannot promote a weak candidate over a materially greater loss.
 
-Give, in this order:
+Keep two rules on one mechanism only when each can break while the other holds and the losses differ. Where one rule makes a break of another harmless, prefer that stronger protection. Each place beyond two on one operation needs a loss the others leave fully open. Apply this to the operation, regardless of which packages state its rules.
 
-- **Already guarded**: the rules left out by Step 1.
-- **The n rules**, grouped by kind of harm. For each: the item ID or IDs; the single requirement in one or two plain sentences that would still be understood without the spec open; the harm; why tests miss a break; the model sketch (state, events, forbidden effect); the fault to keep; and what, if anything, stands behind it.
-- **Alternates**: the next five, each with the reason it lost its place.
-- **Set aside**: the strongest rules Step 3 or Step 6 excluded, each with its reason, so a reader can disagree.
+## 6. Challenge the cutoff
 
-Say plainly that this is a judgment: which rules a project guards is the person's to decide.
+Give a fresh reader the pooled inventory, including rejected candidates, with the same read-only scope, exclusions and instructions as the first readers. Withhold your ranking. Ask for an independent selection of `n` rules and any missing obligations. Without subagents, make a separate pass. Reopen the spec clauses behind disagreements and omissions.
+
+Check the following even where the lists agree.
+
+1. Reread the whole items behind the finalists, including secondary citations. Did a neighboring requirement disappear into a citation or a second forbidden effect with no fault of its own? Did a single example shrink a broader rule? For each general precondition chosen, compare it with the strongest rule that can still break in a permitted run.
+2. Reconsider serious exclusions and low scores. For any rejection based on a shared check, repeated checks or tests that catch their removal, explain what would catch the fault in section 3 that keeps every check. Did a different route, a claim assembled from different observations or a person's intervening action escape notice? Apply the same objections to your favorites.
+3. Compare the strongest omission in each kind of harm with the weakest finalist. Assume each proposed fault in turn and let everything else work correctly. What harm remains, who can still prevent it, and what could an ordinary fixture settle? Repeat the comparison without credit for a convenient hook or a defect found today.
+
+Change the list where the answers warrant it. Check that each first pick is present or lost an explicit comparison. Reapply the tests in section 5 for shared mechanisms and operations.
+
+## 7. Report
+
+Give these in order.
+
+- **Already guarded.** Identify the precise requirements and item IDs excluded in section 1.
+- **The n rules.** Group by kind of harm. For each give its item ID or IDs and the complete single requirement in plain language. Explain the loss, why tests might miss the break, the model's state, events and forbidden effect, where to observe it on real code, the fault to keep and what protection remains.
+- **Alternates.** Give the next five eligible rules where available, each with its ID and the comparison that cost it a place.
+- **Set aside.** Give the strongest exclusions with their IDs and reasons.
+
+If fewer than `n` qualify, explain the shortfall. Keep possible defects noticed while reading separate from the ranking. The recommendations are a judgment. The person decides which rules deserve a guard.

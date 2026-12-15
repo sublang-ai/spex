@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// `spex whoami [--registry <url> | --space <url>]` (cli-12, DR-168,
+// `spex whoami [--registry <url> | --space <url>]` (cli-12, DR-216,
 // DR-165): this folder's registry account, or the explicitly selected
 // registry or Space account alone: its kind, its name as
 // cli-22 names it, and `@<login>` or `signed out`, the home's default
