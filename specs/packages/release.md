@@ -147,6 +147,13 @@ When preparing a release tag, the developer/agent shall verify that the tarball 
 
 When preparing a CLI release, the maintainer shall run the smoke over the build, the spec lint and the installed user pass: pack the release into an isolated prefix and exercise the documented fresh and upgrading user journeys through its `spex` executable, retaining the scratch directory of a failed stage and running the full release validation independently [[release-18](#release-18)].
 
+#### release-61
+
+When the installed smoke runs [[release-20](#release-20)], it shall exercise the commands needed by the guard skill [[agent-skills-13](agent-skills.md#agent-skills-13)]:
+
+- Check the installed `verify` help for `--full` and `--keep` [[cli-21](cli.md#cli-21)].
+- With `SPEX_TLAPM` set, approve a fixture guard [[guards-16](guards.md#guards-16)], verify it by name in full with retained statements [[guards-41](guards.md#guards-41)], then verify it again on deliberately faulty code with no agent [[guards-17](guards.md#guards-17)].
+
 #### release-24
 
 When preparing a CLI release tag, the developer/agent shall run the live migration smoke (`npm run smoke:migration`) — a real coding agent migrating the bundled previous-generation fixture with the packed CLI's printed prompt ([DR-022](../decisions/022-prompt-based-migration.md)) — and record its outcome with the tag:
@@ -243,6 +250,10 @@ When a CLI change breaks the executable or a declared export, the release shall 
 #### release-23
 
 When a release candidate tarball is inspected via `npm pack --dry-run`, the inspection shall find no test files and no source files that are not required at runtime in the file list, asserting the runtime-files hygiene of the `files` field [[release-12](#release-12)] and the workflow's package validation [[release-13](#release-13)].
+
+#### release-62
+
+When the smoke runs against the installed tarball, it shall assert that both options appear in help and, with the proof system configured, that the named guard passes, its proof statements and check record exist and the same guard fails with `Violated on the code` after the fault is applied [[release-61](#release-61)].
 
 ### Release Workflow
 
