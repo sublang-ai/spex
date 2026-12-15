@@ -6,6 +6,10 @@
 The whole path on one page: find a rule worth guarding, have your agent draft its guard, approve it, and check it on every change.
 The [README](../README.md#how-to-guard-a-rule) shows the idea on a worked example, and [Guards](guards.md) is the full guide.
 
+> [!IMPORTANT]
+> This guide requires `spex verify --full` and `--keep` with proof statements.
+> The CLI on npm can lag behind `main`. To follow `main`, [use the CLI and skill from one checkout](#use-a-source-checkout).
+
 ## Before you start
 
 | You need | How |
@@ -127,3 +131,31 @@ The agent [checks what those tests add](guards.md#strengthen-an-existing-guard) 
 | Code the rule depends on | `spex verify` tests the changed code against the model as it stands. If the two no longer match, ask your agent to [bring the guard in step](guards.md#bringing-a-guard-in-step), then commit the revision with the new `checked.json` |
 | The rule, a case, or an item either cites | Ask your agent to update the guard: it has the model and proofs drafted again. Then run `spex approve <guard>` again, since the earlier approval no longer counts |
 | The code breaks the rule | `spex verify` prints the sequence that shows it; fix the code, not the rule |
+
+## Use a source checkout
+
+For the version of this guide on `main`, build Spex with Node.js 22.15 or later in a separate folder.
+These commands put the CLI on your shell’s path using a temporary npm prefix.
+
+```sh
+git clone https://github.com/sublang-ai/spex.git
+cd spex
+npm ci
+npm run build
+SPEX_SOURCE="$PWD"
+SPEX_PREFIX=$(mktemp -d)
+npm install --global --prefix "$SPEX_PREFIX" .
+export PATH="$SPEX_PREFIX/bin:$PATH"
+spex verify --help
+```
+
+Return to your project in the same shell and install the skill from that checkout.
+
+```sh
+npx skills add "$SPEX_SOURCE" --skill guard
+```
+
+Start your agent from this shell so it uses the same `spex`.
+Skip the published CLI install and the remote `guard` install in step 1.
+For step 6, build the same commit in CI and run `spex verify` in your project.
+After switching source revisions, run `spex verify --full` because different commits can report the same development version.
