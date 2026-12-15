@@ -1,10 +1,10 @@
 ---
 name: guard-candidates
-description: Recommends up to n of the most valuable unguarded behavior requirements from a project's Spex specifications, ten by default. Use when asked which rules to guard, where to start with guards, or what to prioritize for formal verification. Weighs the cost of a silent failure, gaps in ordinary tests and review, and the feasibility of checking the real code against a small model. Reports the recommended rules, model sketches, faults, alternates and exclusions. Not for drafting a guard, which is the guard skill.
+description: Recommends the most valuable unguarded rules for Spex guards from specifications, code, tests, fixes and issue or pull request history. Works with complete, partial or no specs. Use when asked which rules to guard, where to start with formal verification or which defects a guard could catch. Gives recommendations only. Use guard to draft a chosen rule.
 license: Apache-2.0
 metadata:
   author: sublang-ai
-  version: "1.3.0"
+  version: "2.0.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -12,25 +12,31 @@ metadata:
 
 # Guard candidates
 
-Choose the `n` behavior requirements most worth a guard. Default to 10. Read the specs, code and tests without changing the project or running its tests.
+Choose the `n` behavior requirements most worth a guard. Default to 10. Cover the requested scope or the whole project. Work from the project root without changing the project or running its tests. Never scaffold, draft, approve or verify a guard during selection.
 
 A **guard** protects one **rule** on every change. It proves the rule on a small model of events and effects and checks the real implementation against the model. A small, plausible defect kept as a **fault** must make the guard fail. Drafting and approving a guard takes work. Look for serious losses that ordinary tests and review can easily miss and a guard can prevent.
 
-## 1. Establish what a guard can check here
+## Step 1. Establish what a guard can check here
 
-Read the spec index, the decisions and specifications defining guards, and an existing guard if available. Find out what the model must expose and what a binding can drive and observe on the real code.
+Read project guidance, purpose and limits. Inspect the actual entry points, background jobs, major effects and shared controls. Read the spec index, guard decisions, definitions and examples where available. Check for tests, accessible history and issue or pull request sources. Find out what a model can expose and a binding can drive and observe.
 
-For every existing guard, follow its test item to the behavior requirement and read the cases. Record the item ID and the precise promise protected. Exclude that promise and its restatements. Other clauses of the same item and similar operations on other resources remain eligible. Ordinary tests alone do not establish guard coverage.
+If missing context could change the selection, **ask the user once** for what is missing, for example “Are there important losses to prioritize, or issues, PRs or incidents I should include? Links, exports or a date range help.” Use what they already supplied. Continue with available evidence if they have none or cannot answer. Never ask them to classify their specs.
 
-## 2. Find the requirements before ranking them
+Inspect each direct folder under `guards/` except `bindings`. For every existing guard, follow its test item (the folder name) through its single same-file behavior citation and read the cases. Record the item ID and precise promise protected. Exclude that promise and its restatements. Do this regardless of approval or check status. Other clauses of the same item and similar operations on other resources remain eligible. If the link is ambiguous or missing, inspect cases, translations and bindings. Set unresolved matches aside as uncertain. Neither a spec nor an ordinary test establishes guard coverage.
 
-Read every behavior item of every spec package in full, including long packages and the project's own checking and automation tools. Follow cross-references. Use the current specs to establish the requirements and the implementation to locate their effects.
+## Step 2. Find the requirements before ranking them
 
-Only the lead assigns readers. With subagents, divide the packages among them, splitting long ones. Give every reader the read-only instructions, the exclusions from section 1 and sections 2 through 5. Without subagents, use separate passes.
+Read every behavior item of every spec package in full within scope, including long packages and the project's own checking and automation tools. Follow cross-references. Map each consequential operation, its routes and effects to the promises actually stated. Check the match in both directions. A package name, a file count or the existence of `specs/` tells you little about coverage.
+
+- **Specified behavior.** Use the current requirements as intent. Trace them to code and assertions. If they cover the operations, proceed with that inventory. Investigate history where it could change a close decision or the user requests it.
+- **Gaps.** Follow [Mining project evidence](references/project-evidence.md) and the [ranking criteria](references/ranking.md) for every uncovered operation or clause, and for historical analysis. With no specs or only specs supporting existing guards, survey the whole scope this way. Start from intended outcomes, trace writers, compare tests with recent changes and check serious repairs. Continue even without Git or a tracker.
+- **Mixed evidence.** Merge both sources into one inventory before ranking. Cite item IDs where available and file and symbol otherwise. Label inferred promises and assumptions. Where implementation and intent disagree, keep the stated requirement and flag the conflict for the person. A current implementation alone cannot establish intent.
+
+Only the lead assigns readers. With subagents, divide packages or operations among them, splitting long ones. Give each the read-only scope, exclusions, steps 2 through 5 and applicable references. Without subagents, use separate passes.
 
 Build a **compact inventory before pruning**. Each reader returns one line per consequential requirement, including any scored low or set aside and why, plus scores and evidence for the strongest candidates. Pool these inventories without a per-reader cutoff. Both later readings can miss an entire kind of loss if they see only local favorites.
 
-In the inventory, give the item ID, operation or mode, effect, and condition that must hold for the effect to be allowed. Read bullets and table rows individually. For each consequential operation, follow it from the person's choice to what actually happens. Ask these questions wherever they apply.
+In the inventory, give the item ID or source, operation or mode, effect, and condition that must hold for the effect to be allowed. Read bullets and table rows individually. For each consequential operation, follow it from the person's choice to what actually happens. Ask these questions wherever they apply.
 
 - **Who learns what?** Separate where a request may go, what it may carry, and what may be accepted from the reply. Suppose the request has no secret attached, fails, and its reply is discarded. Could the contact alone disclose something? Compare open-ended searches with operations bound by a prior choice. Account for every attempt, including fallbacks.
 - **Who may change what?** Distinguish creation, replacement and removal. Inspect each operation that can write over existing work, including maintenance modes. Hold the name fixed and vary who supplied the present contents. Something originally generated can become a person's own work. What evidence still permits replacement?
@@ -43,9 +49,9 @@ In the inventory, give the item ID, operation or mode, effect, and condition tha
 
 **Keep the whole promise.** Different ways of triggering one prohibition belong together. If any of several changes invalidates a decision, include every specified class of change and what that invalidation means for the result. One fault may exercise just one case. Its scope must not narrow the rule.
 
-## 3. Decide where a model adds value
+## Step 3. Decide where a model adds value
 
-Apply these tests to the specified effect before excluding a candidate. Describe two histories an ordinary test might treat alike but the rule must distinguish.
+Apply these tests to the proposed effect before excluding a candidate. Describe two histories an ordinary test might treat alike but the rule must distinguish.
 
 **State and order.** Keep a rule if the same final action is legitimate in one history and wrong in another. Vary what happened between a read and a write, who acted last, what an earlier run recorded, or what changed after a successful check. Find the commit point where the decision takes effect.
 
@@ -62,18 +68,18 @@ Set aside, with a reason, requirements whose essential difficulty remains one of
 - An effect under the control of an outside service that a local binding cannot observe. The project's own decision to send something can still qualify.
 - Wording, layout or presentation whose failure is immediately apparent.
 
-## 4. Weigh each candidate
+## Step 4. Weigh each candidate
 
 Score Loss, Escape, Fit and Fault from 1 to 5 each. Keep a short reason for each score. Use the same standard for code that looks correct and code where you notice a defect today.
 
 **Loss.** What does someone lose if this silently breaks? Use the most serious credible history permitted by the surrounding rules. Assume other checks work. Describe the loss at the effect itself and any established use before repair. A short window for the failure affects how often it can happen. Score the consequences assuming it did happen.
 
-- Give 5 to silent disclosure of private information, unintended publication, destruction of unique work, use of unverified material as trusted, a change of effective authority contrary to the holder's decision, or false assurance that others rely on without independent checking.
+- Give 5 to irreversible loss of value, silent disclosure of private information, unintended publication, destruction of unique work, use of unverified material as trusted, a change of effective authority contrary to the holder's decision, or false assurance that others rely on without independent checking.
 - Judge a delayed action as if someone performed it directly. Restoring withdrawn access or displacing a newer grant changes who has authority. The ability to repeat a setup step does not reduce that loss to inconvenience.
 - Ask what can restore the **exact** work present at the instant of a destructive write. Version control and a clean state observed earlier give no protection to an edit saved since. Regenerating the original still loses that edit.
 - Give 4 to serious but recoverable harm or substantial exposure with a further barrier. Use 1–3 for readily reconstructed state, visible inconvenience and smaller losses. If a replaceable result is temporarily wrong, identify who uses it and what that use costs. Count harm before repair, distinguishing a demonstrated consequence from a possible further mistake.
 
-**Escape.** Why might ordinary tests and review miss the break? Name a test that would still pass and the change of history or route that exposes the fault. Look for stale answers, overtaken operations, waits between validation and use, bookkeeping across runs, partial evidence and unusual paths to an apparent success. Read what fixtures actually assert. Score high when even a straightforward test of the requirement misses the distinction. An absent but decisive one-case fixture adds little reason to invest in a guard.
+**Escape.** Why might ordinary tests and review miss the break? Name a test that would still pass and the change of history or route that exposes the fault. Look for stale answers, overtaken operations, waits between validation and use, bookkeeping across runs, partial evidence and unusual paths to an apparent success. Read what fixtures actually assert. If no relevant test is available, say so and label the example test as hypothetical. Missing tests alone do not justify a high score. Score high when even a straightforward test of the requirement misses the distinction. An absent but decisive one-case fixture adds little reason to invest in a guard.
 
 **Fit.** Sketch the state, the events and one forbidden effect in three lines. Identify how a module, existing fixture or small probe could drive the real decision and observe the effect where it lands. Stand-ins can supply inputs and capture effects. The implementation must make the decision. Score high when a handful of values and events suffice and the observation is faithful.
 
@@ -83,15 +89,20 @@ Score Loss, Escape, Fit and Fault from 1 to 5 each. Keep a short reason for each
 
 **Reach.** Identify how often the effect occurs and who depends on it. Use reach and the convenience of existing test hooks to settle close comparisons once the consequences and the value added by a guard are comparable. Finding a defect today earns no points.
 
-## 5. Choose n with spread
+## Step 5. Choose n with spread
 
 Name the project's kinds of harm by who loses what. Group different causes of the same harm. Keep distinct interests visible even when the same operation puts them at risk.
 
-**Rank by loss first.** Among rules a guard can check, compare the losses in words even when both scored 5. Prefer a direct, irreversible loss with no further barrier over damage to replaceable state whose lasting cost depends on another action. Then compare what ordinary tests miss, how faithfully a guard can check the effect and the strength of the fault. Use reach to break remaining ties. Do not add the four numbers.
+**Rank by loss first.** Among rules a guard can check, compare the losses in words even when both scored 5. Prefer a direct, irreversible loss with no further barrier over damage to replaceable state whose lasting cost depends on another action. Then compare what ordinary tests miss, how faithfully a guard can check the effect and the strength of the fault. For comparable losses weigh confirmed serious failures, independent recurrence and reach. When several paths enforce the same outcome, prefer the rule at the effect over one path's internal safeguard if it catches the same loss. Do not count one repair again for its test or edit. Unknown history carries no penalty. Do not add the four numbers.
 
 **Choose first picks.** For each serious kind of harm, nominate its strongest rule of state and order and its strongest barrier on every route where they exist. One rule may earn both. Prefer the decision that commits the harm over earlier preparation.
 
-When several operations risk the same kind of harm, compare their conditions explicitly. A decision that depends on how ownership changed over time usually gains more from a guard than one settled by testing for existence. Where independent operations can each destroy different irreplaceable work, bring the strongest protection for each to the comparison even if both depend on state and order.
+**Destruction of work.** Give each independent operation that can silently destroy different irreplaceable work its own first pick. Compare a deliberate edit with routine maintenance that can touch work the person never chose to change. Follow ownership through replacement and later removal. Can a decision to skip something now create a false claim to it later? If ownership at the boundary is unclear, test the unambiguous case first. An uncertain exception does not weaken an explicit guarantee.
+
+**Trace both ends of a handoff.** If others rely on what is delivered, compare these independently before giving a second place to one operation.
+
+- **Identity at commitment.** Hold authorization, destination and validation correct. Could a different, equally valid object be committed under the identity the person chose? Follow that choice through every lookup. Compare the harm of a false attribution with a change of contents or destination alone.
+- **Integrity at use.** What lets the recipient trust the result? Keep the original evidence valid and vary the value actually put to use. An earlier check of a mutable source cannot settle this. A short interval, even inside one call, still admits two histories if another writer can intervene.
 
 For a system that checks or approves work, use the inventory of conclusions from section 2. Prefer the conclusions others trust over how their inputs are prepared. Give each of the following its own first pick wherever an ordinary path relies on it without independent verification.
 
@@ -103,25 +114,29 @@ Take the strongest eligible pick for each serious harm before repeating a kind. 
 
 Keep two rules on one mechanism only when each can break while the other holds and the losses differ. Where one rule makes a break of another harmless, prefer that stronger protection. Each place beyond two on one operation needs a loss the others leave fully open. Apply this to the operation, regardless of which packages state its rules.
 
-## 6. Challenge the cutoff
+## Step 6. Challenge the cutoff
 
-Give a fresh reader the pooled inventory, including rejected candidates, with the same read-only scope, exclusions and instructions as the first readers. Withhold your ranking. Ask for an independent selection of `n` rules and any missing obligations. Without subagents, make a separate pass. Reopen the spec clauses behind disagreements and omissions.
+Give a fresh reader the pooled inventory, including rejected candidates, with the same read-only scope, exclusions and instructions as the first readers. Withhold your ranking. Ask for an independent selection of `n` rules and any missing obligations. Without subagents, make a separate pass. Reopen the clauses or source evidence behind disagreements and omissions.
 
 Check the following even where the lists agree.
 
-1. Reread the whole items behind the finalists, including secondary citations. Did a neighboring requirement disappear into a citation or a second forbidden effect with no fault of its own? Did a single example shrink a broader rule? For each general precondition chosen, compare it with the strongest rule that can still break in a permitted run.
+1. Reread the whole items behind the finalists, including secondary citations, or retrace inferred rules through code, assertions and repairs. Did a neighboring requirement disappear into a citation or a second forbidden effect with no fault of its own? Did a single example shrink a broader rule? For each general precondition chosen, compare it with the strongest rule that can still break in a permitted run.
 2. Reconsider serious exclusions and low scores. For any rejection based on a shared check, repeated checks or tests that catch their removal, explain what would catch the fault in section 3 that keeps every check. Did a different route, a claim assembled from different observations or a person's intervening action escape notice? Apply the same objections to your favorites.
 3. Compare the strongest omission in each kind of harm with the weakest finalist. Assume each proposed fault in turn and let everything else work correctly. What harm remains, who can still prevent it, and what could an ordinary fixture settle? Repeat the comparison without credit for a convenient hook or a defect found today.
 
 Change the list where the answers warrant it. Check that each first pick is present or lost an explicit comparison. Reapply the tests in section 5 for shared mechanisms and operations.
 
-## 7. Report
+## Step 7. Report
 
-Give these in order.
+State scope, how well the specs cover it, sources used and gaps. Give these in order.
 
-- **Already guarded.** Identify the precise requirements and item IDs excluded in section 1.
-- **The n rules.** Group by kind of harm. For each give its item ID or IDs and the complete single requirement in plain language. Explain the loss, why tests might miss the break, the model's state, events and forbidden effect, where to observe it on real code, the fault to keep and what protection remains.
-- **Alternates.** Give the next five eligible rules where available, each with its ID and the comparison that cost it a place.
-- **Set aside.** Give the strongest exclusions with their IDs and reasons.
+- **Already guarded.** Identify the precise requirements and item IDs excluded in section 1. Distinguish uncertain matches.
+- **The n rules.** Give one ranked list, naming the harm for each. State one complete promise in plain language with scope, exceptions, source file and symbol, and item IDs where present. Mark inferences. Give a permitted history and a forbidden outcome, loss, test gap, model state and events, real observation, plausible fault and remaining protection. When mining, include the assertion, change and historical evidence described in the guide, how it affected selection and the limits of any estimates.
+- **Alternates.** Give the next five eligible rules where available, each with its source and the comparison that cost it a place.
+- **Set aside.** Give the strongest exclusions with sources and reasons.
 
-If fewer than `n` qualify, explain the shortfall. Keep possible defects noticed while reading separate from the ranking. The recommendations are a judgment. The person decides which rules deserve a guard.
+If fewer than `n` qualify, explain the shortfall. Keep possible defects noticed while reading separate from the ranking. The person decides which rules deserve a guard.
+
+## Customizing
+
+Edit `references/ranking.md` to adjust how project evidence influences close decisions.

@@ -13,7 +13,7 @@ Amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md).
 A guard costs time to draft and approve ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)), and `guard` starts with a rule the person has chosen ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
 Ranking each package separately can hide a whole kind of loss.
 
-Each score counts matches with the ten rules in `docs/guard-candidates/reference.md` in a clean run with n = 10.
+For the original spec survey, each score counts matches with the ten rules in `docs/guard-candidates/reference.md` in a clean run with n = 10.
 The overlap is in-sample because every round refined the skill against this list or an earlier version that differed by one rule.
 
 | Round | Skill version | Claude Opus 5.5 | GPT-6.3 Astra |
@@ -24,9 +24,11 @@ The overlap is in-sample because every round refined the skill against this list
 
 ## Decision
 
-Ship `guard-candidates` as a separate skill because choosing rules is an occasional read-only survey of the whole project, while `guard` drafts one guard with a person for a chosen rule.
+Ship `guard-candidates` as the single entry for selection because choosing rules is an occasional read-only survey of the whole project, while `guard` drafts one guard with a person for a chosen rule.
 Keep ranking out of the `spex` command line because it requires judgment about the specs and code, and the CLI has no language model of its own ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
-Keep the procedure in `SKILL.md` alone and give readers its steps directly, with no file under `references/`, because the weighing is the procedure the runs measured and has no wording or threshold for users to tune.
+Compare actual operations with the behaviors specified for them before choosing how to find candidates.
+Use specifications where they establish intent and mine project evidence where they leave gaps, including projects whose only specs support existing guards ([DR-262](262-mining-rules-from-project-evidence.md)).
+Keep one inventory and cutoff so the user needs neither to assess spec coverage nor to reconcile two shortlists.
 Read the specs, code and tests without changing the project or running its tests.
 Exclude only the precise promises already guarded and their restatements, then pool every consequential requirement before pruning.
 Look for histories, routes and evidence that ordinary tests can miss and a small model can distinguish on the real code.
