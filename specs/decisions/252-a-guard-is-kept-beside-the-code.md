@@ -7,7 +7,7 @@
 
 Accepted (2026-11-25); revised (2026-12-14).
 Amends [DR-145](145-merge-on-green.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-199](199-release-gated-full-validation.md), [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-244](244-a-guard-is-checked-on-the-implementation.md).
-Amended by [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md).
+Amended by [DR-256](256-what-a-guard-models-and-observes.md), [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-264](264-checks-for-skills-and-documentation.md).
 
 ## Context
 
@@ -83,15 +83,16 @@ Use fixed tool options independent of environment overrides and fresh folders ou
 ### This repository
 
 Trust committed check records here.
-Run `spex verify` before a push ([DR-145](145-merge-on-green.md)), on every pull request to `main` regardless of paths and on a request without full validation.
+Run `spex verify` before a push and on pull requests to `main` except for the changes covered by the reduced checks of [DR-264](264-checks-for-skills-and-documentation.md).
+Also run it on a request without full validation.
 Run `spex verify --full` on a request for full validation and in release validation on the prepared tree ([DR-199](199-release-gated-full-validation.md)) so publication depends on a fresh model check and proof of every guard.
 Name no agent in these checks and bring guards in step before pushing.
-CI checks the repository's guards once on Linux with Node 22, and maintainers can request full validation separately for tool or installation changes [[release-34](../packages/release.md#release-34)].
+When selected, CI checks the repository's guards once on Linux with Node 22, and maintainers can request full validation separately for tool or installation changes [[release-34](../packages/release.md#release-34)].
 Fetch the proof system there before CLI tests so they exercise real proof acceptance and rejection even when every guard can reuse its proofs.
 The guard integration suites run real TLC on the machine's Java and fail with an error naming Java if it is missing.
 They check proofs with the proof system `SPEX_TLAPM` names.
 Where it names none, they check that a fresh run of the proof step reports the proofs as not accepted for lack of a proof system.
-CI uses download caches for TLC ([DR-228](228-ci-keeps-its-downloads.md)), and pre-push fetches the rolling proof build when `SPEX_TLAPM` names none.
+For guard checks, CI uses download caches for TLC ([DR-228](228-ci-keeps-its-downloads.md)), and pre-push fetches the rolling proof build when `SPEX_TLAPM` names none.
 Refresh a cached proof system only from a newer release file and unpack each build separately.
 Keep each replaced build for at least a day after replacement so concurrent checks can finish [[release-35](../packages/release.md#release-35)].
 
