@@ -39,18 +39,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `guard-candidates` 2.0.0 replaces `rule-miner` and recommends rules
   whether your specs cover all, some or none of the project. Install it
   with `npx skills add sublang-ai/spex --skill guard-candidates` and
-  [ask for one shortlist](README.md#find-rules-to-guard). If you installed
-  `rule-miner`, transfer any custom choices in `references/ranking.md` to
-  the new skill, then uninstall the old one in the same scope.
-- Pull requests now run `spex verify` to validate the code and kept
-  faults while reusing model checks and proofs from matching committed
-  records. Release validation still runs `spex verify --full`.
+  [ask for one shortlist](README.md#find-rules-to-guard). See the
+  [upgrade guide](docs/upgrading.md#from-rule-miner) to keep your ranking preferences.
+- [Documentation and skill changes](specs/packages/release.md#release-63)
+  get a shorter pre-push check and CI run. Other pull requests run the
+  CLI tests and `spex verify` in parallel, reusing recorded model checks
+  and proofs where they match. Releases still run `spex verify --full`.
 - The CLI, its guard, the scaffold and the skills build and test from the
   root of this repository, which now holds the one package. The
   [Spex IDE](https://github.com/sublang-ai/spex-ide) has its own
   repository and consumes the published CLI.
 - The README is now a short introduction to Spex. The command reference,
   the guard guide and the upgrade notes are under [`docs/`](docs).
+- The `guard` skill 3.10.3 reports missing CLI options or proof
+  statements and stops without trying other builds. The
+  [quickstart](docs/guard-quickstart.md#use-a-source-checkout) explains
+  how to use the CLI and skill from one checkout.
 - **Breaking:** `GitHostClient.signOutRefused` in
   `@sublang/spex/git-host` takes the pair a call presented, from the new
   `accessCredential()`, in place of its access secret: an access secret

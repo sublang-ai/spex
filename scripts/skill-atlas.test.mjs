@@ -3800,7 +3800,7 @@ describe('the repository\'s skills', () => {
     assert.match(proofs, /`<folder>\/<guard>\/statements\/` holds `Declaration.tla`, every translation and a `SpexStatements_<name>.tla` for each/);
     assert.match(proofs, /without proof files or TLAPM/);
     assert.match(proofs, /Do not create placeholders or overwrite existing proofs/);
-    assert.match(proofs, /`Proofs: accepted` or `Proofs: not accepted`[^\n]*statement is missing[^\n]*report the CLI version[^\n]*repeat the kept run[^\n]*before contacting any Prover/);
+    assert.match(proofs, /`Proofs: accepted` or `Proofs: not accepted`[^\n]*statement is missing[^\n]*report the CLI version and the missing statements\. Stop before contacting any Prover/);
     assert.match(proofs, /does not apply to `Proofs: not checked` or `Not run again:`/);
     assert.match(proofs, /`Expr.Anon: Recursive`[^\n]*proofs-<n>/);
     assert.match(proofs, /translation alone triggers the error[^\n]*its Drafter as a form correction[^\n]*full input domain/);
@@ -4023,11 +4023,12 @@ describe('the repository\'s skills', () => {
     assert.match(String(guard.frontmatter.compatibility), /\bJava 11 or later\b/, 'and Java');
     assert.match(text, /`spex verify --help`[^\n]*`--full` and `--keep`[^\n]*`npx @sublang\/spex verify --help`/);
     assert.match(text, /`spex --version` or `npx @sublang\/spex --version`/);
-    assert.match(text, /Switch builds only with the person's agreement/);
-    assert.match(text, /@latest verify --help[^\n]*@next verify --help/);
-    assert.match(text, /commit is unknown[^\n]*`main`[^\n]*`metadata.version`/);
-    assert.match(text, /Run `npm ci` and `npm run build`[^\n]*`node \/path\/to\/spex\/dist\/cli\.js`/);
-    assert.ok(text.includes('`git -C /path/to/spex rev-parse HEAD`'));
+    assert.match(text, /If either option is missing, report the missing options[^\n]*Stop without switching builds/);
+    for (const instructions of [text, guardZh]) {
+      assert.doesNotMatch(instructions, /@sublang\/spex@(?:latest|next)|node \/path\/to\/spex|git -C \/path\/to\/spex/);
+    }
+    assert.match(guardZh, /若缺少任何一个选项[^\n]*就此停止，不要切换构建/);
+    assert.match(text, /Include the Spex version and, for a source build, its commit/);
     assert.match(text, /different version checks the model and proofs again and needs TLAPM/);
     assert.match(text, /same development version[^\n]*`spex verify --full <guard>`/);
     assert.match(instep, /do not switch builds[^\n]*commit what you revised[^\n]*proofs await a compatible CLI/);

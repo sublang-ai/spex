@@ -5,6 +5,20 @@
 
 The [changelog](../CHANGELOG.md) lists every change of each release.
 
+## From rule-miner
+
+`guard-candidates` 2.0.0 replaces `rule-miner` and works with or without specs.
+You can upgrade the skill independently of the Spex CLI.
+
+1. Save any changes you made to `rule-miner/references/ranking.md`.
+2. In the same project, run `npx skills add sublang-ai/spex --skill guard-candidates`.
+   If you installed `rule-miner` globally, add `-g` to both the install and removal commands.
+3. Apply your saved preferences to the new skill's [ranking guide](../skills/guard-candidates/references/ranking.md).
+4. Replace `rule-miner` with `guard-candidates` in saved prompts and workflows, then run `npx skills remove rule-miner`.
+
+Ask your agent to [find rules to guard](../README.md#find-rules-to-guard).
+It checks the available specs, guards and project evidence before recommending rules.
+
 ## From 7.x
 
 - Library consumers: `GitHostClient.signOutRefused` in

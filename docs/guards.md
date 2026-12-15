@@ -405,8 +405,8 @@ lock-9 — checks the rule lock-3:
 Without `SPEX_TLAPM`, this first run of the guard reads `Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable`.
 Its result is `Inconclusive` with that reason under it, the versions line names `no proof system`, and the block ends `Does not pass — the result is Inconclusive`.
 
-This repository guards two of its own rules the same way.
-Run here, `spex verify` checks `environments-56` and `environments-58` and ends `2 of 2 guards pass.`
+This repository checks [its own guards](../guards) the same way.
+For example, run `node dist/cli.js verify environments-56 environments-58` in a built checkout to check just those two guards.
 
 ## Results
 
@@ -820,7 +820,8 @@ It changes neither the code, the rule nor a case, and TLC then finds `Rule broke
 
 Run `spex verify` on every change after lint and tests, with Java, Node 22.15 or later, the proof system and `spex`.
 Run `spex verify --full` on the tree you intend to release and when you change how you install or pin TLC or the proof system.
-This repository runs plain `spex verify` on every pull request and checks all guards in full for releases.
+This repository runs plain `spex verify` on pull requests except for [selected documentation and skill changes](../specs/packages/release.md#release-63).
+It checks all guards in full for releases.
 For a tool change in this repository, request a separate run of the CI workflow on the branch with `full` selected.
 
 These GitHub Actions jobs assume your project installs `@sublang/spex` with `npm ci`, and runs on Linux.
@@ -972,11 +973,7 @@ Use `spex verify --full --keep <folder> <guard>` if a check record would skip th
 
 ## Drafting a guard
 
-Draft a guard with the `guard` skill, then ask your agent to guard a behavior:
-
-```sh
-npx skills add sublang-ai/spex --skill guard
-```
+[Set up the CLI and the `guard` skill together](guard-quickstart.md), then ask your agent to guard a behavior.
 
 With you, it writes the rule and the cases.
 It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently.

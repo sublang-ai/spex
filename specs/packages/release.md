@@ -147,6 +147,13 @@ When preparing a release tag, the developer/agent shall verify that the tarball 
 
 When preparing a CLI release, the maintainer shall run the smoke over the build, the spec lint and the installed user pass: pack the release into an isolated prefix and exercise the documented fresh and upgrading user journeys through its `spex` executable, retaining the scratch directory of a failed stage and running the full release validation independently [[release-18](#release-18)].
 
+#### release-61
+
+When the installed smoke runs [[release-20](#release-20)], it shall exercise the commands needed by the guard skill [[agent-skills-13](agent-skills.md#agent-skills-13)]:
+
+- Check the installed `verify` help for `--full` and `--keep` [[cli-21](cli.md#cli-21)].
+- With `SPEX_TLAPM` set, approve a fixture guard [[guards-16](guards.md#guards-16)], verify it by name in full with retained statements [[guards-41](guards.md#guards-41)], then verify it again on deliberately faulty code with no agent [[guards-17](guards.md#guards-17)].
+
 #### release-24
 
 When preparing a CLI release tag, the developer/agent shall run the live migration smoke (`npm run smoke:migration`) — a real coding agent migrating the bundled previous-generation fixture with the packed CLI's printed prompt ([DR-022](../decisions/022-prompt-based-migration.md)) — and record its outcome with the tag:
@@ -179,24 +186,43 @@ When a pull request opens, reopens, receives a new head, is edited or closes, th
 
 #### release-30
 
-When a push reaches a pull request's branch, the CI workflow shall cancel the run of the head that push supersedes and run the new head once, while preserving explicitly requested and release validation runs ([DR-145](../decisions/145-merge-on-green.md), [DR-199](../decisions/199-release-gated-full-validation.md)).
+When a push reaches a pull request's branch, the CI workflow shall cancel the run of the head that push supersedes and run the new head once regardless of changed paths, while preserving explicitly requested and release validation runs ([DR-145](../decisions/145-merge-on-green.md), [DR-199](../decisions/199-release-gated-full-validation.md)).
+
+#### release-63
+
+When selecting checks for a pull request or `npm run prepush`, the repository shall select reduced checks exactly for a complete, nonempty set of eligible changes and standard checks otherwise ([DR-264](../decisions/264-checks-for-skills-and-documentation.md)):
+
+- For a pull request, compare its base commit with the merge commit under test, checking that the base is the first of its two parents.
+- Before a push, require a non-shallow checkout and compare `HEAD` with its unique merge base with local `origin/main`. Include staged, unstaged and nonignored untracked changes separately so one cannot hide another.
+- Include additions, deletions and both sides of renames. Require nonexecutable regular files (Git mode `100644`) on each side where present.
+- Eligible paths are `README.md`, `CHANGELOG.md`, `specs/map.md`, `specs/packages/agent-skills.md`, `scripts/skill-atlas.test.mjs`, and `.md` files directly in `specs/decisions/` or anywhere under `docs/` or `skills/`.
+- Match case exactly. Each path component starts with an ASCII letter or digit and contains only ASCII letters, digits, periods, hyphens and underscores.
+- Include `specs/packages/agent-skills.md` only if every guard has a readable committed approval record [[guards-15](guards.md#guards-15)] and none lists an item from that package as an input [[guards-14](guards.md#guards-14)].
 
 #### release-34
 
-When CI validates a pull request to `main`, a release or a revision checked on request, it shall build the CLI package, run its tests, lint its specs and check the repository's guards [[guards-17](guards.md#guards-17)] as follows ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-255](../decisions/255-two-repositories-spex-and-spex-ide.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md)):
+When validating any pull request to `main`, a release or a revision checked on request, CI shall build the CLI, lint the specs, run `npm run test:scripts` and exercise Skill Atlas in Chromium, with further checks by invocation ([DR-264](../decisions/264-checks-for-skills-and-documentation.md)):
 
-- on every pull request, including documentation-only changes, and on a request without full validation, run `spex verify` with `SPEX_AGENT` unset [[guards-70](guards.md#guards-70)], validating the code and kept faults and taking the model check and proofs from each guard's committed record where it holds [[guards-62](guards.md#guards-62)] [[guards-63](guards.md#guards-63)];
-- for a release or a request for full validation, run the CLI on each supported platform and Node version and run `spex verify --full` with `SPEX_AGENT` unset, taking nothing from any record [[guards-63](guards.md#guards-63)];
-- in either case, check the repository's guards once on Linux with Node 22, Java for TLC [[guards-9](guards.md#guards-9)] and the configured proof system [[guards-47](guards.md#guards-47)], with one `checks` result for the run [[release-44](#release-44)].
+| Invocation | Additional checks |
+| --- | --- |
+| Pull request with reduced checks [[release-63](#release-63)] | None. Omit Java, TLC and proof system setup. |
+| Other pull request | Run the CLI suite (`npm test`) and `spex verify` in parallel on separate runners. |
+| Request without full validation | Run the CLI suite and `spex verify` on the same runner. |
+| Release or request for full validation | Run the CLI suite on each supported platform and Node version, `spex verify --full` and the installed CLI smoke [[release-20](#release-20)]. |
+
+- Run selected repository guard checks [[guards-17](guards.md#guards-17)] once on Linux with Node 22, Java for TLC [[guards-9](guards.md#guards-9)], the configured proof system [[guards-47](guards.md#guards-47)] and `SPEX_AGENT` unset [[guards-70](guards.md#guards-70)].
+- Plain `spex verify` validates code and kept faults, reusing model checks and proofs where the committed record permits [[guards-62](guards.md#guards-62)]. With `--full` reuse nothing [[guards-63](guards.md#guards-63)].
 
 #### release-44
 
-When a CI invocation reaches its final result, its `checks` job shall always evaluate the aggregate result of the `test` matrix [[release-34](#release-34)] and succeed only on `success`, with failure, cancellation, a skip or a missing result blocking success and no stand-in job substituting for a suite ([DR-199](../decisions/199-release-gated-full-validation.md)).
+When a CI invocation reaches its final result, its `checks` job shall always evaluate job selection and the resulting test matrix [[release-34](#release-34)], requiring success of both the selection and every job in a nonempty matrix, with no substitute for a selected suite ([DR-199](../decisions/199-release-gated-full-validation.md)).
 
 #### release-35
 
-When the developer/agent is about to push, they shall run `npm run prepush`, which refuses a tree holding a conflict marker and then runs `spex lint`, the package build, `spex verify`, taking from each guard's check record what it holds [[guards-62](guards.md#guards-62)] [[guards-63](guards.md#guards-63)] and naming no agent in `SPEX_AGENT` [[guards-64](guards.md#guards-64)], and the browser test type check, pushing only once it passes, its `spex verify` with the proof system `SPEX_TLAPM` names or, where it names none, the rolling build `scripts/proof-system.sh` keeps in the user's cache folder [[guards-47](guards.md#guards-47)] ([DR-145](../decisions/145-merge-on-green.md), [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md)):
+When preparing to push, the developer/agent shall require `npm run prepush` to pass, rejecting conflict markers, building the package, running `spex lint` and the selected checks [[release-63](#release-63)], then type-checking the browser tests ([DR-145](../decisions/145-merge-on-green.md), [DR-264](../decisions/264-checks-for-skills-and-documentation.md)):
 
+- For reduced checks run `npm run test:scripts` without fetching a proof system or verifying guards.
+- For standard checks run `spex verify` with `SPEX_AGENT` unset [[guards-70](guards.md#guards-70)], reusing recorded evidence where permitted [[guards-62](guards.md#guards-62)] [[guards-63](guards.md#guards-63)]. Use the proof system `SPEX_TLAPM` names [[guards-47](guards.md#guards-47)] or, where it names none, the rolling build `scripts/proof-system.sh` keeps in the user's cache folder.
 - the checks of several working folders share that folder and may run at once, so a fetch downloads and unpacks in folders of its own, names a build only once it is whole, and removes no build until a day after a newer one replaced it, fetches taking turns to name a build and to remove builds, a fetch in its turn naming its own build, where what it unpacked still stands whole, in place of the one named at that moment, which another fetch may have named since this one began, starting that build's day once its own is named, and removing no build that is named then, a turn never taken from the fetch that holds it however long it has stood, a fetch and every command of it ignoring the signals HUP, INT, QUIT and TERM from the making of its turn until it ends, the turn taken down as the fetch ends, and a fetch that has no turn after a minute ending with an error that names what holds it, with no build named and none removed but one it unpacked itself, a turn that still stands once the fetch that made it has ended, as where that fetch was killed outright, being for a person to remove, and only then, a fetch that is suspended going on with its turn when it is taken up again: a check that is proving keeps its proof system;
 - a fetch that finds nothing newer in the release unpacks nothing and gives the build named when it has its turn, which another fetch may have named since this one began.
 
@@ -224,7 +250,7 @@ When the CLI's test suite runs through its runner, the runner shall report every
 
 #### release-49
 
-When a job installs dependencies or runs guards, its workflow shall restore the pinned TLC jar from a cache keyed by OS and pinned release [[guards-9](guards.md#guards-9)], name a digest-verified copy in `SPEX_TLC_JAR`, remove an invalid cached copy and fetch the pinned release after a miss, reserving npm cache saves for jobs that install dependencies.
+Where reduced checks [[release-63](#release-63)] do not apply, when a job installs dependencies or runs guards, its workflow shall restore the pinned TLC jar from a cache keyed by OS and pinned release [[guards-9](guards.md#guards-9)], name a digest-verified copy in `SPEX_TLC_JAR`, remove an invalid cached copy and fetch the pinned release after a miss, reserving npm cache saves for jobs that install dependencies.
 
 #### release-50
 
@@ -243,6 +269,10 @@ When a CLI change breaks the executable or a declared export, the release shall 
 #### release-23
 
 When a release candidate tarball is inspected via `npm pack --dry-run`, the inspection shall find no test files and no source files that are not required at runtime in the file list, asserting the runtime-files hygiene of the `files` field [[release-12](#release-12)] and the workflow's package validation [[release-13](#release-13)].
+
+#### release-62
+
+When the smoke runs against the installed tarball, it shall assert that both options appear in help and, with the proof system configured, that the named guard passes, its proof statements and check record exist and the same guard fails with `Violated on the code` after the fault is applied [[release-61](#release-61)].
 
 ### Release Workflow
 
@@ -266,13 +296,16 @@ When the release suite exercises CLI tags against publication and adoption fixtu
 
 When the repository-system audit drives isolated workflow fixtures, it shall verify the merge gate and its local checks:
 
-- every pull request selects build, CLI tests, spec lint and plain `spex verify`, whatever it touches, and full validation selects the release platform matrix and `spex verify --full`, each checking the repository's guards once on Linux with Node 22 and `SPEX_AGENT` unset [[release-34](#release-34)];
-- a newer head supersedes the old one [[release-30](#release-30)];
-- `checks` always evaluates the `test` matrix result, accepting success and rejecting failure, cancellation, a skip and a missing result [[release-44](#release-44)];
-- merge-on-green requires both gates, waits for a late or pending artifact result, and stops after bounded retries if it stays missing [[release-29](#release-29)];
-- cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)];
-- a leaked test resource fails by file name [[release-51](#release-51)];
-- local gates run their configured checks, the pre-push check's `spex verify` without `--full` and with `SPEX_AGENT` unset [[release-35](#release-35)] [[release-32](#release-32)].
+- Eligible skill and documentation changes select reduced checks. Mixed changes, renames across the boundary, links, executable files, guard inputs and empty or uncertain comparisons select standard checks [[release-63](#release-63)].
+- Every pull request selects the build, spec lint, script and Chromium tests. Standard checks add parallel CLI and guard checks. Reduced checks omit guard tools [[release-34](#release-34)].
+- Manual and release validation ignore paths. Full validation includes the platform matrix, installed smoke and `spex verify --full`. Each selected guard check runs once on Linux with Node 22 and `SPEX_AGENT` unset [[release-34](#release-34)].
+- A newer head supersedes the old one [[release-30](#release-30)].
+- `checks` requires a successful selection and successful nonempty matrix, rejecting failure, cancellation, a skip or a missing result for either [[release-44](#release-44)].
+- Merge-on-green requires both gates, waits for a late or pending artifact result, and stops after bounded retries if it stays missing [[release-29](#release-29)].
+- Cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)].
+- A leaked test resource fails by file name [[release-51](#release-51)].
+- Pre-push includes committed, staged, unstaged and nonignored untracked changes in selection [[release-63](#release-63)] and keeps conflict, build, lint and browser type checks alongside either script tests without proof setup or plain `spex verify` with `SPEX_AGENT` unset [[release-35](#release-35)].
+- The local Linux test command reproduces the CI environment [[release-32](#release-32)].
 
 #### release-59
 
