@@ -31,11 +31,52 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.select.outputs.include }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          # The tested merge and both parents. The test jobs fetch full history.
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'pull_request'
+        with:
+          node-version: 22
+      - name: Select required jobs
+        id: select
+        shell: bash
+        env:
+          FULL: ${{ inputs.full }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$FULL" == true ]]; then
+            include='[{"os":"ubuntu-latest","node":22},{"os":"ubuntu-latest","node":24},{"os":"macos-latest","node":22},{"os":"macos-latest","node":24},{"os":"windows-latest","node":22}]'
+          elif [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            include='[{"os":"ubuntu-latest","node":22}]'
+          else
+            # A change to the selector cannot qualify itself for fewer checks.
+            scope=standard
+            if git diff --quiet "$BASE_SHA" "$GITHUB_SHA" -- scripts/ci-scope.mjs; then
+              scope=$(node scripts/ci-scope.mjs pr "$BASE_SHA" "$GITHUB_SHA")
+            fi
+            if [[ "$scope" == docs ]]; then
+              include='[{"os":"ubuntu-latest","node":22,"suite":"docs"}]'
+            else
+              include='[{"os":"ubuntu-latest","node":22,"suite":"cli"},{"os":"ubuntu-latest","node":22,"suite":"guards"}]'
+            fi
+          fi
+          echo "Selected jobs: $include"
+          echo "include=$include" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.full && '[{"os":"ubuntu-latest","node":22},{"os":"ubuntu-latest","node":24},{"os":"macos-latest","node":22},{"os":"macos-latest","node":24},{"os":"windows-latest","node":22}]' || '[{"os":"ubuntu-latest","node":22}]') }}
+        include: ${{ fromJSON(needs.plan.outputs.include) }}
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check the requested channel
@@ -52,10 +93,12 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - uses: actions/setup-java@v4
+        if: matrix.suite != 'docs'
         with:
           distribution: temurin
           java-version: '21'
       - uses: ./.github/actions/download-caches
+        if: matrix.suite != 'docs'
       - name: Prepare release version
         if: inputs.release-tag != ''
         env:
@@ -64,24 +107,26 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: node dist/cli.js lint
+        if: matrix.suite != 'guards'
       - name: Fetch the proof system
-        if: runner.os == 'Linux' && matrix.node == 22
+        if: matrix.suite != 'docs' && runner.os == 'Linux' && matrix.node == 22
         shell: bash
         run: |
           proof=$(bash scripts/proof-system.sh "$RUNNER_TEMP/tlapm")
           printf '%s\n' "SPEX_TLAPM=$proof" >> "$GITHUB_ENV"
       - run: npm test
+        if: matrix.suite != 'docs' && matrix.suite != 'guards'
       - name: Test skills, CI and release scripts
-        if: runner.os == 'Linux' && matrix.node == 22
+        if: matrix.suite != 'guards' && runner.os == 'Linux' && matrix.node == 22
         run: npm run test:scripts
       - name: Verify repository guards
-        if: runner.os == 'Linux' && matrix.node == 22 && !inputs.full
+        if: runner.os == 'Linux' && matrix.node == 22 && !inputs.full && (github.event_name != 'pull_request' || matrix.suite == 'guards')
         run: env -u SPEX_AGENT node dist/cli.js verify
       - name: Verify repository guards in full
         if: runner.os == 'Linux' && matrix.node == 22 && inputs.full
         run: env -u SPEX_AGENT node dist/cli.js verify --full
       - name: Skill Atlas in Chromium
-        if: runner.os != 'Windows' && matrix.node == 22
+        if: matrix.suite != 'guards' && runner.os != 'Windows' && matrix.node == 22
         run: |
           npx --no-install playwright install --with-deps chromium
           npm run test:skill-atlas
@@ -91,10 +136,11 @@ jobs:
 
   checks:
     if: always()
-    needs: test
+    needs: [plan, test]
     runs-on: ubuntu-latest
     steps:
-      - name: Require every selected platform
+      - name: Require the plan and every selected job
         env:
+          PLAN_RESULT: ${{ needs.plan.result }}
           TEST_RESULT: ${{ needs.test.result }}
-        run: test "$TEST_RESULT" = success
+        run: test "$PLAN_RESULT" = success && test "$TEST_RESULT" = success
