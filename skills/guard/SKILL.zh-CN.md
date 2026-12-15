@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要支持 verify --full、--keep（包括证明陈述）和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "3.10.2"
+  version: "3.10.3"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=11aa8b162b73e5fc93424a0f2cc638250ce7e62a8cf40698270b0e6a2f4e2feb own=f77c5382aed47137cc8f6b684f3f578422343f1440ce646af51142ba5229b037 -->
+<!-- skill-atlas:source sha256=123c230852f6d9560400710cfba9928cb3d636e59fc05872d7693a2b80a2de26 own=31a95c911f6a1ea10bee91193b3c209b88e44d58d7d4cd2d12a29c8558bb3a48 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -48,12 +48,7 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 
 在项目根目录下以 `spex verify` 和 `spex approve` 运行命令；未安装 `spex` 时，以 `npx @sublang/spex verify` 和 `npx @sublang/spex approve` 运行。
 起草前检查 `spex verify --help` 是否同时列出 `--full` 和 `--keep`。使用 `npx` 时，检查 `npx @sublang/spex verify --help`。
-若缺少功能，报告 `spex --version` 或 `npx @sublang/spex --version` 的结果。只在用户同意后切换构建。
-先试 `npx @sublang/spex@latest verify --help`，再用 `npx @sublang/spex@next verify --help` 试预发布版。后续都使用选定的调用方式。
-如果已发布的 CLI 落后于技能，建议使用可信的 [Spex](https://github.com/sublang-ai/spex) 工作副本，检出提供本技能的那次提交。
-如果不知道是哪次提交，使用 `main`，其中 `skills/guard/SKILL.md` 中的 `metadata.version` 应等于或高于当前技能版本。
-在那里运行 `npm ci` 和 `npm run build`，然后在项目根目录下用 `node /path/to/spex/dist/cli.js` 代替 `spex`。再次检查选项。
-源码构建报告的是开发版本。同时给出 `git -C /path/to/spex rev-parse HEAD` 的结果。
+若缺少任何一个选项，报告缺少的选项以及 `spex --version` 或 `npx @sublang/spex --version` 的输出。就此停止，不要切换构建。
 不同提交可能报告相同的开发版本。更换源码提交后，运行 `spex verify --full <guard>`，以免复用另一次提交的检查结果。
 使用 `SPEX_AGENT` 时，确保代理路径下的 `spex` 命令指向选定的构建。
 检查记录保存 CLI 版本。若版本不同，需用 TLAPM 再次检查模型和证明。项目切换版本后，重新运行并提交更新的记录。
@@ -318,9 +313,8 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
 证明文件的形式和这些陈述见 [references/formats.zh-CN.md](references/formats.zh-CN.md)。
 
 1. 用项目之外的文件夹运行一次 `spex verify --keep <folder> <guard>`。只有在检查记录会使这次运行跳过证明检查、而你又需要陈述时，才加上 `--full`。证明检查一开始，`<folder>/<guard>/statements/` 中就有 `Declaration.tla`、每份转译和各自的 `SpexStatements_<name>.tla`。即使没有证明文件或 TLAPM 也能取得这些文件。不要为了取得陈述而创建占位文件或覆盖已有的证明。
-   旧版 CLI 即使提供两个选项，也可能在缺少证明文件时不输出陈述。
-   若报告显示 `Proofs: accepted` 或 `Proofs: not accepted`，却缺少任何一份陈述，先报告 CLI 版本，按上文所述换用兼容的构建，重新运行并保留文件，再联系任何 Prover。
-   此条不适用于 `Proofs: not checked` 或 `Not run again:`。自动修订时按下文所述，不要切换构建。
+   若报告显示 `Proofs: accepted` 或 `Proofs: not accepted`，却缺少任何一份陈述，报告 CLI 版本和缺少的陈述。就此停止，不要联系任何 Prover。
+   此条不适用于 `Proofs: not checked` 或 `Not run again:`。自动修订时遵循下文的说明。
 2. 对每个缺少的证明文件，从同一个文件夹取材，填好 [references/prover-prompt.zh-CN.md](references/prover-prompt.zh-CN.md) 中的提示词，发给 Prover。多个 Prover 可以并行工作。如果 Prover 没有给出证明而是报告了问题，按下文处理。把收到的证明文件原样保存，项目要求的文件头加在它的 `---- MODULE <name>_proofs ----` 那一行之下。
 3. 如果证明没有变化，就阅读保留文件的那次运行的 `Proofs:` 行；若显示 `Not run again:`，即使没有 TLAPM 也进入步骤 6。
    添加或更正证明后，运行 `spex verify <guard>`，并阅读它的 `Proofs:` 行。
