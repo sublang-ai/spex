@@ -5,53 +5,56 @@
 
 ## Status
 
-Accepted (2026-11-21).
+Accepted (2026-11-21); revised (2026-12-14).
 Amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md).
-Amended by [DR-247](247-a-refreshed-translation-is-the-one-read.md), [DR-248](248-the-atlas-shows-dependencies-and-differing-versions.md), [DR-250](250-the-atlas-arranges-pipelines.md).
+Amended by [DR-248](248-the-atlas-shows-dependencies-and-differing-versions.md).
 
 ## Context
 
-- The atlas's page and the skills shipped from `skills/` are written in English alone ([DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md)).
-  A reader of Chinese sees an English page over English sources.
-- A page in one language over sources in another is half translated: the page's own words are few, and what a reader studies is the skill's text.
-- An agent loads `SKILL.md` and nothing else by name [[1]]; a second file in a skill's folder changes nothing an agent does.
-- Most installed skills are written by others, in one language.
-  The agent that loads `skill-atlas` can translate a skill it reads, as it already writes annotations for one.
-- Considered and declined:
-  - a folder per language holding a second `SKILL.md`: a tool that finds skills by that file name would list the translation as a skill, the atlas included;
-  - translating in the page through a service: a skill runs with nothing fetched and sends a reader's skills nowhere;
-  - the page's Chinese text inside the page's file: a reader could not correct a word or add a language without editing the page;
-  - matching tag rules against translated text: the rules are English expressions, and a translation's tags would differ from its source's.
+Translating the atlas controls alone leaves a Chinese reader studying English skill text.
+Agents discover skills by `SKILL.md` [[1]], so another file of that name can register a second skill.
+Loading different texts by request language would let their instructions drift apart.
+The loading agent can translate a skill it reads, keeping the page free of network dependencies.
 
 ## Decision
 
-- Amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md) in the atlas's scan, page and state folder and in the form of a shipped skill.
-- Two languages are offered, named by their tags: `en-US`, the source of the page's text, and `zh-CN`.
-- A translation of a file is a file beside it named with the language's tag before the extension: `SKILL.zh-CN.md` beside `SKILL.md`, `references/prompts.zh-CN.md` beside `references/prompts.md`.
-  - `SKILL.md` stays the one file an agent loads; a translation is for readers and says so.
-  - A translation records the digest of its source and, where Markdown, its own as they stood when the two last matched, so a change to either since is known: the translation is behind its source, edited apart from it, or both.
-  - A reader may edit either; the agent carries an edit across to the other on request, and the record is renewed only once the two match again.
-  - A skill's original language is whatever its `SKILL.md` is written in: a skill written in Chinese is translated by `SKILL.en-US.md`.
-- Every Markdown file of a skill shipped from `skills/`, and each file of labels under its `references/`, has a `zh-CN` translation: a Markdown one records its source's digest and its own, a label file its source's alone.
-- A catalog and a label file are data the page reads: an edit to one takes effect as it stands.
-- The atlas reads a skill's translations from the skill's own folder or from `translations/<skill id>/` in the state folder, where the loading agent writes translations of skills others wrote, on the user's request; [DR-247](247-a-refreshed-translation-is-the-one-read.md) decides which of the two is read.
-  - The scan reports, per language, a skill's description, its steps' titles and text, and whether the translation is behind its source or edited apart from it.
-  - Steps, links and tags are read from `SKILL.md` alone; a translation supplies words, never structure.
-- The page shows everything in one language at a time: its own text, the labels of tags, presets and settings, and each skill's description, steps and files.
-  - The language is the reader's choice on the page, from a menu ([DR-248](248-the-atlas-shows-dependencies-and-differing-versions.md)), else the one the command names, else the browser's, else `en-US`.
-  - A skill with no translation in that language is shown in its original and marked; a translation behind its source or edited apart from it is shown and marked, the latter as text agents do not yet follow.
-  - The page's text in a language is a catalog file keyed by the English text; the labels of the tunable files are files beside them.
-- Names a reader typed — pipelines and phases — are theirs and are never translated.
+Keep `SKILL.md` as the sole entry point for agents and say in its translations that agents load the original.
+The atlas sends a reader's skills nowhere, so the page uses no translation service.
+Name each translation with its tag before the extension, as in `SKILL.en-US.md` for a Chinese original.
+Ship a `zh-CN` translation beside each Markdown file in each repository skill and each file of reader labels under its `references/`.
+Record the source digest in each translation and the translation's own digest in Markdown translations.
+In a Markdown translation the two digests show whether the translation is behind its source, edited separately or both.
+Readers may edit either text.
+On request the agent carries the edit across and renews the digests only when the texts agree again.
+
+### Choosing a translation
+
+On request the agent translates others' skills under `translations/<skill id>/` in the state folder, never in the installed skill.
+For each file the scan, page and file server choose the tag before the folder so they agree even when several tags match.
+Take the requested tag, else the first in tag order with the same language and script.
+Under that tag prefer the skill's own translation, using the state copy if the skill has none.
+If the installed translation is behind and the state copy records the current source digest, use the state copy instead so the refresh is visible.
+An unpinned state copy never displaces an installed translation.
+
+### Scan and page
+
+Derive steps, links and tags from `SKILL.md` alone because matching English rules on translated text could change the tags.
+For `SKILL.md` report each translation's description, whether it is behind or separately edited, and its step titles and text when the step counts match.
+Quote original lines as tag evidence, even for a Chinese skill where the English rules may match little.
+Keep command output in English for the agent.
+
+Offer `en-US`, the page's source language, and each language with a catalog, including the shipped `zh-CN`.
+For the page, labels and skill text use the first language offered among the reader's menu choice ([DR-248](248-the-atlas-shows-dependencies-and-differing-versions.md)), command, browser and `en-US`.
+Keep catalogs keyed by English text and label files beside the tunable files so readers can correct wording or add languages without editing page code.
+Use catalog and label edits as they stand.
+Never translate pipeline or phase names readers enter.
+Where no translation matches, show the original and mark it on opening if the scan reports another language or script or cannot identify the language.
+Show and mark translations behind their source or edited separately, explaining that agents do not follow separate edits.
 
 ## Consequences
 
-- A reader can correct the page's Chinese, or add a language, by editing a file in the installed skill.
-- A change to a shipped skill's text or to its Markdown translation fails the repository's tests until the other is brought in line; a label file's own edit passes, as it takes effect as it stands.
-- An edit to a translation changes nothing an agent does until it is carried into the source; the page says so where the reader would otherwise assume it had.
-- Considered and declined: an agent loading the translation where its user writes Chinese — two loadable texts drift into two skills, and which one ran would depend on the language of a request.
-- A tag's evidence quotes the line it was matched on, in the skill's original language.
-- A skill written in Chinese is tagged only as far as the English rules match it.
-- The command's own output — the digest, warnings, errors — stays in English: it is read by the agent.
+Of two fallback tags the earlier wins even if its translation is behind and the other's is current.
+Repository tests catch stale source digests and separate Markdown edits, while edits to label translations take effect directly.
 
 ## References
 
