@@ -56,7 +56,12 @@ The standalone CLI and independent registry architecture are delivered as merged
 
 [DR-165](../../specs/decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md) makes the CLI the standalone package manager and supplies the shared library. Environments keep their manifest, lock and ignored `.spex/` installation at the working root; developed packages live at `spex-packages/<org>/<pkg>/`. The prepared major version removes attached `auth`, `project` and `package` groups, `--server`, `SPEX_SERVER_URL`, endpoint discovery and arbitrary deep imports; `spex new` replaces `spex package init`.
 
-[DR-168](../../specs/decisions/168-independent-package-registry.md) separates registry and Space configuration and grants, including same-origin refresh/logout. New manifests select the public registry; legacy private sources and locked versions, checksums and provenance are preserved. Private installation and publishing require the performing machine's registry grant. See the [CLI changelog](https://github.com/sublang-ai/spex/blob/cli-v5.0.0/packages/cli/CHANGELOG.md) and [README](https://github.com/sublang-ai/spex/blob/cli-v5.0.0/packages/cli/README.md).
+[DR-168 at CLI 5.0.0](https://github.com/sublang-ai/spex/blob/cli-v5.0.0/specs/decisions/168-independent-package-registry.md) separated registry and Space configuration, grants, refresh and logout even at the same origin.
+New manifests selected the public registry.
+Existing manifests without `registry` kept their prior package source until explicit migration, with or without a lock.
+Migration had to preserve private sources, locked versions, checksums and origin provenance.
+Private installs from an independent registry and publishing required the performing machine’s registry grant.
+See the [CLI changelog](https://github.com/sublang-ai/spex/blob/cli-v5.0.0/packages/cli/CHANGELOG.md) and [README](https://github.com/sublang-ai/spex/blob/cli-v5.0.0/packages/cli/README.md).
 
 ## Verification
 

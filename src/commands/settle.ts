@@ -93,7 +93,7 @@ export function staleReasons(root: string, lock: Lock, requestsText: string | nu
   return staleness.stale ? staleness.reasons : null;
 }
 
-// -- Git locators as a reader is shown them (DR-120) ---------
+// -- Git locators as a reader is shown them (DR-127) ---------
 
 /** Whether a Git locator is a folder of this computer: a path, or a
  * file URL. */
@@ -201,8 +201,8 @@ export async function settle(env: Environment, mode: SettleMode): Promise<Settle
   const locked = mode === "resolve" ? env.readLockForUpdate() : env.readLock();
   if (read === null && locked === null) return null;
   const { root, requestsFile, lockFile } = env;
-  // The environment's registry: the one its `spex.yaml` names, else its
-  // Space's in a file naming none (environments-2, environments-38).
+  // Use the registry named in `spex.yaml` or the public default
+  // (environments-2, environments-38).
   const target = env.registryOf(read?.requests ?? null);
   const context = { origin: target.origin, scope: target.scope };
   const instance = target.origin;

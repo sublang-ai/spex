@@ -231,9 +231,8 @@ function spaceRefusal(value: unknown): string | null {
 /** The origin of an environment's instance (environments-2, DR-165): the
  * `space` its `spex.yaml` names, else the home's default instance —
  * the first it lists, or the origin it was created with while it lists
- * none (storage-2) — canonical. The registry, the credential brokered
- * for Git sources, the orgs a person may publish to and the publish
- * destination all follow it. */
+ * none (storage-2) — canonical. Registry selection and publishing
+ * authority are independent of this choice (DR-216). */
 export function environmentInstance(requests: Pick<Requests, "space"> | null, home: Pick<HomeFile, "origin" | "instances">): string {
   const space = requests?.space;
   return canonicalOrigin(space ?? defaultInstanceOf(home as HomeFile).origin);

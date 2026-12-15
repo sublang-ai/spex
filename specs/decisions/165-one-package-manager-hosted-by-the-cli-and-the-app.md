@@ -34,8 +34,10 @@ It refuses an ineligible fallback [[cli-1](../packages/cli.md#cli-1)].
 The global environment has its own root in the global records clone.
 Resolve path sources relative to and inside their environment’s root so each checkout uses its own files.
 
-- The reader commits `spex.yaml`, `spex.lock` and any placed project specs with the code. Until both inputs are committed the environment is local to that device.
-- Each root’s `.spex/` holds installed files, generated skills and install and placement records. Its own `.gitignore` keeps these private to that checkout, including in the global clone.
+- The reader commits `spex.yaml`, `spex.lock` and any placed project specs with the code.
+  Until both inputs are committed the environment is local to that device.
+- Each root’s `.spex/` holds installed files, generated skills and install and placement records.
+  Its own `.gitignore` keeps these private to that checkout, including in the global clone.
 - Both hosts read the files at each use so a branch switch, pull, hand edit or write by the other host takes effect at the next operation.
 - Installs copy verified bytes from the home’s store ([DR-251](251-installs-copy-from-the-store.md)).
 
@@ -56,8 +58,8 @@ The list describes the folder’s files as they stand, including edited specs an
 | `update` | resolve again from `spex.yaml` and install |
 | `list` (`ls`), `search <query>` | read the environment; search the registry |
 | `export <org>/<pkg>` | build `spex-packages/<org>/<pkg>/` from the project's own files ([DR-174](174-what-a-package-provides-is-placed.md)) |
-| `publish [<org>/<pkg>] [--registry <url>] [--dry-run]` | publish or preview that folder at the selected registry ([DR-222](222-cli-publication-registry-override.md)) |
-| `login`, `logout`, `whoami` [`--registry <origin>` \| `--space <origin>`] | sign this device in at a registry or a Space by the device flow, sign it out, say who is signed in where ([DR-168](168-independent-package-registry.md)) |
+| `publish [<org>/<pkg>] [--registry <url>] [--dry-run]` | publish or preview that folder at the selected registry ([DR-216](216-registry-and-space-accounts-stay-apart.md)) |
+| `login`, `logout`, `whoami` [`--registry <origin>` \| `--space <origin>`] | sign this device in at a registry or a Space by the device flow, sign it out, say who is signed in where ([DR-216](216-registry-and-space-accounts-stay-apart.md)) |
 
 `add` changes the request, while `install` uses the project’s existing requests.
 Develop, export and publish a package in the same folder, `spex-packages/<org>/<pkg>/` under the root.
@@ -74,7 +76,8 @@ The seed must match the locked version and every selected file’s digest.
 
 ### Naming the service
 
-For Git sources the preferred credential broker is the Space named by `space` in `spex.yaml`, or the home’s default Space if omitted.
+For Git sources use the credential the caller supplies for the repository, falling back to the device’s Git credentials.
+When brokering a Git credential through a Space, prefer the one named by `space` in `spex.yaml`, or the home’s default Space if omitted.
 Package sources and publishing authority are independent of that choice ([DR-168](168-independent-package-registry.md)).
 A registry and a Space can share an origin, so name each by its own display name, from the registry descriptor or the Space’s entry in the home respectively.
 Fall back to the origin’s host when the name is unknown.
