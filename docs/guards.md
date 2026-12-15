@@ -7,7 +7,7 @@ A *guard* protects one rule your software must never break.
 This guide shows what a guard is made of, what `spex verify` does with it, what you approve, and how to run it in CI.
 The behavior is specified in [guards](../specs/packages/guards.md).
 The `guard` skill's [SKILL.md](../skills/guard/SKILL.md) drafts a guard with you.
-The `guard-candidates` skill's [SKILL.md](../skills/guard-candidates/SKILL.md) proposes which rules of your specs to guard, and the `rule-miner` skill's [SKILL.md](../skills/rule-miner/SKILL.md) recommends rules from your code, tests and history.
+The [`guard-candidates` skill](../skills/guard-candidates/SKILL.md) recommends rules from your specs, code, tests and history, even if you have no specs yet.
 For the shortest path from finding a rule to CI, start with [Guard your first rule](guard-quickstart.md).
 
 Every example below is one small project: a lock that one user holds while others wait.

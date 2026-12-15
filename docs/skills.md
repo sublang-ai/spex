@@ -3,7 +3,7 @@
 
 # Skills shipped from this repository
 
-Seven Agent Skills live under [`skills/`](../skills), each installable on its own:
+Six Agent Skills live under [`skills/`](../skills), each installable on its own:
 
 ```bash
 npx skills add sublang-ai/spex --skill skill-atlas
@@ -16,14 +16,12 @@ npx skills add sublang-ai/spex --skill skill-atlas
 | [`review`](../skills/review/SKILL.md) | Reviews committed work in up to three rounds between an independent Reviewer and a Coder |
 | [`decide`](../skills/decide/SKILL.md) | Turns a topic into decision records or spec items from two independent proposals, then has them reviewed |
 | [`guard`](../skills/guard/SKILL.md) | Drafts a guard with approved cases, independent TLA+ translations, proofs and a fault for each forbidden case. Compares drivers and test probes, [strengthens an existing guard](guards.md#strengthen-an-existing-guard) on request and brings it in step when the code changes. |
-| [`rule-miner`](../skills/rule-miner/SKILL.md) | Ranks unguarded rules from code, tests, production changes and past fixes, even without `specs/`. Explains what to observe and which historical failures each rule could catch. |
-| [`guard-candidates`](../skills/guard-candidates/SKILL.md) | Recommends up to n unguarded requirements from your specs, ten by default. It pools candidates from every package, ranks by loss across kinds of harm and checks the shortlist against a second reading of the full inventory. Each pick includes a model sketch, where to observe the effect and a fault to keep. |
+| [`guard-candidates`](../skills/guard-candidates/SKILL.md) | Recommends unguarded rules, ten by default. It reads available specs, infers missing rules from code, tests and history, and checks one ranked shortlist against a second reading of the full inventory. Each pick includes a model sketch, where to observe the effect and a fault to keep. |
 
 The decision is recorded in [DR-242](../specs/decisions/242-skills-shipped-from-the-repository-and-an-atlas-of-them.md); the behavior is specified in [`skill-atlas.md`](../specs/packages/skill-atlas.md) and [`agent-skills.md`](../specs/packages/agent-skills.md).
 The `guard` skill is decided in [DR-252](../specs/decisions/252-a-guard-is-kept-beside-the-code.md) and drafts what [`guards.md`](../specs/packages/guards.md) specifies.
-The `rule-miner` skill ([DR-262](../specs/decisions/262-mining-rules-from-project-evidence.md)) starts with the behavior of the project and recommends ten rules by default.
-The `guard-candidates` skill is decided in [DR-261](../specs/decisions/261-a-skill-proposes-the-rules-to-guard.md) and proposes the rules that `guard` then drafts.
-[Guard your first rule](guard-quickstart.md) uses these three skills step by step, from finding a rule to `spex verify` in CI.
+The `guard-candidates` skill [selects rules](../specs/decisions/261-a-skill-proposes-the-rules-to-guard.md) and [weighs project evidence](../specs/decisions/262-mining-rules-from-project-evidence.md) even without `specs/`.
+[Guard your first rule](guard-quickstart.md) uses `guard-candidates` and `guard` step by step, from finding a rule to `spex verify` in CI.
 
 The rest of this document is the report on how the skills were designed and why they are written the way they are.
 
@@ -75,9 +73,9 @@ Each row names a guideline and where to see it.
 | Guideline | How the skills show it |
 | --- | --- |
 | **The description decides whether a skill is ever used**: third person, what it does and when, the words a user would say | Each description says what the skill does and when to use it in words a user might say. The three workflow skills add `Not for…` to distinguish their roles. The `guard-candidates` description answers “which rules to guard” and points to `guard` for drafting. The `guard` description ends with “For checks alone run spex verify.” |
-| **Name**: lowercase, hyphens, equal to the folder | `skill-atlas`, `code`, `review`, `decide`, `guard`, `guard-candidates`, `rule-miner`. A test checks all seven names |
-| **Concise: the context window is shared** — say only what the model does not already know | All seven `SKILL.md` files fit within the 500-line limit. None explains what git, a subagent or a code review is |
-| **Progressive disclosure**: a short `SKILL.md` that links to detail read only when needed | `skill-atlas` links to the JSON shapes in `references/data-model.md`, the deep read in `references/deep-read.md` and translation in `references/translate.md`. The workflow skills keep relayed prompts under `references/`. The `guard` skill links to `references/formats.md`, `references/results.md` and `references/drafter-prompt.md`. The full `guard-candidates` procedure fits in its 127-line `SKILL.md`. An agent answering “open the atlas” reads 136 lines. |
+| **Name**: lowercase, hyphens, equal to the folder | `skill-atlas`, `code`, `review`, `decide`, `guard`, `guard-candidates`. A test checks all six names |
+| **Concise: the context window is shared** — say only what the model does not already know | All six `SKILL.md` bodies fit within the 500-line limit. None explains what git, a subagent or a code review is |
+| **Progressive disclosure**: a short `SKILL.md` that links to detail read only when needed | `skill-atlas` links to the JSON shapes in `references/data-model.md`, the deep read in `references/deep-read.md` and translation in `references/translate.md`. The workflow skills keep relayed prompts under `references/`. The `guard` skill links to `references/formats.md`, `references/results.md` and `references/drafter-prompt.md`. For `guard-candidates`, [project-evidence.md](../skills/guard-candidates/references/project-evidence.md) explains how to infer rules and assess past fixes. An agent answering “open the atlas” reads 136 lines. |
 | **References one level deep** | Every reference file is linked from `SKILL.md` itself; none is reachable only through another. Checked by a test |
 | **A table of contents on longer reference files** | `data-model.md`, `reviewer-round.md`, `coder-phases.md` and `guard`'s three reference files open with one |
 | **Match freedom to fragility** | Fragile, exact operations are a script (`atlas.mjs`) or a verbatim prompt; judgment calls ("decide from what the reply establishes, never from its format") are stated as principles with the reason |
@@ -95,8 +93,7 @@ Each row names a guideline and where to see it.
 
 ## What a user can change without touching the procedure
 
-Every skill but `guard-candidates` has a *Customizing* section naming plain files under `references/`.
-`guard-candidates` keeps none: its weighing is the procedure its runs were measured by, not a wording or threshold ([DR-261](../specs/decisions/261-a-skill-proposes-the-rules-to-guard.md)), and what a person sets is its one input, the number of rules.
+Each skill keeps its adjustable guidance under `references/`.
 
 | Skill | File | Changes |
 | --- | --- | --- |
@@ -107,12 +104,11 @@ Every skill but `guard-candidates` has a *Customizing* section naming plain file
 | `code` | `coder-phases.md` | How work is sized, which conventions the Coder consults, what a commit must contain |
 | `review` | `reviewer-round.md`, `coder-disposition.md` | What a Reviewer flags, what a Coder may reject |
 | `decide` | `prompts.md` | What a proposal covers, which records the synthesis writes |
-| `rule-miner` | [`ranking.md`](../skills/rule-miner/references/ranking.md) | How to weigh the consequences of a breach, reach, fixes, test assertions and recent changes |
+| `guard-candidates` | [`ranking.md`](../skills/guard-candidates/references/ranking.md) | How to weigh the consequences of a breach, reach, fixes, test assertions and recent changes |
 | `guard` | `drafter-prompt.md` | What each Drafter is told when it drafts a translation |
 | | `formats.md`, `results.md` | The files `spex` reads and the report it prints, changed only when `spex` changes |
 
-The split is deliberate: `SKILL.md` holds the procedure, which should rarely change, and `references/` holds the wording and thresholds, which every team has opinions about.
-A user who edits a prompt cannot break the control flow, and an update to the procedure does not overwrite a team's wording unless they take it.
+Each `SKILL.md` holds the main procedure so a team can adjust prompts and ranking criteria separately.
 
 ## Languages
 
@@ -154,11 +150,12 @@ What was run on the delivered files, and what it showed:
 
 | Check | Result |
 | --- | --- |
-| `node --test scripts/skill-atlas.test.mjs` | Covers the scan over fixture skill folders, a folder two roots name by one path listed once, differing skills of one name reported as one note naming their folders and no agent, a plugin's copy of a skill, linked or byte for byte the same, one skill reached by its plugin's name, a link to a shared name reaching the caller's sibling, each insight's level, translations and annotations, the server, the `pipelines`, `pin` and `digest` commands, the export, the form of every skill under `skills/`, and what the scan reads from `code`, `review`, `decide`, `guard`, `guard-candidates` and `rule-miner` |
+| `node --test scripts/skill-atlas.test.mjs` | Covers the scan over fixture skill folders, a folder two roots name by one path listed once, differing skills of one name reported as one note naming their folders and no agent, a plugin's copy of a skill, linked or byte for byte the same, one skill reached by its plugin's name, a link to a shared name reaching the caller's sibling, each insight's level, translations and annotations, the server, the `pipelines`, `pin` and `digest` commands, the export, the form of every skill under `skills/`, and what the scan reads from `code`, `review`, `decide`, `guard` and `guard-candidates` |
 | `npm run test:skill-atlas` | 43 browser journeys pass against the real server: groupings, steps, dependencies with a mention neither drawn nor counted, a card's counts shown only where not zero and its folders counted and named, the shown cards' steps opened and closed together, problems marked and counted apart from notes, a selected or focused skill's dependencies, and an insight's skills' all of them, drawn over the dimmed rest, a property's fields a row each, Rescan busy, the details opened by a selection alone and closed back to it, to the very card a skill in two phases was opened from, Help with the legend and the keys, the toolbar at a phone's width, a followed dependency, a folder above the working folder, details, search, filter, focus, insights, an unresolved call listed and an unresolved mention not, frontmatter in error, a name with different versions noted with both folders and compared side by side, any two of three versions compared, versions in any folders noted alike naming no agent, a comparison showing a line's ending and a `SKILL.md` the same in both, 2,002 lines differing only in the first and last, and texts too far apart to pair left unmarked, markup shown as text, pipelines with an edit undone, notes in two pipelines undone apart, a save as the page is hidden, the save conflict, a refused deletion keeping the served page's presets, the unreadable file, the read-only exported page, a skill in its original language, one in Arabic marked alike in its details and its file, the page in Chinese, an annotation written from another text, an atlas reporting no languages, a translation under a compatible tag, one behind its source under the first tag read over a current one under a later tag, a translation refreshed in the state folder over a skill's own behind its source, annotation words over a translation, a language chosen from the page's menu |
 | `spex lint` | No errors in the new decision record and packages |
 | A scan of a real machine | 88 skill folders across 8 locations read as 32 skills and 56 identical copies (copies then compared by `SKILL.md` alone); every one of the links reported as a call is a real one, and `code` and `decide` both link to `review` from the step that invokes it |
-| Two clean runs per model of `guard-candidates` 1.3.0 with n = 10 | Of the [ten reference rules](guard-candidates/reference.md), Claude Opus 5.5 selected 8 and 7. GPT-6.3 Astra selected all 10 both times. [DR-261](../specs/decisions/261-a-skill-proposes-the-rules-to-guard.md) gives the in-sample comparison. |
+| [Selection on two historical revisions](guard-candidates/evaluation.md) | Compares `guard-candidates` 2.0.0 with the original skills on Spex and Fineract, and checks discovery with partial specs and with only guarded rules specified. |
+| Earlier runs of `guard-candidates` 1.3.0 with n = 10, twice per model | Of the [ten reference rules](guard-candidates/reference.md), Claude Opus 5.5 selected 8 and 7. GPT-6.3 Astra selected all 10 both times. [DR-261](../specs/decisions/261-a-skill-proposes-the-rules-to-guard.md) gives the in-sample comparison. |
 | `spex verify --full` on this repository's two guards, `environments-56` and `environments-58`, where both were approved, with `SPEX_TLAPM` naming the proof system | `2 of 2 guards pass.` Each result is `Rule proved, code validated`. For `environments-56`: each of 3 translations allows the 3 permitted cases and forbids the 3 forbidden cases, the 3 are in agreement at every step TLC reached, TLC 2.19 checked the 4 states and 256 steps of the model with the rule applied at 48 steps, the proof system proved, for any values, that each model keeps the rule and that b and c agree with a, the code gave the model's effect at all 256 steps and in the 3 permitted cases, TLC matched all 460 records of the module's 262 sequences, each of the 3 kept faults was caught, and each forbidden case was reproduced by one of them. For `environments-58`: 3 translations agree on its 10 permitted and 6 forbidden cases, the model has 11 states and 99 steps, the code gave the model's effect at all 99, and its 5 kept faults are caught and reproduce the 6 forbidden cases. The run of both took five minutes on Java 21 and Node 22, and wrote each guard's check record, `guards/<guard>/checked.json`, which is committed. Without `SPEX_TLAPM` the full run reads `Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable`, the result is `Inconclusive` and no guard passes |
 | `spex verify` after that, with both check records committed | `2 of 2 guards pass.` Each block reads `Not run again: the model check and the proofs, as the check record holds them.` in place of the four lines from `Cases, without the code:` to `Proofs:`, and the code and kept faults are tested as before. The run took a minute, and no file of the repository changed |
 | An independent review | Four reviewers (scan and server, page, skill writing and playbook equivalence, specs), each finding then checked by a second agent that tried to refute it. 40 findings survived and were fixed, among them a page that could overwrite a `workflows.json` changed elsewhere, links invented from URL paths, and three claims in this report |
