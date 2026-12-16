@@ -195,7 +195,7 @@ When selecting checks for a pull request or `npm run prepush`, the repository sh
 - For a pull request, compare its base commit with the merge commit under test, checking that the base is the first of its two parents.
 - Before a push, require a non-shallow checkout and compare `HEAD` with its unique merge base with local `origin/main`. Include staged, unstaged and nonignored untracked changes separately so one cannot hide another.
 - Include additions, deletions and both sides of renames. Require nonexecutable regular files (Git mode `100644`) on each side where present.
-- Eligible paths are `README.md`, `CHANGELOG.md`, `specs/map.md`, `specs/packages/agent-skills.md`, `scripts/skill-atlas.test.mjs`, and `.md` files directly in `specs/decisions/` or anywhere under `docs/` or `skills/`.
+- Eligible paths are `README.md`, `CHANGELOG.md`, `specs/map.md`, `specs/packages/agent-skills.md`, `scripts/skill-atlas.test.mjs`, `.svg` files directly in `docs/assets/`, and `.md` files directly in `specs/decisions/` or anywhere under `docs/` or `skills/`.
 - Match case exactly. Each path component starts with an ASCII letter or digit and contains only ASCII letters, digits, periods, hyphens and underscores.
 - Include `specs/packages/agent-skills.md` only if every guard has a readable committed approval record [[guards-15](guards.md#guards-15)] and none lists an item from that package as an input [[guards-14](guards.md#guards-14)].
 
@@ -296,7 +296,7 @@ When the release suite exercises CLI tags against publication and adoption fixtu
 
 When the repository-system audit drives isolated workflow fixtures, it shall verify the merge gate and its local checks:
 
-- Eligible skill and documentation changes select reduced checks. Mixed changes, renames across the boundary, links, executable files, guard inputs and empty or uncertain comparisons select standard checks [[release-63](#release-63)].
+- Eligible skill and documentation changes, including README diagrams in `docs/assets/`, select reduced checks. Mixed changes, renames across the boundary, links, executable files, guard inputs and empty or uncertain comparisons select standard checks [[release-63](#release-63)].
 - Every pull request selects the build, spec lint, script and Chromium tests. Standard checks add parallel CLI and guard checks. Reduced checks omit guard tools [[release-34](#release-34)].
 - Manual and release validation ignore paths. Full validation includes the platform matrix, installed smoke and `spex verify --full`. Each selected guard check runs once on Linux with Node 22 and `SPEX_AGENT` unset [[release-34](#release-34)].
 - A newer head supersedes the old one [[release-30](#release-30)].
