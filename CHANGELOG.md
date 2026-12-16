@@ -41,8 +41,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with `npx skills add sublang-ai/spex --skill guard-candidates` and
   [ask for one shortlist](README.md#find-rules-to-guard). See the
   [upgrade guide](docs/upgrading.md#from-rule-miner) to keep your ranking preferences.
-- [Documentation and skill changes](specs/packages/release.md#release-63)
-  get a shorter pre-push check and CI run. Other pull requests run the
+- [Documentation and skill changes](specs/packages/release.md#release-63),
+  including SVG diagrams directly in `docs/assets/`, get a shorter
+  pre-push check and CI run. Other pull requests run the
   CLI tests and `spex verify` in parallel, reusing recorded model checks
   and proofs where they match. Releases still run `spex verify --full`.
 - The CLI, its guard, the scaffold and the skills build and test from the
