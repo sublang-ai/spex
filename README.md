@@ -6,6 +6,7 @@
 [![npm version](https://img.shields.io/npm/v/@sublang/spex)](https://www.npmjs.com/package/@sublang/spex)
 [![Node.js](https://img.shields.io/node/v/@sublang/spex)](https://nodejs.org/)
 [![CI](https://github.com/sublang-ai/spex/actions/workflows/ci.yml/badge.svg)](https://github.com/sublang-ai/spex/actions/workflows/ci.yml)
+[![Join the Spex Discord](https://img.shields.io/badge/Discord-Join%20chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/XxTPjNqy9g)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/review-gap-dark.svg">
@@ -78,7 +79,7 @@ In the package above, you can choose `payments-2` as the rule to guard.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/formal-verification-dark.svg">
-  <img src="docs/assets/formal-verification-light.svg" alt="Guarding a rule in seven steps: you choose the rule; the agents make it exact and write its cases, and you approve them; agents write the model; mature tools model-check it, check the proofs and validate the real code; from then on spex verify keeps the guard in step with every change, and you approve only the rule and cases">
+  <img src="docs/assets/formal-verification-light.svg" alt="Guarding a rule in seven steps: you choose the rule; the agents make it exact and write its cases, and you approve them; agents write the model; mature tools model-check it, check the proofs and validate the real code; CI rechecks every change. An optional agent can update the guard. You approve only the rule and cases">
 </picture>
 
 1. **Choose the rule.**
