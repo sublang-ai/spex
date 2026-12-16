@@ -12,7 +12,7 @@
   <img align="right" width="380" src="docs/assets/review-gap-light.svg" alt="AI-generated code grows fast while human review and testing stays flat; the gap is under-verified change">
 </picture>
 
-AI generates code faster than anyone can review it, and it writes the tests too, against its own reading of the task.
+AI generates code faster than anyone can review it, and it writes the tests too.
 Slop piles up, quality decays, and one incident can cost more than the speed gained.
 
 **Specs are the new source.** Software development used to be code-centric.
@@ -32,7 +32,8 @@ With Spex, your agents can go full speed ahead while your red lines hold.
 
 ## How it works
 
-**A spec layer for spec-driven development and formal verification.**
+### A spec layer for spec-driven development and formal verification
+
 Behavior specs are Markdown files in `specs/packages/`.
 Each file is a *spec package*: a set of *spec items*, each stating one requirement under a stable ID.
 You can:
@@ -69,7 +70,8 @@ for that order is requested, the shop shall charge nothing.
   is requested again; the order has still been charged once.
 ```
 
-**Guard a rule by formal verification.**
+### Guard a rule by formal verification
+
 A *rule* is a spec item your software must never break.
 To *guard* it is to verify it formally on a model and validate your code against that model.
 In the package above, you can choose `payments-2` as the rule to guard.
@@ -216,11 +218,12 @@ Start with one that is costly to break, fits in one sentence and involves code y
 
    It passes when the rule is proved on the model and the code is validated against the model.
 
+6. Commit the updated specs, the guard and its binding under guards/ (including approval.json and checked.json), and any new or changed tests and probes.
+
 ### Recheck every change in CI
 
-Commit the check record (`guards/<guard>/checked.json`) with each guard.
 Run `spex verify` on every change after lint and tests, with Java and the proof system available in CI.
-It tests your code and each kept fault against the model, even when it reuses the model check and proofs.
+It tests your code and each kept fault against the model.
 It fails if a tested run breaks the rule, the code no longer fits the model, or the rule or its cases change without your approval.
 
 Run `spex verify --full` before a release and when you change how you install or pin TLC or the proof system.
