@@ -35,11 +35,7 @@ Where the `scaffold` subcommand is invoked and target directories or template fi
 
 #### scaffold-36
 
-Where the `scaffold` subcommand is invoked without `--update`, the CLI shall emit a top-level `LICENSE` file at the target root:
-
-- when no `LICENSE` file exists there, it writes a `LICENSE` whose content is the verbatim Apache License 2.0 text and reports it with its path;
-- while a `LICENSE` file already exists at the target root, it leaves the file unmodified and reports it with an `(already exists)` indicator, so an existing downstream license is never overwritten;
-- it writes no `NOTICE` file, per-file license headers, or README license section, since the downstream project is unknown.
+When `spex scaffold` runs, the CLI shall leave the project's licensing decisions to the project owner by preserving existing license files and creating no license file, `NOTICE`, project headers or README license section.
 
 ### Header Format
 
@@ -51,7 +47,7 @@ Where the `scaffold` subcommand is invoked without `--update`, when it writes `s
 | --- | --- | --- |
 | `<year>` | the current year | — |
 | `<holder>` | `git config user.name`, followed by ` <user.email>` when an email is configured | kept, with a stderr warning naming the placeholder, the file and the value to set |
-| `<license>` | `Apache-2.0` when the root `LICENSE` is the bundled text, written by this run or already there [[scaffold-36](#scaffold-36)] | kept, with the same warning |
+| `<license>` | `Apache-2.0` only when the root `LICENSE` already matches the bundled text [[scaffold-37](#scaffold-37)] | kept, with the same warning |
 
 - A placeholder never resolves to the template's own holder, and the bundled files keep their upstream SPDX lines.
 - An existing `specs/packages/licensing.md` is left as it is [[scaffold-4](#scaffold-4)]; a pinned seed no longer matches a bundled version, so `--update` keeps it as user-modified [[scaffold-11](#scaffold-11)] [[scaffold-40](#scaffold-40)].
@@ -100,7 +96,6 @@ Where files bundled under `scaffold/specs/` are concerned, each file shall be cl
 - When a new file is added under `scaffold/specs/`, it is assigned to exactly one of these classes.
 - The seeded tree carries the layout of [[meta-1](../meta.md#meta-1)] — `decisions/`, `intents/`, `packages/`, `map.md`, `meta.md` — with no `compositions/` directory, and the seeded packages carry the sections of [[meta-30](../meta.md#meta-30)] and lowercase `<pack>-<N>` item IDs [[meta-11](../meta.md#meta-11)].
 - Bundled support assets outside `scaffold/specs/` (for example, the update and migration prompts, the file-history manifests, and `scaffold/LICENSE`) are not framework or seed files.
-- The bundled root `scaffold/LICENSE` is emitted to the target root by [[scaffold-36](#scaffold-36)] on initial scaffold rather than refreshed by `--update`, and it is not localized.
 - Localized overlay files under `scaffold/i18n/<lang>/` inherit the class of the target path they replace.
 
 #### scaffold-26
@@ -213,13 +208,7 @@ Where `getScaffoldDir()` resolves the bundled scaffold path, it shall navigate f
 
 #### scaffold-37
 
-Where `copyRootLicense(basePath)` is called, it shall copy the bundled `scaffold/LICENSE` to `<basePath>/LICENSE`:
-
-- when no file exists at `<basePath>/LICENSE`, it writes the bundled `LICENSE` and reports the `LICENSE` path;
-- when a file exists at `<basePath>/LICENSE`, it leaves it unmodified and reports an `(already exists)` indicator;
-- the bundled `scaffold/LICENSE` holds the full, verbatim Apache License 2.0 text from its authoritative source [[1]];
-- `copyRootLicense()` is invoked only on the initial (non-`--update`) scaffold flow; it does not localize the file, and the bundled root `LICENSE` participates in neither `--update` refresh nor the file-history manifest ([[scaffold-21](#scaffold-21)]);
-- it returns whether `<basePath>/LICENSE` now holds the bundled text, by the canonical content hash ([[scaffold-21](#scaffold-21)]), for the header format pinned by [[scaffold-59](#scaffold-59)].
+When resolving the license placeholder for a new licensing seed [[scaffold-58](#scaffold-58)], the CLI shall recognize Apache-2.0 only if the project's existing root `LICENSE` is a regular file whose canonical content hash [[scaffold-21](#scaffold-21)] matches the verbatim Apache License 2.0 text [[1]] bundled at `scaffold/LICENSE`.
 
 #### scaffold-59
 
@@ -419,9 +408,10 @@ Where `--update` replaces a framework file, the test suite shall run the real CL
 
 #### scaffold-38
 
-Where the `scaffold` subcommand creates a project, the test suite shall assert that a top-level `LICENSE` file is written whose bytes equal the bundled `scaffold/LICENSE` ([[scaffold-36](#scaffold-36)]), that its canonical content hash equals the authoritative Apache License 2.0 hash ([[scaffold-37](#scaffold-37)]), and that no `NOTICE` file is written:
+When the CLI integration suite scaffolds a project, it shall verify that the project retains control of its licensing files [[scaffold-36](#scaffold-36)]:
 
-- Where a `LICENSE` file already exists at the target root, the suite asserts that `scaffold` leaves its bytes unchanged and reports it with an `(already exists)` indicator ([[scaffold-36](#scaffold-36)]).
+- An empty project gains neither `LICENSE` nor `NOTICE`.
+- A pre-existing `LICENSE`, `LICENSE.md` or `COPYING` keeps its bytes and no additional license file appears.
 
 ### Header Format Coverage
 
@@ -429,9 +419,9 @@ Where the `scaffold` subcommand creates a project, the test suite shall assert t
 
 Where the `scaffold` subcommand creates a project, the test suite shall run the real CLI and assert the pinned header format ([[scaffold-58](#scaffold-58)]) in the written `specs/packages/licensing.md`:
 
-- given a repository with `user.name` and `user.email` configured, `licensing-9` carries the current year, `<name> <<email>>` as the holder ([[scaffold-59](#scaffold-59)]) and `Apache-2.0` in both the Markdown and the `//` header, with no placeholder and no template holder, while every bundled file keeps its upstream SPDX line, and the tree lints clean;
+- given the bundled license already present and a repository with `user.name` and `user.email` configured, `licensing-9` carries the current year, `<name> <<email>>` as the holder ([[scaffold-59](#scaffold-59)]) and `Apache-2.0` in both the Markdown and the `//` header, with no placeholder and no template holder, while every bundled file keeps its upstream SPDX line, and the tree lints clean;
 - given no repository and no global or system git identity, `licensing-9` keeps `<holder>`, the run exits zero and warns on stderr naming `user.name`, the placeholder and the file, and the tree lints clean;
-- given a root `LICENSE` that is not the bundled text, `licensing-9` keeps `<license>` and warns ([[scaffold-37](#scaffold-37)]) while the holder is still pinned.
+- given an absent or unrecognized root `LICENSE`, `licensing-9` keeps `<license>` and warns ([[scaffold-37](#scaffold-37)]) while the holder is still pinned.
 
 ### Localization Coverage
 

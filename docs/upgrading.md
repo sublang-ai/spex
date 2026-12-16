@@ -5,6 +5,13 @@
 
 The [changelog](../CHANGELOG.md) lists every change of each release.
 
+## Scaffolding a project
+
+Earlier versions of `spex scaffold` added an Apache-2.0 `LICENSE` if the project had no file named `LICENSE`.
+If your setup relied on this, supply your own license file when creating a project.
+For existing projects, review any previously generated `LICENSE` and the header format in `specs/packages/licensing.md`.
+Upgrading leaves both an existing license and a customized header format in place.
+
 ## From rule-miner
 
 `guard-candidates` 2.0.0 replaces `rule-miner` and works with or without specs.
