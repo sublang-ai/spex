@@ -13,18 +13,18 @@ Apply [[licensing-1](../packages/licensing.md#licensing-1)], [[licensing-2](../p
 
 ## Deliverables
 
-- [ ] `licensing-9` of [`packages/licensing.md`](../packages/licensing.md) names the project's license and copyright holder, with no `<...>` placeholder left
+- [ ] `licensing-9` of [`packages/licensing.md`](../packages/licensing.md) names the project's copyright holder and, if applicable, its license
 - [ ] Add SPDX headers to in-scope files missing them
 
 ## Tasks
 
-1. Confirm the header format: the scaffold pinned `licensing-9` from the project's `LICENSE` and `git config user.name`; replace any `<license>` or `<holder>` placeholder it left with the project's SPDX license identifier and copyright holder.
+1. Identify the project's license files [[licensing-7](../packages/licensing.md#licensing-7)] and the files in scope [[licensing-6](../packages/licensing.md#licensing-6)].
 
-2. Resolve scope: detect a project-root license file per [[licensing-7](../packages/licensing.md#licensing-7)]; enumerate in-scope files per [[licensing-6](../packages/licensing.md#licensing-6)].
+2. Confirm the copyright holder in `licensing-9`. If the project has a license, confirm its SPDX identifier with the owner when unclear. Otherwise leave `<license>` unresolved. Never infer the project's license from a template header.
 
-3. Insert SPDX lines in each file's first comment block (after any shebang), in the file's native comment syntax as `licensing-9` shows.
+3. Add the required SPDX lines to each file's first comment block after any shebang. Use the file's native comment syntax and omit the license line for project files without a license.
 
 ## Verification
 
-- `licensing-9` carries no `<...>` placeholder.
+- No placeholder appears in a file header.
 - [[licensing-3](../packages/licensing.md#licensing-3)], [[licensing-4](../packages/licensing.md#licensing-4)] pass on all in-scope files.

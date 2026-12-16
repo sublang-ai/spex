@@ -4,6 +4,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  mkdirSync,
   mkdtempSync,
   realpathSync,
   readFileSync,
@@ -16,8 +17,8 @@ import { tmpdir } from "node:os";
 import { getScaffoldDir } from "./bundled-scaffold.js";
 import {
   canonicalContentHash,
-  copyRootLicense,
   copyTemplates,
+  hasApacheLicense,
   isPristine,
 } from "./copy-templates.js";
 import { createSpecsStructure } from "./create-specs-structure.js";
@@ -223,7 +224,7 @@ describe("copyTemplates", () => {
   });
 });
 
-describe("copyRootLicense", () => {
+describe("hasApacheLicense", () => {
   function makeTmp(): string {
     return realpathSync(mkdtempSync(join(tmpdir(), "spex-test-")));
   }
@@ -234,55 +235,19 @@ describe("copyRootLicense", () => {
     assert.equal(canonicalContentHash(bundled), APACHE_2_0_CANONICAL_HASH);
   });
 
-  // SCAF-36 / SCAF-37: writes a top-level LICENSE identical to the bundle.
-  it("writes a top-level LICENSE identical to the bundled Apache-2.0 text", () => {
+  it("only recognizes a regular file containing the bundled text", () => {
     const dir = makeTmp();
     try {
-      copyRootLicense(dir);
-
-      const target = join(dir, "LICENSE");
-      assert.ok(existsSync(target), "LICENSE should be written at target root");
-      assert.deepEqual(
-        readFileSync(target),
-        readFileSync(join(getScaffoldDir(), "LICENSE")),
-      );
-      assert.equal(
-        canonicalContentHash(readFileSync(target)),
-        APACHE_2_0_CANONICAL_HASH,
-      );
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
-
-  // SCAF-36 / SCAF-37: never overwrite an existing downstream LICENSE.
-  it("does not overwrite an existing LICENSE and reports (already exists)", () => {
-    const dir = makeTmp();
-    try {
-      const target = join(dir, "LICENSE");
-      const custom = "Downstream project license\n";
-      writeFileSync(target, custom);
-
-      const output: string[] = [];
-      const origLog = console.log;
-      console.log = (msg: string) => output.push(msg);
-      try {
-        copyRootLicense(dir);
-      } finally {
-        console.log = origLog;
-      }
-
-      assert.equal(
-        readFileSync(target, "utf-8"),
-        custom,
-        "existing LICENSE must not be overwritten",
-      );
-      const licenseLine = output.find((l) => l.includes("LICENSE"));
-      assert.ok(licenseLine, "should report a LICENSE line");
-      assert.ok(
-        licenseLine.includes("(already exists)"),
-        `existing LICENSE should show (already exists): ${licenseLine}`,
-      );
+      const file = join(dir, "LICENSE");
+      assert.equal(hasApacheLicense(dir), false);
+      assert.equal(existsSync(file), false);
+      writeFileSync(file, "Other terms");
+      assert.equal(hasApacheLicense(dir), false);
+      writeFileSync(file, readFileSync(join(getScaffoldDir(), "LICENSE")));
+      assert.equal(hasApacheLicense(dir), true);
+      rmSync(file);
+      mkdirSync(file);
+      assert.equal(hasApacheLicense(dir), false);
     } finally {
       rmSync(dir, { recursive: true });
     }

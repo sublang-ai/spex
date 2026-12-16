@@ -21,11 +21,16 @@ This creates:
     Behavior that emerges from several packages working together is itself a spec package citing the peers' External Behavior — there is no compositions directory.
   - `specs/decisions/` and `specs/intents/` hold decision records (DRs) and intent records (IRs); `specs/map.md` indexes decisions and packages and `specs/meta.md` is the spec of specs.
   - Two starter packages (`git.md`, `licensing.md`) and a sample intent record seed the tree.
-- **`LICENSE`** — the verbatim Apache-2.0 text at the target root, written only when no `LICENSE` exists there.
 - **Agent instruction files** — a managed section that tells coding
   agents to read relevant specs, settle conflicts in them first, and keep
   specs and code aligned: `CLAUDE.md` for Claude Code, `AGENTS.md` for
   Codex, Kimi Code, and OpenCode, and `GEMINI.md` for Gemini CLI.
+
+`spex scaffold` leaves license files alone.
+
+When the root `LICENSE` matches the bundled Apache-2.0 text, Spex fills in the license in a new `specs/packages/licensing.md`.
+Otherwise it warns and leaves `<license>` for you.
+The SPDX headers on the templates describe the templates themselves.
 
 See `specs/decisions/000-spec-structure-format.md` and `specs/meta.md` for the spec format and naming conventions.
 
@@ -67,7 +72,9 @@ Relationship-metadata lines like `Verifies:` are errors — the citations woven 
 Directories of previous spec generations (`specs/compositions/`, `specs/user/`, …) are errors pointing to `spex scaffold --update` for the migration prompt (see [Upgrading](upgrading.md#from-0x)).
 Errors exit non-zero; warnings do not.
 
-**Try it:** review the sample intent record `specs/intents/000-spdx-headers.md` and the header format the scaffold pinned in `licensing-9` of `specs/packages/licensing.md`, replacing any `<license>` or `<holder>` placeholder it left, then prompt your AI coding agent:
+Review the sample intent record `specs/intents/000-spdx-headers.md` and the header format in `licensing-9` of `specs/packages/licensing.md`.
+Confirm the copyright holder and fill in `<license>` only if your project has a license.
+Then ask your coding agent to complete the sample intent.
 
 ```text
 Complete IR-000

@@ -13,10 +13,10 @@ import {
 import { getScaffoldDir, readBundledMarkdown } from "./bundled-scaffold.js";
 import {
   canonicalContentHash,
-  copyRootLicense,
   copyTemplates,
   formatSupportedLanguages,
   getFileHistory,
+  hasApacheLicense,
   SUPPORTED_LANGUAGES,
   isLegacyPristine,
   isPristine,
@@ -435,10 +435,9 @@ export function scaffold(args: string[] = []): void {
     const licensingSeedExisted = existsSync(join(basePath, LICENSING_SEED_PATH));
     createSpecsStructure(basePath);
     copyTemplates(basePath, language);
-    const apacheLicense = copyRootLicense(basePath);
     if (!licensingSeedExisted) {
       warnUnresolvedHeaderFormat(
-        pinHeaderFormat(basePath, { apacheLicense }).unresolved,
+        pinHeaderFormat(basePath, { apacheLicense: hasApacheLicense(basePath) }).unresolved,
       );
     }
     reconcileAgentSpecs(basePath, agentTargets);
