@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要支持 verify --full、--keep（包括证明陈述）和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "3.10.4"
+  version: "3.11.1"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=4ad021d93580d124e4466a8a75fbcabfc90ea083a6de3222b2385d99b5dcddd8 own=31fb296097c69cb78ddf4c6f93fd1f981b4081600d064e414b3b907657a824a7 -->
+<!-- skill-atlas:source sha256=80bc9385508901441060bba57fc4b1c2d4f1ae07e04563a73a2b73f5ce0d0057 own=4f4b74c9e22063d0072cd196f2ed11d636507447f00c6dd32175fce9199fac11 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -49,9 +49,9 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 在项目根目录下以 `spex verify` 和 `spex approve` 运行命令；未安装 `spex` 时，以 `npx @sublang/spex verify` 和 `npx @sublang/spex approve` 运行。
 起草前检查 `spex verify --help` 是否同时列出 `--full` 和 `--keep`。使用 `npx` 时，检查 `npx @sublang/spex verify --help`。
 若缺少任何一个选项，报告缺少的选项以及 `spex --version` 或 `npx @sublang/spex --version` 的输出。就此停止，不要切换构建。
-不同提交可能报告相同的开发版本。更换源码提交后，运行 `spex verify --full <guard>`，以免复用另一次提交的检查结果。
+若项目无法信任某份检查记录，运行 `spex verify --full <guard>`。
 使用 `SPEX_AGENT` 时，确保代理路径下的 `spex` 命令指向选定的构建。
-检查记录保存 CLI 版本。若版本不同，需用 TLAPM 再次检查模型和证明。项目切换版本后，重新运行并提交更新的记录。
+仅升级 CLI 无需重新检查模型和证明。只要记录格式受支持且模型摘要相符，Spex 就能复用检查结果。
 `spex` 命令需要 Node 22.15 或更新版本。
 `spex verify` 还需要 Java 11 或更高版本，取自 `JAVA_HOME`，否则取路径上的 `java`；`spex approve` 不需要。
 它第一次运行时会下载它锁定的那一个 TLC，即 TLC 2.19，并检查其摘要；在连不上它的机器上，由用户把 `SPEX_TLC_JAR` 设为一份副本。
@@ -128,7 +128,7 @@ node --input-type=module -e 'import { readGuards } from "@sublang/spex/guards"; 
 
 - 查看 `approval.state` 和 `approval.changed`、`approval.added`、`approval.gone` 中的输入标签。没有批准记录时，全部输入都算新增。
 - 查看 `checked.model` 和 `checked.code`。两者各自比较一个摘要。`none` 表示记录中没有可供比较的对应部分，`unknown` 表示未能完整读取守卫。检查 `problems` 和 `checked.unreadable`。无法读取的检查记录视为不存在。
-- 如果存在 `checked.versions`，查看它。即使摘要都是 `same`，复用模型检查结果也要求 Spex 版本相同。Spex 会报告 TLC 和证明系统的版本，但不比较它们。仅凭摘要相符不能断定检查通过。
+- 如果存在 `checked.versions`，查看它。Spex、TLC 和证明系统的版本说明哪些工具产生了这些证据，不影响复用。仅凭摘要相符不能断定检查通过。
 
 如果输入有冲突，先解决冲突。
 绝不拼接不同检查记录里的摘要。

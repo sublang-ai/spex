@@ -30,6 +30,7 @@ import {
   PROOF_B_FILE,
   PROVED,
   RECORD,
+  RECORD_FORMAT,
   RECORD_WRITTEN,
   SPEC,
   SPEX_VERSION,
@@ -162,7 +163,7 @@ export async function recorded(
   assert.equal(first.stderr, "", first.stdout);
   if (PROVED) assert.ok(block(first.stdout).includes(RECORD_WRITTEN), `the first run writes the check record:\n${first.stdout}`);
   else {
-    write(dir, RECORD, recordText({ code: { sha256: mapDigest(codeMap(dir, declaredCode(dir))) }, format: 1, model: { proofs: "1.0.0", sha256: mapDigest(modelMap(dir)), spex: SPEX_VERSION, tlc: "2.19" } }));
+    write(dir, RECORD, recordText({ code: { sha256: mapDigest(codeMap(dir, declaredCode(dir))) }, format: RECORD_FORMAT, model: { proofs: "1.0.0", sha256: mapDigest(modelMap(dir)), spex: SPEX_VERSION, tlc: "2.19" } }));
   }
   if (options.git !== false) repository(dir);
   return dir;

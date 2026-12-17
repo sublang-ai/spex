@@ -18,7 +18,7 @@ runs:
             if (!value) throw new Error(`src/guards/tlc.ts pins no ${key} for TLC`);
             console.log(`${key}=${value}`);
           }' >> "$GITHUB_OUTPUT"
-    - uses: actions/cache@v4
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ${{ runner.temp }}/tlc
         key: tlc-${{ runner.os }}-${{ steps.tlc.outputs.release }}

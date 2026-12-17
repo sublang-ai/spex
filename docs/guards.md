@@ -507,7 +507,7 @@ The record holds digests and versions, and nothing else:
   "code": {
     "sha256": "3b3e28508b581d7d9e397e1b3f2ebacaff8e864b1ba3377013b65b1fa92d1aa2"
   },
-  "format": 1,
+  "format": 2,
   "model": {
     "proofs": "451dd89",
     "sha256": "ac586f19990e5ddf776f45090d1185c64d2ced5f10b364aa585e505b04800a13",
@@ -535,8 +535,8 @@ A run that finds what the record says changes nothing, and prints no line about 
 
 ### What a run takes from it
 
-The model check and the proofs are the slow steps, and they read only the model.
-So where the record's `model` part holds the model as it stands, and was written by this version of Spex, a run does not do them again.
+Spex can reuse a model check and proofs across CLI versions when it supports the record's `format` and the model digest matches.
+The record keeps the versions of Spex, TLC and the proof system that did the original work.
 It still tests your code and each kept fault against the model.
 
 | The record | What runs |
@@ -589,7 +589,8 @@ lock-9 — checks the rule lock-3:
 The block says `Not run again` in place of the four lines from `Cases, without the code:` to `Proofs:`, and counts the record among what the result assumes.
 A machine with no proof system can still find the rule proved this way, by the record.
 
-The first run of a guard, and the first after you upgrade Spex, runs every step.
+A new guard or a record in an unsupported format requires a fresh check.
+For `format must be 2`, [recheck the guard with TLAPM](upgrading.md#guard-check-records).
 `spex verify --full` takes nothing from any record: every step runs on every guard, no agent is called, and the records are written as after any run.
 
 If Spex does not accept the proofs for the same model the previous record covered, it drops the `model` part even when no prover ran.
@@ -604,8 +605,7 @@ A check record is a file in your repository: whoever can commit can write one, a
 A run that takes from it is as sound as the commit that holds it.
 Review changes to `checked.json` with the guard.
 If you cannot trust a proposed record, run `spex verify --full` before merging.
-Spex compares the model's digest and its own version when deciding whether to reuse a check.
-It records the versions of TLC and the proof system without comparing them.
+If a change to verification invalidates earlier evidence, Spex changes the record format so those checks run again.
 Run a full check from time to time because the proof system's rolling build can change even when your files stay the same.
 
 A record that was not committed costs time, not soundness: the next run on another machine checks and proves the model again.
@@ -829,8 +829,8 @@ These GitHub Actions jobs assume your project installs `@sublang/spex` with `npm
 ### Without an agent
 
 This job tests your code and each kept fault against the model on every pull request.
-It reuses the model check and proofs for each guard whose [check record](#the-check-record) matches the model and Spex version.
-If a record is missing, unreadable or no longer matches the model or Spex version, Spex runs every step for that guard.
+It reuses the model check and proofs for each guard whose [check record](#the-check-record) matches the model.
+If a record is missing, unreadable or no longer matches the model, Spex runs every step for that guard.
 
 ```yaml
 name: guards
@@ -840,11 +840,11 @@ jobs:
   guards:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: '21'
@@ -876,15 +876,15 @@ jobs:
   bring-in-step:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.head_ref }}
           # A push with the default token starts no new run: use a token that does.
           token: ${{ secrets.GUARD_PUSH_TOKEN }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: '21'

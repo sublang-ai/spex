@@ -3624,7 +3624,7 @@ describe('the repository\'s skills', () => {
       assert.ok(items.includes('`' + field + '`'), `inspect ${field} before verification`);
     }
     assert.match(items, /`none` means no recorded part to compare, `unknown` means the guard could not be read whole/);
-    assert.match(items, /model reuse needs the same Spex version[^\n]*Digest matches alone never establish a pass/);
+    assert.match(items, /versions of Spex, TLC and the proof system.*do not affect reuse[^\n]*Digest matches alone never establish a pass/);
     assert.match(items, /Resolve any input conflicts first\.\s+Never splice digests from different check records\.\s+In the project's working folder, run `spex verify <guard>` for each affected guard by name with `SPEX_AGENT` unset/);
     assert.match(items, /^With the person, from the specs, write in one spec package:$/m, 'the first step writes the items with the person from the specs');
     assert.match(items, /\*\*rule\*\*, a behavior item[^\n]*split it first/, 'the rule is a behavior item, a broader item split first');
@@ -4042,8 +4042,9 @@ describe('the repository\'s skills', () => {
     }
     assert.match(guardZh, /若缺少任何一个选项[^\n]*就此停止，不要切换构建/);
     assert.match(text, /Include the Spex version and, for a source build, its commit/);
-    assert.match(text, /different version checks the model and proofs again and needs TLAPM/);
-    assert.match(text, /same development version[^\n]*`spex verify --full <guard>`/);
+    assert.match(text, /CLI upgrade alone does not require.*matching model digest in a supported record format/);
+    assert.match(guardZh, /仅升级 CLI 无需重新检查模型和证明.*记录格式受支持且模型摘要相符/);
+    assert.match(text, /project cannot trust a check record[^\n]*`spex verify --full <guard>`/);
     assert.match(instep, /do not switch builds[^\n]*commit what you revised[^\n]*proofs await a compatible CLI/);
     assert.match(String(guard.frontmatter.compatibility), /fresh proof check needs [^.]*\bSPEX_TLAPM\b/);
     assert.match(String(guard.frontmatter.compatibility), /reuse accepted proofs from the check record without TLAPM/);

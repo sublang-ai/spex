@@ -9,7 +9,7 @@ import { renameSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { it } from "node:test";
 import {
-  BINDING, BINDING_YAML, CODE, DECLARATION, GUARD, RECORD, SPEX_VERSION, SRC, block, filesOf, project, read, spex, useFixture, write,
+  BINDING, BINDING_YAML, CODE, DECLARATION, GUARD, RECORD, RECORD_FORMAT, SPEX_VERSION, SRC, block, filesOf, project, read, spex, useFixture, write,
 } from "./guards-fixture.test.js";
 import { HELPER, PBINDING_YAML, PROBE, PROBED, PROBE_MJS, TEST_ENV, TESTS, TESTS_MJS } from "./guards-probes-fixture.test.js";
 import { codeMap, mapDigest, modelMap, recordOf, recordText } from "./guards-record-fixture.test.js";
@@ -24,7 +24,7 @@ for (const prior of [false, true]) {
   it(`a code change confined to the validation copies leaves ${prior ? "the previous code digest" : "no code digest"} (guards-77)`, async () => {
     const check = `require("node:assert")(require("node:fs").readFileSync("${SRC}", "utf8").includes("// Only in the copies."))`;
     const dir = await project({ [DECLARATION]: `${BINDING_YAML}commands:\n  - [node, -e, ${JSON.stringify(check)}]\n` });
-    const record = recordText({ format: 1, model: modelOf(dir), code: prior ? { sha256: "0".repeat(64) } : undefined });
+    const record = recordText({ format: RECORD_FORMAT, model: modelOf(dir), code: prior ? { sha256: "0".repeat(64) } : undefined });
     write(dir, RECORD, record);
     // Count the spex-guard- folders (guards-12): one clean copy and
     // one for the fixture's only kept fault. The commands run too late
@@ -78,7 +78,7 @@ for (const explicit of [true, false]) {
     symlinkSync("../lib/extra.mjs", join(dir, "src/extra.mjs"));
     symlinkSync(`../${PROBE}`, join(dir, "src/probe.mjs"));
     symlinkSync(`../guards/${GUARD}`, join(dir, "src/guard"));
-    write(dir, RECORD, recordText({ format: 1, model: modelOf(dir) }));
+    write(dir, RECORD, recordText({ format: RECORD_FORMAT, model: modelOf(dir) }));
     const ran = await spex(dir, ["verify"], { env: { ...TEST_ENV, SPEX_AGENT: null } });
     assert.equal(ran.stderr, "", ran.stdout);
     assert.equal(ran.code, 0, ran.stdout);
@@ -92,7 +92,7 @@ it("a binding linked into src contributes only its paths under src (guards-77)",
   const dir = await project();
   renameSync(join(dir, BINDING), join(dir, "src/binding"));
   symlinkSync("../../src/binding", join(dir, BINDING));
-  write(dir, RECORD, recordText({ format: 1, model: modelOf(dir) }));
+  write(dir, RECORD, recordText({ format: RECORD_FORMAT, model: modelOf(dir) }));
   const ran = await spex(dir, ["verify"], { env: { SPEX_AGENT: null } });
   assert.equal(ran.stderr, "", ran.stdout);
   assert.equal(ran.code, 0, ran.stdout);

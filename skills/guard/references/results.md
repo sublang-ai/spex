@@ -1077,7 +1077,7 @@ It has two parts, each present only where it was established:
 - `code`, the digest of the guard's **code**: the files the declaration's `code` names, or else every file of `files` that is no probe. Written where the guard passes.
 
 The next run compares the record with the guard as it stands.
-The model is as recorded where the `model` part holds its digest and was written by this version of Spex; the versions of TLC and the proof system are not compared.
+The model matches when a readable record's `model` part holds its digest. The recorded versions of Spex, TLC and the proof system do not affect reuse.
 
 | The check record | What runs |
 | --- | --- |

@@ -15,6 +15,7 @@ const roleFooter = /^(?:credits?(?:\s+to|:)\s+(?:coder|reviewer|maintainer)\b\s*
 const namedCredit = /^Co-authored-by: ([A-Za-z][A-Za-z0-9._-]*(?: [A-Za-z0-9._-]+)*)(?:\[[A-Za-z0-9]+\])? \((?:coder|reviewer|maintainer)\) <cligent@sublang\.ai>$/;
 const placeholderAlias = /^(?:default|inherit|unknown|auto)\d*(?:[._-][a-z0-9]+)*\.?$/i;
 const placeholder = /(?:^|[ ._-])(?:default|inherit|unknown|auto)(?=$|[0-9 ._-])/i;
+const genericGpt6 = /^(?:openai[ ._-]+)?gpt[ ._-]*6[ ._-]*$/i;
 const sha = /^[a-f0-9]{40}$/;
 
 function lines(text) {
@@ -77,6 +78,8 @@ function trailerViolations(message) {
       const model = namedCredit.exec(line)?.[1];
       if (!model || !/\d/.test(model) || placeholder.test(model)) {
         errors.push(`line ${index + 1} must credit the actual versioned model, role and cligent address`);
+      } else if (genericGpt6.test(model)) {
+        errors.push(`line ${index + 1} must name the specific GPT-6 model, for example GPT-6.3 Astra`);
       } else if (!contiguous || index <= lastBlank || !parsed.includes(line) || /^[\t ]/.test(messageLines[index + 1] ?? "")) {
         errors.push(`line ${index + 1} must be a single-line AI credit in Git's final trailer block`);
       }
