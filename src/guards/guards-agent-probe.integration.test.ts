@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { it } from "node:test";
-import { DECLARATION, GUARD, PROVED, SRC, useFixture, write } from "./guards-fixture.test.js";
+import { DECLARATION, GUARD, PROVED, RECORD_FORMAT, SRC, useFixture, write } from "./guards-fixture.test.js";
 import { NAMES, OTHER, SECOND, changedSinceRecord, notes, standIn, withAgent } from "./guards-agent-fixture.test.js";
 import { HELPER, PBINDING_YAML, PROBE, PROBED, PROBE_MJS, TEST_ENV, TESTS, TESTS_MJS } from "./guards-probes-fixture.test.js";
 import { fourLines, mapDigest, modelMap, recordOf, recordText } from "./guards-record-fixture.test.js";
@@ -23,7 +23,7 @@ function linkedProbe(shared = false) {
         const model = recordOf(dir)?.model;
         assert.ok(model);
         write(dir, `guards/${OTHER}/checked.json`, recordText({
-          format: 1, code: { sha256: "0".repeat(64) }, model: { ...model, sha256: mapDigest(modelMap(dir, OTHER)) },
+          format: RECORD_FORMAT, code: { sha256: "0".repeat(64) }, model: { ...model, sha256: mapDigest(modelMap(dir, OTHER)) },
         }));
       }
     },

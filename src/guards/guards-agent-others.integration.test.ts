@@ -12,7 +12,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { B, CLI, GUARD, NOT_PROVED, PROVED, RECORD, RESULT_OK, SRC, lineOf, useFixture, write } from "./guards-fixture.test.js";
+import { B, CLI, GUARD, NOT_PROVED, PROVED, RECORD, RECORD_FORMAT, RESULT_OK, SRC, lineOf, useFixture, write } from "./guards-fixture.test.js";
 import { fourLines, mapDigest, modelMap, recordOf, recordText } from "./guards-record-fixture.test.js";
 import {
   NOT_FIT,
@@ -98,7 +98,7 @@ commit([${JSON.stringify(OTHER_FAULT_FILE)}], "f");`),
   it("another guard's check record changed by the agent leaves the guard not checked further", async () => {
     const other = `guards/${OTHER}/checked.json`;
     const dir = await changedSinceRecord([SRC], SECOND, {
-      base: (folder) => write(folder, other, `${JSON.stringify({ code: { sha256: "0".repeat(64) }, format: 1 }, null, 2)}\n`),
+      base: (folder) => write(folder, other, `${JSON.stringify({ code: { sha256: "0".repeat(64) }, format: RECORD_FORMAT }, null, 2)}\n`),
     });
     const ran = await withAgent(
       dir,
@@ -124,7 +124,7 @@ commit([${JSON.stringify(other)}], "r");`),
       base: (folder) => {
         const model = recordOf(folder)?.model;
         assert.ok(model !== undefined, "the first run recorded the lock's model");
-        write(folder, `guards/${OTHER}/checked.json`, recordText({ code: { sha256: "0".repeat(64) }, format: 1, model: { ...model, sha256: mapDigest(modelMap(folder, OTHER)) } }));
+        write(folder, `guards/${OTHER}/checked.json`, recordText({ code: { sha256: "0".repeat(64) }, format: RECORD_FORMAT, model: { ...model, sha256: mapDigest(modelMap(folder, OTHER)) } }));
       },
     });
     const agent = standIn(COMMIT_B);

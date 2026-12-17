@@ -5,6 +5,16 @@
 
 The [changelog](../CHANGELOG.md) lists every change of each release.
 
+## Guard check records
+
+Earlier versions could record a file edited during verification as proved even though the proof covered the previous contents.
+Spex therefore rechecks each format 1 `guards/<guard>/checked.json` once, even if its digests match.
+
+Use a CLI that writes format 2, such as [a build from this checkout](guard-quickstart.md#use-a-source-checkout).
+[Set up TLAPM](guards.md#what-spex-verify-needs), run `spex verify` and commit the resulting records after the guards pass.
+Changing the format alone requires no new approval.
+Do not edit the format number by hand.
+
 ## Scaffolding a project
 
 Earlier versions of `spex scaffold` added an Apache-2.0 `LICENSE` if the project had no file named `LICENSE`.

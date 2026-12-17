@@ -1118,7 +1118,7 @@ The check record of a guard shall be the JSON file `checked.json` holding `forma
   "code": {
     "sha256": "<64 hex digits>"
   },
-  "format": 1,
+  "format": 2,
   "model": {
     "proofs": "e4d66f4",
     "sha256": "<64 hex digits>",
@@ -2595,7 +2595,7 @@ When the built CLI runs `spex verify`, with `SPEX_AGENT` unset, in the fixture p
 | the record's `tlc` and `proofs` changed to other versions | as with nothing done, the record left with those versions [[guards-62](#guards-62)] [[guards-76](#guards-76)] |
 | the record's `model` part removed | the four lines, and the record written with both parts [[guards-62](#guards-62)] [[guards-76](#guards-76)] |
 | the record's `code` part removed | no line on the agent, the line `Not run again:`, and the record written with both parts [[guards-62](#guards-62)] [[guards-76](#guards-76)] |
-| the record replaced by invalid JSON, a record with an unknown key or one with an unsupported format but matching digests, one in each run | `Check record: cannot be read — guards/lock-9/checked.json: ` and why, then `Check record: written, commit guards/lock-9/checked.json`, and the four lines [[guards-75](#guards-75)] [[guards-62](#guards-62)] [[guards-76](#guards-76)] [[guards-26](#guards-26)] |
+| the record replaced by invalid JSON, a record with an unknown key or one with format 1 but matching digests, one in each run | `Check record: cannot be read — guards/lock-9/checked.json: ` and why, then `Check record: written, commit guards/lock-9/checked.json`, and the four lines [[guards-75](#guards-75)] [[guards-62](#guards-62)] [[guards-76](#guards-76)] [[guards-26](#guards-26)] |
 | translation `b` changed so that the translations differ | the four lines, `Inconclusive`, `Check record: written, commit guards/lock-9/checked.json` and a record holding its `code` part alone [[guards-76](#guards-76)] [[guards-79](#guards-79)] |
 | a guard file that is not YAML | the guard's name and its `Cannot be checked` line alone, and the record left as it was [[guards-18](#guards-18)] [[guards-76](#guards-76)] |
 | the run given `--since HEAD` | exit `1`, `spex verify: unknown option --since` and the usage line `Usage: spex verify [--full] [--keep <folder>] [<guard>…]` on standard error, nothing on standard output, as for any option the command does not take [[guards-27](#guards-27)] |
@@ -2702,7 +2702,7 @@ When `spex verify` checks a run in which an agent's command, called once to brin
 
 When the built CLI runs `spex verify` in the fixture project of [[guards-29](#guards-29)], with no check record, the integration suite shall assert:
 
-- the run writes `guards/lock-9/checked.json`, holding `code` with `sha256`, `format` `1`, and `model` with `proofs`, `sha256`, `spex` and `tlc`, in that order, with an indent of two spaces and a newline at its end, its three versions those the block's versions line names [[guards-75](#guards-75)] [[guards-76](#guards-76)] [[guards-26](#guards-26)];
+- the run writes `guards/lock-9/checked.json`, holding `code` with `sha256`, `format` `2`, and `model` with `proofs`, `sha256`, `spex` and `tlc`, in that order, with an indent of two spaces and a newline at its end, its three versions those the block's versions line names [[guards-75](#guards-75)] [[guards-76](#guards-76)] [[guards-26](#guards-26)];
 - its `model` digest is the SHA-256 of the JSON, keys sorted and no white space, of the map the suite builds itself, under `item <id>` the three digests of the approval record and under `guard.yaml`, `binding.yaml`, `translations/a.tla`, `translations/b.tla`, `proofs/a_proofs.tla` and `proofs/b_proofs.tla` the SHA-256 of each file, and its `code` digest that of the map from the project-relative path of each file of the lock's code to the SHA-256 of its bytes [[guards-75](#guards-75)];
 - run again, it prints no `Check record:` line and leaves the file's bytes and its modification time as the first run left them [[guards-76](#guards-76)];
 - on macOS and Linux, with `--full`, a record holding the current model digest alone and a stand-in prover that prints `[ERROR]: Could not prove or check:` and exits `1`, Spex reports an unproved step [[guards-46](#guards-46)], removes the record and asks for a fresh check before committing [[guards-76](#guards-76)] [[guards-79](#guards-79)] [[guards-26](#guards-26)], with result `Inconclusive` [[guards-23](#guards-23)] and exit `1` [[guards-27](#guards-27)];

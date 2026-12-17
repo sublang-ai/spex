@@ -25,6 +25,7 @@ import {
   PROOF_B_FILE,
   PROVED,
   RECORD,
+  RECORD_FORMAT,
   RECORD_WRITTEN,
   SPEC,
   SPEC_FILE,
@@ -136,13 +137,13 @@ describe("spex verify: what a change to the model since the check record touches
     assert.equal(read(dir, RECORD), text);
   });
 
-  it("an unsupported check record format requires fresh checks even with matching digests", async () => {
+  it("format 1 requires fresh checks even with matching digests and Spex version", async () => {
     const dir = await recorded();
     const record = recordOf(dir);
     assert.ok(record?.model);
-    write(dir, RECORD, recordText({ ...record, format: 2 }));
+    write(dir, RECORD, recordText({ ...record, format: 1 }));
     const ran = await rerun(dir);
-    assert.ok(ran.lines.includes(`  Check record: cannot be read — ${RECORD}: format must be 1`), ran.stdout);
+    assert.ok(ran.lines.includes(`  Check record: cannot be read — ${RECORD}: format must be 2`), ran.stdout);
     saysThenFour(ran.lines, null, PROVED);
     if (PROVED) assert.deepEqual(recordOf(dir), record);
   });
@@ -160,7 +161,7 @@ describe("spex verify: what a change to the model since the check record touches
   it("the record's model part removed: every step runs and the record is written with both parts", async () => {
     const dir = await recorded();
     const record = recordOf(dir);
-    write(dir, RECORD, recordText({ code: record?.code, format: 1 }));
+    write(dir, RECORD, recordText({ code: record?.code, format: RECORD_FORMAT }));
     const ran = await rerun(dir);
     saysThenFour(ran.lines, null, PROVED);
     if (PROVED) {
@@ -172,7 +173,7 @@ describe("spex verify: what a change to the model since the check record touches
   it("the record's code part removed: the model is taken from it, and the record is written with both parts", async () => {
     const dir = await recorded();
     const record = recordOf(dir);
-    write(dir, RECORD, recordText({ model: record?.model, format: 1 }));
+    write(dir, RECORD, recordText({ model: record?.model, format: RECORD_FORMAT }));
     const ran = await rerun(dir);
     assert.ok(!ran.lines.some((line) => line.startsWith("  Not brought")), ran.stdout);
     assert.ok(ran.lines.includes(NOT_RUN_AGAIN), ran.stdout);
@@ -184,7 +185,7 @@ describe("spex verify: what a change to the model since the check record touches
   it("a record that is not JSON, and one holding a key it may not hold, cannot be read, one in each run", async () => {
     for (const [text, why] of [
       ["{ not json\n", "not readable as JSON"],
-      [`${JSON.stringify({ format: 1, when: "now" })}\n`, ""],
+      [`${JSON.stringify({ format: RECORD_FORMAT, when: "now" })}\n`, ""],
     ]) {
       const dir = await recorded();
       write(dir, RECORD, text);
@@ -207,7 +208,7 @@ describe("spex verify: what a change to the model since the check record touches
     fourLines(ran.lines, false);
     assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
     assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
-    assert.deepEqual(recordOf(dir), { code, format: 1 });
+    assert.deepEqual(recordOf(dir), { code, format: RECORD_FORMAT });
   });
 
   it("a guard file that is not YAML: the guard's name and its Cannot be checked line alone, and the record left as it was", async () => {
