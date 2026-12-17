@@ -89,16 +89,12 @@ export function pinHeaderFormat(
 /** The stderr warning for each placeholder `pinHeaderFormat` left. */
 export function warnUnresolvedHeaderFormat(unresolved: string[]): void {
   for (const placeholder of unresolved) {
-    const reason =
+    const guidance =
       placeholder === HOLDER_PLACEHOLDER
-        ? "no git user.name is configured"
-        : "the root LICENSE is not the bundled Apache-2.0 text";
-    const value =
-      placeholder === HOLDER_PLACEHOLDER
-        ? "the project's copyright holder"
-        : "the project's SPDX license identifier";
+        ? "No git user.name is configured. Enter the project's copyright holder."
+        : "If the project has a license, enter its SPDX identifier.";
     console.warn(
-      `  warning: ${reason}, so licensing-9 in ${LICENSING_SEED_PATH} keeps its ${placeholder} placeholder; replace it with ${value}.`,
+      `  warning: licensing-9 in ${LICENSING_SEED_PATH} keeps its ${placeholder} placeholder. ${guidance}`,
     );
   }
 }

@@ -218,11 +218,14 @@ try {
     !existsSync(join(fresh, "specs/compositions")),
     "scaffold created specs/compositions/",
   );
-  const license = read(join(fresh, "LICENSE"));
   assert(
-    license.includes("Apache License") &&
-      license.includes("Version 2.0, January 2004"),
-    "root LICENSE is not the verbatim Apache-2.0 text",
+    !existsSync(join(fresh, "LICENSE")) && !existsSync(join(fresh, "NOTICE")),
+    "plain scaffold created a license or notice",
+  );
+  assert(
+    scaffolded.stderr.includes("<license>") &&
+      read(join(fresh, "specs/packages/licensing.md")).includes("// SPDX-License-Identifier: <license>"),
+    "plain scaffold must leave the license unresolved and warn",
   );
   for (const agentFile of AGENT_FILES) {
     assert(
@@ -261,7 +264,6 @@ try {
   for (const line of [
     "specs/ (already exists)",
     "specs/meta.md (already exists)",
-    "LICENSE (already exists)",
   ]) {
     assert(rerun.stdout.includes(line), `re-scaffold output missing "${line}"`);
   }
@@ -482,8 +484,7 @@ try {
     "zh meta.md does not record the authoring language",
   );
   assert(
-    zhScaffold.stdout.includes("LICENSE (already exists)") &&
-      read(join(zh, "LICENSE")) === priorLicense,
+    read(join(zh, "LICENSE")) === priorLicense,
     "pre-existing LICENSE was not kept byte-identical",
   );
   const zhLint = spex(["lint"], { cwd: zh });

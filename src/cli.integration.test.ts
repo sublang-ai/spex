@@ -320,46 +320,36 @@ describe("CLI integration", () => {
     }
   });
 
-  // SCAF-36 / SCAF-38: scaffold writes a top-level LICENSE and no NOTICE.
-  it("scaffold <path> writes a verbatim Apache-2.0 LICENSE and no NOTICE", () => {
+  // scaffold-36 / scaffold-38: the project chooses its license.
+  for (const other of [null, "LICENSE.md", "COPYING"]) {
+    it(`scaffold leaves the license unresolved with ${other ?? "no license file"}`, () => {
+      const dir = makeTmp();
+      try {
+        initGit(dir);
+        if (other) write(dir, other, "Downstream terms\n");
+        const result = run(["scaffold", dir]);
+        assert.equal(result.exitCode, 0, result.stderr);
+        assert.equal(existsSync(join(dir, "LICENSE")), false);
+        assert.equal(existsSync(join(dir, "NOTICE")), false);
+        if (other) assert.equal(readFileSync(join(dir, other), "utf8"), "Downstream terms\n");
+        assert.match(result.stderr, /<license>.*SPDX identifier/);
+        assert.match(result.stderr, /specs\/packages\/licensing\.md/);
+        const seed = readFileSync(join(dir, "specs/packages/licensing.md"), "utf8");
+        assert.ok(seed.includes("// SPDX-License-Identifier: <license>"));
+        assert.ok(seed.includes(`// SPDX-FileCopyrightText: ${new Date().getFullYear()} Test <test@example.com>`));
+      } finally {
+        rmSync(dir, { recursive: true });
+      }
+    });
+  }
+
+  it("scaffold rejects a license option without writing anything", () => {
     const dir = makeTmp();
     try {
-      const result = run(["scaffold", dir]);
-      assert.equal(result.exitCode, 0, `should exit 0: ${result.stderr}`);
-
-      const licensePath = join(dir, "LICENSE");
-      assert.ok(existsSync(licensePath), "top-level LICENSE should be written");
-      assert.deepEqual(
-        readFileSync(licensePath),
-        readFileSync(bundledPath("LICENSE")),
-        "LICENSE should be byte-identical to the bundled Apache-2.0 text",
-      );
-      assert.equal(
-        existsSync(join(dir, "NOTICE")),
-        false,
-        "no NOTICE file should be written",
-      );
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
-
-  // SCAF-36 / SCAF-38: an existing downstream LICENSE is never overwritten.
-  it("scaffold preserves an existing LICENSE with (already exists)", () => {
-    const dir = makeTmp();
-    try {
-      const licensePath = join(dir, "LICENSE");
-      const custom = "Downstream project license\n";
-      writeFileSync(licensePath, custom);
-
-      const result = run(["scaffold", dir]);
-      assert.equal(result.exitCode, 0, `should exit 0: ${result.stderr}`);
-      assert.equal(
-        readFileSync(licensePath, "utf-8"),
-        custom,
-        "existing LICENSE must not be overwritten",
-      );
-      assert.match(result.stdout, /LICENSE \(already exists\)/);
+      const result = run(["scaffold", "--license", "Apache-2.0", dir]);
+      assert.notEqual(result.exitCode, 0);
+      assert.match(result.stderr, /Unknown option: --license/);
+      assert.deepEqual(readdirSync(dir), []);
     } finally {
       rmSync(dir, { recursive: true });
     }
@@ -368,12 +358,15 @@ describe("CLI integration", () => {
   // scaffold-58 / scaffold-60: the licensing seed names the project's
   // own holder, so an agent adding a file copies the project's line,
   // not the template's upstream one.
-  it("scaffold pins the git identity as the copyright holder in licensing-9", () => {
+  it("scaffold pins the git identity and recognizes an existing Apache license in licensing-9", () => {
     const dir = makeTmp();
     try {
       initGit(dir);
+      const existing = toCrlf(readFileSync(bundledPath("LICENSE"), "utf8"));
+      write(dir, "LICENSE", existing);
       const result = run(["scaffold", "--agents=claude", dir]);
       assert.equal(result.exitCode, 0, `should exit 0: ${result.stderr}`);
+      assert.equal(readFileSync(join(dir, "LICENSE"), "utf8"), existing);
       assert.doesNotMatch(result.stderr, /placeholder/);
 
       const licensing = readFileSync(
@@ -428,6 +421,7 @@ describe("CLI integration", () => {
       assert.equal(result.exitCode, 0, `should exit 0: ${result.stderr}`);
       assert.match(result.stderr, /user\.name/);
       assert.match(result.stderr, /<holder>/);
+      assert.match(result.stderr, /<license>/);
       assert.match(result.stderr, /specs\/packages\/licensing\.md/);
 
       const licensing = readFileSync(
@@ -437,7 +431,7 @@ describe("CLI integration", () => {
       const item = licensing.slice(licensing.indexOf("### licensing-9"));
       const year = new Date().getFullYear();
       assert.ok(item.includes(`<!-- SPDX-FileCopyrightText: ${year} <holder> -->`));
-      assert.ok(item.includes("<!-- SPDX-License-Identifier: Apache-2.0 -->"));
+      assert.ok(item.includes("<!-- SPDX-License-Identifier: <license> -->"));
       assert.doesNotMatch(item, /SubLang/);
       const lint = run(["lint", dir]);
       assert.equal(lint.exitCode, 0, lint.stdout + lint.stderr);
@@ -454,6 +448,7 @@ describe("CLI integration", () => {
       const result = run(["scaffold", "--agents=claude", dir]);
       assert.equal(result.exitCode, 0, `should exit 0: ${result.stderr}`);
       assert.match(result.stderr, /<license>/);
+      assert.equal(readFileSync(join(dir, "LICENSE"), "utf8"), "Downstream project license\n");
       const item = readFileSync(
         join(dir, "specs", "packages", "licensing.md"),
         "utf-8",
@@ -636,11 +631,10 @@ describe("CLI integration", () => {
         licensing,
         readFileSync(overlayPath("zh", "specs/packages/licensing.md"), "utf-8")
           .replaceAll("<holder>", "Test <test@example.com>")
-          .replaceAll("<license>", "Apache-2.0")
           .replaceAll("<year>", String(new Date().getFullYear())),
       );
-      assert.doesNotMatch(licensing.slice(licensing.indexOf("### licensing-9")), /<holder>|<license>|<year>/);
-      assert.deepEqual(readFileSync(join(dir, "LICENSE")), readFileSync(bundledPath("LICENSE")));
+      assert.doesNotMatch(licensing.slice(licensing.indexOf("### licensing-9")), /<holder>|<year>/);
+      assert.equal(existsSync(join(dir, "LICENSE")), false);
       assert.ok(
         readFileSync(join(dir, "specs", "meta.md"), "utf-8").includes(
           "Authoring language: zh",
