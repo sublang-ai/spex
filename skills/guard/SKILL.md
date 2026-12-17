@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify --full, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.10.3"
+  version: "3.10.4"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -85,7 +85,10 @@ Every file's form is in [references/formats.md](references/formats.md), with one
 Read it before Step 1.
 While drafting, run `spex verify <guard>` with `SPEX_AGENT` unset to check just this guard without calling another agent.
 A change to a translation or proof file already makes Spex check the model and proofs again.
-At any drafting step, if you find a breach in the project's own code or a dispute about what it must guarantee, stop drafting for that rule and follow [A breach or disputed guarantee](#a-breach-or-disputed-guarantee), even before running Spex.
+If the guarantee is disputed, [settle it with the person](#a-breach-or-disputed-guarantee) first.
+If the code appears to break the rule, keep drafting. Model the code as it stands and choose events and declared values that let TLC explore that path.
+Run `spex verify <guard>` and show the person the result before suggesting or making a fix.
+If TLC finds no breach, exercise that path in Step 6 or explain what the check missed. Distinguish what you saw in the source from what Spex found.
 
 ### Step 1: Write the items with the person
 
@@ -205,18 +208,17 @@ Read these lines of the report ([references/results.md](references/results.md)):
 | --- | --- |
 | `Cannot be checked — guards/<guard>/translations/<name>.tla…: <cause>` | Relay that line, with what is printed under it, to that translation's Drafter to correct its form from the cause alone, then run again. One run prints the errors of every translation |
 | `Cannot be checked — <another file, an item, Java or TLC>: <cause>` | Correct what is named, or have the person install what is missing, then run again |
-| `Cases, without the code: <n> cases, <m> translations, <k> failures` | Each line under it names a case, a translation that does not allow it where it is permitted or forbid it where it is forbidden, and the step. Where you doubt that the case says what the person means, check it with them first. Then move each named translation and its proof file, if any, to a fresh folder outside the project, out of the Drafters' inputs |
+| `On the model: Rule broken on the model — …` | Show TLC's sequence in plain words and check it against the code and the rule as below. Spex did not run this sequence on the code |
+| `Cases, without the code: <n> cases, <m> translations, <k> failures` | Check each failed step against the code and the rule. If it exposes a breach in the code, keep the drafts, show the step and stop under [A breach or disputed guarantee](#a-breach-or-disputed-guarantee). Otherwise resolve any doubts about the case with the person, then move each named translation and its proof file, if any, to a fresh folder outside the project, out of the Drafters' inputs |
 | `Translations against each other: … they differ at step <k> of this sequence` | The report prints one **distinguishing sequence**: settle it as below |
-| `On the model: Rule broken on the model — …` | The model, which says what the code does, gives an effect the rule forbids: settle it as below |
 | a line that holds `TLC was stopped after <n> seconds` | See results.md |
 | `Translations against each other: 1 translation, nothing to compare it with` | One translation is left, and a guard passes only with two or more in agreement. Return to Step 3 to check whether you can redraft |
 | `Translations against each other: … in agreement at every step TLC reached` and `On the model: TLC … checked every state …` | Step 5 |
 
 After a count of one the report writes the word in the singular, as `1 failure`.
 Act on the first row that matches. Run again after a correction or redraft.
-A translation that fails a case without the code is still compared with the others.
-If a distinguishing sequence appears beside that failure, set the failing translation and its proof aside as above and run again before you settle anything else.
-Until the translations agree the report reads `Proofs: not checked`, `On the code: not validated` and `Result: Inconclusive`; that is expected.
+A faithful model of faulty code can fail a permitted case. Handle `Rule broken on the model` first, even if cases fail or translations differ.
+Otherwise, if a distinguishing sequence appears beside a case failure, handle the failure as above and run again before settling the difference.
 
 The distinguishing sequence is TLC's shortest sequence to a step at which the translations answer differently.
 Every step before its last is one all the translations agree on, shown with the model's effect, and the sequence is not run on the code.

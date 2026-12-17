@@ -74,7 +74,8 @@ The agent first settles two spec items with you: the *rule*, and the *guard item
 It then works on its own: it models the code the rule depends on, has the model checked and the rule proved, and connects your code to the model through a module that calls it, probes in your tests, or both.
 For every forbidden case it keeps a *kept fault*, a patch that plants the break in a copy of your code, to show the guard catches it.
 It may come back with a question the code or the rule's words do not settle.
-If it finds that your code already breaks the rule, it reports that first and offers no guard; it changes your code only if you ask.
+If the agent spots a possible bug, it models your code as it stands and shows you what Spex finds before suggesting a fix.
+If your code breaks the rule, the agent holds off on asking for approval and changes your code only if you ask.
 
 A finished draft stops at `awaiting approval`, with its files in place:
 

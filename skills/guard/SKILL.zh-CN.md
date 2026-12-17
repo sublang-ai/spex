@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要支持 verify --full、--keep（包括证明陈述）和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "3.10.3"
+  version: "3.10.4"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=123c230852f6d9560400710cfba9928cb3d636e59fc05872d7693a2b80a2de26 own=31a95c911f6a1ea10bee91193b3c209b88e44d58d7d4cd2d12a29c8558bb3a48 -->
+<!-- skill-atlas:source sha256=4ad021d93580d124e4466a8a75fbcabfc90ea083a6de3222b2385d99b5dcddd8 own=31fb296097c69cb78ddf4c6f93fd1f981b4081600d064e414b3b907657a824a7 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -87,7 +87,10 @@ Spex 接受每份证明之前都要由证明系统检查，因此不需要独立
 在步骤 1 之前先读它。
 起草时，不设置 `SPEX_AGENT`，运行 `spex verify <guard>`，这样只检查这个守卫，也不会调用其他代理。
 一旦转译或证明文件有变化，Spex 就会重新检查模型和证明。
-在起草的任何步骤，如果发现项目自身的代码违规，或对它必须保证什么有争议，就停止为这条规则起草，按[违规或对保证有争议](#违规或对保证有争议)处理，即使还没运行过 Spex。
+若对代码必须提供的保证有争议，先[与用户明确保证的内容](#违规或对保证有争议)。
+若代码看起来违反了规则，继续起草。按代码现状建模，选择能让 TLC 探索这条路径的事件和声明值。
+在建议或动手修复之前，先运行 `spex verify <guard>`，向用户展示结果。
+若 TLC 没发现违规，在步骤 6 中实际运行这条路径，或说明检查未覆盖的部分。把阅读源码时的发现与 Spex 的检查结果分开说明。
 
 ### 步骤 1：与用户一起编写条目
 
@@ -207,18 +210,17 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 | --- | --- |
 | `Cannot be checked — guards/<guard>/translations/<name>.tla…: <cause>` | 把这一行连同它下面打印的内容转给该转译的 Drafter，让它仅凭这个原因改正形式，然后再运行。一次运行会打印每份转译的错误 |
 | `Cannot be checked — <another file, an item, Java or TLC>: <cause>` | 改正被指出的东西，或请用户安装缺少的东西，然后再运行 |
-| `Cases, without the code: <n> cases, <m> translations, <k> failures` | 它下面的每一行指出一个用例、一份在它是允许用例时不允许它或在它是禁止用例时不禁止它的转译，以及是哪一步。如果你怀疑该用例没有说出用户的意思，先向他们核实。然后把被指出的每份转译和已有的证明文件移到项目外的新文件夹中，不交给 Drafter |
+| `On the model: Rule broken on the model — …` | 用平实的话展示 TLC 找到的序列，按下文对照代码和规则核查。Spex 没有在代码上运行这个序列 |
+| `Cases, without the code: <n> cases, <m> translations, <k> failures` | 对照代码和规则核查每个失败的步骤。如果某一步暴露了代码违规，保留草稿，展示这一步，停止起草并按[违规或对保证有争议](#违规或对保证有争议)处理。否则，若对用例有疑问，先向用户核实，再把被指出的每份转译和已有的证明文件移到项目外的新文件夹中，不交给 Drafter |
 | `Translations against each other: … they differ at step <k> of this sequence` | 报告会打印一个**区分序列**：按下文裁定它 |
-| `On the model: Rule broken on the model — …` | 说明代码所做之事的模型给出了一个规则禁止的效果：按下文裁定 |
 | 含有 `TLC was stopped after <n> seconds` 的行 | 见 results.md |
 | `Translations against each other: 1 translation, nothing to compare it with` | 只剩一份转译，而守卫要有两份或更多一致的转译才能通过。回到步骤 3，检查能否重新起草 |
 | `Translations against each other: … in agreement at every step TLC reached`，并且 `On the model: TLC … checked every state …` | 步骤 5 |
 
 计数为一时，报告把那个词写成单数，例如 `1 failure`。
 按第一条符合的行行事。改正或重新起草后再运行。
-未通过不带代码的用例检查的转译仍会与其他转译比较。
-如果失败旁边还打印了一个区分序列，先按上面所说把失败的转译及其证明移走并再次运行，然后才去裁定别的事。
-在各份转译一致之前，报告显示 `Proofs: not checked`、`On the code: not validated` 和 `Result: Inconclusive`；这在预料之中。
+忠实反映代码缺陷的模型也可能无法通过允许用例。即使用例失败或转译不一致，也先处理 `Rule broken on the model`。
+否则，若用例失败时还打印了区分序列，先按上文处理失败并重新运行，再裁定分歧。
 
 区分序列是 TLC 找到的、通向各份转译回答不同的那一步的最短序列。
 它最后一步之前的每一步都是所有转译一致的一步，显示的是模型的效果；这个序列不在代码上运行。

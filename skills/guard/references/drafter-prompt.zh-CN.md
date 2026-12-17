@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=e3f40421289abd3fe2108b117bb19ae7a0a6e8236916e02ac197d69efde1095f own=593c271447876895b35eb06260c96247c9f1a33986e767b4a9c0736d7f968061 -->
+<!-- skill-atlas:source sha256=e5c52978bf6ba31ec70ffb3f620c45672d0f680ba2dde77ce6d4d56cf3d16bf2 own=f8d54587cebf34c016b3b7b8d3e3a2edb0020ab5a4ffa3fdb7d358b12c820598 -->
 > 本文件是 `drafter-prompt.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # Drafter 提示词
@@ -54,7 +54,7 @@ A translation holds the rule, written in TLA+ clause by clause as its item reads
 Read every supplied input, inline or in the named read-only bundle, including every declared code file.
 Work from these inputs alone. Do not consult files or tests outside these inputs, read project history or look for another translation.
 Take what the rule requires from the items' words, and what each event gives from what the supplied code does, not from how you expect software to behave or from what the rule requires.
-The cases show what the items' author means: your translation must allow each permitted case and forbid each forbidden case.
+Use the cases to interpret the rule. Preserve what the code does even when that makes a case fail.
 Where the items or the code leave something open, choose what you find most faithful to them and go on; do not ask.
 
 Define the seven operators, under these names and with these parameters:
@@ -64,7 +64,7 @@ Define the seven operators, under these names and with these parameters:
 Let the model say what the supplied code does, and the rule only what the supplied items say.
 Say that an event is not legal only where it cannot happen in that state at all, never where the code declines to act: an event at which the rule can apply is legal wherever the rule's Where and While clauses can hold, whatever the code decided, or left out, before it, and its effect says whether the code acted. What the rule forbids belongs in `Shall`, never in `Legal`.
 Write `Shall` to judge every declared effect of the event, not only the one your model gives.
-Keep in the state only what the code keeps and a later event depends on, so that the model reaches finitely many states.
+Keep only the state needed for later steps. If the rule needs history the code forgets, track it separately and use it only to judge the rule. The model must reach finitely many states at the declared values.
 Put the ID of the item, or the place in the code, a branch translates in a TLA+ comment above it.
 Use only the declared sets, events, params and effect fields, under the names the declaration in TLA+ gives them.
 Each set in the declaration in TLA+ is any set of values, not only the few the declaration lists, so speak of its values by these names alone.
