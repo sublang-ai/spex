@@ -350,6 +350,9 @@ Give the Drafter the note and the sequence with the cause: they say which state 
 
 ## Why the check of cases fails
 
+Handle [Rule broken on the model](#rule-broken-on-the-model) first, even if cases fail or translations differ.
+Check each failed step against the code and the rule. If it exposes a breach in the code, keep the drafts and show the step to the person. Otherwise use the table below.
+
 Each failure names one case, by its kind and its label in quotes, and one translation:
 
 ```text
@@ -359,7 +362,7 @@ Each failure names one case, by its kind and its label in quotes, and one transl
 
 | Failure | Means | Do next |
 | --- | --- | --- |
-| `step <n> is not legal` | The translation finds that event cannot happen there | The case is the person's word, so the translation is wrong: move it and its proof file, if any, to a fresh folder outside the project, out of the Drafters' inputs. Where you doubt the case's steps say what its words say, check them first |
+| `step <n> is not legal` | The translation finds that event cannot happen there | Check that the steps match the case's words. If the translation is wrong, move it and its proof file to a fresh folder outside the project, out of the Drafters' inputs |
 | `at step <n> the model gives <effect>` | The translation's model gives another effect than a step states | The same. Where you doubt the case, read the code: a case states what the code is to do |
 | `step <n> is forbidden: the model gives <effect>` | The translation's rule forbids its own model's effect at a step that must be allowed | The same |
 | `the rule does not apply at step <n>` | At a forbidden case's last step the translation's rule does not apply | The same |
@@ -418,7 +421,7 @@ Where the translations differ at the first step, that line reads `not run on the
        not run on the code
 ```
 
-Without agreement no proof is checked and no translation judges the code: the result is `Inconclusive`, no copy is made, each kept fault is `not tried`, and so no forbidden case is reproduced.
+When translations differ, the result is `Inconclusive` unless TLC reports `Rule broken on the model`. Spex skips proofs and code validation, so each kept fault is `not tried` and no forbidden case is reproduced.
 The `On the model` line is still printed, for the first translation in name order.
 
 The model says what the code does, and the rule says what the rule's item says.
@@ -543,7 +546,7 @@ Here `b`'s rule allows any effect:
        not run on the code: the effects of the earlier steps are the model's, on which the translations agree
 ```
 
-Act on the failure first: move the named translations and their proofs outside the project and run again, and settle nothing about a sequence printed beside a failure.
+Follow [the case failure guidance](#why-the-check-of-cases-fails) before settling a distinguishing sequence.
 Never edit a translation to make it agree, and never drop one alone without a failure that names it.
 If no translation is left, follow the same check of inputs as for a failed case above.
 

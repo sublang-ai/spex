@@ -3682,6 +3682,7 @@ describe('the repository\'s skills', () => {
     for (const file of ['drafter-prompt.md', 'drafter-prompt.zh-CN.md']) {
       const prompt = reference(file).split('```markdown')[1].split('```')[0];
       assert.match(prompt, /Read every supplied input, inline or in the named read-only bundle, including every declared code file/);
+      assert.match(prompt, /Preserve what the code does even when that makes a case fail/);
       assert.match(prompt, /Avoid `RECURSIVE`[^\n]*TLC[^\n]*TLAPM[^\n]*full input domain/);
       assert.match(prompt, /`CASE` arms disjoint and exhaustive[^\n]*no priority[^\n]*different results[^\n]*TLC can pass[^\n]*proof[^\n]*fails/);
       assert.match(prompt, /`\[\] OTHER ->` for a fallback[^\n]*priority[^\n]*nested `IF/);
@@ -3702,6 +3703,10 @@ describe('the repository\'s skills', () => {
       assert.match(guidance, /不解释本守卫如何检查规则/);
       assert.doesNotMatch(guidance, /任何条目也不使用 model/);
     }
+    for (const guidance of [drafter, reference('drafter-prompt.zh-CN.md'), format]) {
+      assert.match(guidance, /history the code forgets.*use it only to judge the rule/);
+    }
+    assert.match(formatZh, /代码未保留的历史信息.*仅用于判断是否违反规则/);
     assert.match(format, /name the behavior's users know, such as a package's, is plain words/);
     assert.match(formatZh, /熟悉的名称，例如包名，就是平实的说法/);
     assert.match(format, /`model` part of a check record[^\n]*proof system version/);
@@ -3716,7 +3721,10 @@ describe('the repository\'s skills', () => {
       assert.match(reference(file), /CASE e\.event = "take" -> TRUE \[\] OTHER -> FALSE/);
       assert.match(reference(file), /IF p THEN x ELSE IF q THEN y ELSE z/);
     }
-    assert.match(text, /At any drafting step, if you find a breach in the project's own code or a dispute [^\n]*stop drafting for that rule[^\n]*#a-breach-or-disputed-guarantee/);
+    assert.match(text, /If the guarantee is disputed, .*#a-breach-or-disputed-guarantee.*first/);
+    assert.match(text, /keep drafting\. Model the code as it stands.*let TLC explore that path\.\s+Run `spex verify <guard>`.*show the person the result before suggesting or making a fix/);
+    assert.match(text, /If TLC finds no breach, exercise that path in Step 6 or explain what the check missed/);
+    assert.match(guardZh, /按代码现状建模.*\s+在建议或动手修复之前，先运行 `spex verify <guard>`，向用户展示结果/);
     assert.match(text, /While drafting, run `spex verify <guard>` with `SPEX_AGENT` unset/);
     assert.match(text, /A change to a translation or proof file already makes Spex check the model and proofs again/);
     assert.match(sequence, /Run `spex verify <guard>`/, 'the fourth step targets the guard');
@@ -3733,7 +3741,12 @@ describe('the repository\'s skills', () => {
     assert.match(sequence, /\| `does the rule apply at step <k>\?` \| The code, where the translations' rule operators read the item alike and the answers differ through the state an earlier step left\. Otherwise the person: it applies: a forbidden case that ends at the step; it does not: no case can show it, so the rule's item is reworded/, 'a question about the rule is settled by the code where the rule operators read the item alike, else with the person');
     assert.match(sequence, /\| `is this effect forbidden at step <k>\?` \| The code, as for the question above\. Otherwise the person: forbidden: a forbidden case; permitted, and the model's effect: a permitted case; permitted, and not the model's effect: no case can show it, so the rule's item is reworded/, 'and what each of the person\'s answers becomes');
     assert.match(sequence, /move each named translation and its proof file[^\n]*outside the project, out of the Drafters' inputs/);
-    assert.match(sequence, /distinguishing sequence appears beside that failure[^\n]*run again before you settle anything else/);
+    for (const guide of [sequence, guardZh]) {
+      assert.match(guide, /\| `On the model: Rule broken on the model .*\n\| `Cases, without the code: .*\n\| `Translations against each other: .*they differ/, 'the first matching row must preserve a counterexample, even alongside a case failure or disagreement');
+    }
+    assert.match(sequence, /Show TLC's sequence in plain words.*Spex did not run this sequence on the code/);
+    assert.match(sequence, /Check each failed step against the code and the rule.*keep the drafts, show the step/);
+    assert.match(sequence, /distinguishing sequence appears beside a case failure.*run again before settling the difference/);
     assert.match(sequence, /Then run `spex verify <guard>` again/);
     assert.match(sequence, /For a question the code settles, return to Step 2 and correct the shared declaration/);
     assert.match(sequence, /Supply missing events, inputs or declared files/);
@@ -4074,6 +4087,7 @@ describe('the repository\'s skills', () => {
       for (const phrase of [meaning, contribution, coverage]) assert.ok(guide.includes(phrase), phrase);
     }
     assert.match(enGuide, /writers the review excludes.*expire state.*cannot narrow the rule/);
+    assert.match(enGuide, /suspected breach.*check before suggesting a fix.*check the baseline by name/);
     assert.match(enGuide, /guarantee the item leaves open.*Step 1/);
     assert.match(zhGuide, /审查说明中排除的写入路径.*过期.*不能缩小规则的适用范围/);
     assert.match(zhGuide, /条目未明确的保证.*步骤 1/);

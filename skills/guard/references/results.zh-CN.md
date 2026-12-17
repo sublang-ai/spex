@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=8bde93dda41f97735e808c9ec3eadad2a391e37c8571729f9265abc18bbbd3dd own=44c2048d285aae690f1d0898df472340b76e93b47562818c4a595439dfbcdc93 -->
+<!-- skill-atlas:source sha256=96ab8f05579661860e44ab7c07c3fca9609a302ebfc8cf35e389346ae6079a7a own=988917bd3679d7c14eebe5f3404a2d4d488ce8cebb3d41a8d66550a0b1b9c596 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -352,6 +352,9 @@ lock-9
 
 ## 用例检查为什么失败
 
+即使用例失败或转译不一致，也先处理 [Rule broken on the model](#rule-broken-on-the-model)。
+对照代码和规则核查每个失败的步骤。如果某一步暴露了代码违规，保留草稿并向用户展示这一步。否则按下表处理。
+
 每个失败指出一个用例（用它的类别和带引号的标签）和一份转译：
 
 ```text
@@ -361,7 +364,7 @@ lock-9
 
 | 失败 | 含义 | 接下来做什么 |
 | --- | --- | --- |
-| `step <n> is not legal` | 这份转译认为那个事件在那里不可能发生 | 用例是用户的话，所以错的是转译：把它和已有的证明文件移到项目外的新文件夹中，不交给 Drafter。如果你怀疑用例的各步没有说出它的文字所说的意思，先核对它们 |
+| `step <n> is not legal` | 这份转译认为那个事件在那里不可能发生 | 核对各步是否符合用例的文字。如果转译有误，把它和已有的证明文件移到项目外的新文件夹中，不交给 Drafter |
 | `at step <n> the model gives <effect>` | 转译的模型给出了与某一步所写不同的效果 | 同上。对用例有疑问时，阅读代码：用例写的是代码应当做什么 |
 | `step <n> is forbidden: the model gives <effect>` | 在必须被允许的一步上，这份转译的规则禁止了它自己模型的效果 | 同上 |
 | `the rule does not apply at step <n>` | 在禁止用例的最后一步，这份转译的规则不适用 | 同上 |
@@ -420,7 +423,7 @@ lock-9
        not run on the code
 ```
 
-没有一致，就不检查任何证明，也没有转译评判代码：结果是 `Inconclusive`，不制作副本，每个留存缺陷都是 `not tried`，于是也没有禁止用例被再现。
+转译不一致时，除非 TLC 报告 `Rule broken on the model`，否则结果是 `Inconclusive`。Spex 跳过证明检查和代码验证，因此每个留存缺陷都是 `not tried`，也没有禁止用例被再现。
 `On the model` 一行仍然会打印，针对的是名字顺序中的第一份转译。
 
 模型说明代码做什么，规则说明规则的条目说什么。
@@ -545,7 +548,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
        not run on the code: the effects of the earlier steps are the model's, on which the translations agree
 ```
 
-先处理失败：把被指出的转译及其证明移到项目外并再次运行，不要处理打印在失败旁边的序列。
+先按[用例失败时的指引](#用例检查为什么失败)处理，再裁定区分序列。
 绝不要为了让转译一致而编辑它，也绝不要在没有失败指出它的情况下单独移走某一份。
 如果没有转译留下，按上文用例失败时的做法检查输入。
 

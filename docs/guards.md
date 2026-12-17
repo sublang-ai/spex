@@ -926,7 +926,9 @@ Two or more translations are drafted independently, none seeing another's.
 Where they differ, the report prints TLC's shortest sequence to the difference, with the one question its last step puts and each translation's answer.
 That sequence is not run on your code.
 
-If the report also names translations that failed cases, address those failures first and run again before considering a difference.
+A model that faithfully reflects a bug can fail a permitted case.
+If Spex reports `Rule broken on the model`, the agent shows you TLC's sequence and checks it against the rule and code first.
+Otherwise it checks any failed cases before settling a difference.
 
 | Question | What settles it |
 | --- | --- |
@@ -977,8 +979,8 @@ Use `spex verify --full --keep <folder> <guard>` if a check record would skip th
 
 With you, it writes the rule and the cases.
 It then reads the code, writes the binding's declaration, and has two or more agents draft translations independently.
-It runs `spex verify` and follows [the steps for differences](#where-translations-differ).
-Once the translations agree, it has an agent write the proofs, writes the binding and its review note, and keeps a fault for every forbidden case.
+Even if it spots a possible bug, it runs `spex verify` and shows you [the result](#results) before suggesting or making a fix.
+Once the cases pass, [the translations agree](#where-translations-differ) and the model passes its check, the agent proceeds to proofs, the binding, its review note and a fault for every forbidden case.
 At a failed proof step it checks for overlapping `CASE` arms with different results.
 TLA+ gives the first true arm no priority, even if TLC passed.
 If a translation relies on that priority, the same evidence and [redraft limit](#when-to-redraft) apply.
