@@ -67,6 +67,7 @@ meta.md       The spec of specs
 | [DR-260](decisions/260-a-guard-keeps-a-record-of-what-was-checked.md) | 260-a-guard-keeps-a-record-of-what-was-checked.md | Use committed digests to select checks, reuse matching model evidence across compatible Spex versions and still validate the code and try each kept fault |
 | [DR-261](decisions/261-a-skill-proposes-the-rules-to-guard.md) | 261-a-skill-proposes-the-rules-to-guard.md | One read-only `guard-candidates` skill compares operations with specs, pools unguarded rules from all sources, ranks by loss and challenges the cutoff before recommending up to n rules (default 10) |
 | [DR-262](decisions/262-mining-rules-from-project-evidence.md) | 262-mining-rules-from-project-evidence.md | How `guard-candidates` mines gaps in specifications from code, tests, issues and change history, including projects without spec packages |
+| [DR-263](decisions/263-documentation-follows-the-source.md) | 263-documentation-follows-the-source.md | Keep user documentation in sync with its source revision, update it in the same PR and point readers to a compatible build for unreleased features |
 | [DR-264](decisions/264-checks-for-skills-and-documentation.md) | 264-checks-for-skills-and-documentation.md | Reduce checks only for known skill and documentation changes. Run CLI tests and guard verification in parallel on other pull requests. |
 
 ## Packages

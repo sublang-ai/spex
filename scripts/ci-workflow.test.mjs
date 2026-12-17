@@ -946,6 +946,24 @@ test("release-33: the merge-on-green script polls again after a failed or empty 
 });
 
 
+test("release-33: workflows and composite actions pin external references to full commits (release-64)", () => {
+  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" }).split("\0");
+  for (const file of tracked) {
+    if (!/^(?:\.github\/workflows\/[^/]+|(?:.*\/)?action)\.ya?ml$/.test(file)) continue;
+    const yaml = parse(readFileSync(join(root, file), "utf8"));
+    const check = ({ uses }) => {
+      if (uses !== undefined && !uses.startsWith("./")) assert.match(uses, /^[^@\s]+@[0-9a-f]{40}$/, `${file}: ${uses}`);
+    };
+    for (const job of Object.values(yaml.jobs ?? {})) {
+      check(job);
+      job.steps?.forEach(check);
+    }
+    yaml.runs?.steps?.forEach(check);
+  }
+});
+
+const actionName = step => step.uses?.split("@")[0];
+
 test("release-33: the cache seed installs and restores TLC on every platform only on main (release-50)", () => {
   const workflow = parse(readFileSync(join(root, ".github/workflows/caches.yml"), "utf8"));
   assert.deepEqual(Object.keys(workflow.on).sort(), ["push", "workflow_dispatch"]);
@@ -962,8 +980,8 @@ test("release-33: the cache seed installs and restores TLC on every platform onl
   assert.equal(seed["runs-on"], "${{ matrix.os }}");
   assert.equal(seed.strategy["fail-fast"], false);
   assert.deepEqual(seed.strategy.matrix.os, ["ubuntu-latest", "macos-latest", "windows-latest"]);
-  assert.deepEqual(seed.steps.map(step => step.uses ?? step.run), [
-    "actions/checkout@v4", "actions/setup-node@v4", "./.github/actions/download-caches", "npm ci",
+  assert.deepEqual(seed.steps.map(step => actionName(step) ?? step.run), [
+    "actions/checkout", "actions/setup-node", "./.github/actions/download-caches", "npm ci",
   ]);
   assert.equal(seed.steps[1].with.cache, "npm");
 });
@@ -973,7 +991,7 @@ test("release-33: the download caches restore the pinned TLC jar, name it only w
   const [pin, cache, fetch] = action.runs.steps;
   assert.equal(action.runs.steps.length, 3);
   assert.equal(pin.id, "tlc");
-  assert.equal(cache.uses, "actions/cache@v4");
+  assert.equal(actionName(cache), "actions/cache");
   assert.deepEqual(cache.with, { path: "${{ runner.temp }}/tlc", key: "tlc-${{ runner.os }}-${{ steps.tlc.outputs.release }}" });
   assert.deepEqual(fetch.env, { TLC_URL: "${{ steps.tlc.outputs.url }}", TLC_SHA256: "${{ steps.tlc.outputs.sha256 }}" });
 
@@ -1161,7 +1179,7 @@ test("release-33: skill checks always run, CLI and guard jobs split only for sta
   const ci = parse(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"));
   const steps = ci.jobs.test.steps;
   function when(command) {
-    const step = steps.find(step => step.run === command || step.uses === command);
+    const step = steps.find(step => step.run === command || actionName(step) === command);
     assert.ok(step, command);
     return step.if;
   }
@@ -1170,7 +1188,7 @@ test("release-33: skill checks always run, CLI and guard jobs split only for sta
   const cli = "matrix.suite != 'guards'";
   const tools = "matrix.suite != 'docs'";
   assert.equal(when("node dist/cli.js lint"), cli);
-  assert.equal(when("actions/setup-java@v4"), tools);
+  assert.equal(when("actions/setup-java"), tools);
   assert.equal(when("./.github/actions/download-caches"), tools);
   const proof = steps.find(step => step.run?.includes("scripts/proof-system.sh"));
   assert.equal(proof.if, `${tools} && ${linux22}`);

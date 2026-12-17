@@ -1261,7 +1261,7 @@ Commit it with the guard and each revision unless [a breach or disputed guarante
   "code": {
     "sha256": "<64 hex digits>"
   },
-  "format": 1,
+  "format": 2,
   "model": {
     "proofs": "<the proof system's version>",
     "sha256": "<64 hex digits>",

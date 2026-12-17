@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import {
-  B, GUARD, PROOF_B_FILE, PROVED, SPEC, SPEC_FILE, SRC, lineOf, read, swap, useFixture, write,
+  B, GUARD, PROOF_B_FILE, PROVED, RECORD_FORMAT, SPEC, SPEC_FILE, SRC, lineOf, read, swap, useFixture, write,
 } from "./guards-fixture.test.js";
 import { COMMENTED_B, OTHER, SECOND, commentedJs } from "./guards-agent-fixture.test.js";
 import {
@@ -30,7 +30,7 @@ it("a later model edit cancels reuse but leaves the no-agent decision intact (gu
     assert.equal(after?.code?.sha256, mapDigest(codeMap(dir)));
   } else {
     assert.equal(ran.code, 1, ran.stdout);
-    assert.deepEqual(after, { code: prior.code, format: 1 });
+    assert.deepEqual(after, { code: prior.code, format: RECORD_FORMAT });
   }
 });
 
@@ -45,7 +45,7 @@ it("a proof changed between comparison and loading cancels reuse (guards-66)", a
   if (PROVED) assert.equal(proofs, REFUSED_B);
   assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
   assert.equal(ran.code, 1, ran.stdout);
-  assert.deepEqual(recordOf(dir), { code, format: 1 });
+  assert.deepEqual(recordOf(dir), { code, format: RECORD_FORMAT });
 });
 
 const earlier = `guards/${OTHER}/translations/a.tla`;

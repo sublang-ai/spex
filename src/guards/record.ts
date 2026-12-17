@@ -23,7 +23,7 @@ import { GuardError, byText, mapping, showData } from "./types.js";
 
 // Bump when earlier model checks or proofs no longer establish what
 // this verifier requires, even if the fields are unchanged (DR-260).
-const CHECK_RECORD_FORMAT = 1;
+const CHECK_RECORD_FORMAT = 2;
 
 /** The record's `model` part (guards-75). */
 export type ModelPart = { proofs: string; sha256: string; spex: string; tlc: string };

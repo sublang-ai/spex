@@ -26,6 +26,7 @@ The `model` digest covers the items subject to approval, the guard file, the bin
 Record which versions of Spex, TLC and the proof system produced the evidence.
 A CLI release can change unrelated commands while different development builds can share a version.
 Use the check record's `format` to identify compatible evidence.
+Require format 2 because a format 1 writer could record the digest of an edit made after it loaded the model for checking.
 Bump it when changes to generated statements, model checks or proof acceptance invalidate earlier evidence, even if the JSON fields stay the same.
 The `code` digest covers paths and bytes of the code the rule depends on, read through links as copied ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
 

@@ -36,6 +36,7 @@ import {
   DECLARATION,
   PROOF_A,
   RECORD,
+  RECORD_FORMAT,
   SRC,
   PROOF_A_FILE,
   PROOF_B_FILE,
@@ -354,10 +355,13 @@ describe("readGuards: the guards of a project as other tools read them", () => {
     });
     const code = mapDigest({ [SRC]: sha(read(dir, SRC)) });
     const versions = { spex: "9.9.9", tlc: "2.19", proofs: "1.6.0" };
-    const record = (parts: object): string => `${JSON.stringify({ format: 1, ...parts }, null, 2)}\n`;
-    const whole = record({ code: { sha256: code }, model: { sha256: model, ...versions } });
+    const record = (parts: object): string => `${JSON.stringify({ format: RECORD_FORMAT, ...parts }, null, 2)}\n`;
+    const parts = { code: { sha256: code }, model: { sha256: model, ...versions } };
+    const whole = record(parts);
 
     assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "none", code: "none", versions: null, unreadable: null }, "[guards-73] with no check record both parts are none");
+    write(dir, RECORD, record({ ...parts, format: 1 }));
+    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "none", code: "none", versions: null, unreadable: "format must be 2" }, "[guards-73] format 1 cannot establish either digest");
     write(dir, RECORD, whole);
     const held = entryOf(guardsOf(dir), GUARD);
     assert.deepEqual(held.checked, { model: "same", code: "same", versions, unreadable: null }, "[guards-73] a record holding the guard's digests gives same, with its versions");
@@ -387,7 +391,7 @@ describe("readGuards: the guards of a project as other tools read them", () => {
   it("an unexpected model digest error is a problem on that guard alone", () => {
     const dir = project(TWO);
     const versions = { spex: "9.9.9", tlc: "2.19", proofs: "1.6.0" };
-    write(dir, `guards/${SECOND}/checked.json`, JSON.stringify({ format: 1, model: { ...versions, sha256: "0".repeat(64) } }));
+    write(dir, `guards/${SECOND}/checked.json`, JSON.stringify({ format: RECORD_FORMAT, model: { ...versions, sha256: "0".repeat(64) } }));
     const [first, next] = guardsOf(dir);
     assert.equal(first.name, SECOND); // lock-10 sorts before lock-9.
     const before = filesOf(dir);

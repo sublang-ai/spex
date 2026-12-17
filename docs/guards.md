@@ -507,7 +507,7 @@ The record holds digests and versions, and nothing else:
   "code": {
     "sha256": "3b3e28508b581d7d9e397e1b3f2ebacaff8e864b1ba3377013b65b1fa92d1aa2"
   },
-  "format": 1,
+  "format": 2,
   "model": {
     "proofs": "451dd89",
     "sha256": "ac586f19990e5ddf776f45090d1185c64d2ced5f10b364aa585e505b04800a13",
@@ -590,6 +590,7 @@ The block says `Not run again` in place of the four lines from `Cases, without t
 A machine with no proof system can still find the rule proved this way, by the record.
 
 A new guard or a record in an unsupported format requires a fresh check.
+For `format must be 2`, [recheck the guard with TLAPM](upgrading.md#guard-check-records).
 `spex verify --full` takes nothing from any record: every step runs on every guard, no agent is called, and the records are written as after any run.
 
 If Spex does not accept the proofs for the same model the previous record covered, it drops the `model` part even when no prover ran.
@@ -839,11 +840,11 @@ jobs:
   guards:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: '21'
@@ -875,15 +876,15 @@ jobs:
   bring-in-step:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.head_ref }}
           # A push with the default token starts no new run: use a token that does.
           token: ${{ secrets.GUARD_PUSH_TOKEN }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: '21'

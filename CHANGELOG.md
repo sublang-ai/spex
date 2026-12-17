@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `spex verify` reuses model checks and proofs across Spex versions
+  when the model and record format match. [Recheck format 1 records
+  once](docs/upgrading.md#guard-check-records) to upgrade to format 2.
 - `spex scaffold` no longer adds an Apache-2.0 `LICENSE` to your project.
   See [Upgrading](docs/upgrading.md#scaffolding-a-project) for existing projects.
 - `guard-candidates` 2.0.0 replaces `rule-miner` and recommends rules

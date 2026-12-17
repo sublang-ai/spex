@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=eaf9eb960a75a89ff5cbfd2db883224894976d8ae88975236af7c34286252a4c own=07235e117f0fff321f79e6624c426f332f7ca0fb32fd4c5c0c17c065121f41db -->
+<!-- skill-atlas:source sha256=6685c456c6438f8c94288b0e5f918655b5ecf65da632f4c499c8399bb8e69080 own=236646e2d9990030e3c7b28edb70e5257af50b5c35c0ed7f431571e97f29e483 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -1263,7 +1263,7 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
   "code": {
     "sha256": "<64 个十六进制数字>"
   },
-  "format": 1,
+  "format": 2,
   "model": {
     "proofs": "<证明系统的版本>",
     "sha256": "<64 个十六进制数字>",
