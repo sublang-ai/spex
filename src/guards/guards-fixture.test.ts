@@ -378,6 +378,7 @@ export const OTHER_FAULT_FILE = `guards/${GUARD}/faults/last-waiting.patch`;
 export const GUARD_FILE = `guards/${GUARD}/guard.yaml`;
 export const APPROVAL = `guards/${GUARD}/approval.json`;
 export const RECORD = `guards/${GUARD}/checked.json`;
+export const RECORD_FORMAT = 2;
 /** The line of a run that wrote the guard's check record (guards-76). */
 export const RECORD_WRITTEN = `  Check record: written, commit ${RECORD}`;
 export const SPEC_FILE = "specs/packages/lock.md";

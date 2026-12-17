@@ -1351,7 +1351,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   let brought: Brought | null = null;
   if (!full && !byAgent && core !== null) {
     const model = read.record?.model;
-    const modelAs = model !== undefined && model.spex === spexVersion() && model.sha256 === modelDigest(root, core);
+    const modelAs = model !== undefined && model.sha256 === modelDigest(root, core);
     const code = read.record?.code;
     const codeAs = code === undefined || code.sha256 === codeDigest(root, core.binding);
     if (!codeAs && !modelAs) agent = { kind: "again" };

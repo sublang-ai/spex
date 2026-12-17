@@ -24,6 +24,7 @@ import {
   PROOF_A,
   PROOF_A_FILE,
   RECORD,
+  RECORD_FORMAT,
   SPEX_VERSION,
   block,
   cannot,
@@ -150,7 +151,7 @@ describe(
     it("a prover that cannot prove a previously recorded model prompts a recheck (guards-77)", async () => {
       const dir = await project();
       const model = { proofs: "1.6.0", sha256: mapDigest(modelMap(dir)), spex: SPEX_VERSION, tlc: "2.19" };
-      write(dir, RECORD, recordText({ format: 1, model }));
+      write(dir, RECORD, recordText({ format: RECORD_FORMAT, model }));
       const tlapm = standIn('echo "[ERROR]: Could not prove or check:"; echo "  TRUE"; exit 1');
       const ran = await rerun(dir, ["--full", GUARD], { env: { SPEX_TLAPM: tlapm } });
       assert.equal(lineOf(ran.lines, "  Proofs:"), `  Proofs: not accepted — ${PROOF_A_FILE}: the proof system could not prove this step`);

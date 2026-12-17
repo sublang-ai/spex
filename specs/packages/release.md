@@ -248,6 +248,10 @@ When the CLI's test suite runs through its runner, the runner shall report every
 
 ### CI Downloads
 
+#### release-64
+
+Repository workflows and composite actions shall pin each external action and reusable workflow to its full commit SHA.
+
 #### release-49
 
 Where reduced checks [[release-63](#release-63)] do not apply, when a job installs dependencies or runs guards, its workflow shall restore the pinned TLC jar from a cache keyed by OS and pinned release [[guards-9](guards.md#guards-9)], name a digest-verified copy in `SPEX_TLC_JAR`, remove an invalid cached copy and fetch the pinned release after a miss, reserving npm cache saves for jobs that install dependencies.
@@ -302,6 +306,7 @@ When the repository-system audit drives isolated workflow fixtures, it shall ver
 - A newer head supersedes the old one [[release-30](#release-30)].
 - `checks` requires a successful selection and successful nonempty matrix, rejecting failure, cancellation, a skip or a missing result for either [[release-44](#release-44)].
 - Merge-on-green requires both gates, waits for a late or pending artifact result, and stops after bounded retries if it stays missing [[release-29](#release-29)].
+- Every external `uses` reference in a workflow job, job step or composite action names a full commit SHA [[release-64](#release-64)].
 - Cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)].
 - A leaked test resource fails by file name [[release-51](#release-51)].
 - Pre-push includes committed, staged, unstaged and nonignored untracked changes in selection [[release-63](#release-63)] and keeps conflict, build, lint and browser type checks alongside either script tests without proof setup or plain `spex verify` with `SPEX_AGENT` unset [[release-35](#release-35)].

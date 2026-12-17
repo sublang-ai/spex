@@ -23,10 +23,9 @@ Legal(s, e) ==
     [] e.event = "load"   -> s.phase = "begun"
     [] e.event = "finish" -> s.phase = "loaded"
 
-\* verify.ts checkGuard: with no --full, no agent and a readable record, the
-\* model part is as the record holds it when its spex version is this one
-\* (always the same here) and its sha256 is the digest of the files as they
-\* stand (modelDigest). The record has no code part, so codeAs holds and
+\* verify.ts checkGuard: with no --full, no agent and a readable record,
+\* the model part matches when its sha256 is the digest of the files as
+\* they stand (modelDigest). The record has no code part, so codeAs holds and
 \* the run would take steps 4 to 6 from the record (stepsOnly = true).
 BeginSkip(s, e) == ~e.full /\ s.rec # Missing /\ e.files = s.rec
 
