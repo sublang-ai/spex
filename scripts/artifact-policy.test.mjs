@@ -170,6 +170,7 @@ test("git-9, release-59: the prepared notes and release source both need to pass
   const records = (source) => ({ [`commits/${head}`]: source });
   assert.equal(run("release-file", records(commit(`chore: prepare the release\n\n${credit}`))).status, 0);
   for (const [message, error] of [
+    [`fix: trail the credit\n\n${credit}\n${credit.replace("GPT-6.2 Sol", "GPT-6")}`, /specific GPT-6 model/],
     [`fix: trail the credit\n\n${credit.replace("GPT-6.2 Sol", "default")}`, /actual versioned model/],
     [`fix: trail the credit\n\n${credit.replace("GPT-6.2 Sol", "default-6")}`, /actual versioned model/],
     [`fix: trail the credit\n\n${credit.replace("GPT-6.2 Sol", "default6")}`, /actual versioned model/],
@@ -206,6 +207,10 @@ test("git-11: the local message command checks retained message text", t => {
   const body = `fix: credit the contributors\n\nReviewer: Use the default mode for first-run setup.\n\n${credit}\nCo-authored-by: Devin Townsend <devin@example.org>\n`;
   const accepted = run("commit-message", {}, body);
   assert.equal(accepted.status, 0, accepted.stderr);
+  for (const model of ["GPT-6.3 Astra", "gpt-6.1-sol", "GPT-6.2 Sol[high]", "GPT-60"]) {
+    const result = run("commit-message", {}, body.replace("GPT-6.2 Sol", model));
+    assert.equal(result.status, 0, result.stderr);
+  }
   const template = body + "# End of body\n";
   const retained = run("commit-message", {}, template);
   assert.equal(retained.status, 1, retained.stderr);
@@ -219,6 +224,7 @@ test("git-11: the local message command checks retained message text", t => {
     "_Claude-Session_: kept by Git",
     "See _Claude-Session_ for the retained session.",
     "Reviewer: _default_",
+    ...["GPT-6", "gPt 6", "GPT6", "GPT_6[high]", "OpenAI GPT-6"].map(model => credit.replace("GPT-6.2 Sol", model)),
     credit.replace("GPT-6.2 Sol", "default6"),
     "Co-authored-by: default-6 <human@example.org>",
   ]) {

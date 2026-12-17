@@ -2,9 +2,9 @@
   "code": {
     "sha256": "14868db48f4560da1ba0578a34d9fb274acfe014f2404ed93bde5968ef4a55cc"
   },
-  "format": 1,
+  "format": 2,
   "model": {
-    "proofs": "3d9a552",
+    "proofs": "9ddcfb9",
     "sha256": "be224dd4001690f6369e16c3af88d29c71b4ca858ca854ae5232b651ae4836f8",
     "spex": "5.0.0",
     "tlc": "2.19"

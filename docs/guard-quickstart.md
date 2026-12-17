@@ -123,7 +123,7 @@ npx spex verify
 ```
 
 Spex tests your code and each kept fault on every change.
-For each guard whose committed record matches the model and Spex version, it reuses the model check and proofs.
+It reuses the model check and proofs when the committed record matches the model, even after a compatible Spex upgrade.
 Run `npx spex verify --full` before a release and when you change how you install or pin TLC or the proof system.
 
 Without the project dependency, use `npx @sublang/spex verify` or `npx @sublang/spex verify --full` because a bare `npx spex` fetches an unrelated package.
@@ -166,4 +166,4 @@ npx skills add "$SPEX_SOURCE" --skill guard
 Start your agent from this shell so it uses the same `spex`.
 Skip the published CLI install and the remote `guard` install in step 1.
 For step 6, build the same commit in CI and run `spex verify` in your project.
-After switching source revisions, run `spex verify --full` because different commits can report the same development version.
+Run `spex verify --full` if you cannot trust the build that produced a record.

@@ -102,7 +102,7 @@ In the package above, you can choose `payments-2` as the rule to guard.
   TLC checks each recorded step against the model.
 7. **Continuous verification.**
   From then on, `spex verify` validates the code on every change (step 6).
-  It reuses the model check and proofs (steps 4 and 5) when the guard's check record matches the model and Spex version.
+  It reuses the model check and proofs (steps 4 and 5) when the guard's check record matches the model.
   For a change to the guarded code alone, you can name an agent in `SPEX_AGENT` to update the guard. Spex then runs steps 4 to 6 again.
 
 Agents write the model, proofs and tests, but no AI judges them:

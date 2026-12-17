@@ -2,7 +2,7 @@
   "code": {
     "sha256": "1b6d9c0051f13fc026536def63d098da879374d442c1b8dc43be4611f01b0c3c"
   },
-  "format": 1,
+  "format": 2,
   "model": {
     "proofs": "9ddcfb9",
     "sha256": "522f219ac935e6e80ae3907aed1ea0f06afce069a2fc14e15e09710eb26dd133",

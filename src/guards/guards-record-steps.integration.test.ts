@@ -26,6 +26,7 @@ import {
   PASSED,
   PROOF_NAMED,
   RECORD,
+  RECORD_FORMAT,
   RECORDS_OK,
   REPRODUCED,
   SOLVERS,
@@ -125,7 +126,7 @@ describe("spex verify after a run wrote the check record: the steps a change cal
     const changed = await rerun(dir, [], { env: { SPEX_TLAPM: null } });
     assert.equal(lineOf(changed.lines, "  Proofs:"), `  Proofs: not accepted — ${UNSET.kind === "none" ? UNSET.cause : ""}`, changed.stdout);
     assert.equal(lineOf(changed.lines, "  Result:"), "  Result: Inconclusive");
-    assert.deepEqual(recordOf(dir), { code, format: 1 }, "a record holding its code part alone");
+    assert.deepEqual(recordOf(dir), { code, format: RECORD_FORMAT }, "a record holding its code part alone");
   });
 
   it("a first run without SPEX_TLAPM writes no check record", async () => {
@@ -140,7 +141,7 @@ describe("spex verify after a run wrote the check record: the steps a change cal
     // after the guard was approved, and the record by the suite.
     const dir = await project();
     write(dir, B, CHOOSING);
-    write(dir, RECORD, recordText({ format: 1, model: { proofs: "1.0.0", sha256: mapDigest(modelMap(dir)), spex: SPEX_VERSION, tlc: TLC_PIN.version } }));
+    write(dir, RECORD, recordText({ format: RECORD_FORMAT, model: { proofs: "1.0.0", sha256: mapDigest(modelMap(dir)), spex: SPEX_VERSION, tlc: TLC_PIN.version } }));
     const ran = await rerun(dir);
     assert.ok(ran.lines.includes(NOT_RUN_AGAIN), ran.stdout);
     assert.equal(ran.lines.at(-1), "  Passes", ran.stdout);
