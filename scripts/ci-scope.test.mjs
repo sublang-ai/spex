@@ -76,6 +76,33 @@ test("release-33: skill consolidation with translations, moved references, docs,
   expect("standard", "local");
 });
 
+test("release-33: README diagrams get reduced checks locally and on the tested merge", t => {
+  const light = "docs/assets/formal-verification-light.svg";
+  const dark = "docs/assets/formal-verification-dark.svg";
+  const { write, base, commit, merge, expect } = fixture(t, { [light]: "old" });
+  write(light);
+  expect("docs", "local");
+  write("README.md");
+  write(dark);
+  commit();
+  expect("docs", "local");
+  expect("docs", "pr", base, merge());
+  write("src/cli.ts");
+  expect("standard", "local");
+  commit();
+  expect("standard", "pr", base, merge());
+});
+
+test("release-33: moving an SVG out of a fixture still needs standard checks", t => {
+  const source = "src/__fixtures__/example.svg";
+  const { cwd, write, base, commit, merge, expect } = fixture(t, { [source]: "old" });
+  write("docs/assets/guide.md");
+  renameSync(join(cwd, source), join(cwd, "docs/assets/example.svg"));
+  expect("standard", "local");
+  commit();
+  expect("standard", "pr", base, merge());
+});
+
 test("release-33: inspect the tested merge, including changes absent from the topic", t => {
   const { git, write, commit, base, merge, expect } = fixture(t);
   write("docs/guide.md");
@@ -164,7 +191,9 @@ test("release-33: a guard's own item, a citation or an unreadable approval bars 
 test("release-33: the allowlist excludes other Markdown, executable assets, CI and unusual names", () => {
   for (const path of ["notes.md", "specs/packages/release.md", "specs/meta.md", "specs/decisions/nested/1.md",
     "guards/bindings/x/review.md", "scaffold/README.md", "src/__fixtures__/README.md", "skills/a/assets/viewer.html",
-    "skills/a/references/rules.json", "docs/assets/file.svg", "scripts/ci-scope.mjs", "scripts/ci-workflow.test.mjs",
+    "skills/a/references/rules.json", "skills/a/assets/file.svg", "docs/file.svg", "docs/assets/nested/file.svg",
+    "docs/assets/.svg", "docs/assets/file.SVG", "docs/assets/a b.svg", "docs/assets/file.svg.js",
+    "docs/assets/file.png", "docs/assets/../file.svg", "scripts/ci-scope.mjs", "scripts/ci-workflow.test.mjs",
     ".github/workflows/ci.yml", "package-lock.json", "docs/../README.md", "docs/a\nREADME.md", "skills/a\\b.md"]) {
     assert.equal(documentationPath(path), false, path);
   }
