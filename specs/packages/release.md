@@ -184,6 +184,12 @@ When a pull request opens, reopens, receives a new head, is edited or closes, th
 - Check the applicable pull requests' current titles and descriptions for the same prohibited material as prepared notes [[release-55](#release-55)] and every introduced commit for allowed AI attribution [[git-4](git.md#git-4)] [[git-7](git.md#git-7)].
 - Use the native signed-commit ruleset in public repositories [[release-29](#release-29)] and require GitHub verification of every introduced commit in private repositories [[git-8](git.md#git-8)].
 
+### CI
+
+#### release-64
+
+Repository workflows and composite actions shall pin each external action and reusable workflow to its full commit SHA.
+
 #### release-30
 
 When a push reaches a pull request's branch, the CI workflow shall cancel the run of the head that push supersedes and run the new head once regardless of changed paths, while preserving explicitly requested and release validation runs ([DR-145](../decisions/145-merge-on-green.md), [DR-199](../decisions/199-release-gated-full-validation.md)).
@@ -247,10 +253,6 @@ When the CLI's test suite runs through its runner, the runner shall report every
 - a file whose process still runs 60 seconds after its tests finished is ended and fails by its name, with the kinds of resource holding it open, on every supported Node version.
 
 ### CI Downloads
-
-#### release-64
-
-Repository workflows and composite actions shall pin each external action and reusable workflow to its full commit SHA.
 
 #### release-49
 
