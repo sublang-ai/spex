@@ -510,7 +510,7 @@ The parameters' names are free; their number is not.
 - The rule **applies** at a step where `When(e) /\ While(s, e)`. A step's effect `f` is **forbidden** where the rule applies and `Shall(s, e, f)` is FALSE.
 - `Shall` is asked of every declared effect, not only of the model's: of an effect a case states, and of one the code gave. Write it to judge any `f \in Effects(e)`.
 - A state is `Start` or a value `After` gave; its shape is the translation's own. States of two translations are never compared, only their answers.
-- Keep in the state only what the code keeps and a later event depends on. The model must reach finitely many states at the declared values, or TLC does not end and is stopped at the time limit.
+- Keep only the state needed for later steps. If the rule needs history the code forgets, track it separately and use it only to judge the rule. The model must reach finitely many states at the declared values, or TLC does not end and is stopped at the time limit.
 - Where the items rely on an order among values, use `XyzFirst` and `XyzBefore`: they say the same for any values.
 - A `values` set is a type, not a list of who takes part: a translation gives the same answers at a step whatever other values a set holds, since TLC judges every sequence a run records over all the values that run's records hold. Keep who or what takes part in the state, from the events that say so.
 
