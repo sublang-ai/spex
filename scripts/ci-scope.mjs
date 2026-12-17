@@ -12,7 +12,9 @@ const exact = new Set(["README.md", "CHANGELOG.md", "specs/map.md", skillsSpec, 
 
 export function documentationPath(path) {
   if (exact.has(path)) return true;
-  if (!path.endsWith(".md") || !path.split("/").every(part => /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(part))) return false;
+  if (!path.split("/").every(part => /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(part))) return false;
+  if (path.endsWith(".svg")) return /^docs\/assets\/[^/]+\.svg$/.test(path);
+  if (!path.endsWith(".md")) return false;
   return path.startsWith("docs/") || path.startsWith("skills/") || /^specs\/decisions\/[^/]+$/.test(path);
 }
 
