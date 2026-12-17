@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=2aaf1006874f35c0d97ac792a7c0ec75b7b3da7398226d48b5451f9e6bb2c9e7 own=8de7b2b643356cf16e672188c61f7c52675070706ae514fd647633ee8a002da1 -->
+<!-- skill-atlas:source sha256=8bde93dda41f97735e808c9ec3eadad2a391e37c8571729f9265abc18bbbd3dd own=44c2048d285aae690f1d0898df472340b76e93b47562818c4a595439dfbcdc93 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -1076,7 +1076,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 - `code`，守卫**代码**的摘要：声明的 `code` 所指的文件，否则是 `files` 中每一个不是探针的文件。守卫通过时写入。
 
 下一次运行把记录与守卫的现状相比较。
-`model` 部分存有模型的摘要、并且是由这个版本的 Spex 写入时，模型就与记录所存的一致；TLC 和证明系统的版本不作比较。
+可读记录的 `model` 部分存有当前模型的摘要时，模型就与记录相符。记录中的 Spex、TLC 和证明系统版本不影响复用。
 
 | 检查记录 | 运行什么 |
 | --- | --- |

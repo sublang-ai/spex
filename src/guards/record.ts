@@ -21,6 +21,10 @@ import type { Binding } from "./files.js";
 import { ofCodePath } from "./head.js";
 import { GuardError, byText, mapping, showData } from "./types.js";
 
+// Bump when earlier model checks or proofs no longer establish what
+// this verifier requires, even if the fields are unchanged (DR-260).
+const CHECK_RECORD_FORMAT = 1;
+
 /** The record's `model` part (guards-75). */
 export type ModelPart = { proofs: string; sha256: string; spex: string; tlc: string };
 
@@ -70,7 +74,7 @@ export function mapDigest(map: ReadonlyMap<string, string>): string {
 export function recordText(record: CheckRecord): string {
   const data: Record<string, unknown> = {};
   if (record.code !== undefined) data.code = { sha256: record.code.sha256 };
-  data.format = 1;
+  data.format = CHECK_RECORD_FORMAT;
   if (record.model !== undefined) {
     const { proofs, sha256: digest, spex, tlc } = record.model;
     data.model = { proofs, sha256: digest, spex, tlc };
@@ -104,7 +108,7 @@ export function parseRecord(text: string): CheckRecord {
     throw new GuardError("not readable as JSON");
   }
   const top = mapping(data, ["code", "format", "model"]);
-  if (top.format !== 1) throw new GuardError("format must be 1");
+  if (top.format !== CHECK_RECORD_FORMAT) throw new GuardError(`format must be ${CHECK_RECORD_FORMAT}`);
   const record: CheckRecord = {};
   if (top.code !== undefined) {
     const code = mapping(top.code, ["sha256"]);

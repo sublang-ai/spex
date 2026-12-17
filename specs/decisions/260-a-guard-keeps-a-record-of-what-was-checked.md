@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-11); revised (2026-12-14).
+Accepted (2026-12-11); revised (2026-12-17).
 Amends [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md).
 
 ## Context
@@ -23,13 +23,16 @@ Reusing a whole guard result would require accounting for every installed depend
 Commit `guards/<guard>/checked.json` with the change so every machine can compare content without naming a revision.
 Its two optional parts hold only digests and versions, so identical evidence gives identical bytes.
 The `model` digest covers the items subject to approval, the guard file, the binding declaration, the translations and the proof files.
-Record the versions of Spex, TLC and the proof system with it, using only Spex's version to decide reuse.
+Record which versions of Spex, TLC and the proof system produced the evidence.
+A CLI release can change unrelated commands while different development builds can share a version.
+Use the check record's `format` to identify compatible evidence.
+Bump it when changes to generated statements, model checks or proof acceptance invalidate earlier evidence, even if the JSON fields stay the same.
 The `code` digest covers paths and bytes of the code the rule depends on, read through links as copied ([DR-258](258-a-guard-keeps-in-step-with-the-code.md)).
 
 ### Choosing the checks
 
 At each guard's turn `spex verify` compares the working files and freshly read items with the record.
-A change touches the model unless its digest and Spex version match, so a missing or unreadable record always counts as a model change.
+A change touches the model unless a readable record holds the current model digest.
 It touches the code only if the record has a code digest and the code fails to match it.
 Use the first applicable row for each guard, subject to the prerequisites in [DR-244](244-a-guard-is-checked-on-the-implementation.md) [[guards-63](../packages/guards.md#guards-63)].
 
@@ -76,6 +79,6 @@ See [DR-252](252-a-guard-is-kept-beside-the-code.md) for this repository's polic
 
 ## Consequences
 
-A teammate can reuse accepted proofs without an installed proof system, but a missing record or a Spex version mismatch calls for fresh checks.
+A teammate can reuse accepted proofs across compatible Spex releases without an installed proof system.
 Where merging revisions of a model leaves a record conflict, resolve the inputs and run `spex verify` on the merged tree.
 Whether to entrust checks and records to a service to avoid repeated full runs remains open.
