@@ -15,7 +15,9 @@ import {
   A,
   B,
   BINDING_YAML,
+  CODE_OK,
   DECLARATION,
+  FAULT_CAUGHT,
   GUARD,
   GUARD_FILE,
   GUARD_YAML,
@@ -23,10 +25,10 @@ import {
   PROOF_B_FILE,
   PROVED,
   RECORD,
+  RECORD_FORMAT,
   RECORD_WRITTEN,
   SPEC,
   SPEC_FILE,
-  SPEX_VERSION,
   TRANSLATION_A,
   TRANSLATION_B,
   lineOf,
@@ -121,17 +123,29 @@ describe("spex verify: what a change to the model since the check record touches
     asUnchanged((await rerun(dir)).lines);
   });
 
-  it("the record's spex changed to another version: every step runs and the record is written with this version", async () => {
+  it("another Spex version reuses the model without TLAPM and still tests the code and kept fault", async () => {
     const dir = await recorded();
     const record = recordOf(dir);
-    assert.ok(record?.model !== undefined);
-    write(dir, RECORD, recordText({ ...record, model: { ...record.model, spex: "0.0.1" } }));
+    assert.ok(record?.model);
+    const text = recordText({ ...record, model: { ...record.model, spex: "0.0.1" } });
+    write(dir, RECORD, text);
+    const ran = await rerun(dir, [], { env: { SPEX_TLAPM: null } });
+    asUnchanged(ran.lines);
+    assert.ok(ran.lines.includes(CODE_OK), ran.stdout);
+    assert.ok(ran.lines.includes(FAULT_CAUGHT[0]), ran.stdout);
+    assert.equal(ran.code, 0);
+    assert.equal(read(dir, RECORD), text);
+  });
+
+  it("format 1 requires fresh checks even with matching digests and Spex version", async () => {
+    const dir = await recorded();
+    const record = recordOf(dir);
+    assert.ok(record?.model);
+    write(dir, RECORD, recordText({ ...record, format: 1 }));
     const ran = await rerun(dir);
+    assert.ok(ran.lines.includes(`  Check record: cannot be read — ${RECORD}: format must be 2`), ran.stdout);
     saysThenFour(ran.lines, null, PROVED);
-    if (PROVED) {
-      assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
-      assert.equal(recordOf(dir)?.model?.spex, SPEX_VERSION);
-    }
+    if (PROVED) assert.deepEqual(recordOf(dir), record);
   });
 
   it("the record's tlc and proofs changed to other versions: as with nothing done, the record left with them", async () => {
@@ -147,7 +161,7 @@ describe("spex verify: what a change to the model since the check record touches
   it("the record's model part removed: every step runs and the record is written with both parts", async () => {
     const dir = await recorded();
     const record = recordOf(dir);
-    write(dir, RECORD, recordText({ code: record?.code, format: 1 }));
+    write(dir, RECORD, recordText({ code: record?.code, format: RECORD_FORMAT }));
     const ran = await rerun(dir);
     saysThenFour(ran.lines, null, PROVED);
     if (PROVED) {
@@ -159,7 +173,7 @@ describe("spex verify: what a change to the model since the check record touches
   it("the record's code part removed: the model is taken from it, and the record is written with both parts", async () => {
     const dir = await recorded();
     const record = recordOf(dir);
-    write(dir, RECORD, recordText({ model: record?.model, format: 1 }));
+    write(dir, RECORD, recordText({ model: record?.model, format: RECORD_FORMAT }));
     const ran = await rerun(dir);
     assert.ok(!ran.lines.some((line) => line.startsWith("  Not brought")), ran.stdout);
     assert.ok(ran.lines.includes(NOT_RUN_AGAIN), ran.stdout);
@@ -171,7 +185,7 @@ describe("spex verify: what a change to the model since the check record touches
   it("a record that is not JSON, and one holding a key it may not hold, cannot be read, one in each run", async () => {
     for (const [text, why] of [
       ["{ not json\n", "not readable as JSON"],
-      [`${JSON.stringify({ format: 1, when: "now" })}\n`, ""],
+      [`${JSON.stringify({ format: RECORD_FORMAT, when: "now" })}\n`, ""],
     ]) {
       const dir = await recorded();
       write(dir, RECORD, text);
@@ -194,7 +208,7 @@ describe("spex verify: what a change to the model since the check record touches
     fourLines(ran.lines, false);
     assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
     assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
-    assert.deepEqual(recordOf(dir), { code, format: 1 });
+    assert.deepEqual(recordOf(dir), { code, format: RECORD_FORMAT });
   });
 
   it("a guard file that is not YAML: the guard's name and its Cannot be checked line alone, and the record left as it was", async () => {

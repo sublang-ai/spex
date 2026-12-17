@@ -14,7 +14,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { lstatSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { B, BINDING_YAML, DECLARATION, GUARD, PROVED, RECORD, RECORD_WRITTEN, SPEX_VERSION, SRC, block, filesOf, lineOf, project, scratch, spex, useFixture, write } from "./guards-fixture.test.js";
+import { B, BINDING_YAML, DECLARATION, GUARD, PROVED, RECORD, RECORD_FORMAT, RECORD_WRITTEN, SPEX_VERSION, SRC, block, filesOf, lineOf, project, scratch, spex, useFixture, write } from "./guards-fixture.test.js";
 import { DIFFERING_B, NOT_RUN_AGAIN, RECORD_REMOVED, codeMap, mapDigest, modelMap, recheckProofs, recordOf, recordStat, recordText, rerun } from "./guards-record-fixture.test.js";
 
 useFixture();
@@ -30,7 +30,7 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
     assert.equal(text, recordText(record), "sorted keys, an indent of two spaces and a newline at its end");
     assert.deepEqual(Object.keys(JSON.parse(text) as object), ["code", "format", "model"]);
     assert.deepEqual(Object.keys(record.model), ["proofs", "sha256", "spex", "tlc"]);
-    assert.equal(record.format, 1);
+    assert.equal(record.format, 2);
     const versions = lineOf(ran.lines, "    Spex ");
     assert.equal(record.model.spex, SPEX_VERSION);
     assert.ok(versions.includes(`TLC ${record.model.tlc} (`), versions);
@@ -55,7 +55,7 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
 
   it("a record holding another model digest alone, with the translations differing, is removed", async () => {
     const dir = await project();
-    write(dir, RECORD, recordText({ format: 1, model: { proofs: "1.0.0", sha256: "0".repeat(64), spex: SPEX_VERSION, tlc: "2.19" } }));
+    write(dir, RECORD, recordText({ format: RECORD_FORMAT, model: { proofs: "1.0.0", sha256: "0".repeat(64), spex: SPEX_VERSION, tlc: "2.19" } }));
     write(dir, B, DIFFERING_B);
     const ran = await rerun(dir);
     assert.ok(ran.lines.includes(RECORD_REMOVED), ran.stdout);
@@ -69,14 +69,14 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
       const sha256 = same ? mapDigest(modelMap(dir)) : "0".repeat(64);
       const model = { proofs: "1.0.0", sha256, spex: SPEX_VERSION, tlc: "2.19" };
       const code = prior === "same model and code" ? { sha256: mapDigest(codeMap(dir)) } : undefined;
-      write(dir, RECORD, recordText({ format: 1, model, code }));
+      write(dir, RECORD, recordText({ format: RECORD_FORMAT, model, code }));
       const ran = await rerun(dir, ["--full", GUARD], { env: { SPEX_TLAPM: null } });
       const expected = same ? recheckProofs(code ? "written" : "removed") : RECORD_REMOVED;
       assert.deepEqual(ran.lines.filter((line) => line.startsWith("  Check record:")), [expected], ran.stdout);
       assert.equal(lineOf(ran.lines, "  Proofs:"), "  Proofs: not accepted — no proof system: set SPEX_TLAPM to a tlapm executable");
       assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Inconclusive");
       assert.equal(ran.code, 1);
-      assert.deepEqual(recordOf(dir), code ? { format: 1, code } : null);
+      assert.deepEqual(recordOf(dir), code ? { format: RECORD_FORMAT, code } : null);
     });
   }
 

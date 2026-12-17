@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-12); revised (2026-12-14).
+Accepted (2026-12-12); revised (2026-12-15).
 Amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md).
 
 ## Context

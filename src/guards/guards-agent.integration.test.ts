@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, realpathSync } from "node:fs";
 import { describe, it } from "node:test";
-import { B, GUARD_FILE, GUARD_YAML, NOT_PROVED, PROVED, RECORD, RECORD_WRITTEN, SRC, git, gone, read, swap, write, useFixture } from "./guards-fixture.test.js";
+import { B, GUARD_FILE, GUARD_YAML, NOT_PROVED, PROVED, RECORD, RECORD_FORMAT, RECORD_WRITTEN, SRC, git, gone, read, swap, write, useFixture } from "./guards-fixture.test.js";
 import { AGAIN, NO_AGENT, codeMap, fourLines, mapDigest, recheckProofs, recordOf, saysThenFour } from "./guards-record-fixture.test.js";
 import { COMMENTED_B, NAMES, PROMPT, changedSinceRecord, notes, standIn, standing, withAgent } from "./guards-agent-fixture.test.js";
 
@@ -53,7 +53,7 @@ describe("spex verify with an agent that brings the guard in step (guards-68)", 
       // Without a proof system the guard is Inconclusive: the record
       // keeps the code part it held before the command and loses its
       // model part (guards-76).
-      assert.deepEqual(recordOf(dir), { code: recordBefore?.code, format: 1 }, "the record's code part as before the command, and no model part");
+      assert.deepEqual(recordOf(dir), { code: recordBefore?.code, format: RECORD_FORMAT }, "the record's code part as before the command, and no model part");
     }
     assert.equal(ran.lines.at(-1), PROVED ? "  Passes" : `  Does not pass — ${NOT_PROVED.join("; ")}`, ran.stdout);
     assert.deepEqual(ran.after, [], "no line after the count where nothing was revised");

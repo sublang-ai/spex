@@ -1261,7 +1261,7 @@ Commit it with the guard and each revision unless [a breach or disputed guarante
   "code": {
     "sha256": "<64 hex digits>"
   },
-  "format": 1,
+  "format": 2,
   "model": {
     "proofs": "<the proof system's version>",
     "sha256": "<64 hex digits>",
@@ -1275,7 +1275,7 @@ Commit it with the guard and each revision unless [a breach or disputed guarante
 - `code.sha256` is the digest of the files of the code the rule depends on, `code` in the declaration. The part is written where the guard passes.
 - Either part may be absent. The record holds no time, machine or revision, and is written only where its bytes change.
 
-Where the `model` part holds the model as it stands and was written by this version of Spex, `spex verify` does not run the model check and the proofs again, and says `Not run again: the model check and the proofs, as the check record holds them.`
+Where a readable record's `model` part matches the current model digest, `spex verify` does not run the model check and the proofs again, and says `Not run again: the model check and the proofs, as the check record holds them.`
 Where it holds the model and not the code, the code changed and the model did not: the guard is to be brought in step ([SKILL.md](../SKILL.md#bringing-a-guard-in-step)).
 `spex verify --full` takes nothing from any record.
 Never write or edit the record by hand.

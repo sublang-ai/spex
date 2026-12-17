@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=b3c7f4db5e827ec0ade6e76c56344b28b31acdff92ef9b6a49943e82a89947a4 own=e5d45f290d08a0c5fdd78f00498e2876a98a0eb92ce55a626e1bb06d35ad35fd -->
+<!-- skill-atlas:source sha256=6685c456c6438f8c94288b0e5f918655b5ecf65da632f4c499c8399bb8e69080 own=236646e2d9990030e3c7b28edb70e5257af50b5c35c0ed7f431571e97f29e483 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -1263,7 +1263,7 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
   "code": {
     "sha256": "<64 个十六进制数字>"
   },
-  "format": 1,
+  "format": 2,
   "model": {
     "proofs": "<证明系统的版本>",
     "sha256": "<64 个十六进制数字>",
@@ -1277,7 +1277,7 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 - `code.sha256` 是规则所依赖代码（声明中的 `code`）各文件的摘要。只有守卫通过时，才写入这一部分。
 - 两部分都可以缺失。记录中没有时间、机器或修订，只在它的字节改变时才写入。
 
-如果 `model` 部分与现状的模型相符，并且是由这个版本的 Spex 写入的，`spex verify` 就不再运行模型检查和证明，并写出 `Not run again: the model check and the proofs, as the check record holds them.`
+如果可读记录的 `model` 部分与当前模型的摘要相符，`spex verify` 就不再运行模型检查和证明，并写出 `Not run again: the model check and the proofs, as the check record holds them.`
 如果它与模型相符而与代码不符，那就是代码改变了而模型没有：守卫需要跟上变更（[SKILL.zh-CN.md](../SKILL.zh-CN.md#让守卫跟上变更)）。
 `spex verify --full` 不从任何记录中取用什么。
 绝不要手写或手改这份记录。
