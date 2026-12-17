@@ -535,8 +535,8 @@ A run that finds what the record says changes nothing, and prints no line about 
 
 ### What a run takes from it
 
-The model check and the proofs are the slow steps, and they read only the model.
-So where the record's `model` part holds the model as it stands, and was written by this version of Spex, a run does not do them again.
+Spex can reuse a model check and proofs across CLI versions when it supports the record's `format` and the model digest matches.
+The record keeps the versions of Spex, TLC and the proof system that did the original work.
 It still tests your code and each kept fault against the model.
 
 | The record | What runs |
@@ -589,7 +589,7 @@ lock-9 — checks the rule lock-3:
 The block says `Not run again` in place of the four lines from `Cases, without the code:` to `Proofs:`, and counts the record among what the result assumes.
 A machine with no proof system can still find the rule proved this way, by the record.
 
-The first run of a guard, and the first after you upgrade Spex, runs every step.
+A new guard or a record in an unsupported format requires a fresh check.
 `spex verify --full` takes nothing from any record: every step runs on every guard, no agent is called, and the records are written as after any run.
 
 If Spex does not accept the proofs for the same model the previous record covered, it drops the `model` part even when no prover ran.
@@ -604,8 +604,7 @@ A check record is a file in your repository: whoever can commit can write one, a
 A run that takes from it is as sound as the commit that holds it.
 Review changes to `checked.json` with the guard.
 If you cannot trust a proposed record, run `spex verify --full` before merging.
-Spex compares the model's digest and its own version when deciding whether to reuse a check.
-It records the versions of TLC and the proof system without comparing them.
+If a change to verification invalidates earlier evidence, Spex changes the record format so those checks run again.
 Run a full check from time to time because the proof system's rolling build can change even when your files stay the same.
 
 A record that was not committed costs time, not soundness: the next run on another machine checks and proves the model again.
@@ -829,8 +828,8 @@ These GitHub Actions jobs assume your project installs `@sublang/spex` with `npm
 ### Without an agent
 
 This job tests your code and each kept fault against the model on every pull request.
-It reuses the model check and proofs for each guard whose [check record](#the-check-record) matches the model and Spex version.
-If a record is missing, unreadable or no longer matches the model or Spex version, Spex runs every step for that guard.
+It reuses the model check and proofs for each guard whose [check record](#the-check-record) matches the model.
+If a record is missing, unreadable or no longer matches the model, Spex runs every step for that guard.
 
 ```yaml
 name: guards

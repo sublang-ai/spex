@@ -15,7 +15,9 @@ import {
   A,
   B,
   BINDING_YAML,
+  CODE_OK,
   DECLARATION,
+  FAULT_CAUGHT,
   GUARD,
   GUARD_FILE,
   GUARD_YAML,
@@ -26,7 +28,6 @@ import {
   RECORD_WRITTEN,
   SPEC,
   SPEC_FILE,
-  SPEX_VERSION,
   TRANSLATION_A,
   TRANSLATION_B,
   lineOf,
@@ -121,17 +122,29 @@ describe("spex verify: what a change to the model since the check record touches
     asUnchanged((await rerun(dir)).lines);
   });
 
-  it("the record's spex changed to another version: every step runs and the record is written with this version", async () => {
+  it("another Spex version reuses the model without TLAPM and still tests the code and kept fault", async () => {
     const dir = await recorded();
     const record = recordOf(dir);
-    assert.ok(record?.model !== undefined);
-    write(dir, RECORD, recordText({ ...record, model: { ...record.model, spex: "0.0.1" } }));
+    assert.ok(record?.model);
+    const text = recordText({ ...record, model: { ...record.model, spex: "0.0.1" } });
+    write(dir, RECORD, text);
+    const ran = await rerun(dir, [], { env: { SPEX_TLAPM: null } });
+    asUnchanged(ran.lines);
+    assert.ok(ran.lines.includes(CODE_OK), ran.stdout);
+    assert.ok(ran.lines.includes(FAULT_CAUGHT[0]), ran.stdout);
+    assert.equal(ran.code, 0);
+    assert.equal(read(dir, RECORD), text);
+  });
+
+  it("an unsupported check record format requires fresh checks even with matching digests", async () => {
+    const dir = await recorded();
+    const record = recordOf(dir);
+    assert.ok(record?.model);
+    write(dir, RECORD, recordText({ ...record, format: 2 }));
     const ran = await rerun(dir);
+    assert.ok(ran.lines.includes(`  Check record: cannot be read — ${RECORD}: format must be 1`), ran.stdout);
     saysThenFour(ran.lines, null, PROVED);
-    if (PROVED) {
-      assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
-      assert.equal(recordOf(dir)?.model?.spex, SPEX_VERSION);
-    }
+    if (PROVED) assert.deepEqual(recordOf(dir), record);
   });
 
   it("the record's tlc and proofs changed to other versions: as with nothing done, the record left with them", async () => {

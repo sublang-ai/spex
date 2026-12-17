@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify --full, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.10.3"
+  version: "3.11.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -47,9 +47,9 @@ A guard gets one result, the highest row found:
 Run the commands from the project's root as `spex verify` and `spex approve`, or as `npx @sublang/spex verify` and `npx @sublang/spex approve` where `spex` is not installed.
 Check `spex verify --help` for both `--full` and `--keep` before drafting. With `npx`, check `npx @sublang/spex verify --help`.
 If either option is missing, report the missing options and the output of `spex --version` or `npx @sublang/spex --version`. Stop without switching builds.
-Several commits can report the same development version. Run `spex verify --full <guard>` after changing the source checkout to avoid reusing a check from another commit.
+If the project cannot trust a check record, run `spex verify --full <guard>`.
 When using `SPEX_AGENT`, make the chosen build available as `spex` on the agent's path.
-The check record holds the CLI version. A different version checks the model and proofs again and needs TLAPM. Rerun and commit the refreshed record when the project switches.
+A CLI upgrade alone does not require a fresh model check or proofs. Spex can reuse a matching model digest in a supported record format.
 The `spex` command needs Node 22.15 or newer.
 `spex verify` also needs Java 11 or later, from `JAVA_HOME` or else the `java` on the path; `spex approve` does not.
 Its first run downloads the one TLC it pins, TLC 2.19, and checks its digest; on a machine that cannot reach it, the person sets `SPEX_TLC_JAR` to a copy.
@@ -123,7 +123,7 @@ Use these fields when `readGuards` is available.
 
 - Read `approval.state` and the input labels in `approval.changed`, `approval.added` and `approval.gone`. With no approval record all inputs count as added.
 - Inspect `checked.model` and `checked.code`. Each compares a digest. `none` means no recorded part to compare, `unknown` means the guard could not be read whole. Check `problems` and `checked.unreadable`. An unreadable check record counts as absent.
-- Inspect `checked.versions` when present. Even with `same` digests, model reuse needs the same Spex version. Spex reports the TLC and proof versions without comparing them. Digest matches alone never establish a pass.
+- Inspect `checked.versions` when present. The versions of Spex, TLC and the proof system identify which tools produced the evidence. They do not affect reuse. Digest matches alone never establish a pass.
 
 Resolve any input conflicts first.
 Never splice digests from different check records.
