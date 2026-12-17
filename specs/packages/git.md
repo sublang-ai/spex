@@ -28,10 +28,11 @@ Where a commit message includes a body, when writing the body, the commit body s
 When AI assists in coding or authoring, the commit message shall include one or more `Co-authored-by` trailers in the final contiguous trailer block recognized by Git, with no blank lines between trailers and each trailer using the format `<model> (<role>) <email>`, where `<role>` is one of `coder|reviewer|maintainer` and `<email>` is `cligent@sublang.ai`:
 
 - Use the actual versioned model name, beginning with an ASCII letter and containing a digit before any bracketed variant suffix, with spaces between words and letters, digits, dots, hyphens or underscores in words.
+- For GPT-6, name the specific model, such as `GPT-6.3 Astra`. A bare family name is invalid even with a bracketed suffix.
 - Settings and placeholders such as `default` and role-only credits are invalid.
 
 ```text
-Co-authored-by: GPT-6 Sol (coder) <cligent@sublang.ai>
+Co-authored-by: GPT-6.3 Astra (coder) <cligent@sublang.ai>
 Co-authored-by: Claude Opus 5.5 (reviewer) <cligent@sublang.ai>
 ```
 
