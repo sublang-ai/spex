@@ -60,7 +60,8 @@
     "sha256-f9914497c46f9bfa05d12dfa9190c2d53d20cffd1af3eb3e44f0f0a4b20830f2",
     "sha256-4fac8c7fee1fec71297c50ee605f0417c3ae2b27e8aa37b03e409f08db976516",
     "sha256-0bf92bee3c73d1f34da7039480d56b290e6e5a40a1314bc23a4be81507c80d3e",
-    "sha256-d2246bb72b8a1be75cf8dd293e80c51e5f5de6f810a8d1fbc71982a52d3fecc3"
+    "sha256-d2246bb72b8a1be75cf8dd293e80c51e5f5de6f810a8d1fbc71982a52d3fecc3",
+    "sha256-d22c7ddca1060e03c7ca70e7be0186806d8b2d5671fae9d81379ff469ba7d96b"
   ],
   "i18n/zh/specs/decisions/000-spec-structure-format.md": [
     "sha256-061769e9a2a55ec6d1bcddd47c9aaacb0881a011106a34cb13fa78dc0bd099bf",
@@ -68,7 +69,8 @@
   ],
   "i18n/zh/specs/intents/000-spdx-headers.md": [
     "sha256-f661027e2af391b88458088534a57108ceaa8458bce7eb342702149c5b43c3a8",
-    "sha256-089f2a09cd1167cf8b5edd128002d5d1a67cf44086f23e1b1491496528d289cc"
+    "sha256-089f2a09cd1167cf8b5edd128002d5d1a67cf44086f23e1b1491496528d289cc",
+    "sha256-41fbef869c10df39d097d3f93a637b8c1d1e23ea2caa177abebd7d6ab9c849fe"
   ],
   "i18n/zh/specs/packages/git.md": [
     "sha256-a22cc1cc543e0fa56cc42be4a96383b7866235d7b9bd1c27e2d4bb95e67b5667",

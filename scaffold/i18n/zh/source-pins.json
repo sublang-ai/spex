@@ -1,6 +1,6 @@
 {
   "specs/decisions/000-spec-structure-format.md": "sha256-4c32ec9e308762026c9ec184a03885f3cd58d1eb1ab97300d6c82600ae71de64",
-  "specs/intents/000-spdx-headers.md": "sha256-d2246bb72b8a1be75cf8dd293e80c51e5f5de6f810a8d1fbc71982a52d3fecc3",
+  "specs/intents/000-spdx-headers.md": "sha256-d22c7ddca1060e03c7ca70e7be0186806d8b2d5671fae9d81379ff469ba7d96b",
   "specs/map.md": "sha256-5dbf6d5bf1f09c74f8bf71209986eca460723957c6861f0a73654b88d9e522d9",
   "specs/meta.md": "sha256-afbfc1beaa66205547c7e794059bf487ceb80f219eabfad7dd7e2cc61a868ac2",
   "specs/meta.md#meta-1": "sha256-98f39e3ec8fdc7f1625f5114a862eaee529e56d9a2dfe2d8d5b90c7509d81461",
