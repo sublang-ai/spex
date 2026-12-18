@@ -2,10 +2,13 @@
   "code": {
     "sha256": "67c750e351882c6c697170001ff8325bd3bc021bed411f2a7edbed4e5137fa34"
   },
+  "faults": {
+    "sha256": "15b96651cb6b303857874e57cb1a0ebe8b1232828f1c6b40235dd0f8567b8516"
+  },
   "format": 2,
   "model": {
     "proofs": "9ddcfb9",
-    "sha256": "a4134887fbd42f9f001fccf3ea854256e4cca95b973922e8324b36497da237cb",
+    "sha256": "6b534909f1f2909c2d5c9efaa61e1a8264b73d142a09e734fcc8f76eee11f926",
     "spex": "5.0.0",
     "tlc": "2.19"
   }
