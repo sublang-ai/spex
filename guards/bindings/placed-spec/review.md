@@ -34,5 +34,6 @@ A change there brings no agent to the guard, but every run still tests the code 
 
 ## Sinks
 
-`sinks` names `placedSpecPath`, the function in [`exports.ts`](../../../src/lib/environment/exports.ts) that gives the path of a package's placed spec, from which every placement, replacement and removal at that path starts.
-No file of `src` outside the code above holds it, so nothing is held apart.
+`sinks` names `placedSpecPath`, the function in [`exports.ts`](../../../src/lib/environment/exports.ts) that gives the path of a package's placed spec, from which every placement and replacement at that path starts, and `removeUnchanged(`, the function in the same file by which a copy leaves.
+A removal does not always start with `placedSpecPath`: a copy no longer placed for its package leaves from the path its previous record names, passed to `removeUnchanged(` directly.
+No file of `src` outside the code above holds either, so nothing is held apart.

@@ -37,5 +37,6 @@ commands:
   # The library's TypeScript build, into dist of the copy.
   - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
 # The function that gives the path of a placed spec, by which every
-# placement and removal reaches it (review.md).
-sinks: [placedSpecPath]
+# placement reaches it, and the function by which a copy leaves, at
+# that path or at the path a previous record names (review.md).
+sinks: [placedSpecPath, "removeUnchanged("]
