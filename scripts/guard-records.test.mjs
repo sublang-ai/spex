@@ -290,3 +290,41 @@ test("release-33: a plain run must start with the committed records (release-34)
     assert.match(result.stderr, /guards\/[bc]\/checked\.json: the working folder does not hold the committed check record/);
   }
 });
+
+test("release-33: a guard the tested tree commits but the working folder lacks fails the check, even when uncertain (release-34)", t => {
+  const { run, cwd, head } = fixture(t, { ...guard("a"), ...guard("b"), "guards/b/checked.json": old }, { "guards/a/checked.json": fresh }, { a: fresh, b: old });
+  rmSync(join(cwd, "guards/b"), { recursive: true });
+  for (const [b, h] of [[undefined, undefined], ["", head]]) {
+    const result = run(b, h);
+    assert.equal(result.status, 1);
+    assert.deepEqual(result.calls, [], "no guard is checked while a committed one is missing");
+    assert.match(result.stderr, /guards\/b: committed by the tested tree, but the working folder holds no folder for it/);
+  }
+});
+
+test("release-33: the committed records and guards come from the merge named, not from HEAD (release-34)", t => {
+  // HEAD moved past the tested merge and changed the record: the comparison
+  // is uncertain, so the guard runs in full and is compared with the merge.
+  const { run, cwd, git, base, head } = fixture(t, { ...guard("a"), "guards/a/checked.json": old }, { "src/code.ts": "changed" }, { a: old });
+  writeFileSync(join(cwd, "guards/a/checked.json"), fresh);
+  git("commit", "-qam", "later");
+  let result = run(base, head);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /uncertain/);
+  assert.deepEqual(result.calls, [["verify", "--full", "a"]]);
+  // A guard the merge commits and HEAD has dropped is still required.
+  git("rm", "-rqf", "guards/a");
+  git("commit", "-qm", "drop");
+  result = run(base, head);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /guards\/a: committed by the tested tree/);
+});
+
+test("release-33: a plain record the full run changes fails before the plain run reuses it (release-34)", t => {
+  const { run, cwd } = fixture(t, { ...guard("a"), ...guard("b"), "guards/b/checked.json": old }, { "guards/a/checked.json": fresh }, { a: fresh });
+  writeFileSync(join(cwd, "dist/cli.js"), `${readFileSync(join(cwd, "dist/cli.js"), "utf8")}\nif (process.argv.includes("--full")) require("node:fs").writeFileSync("guards/b/checked.json", ${JSON.stringify(fresh)});\n`);
+  const result = run();
+  assert.equal(result.status, 1);
+  assert.deepEqual(result.calls, [["verify", "--full", "a"]], "the plain run does not run on a record the pull request does not commit");
+  assert.match(result.stderr, /guards\/b\/checked\.json: the working folder does not hold the committed check record/);
+});

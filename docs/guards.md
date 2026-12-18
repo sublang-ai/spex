@@ -560,7 +560,9 @@ That run can reuse the model check and proofs.
 You can commit the guard, approval and final check record together.
 
 A record has no time, machine or revision in it, so two runs that find the same write the same bytes.
-Each digest is of the files the tools read: a file changed while a guard is checked leaves its `model` or `code` part as the record held it, and drops its `faults` part.
+Each digest is of the files the tools read: a file changed while a guard is checked leaves its `model` or `code` part as the record held it.
+A run that reuses `faults` keeps it unchanged.
+If the inputs change during fresh trials, the run drops `faults`.
 The record is the file at its path: Spex reads and writes nothing through a link there.
 A run that finds what the record says changes nothing, and prints no line about it.
 

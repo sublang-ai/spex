@@ -3905,8 +3905,9 @@ describe('the repository\'s skills', () => {
       assert.match(zh, /检查记录各项摘要之外的测试或辅助文件/, `${file}: a test or helper outside the recorded digests`);
       assert.doesNotMatch(zh, /不是探针的测试或辅助文件/, `${file}: no claim about every test or helper that is no probe`);
     }
-    // A part whose digests differ keeps its model or code part and drops its faults part (guards-76).
-    assert.match(docs, /a file changed while a guard is checked leaves its `model` or `code` part as the record held it, and drops its `faults` part\./);
+    // A part whose digests differ keeps its model or code part; reused faults stay, and fresh trials whose inputs change drop them (guards-76).
+    assert.match(docs, /a file changed while a guard is checked leaves its `model` or `code` part as the record held it\.\nA run that reuses `faults` keeps it unchanged\.\nIf the inputs change during fresh trials, the run drops `faults`\.\n/);
+    assert.doesNotMatch(docs, /and drops its `faults` part/, 'no claim that every input change drops a reused faults part');
     // Every sink the guide shows is one the declaration loads: printable ASCII with no space at either end (guards-3).
     const sinks = [...docs.matchAll(/^sinks:\n((?:  - .*\n)+)/gm)].flatMap((m) => m[1].trimEnd().split('\n').map((l) => l.replace(/^  - '(.*)'$/, '$1')));
     assert.ok(sinks.length > 0, 'the guide shows a sink');

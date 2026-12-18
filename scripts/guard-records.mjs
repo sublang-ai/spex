@@ -7,9 +7,12 @@
 // is uncertain, and plain `spex verify` on the others. Each full run starts
 // without the committed record, and the check fails where the pull request
 // commits a record that the run's own differs from in a part or a digest.
-// The committed records are read from the tested Git tree, and their form
-// is checked here against guards-75 rather than by the built CLI, so that
-// the check depends on no build output but the CLI it runs.
+// The guards and their committed records are read from the tested merge, a
+// committed guard missing from the working folder fails the check, and the
+// plain records are compared with the committed ones again just before the
+// plain run. The records' form is checked here against guards-75 rather
+// than by the built CLI, so that the check depends on no build output but
+// the CLI it runs.
 import { spawnSync } from "node:child_process";
 import { lstatSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -171,6 +174,29 @@ export function standingGuards(dir = "guards") {
   return guards.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
+// The guards the tested tree `head` commits: every tree directly under
+// `guards/` other than `bindings`. A setup step that removed one from the
+// working folder must not drop it from the check.
+export function committedGuards(head) {
+  const names = [];
+  for (const entry of git("ls-tree", "-z", head, "--", "guards/").split("\0")) {
+    if (entry === "") continue;
+    const match = /^(\d{6}) (\w+) ([0-9a-f]+)\t(.*)$/s.exec(entry);
+    if (!match || !match[4].startsWith("guards/")) throw new Error("Unexpected Git output for guards/");
+    const name = match[4].slice("guards/".length);
+    if (match[2] === "tree" && name !== "bindings") names.push(name);
+  }
+  return names.sort();
+}
+
+// The committed guards with no folder standing in the working folder,
+// each a line: a guard the tested tree commits is checked or the check
+// fails, never passed over.
+export function missingGuards(committed, guards) {
+  const standing = new Set(guards.map(guard => guard.name));
+  return committed.filter(name => !standing.has(name)).map(name => `guards/${name}: committed by the tested tree, but the working folder holds no folder for it`);
+}
+
 // Why these guards cannot be checked by name with their records compared
 // through Git, each problem a line; empty where they can. A name outside
 // guards-1 would be read by the command line as something else, `--help`
@@ -234,7 +260,14 @@ function verify(cli, args) {
 
 export function main(base, head, cli = "dist/cli.js") {
   const guards = standingGuards();
-  const problems = guardProblems(guards);
+  let committedNames;
+  try {
+    committedNames = committedGuards(head);
+  } catch {
+    console.error("The committed guards cannot be read from the tested tree.");
+    return false;
+  }
+  const problems = [...guardProblems(guards), ...missingGuards(committedNames, guards)];
   if (problems.length) {
     for (const problem of problems) console.error(problem);
     return false;
@@ -245,21 +278,26 @@ export function main(base, head, cli = "dist/cli.js") {
   console.log(`In full: ${full.join(", ") || "none"}`);
   console.log(`Plain: ${plain.join(", ") || "none"}`);
   const record = guard => `guards/${guard}/checked.json`;
-  // The committed records come from the tested tree, never from the
+  // The committed records come from the tested tree `head`, never from the
   // working folder that earlier steps may have changed.
   const committed = new Map();
   try {
-    for (const guard of [...full, ...plain]) committed.set(guard, treeEntry(record(guard)));
+    for (const guard of [...full, ...plain]) committed.set(guard, treeEntry(record(guard), head));
   } catch {
     console.error("The committed check records cannot be read from the tested tree.");
     return false;
   }
-  let pass = true;
   // A plain run reads the record it reuses from the working folder, so it
-  // must start with the one the pull request commits.
-  const altered = plain.filter(guard => !sameEntry(committed.get(guard), workingEntry(record(guard))));
-  for (const guard of altered) console.error(`${record(guard)}: the working folder does not hold the committed check record`);
-  if (altered.length) return false;
+  // must start with the one the pull request commits: compared before any
+  // run, and again just before the plain run, after the full run's
+  // commands may have written to it.
+  const altered = () => {
+    const found = plain.filter(guard => !sameEntry(committed.get(guard), workingEntry(record(guard))));
+    for (const guard of found) console.error(`${record(guard)}: the working folder does not hold the committed check record`);
+    return found.length > 0;
+  };
+  if (altered()) return false;
+  let pass = true;
   for (const guard of full) rmSync(record(guard), { recursive: true, force: true });
   if (!verify(cli, verifyArgs(full, true))) pass = false;
   for (const guard of full) {
@@ -269,6 +307,7 @@ export function main(base, head, cli = "dist/cli.js") {
       pass = false;
     }
   }
+  if (altered()) return false;
   if (!verify(cli, verifyArgs(plain, false))) pass = false;
   return pass;
 }
