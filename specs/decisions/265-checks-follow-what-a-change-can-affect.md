@@ -16,7 +16,7 @@ Four problems with `spex verify` as it stood:
 | --- | --- |
 | Kept faults repeat | A plain run reused the model check and proofs from the check record but tried every kept fault again, which took most of the run. |
 | A variable calls the agent | `SPEX_AGENT` both named an agent and asked for it, so a shell that set it in advance turned a check into a run that edits files and does not pass. |
-| A record is taken on trust | A pull request could commit a check record that no machine but its author's produced. |
+| A record is taken on trust | A pull request could commit a check record that only its author's machine had produced. |
 | Unlisted code is unseen | Code that performs a guarded effect outside the code a binding lists writes no record line, so no check on the code could find it. |
 
 ## Decision
@@ -28,7 +28,7 @@ An agent writes a guard and never decides what a run checks.
 
 - `SPEX_AGENT` names the agent's command and asks for nothing.
 - `spex verify --revise` asks for a guard to be brought in step under [DR-258](258-a-guard-keeps-in-step-with-the-code.md); a run without it calls no agent.
-- `--revise` is refused with `--full`, and where `SPEX_AGENT` names no agent.
+- Spex refuses `--revise` where `--full` is given or `SPEX_AGENT` holds no command.
 - `SPEX_AGENT` is still removed from the agent's own environment, so that no `spex verify` the agent runs, of this version or an earlier one, calls an agent in turn.
 
 ### 2. Kept faults are reused from the check record
@@ -41,16 +41,15 @@ The check record ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)) g
 
 A plain run skips the kept faults where that digest is as recorded, and says so.
 
-The model and code digests are inside it so that the evidence belongs to one combination.
-A later change to the model or the code, or a merge of two changes, then gives another digest, and the kept faults are tried again.
+Including the model and code digests keeps a change, or a merge of two changes, from reusing the evidence for a combination of model and code that was never tried.
 
 What a run does to the part:
 
 | The run | The `faults` part |
 | --- | --- |
-| Tried every kept fault, and may record the code digest ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)) | Written anew |
-| Skipped the kept faults | Kept as it is |
-| Any other, as where a trial fell short or its inputs changed during the run | Removed |
+| Tried every kept fault and earned a fresh `code` part ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)) | Written anew |
+| Reused the kept faults from the record | Kept as it is |
+| Otherwise, as where a trial failed or its inputs changed during the run | Removed |
 
 Decided alongside:
 
@@ -64,11 +63,11 @@ Decided alongside:
 A sink is a text by which the project's code reaches the guarded effect, such as the name of the function that performs it.
 
 - A binding may name `sinks`, and under `apart` the paths that may hold a sink without being code the rule depends on, such as a test of the sink.
-- A guard cannot be checked while a sink's text stands in a file of the binding's `files` that is none of: code the rule depends on, a probe, a file under `guards/`, a path under `apart`.
+- A guard cannot be checked while a file a run copies holds a sink's text, unless the file is code the rule depends on, is a probe, lies under `guards/` or is listed under `apart`.
 - The match is on text, not syntax, so the check serves any language.
 
 Listing a matched file under `code` widens what is guarded, while `apart` and a dropped sink narrow the search.
-So an agent that brings a guard in step drops no sink, and says in the binding's review note why each path under `apart` stands there, for a reviewer to read.
+So an agent that brings a guard in step keeps every sink and explains each path under `apart` in the binding's review note, for a reviewer to read.
 
 The `guard` skill places a probe at the sink where it can, so that each caller a test runs is observed ([DR-256](256-what-a-guard-models-and-observes.md)).
 
@@ -83,11 +82,11 @@ On a pull request:
 | The others | `spex verify` |
 
 - Each full run starts without the committed record, since it judges the files and not what a record claims of them.
-- The check fails unless the record the run writes holds the parts and digests of the one the pull request commits.
+- Where the pull request commits a record, the check fails unless the full run writes one with the same parts and digests.
 - A removed record needs no such comparison.
 
-A record that reaches `main` is then one CI reproduced.
-A record that does not match its files is not used by any run ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)).
+CI then reproduces each new or changed record before it reaches `main`.
+A later change can leave a record stale, and a run reuses only the parts whose digests still match ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)).
 
 ## Consequences
 
