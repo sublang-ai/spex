@@ -117,8 +117,14 @@ describe("spex verify with an agent: late revisions (guards-65)", { concurrency:
     const fault = OTHER_FAULT_FILE;
     const ran = await afterReturn(revision, `write("${fault}", ${JSON.stringify(OTHER_FAULT)}); commit(["${fault}"], "fault");`);
     assert.deepEqual(ran.lines.slice(3, 7), ["  Revised by the agent:", `    ${RECORD}`, `    ${fault}`, `    ${B}`], ran.stdout);
-    assert.equal(ran.all.at(-1), FIT, ran.stdout);
-    assert.equal(ran.code, 3);
+    // The record the agent committed was earned without the late fault, so
+    // the run writes another and the commit is not the one to publish
+    // (guards-76).
+    assert.deepEqual(ran.all.filter((line) => line.startsWith("Not fit to publish:")), [
+      `Not fit to publish: not committed: ${RECORD}`,
+    ], ran.stdout);
+    assert.ok(ran.lines.includes(`  Check record: written, commit ${RECORD}`), ran.stdout);
+    assert.equal(ran.code, 1);
   });
 
   // The approval path sorts first in both runs. It wins only when the
