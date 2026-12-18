@@ -4,11 +4,11 @@
 // (release-33, release-34, DR-265).
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { changedRecords, recordMismatch, selectChecks, verifyArgs } from "./guard-records.mjs";
+import { changedRecords, guardProblems, recordMismatch, selectChecks, unreadable, verifyArgs } from "./guard-records.mjs";
 
 const script = join(import.meta.dirname, "guard-records.mjs");
 const digest = c => c.repeat(64);
@@ -62,9 +62,49 @@ test("release-33: a committed record must hold the parts and digests the full ru
   assert.match(recordMismatch(all, undefined), /wrote no check record/, "the run wrote none");
   assert.equal(recordMismatch(undefined, all), null, "a removed record is compared with nothing");
   assert.equal(recordMismatch(undefined, undefined), null);
-  assert.match(recordMismatch("{bad", all), /not JSON/);
-  assert.match(recordMismatch("", all), /not JSON/, "a record that is no file");
-  assert.match(recordMismatch(JSON.stringify({ format: 2, code: { sha256: 1 } }), record({ code: "b" })), /`code` differs/);
+  assert.match(recordMismatch("{bad", all), /committed check record cannot be read: not readable as JSON/);
+  assert.match(recordMismatch(all, "{bad"), /record the full run wrote cannot be read: not readable as JSON/);
+  assert.match(recordMismatch({ why: "a link, not a file" }, all), /committed check record cannot be read: a link, not a file/, "a record that is no file");
+  assert.match(recordMismatch(JSON.stringify({ format: 2, code: { sha256: 1 } }), record({ code: "b" })), /cannot be read: the part `code` holds no SHA-256/);
+});
+
+test("release-33: a record whose digests match but that guards-75 cannot read fails the comparison (release-34)", () => {
+  const all = record({ model: "a", code: "b", faults: "c" });
+  const edit = change => {
+    const data = JSON.parse(all);
+    change(data);
+    return JSON.stringify(data, null, 2) + "\n";
+  };
+  const unreadables = {
+    "format 1": edit(d => { d.format = 1; }),
+    "no format": edit(d => { delete d.format; }),
+    "an unknown part": edit(d => { d.extra = { sha256: digest("a") }; }),
+    "an unknown key in a part": edit(d => { d.code.extra = 1; }),
+    "an unknown key in the model": edit(d => { d.model.when = "now"; }),
+    "an uppercase digest": edit(d => { d.code.sha256 = "B".repeat(64); }),
+    "a short digest": edit(d => { d.faults.sha256 = "c".repeat(63); }),
+    "a missing version": edit(d => { delete d.model.tlc; }),
+    "an empty version": edit(d => { d.model.spex = ""; }),
+    "a version that is no string": edit(d => { d.model.proofs = 1; }),
+    "a part that is no object": edit(d => { d.code = [digest("b")]; }),
+    "a list": "[]\n",
+    "a __proto__ key": all.replace('"format": 2', '"format": 2, "__proto__": {}'),
+  };
+  for (const [name, text] of Object.entries(unreadables)) {
+    assert.notEqual(unreadable(text), null, name);
+    assert.match(recordMismatch(text, all), /^the committed check record cannot be read: /, name);
+    assert.match(recordMismatch(all, text), /^the check record the full run wrote cannot be read: /, name);
+  }
+  assert.equal(unreadable(all), null);
+  assert.equal(unreadable('{"format": 2}'), null, "a record may hold no part");
+});
+
+test("release-33: a guard named outside guards-1, or reached through a link, is refused (release-34)", () => {
+  assert.deepEqual(guardProblems([{ name: "a.b_c-1", linked: false }]), []);
+  for (const name of ["--help", "-x", ".hidden", "_a", "a b", "a:b"]) {
+    assert.match(guardProblems([{ name, linked: false }])[0], /not a guard's name/, name);
+  }
+  assert.match(guardProblems([{ name: "a", linked: true }])[0], /guards\/a: a link to a folder/);
 });
 
 // A pull request's tested merge, with guards in its working folder and a
@@ -185,4 +225,68 @@ test("release-33: a failing spex verify fails the check (release-34)", t => {
   const result = run();
   assert.equal(result.status, 1);
   assert.deepEqual(result.calls, [["verify", "--full", "a"], ["verify", "b"]], "the plain run still runs after the full one");
+});
+
+test("release-33: a guard folder no command line can name runs no spex verify and fails (release-34)", t => {
+  const { run } = fixture(t, { ...guard("a"), ...guard("--help"), "guards/a/checked.json": old }, { "guards/a/checked.json": fresh }, { a: fresh });
+  const result = run();
+  assert.equal(result.status, 1);
+  assert.deepEqual(result.calls, [], "neither group is run");
+  assert.match(result.stderr, /guards\/--help: not a guard's name/);
+});
+
+test("release-33: a guard folder reached through a link fails the check rather than being passed over (release-34)", t => {
+  const { run, cwd } = fixture(t, { ...guard("a"), "shared/b/guard.yaml": "binding: x\n", "notes.txt": "a" }, { "src/code.ts": "changed" });
+  symlinkSync("../shared/b", join(cwd, "guards/b"));
+  symlinkSync("../notes.txt", join(cwd, "guards/c"));
+  symlinkSync("../nowhere", join(cwd, "guards/d"));
+  const result = run();
+  assert.equal(result.status, 1);
+  assert.deepEqual(result.calls, []);
+  assert.match(result.stderr, /guards\/b: a link to a folder/);
+  assert.doesNotMatch(result.stderr, /guards\/[cd]:/, "a link to a file or to nothing is no guard");
+  rmSync(join(cwd, "guards/b"));
+  const rest = run();
+  assert.equal(rest.status, 0, rest.stderr);
+  assert.deepEqual(rest.calls, [["verify", "a"]]);
+});
+
+test("release-33: the committed record comes from the tested tree, not the working folder (release-34)", t => {
+  // A step before the check removed the record the pull request commits:
+  // the full run is still compared with it.
+  const removed = fixture(t, { ...guard("a"), "guards/a/checked.json": old }, { "guards/a/checked.json": fresh }, {});
+  rmSync(join(removed.cwd, "guards/a/checked.json"));
+  let result = removed.run();
+  assert.equal(result.status, 1);
+  assert.deepEqual(result.calls, [["verify", "--full", "a"]]);
+  assert.match(result.stderr, /guards\/a\/checked\.json: the full run wrote no check record/);
+  // A step rewrote it to what the run writes: still compared with the commit.
+  const rewritten = fixture(t, { ...guard("a"), "guards/a/checked.json": old }, { "guards/a/checked.json": fresh }, { a: old });
+  writeFileSync(join(rewritten.cwd, "guards/a/checked.json"), old);
+  result = rewritten.run();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /guards\/a\/checked\.json: the part `code` differs/);
+  // A committed link is no record, whatever it leads to.
+  const linked = fixture(t, { ...guard("a"), "guards/a/elsewhere.json": fresh }, { "src/code.ts": "changed" }, { a: fresh });
+  symlinkSync("elsewhere.json", join(linked.cwd, "guards/a/checked.json"));
+  linked.git("add", "-A");
+  linked.git("commit", "-qm", "link");
+  result = linked.run("", linked.git("rev-parse", "HEAD"));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /guards\/a\/checked\.json: the committed check record cannot be read: a link, not a file/);
+});
+
+test("release-33: a plain run must start with the committed records (release-34)", t => {
+  for (const alter of [
+    cwd => writeFileSync(join(cwd, "guards/b/checked.json"), fresh),
+    cwd => rmSync(join(cwd, "guards/b/checked.json")),
+    cwd => writeFileSync(join(cwd, "guards/c/checked.json"), old),
+  ]) {
+    const { run, cwd } = fixture(t, { ...guard("a"), ...guard("b"), ...guard("c"), "guards/b/checked.json": old }, { "guards/a/checked.json": fresh }, { a: fresh });
+    alter(cwd);
+    const result = run();
+    assert.equal(result.status, 1);
+    assert.deepEqual(result.calls, [], "no guard is checked against records the pull request does not commit");
+    assert.match(result.stderr, /guards\/[bc]\/checked\.json: the working folder does not hold the committed check record/);
+  }
 });

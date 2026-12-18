@@ -7,8 +7,12 @@
 // is uncertain, and plain `spex verify` on the others. Each full run starts
 // without the committed record, and the check fails where the pull request
 // commits a record that the run's own differs from in a part or a digest.
+// The committed records are read from the tested Git tree, and their form
+// is checked here against guards-75 rather than by the built CLI, so that
+// the check depends on no build output but the CLI it runs.
 import { spawnSync } from "node:child_process";
-import { lstatSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PARTS = ["model", "code", "faults"];
@@ -44,38 +48,73 @@ export function verifyArgs(names, full) {
   return ["verify", ...(full ? ["--full"] : []), ...names];
 }
 
+// A guard's name as guards-1 allows it: letters, digits, `.`, `_` and
+// `-`, starting with a letter or digit. Any other folder is no name a
+// command line could pass as a guard, `--help` among them.
+export const GUARD_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+const DIGEST = /^[0-9a-f]{64}$/;
+
+// Why a record's text cannot be read as guards-75 defines a check record,
+// or null where it can. The form is checked here, in the script, so that
+// the check needs no build of the CLI.
+export function unreadable(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return "not readable as JSON";
+  }
+  const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  const keys = (value, allowed) => {
+    if (!object(value)) return "not a JSON object";
+    const extra = Object.keys(value).find(key => !allowed.includes(key));
+    return extra === undefined ? null : `the key \`${extra}\` is not one a check record holds`;
+  };
+  const digest = (part, name) => typeof part.sha256 === "string" && DIGEST.test(part.sha256) ? null : `the part \`${name}\` holds no SHA-256 digest in lowercase hex`;
+  let why = keys(data, ["code", "faults", "format", "model"]);
+  if (why) return why;
+  if (data.format !== 2) return "its format is not 2";
+  for (const part of PARTS) {
+    if (data[part] === undefined) continue;
+    why = keys(data[part], part === "model" ? ["proofs", "sha256", "spex", "tlc"] : ["sha256"]);
+    if (why) return `the part \`${part}\`: ${why}`;
+    why = digest(data[part], part);
+    if (why) return why;
+    if (part === "model") {
+      const bad = ["proofs", "spex", "tlc"].find(key => typeof data.model[key] !== "string" || data.model[key] === "");
+      if (bad) return `the part \`model\` holds no version as \`${bad}\``;
+    }
+  }
+  return null;
+}
+
 // Why the record a full run wrote does not stand for the committed one, or
 // null where it does. `committed` is undefined where the pull request
 // commits no record (as where it removes one), which is compared with
-// nothing; `written` is undefined where the run wrote none. Records are
-// given as their text. Only the parts and their digests are compared, not
-// the versions the `model` part holds.
+// nothing; `written` is undefined where the run wrote none. A record is
+// given as its text, or as `{ why }` where what stands is no file. Each
+// record present must be readable as guards-75 defines it, and then only
+// the parts and their digests are compared, not the versions the `model`
+// part holds.
 export function recordMismatch(committed, written) {
   if (committed === undefined) return null;
   if (written === undefined) return "the full run wrote no check record";
-  let ours, theirs;
-  try {
-    theirs = JSON.parse(committed);
-  } catch {
-    return "the committed check record is not JSON";
-  }
-  try {
-    ours = JSON.parse(written);
-  } catch {
-    return "the check record the full run wrote is not JSON";
-  }
-  const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
-  if (!object(theirs)) return "the committed check record is not a JSON object";
-  if (!object(ours)) return "the check record the full run wrote is not a JSON object";
+  const why = (record, whose) => {
+    const cause = typeof record === "string" ? unreadable(record) : record.why;
+    return cause && `${whose} cannot be read: ${cause}`;
+  };
+  const cause = why(committed, "the committed check record") ?? why(written, "the check record the full run wrote");
+  if (cause) return cause;
+  const theirs = JSON.parse(committed);
+  const ours = JSON.parse(written);
   for (const part of PARTS) {
     const a = theirs[part];
     const b = ours[part];
     if (a === undefined && b === undefined) continue;
     if (a === undefined) return `the committed check record lacks the part \`${part}\` the full run wrote`;
     if (b === undefined) return `the full run wrote no part \`${part}\``;
-    if (!object(a) || typeof a.sha256 !== "string" || !object(b) || a.sha256 !== b.sha256) {
-      return `the part \`${part}\` differs in its digest`;
-    }
+    if (a.sha256 !== b.sha256) return `the part \`${part}\` differs in its digest`;
   }
   return null;
 }
@@ -103,21 +142,54 @@ export function recordChanges(base, head) {
   }
 }
 
-// Every folder directly under `guards/` other than `bindings` (guards-1).
+// Every folder directly under `guards/` other than `bindings`, links
+// followed as the CLI lists guards (guards-1), each with whether it is
+// reached through a link.
 export function standingGuards(dir = "guards") {
+  let entries;
   try {
-    return readdirSync(dir, { withFileTypes: true })
-      .filter(entry => entry.isDirectory() && entry.name !== "bindings")
-      .map(entry => entry.name);
+    entries = readdirSync(dir, { withFileTypes: true });
   } catch (error) {
     if (error.code === "ENOENT") return [];
     throw error;
   }
+  const guards = [];
+  for (const entry of entries) {
+    if (entry.name === "bindings") continue;
+    if (entry.isDirectory()) guards.push({ name: entry.name, linked: false });
+    else if (entry.isSymbolicLink()) {
+      let stat;
+      try {
+        stat = statSync(join(dir, entry.name));
+      } catch (error) {
+        if (error.code === "ENOENT") continue;
+        throw error;
+      }
+      if (stat.isDirectory()) guards.push({ name: entry.name, linked: true });
+    }
+  }
+  return guards.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
-// A record's text, or undefined where none stands. A record that is no
-// regular file reads as text no comparison accepts.
-function readRecord(path) {
+// Why these guards cannot be checked by name with their records compared
+// through Git, each problem a line; empty where they can. A name outside
+// guards-1 would be read by the command line as something else, `--help`
+// among them; a guard reached through a link keeps its record where Git's
+// tree holds no `guards/<guard>/checked.json`, so the committed record
+// could not be told.
+export function guardProblems(guards) {
+  const problems = [];
+  for (const { name, linked } of guards) {
+    if (!GUARD_NAME.test(name)) problems.push(`guards/${name}: not a guard's name, which is made of letters, digits, \`.\`, \`_\` and \`-\` and starts with a letter or digit`);
+    else if (linked) problems.push(`guards/${name}: a link to a folder, whose check record cannot be compared with the one the pull request commits`);
+  }
+  return problems;
+}
+
+// What stands at a record's path in the working folder: undefined where
+// nothing does, else its kind (`file`, `link` or `other`) and, for a file
+// or a link, its text or target.
+export function workingEntry(path) {
   let stat;
   try {
     stat = lstatSync(path);
@@ -125,8 +197,32 @@ function readRecord(path) {
     if (error.code === "ENOENT") return undefined;
     throw error;
   }
-  return stat.isFile() ? readFileSync(path, "utf8") : "";
+  if (stat.isSymbolicLink()) return { kind: "link", content: readlinkSync(path) };
+  if (stat.isFile()) return { kind: "file", content: readFileSync(path, "utf8") };
+  return { kind: "other", content: "" };
 }
+
+// What the tested tree commits at a record's path, in the form of
+// `workingEntry`: the committed record, whatever installation, the build
+// or any other step left in the working folder.
+export function treeEntry(path, tree = "HEAD") {
+  const out = git("ls-tree", "-z", tree, "--", path);
+  if (out === "") return undefined;
+  const match = /^(\d{6}) (\w+) ([0-9a-f]+)\t([^\0]*)\0$/.exec(out);
+  if (!match || match[4] !== path) throw new Error(`Unexpected Git output for ${path}`);
+  const [, mode, , object] = match;
+  if (mode === "100644" || mode === "100755") return { kind: "file", content: git("cat-file", "blob", object) };
+  if (mode === "120000") return { kind: "link", content: git("cat-file", "blob", object) };
+  return { kind: "other", content: "" };
+}
+
+// An entry as `recordMismatch` takes it.
+export function asRecord(entry) {
+  if (entry === undefined || entry.kind === "file") return entry?.content;
+  return { why: entry.kind === "link" ? "a link, not a file" : "not a file" };
+}
+
+const sameEntry = (a, b) => (a === undefined ? b === undefined : b !== undefined && a.kind === b.kind && a.content === b.content);
 
 function verify(cli, args) {
   if (!args) return true;
@@ -137,17 +233,37 @@ function verify(cli, args) {
 }
 
 export function main(base, head, cli = "dist/cli.js") {
+  const guards = standingGuards();
+  const problems = guardProblems(guards);
+  if (problems.length) {
+    for (const problem of problems) console.error(problem);
+    return false;
+  }
   const changed = recordChanges(base, head);
-  const { full, plain } = selectChecks(standingGuards(), changed);
+  const { full, plain } = selectChecks(guards.map(guard => guard.name), changed);
   console.log(changed ? "Compared the check records with the base." : "The comparison with the base is uncertain: every guard runs in full.");
   console.log(`In full: ${full.join(", ") || "none"}`);
   console.log(`Plain: ${plain.join(", ") || "none"}`);
   const record = guard => `guards/${guard}/checked.json`;
-  const committed = new Map(full.map(guard => [guard, readRecord(record(guard))]));
-  for (const guard of full) rmSync(record(guard), { force: true });
-  let pass = verify(cli, verifyArgs(full, true));
+  // The committed records come from the tested tree, never from the
+  // working folder that earlier steps may have changed.
+  const committed = new Map();
+  try {
+    for (const guard of [...full, ...plain]) committed.set(guard, treeEntry(record(guard)));
+  } catch {
+    console.error("The committed check records cannot be read from the tested tree.");
+    return false;
+  }
+  let pass = true;
+  // A plain run reads the record it reuses from the working folder, so it
+  // must start with the one the pull request commits.
+  const altered = plain.filter(guard => !sameEntry(committed.get(guard), workingEntry(record(guard))));
+  for (const guard of altered) console.error(`${record(guard)}: the working folder does not hold the committed check record`);
+  if (altered.length) return false;
+  for (const guard of full) rmSync(record(guard), { recursive: true, force: true });
+  if (!verify(cli, verifyArgs(full, true))) pass = false;
   for (const guard of full) {
-    const why = recordMismatch(committed.get(guard), readRecord(record(guard)));
+    const why = recordMismatch(asRecord(committed.get(guard)), asRecord(workingEntry(record(guard))));
     if (why) {
       console.error(`${record(guard)}: ${why}`);
       pass = false;
