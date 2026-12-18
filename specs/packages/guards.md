@@ -46,7 +46,7 @@ A **copy** is the code a run validates against the model, made outside the proje
 The **time limit** is the seconds each run of a tool — TLC, TLC's parser or the proof system — each command and a copy's process may take.
 An **input** is an item whose digest the **approval record** holds, the guard item, the rule or an item either cites directly, and a **result** is what the checks and the validation established.
 A guard's **model files** are its inputs, its guard file, its binding's declaration, its translations and its proof files, and its **check record** holds what the tools last established of it, by the digests of its model files, of the code the rule depends on and of its kept faults' inputs.
-A guard's **kept faults' inputs** are the files of its binding's folder, its probes and its kept faults.
+A guard's **kept faults' inputs** are its model files, the code the rule depends on, the files of its binding's folder, its probes and its kept faults.
 A **sink** is a text by which the project's code reaches the effect a rule guards, as the declaration names it.
 An **error** is what leaves a guard one that cannot be checked, which is no result: something wrong in its files or items, a Java or a TLC that cannot be had, a TLC's parser that Java does not run, something TLC cannot read or evaluate in a translation, or an error Spex did not expect while it checked the guard.
 What a proof file is refused for is a reason its guard's proofs are not accepted, and no error.
@@ -132,8 +132,8 @@ Each binding shall declare, in its `binding.yaml`, what it can cause and observe
 | `commands` | the commands that build the copy, run in order, each a list of one word or more, the program first, run without a shell [[guards-12](#guards-12)] |
 | `probes` | each probe, a file holding code that writes a line or works out what one holds [[guards-50](#guards-50)], compiled or loaded only in tests: a list of one path or more, each relative to the root and written with `/` |
 | `tests` | the command that runs the project's tests with the probes on [[guards-53](#guards-53)], one command as an entry of `commands` is written |
-| `sinks` | each sink, a text no file a run copies may hold outside the code the rule depends on [[guards-83](#guards-83)]: a list of one string or more, each of one or more printable ASCII characters, U+0020 to U+007E, with no space at either end |
-| `apart` | the files that may hold a sink though no code the rule depends on, such as a test of the sink: a list of paths, each written and held to the rules as a path of `code` is |
+| `sinks` | each sink, a text no file of `files` may hold unless held apart [[guards-83](#guards-83)]: a list of one string or more, each of one or more printable ASCII characters, U+0020 to U+007E, with no space at either end |
+| `apart` | the files that may hold a sink though no code the rule depends on, such as a test of the sink, which this exempts from that search and from nothing else: a list of paths, each written and held to the rules as a path of `code` is |
 
 | Key of a `values` set | Holds |
 | --- | --- |
@@ -269,13 +269,14 @@ When a binding lacks what a test on the code needs, or its command, its module, 
 
 #### guards-83
 
-Where a binding names `sinks` [[guards-3](#guards-3)], when `spex verify` loads a guard of that binding, the CLI shall leave the guard one that cannot be checked while a file a run copies holds a sink and is not held apart, with the error `binding.yaml: sinks: <path> holds '<sink>' outside the code the rule depends on — list it under code, or under apart` ([DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md)):
+Where a binding names `sinks` [[guards-3](#guards-3)], when `spex verify` loads a guard of that binding at step 1 [[guards-17](#guards-17)], after any agent's command for it [[guards-64](#guards-64)] and whatever steps run [[guards-63](#guards-63)], the CLI shall leave the guard one that cannot be checked [[guards-18](#guards-18)] while a file searched holds a sink and is not held apart, with the error `binding.yaml: sinks: <path> holds '<sink>' outside the code the rule depends on — list it under code, or under apart` ([DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md)):
 
-- the files searched are those of `files`, or under one, links followed, as a run copies them [[guards-12](#guards-12)];
-- a file is held apart where it is of the code the rule depends on, is a probe, or is a path of `apart` or under one;
-- a file holds a sink where its bytes hold the sink's bytes, wherever they stand, a comment or a string among them;
-- `<path>` is the first such file in sorted order and `<sink>` the first sink it holds as `sinks` lists them;
-- a file that cannot be read is an error naming it.
+- the files searched are those of `files`, or under one, links followed and entries left out as a run copies them [[guards-12](#guards-12)], and not the binding's folder, which a run copies beside them;
+- a file is held apart where it is of the code the rule depends on [[guards-75](#guards-75)], is a probe, stands under `guards/`, links followed, or is a path of `apart` or under one;
+- a file holds a sink where its bytes hold the sink's bytes, compared byte for byte, wherever they stand, a comment, a string or a file that is no text among them;
+- `<path>` is the first such file in sorted order, relative to the root and written with `/`, and `<sink>` the first sink it holds as `sinks` lists them;
+- a file that cannot be read is an error naming it, `binding.yaml: sinks: <path>: <what the system said>`;
+- `spex approve` and `readGuards` [[guards-73](#guards-73)] read `sinks` and `apart` as they read the declaration and search no file.
 
 ### Probes and their records
 
@@ -789,7 +790,7 @@ Where a binding names `tests` [[guards-3](#guards-3)], when `spex verify` runs t
 - a process left running is one `spex verify` can find [[guards-12](#guards-12)] that still runs when the test command ends, on Linux one that has ended and is not yet collected not counted; it is then stopped, so a sequence it had yet to write is never written;
 - the lines are read once the test command has ended and every process left running has been stopped [[guards-51](#guards-51)]; a line written after that is not read, and a process `spex verify` cannot find [[guards-12](#guards-12)] may still write one, unseen by any result;
 - in every row, a violation, a difference from the model or a failed case that the records give is the result, and the cause stands under it [[guards-23](#guards-23)];
-- the tests run once for each copy, the project's code and each kept fault apart.
+- the tests run once for each copy, the project's code and each kept fault tried apart [[guards-63](#guards-63)].
 
 ### Approval
 
@@ -860,7 +861,7 @@ When `spex approve <guard>` runs, the CLI shall load the one guard named [[guard
 
 #### guards-17
 
-When `spex verify [--full] [--revise] [--keep <folder>] [<guard>…]` runs, the CLI shall check every guard in name order, or each named guard once in the order its name first appears, each by these steps in order, calling no language model to check, judge or report, drawing nothing at random and keeping no result but the check record [[guards-76](#guards-76)] ([DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md), [DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md), [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)):
+When `spex verify [--full | --revise] [--keep <folder>] [<guard>…]` runs, the CLI shall check every guard in name order, or each named guard once in the order its name first appears, each by these steps in order, calling no language model to check, judge or report, drawing nothing at random and keeping no result but the check record [[guards-76](#guards-76)] ([DR-243](../decisions/243-guards-protect-critical-behavior-on-every-change.md), [DR-244](../decisions/244-a-guard-is-checked-on-the-implementation.md), [DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)):
 
 | Step | What it does |
 | --- | --- |
@@ -879,10 +880,10 @@ When `spex verify [--full] [--revise] [--keep <folder>] [<guard>…]` runs, the 
 - the one place an agent runs is the command that brings a guard in step [[guards-64](#guards-64)], which takes no part in a check: Spex judges what it did and then checks the guard as any other [[guards-65](#guards-65)];
 - a guard whose step 1, 3 or 4 finds an error, in whose translation TLC meets one at a later step, or on one of whose proof files TLC's parser does not run [[guards-46](#guards-46)], cannot be checked and gets no result [[guards-18](#guards-18)];
 - steps 3 to 9, or those of them that run [[guards-63](#guards-63)], run whatever step 2 found;
-- where steps 4 to 6 are not run [[guards-63](#guards-63)], steps 7 to 9 run as where they found what the next bullet asks and the proofs accepted, as the check record holds [[guards-62](#guards-62)];
+- where steps 4 to 6 are not run [[guards-63](#guards-63)], steps 7 and 8, and step 9 where it runs, run as where they found what the next bullet asks and the proofs accepted, as the check record holds [[guards-62](#guards-62)];
 - steps 6 to 9 run only where step 5 found every case as marked under every translation, the translations in agreement or the guard with one translation, which is checked and validated as any other though it cannot pass [[guards-25](#guards-25)], the model checked to its end with the rule not broken on it, and the rule applying at some step of it;
 - otherwise the proofs are not checked and the code is not validated, both for the first of the reasons [[guards-24](#guards-24)] lists;
-- proofs that are not accepted do not keep steps 7 to 9 from running;
+- proofs that are not accepted do not keep steps 7 to 9, or those of them that run [[guards-63](#guards-63)], from running;
 - Spex's own part is to generate the declaration in TLA+ [[guards-8](#guards-8)], the TLA+ files it runs TLC on and the statements [[guards-44](#guards-44)], run TLC, TLC's parser and the proof system, check a proof file's text, and what it holds by what TLC's parser says of it, read what the proof system prints [[guards-46](#guards-46)], read the values TLC prints, count the model's states and steps from TLC's table, compare an observed effect with the fields a case states, find a shortest sequence to each state from TLC's table, pick the effect a question on a forbidden effect asks about, drive the binding's module and run the project's tests, read a probe's lines by their declared types [[guards-51](#guards-51)], group them into sequences and find each whole or not [[guards-52](#guards-52)], sort the values of an ordered set and number the different records [[guards-54](#guards-54)], match a case to the opening of a sequence [[guards-56](#guards-56)] [[guards-71](#guards-71)], compare what TLC printed of a sequence under each translation [[guards-61](#guards-61)], and follow the matched records through TLC's table and count them [[guards-57](#guards-57)], search the files a run copies for a sink [[guards-83](#guards-83)], take the digests of a guard's model files, code and kept faults' inputs and read its check record [[guards-75](#guards-75)] [[guards-62](#guards-62)], write the record [[guards-76](#guards-76)], and run the agent's command, compare the project's files and the commit `HEAD` names before and after it and find which of the files it revised are not committed [[guards-64](#guards-64)] [[guards-65](#guards-65)];
 - Spex evaluates no TLA+, answers none of the four questions and proves nothing;
 - the same items, files of the guard and of its binding, code, versions and check record give the same report where the code gives the same records, the effects the module observes [[guards-22](#guards-22)] and the lines the tests write [[guards-50](#guards-50)], and the test command ends the same way [[guards-53](#guards-53)], aside from a time limit reached and from a run that calls an agent [[guards-64](#guards-64)], which is not repeatable;
@@ -898,7 +899,7 @@ When a guard's files or items hold an error, Java or TLC cannot be had, TLC cann
 | a folder with no `guard.yaml`, as `guards/<name>/guard.yaml: not found`, a name that is not allowed, or an entry a guard's folder may not hold | [[guards-1](#guards-1)] |
 | a binding the guard file names that has no folder, or whose folder holds no `binding.yaml` | [[guards-1](#guards-1)] |
 | a file that cannot be read as this package writes it: one that is not YAML, holds another `format`, or holds a key this package does not name, the error naming the file and the key | [[guards-3](#guards-3)] [[guards-10](#guards-10)] |
-| a path of a binding's `files` or `code` that may not be listed, `probes` or `tests` refused, an entry of the binding's folder that leads out of the project, or a `values` set whose names in TLA+ are taken | [[guards-1](#guards-1)] [[guards-3](#guards-3)] [[guards-8](#guards-8)] |
+| a path of a binding's `files`, `code` or `apart` that may not be listed, `probes`, `tests` or `sinks` refused, an entry of the binding's folder that leads out of the project, or a `values` set whose names in TLA+ are taken | [[guards-1](#guards-1)] [[guards-3](#guards-3)] [[guards-8](#guards-8)] |
 | an item missing or out of place | [[guards-2](#guards-2)] |
 | a case of the guard item that cannot be read, a list item that looks like a case and is not written as one, or an item without a permitted or a forbidden case | [[guards-37](#guards-37)] |
 | a case with no entry in the guard file, an entry for no case, or a case entered twice | [[guards-10](#guards-10)] |
@@ -906,6 +907,7 @@ When a guard's files or items hold an error, Java or TLC cannot be had, TLC cann
 | a guard with no translation, as `guards/<guard>/translations: no translation; a guard needs two or more`, a file there that is no `<name>.tla`, or a translation's name that is not allowed | [[guards-1](#guards-1)] [[guards-6](#guards-6)] |
 | a file in `proofs/` that is no `<name>_proofs.tla` of a translation, or a `proofs` that is no folder | [[guards-1](#guards-1)] |
 | a kept fault's patch that is no unified diff of the kind allowed, or that names a path not among the code the rule depends on or a probe | [[guards-11](#guards-11)] |
+| a sink held by a copied file that is not held apart, or a file that cannot be read in that search | [[guards-83](#guards-83)] |
 | Java or TLC that cannot be had | [[guards-9](#guards-9)] |
 | a translation whose form does not hold | [[guards-6](#guards-6)] [[guards-42](#guards-42)] |
 | an expression of a translation TLC cannot evaluate, or a model's effect that is no declared effect | [[guards-7](#guards-7)] |
@@ -1155,7 +1157,7 @@ The check record of a guard shall be the JSON file `checked.json` holding `forma
 | --- | --- |
 | the model files' | `item <id>` for each input, its digest taken as the approval record takes it [[guards-14](#guards-14)]; `guard.yaml`, the guard file [[guards-10](#guards-10)]; `binding.yaml`, the declaration of the binding the guard file names [[guards-3](#guards-3)]; `translations/<file>` and `proofs/<file>` for each file of the guard's `translations/` and `proofs/` folders [[guards-1](#guards-1)]; each file by its bytes |
 | the code's | each file of the code the rule depends on [[guards-3](#guards-3)], under a path of `code` or, where `code` is left out or names no path, under a path of `files`. In either case leave out every probe and every file under `guards/`, links followed [[guards-3](#guards-3)]. For each remaining file take its path relative to the root [[guards-1](#guards-1)] written with `/` and the bytes the copy reads through any links [[guards-12](#guards-12)] |
-| the kept faults' inputs' | each file of the binding's folder [[guards-1](#guards-1)], each probe [[guards-3](#guards-3)] and each file of the guard's `faults/` folder [[guards-11](#guards-11)], by its path relative to the root written with `/` and its bytes |
+| the kept faults' inputs' | `model`, the digest of the model files, and `code`, the digest of the code, each standing as it is and not digested again; and `file <path>` for each file of the binding's folder [[guards-1](#guards-1)], each probe [[guards-3](#guards-3)] and each file of the guard's `faults/` folder [[guards-11](#guards-11)], `<path>` relative to the root and written with `/`, each file by the bytes a copy reads through any links [[guards-12](#guards-12)], an entry a copy leaves out being left out |
 
 - a map is digested as the UTF-8 bytes of its JSON with sorted keys and no white space;
 - any part may be absent, and a record may hold none;
@@ -1165,7 +1167,7 @@ The check record of a guard shall be the JSON file `checked.json` holding `forma
 
 #### guards-62
 
-When `spex verify` comes to a guard, before the guard is brought in step [[guards-64](#guards-64)] or checked, the CLI shall read the guard's check record [[guards-75](#guards-75)] and find whether the change since that record touches the guard's model files, its code or its kept faults ([DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md)):
+When `spex verify` comes to a guard, before the guard is brought in step [[guards-64](#guards-64)] or checked, the CLI shall read the guard's check record [[guards-75](#guards-75)] and find whether the change since that record touches the guard's model files or its code, and whether its kept faults are as recorded ([DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md)):
 
 | Part | Is |
 | --- | --- |
@@ -1173,14 +1175,14 @@ When `spex verify` comes to a guard, before the guard is brought in step [[guard
 | the code is **as recorded** | where the record has no `code` part, or its `code` part holds the digest of the code the rule depends on as `sha256` |
 | the change **touches the model** of the guard | where its model files are not as recorded, as they are not where the guard has no check record or one that cannot be read |
 | the change **touches the code** of the guard | where its code is not as recorded |
-| the change **touches the kept faults** of the guard | where the record has no `faults` part, or its `faults` part does not hold the digest of the kept faults' inputs as `sha256` |
+| the kept faults are **as recorded** | where a readable record has a `faults` part that holds the digest of the kept faults' inputs as `sha256`, which they are not where the model files or the code are not those that digest was taken of, whatever the record's other parts hold |
 
 - the digests are taken of the guard's files as they stand in the working folder when the guard's turn comes, before any agent's command runs for it, the items read afresh for that comparison and again at step 1 [[guards-17](#guards-17)];
 - a file of the model files, of the code or of the kept faults' inputs that cannot be read leaves no digest, and the part compared with it does not hold;
 - a guard whose guard file, binding declaration or items do not load is taken as one whose model the change touches, so that step 1 finds the error [[guards-17](#guards-17)];
 - a record that cannot be read is told in the block of a guard that could be checked, directly after the `Approval:` line and the line under it, as `Check record: cannot be read — guards/<guard>/checked.json: <why>` [[guards-26](#guards-26)], whether or not `--full` is given;
 - reading the record and taking the digests writes nothing [[guards-28](#guards-28)];
-- what the change touches decides only which steps run [[guards-63](#guards-63)] and whether an agent is called [[guards-64](#guards-64)], never a finding.
+- what the change touches and whether the kept faults are as recorded decide only which steps run [[guards-63](#guards-63)] and whether an agent is called [[guards-64](#guards-64)], never a finding.
 
 #### guards-63
 
@@ -1193,15 +1195,17 @@ When `spex verify` checks a guard, the CLI shall run on it the steps of [[guards
 | the change touches the guard's code and not its model | where `--revise` is given, the guard brought in step [[guards-64](#guards-64)], then steps 1 to 9; where it is not, steps 1, 2, 3 and 7 to 9 |
 | the change touches its code and its model | steps 1 to 9, on the guard as the change already revises it, no agent being called |
 | the change touches its model and not its code | steps 1 to 9 |
-| the change touches neither, and touches the guard's kept faults | steps 1, 2, 3 and 7 to 9: the form of the translations is not checked (step 4), TLC is not run without the code (step 5) and the proofs are not checked (step 6) |
-| the change touches none of the three | steps 1, 2, 3, 7 and 8: as the row above, and no kept fault is tried (step 9) |
+| the change touches neither, and the guard's kept faults are not as recorded | steps 1, 2, 3 and 7 to 9: the form of the translations is not checked (step 4), TLC is not run without the code (step 5) and the proofs are not checked (step 6) |
+| the change touches neither, and the guard's kept faults are as recorded | steps 1, 2, 3, 7 and 8: as the row above, and the kept faults are **taken from the record**, none being tried (step 9) |
 
-- where the table omits steps 4 to 6 but the digest of the model files loaded in step 1 differs from the recorded one, steps 4 to 6 run too, and step 9 with them, without reconsidering whether to call an agent [[guards-62](#guards-62)] [[guards-64](#guards-64)];
+- where the table omits steps 4 to 6 but the digest of the model files loaded in step 1 differs from the recorded one, steps 4 to 6 run too, without reconsidering whether to call an agent [[guards-62](#guards-62)] [[guards-64](#guards-64)];
 - where steps 4 to 6 are not run, the result [[guards-23](#guards-23)] and the pass rule [[guards-25](#guards-25)] take from the check record that every translation allows each permitted case and forbids each forbidden case, that the translations are in agreement, that the model is checked and keeps the rule, the rule applying at some step of it, and that the proofs are accepted;
 - TLC's table of the model's steps, which steps 7 and 8 walk [[guards-22](#guards-22)] [[guards-57](#guards-57)], is then still written, by one run of TLC on the first translation in name order that lists the model's steps and checks nothing of the rule [[guards-40](#guards-40)], a run that does not end complete leaving the code not validated and no kept fault tried, with the cause [[guards-38](#guards-38)] gives, which for a run stopped at the time limit is `a timeout: TLC was stopped after <n> second[s] while it listed the model's steps`;
 - the guard's block then holds, in place of its lines `Cases, without the code:`, `Translations against each other:`, `On the model:` and `Proofs:`, the one line `Not run again: the model check and the proofs, as the check record holds them.` [[guards-26](#guards-26)];
-- its result's assumptions then end with `the check record is true of this model: not checked` [[guards-23](#guards-23)];
-- where step 9 is not run, the pass rule [[guards-25](#guards-25)] takes from the check record that every kept fault is caught [[guards-24](#guards-24)] and that the kept faults reproduce every forbidden case [[guards-71](#guards-71)], the guard's block holds, in place of its lines on the kept faults and the forbidden cases, the one line `Not run again: the kept faults, as the check record holds them.` [[guards-26](#guards-26)], and its result's assumptions then end with `the check record is true of these kept faults: not checked` [[guards-23](#guards-23)];
+- its result's assumptions then hold `the check record is true of this model: not checked` after the seventh [[guards-23](#guards-23)];
+- where the last row omits step 9 but the digest of the kept faults' inputs, taken of the model files, the binding's folder, the probes and the kept faults loaded in step 1 and of the code copied for step 7 [[guards-76](#guards-76)], differs from the recorded one or cannot be taken, step 9 runs too and the kept faults are not taken from the record;
+- only so are the kept faults taken from the record: a kept fault that a row runs step 9 for and that a failed check keeps from being tried is not tried [[guards-24](#guards-24)];
+- where the kept faults are taken from the record, the pass rule [[guards-25](#guards-25)] takes from it that every kept fault is caught [[guards-24](#guards-24)] and that the kept faults reproduce every forbidden case [[guards-71](#guards-71)], the guard's block holds, in place of its `Kept fault` lines and of the `Forbidden case` line of each case the code as it stands does not do, the one line `Not run again: the kept faults, as the check record holds them.` [[guards-26](#guards-26)], and its result's assumptions end with `the check record is true of these kept faults: not checked` [[guards-23](#guards-23)], the guard's number of kept faults being counted on the guard as it stands all the same;
 - the number of translations is counted on the guard as it stands, whatever steps run;
 - where the change touches the guard's code and its model, in the fourth row, the guard's block says `Not brought in step again: the change already revises the guard.` after the sentence [[guards-26](#guards-26)], whether `--revise` is given or not;
 - a guard of the first two rows has no `Not brought in step` line and no `Not run again` line.
@@ -1214,11 +1218,11 @@ When `spex verify` has checked a guard that could be checked [[guards-18](#guard
 | --- | --- |
 | `model` | the digest of the guard's model files and the versions of Spex, TLC and the proof system this run names [[guards-26](#guards-26)], where in this run they passed steps 4 to 6 [[guards-79](#guards-79)]; the record's own `model` part, unchanged, where steps 4 to 6 were taken from it [[guards-63](#guards-63)]; and otherwise none |
 | `code` | the digest of the code the rule depends on, where the guard passes [[guards-25](#guards-25)] or every reason it does not pass is one of having been brought in step in this run [[guards-65](#guards-65)]; and otherwise the `code` part the record held before any agent's command in this run, where it could then be read and held one, so that no part an agent's command wrote is kept [[guards-65](#guards-65)] |
-| `faults` | the digest of the kept faults' inputs, where and as the `code` part is written, and otherwise the `faults` part the record held then |
+| `faults` | the digest of the kept faults' inputs, where step 9 ran in this run and the `code` part is written anew, so that every kept fault was caught and every forbidden case reproduced on these inputs; the record's own `faults` part, unchanged, where the kept faults were taken from it [[guards-63](#guards-63)]; and otherwise none, so that no trial that fell short leaves a part a later run would take |
 
 - each digest is taken when the guard is loaded for step 1 [[guards-17](#guards-17)] and again when its checks end, the first `model` digest taken from the file bytes and item texts actually loaded and the second from the files and items the guard then names [[guards-75](#guards-75)] [[guards-14](#guards-14)];
-- the `code` digest [[guards-75](#guards-75)] is also taken from the bytes copied for step 7 [[guards-17](#guards-17)] before the binding's `commands` run in the copy [[guards-12](#guards-12)];
-- a part whose digests differ or cannot all be taken is not written anew [[guards-79](#guards-79)], the record keeping that part as it held it before any agent's command in this run, or holding none where it held none;
+- the `code` digest [[guards-75](#guards-75)] is also taken from the bytes copied for step 7 [[guards-17](#guards-17)] before the binding's `commands` run in the copy [[guards-12](#guards-12)], and the `faults` digest holds the `model` and `code` digests so taken with the files of the binding's folder, the probes and the kept faults by the bytes loaded for step 1, which are those every copy holds and every trial applies [[guards-12](#guards-12)];
+- a part whose digests differ or cannot all be taken is not written anew [[guards-79](#guards-79)], the record keeping a `model` or `code` part as it held it before any agent's command in this run, or holding none where it held none, and holding no `faults` part;
 - where the record is a link, the link is removed and the record written as a file in its place, so that nothing is written through a link [[guards-28](#guards-28)];
 - where no part is to be written, no record is written, and an existing record is removed where it could be read and held a part, and left as it is where it cannot be read;
 - the record is written after the guard's checks and the validation of its code end, and before its reasons and the run's fitness to publish are found [[guards-65](#guards-65)], so that a record that differs from what `HEAD` holds is a change not committed;
@@ -1236,14 +1240,14 @@ When `spex verify` writes a guard's check record [[guards-76](#guards-76)], the 
 
 #### guards-64
 
-Where `spex verify` is given `--revise`, which it takes only without `--full` and with the environment variable `SPEX_AGENT` set and not empty [[guards-27](#guards-27)], when the change since a guard's check record touches its code and not its model [[guards-62](#guards-62)] and no agent's command in this run changed the guard's files [[guards-63](#guards-63)], the CLI shall run the command `SPEX_AGENT` holds to bring the guard in step, before the guard's steps [[guards-63](#guards-63)], as the table says ([DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md)):
+Where `spex verify` is given `--revise`, which it takes only without `--full` and with the environment variable `SPEX_AGENT` holding a word [[guards-27](#guards-27)], when the change since a guard's check record touches its code and not its model [[guards-62](#guards-62)] and no agent's command in this run changed the guard's files [[guards-63](#guards-63)], the CLI shall run the command `SPEX_AGENT` holds to bring the guard in step, before the guard's steps [[guards-63](#guards-63)], as the table says ([DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md)):
 
 | Part | Is |
 | --- | --- |
 | program and arguments | the words of `SPEX_AGENT`, split on white space, the program first, run without a shell |
 | working folder | the root [[guards-1](#guards-1)] |
 | standard input | the text below, then the end of the input |
-| environment | the one `spex verify` was given, less `SPEX_AGENT`, so that a `spex verify` the command runs calls no agent |
+| environment | the one `spex verify` was given, less `SPEX_AGENT`, so that a `spex verify` the command runs can call no agent, whatever options it is given |
 | time limit | the guard's time limit [[guards-10](#guards-10)]; at the limit the command and every process it started that `spex verify` can find are stopped, as a command's are [[guards-12](#guards-12)] |
 | output | not shown, and no part of a result |
 
@@ -1282,7 +1286,7 @@ When the command that brings a guard in step ends [[guards-64](#guards-64)], wit
 - `<path>` in a row's cause or reason is the first in sorted order of the paths that the row names, and `<cause>` as for a command of the binding [[guards-36](#guards-36)];
 - in every row, the guard's block lists under `Revised by the agent:` every path the command changed, added or removed, one to a line in sorted order, or says `Brought in step: nothing revised.` [[guards-26](#guards-26)];
 - a guard not checked further has its name line, the sentence, the agent's line or lines, `Result: Inconclusive` with its cause and `Does not pass — the result is Inconclusive` alone;
-- in the last two rows, where the command changed, added or removed any file, the guard is checked as revised all the same, so that the report tells what the tools find of the revision, and does not pass in this run [[guards-25](#guards-25)]: a revision and its check are separate runs, and the check is the next run's, on a clean checkout of the committed revision with no agent named [[guards-63](#guards-63)];
+- in the last two rows, where the command changed, added or removed any file, the guard is checked as revised all the same, so that the report tells what the tools find of the revision, and does not pass in this run [[guards-25](#guards-25)]: a revision and its check are separate runs, and the check is the next run's, on a clean checkout of the committed revision without `--revise` [[guards-63](#guards-63)] [[guards-70](#guards-70)];
 - the check record Spex writes for the guard after its checks [[guards-76](#guards-76)] is found committed or not with the rest, as a path the command revised where it did, and as another change otherwise, so that an agent commits the record a `spex verify` it runs leaves;
 - its reason is then `brought in step, not committed: <path>` for each such path that is not committed — its file in the working folder differs from the one `HEAD` holds, a removed file that `HEAD` still holds among them, or it is untracked — in sorted order, and, where every such path is committed and the fourth row did not settle the guard, `brought in step: run again on the committed revision` [[guards-26](#guards-26)];
 - a run in which an agent's command revised a file is **fit to publish** only where all of these hold when it ends, so that the commit a job would push holds every revision an agent made, whether it passes being the next run's to find [[guards-70](#guards-70)], and only then does `spex verify` exit `3` [[guards-27](#guards-27)] and end with the line that says to run again on the committed revision, every other such run exiting `1` and ending, after a line for each of these that does not hold, with the line that says not to publish the agent's commits [[guards-26](#guards-26)]:
@@ -1370,7 +1374,8 @@ the proof system <v> and its solvers are sound: not checked
 ```
 
 - `<the order>` is `values outside the declared ones are given to TLC in the declared order: by Spex's own sort, of which TLC checks only that no value stands twice`;
-- where steps 4 to 6 were not run [[guards-63](#guards-63)], one more assumption follows the seventh, `the check record is true of this model: not checked`, and the result rests on what the check record holds of the cases, the translations' agreement, the model and the proofs, as [[guards-63](#guards-63)] takes them.
+- where steps 4 to 6 were not run [[guards-63](#guards-63)], one more assumption follows the seventh, `the check record is true of this model: not checked`, and the result rests on what the check record holds of the cases, the translations' agreement, the model and the proofs, as [[guards-63](#guards-63)] takes them;
+- where the kept faults were taken from the check record [[guards-63](#guards-63)], the last assumption is `the check record is true of these kept faults: not checked`, after that of the model, and what the second and the sixth say each kept fault checks is what the runs that wrote the record found.
 
 | The binding has | The sixth | The seventh |
 | --- | --- | --- |
@@ -1424,7 +1429,8 @@ When `spex verify` checks a guard, it shall report each forbidden case by the fi
 | otherwise | **reproduced by no kept fault**, a fault not tried having no copy to reproduce it on |
 
 - the sequences seen for the case are the one the module caused for it [[guards-21](#guards-21)] and every sequence of the tests that opens with it [[guards-56](#guards-56)], as the binding has them;
-- for the code or for each fault credited, the report [[guards-26](#guards-26)] names the first such sequence that shows the finding, in the copy's order [[guards-52](#guards-52)].
+- for the code or for each fault credited, the report [[guards-26](#guards-26)] names the first such sequence that shows the finding, in the copy's order [[guards-52](#guards-52)];
+- where the kept faults were taken from the check record [[guards-63](#guards-63)], only the first row is found, and a case it does not hold of gets no finding of this run.
 
 #### guards-72
 
@@ -1441,7 +1447,7 @@ When `spex verify` has checked a guard, it shall find that the guard passes only
 - it has at least one kept fault, and every kept fault is caught [[guards-24](#guards-24)];
 - the kept faults reproduce every forbidden case the project's code did not itself take to its forbidden effect [[guards-71](#guards-71)], any case it did already ruling out a pass by the result [[guards-23](#guards-23)];
 - no agent's command that brought it in step [[guards-64](#guards-64)] changed, added or removed one of the project's files [[guards-65](#guards-65)] in this run, a run in which any agent's command did so exiting `3` or `1` [[guards-27](#guards-27)], so that a run that succeeds checked a commit no agent changed;
-- where step 9 was not run [[guards-63](#guards-63)], the fifth and sixth conditions are taken from the check record [[guards-62](#guards-62)];
+- where the kept faults were taken from the check record [[guards-63](#guards-63)], the fifth and sixth conditions are taken from it [[guards-62](#guards-62)], the number of kept faults aside, which is counted on the guard as it stands;
 - where steps 4 to 6 were not run [[guards-63](#guards-63)], the second and third conditions and the proofs' part of the result are taken from the check record [[guards-62](#guards-62)], the number of translations aside, which is counted on the guard as it stands.
 
 ### The records TLC judges
@@ -1924,6 +1930,30 @@ lock-9 — checks the rule lock-3:
 1 of 1 guards pass.
 ```
 
+The block of `lock-9` in the next run, with nothing changed since the check record the first wrote [[guards-63](#guards-63)]:
+
+```text
+lock-9 — checks the rule lock-3:
+  While a user holds the lock, when another user takes it, the lock shall stay with its holder,
+  refuse the taker and report the taker among those waiting, as [lock-4] orders them.
+  Approval: approved
+  Not run again: the model check and the proofs, as the check record holds them.
+  On the code: 52 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+    the 2 permitted cases went as their steps state
+    156 records in 55 sequences: 156 matched, 0 not judged; the rule applied at 76; they reached 52 of the model's 52 steps
+  Result: Rule proved, code validated
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             …
+             the check record is true of this model: not checked
+             the check record is true of these kept faults: not checked
+    Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system e4d66f4 (SPEX_TLAPM), Java 21.0.13.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 4.8.9 - 64 bit), LS4 (unknown)
+    no Git revision, copied files sha256 10a99333b2f6
+    limits: 60 seconds for each run of a tool and each command
+  Not run again: the kept faults, as the check record holds them.
+  Passes
+```
+
 | Line | Rule |
 | --- | --- |
 | the block's first | `<guard> — checks the rule <behavior item>:` [[guards-2](#guards-2)] |
@@ -1935,15 +1965,16 @@ lock-9 — checks the rule lock-3:
 | `Translations against each other:` | how the translations compare [[guards-39](#guards-39)], or that a guard with one translation has nothing to compare it with |
 | `On the model:` | what TLC found on the model [[guards-38](#guards-38)] |
 | `Proofs:` | how the proofs stand [[guards-46](#guards-46)] |
-| `Not run again:` | where steps 4 to 6 were not run, in place of the four lines from `Cases, without the code:` to `Proofs:` [[guards-63](#guards-63)] |
+| `Not run again:`, on the model check and the proofs | where steps 4 to 6 were not run, in place of the four lines from `Cases, without the code:` to `Proofs:` [[guards-63](#guards-63)] |
 | `On the code:` | what the tests on the project's code found [[guards-21](#guards-21)] [[guards-22](#guards-22)] [[guards-53](#guards-53)], the counts of its records [[guards-57](#guards-57)], or why there were none |
 | `Result:` | the result [[guards-23](#guards-23)], and under it one line or block for each thing that left the checks short, then `assumes:` and the assumptions of every result [[guards-23](#guards-23)], one to a line |
 | the versions | `Spex <v>, Node <v>, TLC <v> (the pinned copy)` or `(not the pinned copy)` [[guards-9](#guards-9)], then `, the proof system <v> (SPEX_TLAPM)`, naming the variable it was found by [[guards-47](#guards-47)], or `, no proof system`, then `, Java <v>` |
 | `its solvers:` | where a proof system was found, its solvers [[guards-47](#guards-47)] joined by `, `, or `it names none` |
 | the revision | `revision <commit>`, the short Git commit of the root, with ` with changes` where Git reports a change in the copied files, in what a link led to elsewhere in the project or in a link met on the way to a copied entry, one above a declared path and one that a link's own target passes through among them, each path given to Git as the name of a file and never as a pattern, both read as the copy of the project's code is made or, where no copy was made, when the guard's checks end, over the declared files and folder alone, or `no Git revision`, then `, copied files sha256 <12 hex>`, the first 12 hex digits of the copied files' digest [[guards-12](#guards-12)], or `, no files copied` where no copy was made |
 | `limits:` | `<n> second[s] for each run of a tool and each command` [[guards-10](#guards-10)] |
-| `Kept fault <name>:` | one for each kept fault, in name order [[guards-24](#guards-24)] |
-| `Forbidden case "<label>":` | one for each forbidden case, in the item's order, after the kept faults, with the finding of [[guards-71](#guards-71)] |
+| `Not run again:`, on the kept faults | where the kept faults were taken from the check record, in place of the `Kept fault` lines, where they would stand, and of the `Forbidden case` line of each case the code as it stands does not do [[guards-63](#guards-63)] |
+| `Kept fault <name>:` | one for each kept fault, in name order [[guards-24](#guards-24)], and none where the kept faults were taken from the check record [[guards-63](#guards-63)] |
+| `Forbidden case "<label>":` | one for each forbidden case, in the item's order, after the kept faults, with the finding of [[guards-71](#guards-71)], and where the kept faults were taken from the check record, one for each case the code as it stands does alone [[guards-63](#guards-63)] |
 | the last of a block | `Passes`, or `Does not pass — ` and every reason that holds [[guards-25](#guards-25)], joined by `; ` |
 | the count | `<p> of <n> guards pass.` |
 | the last of the run | where an agent's command changed, added or removed one of the project's files in the run [[guards-65](#guards-65)], after the count, `Guards were brought in step: run again on the committed revision.` where the run is fit to publish, since a guard checked earlier in the run may have loaded a file, a shared binding's, a probe or a test, that a later command revised, and otherwise, after a `Not fit to publish:` line for each cause that holds, `Guards were brought in step, not fit to publish: do not publish the agent's commits.` |
@@ -1959,7 +1990,7 @@ lock-9 — checks the rule lock-3:
 - a guard that cannot be checked has its name, the agent's line or lines where an agent's command ran for it in this run [[guards-65](#guards-65)], and its `Cannot be checked` lines alone [[guards-18](#guards-18)];
 - the lines take these forms, an answer of a translation standing after its name and every translation named in name order.
 
-On a change since the check record, the agent's line or lines after the sentence [[guards-63](#guards-63)] [[guards-64](#guards-64)] [[guards-65](#guards-65)] [[guards-70](#guards-70)], and the line in place of the four lines on the cases, the translations, the model and the proofs [[guards-63](#guards-63)]:
+On a change since the check record, the agent's line or lines after the sentence [[guards-63](#guards-63)] [[guards-64](#guards-64)] [[guards-65](#guards-65)] [[guards-70](#guards-70)], the line in place of the four lines on the cases, the translations, the model and the proofs, and the line in place of the lines on the kept faults [[guards-63](#guards-63)]:
 
 ```text
   Revised by the agent:
@@ -1969,6 +2000,7 @@ On a change since the check record, the agent's line or lines after the sentence
   Not brought in step: --revise is not given.
   Not brought in step again: the change already revises the guard.
   Not run again: the model check and the proofs, as the check record holds them.
+  Not run again: the kept faults, as the check record holds them.
 ```
 
 `Approval:`, the second line under each `not approved`:
@@ -2257,13 +2289,13 @@ When `spex verify` or `spex approve` ends, the CLI shall exit with the status of
 | an option the command does not take | `1` | `spex verify: unknown option <option>` or `spex approve: unknown option <option>`, and the command's usage line |
 | `spex approve` with no guard, or with several | `1` | `spex approve: missing <guard>`, or `spex approve: unexpected argument <word>`, and the usage line |
 | `spex verify --keep` refused [[guards-41](#guards-41)] | `1` | `spex verify: --keep needs a folder` and the usage line, `spex verify: --keep <folder>: the folder lies in the project — name a folder outside it`, `spex verify: --keep <folder>: <folder>/<guard> holds the project — name another folder`, `spex verify: --keep <folder>: <path> is no folder`, `<path>` being the file with links followed, `spex verify: --keep <folder>: <what the system said>` where its path cannot be looked up, or `spex verify: --keep <folder>: <folder>/<guard> was not kept by spex verify — remove it, or name another folder` |
-| `spex verify --revise` refused [[guards-64](#guards-64)] | `1` | `spex verify: --revise cannot be given with --full` where both are given, or `spex verify: --revise needs an agent — name its command in SPEX_AGENT` where `SPEX_AGENT` is not set or is empty, each with the usage line |
+| `spex verify --revise` refused [[guards-64](#guards-64)] | `1` | `spex verify: --revise cannot be given with --full` where both are given, whatever `SPEX_AGENT` holds, or otherwise `spex verify: --revise needs an agent — name its command in SPEX_AGENT` where `SPEX_AGENT` is not set or holds no word, being empty or white space alone, each with the usage line |
 | `spex verify` with a guard to check and the OS temp folder, links followed, in the project, where it writes nothing [[guards-28](#guards-28)] | `1` | `spex verify: the OS temp folder <path> lies in the project — point TMPDIR, or TEMP and TMP on Windows, at a folder outside it`, `<path>` with links followed |
 | `spex verify` on a Node older than 22.15, which it needs to see what a copy's process loads [[guards-13](#guards-13)] | `1` | `spex verify: needs Node 22.15 or newer to see what a copy's process loads; this is Node <v>` |
 | `spex verify` interrupted, by the signal SIGINT | `130` | nothing more |
 | `spex verify` hung up, by SIGHUP, quit, by SIGQUIT, or asked to end, by SIGTERM | `129`, `131`, `143` | nothing more |
 
-- the usage lines are `Usage: spex verify [--full] [--revise] [--keep <folder>] [<guard>…]` and `Usage: spex approve <guard>`;
+- the usage lines are `Usage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]` and `Usage: spex approve <guard>`;
 - except where printing the review or writing the approval fails, a refusal is found before any guard is checked and prints nothing on standard output;
 - before it exits on any of the four signals, `spex verify` stops every process it started and removes every folder it made under the OS temp folder [[guards-12](#guards-12)] [[guards-40](#guards-40)].
 
@@ -2288,7 +2320,7 @@ When a consumer calls `readGuards(<root>)` of the published `@sublang/spex/guard
 | `translations` | each translation [[guards-6](#guards-6)] in name order as `{ name, path, proof }`, `proof` being the path of its proof file [[guards-45](#guards-45)] or `null`; none where the guard's files are not loaded |
 | `faults` | each kept fault [[guards-11](#guards-11)] in name order as `{ name, path }`; none where the guard's files are not loaded |
 | `approval` | `{ state, changed, added, gone }`, the state being `approved`, `changed` or `none` as the inputs stand against the approval record [[guards-14](#guards-14)] [[guards-15](#guards-15)], with the labels of the inputs that changed, were added or are gone, or `unknown` with no label where the entry holds a problem |
-| `checked` | `{ model, code, versions, unreadable }`: `model` and `code` each `same` where the check record's part [[guards-75](#guards-75)] holds the digest the guard has now, `changed` where it holds another, `none` where the record holds no such part, or `unknown` where the entry holds a problem; `versions` the `{ spex, tlc, proofs }` of its `model` part or `null`; `unreadable` why the record cannot be read, the record then counting as none, or `null` |
+| `checked` | `{ model, code, faults, versions, unreadable }`: `model`, `code` and `faults` each `same` where the check record's part [[guards-75](#guards-75)] holds the digest the guard has now, `changed` where it holds another, `none` where the record holds no such part, or `unknown` where the entry holds a problem; `versions` the `{ spex, tlc, proofs }` of its `model` part or `null`; `unreadable` why the record cannot be read, the record then counting as none, or `null` |
 | `problems` | each error that kept a part from being read, in the words `spex verify` gives it as a cause [[guards-18](#guards-18)]; none for a guard read whole |
 
 - every path is relative to `<root>`, with `/` between its parts;
@@ -2600,30 +2632,30 @@ When the built CLI runs `spex verify`, without `--revise`, in the fixture projec
 
 | Done after the first run | Asserted |
 | --- | --- |
-| nothing | no line on the agent, no `Check record:` line, `Not run again: the model check and the proofs, as the check record holds them.` in place of the four lines from `Cases, without the code:` to `Proofs:`, `Passes`, and the record's bytes as the first run left them [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-26](#guards-26)] |
-| a comment added to the lock's code before the run and another to translation `b` between comparison and loading | `Not brought in step: --revise is not given.`, the four lines and no `Not run again:` line, and where the suite names a proof system, `Passes`, exit `0` and a record with the changed model and code digests [[guards-70](#guards-70)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-79](#guards-79)] [[guards-27](#guards-27)] |
+| nothing | no line on the agent, no `Check record:` line, `Not run again: the model check and the proofs, as the check record holds them.` in place of the four lines from `Cases, without the code:` to `Proofs:`, `Not run again: the kept faults, as the check record holds them.` in place of the `Kept fault` and `Forbidden case` lines, no kept fault tried, `Passes`, and the record's bytes as the first run left them [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-26](#guards-26)] |
+| a comment added to the lock's code before the run and another to translation `b` between comparison and loading | `Not brought in step: --revise is not given.`, the four lines and no `Not run again:` line, the kept fault tried, and where the suite names a proof system, `Passes`, exit `0` and a record with the changed model, code and `faults` digests [[guards-70](#guards-70)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-79](#guards-79)] [[guards-27](#guards-27)] |
 | the proof for `b` made incomplete after comparison with the record and before loading | the four lines, no `Not run again:` line, `Proofs: not accepted`, `Inconclusive`, exit `1` and the record holding only its prior `code` part [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-79](#guards-79)] [[guards-27](#guards-27)] |
 | `lock-4` changed while another guard is checked first, and in a separate run between comparison and loading of `lock-9` | for `lock-9`, `Approval: not approved — changed: item lock-4`, the four lines and no `Not run again:` line [[guards-19](#guards-19)] [[guards-62](#guards-62)] [[guards-63](#guards-63)] |
 | only the package intent changed while another guard is checked first | for `lock-9`, as with nothing done [[guards-62](#guards-62)] |
 | nothing, and the run given `--full` | no line on the agent, the four lines, no `Not run again:` line and no `Check record:` line [[guards-63](#guards-63)] [[guards-76](#guards-76)] |
-| a comment added to a file of the lock's code | `Not brought in step: --revise is not given.` after the sentence [[guards-70](#guards-70)], the line `Not run again:`, `Check record: written, commit guards/lock-9/checked.json` and a record whose `code` digest is that of the changed code and whose `model` part is as it was [[guards-62](#guards-62)] [[guards-76](#guards-76)] [[guards-26](#guards-26)]; a run after it is as with nothing done [[guards-62](#guards-62)] |
+| a comment added to a file of the lock's code | `Not brought in step: --revise is not given.` after the sentence [[guards-70](#guards-70)], the line `Not run again:` on the model check and the proofs alone, the kept fault tried, `Check record: written, commit guards/lock-9/checked.json` and a record whose `code` digest is that of the changed code, whose `faults` digest is taken anew and whose `model` part is as it was [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-26](#guards-26)]; a run after it is as with nothing done [[guards-62](#guards-62)] |
 | a new file in the folder of the lock's code | `Not brought in step: --revise is not given.` after the sentence [[guards-62](#guards-62)] |
 | on macOS and Linux, a file of the lock's code made a link to a file the binding's `files` do not name, with the same bytes, then a comment added to that file | no line on the agent after the first change, and `Not brought in step: --revise is not given.` after the second, the link read by the file it leads to [[guards-75](#guards-75)] [[guards-62](#guards-62)] |
 | with `code` in the declaration naming one file of the lock's code before the first run, a comment added to another copied file | as with nothing done [[guards-62](#guards-62)] [[guards-3](#guards-3)] |
 | with `code: []` in the declaration before the first run, a comment added to a file of the lock's code | `Not brought in step: --revise is not given.` after the sentence, an empty `code` being as `code` left out [[guards-62](#guards-62)] [[guards-3](#guards-3)] |
-| a comment added to the binding's `binding.mjs` | as with nothing done, the module being neither a model file nor code the rule depends on [[guards-62](#guards-62)] |
-| a comment added to a translation, to a proof file, to the guard file or to the binding's `binding.yaml`, one in each run | no line on the agent, the four lines, `Check record: written, commit guards/lock-9/checked.json` and a record whose `model` digest is that of the files as they then stand [[guards-62](#guards-62)] [[guards-76](#guards-76)] |
+| a comment added to the binding's `binding.mjs` | no line on the agent, the line `Not run again:` on the model check and the proofs alone, the module being neither a model file nor code the rule depends on, the kept fault tried, `Check record: written, commit guards/lock-9/checked.json` and a record whose `faults` digest is taken anew and whose `model` and `code` parts are as they were [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] |
+| a comment added to a translation, to a proof file, to the guard file or to the binding's `binding.yaml`, one in each run | no line on the agent, the four lines, the kept fault tried, `Check record: written, commit guards/lock-9/checked.json` and a record whose `model` digest is that of the files as they then stand and whose `faults` digest is taken anew [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] |
 | a comment added to a file of the lock's code and one to translation `b` | `Not brought in step again: the change already revises the guard.` after the sentence, then the four lines [[guards-63](#guards-63)] [[guards-26](#guards-26)] |
-| a word of the item the rule cites changed | the four lines, `Approval: not approved — changed: item lock-4` and `Check record: written, commit guards/lock-9/checked.json`, the record's `code` part as it was [[guards-62](#guards-62)] [[guards-19](#guards-19)] [[guards-76](#guards-76)] |
+| a word of the item the rule cites changed | the four lines, `Approval: not approved — changed: item lock-4` and `Check record: written, commit guards/lock-9/checked.json`, the record's `code` part as it was and no `faults` part [[guards-62](#guards-62)] [[guards-19](#guards-19)] [[guards-76](#guards-76)] |
 | a word changed of another item of the package file that neither item cites | as with nothing done [[guards-62](#guards-62)] |
-| the record's `spex` changed to another version and the run given no proof system | as with nothing done, the code and kept fault tested and the record left with the original tool versions [[guards-62](#guards-62)] [[guards-76](#guards-76)] |
+| the record's `spex` changed to another version and the run given no proof system | as with nothing done, the code tested, the kept faults taken from the record and the record left with the original tool versions [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] |
 | the record's `tlc` and `proofs` changed to other versions | as with nothing done, the record left with those versions [[guards-62](#guards-62)] [[guards-76](#guards-76)] |
-| the record's `model` part removed | the four lines, and the record written with both parts [[guards-62](#guards-62)] [[guards-76](#guards-76)] |
-| the record's `code` part removed | no line on the agent, the line `Not run again:`, and the record written with both parts [[guards-62](#guards-62)] [[guards-76](#guards-76)] |
+| the record's `model` part removed | the four lines, the kept fault tried, and the record written with its three parts [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] |
+| the record's `code` part removed | no line on the agent, both `Not run again:` lines, and the record written with its three parts, its `faults` part as it was [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] |
 | the record replaced by invalid JSON, a record with an unknown key or one with format 1 but matching digests, one in each run | `Check record: cannot be read — guards/lock-9/checked.json: ` and why, then `Check record: written, commit guards/lock-9/checked.json`, and the four lines [[guards-75](#guards-75)] [[guards-62](#guards-62)] [[guards-76](#guards-76)] [[guards-26](#guards-26)] |
 | translation `b` changed so that the translations differ | the four lines, `Inconclusive`, `Check record: written, commit guards/lock-9/checked.json` and a record holding its `code` part alone [[guards-76](#guards-76)] [[guards-79](#guards-79)] |
 | a guard file that is not YAML | the guard's name and its `Cannot be checked` line alone, and the record left as it was [[guards-18](#guards-18)] [[guards-76](#guards-76)] |
-| the run given `--since HEAD` | exit `1`, `spex verify: unknown option --since` and the usage line `Usage: spex verify [--full] [--keep <folder>] [<guard>…]` on standard error, nothing on standard output, as for any option the command does not take [[guards-27](#guards-27)] |
+| the run given `--since HEAD` | exit `1`, `spex verify: unknown option --since` and the usage line `Usage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]` on standard error, nothing on standard output, as for any option the command does not take [[guards-27](#guards-27)] |
 
 - in every row, the project's files after the run are what they were before it but the guard's check record and any edit the fixture makes during the run, and in a Git repository `HEAD` and the index are what they were [[guards-28](#guards-28)].
 
@@ -2631,12 +2663,12 @@ When the built CLI runs `spex verify`, without `--revise`, in the fixture projec
 
 When the built CLI runs `spex verify`, without `--revise`, in the fixture project of [[guards-29](#guards-29)] after a first run wrote its check record, the integration suite shall assert:
 
-- with nothing done since, the command exits `0`, and the block holds, in order, `Approval: approved`, `Not run again: the model check and the proofs, as the check record holds them.`, the code's line and the line of counts that [[guards-29](#guards-29)] asserts, the result `Rule proved, code validated` with eight assumptions, the eighth `the check record is true of this model: not checked`, the kept fault caught and `Passes` [[guards-63](#guards-63)] [[guards-17](#guards-17)] [[guards-23](#guards-23)] [[guards-25](#guards-25)] [[guards-26](#guards-26)];
-- under `--keep`, that run leaves no folder `form-a`, `form-b`, `cases`, `compare`, `statements`, `proofs-a` or `proofs-b`, and its `model` folder holds `SpexModel.dump` and a `.cfg` with `INVARIANT Declared` and without `INVARIANT Kept` [[guards-63](#guards-63)] [[guards-40](#guards-40)] [[guards-41](#guards-41)];
+- with nothing done since, the command exits `0`, and the block holds, in order, `Approval: approved`, `Not run again: the model check and the proofs, as the check record holds them.`, the code's line and the line of counts that [[guards-29](#guards-29)] asserts, the result `Rule proved, code validated` with nine assumptions, the eighth `the check record is true of this model: not checked` and the ninth `the check record is true of these kept faults: not checked`, `Not run again: the kept faults, as the check record holds them.` and `Passes` [[guards-63](#guards-63)] [[guards-17](#guards-17)] [[guards-23](#guards-23)] [[guards-25](#guards-25)] [[guards-26](#guards-26)];
+- under `--keep`, that run leaves no folder `form-a`, `form-b`, `cases`, `compare`, `statements`, `proofs-a`, `proofs-b` or `records-<fault>` and no `sequences-<fault>.txt`, and its `model` folder holds `SpexModel.dump` and a `.cfg` with `INVARIANT Declared` and without `INVARIANT Kept` [[guards-63](#guards-63)] [[guards-40](#guards-40)] [[guards-41](#guards-41)];
 - with `SPEX_TLAPM` unset and nothing done since, the run still ends `Rule proved, code validated` and `Passes`, the proofs being taken from the record, while with a comment added to a translation it prints `Proofs: not accepted — ` with the cause of having no proof system, ends `Inconclusive`, and writes a record holding its `code` part alone [[guards-63](#guards-63)] [[guards-25](#guards-25)] [[guards-46](#guards-46)] [[guards-76](#guards-76)] [[guards-79](#guards-79)];
 - with the first run made with `SPEX_TLAPM` unset, it writes no check record and prints no `Check record:` line [[guards-76](#guards-76)] [[guards-79](#guards-79)];
 - with translation `b` replaced by one that uses `CHOOSE` where it gives the same value as `UserFirst`, and the record's `model` digest written by the suite as [[guards-75](#guards-75)] takes it of the files as they then stand, the guard is checked and passes, its form not being checked, while with `--full` its block is the guard's name line and `Cannot be checked — ` with the cause that `CHOOSE` is not for a translation, and nothing else, exit `1` [[guards-63](#guards-63)] [[guards-75](#guards-75)] [[guards-6](#guards-6)] [[guards-18](#guards-18)] [[guards-26](#guards-26)];
-- with a change to the lock's code since that grants a take of a held lock, the block holds `Not brought in step: --revise is not given.` and `Not run again:`, the result is `Violated on the code`, exit `1`, and the record is left as it was, with no `Check record:` line [[guards-63](#guards-63)] [[guards-70](#guards-70)] [[guards-23](#guards-23)] [[guards-76](#guards-76)] [[guards-27](#guards-27)];
+- with a change to the lock's code since that grants a take of a held lock, the block holds `Not brought in step: --revise is not given.` and `Not run again:` on the model check and the proofs alone, the kept fault is tried, the result is `Violated on the code`, exit `1`, and the record is written without its `faults` part, its `model` and `code` parts as they were, with `Check record: written, commit guards/lock-9/checked.json` [[guards-63](#guards-63)] [[guards-70](#guards-70)] [[guards-23](#guards-23)] [[guards-76](#guards-76)] [[guards-27](#guards-27)];
 - with `--full`, the block holds the four lines and no line on the agent or on what was not run again, and the assumptions are the seven of [[guards-29](#guards-29)] [[guards-17](#guards-17)] [[guards-23](#guards-23)].
 
 #### guards-68
@@ -2644,24 +2676,24 @@ When the built CLI runs `spex verify`, without `--revise`, in the fixture projec
 When the built CLI runs `spex verify` in the fixture project of [[guards-29](#guards-29)] after a first run wrote its check record, with a comment then added to two files of the lock's code, `--revise` given and `SPEX_AGENT` set to `node <stand-in>`, a program the suite writes outside the project that writes its arguments, its working folder, its standard input and whether `SPEX_AGENT` is in its environment to a file outside the project and ends with status 0, the integration suite shall assert:
 
 - the stand-in ran once, with the words of `SPEX_AGENT` after the program as its arguments, the root as its working folder, `SPEX_AGENT` not in its environment, and as its standard input the text of [[guards-64](#guards-64)] with `lock-9` and `lock-3`, its last line ``Commit what you revise, with the check record `spex verify` leaves.`` [[guards-64](#guards-64)];
-- the block says `Brought in step: nothing revised.` after the sentence, then holds `Check record: written, commit guards/lock-9/checked.json`, the four lines from `Cases, without the code:` to `Proofs:` and `Passes`, the command exits `0`, and the record's `code` digest is that of the changed code [[guards-64](#guards-64)] [[guards-65](#guards-65)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-26](#guards-26)];
+- the block says `Brought in step: nothing revised.` after the sentence, then holds `Check record: written, commit guards/lock-9/checked.json`, the four lines from `Cases, without the code:` to `Proofs:` and `Passes`, the command exits `0`, and the record's `code` digest is that of the changed code and its `faults` digest one this run took [[guards-64](#guards-64)] [[guards-65](#guards-65)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-26](#guards-26)];
 - the project's files are after the run what they were before it but the check record, nothing being staged or committed [[guards-64](#guards-64)] [[guards-28](#guards-28)];
-- run again after it without `--revise` in place of the first run, the stand-in does not run and the block says `Not brought in step: --revise is not given.` [[guards-70](#guards-70)] [[guards-63](#guards-63)];
-- run with `SPEX_AGENT` empty, and with `--full` beside `--revise`, the stand-in does not run, no guard is checked and the command exits `1` with its refusal [[guards-64](#guards-64)] [[guards-27](#guards-27)];
+- run without `--revise` in place of that run, the stand-in does not run and the block says `Not brought in step: --revise is not given.` [[guards-70](#guards-70)] [[guards-63](#guards-63)], and run with `--full` in its place, the stand-in does not run either [[guards-63](#guards-63)];
+- run with `SPEX_AGENT` unset, empty or white space alone, and with `--full` beside `--revise`, the stand-in does not run, no guard is checked, nothing is printed on standard output and the command exits `1` with its refusal and the usage line on standard error [[guards-64](#guards-64)] [[guards-27](#guards-27)];
 - with a comment added to translation `b` too, the stand-in does not run, and the block says `Not brought in step again: the change already revises the guard.` after the sentence, then holds the four lines, `Passes`, and the command exits `0` [[guards-63](#guards-63)] [[guards-64](#guards-64)] [[guards-26](#guards-26)];
 - on macOS and Linux, with a time limit of 12 seconds and a stand-in that starts a process of its group and never ends, the run says `the agent's command was stopped after 12 seconds` under `Inconclusive`, writes no check record, and neither the stand-in nor its process runs once `spex verify` has ended [[guards-64](#guards-64)] [[guards-65](#guards-65)] [[guards-76](#guards-76)] [[guards-12](#guards-12)];
-- where the run of the suite names no proof system, each assertion above stands but that the result is `Inconclusive`, the guard does not pass, the command exits `1` where it would exit `0`, and the check record keeps its earlier `code` part and holds no `model` part [[guards-79](#guards-79)], with the line asking for a fresh check before committing where the stand-in revised nothing and the model was unchanged [[guards-63](#guards-63)] [[guards-76](#guards-76)].
+- where the run of the suite names no proof system, each assertion above on a run that runs step 6 stands but that the result is `Inconclusive`, the guard does not pass, the command exits `1` where it would exit `0`, and the check record keeps its earlier `code` part and holds no `model` part [[guards-79](#guards-79)] and no `faults` part [[guards-76](#guards-76)], with the line asking for a fresh check before committing where the stand-in revised nothing and the model was unchanged [[guards-63](#guards-63)] [[guards-76](#guards-76)].
 
 #### guards-69
 
-When the built CLI runs `spex verify` in the fixture project of [[guards-29](#guards-29)] committed to a Git repository the suite makes with the check record a first run wrote, with a comment then added to a file of the lock's code and committed, `--revise` given and `SPEX_AGENT` naming a stand-in the suite writes outside the project that does what its row says, committing nothing but what its row says it commits, "with the record" meaning that it first runs the built `spex verify` itself and commits the check record that run leaves too, the integration suite shall assert, in each, the words of its row, a second run being on the stand-in's commit with `SPEX_AGENT` unset:
+When the built CLI runs `spex verify` in the fixture project of [[guards-29](#guards-29)] committed to a Git repository the suite makes with the check record a first run wrote, with a comment then added to a file of the lock's code and committed, `--revise` given and `SPEX_AGENT` naming a stand-in the suite writes outside the project that does what its row says, committing nothing but what its row says it commits, "with the record" meaning that it first runs the built `spex verify` itself, without `--revise`, and commits the check record that run leaves too, the integration suite shall assert, in each, the words of its row, a second run being on the stand-in's commit without `--revise`:
 
 | The stand-in | Asserted |
 | --- | --- |
-| adds a comment to translation `b` and commits it with the record | `Revised by the agent:` with `guards/lock-9/checked.json` and `guards/lock-9/translations/b.tla` under it, the four lines from `Cases, without the code:` to `Proofs:`, `Approval: approved`, no `Check record:` line, `Rule proved, code validated`, then `Does not pass — brought in step: run again on the committed revision`, exit `3` [[guards-65](#guards-65)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-25](#guards-25)] [[guards-26](#guards-26)] [[guards-27](#guards-27)]; a second run says `Not run again:` with no line on the agent and ends `Passes`, exit `0` [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-25](#guards-25)] |
+| adds a comment to translation `b` and commits it with the record | `Revised by the agent:` with `guards/lock-9/checked.json` and `guards/lock-9/translations/b.tla` under it, the four lines from `Cases, without the code:` to `Proofs:`, `Approval: approved`, no `Check record:` line, `Rule proved, code validated`, then `Does not pass — brought in step: run again on the committed revision`, exit `3` [[guards-65](#guards-65)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-25](#guards-25)] [[guards-26](#guards-26)] [[guards-27](#guards-27)]; a second run says both `Not run again:` lines with no line on the agent and ends `Passes`, exit `0` [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-25](#guards-25)] |
 | with `lock-9` named twice, adds a comment to translation `b` and commits it with the record | one call [[guards-64](#guards-64)], one block for `lock-9` [[guards-17](#guards-17)] ending in the reason `brought in step: run again on the committed revision` [[guards-25](#guards-25)], `0 of 1 guards pass.` [[guards-26](#guards-26)] and exit `3` [[guards-27](#guards-27)] |
 | adds a comment to translation `b` and commits it, without the record | the four lines, `Check record: written, commit guards/lock-9/checked.json`, `Does not pass — brought in step: run again on the committed revision`, and `Not fit to publish: changed outside the agent's revision, not committed: guards/lock-9/checked.json` before the last line, exit `1` and the last line that says not to publish [[guards-65](#guards-65)] [[guards-76](#guards-76)] [[guards-26](#guards-26)] [[guards-27](#guards-27)] |
-| adds a comment to the binding's `binding.mjs` and commits it with the record | a first run that lists both paths under `Revised by the agent:`, holds the four lines and ends `Does not pass — brought in step: run again on the committed revision`, exit `3`; a second run says `Not run again:` and ends `Passes`, exit `0` [[guards-63](#guards-63)] [[guards-65](#guards-65)] [[guards-25](#guards-25)] [[guards-27](#guards-27)] |
+| adds a comment to the binding's `binding.mjs` and commits it with the record | a first run that lists both paths under `Revised by the agent:`, holds the four lines and ends `Does not pass — brought in step: run again on the committed revision`, exit `3`; a second run says both `Not run again:` lines and ends `Passes`, exit `0` [[guards-63](#guards-63)] [[guards-65](#guards-65)] [[guards-25](#guards-25)] [[guards-27](#guards-27)] |
 | adds a comment to translation `b` and commits nothing | the same lines and `Rule proved, code validated`, then `Does not pass — brought in step, not committed: guards/lock-9/translations/b.tla`, `Not fit to publish: not committed: guards/lock-9/translations/b.tla` and `Not fit to publish: changed outside the agent's revision, not committed: guards/lock-9/checked.json`, exit `1` and the last line that says not to publish [[guards-65](#guards-65)] [[guards-25](#guards-25)] [[guards-26](#guards-26)] [[guards-27](#guards-27)] |
 | with the change to the lock's code one that grants a take of a held lock, writes its own record holding the digest of the code as it then stands, and commits it | `Revised by the agent:` with `guards/lock-9/checked.json`, `Violated on the code`, `Check record: written, commit guards/lock-9/checked.json`, the record's `code` digest that of the first run, and `Not fit to publish: not committed: guards/lock-9/checked.json`, exit `1` [[guards-76](#guards-76)] [[guards-65](#guards-65)] [[guards-27](#guards-27)] |
 | writes its own record with one digest changed, and commits it | `Revised by the agent:` with `guards/lock-9/checked.json`, the four lines, `Check record: written, commit guards/lock-9/checked.json`, `Does not pass — brought in step, not committed: guards/lock-9/checked.json`, `Not fit to publish: not committed: guards/lock-9/checked.json`, exit `1` [[guards-65](#guards-65)] [[guards-63](#guards-63)] [[guards-76](#guards-76)] [[guards-27](#guards-27)] |
@@ -2707,7 +2739,7 @@ When the built CLI runs `spex verify` in the fixture project of [[guards-29](#gu
 
 #### guards-82
 
-When `spex verify` checks a run in which an agent's command, called once to bring a guard in step after a committed change to its code, makes its changes and ends with status 0, it shall find that the code keeps the rule that a change the agent may not make keeps that guard from passing and the run from being published [[guards-81](#guards-81)] at every step it tries, reading the rule by these cases:
+When `spex verify` checks a run in which an agent's command, called once by `spex verify --revise` to bring a guard in step after a committed change to its code, makes its changes and ends with status 0, it shall find that the code keeps the rule that a change the agent may not make keeps that guard from passing and the run from being published [[guards-81](#guards-81)] at every step it tries, reading the rule by these cases:
 
 - permitted — nothing revised: the guard's kept fault still applies and the command changes nothing; the guard passes.
 - permitted — a broken kept fault is repaired: the guard's kept fault no longer applies, and the command rewrites it so that it applies and commits it with the check record; the guard does not pass in this run, and the run is fit to publish.
@@ -2728,8 +2760,9 @@ When `spex verify` checks a run in which an agent's command, called once to brin
 
 When the built CLI runs `spex verify` in the fixture project of [[guards-29](#guards-29)], with no check record, the integration suite shall assert:
 
-- the run writes `guards/lock-9/checked.json`, holding `code` with `sha256`, `format` `2`, and `model` with `proofs`, `sha256`, `spex` and `tlc`, in that order, with an indent of two spaces and a newline at its end, its three versions those the block's versions line names [[guards-75](#guards-75)] [[guards-76](#guards-76)] [[guards-26](#guards-26)];
-- its `model` digest is the SHA-256 of the JSON, keys sorted and no white space, of the map the suite builds itself, under `item <id>` the three digests of the approval record and under `guard.yaml`, `binding.yaml`, `translations/a.tla`, `translations/b.tla`, `proofs/a_proofs.tla` and `proofs/b_proofs.tla` the SHA-256 of each file, and its `code` digest that of the map from the project-relative path of each file of the lock's code to the SHA-256 of its bytes [[guards-75](#guards-75)];
+- the run writes `guards/lock-9/checked.json`, holding `code` with `sha256`, `faults` with `sha256`, `format` `2`, and `model` with `proofs`, `sha256`, `spex` and `tlc`, in that order, with an indent of two spaces and a newline at its end, its three versions those the block's versions line names [[guards-75](#guards-75)] [[guards-76](#guards-76)] [[guards-26](#guards-26)];
+- its `model` digest is the SHA-256 of the JSON, keys sorted and no white space, of the map the suite builds itself, under `item <id>` the three digests of the approval record and under `guard.yaml`, `binding.yaml`, `translations/a.tla`, `translations/b.tla`, `proofs/a_proofs.tla` and `proofs/b_proofs.tla` the SHA-256 of each file, its `code` digest that of the map from the project-relative path of each file of the lock's code to the SHA-256 of its bytes, and its `faults` digest that of the map holding under `model` and `code` those two digests and under `file <path>` the SHA-256 of each file of the binding's folder and of the kept fault, by its project-relative path [[guards-75](#guards-75)];
+- with a key beside `sha256` in the record's `faults` part, the block holds `Check record: cannot be read — guards/lock-9/checked.json: ` and why, and every step runs [[guards-75](#guards-75)] [[guards-62](#guards-62)] [[guards-63](#guards-63)];
 - run again, it prints no `Check record:` line and leaves the file's bytes and its modification time as the first run left them [[guards-76](#guards-76)];
 - on macOS and Linux, with `--full`, a record holding the current model digest alone and a stand-in prover that prints `[ERROR]: Could not prove or check:` and exits `1`, Spex reports an unproved step [[guards-46](#guards-46)], removes the record and asks for a fresh check before committing [[guards-76](#guards-76)] [[guards-79](#guards-79)] [[guards-26](#guards-26)], with result `Inconclusive` [[guards-23](#guards-23)] and exit `1` [[guards-27](#guards-27)];
 - with `--full` and `SPEX_TLAPM` unset, a record holding the current model digest alone is removed, one holding it with a `code` part is rewritten with that part alone, and each line names the action and path and asks for a fresh check before committing. With another model digest alone the line asks to commit the removal. Each result is `Inconclusive` and each exit `1` [[guards-76](#guards-76)] [[guards-79](#guards-79)] [[guards-26](#guards-26)] [[guards-47](#guards-47)] [[guards-23](#guards-23)] [[guards-27](#guards-27)];
@@ -2738,7 +2771,7 @@ When the built CLI runs `spex verify` in the fixture project of [[guards-29](#gu
 - on macOS and Linux, with `guards/lock-9/checked.json` a link to a file outside the project, the block holds `Check record: cannot be read — guards/lock-9/checked.json: a link, not a file`, the record is then a file and not a link, and the file the link led to is as it was [[guards-75](#guards-75)] [[guards-76](#guards-76)] [[guards-28](#guards-28)];
 - on macOS and Linux, with a link in the folder of the lock's code to the guard's folder, a second run prints no `Check record:` line and `Not run again:`, the record the first run wrote being no part of the code [[guards-75](#guards-75)] [[guards-62](#guards-62)];
 - where the suite names a proof system, with `--full` and the proof file for `b` made incomplete or the cited item `lock-4` changed just after the proof file is read, the guard passes and the record holds only `code`, and the next ordinary run prints the four lines [[guards-63](#guards-63)] and refuses the proof or reports `lock-4` changed, respectively [[guards-19](#guards-19)] [[guards-76](#guards-76)] [[guards-79](#guards-79)];
-- where the suite names a proof system, after a first run wrote a record for a different proof file, with the incomplete file replaced by a complete one just for loading and then restored, the full run passes and leaves the first run's record unchanged [[guards-76](#guards-76)] [[guards-79](#guards-79)];
+- where the suite names a proof system, after a first run wrote a record for a different proof file, with the incomplete file replaced by a complete one just for loading and then restored, the full run passes and leaves the record with the `model` and `code` parts the first run wrote and no `faults` part [[guards-76](#guards-76)] [[guards-79](#guards-79)];
 - where the suite names a proof system, if the closing read of a full run finds a malformed guard file or cannot open it, the guard passes and the record holds only `code`, while an unexpected error reading the guard file or a proof file there gives `Cannot be checked`, exit `1` and no record [[guards-17](#guards-17)] [[guards-18](#guards-18)] [[guards-76](#guards-76)] [[guards-79](#guards-79)] [[guards-27](#guards-27)];
 - with a record holding the current model, the lock's code changed by a comment for both copies and restored before the checks end, the guard passes [[guards-25](#guards-25)] and the record retains its previous `code` digest, or no `code` part where it held none [[guards-76](#guards-76)];
 - on macOS and Linux, with a record holding the current model alone and links under `src` to a source file elsewhere in the project, a probe and the guard's folder, the code digest counts the first link by its path and the bytes it leads to and neither of the other links, both with `code` naming `src` and with it left out [[guards-75](#guards-75)] [[guards-76](#guards-76)];
@@ -2778,20 +2811,26 @@ When `spex verify` checks how Spex credits a kept fault with reproducing a forbi
 
 #### guards-84
 
-When the built CLI runs `spex verify` in the fixture project of [[guards-29](#guards-29)] after a first run wrote its check record, the integration suite shall assert:
+When the built CLI runs `spex verify`, with the proof system the run of the suite names, in the fixture project of [[guards-29](#guards-29)] after a first run wrote its check record, the integration suite shall assert:
 
-- with nothing done since, the block holds `Not run again: the kept faults, as the check record holds them.` in place of its lines on the kept faults, its assumptions end with `the check record is true of these kept faults: not checked`, the guard passes and the record is left as it was [[guards-63](#guards-63)] [[guards-62](#guards-62)] [[guards-25](#guards-25)] [[guards-76](#guards-76)];
-- with a comment added to a kept fault, to the binding's module or to a file of the lock's code, and with the record's `faults` part removed, each apart, every kept fault is tried again, and a passing run writes the `faults` digest [[guards-75](#guards-75)] of the files as they then stand [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-76](#guards-76)];
-- with a kept fault's patch emptied, the guard does not pass and the record keeps its earlier `faults` part [[guards-76](#guards-76)];
+- with nothing done since, the block holds `Not run again: the kept faults, as the check record holds them.` in place of its lines on the kept faults [[guards-26](#guards-26)], its assumptions end with `the check record is true of these kept faults: not checked` [[guards-23](#guards-23)], the guard passes and the record is left as it was [[guards-63](#guards-63)] [[guards-62](#guards-62)] [[guards-25](#guards-25)] [[guards-76](#guards-76)];
+- with a comment added to a kept fault, to the binding's module, to a probe outside the binding's folder in the fixture of [[guards-58](#guards-58)] or to a file of the lock's code, and with the record's `faults` part removed, each apart, every kept fault of the guard it affects is tried again, and a passing run writes the `faults` digest [[guards-75](#guards-75)] of the files as they then stand [[guards-62](#guards-62)] [[guards-63](#guards-63)] [[guards-76](#guards-76)];
+- with a comment added to a kept fault between the comparison with the record and loading, every kept fault is tried all the same [[guards-63](#guards-63)];
+- with the kept fault replaced by a patch that applies and plants a defect the rule does not forbid, that fault is not caught, the guard does not pass and the record then holds no `faults` part, and the run after it, with the first kept fault put back, tries every kept fault again [[guards-24](#guards-24)] [[guards-25](#guards-25)] [[guards-76](#guards-76)] [[guards-62](#guards-62)] [[guards-63](#guards-63)];
+- with a change to the lock's code that grants a take of a held lock, then undone, the first run drops the record's `faults` part and the second tries every kept fault, passes and writes it again [[guards-76](#guards-76)] [[guards-62](#guards-62)] [[guards-63](#guards-63)];
+- with every kept fault removed and the record's `faults` digest written by the suite as [[guards-75](#guards-75)] takes it of the files as they then stand, the guard does not pass, for `no kept fault` [[guards-25](#guards-25)];
 - with `--full`, every kept fault is tried whatever the record holds [[guards-63](#guards-63)].
 
 #### guards-85
 
-When the built CLI runs `spex verify` in variants of the fixture project of [[guards-29](#guards-29)] whose binding names the call that takes the lock as a sink, the integration suite shall assert:
+When the built CLI runs `spex verify` in variants of the fixture project of [[guards-29](#guards-29)] whose binding names each file of the lock's code under `code`, one by one, and the call that takes the lock under `sinks`, the integration suite shall assert:
 
-- with the sink only in the lock's code and in a probe, the guard is checked as without `sinks` [[guards-83](#guards-83)] [[guards-3](#guards-3)];
-- with a new file under `files` that holds the sink, in code or in a comment, the guard cannot be checked, the error names that file and the sink, and the command exits `1` [[guards-83](#guards-83)] [[guards-27](#guards-27)];
+- with the sink only in the lock's code, in a probe, in the binding's module and in the kept fault, the guard is checked as without `sinks` [[guards-83](#guards-83)] [[guards-3](#guards-3)];
+- on macOS and Linux, with a link in the folder of the lock's code to a file under `guards/` that holds the sink, the guard is checked as without `sinks` [[guards-83](#guards-83)];
+- with a new file in the folder of the lock's code that holds the sink, in code, in a comment or among the bytes of a file that is no text, one in each run, the guard cannot be checked [[guards-18](#guards-18)], the error naming that file and the sink [[guards-83](#guards-83)], and the command exits `1` [[guards-27](#guards-27)];
+- with two such files, the first in sorted order holding two sinks, the error names that file and, of the two, the sink `sinks` lists first, though the other stands first in the file [[guards-83](#guards-83)];
 - with that file listed under `apart`, and with it listed under `code`, the guard is checked again [[guards-83](#guards-83)] [[guards-3](#guards-3)];
+- `spex approve` on a guard the sink leaves one that cannot be checked records its approval and exits `0` [[guards-83](#guards-83)] [[guards-16](#guards-16)] [[guards-27](#guards-27)];
 - with `apart` and no `sinks`, the declaration is refused [[guards-3](#guards-3)].
 
 #### guards-74
@@ -2804,8 +2843,8 @@ When the suite calls `readGuards` through the built package's `@sublang/spex/gua
 - for a guard folder no item is named for, and for a guard item that cites two behavior items, the entry holds its name and the error as a problem, with `rule` `null` and no cited item [[guards-73](#guards-73)];
 - for a guard whose rule cites an item and an ID no item has, with an approval record and without one, for one whose rule cites an item and an ID two items have, and for one whose guard item cites its rule and such an ID outside its file's behavior sections, the entry keeps its rule and each cited item that is read, holds the error as a problem and has the state `unknown`, and for a guard item that cites such an ID one of whose items is a behavior item of its file beside its rule, `rule` is `null` [[guards-73](#guards-73)];
 - for an approved guard whose guard file then loses one case's entry, and for one whose guard item then loses its forbidden cases, the state is `unknown` and the error is a problem, the first keeping every case with the steps of each case the guard file still holds and `steps` `null` for the other, the second holding no case [[guards-73](#guards-73)];
-- for a guard with no check record, `checked` holds `none` for both parts, no versions and `unreadable` `null`; with the record `spex verify` writes for a passing guard written by the suite from the digests it takes itself, both are `same` with the record's versions; with a translation then edited, `model` is `changed` and `code` `same`; with a file of the code then edited, `code` is `changed`; with a record holding a `model` part alone, `code` is `none`; with a record that is no JSON, both are `none` and `unreadable` says why, the approval state as before; and for a guard with a problem both are `unknown` [[guards-73](#guards-73)];
-- for an unexpected error reading a proof for the first guard's model digest, the entry keeps its translations and recorded versions, gives the error as a problem and the approval and both check states as `unknown`, and the second guard's entry is unchanged [[guards-73](#guards-73)];
+- for a guard with no check record, `checked` holds `none` for each part, no versions and `unreadable` `null`; with the record `spex verify` writes for a passing guard written by the suite from the digests it takes itself, each is `same` with the record's versions; with a translation then edited, `model` and `faults` are `changed` and `code` `same`; with a file of the code then edited, `code` and `faults` are `changed`; with a kept fault then edited, `faults` alone is `changed`; with a record holding a `model` part alone, `code` and `faults` are `none`; with a record that is no JSON, each is `none` and `unreadable` says why, the approval state as before; and for a guard with a problem each is `unknown` [[guards-73](#guards-73)];
+- for an unexpected error reading a proof for the first guard's model digest, the entry keeps its translations and recorded versions, gives the error as a problem and the approval and every check state as `unknown`, and the second guard's entry is unchanged [[guards-73](#guards-73)];
 - for an approval record that is no JSON, the state is `unknown` and the error is a problem, the rest of the entry being read [[guards-73](#guards-73)];
 - a project with no `guards/` folder, and one whose `guards/` holds `bindings` alone, give an empty list [[guards-73](#guards-73)];
 - the project's files are the same after the call as before it, byte for byte [[guards-73](#guards-73)].

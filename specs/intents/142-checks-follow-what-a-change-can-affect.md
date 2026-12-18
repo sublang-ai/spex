@@ -5,7 +5,7 @@
 
 ## Status
 
-In progress (2026-12-18). Task 1 is drafted and awaits review.
+In progress (2026-12-18).
 
 ## Intent
 
@@ -13,7 +13,7 @@ Make the specs, the CLI, the guard skill, the guide and this repository's checks
 
 ## Deliverables
 
-- [ ] The decision is reviewed and accepted, and the packages agree with it throughout.
+- [x] The decision is reviewed and accepted, and the packages agree with it throughout.
 - [ ] `spex verify` takes `--revise`, calls no agent without it, records and compares the `faults` digest, and refuses a guard whose sink stands outside its listed code.
 - [ ] The guard skill, its translations and the guide follow, with the skill's version raised.
 - [ ] Pre-push and CI follow, and this repository's guards are approved again with their check records committed.

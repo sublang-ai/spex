@@ -152,7 +152,7 @@ When preparing a CLI release, the maintainer shall run the smoke over the build,
 When the installed smoke runs [[release-20](#release-20)], it shall exercise the commands needed by the guard skill [[agent-skills-13](agent-skills.md#agent-skills-13)]:
 
 - Check the installed `verify` help for `--full`, `--revise` and `--keep` [[cli-21](cli.md#cli-21)].
-- With `SPEX_TLAPM` set, approve a fixture guard [[guards-16](guards.md#guards-16)], verify it by name in full with retained statements [[guards-41](guards.md#guards-41)], then verify it again on deliberately faulty code with no agent [[guards-17](guards.md#guards-17)].
+- With `SPEX_TLAPM` set, approve a fixture guard [[guards-16](guards.md#guards-16)], verify it by name in full with retained statements [[guards-41](guards.md#guards-41)], then verify it again on deliberately faulty code without `--revise` [[guards-17](guards.md#guards-17)].
 
 #### release-24
 
@@ -212,7 +212,7 @@ When validating any pull request to `main`, a release or a revision checked on r
 | Invocation | Additional checks |
 | --- | --- |
 | Pull request with reduced checks [[release-63](#release-63)] | None. Omit Java, TLC and proof system setup. |
-| Other pull request | Run the CLI suite (`npm test`) and the guard checks in parallel on separate runners: `spex verify --full` on each guard whose check record [[guards-75](guards.md#guards-75)] the pull request adds or changes, by the comparison of [[release-63](#release-63)], and `spex verify` on the others ([DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md)). |
+| Other pull request | Run the CLI suite (`npm test`) and the guard checks in parallel on separate runners: `spex verify --full` on each guard whose check record [[guards-75](guards.md#guards-75)] the pull request adds, changes or removes, by the comparison of [[release-63](#release-63)], or on every guard where that comparison is uncertain, each such guard's committed record first removed from the working folder so that the run writes its own [[guards-76](guards.md#guards-76)], failing where the pull request commits a record and that run writes none or one that differs from it in a part or a digest, and `spex verify` on the others ([DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md)). |
 | Request without full validation | Run the CLI suite and `spex verify` on the same runner. |
 | Release or request for full validation | Run the CLI suite on each supported platform and Node version, `spex verify --full` and the installed CLI smoke [[release-20](#release-20)]. |
 
@@ -278,7 +278,7 @@ When a release candidate tarball is inspected via `npm pack --dry-run`, the insp
 
 #### release-62
 
-When the smoke runs against the installed tarball, it shall assert that both options appear in help and, with the proof system configured, that the named guard passes, its proof statements and check record exist and the same guard fails with `Violated on the code` after the fault is applied [[release-61](#release-61)].
+When the smoke runs against the installed tarball, it shall assert that `--full`, `--revise` and `--keep` appear in help and, with the proof system configured, that the named guard passes, its proof statements and check record exist and the same guard fails with `Violated on the code` after the fault is applied [[release-61](#release-61)].
 
 ### Release Workflow
 
@@ -304,7 +304,7 @@ When the repository-system audit drives isolated workflow fixtures, it shall ver
 
 - Eligible skill and documentation changes, including README diagrams in `docs/assets/`, select reduced checks. Mixed changes, renames across the boundary, links, executable files, guard inputs and empty or uncertain comparisons select standard checks [[release-63](#release-63)].
 - Every pull request selects the build, spec lint, script and Chromium tests. Standard checks add parallel CLI and guard checks. Reduced checks omit guard tools [[release-34](#release-34)].
-- Manual and release validation ignore paths. Full validation includes the platform matrix, installed smoke and `spex verify --full`. Each selected guard check runs once on Linux with Node 22 and no `--revise`, a pull request that changes a guard's check record checking that guard with `--full` [[release-34](#release-34)].
+- Manual and release validation ignore paths. Full validation includes the platform matrix, installed smoke and `spex verify --full`. Each selected guard check runs once on Linux with Node 22 and no `--revise`. A pull request runs `spex verify --full` on each guard whose check record it adds, changes or removes, on every guard where that comparison is uncertain, and plain `spex verify` on the others, each full run starting without the committed record, and the check fails where a committed record differs in a part or a digest from the one the full run writes, or the run writes none, a removed record being compared with nothing [[release-34](#release-34)].
 - A newer head supersedes the old one [[release-30](#release-30)].
 - `checks` requires a successful selection and successful nonempty matrix, rejecting failure, cancellation, a skip or a missing result for either [[release-44](#release-44)].
 - Merge-on-green requires both gates, waits for a late or pending artifact result, and stops after bounded retries if it stays missing [[release-29](#release-29)].

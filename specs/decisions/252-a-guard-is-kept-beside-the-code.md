@@ -83,7 +83,7 @@ Use fixed tool options independent of environment overrides and fresh folders ou
 ### This repository
 
 Trust a committed check record here only where the pull request leaves it as its base holds it.
-On a pull request run `spex verify --full` on each guard whose check record the pull request adds, changes or removes ([DR-265](265-checks-follow-what-a-change-can-affect.md)).
+On a pull request run `spex verify --full` on each guard whose check record the pull request adds, changes or removes, and on every guard where that comparison is uncertain, requiring the record that run writes to hold the committed parts and digests ([DR-265](265-checks-follow-what-a-change-can-affect.md)).
 Run `spex verify` before a push and on the other guards of pull requests to `main` except for the changes covered by the reduced checks of [DR-264](264-checks-for-skills-and-documentation.md).
 Also run it on a request without full validation.
 Run `spex verify --full` on a request for full validation and in release validation on the prepared tree ([DR-199](199-release-gated-full-validation.md)) so publication depends on a fresh model check and proof of every guard.
