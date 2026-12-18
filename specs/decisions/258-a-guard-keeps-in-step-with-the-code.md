@@ -45,7 +45,7 @@ Since a kept fault cannot touch a probe file, probes are best kept apart from co
 ### Bringing a guard in step
 
 A project can use its existing agent by naming its command in `SPEX_AGENT`, keeping agent SDKs out of the CLI ([DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
-Spex calls it only in a run given `--in-step` ([DR-265](265-checks-follow-what-a-change-can-affect.md)).
+Spex calls it only in a run given `--revise` ([DR-265](265-checks-follow-what-a-change-can-affect.md)).
 The agent never judges the guard or supplies its report because a check must be independent of the agent's sign-in and judgment.
 When [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md) calls for the command, Spex runs it at the project root without a shell, under the guard's time limit and with `SPEX_AGENT` removed from the inherited environment to prevent recursion.
 On standard input it names the guard and rule and asks the agent to follow the `guard` skill and commit its revisions with the check record.
@@ -56,7 +56,7 @@ To prevent passing by changing what is guarded, the agent never runs `spex appro
 It leaves every applicable fault of its own guard intact and replaces each fault that no longer applies with one reproducing all the forbidden cases it reproduced ([DR-244](244-a-guard-is-checked-on-the-implementation.md)).
 If the changed code breaks the rule, model it faithfully, never bend a translation to make the rule hold, and leave the code, rule and cases alone.
 Leave TLC's **Rule broken on the model** and its sequence for the person when the search exposes the breach.
-The agent runs `spex verify` only on its assigned guard without `--in-step` and commits its revisions with the resulting check record.
+The agent runs `spex verify` only on its assigned guard without `--revise` and commits its revisions with the resulting check record.
 Neither guard command stages or commits files, and Spex never restores the agent's work.
 Committing is the project's act and reviewers must see the changes.
 
@@ -77,13 +77,13 @@ Judge them for revision reporting, pass reasons and publication against that com
 ### Publishing revisions
 
 Apply [DR-243](243-guards-protect-critical-behavior-on-every-change.md) even when the revised guard would otherwise pass.
-In CI a project runs `spex verify` after lint and tests with Java and the proof system, adding `--in-step` if it uses an agent.
+In CI a project runs `spex verify` after lint and tests with Java and the proof system, adding `--revise` if it uses an agent.
 Push the agent's commits to the change's branch only on exit `3`, which means the revision is fit to publish regardless of whether the revised guard will pass.
 This requires successful agent commands, no prohibited change under [[guards-65](../packages/guards.md#guards-65)] and a readable declaration, guard file and items for every guard in the project before and after each command.
 Every revised path must be committed even if ignored, with no other uncommitted change among files Git tracks or does not ignore.
 An unfit revision gives exit `1` with reasons and an instruction to withhold it.
 At any failing status other than `3` the job pushes nothing and a person reads the report.
-The deciding run repeats lint, tests and ordinary verification on a clean checkout of the published commit without `--in-step`.
+The deciding run repeats lint, tests and ordinary verification on a clean checkout of the published commit without `--revise`.
 
 ## Consequences
 

@@ -14,7 +14,7 @@ Make the specs, the CLI, the guard skill, the guide and this repository's checks
 ## Deliverables
 
 - [ ] The decision is reviewed and accepted, and the packages agree with it throughout.
-- [ ] `spex verify` takes `--in-step`, calls no agent without it, records and compares the `faults` digest, and refuses a guard whose sink stands outside its listed code.
+- [ ] `spex verify` takes `--revise`, calls no agent without it, records and compares the `faults` digest, and refuses a guard whose sink stands outside its listed code.
 - [ ] The guard skill, its translations and the guide follow, with the skill's version raised.
 - [ ] Pre-push and CI follow, and this repository's guards are approved again with their check records committed.
 
@@ -22,7 +22,7 @@ Make the specs, the CLI, the guard skill, the guide and this repository's checks
 
 1. Record the decision, amend the decisions it changes, and state the behavior in `guards`, `release`, `cli` and `agent-skills` with the map.
 2. Finish the packages: the report lines and examples of the `guards` report item, the verification rows that still describe a run that tries every kept fault, and the `agent-skills` verification of the sink duty.
-3. Implement `--in-step` and its refusals, and remove the call on a plain run, with the tests the specs name.
+3. Implement `--revise` and its refusals, and remove the call on a plain run, with the tests the specs name.
 4. Implement the `faults` digest, the skipped kept faults and their report lines, with the tests the specs name.
 5. Implement `sinks` and `apart`, with the tests the specs name.
 6. Update the guard skill and its translations with its version, the guide and the README.

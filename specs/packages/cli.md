@@ -50,7 +50,7 @@ Specs
   lint [<path>]                                         Check specs/ for structure, IDs and citations
 
 Guards
-  verify [--full] [--in-step] [--keep <folder>] [<guard>…]  Check that each guard's protected behavior still holds
+  verify [--full] [--revise] [--keep <folder>] [<guard>…]  Check that each guard's protected behavior still holds
   approve <guard>                                       Record your approval of a guard's rule and cases
 
 spex --version · spex <command> --help · Home: $SPEX_HOME or ~/.spex

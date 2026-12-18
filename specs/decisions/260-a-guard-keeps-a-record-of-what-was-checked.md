@@ -43,8 +43,8 @@ Use the first applicable row for each guard, subject to the prerequisites in [DR
 | --- | --- |
 | `--full` or an agent command in this run already changed this guard's model files, code or check record | Run all checks without calling an agent. |
 | Model touched, whether or not code changed | Run all checks without an agent, reporting when the change already revises both code and model. |
-| Only code touched and `--in-step` given | Bring the guard in step under [DR-258](258-a-guard-keeps-in-step-with-the-code.md), then run all checks unless refused. |
-| Only code touched and no `--in-step` | Report that the guard was not brought in step and reuse the model check and proofs. |
+| Only code touched and `--revise` given | Bring the guard in step under [DR-258](258-a-guard-keeps-in-step-with-the-code.md), then run all checks unless refused. |
+| Only code touched and no `--revise` | Report that the guard was not brought in step and reuse the model check and proofs. |
 | Neither touched | Reuse the model check and proofs, and the kept faults too where the `faults` digest matches. |
 
 Reread the items when loading the guard.

@@ -87,7 +87,7 @@ On a pull request run `spex verify --full` on each guard whose check record the 
 Run `spex verify` before a push and on the other guards of pull requests to `main` except for the changes covered by the reduced checks of [DR-264](264-checks-for-skills-and-documentation.md).
 Also run it on a request without full validation.
 Run `spex verify --full` on a request for full validation and in release validation on the prepared tree ([DR-199](199-release-gated-full-validation.md)) so publication depends on a fresh model check and proof of every guard.
-Give no `--in-step` in these checks and bring guards in step before pushing.
+Give no `--revise` in these checks and bring guards in step before pushing.
 When selected, CI checks the repository's guards once on Linux with Node 22, and maintainers can request full validation separately for tool or installation changes [[release-34](../packages/release.md#release-34)].
 Fetch the proof system there before CLI tests so they exercise real proof acceptance and rejection even when every guard can reuse its proofs.
 The guard integration suites run real TLC on the machine's Java and fail with an error naming Java if it is missing.

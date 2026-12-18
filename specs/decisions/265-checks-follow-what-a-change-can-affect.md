@@ -23,8 +23,8 @@ An agent writes a guard and never decides what a run checks.
 ### Calling the agent
 
 `SPEX_AGENT` names the agent's command and asks for nothing.
-`spex verify --in-step` asks for a guard to be brought in step under [DR-258](258-a-guard-keeps-in-step-with-the-code.md), and a run without it calls no agent.
-Refuse `--in-step` with `--full`, or without an agent named.
+`spex verify --revise` asks for a guard to be brought in step under [DR-258](258-a-guard-keeps-in-step-with-the-code.md), and a run without it calls no agent.
+Refuse `--revise` with `--full`, or without an agent named.
 
 ### Reusing kept faults
 
