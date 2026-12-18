@@ -64,6 +64,13 @@ export type BindingDeclaration = Declaration & {
   /** The command that runs the project's tests with the probes on, as
    * an argv list; null where it names none. */
   tests: string[] | null;
+  /** Each sink, a text no copied file may hold unless held apart
+   * (guards-83), as `sinks` lists them; empty where it names none. */
+  sinks: string[];
+  /** The files held apart from the search for a sink, as `apart`
+   * names them: files and folders among `files`, relative to the root;
+   * empty where it names none. */
+  apart: string[];
 };
 
 /** What a binding has to cause or record the events: a module, probes
@@ -178,9 +185,9 @@ function underGuards(entry: string, key = "files"): string {
  * rules (guards-3): each inside the project, written with `/`, in no
  * `node_modules` or `.git` folder, not under guards/ and listed once.
  * Left out, or `null`, is none. */
-function parsePaths(data: unknown, key: "files" | "code"): string[] {
+function parsePaths(data: unknown, key: "files" | "code" | "apart"): string[] {
   if (data !== undefined && data !== null && !Array.isArray(data)) {
-    throw new GuardError(key === "files" ? "files: expected a list of paths to copy" : "code: expected a list of paths");
+    throw new GuardError(key === "files" ? "files: expected a list of paths to copy" : `${key}: expected a list of paths`);
   }
   const paths: string[] = [];
   for (const raw of (data ?? []) as unknown[]) {
@@ -226,7 +233,7 @@ function parseOrder(data: unknown): Order {
 /** Read binding.yaml's text. Errors carry no file name; the caller
  * adds it. */
 export function parseBinding(text: string): BindingDeclaration {
-  const top = mapping(parseYaml(text), ["format", "values", "events", "files", "code", "commands", "probes", "tests"]);
+  const top = mapping(parseYaml(text), ["format", "values", "events", "files", "code", "commands", "probes", "tests", "sinks", "apart"]);
   if (top.format !== 1) throw new GuardError("format must be 1");
 
   const sets: Record<string, string[]> = {};
@@ -297,7 +304,28 @@ export function parseBinding(text: string): BindingDeclaration {
   if (tests !== null && probes.length === 0) {
     throw new GuardError("tests: a binding with a test command names each probe, as probes: [<path>, …]");
   }
-  return { vocabulary: vocab, events, files, code, commands, probes, tests };
+  const sinks = parseSinks(top.sinks);
+  // `apart` stands only with `sinks` (guards-3).
+  if (top.apart !== undefined && sinks.length === 0) {
+    throw new GuardError("apart: a binding holds files apart only from the search for its sinks, as sinks: [<text>, …]");
+  }
+  const apart = parsePaths(top.apart, "apart");
+  return { vocabulary: vocab, events, files, code, commands, probes, tests, sinks, apart };
+}
+
+/** `sinks`: one text or more, each of printable ASCII with no space at
+ * either end; none where the key is left out (guards-3). */
+function parseSinks(data: unknown): string[] {
+  if (data === undefined) return [];
+  const ok =
+    Array.isArray(data) && data.length > 0 &&
+    data.every((sink) => typeof sink === "string" && /^[\x21-\x7e](?:[\x20-\x7e]*[\x21-\x7e])?$/.test(sink));
+  if (!ok) {
+    throw new GuardError(
+      `sinks: expected a list of one text or more, each printable ASCII with no space at either end, found ${showData(data)}`,
+    );
+  }
+  return data as string[];
 }
 
 /** `probes`: one path or more, each inside the project and written
@@ -422,7 +450,7 @@ export function loadBinding(root: string, name: string): { binding: Binding } {
     // Where names differ only in case, or through a link, an entry
     // may lead under guards/ without saying so.
     const guards = realpathSync.native(abs(root, "guards"));
-    const real = (key: "files" | "code", path: string): string => {
+    const real = (key: "files" | "code" | "apart", path: string): string => {
       if (!existsSync(abs(root, path))) throw new GuardError(`${key}: '${path}' is not in the project`);
       const found = realpathSync.native(abs(root, path));
       if (reaches(guards, found)) throw new GuardError(underGuards(path, key));
@@ -434,10 +462,13 @@ export function loadBinding(root: string, name: string): { binding: Binding } {
     const copied = parsed.files.map((path) => real("files", path));
     // The code the rule depends on is among what a run copies, links
     // followed, so a kept fault held to it changes copied code alone.
-    for (const path of parsed.code) {
-      const found = real("code", path);
-      if (!copied.some((entry) => reaches(entry, found))) {
-        throw new GuardError(`code: '${path}' is not among the files a run copies`);
+    // A path of `apart` is held to the rules of a path of `code`.
+    for (const key of ["code", "apart"] as const) {
+      for (const path of parsed[key]) {
+        const found = real(key, path);
+        if (!copied.some((entry) => reaches(entry, found))) {
+          throw new GuardError(`${key}: '${path}' is not among the files a run copies`);
+        }
       }
     }
     for (const path of parsed.probes) {
@@ -493,6 +524,77 @@ export function isCode(root: string, binding: BindingDeclaration, path: string):
   if (binding.code.length === 0) return true;
   const real = realOf(root, path);
   return binding.code.some((entry) => existsSync(abs(root, entry)) && reaches(realpathSync.native(abs(root, entry)), real));
+}
+
+/**
+ * The error of the search for a sink (guards-83), without the
+ * declaration's name, or null where no file searched holds one. The
+ * files searched are those a run copies of `files`, links followed and
+ * entries left out as a copy leaves them; a file is held apart where it
+ * is of the code the rule depends on, a probe, under `guards/`, links
+ * followed, or a path of `apart` or under one. A file holds a sink where
+ * its bytes hold the sink's bytes, wherever they stand. The first file
+ * in sorted order is named, with the first sink `sinks` lists that it
+ * holds; a file that cannot be read is named with the system's words.
+ */
+export function sinkFault(root: string, binding: BindingDeclaration): string | null {
+  if (binding.sinks.length === 0) return null;
+  const base = realpathSync.native(root);
+  const guards = existsSync(abs(root, "guards")) ? realpathSync.native(abs(root, "guards")) : null;
+  const apart = binding.apart.filter((path) => existsSync(abs(root, path))).map((path) => realpathSync.native(abs(root, path)));
+  const found = new Set<string>();
+  const failed = new Map<string, string>();
+  const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+  const walk = (path: string, held: readonly string[]): void => {
+    let real: string;
+    let directory: boolean;
+    let file: boolean;
+    try {
+      real = realpathSync.native(abs(root, path));
+      const stat = statSync(abs(root, path));
+      directory = stat.isDirectory();
+      file = stat.isFile();
+    } catch (error) {
+      failed.set(path, said(error));
+      found.add(path);
+      return;
+    }
+    // A copy refuses what leads out of the project or back into a
+    // folder that holds it; what stands under guards/ is held apart.
+    if (!inside(base, real) || (guards !== null && inside(guards, real)) || held.includes(real)) return;
+    if (apart.some((entry) => reaches(entry, real))) return;
+    if (!directory) {
+      // A copy holds files and folders alone.
+      if (file) found.add(path);
+      return;
+    }
+    let entries: string[];
+    try {
+      entries = readdirSync(abs(root, path)).sort(byText);
+    } catch (error) {
+      failed.set(path, said(error));
+      found.add(path);
+      return;
+    }
+    for (const name of entries) if (!leftOut(name)) walk(`${path}/${name}`, [...held, real]);
+  };
+  for (const path of binding.files) walk(path, []);
+  const sinks = binding.sinks.map((sink) => Buffer.from(sink, "latin1"));
+  for (const path of [...found].sort(byText)) {
+    if (failed.has(path)) return `sinks: ${path}: ${failed.get(path)}`;
+    if (isCode(root, binding, path) || isProbeOf(root, binding, path)) continue;
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(abs(root, path));
+    } catch (error) {
+      return `sinks: ${path}: ${said(error)}`;
+    }
+    const at = sinks.findIndex((sink) => bytes.includes(sink));
+    if (at >= 0) {
+      return `sinks: ${path} holds '${binding.sinks[at]}' outside the code the rule depends on — list it under code, or under apart`;
+    }
+  }
+  return null;
 }
 
 /** Whether `path` has no `node_modules` or `.git` part and its real

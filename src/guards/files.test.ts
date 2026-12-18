@@ -15,8 +15,8 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { digest } from "./approval.js";
 import { KEPT_FILE, KEPT_MARK } from "./checks.js";
-import { caseSteps, changedSinceLoaded, isCode, listGuards, loadBinding, loadGuard, parseBinding, parseGuardFile } from "./files.js";
-import { GuardError, parseType, type Declaration } from "./types.js";
+import { caseSteps, changedSinceLoaded, isCode, listGuards, loadBinding, loadGuard, parseBinding, parseGuardFile, sinkFault } from "./files.js";
+import { GuardError, parseType, parseYaml, showData, type Declaration } from "./types.js";
 
 const BINDING = `# SPDX-License-Identifier: Apache-2.0
 format: 1
@@ -191,6 +191,15 @@ describe("guards-3: files: binding.yaml", () => {
     assert.deepEqual(parseBinding(`${BINDING}code: []\n`).code, []);
   });
 
+  it("reads the sinks and the files held apart, and none where the declaration names none", () => {
+    const binding = parseBinding(`${BINDING}sinks: ['use(', 'held.has(user)']\napart: [src/test.mjs, ./src/fixtures/]\n`);
+    assert.deepEqual(binding.sinks, ["use(", "held.has(user)"]);
+    assert.deepEqual(binding.apart, ["src/test.mjs", "src/fixtures"]);
+    assert.deepEqual(parseBinding(`${BINDING}sinks: ['use(']\n`).apart, []);
+    assert.deepEqual(parseBinding(BINDING).sinks, []);
+    assert.deepEqual(parseBinding(BINDING).apart, []);
+  });
+
   it("takes a declaration that names no files", () => {
     assert.deepEqual(parseBinding("format: 1\nevents:\n  tick:\n").files, []);
     assert.deepEqual(parseBinding("format: 1\nevents:\n  tick:\nfiles: []\n").files, []);
@@ -291,6 +300,20 @@ describe("guards-3: files: binding.yaml", () => {
       "probes: a binding with probes names the command that runs the project's tests with them on, as tests: [<program>, <word>, \u2026]",
     ],
     ["a test command without probes", `${HEAD}events: { tick: }\n${TAIL}tests: [node, --test]\n`, "tests: a binding with a test command names each probe, as probes: [<path>, \u2026]"],
+    // guards-3: sinks and apart
+    ...["sinks: use(", "sinks: []", "sinks: [1]", "sinks: ['']", "sinks: [' use(']", "sinks: ['use( ']", "sinks: [\"us\\u00e9(\"]", "sinks: [\"use\\t(\"]", "sinks:"].map(
+      (line): [string, string, string] => [
+        `the sinks ${line}`,
+        `${HEAD}events: { tick: }\n${TAIL}${line}\n`,
+        `sinks: expected a list of one text or more, each printable ASCII with no space at either end, found ${showData((parseYaml(line) as { sinks?: unknown }).sinks)}`,
+      ],
+    ),
+    ["apart without sinks", `${HEAD}events: { tick: }\n${TAIL}apart: [src/test.mjs]\n`, "apart: a binding holds files apart only from the search for its sinks, as sinks: [<text>, \u2026]"],
+    ["apart with no sinks and no path", `${HEAD}events: { tick: }\n${TAIL}apart: []\n`, "apart: a binding holds files apart only from the search for its sinks, as sinks: [<text>, \u2026]"],
+    ["apart that is no list", `${HEAD}events: { tick: }\n${TAIL}sinks: [x]\napart: src\n`, "apart: expected a list of paths"],
+    ["an apart path out of the project", `${HEAD}events: { tick: }\n${TAIL}sinks: [x]\napart: [../other]\n`, "apart: '../other' must be a path inside the project, written with '/'"],
+    ["an apart path under guards/", `${HEAD}events: { tick: }\n${TAIL}sinks: [x]\napart: [guards/x]\n`, "apart: 'guards/x' is under guards/; a binding's folder is copied by itself and is no code under test"],
+    ["an apart path twice", `${HEAD}events: { tick: }\n${TAIL}sinks: [x]\napart: [src/a.mjs, src/a.mjs]\n`, "apart: 'src/a.mjs' is listed twice"],
   ];
   for (const [name, text, expected] of cases) {
     it(`refuses ${name}`, () => {
@@ -950,6 +973,44 @@ describe("guards-18: files: one whole guard", () => {
         symlinkSync(outside, join(root, "vendor"), "dir");
         assert.equal(message(() => loadGuard(root, "entitlements-3")), `${PROBED}: code: 'vendor' leads out of the project`);
       });
+    });
+  });
+
+  // guards-83
+  it("searches the copied files for a sink, each held apart by code, probe, guards/ or apart", { skip: process.platform === "win32" }, () => {
+    const sinks = `${BINDING}code: [src/ents.mjs]\nsinks: ['held.has(', 'use =']\n`;
+    const said = (path: string, sink: string): string =>
+      `sinks: ${path} holds '${sink}' outside the code the rule depends on — list it under code, or under apart`;
+    withProject({ [PROBED]: sinks }, (root) => {
+      assert.equal(sinkFault(root, loadGuard(root, "entitlements-3").binding), null, "the sink in the code alone");
+    });
+    withProject({ [PROBED]: sinks, "src/b.mjs": "// held.has(\n", "src/a.mjs": "x; held.has( use =\n" }, (root) => {
+      assert.equal(sinkFault(root, loadGuard(root, "entitlements-3").binding), said("src/a.mjs", "held.has("), "the first file, the first sink as listed");
+    });
+    withProject({ [PROBED]: sinks, "src/a.bin": "\u0000\u00ffuse =\u0000" }, (root) => {
+      assert.equal(sinkFault(root, loadGuard(root, "entitlements-3").binding), said("src/a.bin", "use ="), "a file that is no text");
+    });
+    withProject({ [PROBED]: `${sinks}apart: [src/a.mjs]\n`, "src/a.mjs": "held.has(\n" }, (root) => {
+      assert.equal(sinkFault(root, loadGuard(root, "entitlements-3").binding), null, "a path of apart");
+    });
+    withProject({ [PROBED]: `${sinks}probes: [src/p.mjs]\ntests: [node]\n`, "src/p.mjs": "held.has(\n" }, (root) => {
+      assert.equal(sinkFault(root, loadGuard(root, "entitlements-3").binding), null, "a probe");
+    });
+    withProject({ [PROBED]: sinks }, (root) => {
+      symlinkSync(join(root, "guards", "bindings", "ents", "binding.yaml"), join(root, "src", "linked.yaml"));
+      assert.equal(sinkFault(root, loadGuard(root, "entitlements-3").binding), null, "a link to a file under guards/");
+    });
+    withProject({ [PROBED]: `${BINDING}code: [src/ents.mjs]\napart: [src/a.mjs]\nsinks: [x]\n`, "src/a.mjs": "x" }, (root) => {
+      assert.equal(sinkFault(root, loadGuard(root, "entitlements-3").binding), null);
+    });
+    withProject({ [PROBED]: `${BINDING}code: [src/ents.mjs]\nsinks: [x]\napart: [src/none.mjs]\n` }, (root) => {
+      assert.equal(message(() => loadGuard(root, "entitlements-3")), `${PROBED}: apart: 'src/none.mjs' is not in the project`);
+    });
+    withProject({ [PROBED]: `${BINDING}code: [src/ents.mjs]\nsinks: [x]\napart: [guards]\n` }, (root) => {
+      assert.equal(message(() => loadGuard(root, "entitlements-3")), `${PROBED}: apart: 'guards' is under guards/; a binding's folder is copied by itself and is no code under test`);
+    });
+    withProject({ [PROBED]: `${BINDING}code: [src/ents.mjs]\nsinks: [x]\napart: [lib]\n`, "lib/a.mjs": "x" }, (root) => {
+      assert.equal(message(() => loadGuard(root, "entitlements-3")), `${PROBED}: apart: 'lib' is not among the files a run copies`);
     });
   });
 

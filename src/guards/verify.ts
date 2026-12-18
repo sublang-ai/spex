@@ -58,6 +58,7 @@ import { checkProofs, type ProofCheck } from "./proofs.js";
 import {
   NoTranslation,
   changedSinceLoaded,
+  sinkFault,
   loadGuard,
   loadGuardCore,
   type GuardCore,
@@ -1424,6 +1425,14 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
       }
     }
     return cannot(error instanceof GuardError ? error.message : `${UNEXPECTED}${said(error)}`);
+  }
+  // A sink held outside the code the rule depends on leaves the guard
+  // one that cannot be checked, on every kind of run (guards-83).
+  try {
+    const sink = sinkFault(root, guard.binding);
+    if (sink !== null) return cannot(`${guard.binding.folder}/binding.yaml: ${sink}`);
+  } catch (error) {
+    return cannot(`${UNEXPECTED}${said(error)}`);
   }
   // The digests of the files the checks read, taken as they are loaded
   // and compared when the checks end (guards-76, guards-79).
