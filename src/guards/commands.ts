@@ -4,7 +4,7 @@
 /*
  * Guards package (guards-16, guards-17, guards-27, guards-41),
  * DR-252, DR-260: the two commands.
- * `spex verify [--full] [--keep <folder>] [<guard>…]`
+ * `spex verify [--full | --revise] [--keep <folder>] [<guard>…]`
  * checks every guard, or the ones named, and exits 0 only when each
  * passes. `spex approve <guard>` prints what a person is approving
  * and writes the approval record. Both keep their own exits, as
@@ -104,8 +104,11 @@ function keepFault(root: string, keep: string): string | null {
 }
 
 /**
- * `spex verify [--full] [--keep <folder>] [<guard>…]`
- * (guards-17). Returns the exit status: 0 when every guard it
+ * `spex verify [--full | --revise] [--keep <folder>] [<guard>…]`
+ * (guards-17). With `--revise`, the agent `SPEX_AGENT` names brings
+ * a guard whose code changed and model did not in step (guards-64);
+ * without it, no agent is called, whatever `SPEX_AGENT` holds
+ * (guards-70). Returns the exit status: 0 when every guard it
  * checked passes or there is none, 3 where an agent's command revised
  * a file and the run is fit to publish, else 1. An interrupt stops the
  * copy being checked, removes every copy and exits 130 at once; a
@@ -116,9 +119,11 @@ export async function verify(words: string[]): Promise<number> {
   const args: string[] = [];
   let kept: string | undefined;
   let full = false;
+  let revise = false;
   for (let at = 0; at < words.length; at += 1) {
     const word = words[at];
     if (word === "--full") full = true;
+    else if (word === "--revise") revise = true;
     else if (word === "--keep" || word.startsWith("--keep=")) {
       const value = word === "--keep" ? words[++at] : word.slice("--keep=".length);
       if (value === undefined || value === "") {
@@ -130,6 +135,17 @@ export async function verify(words: string[]): Promise<number> {
       refuseUse("verify", `unknown option ${word}`);
       return 1;
     } else args.push(word);
+  }
+  // `--revise` is refused with `--full`, whatever `SPEX_AGENT` holds,
+  // and then without an agent to call (guards-27, guards-64).
+  if (revise && full) {
+    refuseUse("verify", "--revise cannot be given with --full");
+    return 1;
+  }
+  const agentCommand = revise ? agentWords() : null;
+  if (revise && agentCommand === null) {
+    refuseUse("verify", "--revise needs an agent \u2014 name its command in SPEX_AGENT");
+    return 1;
   }
   // The process of a copy tells of the modules it loads through
   // module.registerHooks, which Node has from 22.15.
@@ -219,9 +235,9 @@ export async function verify(words: string[]): Promise<number> {
     // Java and the jar are found once, and only when a guard needs TLC.
     let found: Promise<Tools> | undefined;
     const tools = (): Promise<Tools> => (found ??= findTools());
-    // Without `--full`, an agent `SPEX_AGENT` names brings a guard in
-    // step (guards-64); with it, or with no agent named, none is called.
-    const words = full ? null : agentWords();
+    // With `--revise`, the agent `SPEX_AGENT` names brings a guard in
+    // step (guards-64); without it, none is called (guards-70).
+    const words = agentCommand;
     // Each guard's check record as it stood before any agent's command
     // ran, the one whose parts a run keeps (guards-76).
     const agent = words === null ? null : { words, run: newAgentRun(), records: new Map(names.map((name) => [name, readRecord(root, name)])) };

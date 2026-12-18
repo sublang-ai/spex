@@ -174,7 +174,7 @@ write(${JSON.stringify(SPEC_FILE)}, old);`),
 }, 1000);`;
       const agent = standIn(`${COMMIT_B}
 spawn(process.execPath, ["-e", ${JSON.stringify(late)}], { detached: true, stdio: "ignore", env }).unref();`);
-      const ran = await spex(dir, ["verify"], { env: { SPEX_AGENT: agent.command } });
+      const ran = await spex(dir, ["verify", "--revise"], { env: { SPEX_AGENT: agent.command } });
       for (let waited = 0; !existsSync(done) && waited < 30; waited += 1) await new Promise((wake) => setTimeout(wake, 1000));
       assert.ok(existsSync(done), "the late process committed");
       const lines = block(ran.stdout);

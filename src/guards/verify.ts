@@ -262,11 +262,11 @@ export type Reproduced = { label: string; sequence: string };
 /** The project's own sequence, or each kept fault's first sequence. */
 export type ForbiddenCase = { label: string; onCode: string | null; by: { fault: string; sequence: string }[] };
 
-/** What a block says of bringing a guard in step: that no agent is
- * named (guards-70), or that the change already revises the guard
+/** What a block says of bringing a guard in step: that `--revise` is
+ * not given (guards-70), or that the change already revises the guard
  * (guards-63). */
 export type AgentLine =
-  | { kind: "no agent" }
+  | { kind: "not revised" }
   | { kind: "again" }
   /** What the agent's command changed, added or removed, sorted
    * (guards-65). */
@@ -1272,9 +1272,10 @@ export type Run = {
   /** With `--full`, nothing is taken from any check record and no
    * agent is called (guards-63). */
   full?: boolean;
-  /** Without `--full` and with `SPEX_AGENT` naming an agent: its words
-   * and what its commands did in the run (guards-64, guards-65); null
-   * otherwise. */
+  /** With `--revise`, which comes only without `--full` and with
+   * `SPEX_AGENT` naming an agent: its words and what its commands did
+   * in the run (guards-64, guards-65); null otherwise, no agent being
+   * called (guards-70). */
   agent?: { words: string[]; run: AgentRun; records?: ReadonlyMap<string, RecordRead> } | null;
 };
 
@@ -1357,7 +1358,8 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
     if (!codeAs && !modelAs) agent = { kind: "again" };
     else if (codeAs && modelAs) stepsOnly = true;
     else if (!codeAs && (run.agent ?? null) === null) {
-      agent = { kind: "no agent" };
+      // Without `--revise`, no agent is called (guards-70).
+      agent = { kind: "not revised" };
       stepsOnly = true;
     } else if (!codeAs && run.agent != null) {
       // Brought in step first (guards-64): what its command did settles

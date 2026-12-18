@@ -49,7 +49,7 @@ if (text.includes('"left":') && !fs.existsSync(${JSON.stringify(writer.notes)}))
     assert.equal(git(dir, ["check-ignore", "--", ignored]).trim(), ignored);
   }
   const names = second === "checked" ? [GUARD, OTHER] : [GUARD];
-  const ran = await spex(dir, ["verify", ...names], { env: { SPEX_AGENT: agent.command } });
+  const ran = await spex(dir, ["verify", "--revise", ...names], { env: { SPEX_AGENT: agent.command } });
   assert.ok(existsSync(writer.notes), ran.stdout + ran.stderr);
   assert.equal(ran.stderr, "", ran.stdout);
   return { ...ran, dir, lines: block(ran.stdout), all: ran.stdout.trimEnd().split("\n") };

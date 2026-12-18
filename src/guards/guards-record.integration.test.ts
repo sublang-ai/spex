@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-66), DR-260: `spex verify` with `SPEX_AGENT`
- * unset, on the fixture committed to a Git repository with the check
+ * Guards package (guards-66), DR-260: `spex verify`, without
+ * `--revise` and with `SPEX_AGENT` unset, on the fixture committed to a Git repository with the check
  * record a first run wrote, where what was done since touches the
  * lock's code, or touches nothing the guard depends on. The rows on
  * the guard's model, its items, the record itself and the option the
@@ -46,7 +46,7 @@ describe("spex verify: what a change to the code since the check record touches 
     assert.ok(before !== null && after !== null && after.bytes.equals(before.bytes), "the record's bytes as the first run left them");
   });
 
-  it("a comment added to a file of the lock's code names no agent, takes the model from the record and records the code", async () => {
+  it("a comment added to a file of the lock's code calls no agent without --revise, takes the model from the record and records the code", async () => {
     const dir = await recorded();
     const model = recordOf(dir)?.model;
     write(dir, SRC, COMMENTED_CODE);

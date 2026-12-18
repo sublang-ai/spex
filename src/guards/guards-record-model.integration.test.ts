@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-66), DR-260: `spex verify` with `SPEX_AGENT`
- * unset, on the fixture committed to a Git repository with the check
+ * Guards package (guards-66), DR-260: `spex verify`, without
+ * `--revise` and with `SPEX_AGENT` unset, on the fixture committed to a Git repository with the check
  * record a first run wrote, where what was done since touches the
  * guard's model files or its items, or the record itself; `--full`;
  * and `--since`, an option the command no longer takes.
@@ -56,7 +56,7 @@ import {
 
 useFixture();
 
-const USAGE = "Usage: spex verify [--full] [--keep <folder>] [<guard>…]";
+const USAGE = "Usage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]";
 
 /** A comment line added after a TLA+ file's `EXTENDS` line. */
 function commented(text: string, extends_: string): string {

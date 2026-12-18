@@ -571,8 +571,8 @@ Object.defineProperty(process, "stdout", { value: pipe });
     const dir = await project();
     const files = filesOf(dir);
     const cases: [string[], string][] = [
-      [["verify", "--fast"], "spex verify: unknown option --fast\nUsage: spex verify [--full] [--keep <folder>] [<guard>…]\n"],
-      [["verify", "--keep"], "spex verify: --keep needs a folder\nUsage: spex verify [--full] [--keep <folder>] [<guard>…]\n"],
+      [["verify", "--fast"], "spex verify: unknown option --fast\nUsage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]\n"],
+      [["verify", "--keep"], "spex verify: --keep needs a folder\nUsage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]\n"],
       [["verify", "lock-10"], "spex verify: lock-10 is no guard under guards/\n"],
       [["approve"], "spex approve: missing <guard>\nUsage: spex approve <guard>\n"],
       [["approve", GUARD, "x"], "spex approve: unexpected argument x\nUsage: spex approve <guard>\n"],

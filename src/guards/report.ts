@@ -163,8 +163,8 @@ function recordLines(name: string, record: Checked["record"]): string[] {
 function agentLines(agent: Checked["agent"]): string[] {
   if (agent === null) return [];
   switch (agent.kind) {
-    case "no agent":
-      return ["  Not brought in step: SPEX_AGENT names no agent."];
+    case "not revised":
+      return ["  Not brought in step: --revise is not given."];
     case "again":
       return ["  Not brought in step again: the change already revises the guard."];
     case "command":

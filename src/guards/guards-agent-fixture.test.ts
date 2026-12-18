@@ -298,8 +298,8 @@ function withoutRecords(at: Standing): Standing {
 }
 
 /**
- * Run `spex verify` with `args` in `dir`, `SPEX_AGENT` naming the
- * stand-in, and check that Spex itself changed nothing but the check
+ * Run `spex verify --revise` with `args` in `dir`, `SPEX_AGENT` naming
+ * the stand-in, and check that Spex itself changed nothing but the check
  * records: the project's files, `HEAD`, `git status --porcelain` and the
  * index are after the run as the stand-in left them, or, where it noted
  * nothing at its end, as they were before the run (guards-64,
@@ -313,7 +313,7 @@ export async function withAgent(
 ): Promise<Ran & { lines: string[]; after: string[] }> {
   const before = standing(dir);
   const command = typeof agent === "string" ? agent : agent.command;
-  const ran = await spex(dir, ["verify", ...args], { env: { SPEX_AGENT: command, ...env } });
+  const ran = await spex(dir, ["verify", "--revise", ...args], { env: { SPEX_AGENT: command, ...env } });
   const left = typeof agent === "string" ? [] : notes(agent).left;
   const expected = left.length === 0 ? before : left[left.length - 1];
   const now = withoutRecords(standing(dir));

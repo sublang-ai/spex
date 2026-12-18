@@ -56,7 +56,9 @@ export const NOT_RUN_AGAIN = "  Not run again: the model check and the proofs, a
 /** The eighth assumption, where steps 4 to 6 were not run (guards-23). */
 export const RECORD_ASSUMED = "             the check record is true of this model: not checked";
 
-export const NO_AGENT = "  Not brought in step: SPEX_AGENT names no agent.";
+/** The line of a guard whose code changed and model did not, in a run
+ * without `--revise` (guards-70). */
+export const NO_AGENT = "  Not brought in step: --revise is not given.";
 export const AGAIN = "  Not brought in step again: the change already revises the guard.";
 
 /** The line of a run that removed the guard's check record. */

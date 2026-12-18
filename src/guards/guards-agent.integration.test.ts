@@ -2,18 +2,19 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-68), DR-258, DR-260: `spex verify` with
- * `SPEX_AGENT` naming a stand-in, on the fixture committed to a Git
+ * Guards package (guards-68), DR-258, DR-260, DR-265: `spex verify
+ * --revise` with `SPEX_AGENT` naming a stand-in, on the fixture committed to a Git
  * repository with the check record a first run wrote and a comment
  * then added to two files of the lock's code: when the agent's command
- * runs, what it is given, and what a command that revises nothing, or
- * never ends, comes to.
+ * runs, what it is given, when it does not run or `--revise` is
+ * refused, and what a command that revises nothing, or never ends,
+ * comes to.
  */
 
 import assert from "node:assert/strict";
 import { readFileSync, realpathSync } from "node:fs";
 import { describe, it } from "node:test";
-import { B, GUARD_FILE, GUARD_YAML, NOT_PROVED, PROVED, RECORD, RECORD_FORMAT, RECORD_WRITTEN, SRC, git, gone, read, swap, write, useFixture } from "./guards-fixture.test.js";
+import { B, GUARD_FILE, GUARD_YAML, NOT_PROVED, PROVED, RECORD, RECORD_FORMAT, RECORD_WRITTEN, SRC, block, git, gone, read, spex, swap, write, useFixture } from "./guards-fixture.test.js";
 import { AGAIN, NO_AGENT, codeMap, fourLines, mapDigest, recheckProofs, recordOf, saysThenFour } from "./guards-record-fixture.test.js";
 import { COMMENTED_B, NAMES, PROMPT, changedSinceRecord, notes, standIn, standing, withAgent } from "./guards-agent-fixture.test.js";
 
@@ -60,16 +61,41 @@ describe("spex verify with an agent that brings the guard in step (guards-68)", 
     assert.equal(ran.code, PROVED ? 0 : 1, ran.stdout);
   });
 
-  it("runs no agent with SPEX_AGENT empty or with --full, in place of the first run", async () => {
+  it("runs no agent without --revise or with --full, in place of the first run", async () => {
     const dir = await changedSinceRecord([SRC, NAMES]);
     const record = read(dir, RECORD);
     const agent = standIn("");
-    const empty = await withAgent(dir, [], "");
-    assert.equal(empty.lines[3], NO_AGENT, empty.stdout);
+    // Without --revise, SPEX_AGENT naming the stand-in calls no agent
+    // (guards-70).
+    const plain = await spex(dir, ["verify"], { env: { SPEX_AGENT: agent.command } });
+    assert.equal(block(plain.stdout)[3], NO_AGENT, plain.stdout);
     write(dir, RECORD, record);
-    const full = await withAgent(dir, ["--full"], agent);
-    saysThenFour(full.lines, null);
+    const full = await spex(dir, ["verify", "--full"], { env: { SPEX_AGENT: agent.command } });
+    saysThenFour(block(full.stdout), null);
     assert.equal(notes(agent).given.length, 0, "the stand-in never ran");
+  });
+
+  it("refuses --revise with --full, or with no agent in SPEX_AGENT, before any guard is checked", async () => {
+    const dir = await changedSinceRecord([SRC, NAMES]);
+    const agent = standIn("");
+    const before = standing(dir);
+    const usage = "Usage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]";
+    const cases: [string[], string | null, string][] = [
+      [["--revise"], null, "spex verify: --revise needs an agent — name its command in SPEX_AGENT"],
+      [["--revise"], "", "spex verify: --revise needs an agent — name its command in SPEX_AGENT"],
+      [["--revise"], " \t ", "spex verify: --revise needs an agent — name its command in SPEX_AGENT"],
+      // With --full beside it, whatever SPEX_AGENT holds.
+      [["--full", "--revise"], agent.command, "spex verify: --revise cannot be given with --full"],
+      [["--revise", "--full"], null, "spex verify: --revise cannot be given with --full"],
+    ];
+    for (const [args, held, said] of cases) {
+      const ran = await spex(dir, ["verify", ...args], { env: { SPEX_AGENT: held } });
+      assert.equal(ran.stderr, `${said}\n${usage}\n`, `spex verify ${args.join(" ")} with SPEX_AGENT ${JSON.stringify(held)}`);
+      assert.equal(ran.stdout, "", "nothing on standard output");
+      assert.equal(ran.code, 1);
+    }
+    assert.equal(notes(agent).given.length, 0, "the stand-in never ran");
+    assert.deepEqual(standing(dir), before, "no guard was checked: nothing changed");
   });
 
   it("runs no agent where the change revises the guard already", async () => {
