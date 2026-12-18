@@ -3625,7 +3625,7 @@ describe('the repository\'s skills', () => {
     }
     assert.match(items, /`none` means no recorded part to compare, `unknown` means the guard could not be read whole/);
     assert.match(items, /versions of Spex, TLC and the proof system.*do not affect reuse[^\n]*Digest matches alone never establish a pass/);
-    assert.match(items, /Resolve any input conflicts first\.\s+Never splice digests from different check records\.\s+In the project's working folder, run `spex verify <guard>` for each affected guard by name with `SPEX_AGENT` unset/);
+    assert.match(items, /Resolve any input conflicts first\.\s+Never splice digests from different check records\.\s+In the project's working folder, run `spex verify <guard>` for each affected guard by name without `--revise`/);
     assert.match(items, /^With the person, from the specs, write in one spec package:$/m, 'the first step writes the items with the person from the specs');
     assert.match(items, /\*\*rule\*\*, a behavior item[^\n]*split it first/, 'the rule is a behavior item, a broader item split first');
     assert.match(items, /\*\*guard item\*\*[^\n]*\*\*cases\*\*/, 'and the guard item with its cases');
@@ -3725,7 +3725,10 @@ describe('the repository\'s skills', () => {
     assert.match(text, /keep drafting\. Model the code as it stands.*let TLC explore that path\.\s+Run `spex verify <guard>`.*show the person the result before suggesting or making a fix/);
     assert.match(text, /If TLC finds no breach, exercise that path in Step 6 or explain what the check missed/);
     assert.match(guardZh, /按代码现状建模.*\s+在建议或动手修复之前，先运行 `spex verify <guard>`，向用户展示结果/);
-    assert.match(text, /While drafting, run `spex verify <guard>` with `SPEX_AGENT` unset/);
+    assert.match(text, /While drafting, run `spex verify <guard>` without `--revise` to check just this guard without calling another agent/);
+    assert.match(text, /Reserve `--full` for a requested comparison or proof statements the check record would skip, a fresh check when the proofs were not accepted, fresh trials of the kept faults after a change to a test or helper no digest of the record covers, or a record the project cannot trust/);
+    assert.match(guardZh, /起草时，不加 `--revise`，运行 `spex verify <guard>`/);
+    assert.match(guardZh, /`--full` 只留给以下情形[^\n]*证明未被接受后的重新检查[^\n]*重新试验留存缺陷[^\n]*项目无法信任的记录/);
     assert.match(text, /A change to a translation or proof file already makes Spex check the model and proofs again/);
     assert.match(sequence, /Run `spex verify <guard>`/, 'the fourth step targets the guard');
     assert.match(sequence, /For a fresh comparison skipped by the record, run `spex verify --full <guard>`/);
@@ -3878,6 +3881,12 @@ describe('the repository\'s skills', () => {
     assert.match(check, /Accept `Not run again:[^`]+` in place of the cases, comparison, model and proof lines/);
     assert.match(check, /Tell the person those results came from the check record\. Still check the current result, kept faults and forbidden cases/);
     assert.match(check, /`Does not pass — not approved` with no other reason, or `Passes` if the approval is already current/);
+    assert.match(check, /Accept `Not run again: the kept faults, as the check record holds them\.` in place of the kept fault lines and of the forbidden case lines the code as it stands does not do/, 'the kept faults alone accepted from the check record');
+    assert.match(guardZh, /出现 `Not run again: the kept faults, as the check record holds them\.` 时，用这一行代替各留存缺陷行/);
+    assert.match(check, /Name in `sinks` the texts by which the project's code reaches the guarded effect[^\n]*under `apart`, file by file, the tests among the files searched that hold one, saying in the review note why each is apart/, 'sinks named and tests that hold them listed under apart with the reason');
+    assert.match(check, /Place a probe at the sink where one fits/, 'a probe placed at the sink');
+    assert.match(check, /Say why each path under `apart` holds a sink and is no code the rule depends on/, 'the review note says why each path is apart');
+    assert.match(guardZh, /在 `sinks` 中写下各个汇点[^\n]*含有汇点的测试逐个文件列入 `apart`，并在审查说明中写明每个为何另列/);
     assert.match(proofs, /`RuleProved`/, 'naming RuleProved');
     assert.match(proofs, /`AgreementProved`/, 'and AgreementProved');
     assert.match(proofs, /\bdeclare more values\b/, 'a false statement has more values declared');
@@ -4027,16 +4036,20 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /Where the changed code can do what the rule forbids, still revise the model to say what the code does\. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the result `Rule broken on the model`, with its sequence, for the person\./, 'a broken rule left for the person');
     assert.match(instep, /^- Change no other guard's check record\.$/m, 'no other guard\'s check record');
     assert.match(instep, /^- Run `spex verify <guard>`, then commit what you revise with the check record `guards\/<guard>\/checked\.json` it leaves/m, 'it runs spex verify and commits what it revises with the check record');
-    assert.match(instep, /Run with `SPEX_AGENT` unset/);
+    assert.match(instep, /First check that `spex verify --help` lists `--revise`; if it does not, report the output of `spex --version` and stop\. Give no `--revise`, so it calls no agent/, 'it checks for --revise first and runs without it');
+    assert.match(instep, /^- Drop no sink from the declaration's `sinks`\. List a file under `apart` only where it is a test of the sink, and say why in the binding's review note, which you commit\.$/m, 'it drops no sink and keeps apart to tests of the sink with the reason in the review note');
+    assert.match(guardZh, /不从声明的 `sinks` 中删去任何汇点。只有当某个文件是汇点的测试时，才把它列入 `apart`，并在绑定的审查说明中写明原因/);
     assert.match(reference('results.md'), /the agent runs `spex verify <guard>` only for its assigned guard/);
-    assert.match(instep, /a later run, on that commit and naming no agent, checks it/, 'for the run that follows to check');
+    assert.match(instep, /a later run, on that commit and without `--revise`, checks it/, 'for the run that follows to check');
     assert.match(text, /\bWithout subagents\b[^.]*\bthe translations were not independent\b/, 'guard names the fallback without subagents');
     assert.match(text, /\bWhen an item of the guard changes\b[^\n]*\bDraft the translations and their proofs again, from Step 3[^\n]*\bbefore you ask for approval\b/, 'a changed item has the translations and their proofs drafted again');
     assert.match(String(guard.frontmatter.compatibility), /\bRequires the spex command\b/, 'the compatibility field says the skill needs the spex command');
     assert.match(String(guard.frontmatter.compatibility), /\bJava 11 or later\b/, 'and Java');
-    assert.match(text, /`spex verify --help`[^\n]*`--full` and `--keep`[^\n]*`npx @sublang\/spex verify --help`/);
+    assert.match(text, /`spex verify --help` for `--full`, `--revise` and `--keep`[^\n]*`npx @sublang\/spex verify --help`/);
+    assert.match(text, /A CLI without `--revise` calls the agent `SPEX_AGENT` names unasked/, 'what a CLI without --revise does');
+    assert.match(guardZh, /`--full`、`--revise` 和 `--keep`[^\n]*没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理/);
     assert.match(text, /`spex --version` or `npx @sublang\/spex --version`/);
-    assert.match(text, /If either option is missing, report the missing options[^\n]*Stop without switching builds/);
+    assert.match(text, /If an option is missing, report the missing options[^\n]*Stop without switching builds/);
     for (const instructions of [text, guardZh]) {
       assert.doesNotMatch(instructions, /@sublang\/spex@(?:latest|next)|node \/path\/to\/spex|git -C \/path\/to\/spex/);
     }
