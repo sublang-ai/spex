@@ -7,7 +7,7 @@
 
 Accepted (2026-12-08); revised (2026-12-14).
 Amends [DR-244](244-a-guard-is-checked-on-the-implementation.md), [DR-252](252-a-guard-is-kept-beside-the-code.md).
-Amended by [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md).
+Amended by [DR-257](257-the-model-follows-the-code.md), [DR-258](258-a-guard-keeps-in-step-with-the-code.md), [DR-265](265-checks-follow-what-a-change-can-affect.md).
 
 ## Context
 
