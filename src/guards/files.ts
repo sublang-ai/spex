@@ -438,7 +438,8 @@ export function loadBinding(root: string, name: string): { binding: Binding } {
 
   const base = realpathSync.native(root);
   const folderFiles = filesUnder(root, base, folder);
-  const loaded: Record<string, string> = {};
+  // No prototype, so that a path named __proto__ is a key of its own.
+  const loaded = Object.create(null) as Record<string, string>;
   let text = "";
   for (const path of folderFiles) {
     const bytes = readFileSync(abs(root, path));
@@ -535,18 +536,28 @@ export function isCode(root: string, binding: BindingDeclaration, path: string):
  * (guards-65), and one that cannot be resolved counts.
  */
 export function ofCodePath(root: string, binding: BindingDeclaration, path: string): boolean {
-  const under = (folder: string): boolean => path === folder || path.startsWith(`${folder}/`);
   try {
-    if (isCode(root, binding, path)) return true;
-    const parts = path.split("/");
-    if (parts.includes("node_modules") || parts.includes(".git")) return false;
-    if (!binding.files.some(under)) return false;
-    if (binding.code.length > 0 && !binding.code.some(under)) return false;
-    // The fallback by name must still exclude a link to a probe.
-    return binding.probes.length === 0 || !isProbeOf(root, binding, path);
+    return ofCodePathOrThrow(root, binding, path);
   } catch {
     return true;
   }
+}
+
+/** As `ofCodePath`, but a path that cannot be resolved throws what the
+ * system said, for the sink search to name it (guards-83). */
+function ofCodePathOrThrow(root: string, binding: BindingDeclaration, path: string): boolean {
+  if (isCode(root, binding, path)) return true;
+  const parts = path.split("/");
+  if (parts.includes("node_modules") || parts.includes(".git")) return false;
+  if (!binding.files.some((folder) => under(folder, path))) return false;
+  if (binding.code.length > 0 && !binding.code.some((folder) => under(folder, path))) return false;
+  // The fallback by name must still exclude a link to a probe.
+  return binding.probes.length === 0 || !isProbeOf(root, binding, path);
+}
+
+/** Whether `path` is `folder` or under it, by its words. */
+function under(folder: string, path: string): boolean {
+  return path === folder || path.startsWith(`${folder}/`);
 }
 
 /**
@@ -555,7 +566,9 @@ export function ofCodePath(root: string, binding: BindingDeclaration, path: stri
  * files searched are those a run copies of `files`, links followed and
  * entries left out as a copy leaves them; a file is held apart where it
  * is of the code the rule depends on, a probe, under `guards/`, links
- * followed, or a path of `apart` or under one. A file holds a sink where
+ * followed, or a path of `apart` or under one, by its words or where it
+ * leads. A file whose place cannot be resolved is named with the
+ * system's words. A file holds a sink where
  * its bytes hold the sink's bytes, wherever they stand. The first file
  * in sorted order is named, with the first sink `sinks` lists that it
  * holds; a file that cannot be read is named with the system's words.
@@ -590,7 +603,10 @@ export function sinkFault(root: string, binding: BindingDeclaration): string | n
       // where it leads, links followed: under guards/ or a path of
       // apart. A folder that stands there is still walked, as a copy
       // walks it, for a link in it can lead out again.
-      if (!file || (guards !== null && inside(guards, real)) || apart.some((entry) => reaches(entry, real))) return;
+      // A path of apart holds a file by its words too, as a path of code
+      // does, so a copied file there that links elsewhere stays apart.
+      if (!file || (guards !== null && inside(guards, real))) return;
+      if (apart.some((entry) => reaches(entry, real)) || binding.apart.some((entry) => under(entry, path))) return;
       found.add(path);
       return;
     }
@@ -610,7 +626,13 @@ export function sinkFault(root: string, binding: BindingDeclaration): string | n
     if (failed.has(path)) return `sinks: ${path}: ${failed.get(path)}`;
     // Of the code as the code digest counts it (guards-75), a probe
     // left out of both.
-    if (ofCodePath(root, binding, path) || isProbeOf(root, binding, path)) continue;
+    // A file whose place cannot be resolved is named, never taken for
+    // code.
+    try {
+      if (ofCodePathOrThrow(root, binding, path) || isProbeOf(root, binding, path)) continue;
+    } catch (error) {
+      return `sinks: ${path}: ${said(error)}`;
+    }
     let bytes: Buffer;
     try {
       bytes = readFileSync(abs(root, path));
