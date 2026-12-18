@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=1a6fff86f26201c36d58adc6eea97ea13bd771ba014f491b1cb5f85607ef6c1e own=e8299ed6d8293d651f5d79c882733edcf7de58c80faeed4547057247d11e43d8 -->
+<!-- skill-atlas:source sha256=6d723138c94ac3b992f74899cccc62e171376c0362864fe602c85e3fbcc1b346 own=083d4d394db9137ce5802dbb49d5d4b12a086ef86cad3d782fd9bf55a5e21929 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -955,7 +955,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `the tests reach the behavior that matters: not checked; the module tries each step of the model once` | 在代码上只尝试了已声明的事件，只用了已声明的值，模型的每一步都只从一个序列出发 |
 | `the tests reach the behavior that matters: not checked; the result says how much of the model the records reached, and not that the code met a forbidden case's steps` | 只有探针时：运行什么由项目的测试选择，计数那一行说明它们到达了模型的多少步 |
 | `the check record is true of this model: not checked` | 模型检查和证明取自检查记录时：它们在这个模型上成立这一点不再检查。完整运行 `spex verify --full` 不依赖任何记录 |
-| `the check record is true of these kept faults: not checked` | 留存缺陷取自检查记录时，作为最后一项：第二行和第六行所说每个留存缺陷检查了什么，是写下这份记录的那些运行所发现的。不是探针的测试或辅助文件不在任何摘要之下：改动它们之后，运行 `spex verify --full` |
+| `the check record is true of these kept faults: not checked` | 留存缺陷取自检查记录时，作为最后一项：第二行和第六行所说每个留存缺陷检查了什么，是写下这份记录的那些运行所发现的。检查记录各项摘要之外的测试或辅助文件也能改变留存缺陷的结果：改动它们之后，运行 `spex verify --full` |
 
 守卫通过时，留存缺陷表明：同样的检查在带有已知缺陷的代码上能看到规则被违反，并且每个禁止用例都能在代码上发生。
 
@@ -1111,7 +1111,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 ```
 
 这时它的 `assumes:` 各行以 `the check record is true of this model: not checked` 和 `the check record is true of these kept faults: not checked` 结束，区块在版本各行之后写着 `Not run again: the kept faults, as the check record holds them.`：结果依赖于存有这份记录的提交。
-如果需要重新进行检查记录会让它跳过的检查，例如更换了证明系统之后，或改动了不是探针的测试或辅助文件之后，就运行 `spex verify --full <guard>`。它不调用代理，只更新这个守卫的记录。
+如果需要重新进行检查记录会让它跳过的检查，例如更换了证明系统之后，或改动了检查记录各项摘要之外的测试或辅助文件之后，就运行 `spex verify --full <guard>`。它不调用代理，只更新这个守卫的记录。
 
 不是 `spex verify` 所写形式的记录算作没有记录。
 两个各自改变了守卫模型的分支合并之后，记录中有一处冲突；运行会说明这一点，检查一切，并重新写入它：

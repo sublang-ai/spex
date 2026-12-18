@@ -1294,7 +1294,7 @@ Commit it with the guard and each revision unless [a breach or disputed guarante
 Where a readable record's `model` part matches the current model digest, `spex verify` does not run the model check and the proofs again, and says `Not run again: the model check and the proofs, as the check record holds them.`
 Where it holds the model and not the code, the code changed and the model did not: the guard is to be brought in step ([SKILL.md](../SKILL.md#bringing-a-guard-in-step)).
 Where the model, the code, the binding's folder, the probes and the kept faults are all as the `faults` part holds them, it tries no kept fault, takes from the record that each was caught, and says `Not run again: the kept faults, as the check record holds them.`
-No digest covers a test or a helper that is no probe: after changing one, run `spex verify --full <guard>` so that the kept faults are tried afresh.
+After changing a test or a helper outside the recorded digests, run `spex verify --full <guard>` so that the kept faults are tried afresh.
 `spex verify --full` takes nothing from any record.
 Never write or edit the record by hand.
 A record that cannot be read, as after a merge conflict, counts as none.

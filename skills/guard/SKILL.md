@@ -411,7 +411,7 @@ Otherwise run `spex verify <guard>` until its report shows all of these:
 
 Accept `Not run again: the model check and the proofs, as the check record holds them.` in place of the cases, comparison, model and proof lines.
 Accept `Not run again: the kept faults, as the check record holds them.` in place of the kept fault lines and of the forbidden case lines the code as it stands does not do.
-Tell the person those results came from the check record. Still check the current result, kept faults and forbidden cases the run reports.
+Tell the person those results came from the check record. Still check the current result, kept faults and forbidden cases the run reports. The record holds no sequence and no kept fault's forbidden cases: for kept faults taken from it, report only that the record holds every kept fault caught and every forbidden case reproduced, with the number of kept faults.
 
 [references/results.md](references/results.md) says what every other line means and what to do next.
 
@@ -430,12 +430,12 @@ Tell the person those results came from the check record. Still check the curren
   - If the defect gave a different result that the rule still allows, choose a fault that breaks the rule.
 - Never weaken a case, a translation, a proof's statement or the declared values to get a pass, and never make a probe report what the model expects.
 
-Then tell the person what it found: each case in plain words with its kind, each kept fault with its outcome and, if caught, the sequence that caught it and any forbidden cases it reproduced, the result with its counts, and every one of the report's `assumes` lines.
+Then tell the person what it found: each case in plain words with its kind, each kept fault tried in this run with its outcome and, if caught, the sequence that caught it and any forbidden cases it reproduced, or, for kept faults taken from the check record, only what the record holds of them, the result with its counts, and every one of the report's `assumes` lines.
 Say which part is which: TLC checked the model completely at the declared values; the proof system proved, for any values, that each model keeps the rule and that the translations agree; the code was validated against the model on every step of the model at the declared values, each from one sequence, or on the sequences the project's tests recorded, of which the report says how much of the model they reached.
 `Rule proved, code validated` is no proof about the code: the code can still break the rule in a run no test made.
 Never say that the code or the guard is verified, valid or proved.
 Show the person the shared review note.
-For a fault that restores the expected state before return, identify the forbidden intermediate effect in the recorded sequence that caught it.
+For a fault that restores the expected state before return and was tried in this run, identify the forbidden intermediate effect in the recorded sequence that caught it.
 
 If the draft is ready and only approval is missing, show the person the whole guard item, the whole rule and the full text of every item either cites directly.
 Read them from the specs. Show each case's kind and plain words with its steps from `guard.yaml`. The steps help the person review the mapping. Only the items are approved.
@@ -446,7 +446,7 @@ After approval, run `spex verify <guard>` again and check for `Passes`.
 Unless a breach or dispute blocks the draft, commit the check record `guards/<guard>/checked.json` with the guard.
 Name the files to commit: the spec file, `guards/<guard>/` with its check record, `guards/bindings/<binding>/` and each probe and test you wrote.
 
-Your final report names the guard and its rule, its cases with their kinds, the translations that stand, those dropped and each question settled, by the code or by the person, the module, probes or both, the kept faults and the forbidden cases each reproduces, the result with what it assumes, the versions of TLC, the proof system and Java the report names, and whether the translations were independent.
+Your final report names the guard and its rule, its cases with their kinds, the translations that stand, those dropped and each question settled, by the code or by the person, the module, probes or both, the kept faults and, for those tried in this run, the forbidden cases each reproduces, or that they were taken from the check record, the result with what it assumes, the versions of TLC, the proof system and Java the report names, and whether the translations were independent.
 Include the Spex version and, for a source build, its commit.
 Name any fix you made to the project's own code and the regression test that reaches the breach.
 Report approval as pending, recorded by the person, recorded by you on their express delegation, or already current, as far as you know. Never infer who approved from the record.
@@ -489,7 +489,7 @@ Without `--revise` the guard is checked as it stands, with `Not brought in step:
 - A second guard on the same interface reuses the binding: start at Step 1 with a new rule and name the same binding in its guard file.
 - A change to a probe, a translation, a kept fault or the binding alone needs no new approval.
   Run `spex verify <guard>`. With probes, use `--keep` to [check the contribution](references/evidence.md#check-the-contribution) of each test the review note relies on, even when the driver reaches every model step.
-  No digest of the check record covers a test or a helper that is no probe: after changing one, run `spex verify --full <guard>` so that the kept faults are tried afresh.
+  After changing a test or a helper outside the recorded digests, run `spex verify --full <guard>` so that the kept faults are tried afresh.
 
 ## Rules that hold throughout
 

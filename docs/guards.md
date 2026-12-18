@@ -146,7 +146,7 @@ A file of `code`, a probe and a file under `guards/` may hold one, and so may a 
 
 ```yaml
 sinks:
-  - 'lock.holder = '
+  - 'lock.holder ='
 apart:
   - src/lock.test.mjs
 ```
@@ -155,7 +155,7 @@ Any other copied file that holds a sink leaves the guard one that cannot be chec
 
 ```text
 lock-9
-  Cannot be checked — binding.yaml: sinks: src/admin.mjs holds 'lock.holder = ' outside the code the rule depends on — list it under code, or under apart
+  Cannot be checked — binding.yaml: sinks: src/admin.mjs holds 'lock.holder =' outside the code the rule depends on — list it under code, or under apart
 ```
 
 So code that reaches the guarded effect outside the code the rule depends on cannot slip past the guard.
@@ -560,7 +560,7 @@ That run can reuse the model check and proofs.
 You can commit the guard, approval and final check record together.
 
 A record has no time, machine or revision in it, so two runs that find the same write the same bytes.
-Each digest is of the files the tools read: a file changed while a guard is checked leaves its part as the record held it.
+Each digest is of the files the tools read: a file changed while a guard is checked leaves its `model` or `code` part as the record held it, and drops its `faults` part.
 The record is the file at its path: Spex reads and writes nothing through a link there.
 A run that finds what the record says changes nothing, and prints no line about it.
 
@@ -615,7 +615,7 @@ lock-9 — checks the rule lock-3:
 The block says `Not run again` in place of the four lines from `Cases, without the code:` to `Proofs:`, and again in place of the lines on the kept faults, and counts the record among what the result assumes, once for the model and once for the kept faults.
 A forbidden case your code as it stands does is still reported: the record cannot vouch for code that does what the rule forbids.
 
-No digest covers a test or a helper that is no probe, though a kept fault's result can depend on it.
+A kept fault's result can depend on a test or a helper outside the recorded digests.
 After changing one, run `spex verify --full <guard>` to try the kept faults afresh; every release does.
 A machine with no proof system can still find the rule proved this way, by the record.
 

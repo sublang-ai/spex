@@ -953,7 +953,7 @@ The report's `assumes:` lines say what every result takes for granted, each with
 | `the tests reach the behavior that matters: not checked; the module tries each step of the model once` | Only the declared events were tried on the code, with only the declared values, each step of the model from one sequence |
 | `the tests reach the behavior that matters: not checked; the result says how much of the model the records reached, and not that the code met a forbidden case's steps` | With probes alone: the project's tests chose what ran, and the line of counts says how many of the model's steps they reached |
 | `the check record is true of this model: not checked` | Where the model check and the proofs were taken from the check record: that they held on this model is not checked again. A full run, `spex verify --full`, rests on no record |
-| `the check record is true of these kept faults: not checked` | Last, where the kept faults were taken from the check record: what the second and sixth lines say each kept fault checks is what the runs that wrote the record found. A test or helper that is no probe is under no digest: after changing one, run `spex verify --full` |
+| `the check record is true of these kept faults: not checked` | Last, where the kept faults were taken from the check record: what the second and sixth lines say each kept fault checks is what the runs that wrote the record found. A test or helper outside the recorded digests can change a kept fault's result: after changing one, run `spex verify --full` |
 
 On a passing run the kept faults show that the same check, on code with a known defect, sees the rule broken, and that each forbidden case can happen on the code.
 
@@ -1109,7 +1109,7 @@ Where nothing changed since the record was committed, from the guard's `Approval
 ```
 
 Its `assumes:` lines then end with `the check record is true of this model: not checked` and `the check record is true of these kept faults: not checked`, and after the versions the block says `Not run again: the kept faults, as the check record holds them.`: the result rests on the commit that holds the record.
-If you need a fresh check that the record would skip, for example after a change of proof system or after changing a test or helper that is no probe, run `spex verify --full <guard>`. It calls no agent and updates only this guard's record.
+If you need a fresh check that the record would skip, for example after a change of proof system or after changing a test or helper outside the recorded digests, run `spex verify --full <guard>`. It calls no agent and updates only this guard's record.
 
 A record that is not in the form `spex verify` writes counts as none.
 After two branches that each changed the guard's model are merged, the record holds a conflict; the run says so, checks everything, and writes it anew:

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=382c38be2ec8dd409f3b9aa245e301c00b57e552dc1b95cc8e7055509edf0fa5 own=fc4b3a57018f50b245b33ce5e4a90953c9b35dbe6c217a5f6334a37e2d04413f -->
+<!-- skill-atlas:source sha256=4e730178aac4eb72607b44574386d14eb641987970f0c4ccc74ca997880b7aa5 own=b5f088f3fde36febd056727a90be9b59cb01dc53177b0d99c30edf15ec03c092 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -1296,7 +1296,7 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 如果可读记录的 `model` 部分与当前模型的摘要相符，`spex verify` 就不再运行模型检查和证明，并写出 `Not run again: the model check and the proofs, as the check record holds them.`
 如果它与模型相符而与代码不符，那就是代码改变了而模型没有：守卫需要跟上变更（[SKILL.zh-CN.md](../SKILL.zh-CN.md#让守卫跟上变更)）。
 如果模型、代码、绑定文件夹、探针和留存缺陷都与 `faults` 部分所记的相符，它就不试验任何留存缺陷，从记录中认定每个缺陷都被抓住，并写出 `Not run again: the kept faults, as the check record holds them.`
-任何摘要都不涵盖不是探针的测试或辅助文件：改动这样的文件后，运行 `spex verify --full <guard>`，重新试验留存缺陷。
+改动检查记录各项摘要之外的测试或辅助文件后，运行 `spex verify --full <guard>`，重新试验留存缺陷。
 `spex verify --full` 不从任何记录中取用什么。
 绝不要手写或手改这份记录。
 无法读取的记录（例如合并冲突之后）算作没有记录。

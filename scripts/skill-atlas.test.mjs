@@ -3883,6 +3883,37 @@ describe('the repository\'s skills', () => {
     assert.match(check, /`Does not pass — not approved` with no other reason, or `Passes` if the approval is already current/);
     assert.match(check, /Accept `Not run again: the kept faults, as the check record holds them\.` in place of the kept fault lines and of the forbidden case lines the code as it stands does not do/, 'the kept faults alone accepted from the check record');
     assert.match(guardZh, /出现 `Not run again: the kept faults, as the check record holds them\.` 时，用这一行代替各留存缺陷行/);
+    // Kept faults taken from the check record give no sequence and no fault's forbidden cases: those are asked of trials alone.
+    assert.match(text, /The record holds no sequence and no kept fault's forbidden cases: for kept faults taken from it, report only that the record holds every kept fault caught and every forbidden case reproduced, with the number of kept faults\./, 'reused kept faults reported in aggregate');
+    assert.match(text, /each kept fault tried in this run with its outcome and, if caught, the sequence that caught it[^\n]*for kept faults taken from the check record, only what the record holds of them/, 'a catching sequence only for a fault tried');
+    assert.match(text, /restores the expected state before return and was tried in this run, identify the forbidden intermediate effect/, 'an intermediate effect only for a fault tried');
+    assert.match(text, /the kept faults and, for those tried in this run, the forbidden cases each reproduces, or that they were taken from the check record/, 'the final report on reused kept faults');
+    assert.doesNotMatch(text, /each kept fault with its outcome and, if caught/, 'no catching sequence asked of every kept fault');
+    assert.match(guardZh, /检查记录不保存任何序列，也不保存每个留存缺陷再现了哪些禁止用例：对取自记录的留存缺陷，只报告记录表明每个留存缺陷都被抓住、每个禁止用例都被再现，并给出留存缺陷的数目。/);
+    assert.match(guardZh, /本次运行试验的每个留存缺陷的检查结果（如已抓住，给出抓住它的序列及它再现的禁止用例），对取自检查记录的留存缺陷则只说记录所保存的内容/);
+    assert.match(guardZh, /在返回前恢复预期状态、且在本次运行中试验过的缺陷/);
+    assert.match(guardZh, /本次运行试验过的每个缺陷再现的禁止用例（或说明它们取自检查记录）/);
+    // A test or helper can be covered through the binding's folder or `code`: only one outside the recorded digests escapes them.
+    const DOCS = path.join(REPO, 'docs', 'guards.md');
+    const docs = fs.readFileSync(DOCS, 'utf8');
+    for (const [name, guidance] of [['SKILL.md', text], ['formats.md', reference('formats.md')], ['results.md', reference('results.md')], ['docs/guards.md', docs]]) {
+      assert.match(guidance, /a test or (?:a )?helper outside the recorded digests/i, `${name}: a test or helper outside the recorded digests`);
+      assert.doesNotMatch(guidance, /(?:test or (?:a )?helper|helper) that is no probe|no probe is under no digest/, `${name}: no claim that every test or helper beyond the probes is undigested`);
+    }
+    for (const file of ['SKILL.zh-CN.md', 'references/formats.zh-CN.md', 'references/results.zh-CN.md']) {
+      const zh = fs.readFileSync(path.join(guard.dir, file), 'utf8');
+      assert.match(zh, /检查记录各项摘要之外的测试或辅助文件/, `${file}: a test or helper outside the recorded digests`);
+      assert.doesNotMatch(zh, /不是探针的测试或辅助文件/, `${file}: no claim about every test or helper that is no probe`);
+    }
+    // A part whose digests differ keeps its model or code part and drops its faults part (guards-76).
+    assert.match(docs, /a file changed while a guard is checked leaves its `model` or `code` part as the record held it, and drops its `faults` part\./);
+    // Every sink the guide shows is one the declaration loads: printable ASCII with no space at either end (guards-3).
+    const sinks = [...docs.matchAll(/^sinks:\n((?:  - .*\n)+)/gm)].flatMap((m) => m[1].trimEnd().split('\n').map((l) => l.replace(/^  - '(.*)'$/, '$1')));
+    assert.ok(sinks.length > 0, 'the guide shows a sink');
+    for (const sink of sinks) {
+      assert.match(sink, /^[\x21-\x7E](?:[\x20-\x7E]*[\x21-\x7E])?$/, `the sink '${sink}' is printable ASCII with no space at either end`);
+      assert.ok(docs.includes(`holds '${sink}' outside the code the rule depends on`), `the error the guide shows names the sink '${sink}' as written`);
+    }
     assert.match(check, /Name in `sinks` the texts by which the project's code reaches the guarded effect[^\n]*under `apart`, file by file, the tests among the files searched that hold one, saying in the review note why each is apart/, 'sinks named and tests that hold them listed under apart with the reason');
     assert.match(check, /Place a probe at the sink where one fits/, 'a probe placed at the sink');
     assert.match(check, /Say why each path under `apart` holds a sink and is no code the rule depends on/, 'the review note says why each path is apart');
