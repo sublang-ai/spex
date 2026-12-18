@@ -480,6 +480,9 @@ function resultLines(report: Checked): string[] {
 }
 
 function faultLines(report: Checked): string[] {
+  // Kept faults taken from the check record: one line in place of
+  // theirs (guards-63).
+  if (report.faultsNotRunAgain) return ["  Not run again: the kept faults, as the check record holds them."];
   const lines: string[] = [];
   for (const fault of report.faults) {
     if (fault.caught === null) {
@@ -503,6 +506,9 @@ function forbiddenLines(report: Checked): string[] {
       lines.push(`${opening} the code as it stands does this`, `    ${entry.onCode}`);
       continue;
     }
+    // With the kept faults taken from the check record, only a case
+    // the code as it stands does has a line (guards-63, guards-71).
+    if (report.faultsNotRunAgain) continue;
     if (entry.by.length === 0) {
       lines.push(`${opening} reproduced by no kept fault`);
       continue;

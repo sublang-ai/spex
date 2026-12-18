@@ -137,6 +137,9 @@ export type Guard = {
   translations: Translation[];
   /** In name order; may be empty. */
   faults: Fault[];
+  /** The digest of each file of the guard's `faults/` folder, by its
+   * path from the root, as its bytes were loaded (guards-75). */
+  faultFiles: ReadonlyMap<string, string>;
   /** In name order, each of a translation; a translation may have
    * none. */
   proofs: Proof[];
@@ -745,7 +748,7 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
   const modelFiles = new Map(Object.entries(inputs));
   modelFiles.set("guard.yaml", core.guardDigest);
   modelFiles.set("binding.yaml", declaration.loaded[`${declaration.folder}/binding.yaml`]);
-  const { translations, proofs, faults } = loadRest(root, folder, declaration, modelFiles);
+  const { translations, proofs, faults, faultFiles } = loadRest(root, folder, declaration, modelFiles);
   return {
     name,
     root,
@@ -756,6 +759,7 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
     cases,
     translations,
     faults,
+    faultFiles,
     proofs,
     inputs: sortInputs(inputs),
     modelFiles,
@@ -764,7 +768,7 @@ export function loadGuard(root: string, name: string, index?: ItemIndex): Guard 
 
 /** A guard's own files, loaded and checked as `loadGuard` checks them,
  * without its items. */
-export type GuardFiles = Pick<Guard, "folder" | "binding" | "limits" | "translations" | "faults" | "proofs"> & {
+export type GuardFiles = Pick<Guard, "folder" | "binding" | "limits" | "translations" | "faults" | "faultFiles" | "proofs"> & {
   /** The guard file's entries, in its order. */
   entries: GuardFile["entries"];
 };
@@ -783,7 +787,12 @@ export function loadGuardFiles(root: string, name: string): GuardFiles {
 
 /** The guard's translations, proofs and kept faults. Every error is a
  * GuardError naming the file and the cause. */
-function loadRest(root: string, folder: string, declaration: Binding, modelFiles?: Map<string, string>): Pick<Guard, "translations" | "proofs" | "faults"> {
+function loadRest(
+  root: string,
+  folder: string,
+  declaration: Binding,
+  modelFiles?: Map<string, string>,
+): Pick<Guard, "translations" | "proofs" | "faults" | "faultFiles"> {
   const readModel = (path: string): string => {
     const bytes = readFileSync(abs(root, path));
     modelFiles?.set(path.slice(folder.length + 1), bytesDigest(bytes));
@@ -810,9 +819,14 @@ function loadRest(root: string, folder: string, declaration: Binding, modelFiles
     return { name: entry.name, file: entry.path, text: readModel(entry.path) };
   });
 
+  // Each kept fault by the bytes loaded, which every trial applies
+  // (guards-76).
+  const faultFiles = new Map<string, string>();
   const faults: Fault[] = namedFiles(root, `${folder}/faults`, ".patch").map((entry) => {
     const patch = within(entry.path, () => {
-      const parsed = parsePatch(readFileSync(abs(root, entry.path), "utf8"));
+      const bytes = readFileSync(abs(root, entry.path));
+      faultFiles.set(entry.path, bytesDigest(bytes));
+      const parsed = parsePatch(bytes.toString("utf8"));
       // A kept fault is a defect in the code the rule depends on
       // (guards-11), never in the binding or in an installed
       // dependency. No entry of `files` is under guards/; a path there
@@ -842,5 +856,5 @@ function loadRest(root: string, folder: string, declaration: Binding, modelFiles
     return { name: entry.name, file: entry.path, patch };
   });
 
-  return { translations, proofs, faults };
+  return { translations, proofs, faults, faultFiles };
 }

@@ -53,8 +53,10 @@ const COMMIT_B_RECORD = COMMIT_B.replace(`commit([${JSON.stringify(B)}], "b");`,
 
 const RULE_WORD = ["the lock shall stay with its holder", "the lock shall remain with its holder"] as const;
 
-// Without a proof system the recheck drops the model part (guards-76).
-const lostModel = PROVED ? [] : [`Not fit to publish: changed outside the agent's revision, not committed: ${RECORD}`];
+// A guard that does not pass drops the record's faults part, and
+// without a proof system the recheck drops the model part too
+// (guards-76).
+const lostModel = [`Not fit to publish: changed outside the agent's revision, not committed: ${RECORD}`];
 
 /** The lines of a block from the agent's lines on, for a guard the
  * agent's command left not checked further. */

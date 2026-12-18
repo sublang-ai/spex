@@ -2,13 +2,13 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-62, guards-75, guards-76), DR-260: the check
- * record. `guards/<guard>/checked.json` holds what the tools last
+ * Guards package (guards-62, guards-75, guards-76), DR-260, DR-265: the
+ * check record. `guards/<guard>/checked.json` holds what the tools last
  * established of a guard, by the content they read: the digest of its
  * model files with the versions of Spex, TLC and the proof system that
- * checked and proved them, and the digest of the code its rule depends
- * on. It holds no time, machine, revision or path, so two runs that
- * find the same write the same bytes. A run reads it to find what a
+ * checked and proved them, the digest of the code its rule depends on,
+ * and the digest of its kept faults' inputs. It holds no time, machine,
+ * revision or path, so two runs that find the same write the same bytes. A run reads it to find what a
  * change since it touches, and writes the record that is true of the
  * guard as it stands, only where its bytes change.
  */
@@ -31,8 +31,11 @@ export type ModelPart = { proofs: string; sha256: string; spex: string; tlc: str
 /** The record's `code` part (guards-75). */
 export type CodePart = { sha256: string };
 
-/** A check record: either part may be absent. */
-export type CheckRecord = { model?: ModelPart; code?: CodePart };
+/** The record's `faults` part (guards-75). */
+export type FaultsPart = { sha256: string };
+
+/** A check record: any part may be absent. */
+export type CheckRecord = { model?: ModelPart; code?: CodePart; faults?: FaultsPart };
 
 /** A guard's check record as a run read it: the record, null where
  * there is none or it cannot be read, and why it cannot be read. */
@@ -74,6 +77,7 @@ export function mapDigest(map: ReadonlyMap<string, string>): string {
 export function recordText(record: CheckRecord): string {
   const data: Record<string, unknown> = {};
   if (record.code !== undefined) data.code = { sha256: record.code.sha256 };
+  if (record.faults !== undefined) data.faults = { sha256: record.faults.sha256 };
   data.format = CHECK_RECORD_FORMAT;
   if (record.model !== undefined) {
     const { proofs, sha256: digest, spex, tlc } = record.model;
@@ -107,12 +111,16 @@ export function parseRecord(text: string): CheckRecord {
   } catch {
     throw new GuardError("not readable as JSON");
   }
-  const top = mapping(data, ["code", "format", "model"]);
+  const top = mapping(data, ["code", "faults", "format", "model"]);
   if (top.format !== CHECK_RECORD_FORMAT) throw new GuardError(`format must be ${CHECK_RECORD_FORMAT}`);
   const record: CheckRecord = {};
   if (top.code !== undefined) {
     const code = mapping(top.code, ["sha256"]);
     record.code = { sha256: digestOf(code, "sha256") };
+  }
+  if (top.faults !== undefined) {
+    const faults = mapping(top.faults, ["sha256"]);
+    record.faults = { sha256: digestOf(faults, "sha256") };
   }
   if (top.model !== undefined) {
     const model = mapping(top.model, ["proofs", "sha256", "spex", "tlc"]);
@@ -249,8 +257,65 @@ export function codeDigest(root: string, binding: Binding): string | null {
 }
 
 /**
+ * The files of the kept faults' inputs besides the model and the code
+ * (guards-75), each under `file <path>` by the digest of its bytes: the
+ * files of the binding's folder and its probes as the binding noted
+ * them when it was loaded (guards-12), and the guard's kept faults as
+ * `faults` holds them.
+ */
+export function faultsFiles(binding: Pick<Binding, "loaded">, faults: ReadonlyMap<string, string>): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const [path, digest] of Object.entries(binding.loaded)) map.set(`file ${path}`, digest);
+  for (const [path, digest] of faults) map.set(`file ${path}`, digest);
+  return map;
+}
+
+/** The digest of the kept faults' inputs (guards-75): `model` and
+ * `code` holding those two digests as they are, beside `files`. */
+export function faultsDigest(model: string, code: string, files: ReadonlyMap<string, string>): string {
+  const map = new Map(files);
+  map.set("model", model);
+  map.set("code", code);
+  return mapDigest(map);
+}
+
+/** Each file of a guard's `faults/` folder as it stands, by its path
+ * from the root, by the digest of the bytes read through any links; an
+ * entry a copy leaves out is left out. Throws where one cannot be
+ * read. */
+export function faultFilesNow(root: string, folder: string): Map<string, string> {
+  const map = new Map<string, string>();
+  const at = abs(root, `${folder}/faults`);
+  if (lstatSync(at, { throwIfNoEntry: false }) === undefined) return map;
+  for (const name of readdirSync(at).sort(byText)) {
+    if (leftOut(name)) continue;
+    map.set(`${folder}/faults/${name}`, sha256(readFileSync(join(at, name))));
+  }
+  return map;
+}
+
+/**
+ * The digest of a guard's kept faults' inputs as they stand now
+ * (guards-62, guards-76): its model files and code by their digests,
+ * the files of its binding's folder and its probes as `core.binding`
+ * was loaded, and its kept faults read now. Null where one of them
+ * cannot be read.
+ */
+export function faultsDigestNow(root: string, core: { folder: string; binding: Binding; inputs: Readonly<Record<string, string>> }): string | null {
+  const model = modelDigest(root, core);
+  const code = codeDigest(root, core.binding);
+  if (model === null || code === null) return null;
+  try {
+    return faultsDigest(model, code, faultsFiles(core.binding, faultFilesNow(root, core.folder)));
+  } catch (error) {
+    if (!isFileError(error)) throw error;
+    return null;
+  }
+}
+
+/**
  * Write a guard's check record as `record` says (guards-76): the file
- * written only where its bytes then change; with neither part, no file
+ * written only where its bytes then change; with no part, no file
  * is written and one that `read` could read and that held a part is
  * removed. What the system says where it cannot be written or removed
  * is told, and changes nothing else.
@@ -262,8 +327,9 @@ export function writeRecord(root: string, guard: string, record: CheckRecord, re
     kind: "not written",
     cause: `${path}: ${error instanceof Error ? error.message : String(error)}`,
   });
-  if (record.model === undefined && record.code === undefined) {
-    const held = read.record !== null && (read.record.model !== undefined || read.record.code !== undefined);
+  if (record.model === undefined && record.code === undefined && record.faults === undefined) {
+    const held =
+      read.record !== null && (read.record.model !== undefined || read.record.code !== undefined || read.record.faults !== undefined);
     if (!held || !stands(file)) return null;
     try {
       rmSync(file);

@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { readFileSync, realpathSync } from "node:fs";
 import { describe, it } from "node:test";
 import { B, GUARD_FILE, GUARD_YAML, NOT_PROVED, PROVED, RECORD, RECORD_FORMAT, RECORD_WRITTEN, SRC, block, git, gone, read, spex, swap, write, useFixture } from "./guards-fixture.test.js";
-import { AGAIN, NO_AGENT, codeMap, fourLines, mapDigest, recheckProofs, recordOf, saysThenFour } from "./guards-record-fixture.test.js";
+import { AGAIN, NO_AGENT, codeMap, faultsOf, fourLines, mapDigest, recheckProofs, recordOf, saysThenFour } from "./guards-record-fixture.test.js";
 import { COMMENTED_B, NAMES, PROMPT, changedSinceRecord, notes, standIn, standing, withAgent } from "./guards-agent-fixture.test.js";
 
 useFixture();
@@ -49,12 +49,15 @@ describe("spex verify with an agent that brings the guard in step (guards-68)", 
     assert.equal(ran.lines[4], "  Approval: approved", ran.stdout);
     assert.equal(ran.lines[5], PROVED ? RECORD_WRITTEN : recheckProofs("written"), ran.stdout);
     fourLines(ran.lines);
-    if (PROVED) assert.equal(recordOf(dir)?.code?.sha256, mapDigest(codeMap(dir)), "the record's code digest is that of the changed code");
-    else {
+    if (PROVED) {
+      assert.equal(recordOf(dir)?.code?.sha256, mapDigest(codeMap(dir)), "the record's code digest is that of the changed code");
+      assert.equal(recordOf(dir)?.faults?.sha256, faultsOf(dir), "and its faults digest one this run took");
+      assert.notEqual(recordOf(dir)?.faults?.sha256, recordBefore?.faults?.sha256);
+    } else {
       // Without a proof system the guard is Inconclusive: the record
       // keeps the code part it held before the command and loses its
-      // model part (guards-76).
-      assert.deepEqual(recordOf(dir), { code: recordBefore?.code, format: RECORD_FORMAT }, "the record's code part as before the command, and no model part");
+      // model and faults parts (guards-76).
+      assert.deepEqual(recordOf(dir), { code: recordBefore?.code, format: RECORD_FORMAT }, "the record's code part as before the command, and no model or faults part");
     }
     assert.equal(ran.lines.at(-1), PROVED ? "  Passes" : `  Does not pass — ${NOT_PROVED.join("; ")}`, ran.stdout);
     assert.deepEqual(ran.after, [], "no line after the count where nothing was revised");

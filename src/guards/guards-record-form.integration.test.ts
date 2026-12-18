@@ -2,9 +2,10 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-77), DR-260: the check record `spex verify`
- * writes in the fixture project with no check record: its form, its
- * digests worked out by the suite, a run that finds the same writing
+ * Guards package (guards-77), DR-260, DR-265: the check record `spex
+ * verify` writes in the fixture project with no check record: its form,
+ * its digests worked out by the suite, a `faults` part that cannot be
+ * read, a run that finds the same writing
  * nothing, a record removed where neither part holds, a record that
  * is a folder or a link, a link from the code to the guard's folder,
  * and files changed while the guard is checked.
@@ -15,7 +16,22 @@ import assert from "node:assert/strict";
 import { lstatSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { B, BINDING_YAML, DECLARATION, GUARD, PROVED, RECORD, RECORD_FORMAT, RECORD_WRITTEN, SPEX_VERSION, SRC, block, filesOf, lineOf, project, scratch, spex, useFixture, write } from "./guards-fixture.test.js";
-import { DIFFERING_B, NOT_RUN_AGAIN, RECORD_REMOVED, codeMap, mapDigest, modelMap, recheckProofs, recordOf, recordStat, recordText, rerun } from "./guards-record-fixture.test.js";
+import {
+  DIFFERING_B,
+  NOT_RUN_AGAIN,
+  RECORD_REMOVED,
+  codeMap,
+  faultsMap,
+  fourLines,
+  mapDigest,
+  modelMap,
+  recheckProofs,
+  recordOf,
+  recordStat,
+  recordText,
+  recorded,
+  rerun,
+} from "./guards-record-fixture.test.js";
 
 useFixture();
 
@@ -26,9 +42,9 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
     assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
     const text = readFileSync(join(dir, ...RECORD.split("/")), "utf8");
     const record = recordOf(dir);
-    assert.ok(record?.model !== undefined && record.code !== undefined, text);
+    assert.ok(record?.model !== undefined && record.code !== undefined && record.faults !== undefined, text);
     assert.equal(text, recordText(record), "sorted keys, an indent of two spaces and a newline at its end");
-    assert.deepEqual(Object.keys(JSON.parse(text) as object), ["code", "format", "model"]);
+    assert.deepEqual(Object.keys(JSON.parse(text) as object), ["code", "faults", "format", "model"]);
     assert.deepEqual(Object.keys(record.model), ["proofs", "sha256", "spex", "tlc"]);
     assert.equal(record.format, 2);
     const versions = lineOf(ran.lines, "    Spex ");
@@ -43,6 +59,17 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
     assert.equal(record.model.sha256, mapDigest(model));
     assert.equal(record.code.sha256, mapDigest(codeMap(dir)));
     assert.deepEqual(Object.keys(codeMap(dir)), ["src/lock.mjs"]);
+    // The kept faults' inputs: the model and code digests as they are,
+    // each file of the binding's folder and the kept fault.
+    const faults = faultsMap(dir, record.model.sha256, record.code.sha256);
+    assert.deepEqual(Object.keys(faults).sort(), [
+      "code",
+      "file guards/bindings/lock/binding.mjs",
+      "file guards/bindings/lock/binding.yaml",
+      `file guards/${GUARD}/faults/grants-twice.patch`,
+      "model",
+    ]);
+    assert.equal(record.faults.sha256, mapDigest(faults));
 
     // Run again, it writes nothing: the bytes and the time as they were.
     const first = recordStat(dir);
@@ -51,6 +78,19 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
     const second = recordStat(dir);
     assert.ok(first !== null && second !== null && second.bytes.equals(first.bytes));
     assert.equal(second.mtime, first.mtime);
+  });
+
+  it("a key beside sha256 in the record's faults part: the record cannot be read and every step runs", async () => {
+    const dir = await recorded();
+    const record = recordOf(dir);
+    assert.ok(record?.faults);
+    const data = JSON.parse(recordText(record)) as Record<string, unknown>;
+    data.faults = { sha256: record.faults.sha256, when: "now" };
+    write(dir, RECORD, `${JSON.stringify(data, null, 2)}\n`);
+    const ran = await rerun(dir);
+    assert.ok(ran.lines.some((line) => line.startsWith(`  Check record: cannot be read — ${RECORD}: `) && line.includes("when")), ran.stdout);
+    fourLines(ran.lines, PROVED);
+    assert.ok(ran.lines.some((line) => line.startsWith("  Kept fault grants-twice:")), ran.stdout);
   });
 
   it("a record holding another model digest alone, with the translations differing, is removed", async () => {

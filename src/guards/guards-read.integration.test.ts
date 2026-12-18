@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-74), DR-259: `readGuards` through the built
+ * Guards package (guards-74), DR-259, DR-265: `readGuards` through the built
  * package's `@sublang/spex/guards` export, on variants of the fixture
  * project of `guards-fixture.test.ts` with a second guard beside its
  * own, approved by the built CLI. Nothing here needs TLC or Java.
@@ -189,7 +189,7 @@ describe("readGuards: the guards of a project as other tools read them", () => {
         ],
         faults: [],
         approval: { state: "approved", changed: [], added: [], gone: [] },
-        checked: { model: "none", code: "none", versions: null, unreadable: null },
+        checked: { model: "none", code: "none", faults: "none", versions: null, unreadable: null },
         problems: [],
       },
       {
@@ -205,7 +205,7 @@ describe("readGuards: the guards of a project as other tools read them", () => {
         ],
         faults: [{ name: "grants-twice", path: FAULT_FILE }],
         approval: { state: "approved", changed: [], added: [], gone: [] },
-        checked: { model: "none", code: "none", versions: null, unreadable: null },
+        checked: { model: "none", code: "none", faults: "none", versions: null, unreadable: null },
         problems: [],
       },
     ], "[guards-73] each entry holds its items, cases with steps, binding, translations with proofs, faults and approval, every path relative with /");
@@ -247,7 +247,7 @@ describe("readGuards: the guards of a project as other tools read them", () => {
       translations: [],
       faults: [],
       approval: { state: "unknown", changed: [], added: [], gone: [] },
-      checked: { model: "unknown", code: "unknown", versions: null, unreadable: null },
+      checked: { model: "unknown", code: "unknown", faults: "unknown", versions: null, unreadable: null },
       problems: ["guards/bindings/nowhere: no such binding"],
     }, "[guards-73] the items are read apart from the guard's files, and the error is a problem");
   });
@@ -354,38 +354,51 @@ describe("readGuards: the guards of a project as other tools read them", () => {
       "proofs/b_proofs.tla": sha(read(dir, PROOF_B_FILE)),
     });
     const code = mapDigest({ [SRC]: sha(read(dir, SRC)) });
+    // The kept faults' inputs: the model and code digests as they are,
+    // each file of the binding's folder and the kept fault (guards-75).
+    const faults = mapDigest({
+      model,
+      code,
+      [`file ${DECLARATION}`]: sha(read(dir, DECLARATION)),
+      [`file ${BINDING}/binding.mjs`]: sha(read(dir, `${BINDING}/binding.mjs`)),
+      [`file ${FAULT_FILE}`]: sha(read(dir, FAULT_FILE)),
+    });
     const versions = { spex: "9.9.9", tlc: "2.19", proofs: "1.6.0" };
     const record = (parts: object): string => `${JSON.stringify({ format: RECORD_FORMAT, ...parts }, null, 2)}\n`;
-    const parts = { code: { sha256: code }, model: { sha256: model, ...versions } };
+    const parts = { code: { sha256: code }, faults: { sha256: faults }, model: { sha256: model, ...versions } };
     const whole = record(parts);
 
-    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "none", code: "none", versions: null, unreadable: null }, "[guards-73] with no check record both parts are none");
+    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "none", code: "none", faults: "none", versions: null, unreadable: null }, "[guards-73] with no check record each part is none");
     write(dir, RECORD, record({ ...parts, format: 1 }));
-    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "none", code: "none", versions: null, unreadable: "format must be 2" }, "[guards-73] format 1 cannot establish either digest");
+    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "none", code: "none", faults: "none", versions: null, unreadable: "format must be 2" }, "[guards-73] format 1 cannot establish any digest");
     write(dir, RECORD, whole);
     const held = entryOf(guardsOf(dir), GUARD);
-    assert.deepEqual(held.checked, { model: "same", code: "same", versions, unreadable: null }, "[guards-73] a record holding the guard's digests gives same, with its versions");
+    assert.deepEqual(held.checked, { model: "same", code: "same", faults: "same", versions, unreadable: null }, "[guards-73] a record holding the guard's digests gives same, with its versions");
     assert.equal(held.approval.state, "approved");
     assert.deepEqual(held.problems, []);
 
     write(dir, A, swap(TRANSLATION_A, "---- MODULE a ----", "---- MODULE a ----\n\\* Edited."));
-    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "changed", code: "same", versions, unreadable: null }, "[guards-73] an edited translation changes the model alone");
+    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "changed", code: "same", faults: "changed", versions, unreadable: null }, "[guards-73] an edited translation changes the model and the kept faults' inputs");
     write(dir, A, TRANSLATION_A);
-    write(dir, SRC, `${read(dir, SRC)}// Edited.\n`);
-    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "same", code: "changed", versions, unreadable: null }, "[guards-73] an edited file of the code changes the code alone");
+    const source = read(dir, SRC);
+    write(dir, SRC, `${source}// Edited.\n`);
+    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "same", code: "changed", faults: "changed", versions, unreadable: null }, "[guards-73] an edited file of the code changes the code and the kept faults' inputs");
+    write(dir, SRC, source);
+    write(dir, FAULT_FILE, swap(read(dir, FAULT_FILE), "A take of a held lock is granted.", "A take of a held lock is granted twice."));
+    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "same", code: "same", faults: "changed", versions, unreadable: null }, "[guards-73] an edited kept fault changes the kept faults' inputs alone");
 
     write(dir, RECORD, record({ model: { sha256: model, ...versions } }));
-    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "same", code: "none", versions, unreadable: null }, "[guards-73] a record with a model part alone gives none for the code");
+    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "same", code: "none", faults: "none", versions, unreadable: null }, "[guards-73] a record with a model part alone gives none for the code and the kept faults");
 
     write(dir, RECORD, "{");
     const unread = entryOf(guardsOf(dir), GUARD);
-    assert.deepEqual(unread.checked, { model: "none", code: "none", versions: null, unreadable: "not readable as JSON" }, "[guards-73] a record that cannot be read counts as none, with why");
+    assert.deepEqual(unread.checked, { model: "none", code: "none", faults: "none", versions: null, unreadable: "not readable as JSON" }, "[guards-73] a record that cannot be read counts as none, with why");
     assert.equal(unread.approval.state, "approved", "[guards-73] and leaves the approval state as it was");
     assert.deepEqual(unread.problems, []);
 
     write(dir, RECORD, whole);
     write(dir, APPROVAL, "{");
-    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "unknown", code: "unknown", versions: null, unreadable: null }, "[guards-73] a guard with a problem has both parts unknown");
+    assert.deepEqual(entryOf(guardsOf(dir), GUARD).checked, { model: "unknown", code: "unknown", faults: "unknown", versions: null, unreadable: null }, "[guards-73] a guard with a problem has every part unknown");
   });
 
   it("an unexpected model digest error is a problem on that guard alone", () => {
@@ -413,7 +426,7 @@ describe("readGuards: the guards of a project as other tools read them", () => {
     assert.deepEqual(JSON.parse(ran.stdout), [{
       ...first,
       approval: { state: "unknown", changed: [], added: [], gone: [] },
-      checked: { model: "unknown", code: "unknown", versions, unreadable: null },
+      checked: { model: "unknown", code: "unknown", faults: "unknown", versions, unreadable: null },
       problems: ["an error Spex did not expect: unexpected digest read"],
     }, next]);
     assert.deepEqual(filesOf(dir), before);

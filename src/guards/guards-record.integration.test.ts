@@ -2,10 +2,11 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-66), DR-260: `spex verify`, without
- * `--revise` and with `SPEX_AGENT` unset, on the fixture committed to a Git repository with the check
- * record a first run wrote, where what was done since touches the
- * lock's code, or touches nothing the guard depends on. The rows on
+ * Guards package (guards-66), DR-260, DR-265: `spex verify`, without
+ * `--revise` and with `SPEX_AGENT` unset, on the fixture committed to a
+ * Git repository with the check record a first run wrote, where what
+ * was done since touches the lock's code, the binding's module, or
+ * nothing the guard depends on. The rows on
  * the guard's model, its items, the record itself and the option the
  * command no longer takes are in `guards-record-model.integration.test.ts`.
  */
@@ -17,8 +18,11 @@ import { BINDING_YAML, CODE, MODULE, BINDING_MJS, DECLARATION, B, RECORD_WRITTEN
 import {
   AGAIN,
   NO_AGENT,
+  NOT_RUN_AGAIN,
   asUnchanged,
   codeMap,
+  faultTried,
+  faultsOf,
   mapDigest,
   recordOf,
   recordStat,
@@ -46,16 +50,18 @@ describe("spex verify: what a change to the code since the check record touches 
     assert.ok(before !== null && after !== null && after.bytes.equals(before.bytes), "the record's bytes as the first run left them");
   });
 
-  it("a comment added to a file of the lock's code calls no agent without --revise, takes the model from the record and records the code", async () => {
+  it("a comment added to a file of the lock's code calls no agent without --revise, takes the model from the record, tries the kept fault and records the code", async () => {
     const dir = await recorded();
     const model = recordOf(dir)?.model;
     write(dir, SRC, COMMENTED_CODE);
     const ran = await rerun(dir);
     saysThenNotRun(ran.lines, NO_AGENT);
+    faultTried(ran.lines);
     assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
     assert.equal(ran.lines.at(-1), "  Passes", ran.stdout);
     const record = recordOf(dir);
     assert.equal(record?.code?.sha256, mapDigest(codeMap(dir)), "the code digest is that of the changed code");
+    assert.equal(record?.faults?.sha256, faultsOf(dir), "the faults digest taken anew");
     assert.deepEqual(record?.model, model, "the model part as it was");
     // A run after it is as with nothing done.
     asUnchanged((await rerun(dir)).lines);
@@ -108,10 +114,21 @@ describe("spex verify: what a change to the code since the check record touches 
     saysThenNotRun((await rerun(dir)).lines, NO_AGENT);
   });
 
-  it("a comment added to the binding's binding.mjs is no change: the module is neither a model file nor code the rule depends on", async () => {
+  it("a comment added to the binding's binding.mjs takes the model and proofs from the record and tries the kept fault again", async () => {
     const dir = await recorded();
+    const before = recordOf(dir);
     write(dir, MODULE, `${BINDING_MJS}// A comment.\n`);
-    asUnchanged((await rerun(dir)).lines);
+    const ran = await rerun(dir);
+    // The module is neither a model file nor code the rule depends on.
+    assert.ok(!ran.lines.some((line) => line.startsWith("  Not brought")), ran.stdout);
+    assert.ok(ran.lines.includes(NOT_RUN_AGAIN), ran.stdout);
+    faultTried(ran.lines);
+    assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
+    assert.equal(ran.lines.at(-1), "  Passes", ran.stdout);
+    const record = recordOf(dir);
+    assert.equal(record?.faults?.sha256, faultsOf(dir), "the faults digest taken anew");
+    assert.notEqual(record?.faults?.sha256, before?.faults?.sha256);
+    assert.deepEqual([record?.model, record?.code], [before?.model, before?.code], "the model and code parts as they were");
   });
 
   it("a comment added to a file of the code and one to translation b: the change already revises the guard", async () => {

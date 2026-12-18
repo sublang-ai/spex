@@ -214,11 +214,12 @@ commit([${JSON.stringify(APPROVAL)}], "a");`),
     ], ran.stdout);
     fourLines(ran.lines);
     assert.equal(ran.lines.at(-1), `  Does not pass — ${["not approved", ...NOT_PROVED].join("; ")}`);
-    // Without a proof system the record Spex writes loses its model part,
-    // a change outside the agent's revision (guards-76, guards-65).
+    // The guard does not pass, so the record Spex writes loses its
+    // faults part, and without a proof system its model part too: a
+    // change outside the agent's revision (guards-76, guards-65).
     assert.deepEqual(ran.after, [
       `Not fit to publish: an agent changed what it may not: ${APPROVAL}`,
-      ...(PROVED ? [] : [`Not fit to publish: changed outside the agent's revision, not committed: ${RECORD}`]),
+      `Not fit to publish: changed outside the agent's revision, not committed: ${RECORD}`,
       NOT_FIT,
     ]);
     assert.equal(ran.code, 1);
