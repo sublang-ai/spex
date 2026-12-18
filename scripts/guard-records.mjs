@@ -8,9 +8,10 @@
 // without the committed record, and the check fails where the pull request
 // commits a record that the run's own differs from in a part or a digest.
 // The guards and their committed records are read from the tested merge, a
-// committed guard missing from the working folder fails the check, and the
-// plain records are compared with the committed ones again just before the
-// plain run. The records' form is checked here against guards-75 rather
+// committed guard missing from the working folder fails the check, and each
+// guard runs in its own `spex verify`: a plain guard's record is compared
+// with the committed one again just before its run, and a full guard's
+// record just after its run. The records' form is checked here against guards-75 rather
 // than by the built CLI, so that the check depends on no build output but
 // the CLI it runs.
 import { spawnSync } from "node:child_process";
@@ -289,26 +290,34 @@ export function main(base, head, cli = "dist/cli.js") {
   }
   // A plain run reads the record it reuses from the working folder, so it
   // must start with the one the pull request commits: compared before any
-  // run, and again just before the plain run, after the full run's
+  // run, and again just before that guard's own run, after earlier runs'
   // commands may have written to it.
-  const altered = () => {
-    const found = plain.filter(guard => !sameEntry(committed.get(guard), workingEntry(record(guard))));
+  const altered = guards => {
+    const found = guards.filter(guard => !sameEntry(committed.get(guard), workingEntry(record(guard))));
     for (const guard of found) console.error(`${record(guard)}: the working folder does not hold the committed check record`);
     return found.length > 0;
   };
-  if (altered()) return false;
+  if (altered(plain)) return false;
+  // Each guard runs in its own `spex verify`, so that no later guard's
+  // commands can change a record between its comparison and its use.
   let pass = true;
-  for (const guard of full) rmSync(record(guard), { recursive: true, force: true });
-  if (!verify(cli, verifyArgs(full, true))) pass = false;
   for (const guard of full) {
+    rmSync(record(guard), { recursive: true, force: true });
+    if (!verify(cli, verifyArgs([guard], true))) pass = false;
+    // Compared at once, before a later run can overwrite what this one wrote.
     const why = recordMismatch(asRecord(committed.get(guard)), asRecord(workingEntry(record(guard))));
     if (why) {
       console.error(`${record(guard)}: ${why}`);
       pass = false;
     }
   }
-  if (altered()) return false;
-  if (!verify(cli, verifyArgs(plain, false))) pass = false;
+  for (const guard of plain) {
+    if (altered([guard])) {
+      pass = false;
+      continue;
+    }
+    if (!verify(cli, verifyArgs([guard], false))) pass = false;
+  }
   return pass;
 }
 

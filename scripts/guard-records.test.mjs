@@ -171,7 +171,7 @@ test("release-33: a pull request runs guards with added, changed or removed reco
   }, { added: fresh, changed: fresh, removed: old });
   const result = run();
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.deepEqual(result.calls, [["verify", "--full", "added", "changed", "removed"], ["verify", "kept", "same"]]);
+  assert.deepEqual(result.calls, [["verify", "--full", "added"], ["verify", "--full", "changed"], ["verify", "--full", "removed"], ["verify", "kept"], ["verify", "same"]]);
   assert.equal(readFileSync(join(cwd, "guards/changed/checked.json"), "utf8"), fresh, "the full run wrote its own record");
 });
 
@@ -182,7 +182,7 @@ test("release-33: a committed record the full run does not write fails the check
   }, { a: old, b: record({ model: "a", code: "d" }), c: fresh });
   const result = run();
   assert.equal(result.status, 1);
-  assert.deepEqual(result.calls, [["verify", "--full", "a", "b", "c", "d"]], "the plain group is empty and runs nothing");
+  assert.deepEqual(result.calls, [["verify", "--full", "a"], ["verify", "--full", "b"], ["verify", "--full", "c"], ["verify", "--full", "d"]], "the plain group is empty and runs nothing");
   assert.match(result.stderr, /guards\/a\/checked\.json: the part `code` differs/);
   assert.match(result.stderr, /guards\/b\/checked\.json: the full run wrote no part `faults`/);
   assert.doesNotMatch(result.stderr, /guards\/c\//);
@@ -197,7 +197,7 @@ test("release-33: an uncertain comparison runs every guard in full and compares 
     const result = run(b, h);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /uncertain/);
-    assert.deepEqual(result.calls, [["verify", "--full", "a", "b"]], `${b} ${h}`);
+    assert.deepEqual(result.calls, [["verify", "--full", "a"], ["verify", "--full", "b"]], `${b} ${h}`);
   }
   const fails = fixture(t, { ...guard("a"), "guards/a/checked.json": old }, { "src/code.ts": "changed" }, { a: fresh });
   const result = fails.run("", fails.head);
@@ -209,7 +209,7 @@ test("release-33: no changed record runs every guard plain and nothing in full (
   const { run } = fixture(t, { ...guard("a"), ...guard("b"), "guards/a/checked.json": old }, { "guards/a/guard.yaml": "changed" });
   const result = run();
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(result.calls, [["verify", "a", "b"]]);
+  assert.deepEqual(result.calls, [["verify", "a"], ["verify", "b"]]);
 });
 
 test("release-33: a project with no guards runs no spex verify (release-34)", t => {
@@ -327,4 +327,29 @@ test("release-33: a plain record the full run changes fails before the plain run
   assert.equal(result.status, 1);
   assert.deepEqual(result.calls, [["verify", "--full", "a"]], "the plain run does not run on a record the pull request does not commit");
   assert.match(result.stderr, /guards\/b\/checked\.json: the working folder does not hold the committed check record/);
+});
+
+test("release-33: each plain guard's record is compared just before its own run, after earlier runs (release-34)", t => {
+  const { run, cwd } = fixture(t, { ...guard("a"), ...guard("b"), ...guard("c"), "guards/b/checked.json": old }, { "src/code.ts": "changed" });
+  writeFileSync(join(cwd, "dist/cli.js"), `${readFileSync(join(cwd, "dist/cli.js"), "utf8")}\nif (process.argv.slice(2).join(" ") === "verify a") require("node:fs").writeFileSync("guards/b/checked.json", ${JSON.stringify(fresh)});\n`);
+  const result = run();
+  assert.equal(result.status, 1);
+  assert.deepEqual(result.calls, [["verify", "a"], ["verify", "c"]], "b is not run on a record the pull request does not commit; c still runs");
+  assert.match(result.stderr, /guards\/b\/checked\.json: the working folder does not hold the committed check record/);
+});
+
+test("release-33: each full guard's record is compared just after its own run, before later runs (release-34)", t => {
+  const { run, cwd } = fixture(t, { ...guard("a"), ...guard("b") }, { "guards/a/checked.json": fresh, "guards/b/checked.json": fresh }, { a: fresh, b: fresh });
+  // The later run of b overwrites the record a's run wrote.
+  writeFileSync(join(cwd, "dist/cli.js"), `${readFileSync(join(cwd, "dist/cli.js"), "utf8")}\nif (process.argv.slice(2).join(" ") === "verify --full b") require("node:fs").writeFileSync("guards/a/checked.json", ${JSON.stringify(old)});\n`);
+  let result = run();
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.deepEqual(result.calls, [["verify", "--full", "a"], ["verify", "--full", "b"]]);
+  // And a's own mismatch is caught even where b's run would hide it.
+  writeFileSync(join(cwd, "dist/cli.js"), readFileSync(join(cwd, "dist/cli.js"), "utf8")
+    .replace(`const writes = ${JSON.stringify({ a: fresh, b: fresh })};`, `const writes = ${JSON.stringify({ a: old, b: fresh })};`)
+    .replace(JSON.stringify(old) + ");", JSON.stringify(fresh) + ");"));
+  result = run();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /guards\/a\/checked\.json: the part `code` differs/);
 });

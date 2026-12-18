@@ -20,8 +20,8 @@ events:
   # working folder or in a commit, against the files and the commit
   # HEAD named before it ran; any combination can happen. What it
   # changes it commits. Where it rewrites the guard's kept fault while
-  # that fault no longer applied, it also commits the check record that
-  # matches the code.
+  # that fault no longer applied, it also commits the check record a
+  # plain verification of its changes leaves.
   revise:
     params:
       # A file of the code the rule of any guard depends on: this
