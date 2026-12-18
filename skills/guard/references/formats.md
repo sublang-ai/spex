@@ -194,6 +194,8 @@ commands:
 | `commands` | Run in the copy, in order, to build it. Each a list of words, the program first, run without a shell with the copy as working folder. A first word of `node` runs the Node that runs `spex`. A non-zero exit is a failing binding. Each is stopped after `limits.seconds` seconds, which is a timeout. May be left out |
 | `probes` | Each probe: a file holding code that writes a line or works out what one holds, as a helper the tests call to cause an event and record it does, compiled or loaded only in tests. A list of one path or more, from the root, written with `/`, each a file in the binding's folder or among `files`. A path that leads out of the project, links followed, is refused: `probes: '<path>' leads out of the project`. Stands with `tests`, or is left out ([The probes](#the-probes)) |
 | `tests` | The command that runs the project's tests with the probes on, written as an entry of `commands` is. Stands with `probes`, or is left out |
+| `sinks` | Each **sink**: a text by which the project's code reaches the effect the rule guards, such as the call that performs it. A list of one string or more, each of printable ASCII characters with no space at either end. May be left out |
+| `apart` | The files that may hold a sink though they are no code the rule depends on, such as a test of the sink. A list of paths, each written as a path of `code` is. It exempts them from the search for sinks and from nothing else. Stands only with `sinks` |
 
 **A `values` set** is any set of values: the translations and their proofs speak of it for any values.
 `declared` lists a few of them, the **declared values**, which TLC searches with, and in which a case's steps and the module speak.
@@ -244,6 +246,16 @@ Builds and tests can create fresh outputs and fixtures.
 Never use a command or the module to rewrite copied project inputs or undo a kept fault.
 Never name built output in `files`: the run would test the last build and not the code, and a kept fault in a source would change nothing the module loads.
 Never name `guards` or a path under it either: that is an error when the guard loads.
+
+**The sinks.**
+Where `sinks` is given, `spex verify` searches every file a run copies under `files`, byte for byte, comments, strings and files that are no text among them, for each sink.
+A file of the code the rule depends on, a probe, a file under `guards/` and a file under a path of `apart` may hold one.
+Any other file that holds one leaves the guard one that cannot be checked: `binding.yaml: sinks: <path> holds '<sink>' outside the code the rule depends on — list it under code, or under apart`.
+List the file under `code` where the rule depends on it, which only widens what is guarded.
+List it under `apart` only where it is a test of the sink, and say why in the binding's review note.
+Never drop a sink to settle the error.
+Place a probe at the sink where one fits, so that each caller a test runs is observed.
+`spex approve` reads `sinks` and `apart` without searching.
 
 A run that loads a project file from outside the copy is `Inconclusive` and names the file.
 This is seen for files resolved in the main thread of the copy's process, by `import`, `require` or `import.meta.resolve`.
@@ -1261,6 +1273,9 @@ Commit it with the guard and each revision unless [a breach or disputed guarante
   "code": {
     "sha256": "<64 hex digits>"
   },
+  "faults": {
+    "sha256": "<64 hex digits>"
+  },
   "format": 2,
   "model": {
     "proofs": "<the proof system's version>",
@@ -1273,10 +1288,13 @@ Commit it with the guard and each revision unless [a breach or disputed guarante
 
 - `model.sha256` is the digest of the guard's model files: each approved item, digested as the approval record digests it, `guard.yaml`, the binding's `binding.yaml`, and each file of `translations/` and `proofs/`. The part is written where the cases hold under every translation, the translations agree or there is one, TLC checked the model and found the rule kept and applying at some step, and the proofs were accepted.
 - `code.sha256` is the digest of the files of the code the rule depends on, `code` in the declaration. The part is written where the guard passes.
-- Either part may be absent. The record holds no time, machine or revision, and is written only where its bytes change.
+- `faults.sha256` is the digest of the kept faults' inputs: the model and code digests, each file of the binding's folder, each probe and each kept fault. The part is written where every kept fault was tried and caught and the kept faults reproduced every forbidden case, and the `code` part is written anew. It is kept where the kept faults were taken from the record, and otherwise dropped.
+- Any part may be absent. The record holds no time, machine or revision, and is written only where its bytes change.
 
 Where a readable record's `model` part matches the current model digest, `spex verify` does not run the model check and the proofs again, and says `Not run again: the model check and the proofs, as the check record holds them.`
 Where it holds the model and not the code, the code changed and the model did not: the guard is to be brought in step ([SKILL.md](../SKILL.md#bringing-a-guard-in-step)).
+Where the model, the code, the binding's folder, the probes and the kept faults are all as the `faults` part holds them, it tries no kept fault, takes from the record that each was caught, and says `Not run again: the kept faults, as the check record holds them.`
+No digest covers a test or a helper that is no probe: after changing one, run `spex verify --full <guard>` so that the kept faults are tried afresh.
 `spex verify --full` takes nothing from any record.
 Never write or edit the record by hand.
 A record that cannot be read, as after a merge conflict, counts as none.

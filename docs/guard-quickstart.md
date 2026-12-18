@@ -7,7 +7,7 @@ The whole path on one page: find a rule worth guarding, have your agent draft it
 The [README](../README.md#how-to-guard-a-rule) shows the idea on a worked example, and [Guards](guards.md) is the full guide.
 
 > [!IMPORTANT]
-> Drafting and checking a guard requires `spex verify --full` and `--keep` with proof statements.
+> Drafting and checking a guard requires `spex verify --full`, `--revise` and `--keep` with proof statements.
 > The CLI on npm can lag behind `main`. To follow `main`, [use the CLI and skill from one checkout](#use-a-source-checkout).
 
 ## Before you start
@@ -122,8 +122,9 @@ Add Spex to the project with `npm install --save-dev @sublang/spex`, and run it 
 npx spex verify
 ```
 
-Spex tests your code and each kept fault on every change.
-It reuses the model check and proofs when the committed record matches the model, even after a compatible Spex upgrade.
+Spex tests your code on every change.
+It reuses the model check and proofs when the committed record matches the model, even after a compatible Spex upgrade, and the kept faults' results when the record matches what they were tried on.
+Run `npx spex verify --full` after changing a test or helper a kept fault's result can depend on.
 Run `npx spex verify --full` before a release and when you change how you install or pin TLC or the proof system.
 
 Without the project dependency, use `npx @sublang/spex verify` or `npx @sublang/spex verify --full` because a bare `npx spex` fetches an unrelated package.

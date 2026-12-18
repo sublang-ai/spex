@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=96ab8f05579661860e44ab7c07c3fca9609a302ebfc8cf35e389346ae6079a7a own=988917bd3679d7c14eebe5f3404a2d4d488ce8cebb3d41a8d66550a0b1b9c596 -->
+<!-- skill-atlas:source sha256=1a6fff86f26201c36d58adc6eea97ea13bd771ba014f491b1cb5f85607ef6c1e own=e8299ed6d8293d651f5d79c882733edcf7de58c80faeed4547057247d11e43d8 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -41,7 +41,8 @@
 `spex verify` 按名字顺序检查每一个守卫；`spex verify <guard>…` 检查被指名的那些。
 名字顺序按码元比较，所以 `environments-100` 排在 `environments-56` 之前。
 它不调用语言模型，不随机抽取任何东西，除了每个守卫的检查记录（见[检查记录](#检查记录)）之外也不在项目中写入任何东西：只要代码经由模块和在项目的测试中给出相同的记录，并且这些测试以同样方式结束，相同的文件、证明文件、代码和版本就给出相同的运行，除非某个工具达到时间限制。
-只有当某个守卫的检查记录与它的模型相符、与它的代码不符，并且 `SPEX_AGENT` 指名了一个代理时，它才为那个守卫调用代理（见[跟上变更的守卫](#跟上变更的守卫)）。
+只有给了 `--revise`，并且某个守卫的检查记录与它的模型相符、与它的代码不符时，它才为那个守卫调用代理，运行 `SPEX_AGENT` 指名的命令（见[跟上变更的守卫](#跟上变更的守卫)）。
+单有 `SPEX_AGENT` 不会要求任何事。
 它需要 Java 11 或更高版本，取自 `JAVA_HOME`，否则取路径上的 `java`，还需要它锁定的那一个 TLC，即 TLC 2.19；第一次运行会把它下载到 Spex 主目录，并检查其摘要。
 如果 `SPEX_TLC_JAR` 指名了一个 `tla2tools.jar`，就使用那一个。
 检查证明需要 TLA+ 证明系统，即 `SPEX_TLAPM` 指向的 `tlapm` 可执行文件。
@@ -56,6 +57,7 @@
 
 当 Spex 复用[检查记录](#检查记录)中的模型检查和证明结果时，会跳过上面的第 1 到第 5 项，无需 TLAPM。
 TLC 运行一次，列出模型的各步，供代码对照测试。
+留存缺陷也取自记录时，它跳过下面的第 9 项。代码本身始终要验证。
 
 在代码的一份副本上（这一步对照模型验证代码），并且只在前四项都成立时：
 
@@ -216,7 +218,7 @@ lock-10 — checks the rule lock-3:
 | --- | --- | --- |
 | `<guard> — checks the rule <item>:` | 守卫和规则，即它的守卫条目引用的那个行为条目 | 无 |
 | 它下面的各行 | 规则的语句，每个链接都打印成它的文字，所以引用显示为 `[lock-4]` | 无 |
-| `Revised by the agent:`、`Brought in step: nothing revised.`、`Not brought in step: SPEX_AGENT names no agent.`、`Not brought in step again: the change already revises the guard.` | 对于代码与检查记录所存不符的守卫 | 见[跟上变更的守卫](#跟上变更的守卫) |
+| `Revised by the agent:`、`Brought in step: nothing revised.`、`Not brought in step: --revise is not given.`、`Not brought in step again: the change already revises the guard.` | 对于代码与检查记录所存不符的守卫 | 见[跟上变更的守卫](#跟上变更的守卫) |
 | `Cannot be checked — <cause>` | 有东西无法加载或无法读取，这个守卫的其他检查都没有运行。区块只有守卫的名字、在代理的命令为它运行过时代理的那些行，以及这些行 | 见[无法被检查的守卫](#无法被检查的守卫) |
 | `Approval: approved` | 守卫条目、规则以及两者引用的每个条目，都与批准记录所存的一致 | 无需操作 |
 | `Approval: not approved — changed: …; added: …; gone: …` | 所列条目与记录不同 | 与用户一起审查每一处所列的变化。重新起草转译及其证明，然后按步骤 6 处理批准 |
@@ -230,6 +232,7 @@ lock-10 — checks the rule lock-3:
 | `Check record: cannot be read — guards/<guard>/checked.json: <cause>` | 记录不是 `spex verify` 写入的形式（例如合并冲突之后），所以这次运行没有从中取用任何东西 | 无需操作：这次运行确立某个部分时会重新写入它。见[检查记录](#检查记录) |
 | `Check record: not written — <cause>` | 记录无法写入。结果不因此改变 | 修好原因所指的东西，再运行一次 |
 | `Not run again: the model check and the proofs, as the check record holds them.` | 代替从 `Cases, without the code:` 到 `Proofs:` 的四行：模型与记录所存的一致 | 见[检查记录](#检查记录) |
+| `Not run again: the kept faults, as the check record holds them.` | 位于版本各行之后，代替 `Kept fault` 各行，以及现有代码没有做出的每个禁止用例的 `Forbidden case` 一行：模型、代码、绑定文件夹、探针和留存缺陷都与记录所存的一致，所以没有试验任何留存缺陷 | 见[检查记录](#检查记录) |
 | `Cases, without the code: each of <m> translations allows the <p> permitted cases and forbids the <f> forbidden cases` | 每份转译都允许每个允许的用例并禁止每个禁止的用例。只有一份转译时，这一行以 `the translation allows` 开头 | 无 |
 | `Cases, without the code: <n> cases, <m> translations, <k> failures` | 每个失败之后跟着一行 | 见[用例检查为什么失败](#用例检查为什么失败) |
 | `Cases, without the code: not checked — TLC was stopped after <n> seconds while it evaluated the cases` | 超时 | 见[结果为什么是 Inconclusive](#结果为什么是-inconclusive) |
@@ -258,7 +261,7 @@ lock-10 — checks the rule lock-3:
 | `On the code: not validated — <why>` | 不涉及代码的检查没有全部成立，所以没有制作副本 | 见原因所指的那一行 |
 | `On the code: not validated` | 绑定失败，或在副本的进程启动之前超时：没有模块也没有探针、没有 `files`、副本无法制作，或某个命令失败或被停止 | 见 `Result:` 之下的原因 |
 | `Result: <result>` | 守卫的那一个结果，即找到的最靠上的一行 | 见[各种结果](#各种结果) |
-| `assumes: …` 及其下各行 | 每个结果所依赖的东西，每行一项：共七项；绑定有探针且某个 `values` 集合带有顺序时为八项；模型检查和证明取自检查记录时再多一项 | 逐项告诉用户：见[通过的结果依赖什么](#通过的结果依赖什么) |
+| `assumes: …` 及其下各行 | 每个结果所依赖的东西，每行一项：共七项；绑定有探针且某个 `values` 集合带有顺序时为八项；模型检查和证明取自检查记录时再多一项，留存缺陷也取自记录时其后再多一项 | 逐项告诉用户：见[通过的结果依赖什么](#通过的结果依赖什么) |
 | `Spex …, Node …, TLC … (the pinned copy), the proof system … (SPEX_TLAPM), Java …` | 这次运行使用的版本。如果 `SPEX_TLC_JAR` 指名的 jar 摘要不同，则是 `not the pinned copy`；如果这次运行没有证明系统，则是 `no proof system` | 对于另一个 jar，告诉用户：这个结果出自一个 Spex 没有锁定的 TLC |
 | `its solvers: …` | 证明系统指名的求解器，各带版本，或者 `it names none`。只在这次运行有证明系统时打印 | 无 |
 | `revision <commit> [with changes], copied files sha256 <digest>` | 接受验证的代码：Git 提交；某个复制的文件，或其中的链接在项目别处所指向的东西，与该提交不同时带 `with changes`；以及所复制文件的摘要的前 12 个十六进制数字。没有 Git 时，这一行以 `no Git revision` 开头；没有制作副本时，以 `no files copied` 结尾 | 无需操作 |
@@ -331,6 +334,8 @@ lock-9
 | `guards/<guard>/proofs/<name>_proofs.tla: no translation <name>; …`、`<path>: only <name>_proofs.tla files are kept in this folder` | `proofs/` 中某个不是转译证明文件的文件 | 删除它或给它改名；证明文件以它所证明的转译命名 |
 | `guards/<guard>/guard.yaml: <cause>`、`guards/bindings/<binding>/binding.yaml: <cause>`、某个条目或某个补丁 | 某个文件或条目无法加载 | 改正被指出的东西。对于没有对应项的用例、不对应任何用例的项或写了两次的用例，让守卫文件和条目中的标签一致。改动声明的集合或事件（已声明的值除外）就意味着重新起草转译 |
 | `guards/bindings/<binding>/binding.yaml: code: '<path>' is not among the files a run copies` | `code` 之下的某个路径不在 `files` 的任何路径之下 | 在 `code` 之下只指名运行所复制的文件 |
+| `binding.yaml: sinks: <path> holds '<sink>' outside the code the rule depends on — list it under code, or under apart` | 某个被复制的文件既不是规则所依赖的代码、不是探针、不在 `guards/` 之下，也不在 `apart` 之下，却含有某个汇点的文本，无论在代码、注释、字符串还是非文本的字节中。指名的是按排序的第一个这样的文件，以及它含有的、在 `sinks` 中排在最前的汇点 | 规则依赖该文件时，把它列入 `code`。它是汇点的测试时，把它列入 `apart`，并在绑定的审查说明中写明原因。绝不为了消除这个错误而删去汇点 |
+| `binding.yaml: sinks: <path>: <what the system said>` | 搜索汇点时某个被复制的文件无法读取 | 修复系统所指出的问题 |
 | `guards/<guard>/faults/<name>.patch: <path> is not among the code the rule depends on` | 某个留存缺陷改动了声明的 `code` 之外的文件 | 留存缺陷只改动规则所依赖的代码：修改补丁；或者，在规则确实依赖那个文件时，把它加进 `code` |
 | `<guard item>: the list entry '<line>' starts with <word> and is not written as a case: …` | 守卫条目的某个列表项以 `permitted` 或 `forbidden` 开头（不论大小写），或者以 `允许` 或 `禁止` 开头且后面紧跟的不是汉字，却不是用例的形式，读者会把它当作一个 `spex verify` 并不检查的用例 | 按这一行给出的形式把它写成用例，或者改写它，让它以别的方式开头 |
 | `guards/bindings/<binding>/binding.yaml: probes: …`、`tests: …`、`guards/<guard>/faults/<name>.patch: <path> is a probe of the binding; …` | 某个探针没有被复制或不是文件，有 `probes` 而没有 `tests` 或者相反，或者某个留存缺陷改动了探针 | 按这一行所说改正声明；留存缺陷改变的是代码，绝不是探针 |
@@ -950,6 +955,7 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 | `the tests reach the behavior that matters: not checked; the module tries each step of the model once` | 在代码上只尝试了已声明的事件，只用了已声明的值，模型的每一步都只从一个序列出发 |
 | `the tests reach the behavior that matters: not checked; the result says how much of the model the records reached, and not that the code met a forbidden case's steps` | 只有探针时：运行什么由项目的测试选择，计数那一行说明它们到达了模型的多少步 |
 | `the check record is true of this model: not checked` | 模型检查和证明取自检查记录时：它们在这个模型上成立这一点不再检查。完整运行 `spex verify --full` 不依赖任何记录 |
+| `the check record is true of these kept faults: not checked` | 留存缺陷取自检查记录时，作为最后一项：第二行和第六行所说每个留存缺陷检查了什么，是写下这份记录的那些运行所发现的。不是探针的测试或辅助文件不在任何摘要之下：改动它们之后，运行 `spex verify --full` |
 
 守卫通过时，留存缺陷表明：同样的检查在带有已知缺陷的代码上能看到规则被违反，并且每个禁止用例都能在代码上发生。
 
@@ -1065,6 +1071,8 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 - 项目自身代码没有触发的每个禁止用例都由留存缺陷再现；
 - 在这次运行中没有代理改动过任何文件。
 
+留存缺陷取自检查记录时，由记录提供每个缺陷都被抓住、它们再现了每个禁止用例这两点；留存缺陷的数目仍按守卫现在的样子计算。
+
 ## 检查记录
 
 因已知违规或对保证有争议而停止起草时，不要提交草稿或检查记录的改动，并在报告中列出这些文件。
@@ -1073,18 +1081,21 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 检查完一个守卫之后，`spex verify` 写入守卫的**检查记录** `guards/<guard>/checked.json`：工具对这个守卫确立了什么，按它们读过的内容记录（见 [formats.zh-CN.md](formats.zh-CN.md#检查记录)）。
 如果记录行提示重新验证，请按提示操作后再把记录与变更一起提交。
-它有两个部分，每一部分只在被确立时才出现：
+它有三个部分，每一部分只在被确立时才出现：
 
 - `model`，守卫**模型**的摘要：它的守卫条目、规则以及两者引用的每个条目的文字，它的守卫文件，它的绑定的 `binding.yaml`，以及它的转译和证明，连同 Spex、TLC 和证明系统的版本。在每份转译下各用例都成立、各转译一致、TLC 检查了模型并发现规则得到遵守且在某一步适用、证明被接受时写入。
 - `code`，守卫**代码**的摘要：声明的 `code` 所指的文件，否则是 `files` 中每一个不是探针的文件。守卫通过时写入。
+- `faults`，留存缺陷各项**输入**的摘要：`model` 和 `code` 的摘要、绑定文件夹中的每个文件、每个探针和每个留存缺陷。在这次运行试验了每个留存缺陷并都抓住、再现了每个禁止用例、且重新写入 `code` 部分时写入；留存缺陷取自记录时保留；其他情况下去掉。
 
 下一次运行把记录与守卫的现状相比较。
 可读记录的 `model` 部分存有当前模型的摘要时，模型就与记录相符。记录中的 Spex、TLC 和证明系统版本不影响复用。
+记录的 `faults` 部分存有留存缺陷各项输入的摘要时，留存缺陷就与记录相符；模型或代码不符时，它不可能相符。
 
 | 检查记录 | 运行什么 |
 | --- | --- |
-| 与模型相符，并且与代码相符或没有 `code` 部分 | 除形式、用例、转译之间的比较、模型和证明的检查之外的每一项检查，那些取自记录 |
-| 与模型相符，与代码不符 | 在 `SPEX_AGENT` 指名代理时，先让守卫跟上变更（见[跟上变更的守卫](#跟上变更的守卫)），然后运行每一项检查；没有代理时，同上一行，区块写着 `Not brought in step: SPEX_AGENT names no agent.` |
+| 与模型相符，与代码相符或没有 `code` 部分，并且与留存缺陷相符 | 验证代码；形式、用例、转译之间的比较、模型、证明和留存缺陷都取自记录 |
+| 与模型相符，与代码相符或没有 `code` 部分，但与留存缺陷不符 | 除形式、用例、转译之间的比较、模型和证明的检查之外的每一项检查，那些取自记录 |
+| 与模型相符，与代码不符 | 给了 `--revise` 时，先让守卫跟上变更（见[跟上变更的守卫](#跟上变更的守卫)），然后运行每一项检查；没给时，同上一行，区块写着 `Not brought in step: --revise is not given.` |
 | 与模型不符，并且存有一个不同的 `code` 部分 | 每一项检查，不调用代理；区块写着 `Not brought in step again: the change already revises the guard.` |
 | 与模型不符；缺失；无法读取 | 每一项检查 |
 
@@ -1099,8 +1110,8 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
   Result: Rule proved, code validated
 ```
 
-这时它的 `assumes:` 各行以 `the check record is true of this model: not checked` 结束：结果依赖于存有这份记录的提交。
-如果需要重新进行检查记录会让它跳过的检查，例如更换了证明系统之后，就运行 `spex verify --full <guard>`。它不调用代理，只更新这个守卫的记录。
+这时它的 `assumes:` 各行以 `the check record is true of this model: not checked` 和 `the check record is true of these kept faults: not checked` 结束，区块在版本各行之后写着 `Not run again: the kept faults, as the check record holds them.`：结果依赖于存有这份记录的提交。
+如果需要重新进行检查记录会让它跳过的检查，例如更换了证明系统之后，或改动了不是探针的测试或辅助文件之后，就运行 `spex verify --full <guard>`。它不调用代理，只更新这个守卫的记录。
 
 不是 `spex verify` 所写形式的记录算作没有记录。
 两个各自改变了守卫模型的分支合并之后，记录中有一处冲突；运行会说明这一点，检查一切，并重新写入它：
@@ -1122,7 +1133,8 @@ bob 已经在等待 ann 持有的锁。bob 能再次请求它吗？
 
 ## 跟上变更的守卫
 
-如果某个守卫的检查记录与它的模型相符、与它的代码不符，并且变量 `SPEX_AGENT` 含有一条命令，`spex verify` 会在检查该守卫之前，在项目根目录运行那条命令。
+如果某个守卫的检查记录与它的模型相符、与它的代码不符，并且给了 `spex verify --revise`，它会在检查该守卫之前，在项目根目录运行变量 `SPEX_AGENT` 所含的命令。
+`--revise` 与 `--full` 同时给出时会被拒绝，报告 `spex verify: --revise cannot be given with --full`；`SPEX_AGENT` 不含任何词时也会被拒绝，报告 `spex verify: --revise needs an agent — name its command in SPEX_AGENT`；两种拒绝都不检查任何守卫。
 它在标准输入上给命令这段文字，针对该守卫和它的规则：
 
 ```text
@@ -1132,12 +1144,12 @@ Follow the guard skill's step for bringing a guard in step.
 Commit what you revise, with the check record `spex verify` leaves.
 ```
 
-命令运行时的环境是 `spex verify` 得到的环境去掉 `SPEX_AGENT`，所以它运行的 `spex verify` 不会调用代理。
+命令运行时的环境是 `spex verify` 得到的环境去掉 `SPEX_AGENT`，所以它运行的 `spex verify` 无论带什么选项都不能调用代理。
 它不显示命令的任何输出。
-没有 `SPEX_AGENT` 时，它不调用代理，按守卫现在的样子检查它，并在规则的语句之下说明这一点：
+不加 `--revise` 时，不论 `SPEX_AGENT` 含有什么，它都不调用代理，按守卫现在的样子检查它，并在规则的语句之下说明这一点：
 
 ```text
-  Not brought in step: SPEX_AGENT names no agent.
+  Not brought in step: --revise is not given.
   Approval: approved
 ```
 
@@ -1181,7 +1193,7 @@ lock-9 — checks the rule lock-3:
 Guards were brought in step: run again on the committed revision.
 ```
 
-作业只能在退出状态为 `3` 时发布代理的提交；下一次运行在那个提交上进行、不指名代理，由它检查这些提交。
+作业只能在退出状态为 `3` 时发布代理的提交；下一次运行在那个提交上进行、不加 `--revise`，由它检查这些提交。
 
 运行不适合发布时，它的退出状态为 `1`，一行 `Not fit to publish:` 指出每个原因，最后一行说不要发布。
 这里代理重新植入了留存缺陷，提交时却没有带上检查记录：
@@ -1307,16 +1319,17 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 它以 `Cannot be checked — guards/<guard>/translations: no translation; a guard needs two or more` 结束，并留下 `<folder>/<guard>/`，其中有 `spex-verify.txt` 和 `Declaration.tla`，即 TLA+ 形式的声明。
 步骤 3 从那里取得它交给各个 Drafter 的文件（见 [formats.md](formats.zh-CN.md)）。
 步骤 5 从一次运行的 `statements/` 中取得每份转译的陈述。如果检查记录会使这次运行跳过证明检查，就加上 `--full`。
+留存缺陷取自记录时，不会留下 `records-<fault>`、`lines-<fault>` 或 `sequences-<fault>.txt`：要保留它们，就加上 `--full`。
 
 ## 命令如何结束
 
-用法行是 `Usage: spex verify [--full] [--keep <folder>] [<guard>…]`。
+用法行是 `Usage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]`。
 
 | 情形 | 退出状态 |
 | --- | --- |
 | 它检查的每个守卫都通过，或者 `No guards under guards/.` | `0` |
 | 某个代理的命令修订了文件，并且这次运行适合发布 | `3` |
-| 某个守卫不通过或无法被检查；某个代理的命令修订了文件而这次运行不适合发布；某个名字不是守卫；未知的选项；它拒绝的 `--keep`；操作系统的临时文件夹位于项目中，`spex verify: the OS temp folder <path> lies in the project — point TMPDIR, or TEMP and TMP on Windows, at a folder outside it`；Node 早于 22.15 | `1` |
+| 某个守卫不通过或无法被检查；某个代理的命令修订了文件而这次运行不适合发布；某个名字不是守卫；未知的选项；它拒绝的 `--keep`；与 `--full` 同时给出、或 `SPEX_AGENT` 没有指名代理时的 `--revise`；操作系统的临时文件夹位于项目中，`spex verify: the OS temp folder <path> lies in the project — point TMPDIR, or TEMP and TMP on Windows, at a folder outside it`；Node 早于 22.15 | `1` |
 | 中断（SIGINT） | `130` |
 | 退出（SIGQUIT） | `131` |
 | 结束请求（SIGTERM）；挂断（SIGHUP） | `143`；`129` |

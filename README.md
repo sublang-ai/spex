@@ -103,7 +103,7 @@ In the package above, you can choose `payments-2` as the rule to guard.
 7. **Continuous verification.**
   From then on, `spex verify` validates the code on every change (step 6).
   It reuses the model check and proofs (steps 4 and 5) when the guard's check record matches the model.
-  For a change to the guarded code alone, you can name an agent in `SPEX_AGENT` to update the guard. Spex then runs steps 4 to 6 again.
+  For a change to the guarded code alone, you can run `spex verify --revise` with an agent named in `SPEX_AGENT` to update the guard. Spex then runs steps 4 to 6 again.
 
 Agents write the model, proofs and tests, but no AI judges them:
 Spex, TLC and the TLA+ proof system do. The approach is known as lightweight formal methods [[1]],
@@ -224,7 +224,7 @@ Start with one that is costly to break, fits in one sentence and involves code y
 ### Recheck every change in CI
 
 Run `spex verify` on every change after lint and tests, with Java and the proof system available in CI.
-It tests your code and each kept fault against the model.
+It tests your code against the model, and each kept fault unless the check record holds its result for the files as they stand.
 It fails if a tested run breaks the rule, the code no longer fits the model, or the rule or its cases change without your approval.
 
 Run `spex verify --full` before a release and when you change how you install or pin TLC or the proof system.
