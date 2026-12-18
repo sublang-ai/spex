@@ -77,6 +77,7 @@ import {
   codeInputs,
   faultsDigest,
   faultsDigestNow,
+  faultsDigestOf,
   faultsFiles,
   isFileError,
   mapDigest,
@@ -1545,10 +1546,12 @@ function keepRecord(
   const part: CheckRecord = {};
   const { tlc, proof } = report.versions;
   // The guard as it then stands, with fresh item digests and the
-  // binding the guard now names; null where it no longer loads.
-  let now: GuardCore | null = null;
+  // binding the guard now names, read once; null where it no longer
+  // loads, a failure kept so that no later part reads it again.
+  let now: GuardCore | null | undefined;
   const fresh = (): GuardCore | null => {
-    if (now !== null) return now;
+    if (now !== undefined) return now;
+    now = null;
     try {
       now = loadGuardCore(root, guard.name);
     } catch (error) {
@@ -1556,13 +1559,20 @@ function keepRecord(
     }
     return now;
   };
+  // The digest of its model files then, taken once and shared by the
+  // model and faults parts; null where it cannot be taken.
+  let modelNow: string | null | undefined;
+  const closingModel = (): string | null => {
+    if (modelNow !== undefined) return modelNow;
+    const core = fresh();
+    modelNow = core === null ? null : modelDigest(root, core);
+    return modelNow;
+  };
   if (taken !== null) part.model = taken;
   else if (report.established && tlc !== null && proof !== null) {
-    let sha256: string | null = null;
     // A guard that no longer loads cannot earn a new model part.
-    const core = fresh();
-    if (core !== null) sha256 = modelDigest(root, core);
-    if (sha256 === loaded.model) part.model = { proofs: proof.version, sha256, spex: report.versions.spex, tlc };
+    const sha256 = closingModel();
+    if (sha256 !== null && sha256 === loaded.model) part.model = { proofs: proof.version, sha256, spex: report.versions.spex, tlc };
     else if (held?.model !== undefined) part.model = held.model;
   }
   const code = report.reasons.length === 0 ? codeDigest(root, guard.binding) : null;
@@ -1576,7 +1586,8 @@ function keepRecord(
   if (takenFaults !== null) part.faults = takenFaults;
   else if (codeAnew && report.faultsLoaded !== null) {
     const core = fresh();
-    if (core !== null && faultsDigestNow(root, core) === report.faultsLoaded) part.faults = { sha256: report.faultsLoaded };
+    const model = closingModel();
+    if (core !== null && model !== null && faultsDigestOf(root, core, model, code) === report.faultsLoaded) part.faults = { sha256: report.faultsLoaded };
   }
   const wrote = writeRecord(root, guard.name, part, standing);
   if (wrote !== null && run.agent != null) noteOwnWrite(root, run.agent.run, recordPath(guard.name));

@@ -59,9 +59,11 @@ function sha256(bytes: Buffer | string): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/** A map's JSON with its keys sorted and no white space. */
+/** A map's JSON with its keys sorted and no white space. The object
+ * has no prototype, so that a label such as `__proto__` is a key of
+ * its own and not dropped; every other map gives the bytes it gave. */
 function canonical(map: ReadonlyMap<string, string>): string {
-  const sorted: Record<string, string> = {};
+  const sorted = Object.create(null) as Record<string, string>;
   for (const key of [...map.keys()].sort(byText)) sorted[key] = map.get(key) as string;
   return JSON.stringify(sorted);
 }
@@ -202,21 +204,21 @@ export function modelDigest(root: string, guard: { folder: string; binding: { fo
 /** Every file under `path` as a copy reads it (guards-12): links
  * followed, `node_modules`, `.git` and `.DS_Store` left out; an entry
  * that leads out of the project or links back into a folder that
- * holds it throws. An entry a link leads to under `guards/` is no code
+ * holds it throws. A file whose links lead under `guards/` is no code
  * (guards-3) and is left out, so that no check record, which a run
- * writes after taking the digest, is ever part of it. */
+ * writes after taking the digest, is ever part of it; a folder there
+ * is walked as a copy walks it, for a link in it can lead out again. */
 function walk(root: string, base: string, guards: string, path: string, found: Set<string>, held: readonly string[] = []): void {
   const from = abs(root, path);
   const stat = statSync(from);
   const real = realpathSync.native(from);
   if (!inside(base, real)) throw new Error(`${path} leads out of the project`);
-  if (inside(guards, real)) return;
   if (stat.isDirectory()) {
     if (held.includes(real)) throw new Error(`${path} links back to a folder that holds it`);
     for (const name of readdirSync(from).sort(byText)) {
       if (!leftOut(name)) walk(root, base, guards, `${path}/${name}`, found, [...held, real]);
     }
-  } else if (stat.isFile()) found.add(path);
+  } else if (stat.isFile() && !inside(guards, real)) found.add(path);
 }
 
 /** Collect the same paths for the project and its validation copy.
@@ -305,6 +307,13 @@ export function faultsDigestNow(root: string, core: { folder: string; binding: B
   const model = modelDigest(root, core);
   const code = codeDigest(root, core.binding);
   if (model === null || code === null) return null;
+  return faultsDigestOf(root, core, model, code);
+}
+
+/** The digest of a guard's kept faults' inputs from the digests of its
+ * model files and code already taken, its kept faults read now. Null
+ * where one of them cannot be read. */
+export function faultsDigestOf(root: string, core: { folder: string; binding: Binding }, model: string, code: string): string | null {
   try {
     return faultsDigest(model, code, faultsFiles(core.binding, faultFilesNow(root, core.folder)));
   } catch (error) {

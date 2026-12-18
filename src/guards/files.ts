@@ -527,6 +527,29 @@ export function isCode(root: string, binding: BindingDeclaration, path: string):
 }
 
 /**
+ * Whether `path` is a file of the code the rule depends on as the code
+ * digest counts it (guards-3, guards-75): as `isCode` finds it, by real
+ * path, or by its words, a path under an entry of `files`, and of
+ * `code` where it names one, and no probe. The second takes in a path
+ * that is no longer there, which an agent's command may have removed
+ * (guards-65), and one that cannot be resolved counts.
+ */
+export function ofCodePath(root: string, binding: BindingDeclaration, path: string): boolean {
+  const under = (folder: string): boolean => path === folder || path.startsWith(`${folder}/`);
+  try {
+    if (isCode(root, binding, path)) return true;
+    const parts = path.split("/");
+    if (parts.includes("node_modules") || parts.includes(".git")) return false;
+    if (!binding.files.some(under)) return false;
+    if (binding.code.length > 0 && !binding.code.some(under)) return false;
+    // The fallback by name must still exclude a link to a probe.
+    return binding.probes.length === 0 || !isProbeOf(root, binding, path);
+  } catch {
+    return true;
+  }
+}
+
+/**
  * The error of the search for a sink (guards-83), without the
  * declaration's name, or null where no file searched holds one. The
  * files searched are those a run copies of `files`, links followed and
@@ -560,12 +583,15 @@ export function sinkFault(root: string, binding: BindingDeclaration): string | n
       return;
     }
     // A copy refuses what leads out of the project or back into a
-    // folder that holds it; what stands under guards/ is held apart.
-    if (!inside(base, real) || (guards !== null && inside(guards, real)) || held.includes(real)) return;
-    if (apart.some((entry) => reaches(entry, real))) return;
+    // folder that holds it.
+    if (!inside(base, real) || held.includes(real)) return;
     if (!directory) {
-      // A copy holds files and folders alone.
-      if (file) found.add(path);
+      // A copy holds files and folders alone. A file is held apart by
+      // where it leads, links followed: under guards/ or a path of
+      // apart. A folder that stands there is still walked, as a copy
+      // walks it, for a link in it can lead out again.
+      if (!file || (guards !== null && inside(guards, real)) || apart.some((entry) => reaches(entry, real))) return;
+      found.add(path);
       return;
     }
     let entries: string[];
@@ -582,7 +608,9 @@ export function sinkFault(root: string, binding: BindingDeclaration): string | n
   const sinks = binding.sinks.map((sink) => Buffer.from(sink, "latin1"));
   for (const path of [...found].sort(byText)) {
     if (failed.has(path)) return `sinks: ${path}: ${failed.get(path)}`;
-    if (isCode(root, binding, path) || isProbeOf(root, binding, path)) continue;
+    // Of the code as the code digest counts it (guards-75), a probe
+    // left out of both.
+    if (ofCodePath(root, binding, path) || isProbeOf(root, binding, path)) continue;
     let bytes: Buffer;
     try {
       bytes = readFileSync(abs(root, path));

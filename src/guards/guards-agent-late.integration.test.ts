@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
   APPROVAL, B, BINDING_YAML, DECLARATION, FAULT_FILE, GUARD, OTHER_FAULT, OTHER_FAULT_FILE,
-  RECORD, RESULT_OK, SPEC_FILE, SRC, TRANSLATION_A, block, git, lineOf, spex, swap, useFixture,
+  PROVED, RECORD, RESULT_OK, SPEC_FILE, SRC, TRANSLATION_A, block, git, lineOf, spex, swap, useFixture,
 } from "./guards-fixture.test.js";
 import { COMMENTED_B, FIT, NOT_FIT, OTHER, SECOND, changedSinceRecord, standIn } from "./guards-agent-fixture.test.js";
 
@@ -117,14 +117,24 @@ describe("spex verify with an agent: late revisions (guards-65)", { concurrency:
     const fault = OTHER_FAULT_FILE;
     const ran = await afterReturn(revision, `write("${fault}", ${JSON.stringify(OTHER_FAULT)}); commit(["${fault}"], "fault");`);
     assert.deepEqual(ran.lines.slice(3, 7), ["  Revised by the agent:", `    ${RECORD}`, `    ${fault}`, `    ${B}`], ran.stdout);
-    // The record the agent committed was earned without the late fault, so
-    // the run writes another and the commit is not the one to publish
-    // (guards-76).
-    assert.deepEqual(ran.all.filter((line) => line.startsWith("Not fit to publish:")), [
-      `Not fit to publish: not committed: ${RECORD}`,
-    ], ran.stdout);
-    assert.ok(ran.lines.includes(`  Check record: written, commit ${RECORD}`), ran.stdout);
-    assert.equal(ran.code, 1);
+    assert.ok(!ran.all.some((line) => line.startsWith("Not fit to publish: an agent changed")), ran.stdout);
+    if (PROVED) {
+      // The record the agent committed holds a faults part earned
+      // without the late fault, so the run writes another and the
+      // commit is not the one to publish (guards-76).
+      assert.deepEqual(ran.all.filter((line) => line.startsWith("Not fit to publish:")), [
+        `Not fit to publish: not committed: ${RECORD}`,
+      ], ran.stdout);
+      assert.ok(ran.lines.includes(`  Check record: written, commit ${RECORD}`), ran.stdout);
+      assert.equal(ran.code, 1);
+    } else {
+      // Without a proof system the record the agent committed holds the
+      // code part alone, which the late fault leaves true: the run writes
+      // no other (guards-76).
+      assert.ok(!ran.lines.some((line) => line.startsWith("  Check record:")), ran.stdout);
+      assert.deepEqual(ran.all.filter((line) => line.startsWith("Not fit to publish:")), [], ran.stdout);
+      assert.equal(ran.code, 3, ran.stdout);
+    }
   });
 
   // The approval path sorts first in both runs. It wins only when the

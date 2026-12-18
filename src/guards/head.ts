@@ -17,7 +17,6 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
-import { isCode, isProbeOf, type GuardCore as Guard } from "./files.js";
 import { byText } from "./types.js";
 
 /** One entry of a commit's tree. */
@@ -64,11 +63,6 @@ function blobHash(format: string, bytes: Buffer): string {
 
 function abs(root: string, path: string): string {
   return join(root, ...path.split("/"));
-}
-
-/** Whether `path` is `folder` or under it, by its words. */
-function under(folder: string, path: string): boolean {
-  return path === folder || path.startsWith(`${folder}/`);
 }
 
 /**
@@ -122,27 +116,7 @@ function gone(root: string, path: string): boolean {
   }
 }
 
-/**
- * Whether `path` is a file of the code the rule of the guard with this
- * declaration depends on (guards-3): as `isCode` finds it, by real
- * path, or by its words, a path under an entry of `files`, and of
- * `code` where it names one, and no probe. The second takes in a path
- * that is no longer there, which an agent's command may have removed
- * (guards-65), and one that cannot be resolved counts.
- */
-export function ofCodePath(root: string, binding: Guard["binding"], path: string): boolean {
-  try {
-    if (isCode(root, binding, path)) return true;
-    const parts = path.split("/");
-    if (parts.includes("node_modules") || parts.includes(".git")) return false;
-    if (!binding.files.some((entry) => under(entry, path))) return false;
-    if (binding.code.length > 0 && !binding.code.some((entry) => under(entry, path))) return false;
-    // The fallback by name must still exclude a link to a probe.
-    return binding.probes.length === 0 || !isProbeOf(root, binding, path);
-  } catch {
-    return true;
-  }
-}
+export { ofCodePath } from "./files.js";
 
 /** Each entry of the tree of the commit `HEAD` names, by its path from
  * the root, as its mode and object; empty where `HEAD` names none or

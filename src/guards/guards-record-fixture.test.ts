@@ -93,7 +93,8 @@ function sha256(bytes: Buffer | string): string {
  * the SHA-256 of the UTF-8 bytes of its JSON, keys sorted, no white
  * space. */
 export function mapDigest(map: Record<string, string>): string {
-  const sorted: Record<string, string> = {};
+  // No prototype, so that a label `__proto__` is a key like any other.
+  const sorted = Object.create(null) as Record<string, string>;
   for (const key of Object.keys(map).sort()) sorted[key] = map[key];
   return sha256(Buffer.from(JSON.stringify(sorted), "utf8"));
 }
@@ -101,12 +102,12 @@ export function mapDigest(map: Record<string, string>): string {
 /** The map of a guard's model files, built by the suite: the
  * approval record's digests under their `item <id>` labels, the guard
  * file, the declaration, and each translation and proof file. The
- * guard is the lock's unless another of the lock's binding is named. */
-export function modelMap(dir: string, guard: string = GUARD): Record<string, string> {
+ * guard and binding are the lock's unless others are named. */
+export function modelMap(dir: string, guard: string = GUARD, binding: string = BINDING): Record<string, string> {
   const approval = JSON.parse(read(dir, guard === GUARD ? APPROVAL : `guards/${guard}/approval.json`)) as { inputs: Record<string, string> };
   const map: Record<string, string> = { ...approval.inputs };
   map["guard.yaml"] = sha256(readFileSync(join(dir, "guards", guard, "guard.yaml")));
-  map["binding.yaml"] = sha256(readFileSync(join(dir, BINDING, "binding.yaml")));
+  map["binding.yaml"] = sha256(readFileSync(join(dir, ...binding.split("/"), "binding.yaml")));
   for (const folder of ["translations", "proofs"]) {
     if (!existsSync(join(dir, "guards", guard, folder))) continue;
     for (const name of readdirSync(join(dir, "guards", guard, folder)).sort()) {
@@ -137,7 +138,14 @@ export function codeMap(dir: string, code: readonly string[] = []): Record<strin
  * `code` holding those two digests, and `file <path>` for each file of
  * the binding's folder, each of `probes` and each kept fault of the
  * guard, by its path from the root (guards-75). */
-export function faultsMap(dir: string, model: string, code: string, probes: readonly string[] = [], guard: string = GUARD): Record<string, string> {
+export function faultsMap(
+  dir: string,
+  model: string,
+  code: string,
+  probes: readonly string[] = [],
+  guard: string = GUARD,
+  binding: string = BINDING,
+): Record<string, string> {
   const map: Record<string, string> = { model, code };
   const walk = (path: string): void => {
     const at = join(dir, ...path.split("/"));
@@ -146,7 +154,7 @@ export function faultsMap(dir: string, model: string, code: string, probes: read
       for (const name of readdirSync(at).sort()) if (name !== ".DS_Store") walk(`${path}/${name}`);
     } else map[`file ${path}`] = sha256(readFileSync(at));
   };
-  walk(BINDING);
+  walk(binding);
   for (const probe of probes) map[`file ${probe}`] = sha256(readFileSync(join(dir, ...probe.split("/"))));
   walk(`guards/${guard}/faults`);
   return map;
@@ -307,10 +315,17 @@ export function asUnchanged(lines: string[]): void {
   assert.deepEqual(lines.slice(-2), [FAULTS_NOT_RUN_AGAIN, "  Passes"], lines.join("\n"));
 }
 
-/** The block tries the kept fault: a `Kept fault` line and no line in
- * place of the kept faults' (guards-63). */
+/** Whether `line` tells the kept fault `grants-twice` tried: caught,
+ * or not caught, and not `not tried`. */
+export function triedLine(line: string): boolean {
+  return line.startsWith("  Kept fault grants-twice: caught ") || line.startsWith("  Kept fault grants-twice: not caught — ");
+}
+
+/** The block tries the kept fault: a `Kept fault` line that says it
+ * was caught or not caught, and no line in place of the kept faults'
+ * (guards-63). */
 export function faultTried(lines: string[]): void {
-  assert.ok(lines.some((line) => line.startsWith("  Kept fault grants-twice:")), `the kept fault is tried:\n${lines.join("\n")}`);
+  assert.ok(lines.some(triedLine), `the kept fault is tried:\n${lines.join("\n")}`);
   assert.ok(!lines.includes(FAULTS_NOT_RUN_AGAIN), lines.join("\n"));
 }
 

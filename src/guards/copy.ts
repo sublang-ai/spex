@@ -220,8 +220,8 @@ function linksOn(base: string, path: string, linked: Set<string>): void {
   }
 }
 
-/** The code digest uses the bytes we copy, except under a real
- * folder (guards/) whose files never count, even through a link. */
+/** The code digest uses the bytes we copy, except of a file whose
+ * links lead under a real folder (guards/), which never counts. */
 type CodeInputs = { exclude: string; add(path: string, bytes: Buffer): void };
 
 /**
@@ -255,7 +255,6 @@ function copyEntry(
   const stat = statSync(from);
   const real = realpathSync.native(from);
   if (!inside(base, real)) throw new Error(`${path} leads out of the project`);
-  if (code && inside(code.exclude, real)) code = undefined;
   if (real !== expected) {
     linksOn(base, path, linked);
     linked.add(relative(base, real).split(sep).join("/"));
@@ -277,7 +276,7 @@ function copyEntry(
     // in a copy meets its files as the project keeps them, a read-only
     // one read-only.
     const bytes = readFileSync(from);
-    code?.add(path, bytes);
+    if (code && !inside(code.exclude, real)) code.add(path, bytes);
     writeFileSync(to, bytes, { mode: stat.mode & 0o777 });
     chmodSync(to, stat.mode & 0o777);
     files.add(path);

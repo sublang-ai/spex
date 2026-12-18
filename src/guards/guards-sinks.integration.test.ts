@@ -34,6 +34,7 @@ import {
   write,
   type Change,
 } from "./guards-fixture.test.js";
+import { recordOf, recorded } from "./guards-record-fixture.test.js";
 import { BOTH, HELPER, PDECLARATION, PBINDING_YAML, PFAULT_FILE, PROBED, TESTS, TESTS_MJS, probesVerified } from "./guards-probes-fixture.test.js";
 
 useFixture();
@@ -88,6 +89,28 @@ describe("spex verify: sinks outside the code the rule depends on", { concurrenc
     assert.ok(ran.stdout.includes(`\n${RESULT_OK}\n`), ran.stdout);
   });
 
+  it("searches a file a link under guards/ leads out to again, by where it leads", { skip: process.platform === "win32" }, async () => {
+    // src/shared is the binding's folder, in which extra.mjs leads back
+    // out to lib/extra.mjs: a copy holds that file under src, so the
+    // search does too, and the exemption of guards/ does not cover it.
+    const dir = await project({ ...declared(), [FAULT_FILE]: FAULT_SINK, "lib/extra.mjs": "// take(\n" });
+    symlinkSync("../../../lib/extra.mjs", join(dir, "guards", "bindings", "lock", "extra.mjs"));
+    symlinkSync("../guards/bindings/lock", join(dir, "src", "shared"));
+    const ran = await spex(dir, ["verify"]);
+    assert.ok(ran.stdout.includes(`\n${held("src/shared/extra.mjs", SINK)}\n`), ran.stdout);
+    assert.equal(ran.code, 1);
+  });
+
+  it("holds apart a file of src that links out to lib, as the code digest counts it, with code left out or naming src", { skip: process.platform === "win32" }, async () => {
+    for (const code of ["", `code: [src]\n`]) {
+      const dir = await project({ [DECLARATION]: `${BINDING_YAML}${code}sinks: ['${SINK}']\n`, [FAULT_FILE]: FAULT_SINK, "lib/extra.mjs": "// take(\n" });
+      symlinkSync("../lib/extra.mjs", join(dir, "src", "extra.mjs"));
+      const ran = await spex(dir, ["verify"]);
+      assert.ok(!ran.stdout.includes("Cannot be checked"), ran.stdout);
+      assert.ok(ran.stdout.includes(`\n${RESULT_OK}\n`), ran.stdout);
+    }
+  });
+
   it("leaves the guard one that cannot be checked where a new file of the lock's folder holds the sink, in code, a comment or bytes that are no text", async () => {
     for (const text of [`import { take } from "./lock.mjs";\nexport const again = (lock) => take(lock, "ann");\n`, `// take(lock, "ann") grants the lock\n`, `\u0000\u00ff\u0001take(\u0000\u00fe`]) {
       assert.deepEqual(await cannot({ ...declared(), "src/more.mjs": text }), [held("src/more.mjs", SINK)], JSON.stringify(text));
@@ -110,11 +133,11 @@ describe("spex verify: sinks outside the code the rule depends on", { concurrenc
   });
 
   it("searches on a run that takes the model and the code from the check record", async () => {
-    const dir = await project(declared());
-    const first = await spex(dir, ["verify"]);
-    assert.ok(first.stdout.includes("Check record: written"), first.stdout);
+    // A record of the model and the code, with a proof system or not.
+    const dir = await recorded(declared());
+    assert.ok(recordOf(dir)?.model && recordOf(dir)?.code, "the record holds the model and the code");
     write(dir, "src/more.mjs", "// take(\n");
-    const again = await spex(dir, ["verify"]);
+    const again = await spex(dir, ["verify"], { env: { SPEX_AGENT: null } });
     assert.ok(again.stdout.includes(`\n${held("src/more.mjs", SINK)}\n`), again.stdout);
     assert.equal(again.code, 1);
   });

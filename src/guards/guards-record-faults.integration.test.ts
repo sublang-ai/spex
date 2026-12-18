@@ -14,6 +14,9 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import {
   BINDING_MJS,
   CODE,
@@ -33,7 +36,7 @@ import {
   useFixture,
   write,
 } from "./guards-fixture.test.js";
-import { PGUARD, PROBE, TEST_ENV, pblock, probesProject } from "./guards-probes-fixture.test.js";
+import { HELPER, PBINDING, PGUARD, PROBE, TEST_ENV, pblock, probesProject } from "./guards-probes-fixture.test.js";
 import {
   FAULTS_ASSUMED,
   FAULTS_NOT_RUN_AGAIN,
@@ -43,6 +46,7 @@ import {
   faultsMap,
   faultsOf,
   mapDigest,
+  modelMap,
   recordOf,
   recordText,
   recorded,
@@ -50,6 +54,21 @@ import {
 } from "./guards-record-fixture.test.js";
 
 useFixture();
+
+/** The map of the probes fixture's code, built by the suite: each file
+ * under `src` and `test` but the two probes, by its path from the root
+ * (guards-75). */
+function probesCode(dir: string): Record<string, string> {
+  const map: Record<string, string> = {};
+  const walk = (path: string): void => {
+    const at = join(dir, ...path.split("/"));
+    if (statSync(at).isDirectory()) for (const name of readdirSync(at).sort()) walk(`${path}/${name}`);
+    else if (path !== PROBE && path !== HELPER) map[path] = createHash("sha256").update(readFileSync(at)).digest("hex");
+  };
+  walk("src");
+  walk("test");
+  return map;
+}
 
 /** The kept fault with a word of its description changed: the same
  * defect, other bytes. */
@@ -114,11 +133,15 @@ describe("spex verify: kept faults taken from the check record (guards-84)", { c
     const before = JSON.parse(read(dir, recordFile)) as { faults?: { sha256: string } };
     write(dir, PROBE, `${read(dir, PROBE)}// A comment.\n`);
     const third = await verify();
-    assert.ok(third.lines.some((line) => line.startsWith("  Kept fault grants-twice:")), third.stdout);
-    assert.ok(!third.lines.includes(FAULTS_NOT_RUN_AGAIN), third.stdout);
+    faultTried(third.lines);
     assert.equal(third.lines.at(-1), "  Passes", third.stdout);
     const after = JSON.parse(read(dir, recordFile)) as { faults?: { sha256: string } };
     assert.ok(after.faults !== undefined && after.faults.sha256 !== before.faults?.sha256, "a faults digest taken anew");
+    // The digest the suite works out of the files as they stand, the
+    // changed probe among them (guards-75).
+    const model = mapDigest(modelMap(dir, PGUARD, PBINDING));
+    const code = mapDigest(probesCode(dir));
+    assert.equal(after.faults.sha256, mapDigest(faultsMap(dir, model, code, [PROBE, HELPER], PGUARD, PBINDING)));
     const fourth = await verify();
     assert.ok(fourth.lines.includes(FAULTS_NOT_RUN_AGAIN), fourth.stdout);
   });

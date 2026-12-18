@@ -14,7 +14,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, realpathSync } from "node:fs";
 import { describe, it } from "node:test";
-import { B, GUARD_FILE, GUARD_YAML, NOT_PROVED, PROVED, RECORD, RECORD_FORMAT, RECORD_WRITTEN, SRC, block, git, gone, read, spex, swap, write, useFixture } from "./guards-fixture.test.js";
+import { B, GUARD_FILE, GUARD_YAML, NOT_PROVED, PROVED, RECORD, RECORD_FORMAT, RECORD_WRITTEN, SRC, block, git, gone, lineOf, read, spex, swap, write, useFixture } from "./guards-fixture.test.js";
 import { AGAIN, NO_AGENT, codeMap, faultsOf, fourLines, mapDigest, recheckProofs, recordOf, saysThenFour } from "./guards-record-fixture.test.js";
 import { COMMENTED_B, NAMES, PROMPT, changedSinceRecord, notes, standIn, standing, withAgent } from "./guards-agent-fixture.test.js";
 
@@ -74,8 +74,17 @@ describe("spex verify with an agent that brings the guard in step (guards-68)", 
     assert.equal(block(plain.stdout)[3], NO_AGENT, plain.stdout);
     write(dir, RECORD, record);
     const full = await spex(dir, ["verify", "--full"], { env: { SPEX_AGENT: agent.command } });
-    saysThenFour(block(full.stdout), null);
+    const fullLines = block(full.stdout);
+    saysThenFour(fullLines, null);
     assert.equal(notes(agent).given.length, 0, "the stand-in never ran");
+    if (!PROVED) {
+      // Inconclusive without a proof system: the record keeps only the
+      // code part it held (guards-76).
+      const prior = JSON.parse(record) as { code?: unknown };
+      assert.deepEqual(recordOf(dir), { code: prior.code, format: RECORD_FORMAT }, full.stdout);
+      assert.equal(lineOf(fullLines, "  Result:"), "  Result: Inconclusive", full.stdout);
+      assert.equal(full.code, 1, full.stdout);
+    }
   });
 
   it("refuses --revise with --full, or with no agent in SPEX_AGENT, before any guard is checked", async () => {
@@ -106,10 +115,13 @@ describe("spex verify with an agent that brings the guard in step (guards-68)", 
     // Translation b is changed in the same commit as the code.
     write(dir, B, COMMENTED_B);
     git(dir, ["commit", "-q", "--amend", "-a", "--no-edit"]);
+    const prior = recordOf(dir);
     const agent = standIn("");
     const ran = await withAgent(dir, [], agent);
     assert.equal(notes(agent).given.length, 0, "the stand-in did not run");
     saysThenFour(ran.lines, AGAIN);
+    // Without a proof system, only the code part it held stays (guards-76).
+    if (!PROVED) assert.deepEqual(recordOf(dir), { code: prior?.code, format: RECORD_FORMAT }, ran.stdout);
     assert.equal(ran.lines.at(-1), PROVED ? "  Passes" : `  Does not pass — ${NOT_PROVED.join("; ")}`, ran.stdout);
     assert.equal(ran.code, PROVED ? 0 : 1, ran.stdout);
   });
