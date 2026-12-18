@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-# One run of `spex verify` that names one guard whose code changed in a
-# commit since its check record, with SPEX_AGENT naming an agent's
-# command, which the run calls once for that guard (review.md).
+# One run of `spex verify --revise` that names one guard whose code
+# changed in a commit since its check record, with SPEX_AGENT naming an
+# agent's command, which the run calls once for that guard (review.md).
 format: 1
 events:
   # Before the command runs. The three events come once each, in this
@@ -86,3 +86,7 @@ probes:
   - src/guards/guards-agent-fixture.test.ts
   - src/guards/guards-record-fixture.test.ts
 tests: [node, --test, --test-concurrency=1, guards/bindings/agent-changes/revisions.test.mjs]
+# The texts by which the code reaches the rule's effect: the call that
+# runs an agent's command for a guard, and the one that decides whether
+# the run is fit to publish (review.md).
+sinks: ["bringInStep(", "notFit("]

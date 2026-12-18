@@ -49,3 +49,5 @@ commands:
 probes:
   - guards/bindings/fault-credit/probe.mjs
 tests: [node, --test, guards/bindings/fault-credit/credit.test.mjs]
+# The one place a copy is credited with a forbidden case (review.md).
+sinks: ["reproduced.push("]

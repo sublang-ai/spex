@@ -53,3 +53,6 @@ commands:
 probes:
   - guards/bindings/seed-updates/probe.mjs
 tests: [node, --test, guards/bindings/seed-updates/updates.test.mjs]
+# The seed refresh and the write at a spec or agent file's own path
+# (review.md).
+sinks: [refreshPristineSeeds, writeInPlace]

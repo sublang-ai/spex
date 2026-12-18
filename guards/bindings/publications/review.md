@@ -42,3 +42,8 @@ The declaration's `code` names three files; the rest of `src` is copied and buil
 
 Everything else the publication reaches is input the model takes as given: the registry client in [`registry.ts`](../../../src/lib/environment/registry.ts), which sends the archive it is handed to the address of the name it is handed; the archive's packing in [`tar.ts`](../../../src/lib/environment/tar.ts); and the sign-in and the registry's name in [`environment.ts`](../../../src/commands/environment.ts) and [`home.ts`](../../../src/commands/home.ts).
 A change there brings no agent to the guard, but every run still tests the code against the model, so a change that lets another package's release go up is still found.
+
+## Sinks
+
+`sinks` names `registry.publish(`, the call by which [`publish.ts`](../../../src/commands/publish.ts) and [`archive.ts`](../../../src/lib/environment/archive.ts) upload a release.
+No file of `src` outside the code above holds it, so nothing is held apart.

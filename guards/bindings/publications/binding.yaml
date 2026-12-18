@@ -58,3 +58,5 @@ code:
 commands:
   # The library's TypeScript build, into dist of the copy.
   - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+# The call that uploads a release (review.md).
+sinks: ["registry.publish("]

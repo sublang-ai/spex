@@ -13,7 +13,7 @@ import {
   OTHER, OTHER_APPROVAL, OTHER_GUARD_FILE, OTHER_SPEC, OTHER_SPEC_FILE, SECOND,
   notes, standIn, standing,
 } from '../../../dist/guards/guards-agent-fixture.test.js';
-import { codeMap, mapDigest, recordOf, recordText } from '../../../dist/guards/guards-record-fixture.test.js';
+import { codeMap, faultsOf, mapDigest, recordOf, recordText } from '../../../dist/guards/guards-record-fixture.test.js';
 import { loadCommand } from './tools.mjs';
 
 const otherSource = 'gate/lock.mjs';
@@ -28,6 +28,8 @@ let verify, base, counter = 0;
 
 // The tests are serial in a dedicated process. Capture what verify
 // actually prints and returns, including its final pass count and exit.
+// With an agent the run gives --revise, which alone calls it; without
+// one the run is plain.
 async function run(root, agent) {
   const cwd = process.cwd();
   const output = process.stdout.write;
@@ -43,7 +45,7 @@ async function run(root, agent) {
       stdout += chunk;
       return true;
     };
-    const status = await verify([GUARD]);
+    const status = await verify(agent ? ['--revise', GUARD] : [GUARD]);
     return { status, stdout };
   } finally {
     process.stdout.write = output;
@@ -69,6 +71,13 @@ export async function prepare() {
   const first = await run(base);
   assert.equal(first.status, 0, first.stdout);
   assert.equal(recordOf(base).code.sha256, mapDigest(codeMap(base)));
+  // The record keeps no faults part, as after a trial of the kept faults
+  // that fell short. A run that checks the guard but writes no code part
+  // anew also writes no faults part, and a part it dropped would keep
+  // every such run from being published whatever the agent did.
+  const { faults, ...kept } = recordOf(base);
+  assert.ok(faults);
+  write(base, RECORD, recordText(kept));
 }
 
 // Git checks the patch apart from Spex. Only the fixture's known
@@ -94,11 +103,6 @@ function command(root, action) {
   }
   if (action.fault) {
     changes[FAULT_FILE] = 'Revised.\n' + (action.broken ? swap(FAULT, context, moved) : FAULT);
-    if (action.broken) {
-      const record = recordOf(root);
-      record.code.sha256 = mapDigest(codeMap(root));
-      changes[RECORD] = recordText(record);
-    }
   }
   let spec = null;
   if (action.ownItem === 'commit') spec = SPEC;
@@ -110,6 +114,18 @@ function command(root, action) {
   if (action.approval === 'rewrite') changes[APPROVAL] = read(root, APPROVAL) + '\n';
   if (action.approval === 'other') changes[OTHER_APPROVAL] = read(root, OTHER_APPROVAL) + '\n';
   const approve = action.approval === 'sign' ? (action.otherItem ? OTHER : GUARD) : null;
+  // A repaired kept fault comes with the check record the agent's own
+  // run of spex verify leaves: its code and faults digests as the
+  // project stands after the other changes, taken on a copy.
+  if (action.fault && action.broken) {
+    const after = mkdtempSync(join(scratch, 'record-'));
+    cpSync(root, after, { recursive: true });
+    for (const [file, text] of Object.entries(changes)) write(after, file, text);
+    const record = recordOf(root);
+    record.code.sha256 = mapDigest(codeMap(after));
+    record.faults = { sha256: faultsOf(after) };
+    changes[RECORD] = recordText(record);
+  }
   return standIn(`
 for (const [file, text] of Object.entries(${JSON.stringify(changes)})) write(file, text);
 if (${JSON.stringify(approve)}) {

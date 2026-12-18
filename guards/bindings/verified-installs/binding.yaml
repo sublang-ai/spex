@@ -74,3 +74,5 @@ code:
 commands:
   # The library's TypeScript build, into dist of the copy.
   - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+# The copy of a stored file into the installed tree (review.md).
+sinks: ["store.copy("]

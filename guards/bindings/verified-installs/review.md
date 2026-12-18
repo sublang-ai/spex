@@ -48,3 +48,9 @@ The declaration's `code` names four files; the rest of `src` is copied and built
 
 Everything else the install reaches is input the model takes as given: `sha256Hex()` in [`format.ts`](../../../src/lib/environment/format.ts), a SHA-256 from `node:crypto`; `removeTree()` in [`files.ts`](../../../src/lib/files.ts), which removes the stored file; the registry client in [`registry.ts`](../../../src/lib/environment/registry.ts), which hands on the bytes each answer carries; and the archive's reading in [`tar.ts`](../../../src/lib/environment/tar.ts).
 A change there brings no agent to the guard, but every run still tests the code against the model, so a change that lets other bytes be installed or stored is still found.
+
+## Sinks
+
+`sinks` names `store.copy(`, the one call by which [`install.ts`](../../../src/lib/environment/install.ts) copies a stored file into the installed tree.
+No file of `src` outside the code above holds it, so nothing is held apart.
+[`builtins.ts`](../../../src/lib/environment/builtins.ts) calls `store.put(` outside the code above to seed the built-in package; `ContentStore.put()` checks those bytes against their digest in `store.ts`, so `store.put(` is no sink here.

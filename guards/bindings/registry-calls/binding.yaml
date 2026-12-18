@@ -52,3 +52,5 @@ commands:
 probes:
   - guards/bindings/registry-calls/probe.mjs
 tests: [node, --test, guards/bindings/registry-calls/requests.test.mjs]
+# The header by which a client presents a credential (review.md).
+sinks: ["Bearer ${"]

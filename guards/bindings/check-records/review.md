@@ -54,7 +54,12 @@ No stand-in supplies a digest, a record, a skip decision or whether the run esta
 - The real form check, case check, comparison and proof adapters, and a translation whose form is refused at step 4: a breach in how a real tool's refusal becomes `established` inside them would go unseen, and a refused form, which makes the guard `Cannot be checked` and leaves its record as it was, is in no sequence; the [CLI integration suites](../../../src/guards/guards-record-load.integration.test.ts) exercise those with real tools.
 - A guard with one translation, which has no comparison: the fixture always has two.
 - Runs with no proof system, with a different Spex version in the record, or with a record that cannot be read.
-- Runs with an agent named by `SPEX_AGENT`, and records an agent's command wrote.
+- Runs with `--revise`, which call the agent `SPEX_AGENT` names, and records an agent's command wrote.
 - Several guards in one run, and other writers of the record during a run.
 - Edits while TLC or the proof system runs, or between the end of the checks and the record write: the edit just after the load reaches the same comparison, since `keepRecord` digests the files only once, after every check.
 - Failed reads or writes of files and of the record.
+
+## Sinks
+
+`sinks` names `writeRecord(`, the one call by which [`verify.ts`](../../../src/guards/verify.ts) writes a guard's check record through [`record.ts`](../../../src/guards/record.ts).
+No file of `src` outside the code above holds it, so nothing is held apart.
