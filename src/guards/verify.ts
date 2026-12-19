@@ -5,7 +5,7 @@
  * Guards package (guards-12, guards-17 to guards-25, guards-28,
  * guards-36, guards-38, guards-39, guards-42, guards-50 to guards-57,
  * guards-61 to guards-63, guards-71, guards-72, guards-76), DR-243,
- * DR-244, DR-252, DR-258 and DR-260: what
+ * DR-244, DR-252, DR-258, DR-260 and DR-265: what
  * `spex verify` does for one guard. It
  * loads the guard and compares its inputs with the approval record.
  * Without the code, TLC reads each translation alone, evaluates the
@@ -18,7 +18,8 @@
  * their records. TLC walks every sequence of records, the module's and
  * the tests', through the model and says of each record whether it was
  * matched, forbidden, not the model's or not legal. The same is done on
- * a copy with each kept fault. Each copy is checked for forbidden
+ * a copy with each kept fault, unless the kept faults' inputs are still
+ * those the check record says every kept fault was caught on. Each copy is checked for forbidden
  * cases. Only a violation absent from the project's own run catches
  * a fault. This file settles the result and whether the guard passes.
  * It calls no language model and draws nothing at random. It prints nothing:
@@ -57,6 +58,7 @@ import { checkProofs, type ProofCheck } from "./proofs.js";
 import {
   NoTranslation,
   changedSinceLoaded,
+  sinkFault,
   loadGuard,
   loadGuardCore,
   type GuardCore,
@@ -70,7 +72,23 @@ import { bringInStep, noteOwnWrite, type AgentRun, type Brought } from "./agent.
 import { ofCodePath } from "./head.js";
 import { applyPatch } from "./patch.js";
 import { lastWords, runProcess, type Ran } from "./processes.js";
-import { codeDigest, codeInputs, isFileError, mapDigest, modelDigest, readRecord, recordPath, writeRecord, type CheckRecord, type RecordRead, type RecordWrite } from "./record.js";
+import {
+  codeDigest,
+  codeInputs,
+  faultsDigest,
+  faultsDigestNow,
+  faultsDigestOf,
+  faultsFiles,
+  isFileError,
+  mapDigest,
+  modelDigest,
+  readRecord,
+  recordPath,
+  writeRecord,
+  type CheckRecord,
+  type RecordRead,
+  type RecordWrite,
+} from "./record.js";
 import {
   caseOpenings,
   copyValues,
@@ -262,11 +280,11 @@ export type Reproduced = { label: string; sequence: string };
 /** The project's own sequence, or each kept fault's first sequence. */
 export type ForbiddenCase = { label: string; onCode: string | null; by: { fault: string; sequence: string }[] };
 
-/** What a block says of bringing a guard in step: that no agent is
- * named (guards-70), or that the change already revises the guard
+/** What a block says of bringing a guard in step: that `--revise` is
+ * not given (guards-70), or that the change already revises the guard
  * (guards-63). */
 export type AgentLine =
-  | { kind: "no agent" }
+  | { kind: "not revised" }
   | { kind: "again" }
   /** What the agent's command changed, added or removed, sorted
    * (guards-65). */
@@ -297,6 +315,9 @@ export type Checked = {
   /** Steps 4 to 6 were not run, as the check record holds them
    * (guards-63). */
   notRunAgain: boolean;
+  /** Step 9 was not run: the kept faults were taken from the check
+   * record (guards-63). */
+  faultsNotRunAgain: boolean;
   cases: { count: number; permitted: number; forbidden: number; translations: string[]; failures: CaseFailure[] };
   /** How the translations compare; null for a guard with one. */
   compared: Comparison | null;
@@ -329,6 +350,9 @@ export type Checked = {
   digest: string | null;
   /** The code part alone, from the unpatched copy (guards-76). */
   copiedCode: string | null;
+  /** The digest of the kept faults' inputs as loaded for step 1 and
+   * copied for step 7 (guards-76); null where it cannot be taken. */
+  faultsLoaded: string | null;
   limits: Limits;
   faults: FaultCheck[];
   /** Each forbidden case, in the item's order, and what reproduced it. */
@@ -1272,16 +1296,19 @@ export type Run = {
   /** With `--full`, nothing is taken from any check record and no
    * agent is called (guards-63). */
   full?: boolean;
-  /** Without `--full` and with `SPEX_AGENT` naming an agent: its words
-   * and what its commands did in the run (guards-64, guards-65); null
-   * otherwise. */
+  /** With `--revise`, which comes only without `--full` and with
+   * `SPEX_AGENT` naming an agent: its words and what its commands did
+   * in the run (guards-64, guards-65); null otherwise, no agent being
+   * called (guards-70). */
   agent?: { words: string[]; run: AgentRun; records?: ReadonlyMap<string, RecordRead> } | null;
 };
 
 /** What the change since a guard's check record calls for on it
- * (guards-63): what the block says of bringing it in step, and whether
- * steps 4 to 6 are taken from the record. */
-type Plan = { agent: AgentLine | null; notRunAgain: boolean };
+ * (guards-63): what the block says of bringing it in step, whether
+ * steps 4 to 6 are taken from the record, and the record's `faults`
+ * digest where the kept faults may be taken from it too, as they are
+ * where the digest taken of what was loaded and copied still matches. */
+type Plan = { agent: AgentLine | null; notRunAgain: boolean; faults: string | null };
 
 /** Whether an agent's command in this run changed, added or removed
  * one of the guard's model files, a file of its code or its check
@@ -1348,6 +1375,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   // nothing from its record, and is not brought in step again.
   const byAgent = agentRun !== null && core !== null && revisedByAgent(root, core, agentRun);
   let stepsOnly = false;
+  let faultsAs: string | null = null;
   let brought: Brought | null = null;
   if (!full && !byAgent && core !== null) {
     const model = read.record?.model;
@@ -1355,9 +1383,16 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
     const code = read.record?.code;
     const codeAs = code === undefined || code.sha256 === codeDigest(root, core.binding);
     if (!codeAs && !modelAs) agent = { kind: "again" };
-    else if (codeAs && modelAs) stepsOnly = true;
+    else if (codeAs && modelAs) {
+      stepsOnly = true;
+      // The kept faults are as recorded where the record's `faults`
+      // digest is that of their inputs as they stand (guards-62).
+      const faults = read.record?.faults;
+      if (faults !== undefined && faults.sha256 === faultsDigestNow(root, core)) faultsAs = faults.sha256;
+    }
     else if (!codeAs && (run.agent ?? null) === null) {
-      agent = { kind: "no agent" };
+      // Without `--revise`, no agent is called (guards-70).
+      agent = { kind: "not revised" };
       stepsOnly = true;
     } else if (!codeAs && run.agent != null) {
       // Brought in step first (guards-64): what its command did settles
@@ -1392,6 +1427,14 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
     }
     return cannot(error instanceof GuardError ? error.message : `${UNEXPECTED}${said(error)}`);
   }
+  // A sink held outside the code the rule depends on leaves the guard
+  // one that cannot be checked, on every kind of run (guards-83).
+  try {
+    const sink = sinkFault(root, guard.binding);
+    if (sink !== null) return cannot(`${guard.binding.folder}/binding.yaml: ${sink}`);
+  } catch (error) {
+    return cannot(`${UNEXPECTED}${said(error)}`);
+  }
   // The digests of the files the checks read, taken as they are loaded
   // and compared when the checks end (guards-76, guards-79).
   const loaded: Loaded = { model: mapDigest(guard.modelFiles), code: codeDigest(root, guard.binding) };
@@ -1420,7 +1463,7 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
   }
 
   // The steps the change since the check record calls for (guards-63).
-  const plan: Plan = { agent, notRunAgain: stepsOnly };
+  const plan: Plan = { agent, notRunAgain: stepsOnly, faults: stepsOnly ? faultsAs : null };
 
   // TLC, and where it runs.
   let tools: Tools;
@@ -1452,7 +1495,16 @@ export async function checkGuard(root: string, name: string, run: Run): Promise<
     // (guards-76).
     report.record = {
       unreadable: read.unreadable,
-      wrote: keepRecord(root, guard, report, stepsOnly ? (read.record?.model ?? null) : null, prior, loaded, run),
+      wrote: keepRecord(
+        root,
+        guard,
+        report,
+        stepsOnly ? (read.record?.model ?? null) : null,
+        report.faultsNotRunAgain ? (read.record?.faults ?? null) : null,
+        prior,
+        loaded,
+        run,
+      ),
       recheckProofs: report.proofs.kind === "not accepted" && prior.record?.model?.sha256 === loaded.model,
     };
     return report;
@@ -1484,31 +1536,60 @@ function keepRecord(
   guard: Guard,
   report: Checked,
   taken: CheckRecord["model"] | null,
+  takenFaults: CheckRecord["faults"] | null,
   prior: RecordRead,
   loaded: Loaded,
   run: Run,
 ): RecordWrite {
-  const now = readRecord(root, guard.name);
+  const standing = readRecord(root, guard.name);
   const held = prior.record;
   const part: CheckRecord = {};
   const { tlc, proof } = report.versions;
-  if (taken !== null) part.model = taken;
-  else if (report.established && tlc !== null && proof !== null) {
-    let sha256: string | null = null;
+  // The guard as it then stands, with fresh item digests and the
+  // binding the guard now names, read once; null where it no longer
+  // loads, a failure kept so that no later part reads it again.
+  let now: GuardCore | null | undefined;
+  const fresh = (): GuardCore | null => {
+    if (now !== undefined) return now;
+    now = null;
     try {
-      // Include fresh item digests and the binding the guard now names.
-      sha256 = modelDigest(root, loadGuardCore(root, guard.name));
+      now = loadGuardCore(root, guard.name);
     } catch (error) {
-      // A guard that no longer loads cannot earn a new model part.
       if (!(error instanceof GuardError) && !isFileError(error)) throw error;
     }
-    if (sha256 === loaded.model) part.model = { proofs: proof.version, sha256, spex: report.versions.spex, tlc };
+    return now;
+  };
+  // The digest of its model files then, taken once and shared by the
+  // model and faults parts; null where it cannot be taken.
+  let modelNow: string | null | undefined;
+  const closingModel = (): string | null => {
+    if (modelNow !== undefined) return modelNow;
+    const core = fresh();
+    modelNow = core === null ? null : modelDigest(root, core);
+    return modelNow;
+  };
+  if (taken !== null) part.model = taken;
+  else if (report.established && tlc !== null && proof !== null) {
+    // A guard that no longer loads cannot earn a new model part.
+    const sha256 = closingModel();
+    if (sha256 !== null && sha256 === loaded.model) part.model = { proofs: proof.version, sha256, spex: report.versions.spex, tlc };
     else if (held?.model !== undefined) part.model = held.model;
   }
   const code = report.reasons.length === 0 ? codeDigest(root, guard.binding) : null;
-  if (code !== null && code === loaded.code && code === report.copiedCode) part.code = { sha256: code };
+  const codeAnew = code !== null && code === loaded.code && code === report.copiedCode;
+  if (codeAnew) part.code = { sha256: code };
   else if (held?.code !== undefined) part.code = held.code;
-  const wrote = writeRecord(root, guard.name, part, now);
+  // The kept faults: the record's own part where they were taken from
+  // it; a part taken anew only where step 9 ran in this run and the
+  // code part is written anew, its digests the same when loaded and
+  // copied as when the checks end; and otherwise none (guards-76).
+  if (takenFaults !== null) part.faults = takenFaults;
+  else if (codeAnew && report.faultsLoaded !== null) {
+    const core = fresh();
+    const model = closingModel();
+    if (core !== null && model !== null && faultsDigestOf(root, core, model, code) === report.faultsLoaded) part.faults = { sha256: report.faultsLoaded };
+  }
+  const wrote = writeRecord(root, guard.name, part, standing);
   if (wrote !== null && run.agent != null) noteOwnWrite(root, run.agent.run, recordPath(guard.name));
   return wrote;
 }
@@ -1665,6 +1746,10 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   // project's tests, on a copy; TLC judges their records.
   let digest: string | null = null;
   let copiedCode: string | null = null;
+  // The digest of the kept faults' inputs as loaded and copied, and
+  // whether they are taken from the check record (guards-63).
+  let faultsLoaded: string | null = null;
+  let faultsTaken = false;
   let code: OnCode | null = null;
   let project: ProjectBreaches = { index: new Map(), violations: new Set(), cases: new Map() };
   const faults: FaultCheck[] = [];
@@ -1701,14 +1786,22 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
       causes.push(...copied.run.short, ...assessed.causes);
     }
 
+    // The kept faults' inputs as loaded for step 1 and copied for step
+    // 7 (guards-76): where they are still those the check record's
+    // `faults` digest was taken of, no kept fault is tried (guards-63).
+    if (copiedCode !== null) {
+      faultsLoaded = faultsDigest(mapDigest(guard.modelFiles), copiedCode, faultsFiles(guard.binding, guard.faultFiles));
+    }
+    faultsTaken = plan.faults !== null && faultsLoaded === plan.faults;
+
     // 6. The same on a copy with each kept fault. Without a copy of
     // the project's code there is no digest to hold a fault's copy to,
     // so no fault is tried (guards-24).
-    const without = digest === null && copied.run.kind === "binding" ? copied.run.cause : null;
+    const without = faultsTaken ? null : digest === null && copied.run.kind === "binding" ? copied.run.cause : null;
     for (const fault of without === null ? [] : guard.faults) {
       faults.push({ name: fault.name, tried: false, caught: null, reason: `the binding failed: ${without}`, reproduced: [] });
     }
-    for (const fault of without === null ? guard.faults : []) {
+    for (const fault of without === null && !faultsTaken ? guard.faults : []) {
       const patched = await runCopy(shop, sequences, fault, copied.state ?? null);
       const notCaught = (reason: string): void => {
         faults.push({ name: fault.name, tried: true, caught: null, reason, reproduced: [] });
@@ -1775,7 +1868,9 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
   if (compared?.kind === "differ") reasons.push("the translations differ");
   if (compared?.kind === "not compared") reasons.push("the translations were not compared");
   if (result !== PASSING) reasons.push(`the result is ${result}`);
-  if (faults.length === 0) reasons.push("no kept fault");
+  // The number of kept faults is counted on the guard as it stands,
+  // whether or not they are taken from the record (guards-25).
+  if (guard.faults.length === 0) reasons.push("no kept fault");
   // Each kind of reason in name order: every fault not caught, then
   // every fault not tried (guards-26).
   for (const fault of faults) if (fault.caught === null && fault.tried) reasons.push(`kept fault ${fault.name} not caught`);
@@ -1791,7 +1886,9 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
         fault.reproduced.filter((one) => one.label === entry.label).map((one) => ({ fault: fault.name, sequence: one.sequence })),
       ),
     }));
-  for (const entry of forbidden) {
+  // Kept faults taken from the record reproduce every forbidden case,
+  // as the record holds it (guards-25).
+  for (const entry of faultsTaken ? [] : forbidden) {
     if (entry.onCode === null && entry.by.length === 0) reasons.push(`forbidden case "${entry.label}" reproduced by no kept fault`);
   }
 
@@ -1803,6 +1900,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     approval,
     record: { unreadable: null, wrote: null, recheckProofs: false },
     notRunAgain: plan.notRunAgain,
+    faultsNotRunAgain: faultsTaken,
     cases: {
       count: guard.cases.length,
       permitted: guard.cases.filter((entry) => entry.kind === "permitted").length,
@@ -1832,6 +1930,8 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
       // What steps 4 to 6 would have found rests on the check record
       // (guards-23).
       ...(stepsOnly ? ["the check record is true of this model: not checked"] : []),
+      // What the kept faults would have found rests on it too.
+      ...(faultsTaken ? ["the check record is true of these kept faults: not checked"] : []),
     ],
     versions: {
       spex: spexVersion(),
@@ -1844,6 +1944,7 @@ async function check(guard: Guard, approval: Approval, shop: Shop, plan: Plan): 
     revision: revised ?? revision(root, [...guard.binding.files, guard.binding.folder]),
     digest,
     copiedCode,
+    faultsLoaded: faultsTaken ? null : faultsLoaded,
     limits,
     faults,
     forbidden,

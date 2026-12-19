@@ -171,7 +171,7 @@ try {
 
   begin("guard-compatibility");
   const help = exec("spex", ["verify", "--help"], { cwd: scratch }).stdout;
-  for (const flag of ["--full", "--keep"]) {
+  for (const flag of ["--full", "--revise", "--keep"]) {
     assert(help.includes(flag), `installed spex verify lacks ${flag} required by the guard skill`);
   }
   // Full CI provides TLAPM. Reuse only the fixture files from the build,
@@ -182,9 +182,7 @@ try {
     const cwd = initRepo("guard");
     for (const [file, contents] of Object.entries(FILES)) write(cwd, file, contents);
     const kept = join(scratch, "kept");
-    const guardEnv = { ...env };
-    delete guardEnv.SPEX_AGENT;
-    const options = { cwd, env: guardEnv };
+    const options = { cwd, env };
     exec("spex", ["approve", GUARD], options);
     const pass = exec("spex", ["verify", "--full", "--keep", kept, GUARD], options);
     assert(pass.stdout.includes("1 of 1 guards pass."), pass.stdout);

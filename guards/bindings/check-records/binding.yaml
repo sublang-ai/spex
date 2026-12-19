@@ -64,3 +64,5 @@ probes:
   - src/guards/guards-fixture.test.ts
   - src/guards/guards-record-fixture.test.ts
 tests: [node, --test, guards/bindings/check-records/runs.test.mjs]
+# The call that writes a guard's check record (review.md).
+sinks: ["writeRecord("]

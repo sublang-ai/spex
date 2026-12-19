@@ -2,11 +2,11 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-67), DR-260: the steps `spex verify` runs on
- * the fixture committed to a Git repository with the check record a
- * first run wrote, with `SPEX_AGENT` unset: where nothing changed, the
- * checks without the code are taken from the record and one run of
- * TLC lists the model's steps; where the change touches the guard,
+ * Guards package (guards-67), DR-260, DR-265: the steps `spex verify`
+ * runs on the fixture committed to a Git repository with the check
+ * record a first run wrote, with `SPEX_AGENT` unset: where nothing
+ * changed, the checks without the code and the kept faults are taken
+ * from the record and one run of TLC lists the model's steps; where the change touches the guard,
  * every step runs; and with `--full`, nothing is taken from the record.
  */
 
@@ -21,14 +21,13 @@ import {
   CASES_ON_CODE,
   CODE,
   CODE_OK,
-  FAULT_CAUGHT,
   GUARD,
   PASSED,
   PROOF_NAMED,
   RECORD,
   RECORD_FORMAT,
   RECORDS_OK,
-  REPRODUCED,
+  RECORD_WRITTEN,
   SOLVERS,
   SPEX_VERSION,
   SRC,
@@ -37,7 +36,6 @@ import {
   git,
   lineOf,
   project,
-  read,
   scratch,
   swap,
   tools,
@@ -46,9 +44,12 @@ import {
 } from "./guards-fixture.test.js";
 import { TLC_PIN } from "./tlc.js";
 import {
+  FAULTS_ASSUMED,
+  FAULTS_NOT_RUN_AGAIN,
   NO_AGENT,
   NOT_RUN_AGAIN,
   RECORD_ASSUMED,
+  faultTried,
   fourLines,
   mapDigest,
   modelMap,
@@ -77,14 +78,14 @@ const COMMENTED_B = swap(TRANSLATION_B, "EXTENDS Declaration\n", "EXTENDS Declar
 const UNSET = findProofSystem({ ...process.env, SPEX_TLAPM: undefined });
 
 describe("spex verify after a run wrote the check record: the steps a change calls for (guards-67)", { concurrency: 2 }, () => {
-  it("with nothing done, the block holds the code's lines and the result with the eighth assumption, and passes", async () => {
+  it("with nothing done, the block holds the code's lines, the result with nine assumptions and the kept faults taken from the record, and passes", async () => {
     const dir = await recorded();
     const commit = git(dir, ["rev-parse", "--short", "HEAD"]).trim();
     const ran = await rerun(dir);
     assert.equal(ran.stderr, "");
     const { lines } = ran;
     assert.deepEqual(lines.slice(3, 9), ["  Approval: approved", NOT_RUN_AGAIN, CODE_OK, CASES_ON_CODE, RECORDS_OK, PASSED], ran.stdout);
-    const assumes = [...ASSUMES, RECORD_ASSUMED];
+    const assumes = [...ASSUMES, RECORD_ASSUMED, FAULTS_ASSUMED];
     assert.deepEqual(lines.slice(9, 9 + assumes.length), assumes, ran.stdout);
     const after = 9 + assumes.length;
     assert.equal(
@@ -94,19 +95,20 @@ describe("spex verify after a run wrote the check record: the steps a change cal
     const rest = after + 1 + SOLVERS.length;
     assert.match(lines[rest], new RegExp(`^ {4}revision ${commit}, copied files sha256 [0-9a-f]{12}$`));
     assert.equal(lines[rest + 1], LIMITS);
-    assert.deepEqual(lines.slice(rest + 2), [...FAULT_CAUGHT, ...REPRODUCED, "  Passes"]);
+    assert.deepEqual(lines.slice(rest + 2), [FAULTS_NOT_RUN_AGAIN, "  Passes"]);
     assert.equal(ran.code, 0, ran.stdout);
   });
 
-  it("under --keep, only the model's steps are listed, by TLC with no check of the rule", async () => {
+  it("under --keep, only the model's steps are listed, by TLC with no check of the rule, and no kept fault's copy is made", async () => {
     const dir = await recorded();
     const keep = mkdtempSync(join(scratch, "keep-"));
     const ran = await rerun(dir, ["--keep", keep]);
     assert.equal(ran.code, 0, ran.stdout);
     const kept = readdirSync(join(keep, GUARD));
-    for (const folder of ["form-a", "form-b", "cases", "compare", "statements", "proofs-a", "proofs-b"]) {
-      assert.ok(!kept.includes(folder), `no ${folder} folder: ${kept.join(", ")}`);
+    for (const folder of ["form-a", "form-b", "cases", "compare", "statements", "proofs-a", "proofs-b", "records-grants-twice", "sequences-grants-twice.txt"]) {
+      assert.ok(!kept.includes(folder), `no ${folder}: ${kept.join(", ")}`);
     }
+    assert.ok(kept.includes("records"), `the project's own copy is judged: ${kept.join(", ")}`);
     assert.ok(existsSync(join(keep, GUARD, "model", "SpexModel.dump")));
     const cfg = readFileSync(join(keep, GUARD, "model", "SpexModel.cfg"), "utf8");
     assert.ok(cfg.includes("INVARIANT Declared\n"), cfg);
@@ -153,17 +155,18 @@ describe("spex verify after a run wrote the check record: the steps a change cal
     assert.equal(full.code, 1);
   });
 
-  it("a change to the lock's code that grants a take of a held lock is Violated on the code, the record left as it was", async () => {
+  it("a change to the lock's code that grants a take of a held lock is Violated on the code, the record written without its faults part", async () => {
     const dir = await recorded();
-    const before = read(dir, RECORD);
+    const before = recordOf(dir);
     write(dir, SRC, GRANTS);
     const ran = await rerun(dir);
     assert.equal(ran.lines[3], NO_AGENT, ran.stdout);
     assert.ok(ran.lines.includes(NOT_RUN_AGAIN), ran.stdout);
-    assert.ok(!ran.lines.some((line) => line.startsWith("  Check record:")), ran.stdout);
+    faultTried(ran.lines);
+    assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
     assert.equal(lineOf(ran.lines, "  Result:"), "  Result: Violated on the code");
     assert.equal(ran.code, 1);
-    assert.equal(read(dir, RECORD), before);
+    assert.deepEqual(recordOf(dir), { code: before?.code, format: RECORD_FORMAT, model: before?.model }, "the model and code parts as they were, and no faults part");
   });
 
   it("with --full, the block holds the four lines, no line on the agent or on what was not run again, and the seven assumptions", async () => {

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=3555ca337c522da314fb31267a3cdafbc4612ac0c202148c756ff451c4c0a790 own=9afa87a25a14d8c0d49bbc2b181efdbca65fc8432b41eda65d62c3997a924ec7 -->
+<!-- skill-atlas:source sha256=4e730178aac4eb72607b44574386d14eb641987970f0c4ccc74ca997880b7aa5 own=b5f088f3fde36febd056727a90be9b59cb01dc53177b0d99c30edf15ec03c092 -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -196,6 +196,8 @@ commands:
 | `commands` | 在副本中依次运行，用来构建它。每条命令是一个词的列表，程序在前，不经 shell 运行，以副本为工作文件夹。第一个词为 `node` 时，运行的是运行 `spex` 的那个 Node。非零退出状态算作绑定失败。每条命令在 `limits.seconds` 秒后被停止，这算作超时。可以省略 |
 | `probes` | 每个探针：一个装着写下一行、或算出一行所含内容的代码的文件，测试调用来引发一个事件并记录它的辅助函数就是这样，只在测试中编译或加载。一个包含一个或多个路径的列表，从根目录算起，用 `/` 书写，每个都是绑定文件夹中或 `files` 之中的一个文件。跟随链接后通到项目之外的路径会被拒绝：`probes: '<path>' leads out of the project`。与 `tests` 同时出现，或者省略（见[探针](#探针)） |
 | `tests` | 在探针开启的情况下运行项目测试的命令，写法与 `commands` 的一项相同。与 `probes` 同时出现，或者省略 |
+| `sinks` | 每个**汇点**：项目代码借以产生规则所守卫效果的一段文本，例如执行该效果的调用。一个包含一个或多个字符串的列表，每个由可打印 ASCII 字符组成，两端没有空格。可以省略 |
+| `apart` | 可以含有汇点、却不是规则所依赖代码的文件，例如汇点的测试。一个路径列表，每个路径的写法与 `code` 中的路径相同。它只让这些文件免于汇点搜索，此外不免除任何检查。只能与 `sinks` 一起出现 |
 
 **一个 `values` 集合**是任意值的集合：各份转译及其证明对它的任意值都成立。
 `declared` 列出其中的几个，即**已声明的值**，TLC 用它们搜索，用例的各步和模块也用它们表达。
@@ -246,6 +248,16 @@ TLC 会在模型到达的每个状态下，用每个事件的参数的已声明�
 绝不使用命令或模块改写复制来的项目输入文件或撤销留存缺陷。
 绝不要在 `files` 中列出构建产物：那样运行测试的是上一次的构建而不是代码，并且源文件中的留存缺陷不会改变模块加载的任何东西。
 也绝不要列出 `guards` 或其下的路径：这在守卫加载时是错误。
+
+**汇点。**
+给出 `sinks` 时，`spex verify` 在一次运行从 `files` 复制的每个文件中逐字节搜索每个汇点，注释、字符串和非文本文件都包括在内。
+规则所依赖代码的文件、探针、`guards/` 下的文件以及 `apart` 中某个路径下的文件可以含有汇点。
+其他任何含有汇点的文件都会让守卫无法检查：`binding.yaml: sinks: <path> holds '<sink>' outside the code the rule depends on — list it under code, or under apart`。
+规则依赖该文件时，把它列入 `code`，这只会扩大守卫的范围。
+只有当它是汇点的测试时，才把它列入 `apart`，并在绑定的审查说明中写明原因。
+绝不为了消除这个错误而删去汇点。
+在合适的地方把探针放在汇点处，这样测试走到的每个调用方都能被观测到。
+`spex approve` 读取 `sinks` 和 `apart`，但不做搜索。
 
 从副本之外加载项目文件的运行结果是 `Inconclusive`，并指出该文件。
 能看到的只是在副本进程的主线程中通过 `import`、`require` 或 `import.meta.resolve` 解析的文件。
@@ -1263,6 +1275,9 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
   "code": {
     "sha256": "<64 个十六进制数字>"
   },
+  "faults": {
+    "sha256": "<64 个十六进制数字>"
+  },
   "format": 2,
   "model": {
     "proofs": "<证明系统的版本>",
@@ -1275,10 +1290,13 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 
 - `model.sha256` 是守卫模型文件的摘要：每个被批准的条目（按批准记录对它取摘要的方式）、`guard.yaml`、绑定的 `binding.yaml`，以及 `translations/` 和 `proofs/` 中的每个文件。只有在每份转译下各用例都成立、各转译一致或只有一份、TLC 检查了模型并发现规则得到遵守且在某一步适用、证明被接受时，才写入这一部分。
 - `code.sha256` 是规则所依赖代码（声明中的 `code`）各文件的摘要。只有守卫通过时，才写入这一部分。
-- 两部分都可以缺失。记录中没有时间、机器或修订，只在它的字节改变时才写入。
+- `faults.sha256` 是留存缺陷各项输入的摘要：模型和代码的摘要、绑定文件夹中的每个文件、每个探针和每个留存缺陷。只有每个留存缺陷都试过并被抓住、留存缺陷再现了每个禁止用例，且 `code` 部分重新写入时，才写入这一部分。留存缺陷取自记录时保留它，其他情况下去掉它。
+- 每个部分都可以缺失。记录中没有时间、机器或修订，只在它的字节改变时才写入。
 
 如果可读记录的 `model` 部分与当前模型的摘要相符，`spex verify` 就不再运行模型检查和证明，并写出 `Not run again: the model check and the proofs, as the check record holds them.`
 如果它与模型相符而与代码不符，那就是代码改变了而模型没有：守卫需要跟上变更（[SKILL.zh-CN.md](../SKILL.zh-CN.md#让守卫跟上变更)）。
+如果模型、代码、绑定文件夹、探针和留存缺陷都与 `faults` 部分所记的相符，它就不试验任何留存缺陷，从记录中认定每个缺陷都被抓住，并写出 `Not run again: the kept faults, as the check record holds them.`
+改动检查记录各项摘要之外的测试或辅助文件后，运行 `spex verify --full <guard>`，重新试验留存缺陷。
 `spex verify --full` 不从任何记录中取用什么。
 绝不要手写或手改这份记录。
 无法读取的记录（例如合并冲突之后）算作没有记录。

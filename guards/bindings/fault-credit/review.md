@@ -26,7 +26,7 @@ Not driven, and so not observed:
 - cases of other lengths than three steps, and a case that states no field at its last step: the inner forbidden case is fixed;
 - broken record streams, a sequence that is not whole, and a check stopped by its time limit;
 - a third translation of the inner guard: both disagreement and agreement are seen with two;
-- runs with an agent named, without `--full`, or of several guards: the credit is found by the same code.
+- runs with `--revise`, which call an agent, without `--full`, or of several guards: the credit is found by the same code.
 
 The probe depends on how the copy's build is laid out, and a refactor there fails the binding rather than showing a difference:
 
@@ -58,3 +58,8 @@ The declaration's `code` names two files of `src/guards/`; the rest of `src` is 
 ## Translations
 
 The three translations came from the other branch's drafting; the files do not show whether separate agents drafted them, and none carries the first-line mark of one agent drafting them all. The case `an unforbidden result counts` was added after they were drafted; each already forbids it, since each credits only a sequence at which TLC said `"forbidden"`.
+
+## Sinks
+
+`sinks` names `reproduced.push(`, the one place in [`verify.ts`](../../../src/guards/verify.ts) where a copy is credited with a forbidden case.
+No file of `src` outside the code above holds it, so nothing is held apart.

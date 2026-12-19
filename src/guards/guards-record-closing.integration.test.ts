@@ -16,7 +16,8 @@ it("a malformed guard at the closing read earns no new model part (guards-77)", 
   const ran = await editAfterRead(dir, GUARD_FILE, "format: [", ["--full"]);
   assert.equal(ran.code, 0, ran.stdout);
   assert.ok(recordOf(dir)?.code);
-  assert.equal(recordOf(dir)?.model, undefined);
+  // Nor a faults part, which the same closing read decides.
+  assert.deepEqual(Object.keys(recordOf(dir) ?? {}), ["code", "format"]);
 });
 
 // In a full run the first read loads the guard. The next one is the
@@ -42,7 +43,9 @@ require("node:module").syncBuiltinESMExports();
     if (missing) {
       assert.equal(ran.code, 0, ran.stdout);
       assert.ok(recordOf(dir)?.code);
-      assert.equal(recordOf(dir)?.model, undefined);
+      // The closing read failed once: neither the model part nor the
+      // faults part reads the guard again and is written.
+      assert.deepEqual(Object.keys(recordOf(dir) ?? {}), ["code", "format"]);
     } else {
       assert.equal(ran.code, 1, ran.stdout);
       assert.deepEqual(lines, [GUARD, "  Cannot be checked — an error Spex did not expect: unexpected closing read"]);

@@ -240,7 +240,7 @@ test("git-13: the offline range validates stored messages from the editor, -m, -
   const git = (...args) => execFileSync("git", [
     "-c", "user.name=Tester", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false",
     "-c", "core.hooksPath=/dev/null", "-c", "core.editor=node editor.cjs", "-c", "core.commentChar=#", ...args,
-  ], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  ], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, GIT_EDITOR: "node editor.cjs" } }).trim();
   const run = (base, head) => spawnSync(process.execPath, [
     join(import.meta.dirname, "artifact-policy.mjs"), "commit-range", base, head,
   ], { cwd: dir, encoding: "utf8" });

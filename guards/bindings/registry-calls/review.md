@@ -41,3 +41,8 @@ The declaration's `code` names six files; the rest of `src` is copied and built,
 - interactive sign-in and sign-out, and third-party callers that supply their own token getters, such as another host of the library;
 - calls that overlap: the tests make them in sequence;
 - a transport that bypasses `fetch`, the network after dispatch, a redirect followed outside the manual handling, and a secret transformed beyond recognition outside the credential fields the probe reads.
+
+## Sinks
+
+`sinks` names `Bearer ${`, the text by which [`registry.ts`](../../../src/lib/environment/registry.ts) and [`git-host.ts`](../../../src/lib/git-host.ts) put a credential in a request's `authorization` header, and `grant_type: "refresh_token"`, the text by which [`git-host.ts`](../../../src/lib/git-host.ts) puts a refresh secret in the body of a token request, which `effect` counts as a credential sent.
+No file of `src` outside the code above holds either, so nothing is held apart.

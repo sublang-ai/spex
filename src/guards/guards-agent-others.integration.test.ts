@@ -59,7 +59,9 @@ commit([${JSON.stringify(OTHER_SPEC_FILE)}, ${JSON.stringify(OTHER_APPROVAL)}], 
     // a change outside the agent's revision (guards-76, guards-65).
     assert.deepEqual(ran.after, [
       `Not fit to publish: an agent changed what it may not: ${OTHER_APPROVAL}`,
-      ...(PROVED ? [] : [`Not fit to publish: changed outside the agent's revision, not committed: ${RECORD}`]),
+      // This guard does not pass: the record Spex writes loses its
+      // faults part (guards-76).
+      `Not fit to publish: changed outside the agent's revision, not committed: ${RECORD}`,
       NOT_FIT,
     ]);
     assert.equal(ran.code, 1);

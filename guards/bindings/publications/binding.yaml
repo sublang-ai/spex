@@ -49,12 +49,17 @@ files:
 # The code the rule depends on: the command, which finds the folder,
 # reads and checks its manifest, asks the registry for the account's
 # orgs and uploads the release it captured; the capture of the release
-# for publication; and the reading of a release folder and its manifest
-# (review.md).
+# for publication; the reading of a release folder and its manifest; and
+# the registry the command uploads through, which forwards the upload to
+# the remote registry (review.md).
 code:
   - src/commands/publish.ts
   - src/lib/environment/archive.ts
+  - src/lib/environment/builtins.ts
   - src/lib/environment/format.ts
 commands:
   # The library's TypeScript build, into dist of the copy.
   - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+# The calls that upload a release, and the one that forwards it to the
+# remote registry (review.md).
+sinks: ["registry.publish(", "remote.publish("]

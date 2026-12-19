@@ -60,3 +60,8 @@ Everything else the install reaches is input the model takes as given: `canonica
 A change there brings no agent to the guard, but every run still tests the code against the model, so a change that makes an install ask another origin is still found.
 
 The kept faults: `signed-in-order` restores by hand the order before 0a58d44d, the project's registry first, then the lock's, then every signed-in Space; `current-first` puts the project's registry ahead of the lock's in the command line's registries; `project-fallback` asks the install's default registry once every registry it was handed refuses.
+
+## Sinks
+
+`sinks` names `installRegistries`, by which [`settle()`](../../../src/commands/settle.ts) gives an install the registries of [`environment.ts`](../../../src/commands/environment.ts), and `installRegistryOrder`, by which those registries are ordered from the lock in [`registries.ts`](../../../src/lib/environment/registries.ts).
+`apart` holds [registry-purpose.integration.test.ts](../../../src/registry-purpose.integration.test.ts), a test of `installRegistryOrder` that asserts the order it gives for a locked origin; no product code loads it.

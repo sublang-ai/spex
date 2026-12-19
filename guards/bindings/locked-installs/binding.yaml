@@ -74,3 +74,9 @@ code:
 commands:
   # The library's TypeScript build, into dist of the copy.
   - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+# The calls that give an install the registries it asks about a locked
+# package (review.md).
+sinks: [installRegistries, installRegistryOrder]
+# The test of the registry order a lock gives (review.md).
+apart:
+  - src/registry-purpose.integration.test.ts

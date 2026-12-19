@@ -229,7 +229,7 @@ const COMMAND_HELP: Record<string, { aliases?: string[]; options: string[] }> = 
   whoami: { options: ["--registry <url>", "--space <url>"] },
   scaffold: { options: ["--update", "--lang <code>", "--agents <names>"] },
   lint: { options: [] },
-  verify: { options: ["--full", "--keep <folder>"] },
+  verify: { options: ["--full", "--revise", "--keep <folder>"] },
   approve: { options: [] },
 };
 

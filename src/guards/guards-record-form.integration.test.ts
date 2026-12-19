@@ -2,9 +2,10 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-77), DR-260: the check record `spex verify`
- * writes in the fixture project with no check record: its form, its
- * digests worked out by the suite, a run that finds the same writing
+ * Guards package (guards-77), DR-260, DR-265: the check record `spex
+ * verify` writes in the fixture project with no check record: its form,
+ * its digests worked out by the suite, a `faults` part that cannot be
+ * read, a run that finds the same writing
  * nothing, a record removed where neither part holds, a record that
  * is a folder or a link, a link from the code to the guard's folder,
  * and files changed while the guard is checked.
@@ -12,12 +13,34 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { B, BINDING_YAML, DECLARATION, GUARD, PROVED, RECORD, RECORD_FORMAT, RECORD_WRITTEN, SPEX_VERSION, SRC, block, filesOf, lineOf, project, scratch, spex, useFixture, write } from "./guards-fixture.test.js";
-import { DIFFERING_B, NOT_RUN_AGAIN, RECORD_REMOVED, codeMap, mapDigest, modelMap, recheckProofs, recordOf, recordStat, recordText, rerun } from "./guards-record-fixture.test.js";
+import {
+  DIFFERING_B,
+  NOT_RUN_AGAIN,
+  RECORD_REMOVED,
+  codeMap,
+  faultTried,
+  faultsMap,
+  fourLines,
+  mapDigest,
+  modelMap,
+  recheckProofs,
+  recordOf,
+  recordStat,
+  recordText,
+  recorded,
+  rerun,
+  triedLine,
+} from "./guards-record-fixture.test.js";
 
 useFixture();
+
+function sha256(bytes: Buffer): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
 
 describe("spex verify: the check record it writes (guards-77)", { concurrency: 2 }, () => {
   it("the record's form, its versions those of the block, and its digests those the suite works out", { skip: !PROVED && "the record's model part needs a proof system" }, async () => {
@@ -26,9 +49,9 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
     assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
     const text = readFileSync(join(dir, ...RECORD.split("/")), "utf8");
     const record = recordOf(dir);
-    assert.ok(record?.model !== undefined && record.code !== undefined, text);
+    assert.ok(record?.model !== undefined && record.code !== undefined && record.faults !== undefined, text);
     assert.equal(text, recordText(record), "sorted keys, an indent of two spaces and a newline at its end");
-    assert.deepEqual(Object.keys(JSON.parse(text) as object), ["code", "format", "model"]);
+    assert.deepEqual(Object.keys(JSON.parse(text) as object), ["code", "faults", "format", "model"]);
     assert.deepEqual(Object.keys(record.model), ["proofs", "sha256", "spex", "tlc"]);
     assert.equal(record.format, 2);
     const versions = lineOf(ran.lines, "    Spex ");
@@ -43,6 +66,17 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
     assert.equal(record.model.sha256, mapDigest(model));
     assert.equal(record.code.sha256, mapDigest(codeMap(dir)));
     assert.deepEqual(Object.keys(codeMap(dir)), ["src/lock.mjs"]);
+    // The kept faults' inputs: the model and code digests as they are,
+    // each file of the binding's folder and the kept fault.
+    const faults = faultsMap(dir, record.model.sha256, record.code.sha256);
+    assert.deepEqual(Object.keys(faults).sort(), [
+      "code",
+      "file guards/bindings/lock/binding.mjs",
+      "file guards/bindings/lock/binding.yaml",
+      `file guards/${GUARD}/faults/grants-twice.patch`,
+      "model",
+    ]);
+    assert.equal(record.faults.sha256, mapDigest(faults));
 
     // Run again, it writes nothing: the bytes and the time as they were.
     const first = recordStat(dir);
@@ -51,6 +85,19 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
     const second = recordStat(dir);
     assert.ok(first !== null && second !== null && second.bytes.equals(first.bytes));
     assert.equal(second.mtime, first.mtime);
+  });
+
+  it("a key beside sha256 in the record's faults part: the record cannot be read and every step runs", async () => {
+    const dir = await recorded();
+    const record = recordOf(dir);
+    assert.ok(record?.faults);
+    const data = JSON.parse(recordText(record)) as Record<string, unknown>;
+    data.faults = { sha256: record.faults.sha256, when: "now" };
+    write(dir, RECORD, `${JSON.stringify(data, null, 2)}\n`);
+    const ran = await rerun(dir);
+    assert.ok(ran.lines.some((line) => line.startsWith(`  Check record: cannot be read — ${RECORD}: `) && line.includes("when")), ran.stdout);
+    fourLines(ran.lines, PROVED);
+    assert.ok(ran.lines.some(triedLine), ran.stdout);
   });
 
   it("a record holding another model digest alone, with the translations differing, is removed", async () => {
@@ -121,6 +168,37 @@ describe("spex verify: the check record it writes (guards-77)", { concurrency: 2
     const again = await rerun(dir);
     assert.ok(!again.lines.some((line) => line.startsWith("  Check record:")), again.stdout);
     assert.ok(again.lines.includes(NOT_RUN_AGAIN), again.stdout);
+  });
+
+  it("a file named __proto__ among the code counts toward the code digest", { skip: !PROVED && "a record's model part needs a proof system" }, async () => {
+    const dir = await project({ [DECLARATION]: `${BINDING_YAML}  - __proto__\n`, ["__proto__"]: "// One.\n" });
+    const digest = (): string => mapDigest({ ...codeMap(dir), ["__proto__"]: sha256(readFileSync(join(dir, "__proto__"))) });
+    const first = await rerun(dir);
+    assert.ok(first.lines.includes(RECORD_WRITTEN), first.stdout);
+    const before = recordOf(dir);
+    assert.equal(before?.code?.sha256, digest());
+    write(dir, "__proto__", "// Two.\n");
+    const again = await rerun(dir);
+    // A change to it is a change to the code: the kept fault is tried
+    // and both digests are taken anew.
+    faultTried(again.lines);
+    const after = recordOf(dir);
+    assert.equal(after?.code?.sha256, digest());
+    assert.notEqual(after?.code?.sha256, before?.code?.sha256);
+    assert.notEqual(after?.faults?.sha256, before?.faults?.sha256);
+  });
+
+  it("a file a link under guards/ leads out to again counts toward the code digest", { skip: (process.platform === "win32" || !PROVED) && "links on macOS and Linux, and a record's model part with a proof system" }, async () => {
+    // src/shared is the binding's folder, in which extra.mjs leads back
+    // out to lib/extra.mjs: of the files under src/shared, only that one
+    // is code (guards-75).
+    const dir = await project({ "lib/extra.mjs": "// One.\n" });
+    symlinkSync("../../../lib/extra.mjs", join(dir, "guards", "bindings", "lock", "extra.mjs"));
+    symlinkSync("../guards/bindings/lock", join(dir, "src", "shared"));
+    const ran = await rerun(dir);
+    assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
+    const own = Object.fromEntries(Object.entries(codeMap(dir)).filter(([path]) => !path.startsWith("src/shared/")));
+    assert.equal(recordOf(dir)?.code?.sha256, mapDigest({ ...own, "src/shared/extra.mjs": sha256(readFileSync(join(dir, "lib", "extra.mjs"))) }));
   });
 
   it("files changed while the guard is checked leave no record", async () => {

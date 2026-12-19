@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-66, guards-67, guards-77), DR-260: what the
- * suites of a guard's check record share. The fixture project of
+ * Guards package (guards-66, guards-67, guards-77, guards-84), DR-260,
+ * DR-265: what the suites of a guard's check record share. The fixture project of
  * `guards-fixture.test.ts` is committed to a Git repository the suite
  * makes, with the check record a first run wrote, and verified again
  * with `SPEX_AGENT` unset; every run leaves the project's files but
@@ -56,7 +56,17 @@ export const NOT_RUN_AGAIN = "  Not run again: the model check and the proofs, a
 /** The eighth assumption, where steps 4 to 6 were not run (guards-23). */
 export const RECORD_ASSUMED = "             the check record is true of this model: not checked";
 
-export const NO_AGENT = "  Not brought in step: SPEX_AGENT names no agent.";
+/** The line in place of the lines on the kept faults, where they are
+ * taken from the check record (guards-63). */
+export const FAULTS_NOT_RUN_AGAIN = "  Not run again: the kept faults, as the check record holds them.";
+
+/** The ninth assumption, where the kept faults were taken from the
+ * check record (guards-23). */
+export const FAULTS_ASSUMED = "             the check record is true of these kept faults: not checked";
+
+/** The line of a guard whose code changed and model did not, in a run
+ * without `--revise` (guards-70). */
+export const NO_AGENT = "  Not brought in step: --revise is not given.";
 export const AGAIN = "  Not brought in step again: the change already revises the guard.";
 
 /** The line of a run that removed the guard's check record. */
@@ -68,7 +78,12 @@ export function recheckProofs(action: "written" | "removed"): string {
 }
 
 /** The check record as JSON. */
-export type Recorded = { code?: { sha256: string }; format: number; model?: { proofs: string; sha256: string; spex: string; tlc: string } };
+export type Recorded = {
+  code?: { sha256: string };
+  faults?: { sha256: string };
+  format: number;
+  model?: { proofs: string; sha256: string; spex: string; tlc: string };
+};
 
 function sha256(bytes: Buffer | string): string {
   return createHash("sha256").update(bytes).digest("hex");
@@ -78,7 +93,8 @@ function sha256(bytes: Buffer | string): string {
  * the SHA-256 of the UTF-8 bytes of its JSON, keys sorted, no white
  * space. */
 export function mapDigest(map: Record<string, string>): string {
-  const sorted: Record<string, string> = {};
+  // No prototype, so that a label `__proto__` is a key like any other.
+  const sorted = Object.create(null) as Record<string, string>;
   for (const key of Object.keys(map).sort()) sorted[key] = map[key];
   return sha256(Buffer.from(JSON.stringify(sorted), "utf8"));
 }
@@ -86,12 +102,12 @@ export function mapDigest(map: Record<string, string>): string {
 /** The map of a guard's model files, built by the suite: the
  * approval record's digests under their `item <id>` labels, the guard
  * file, the declaration, and each translation and proof file. The
- * guard is the lock's unless another of the lock's binding is named. */
-export function modelMap(dir: string, guard: string = GUARD): Record<string, string> {
+ * guard and binding are the lock's unless others are named. */
+export function modelMap(dir: string, guard: string = GUARD, binding: string = BINDING): Record<string, string> {
   const approval = JSON.parse(read(dir, guard === GUARD ? APPROVAL : `guards/${guard}/approval.json`)) as { inputs: Record<string, string> };
   const map: Record<string, string> = { ...approval.inputs };
   map["guard.yaml"] = sha256(readFileSync(join(dir, "guards", guard, "guard.yaml")));
-  map["binding.yaml"] = sha256(readFileSync(join(dir, BINDING, "binding.yaml")));
+  map["binding.yaml"] = sha256(readFileSync(join(dir, ...binding.split("/"), "binding.yaml")));
   for (const folder of ["translations", "proofs"]) {
     if (!existsSync(join(dir, "guards", guard, folder))) continue;
     for (const name of readdirSync(join(dir, "guards", guard, folder)).sort()) {
@@ -118,6 +134,38 @@ export function codeMap(dir: string, code: readonly string[] = []): Record<strin
   return map;
 }
 
+/** The map of the kept faults' inputs, built by the suite: `model` and
+ * `code` holding those two digests, and `file <path>` for each file of
+ * the binding's folder, each of `probes` and each kept fault of the
+ * guard, by its path from the root (guards-75). */
+export function faultsMap(
+  dir: string,
+  model: string,
+  code: string,
+  probes: readonly string[] = [],
+  guard: string = GUARD,
+  binding: string = BINDING,
+): Record<string, string> {
+  const map: Record<string, string> = { model, code };
+  const walk = (path: string): void => {
+    const at = join(dir, ...path.split("/"));
+    if (!existsSync(at)) return;
+    if (statSync(at).isDirectory()) {
+      for (const name of readdirSync(at).sort()) if (name !== ".DS_Store") walk(`${path}/${name}`);
+    } else map[`file ${path}`] = sha256(readFileSync(at));
+  };
+  walk(binding);
+  for (const probe of probes) map[`file ${probe}`] = sha256(readFileSync(join(dir, ...probe.split("/"))));
+  walk(`guards/${guard}/faults`);
+  return map;
+}
+
+/** The `faults` digest of the lock's guard as its files stand, by the
+ * suite's own maps. */
+export function faultsOf(dir: string): string {
+  return mapDigest(faultsMap(dir, mapDigest(modelMap(dir)), mapDigest(codeMap(dir, declaredCode(dir)))));
+}
+
 /** The paths the binding's declaration names under `code`, none where
  * it names none. */
 export function declaredCode(dir: string): string[] {
@@ -136,6 +184,7 @@ export function recordOf(dir: string): Recorded | null {
 export function recordText(record: Recorded): string {
   const data: Record<string, unknown> = {};
   if (record.code !== undefined) data.code = { sha256: record.code.sha256 };
+  if (record.faults !== undefined) data.faults = { sha256: record.faults.sha256 };
   data.format = record.format;
   if (record.model !== undefined) {
     const { proofs, sha256: digest, spex: version, tlc } = record.model;
@@ -163,7 +212,16 @@ export async function recorded(
   assert.equal(first.stderr, "", first.stdout);
   if (PROVED) assert.ok(block(first.stdout).includes(RECORD_WRITTEN), `the first run writes the check record:\n${first.stdout}`);
   else {
-    write(dir, RECORD, recordText({ code: { sha256: mapDigest(codeMap(dir, declaredCode(dir))) }, format: RECORD_FORMAT, model: { proofs: "1.0.0", sha256: mapDigest(modelMap(dir)), spex: SPEX_VERSION, tlc: "2.19" } }));
+    write(
+      dir,
+      RECORD,
+      recordText({
+        code: { sha256: mapDigest(codeMap(dir, declaredCode(dir))) },
+        faults: { sha256: faultsOf(dir) },
+        format: RECORD_FORMAT,
+        model: { proofs: "1.0.0", sha256: mapDigest(modelMap(dir)), spex: SPEX_VERSION, tlc: "2.19" },
+      }),
+    );
   }
   if (options.git !== false) repository(dir);
   return dir;
@@ -237,14 +295,38 @@ export function fourLines(lines: string[], exact = true): void {
 
 /** The block is as with nothing done: no line on the agent, `Approval:
  * approved`, then the line in place of the four, no `Check record:`
- * line, and `Passes`. */
+ * line, the line in place of the kept faults' and no kept fault tried,
+ * and `Passes`. */
 export function asUnchanged(lines: string[]): void {
   assert.equal(lines[0], `${GUARD} — checks the rule lock-3:`, lines.join("\n"));
   assert.deepEqual(lines.slice(3, 5), ["  Approval: approved", NOT_RUN_AGAIN], lines.join("\n"));
-  for (const opening of ["  Cases, without the code:", "  Translations against each other:", "  On the model:", "  Proofs:", "  Not brought", "  Check record:"]) {
+  for (const opening of [
+    "  Cases, without the code:",
+    "  Translations against each other:",
+    "  On the model:",
+    "  Proofs:",
+    "  Not brought",
+    "  Check record:",
+    "  Kept fault",
+    "  Forbidden case",
+  ]) {
     assert.ok(!lines.some((line) => line.startsWith(opening)), `no ${JSON.stringify(opening)} line:\n${lines.join("\n")}`);
   }
-  assert.equal(lines.at(-1), "  Passes", lines.join("\n"));
+  assert.deepEqual(lines.slice(-2), [FAULTS_NOT_RUN_AGAIN, "  Passes"], lines.join("\n"));
+}
+
+/** Whether `line` tells the kept fault `grants-twice` tried: caught,
+ * or not caught, and not `not tried`. */
+export function triedLine(line: string): boolean {
+  return line.startsWith("  Kept fault grants-twice: caught ") || line.startsWith("  Kept fault grants-twice: not caught — ");
+}
+
+/** The block tries the kept fault: a `Kept fault` line that says it
+ * was caught or not caught, and no line in place of the kept faults'
+ * (guards-63). */
+export function faultTried(lines: string[]): void {
+  assert.ok(lines.some(triedLine), `the kept fault is tried:\n${lines.join("\n")}`);
+  assert.ok(!lines.includes(FAULTS_NOT_RUN_AGAIN), lines.join("\n"));
 }
 
 /** The block says `line` after the sentence, or no line on the agent

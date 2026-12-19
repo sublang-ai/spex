@@ -140,6 +140,29 @@ code:
 
 A binding may also name `commands` that build the copy, and `probes` with the `tests` command that runs your tests with them on ([Probes](#probes)).
 
+A binding may name `sinks` too: the texts by which your code reaches the effect the rule guards, such as the call that performs it.
+Spex then searches every file the run copies for each sink, byte for byte, comments and strings included.
+A file of `code`, a probe and a file under `guards/` may hold one, and so may a file under a path of `apart`, such as a test of the sink. Each path of `apart` is written as one of `code` is, and `apart` stands only with `sinks`:
+
+```yaml
+sinks:
+  - 'lock.holder ='
+apart:
+  - src/lock.test.mjs
+```
+
+Any other copied file that holds a sink leaves the guard one that cannot be checked:
+
+```text
+lock-9
+  Cannot be checked — binding.yaml: sinks: src/admin.mjs holds 'lock.holder =' outside the code the rule depends on — list it under code, or under apart
+```
+
+So code that reaches the guarded effect outside the code the rule depends on cannot slip past the guard.
+Settle it by listing the file under `code` where the rule depends on it, which widens what is guarded, or under `apart` where it is a test of the sink, with the reason in the binding's review note.
+Dropping a sink narrows the search: the `guard` skill never does it to settle the error.
+Code that reaches the effect without a sink's text stays unseen.
+
 ### Kept faults
 
 A kept fault is a patch, as `git diff` writes it, that makes the code do what the rule forbids:
@@ -171,6 +194,7 @@ Where two forbidden cases end the same steps in different effects, they need a f
 spex verify                     # check every guard under guards/
 spex verify lock-9              # check the guards you name
 spex verify --full              # run every step, taking nothing from the check records
+spex verify --revise            # have the agent SPEX_AGENT names bring guards in step
 spex verify --keep ../kept      # also leave every file TLC ran on
 spex approve lock-9             # record your approval of the rule and its cases
 ```
@@ -178,14 +202,15 @@ spex approve lock-9             # record your approval of the rule and its cases
 With guard names on the command line, Spex checks each guard once, in the order you first name it.
 
 ```text
-Usage: spex verify [--full] [--keep <folder>] [<guard>…]
+Usage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]
 
 Guards
-  verify [--full] [--keep <folder>] [<guard>…]          Check that each guard's protected behavior still holds
+  verify [--full | --revise] [--keep <folder>] [<guard>…]  Check that each guard's protected behavior still holds
 
 Options
   <guard>…         The guards to check, by name (every guard under guards/ by default)
   --full           Run every step, taking nothing from the check records
+  --revise         Have the agent SPEX_AGENT names bring a guard whose code changed in step
   --keep <folder>  Leave every file generated for TLC and the proof system, with their command lines, in <folder>
   -h, --help       Show this help
 ```
@@ -231,7 +256,7 @@ Spex says `the proof system was stopped after <n> seconds` when it enforces the 
 An unproved step alone does not tell you whether load mattered or whether the statement is false.
 Save the report and tool versions, and the failed run's `proofs-<n>/prove/<n>_proofs.tlapm` if you used `--keep` and the prover ran.
 For comparison, run `spex verify --full --keep <fresh-folder> <guard>` once under ordinary load on unchanged inputs, using a new folder outside the project.
-A run reporting `Not run again:` reused recorded proofs.
+A run reporting `Not run again: the model check and the proofs, …` reused recorded proofs.
 If you report the failure to the guard's author, include both outcomes and any change of failing step.
 
 ## Approving a guard
@@ -323,7 +348,7 @@ It lists known relevant paths the tests did not exercise separately from paths t
 ## What a run checks
 
 Both commands read `specs/` and `guards/` at the top level of the Git work tree, or else in the current folder.
-`spex verify` writes one file in your project, each guard's check record ([below](#the-check-record)); only an agent it runs to bring a guard in step may write anything else.
+`spex verify` writes one file in your project, each guard's check record ([below](#the-check-record)); only an agent `spex verify --revise` runs to bring a guard in step may write anything else.
 For each guard, in order:
 
 1. It loads the guard's files and items.
@@ -351,6 +376,7 @@ An event that is not legal is never a breach.
 On the code, a forbidden case's last step is judged like any record: the code passes it by giving the model's effect.
 
 Where the check record holds the model as it stands, steps 4 to 6 are not run again ([below](#the-check-record)).
+Where it also holds the kept faults' inputs as they stand, step 9 is not run again either; your code itself is tested on every run.
 Proofs that are not accepted do not stop the tests on your code.
 The guard file sets one time limit, `limits.seconds`, for each run of a tool and each command, the agent's included.
 
@@ -469,7 +495,8 @@ Under every result the report prints what it rests on, one line each, with what 
 - where the binding has probes and an ordered set, values outside the declared ones are given to TLC in the declared order;
 - the module or the probes report every event truly and in order;
 - the tests reach the behavior that matters;
-- where the model check and the proofs were taken from the check record, that the record is true of this model.
+- where the model check and the proofs were taken from the check record, that the record is true of this model;
+- where the kept faults were taken from the check record, that the record is true of these kept faults.
 
 ## When a guard passes
 
@@ -507,6 +534,9 @@ The record holds digests and versions, and nothing else:
   "code": {
     "sha256": "3b3e28508b581d7d9e397e1b3f2ebacaff8e864b1ba3377013b65b1fa92d1aa2"
   },
+  "faults": {
+    "sha256": "9c0f4e7d2b8a61f35e0d7c4b9a2e6f1d8c3b5a7e0f2d4c6b8a1e3f5d7c9b0a2e"
+  },
   "format": 2,
   "model": {
     "proofs": "451dd89",
@@ -521,15 +551,18 @@ The record holds digests and versions, and nothing else:
 - `code` is a digest of the files of the code the rule depends on, `code` in `binding.yaml`. It can advance only when the guard passes or when being brought in step is the only reason it does not pass.
   If the code Spex copied for validation differs from the project's code at the start or end of the check, Spex keeps the previous `code` part, or leaves it absent if there was none.
   This holds even when the project files changed back before the check ended.
+- `faults` is a digest of what the kept faults were tried on: the `model` and `code` digests, the files of the binding's folder, the probes and the kept faults. It is written where every kept fault was tried in the run and caught, every forbidden case was reproduced, and the `code` part was written anew. A run that took the kept faults from the record keeps it, and any other run drops it.
 
 A new guard awaiting approval can earn its `model` part even though it cannot yet earn its `code` part.
 `spex approve` writes only the approval.
-After approval, run `spex verify <guard>` to test the code and kept faults again and record the code digest.
+After approval, run `spex verify <guard>` to test the code and kept faults again and record the code and kept faults' digests.
 That run can reuse the model check and proofs.
 You can commit the guard, approval and final check record together.
 
 A record has no time, machine or revision in it, so two runs that find the same write the same bytes.
-Each digest is of the files the tools read: a file changed while a guard is checked leaves its part as the record held it.
+Each digest is of the files the tools read: a file changed while a guard is checked leaves its `model` or `code` part as the record held it.
+A run that reuses `faults` keeps it unchanged.
+If the inputs change during fresh trials, the run drops `faults`.
 The record is the file at its path: Spex reads and writes nothing through a link there.
 A run that finds what the record says changes nothing, and prints no line about it.
 
@@ -537,12 +570,13 @@ A run that finds what the record says changes nothing, and prints no line about 
 
 Spex can reuse a model check and proofs across CLI versions when it supports the record's `format` and the model digest matches.
 The record keeps the versions of Spex, TLC and the proof system that did the original work.
-It still tests your code and each kept fault against the model.
+It always tests your code against the model.
 
 | The record | What runs |
 | --- | --- |
-| Holds the model and either matches the code or has no `code` part | Your code and each kept fault are tested against the model. The model check and the proofs are taken from the record |
-| Holds the model, and not the code | The change touches the code and not the model: an agent brings the guard in step where one is named, then every step runs ([below](#bringing-a-guard-in-step)). With none named, the same as the row above |
+| Holds the model, matches the code or has no `code` part, and holds the kept faults | Your code is tested against the model. The model check, the proofs and the kept faults are taken from the record |
+| Holds the model, matches the code or has no `code` part, and not the kept faults | Your code and each kept fault are tested against the model. The model check and the proofs are taken from the record |
+| Holds the model, and not the code | The change touches the code and not the model: with `--revise`, an agent brings the guard in step, then every step runs ([below](#bringing-a-guard-in-step)). Without it, the same as the row above |
 | Does not hold the model | Every step, no agent: the change already revises the guard |
 | Is missing, or cannot be read | Every step, no agent |
 
@@ -569,24 +603,22 @@ lock-9 — checks the rule lock-3:
              the module reports every event truly and in order: checked in part, by each kept fault
              the tests reach the behavior that matters: not checked; the module tries each step of the model once
              the check record is true of this model: not checked
+             the check record is true of these kept faults: not checked
     Spex 5.0.0, Node 22.23.5, TLC 2.19 (the pinned copy), the proof system 451dd89 (SPEX_TLAPM), Java 21.0.13.1
     its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
     revision a2c3dc3, copied files sha256 7a75ef9494e7
     limits: 60 seconds for each run of a tool and each command
-  Kept fault grants-twice: caught at step 2 of the permitted case "a second taker waits"
-    1. take who=ann -> granted=true holder=ann waiting={}
-    2. take who=bob
-       the model gives granted=false holder=ann waiting={bob}
-       the code gave   granted=true holder=ann waiting={bob}
-       forbidden by the rule
-  Forbidden case "a second taker gets the lock": reproduced by kept fault grants-twice
-    grants-twice: the module, the forbidden case "a second taker gets the lock"
+  Not run again: the kept faults, as the check record holds them.
   Passes
 
 1 of 1 guards pass.
 ```
 
-The block says `Not run again` in place of the four lines from `Cases, without the code:` to `Proofs:`, and counts the record among what the result assumes.
+The block says `Not run again` in place of the four lines from `Cases, without the code:` to `Proofs:`, and again in place of the lines on the kept faults, and counts the record among what the result assumes, once for the model and once for the kept faults.
+A forbidden case your code as it stands does is still reported: the record cannot vouch for code that does what the rule forbids.
+
+A kept fault's result can depend on a test or a helper outside the recorded digests.
+After changing one, run `spex verify --full <guard>` to try the kept faults afresh; every release does.
 A machine with no proof system can still find the rule proved this way, by the record.
 
 A new guard or a record in an unsupported format requires a fresh check.
@@ -605,6 +637,7 @@ A check record is a file in your repository: whoever can commit can write one, a
 A run that takes from it is as sound as the commit that holds it.
 Review changes to `checked.json` with the guard.
 If you cannot trust a proposed record, run `spex verify --full` before merging.
+This repository's CI does that for every pull request that adds, changes or removes a check record ([Set up CI](#set-up-ci)).
 If a change to verification invalidates earlier evidence, Spex changes the record format so those checks run again.
 Run a full check from time to time because the proof system's rolling build can change even when your files stay the same.
 
@@ -652,7 +685,9 @@ When a change touches a guard's code and not its model, an agent can bring the g
 You do not approve its work.
 Spex, TLC and the proof system check it, and the change's diff shows it to whoever reviews.
 
-Name your agent's command in `SPEX_AGENT`, and run `spex verify`.
+Name your agent's command in `SPEX_AGENT`, and run `spex verify --revise`.
+`SPEX_AGENT` only names the command: without `--revise`, `spex verify` calls no agent, whatever the variable holds.
+`--revise` is refused with `--full`, as `spex verify: --revise cannot be given with --full`, and where `SPEX_AGENT` holds no word, as `spex verify: --revise needs an agent — name its command in SPEX_AGENT`; either refusal checks no guard and exits `1`.
 The agent is called for a guard whose check record holds its model and not its code.
 Spex splits the variable on white space, the program first, and runs it without a shell in the project's root.
 Use a script where an argument holds a space.
@@ -667,10 +702,11 @@ Follow the guard skill's step for bringing a guard in step.
 Commit what you revise, with the check record `spex verify` leaves.
 ```
 
-The command runs with the environment `spex verify` was given, less `SPEX_AGENT`, so that a `spex verify` the agent runs calls no agent.
+The command runs with the environment `spex verify` was given, less `SPEX_AGENT`, so that a `spex verify` the agent runs can call no agent, whatever options it is given.
 
 The agent reads the changed code and revises what the change requires: the declaration, the case steps, the translations and proofs, the module, the probes and your tests.
 It may replace a kept fault of that guard only where the fault's patch no longer applies, and the kept faults must still reproduce every forbidden case.
+It drops no sink, and lists a file under `apart` only where it is a test of the sink, saying why in the binding's review note.
 For shared files it reports other affected guards.
 It never approves.
 It runs `spex verify <guard>` only for the assigned guard and commits its revision with the check record that run leaves.
@@ -689,7 +725,7 @@ When the command ends, Spex finds what it changed, in the working folder and in 
 
 A guard whose model, code or check record the agent changed takes nothing from its record: every step runs on it.
 A guard the agent revised does not pass in that run, even where every check finds it sound.
-Its check is the next run's: on a clean checkout of the agent's commit, with no agent named.
+Its check is the next run's: on a clean checkout of the agent's commit, without `--revise`.
 
 ### An example
 
@@ -704,7 +740,7 @@ A person changes `take` without changing what it does:
 
 The kept fault no longer applies, so the guard cannot pass.
 The check record holds the model and not the code.
-With no agent named:
+Without `--revise`:
 
 ```text
 $ spex verify
@@ -713,7 +749,7 @@ Protect critical behavior on every change
 lock-9 — checks the rule lock-3:
   While a user holds the lock, when another user takes it, the lock shall stay with its holder,
   refuse the taker and report the taker among those waiting, as [lock-4] orders them.
-  Not brought in step: SPEX_AGENT names no agent.
+  Not brought in step: --revise is not given.
   Approval: approved
   Not run again: the model check and the proofs, as the check record holds them.
   On the code: 52 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
@@ -739,10 +775,10 @@ lock-9 — checks the rule lock-3:
 0 of 1 guards pass.
 ```
 
-With an agent named, the agent plants the same fault again where the code moved, runs `spex verify`, and commits the fault with the check record:
+With `--revise` and an agent named, the agent plants the same fault again where the code moved, runs `spex verify`, and commits the fault with the check record:
 
 ```text
-$ SPEX_AGENT=../agent.sh spex verify
+$ SPEX_AGENT=../agent.sh spex verify --revise
 Protect critical behavior on every change
 
 lock-9 — checks the rule lock-3:
@@ -787,13 +823,13 @@ Guards were brought in step: run again on the committed revision.
 ```
 
 The run exits `3`: the agent's revision is committed and fit to publish.
-A run on a clean checkout of that commit, with no agent, finds the guard as the agent's check record holds it: it says `Not run again: the model check and the proofs, as the check record holds them.`, ends `Passes`, and exits `0`.
+A run on a clean checkout of that commit, without `--revise`, finds the guard as the agent's check record holds it: it says `Not run again:` for the model check and the proofs and for the kept faults, ends `Passes`, and exits `0`.
 
 A run that is not fit to publish exits `1`.
 Here the agent changed the code itself:
 
 ```text
-$ SPEX_AGENT=../bad-agent.sh spex verify
+$ SPEX_AGENT=../bad-agent.sh spex verify --revise
 Protect critical behavior on every change
 
 lock-9 — checks the rule lock-3:
@@ -820,7 +856,9 @@ It changes neither the code, the rule nor a case, and TLC then finds `Rule broke
 
 Run `spex verify` on every change after lint and tests, with Java, Node 22.15 or later, the proof system and `spex`.
 Run `spex verify --full` on the tree you intend to release and when you change how you install or pin TLC or the proof system.
-This repository runs plain `spex verify` on pull requests except for [selected documentation and skill changes](../specs/packages/release.md#release-63).
+This repository checks guards on pull requests except for [selected documentation and skill changes](../specs/packages/release.md#release-63).
+It runs `spex verify --full` on each guard whose check record the pull request adds, changes or removes, and on every guard where that is uncertain, each starting without its committed record, and plain `spex verify` on the others.
+The check fails where the pull request commits a record and the full run writes none, or one that differs from it in a part or a digest, so that a record on `main` is one CI established.
 It checks all guards in full for releases.
 For a tool change in this repository, request a separate run of the CI workflow on the branch with `full` selected.
 
@@ -828,8 +866,9 @@ These GitHub Actions jobs assume your project installs `@sublang/spex` with `npm
 
 ### Without an agent
 
-This job tests your code and each kept fault against the model on every pull request.
-It reuses the model check and proofs for each guard whose [check record](#the-check-record) matches the model.
+This job tests your code against the model on every pull request.
+It reuses the model check and proofs for each guard whose [check record](#the-check-record) matches the model, and the kept faults where the record matches them too.
+It gives no `--revise`, so it calls no agent even where `SPEX_AGENT` is set.
 If a record is missing, unreadable or no longer matches the model, Spex runs every step for that guard.
 
 ```yaml
@@ -855,7 +894,7 @@ jobs:
         run: |
           curl -fsSL https://github.com/tlaplus/tlapm/releases/download/1.6.0-pre/tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz | tar -xz -C "$RUNNER_TEMP"
           echo "SPEX_TLAPM=$RUNNER_TEMP/tlapm/bin/tlapm" >> "$GITHUB_ENV"
-      - run: env -u SPEX_AGENT npx spex verify
+      - run: npx spex verify
 ```
 
 If only the code changed, the job checks it against the model as it stands.
@@ -865,7 +904,7 @@ For release validation, use `npx spex verify --full` in the last step so every m
 ### With an agent
 
 With an agent, a second job brings each guard in step and pushes the agent's commits to the pull request's branch.
-Keep the job above as the check that gates a merge: it names no agent.
+Keep the job above as the check that gates a merge: it gives no `--revise`.
 Its run on the pushed commit is the one that counts.
 
 ```yaml
@@ -902,23 +941,25 @@ jobs:
         run: |
           git config user.name "guard agent"
           git config user.email "guard-agent@users.noreply.github.com"
-          # On the agent's own commit, name no agent.
-          if [ "$(git log -1 --format=%ae)" != "guard-agent@users.noreply.github.com" ]; then
-            export SPEX_AGENT="./scripts/guard-agent.sh"
+          export SPEX_AGENT="./scripts/guard-agent.sh"
+          # On the agent's own commit, check without --revise.
+          revise=--revise
+          if [ "$(git log -1 --format=%ae)" = "guard-agent@users.noreply.github.com" ]; then
+            revise=
           fi
           status=0
-          npx spex verify || status=$?
+          npx spex verify $revise || status=$?
           if [ "$status" -eq 3 ]; then git push origin "HEAD:$BRANCH"; fi
           exit "$status"
 ```
 
 - The job checks out the pull request's branch, not the merge GitHub makes, so that it can push to it; this works for branches of the same repository, not for forks.
-- `spex verify` calls the agent only for a guard whose committed check record holds its model and not its code. A pull request that changes no guard's code calls none.
+- `spex verify --revise` calls the agent only for a guard whose committed check record holds its model and not its code. A pull request that changes no guard's code calls none.
 - `SPEX_AGENT` names a command that reads its prompt from standard input, then edits and commits with no one answering. Here it is a script of yours, `scripts/guard-agent.sh`, that starts your coding agent in its unattended mode. Give the agent only what the task needs: to edit files and run commands in this checkout. Your agent's documentation says how.
 - The agent follows the `guard` skill, so the skill must be committed in the repository where the job can find it; one installed on your own machine is not there.
 - The agent's command runs under the guard's time limit, `limits.seconds` in its guard file, like every run of a tool and every command. The example guard's 60 seconds are too few for an agent to read the code, revise the guard and run `spex verify` itself: raise the limit to cover all of that. At the limit Spex stops the agent, the result is `Inconclusive`, the run is not fit to publish, and nothing is pushed.
 - The job pushes only at exit `3`. At any other failing status it pushes nothing, and a person reads the report.
-- The run that exits `3` fails. The push starts new runs on the agent's commit. The job that gates the merge runs lint, tests and `spex verify` there with no agent, and that result is the one that counts.
+- The run that exits `3` fails. The push starts new runs on the agent's commit. The job that gates the merge runs lint, tests and `spex verify` there without `--revise`, and that result is the one that counts.
 
 ## Where translations differ
 
@@ -972,6 +1013,7 @@ Once the run reaches the proof check, `<folder>/<guard>/statements/` holds `Decl
 You can draft all missing proofs in any order from that one run, even with no proof files or TLAPM installed.
 Spex needs TLAPM to check the proofs and stops at the first failure in name order.
 Use `spex verify --full --keep <folder> <guard>` if a check record would skip the proof check.
+Where the kept faults were taken from the record, no fault's copy ran and none of its files are left: add `--full` to keep them.
 
 ## Drafting a guard
 

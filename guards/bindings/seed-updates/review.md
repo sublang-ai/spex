@@ -32,3 +32,8 @@ The kept faults:
 The [bundle resolver](../../../src/bundled-scaffold.ts) supplies the installed templates. Node supplies SHA-256, exclusive creation and synchronous file operations. Git supplies the repository root and the clean `specs/` status. Staging writes a temporary file and publishes by rename. Framework and agent file replacements publish at the file's own path, so a hard link from either to the seed stays intact. The tests include both links in one run.
 
 The tests assume regular seeds, distinct digests, successful local I/O and one update with at most one intervening save. The save precedes the final version check or exclusive creation. A separate process could still change the file between the last check and the rename. A change inside one filesystem operation that restores the bytes, identity and modification time is invisible. Symbolic links are not driven: a framework or agent file that is a symbolic link to a seed is written through to the seed, as the link asks. Undeclared languages and failed I/O are not driven.
+
+## Sinks
+
+`sinks` names `refreshPristineSeeds`, the seed refresh, and `writeInPlace`, the write at a spec or agent file's own path, both in [`copy-templates.ts`](../../../src/copy-templates.ts).
+No file of `src` or `scaffold` outside the code above holds either, so nothing is held apart.

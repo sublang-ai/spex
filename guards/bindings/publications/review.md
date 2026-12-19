@@ -32,13 +32,19 @@ Not driven, and so not observed:
 
 ## The code the rule depends on
 
-The declaration's `code` names three files; the rest of `src` is copied and built, but is not that code.
+The declaration's `code` names four files; the rest of `src` is copied and built, but is not that code.
 
 | File | Why the rule depends on it |
 | --- | --- |
 | [`commands/publish.ts`](../../../src/commands/publish.ts) | `publish` finds the folder of the named package, refuses a folder whose `meta.yaml` names another package, asks the registry for the account's orgs, captures the release with `preparePublication()`, refuses a capture naming another package, and uploads the captured archive under the named package. The kept faults `unchecked-name`, `org-ignored` and `checked-before-the-wait` patch it. |
 | [`lib/environment/archive.ts`](../../../src/lib/environment/archive.ts) | `preparePublication()` reads the folder, reads each file again to refuse one changed meanwhile, and packs the archive from those bytes, returning the manifest parsed from the captured `meta.yaml`. |
+| [`lib/environment/builtins.ts`](../../../src/lib/environment/builtins.ts) | The registry `publish.ts` uploads through, `env.registryAt()`, is `compositeRegistry()`, whose `publish` forwards the name, version and archive it is handed to the remote registry with `remote.publish(`; a change there could send another name or archive, so the rule depends on it. At `fetch`, the driver reads the package name in each forwarded archive's `meta.yaml`. |
 | [`lib/environment/format.ts`](../../../src/lib/environment/format.ts) | `readRelease()` and `parseManifestText()` read a folder's `meta.yaml` into the `org` and `name` both checks compare. |
 
 Everything else the publication reaches is input the model takes as given: the registry client in [`registry.ts`](../../../src/lib/environment/registry.ts), which sends the archive it is handed to the address of the name it is handed; the archive's packing in [`tar.ts`](../../../src/lib/environment/tar.ts); and the sign-in and the registry's name in [`environment.ts`](../../../src/commands/environment.ts) and [`home.ts`](../../../src/commands/home.ts).
 A change there brings no agent to the guard, but every run still tests the code against the model, so a change that lets another package's release go up is still found.
+
+## Sinks
+
+`sinks` names `registry.publish(`, the call by which [`publish.ts`](../../../src/commands/publish.ts) and [`archive.ts`](../../../src/lib/environment/archive.ts) upload a release, and `remote.publish(`, the call by which [`builtins.ts`](../../../src/lib/environment/builtins.ts) forwards that upload to the remote registry.
+No file of `src` outside the code above holds either, so nothing is held apart.

@@ -2,12 +2,12 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 import assert from 'node:assert/strict';
-import { appendFileSync, cpSync, mkdtempSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   APPROVAL, BINDING_YAML, CLI, CODE, FAULT, FAULT_FILE, GUARD, MODULE, RECORD,
-  SPEC, SPEC_FILE, SRC, emptyGitConfig, git, project, read, repository, scratch,
-  spex, swap, write,
+  SPEC, SPEC_FILE, SRC, commitAll, emptyGitConfig, git, project, read, repository,
+  scratch, spex, swap, write,
 } from '../../../dist/guards/guards-fixture.test.js';
 import {
   OTHER, OTHER_APPROVAL, OTHER_GUARD_FILE, OTHER_SPEC, OTHER_SPEC_FILE, SECOND,
@@ -28,6 +28,8 @@ let verify, base, counter = 0;
 
 // The tests are serial in a dedicated process. Capture what verify
 // actually prints and returns, including its final pass count and exit.
+// With an agent the run gives --revise, which alone calls it; without
+// one the run is plain.
 async function run(root, agent) {
   const cwd = process.cwd();
   const output = process.stdout.write;
@@ -43,7 +45,7 @@ async function run(root, agent) {
       stdout += chunk;
       return true;
     };
-    const status = await verify([GUARD]);
+    const status = await verify(agent ? ['--revise', GUARD] : [GUARD]);
     return { status, stdout };
   } finally {
     process.stdout.write = output;
@@ -69,6 +71,13 @@ export async function prepare() {
   const first = await run(base);
   assert.equal(first.status, 0, first.stdout);
   assert.equal(recordOf(base).code.sha256, mapDigest(codeMap(base)));
+  // The record keeps no faults part, as after a trial of the kept faults
+  // that fell short. A run that checks the guard but writes no code part
+  // anew also writes no faults part, and a part it dropped would keep
+  // every such run from being published whatever the agent did.
+  const { faults, ...kept } = recordOf(base);
+  assert.ok(faults);
+  write(base, RECORD, recordText(kept));
 }
 
 // Git checks the patch apart from Spex. Only the fixture's known
@@ -85,8 +94,9 @@ function applies(root) {
 }
 
 // The stand-in for the agent's command: it makes the changes `action`
-// names and commits them.
-function command(root, action) {
+// names and commits them. `once` is the file whose absence lets a late
+// change happen, where the test makes one.
+async function command(root, action, once) {
   const changes = {};
   if (action.code) {
     const path = action.code === 'other' ? otherSource : SRC;
@@ -94,11 +104,6 @@ function command(root, action) {
   }
   if (action.fault) {
     changes[FAULT_FILE] = 'Revised.\n' + (action.broken ? swap(FAULT, context, moved) : FAULT);
-    if (action.broken) {
-      const record = recordOf(root);
-      record.code.sha256 = mapDigest(codeMap(root));
-      changes[RECORD] = recordText(record);
-    }
   }
   let spec = null;
   if (action.ownItem === 'commit') spec = SPEC;
@@ -110,6 +115,28 @@ function command(root, action) {
   if (action.approval === 'rewrite') changes[APPROVAL] = read(root, APPROVAL) + '\n';
   if (action.approval === 'other') changes[OTHER_APPROVAL] = read(root, OTHER_APPROVAL) + '\n';
   const approve = action.approval === 'sign' ? (action.otherItem ? OTHER : GUARD) : null;
+  // A repaired kept fault comes with the check record the agent's own
+  // run of spex verify leaves: a plain run, without --revise, on a copy
+  // with the other changes made and committed. A late change waits for
+  // the run under test, so it is held off during this one.
+  if (action.fault && action.broken) {
+    const after = mkdtempSync(join(scratch, 'record-'));
+    cpSync(root, after, { recursive: true });
+    for (const [file, text] of Object.entries(changes)) write(after, file, text);
+    if (approve) {
+      const approved = await spex(after, ['approve', approve]);
+      assert.equal(approved.code, 0, approved.stderr);
+    }
+    commitAll(after, 'bring in step');
+    if (once) writeFileSync(once, '');
+    try {
+      await run(after);
+    } finally {
+      if (once) rmSync(once);
+    }
+    assert.ok(existsSync(join(after, RECORD)), 'the plain run left no check record');
+    changes[RECORD] = read(after, RECORD);
+  }
   return standIn(`
 for (const [file, text] of Object.entries(${JSON.stringify(changes)})) write(file, text);
 if (${JSON.stringify(approve)}) {
@@ -122,7 +149,8 @@ if (git(['status', '--porcelain'])) commit(['.'], 'bring in step');`);
 // validates the lock's code after the command returned, makes the late
 // change once, in the project itself.
 function lateChange(root, kind) {
-  const once = JSON.stringify(join(mkdtempSync(join(scratch, 'late-')), 'done'));
+  const file = join(mkdtempSync(join(scratch, 'late-')), 'done');
+  const once = JSON.stringify(file);
   const at = JSON.stringify(root);
   const env = JSON.stringify({
     GIT_CONFIG_GLOBAL: emptyGitConfig(), GIT_CONFIG_NOSYSTEM: '1',
@@ -143,6 +171,7 @@ if (lateFirst) {
   ${change}
 }
 `);
+  return file;
 }
 
 export async function probe(t, action) {
@@ -162,13 +191,14 @@ export async function probe(t, action) {
   // approved one before the run.
   write(root, SRC, action.broken ? swap(CODE, context, moved) : CODE + '// Prior change.\n');
   if (action.ownItem === 'commit') write(root, SPEC_FILE, edited);
-  if (action.late) lateChange(root, action.late);
+  const once = action.late ? lateChange(root, action.late) : null;
   repository(root);
   if (action.ownItem === 'commit') write(root, SPEC_FILE, SPEC);
   const before = standing(root);
+  const prior = read(root, RECORD);
   line('record', { event: 'inspect', params: { applies: applies(root) } });
 
-  const agent = command(root, action);
+  const agent = await command(root, action, once);
   const { stdout, status } = await run(root, agent);
   const { given, left } = notes(agent);
   assert.equal(given.length, 1, stdout);
@@ -197,5 +227,15 @@ export async function probe(t, action) {
   assert.equal(late, !!action.late, stdout);
   assert.equal(effect.passes, /^  Passes$/m.test(stdout), stdout);
   assert.ok(!stdout.includes('Cannot be checked'), stdout);
+  // A check record the stand-in committed is the one a plain run leaves,
+  // so the run leaves it as committed, or puts back the record as it
+  // was before the command where a change the agent may not make keeps
+  // the guard from passing (guards-76): a change to the record never
+  // keeps the run from being published on its own.
+  if (action.fault && action.broken) {
+    const kept = read(root, RECORD);
+    const barred = /^Not fit to publish: an agent changed what it may not: /m.test(stdout);
+    assert.ok(kept === git(root, ['show', 'HEAD:' + RECORD]) || (kept === prior && !effect.passes && barred), stdout);
+  }
   return { ...effect, status, stdout };
 }

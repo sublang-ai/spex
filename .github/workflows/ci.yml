@@ -120,11 +120,16 @@ jobs:
         if: matrix.suite != 'guards' && runner.os == 'Linux' && matrix.node == 22
         run: npm run test:scripts
       - name: Verify repository guards
-        if: runner.os == 'Linux' && matrix.node == 22 && !inputs.full && (github.event_name != 'pull_request' || matrix.suite == 'guards')
-        run: env -u SPEX_AGENT node dist/cli.js verify
+        if: runner.os == 'Linux' && matrix.node == 22 && !inputs.full && github.event_name != 'pull_request'
+        run: node dist/cli.js verify
+      - name: Verify the guards, those with changed check records in full
+        if: runner.os == 'Linux' && matrix.node == 22 && !inputs.full && github.event_name == 'pull_request' && matrix.suite == 'guards'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/guard-records.mjs "$BASE_SHA" "$GITHUB_SHA"
       - name: Verify repository guards in full
         if: runner.os == 'Linux' && matrix.node == 22 && inputs.full
-        run: env -u SPEX_AGENT node dist/cli.js verify --full
+        run: node dist/cli.js verify --full
       - name: Skill Atlas in Chromium
         if: matrix.suite != 'guards' && runner.os != 'Windows' && matrix.node == 22
         run: |

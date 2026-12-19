@@ -28,3 +28,9 @@ The declaration's `code` names three files of `src/lib/environment/` and `src/li
 
 Everything else the call reaches is input the model takes as given, as the sections above say: the release files and lock the driver writes, how a manifest says what a release provides and the rewriting of citations inside a copy.
 A change there brings no agent to the guard, but every run still tests the code against the model, so a change that alters what an install does is still found.
+
+## Sinks
+
+`sinks` names `placedSpecPath`, the function in [`exports.ts`](../../../src/lib/environment/exports.ts) that gives the path of a package's placed spec, from which every placement and replacement at that path starts, and `removeUnchanged(`, the function in the same file by which a copy leaves.
+A removal does not always start with `placedSpecPath`: a copy no longer placed for its package leaves from the path its previous record names, passed to `removeUnchanged(` directly.
+No file of `src` outside the code above holds either, so nothing is held apart.

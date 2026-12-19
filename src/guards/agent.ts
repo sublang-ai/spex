@@ -2,12 +2,14 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-64, guards-65, guards-70), DR-258, DR-260:
- * the agent that brings a guard in step. Where `spex verify` finds that
- * the change since a guard's check record touches its code and not its
- * model, and `SPEX_AGENT` names an agent, its command runs at the root,
- * without a shell, with the environment `spex verify` was given less
- * `SPEX_AGENT` and a prompt on its standard input. What it did is then found by comparing the project's files,
+ * Guards package (guards-64, guards-65, guards-70), DR-258, DR-260,
+ * DR-265: the agent that brings a guard in step. Where `spex verify
+ * --revise` finds that the change since a guard's check record touches
+ * its code and not its model, the command `SPEX_AGENT` names runs at
+ * the root, without a shell, with the environment `spex verify` was
+ * given less `SPEX_AGENT` and a prompt on its standard input; without
+ * `--revise`, no agent runs. What it did is then found by comparing the
+ * project's files,
  * and the tree of the commit `HEAD` names, with what they were before
  * it ran, and the guard is settled by the first row of guards-65 that
  * holds. Spex stages, commits and restores nothing: what the command
@@ -30,7 +32,8 @@ import { recordPath } from "./record.js";
 import { byText } from "./types.js";
 
 /** The words of `SPEX_AGENT`, split on white space, the program first;
- * null where it is not set or names nothing (guards-64, guards-70). */
+ * null where it is not set or holds no word, which `--revise` refuses
+ * (guards-64, guards-27). */
 export function agentWords(env: NodeJS.ProcessEnv = process.env): string[] | null {
   const words = (env.SPEX_AGENT ?? "").split(/\s+/).filter((word) => word !== "");
   return words.length === 0 ? null : words;

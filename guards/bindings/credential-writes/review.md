@@ -29,3 +29,9 @@ Not driven, and so not observed:
 - `removeMalformed()`, which removes a slot that cannot be read;
 - the [Space login rollback](../../../src/commands/login.ts), which the [rollback test](../../../src/login-rollback.integration.test.ts) covers;
 - uncooperative file editors, failed I/O, network transport and credential stores supplied by other applications.
+
+## Sinks
+
+`sinks` names `credentials.yaml`, the file's name, and `credentialsPath`, the function in [`git-host.ts`](../../../src/lib/git-host.ts) that gives its path: a writer of the file outside the store would need one of them.
+`apart` holds the [process test](../../../src/credential-writes.integration.test.ts), a test of that path: it watches writes onto it and contends the lock beside it, and no product code loads it.
+[`home.ts`](../../../src/commands/home.ts) opens the store through `credentialsOf()`, which calls `fileCredentialStore()`, outside the code above; every write it can cause goes through the store's comparison in `git-host.ts`, so `fileCredentialStore` is no sink here, and that caller stays outside `code` as the section above says.

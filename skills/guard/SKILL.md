@@ -2,10 +2,10 @@
 name: guard
 description: Drafts or strengthens a Spex guard with a person. Use when asked to protect a behavior, resume a guard by rule or guard ID, require test probes, extend a guard's driver, redraft a guard, or bring it in step after a code change. A guard pairs approved cases with independent TLA+ translations and checked proofs. It validates real code through a driver, test-only probes, or both. For checks alone run spex verify.
 license: Apache-2.0
-compatibility: Requires the spex command with verify --full, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
+compatibility: Requires the spex command with verify --full, --revise, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.11.1"
+  version: "3.12.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -45,10 +45,10 @@ A guard gets one result, the highest row found:
 | `Rule proved, code validated` | TLC checked every state the model reaches at the declared values, and the model never gives an effect the rule forbids. The proof system proved, for any values, that each model keeps the rule and that the translations agree. On the code, every step of the model was caused once through the module, or every sequence the tests recorded was whole, and the code gave the model's effect at every record |
 
 Run the commands from the project's root as `spex verify` and `spex approve`, or as `npx @sublang/spex verify` and `npx @sublang/spex approve` where `spex` is not installed.
-Check `spex verify --help` for both `--full` and `--keep` before drafting. With `npx`, check `npx @sublang/spex verify --help`.
-If either option is missing, report the missing options and the output of `spex --version` or `npx @sublang/spex --version`. Stop without switching builds.
+Check `spex verify --help` for `--full`, `--revise` and `--keep` before drafting. With `npx`, check `npx @sublang/spex verify --help`. A CLI without `--revise` calls the agent `SPEX_AGENT` names unasked.
+If an option is missing, report the missing options and the output of `spex --version` or `npx @sublang/spex --version`. Stop without switching builds.
 If the project cannot trust a check record, run `spex verify --full <guard>`.
-When using `SPEX_AGENT`, make the chosen build available as `spex` on the agent's path.
+When `spex verify --revise` calls the agent `SPEX_AGENT` names, make the chosen build available as `spex` on the agent's path.
 A CLI upgrade alone does not require a fresh model check or proofs. Spex can reuse a matching model digest in a supported record format.
 The `spex` command needs Node 22.15 or newer.
 `spex verify` also needs Java 11 or later, from `JAVA_HOME` or else the `java` on the path; `spex approve` does not.
@@ -83,7 +83,8 @@ To bring a guard in step with a change to its code, follow [Bringing a guard in 
 
 Every file's form is in [references/formats.md](references/formats.md), with one guard worked through.
 Read it before Step 1.
-While drafting, run `spex verify <guard>` with `SPEX_AGENT` unset to check just this guard without calling another agent.
+While drafting, run `spex verify <guard>` without `--revise` to check just this guard without calling another agent.
+Reserve `--full` for a requested comparison or proof statements the check record would skip, a fresh check when the proofs were not accepted, fresh trials of the kept faults after a change to a test or helper no digest of the record covers, or a record the project cannot trust.
 A change to a translation or proof file already makes Spex check the model and proofs again.
 If the guarantee is disputed, [settle it with the person](#a-breach-or-disputed-guarantee) first.
 If the code appears to break the rule, keep drafting. Model the code as it stands and choose events and declared values that let TLC explore that path.
@@ -125,12 +126,12 @@ Compare all guards with the earlier reading. Tell the person which guards need a
 Use these fields when `readGuards` is available.
 
 - Read `approval.state` and the input labels in `approval.changed`, `approval.added` and `approval.gone`. With no approval record all inputs count as added.
-- Inspect `checked.model` and `checked.code`. Each compares a digest. `none` means no recorded part to compare, `unknown` means the guard could not be read whole. Check `problems` and `checked.unreadable`. An unreadable check record counts as absent.
+- Inspect `checked.model`, `checked.code` and `checked.faults`. Each compares a digest. `none` means no recorded part to compare, `unknown` means the guard could not be read whole. Check `problems` and `checked.unreadable`. An unreadable check record counts as absent.
 - Inspect `checked.versions` when present. The versions of Spex, TLC and the proof system identify which tools produced the evidence. They do not affect reuse. Digest matches alone never establish a pass.
 
 Resolve any input conflicts first.
 Never splice digests from different check records.
-In the project's working folder, run `spex verify <guard>` for each affected guard by name with `SPEX_AGENT` unset.
+In the project's working folder, run `spex verify <guard>` for each affected guard by name without `--revise`.
 Include guards that share a changed file even if both digests match. If approved inputs changed, follow [Later changes](#later-changes) before seeking approval again.
 
 ### Step 2: Read the code and write the declaration and the guard file
@@ -155,7 +156,7 @@ Then write:
 
 Field comments explain what the fields mean.
 Never use them to say what the code does in a disputed case or which answer is right.
-Leave the declaration's `commands`, `probes` and `tests`, the module and the probes for Step 6.
+Leave the declaration's `commands`, `probes`, `tests`, `sinks` and `apart`, the module and the probes for Step 6.
 `spex verify` loads the guard without them.
 
 ### Step 3: Have the translations drafted
@@ -199,7 +200,7 @@ Where you drafted the translations yourself, your final report says the translat
 
 ### Step 4: Settle each distinguishing sequence
 
-Run `spex verify <guard>`. If it says `Not run again:`, the check record already holds the model check and accepted proofs.
+Run `spex verify <guard>`. If it says `Not run again: the model check and the proofs, …`, the check record already holds the model check and accepted proofs.
 In that case, return to Step 3 if only one translation remains. Otherwise, with the recorded proofs accepted, go on to Step 6 unless you need the statements in Step 5 or a fresh comparison.
 For a fresh comparison skipped by the record, run `spex verify --full <guard>`.
 Read these lines of the report ([references/results.md](references/results.md)):
@@ -382,8 +383,9 @@ Never use a command or the module to rewrite copied project inputs or undo a kep
    Where the binding has probes, trace each recorded field through direct and indirect imports and callers that pass observed values to the probe. Map built files back to their sources.
    Stop at the code under test. Under `probes` list the sources that record or compute the fields, all compiled or loaded only in tests. Never list a file the product loads. Spex excludes probes from the code the rule depends on.
    Cover probe sources outside the binding's folder with `files`. Under `tests` give the command that runs the narrowest part of the suite that reaches the events.
+   Name in `sinks` the texts by which the project's code reaches the guarded effect, such as the call that performs it. Search the files of `files` for each. List a file that holds one and that the rule depends on under `code`, and under `apart`, file by file, the tests among the files searched that hold one, saying in the review note why each is apart. Spex finds the guard one that cannot be checked while another copied file holds a sink. Place a probe at the sink where one fits, so that each caller a test runs is observed.
 7. **The kept faults.** For every forbidden case, write `guards/<guard>/faults/<name>.patch` that reproduces it: on its copy the code does what the case says must never happen. Plant or restore defects only on copies. Never change the project's own code to make a fault reproducible. One fault may reproduce several forbidden cases. Prefer one causal defect. Try removing each independent change in turn. Explain any necessary combination in the patch description. Catching the combination says nothing about catching each part alone. If the rule holds throughout a call and the final state can hide a breach, choose a fault that breaks the rule during the call and restores the expected state before return. Its patch changes the code the rule depends on, the files `code` names, and no probe, by its path or through a link: it changes the code, never the binding.
-8. **Review note.** Write or reuse `guards/bindings/<binding>/review.md`. For each declared event, identify who performs it and point to the implementation or outside action. For setup, say what it prepares. Name each party the code calls and what the model takes from it. For an observation, say what the test reads, where and when it reads it and why it can reveal a breach. Keep any guard-specific reason under that guard's name in this shared note. Update it when the mapping changes. If an existing binding lacks a note, write it.
+8. **Review note.** Write or reuse `guards/bindings/<binding>/review.md`. For each declared event, identify who performs it and point to the implementation or outside action. For setup, say what it prepares. Name each party the code calls and what the model takes from it. For an observation, say what the test reads, where and when it reads it and why it can reveal a breach. Keep any guard-specific reason under that guard's name in this shared note. Say why each path under `apart` holds a sink and is no code the rule depends on. Update it when the mapping changes. If an existing binding lacks a note, write it.
    - Trace each `Effect` and `After` branch to the implementation and `When`, `While` and `Shall` to the item. Say which distinctions the model preserves and name a plausible wrong decision each observation would expose.
    - Give the source and time of each param, where paths converge, any bypasses and what enforces serialization where claimed.
 9. **A first check.** Run `spex verify <guard>`. Check a shared build or import failure on the unmodified copy before investigating individual faults. Correct only `files`, `commands` or `tests` in the declaration, or the binding's module, and run again. If the project's own code or build configuration fails, report it to the person. Make a separate fix only if the person asked in this conversation to fix that problem. Never rewrite a fault to fix that failure. Retain each fault's actual outcome, including `not tried` and `not caught`. Mend a probe for a sequence that is not whole or a line that is refused, and never make a probe report what the model expects. Tell the person of a record that is not the model's. Never change a translation.
@@ -408,7 +410,8 @@ Otherwise run `spex verify <guard>` until its report shows all of these:
 - a block that ends `Does not pass — not approved` with no other reason, or `Passes` if the approval is already current.
 
 Accept `Not run again: the model check and the proofs, as the check record holds them.` in place of the cases, comparison, model and proof lines.
-Tell the person those results came from the check record. Still check the current result, kept faults and forbidden cases.
+Accept `Not run again: the kept faults, as the check record holds them.` in place of the kept fault lines and of the forbidden case lines the code as it stands does not do.
+Tell the person those results came from the check record. Still check the current result, kept faults and forbidden cases the run reports. The record holds no sequence and no kept fault's forbidden cases: for kept faults taken from it, report only that the record holds every kept fault caught and every forbidden case reproduced, with the number of kept faults.
 
 [references/results.md](references/results.md) says what every other line means and what to do next.
 
@@ -427,12 +430,12 @@ Tell the person those results came from the check record. Still check the curren
   - If the defect gave a different result that the rule still allows, choose a fault that breaks the rule.
 - Never weaken a case, a translation, a proof's statement or the declared values to get a pass, and never make a probe report what the model expects.
 
-Then tell the person what it found: each case in plain words with its kind, each kept fault with its outcome and, if caught, the sequence that caught it and any forbidden cases it reproduced, the result with its counts, and every one of the report's `assumes` lines.
+Then tell the person what it found: each case in plain words with its kind, each kept fault tried in this run with its outcome and, if caught, the sequence that caught it and any forbidden cases it reproduced, or, for kept faults taken from the check record, only what the record holds of them, the result with its counts, and every one of the report's `assumes` lines.
 Say which part is which: TLC checked the model completely at the declared values; the proof system proved, for any values, that each model keeps the rule and that the translations agree; the code was validated against the model on every step of the model at the declared values, each from one sequence, or on the sequences the project's tests recorded, of which the report says how much of the model they reached.
 `Rule proved, code validated` is no proof about the code: the code can still break the rule in a run no test made.
 Never say that the code or the guard is verified, valid or proved.
 Show the person the shared review note.
-For a fault that restores the expected state before return, identify the forbidden intermediate effect in the recorded sequence that caught it.
+For a fault that restores the expected state before return and was tried in this run, identify the forbidden intermediate effect in the recorded sequence that caught it.
 
 If the draft is ready and only approval is missing, show the person the whole guard item, the whole rule and the full text of every item either cites directly.
 Read them from the specs. Show each case's kind and plain words with its steps from `guard.yaml`. The steps help the person review the mapping. Only the items are approved.
@@ -443,7 +446,7 @@ After approval, run `spex verify <guard>` again and check for `Passes`.
 Unless a breach or dispute blocks the draft, commit the check record `guards/<guard>/checked.json` with the guard.
 Name the files to commit: the spec file, `guards/<guard>/` with its check record, `guards/bindings/<binding>/` and each probe and test you wrote.
 
-Your final report names the guard and its rule, its cases with their kinds, the translations that stand, those dropped and each question settled, by the code or by the person, the module, probes or both, the kept faults and the forbidden cases each reproduces, the result with what it assumes, the versions of TLC, the proof system and Java the report names, and whether the translations were independent.
+Your final report names the guard and its rule, its cases with their kinds, the translations that stand, those dropped and each question settled, by the code or by the person, the module, probes or both, the kept faults and, for those tried in this run, the forbidden cases each reproduces, or that they were taken from the check record, the result with what it assumes, the versions of TLC, the proof system and Java the report names, and whether the translations were independent.
 Include the Spex version and, for a source build, its commit.
 Name any fix you made to the project's own code and the regression test that reaches the breach.
 Report approval as pending, recorded by the person, recorded by you on their express delegation, or already current, as far as you know. Never infer who approved from the record.
@@ -452,7 +455,7 @@ Report approval as pending, recorded by the person, recorded by you on their exp
 
 A change to the code a rule depends on can leave its guard behind: the model no longer says what the code does, or a kept fault no longer applies.
 `spex verify` compares each guard with its check record, `guards/<guard>/checked.json`, and finds whether its code, its model, both or neither changed since the guard was last checked.
-Where the code changed and the model did not, and the variable `SPEX_AGENT` names an agent's command, `spex verify` runs that command first, with text that names the guard and its rule and asks for this part of the skill.
+Where the code changed and the model did not, and `spex verify --revise` is given, `spex verify` runs the agent's command the variable `SPEX_AGENT` names first, with text that names the guard and its rule and asks for this part of the skill. `SPEX_AGENT` only names the command: without `--revise`, no agent is called.
 A person may ask for it too.
 This part stands apart from the six steps. Never run `spex approve` when bringing a guard in step.
 When `spex verify` started you, do not switch builds even if a feature is missing. If it omits required statements, commit what you revised so far under the restrictions below and report that the proofs await a compatible CLI.
@@ -465,16 +468,17 @@ Read the changed code, then revise what the change requires, and only that:
 - Change no item, no file of the code any rule depends on, and no approval record, of this guard or any other: `spex verify` finds each such change after you, and the guard does not pass.
 - Change no kept fault of this guard whose patch still applies. Where one no longer applies, replace it with one that still reproduces each forbidden case it reproduced. Change no kept fault of another guard, whether its patch applies or not.
 - Change no other guard's check record.
+- Drop no sink from the declaration's `sinks`. List a file under `apart` only where it is a test of the sink, and say why in the binding's review note, which you commit.
 - Where the changed code can do what the rule forbids, still revise the model to say what the code does. Change neither the code, the rule nor a case, and bend no translation to keep the rule: leave the result `Rule broken on the model`, with its sequence, for the person.
 - Run `spex verify <guard>`, then commit what you revise with the check record `guards/<guard>/checked.json` it leaves, with Git, in the project.
-  Run with `SPEX_AGENT` unset so it calls no agent, even when a person asked you to bring the guard in step.
+  First check that `spex verify --help` lists `--revise`; if it does not, report the output of `spex --version` and stop. Give no `--revise`, so it calls no agent, even when a person asked you to bring the guard in step.
 - Where a question needs the person and no person answers, as when `spex verify` started you, guess no answer and do not wait: commit what you revised so far, and say in your output what is left for the person.
 
 When the command ends, `spex verify` checks what it changed and whether it committed it, then checks the guard as revised.
 The guard does not pass in that run: its block ends `Does not pass — brought in step: run again on the committed revision`.
-Where the run is fit to publish, because every file an agent revised is committed, nothing else is left uncommitted, no agent changed what it may not and no agent's command failed, the run ends `Guards were brought in step: run again on the committed revision.` and exits `3`; a later run, on that commit and naming no agent, checks it.
+Where the run is fit to publish, because every file an agent revised is committed, nothing else is left uncommitted, no agent changed what it may not and no agent's command failed, the run ends `Guards were brought in step: run again on the committed revision.` and exits `3`; a later run, on that commit and without `--revise`, checks it.
 Where not, the run names what is not fit under `Not fit to publish:` and exits `1`: do not publish the agent's commits.
-Without `SPEX_AGENT` the guard is checked as it stands, with `Not brought in step: SPEX_AGENT names no agent.`
+Without `--revise` the guard is checked as it stands, with `Not brought in step: --revise is not given.`
 [references/results.md](references/results.md) shows these lines.
 
 ## Later changes
@@ -485,6 +489,7 @@ Without `SPEX_AGENT` the guard is checked as it stands, with `Not brought in ste
 - A second guard on the same interface reuses the binding: start at Step 1 with a new rule and name the same binding in its guard file.
 - A change to a probe, a translation, a kept fault or the binding alone needs no new approval.
   Run `spex verify <guard>`. With probes, use `--keep` to [check the contribution](references/evidence.md#check-the-contribution) of each test the review note relies on, even when the driver reaches every model step.
+  After changing a test or a helper outside the recorded digests, run `spex verify --full <guard>` so that the kept faults are tried afresh.
 
 ## Rules that hold throughout
 

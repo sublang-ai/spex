@@ -5,8 +5,9 @@
 
 The [tests](revisions.test.mjs) use the [lock fixture](../../../src/guards/guards-fixture.test.ts) and its [second guard and agent stand-in](../../../src/guards/guards-agent-fixture.test.ts).
 The second guard, `gate-2`, has its own copy of the lock's code under `gate/`, its own binding and its own kept fault.
-Before the tests, Spex approves both guards and checks the lock guard once, which writes its check record.
-Each test then copies that project, commits a change to the lock's code since the check record, and runs `spex verify lock-9` once with `SPEX_AGENT` naming a stand-in that makes the test's changes and commits them.
+Before the tests, Spex approves both guards and checks the lock guard once, without `--revise` and with no `SPEX_AGENT`, which writes its check record.
+The probe then drops that record's `faults` part, as after a trial of the kept faults that fell short: a run that checks the guard and writes no `code` part anew writes no `faults` part either [guards-76](../../../specs/packages/guards.md#guards-76), so a `faults` part it dropped would leave the record not committed and keep every such run from being published, whatever the agent did.
+Each test then copies that project, commits a change to the lock's code since the check record, and runs `spex verify --revise lock-9` once with `SPEX_AGENT` naming a stand-in that makes the test's changes and commits them.
 Only the lock guard is named in the run; the stand-in is called once, for it.
 
 ## Events
@@ -14,7 +15,7 @@ Only the lock guard is named in the run; the stand-in is called once, for it.
 | Event | Who performs it | What the probe reads, and when |
 | --- | --- | --- |
 | `inspect` | Spex, in [`bringInStep`](../../../src/guards/agent.ts), takes its picture of the project and tests which of the guard's kept faults apply before it runs the command | Before the run, the [probe](probe.mjs) checks the same patch with `git apply --check`, apart from Spex. The one setup in which it does not apply moves a context line of the lock's code and leaves the lock's behavior as it was. |
-| `revise` | The stand-in, the agent's command: it writes and commits the test's changes, and for `sign` runs the copy's built `spex approve`. For a repaired kept fault it also commits a check record holding the current code digest, from the [suite helper](../../../src/guards/guards-record-fixture.test.ts) | After the run, the probe compares the files and `HEAD` before the run with those the stand-in noted when it returned, by file digests and by `git diff --name-only` between the two commits, so that a change seen only in the commit counts. Each spec change in this fixture changes one known approved item. |
+| `revise` | The stand-in, the agent's command: it writes and commits the test's changes, and for `sign` runs the copy's built `spex approve`. For a repaired kept fault it also commits the check record the agent's own run would leave: the record a plain `spex verify lock-9`, without `--revise`, writes on a copy of the project with the stand-in's other changes made and committed, a late change held off for that run | After the run, the probe compares the files and `HEAD` before the run with those the stand-in noted when it returned, by file digests and by `git diff --name-only` between the two commits, so that a change seen only in the commit counts. Each spec change in this fixture changes one known approved item. Where the stand-in committed a record, the probe also checks that the run left it as committed, or put back the record as it was before the command where a change the agent may not make kept the guard from passing [guards-76](../../../specs/packages/guards.md#guards-76), so that no change to the record keeps the run from being published on its own. |
 | `finish` | Spex, at the run's end: `settleLate` then `broughtReasons` and `notFit` in [`verify`](../../../src/guards/commands.ts) | The probe reads the pass count the run printed and the exit status `verify` returned, separately; `passes` is `1 of 1 guards pass.` and `fit` is exit `3`. It also checks that the count agrees with the guard's last line. `late` is whether a protected path of either guard differs, in the working folder or by a commit, between what the stand-in left and the run's end. |
 
 The late change is made by the lock's binding module, which a test with `late` extends before the fixture is committed: when Spex first loads it to validate the lock's code, after the command returned, it appends a line to `lock-9`'s approval record, which stays uncommitted, or appends a line to the lock's code and commits it.
@@ -56,6 +57,7 @@ Outside the model, so no step of this guard checks them; where the rule bars the
 - a change, addition or removal of another guard's kept fault, and the removal of a kept fault of this guard that applied, both of which the rule bars, and a kept fault of this guard added, which it does not;
 - a change to another guard's check record, which keeps a run from being published by [guards-65](../../../specs/packages/guards.md#guards-65) and not by the rule;
 - a late change to a kept fault or an approved item;
+- a check record holding a `faults` part before the run, which a run that writes no `code` part anew drops, so that the record is a change not committed and keeps the run from being published by [guards-65](../../../specs/packages/guards.md#guards-65) and not by the rule;
 - a command that fails, could not start or is stopped, and several commands in one run, the guard item naming one command that ends with status 0;
 - a change made and undone in both the working folder and the commit before Spex compares them, concurrent writers and file aliases;
 - a guard that cannot be read, and unrelated uncommitted changes.
@@ -67,3 +69,8 @@ In the model but driven by no test, and so claimed by the model alone:
 
 The integration suite covers several of these by their exact lines in [guards-69](../../../specs/packages/guards.md#guards-69).
 The tests assume successful local file and Git operations and a stand-in that ends with status 0.
+
+## Sinks
+
+`sinks` names `bringInStep(`, the call in [`verify.ts`](../../../src/guards/verify.ts) that runs an agent's command for a guard, and `notFit(`, the call in [`commands.ts`](../../../src/guards/commands.ts) that decides whether the run is fit to publish; [`agent.ts`](../../../src/guards/agent.ts) defines both.
+No file of `src` outside the code above holds either, so nothing is held apart.

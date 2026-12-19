@@ -52,3 +52,6 @@ commands:
 probes:
   - guards/bindings/registry-calls/probe.mjs
 tests: [node, --test, guards/bindings/registry-calls/requests.test.mjs]
+# The header by which a client presents a credential, and the body by
+# which it sends a refresh secret (review.md).
+sinks: ["Bearer ${", 'grant_type: "refresh_token"']

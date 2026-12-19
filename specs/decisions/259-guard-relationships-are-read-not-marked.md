@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-10); revised (2026-12-14).
+Accepted (2026-12-10); revised (2026-12-17).
 
 ## Context
 
@@ -23,7 +23,7 @@ Export one public reader, `readGuards` from `@sublang/spex/guards`, sharing the 
 A host calls it at each use.
 Return one entry per guard in plain JSON a host can transmit unchanged.
 Include the guard item and rule by ID, path and line, the items directly cited, each current case's kind, label, words and steps, and paths to translations, proofs, bindings and faults.
-Give the approval state and changed inputs, compare the check record's digests with the current model files and code and include recorded versions where available.
+Give the approval state and changed inputs, compare the check record's digests with the current model files, code and kept faults' inputs and include recorded versions where available.
 Return what could be read even for a broken guard, with the problems found.
 
 ## Consequences

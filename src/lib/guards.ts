@@ -10,7 +10,7 @@
 // host calls it at each use. Its result is plain JSON values.
 
 import { compareApproval, digest, itemLabel, readApproval, type Inputs } from "../guards/approval.js";
-import { codeDigest, modelDigest, readRecord } from "../guards/record.js";
+import { codeDigest, faultsDigest, faultsFiles, modelDigest, readRecord } from "../guards/record.js";
 import { caseSteps, listGuards, loadGuardFiles, type GuardFiles } from "../guards/files.js";
 import {
   readCitedItems,
@@ -94,6 +94,8 @@ export interface GuardChecked {
   model: GuardCheckedState;
   /** The code the guard passed on. */
   code: GuardCheckedState;
+  /** The kept faults' inputs on which every kept fault was caught. */
+  faults: GuardCheckedState;
   /** The versions of Spex, TLC and the proof system the record names
    * for its model part; null where it holds none. */
   versions: { spex: string; tlc: string; proofs: string } | null;
@@ -226,22 +228,30 @@ function readGuard(root: string, name: string, index: ItemIndex | null, unread: 
   // cannot be read is told.
   const record = attempt(problems, () => readApproval(root, name));
   let approval: GuardApproval = { state: "unknown", changed: [], added: [], gone: [] };
-  const checked: GuardChecked = { model: "unknown", code: "unknown", versions: null, unreadable: null };
+  const checked: GuardChecked = { model: "unknown", code: "unknown", faults: "unknown", versions: null, unreadable: null };
   if (problems.length === 0 && files !== null && ruled !== null && cited !== null) {
     const inputs: Inputs = {};
     for (const item of [ruled.guard, ruled.behavior, ...cited]) inputs[itemLabel(item.id)] = digest(item.text);
     const read = readRecord(root, name);
     const model = read.record?.model;
     const code = read.record?.code;
+    const faults = read.record?.faults;
     const core = { folder: files.folder, binding: files.binding, inputs };
-    const current = model === undefined ? null : attempt(problems, () => modelDigest(root, core));
+    // The model's digest is part of the kept faults' inputs too.
+    const current = model === undefined && faults === undefined ? null : attempt(problems, () => modelDigest(root, core));
     // Keep the record's own fields even if the digest read failed.
     // Only a guard read whole has approval and check states.
     checked.unreadable = read.unreadable;
     if (model !== undefined) checked.versions = { spex: model.spex, tlc: model.tlc, proofs: model.proofs };
     if (problems.length === 0) {
       checked.model = model === undefined ? "none" : model.sha256 === current ? "same" : "changed";
-      checked.code = code === undefined ? "none" : code.sha256 === codeDigest(root, files.binding) ? "same" : "changed";
+      const codeNow = codeDigest(root, files.binding);
+      checked.code = code === undefined ? "none" : code.sha256 === codeNow ? "same" : "changed";
+      // The kept faults' inputs as the guard's files were loaded: the
+      // binding's folder, its probes and its kept faults (guards-75).
+      const faultsNow =
+        current === null || codeNow === null ? null : faultsDigest(current, codeNow, faultsFiles(files.binding, files.faultFiles));
+      checked.faults = faults === undefined ? "none" : faults.sha256 === faultsNow ? "same" : "changed";
       const state = compareApproval(inputs, record);
       approval = {
         state: !state.recorded ? "none" : state.approved ? "approved" : "changed",

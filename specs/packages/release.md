@@ -151,8 +151,8 @@ When preparing a CLI release, the maintainer shall run the smoke over the build,
 
 When the installed smoke runs [[release-20](#release-20)], it shall exercise the commands needed by the guard skill [[agent-skills-13](agent-skills.md#agent-skills-13)]:
 
-- Check the installed `verify` help for `--full` and `--keep` [[cli-21](cli.md#cli-21)].
-- With `SPEX_TLAPM` set, approve a fixture guard [[guards-16](guards.md#guards-16)], verify it by name in full with retained statements [[guards-41](guards.md#guards-41)], then verify it again on deliberately faulty code with no agent [[guards-17](guards.md#guards-17)].
+- Check the installed `verify` help for `--full`, `--revise` and `--keep` [[cli-21](cli.md#cli-21)].
+- With `SPEX_TLAPM` set, approve a fixture guard [[guards-16](guards.md#guards-16)], verify it by name in full with retained statements [[guards-41](guards.md#guards-41)], then verify it again on deliberately faulty code without `--revise` [[guards-17](guards.md#guards-17)].
 
 #### release-24
 
@@ -212,12 +212,12 @@ When validating any pull request to `main`, a release or a revision checked on r
 | Invocation | Additional checks |
 | --- | --- |
 | Pull request with reduced checks [[release-63](#release-63)] | None. Omit Java, TLC and proof system setup. |
-| Other pull request | Run the CLI suite (`npm test`) and `spex verify` in parallel on separate runners. |
+| Other pull request | Run the CLI suite (`npm test`) and the guard checks in parallel on separate runners: `spex verify --full` on each guard whose check record [[guards-75](guards.md#guards-75)] the pull request adds, changes or removes, by the comparison of [[release-63](#release-63)], or on every guard where that comparison is uncertain, each such guard's committed record first removed from the working folder so that the run writes its own [[guards-76](guards.md#guards-76)], failing where the pull request commits a record and that run writes none or one that differs from it in a part or a digest, and `spex verify` on the others ([DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md)). |
 | Request without full validation | Run the CLI suite and `spex verify` on the same runner. |
 | Release or request for full validation | Run the CLI suite on each supported platform and Node version, `spex verify --full` and the installed CLI smoke [[release-20](#release-20)]. |
 
-- Run selected repository guard checks [[guards-17](guards.md#guards-17)] once on Linux with Node 22, Java for TLC [[guards-9](guards.md#guards-9)], the configured proof system [[guards-47](guards.md#guards-47)] and `SPEX_AGENT` unset [[guards-70](guards.md#guards-70)].
-- Plain `spex verify` validates code and kept faults, reusing model checks and proofs where the committed record permits [[guards-62](guards.md#guards-62)]. With `--full` reuse nothing [[guards-63](guards.md#guards-63)].
+- Run selected repository guard checks [[guards-17](guards.md#guards-17)] once on Linux with Node 22, Java for TLC [[guards-9](guards.md#guards-9)], the configured proof system [[guards-47](guards.md#guards-47)] and no `--revise` [[guards-70](guards.md#guards-70)].
+- Plain `spex verify` validates the code, reusing model checks, proofs and kept faults where the committed record permits [[guards-62](guards.md#guards-62)]. With `--full` reuse nothing [[guards-63](guards.md#guards-63)].
 
 #### release-44
 
@@ -228,7 +228,7 @@ When a CI invocation reaches its final result, its `checks` job shall always eva
 When preparing to push, the developer/agent shall require `npm run prepush` to pass, rejecting conflict markers, building the package, running `spex lint` and the selected checks [[release-63](#release-63)], then type-checking the browser tests ([DR-145](../decisions/145-merge-on-green.md), [DR-264](../decisions/264-checks-for-skills-and-documentation.md)):
 
 - For reduced checks run `npm run test:scripts` without fetching a proof system or verifying guards.
-- For standard checks run `spex verify` with `SPEX_AGENT` unset [[guards-70](guards.md#guards-70)], reusing recorded evidence where permitted [[guards-62](guards.md#guards-62)] [[guards-63](guards.md#guards-63)]. Use the proof system `SPEX_TLAPM` names [[guards-47](guards.md#guards-47)] or, where it names none, the rolling build `scripts/proof-system.sh` keeps in the user's cache folder.
+- For standard checks run `spex verify` without `--revise` [[guards-70](guards.md#guards-70)], reusing recorded evidence where permitted [[guards-62](guards.md#guards-62)] [[guards-63](guards.md#guards-63)]. Use the proof system `SPEX_TLAPM` names [[guards-47](guards.md#guards-47)] or, where it names none, the rolling build `scripts/proof-system.sh` keeps in the user's cache folder.
 - the checks of several working folders share that folder and may run at once, so a fetch downloads and unpacks in folders of its own, names a build only once it is whole, and removes no build until a day after a newer one replaced it, fetches taking turns to name a build and to remove builds, a fetch in its turn naming its own build, where what it unpacked still stands whole, in place of the one named at that moment, which another fetch may have named since this one began, starting that build's day once its own is named, and removing no build that is named then, a turn never taken from the fetch that holds it however long it has stood, a fetch and every command of it ignoring the signals HUP, INT, QUIT and TERM from the making of its turn until it ends, the turn taken down as the fetch ends, and a fetch that has no turn after a minute ending with an error that names what holds it, with no build named and none removed but one it unpacked itself, a turn that still stands once the fetch that made it has ended, as where that fetch was killed outright, being for a person to remove, and only then, a fetch that is suspended going on with its turn when it is taken up again: a check that is proving keeps its proof system;
 - a fetch that finds nothing newer in the release unpacks nothing and gives the build named when it has its turn, which another fetch may have named since this one began.
 
@@ -278,7 +278,7 @@ When a release candidate tarball is inspected via `npm pack --dry-run`, the insp
 
 #### release-62
 
-When the smoke runs against the installed tarball, it shall assert that both options appear in help and, with the proof system configured, that the named guard passes, its proof statements and check record exist and the same guard fails with `Violated on the code` after the fault is applied [[release-61](#release-61)].
+When the smoke runs against the installed tarball, it shall assert that `--full`, `--revise` and `--keep` appear in help and, with the proof system configured, that the named guard passes, its proof statements and check record exist and the same guard fails with `Violated on the code` after the fault is applied [[release-61](#release-61)].
 
 ### Release Workflow
 
@@ -304,14 +304,14 @@ When the repository-system audit drives isolated workflow fixtures, it shall ver
 
 - Eligible skill and documentation changes, including README diagrams in `docs/assets/`, select reduced checks. Mixed changes, renames across the boundary, links, executable files, guard inputs and empty or uncertain comparisons select standard checks [[release-63](#release-63)].
 - Every pull request selects the build, spec lint, script and Chromium tests. Standard checks add parallel CLI and guard checks. Reduced checks omit guard tools [[release-34](#release-34)].
-- Manual and release validation ignore paths. Full validation includes the platform matrix, installed smoke and `spex verify --full`. Each selected guard check runs once on Linux with Node 22 and `SPEX_AGENT` unset [[release-34](#release-34)].
+- Manual and release validation ignore paths. Full validation includes the platform matrix, installed smoke and `spex verify --full`. Each selected guard check runs once on Linux with Node 22 and no `--revise`. A pull request runs `spex verify --full` on each guard whose check record it adds, changes or removes, on every guard where that comparison is uncertain, and plain `spex verify` on the others, each full run starting without the committed record, and the check fails where a committed record differs in a part or a digest from the one the full run writes, or the run writes none, a removed record being compared with nothing [[release-34](#release-34)].
 - A newer head supersedes the old one [[release-30](#release-30)].
 - `checks` requires a successful selection and successful nonempty matrix, rejecting failure, cancellation, a skip or a missing result for either [[release-44](#release-44)].
 - Merge-on-green requires both gates, waits for a late or pending artifact result, and stops after bounded retries if it stays missing [[release-29](#release-29)].
 - Every external `uses` reference in a workflow job, job step or composite action names a full commit SHA [[release-64](#release-64)].
 - Cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)].
 - A leaked test resource fails by file name [[release-51](#release-51)].
-- Pre-push includes committed, staged, unstaged and nonignored untracked changes in selection [[release-63](#release-63)] and keeps conflict, build, lint and browser type checks alongside either script tests without proof setup or plain `spex verify` with `SPEX_AGENT` unset [[release-35](#release-35)].
+- Pre-push includes committed, staged, unstaged and nonignored untracked changes in selection [[release-63](#release-63)] and keeps conflict, build, lint and browser type checks alongside either script tests without proof setup or plain `spex verify` without `--revise` [[release-35](#release-35)].
 - The local Linux test command reproduces the CI environment [[release-32](#release-32)].
 
 #### release-59

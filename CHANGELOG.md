@@ -17,15 +17,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   binding, translations, proofs, kept faults and approval state, as
   plain JSON read from its files alone, with each error that kept a
   part from being read. Each entry's `checked` says how the guard's
-  model and code stand against its committed check record.
+  model, code and kept faults stand against its committed check record.
 - `spex verify` writes each guard's check record,
   `guards/<guard>/checked.json`, for you to commit: the digests of the
-  guard's model and code, and the versions that checked them. A later
-  run whose model the record holds does not run the model check and the
-  proofs again, and still tests your code and each kept fault.
+  guard's model, its code and what its kept faults were tried on, and
+  the versions that checked them. A later run whose model the record
+  holds does not run the model check and the proofs again, skips the
+  kept faults where the record holds them too, and always tests your
+  code.
 - When only a guard's code has changed since its recorded check,
-  `spex verify` can call the agent named by `SPEX_AGENT` to bring the
-  guard in step.
+  `spex verify --revise` calls the agent named by `SPEX_AGENT` to bring
+  the guard in step. Without `--revise`, no agent is called.
+- A binding can name `sinks`, the texts by which your code reaches the
+  guarded effect. A guard cannot be checked while a copied file outside
+  the code its rule depends on holds one, unless the binding lists that
+  file under `apart`, as for a test of the sink.
 - `spex verify --full` takes nothing from any check record and runs
   every step on every guard. Use it for releases and when you change
   how you install or pin TLC or the proof system.
@@ -49,14 +55,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [Documentation and skill changes](specs/packages/release.md#release-63),
   including SVG diagrams directly in `docs/assets/`, get a shorter
   pre-push check and CI run. Other pull requests run the
-  CLI tests and `spex verify` in parallel, reusing recorded model checks
-  and proofs where they match. Releases still run `spex verify --full`.
+  CLI tests and the guard checks in parallel, reusing recorded model checks
+  and proofs where they match, and run `spex verify --full` on each guard
+  whose check record they change, failing where the committed record
+  differs from the one that run writes. Releases still run
+  `spex verify --full`.
 - The CLI, its guard, the scaffold and the skills build and test from the
   root of this repository, which now holds the one package. The
   [Spex IDE](https://github.com/sublang-ai/spex-ide) has its own
   repository and consumes the published CLI.
 - The README is now a short introduction to Spex. The command reference,
   the guard guide and the upgrade notes are under [`docs/`](docs).
+- The `guard` skill 3.12.0 checks for `--revise`, names sinks and
+  reserves `--full` for the checks a record would skip.
 - The `guard` skill 3.10.3 reports missing CLI options or proof
   statements and stops without trying other builds. The
   [quickstart](docs/guard-quickstart.md#use-a-source-checkout) explains

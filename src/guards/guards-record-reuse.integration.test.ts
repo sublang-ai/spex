@@ -9,7 +9,7 @@ import {
 import { COMMENTED_B, OTHER, SECOND, commentedJs } from "./guards-agent-fixture.test.js";
 import {
   CHANGED_ITEM, INCOMPLETE_B, NO_AGENT, REFUSED_B, asUnchanged, codeMap,
-  editAfterRead, fourLines, mapDigest, modelMap, recordOf, recorded, saysThenFour,
+  editAfterRead, faultTried, faultsOf, fourLines, mapDigest, modelMap, recordOf, recorded, saysThenFour,
 } from "./guards-record-fixture.test.js";
 
 useFixture();
@@ -21,6 +21,8 @@ it("a later model edit cancels reuse but leaves the no-agent decision intact (gu
   write(dir, SRC, commentedJs(read(dir, SRC)));
   const ran = await editAfterRead(dir, B, COMMENTED_B, []);
   saysThenFour(ran.lines, NO_AGENT, PROVED);
+  // The code changed: the kept fault is tried, not taken from the record.
+  faultTried(ran.lines);
   const after = recordOf(dir);
   if (PROVED) {
     assert.equal(ran.lines.at(-1), "  Passes", ran.stdout);
@@ -28,6 +30,7 @@ it("a later model edit cancels reuse but leaves the no-agent decision intact (gu
     assert.equal(after?.model?.sha256, mapDigest(modelMap(dir)));
     assert.notEqual(after?.model?.sha256, prior.model.sha256);
     assert.equal(after?.code?.sha256, mapDigest(codeMap(dir)));
+    assert.equal(after?.faults?.sha256, faultsOf(dir), "the faults digest of the files as they stand, the edited model among them");
   } else {
     assert.equal(ran.code, 1, ran.stdout);
     assert.deepEqual(after, { code: prior.code, format: RECORD_FORMAT });

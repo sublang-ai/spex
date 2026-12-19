@@ -631,7 +631,7 @@ test("release-33: the pre-push check refuses a conflict marker (release-35)", ()
 test("release-33: the pre-push check runs the guards on the CLI its build made (release-35, DR-252)", () => {
   const lines = readFileSync(join(root, "scripts/prepush.sh"), "utf8").split("\n");
   const buildAt = lines.indexOf("npm run -s build");
-  const guardsAt = lines.findIndex(line => line.trim() === "env -u SPEX_AGENT node dist/cli.js verify");
+  const guardsAt = lines.findIndex(line => line.trim() === "node dist/cli.js verify");
   assert.ok(lines.indexOf("node dist/cli.js lint") > buildAt, "lint uses the freshly built CLI");
   assert.ok(guardsAt > buildAt, "the guards run after the build");
   const fetchAt = lines.findIndex((line) => line.includes("bash scripts/proof-system.sh"));
@@ -675,12 +675,13 @@ function prepushRun(docs = false) {
   return { run, calls };
 }
 
-test("release-33: the pre-push check runs spex verify without --full and names no agent (release-35, DR-260)", () => {
-  // No origin/main: the check needs no merge base.
+test("release-33: the pre-push check runs plain spex verify, without --full or --revise (release-35, DR-265)", () => {
+  // No origin/main: the check needs no merge base. SPEX_AGENT is set and
+  // asks for nothing, so the check leaves it as it is.
   const { run, calls } = prepushRun();
   assert.equal(run.status, 0, run.stderr);
   const verifies = calls.filter((call) => /\bverify\b/.test(call));
-  assert.deepEqual(verifies, ["node dist/cli.js verify SPEX_AGENT=unset"], calls.join("\n"));
+  assert.deepEqual(verifies, ["node dist/cli.js verify SPEX_AGENT=claude -p"], calls.join("\n"));
   assert.match(run.stdout, /prepush: clean/);
 });
 
@@ -1198,11 +1199,18 @@ test("release-33: skill checks always run, CLI and guard jobs split only for sta
   assert.ok(statSync(join(root, "scripts/skill-atlas.test.mjs")).isFile(), "the skill suite must be present");
   const atlas = steps.find(step => step.run?.split("\n").includes("npm run test:skill-atlas"));
   assert.equal(atlas.if, `${cli} && runner.os != 'Windows' && matrix.node == 22`);
-  const guards = steps.filter(step => /\bverify\b/.test(step.run ?? ""));
+  const guards = steps.filter(step => /\bverify\b|guard-records/.test(step.run ?? ""));
   assert.deepEqual(guards.map(step => [step.if, step.run]), [
-    [`${linux22} && !inputs.full && (github.event_name != 'pull_request' || matrix.suite == 'guards')`, "env -u SPEX_AGENT node dist/cli.js verify"],
-    [`${linux22} && inputs.full`, "env -u SPEX_AGENT node dist/cli.js verify --full"],
+    [`${linux22} && !inputs.full && github.event_name != 'pull_request'`, "node dist/cli.js verify"],
+    [`${linux22} && !inputs.full && github.event_name == 'pull_request' && matrix.suite == 'guards'`,
+      'node scripts/guard-records.mjs "$BASE_SHA" "$GITHUB_SHA"'],
+    [`${linux22} && inputs.full`, "node dist/cli.js verify --full"],
   ]);
+  // The pull request's guard checks compare its base with the tested merge (release-34, DR-265).
+  assert.deepEqual(guards[1].env, { BASE_SHA: "${{ github.event.pull_request.base.sha }}" });
+  assert.ok(steps.indexOf(guards[1]) > steps.findIndex(step => step.run === "npm run build"), "the guards run on the CLI just built");
+  assert.ok(steps.indexOf(guards[1]) > steps.findIndex(step => step.run?.includes("scripts/proof-system.sh")), "with the proof system fetched");
+  for (const step of guards) assert.doesNotMatch(step.run, /--revise|SPEX_AGENT/);
   assert.equal(when("npm run smoke"), `inputs.full && ${linux22}`);
   for (const scope of [ci, ci.jobs.plan, ci.jobs.test, ...steps]) {
     assert.equal(scope.env?.SPEX_AGENT, undefined);

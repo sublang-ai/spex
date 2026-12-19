@@ -48,3 +48,8 @@ The declaration's `code` names two files of `src/lib/environment/`; the rest of 
 
 Everything else the install reaches is input the model takes as given: the release and lock the driver writes, how a manifest says what a release provides, the building of `.spex/skills/`, the exclude file's block and the placement of specs, of which this package has none.
 A change there brings no agent to the guard, but every run still tests the code against the model, so a change that alters what an install leaves in the agent folders is still found.
+
+## Sinks
+
+`sinks` names `PLACED_MARK`, the mark by which [`exports.ts`](../../../src/lib/environment/exports.ts) tells a folder it placed from the reader's, and `removeExports`, its removal of the folders it placed.
+`apart` holds [exports.test.ts](../../../src/lib/environment/exports.test.ts), a test of placement and removal that reads the mark and calls `removeExports`; no product code loads it.

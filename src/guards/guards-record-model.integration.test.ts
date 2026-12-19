@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 /*
- * Guards package (guards-66), DR-260: `spex verify` with `SPEX_AGENT`
- * unset, on the fixture committed to a Git repository with the check
- * record a first run wrote, where what was done since touches the
+ * Guards package (guards-66), DR-260, DR-265: `spex verify`, without
+ * `--revise` and with `SPEX_AGENT` unset, on the fixture committed to a
+ * Git repository with the check record a first run wrote, where what was done since touches the
  * guard's model files or its items, or the record itself; `--full`;
  * and `--since`, an option the command no longer takes.
  */
@@ -17,7 +17,6 @@ import {
   BINDING_YAML,
   CODE_OK,
   DECLARATION,
-  FAULT_CAUGHT,
   GUARD,
   GUARD_FILE,
   GUARD_YAML,
@@ -40,9 +39,12 @@ import {
 } from "./guards-fixture.test.js";
 import {
   DIFFERING_B,
+  FAULTS_NOT_RUN_AGAIN,
   NOT_RUN_AGAIN,
   asUnchanged,
   codeMap,
+  faultTried,
+  faultsOf,
   fourLines,
   mapDigest,
   modelMap,
@@ -56,7 +58,7 @@ import {
 
 useFixture();
 
-const USAGE = "Usage: spex verify [--full] [--keep <folder>] [<guard>…]";
+const USAGE = "Usage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]";
 
 /** A comment line added after a TLA+ file's `EXTENDS` line. */
 function commented(text: string, extends_: string): string {
@@ -92,9 +94,11 @@ describe("spex verify: what a change to the model since the check record touches
       for (const [path, text] of Object.entries(change)) write(dir, path, text);
       const ran = await rerun(dir);
       saysThenFour(ran.lines, null, PROVED);
+      faultTried(ran.lines);
       if (PROVED) {
         assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
         assert.equal(recordOf(dir)?.model?.sha256, mapDigest(modelMap(dir)), `the model digest is that of the files as they stand: ${Object.keys(change)[0]}`);
+        assert.equal(recordOf(dir)?.faults?.sha256, faultsOf(dir), `the faults digest taken anew: ${Object.keys(change)[0]}`);
       }
     }
   });
@@ -105,7 +109,7 @@ describe("spex verify: what a change to the model since the check record touches
     saysThenFour((await rerun(dir)).lines, null, false);
   });
 
-  it("a word of the item the rule cites changed touches the model and is not approved, the record's code part kept", async () => {
+  it("a word of the item the rule cites changed touches the model and is not approved, the record's code part kept and no faults part", async () => {
     const dir = await recorded();
     const code = recordOf(dir)?.code;
     write(dir, SPEC_FILE, swap(SPEC, "who comes first", "who stands first"));
@@ -114,6 +118,7 @@ describe("spex verify: what a change to the model since the check record touches
     assert.equal(ran.lines[3], "  Approval: not approved — changed: item lock-4", ran.stdout);
     if (PROVED) assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
     assert.deepEqual(recordOf(dir)?.code, code, "the code part as it was");
+    assert.equal(recordOf(dir)?.faults, undefined, "no faults part");
   });
 
   it("a word changed of another item of the package file that neither item cites is no change", async () => {
@@ -123,7 +128,7 @@ describe("spex verify: what a change to the model since the check record touches
     asUnchanged((await rerun(dir)).lines);
   });
 
-  it("another Spex version reuses the model without TLAPM and still tests the code and kept fault", async () => {
+  it("another Spex version reuses the model without TLAPM, tests the code and takes the kept faults from the record", async () => {
     const dir = await recorded();
     const record = recordOf(dir);
     assert.ok(record?.model);
@@ -132,7 +137,7 @@ describe("spex verify: what a change to the model since the check record touches
     const ran = await rerun(dir, [], { env: { SPEX_TLAPM: null } });
     asUnchanged(ran.lines);
     assert.ok(ran.lines.includes(CODE_OK), ran.stdout);
-    assert.ok(ran.lines.includes(FAULT_CAUGHT[0]), ran.stdout);
+    assert.ok(ran.lines.includes(FAULTS_NOT_RUN_AGAIN), ran.stdout);
     assert.equal(ran.code, 0);
     assert.equal(read(dir, RECORD), text);
   });
@@ -158,25 +163,27 @@ describe("spex verify: what a change to the model since the check record touches
     assert.equal(read(dir, RECORD), text);
   });
 
-  it("the record's model part removed: every step runs and the record is written with both parts", async () => {
+  it("the record's model part removed: every step runs, the kept fault is tried and the record is written with its three parts", async () => {
     const dir = await recorded();
     const record = recordOf(dir);
-    write(dir, RECORD, recordText({ code: record?.code, format: RECORD_FORMAT }));
+    write(dir, RECORD, recordText({ code: record?.code, faults: record?.faults, format: RECORD_FORMAT }));
     const ran = await rerun(dir);
     saysThenFour(ran.lines, null, PROVED);
+    faultTried(ran.lines);
     if (PROVED) {
       assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
       assert.deepEqual(recordOf(dir), record);
     }
   });
 
-  it("the record's code part removed: the model is taken from it, and the record is written with both parts", async () => {
+  it("the record's code part removed: the model and kept faults are taken from it, and the record is written with its three parts", async () => {
     const dir = await recorded();
     const record = recordOf(dir);
-    write(dir, RECORD, recordText({ model: record?.model, format: RECORD_FORMAT }));
+    write(dir, RECORD, recordText({ model: record?.model, faults: record?.faults, format: RECORD_FORMAT }));
     const ran = await rerun(dir);
     assert.ok(!ran.lines.some((line) => line.startsWith("  Not brought")), ran.stdout);
     assert.ok(ran.lines.includes(NOT_RUN_AGAIN), ran.stdout);
+    assert.ok(ran.lines.includes(FAULTS_NOT_RUN_AGAIN), ran.stdout);
     assert.ok(ran.lines.includes(RECORD_WRITTEN), ran.stdout);
     assert.deepEqual(recordOf(dir), record);
     assert.equal(recordOf(dir)?.code?.sha256, mapDigest(codeMap(dir)));

@@ -2,15 +2,15 @@ Record a completed model search as checked even when the comparison
 stopped or the proofs were not accepted.
 
 diff --git a/src/guards/verify.ts b/src/guards/verify.ts
-index 880afa62..81c07517 100644
+index 43d71cae..3191c886 100644
 --- a/src/guards/verify.ts
 +++ b/src/guards/verify.ts
-@@ -1468,7 +1468,7 @@ function keepRecord(
-   const part: CheckRecord = {};
-   const { tlc, proof } = report.versions;
+@@ -1569,7 +1569,7 @@ function keepRecord(
+     return modelNow;
+   };
    if (taken !== null) part.model = taken;
 -  else if (report.established && tlc !== null && proof !== null) {
 +  else if (report.model?.kind === "checked" && tlc !== null && proof !== null) {
-     let sha256: string | null = null;
-     try {
-       // Include fresh item digests and the binding the guard now names.
+     // A guard that no longer loads cannot earn a new model part.
+     const sha256 = closingModel();
+     if (sha256 !== null && sha256 === loaded.model) part.model = { proofs: proof.version, sha256, spex: report.versions.spex, tlc };
