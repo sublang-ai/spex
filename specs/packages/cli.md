@@ -194,12 +194,13 @@ When `spex login [--registry <url> | --space <url>] [--force]` runs, the CLI sha
 
 #### cli-29
 
-While a Space login's device sign-in has stored the pair the Space issued it in that Space's credential slot [[storage-19](storage.md#storage-19)], in place of the pair the slot held or of none, when the login then cannot record the account in `home.yaml` [[storage-2](storage.md#storage-2)], the CLI shall undo that sign-in only while the slot still holds the issued pair [[storage-66](storage.md#storage-66)], revoking no other pair ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)):
+While a Space login's device sign-in has stored the pair the Space issued it in that Space's credential slot [[storage-19](storage.md#storage-19)], in place of the pair the slot held or of none, when the login then cannot record the account in `home.yaml` [[storage-2](storage.md#storage-2)], the CLI shall put back the displaced pair only by a versioned write in place of the issued pair [[storage-66](storage.md#storage-66)] and ask the Space to revoke the issued pair alone only once that write is made ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)):
 
-| The slot when the record fails | The slot afterwards | Revoked at the Space |
+| When the record fails | The slot afterwards | Revocation asked of the Space |
 | --- | --- | --- |
-| the issued pair | the pair the sign-in displaced, or none where it displaced none | the issued pair alone |
-| another pair, or none, written by another process since the sign-in stored its pair | as that process left it | nothing |
+| the slot holds the issued pair in every field and the login takes the credential file's lock | the pair the sign-in displaced, or none where it displaced none | of the issued pair alone |
+| the slot holds another pair, the issued pair refreshed by another process included, or none, written since the sign-in stored its pair | as that process left it | none |
+| another process holds the credential file's lock past a writer's wait [[storage-19](storage.md#storage-19)] | as it was | none |
 
 #### cli-11
 
@@ -342,19 +343,24 @@ When the packed CLI installed into a scratch prefix runs `login`, `whoami` and `
 
 #### cli-8
 
-When a forced Space login signs in against an HTTP fixture and then fails to record the account, the integration suite shall verify, with the issued pair left as it was, replaced or removed meanwhile, that the prior pair is restored and the issued pair revoked only where it was left as it was, and that the replacement or the removal otherwise stands with nothing revoked [[cli-29](#cli-29)].
+When a forced Space login signs in against an HTTP fixture and then fails to record the account, the integration suite shall verify, with the issued pair left as it was, replaced or removed meanwhile, that the prior pair is restored and the issued pair's revocation asked only where it was left as it was, and that the replacement or the removal otherwise stands with no revocation asked [[cli-29](#cli-29)].
 
 #### cli-30
 
 When `spex verify` checks a forced Space login whose account cannot be recorded, it shall find that the login undoes only its own sign-in [[cli-29](#cli-29)], reading the rule by these cases:
 
-- permitted — rolled back: another process stores a former pair, a forced Space login stores the pair the Space issued it, and recording the account fails; the former pair stands again and the issued pair alone is revoked;
-- permitted — a later sign-in stands: another process stores a former pair, the login stores its issued pair, another process then signs in with a new pair, and recording the account fails; the new pair stands and nothing is revoked;
-- permitted — a later sign-out stands: another process stores a former pair, the login stores its issued pair, another process then signs out, and recording the account fails; the slot stays empty and nothing is revoked;
+- permitted — rolled back: another process stores a former pair, a forced Space login stores the pair the Space issued it, and recording the account fails; the former pair stands again and the Space is asked to revoke the issued pair alone;
+- permitted — a later sign-in stands: another process stores a former pair, the login stores its issued pair, another process then signs in with a new pair, and recording the account fails; the new pair stands and no revocation is asked;
+- permitted — a later sign-out stands: another process stores a former pair, the login stores its issued pair, another process then signs out, and recording the account fails; the slot stays empty and no revocation is asked;
+- permitted — a refresh of the issued pair stands: another process stores a former pair, the login stores its issued pair, another process then stores that pair with another refresh secret, and recording the account fails; the refreshed pair stands and no revocation is asked;
+- permitted — a later expiry of the issued pair stands: the same, another process storing the issued pair with a later access expiry instead; that pair stands and no revocation is asked;
+- permitted — a busy credential file keeps the sign-in: another process stores a former pair, the login stores its issued pair, and recording the account fails while another process holds the credential file's lock; the issued pair stays and no revocation is asked;
 - forbidden — the former pair is lost: another process stores a former pair, the login stores its issued pair, and recording the account fails; the slot ends empty;
 - forbidden — a later sign-in is overwritten: the steps of a later sign-in stands, ending with the former pair in the slot;
-- forbidden — a later sign-in is revoked: the steps of a later sign-in stands, ending with the new pair revoked;
-- forbidden — a later sign-out is undone: the steps of a later sign-out stands, ending with the former pair in the slot.
+- forbidden — a later sign-in is revoked: the steps of a later sign-in stands, ending with the new pair's revocation asked;
+- forbidden — a later sign-out is undone: the steps of a later sign-out stands, ending with the former pair in the slot;
+- forbidden — a refresh of the issued pair is undone: the steps of a refresh of the issued pair stands, ending with the former pair in the slot;
+- forbidden — a busy credential file's sign-in is revoked: the steps of a busy credential file keeps the sign-in, ending with the issued pair's revocation asked.
 
 #### cli-18
 
