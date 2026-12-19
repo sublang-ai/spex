@@ -137,7 +137,9 @@ export const events = {
       encoding: "utf8",
     });
     if (ran.error) throw ran.error;
-    if (ran.status !== 0 && ran.status !== 1) {
+    // The guard has no translation, or --keep is refused: either way
+    // the run ends with status 1 (review.md).
+    if (ran.status !== 1) {
       throw new Error(`spex verify ended with ${ran.status ?? ran.signal}: ${ran.stderr}`);
     }
     const after = JSON.stringify({ stood: describe(state.entry), elsewhere: describe(state.elsewhere) });
