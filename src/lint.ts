@@ -200,7 +200,10 @@ function plainInlineText(node: Node): string {
 }
 
 function loadFile(basePath: string, relPath: string): SpecFile {
-  const text = readFileSync(join(basePath, relPath), "utf-8");
+  return parseFile(relPath, readFileSync(join(basePath, relPath), "utf-8"));
+}
+
+function parseFile(relPath: string, text: string): SpecFile {
   const tree = parseMarkdown(text);
 
   const rawHeadings: Omit<HeadingInfo, "slug" | "root">[] = [];
@@ -1408,6 +1411,18 @@ function lintAnchors(ctx: LintContext): void {
 // ---------------------------------------------------------------
 // Entry points
 // ---------------------------------------------------------------
+
+/** Check a release spec without loading a project or resolving
+ * release citations against the local working tree. */
+export function inspectPackageSpec(pkg: string, text: string) {
+  const path = `specs/packages/${pkg}.md`;
+  const file = parseFile(path, text);
+  const ctx: LintContext = { basePath: "", files: new Map([[path, file]]), findings: [] };
+  lintPackageFile(ctx, file);
+  const items = collectItems(ctx);
+  lintItems(ctx, items);
+  return { findings: ctx.findings, ids: items.map((item) => item.id), links: file.links };
+}
 
 /** Lint the specs tree under basePath (lint-10). */
 export function lintSpecs(basePath: string): LintFinding[] {

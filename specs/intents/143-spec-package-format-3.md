@@ -14,22 +14,34 @@ Bring the shared package manager and CLI to [DR-266](../decisions/266-spec-packa
 ## Deliverables
 
 - [x] Reviewed decision, differences from the proposal, current decisions and package contracts.
-- [ ] Format 3 library and commands, offline conversion and registry fixtures.
+- [x] Format 3 release validation and offline folder conversion with integration fixtures.
+- [ ] Format 3 resolution, installation, placement, commands and registry fixtures.
 - [ ] Migrated repository inputs and guides, with any unavailable upstream release identified.
 - [ ] Integration evidence and guards in step with the change.
 
 ## Tasks
 
-1. Record the decision and reconcile the affected specs and their verification items.
-2. Implement release validation and offline migration with folder fixtures.
-3. Switch resolution, registry reads, requests, locks and installs together with the stand-in registry and built-in sources.
-4. Update placement, library inspection and host lookups with integration coverage.
-5. Update the package commands, packed CLI tests and guides.
-6. Migrate repository fixtures and the project environment when its compatible playbook source is available.
-7. Align guard bindings and kept faults, obtain renewed approvals for changed inputs and record the checks.
+1. [x] Record the decision and reconcile the affected specs and their verification items.
+2. [x] Implement release validation and offline migration with folder fixtures. Settle the three review corrections below in the specs.
+3. [ ] Switch resolution, registry reads, requests, locks and installs together with the stand-in registry and built-in sources.
+4. [ ] Update placement, library inspection and host lookups with integration coverage.
+5. [ ] Update the package commands, packed CLI tests and guides.
+6. [ ] Migrate repository fixtures and the project environment when its compatible playbook source is available.
+7. [ ] Align guard bindings and kept faults, obtain renewed approvals for changed inputs and record the checks.
 
 ## Verification
 
-- Run `spex lint`, the build, the library integration suites and the packed CLI flows with scratch homes.
+Use a scratch `SPEX_HOME` for every check.
+For task 2 run `npm run build`, `node dist/cli.js lint` and `node scripts/run-tests.cjs '(release-folder|migrate)\.integration\.test\.js$'`.
+
+Check the following corrections separately against the task 2 specs and again at delivery with the implementations from tasks 3 and 5:
+
+- R15. Compare [[environments-18](../packages/environments.md#environments-18)] and [[environments-86](../packages/environments.md#environments-86)] with [[cli-13](../packages/cli.md#cli-13)] and [[cli-15](../packages/cli.md#cli-15)]. Check ordered default search without refill and the removal of unused limit and CLI error cases.
+- R16. Check [[environments-80](../packages/environments.md#environments-80)] and [[cli-28](../packages/cli.md#cli-28)] for a reader-chosen candidate and a literal version placeholder without lookup.
+- R17. Check [[environments-80](../packages/environments.md#environments-80)] and [[environments-87](../packages/environments.md#environments-87)] against the public seeding and installation calls, distinguishing rejection from locked fallback.
+
+Run the remaining checks on the final delivery revision.
+
+- Run `npm run build`, `node dist/cli.js lint` and `npm run test:integration`, including the library suites and packed CLI flows.
 - Exercise release migration, mixed registry versions, an upgrade from old inputs and a fresh checkout installing the lock.
 - Verify the affected guards in full and run the repository checks on the delivery revision.

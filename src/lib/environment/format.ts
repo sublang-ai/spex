@@ -1,23 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// The spec package format (environments-1, DR-104): a release is a
-// folder with a `meta.yaml` manifest of `format: 2`, the three root
-// files, and one folder per artifact — `sources/`, `specs/`, `skills/`
-// and `playbooks/` by language, `applets/` without one. The core reads
-// a release from the registry, a Git commit, a path inside a working
-// folder or the app's built-in spec package through these checks, and
-// refuses any other with every reason it finds. The manifest's
-// `provides` says which of its artifacts the release offers the project
-// (DR-174).
+// Shared release rules and the format 2 catalog used for conversion
+// (environments-1, environments-79, DR-266).
 
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { lstat, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseDocument, stringify } from "yaml";
 
+import { captureFolder } from "./capture.js";
 import { isRequirement, isVersion } from "./semver.js";
+export { sha256Hex } from "./capture.js";
 
 export const ARTIFACT_KINDS = ["source", "spec", "skill", "playbook", "applet"] as const;
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
@@ -31,8 +24,7 @@ export interface Artifact {
   generatedBy?: { agent: string; model: string };
 }
 
-export interface Manifest {
-  format: 2;
+interface PackageFields {
   org: string;
   name: string;
   version: string;
@@ -40,6 +32,16 @@ export interface Manifest {
   license?: string;
   repository?: string;
   dependencies: Record<string, string>;
+}
+
+export interface ReleaseManifest extends PackageFields {
+  format: 3;
+  language?: string;
+  main: string[];
+}
+
+export interface Manifest extends PackageFields {
+  format: 2;
   /** The artifact kinds the project is offered, as the manifest's
    * `provides` lists them; absent where it has none (environments-1). */
   provides?: ArtifactKind[];
@@ -178,7 +180,12 @@ export function portablePathIssues(paths: readonly string[]): Issue[] {
       if (fileClash !== undefined) {
         issues.push({ path, rule: "path", message: `is not unique after NFC and case folding: its folder collides with ${fileClash}` });
       }
-      if (!directories.has(directoryKey)) directories.set(directoryKey, directory);
+      const other = directories.get(directoryKey);
+      if (other !== undefined && other !== directory) {
+        issues.push({ path, rule: "path", message: `folder ${directory} collides with ${other} after NFC and case folding` });
+      } else {
+        directories.set(directoryKey, directory);
+      }
     }
   }
   return issues;
@@ -188,24 +195,17 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const MANIFEST_FIELDS = new Set(["format", "org", "name", "version", "description", "license", "repository", "dependencies", "provides", "artifacts"]);
+const PACKAGE_FIELDS = ["format", "org", "name", "version", "description", "license", "repository", "dependencies"];
+const MANIFEST_FIELDS = new Set([...PACKAGE_FIELDS, "provides", "artifacts"]);
+const RELEASE_FIELDS = new Set([...PACKAGE_FIELDS, "language", "main"]);
 const ARTIFACT_FIELDS = new Set(["kind", "language", "from", "requires", "generated-by"]);
 
 function isExtension(key: string): boolean {
   return key.startsWith("x-");
 }
 
-/** Read a parsed `meta.yaml` value as a manifest of `format: 2`. */
-export function parseManifest(raw: unknown): { manifest: Manifest | null; issues: Issue[] } {
+function packageFields(raw: Record<string, unknown>, issues: Issue[]): PackageFields {
   const at = "meta.yaml";
-  const issues: Issue[] = [];
-  if (!isPlainObject(raw)) return { manifest: null, issues: [{ path: at, rule: "manifest", message: "meta.yaml is not a mapping" }] };
-  if (raw.format !== 2) {
-    return { manifest: null, issues: [{ path: at, rule: "format", message: `format ${JSON.stringify(raw.format ?? null)} is not the known format 2` }] };
-  }
-  for (const key of Object.keys(raw)) {
-    if (!MANIFEST_FIELDS.has(key) && !isExtension(key)) issues.push({ path: at, rule: "field", message: `unknown field "${key}"` });
-  }
   for (const key of ["org", "name"] as const) {
     if (!isKebabName(raw[key])) issues.push({ path: at, rule: "name", message: `${key} ${JSON.stringify(raw[key] ?? null)} is not a lowercase kebab-case name of at most 64 characters` });
   }
@@ -231,7 +231,74 @@ export function parseManifest(raw: unknown): { manifest: Manifest | null; issues
       }
     }
   }
-  const artifacts: Record<string, Artifact> = {};
+  return {
+    org: raw.org as string,
+    name: raw.name as string,
+    version: raw.version as string,
+    ...(typeof raw.description === "string" ? { description: raw.description } : {}),
+    ...(typeof raw.license === "string" ? { license: raw.license } : {}),
+    ...(typeof raw.repository === "string" ? { repository: raw.repository } : {}),
+    dependencies,
+  };
+}
+
+/** Read the public interface independently of the release inventory. */
+export function parseReleaseManifest(raw: unknown): { manifest: ReleaseManifest | null; issues: Issue[] } {
+  const issues: Issue[] = [];
+  const reject = (rule: string, message: string) => issues.push({ path: "meta.yaml", rule, message });
+  if (!isPlainObject(raw) || raw.format !== 3) {
+    reject("format", isPlainObject(raw) && raw.format === 2
+      ? "format 2 requires spex migrate <source> <destination> to a separate format 3 folder"
+      : "expected a format 3 manifest mapping");
+    return { manifest: null, issues };
+  }
+  const fields = packageFields(raw, issues);
+  for (const key of Object.keys(raw)) {
+    if (!RELEASE_FIELDS.has(key) && !isExtension(key)) reject("field", `unknown field "${key}"`);
+  }
+  for (const key of ["license", "description"] as const) {
+    if (fields[key]?.trim() === "") reject("field", `${key} must be nonempty`);
+  }
+  if (fields.repository !== undefined && !URL.canParse(fields.repository)) reject("field", "repository must be a URL");
+  if (raw.dependencies === null) reject("dependency", "dependencies must be a mapping");
+  if (raw.language !== undefined && !isLanguageTag(raw.language)) reject("language", "language must be a BCP 47 tag");
+  const main = new Set<string>();
+  if (!Array.isArray(raw.main) || !raw.main.length) {
+    reject("main", "main must be a nonempty list of release paths");
+  } else {
+    for (const entry of raw.main) {
+      if (typeof entry !== "string" || (entry !== "spec" && !/^(skills|playbooks|applets)\/[^/]+$/.test(entry))) {
+        reject("main", `invalid main entry path ${JSON.stringify(entry)}`);
+      } else if (main.has(entry)) {
+        reject("main", `duplicate main path ${entry}`);
+      } else {
+        main.add(entry);
+      }
+    }
+  }
+  if (issues.length) return { manifest: null, issues };
+  return {
+    manifest: {
+      format: 3, ...fields, main: [...main],
+      ...(typeof raw.language === "string" ? { language: raw.language } : {}),
+    },
+    issues,
+  };
+}
+
+/** Read a parsed `meta.yaml` value as a manifest of `format: 2`. */
+export function parseManifest(raw: unknown): { manifest: Manifest | null; issues: Issue[] } {
+  const at = "meta.yaml";
+  const issues: Issue[] = [];
+  if (!isPlainObject(raw)) return { manifest: null, issues: [{ path: at, rule: "manifest", message: "meta.yaml is not a mapping" }] };
+  if (raw.format !== 2) {
+    return { manifest: null, issues: [{ path: at, rule: "format", message: `format ${JSON.stringify(raw.format ?? null)} is not the known format 2` }] };
+  }
+  for (const key of Object.keys(raw)) {
+    if (!MANIFEST_FIELDS.has(key) && !isExtension(key)) issues.push({ path: at, rule: "field", message: `unknown field "${key}"` });
+  }
+  const fields = packageFields(raw, issues);
+  const artifacts: Record<string, Artifact> = Object.create(null);
   if (!isPlainObject(raw.artifacts) || Object.keys(raw.artifacts).length === 0) {
     issues.push({ path: at, rule: "artifact", message: "artifacts must name at least one artifact" });
   } else {
@@ -254,7 +321,7 @@ export function parseManifest(raw: unknown): { manifest: Manifest | null; issues
       }
       if (entry.language !== undefined && typeof entry.language !== "string") issues.push({ path: at, rule: "language", message: `artifact ${id} language is not a string` });
       if (entry.from !== undefined && typeof entry.from !== "string") issues.push({ path: at, rule: "from", message: `artifact ${id} from is not an artifact id` });
-      const requires = entry.requires ?? [];
+      const requires = entry.requires === undefined ? [] : entry.requires;
       if (!Array.isArray(requires) || !requires.every((item) => typeof item === "string")) {
         issues.push({ path: at, rule: "requires", message: `artifact ${id} requires is not a list of artifact ids` });
       }
@@ -296,15 +363,9 @@ export function parseManifest(raw: unknown): { manifest: Manifest | null; issues
   return {
     manifest: {
       format: 2,
-      org: raw.org as string,
-      name: raw.name as string,
-      version: raw.version as string,
-      ...(typeof raw.description === "string" ? { description: raw.description } : {}),
-      ...(typeof raw.license === "string" ? { license: raw.license } : {}),
-      ...(typeof raw.repository === "string" ? { repository: raw.repository } : {}),
-      dependencies,
+      ...fields,
       ...(provides !== undefined ? { provides } : {}),
-      artifacts,
+      artifacts: { ...artifacts },
     },
     issues,
   };
@@ -441,7 +502,9 @@ export function skillFrontmatterName(text: string): string | undefined {
   const match = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
   if (!match) return undefined;
   try {
-    const value = parseDocument(match[1]!).toJS() as unknown;
+    const document = parseDocument(match[1]!);
+    if (document.errors.length) return undefined;
+    const value = document.toJS() as unknown;
     return isPlainObject(value) && typeof value.name === "string" ? value.name : undefined;
   } catch {
     return undefined;
@@ -486,7 +549,7 @@ export function checkRelease(dir: string | ReadReleaseFile, manifest: Manifest, 
     if (seenFolders.has(place.folder)) continue;
     seenFolders.add(place.folder);
     if (shared.has(place.id)) continue;
-    const artifact = manifest.artifacts[place.id];
+    const artifact = Object.hasOwn(manifest.artifacts, place.id) ? manifest.artifacts[place.id] : undefined;
     if (!artifact) {
       issues.push({ path: place.folder, rule: "folder", message: `meta.yaml lists no artifact ${place.id} for this folder` });
     } else if (artifact.kind !== place.kind) {
@@ -562,11 +625,11 @@ export function checkRelease(dir: string | ReadReleaseFile, manifest: Manifest, 
         }
       }
     }
-    if (artifact.from !== undefined && (artifact.from === id || !manifest.artifacts[artifact.from])) {
+    if (artifact.from !== undefined && (artifact.from === id || !Object.hasOwn(manifest.artifacts, artifact.from))) {
       issues.push({ path: at, rule: "from", message: `artifact ${id} from ${artifact.from} names no other artifact of this release` });
     }
     for (const required of artifact.requires) {
-      if (required === id || !manifest.artifacts[required]) {
+      if (required === id || !Object.hasOwn(manifest.artifacts, required)) {
         issues.push({ path: at, rule: "requires", message: `artifact ${id} requires ${required}, which names no other artifact of this release` });
       }
     }
@@ -576,62 +639,9 @@ export function checkRelease(dir: string | ReadReleaseFile, manifest: Manifest, 
   return issues;
 }
 
-/** Folders and files a reader of a working folder or a Git tree skips:
- * they are never release files. */
-const SKIPPED_DIRECTORIES = new Set([".git", "node_modules"]);
-const SKIPPED_FILES = new Set([".DS_Store"]);
-
-/** The compile pipeline's history, verifier support, generated checks
- * and introspection bundle are no folder release files (environments-1).
- * File exclusions match the native output names and locations, leaving
- * the author's other tests and editable intermediates intact. */
-const COMPILER_OWN = new Set([".slc", ".slc-verify"]);
-const COMPILER_CHECKS = ["fsm.coverage", "fsm.introspect", "gears-fsm", "prompt-contract"];
-
-function compilerOwn(path: string): boolean {
-  const parts = path.split("/");
-  // Under `playbooks/<language>/<id>/`.
-  if (parts[0] !== "playbooks" || parts.length < 4) return false;
-  if (parts.slice(3).some((part) => COMPILER_OWN.has(part))) return true;
-  const id = parts[2]!;
-  return (parts.length === 4 && parts[3] === `${id}.fsm.bundle.mjs`)
-    || (parts.length === 5 && parts[3] === `${id}.playbook`
-      && COMPILER_CHECKS.some((check) => parts[4] === `${id}.${check}.test.ts`));
-}
-
-export function sha256Hex(bytes: Uint8Array | string): string {
-  return createHash("sha256").update(bytes).digest("hex");
-}
-
-/** Every file of a folder with its digest and executable bit, but what
- * the compiler keeps for itself beside a playbook; a link or a special
- * file is an issue, never followed. */
+/** Inventory of a format 2 folder. */
 export async function listReleaseFiles(dir: string): Promise<{ files: ReleaseFile[]; issues: Issue[] }> {
-  const files: ReleaseFile[] = [];
-  const issues: Issue[] = [];
-  const walk = async (relative: string): Promise<void> => {
-    const absolute = relative ? join(dir, ...relative.split("/")) : dir;
-    const entries = (await readdir(absolute)).sort();
-    for (const name of entries) {
-      const path = relative ? `${relative}/${name}` : name;
-      if (compilerOwn(path)) continue;
-      const stat = await lstat(join(absolute, name));
-      if (stat.isDirectory()) {
-        if (SKIPPED_DIRECTORIES.has(name)) continue;
-        await walk(path);
-      } else if (stat.isSymbolicLink()) {
-        issues.push({ path, rule: "link", message: "is a link; a release holds files only" });
-      } else if (stat.isFile()) {
-        if (SKIPPED_FILES.has(name)) continue;
-        const bytes = await readFile(join(absolute, name));
-        files.push({ path, size: bytes.length, sha256: sha256Hex(bytes), executable: (stat.mode & 0o100) !== 0 });
-      } else {
-        issues.push({ path, rule: "special", message: "is a special file; a release holds files only" });
-      }
-    }
-  };
-  await walk("");
-  files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const { files, issues } = await captureFolder(dir, 2, false);
   return { files, issues };
 }
 

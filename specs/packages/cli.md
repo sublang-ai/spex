@@ -218,15 +218,13 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | `409 version_exists` | `<org>/<pkg>@<version> already exists at <registry> — publish a new version` |
 | `413 payload_too_large` | `<org>/<pkg> exceeds the archive limit at <registry> — reduce the release size` |
 | `422 invalid_artifact` | `<registry> refused <org>/<pkg> — fix the reported issues`, listing each issue's code, message and path when supplied [[environments-89](environments.md#environments-89)] |
-| `400 bad_request` | `<registry> rejected the request — check the command arguments` |
-| `403 token_scope` | `sign-in at <registry> lacks permission for <org> — use a credential for that org` |
 | `429 rate_limited` | `too many requests to <registry> — retry later` |
 | `500 internal_error` or `502 provider_unavailable` | `<registry> could not complete the request (HTTP <status>) — retry later` |
 | malformed reply, unexpected status or mismatched error code [[environments-89](environments.md#environments-89)] | `invalid response from <registry> (HTTP <status>) — check the registry and Spex versions` |
 | the registry cannot be reached | `<registry> could not be reached — check the connection, then retry` |
-| format 1 `spex.yaml` | `spex.yaml uses format 1 — review main in each new release's meta.yaml, remove select, convert alias keys to public paths, update sources, set format: 2, then spex update` [[cli-25](#cli-25)] |
+| format 1 `spex.yaml` | `spex.yaml uses format 1 — review main in each candidate's meta.yaml, remove select, convert alias keys to public paths, update sources, set format: 2, then spex update` [[cli-25](#cli-25)] |
 | format 1 `spex.lock` outside explicit update | `spex.lock uses format 1 — review spex.yaml for format 2, then spex update` [[cli-25](#cli-25)] |
-| `select` in format 2 requests | `<org>/<pkg>: spex.yaml still uses select — compare it with main in the new release's meta.yaml, remove select, then spex update` [[cli-25](#cli-25)] |
+| `select` in format 2 requests | `<org>/<pkg>: spex.yaml still uses select — compare it with main in the candidate's meta.yaml, remove select, then spex update` [[cli-25](#cli-25)] |
 | path, export or publication folder in format 2 | `<folder> uses format 2 — spex migrate <folder> <new-folder>, review the copy, then replace the old folder or change its request path. Republish at a new version.` [[cli-25](#cli-25)] |
 | Git release in format 2 | `<org>/<pkg> at <rev> uses format 2 — choose a Git revision with a format 3 release` [[cli-25](#cli-25)] |
 | incompatible exact version or only incompatible registry matches | `<org>/<pkg>: incompatible releases <versions and formats> — choose a published format 3 release` [[cli-25](#cli-25)] |
@@ -237,7 +235,7 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | `spex.lock` names a package's registry by no address | `<org>/<pkg>: spex.lock names no registry address for it — spex update writes spex.lock again` |
 | a folder package's folder is missing | `<org>/<pkg>: no folder at <path> — fix its path in spex.yaml, or spex remove <org>/<pkg>` |
 
-- Where the guidance calls for reviewing `main`, point to the candidate folder's or Git revision's `meta.yaml`, or to `<origin>/<org>/<pkg>/<version>/meta.yaml` for a registry release [[environments-12](environments.md#environments-12)].
+- Where the guidance calls for reviewing `main`, point to the candidate folder's or Git revision's `meta.yaml`, or print the registry URL form `<origin>/<org>/<pkg>/<version>/meta.yaml` with `<version>` left literal for the reader to fill in [[environments-12](environments.md#environments-12)] [[environments-80](environments.md#environments-80)].
 
 ## Internal Behavior
 
@@ -322,7 +320,7 @@ When the packed CLI runs against old and current inputs in scratch environments,
 
 - Format 1 requests at `add`, `remove`, `install`, `update`, `list`, `search`, `export` and `publish` leave requests, lock, installed files and placements unchanged and print guidance to review `main` in each candidate `meta.yaml`, remove `select`, convert alias keys to public paths, update sources, set request format 2 and run `spex update` [[cli-25](#cli-25)].
 - Format 2 requests beside a format 1 lock make `add`, `remove`, `install` and `list` refuse with explicit-update guidance, and a failed `spex update` preserves that lock, while successful explicit update replaces it with format 2 and prints newly locked versions without using old lock entries [[cli-25](#cli-25)] [[cli-5](#cli-5)].
-- Check that guidance for both request formats locates the candidate manifest in a folder, at a Git revision or at the registry's raw file URL, without attempting an update [[cli-13](#cli-13)].
+- Check that guidance for both request formats locates the candidate manifest in a folder, at a Git revision or at the registry's raw file URL with literal `<version>`, without requesting an index, fetching a manifest or attempting an update [[cli-13](#cli-13)].
 - A remaining `select` in a format 2 request names the package and prompts comparison with `main` in its candidate `meta.yaml` before removal and update, leaving the request untouched [[cli-25](#cli-25)] [[cli-13](#cli-13)].
 - A legacy folder at path add, export, preview or upload prompts migration to a new destination, review, folder replacement or path change, and a fresh version for republication. A legacy Git revision prompts a change of revision [[cli-25](#cli-25)]. No refusal changes files or uploads a release [[cli-2](#cli-2)] [[cli-23](#cli-23)] [[cli-9](#cli-9)].
 - Exact, ranged and default registry requests with only incompatible matches identify the versions and formats and direct the reader to a compatible publication without suggesting a local migration [[cli-25](#cli-25)] [[cli-13](#cli-13)]. Search omits the same releases [[cli-7](#cli-7)].

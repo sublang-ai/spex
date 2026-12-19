@@ -7,6 +7,8 @@
 // release's boundary (DR-174) and the built-in spec package.
 
 export * from "./format.js";
+export { readReleaseFolder, type PackageRelease } from "./release.js";
+export { migrateRelease, type MigrationReport } from "./migrate.js";
 export * from "./semver.js";
 export * from "./requests.js";
 export * from "./lock.js";
