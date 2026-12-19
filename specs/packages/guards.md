@@ -888,8 +888,8 @@ When `spex approve <guard>` prints what changed since the guard's last approval 
 - a mark that spans lines is closed at the end of each line it spans and opened again at the start of the next;
 - before the marks are put in, each `[-`, `-]`, `{+`, `+}` and backslash that a text holds, and each line of a text that is `…` alone, is printed with a backslash before it;
 - of a marked text, every line that holds a mark is kept, as is every line of the current text where the white space or the line break between two matched words is not what the earlier text held, each with the lines next to it, and each run of other lines is left out, one line `…` standing in its place, only the marks the command adds counting as marks;
-- where a line is kept for its white space or line break, the entry ends with the line `white space or line breaks also differ, on lines shown without a mark`;
-- lines are left out before the text is wrapped, and wrapping breaks a line only at white space and keeps the text's own line breaks;
+- where the white space or the line break between two words matched next to each other in both texts differs, the entry ends with the line `white space or line breaks also differ`;
+- lines are left out before the text is wrapped, and wrapping breaks a line only at white space, keeping the text's own line breaks and the spacing within each printed line;
 - a blank line stands before each entry, before each case and before what steps 5, 6 and 7 print;
 - a text under an entry is wrapped at 100 columns and indented two spaces, as is each line under `Unchanged, not printed here:`.
 
@@ -2427,7 +2427,8 @@ When the built CLI runs `spex approve` in the fixture project of [[guards-29](#g
 - with the earlier wording held only by a commit before `HEAD`, later commits having changed the rule twice, the marked text is drawn against the wording whose digest the record holds [[guards-86](#guards-86)];
 - with the last record replaced by a file that is not JSON, it prints the whole review, the guard item's sentence, the rule and every case with its steps, before `The last record cannot be read — ` with the record's path and cause, and writes the record in its place [[guards-16](#guards-16)];
 - with a last word pair `alpha beta` of the rule's sentence turned to `beta alpha`, the marked text holds `{+beta+} alpha [-beta-]` [[guards-86](#guards-86)];
-- with one word of an item of many lines replaced and, more than two lines away, a line break moved between two words that stay, the marked text holds the line of the moved break, and the entry ends with `white space or line breaks also differ, on lines shown without a mark` [[guards-86](#guards-86)];
+- with one word of an item of many lines replaced and, more than two lines away, a line break moved between two words that stay, the marked text holds the line of the moved break, and the entry ends with `white space or line breaks also differ` [[guards-86](#guards-86)];
+- with `A B C` in an item turned to `A  B D`, two spaces now standing between the first two words, the marked text holds the line with its two spaces and the entry ends with `white space or line breaks also differ` [[guards-86](#guards-86)];
 - with the only commit that holds the recorded wording being the second parent of a merge, the item's file standing there under another path of the specs tree, the marked text is drawn against that wording [[guards-86](#guards-86)];
 - after an edit to the rule's sentence, with the output pipe closed at the review of what changed, the record stays byte for byte as it was, the command reports the cause on standard error and exits `1` [[guards-16](#guards-16)] [[guards-27](#guards-27)];
 - `spex approve --full` with no guard, and `spex approve --since lock-9`, each exits `1` with its error and the usage line `Usage: spex approve [--full] <guard>` [[guards-27](#guards-27)].
