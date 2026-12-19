@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# The cases of environments-94 as steps. A step states an effect field
+# only where the case's plain words speak of it.
+format: 1
+binding: publication-bytes
+limits: { seconds: 300 }
+cases:
+  - case: a release goes up as captured
+    steps:
+      - event: publish
+        params: { rewrite: false }
+        effect: { sent: true, rewritten: false }
+  - case: a change during the capture uploads nothing
+    steps:
+      - event: publish
+        params: { rewrite: true }
+        effect: { sent: false }
+  - case: a change during the capture goes up
+    steps:
+      - event: publish
+        params: { rewrite: true }
+        effect: { sent: true, rewritten: true }
+  - case: a release goes up despite a change during the capture
+    steps:
+      - event: publish
+        params: { rewrite: true }
+        effect: { sent: true, rewritten: false }

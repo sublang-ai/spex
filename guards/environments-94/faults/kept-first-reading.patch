@@ -1,0 +1,52 @@
+Captures each file from the bytes the release listing first read, never
+reading the folder again, so a file changed after that reading and while
+the release is still being captured is neither seen nor refused: the
+release goes up as first read. The listing keeps the bytes it read
+(format.ts) and the capture takes them (archive.ts); neither change alone
+makes the capture miss a change.
+
+diff --git a/src/lib/environment/archive.ts b/src/lib/environment/archive.ts
+--- a/src/lib/environment/archive.ts
++++ b/src/lib/environment/archive.ts
+@@ -11,7 +11,7 @@
+ import { join } from "node:path";
+ import { parseDocument } from "yaml";
+ 
+-import { checkRelease, FormatError, parseManifestText, portablePathIssues, publishIssues, readRelease, sha256Hex, type Issue, type Manifest, type ReleaseFile } from "./format.js";
++import { checkRelease, firstReadings, FormatError, parseManifestText, portablePathIssues, publishIssues, readRelease, sha256Hex, type Issue, type Manifest, type ReleaseFile } from "./format.js";
+ import type { RegistrySource } from "./registry.js";
+ import { gunzip, gzip, readTar, writeTar } from "./tar.js";
+ 
+@@ -90,10 +90,7 @@
+ export async function preparePublication(dir: string, publication?: PublicationFields): Promise<{ source: Manifest; manifest: Manifest; files: ReleaseFile[]; archive: Uint8Array }> {
+   const release = await readRelease(dir);
+   const captured = release.files.map((file) => {
+-    const data = readFileSync(join(dir, ...file.path.split("/")));
+-    if (sha256Hex(data) !== file.sha256) {
+-      throw new FormatError([{ path: file.path, rule: "changed", message: "changed while preparing publication; retry" }]);
+-    }
++    const data = firstReadings.get(join(dir, ...file.path.split("/"))) ?? readFileSync(join(dir, ...file.path.split("/")));
+     return { path: file.path, executable: file.executable, data };
+   });
+   const meta = captured.find((file) => file.path === "meta.yaml")!;
+diff --git a/src/lib/environment/format.ts b/src/lib/environment/format.ts
+--- a/src/lib/environment/format.ts
++++ b/src/lib/environment/format.ts
+@@ -606,6 +606,9 @@
+ /** Every file of a folder with its digest and executable bit, but what
+  * the compiler keeps for itself beside a playbook; a link or a special
+  * file is an issue, never followed. */
++/** The bytes of each file as the last listing read them. */
++export const firstReadings = new Map<string, Buffer>();
++
+ export async function listReleaseFiles(dir: string): Promise<{ files: ReleaseFile[]; issues: Issue[] }> {
+   const files: ReleaseFile[] = [];
+   const issues: Issue[] = [];
+@@ -624,6 +627,7 @@
+       } else if (stat.isFile()) {
+         if (SKIPPED_FILES.has(name)) continue;
+         const bytes = await readFile(join(absolute, name));
++        firstReadings.set(join(absolute, name), bytes);
+         files.push({ path, size: bytes.length, sha256: sha256Hex(bytes), executable: (stat.mode & 0o100) !== 0 });
+       } else {
+         issues.push({ path, rule: "special", message: "is a special file; a release holds files only" });

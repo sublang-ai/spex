@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# `spex publish acme/kit` in a project developing the spec package
+# acme/kit, which `spex export` built into spex-packages/acme/kit/ with
+# its meta.yaml, its README.md and its skill, on a device signed in for
+# publishing at the registry the project's spex.yaml names, as an
+# account that registry lets publish to `acme`, while the person
+# rewrites that README.md as the publication captures the release it
+# uploads.
+format: 1
+events:
+  # `spex publish acme/kit` runs once in the project.
+  publish:
+    # `rewrite`: whether the person rewrites spex-packages/acme/kit/
+    # README.md while the publication captures the release: just after
+    # the publication, having been told by the registry which orgs the
+    # account may publish to, first reads the bytes of that file, the
+    # person replaces them with other text, every other file of the
+    # folder left as it was.
+    params: { rewrite: bool }
+    # `sent`: whether the publication sent a release to the registry,
+    # whatever the registry answered.
+    # `rewritten`: whether the README.md of the release it sent holds
+    # the text the person wrote in this publication's rewrite; false
+    # where it sent none or the person rewrote nothing.
+    effect: { sent: bool, rewritten: bool }
+files:
+  - src
+  - tsconfig.json
+  - package.json
+# The code the rule depends on: the command, which reads and checks the
+# folder, asks the registry for the account's orgs and uploads the
+# release it captured; the capture and validation of the release for
+# publication; the reading of a release folder; and the registry the
+# command uploads through, which forwards the upload to the remote
+# registry (review.md).
+code:
+  - src/commands/publish.ts
+  - src/lib/environment/archive.ts
+  - src/lib/environment/builtins.ts
+  - src/lib/environment/format.ts
+commands:
+  # The library's TypeScript build, into dist of the copy.
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+# The calls that upload a release, and the one that forwards it to the
+# remote registry (review.md).
+sinks: ["registry.publish(", "remote.publish("]

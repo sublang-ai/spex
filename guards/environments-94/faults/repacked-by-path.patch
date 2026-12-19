@@ -1,0 +1,50 @@
+Restores the publication before 153026d0, where the folder was read and
+checked as publishing takes it and each declared file was then read again
+by its path for the archive, with no comparison of those bytes with the
+ones checked and no check of the archive: a file changed between the two
+readings goes up unchecked. The two removals are one defect, the archive
+built from a second reading that nothing checks.
+
+diff --git a/src/lib/environment/archive.ts b/src/lib/environment/archive.ts
+--- a/src/lib/environment/archive.ts
++++ b/src/lib/environment/archive.ts
+@@ -11,7 +11,7 @@
+ import { join } from "node:path";
+ import { parseDocument } from "yaml";
+ 
+-import { checkRelease, FormatError, parseManifestText, portablePathIssues, publishIssues, readRelease, sha256Hex, type Issue, type Manifest, type ReleaseFile } from "./format.js";
++import { checkRelease, FormatError, parseManifestText, portablePathIssues, publishIssues, readPublishableRelease, readRelease, sha256Hex, type Issue, type Manifest, type ReleaseFile } from "./format.js";
+ import type { RegistrySource } from "./registry.js";
+ import { gunzip, gzip, readTar, writeTar } from "./tar.js";
+ 
+@@ -88,14 +88,10 @@
+ /** Capture and validate the exact bytes a publication will upload. No file
+  * is written, including when publication metadata changes the snapshot. */
+ export async function preparePublication(dir: string, publication?: PublicationFields): Promise<{ source: Manifest; manifest: Manifest; files: ReleaseFile[]; archive: Uint8Array }> {
+-  const release = await readRelease(dir);
+-  const captured = release.files.map((file) => {
+-    const data = readFileSync(join(dir, ...file.path.split("/")));
+-    if (sha256Hex(data) !== file.sha256) {
+-      throw new FormatError([{ path: file.path, rule: "changed", message: "changed while preparing publication; retry" }]);
+-    }
+-    return { path: file.path, executable: file.executable, data };
+-  });
++  // The release is read and checked as publishing takes it, then each
++  // declared file is read again by its path for the archive.
++  const release = await readPublishableRelease(dir);
++  const captured = release.files.map((file) => ({ path: file.path, executable: file.executable, data: readFileSync(join(dir, ...file.path.split("/"))) }));
+   const meta = captured.find((file) => file.path === "meta.yaml")!;
+   const parsed = parseManifestText(meta.data.toString("utf8"));
+   if (!parsed.manifest || parsed.issues.length) throw new FormatError(parsed.issues);
+@@ -110,10 +106,7 @@
+     meta.data = Buffer.from(doc.toString({ lineWidth: 0 }));
+   }
+   const archive = packFiles(source.name, captured);
+-  const checked = unpackRelease(archive, source.name);
+-  const issues = [...checked.issues, ...(checked.manifest ? publishIssues(checked.manifest) : [])];
+-  if (!checked.manifest || issues.length) throw new FormatError(issues, "publishing");
+-  return { source, manifest: checked.manifest, files: checked.files, archive };
++  return { source, manifest: release.manifest, files: release.files, archive };
+ }
+ 
+ /** Publish a release folder as it is (environments-59), uploading the
