@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=1b4c8d444d4adda9b02ea3c2c0c8af2666280199813eceb361a8c4231f6f9c08 own=14aca6be1a4831d488cfcda1d6024b15292bbfc937c0bede35a68ba7ccc36bc1 -->
+<!-- skill-atlas:source sha256=b6de5c20a14a79875fdf0547d6b47c29f5cc886a2ffe5b7d36808cceb90e94d0 own=bb057c93d0dc2d202dc3eaacb78435da4c756a42a05487dda1a49375990d5aa4 -->
 
 # 挖掘项目证据
 
@@ -46,7 +46,7 @@
 | Released | 它是否进入过已发布的代码 |
 | Checked | `not checked`，或 `guard-history` 查得的结果：守卫、最后一次改动该守卫文件夹、绑定及其探针的提交、结论，以及重放的提交 |
 
-`Checked` 中已有结论的行不需要重新检索。它的重放结论只在所列守卫未变时有效：如果对守卫文件夹、绑定及其探针运行 `git log -1` 得到的提交与该行所记不同，或 `git status` 显示它们有改动，就把该行当作 `not checked`。结论 `caught when restored` 是在该行所记提交的代码上显示的，只对那份代码有效。**意图变更**或相反方向的缺陷是对当时规格的一种解读，留在文件中，使以后的检索不再计入它。检索所记录的提交之后的历史，以及文件说明未纳入或只抽样检查过的一切；新增的行记为 `not checked`，并把所记录的提交向前推进，同时保留仍然存在的每一处缺口。
+`Checked` 中已有结论的行不需要重新检索。它的重放结论只在所列守卫未变时有效：如果对守卫文件夹、绑定及其探针运行 `git log -1` 得到的提交与该行所记不同，或 `git status` 显示它们有改动，就把该行当作 `not checked`。这些路径还包括其中的链接所指向的每个文件，重放会打印它们。结论 `caught when restored` 是在该行所记提交的代码上显示的，只对那份代码有效。**意图变更**或相反方向的缺陷是对当时规格的一种解读，留在文件中，使以后的检索不再计入它。检索所记录的提交之后的历史，以及文件说明未纳入或只抽样检查过的一切；新增的行记为 `not checked`，并把所记录的提交向前推进，同时保留仍然存在的每一处缺口。
 
 ## 对照测试断言与近期变更
 

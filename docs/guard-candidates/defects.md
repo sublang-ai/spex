@@ -12,7 +12,7 @@ The repairs found in this repository's history, defects and changes of intent al
 - **Released:** whether a release tag (`cli-v*`, `app-v*`, `v*`) holds the introducing commit and not the fix, with the first such tag.
 
 A row's `Rule` is the rule as it stands at `cbe7f946`; a rule drafted on a guard's branch is named beside it.
-A replay in `Checked` reads `<guard> at <commit>: <outcome>, <replayed> against <control>`, the commit being the last to change the guard's folder, its binding and its probes, and counts only while `git log -1` on those paths still gives it and `git status` shows no change to them; a change of intent, an opposite direction or a defect out of reach is a reading that names the guard alone.
+A replay in `Checked` reads `<guard> at <commit>: <outcome>, <replayed> against <control>`, the commit being the last to change the guard's folder, its binding and its probes, and counts only while `git log -1` on those paths still gives it and `git status` shows no change to them, a file that a link in them leads to counting among them; a change of intent, an opposite direction or a defect out of reach is a reading that names the guard alone.
 
 | Fix | Introduced | Trigger | Old effect | Rule | Released | Checked |
 | --- | --- | --- | --- | --- | --- | --- |

@@ -115,6 +115,9 @@ describe("guard-history replay with the real CLI (agent-skills-26)", () => {
     assert.equal(v.result, "Violated on the code", violated.report);
     assert.equal(v.model, "taken from the check record", violated.report);
     assert.equal(v.checkRecord, "carried");
+    // Everything it read from the working folder is as HEAD holds it.
+    assert.deepEqual(v.uncommitted, [], violated.report);
+    assert.deepEqual(v.alsoReadThroughLinks, []);
     const version = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8")).version as string;
     assert.equal(v.verifier, `spex ${version}`);
     assert.equal(v.verifierReported, version, "the version the run reports is read from its report");

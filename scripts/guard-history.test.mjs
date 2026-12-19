@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(REPO, 'skills', 'guard-history', 'scripts', 'replay.mjs');
@@ -105,13 +105,15 @@ fs.writeFileSync(path.join(keep, 'seen.json'), JSON.stringify({
     npmUpper: process.env.NPM_CONFIG_CACHE ?? null, nodePath: process.env.NODE_PATH ?? null, nodeOptions: process.env.NODE_OPTIONS ?? null,
     compileCache: process.env.NODE_COMPILE_CACHE ?? null, initCwd: process.env.INIT_CWD ?? null, PATH: process.env.PATH,
     npm: Object.keys(process.env).filter((n) => /^npm_/i.test(n)).sort(), npmUserconfig: process.env.npm_config_userconfig ?? null,
-    named: Object.fromEntries(['PWD', 'OLDPWD', 'STANDIN_DIR', 'STANDIN_LIST', 'STANDIN_URL', 'STANDIN_ELSEWHERE'].map((n) => [n, process.env[n] ?? null])) },
+    named: Object.fromEntries(['PWD', 'OLDPWD', 'STANDIN_DIR', 'STANDIN_LIST', 'STANDIN_URL', 'STANDIN_ELSEWHERE', 'STANDIN_SPACED_DIR', 'STANDIN_SPACED_LIST',
+      'STANDIN_SPACED_URL', 'STANDIN_LOCALHOST_URL', 'STANDIN_HOST_URL', 'STANDIN_SPACED_ELSEWHERE'].map((n) => [n, process.env[n] ?? null])) },
   repository: repository.status === 0 ? repository.stdout.trim() : null,
   kinds: Object.fromEntries(['bin/run.sh', 'link.txt', 'vendor/sub', 'test/apart.test.mjs', 'src', 'guards/demo-1/checked.json'].map((f) => [f, kind(f)])),
   read: Object.fromEntries(['src/store.js', 'specs/packages/demo.md', 'guards/demo-1/checked.json', 'test/probe.mjs',
     'test/helper.mjs', 'test/adapter.mjs', 'test/apart.test.mjs', 'test/missing.mjs', 'notes/absent.txt', 'src/parts/new.js',
     'ignored.txt', 'subst.txt', 'src/parts/probe.mjs', 'specs/linked.md', 'filtered.txt', 'specs/policy.md', 'config/policy.json',
-    'config/shared/policy', 'specs/shared/policy', 'data/policy', 'src/parts/schemas/default.json', 'specs/schemas/default.json'].map((f) => [f, read(f)])),
+    'config/shared/policy', 'specs/shared/policy', 'data/policy', 'src/parts/schemas/default.json', 'specs/schemas/default.json',
+    'src/parts/schemas/legacy.json', 'src/parts/schemas/extra.json', 'src/parts/schemas/new.json', 'shared/v2/probe.mjs'].map((f) => [f, read(f)])),
 }, null, 2));
 const out = ['Protect critical behavior on every change', ''];
 const code = read('src/store.js');
@@ -448,6 +450,14 @@ const MAPPED = sideCommit({
   'pkg/specs/schemas/default.json': 'then\n',
   'specs/packages/demo.md': 'then\n',
 }, 'refactor: Keep the service in its package');
+// The code's folder src/parts/schemas is a link to a folder the tree
+// holds, specs/schemas, with a schema of that day in it.
+const LINKED_FOLDER = sideCommit({
+  'src/store.js': STORE('linked folder'),
+  'src/parts/schemas': { link: '../../specs/schemas' },
+  'specs/schemas/legacy.json': 'then\n',
+  'specs/packages/demo.md': 'then\n',
+}, 'feat: Read the schemas through a folder link');
 // A tracked folder link out of the tree, as a build would write through.
 const OUTLINK = sideCommit({ 'src/store.js': STORE('outlink'), 'src/node_modules': { link: LINK_TARGET } }, 'build: Link the modules out');
 // Two defects, each causing its own forbidden case, and a commit whose
@@ -1601,10 +1611,42 @@ test('no variable that is or lists a path inside the project reaches the verifie
   };
   const r = replay(['--guard', 'demo-1', '--at', 'HEAD'], { env });
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(r.seen.env.named, { PWD: path.join(r.keep, 'tree'), OLDPWD: null, STANDIN_DIR: null, STANDIN_LIST: null, STANDIN_URL: null, STANDIN_ELSEWHERE: outside });
+  assert.deepEqual(r.seen.env.named, {
+    PWD: path.join(r.keep, 'tree'), OLDPWD: null, STANDIN_DIR: null, STANDIN_LIST: null, STANDIN_URL: null, STANDIN_ELSEWHERE: outside,
+    STANDIN_SPACED_DIR: null, STANDIN_SPACED_LIST: null, STANDIN_SPACED_URL: null, STANDIN_LOCALHOST_URL: null, STANDIN_HOST_URL: null, STANDIN_SPACED_ELSEWHERE: null,
+  });
   for (const name of ['OLDPWD', 'PWD', 'STANDIN_DIR', 'STANDIN_LIST', 'STANDIN_URL']) assert.ok(r.summary.environmentLeftOut.includes(name), name);
   assert.ok(!r.summary.environmentLeftOut.includes('STANDIN_ELSEWHERE'));
   assert.match(r.stdout, /^Left out of the environment: .*OLDPWD, PWD, STANDIN_DIR, STANDIN_LIST, STANDIN_URL/m);
+
+  // A path spelled with a space and a letter outside ASCII, through a
+  // link into the project, as a path, in a list and as a file URL with
+  // its escapes, with localhost or another word as its host.
+  const spaced = path.join(outside, 'My Dir é');
+  fs.symlinkSync(project, spaced);
+  try {
+    const inProject = path.join(spaced, 'dev db.sqlite');
+    const url = pathToFileURL(inProject).href;
+    assert.match(url, /My%20Dir%20%C3%A9/);
+    const elsewhere = path.join(outside, 'Elsewhere é');
+    const spacedEnv = {
+      STANDIN_SPACED_DIR: inProject,
+      STANDIN_SPACED_LIST: `${path.join(outside, 'nowhere')}${path.delimiter}${path.join(spaced, 'src')}`,
+      STANDIN_SPACED_URL: url,
+      STANDIN_LOCALHOST_URL: url.replace('file://', 'file://localhost'),
+      STANDIN_HOST_URL: url.replace('file:///', 'file://'),
+      STANDIN_SPACED_ELSEWHERE: pathToFileURL(elsewhere).href,
+    };
+    const escaped = replay(['--guard', 'demo-1', '--at', 'HEAD'], { env: spacedEnv });
+    assert.equal(escaped.status, 0, escaped.stderr);
+    for (const name of Object.keys(spacedEnv).filter((one) => one !== 'STANDIN_SPACED_ELSEWHERE')) {
+      assert.equal(escaped.seen.env.named[name], null, name);
+      assert.ok(escaped.summary.environmentLeftOut.includes(name), name);
+    }
+    assert.equal(escaped.seen.env.named.STANDIN_SPACED_ELSEWHERE, spacedEnv.STANDIN_SPACED_ELSEWHERE);
+  } finally {
+    fs.rmSync(spaced);
+  }
 
   // The rerun's PWD is its copy.
   const failing = path.join(outside, 'pwd-rerun');
@@ -1619,23 +1661,125 @@ test('no variable that is or lists a path inside the project reaches the verifie
   });
 });
 
-test('a laid path is committed only where its own entry is HEAD\'s: a probe redirected by a link to another committed file, or reached through an uncommitted folder link, is reported', () => {
+test('everything read from the working folder and every place a link from it leads, hop by hop, is told against HEAD, a deleted file among them, and the places outside the roots are listed', () => {
+  // A probe redirected by a link to another committed file: a type change,
+  // the file it leads to read through it.
   withFile('test/probe.mjs', null, () => {
     const r = replay(['--guard', 'demo-1', '--at', 'HEAD']);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.seen.read['test/probe.mjs'], 'export const helper = 1;\n', 'the redirected probe was laid');
-    assert.deepEqual(r.summary.uncommitted, [{ path: 'test/probe.mjs', state: 'modified' }]);
-    assert.match(r.stdout, /^Uncommitted in the working folder:\n  test\/probe\.mjs \(modified\)$/m);
+    assert.deepEqual(r.summary.uncommitted, [{ path: 'test/probe.mjs', state: 'type changed' }]);
+    assert.deepEqual(r.summary.alsoReadThroughLinks, ['test/helper.mjs']);
+    assert.match(r.stdout, /^Uncommitted in the working folder:\n  test\/probe\.mjs \(type changed\)$/m);
+    assert.match(r.stdout, /^Also read through links, outside the specs, the guard's and the binding's folders, the probes and what was carried:\n  test\/helper\.mjs$/m);
   }, 'helper.mjs');
 
+  // A --carry through an uncommitted folder link.
   const alias = path.join(project, 'alias');
   fs.symlinkSync('test', alias);
   try {
     const r = replay(['--guard', 'demo-1', '--at', 'HEAD', '--carry', 'alias/helper.mjs']);
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(r.summary.uncommitted, [{ path: 'alias', state: 'untracked' }]);
+    assert.deepEqual(r.summary.alsoReadThroughLinks, ['alias', 'test/helper.mjs']);
   } finally {
     fs.rmSync(alias);
+  }
+
+  // Committed: a probe that is a link through the folder link
+  // shared/current, the binding's module, a spec, and a spec folder link
+  // to docs/. Then, uncommitted: shared/current redirected to another
+  // committed folder, the module and the spec deleted, a file added under
+  // docs/, a guard file changed into a link.
+  const base = git('rev-parse', 'HEAD');
+  const probe = path.join(project, 'test', 'probe.mjs');
+  const probeText = fs.readFileSync(probe);
+  write(project, 'shared/v1/probe.mjs', 'export const probe = "v1";\n');
+  write(project, 'shared/v2/probe.mjs', 'export const probe = "v2";\n');
+  fs.symlinkSync('v1', path.join(project, 'shared', 'current'));
+  fs.rmSync(probe);
+  fs.symlinkSync('../shared/current/probe.mjs', probe);
+  write(project, 'guards/bindings/demo/binding.mjs', 'export default {};\n');
+  write(project, 'specs/extra.md', 'extra\n');
+  write(project, 'docs/a.md', 'a\n');
+  fs.symlinkSync('../docs', path.join(project, 'specs', 'linked'));
+  write(project, 'guards/demo-1/notes.md', 'notes\n');
+  commit('test: Reach the probe through a folder link');
+  try {
+    fs.rmSync(path.join(project, 'shared', 'current'));
+    fs.symlinkSync('v2', path.join(project, 'shared', 'current'));
+    fs.rmSync(path.join(project, 'guards', 'bindings', 'demo', 'binding.mjs'));
+    fs.rmSync(path.join(project, 'specs', 'extra.md'));
+    write(project, 'docs/new.md', 'new\n');
+    fs.rmSync(path.join(project, 'guards', 'demo-1', 'notes.md'));
+    fs.symlinkSync('guard.yaml', path.join(project, 'guards', 'demo-1', 'notes.md'));
+    const r = replay(['--guard', 'demo-1', '--at', 'HEAD']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.seen.read['test/probe.mjs'], 'export const probe = "v2";\n', 'the redirected probe was laid');
+    assert.deepEqual(r.summary.uncommitted, [
+      { path: 'docs/new.md', state: 'untracked' },
+      { path: 'guards/bindings/demo/binding.mjs', state: 'deleted' },
+      { path: 'guards/demo-1/notes.md', state: 'type changed' },
+      { path: 'shared/current', state: 'modified' },
+      { path: 'specs/extra.md', state: 'deleted' },
+    ]);
+    assert.deepEqual(r.summary.alsoReadThroughLinks, ['docs', 'shared/current', 'shared/v2/probe.mjs']);
+
+    // As committed, nothing is uncommitted, and the places links lead
+    // are still listed for the ledger.
+    fs.rmSync(path.join(project, 'shared', 'current'));
+    fs.symlinkSync('v1', path.join(project, 'shared', 'current'));
+    write(project, 'guards/bindings/demo/binding.mjs', 'export default {};\n');
+    write(project, 'specs/extra.md', 'extra\n');
+    fs.rmSync(path.join(project, 'docs', 'new.md'));
+    fs.rmSync(path.join(project, 'guards', 'demo-1', 'notes.md'));
+    write(project, 'guards/demo-1/notes.md', 'notes\n');
+    const clean = replay(['--guard', 'demo-1', '--at', 'HEAD']);
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.deepEqual(clean.summary.uncommitted, []);
+    assert.deepEqual(clean.summary.alsoReadThroughLinks, ['docs', 'shared/current', 'shared/v1/probe.mjs']);
+    assert.doesNotMatch(clean.stdout, /^Uncommitted in the working folder/m);
+  } finally {
+    git('reset', '-q', '--mixed', base);
+    for (const one of ['shared', 'docs', 'guards/bindings/demo/binding.mjs', 'specs/extra.md', 'specs/linked', 'guards/demo-1/notes.md']) {
+      fs.rmSync(path.join(project, ...one.split('/')), { recursive: true, force: true });
+    }
+    fs.rmSync(probe, { force: true });
+    fs.writeFileSync(probe, probeText);
+  }
+  assert.equal(git('status', '--porcelain'), '', 'the fixture is as it was');
+});
+
+test('a folder of the code, reached through a link, is the code\'s: today\'s specs add nothing there and it is reported; a --carry or --with may add there and is reported as added under code', () => {
+  write(project, 'specs/schemas/legacy.json', 'today legacy\n');
+  write(project, 'specs/schemas/default.json', 'today\n');
+  write(project, 'specs/schemas/extra.json', 'extra\n');
+  try {
+    const r = replay(['--guard', 'demo-1', '--at', LINKED_FOLDER]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.seen.read['src/parts/schemas/default.json'], null, 'the code reads no schema of today');
+    assert.equal(r.seen.read['src/parts/schemas/legacy.json'], 'then\n');
+    assert.equal(r.seen.read['specs/packages/demo.md'], 'today\n', 'the rest of today\'s specs is laid');
+    assert.deepEqual(fs.readdirSync(path.join(r.keep, 'tree', 'specs', 'schemas')), ['legacy.json']);
+    assert.deepEqual(r.summary.keptAsTheCommitHadIt, ['specs/schemas', 'specs/schemas/legacy.json']);
+    assert.deepEqual(r.summary.addedUnderCode, []);
+
+    // A --carry and a --with that add there are let in and reported.
+    const over = path.join(outside, 'over-linked-folder');
+    write(over, 'specs/schemas/new.json', 'over\n');
+    const added = replay(['--guard', 'demo-1', '--at', LINKED_FOLDER, '--carry', 'specs/schemas/extra.json', '--with', over]);
+    assert.equal(added.status, 0, added.stderr);
+    assert.equal(added.seen.read['src/parts/schemas/extra.json'], 'extra\n');
+    assert.equal(added.seen.read['src/parts/schemas/new.json'], 'over\n');
+    assert.deepEqual(added.summary.addedUnderCode, ['specs/schemas/extra.json', 'specs/schemas/new.json']);
+    assert.match(added.stdout, /^Added under code:\n  specs\/schemas\/extra\.json\n  specs\/schemas\/new\.json$/m);
+
+    // One that would replace the folder or a file of it is refused.
+    refused(replay(['--guard', 'demo-1', '--at', LINKED_FOLDER, '--carry', 'specs/schemas/legacy.json']),
+      /specs\/schemas\/legacy\.json: is code the rule depends on, the file src\/parts\/schemas\/legacy\.json leads to/);
+    refused(replay(['--guard', 'demo-1', '--at', LINKED_FOLDER, '--carry', 'specs/schemas']), /specs\/schemas: is a folder of the code, which src\/parts\/schemas leads to|specs\/schemas\/legacy\.json: is code/);
+  } finally {
+    fs.rmSync(path.join(project, 'specs', 'schemas'), { recursive: true });
   }
 });
 
