@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-18).
+Accepted and revised (2026-12-18).
 Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-174](174-what-a-package-provides-is-placed.md) and [DR-251](251-installs-copy-from-the-store.md).
 
 ## Context
@@ -38,13 +38,16 @@ Adopt format 3 for releases [[environments-1](../packages/environments.md#enviro
 Keep each spec and its tagged translations under `spec/`, and each native skill, playbook and applet immediately under its kind by id.
 Remove the artifact catalog, source folders, derivation and sibling dependency edges, and kind-based provision.
 The release provides exactly its `main` entries.
+Use the playbook folder name as the native id without running package code.
+Accept a source-only draft and look for its compiled module when a host asks to run it [[environments-84](../packages/environments.md#environments-84)].
 Install each dependency whole and place its public entries on the same terms as a direct request.
 Keep citation rewriting independent of dependency resolution ([DR-174](174-what-a-package-provides-is-placed.md)) and launcher placement independent of engine availability ([DR-124](124-skills-reach-every-agent.md)).
 
 Use format 2 for both `spex.yaml` and `spex.lock` [[environments-2](../packages/environments.md#environments-2)] [[environments-3](../packages/environments.md#environments-3)].
 Remove per-artifact requests.
 Use install record format 3 so a partial tree cannot pass for a whole one.
-Keep the registry API at `/api/v1` with the contract of [[environments-12](../packages/environments.md#environments-12)] and the existing origin and grant boundaries ([DR-168](168-independent-package-registry.md), [DR-216](216-registry-and-space-accounts-stay-apart.md)).
+Keep the registry API at `/api/v1` for package reads [[environments-12](../packages/environments.md#environments-12)], public search [[environments-81](../packages/environments.md#environments-81)] and uploads [[environments-83](../packages/environments.md#environments-83)].
+Keep registry refusals [[environments-89](../packages/environments.md#environments-89)] and the existing origin and grant boundaries ([DR-168](168-independent-package-registry.md), [DR-216](216-registry-and-space-accounts-stay-apart.md)).
 
 ## Consequences
 
@@ -53,6 +56,7 @@ Published bytes and checksums stay immutable.
 Publish a migrated release at a fresh version.
 Review old requests explicitly before re-resolving [[environments-80](../packages/environments.md#environments-80)] because ignoring `select` could silently add commands or adopt a spec as project law.
 Raising the request format as well as the lock format lets an older host refuse even a project with no aliases or lock.
+A host-created global environment needs the same review as a project before either host can use it.
 
 The registry must accept and serve format 3 before public packages can move.
 Coordinate the breaking library beta, a compatible `sublang/playbooks` release and seed, and IDE adoption under [DR-255](255-two-repositories-spex-and-spex-ide.md).

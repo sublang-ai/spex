@@ -31,6 +31,7 @@ The release layout and environment schemas follow [DR-266](266-spec-package-form
   Links and special files are rejected.
 - A release keeps, per file, its path, its bytes and one executable flag.
   Nothing else.
+- A translated spec keeps the item ids of the original.
 - Native dependencies stay in the package's files.
   The release includes everything an applet needs to be served as it stands.
 
@@ -62,6 +63,8 @@ A prerelease satisfies a version requirement only when the requirement itself na
 - Among solutions Spex takes the highest, comparing the versions of requested spec packages first, then the rest, each in name order.
 - When no solution exists, Spex reports the version requirements in conflict before anything runs.
 - Installing from a valid existing lock takes what the lock says and resolves nothing.
+- A lock is stale when its request digest no longer matches `spex.yaml`, or a present path source no longer matches the locked package, version, dependencies or `main`, or lacks an entry named there.
+  Installing from a stale lock installs and places nothing new, leaves the previous files in place and requires resolution.
 - A direct request fixes that package's source for everything that requires it.
   Every other package comes from the registry.
 
@@ -79,6 +82,19 @@ A prerelease satisfies a version requirement only when the requirement itself na
 - An environment changes atomically.
   The new installed files are complete before they replace the old ones.
 - A locked registry release is fetched only from its recorded origin or an origin the host explicitly trusts in its place ([DR-168](168-independent-package-registry.md)).
+
+### Placement
+
+Install every package whole and place only the entries it provides through `main`, as [DR-174](174-what-a-package-provides-is-placed.md) and [DR-266](266-spec-package-format-3.md) decide.
+An aliased skill has its `name` rewritten only in the placed copy to match its folder name [[1]].
+The rewrite leaves the verified files in the release and store unchanged.
+
+### Format policy
+
+A breaking change raises `format`.
+A compatible addition uses an `x-` prefixed manifest field, which a reader ignores.
+A reader refuses an unknown format, skipping incompatible versions in a mixed registry index.
+The registry API version is independent of the release format and stays at `/api/v1` under [DR-266](266-spec-package-format-3.md).
 
 ### Publishing
 

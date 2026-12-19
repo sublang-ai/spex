@@ -22,8 +22,8 @@ When reading a release from a folder, Git, the registry or a built-in seed, the 
 | `README.md`, `LICENSE` | optional files |
 | `spec/<pkg>.md` | the optional spec with the package basename, the sections of [[meta-30](../meta.md#meta-30)], its item ids and release citations [[environments-42](#environments-42)] |
 | `spec/<pkg>.<tag>.md` | a translation of that spec with the same item ids, one per BCP 47 tag [[3]] distinct from the original's declared language, comparing tags without regard to case |
-| `skills/<id>/` | a native Agent Skill [[1]] whose `SKILL.md` names `<id>` |
-| `playbooks/<id>/` | a native playbook with its source, compiled registry module [[environments-84](#environments-84)] and companions |
+| `skills/<id>/` | a regular `SKILL.md` at the folder root whose Agent Skills `name` [[1]] equals `<id>`, and its companions |
+| `playbooks/<id>/` | a regular `<id>.md` source at the folder root or a regular registry module at a lookup path [[environments-84](#environments-84)] or both, and their companions |
 | `applets/<id>/` | a static application with a regular `index.html` at its root, refused by id if absent ([DR-161](../decisions/161-an-applet-is-a-page-the-ide-serves.md)) |
 
 | Manifest field | Value |
@@ -38,9 +38,10 @@ When reading a release from a folder, Git, the registry or a built-in seed, the 
 | `main` | nonempty list of distinct entries present in this release, each exactly `spec` for the original spec, `skills/<id>`, `playbooks/<id>` or `applets/<id>` |
 
 - The release provides exactly the entries in `main`. Every file belongs to the layout above. Ignore manifest extension fields beginning with `x-` and refuse other unknown fields.
-- Each id is one portable folder name, unique within its kind. Skill and playbook ids are Agent Skills names [[1]]. A playbook's own id matches its folder and no skill shares a playbook id. An applet may share either id.
+- Each id is one portable folder name, unique within its kind. Skill and playbook ids are Agent Skills names [[1]]. The folder name gives the playbook id. Read no id from executable code. No skill shares a playbook id. An applet may share either id.
 - Keep each file's relative path, bytes and owner-execute bit. Refuse links, special files and paths colliding after NFC and case folding. Each component has at most 255 bytes, no control characters or `/ \ : * ? " < > |`, no trailing dot or space, no Windows device name [[4]] and is neither `.` nor `..`.
-- When capturing a folder, omit only the following compiler output from each `playbooks/<id>/` tree. An immutable archive or existing lock retains its listed files.
+- For folder capture, including a Git tree at resolution, skip real `.git/` and `node_modules/` directories at any depth without inspecting their contents, regular `.git` and `.DS_Store` files, and the compiler output below under each playbook root. An excluded directory name matches only a real directory and an excluded file name only a regular file. Reject any link or special file encountered, including at an excluded name.
+- Apply no capture exclusions to a published archive or to files already listed in a lock.
 
 | Omitted path | Purpose |
 | --- | --- |
@@ -52,7 +53,7 @@ When reading a release from a folder, Git, the registry or a built-in seed, the 
 
 When asked to migrate a format 2 release folder to a new destination, the library shall produce a complete format 3 copy [[environments-1](#environments-1)] offline, leaving the source, environment and existing destinations unchanged ([DR-266](../decisions/266-spec-package-format-3.md)):
 
-1. Read a `format: 2` `meta.yaml` with the package fields of [[environments-1](#environments-1)] except for `format`, `main` and `language`, optional `provides` and a nonempty `artifacts` map from id to `{kind, language?, from?, requires?, generated-by?}`. Each entry has an original BCP 47 `language` [[3]] except an applet, which has none. The optional fields name a source id, a list of required ids and provenance `{agent, model}`, respectively. Require all referenced ids to name other entries of that release and the folders below to match the catalog and include each declared original. Reject invalid names, paths, links and special files under the release rules [[environments-1](#environments-1)].
+1. Read a `format: 2` `meta.yaml` with the package fields of [[environments-1](#environments-1)] except for `format`, `main` and `language`, optional `provides` and a nonempty `artifacts` map from id to `{kind, language?, from?, requires?, generated-by?}`. Each entry has an original BCP 47 `language` [[3]] except an applet, which has none. The optional fields name a source id, a list of required ids and provenance `{agent, model}`, respectively. Require all referenced ids to name other entries of that release and the folders below to match the catalog and include each declared original. Use the folder capture exclusions and path checks [[environments-1](#environments-1)] before comparing the catalog with the tree, treating `playbooks/<language>/<id>/` as the playbook root.
 2. Before removing the catalog, compute the entries it provides. Take the kinds listed by `provides` (a nonempty list of `source`, `spec`, `skill`, `playbook` or `applet`), or all kinds if absent. Exclude an id named by a sibling's `from` or by a sibling of another kind in `requires`. Same-kind requirements, including cycles, hide nothing. Write the resulting paths as `main` in ascending UTF-8 order.
 3. Copy the original `specs/<language>/<pkg>.md` to `spec/<pkg>.md`, recording its original language, and other spec languages to `spec/<pkg>.<tag>.md`. Flatten `skills/<language>/<id>/` and `playbooks/<language>/<id>/` to their native format 3 folders. Keep `applets/<id>/`, `README.md` and `LICENSE`. Preserve release file bytes and executable flags except for the rewritten manifest. Preserve package identity, version, description, license, repository, dependencies and top-level extensions.
 4. Refuse an existing destination or one inside the source, unaccounted files, a `source` artifact or `sources/`, multiple language folders for a skill or playbook, an empty public list, path collisions or invalid output. Name every affected entry. Never overwrite a destination created during conversion or leave a partial copy.
@@ -112,10 +113,12 @@ When reading package inputs for use outside the converter [[environments-79](#en
 | Input | Outcome |
 | --- | --- |
 | Registry versions in another format | Skip them in resolution, default version selection and search. If an exact request names such a release or only incompatible versions otherwise fit, name the package and incompatible format and require a compatible release. Never reinterpret a published version. |
-| Format 2 folder, Git revision, seed or publication input | Refuse it as a release [[environments-1](#environments-1)] and direct the author to migrate the folder [[environments-79](#environments-79)] and use a new source or version. An old seed cannot supply a new lock. |
+| Format 2 folder used directly, for export or for publication | Refuse the folder [[environments-1](#environments-1)]. Direct its author to convert it to a separate destination [[environments-79](#environments-79)], review the copy and replace the original folder or point the request at the copy. Republish at a new version. |
+| Format 2 Git revision or built-in seed | Require a revision containing a migrated folder or a compatible seed, respectively. Never use an earlier seed as a format 3 release. |
 | Format 1 requests or any `select` field | Refuse the requests without ignoring or dropping any selection. Require explicit review of the public entries, removal of selections, path-based alias keys, compatible sources and request format 2 [[environments-2](#environments-2)]. |
 | Format 1 lock | Never install or edit requests against it. Only an explicit update with valid format 2 requests may replace it after a successful resolution [[environments-5](#environments-5)]. Preserve it on failure to resolve. |
 | Any other unsupported request or lock format | Refuse it by filename and format, preserving both files and the last installation. |
+| Inspection [[environments-64](#environments-64)] or host startup with incompatible inputs | Apply these refusals to projects and to the global environment, including files the host created. Return the file or package, the incompatible input and the required recovery to the caller. Do not use the old tree as a current installation, regenerate requests, upgrade the seed selection or rewrite the lock automatically. |
 
 #### environments-4
 
@@ -160,14 +163,14 @@ When resolution finds a solution [[environments-5](#environments-5)], the packag
 
 When placing a release [[environments-8](#environments-8)], the package manager shall choose text from the installed or live files [[environments-1](#environments-1)] using the environment preference [[environments-2](#environments-2)] as follows ([DR-266](../decisions/266-spec-package-format-3.md)):
 
-- For a spec use the sibling whose entire language tag matches the preference case-insensitively, otherwise the untagged original, including when no preference is given. Report the chosen tag or `original`.
+- For a spec use the sibling whose entire language tag matches the preference case-insensitively, otherwise the untagged original, including when no preference is given. Return the tag as spelled in the chosen filename or `original` to the calling host in the package's placement result.
 - For a native entry retain the entire folder. An agent reads `SKILL.md` with its native front matter and any placement name rewrite [[environments-8](#environments-8)]. Keep translated companions unchanged. Infer no runnable module or applet entry from a language suffix.
 
 #### environments-84
 
 When a host asks for runnable playbooks or public applets, the library shall identify only present entries provided by the current installation or live path source [[environments-6](#environments-6)] [[environments-64](#environments-64)]:
 
-- Return a playbook by exported name with its package, native id and registry module under `playbooks/<id>/`, taking the first present of `<id>.playbook/<id>.registry.js`, `<id>.playbook/<id>.registry.mjs`, `<id>.registry.mjs` and `<id>.registry.js`. Report a missing module by package and id.
+- Return a playbook by exported name with its package, native id and registry module under `playbooks/<id>/`, taking the first present of `<id>.playbook/<id>.registry.js`, `<id>.playbook/<id>.registry.mjs`, `<id>.registry.mjs` and `<id>.registry.js`. If only source is present, return no runnable location and report the missing module by package and native id. Never compile or import a module to discover it.
 - Return an applet's folder and regular `index.html` by package and path [[environments-1](#environments-1)]. Never substitute an entry from a different package with the same id.
 
 ### Installing
@@ -280,7 +283,7 @@ When given a package name for preview or publication, the package manager shall 
 
 #### environments-83
 
-When uploading a validated snapshot [[environments-59](#environments-59)], the package manager shall send one `PUT /api/v1/packages/<org>/<pkg>/<version>` at the chosen registry [[environments-38](#environments-38)] with type `application/gzip` and the captured tar archive rooted at `<pkg>/`, accepting success only for a `201` response naming the same `org`, `name`, `version` and archive `checksum` [[environments-12](#environments-12)].
+When uploading a validated snapshot [[environments-59](#environments-59)], the package manager shall send one `PUT /api/v1/packages/<org>/<pkg>/<version>` at the chosen registry [[environments-38](#environments-38)] with type `application/gzip` and the captured tar archive rooted at `<pkg>/`, accepting only a `201` JSON receipt matching `org`, `name`, `version` and archive `checksum` [[environments-12](#environments-12)] and reporting refusals to the caller [[environments-89](#environments-89)].
 
 #### environments-74
 
@@ -294,7 +297,7 @@ When a publication or its preview is requested, the package manager shall establ
 | --- | --- |
 | signed in, the publication's org is a listed `name` | checked preview reports `orgVerified: true`; an upload proceeds to the registry's final authorization |
 | signed in, the org is absent, including a valid empty list | refuse with `<origin>/account/orgs?scope=registry` as the claim destination, uploading nothing ([DR-200](../decisions/200-publishing-names-need-registry-authority.md)) |
-| signed in, the registry rejects an expired or revoked grant | refuse with the existing sign-in failure and grant-refusal handling [[environments-12](#environments-12)], uploading nothing |
+| signed in, the registry rejects an expired or revoked grant | refuse with the existing sign-in failure and grant-refusal handling [[environments-89](#environments-89)], uploading nothing |
 | signed in, authorization cannot be read or is malformed | refuse as unable to check, never as an empty authorization list, uploading nothing |
 | signed out, preview requested | validate the local release [[environments-59](#environments-59)] and report `orgVerified: false`, uploading nothing |
 | signed out, upload requested | refuse as needing registry sign-in, uploading nothing |
@@ -315,25 +318,44 @@ While the home holds the selected registry credential, when the package manager 
 
 When reading package metadata or files from the registry, the package manager shall use the following `/api/v1` contract with the receiving registry's credential when held [[environments-68](#environments-68)] and otherwise anonymously ([DR-266](../decisions/266-spec-package-format-3.md)):
 
-| Request | Successful answer |
+| Request | `200` answer |
 | --- | --- |
 | `GET /api/v1/packages/<org>/<pkg>` | `{org, name, versions}` for the requested package, with one entry per version. Each format 3 entry has `{version, format, checksum, dependencies, yanked, suppressed}`. |
 | `GET /api/v1/packages/<org>/<pkg>/<version>` | For an available release, the index entry's fields plus `org`, `name`, `files` and `dist`. Each release file appears once as `{path, size, sha256, executable}`, where size counts bytes and the other fields have the lock's meanings [[environments-3](#environments-3)]. The inventory includes `meta.yaml` and all support and translation files. |
 | `GET /api/v1/packages/<org>/<pkg>/<version>/download` | the published gzip-compressed tar archive rooted at `<pkg>/`. The version's `dist` is `{tarball, sha256}` with this origin-relative path and the archive checksum. |
 | `GET /<org>/<pkg>/<version>/<path>` | the raw file bytes, with each path component encoded separately |
 
+- The index lists yanked and suppressed versions. Unless suppressed, a yanked version keeps its files and download, with `yank_reason` when recorded. A suppressed version record has `org`, `name`, the index fields with `suppressed: true` and any recorded `suppress_reason`, without `files` or `dist`. Refuse it before requesting content [[environments-89](#environments-89)].
 - Metadata is JSON. Each index entry must identify its version and integer format. Versions follow [[environments-1](#environments-1)], `checksum` is the lowercase hexadecimal SHA-256 of the compressed archive, `dependencies` maps package names to requirements [[environments-4](#environments-4)] or is `{}`, and `yanked` and `suppressed` are booleans. Ignore extra response fields. Skip incompatible entries by format [[environments-80](#environments-80)] before reading format-specific fields.
 - Solve the graph from indexes alone [[environments-5](#environments-5)]. Read version records only for the chosen releases. Obtain `main` from each release’s raw `meta.yaml` after checking its SHA-256 against the file inventory. Require the index, version and verified manifest to agree on identity, format and dependencies, the index and version on checksum and eligibility, and the manifest's public paths to exist in the inventory [[environments-1](#environments-1)]. No artifact catalog or duplicate declaration of `main` is needed.
 - A locked install reads no index. Fetch missing bytes from the recorded or explicitly trusted registry [[environments-70](#environments-70)] only for a matching version, checksum and file inventory, subject to the seed rule [[environments-7](#environments-7)]. Accept an archive only at its checksum and verify file digests whichever transport supplies them [[environments-72](#environments-72)].
-- Report malformed or inconsistent answers, suppression or a failed file check before committing a resolution or installation. Name any missing or inaccessible package. Git access grants no registry access.
-- Keep the access secret current [[git-host-31](git-host.md#git-host-31)]. An expired grant fails the call. On `invalid_token`, `token_revoked` or `reauth_required`, remove only the presented credential [[git-host-31](git-host.md#git-host-31)] if still the stored pair [[storage-66](storage.md#storage-66)] and fail the call.
+- Report malformed or inconsistent answers, suppression or a failed file check before committing a resolution or installation. Name any missing or inaccessible package. Git access grants no registry access. Keep the registry access secret current [[git-host-31](git-host.md#git-host-31)] and fail on an expired grant [[environments-89](#environments-89)].
 
 #### environments-81
 
-When asked to search, the package manager shall read `GET /api/v1/search?q=<encoded query>` at the selected registry [[environments-38](#environments-38)] with its credential when held [[environments-68](#environments-68)] and return one result per matching package:
+When asked to search, the package manager shall read `GET /api/v1/search?q=<encoded query>` at the selected registry [[environments-38](#environments-38)] with its credential when held [[environments-68](#environments-68)] and return the compatible public packages in registry order:
 
-- Read `{results: [{org, name, description}]}` in registry order and fetch each package's index [[environments-12](#environments-12)].
-- Return the name, description and format 3 versions in descending semantic version order, omitting yanked and suppressed versions and packages with no remaining version [[environments-80](#environments-80)]. Report an unreadable answer as a failure.
+- Expect `200` and `{results: [{org, name, description}]}`, one entry per matching public package even for a reader with private access. The description is from the latest active version or `null` when none is active. An empty query returns an empty list.
+- Fetch each result's index [[environments-12](#environments-12)]. Return the name, description and format 3 versions in descending semantic version order, omitting yanked and suppressed versions and packages with no remaining version [[environments-80](#environments-80)]. Fail on an unreadable answer or registry error [[environments-89](#environments-89)].
+
+#### environments-89
+
+When the registry refuses a package read [[environments-12](#environments-12)], search [[environments-81](#environments-81)] or publication [[environments-83](#environments-83)], the package manager shall fail the operation and return the HTTP status and JSON error `{error: {code, message, details?}}` to the caller, with a nonempty message and details only for a list of issues:
+
+| Status and code | Meaning |
+| --- | --- |
+| `404 not_found` | Missing package, version or raw file, or publication to an unclaimed org. A private read without access gives the same answer. Authorized readers get the ordinary resource. |
+| `410 suppressed` | Suppressed archive or raw file, with no release bytes |
+| `401 unauthenticated`, `invalid_token`, `token_revoked` or `token_expired` | Missing required credential or failed authentication, checked before package lookup |
+| `403 forbidden`, `token_scope` or `reauth_required` | Denied operation, insufficient scope or sign-in required again |
+| `409 version_exists` | Already published, even for identical bytes or a yanked or suppressed release |
+| `413 payload_too_large` | Upload exceeds the archive limit |
+| `422 invalid_artifact` | Invalid publication, with every reported `{code, message, path?}` issue in `details` |
+| `400 bad_request`, `429 rate_limited`, `500 internal_error` or `502 provider_unavailable` | Invalid request, throttling, registry failure or provider failure |
+
+- A namespace-scoped credential failing its live check can receive `403 forbidden`, `403 reauth_required`, `429` or `502` on a private read. Do not treat these failures as absence.
+- Only `invalid_token`, `token_revoked` and `reauth_required` invalidate a grant. Remove only the credential used for that origin and purpose [[git-host-31](git-host.md#git-host-31)] if still the stored pair [[storage-66](storage.md#storage-66)].
+- Report an unexpected status, malformed envelope or mismatched code as a protocol failure with the status. Infer no package state or grant revocation from it.
 
 #### environments-68
 
@@ -341,7 +363,7 @@ When the package manager calls a registry, it shall send either no credential or
 
 #### environments-13
 
-When the package manager resolves or installs a Git source, it shall fetch the repository at the named `rev` with the credential the caller supplies for that repository, using this device's Git credentials where none is supplied, record the commit, read the manifest at the optional `path`, digest every file at resolution and install from those bytes ([DR-104](../decisions/104-spec-package-format-and-client-environments.md), [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
+When the package manager resolves or installs a Git source, it shall fetch the repository at the named `rev` with the credential the caller supplies for that repository, using this device's Git credentials where none is supplied, record the commit, read the manifest at the optional `path`, digest every release file after folder capture [[environments-1](#environments-1)] at resolution and install the locked files from that commit ([DR-104](../decisions/104-spec-package-format-and-client-environments.md), [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
 
 - a `rev` naming a branch or tag resolves to its commit at resolution and the lock holds the commit alone;
 - where no credential is supplied, a public repository still installs and a private one reports Git's refusal;
@@ -359,6 +381,7 @@ When the package manager reads a Git source's files at resolution or install, it
 
 When inspecting an environment for a caller, the package manager shall derive its requests, exact locked sources and selected versions, placements, missing path sources, and lock staleness from the root as it currently stands [[environments-26](#environments-26)]:
 
+- Incompatible requests or locks return the refusal for that input [[environments-80](#environments-80)] before any installed or placed state is inferred.
 - a registry or Git package reads installed only when the current install record matches its locked source, files and `main` and each locked file exists [[environments-7](#environments-7)];
 - a provided spec reads placed, edited with the release awaiting placement where known, blocked, or waiting for `specs/`, with the counts of links waiting for other packages [[environments-41](#environments-41)], and the inspection fails naming the path where an install would [[environments-67](#environments-67)];
 - a read of a missing manifest or installed tree creates neither.
@@ -414,10 +437,11 @@ When a placement writes a skill folder into an agent folder [[environments-8](#e
 
 #### environments-18
 
-The library shall supply in its public testing export an in-process HTTP registry backed by release folders that serves the same indexes, versions, raw files and downloads [[environments-12](#environments-12)], search [[environments-81](#environments-81)] and publication protocol [[environments-83](#environments-83)] used by the client:
+The library shall supply in its public testing export an in-process HTTP registry backed by release folders that serves the same indexes, versions, raw files and downloads [[environments-12](#environments-12)], search [[environments-81](#environments-81)] and publication protocol [[environments-83](#environments-83)] used by the client, including the error responses [[environments-89](#environments-89)]:
 
-- Keep a new archive only when its name and version match the request and it passes format and publication checks [[environments-1](#environments-1)] [[environments-59](#environments-59)].
-- Support relays from several stand-in instances, mixed-format indexes, scripted yank and suppression, private namespaces accepting registry-purpose grants alone, a scripted `token_revoked` for one grant and delayed authorized org lists [[environments-27](#environments-27)] with `401` for absent or invalid grants.
+- Require publishing authority, reject a repeated version and keep a new archive only when its name and version match the request and it passes format and publication checks [[environments-1](#environments-1)] [[environments-59](#environments-59)].
+- Support relays from several stand-in instances, mixed-format indexes, yank and suppression, private namespaces readable with authorized registry grants but absent from search, and delayed authorized org lists [[environments-27](#environments-27)] with `401` for absent or invalid grants.
+- Allow tests to script errors for individual grants and malformed or inconsistent answers, including receipts.
 
 ## Verification
 
@@ -425,19 +449,22 @@ The library shall supply in its public testing export an in-process HTTP registr
 
 When an integration suite reads release folders, it shall verify the following format 3 cases [[environments-1](#environments-1)]:
 
-- Accept a tool-only release and a release with all kinds, a translated spec, supporting entries omitted from `main`, native skill metadata and an applet sharing a skill id. Omit the listed compiler output while retaining source, module, rebuild inputs, editable intermediates and unrelated test and bundle files.
-- Refuse a wrong format, unknown non-extension field, stray file or legacy language folder, missing, empty, scalar, duplicate or nonexistent `main` entry, bare id, mismatched skill name, shared skill and playbook id, missing native entry, orphan translation, translation with different item ids or duplicate tag, applet without its root `index.html`, non-portable path and link, each by cause.
+- Accept a tool-only release, a playbook with only its matching source, one with only a recognized registry module and a release with all kinds, a translated spec, supporting entries omitted from `main`, native skill metadata and an applet sharing a skill id. Omit the listed compiler output while retaining source, module, rebuild inputs, editable intermediates and unrelated test and bundle files.
+- In working folders and Git sources, omit nested `.git/`, `node_modules/` containing engine links, a worktree’s `.git` file and `.DS_Store`. Reject a link standing in for a skipped directory or a special file at a skipped name. Retain files at excluded paths in immutable release inventories [[environments-1](#environments-1)].
+- Refuse a wrong format, unknown non-extension field, stray file or legacy language folder, missing, empty, scalar, duplicate or nonexistent `main` entry, bare id, missing `SKILL.md`, mismatched skill name, shared skill and playbook id, a playbook with neither its named source nor a recognized module, orphan translation, translation with different item ids or duplicate tag, applet without its root `index.html`, non-portable path and link, each by cause.
 
 #### environments-20
 
 When an integration suite resolves fixture requests against the stand-in registry [[environments-18](#environments-18)], it shall assert:
 
-- exact, caret and tilde requirements admit and refuse the versions of the table, prereleases only when named [[environments-4](#environments-4)];
-- a two-level graph resolves to the highest solution using only indexes to choose versions, a yanked version is skipped by caret and taken by exact, a suppressed one never, and a cycle resolves [[environments-5](#environments-5)];
-- conflicting requirements are reported by name before anything is installed [[environments-5](#environments-5)];
-- a dependency contributes its whole release and its own public entries, a request cannot narrow them [[environments-2](#environments-2)], two exports of one name are refused until a direct request for the dependency aliases a public path, an alias of support is refused, and a global spec's skill takes its default, shortened or aliased name [[environments-6](#environments-6)];
-- a lock recording a release's registry by another spelling of an origin, resolved again where that release reproduces its version and checksum, keeps the origin in its canonical form, and a previous record naming no valid registry origin is never used as a download address [[environments-5](#environments-5)] [[environments-3](#environments-3)];
-- the lock written is exactly the encoding of [[environments-3](#environments-3)] and installing from it on a second scratch home resolves nothing and yields byte-identical `.spex/packages/` [[environments-3](#environments-3)] [[environments-7](#environments-7)].
+- Reject unknown request fields, an invalid language or noncanonical origin, malformed package names or version requirements, missing or conflicting sources, a Git source without a revision, an absolute or escaping path in a folder or Git source, `select`, a non-map alias, a bare alias key or an invalid placement name [[environments-2](#environments-2)]. Preserve the previous lock in every case.
+- Check the boundaries for exact, caret and tilde requirements, including prereleases admitted only for the named version [[environments-4](#environments-4)].
+- A two-level graph resolves to the highest solution from indexes alone. An exact request can take a yanked version, caret and tilde skip it, and no request takes a suppressed version. A cycle resolves. Conflicting requirements are reported by name before installation [[environments-5](#environments-5)].
+- A dependency contributes its whole release and its own public entries. A direct request for that dependency fixes its source for all dependents [[environments-2](#environments-2)] and can resolve a collision by aliasing a public path [[environments-6](#environments-6)].
+- Refuse aliases for absent entries, support and applets. A name collision involving an alias, launcher or global spec skill names both packages and paths. Neither failure replaces the lock or falls back to an older version [[environments-6](#environments-6)].
+- A global spec skill takes its default, shortened or aliased name. The same alias leaves the project spec path unchanged. Aliasing a skill rewrites only the placed name and aliasing a playbook renames both export and launcher, leaving verified release files intact [[environments-6](#environments-6)] [[environments-8](#environments-8)].
+- Resolving again keeps the canonical form of the locked origin when it reproduces the version and checksum. No download uses an invalid registry origin [[environments-5](#environments-5)] [[environments-3](#environments-3)].
+- Check the request digest, source fields, sorted distinct parents, manifest order of `main`, byte order of packages and files, complete immutable inventories and empty path inventories. Reject incomplete or malformed locks [[environments-3](#environments-3)]. A second scratch home installs from the lock without resolving or rewriting it and yields byte-identical `.spex/packages/` [[environments-7](#environments-7)].
 
 #### environments-21
 
@@ -457,27 +484,45 @@ When an integration suite installs locked environments on a scratch home, it sha
 
 When the integration suite migrates format 2 folders and installs the resulting packages, it shall verify the conversion matrix [[environments-79](#environments-79)]:
 
-- A playbook-only release needs no generated spec. A spec, its translation, a supporting skill, mutually requiring playbooks and an applet move with file contents and modes intact. Kind restrictions, `from` and cross-kind `requires` determine the exact public paths before the catalog disappears.
-- A literal old path in playbook text survives with a review warning. A source folder, translated native folder, unresolved reference, empty public set, collision or destination already present causes a named refusal. No case changes the source or an existing destination or leaves a partial release.
+- A playbook-only release needs no generated spec. A spec, its translation, a supporting skill, mutually requiring playbooks and an applet move with file contents and modes intact. Check the preserved package fields and extensions, original language, flattened paths and sorted `main` with and without `provides`, `from` and cross-kind `requires` [[environments-79](#environments-79)].
+- A folder with `.git/`, `.DS_Store`, linked engines inside a real `node_modules/` directory and compiler history converts without copying those entries or touching link targets. A link in place of `node_modules/` is refused [[environments-79](#environments-79)].
+- The report names the package, destination, exact public entries, discarded metadata and each path change, warns to review embedded paths and requires a fresh version to republish [[environments-79](#environments-79)]. A literal old path in playbook text survives with a review warning.
+- A source artifact or `sources/`, translated native folder, unresolved reference, stray file, missing original, empty public set, collision, invalid output, destination within the source or destination created before or during conversion causes a refusal naming every affected entry [[environments-79](#environments-79)]. No conversion runs release code, contacts a service, changes the environment, source or an existing destination, or leaves a partial release.
 
 #### environments-86
 
 When the integration suite runs the library against a registry with mixed release formats [[environments-18](#environments-18)], it shall verify the following exchanges:
 
-- Only public or authorized packages with available format 3 versions appear in search, with versions newest first and an empty result when every match is incompatible [[environments-81](#environments-81)]. An incompatible exact request or a range with only incompatible matches fails explicitly [[environments-80](#environments-80)].
+- Search returns public packages alone, even with private read access. Check registry order, latest active descriptions, descending compatible versions, omission of yanked and suppressed versions, empty results for an empty query or no eligible release, and failure on a malformed answer [[environments-81](#environments-81)].
+- Mixed indexes skip older formats before interpreting their fields. Exact, ranged and default requests with only incompatible matches identify the package and format and require a compatible publication [[environments-80](#environments-80)].
+- A yanked release retains its files and download for an exact request. Suppression between index and version reads yields a `200` record with the flag and any recorded reason but no files or distribution. The client requests no content and leaves the lock intact [[environments-12](#environments-12)].
 - Resolution reads indexes and only the winners' version records and verified manifests, with no artifact map, while a second install from the same lock uses no indexes [[environments-12](#environments-12)]. Both raw files and a whole archive reproduce the locked inventory [[environments-3](#environments-3)].
 - A mismatched package, version, format, dependency map, archive checksum, manifest digest or public path, or duplicate file path, stops resolution before lock replacement [[environments-12](#environments-12)]. A malformed release discovered during installation leaves the prior tree intact [[environments-7](#environments-7)].
 
+#### environments-90
+
+When the integration suite exercises registry failures over HTTP against the stand-in [[environments-18](#environments-18)], it shall verify the refusal matrix [[environments-89](#environments-89)]:
+
+- A missing package, version or file and a private resource read anonymously or with an unauthorized app grant give indistinguishable `404 not_found` answers for the same route. An authorized read succeeds. Suppressed downloads and raw files yield `410 suppressed` without release bytes.
+- For each status and code, including failed live checks, return the status, code and message to the caller. Reject missing messages, malformed details and mismatched codes as protocol errors. No failed read replaces a lock or installed tree.
+- Check authentication before lookup. Only `invalid_token`, `token_revoked` and `reauth_required` clear the presented grant, leaving a concurrent replacement and other origins' grants intact [[environments-89](#environments-89)].
+- Denied, duplicate, oversized and invalid uploads create no version. An unclaimed org yields `404`, an invalid name `422`. An identical repeat and a repeat after yank or suppression still yield `409`. A `422` exposes every issue with its code, message and any offending path [[environments-89](#environments-89)].
+
 #### environments-87
 
-When a project moves from format 1 requests and lock to format 2, the integration suite shall verify that the old requests and any remaining `select` are refused, the earlier lock cannot be installed or replaced by an ordinary install or a failed update, and an explicit successful update replaces it [[environments-80](#environments-80)], with the old install record reading as not installed [[environments-64](#environments-64)] until the new whole tree replaces it [[environments-7](#environments-7)].
+When the integration suite opens project and host-created global environments with earlier or unsupported inputs, it shall verify the following upgrade cases:
+
+- Inspection and startup report the offending input and recovery without returning the old installation as current [[environments-64](#environments-64)], seeding over it or changing requests, lock, tree or placements [[environments-80](#environments-80)].
+- Refuse format 1 requests, surviving `select` fields and unknown request and lock formats. A format 1 lock blocks both request edits and ordinary installation. A failed explicit update preserves it and a successful update from reviewed format 2 requests replaces it [[environments-80](#environments-80)].
+- A legacy folder, Git revision, built-in seed, export target or publication input is refused by source with recovery guidance [[environments-80](#environments-80)]. The old install record reads as not installed [[environments-64](#environments-64)] until a successful install replaces the whole tree [[environments-7](#environments-7)].
 
 #### environments-88
 
 When the integration suite installs the same multilingual release with and without a host engine and from a live path, it shall verify the placements and host lookups in each case:
 
-- Only a full language-tag match changes the placed spec, including with different tag case. No preference or a partial match yields the original. Native skill entry text and translated companions stay intact [[environments-82](#environments-82)].
-- The playbook alias leads to its native module and two packages' same-id applets lead to their own folders. Missing modules are reported and support entries have no public lookup [[environments-84](#environments-84)]. Each installation exposes the same public entries [[environments-6](#environments-6)].
+- A full language-tag match, including with different tag case, places the translation and returns its filename tag to the calling host. No preference or a partial match places the original and returns `original` [[environments-82](#environments-82)]. Native skill entry text and translated companions stay intact [[environments-82](#environments-82)].
+- A playbook alias leads to the native id and first available module in lookup order, testing each candidate and several together. A source-only playbook installs, but lookup reports its package and native id with no runnable location. Neither operation compiles or imports release code [[environments-84](#environments-84)].
+- Two packages' same-id applets lead to their own folders and root pages. Support entries and suffixed companions have no public lookup [[environments-84](#environments-84)] [[environments-82](#environments-82)]. Each installation exposes the same public entries [[environments-6](#environments-6)].
 
 #### environments-54
 
@@ -520,7 +565,13 @@ When the command line adds and installs a stand-in registry package in a project
 
 #### environments-63
 
-When the integration suite uses the packed package library to add, inspect and publish a project package against a stand-in registry, it shall verify that request edits preserve the reader's comments and unrelated keys and refuse stale revisions [[environments-65](#environments-65)], the resulting lock and placement files give the installed version, source and placement status [[environments-64](#environments-64)], the preview records the captured files, checksum and publishing status with no upload [[environments-59](#environments-59)] [[environments-47](#environments-47)], and publication sends the same bytes in one archive and checks the registry receipt [[environments-83](#environments-83)].
+When the integration suite uses the packed library to add, inspect and publish a project package against the stand-in registry [[environments-18](#environments-18)], it shall verify the following flow:
+
+- Request edits preserve comments and unrelated keys and refuse stale revisions [[environments-65](#environments-65)]. Inspection reports the installed version, source and placement status [[environments-64](#environments-64)].
+- Preview reports the captured files, checksum and publishing status without uploading [[environments-59](#environments-59)] [[environments-47](#environments-47)]. Neither preview nor upload includes Git metadata, `.DS_Store`, `node_modules/` with linked engines or the excluded compiler outputs [[environments-1](#environments-1)].
+- Check publishing authority afresh for preview and upload. A signed-out preview is unchecked, a signed-in authorized preview is checked, and neither permits upload after losing access. Distinguish an absent org from a malformed or unavailable list and a rejected grant, with no upload on any refusal [[environments-47](#environments-47)].
+- Publication sends one gzip `PUT` to the package version URL. Check the archive root, captured bytes and digest. Only a `201` receipt matching the org, package, version and checksum succeeds [[environments-83](#environments-83)].
+- In separate runs return another success status, malformed JSON and a missing or changed value for each receipt field in turn. Each fails without a second upload or changes to the source, requests or lock [[environments-83](#environments-83)] [[environments-59](#environments-59)].
 
 #### environments-56
 

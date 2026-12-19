@@ -20,7 +20,8 @@ Building it or starting a server supplied by the package would run that code out
 
 An applet is a static web application.
 It is served as supplied, without a build or a server supplied by the package.
-Its release layout and validation follow [DR-266](266-spec-package-format-3.md).
+Its entry is always a regular file at `applets/<id>/index.html` under the release layout of [DR-266](266-spec-package-format-3.md).
+Package validation rejects an applet without that entry, naming its id.
 
 ## Consequences
 
