@@ -359,13 +359,15 @@ function search(root: string, wanted: ReadonlyMap<string, string>, found: Map<st
     };
     tops.forEach((object, at) => {
       const commit = chunk[at];
+      // A link noted even where what it leads to is not yet a folder, as
+      // where the folder is empty and so not in the commit at all.
+      const own = unfollowed[at];
+      if (typeof own !== "string" && own.type === "blob") linked = true;
       if (object?.type !== "tree") {
         files.set(commit, null);
         return;
       }
       files.set(commit, []);
-      const own = unfollowed[at];
-      if (typeof own !== "string" && own.type === "blob") linked = true;
       for (const entry of treeEntries(object.data, hashLength)) {
         if (entry.name === "meta.md") {
           if (entry.mode.startsWith("100")) add(commit, "specs/meta.md", entry.oid);

@@ -192,6 +192,35 @@ describe("the marked text of an item's two wordings", () => {
     assert.deepEqual(wrapMarked({ indent: "", segments: [] }, "  "), [""]);
   });
 
+  it("fits a line's last word with the white space the line ends with, a hard break kept within 100 columns", () => {
+    const segments = (last: string) => [
+      { word: "x".repeat(92), kind: "same" as const, sep: "" },
+      { word: last, kind: "new" as const, sep: " " },
+    ];
+    // 2 + 92 + 1 + `{+y+}` is 100 columns: it fits with no white space
+    // after it and wraps where two spaces follow.
+    assert.deepEqual(wrapMarked({ indent: "", segments: segments("y") }, "  "), [`  ${"x".repeat(92)} {+y+}`]);
+    assert.deepEqual(wrapMarked({ indent: "", segments: segments("y"), trail: "  " }, "  "), [`  ${"x".repeat(92)}`, "  {+y+}  "]);
+    // Two columns shorter, it fits with the two spaces, at 100 columns.
+    const fits = wrapMarked({ indent: "", segments: [{ ...segments("y")[0], word: "x".repeat(90) }, segments("y")[1]], trail: "  " }, "  ");
+    assert.deepEqual(fits, [`  ${"x".repeat(90)} {+y+}  `]);
+    assert.equal(fits[0].length, 100);
+  });
+
+  it("fits a plain line's last word with the white space the line ends with, a hard break kept within 100 columns", () => {
+    // 2 + 96 + 1 + 1 is 100 columns: it fits with no white space after it
+    // and wraps where two spaces follow.
+    assert.deepEqual(wrapText(`${"x".repeat(96)} y`, "  "), [`  ${"x".repeat(96)} y`]);
+    assert.deepEqual(wrapText(`${"x".repeat(96)} y  `, "  "), [`  ${"x".repeat(96)}`, "  y  "]);
+    const fits = wrapText(`${"x".repeat(94)} y  `, "  ");
+    assert.deepEqual(fits, [`  ${"x".repeat(94)} y  `]);
+    assert.equal(fits[0].length, 100);
+    // Where the line also wraps before its last word.
+    const words = `${"w ".repeat(48)}${"x".repeat(96)} y  `;
+    assert.ok(wrapText(words, "  ").every((line) => line.length <= 100), wrapText(words, "  ").join("\n"));
+    assert.deepEqual(wrapText(words, "  ").slice(-2), [`  ${"x".repeat(96)}`, "  y  "]);
+  });
+
   it("wraps a plain text line by line, each after its own white space", () => {
     assert.deepEqual(wrapText("a  b\n\n  c", "  "), ["  a  b", "", "    c"]);
     // White space at a line's end, a line of white space alone and

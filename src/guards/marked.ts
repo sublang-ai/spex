@@ -378,12 +378,14 @@ export function wrapMarked(line: MarkedLine, indent: string, width = WIDTH): str
   const lead = indent + line.indent;
   const parts: Segment[][] = [];
   let part: Segment[] = [];
-  for (const segment of line.segments) {
-    if (part.length > 0 && lead.length + renderSegments([...part, segment]).length > width) {
+  line.segments.forEach((segment, at) => {
+    // The last word fits only with the white space the line ends with.
+    const after = at === line.segments.length - 1 ? trail.length : 0;
+    if (part.length > 0 && lead.length + renderSegments([...part, segment]).length + after > width) {
       parts.push(part);
       part = [segment];
     } else part.push(segment);
-  }
+  });
   parts.push(part);
   return parts.map(
     (words, at) =>
@@ -405,14 +407,18 @@ export function wrapText(text: string, indent: string, width = WIDTH): string[] 
       continue;
     }
     const content = source.trimEnd();
-    if (indent.length + content.length <= width) {
+    if (indent.length + source.length <= width) {
       lines.push(indent + source);
       continue;
     }
     const lead = indent + indentOf(content);
+    const tail = source.length - content.length;
+    const words = [...content.slice(indentOf(content).length).matchAll(/(\s*)(\S+)/g)];
     let part = "";
-    for (const [, sep, word] of content.slice(indentOf(content).length).matchAll(/(\s*)(\S+)/g)) {
-      if (part !== "" && lead.length + part.length + sep.length + word.length > width) {
+    for (const [at, [, sep, word]] of words.entries()) {
+      // The last word fits only with the white space the line ends with.
+      const after = at === words.length - 1 ? tail : 0;
+      if (part !== "" && lead.length + part.length + sep.length + word.length + after > width) {
         lines.push(lead + part);
         part = word;
       } else part = part === "" ? word : part + sep + word;

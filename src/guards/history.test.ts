@@ -141,6 +141,16 @@ describe("the earlier wording of an item in the Git history", () => {
     assert.deepEqual(earlierTexts(dir, new Map([["lock-3", digest(text)]])), new Map([["lock-3", text]]));
   });
 
+  it("walks every commit where the specs folder is a link to a folder empty in the first commit walked", () => {
+    const dir = repository();
+    const file = PACKAGE("### lock-3\n\nThe lock shall refuse the taker.");
+    const text = textOf("specs/packages/lock.md", file, "lock-3");
+    commit(dir, { "README.md": "A project.\n", specs: { link: "kept" } });
+    commit(dir, { "kept/packages/lock.md": file });
+    commit(dir, { "kept/packages/lock.md": PACKAGE("### lock-3\n\nLast.") });
+    assert.deepEqual(earlierTexts(dir, new Map([["lock-3", digest(text)]])), new Map([["lock-3", text]]));
+  });
+
   it("reads an underlined heading whose words end in a line of no-break space alone", () => {
     const dir = repository();
     const file = PACKAGE("lock-3\n\u00a0\n---\n\nThe lock shall refuse the taker.");
