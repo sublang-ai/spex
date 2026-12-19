@@ -44,7 +44,7 @@ Specs
 
 Guards
   verify [--full | --revise] [--keep <folder>] [<guard>…]  Check that each guard's protected behavior still holds
-  approve <guard>                                       Record your approval of a guard's rule and cases
+  approve [--full] <guard>                              Record your approval of a guard's rule and cases
 
 spex --version · spex <command> --help · Home: $SPEX_HOME or ~/.spex`;
 
@@ -142,9 +142,12 @@ const HELP: Readonly<Record<string, Help>> = {
     ],
   },
   approve: {
-    usage: "spex approve <guard>",
+    usage: "spex approve [--full] <guard>",
     words: "<guard>",
-    options: [["<guard>", "The guard to approve, by name"]],
+    options: [
+      ["<guard>", "The guard to approve, by name"],
+      ["--full", "Show the rule and every case with its steps, not only what changed since the last approval"],
+    ],
   },
 };
 

@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+/*
+ * Guards package, DR-258: the marked text of an item's earlier and
+ * current wording that `spex approve` prints (guards-86): the words
+ * matched with their tie-breaks, the marks at each gap and line end,
+ * what is escaped, the lines left out and the wrapping.
+ */
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { elide, escapeWord, markLines, markedText, matchWords, sameWords, wordsOf, wrapMarked, wrapText } from "./marked.js";
+
+describe("the marked text of an item's two wordings", () => {
+  it("splits words at white space, each with its line", () => {
+    assert.deepEqual(wordsOf("a  b\n\n\tc"), [
+      { word: "a", line: 0 },
+      { word: "b", line: 0 },
+      { word: "c", line: 2 },
+    ]);
+    assert.equal(sameWords("a b\nc", "a  b c"), true);
+    assert.equal(sameWords("a b", "a c"), false);
+  });
+
+  it("matches a longest common subsequence, earlier positions in the earlier text first, then in the current text", () => {
+    assert.deepEqual(matchWords(["a", "b", "a"], ["a"]), [[0, 0]]);
+    assert.deepEqual(matchWords(["a"], ["a", "b", "a"]), [[0, 0]]);
+    assert.deepEqual(matchWords(["a", "b"], ["b", "a"]), [[0, 1]]);
+    assert.deepEqual(matchWords(["x", "a", "b"], ["a", "b", "a"]), [
+      [1, 0],
+      [2, 1],
+    ]);
+    // The longest wins over an earlier one.
+    assert.deepEqual(matchWords(["b", "c", "a", "b", "c"], ["a", "b", "c"]), [
+      [2, 0],
+      [3, 1],
+      [4, 2],
+    ]);
+    assert.deepEqual(matchWords([], ["a"]), []);
+  });
+
+  it("puts the words gone before the words added at each gap", () => {
+    assert.deepEqual(markedText("a b c", "a X Y c"), ["  a [-b-] {+X Y+} c"]);
+    assert.deepEqual(markedText("a b c", "a c"), ["  a [-b-] c"]);
+    assert.deepEqual(markedText("a c", "a b c"), ["  a {+b+} c"]);
+  });
+
+  it("keeps the current text's lines, a line only the earlier text held standing where it stood, and closes a mark at each line's end", () => {
+    assert.deepEqual(markedText("l1 X1\nX2\nX3 l3", "l1 Y1\nY2\nY3 l3"), [
+      "  l1 [-X1-]",
+      "  [-X2-]",
+      "  [-X3-] {+Y1+}",
+      "  {+Y2+}",
+      "  {+Y3+} l3",
+    ]);
+    assert.deepEqual(markedText("a\nb\nc", "a\nc"), ["  a", "  [-b-]", "  c"]);
+    assert.deepEqual(markedText("a b\nc d", "a d"), ["  a [-b c-] d"]);
+    // A line's own white space at its start stays, a blank line stays
+    // blank, and a line two from a mark is left out.
+    assert.deepEqual(markedText("- a\n  b c\n\nd", "- a\n  b X\n\nd"), ["  - a", "    b [-c-] {+X+}", "", "  \u2026"]);
+  });
+
+  it("escapes a text's own marks, its backslashes and a line of … alone, and counts only the command's marks", () => {
+    assert.equal(escapeWord("[-x-]", false), "\\[-x\\-]");
+    assert.equal(escapeWord("{+y+}", false), "\\{+y\\+}");
+    assert.equal(escapeWord("a\\b", false), "a\\\\b");
+    assert.equal(escapeWord("\u2026", true), "\\\u2026");
+    assert.equal(escapeWord("\u2026", false), "\u2026");
+    const lines = markLines("[-a-] b\n\u2026\nc", "[-a-] b\n\u2026\nC");
+    assert.deepEqual(lines.map((line) => line.segments.map((segment) => segment.word)), [["\\[-a\\-]", "b"], ["\\\u2026"], ["c"], ["C"]]);
+    // A line holding only a text's own marks is no marked line.
+    const far = "[-x-] {+y+}\n1\n2\n3\nend";
+    assert.deepEqual(markedText(far, far.replace("end", "END")), ["  \u2026", "  3", "  [-end-]", "  {+END+}"]);
+  });
+
+  it("leaves out each run of lines far from a mark, one … in its place", () => {
+    const earlier = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"].map((n) => `line ${n}`).join("\n");
+    const current = earlier.replace("line 5", "line five");
+    assert.deepEqual(markedText(earlier, current), ["  \u2026", "  line 4", "  line [-5-] {+five+}", "  line 6", "  \u2026"]);
+    const first = earlier.replace("line 0", "line zero");
+    assert.deepEqual(markedText(earlier, first), ["  line [-0-] {+zero+}", "  line 1", "  \u2026"]);
+    assert.deepEqual(elide(markLines("a\nb", "a\nb")), [null]);
+  });
+
+  it("wraps at 100 columns after lines are left out, the marks closed and opened again at each wrap", () => {
+    const words = Array.from({ length: 30 }, (_, at) => `word${at}`);
+    const earlier = words.join(" ");
+    const current = words.map((word, at) => (at >= 10 ? word.toUpperCase() : word)).join(" ");
+    const lines = markedText(earlier, current);
+    assert.ok(lines.every((line) => line.length <= 100), lines.join("\n"));
+    assert.ok(lines.length > 1);
+    for (const line of lines) {
+      const opened = (line.match(/\[-|\{\+/g) ?? []).length;
+      const closed = (line.match(/-\]|\+\}/g) ?? []).length;
+      assert.equal(opened, closed, line);
+    }
+    assert.ok(lines[0].startsWith("  word0 word1"));
+    assert.deepEqual(wrapMarked({ indent: "", segments: [] }, "  "), [""]);
+  });
+
+  it("wraps a plain text line by line, each after its own white space", () => {
+    assert.deepEqual(wrapText("a  b\n\n  c", "  "), ["  a  b", "", "    c"]);
+    const long = `- ${"word ".repeat(30).trim()}`;
+    const wrapped = wrapText(long, "  ");
+    assert.ok(wrapped.length > 1);
+    assert.ok(wrapped.every((line) => line.length <= 100 && line.startsWith("  ")));
+  });
+});
