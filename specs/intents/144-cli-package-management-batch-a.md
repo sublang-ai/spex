@@ -40,7 +40,9 @@ Record each finding's correction or evidence for keeping the behavior, including
 4. [x] E55 — Report an overtaken package swap or placement as a conflict naming the changed file or folder [[environments-7](../packages/environments.md#environments-7)]. Keep the winning installation intact.
    One pair and 15 triples produced 19 successes and 28 conflicts naming `.spex/packages` [[cli-18](../packages/cli.md#cli-18)].
    Every round and retry matched a single install, including both skill ownership records, with no staged or obsolete trees left behind [[environments-21](../packages/environments.md#environments-21)].
-5. [ ] E35 — Render each search result on one line without emitting publisher-controlled terminal controls. Preserve the query and ordinary text.
+5. [x] E35 — Render each search result on one line without emitting publisher-controlled terminal controls. Preserve the query and ordinary text.
+   The packed CLI and the scratch replay kept each package and its versions together, removed terminal controls and preserved ordinary Unicode text and spacing [[cli-15](../packages/cli.md#cli-15)].
+   The registry received the unchanged query without a limit [[environments-81](../packages/environments.md#environments-81)].
 6. [ ] E17 — Give a working refresh path after a skill's declared name changes. Exercise implicit refresh and explicit `--skill` and preserve the old entry.
 7. [ ] E18 — Reject invalid UTF-8 in `meta.yaml` locally during both publish preview and publication, identifying the file and encoding before upload.
 8. [ ] E01, E61 — Report adding a transitive package directly, changing a requirement including a prerelease, and removing an unlocked request even when selected versions stay put. Reserve “Nothing changed.” for a true no-op.

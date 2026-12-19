@@ -27,6 +27,11 @@ spex list
 git add spex.yaml spex.lock
 ```
 
+`spex search` prints one line per match with the package name, description
+and compatible versions, newest first. It replaces tabs and line breaks
+in descriptions with spaces and removes terminal escapes and other
+control characters.
+
 `spex add` adds the newest compatible stable version as `^<version>`.
 To choose the version, use `spex add my-org/toolkit@~1.2.0`.
 After a clone, `spex install` installs what `spex.lock` records. Public

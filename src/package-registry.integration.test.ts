@@ -181,6 +181,24 @@ test("cli-18: oversized, multi-issue, unclaimed and invalid-receipt publications
   f.registry.script.answer(route, null);
 });
 
+test("cli-15: search keeps each package on one line without terminal controls", async () => {
+  const f = await fixture();
+  const query = "EscSeq +?";
+  seed(f, "acme/first", "1.0.0", 3,
+    query + " \x1b[2J\x1b[31mRED\x1b[0m bell\x07 line1\r\nacme/forged\there");
+  seed(f, "acme/second", "2.0.0", 3,
+    query + " café  中文 🧑‍💻\u2028one\u2029two\u0085three\x7f\x08\u202e");
+  const previous = snapshot(f.dir);
+  assert.equal(await ok(f, "search", query), [
+    "acme/first  EscSeq +? RED bell line1 acme/forged here  1.0.0",
+    "acme/second  EscSeq +? café  中文 🧑‍💻 one two three  2.0.0",
+    "",
+  ].join("\n"), "[cli-7] only real results start a line, with ordinary text and spaces preserved");
+  const search = f.registry.script.received.find((request) => request.path === "/api/v1/search");
+  assert.equal(search?.query, `?q=${encodeURIComponent(query)}`, "[cli-7] the registry receives the original query");
+  assert.deepEqual(snapshot(f.dir), previous, "[cli-7] search writes nothing");
+});
+
 test("cli-15: default search keeps the query and registry order, omits legacy releases and never refills twenty matches", async () => {
   const f = await fixture();
   const query = "MaTcH +? &";
@@ -200,8 +218,10 @@ test("cli-15: default search keeps the query and registry order, omits legacy re
   f.registry.script.yank("a/match", "1.3.0");
   f.registry.script.suppress("a/match", "1.1.0");
   assert.equal(await ok(f, "search", "Mixed needle"), [
-    "a/match  Mixed needle", "  1.2.0, 1.0.0",
-    "a-b/match  Mixed needle", "  1.0.0", "zeta/match  Mixed needle", "  1.0.0", "",
+    "a/match  Mixed needle  1.2.0, 1.0.0",
+    "a-b/match  Mixed needle  1.0.0",
+    "zeta/match  Mixed needle  1.0.0",
+    "",
   ].join("\n"), "[cli-7] registry order and only compatible eligible versions, newest first");
   assert.deepEqual(snapshot(f.dir), previous, "[cli-7] search writes nothing");
 });

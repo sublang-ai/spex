@@ -300,7 +300,7 @@ test("cli-15: list heads with the folder and the registry's name, then what is a
   assert.deepEqual(snapshot(empty), {}, "[cli-6] list writes nothing");
 
   const found = await ok(WORK, "search", "other");
-  assert.match(found, /^demo\/other {2}The demo\/other spec package\n {2}2\.0\.0-beta\.1, 1\.2\.0, 1\.0\.0$/m, "[cli-7] the match with its versions, newest first");
+  assert.match(found, /^demo\/other {2}The demo\/other spec package {2}2\.0\.0-beta\.1, 1\.2\.0, 1\.0\.0$/m, "[cli-7] the match with its versions, newest first");
 });
 
 test("cli-15: install from the committed files alone writes no spex.lock and installs byte for byte; again it rewrites nothing", async () => {
@@ -369,7 +369,7 @@ test("cli-15: update takes a newer release, naming both versions, and then says 
   assert.equal((await ok(WORK, "update")).trim(), "Up to date", "[cli-5] nothing moved");
 
   const found = await ok(WORK, "search", "tool");
-  assert.match(found, /^demo\/tool {2}The demo\/tool spec package\n {2}1\.1\.0, 1\.0\.0$/m, "[cli-7] newest first");
+  assert.match(found, /^demo\/tool {2}The demo\/tool spec package {2}1\.1\.0, 1\.0\.0$/m, "[cli-7] newest first");
 });
 
 test("cli-15: remove takes the package out of spex.yaml, the files and the skills; one not added is refused, the built-in as any other", async () => {
