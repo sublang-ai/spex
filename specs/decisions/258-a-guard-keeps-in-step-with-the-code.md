@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-10); revised (2026-12-14).
+Accepted (2026-12-10); revised (2026-12-18).
 Amends [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md).
 Amended by [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-265](265-checks-follow-what-a-change-can-affect.md).
 
@@ -20,8 +20,12 @@ Agents change code often enough that asking a person to approve every revision o
 
 A person's recorded approval covers only the guard item with its cases, the rule and each item either cites directly.
 Following citations further could require renewed approval for changes across much of the project.
-Before writing the items' digests to `approval.json`, `spex approve` prints the guard item's sentence and the rule, each case's kind, label and words above its steps, the other input labels and the comparison with the last approval where available.
-Printing the steps lets a person inspect the drafter's reading because no tool establishes that the steps mean what the words say.
+Before writing the items' digests to `approval.json`, `spex approve` prints a review.
+A first approval, an unreadable last record and `--full` print the whole review: the guard item's sentence and the rule, each case's kind, label and words above its steps, the other input labels and the comparison with the last approval where available.
+Otherwise the review reports in one line that no approved input changed, or shows each changed input and names the unchanged items by their files, so that a person reads the difference and not the whole again.
+A changed input's earlier wording is found in the repository's own Git history by the digest the record holds and marked against the current one; where only white space differs, the current wording is shown with a notice.
+Either review records approval at once; a missing earlier wording never holds it back.
+Printing the steps lets a person inspect the drafter's reading because no tool establishes that the steps mean what the words say, so where inputs differ the review of what changed prints the cases with their steps if the guard item changed or was added, and otherwise names the guard file and says its steps were not compared.
 Ignore old file entries when comparing approval records and omit them on rewrite.
 Report changed, added and missing inputs and require fresh approval when they differ.
 

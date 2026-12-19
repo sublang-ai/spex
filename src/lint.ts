@@ -199,8 +199,8 @@ function plainInlineText(node: Node): string {
   return plain;
 }
 
-function loadFile(basePath: string, relPath: string): SpecFile {
-  const text = readFileSync(join(basePath, relPath), "utf-8");
+function loadFile(basePath: string, relPath: string, given?: string): SpecFile {
+  const text = given ?? readFileSync(join(basePath, relPath), "utf-8");
   const tree = parseMarkdown(text);
 
   const rawHeadings: Omit<HeadingInfo, "slug" | "root">[] = [];
@@ -1546,6 +1546,21 @@ export type SpecItem = {
    * that a reader can tell of a citation whose target is missing. */
   cites: { id: string; relPath: string }[];
 };
+
+/**
+ * The spec items of one file, given its path from the base and its
+ * text, read with the linter's own parser and item rules as
+ * `readSpecItems` reads them: each item's ID and its heading and body
+ * lines. A file outside `specs/packages/` and other than
+ * `specs/meta.md` holds none.
+ */
+export function readFileItems(relPath: string, text: string): { id: string; lines: string[] }[] {
+  const ctx: LintContext = { basePath: "", files: new Map([[relPath, loadFile("", relPath, text)]]), findings: [] };
+  return collectItems(ctx).map((item) => ({
+    id: item.id,
+    lines: item.file.lines.slice(item.heading.line - 1, item.bodyEnd - 1),
+  }));
+}
 
 /**
  * Every spec item under `specs/packages/` and in `specs/meta.md`, read

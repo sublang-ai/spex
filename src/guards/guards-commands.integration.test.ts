@@ -421,19 +421,21 @@ describe("spex verify and spex approve: the commands", { concurrency: 3 }, () =>
     assert.equal(record.inputs["item lock-4"], createHash("sha256").update(lock4).digest("hex"), "lock-4");
     assert.equal(read(dir, APPROVAL), `${JSON.stringify(record, null, 2)}\n`);
 
-    // A second approval of the same inputs leaves the record's file as it is, and says so.
+    // A second approval of the same inputs with --full prints the same
+    // review, leaves the record's file as it is, and says so.
     const written = statSync(join(dir, ...APPROVAL.split("/"))).mtimeMs;
-    const second = await spex(dir, ["approve", GUARD]);
-    assert.ok(second.stdout.endsWith(`\n\nNothing changed since the last approval: ${APPROVAL} stands as it was.\n`), second.stdout);
+    const second = await spex(dir, ["approve", "--full", GUARD]);
+    const same = ran.stdout.replace(`First approval.\nApproved ${GUARD} — commit ${APPROVAL}.\n`, `Nothing changed since the last approval: ${APPROVAL} stands as it was.\n`);
+    assert.equal(second.stdout, same);
     assert.equal(second.code, 0);
     assert.equal(statSync(join(dir, ...APPROVAL.split("/"))).mtimeMs, written);
     // A translation is no input: an edit to one changes nothing approved.
     write(dir, B, `${TRANSLATION_B}\\* A note.\n`);
-    const third = await spex(dir, ["approve", GUARD]);
-    assert.ok(third.stdout.endsWith(`\n\nNothing changed since the last approval: ${APPROVAL} stands as it was.\n`), third.stdout);
+    const third = await spex(dir, ["approve", "--full", GUARD]);
+    assert.equal(third.stdout, same);
     assert.equal(third.code, 0);
     write(dir, SPEC_FILE, swap(SPEC, "refuse the taker", "turn the taker away"));
-    const fourth = await spex(dir, ["approve", GUARD]);
+    const fourth = await spex(dir, ["approve", "--full", GUARD]);
     assert.ok(fourth.stdout.endsWith(`\n\nSince the last approval:\n  changed: item lock-3\nApproved ${GUARD} — commit ${APPROVAL}.\n`), fourth.stdout);
     assert.equal(fourth.code, 0);
   });
@@ -531,7 +533,8 @@ Object.defineProperty(process, "stdout", { value: pipe });
     assert.equal(lineOf(block(verified.stdout), "  Approval:"), "  Approval: approved", verified.stdout);
     const approved = await spex(dir, ["approve", GUARD]);
     assert.equal(approved.code, 0, approved.stderr);
-    assert.ok(approved.stdout.endsWith(`\n\nNothing changed since the last approval.\nApproved ${GUARD} — commit ${APPROVAL}.\n`), approved.stdout);
+    // Nothing above the line that nothing changed: no review of what changed (guards-86).
+    assert.equal(approved.stdout, `Nothing changed since the last approval.\nApproved ${GUARD} — commit ${APPROVAL}.\n`);
     assert.equal(read(dir, APPROVAL), `${JSON.stringify(record, null, 2)}\n`, "written without the file labels");
   });
 
@@ -574,9 +577,9 @@ Object.defineProperty(process, "stdout", { value: pipe });
       [["verify", "--fast"], "spex verify: unknown option --fast\nUsage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]\n"],
       [["verify", "--keep"], "spex verify: --keep needs a folder\nUsage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]\n"],
       [["verify", "lock-10"], "spex verify: lock-10 is no guard under guards/\n"],
-      [["approve"], "spex approve: missing <guard>\nUsage: spex approve <guard>\n"],
-      [["approve", GUARD, "x"], "spex approve: unexpected argument x\nUsage: spex approve <guard>\n"],
-      [["approve", "--yes", GUARD], "spex approve: unknown option --yes\nUsage: spex approve <guard>\n"],
+      [["approve"], "spex approve: missing <guard>\nUsage: spex approve [--full] <guard>\n"],
+      [["approve", GUARD, "x"], "spex approve: unexpected argument x\nUsage: spex approve [--full] <guard>\n"],
+      [["approve", "--since", GUARD], "spex approve: unknown option --since\nUsage: spex approve [--full] <guard>\n"],
     ];
     for (const [args, said] of cases) {
       const ran = await spex(dir, args);

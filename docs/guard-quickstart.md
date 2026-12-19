@@ -96,6 +96,10 @@ spex approve <guard>
 ```
 
 The command asks no question: it prints the rule, the guard item and every case with its steps, and records your approval at once in `guards/<guard>/approval.json`.
+Approving again after a change, it shows only what changed since your last approval.
+Spex marks changed words when it finds the earlier wording.
+Without Git support for `--no-lazy-fetch`, it reports earlier wording unavailable.
+`spex approve --full <guard>` prints the guard and rule statements and every case with its steps, listing cited items only by label.
 If a printed step is not what the case says, delete that file and have your agent correct the case.
 
 ## 5. Verify and commit
@@ -138,7 +142,7 @@ The agent [checks what those tests add](guards.md#strengthen-an-existing-guard) 
 | What changed | What to do |
 | --- | --- |
 | Code the rule depends on | `spex verify` tests the changed code against the model as it stands. If the two no longer match, ask your agent to [bring the guard in step](guards.md#bringing-a-guard-in-step), then commit the revision with the new `checked.json` |
-| The rule, a case, or an item either cites | Ask your agent to update the guard: it has the model and proofs drafted again. Then run `spex approve <guard>` again, since the earlier approval no longer counts |
+| The rule, a case, or an item either cites | Ask your agent to update the guard: it has the model and proofs drafted again. Then run `spex approve <guard>` again, since the earlier approval no longer counts; it shows what changed ([approving again](guards.md#approving-again)) |
 | The code breaks the rule | `spex verify` prints the sequence that shows it; fix the code, not the rule |
 
 ## Use a source checkout

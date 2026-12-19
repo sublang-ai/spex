@@ -213,7 +213,7 @@ after(async () => {
   rmSync(SCRATCH, { recursive: true, force: true });
 });
 
-test("cli-15: --help prints the usage, add and scaffold their lines and options, --version the installed version, each writing nothing", async () => {
+test("cli-15: --help prints the usage, add, scaffold and approve their lines and options, --version the installed version, each writing nothing", async () => {
   const spec = readFileSync(join(ROOT, "specs", "packages", "cli.md"), "utf8").replace(/\r\n/g, "\n");
   const usage = /```text\n([\s\S]*?)\n```/.exec(spec.slice(spec.indexOf("#### cli-21")))?.[1];
   assert.ok(usage, "cli-21 holds the usage block");
@@ -237,6 +237,11 @@ test("cli-15: --help prints the usage, add and scaffold their lines and options,
   for (const line of usage.split("\n").filter((row) => row.startsWith("  scaffold "))) assert.ok(scaffold.split("\n").includes(line), `[cli-21] scaffold's help holds ${JSON.stringify(line)}`);
   for (const option of ["--update", "--lang <code>", "--agents <names>", "-h, --help"]) {
     assert.ok(scaffold.split("\n").some((row) => row.startsWith(`  ${option}  `)), `[cli-21] scaffold's help lists ${option}`);
+  }
+  const approve = await asked("approve", "--help");
+  for (const line of usage.split("\n").filter((row) => row.startsWith("  approve "))) assert.ok(approve.split("\n").includes(line), `[cli-21] approve's help holds ${JSON.stringify(line)}`);
+  for (const option of ["--full", "-h, --help"]) {
+    assert.ok(approve.split("\n").some((row) => row.startsWith(`  ${option}  `)), `[cli-21] approve's help lists ${option}`);
   }
   assert.equal(await asked("--version"), `spex ${installed}\n`, "[cli-21] spex --version prints the installed version");
   assert.deepEqual(snapshot(dir), before, "[cli-21] asking writes nothing in the folder");
