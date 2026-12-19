@@ -7,7 +7,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stringify } from "yaml";
@@ -131,7 +131,105 @@ test("cli-18: version failures show usable exact pins for prereleases and yanked
   seed(yanked, "acme/tool", "1.0.0");
   await refused(yanked, ["add", "acme/tool@^1.2.0"],
     `you asked for acme/tool@^1.2.0, but ${REGISTRY} has only yanked matches (1.2.0) — ${advice}`);
-  await ok(yanked, "add", "acme/tool@1.2.0");
+  assert.ok((await ok(yanked, "add", "acme/tool@1.2.0")).includes("acme/tool 1.2.0 was yanked"));
+});
+
+test("cli-18: yank notices survive exact update and warm and cold locked installs", async () => {
+  const f = await fixture();
+  seed(f, "acme/tool", "1.2.0");
+  f.registry.script.yank("acme/tool", "1.2.0", "\u001b[31mbroken\u001b[0m\t\nbuild\u0007\u202e");
+  const notice = "acme/tool 1.2.0 was yanked: broken build";
+  const added = await ok(f, "add", "acme/tool@1.2.0");
+  assert.ok(added.includes(notice));
+  assert.doesNotMatch(added, /[\u001b\u0007\u202e\t]/, "the reason is safe for terminal output");
+  const lock = readFileSync(join(f.dir, "spex.lock"), "utf8");
+  const updated = await ok(f, "update");
+  assert.ok(updated.includes(notice));
+  assert.equal(readFileSync(join(f.dir, "spex.lock"), "utf8"), lock, "the exact request keeps its release");
+  f.registry.script.clearRequests();
+  assert.ok((await ok(f, "install")).includes(notice));
+  assert.equal(f.registry.script.requests.length, 0, "a warm locked install makes no registry requests");
+
+  const cold = { ...f, dir: join(SCRATCH, `cold-work-${++sequence}`), home: join(SCRATCH, `cold-home-${sequence}`) };
+  mkdirSync(cold.dir);
+  mkdirSync(cold.home);
+  for (const file of ["spex.yaml", "spex.lock"]) copyFileSync(join(f.dir, file), join(cold.dir, file));
+  assert.ok((await ok(cold, "install")).includes(notice));
+  assert.ok(f.registry.script.requests.some((request) => request.includes("/acme/tool/1.2.0")), "a cold install reads release metadata");
+});
+
+test("cli-18: yank list refresh warns and primes the next warm install", async () => {
+  const f = await fixture();
+  seed(f, "acme/tool", "1.2.0");
+  await ok(f, "add", "acme/tool@1.2.0");
+  f.registry.script.yank("acme/tool", "1.2.0", "broken build");
+  const notice = "acme/tool 1.2.0 was yanked: broken build";
+  rmSync(join(f.home, "cache", "registry"), { recursive: true });
+  const before = snapshot(f.dir);
+  assert.ok((await ok(f, "list")).includes(notice));
+  const route = "/api/v1/packages/acme/tool/1.2.0";
+  f.registry.script.answer(route, { status: 503, body: RAW });
+  assert.ok((await ok(f, "list")).includes(notice), "a failed refresh keeps the known warning");
+  assert.deepEqual(snapshot(f.dir), before);
+  f.registry.script.answer(route, null);
+  f.registry.script.clearRequests();
+  assert.ok((await ok(f, "install")).includes(notice));
+  assert.equal(f.registry.script.requests.length, 0);
+  seed(f, "acme/tool", "1.2.0"); // Serve the same immutable bytes as active again.
+  assert.ok(!(await ok(f, "list")).includes("was yanked"));
+  f.registry.script.clearRequests();
+  assert.ok(!(await ok(f, "install")).includes("was yanked"));
+  assert.equal(f.registry.script.requests.length, 0);
+});
+
+test("cli-18: yank update explains a transitive downgrade from a pre-yank lock", async () => {
+  const f = await fixture();
+  for (const version of ["1.1.0", "1.2.0"]) seed(f, "acme/tool", version);
+  const parent = { ...manifest("acme/parent", "1.0.0", 3, "Parent"), main: ["skills/parent"], dependencies: { "acme/tool": "^1.0.0" } };
+  f.registry.script.seed("acme/parent", "1.0.0", packFiles("parent", [
+    { path: "meta.yaml", executable: false, data: Buffer.from(stringify(parent)) },
+    { path: "skills/parent/SKILL.md", executable: false, data: Buffer.from(SKILL.replace("name: help", "name: parent")) },
+  ]));
+  await ok(f, "add", "acme/parent");
+  assert.match(readFileSync(join(f.dir, "spex.lock"), "utf8"), /1\.2\.0/);
+  f.registry.script.yank("acme/tool", "1.2.0", "broken build");
+  const output = await ok(f, "update");
+  assert.ok(output.includes("Updated acme/tool 1.2.0 → 1.1.0"));
+  assert.ok(output.includes("acme/tool 1.2.0 was yanked: broken build"));
+});
+
+test("cli-18: yank saved range refusal names the reason and active recovery without changing the project", async () => {
+  const f = await fixture();
+  for (const version of ["1.0.0", "1.1.0"]) seed(f, "acme/tool", version);
+  await ok(f, "add", "acme/tool");
+  f.registry.script.yank("acme/tool", "1.1.0", "broken build");
+  const previous = snapshot(f.dir);
+  const result = await run(f, "update");
+  assert.equal(result.code, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /spex\.yaml[^\n]*acme\/tool@?[^\n]*\^1\.1\.0/);
+  assert.match(result.stderr, /yanked/);
+  assert.match(result.stderr, /broken build/);
+  assert.match(result.stderr, /1\.0\.0/);
+  assert.match(result.stderr, /(?:set|change|write)[^\n]*1\.0\.0[^\n]*spex\.yaml[^\n]*spex update/);
+  assert.deepEqual(snapshot(f.dir), previous);
+  f.registry.script.clearRequests();
+  assert.ok((await ok(f, "install")).includes("acme/tool 1.1.0 was yanked: broken build"));
+  assert.equal(f.registry.script.requests.length, 0);
+  writeFileSync(join(f.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages: { "acme/tool": { version: "1.0.0" } } }));
+  assert.ok((await ok(f, "update")).includes("Updated acme/tool 1.1.0 → 1.0.0"));
+});
+
+test("cli-18: yank bare add refusal includes the recorded reason", async () => {
+  const f = await fixture();
+  seed(f, "acme/tool", "1.2.0");
+  f.registry.script.yank("acme/tool", "1.2.0", "broken build");
+  const previous = snapshot(f.dir);
+  const result = await run(f, "add", "acme/tool");
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /yanked/);
+  assert.match(result.stderr, /broken build/);
+  assert.match(result.stderr, /spex add acme\/tool@1\.2\.0/);
+  assert.deepEqual(snapshot(f.dir), previous);
 });
 
 test("cli-18: version failures identify the requiring package and direct the fix to it", async () => {

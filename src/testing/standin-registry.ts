@@ -68,6 +68,7 @@ interface Stored {
   publishedAt: string;
   createdAt: string;
   yanked: boolean;
+  yankReason?: string;
   suppressed: boolean;
 }
 
@@ -115,7 +116,7 @@ export interface StandinRegistryScript {
   /** Script a live credential failure before any route or lookup. */
   refuse(reader: string, status: number, code: string, message: string, details?: unknown[]): void;
   /** Yank a version: caret and tilde stop picking it. */
-  yank(name: string, version: string): void;
+  yank(name: string, version: string, reason?: string): void;
   /** Suppress a version as the operator: nothing picks or serves it. */
   suppress(name: string, version: string): void;
   /** Make an org private: a request without a bearer finds nothing
@@ -354,6 +355,7 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
       size: stored.tgz.length,
       published_at: stored.publishedAt,
       yanked: stored.yanked,
+      ...(stored.yankReason === undefined ? {} : { yank_reason: stored.yankReason }),
       suppressed: stored.suppressed,
       ...(stored.suppressed ? {} : {
         files: stored.files.map((file) => ({ path: file.path, size: file.size, sha256: file.sha256, executable: file.executable })),
@@ -512,7 +514,7 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
       },
       answer: (path, answer) => { if (answer === null) answers.delete(path); else answers.set(path, answer); },
       refuse: (reader, status, code, message, details) => { liveRefusals.set(readerKey(reader), { status, code, message, ...(details ? { details } : {}) }); },
-      yank: (name, version) => { find(name, version).yanked = true; },
+      yank: (name, version, reason) => { const stored = find(name, version); stored.yanked = true; stored.yankReason = reason; },
       suppress: (name, version) => { find(name, version).suppressed = true; },
       setPrivate: (org, readers) => { privateOrgs.set(org, new Set([...readers].map(readerKey))); },
       setOrgs: (reader, orgs) => { accountOrgs.set(readerKey(reader), orgs.map((org) => ({ ...org }))); },

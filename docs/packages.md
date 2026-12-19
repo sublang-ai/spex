@@ -257,7 +257,11 @@ installed version.
   available versions. For a prerelease, give its full version, for
   example `spex add my-org/toolkit@1.2.0-beta.1`. A bare add and
   ranges such as `^1.2.0` and `~1.2.0` skip yanked versions. An exact
-  version can still select one if you intend to use it.
+  version or a lock can still select one. Spex warns you when it knows
+  a release was yanked and includes the publisher's reason if available.
+  Run `spex list` to refresh this information for releases from the
+  project's registry. A locked install uses the version information it
+  already has or needs to fetch files, so it can miss a recent yank.
   If another package requires the unavailable version, choose a
   release of that package with a compatible requirement or ask its
   publisher to update it.
@@ -267,7 +271,10 @@ installed version.
   as a dependency, Spex lists who still needs it. The built-in playbooks
   are removable like any other requested package.
 - `spex update` updates every package at once and prints each one whose
-  version changed. It takes no package name.
+  version changed. It takes no package name. If a publisher yanks a
+  release, a range can move you back to an older version. If the range
+  excludes every active version, check the suggested version, edit
+  `spex.yaml` and run `spex update` again.
 - `spex list` heads with the folder and the registry, then lists what
   is **Added** to `spex.yaml`, what is **Installed** with its version
   and source — from the registry, from a folder, from Git or built in —

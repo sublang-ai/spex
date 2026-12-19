@@ -6,10 +6,9 @@
 // matching the query, and print each with its description and versions,
 // newest first.
 
-import { stripVTControlCharacters } from "node:util";
 import { compareVersions, isVersion } from "../lib/environment/index.js";
 import { Environment } from "./environment.js";
-import { parsed, type Command } from "./run.js";
+import { parsed, terminalText, type Command } from "./run.js";
 
 export const search: Command = async (args) => {
   const { positionals } = parsed("search", args, {}, { min: 1, max: Infinity });
@@ -29,10 +28,7 @@ export const search: Command = async (args) => {
   const lines: string[] = [];
   for (const result of found) {
     const versions = result.versions.filter(isVersion).sort((a, b) => compareVersions(b, a));
-    // A publisher's description cannot control the terminal or start another result.
-    const description = stripVTControlCharacters(result.description)
-      .replace(/[\t-\r\u0085\u2028\u2029]+/g, " ")
-      .replace(/[\p{Cc}\p{Bidi_Control}]/gu, "");
+    const description = terminalText(result.description);
     lines.push([result.name, description, versions.join(", ") || "no versions listed"].filter(Boolean).join("  "));
   }
   console.log(lines.join("\n"));

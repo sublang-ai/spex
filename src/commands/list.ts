@@ -19,6 +19,7 @@ import { BUILTIN_PACKAGE_NAME, isGitRequest, isPathRequest, isPathSource, inspec
 import { Environment, inputRefusal, legacyFolder } from "./environment.js";
 import { gitLabel, gitLocators, placeText, skillPlaces, sourceLabel, specLines, table, unnamedText } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
+import { yankLines } from "./versions.js";
 
 /** A package as `spex.yaml` adds it: its version, its folder, or its Git
  * repository at a branch, tag or commit. */
@@ -51,7 +52,8 @@ export const list: Command = async (args) => {
     console.log(`No packages in ${env.root} yet — spex add <org>/<pkg>`);
     return;
   }
-  const registry = await env.registryName(env.registryOf(requests).origin);
+  const { origin } = env.registryOf(requests);
+  const registry = await env.registryName(origin);
   const lines = [`Folder    ${env.root}`, `Registry  ${registry}`];
   const locators = gitLocators(requests, lock);
 
@@ -72,6 +74,7 @@ export const list: Command = async (args) => {
       return [name, packages.get(name)!.version ?? "?", sourceLabel(name, resolution), requiredBy, packages.get(name)!.state];
     }));
     lines.push("Installed", ...names.flatMap((name, at) => [rows[at]!, ...specLines(specs, name, "    ")]));
+    lines.push(...await yankLines(env, origin, lock));
   }
   const skills = names.flatMap((name) => skillPlaces(env.root, lock, name, packages.get(name)!.state, inspection).map((place) => [place.skill, placeText(place)]));
   if (skills.length > 0) lines.push("Skills for agents", ...table(skills));

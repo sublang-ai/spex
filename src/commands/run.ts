@@ -12,10 +12,17 @@
 // a refusal of how a command was called names the cause in the CLI's
 // words, never Node's, followed by the command's one-line usage.
 
-import { parseArgs, type ParseArgsConfig } from "node:util";
+import { parseArgs, stripVTControlCharacters, type ParseArgsConfig } from "node:util";
 
 import { AGENT_TARGETS } from "../append-agent-specs.js";
 import { SUPPORTED_LANGUAGES } from "../copy-templates.js";
+
+/** Keep publisher text on one line and out of the terminal's controls. */
+export function terminalText(value: string): string {
+  return stripVTControlCharacters(value)
+    .replace(/[\t-\r\u0085\u2028\u2029]+/g, " ")
+    .replace(/[\p{Cc}\p{Bidi_Control}]/gu, "");
+}
 
 /** The usage, as cli-21 writes it. */
 export const USAGE = `Usage: spex <command> [options]

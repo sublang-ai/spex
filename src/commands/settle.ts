@@ -57,12 +57,14 @@ import {
   type Requests,
   type Resolution,
   type SpecPlacement,
+  type VersionIndexEntry,
+  type VersionResource,
 } from "../lib/environment/index.js";
 import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
 import type { AuthScope } from "../lib/git-host.js";
 import { incompatibleReleases, legacyFolder, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
-import { versionFailure } from "./versions.js";
+import { versionFailure, yankLines } from "./versions.js";
 
 /** `install`: resolve only where the lock is missing or stale;
  * `resolve`: resolve again from `spex.yaml` whatever the lock holds,
@@ -82,6 +84,7 @@ export interface Settled {
   lockWritten: boolean;
   install: InstallReport;
   exported: ExportReport;
+  warnings: string[];
 }
 
 /** A path source's manifest where its path resolves under the root; null
@@ -212,11 +215,10 @@ export interface RequestEdit {
 }
 
 async function conflictMessage(
-  env: Environment, origin: string, conflicts: Conflict[], requests: Requests, adding?: string,
+  env: Environment, origin: string, conflicts: Conflict[], requests: Requests, previous: Lock | null, adding?: string,
 ): Promise<string> {
   const causes = new Set<string>();
   const grouped = new Map<string, Set<string>>();
-  let registry: string | undefined;
   for (const { name, requirements, placement, incompatible, versions } of conflicts) {
     if (placement?.kind === "alias") {
       const paths = placement.targets.map((path) => path === "spec" ? "spec (global skill only)" : path);
@@ -232,8 +234,7 @@ async function conflictMessage(
       causes.add(`skill ${name} would be placed by ${providers.join(" and ")} — ${action}`);
     } else if (incompatible) causes.add(incompatibleReleases(name, incompatible).message);
     else if (versions) {
-      registry ??= await env.registryName(origin);
-      causes.add(versionFailure(name, registry, versions, { need: requirements[0], requests, adding }));
+      causes.add(await versionFailure(env, origin, name, versions, { need: requirements[0], requests, adding, previous: previous?.packages[name] }));
     } else {
       const details = grouped.get(name) ?? new Set<string>();
       for (const { by, version, requirement } of requirements) {
@@ -287,6 +288,8 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
   let lockVersion: FileVersion = locked?.version ?? null;
   const staleBefore = lock !== null && read !== null ? staleReasons(root, lock, read.text) : null;
   const needsResolve = mode === "resolve" || lock === null || staleBefore !== null;
+  const selected = new Map<string, VersionResource>();
+  const indexes = new Map<string, VersionIndexEntry[]>();
   let lockWritten = false;
   const failedWrite = async (error: unknown): Promise<Refusal> => {
     const target = deniedWrite(root, error);
@@ -327,12 +330,27 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
     try {
       try {
         result = await resolve({
-          requests: read.requests, requestsText: read.text, registry, pathRoot: root, git: env.git,
+          requests: read.requests, requestsText: read.text, pathRoot: root, git: env.git,
+          // Reuse the resolver's answers for notices. A locked install
+          // skips this entirely and reads no index.
+          registry: {
+            ...registry,
+            async index(name) {
+              const index = await registry.index(name);
+              indexes.set(name, index.versions);
+              return index;
+            },
+            async version(name, version) {
+              const record = await registry.version(name, version);
+              selected.set(name, record);
+              return record;
+            },
+          },
           ...(locked?.lock ? { previous: locked.lock } : {}),
         });
         if (!result.ok) {
           const adding = edit?.request ? edit.name : undefined;
-          const message = await conflictMessage(env, instance, result.conflicts, read.requests, adding);
+          const message = await conflictMessage(env, instance, result.conflicts, read.requests, lock, adding);
           throw new Refusal(unnamedText(message, locators));
         }
       } finally {
@@ -404,7 +422,9 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
     throw await failedWrite(error);
   }
   if (edit && !edit.prior) console.log(`Made spex.yaml in ${root}`);
-  return { before: locked?.lock ?? null, staleBefore, lock, resolved: needsResolve, lockWritten, install: report, exported };
+  const before = locked?.lock ?? null;
+  const warnings = edit?.request === null ? [] : await yankLines(env, instance, lock, { selected, previous: before, indexes });
+  return { before, staleBefore, lock, resolved: needsResolve, lockWritten, install: report, exported, warnings };
 }
 
 // -- what a reader is told ----------------------------------------------------

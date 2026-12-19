@@ -30,6 +30,6 @@ export const update: Command = async (args) => {
     ]);
   if (settled.before === null && settled.lockWritten) lines.unshift("Wrote spex.lock");
   else if (lines.length === 0) lines.push("Up to date");
-  lines.push(...missingPathLines(settled), ...leftToAppLines(env.root, settled));
+  lines.push(...missingPathLines(settled), ...leftToAppLines(env.root, settled), ...settled.warnings);
   console.log(lines.join("\n"));
 };

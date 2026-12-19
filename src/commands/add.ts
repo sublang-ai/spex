@@ -38,7 +38,8 @@ export async function settleAndTell(env: Environment, edit: RequestEdit): Promis
     if (settled.exported.changed) lines.push("Updated package placements");
   }
   lines.push(...missingPathLines(settled), ...leftToAppLines(env.root, settled));
-  console.log(lines.length > 0 ? lines.join("\n") : "Nothing changed.");
+  if (lines.length === 0) lines.push("Nothing changed.");
+  console.log([...lines, ...settled.warnings].join("\n"));
 }
 
 /** Why a folder given by `--path` holds no package of `name`, or
@@ -112,7 +113,7 @@ export const add: Command = async (args) => {
     } else {
       const newest = newestRelease(compatible);
       if (!newest && incompatible.length) throw incompatibleReleases(name, incompatible);
-      if (newest === undefined) throw new Refusal(versionFailure(name, await env.registryName(target.origin), compatible));
+      if (newest === undefined) throw new Refusal(await versionFailure(env, target.origin, name, compatible));
       request = { version: `^${newest}` };
     }
   }

@@ -2,18 +2,63 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 import {
-  compareVersions, isPathRequest, parseRequirement, parseVersion, REQUESTS_FILE, satisfies,
-  type Conflict, type ConflictRequirement, type Requests,
+  BUILTIN_PACKAGE_NAME, compareVersions, isPathRequest, isRegistrySource, lockedYank,
+  parseRequirement, parseVersion, REQUESTS_FILE, satisfies,
+  type Conflict, type ConflictRequirement, type Lock, type Requests, type Resolution, type VersionIndexEntry, type VersionResource,
 } from "../lib/environment/index.js";
+import type { Environment } from "./environment.js";
+import { terminalText } from "./run.js";
+
+/** A reason is advisory. Never download content or hold up a command
+ * indefinitely for it, and never consult a different registry. */
+async function noticeRecord(env: Environment, origin: string, name: string, version: string) {
+  return env.registryClientAt(origin).version(name, version, AbortSignal.timeout(2_000)).catch(() => undefined);
+}
+
+function yankReason(record?: VersionResource): string {
+  return record?.yanked && !record.suppressed ? terminalText(record.yank_reason ?? "").trim() : "";
+}
+
+/** List can refresh a locked release. Install uses only records it
+ * already needed. A new solve also tells us which old pins were yanked. */
+export async function yankLines(env: Environment, origin: string, lock: Lock, solve?: {
+  selected: Map<string, VersionResource>; previous: Lock | null; indexes: Map<string, VersionIndexEntry[]>;
+}): Promise<string[]> {
+  const lines = await Promise.all(Object.keys(lock.packages).sort().map(async (name) => {
+    const resolution = lock.packages[name]!;
+    const { source } = resolution;
+    if (!isRegistrySource(source) || name === BUILTIN_PACKAGE_NAME) return [];
+    const notices: string[] = [];
+    const warn = (version: string, record?: VersionResource) => {
+      const reason = yankReason(record);
+      notices.push(`Warning: ${name} ${version} was yanked${reason ? `: ${reason}` : ""}`);
+    };
+    const old = solve?.previous?.packages[name];
+    if (old && isRegistrySource(old.source) && old.source.registry === origin && old.source.version !== source.version) {
+      const { version, checksum } = old.source;
+      if (solve?.indexes.get(name)?.some((v) => v.version === version && v.checksum === checksum && v.yanked && !v.suppressed)) {
+        warn(version, await lockedYank(env.cache, name, old, await noticeRecord(env, origin, name, version)));
+      }
+    }
+    const selected = solve?.selected.get(name);
+    const fresh = source.registry !== origin ? undefined : solve ? selected : await noticeRecord(env, origin, name, source.version);
+    const yanked = source.registry !== origin && selected?.yanked ? selected : await lockedYank(env.cache, name, resolution, fresh);
+    if (yanked) warn(source.version, yanked);
+    return notices;
+  }));
+  return lines.flat();
+}
 
 /** Explain a bare add or a single unmet requirement from the index that
  * failed it. A pin for a dependency cannot relax its parent's requirement. */
-export function versionFailure(
+export async function versionFailure(
+  env: Environment,
+  origin: string,
   name: string,
-  registry: string,
   versions: NonNullable<Conflict["versions"]>,
-  context?: { need: ConflictRequirement; requests: Requests; adding?: string },
-): string {
+  context?: { need: ConflictRequirement; requests: Requests; adding?: string; previous?: Resolution },
+): Promise<string> {
+  const registry = await env.registryName(origin);
   const need = context?.need;
   const parent = need && need.by !== REQUESTS_FILE ? need.by : undefined;
   const saved = context && context.adding !== name;
@@ -40,9 +85,17 @@ export function versionFailure(
   else reason = requirement?.op === "exact" ? "has no such version" : "has no matching version";
 
   const pin = stable ?? choices[0];
-  const list = choices.slice(0, 3).map((entry) => entry.version).join(", ");
+  const previous = context?.previous;
+  const source = previous?.source;
+  const locked = source && isRegistrySource(source) && source.registry === origin ? source.version : undefined;
+  const yank = choices.find((entry) => entry.yanked && entry.version === locked) ?? (pin?.yanked ? pin : undefined);
+  const record = yank && await noticeRecord(env, origin, name, yank.version);
+  const why = yankReason(previous && yank && yank.version === locked ? await lockedYank(env.cache, name, previous, record) : record);
+  const examples = choices.slice(0, 3);
+  if (yank && !examples.includes(yank)) examples.push(yank);
+  const list = examples.map((entry) => entry === yank && why ? `${entry.version}: ${why}` : entry.version).join(", ");
   const label = yanked || prereleases ? "" : pin?.yanked ? "yanked " : "found ";
-  const shown = pin ? ` (${label}${list}${choices.length > 3 ? ", …" : ""})` : "";
+  let shown = pin ? ` (${label}${list}${choices.length > examples.length ? ", …" : ""})` : "";
   let action: string;
   if (parent && context) {
     const source = context.requests.packages[parent];
@@ -52,6 +105,11 @@ export function versionFailure(
       : `choose a different release of ${parent}${where} or ask its publisher to update the requirement`;
   } else if (!pin) {
     action = `ask the publisher of ${name} for an available release`;
+  } else if (saved && yanked && active.length) {
+    active.sort((a, b) => compareVersions(b.version, a.version));
+    const alternative = active.find((entry) => !parseVersion(entry.version).prerelease.length) ?? active[0]!;
+    shown += `. Active: ${active.slice(0, 3).map((entry) => entry.version).join(", ")}`;
+    action = `set ${name} to ${alternative.version} in spex.yaml, then spex update`;
   } else {
     const fix = saved ? `set ${name} to ${pin.version} in spex.yaml, then spex update` : `spex add ${name}@${pin.version}`;
     action = pin.yanked ? `to use a yanked version, ${saved ? "" : "run "}${fix}` : fix;

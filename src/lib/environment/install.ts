@@ -48,7 +48,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
 import { seedServes } from "./builtins.js";
-import { fileVersion, removeTree, VersionConflictError, type FileVersion } from "../files.js";
+import { fileVersion, removeTree, VersionConflictError, writeApplicationFile, type FileVersion } from "../files.js";
 import { canonicalOrigin, instanceFolder, parseOrigin } from "../instance.js";
 import { BUILTIN_PACKAGE_NAME, writeExcludeBlock } from "./exports.js";
 import { portablePathIssues, sha256Hex, type ReleaseManifest } from "./format.js";
@@ -205,8 +205,8 @@ function registryFolder(url: string): string {
 /** Where a registry's version resource is cached: per registry, since
  * each answers for its own releases; none for a version no release may
  * hold. */
-function resourceFile(cache: string, registry: RegistrySource, name: string, version: string): string | null {
-  return isVersion(version) ? join(cache, "registry", registryFolder(registry.url), ...name.split("/"), `${version}.json`) : null;
+function resourceFile(cache: string, origin: string, name: string, version: string): string | null {
+  return isVersion(version) ? join(cache, "registry", registryFolder(origin), ...name.split("/"), `${version}.json`) : null;
 }
 
 /** Where a release archive is cached: by the checksum it was verified
@@ -215,16 +215,45 @@ function archiveFile(cache: string, name: string, source: RegistrySourceLock): s
   return isVersion(source.version) && isChecksum(source.checksum) ? join(cache, "archives", ...name.split("/"), source.version, `${source.checksum}.tgz`) : null;
 }
 
-/** A registry's version resource, from the cache where the answer kept
- * there carries the locked checksum, else asked of the registry. */
-async function cachedResource(cache: string, registry: RegistrySource, name: string, source: RegistrySourceLock): Promise<VersionResource> {
-  const file = resourceFile(cache, registry, name, source.version);
+async function readCachedVersion(file: string | null, name: string, source: RegistrySourceLock): Promise<VersionResource | undefined> {
   if (file !== null && existsSync(file)) {
     try {
       const cached = readVersionResource(name, source.version, JSON.parse(await readFile(file, "utf8")));
       if (cached.checksum === source.checksum) return cached;
-    } catch { /* refetch below */ }
+    } catch { /* No usable record. */ }
   }
+  return undefined;
+}
+
+/** The last known yank for a locked release, without a network request.
+ * Refresh only the mutable fields. If the store has outlived the cache,
+ * remember a new yank only for the exact locked inventory. */
+export async function lockedYank(cache: string, name: string, resolution: Resolution, fresh?: VersionResource): Promise<VersionResource | undefined> {
+  const { source } = resolution;
+  if (!isRegistrySource(source)) return undefined;
+  const file = resourceFile(cache, source.registry, name, source.version);
+  const cached = await readCachedVersion(file, name, source);
+  if (!fresh || fresh.checksum !== source.checksum || fresh.version !== source.version || `${fresh.org}/${fresh.name}` !== name) {
+    return cached?.yanked && !cached.suppressed ? cached : undefined;
+  }
+  if (fresh.suppressed) return undefined;
+  try {
+    if (file && cached && !cached.suppressed && (cached.yanked !== fresh.yanked || cached.yank_reason !== fresh.yank_reason)) {
+      writeApplicationFile(file, { ...cached, yanked: fresh.yanked, yank_reason: fresh.yank_reason });
+    } else if (file && !existsSync(file) && fresh.yanked && !inventoryDifference(fresh.files ?? [], resolution.files)) {
+      await mkdir(dirname(file), { recursive: true });
+      writeApplicationFile(file, fresh);
+    }
+  } catch { /* A notice must not prevent listing or using the release. */ }
+  return fresh.yanked ? fresh : undefined;
+}
+
+/** A registry's version resource, from the cache where the answer kept
+ * there carries the locked checksum, else asked of the registry. */
+async function cachedResource(cache: string, registry: RegistrySource, name: string, source: RegistrySourceLock): Promise<VersionResource> {
+  const file = resourceFile(cache, registry.url, name, source.version);
+  const cached = await readCachedVersion(file, name, source);
+  if (cached) return cached;
   const resource = await registry.version(name, source.version);
   if (file !== null) {
     await mkdir(dirname(file), { recursive: true });
