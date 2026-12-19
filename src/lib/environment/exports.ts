@@ -279,15 +279,18 @@ export function specSkill(options: { name: string; packageName: string; version:
 /** An agent folder's manifest: the skills the last mirror there wrote,
  * and whether that mirror marked each folder it wrote (format 2); one
  * written before folders were marked names its folders alone. */
-interface ExportsRecord { names: string[]; marked: boolean }
+interface ExportsRecord { names: string[]; marked: boolean; text?: string }
 
 function readExportsManifest(dir: string): ExportsRecord {
   const file = join(dir, EXPORTS_MANIFEST);
   if (!existsSync(file)) return { names: [], marked: true };
   try {
-    const value = JSON.parse(readFileSync(file, "utf8")) as { format?: unknown; skills?: unknown };
+    const text = readFileSync(file, "utf8");
+    const value = JSON.parse(text) as { format?: unknown; skills?: unknown };
     const names = Array.isArray(value.skills) ? value.skills.filter((item): item is string => typeof item === "string") : [];
-    return { names, marked: value.format !== 1 };
+    const record: ExportsRecord = { names, marked: value.format !== 1 };
+    if ((value.format === 1 || value.format === 2) && Array.isArray(value.skills)) record.text = text;
+    return record;
   } catch {
     return { names: [], marked: true };
   }
@@ -382,6 +385,8 @@ function realLocation(path: string, depth = 0): string {
 }
 
 function mirror(skillsDir: string, names: string[], folder: string, named: string[], report: ExportReport, rename: (from: string, to: string) => void): string[] {
+  // With nothing to place, only an earlier placement needs attention.
+  if (names.length === 0 && !existsSync(join(folder, EXPORTS_MANIFEST))) return [];
   // The folder as it is on disk, made there where a link points at it
   // before it exists, so the staging copy beside it shares its
   // filesystem even where a link puts it elsewhere.
@@ -447,7 +452,14 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
   const text = `${JSON.stringify({ format: 2, skills: written.sort() }, null, 2)}\n`;
   let current: string | null = null;
   try { current = readFileSync(manifest, "utf8"); } catch { current = null; }
-  if (current !== text) {
+  if (written.length === 0) {
+    // Only remove a recognized manifest that still holds what we read.
+    if (previous.text !== undefined && current !== null) {
+      if (current !== previous.text) throw new VersionConflictError(manifest);
+      rmSync(manifest, { force: true });
+      report.changed = true;
+    }
+  } else if (current !== text) {
     writeFileSync(manifest, text);
     report.changed = true;
   }
@@ -1196,6 +1208,7 @@ function mirrorExports(options: ExportOptions, skillsDir: string, report: Export
   if (workingFolder !== null) {
     for (const { folders, dir, agents, playbooks } of readers("project", workingFolder, () => true)) {
       const written = mirror(skillsDir, exported(playbooks), dir, folders, report, rename);
+      if (written.length === 0) continue;
       report.folders.push({ agents, level: "project", dir });
       for (const folder of folders) excluded.push(`/${folder}/${EXPORTS_MANIFEST}`, ...written.map((name) => `/${folder}/${name}/`), `/${dirname(folder)}/${STAGING_PREFIX}*/`);
       // The staging copy sits beside the folder as it is on disk, which a
@@ -1211,8 +1224,8 @@ function mirrorExports(options: ExportOptions, skillsDir: string, report: Export
   if (userHome !== null) {
     const present = new Set(options.agents);
     for (const { folders, dir, agents, playbooks } of readers("user", userHome, (agent) => present.has(agent))) {
-      mirror(skillsDir, exported(playbooks), dir, folders, report, rename);
-      report.folders.push({ agents, level: "user", dir });
+      const written = mirror(skillsDir, exported(playbooks), dir, folders, report, rename);
+      if (written.length > 0) report.folders.push({ agents, level: "user", dir });
     }
   }
   return report;

@@ -675,6 +675,26 @@ test("environments-6: a support skill is not copied, a peer playbook gets its sk
   assert.ok(existsSync(join(root, ".spex", "packages", "acme", "widgets", "skills", "lint", "SKILL.md")), "[environments-6] installed with the rest");
 });
 
+test("environments-22: a playbook alone needs no other agent folder and a stale empty manifest leaves once", async () => {
+  const root = scratchRoot(true);
+  const releases = {
+    "acme/kit": installRelease(root, "acme/kit", "1.0.0", ["playbooks/make"], { "playbooks/make/make.md": "Roles: maker\n" }),
+  };
+  const first = await place(root, releases);
+  assert.deepEqual(first.folders.map(({ dir }) => dir), [join(root, ".claude", "skills")]);
+  assert.equal(existsSync(join(root, ".agents")), false, "[environments-16] no playbook skill goes here");
+  const dir = join(root, ".agents", "skills");
+  mkdirSync(dir, { recursive: true });
+  const manifest = join(dir, ".spex-exports.json");
+  writeFileSync(manifest, JSON.stringify({ format: 2, skills: [] }));
+  assert.equal((await place(root, releases)).changed, true, "[environments-92] removing just the empty manifest counts");
+  assert.equal(existsSync(manifest), false, "[environments-78] removed the earlier empty manifest");
+  assert.equal((await place(root, releases)).changed, false);
+  writeFileSync(manifest, "The reader's file.\n");
+  assert.equal((await place(root, releases)).changed, false);
+  assert.equal(readFileSync(manifest, "utf8"), "The reader's file.\n", "[environments-8] no Spex manifest to remove");
+});
+
 test("environments-22: placement reports repairs even when the same releases stay installed", async () => {
   const root = scratchRoot(true);
   writeFileSync(join(root, ".git", "info", "exclude"), "");
@@ -805,5 +825,5 @@ test("environments-76: a folder the reader puts under a free name while a placem
   assert.equal(existsSync(join(claude, "kit", PLACED_MARK)), false, "[environments-76] nothing added to it");
   assert.deepEqual(report.skipped, [{ name: "kit", folder: ".claude/skills" }], "[environments-76] the skill left out of that agent folder alone, and reported");
   assert.ok(statSync(join(root, ".agents", "skills", "kit", PLACED_MARK)).isFile(), "placed in the other agent folder");
-  assert.deepEqual(JSON.parse(read(root, ".claude/skills/.spex-exports.json")), { format: 2, skills: [] });
+  assert.equal(existsSync(join(claude, ".spex-exports.json")), false, "[environments-78] no manifest for a skipped skill");
 });

@@ -386,6 +386,38 @@ test("cli-15: list heads with the folder and the registry's name, then what is a
   assert.match(found, /^demo\/other {2}The demo\/other spec package {2}2\.0\.0-beta\.1, 1\.2\.0, 1\.0\.0$/m, "[cli-7] the match with its versions, newest first");
 });
 
+test("cli-15: empty install needs no agent folders and removing the last skill drops its manifests", async () => {
+  const dir = workingFolder(join(SCRATCH, "empty-install"));
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  const agents = [".agents", ".claude"];
+  const empty = "Nothing added yet — spex add <org>/<pkg>\n";
+  const checkRecords = () => {
+    assert.deepEqual(readYaml(join(dir, "spex.lock")).packages, {});
+    assert.deepEqual(readYaml(join(dir, ".spex", "packages", ".spex-install.json")), { format: 3, packages: {} });
+    assert.equal(readFileSync(join(dir, ".gitattributes"), "utf8"), LF_RULES);
+  };
+  assert.equal(await ok(dir, "install"), `Wrote spex.lock\n${empty}`);
+  checkRecords();
+  for (const agent of agents) assert.equal(existsSync(join(dir, agent)), false, "[cli-4] no agent folder created");
+
+  await ok(dir, "add", "demo/tool@1.0.0");
+  for (const agent of agents) {
+    const skills = join(dir, agent, "skills");
+    assert.deepEqual(readYaml(join(skills, ".spex-exports.json")).skills, ["tool"]);
+    writeFileSync(join(skills, "mine.txt"), "Keep me.\n");
+  }
+  await ok(dir, "remove", "demo/tool");
+  checkRecords();
+  for (const agent of agents) {
+    const skills = join(dir, agent, "skills");
+    assert.deepEqual(readdirSync(skills), ["mine.txt"], "[cli-3] the skill and its manifest left together");
+    assert.equal(readFileSync(join(skills, "mine.txt"), "utf8"), "Keep me.\n");
+  }
+  const before = stamps(dir);
+  assert.equal(await ok(dir, "install"), empty);
+  assert.deepEqual(stamps(dir), before, "[cli-4] nothing rewritten or recreated");
+});
+
 test("cli-15: install from the committed files alone writes no spex.lock and installs byte for byte; again it rewrites nothing", async () => {
   // A second clone of the committed environment, placed spec and
   // .gitattributes, made by a Git converting line endings as Git for

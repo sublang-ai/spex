@@ -172,8 +172,14 @@ installed too. A support spec or skill omitted from `main` has no
 placement. Public skills reach every agent. Each one is placed in
 `.claude/skills/<name>/` for Claude Code and `.agents/skills/<name>/` for
 Codex, Gemini CLI, Kimi Code and OpenCode. A playbook's launch skill
-goes to `.claude/skills/` only. A folder of yours under the same name
-stays as it is, and the command says it left that skill out. Each
+goes to `.claude/skills/` only. Spex creates an agent folder only when
+it has a skill to place there. When the last placed skill leaves, Spex
+removes that folder's `.spex-exports.json` and keeps your files. An empty
+install still writes `spex.lock`, the install record under `.spex/` and
+the LF rules in `.gitattributes` if missing.
+
+If you already have a folder with the skill's name, Spex leaves it
+alone and tells you it skipped that skill in that agent folder. Each
 folder Spex places holds a `.spex-placed` file, and the next install
 writes that folder again over any edit. To keep a skill of your own
 under its name, remove the folder and put yours in its place. A copy of
