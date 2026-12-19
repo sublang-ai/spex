@@ -45,7 +45,7 @@ It opens with what was searched: the commit the search ended at, the sources, th
 | Released | whether it reached released code |
 | Checked | `not checked`, or what `guard-history` found: the guard, the commit that last changed the guard's folder, its binding and its probes, the outcome and the commits replayed |
 
-A row whose `Checked` holds an outcome needs no new search. Its replay outcome counts only while the guard it names is unchanged: where `git log -1` on the guard's folder, its binding and its probes gives another commit than the row, treat the row as `not checked`. A **change of intent** or a defect of the opposite direction is a reading of the specs of its day and stays, so that no later search counts it. Search the history after the recorded commit and whatever the file says was left out or only sampled, add the new rows as `not checked`, and move the recorded commit forward while keeping every gap that remains.
+A row whose `Checked` holds an outcome needs no new search. Its replay outcome counts only while the guard it names is unchanged: where `git log -1` on the guard's folder, its binding and its probes gives another commit than the row, or `git status` shows a change to them, treat the row as `not checked`. An outcome `caught when restored` was shown on the code of the commit the row names and counts for that code alone. A **change of intent** or a defect of the opposite direction is a reading of the specs of its day and stays, so that no later search counts it. Search the history after the recorded commit and whatever the file says was left out or only sampled, add the new rows as `not checked`, and move the recorded commit forward while keeping every gap that remains.
 
 ## Compare assertions with recent changes
 
@@ -67,7 +67,7 @@ Merge routes and examples of the same obligation. For example, missing and repea
 
 For each pattern of independent serious fixes, name the shared promise and compare it with the weakest finalist. Try the smallest history combining two conditions that tests exercise separately. What actual loss follows before anyone can repair it? A correct total can conceal a wrong distribution or an obligation that moved in time.
 
-Challenge speculative histories equally. If a patch fixed a local decision and direct fixtures now settle it, what evidence supports a more serious history that those fixtures miss? When the consequences are comparable, favor repeated demonstrated losses across paths over a hypothetical extension of one incident. Keep a quiet rule when a single failure would be materially worse.
+Challenge speculative histories equally. If a patch fixed a local decision and direct fixtures now settle it, what evidence supports a more serious history that those fixtures miss? When the consequences are comparable and the history is strong, favor repeated demonstrated losses across paths over a hypothetical extension of one incident. Keep a quiet rule when a single failure would be materially worse.
 
 ## Return the evidence with each rule
 

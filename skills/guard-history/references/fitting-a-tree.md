@@ -37,9 +37,9 @@ The tree takes its own copy of today's installed dependencies, or a link to them
 
 - Where the past build configuration fails with today's compiler, lay an adapted configuration with `--with <folder>`, limited to how the same sources are compiled.
 - Where the past tree's own build generates a file before compiling, generate it as that tree's build script does and lay it with `--with`.
-- Where the past code imports packages today's install lacks, install that commit's dependencies in a folder outside the project and give `--modules <folder>`. If they cannot be provided, the commit is not replayed.
+- Where the past code imports packages today's install lacks, install that commit's dependencies in a folder outside the project and give its `node_modules` folder with `--modules <folder>`. If they cannot be provided, the commit is not replayed.
 
-To see why a build or the tests fail, read the reasons under the result, then run the binding's `commands` and its `tests` by hand in `<keep>/tree`, with `SPEX_RECORDS` naming an empty folder.
+To see why a build or the tests fail, read the reasons under the result and the output the script prints from its own rerun of the failing step, kept whole under `<keep>/rerun/`.
 
 ## 4. The calls differ
 

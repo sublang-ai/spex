@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=f2528f772b21eccebd6fa2421a95ab1d6d65900488abaace143008ae791f8023 own=41f1514f72423bc80eba757a751e8f96ac2a6cabed9fe8a32e8f0ea50e116c91 -->
+<!-- skill-atlas:source sha256=79ad3a8790b2c4e0801efd20836de8bc86c9b58f3d8e4a0a66505823f00d6f26 own=b3c71ba4392ff6186944e97509ac02fa78666ecf08b786a699436b636233466d -->
 
 # 适配过去的树
 
@@ -38,9 +38,9 @@ node <skill>/scripts/replay.mjs --guard <guard> --at <commit> \
 
 - 如果过去的构建配置在今天的编译器下失败，用 `--with <folder>` 覆盖一份调整过的配置，只限于如何编译同样的源代码。
 - 如果过去的树自己的构建会在编译前生成某个文件，就按那棵树的构建脚本的方式生成它，并用 `--with` 覆盖上去。
-- 如果过去的代码导入了今天的安装中没有的包，就在项目之外的文件夹中安装那个提交的依赖，并给出 `--modules <folder>`。如果无法提供，这个提交就不重放。
+- 如果过去的代码导入了今天的安装中没有的包，就在项目之外的文件夹中安装那个提交的依赖，并用 `--modules <folder>` 给出其中的 `node_modules` 文件夹。如果无法提供，这个提交就不重放。
 
-要查明构建或测试为什么失败，先读结果下面的原因，再在 `<keep>/tree` 中手动运行绑定的 `commands` 和 `tests`，并让 `SPEX_RECORDS` 指向一个空文件夹。
+要查明构建或测试为什么失败，就读结果下面的原因，以及脚本自行重跑失败步骤后打印的输出，完整输出保存在 `<keep>/rerun/` 下。
 
 ## 4. 调用不同
 

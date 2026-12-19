@@ -4249,7 +4249,9 @@ describe('the repository\'s skills', () => {
     assert.deepEqual([...evidence.matchAll(/^\| (Fix|Introduced|Trigger|Old effect|Rule|Released|Checked) \|/gm)].map((m) => m[1]),
       ['Fix', 'Introduced', 'Trigger', 'Old effect', 'Rule', 'Released', 'Checked'], 'the ledger\'s columns in order');
     assert.match(evidence, /\| Checked \| `not checked`, or what `guard-history` found: the guard, the commit that last changed the guard's folder, its binding and its probes, the outcome and the commits replayed \|/);
-    assert.match(evidence, /A row whose `Checked` holds an outcome needs no new search\. Its replay outcome counts only while the guard it names is unchanged: where `git log -1` on the guard's folder, its binding and its probes gives another commit than the row, treat the row as `not checked`/);
+    assert.match(evidence, /A row whose `Checked` holds an outcome needs no new search\. Its replay outcome counts only while the guard it names is unchanged: where `git log -1` on the guard's folder, its binding and its probes gives another commit than the row, or `git status` shows a change to them, treat the row as `not checked`/);
+    assert.match(evidence, /An outcome `caught when restored` was shown on the code of the commit the row names and counts for that code alone/);
+    assert.match(evidence, /When the consequences are comparable and the history is strong, favor repeated demonstrated losses across paths over a hypothetical extension of one incident/);
     assert.match(evidence, /A \*\*change of intent\*\* or a defect of the opposite direction is a reading of the specs of its day and stays, so that no later search counts it/);
     assert.match(evidence, /Search the history after the recorded commit and whatever the file says was left out or only sampled, add the new rows as `not checked`, and move the recorded commit forward while keeping every gap that remains/);
     assert.match(evidence, /required the old effect, in words or by a mechanism they laid down, the repair is no defect of the rule\. Where they were silent or general and the fix first wrote the precise clause, the committed code had a defect/);
@@ -4354,7 +4356,7 @@ describe('the repository\'s skills', () => {
     assert.match(finding, /required the old effect, in words or by a mechanism they laid down/);
     assert.match(finding, /Where they were silent or general and the fix first wrote the precise clause, the old code had a defect\. Only specs and decisions state intent: a commit message that declined a repair does not/);
     assert.match(finding, /^## Start from the ledger$/m);
-    assert.match(finding, /A row whose `Checked` holds an outcome for this guard needs no new replay while the commit it names is still the last to change the guard's folder, its binding and its probes: check with `git log -1` on those paths\. Every other row is an estimate: check its commits, its intent of the day and its attribution yourself\. Then search the history after the ledger's commit and whatever it says was left out or only sampled/);
+    assert.match(finding, /A row whose `Checked` holds an outcome for this guard needs no new replay while the commit it names is still the last to change the guard's folder, its binding and its probes: check with `git log -1` and `git status` on those paths\. An outcome `caught when restored` holds for the code of the commit the row names\. Every other row is an estimate: check its commits, its intent of the day and its attribution yourself\. Then search the history after the ledger's commit and whatever it says was left out or only sampled/);
     assert.match(finding, /^4\. Read the intent at that commit too\..*the defect was introduced by that later commit, and the commit before it is no control/m);
     assert.match(finding, /Where a fix repairs several effects, find the introducing commit of each/);
 
@@ -4418,7 +4420,8 @@ describe('the repository\'s skills', () => {
     assert.match(report, /what was searched: the paths and their earlier names, the range of history/);
     assert.match(report, /every fitting used, with each adapter's whole difference/);
     assert.match(report, /the forbidden case the code carried out or the clause of the rule where no case names it, and the step of the wrong effect in plain words/);
-    assert.match(report, /Where the person asked for the ledger to be updated, write in each defect's `Checked` column the guard, the commit that last changed the guard's folder, its binding and its probes, the outcome and the commits replayed, add a row for each defect the ledger lacked, and change nothing else in it/);
+    assert.match(report, /Where the person asked for the ledger to be updated, write in each defect's `Checked` column the guard, the commit that last changed the guard's folder, its binding and its probes, the outcome and the commits replayed, which for a restored fault is today's commit\./);
+    assert.match(report, /Write an outcome only from replays whose script printed no uncommitted file among those paths: commit them first, or leave the row as it was\. [Aa]dd a row for each defect the ledger lacked, and change nothing else in it/);
     assert.match(report, /how many past defects it would have stopped at their commits, how many more before their fixes, how many more it flagged, how many more it saw without a control, and how many more it catches only when restored\. Say plainly when the count is zero/);
     assert.match(report, /whether to keep the guard is the person's decision/);
   });
