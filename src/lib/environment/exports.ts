@@ -53,8 +53,8 @@ import { parseDocument, stringify as stringifyYaml } from "yaml";
 import { readVersioned, sha256, VersionConflictError, writeVersionedBytes } from "../files.js";
 import { AGENT_FOLDERS } from "./agent-folders.js";
 import { rewriteForTree } from "./citations.js";
-import { SPEX_DIR, ensureSpexDir, skillsDir as generatedSkillsDir } from "./layout.js";
-import { missingPathSources } from "./install-record.js";
+import { SPEX_DIR, skillsDir as generatedSkillsDir } from "./layout.js";
+import { missingPathSources, withInstalledTree } from "./install-record.js";
 import { currentPackages, readInputs, requireCurrentPackages, type CurrentPackages, type CurrentRelease } from "./current.js";
 import { playbookModuleCandidates } from "./release.js";
 import { isPathSource, resolutionVersion, type Lock, type Resolution, type SourceLock, type Staleness } from "./lock.js";
@@ -1067,9 +1067,13 @@ export function inspectEnvironment(root: string, options: {
 
 /** Export an installed environment (environments-8). */
 export async function exportEnvironment(options: ExportOptions): Promise<ExportReport> {
+  const { root, lock, workingFolder } = options;
+  const pathRoot = options.pathRoot === undefined ? workingFolder ?? root : options.pathRoot;
+  return withInstalledTree(root, () => requireCurrentPackages(root, lock, pathRoot), (current) => placeEnvironment(options, current));
+}
+
+function placeEnvironment(options: ExportOptions, { requests, releases, recorded }: CurrentPackages): ExportReport {
   const { root: envRoot, lock, workingFolder } = options;
-  const pathRoot = options.pathRoot === undefined ? workingFolder ?? envRoot : options.pathRoot;
-  const { requests, releases, recorded } = requireCurrentPackages(envRoot, lock, pathRoot);
   for (const name of recorded) {
     if (!releases.has(name)) throw new VersionConflictError(join(envRoot, SPEX_DIR, "packages", name));
   }
@@ -1080,7 +1084,6 @@ export async function exportEnvironment(options: ExportOptions): Promise<ExportR
   // Spec packages whose provided spec cannot be read here: what the
   // record says of their copies stands.
   const unread = new Map<string, Set<string>>();
-  ensureSpexDir(envRoot);
   // The skills are generated whole into a folder beside `.spex/skills/`
   // and swapped in only where they differ, so an export that changes
   // nothing rewrites no file (cli-4).

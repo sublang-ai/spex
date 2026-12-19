@@ -1434,6 +1434,65 @@ test("cli-18: a denied lock or placement write undoes a first add and preserves 
   }
 });
 
+/** A locked project with a skill and a spec, as on a fresh checkout. */
+async function lockedProject() {
+  const seed = project();
+  writeFileSync(join(seed, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  await ok(seed, "add", "demo/other");
+  const dir = project();
+  for (const file of ["spex.yaml", "spex.lock", ".gitattributes"]) copyFileSync(join(seed, file), join(dir, file));
+  return { dir, expected: snapshot(seed) };
+}
+
+test("cli-18: concurrent installs preserve the tree that arrived during a download", async () => {
+  const { dir, expected } = await lockedProject();
+  const hold = registry.script.holdDownload();
+  const pending = spexAt(join(SCRATCH, "cold"), dir, "install");
+  let winner;
+  try {
+    await Promise.race([hold.reached, pending.then((ran) => assert.fail(ran.stdout + ran.stderr))]);
+    await ok(dir, "install");
+    winner = stamps(dir);
+  } finally {
+    hold.release();
+  }
+  const late = await pending;
+  assert.equal(late.code, 1, late.stdout + late.stderr);
+  assert.equal(late.stderr, "spex install: .spex/packages changed meanwhile — retry\n", "[cli-13] name the changed tree");
+  assert.deepEqual(stamps(dir), winner, "[environments-7] the delayed installer replaced nothing");
+  assert.deepEqual(snapshot(dir), expected);
+  await ok(dir, "install");
+  assert.deepEqual(stamps(dir), winner, "[cli-4] retry rewrites nothing");
+});
+
+test("cli-18: concurrent installs cannot take a skill between its placement and its ownership record", async () => {
+  const { dir, expected } = await lockedProject();
+  // Start a second packed CLI just as the first publishes the skill.
+  const preload = join(SCRATCH, "race-placement.cjs");
+  const result = join(SCRATCH, "racing-install.json");
+  writeFileSync(preload, `
+    const fs = require("node:fs");
+    const rename = fs.renameSync;
+    fs.renameSync = function(from, to) {
+      rename(from, to);
+      if (to === require("node:path").resolve(".agents/skills/other")) {
+        const child = require("node:child_process").spawnSync(process.execPath, [process.argv[1], "install"], { encoding: "utf8", timeout: 15000 });
+        fs.writeFileSync(process.env.RESULT, JSON.stringify({ code: child.status, stderr: child.stderr }));
+      }
+    };
+    require("node:module").syncBuiltinESMExports();
+  `);
+  const winner = await runPackedCli(CLI, dir, HOME, ["install"], { RESULT: result }, preload);
+  assert.equal(winner.code, 0, winner.stdout + winner.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(result, "utf8")), {
+    code: 1, stderr: "spex install: .spex/packages changed meanwhile — retry\n",
+  }, "[cli-13] report the conflict without staging paths");
+  assert.deepEqual(snapshot(dir), expected, "[environments-78] both agent folders record the placed skill");
+  const before = stamps(dir);
+  await ok(dir, "install");
+  assert.deepEqual(stamps(dir), before, "[cli-4] retry preserves the winning placements");
+});
+
 test("cli-18: exit 0, 1 and 130 with the cause on standard error, no token printed, an interrupted install leaving the last files and lock", async () => {
   // A refusal: 1, its cause on standard error naming the command.
   const unknown = await spex(WORK, "install", "--bogus");

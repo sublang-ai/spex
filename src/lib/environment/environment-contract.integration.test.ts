@@ -24,7 +24,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { fileVersion, removeTree } from "../files.js";
+import { fileVersion, removeTree, VersionConflictError } from "../files.js";
 import { instanceFolder } from "../instance.js";
 import {
   ContentStore,
@@ -491,6 +491,14 @@ test("environments-21: files land with bytes and flags as copies from a store ke
   const lock = locked(await resolveText(home.clone, text));
   await writeLock(join(home.clone, "spex.lock"), lock);
   const base = { root: home.clone, store: home.store, cache: home.cache, registry: client, git: gitSource(home.cache), pathRoot: null };
+  // A first install overtaken while staging publishes nothing, even
+  // when the new lock has identical selections.
+  const lockFile = join(home.clone, "spex.lock");
+  const editedLock = `# concurrent edit\n${readFileSync(lockFile, "utf8")}`;
+  await assert.rejects(installAsOnDisk({ ...base, lock, beforeReplace: () => writeFileSync(lockFile, editedLock) }),
+    (error: unknown) => error instanceof VersionConflictError && error.file === lockFile);
+  assert.equal(readFileSync(lockFile, "utf8"), editedLock);
+  assert.equal(existsSync(join(home.clone, ".spex")), false, "[environments-7] no install directory created");
   const report = await installAsOnDisk({ ...base, lock });
   assert.deepEqual(report, { installed: ["acme/kit"], missingPaths: [], unchanged: false, engineKept: [] });
 

@@ -37,7 +37,9 @@ Record each finding's correction or evidence for keeping the behavior, including
 3. [x] E40 — Handle an unwritable project and an unwritable spec destination. Leave the prior request and lock intact on these failed adds, preserve concurrent edits and name the file and remedy on add, install and remove.
    Both permission replays preserved the input bytes and all four retries succeeded after restoring write access [[cli-18](../packages/cli.md#cli-18)].
    The spec placement failure left the committed package tree in place [[environments-7](../packages/environments.md#environments-7)].
-4. [ ] E55 — Report an overtaken package swap or placement as a conflict naming the changed file or folder [[environments-7](../packages/environments.md#environments-7)]. Keep the winning installation intact.
+4. [x] E55 — Report an overtaken package swap or placement as a conflict naming the changed file or folder [[environments-7](../packages/environments.md#environments-7)]. Keep the winning installation intact.
+   One pair and 15 triples produced 19 successes and 28 conflicts naming `.spex/packages` [[cli-18](../packages/cli.md#cli-18)].
+   Every round and retry matched a single install, including both skill ownership records, with no staged or obsolete trees left behind [[environments-21](../packages/environments.md#environments-21)].
 5. [ ] E35 — Render each search result on one line without emitting publisher-controlled terminal controls. Preserve the query and ordinary text.
 6. [ ] E17 — Give a working refresh path after a skill's declared name changes. Exercise implicit refresh and explicit `--skill` and preserve the old entry.
 7. [ ] E18 — Reject invalid UTF-8 in `meta.yaml` locally during both publish preview and publication, identifying the file and encoding before upload.

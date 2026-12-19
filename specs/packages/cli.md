@@ -211,6 +211,7 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | Case | Cause |
 | --- | --- |
 | a write denied while changing, installing or placing packages | `cannot write <file or folder> — make the folder writable, then retry`, naming the destination, omitting temporary paths and calling for review of any input left unrestored |
+| an install overtaken during replacement or placement [[environments-7](environments.md#environments-7)] | `<file or folder> changed meanwhile — retry`, naming the affected destination, never a staging path |
 | the registry lists no `<org>/<pkg>` to a device signed out there | `<org>/<pkg>: not at <registry>, or private — spex login, then retry` |
 | the registry lists no `<org>/<pkg>` to the account signed in there | `<org>/<pkg>: not at <registry>, or not shared with @<login> — check the name, or ask its owner` |
 | the registry refuses the account a read of `<org>/<pkg>` (403 `forbidden`) | `<org>/<pkg>: not shared with @<login> at <registry> — ask its owner` |
@@ -290,6 +291,7 @@ When the packed CLI runs the outcome matrix against the stand-in registry, the i
 
 - Exercise each case in the causes table and check its phrase on standard error, including private reads signed out and signed in at `add`, `install` and `update`, and an invalid publication with several reported issues.
 - Deny project writes during add, install and remove and deny a spec placement during add. Check the named destination and remedy [[cli-13](#cli-13)], the previous request and lock bytes or absence after failed adds, and preservation of a concurrent edit to either file [[cli-2](#cli-2)].
+- Overlap two installs during package replacement and skill placement. Check the conflict and exit status [[cli-13](#cli-13)], the winning files and placement records, and that retrying leaves them unchanged [[cli-4](#cli-4)].
 - Check the distinct guidance for throttling, both defined server failures, an unexpected `503`, malformed success and error replies, and a mismatched error code. Preserve the status where specified and expose no runtime or library text [[cli-13](#cli-13)].
 - Interrupt an install mid-download and verify that the previous files and lock remain intact [[cli-13](#cli-13)].
 

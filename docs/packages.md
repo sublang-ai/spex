@@ -136,6 +136,11 @@ checked against the digests in `spex.lock` and kept once in the home's
 `store/`, then copied into `.spex/packages/`, as npm copies from its
 cache, so a folder's installed files are its own.
 
+If two installs overlap in the same project, one may stop with
+`.spex/packages changed meanwhile — retry`. Let the other install finish,
+then run `spex install` again. Spex keeps the other install's packages
+and placements if they already match.
+
 Only the explicit paths in a package's `meta.yaml` `main` list are
 placed or publicly discoverable. Support files and translations are
 installed too. A support spec or skill omitted from `main` has no

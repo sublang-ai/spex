@@ -56,7 +56,7 @@ import { parseRequests } from "./requests.js";
 import { captureFolder } from "./capture.js";
 import { requireCurrentPackages } from "./current.js";
 import type { GitCredential, GitSource } from "./git-source.js";
-import { INSTALL_RECORD, installRecord, missingPathSources, treeMatches } from "./install-record.js";
+import { INSTALL_RECORD, installRecord, missingPathSources, treeMatches, withInstalledTree } from "./install-record.js";
 import { isGitSource, isPathSource, isRegistrySource, lockStaleness, parseLockValue, type Lock, type LockedFile, type RegistrySourceLock, type Resolution } from "./lock.js";
 import { ownFolderIssue, ownPathIssue, ownPathMessage, type OwnPathIssue } from "./own-paths.js";
 import { readVersionResource, RegistryError, registryHost, type RegistrySource, type VersionResource } from "./registry.js";
@@ -64,7 +64,7 @@ import { readReleaseManifestSync, validateRelease } from "./release.js";
 import { isVersion } from "./semver.js";
 import { DigestError, type ContentStore } from "./store.js";
 import { unpackRelease } from "./archive.js";
-import { ensureSpexDir, installedDir } from "./layout.js";
+import { installedDir } from "./layout.js";
 
 export { INSTALL_RECORD, installedPackages, missingPathSources, recordedPackages } from "./install-record.js";
 
@@ -534,6 +534,8 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
   if (confined && pathRoot !== null) await assertConfined(lock, pathRoot);
   if (engine !== undefined) linkPathSources(playbooks, engine);
   const target = installedDir(root);
+  const tree = () => lstatSync(target, { bigint: true, throwIfNoEntry: false })?.ino;
+  const prior = tree();
   let record = installRecord(lock);
   if (treeMatches(target, lock, record)) {
     // Installed already, by this app or an earlier one: each playbook is
@@ -588,10 +590,11 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
     engineKept = await prepareInstalled(staging, placed, engine, (folder) => join(target, relative(staging, folder)));
     writeFileSync(join(staging, INSTALL_RECORD), JSON.stringify(record));
     await options.beforeReplace?.();
-    // Checked at the instant before the swap, nothing awaited between.
-    assertCurrent(options);
-    ensureSpexDir(root);
-    replaceTree(staging, target, join(options.cache, "trash", id));
+    withInstalledTree(root, () => assertCurrent(options), () => {
+      // Another installer can publish the very same lock while we fetch.
+      if (tree() !== prior) throw new VersionConflictError(target);
+      replaceTree(staging, target, join(options.cache, "trash", id));
+    });
   } catch (error) {
     // The failure's own cause is reported, never a cleanup's.
     try { removeTree(staging); }

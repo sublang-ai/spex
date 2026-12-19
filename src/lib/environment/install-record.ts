@@ -4,12 +4,56 @@
 // Installation and read-only host queries use the same evidence of
 // which immutable releases stand under .spex/packages/ (environments-64).
 import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
-import { installedDir } from "./layout.js";
+import { withFileLockSync } from "@openclaw/fs-safe/file-lock";
+import { isObject, VersionConflictError } from "../files.js";
+import { ensureSpexDir, installedDir, spexDir } from "./layout.js";
 import { isPathSource, sourceValue, type Lock, type Resolution } from "./lock.js";
 
 /** The installed tree's record of what it holds, beside the packages. */
 export const INSTALL_RECORD = ".spex-install.json";
+
+/** A killed writer can leave its sidecar behind. Never retire a live
+ * local writer just because copying a large tree took a long time. */
+function writerGone({ payload, lockPath }: { payload: unknown; lockPath: string }): boolean {
+  if (isObject(payload) && payload.host === hostname() && typeof payload.pid === "number" && payload.pid > 0) {
+    try { process.kill(payload.pid, 0); return false; }
+    catch (error) { return (error as NodeJS.ErrnoException).code === "ESRCH"; }
+  }
+  // Allow for a writer still filling in the sidecar.
+  const stat = lstatSync(lockPath, { throwIfNoEntry: false });
+  return !!stat && Date.now() - stat.mtimeMs > 30_000;
+}
+
+/** A swap and a placement both need this environment's installed tree
+ * to stand throughout their synchronous update (environments-7). */
+export function withInstalledTree<T, R>(root: string, check: () => T, update: (current: T) => R): R {
+  // An overtaken first install must not even create .spex/. Check
+  // again under the lock, since another writer may get there first.
+  if (!existsSync(spexDir(root))) {
+    check();
+    ensureSpexDir(root);
+  }
+  const target = installedDir(root);
+  try {
+    return withFileLockSync(target, {
+      payload: () => ({ host: hostname(), pid: process.pid }),
+      timeoutMs: 1000,
+      staleRecovery: "remove-if-unchanged",
+      shouldReclaim: writerGone,
+      shouldRemoveStaleLock: writerGone,
+    }, () => {
+      const current = check();
+      ensureSpexDir(root);
+      return update(current);
+    });
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code;
+    if (code === "file_lock_timeout" || code === "file_lock_stale") throw new VersionConflictError(target);
+    throw error;
+  }
+}
 
 /** The path sources of a lock this device lacks where their paths
  * resolve (environments-7). */
