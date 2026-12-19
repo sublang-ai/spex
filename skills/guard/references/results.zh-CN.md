@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=6d723138c94ac3b992f74899cccc62e171376c0362864fe602c85e3fbcc1b346 own=083d4d394db9137ce5802dbb49d5d4b12a086ef86cad3d782fd9bf55a5e21929 -->
+<!-- skill-atlas:source sha256=b55645679fc6f975f0291c3fa1c84f470f78639e32a78877046f13b0b7f3f699 own=1d9c4913145a9f456da543d6737aeb6cdaea98c00410f517db16f478130366af -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -1344,7 +1344,7 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 批准前后运行 `spex verify <guard>`。
 它记录用户所批准的东西：守卫条目、规则以及两者引用的每个条目，别无其他。
 转译、证明、留存缺陷、绑定以及守卫文件中用例的各步都不在批准之内。
-它依次打印：
+第一次批准、上一份记录无法读取以及给出 `--full`（放在守卫之前或之后均可）时，它依次打印完整的审阅：
 
 1. `<guard> — the guard item:`，其下是守卫条目的语句；
 2. `<behavior item> — the rule:`，其下是规则的语句；
@@ -1353,10 +1353,31 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 5. 守卫相对于上一份记录的状况：`First approval.`、`Since the last approval:`（其下是 `changed: …`、`added: …` 和 `gone: …` 各行），或 `The last record cannot be read — <path>: <cause>.`；
 6. 记录写入之后，打印 `Approved <guard> — commit guards/<guard>/approval.json.`。
 
-如果自上次批准以来没有任何变化，它什么都不写，并以这一行代替第 5 和第 6 项结束：`Nothing changed since the last approval: guards/<guard>/approval.json stands as it was.`
+给出 `--full` 而自上次批准以来没有任何变化时，它什么都不写，并以这一行代替第 5 和第 6 项结束：`Nothing changed since the last approval: guards/<guard>/approval.json stands as it was.`
 如果记录在一个布局不同的文件中存有同样的摘要，例如早先版本在条目的摘要旁边还写了文件的摘要，它会在第 5 项打印 `Nothing changed since the last approval.`，并重新写入记录。
+
+其余情况下，它打印自上次批准以来变了什么，代替第 1 至第 5 项：
+
+1. 没有任何变化时，只打印与给出 `--full` 时相同的那一行，什么都不写；记录布局不同时，只打印 `Nothing changed since the last approval.`，并重新写入记录；
+2. `<guard> — checks the rule <rule id>. Since the last approval:`；
+3. 按标签的排序，为每个已改变、新增或消失的条目各打印一项：`changed: <label> — <path>`，其下是早先文本与当前文本合成的一份标记文本；`added: <label> — <path>`，其下是当前文本；或 `gone: <label>`，其下是早先文本；
+4. 守卫条目改变或新增时，像上面第 3 项那样打印每个用例及其各步；
+5. 有未变条目时，打印 `Unchanged, not printed here:`，其下每个未变条目一行 `<label> — <path>`；
+6. 未打印用例时，打印 `Not an approved input, not compared: the steps of its cases — <path of the guard file>`；
+7. `To see the rule and every case with its steps: spex approve --full <guard>`。
+
+在标记文本中，只有早先文本含有的词放在 `[-` 与 `-]` 之间，只有当前文本含有的词放在 `{+` 与 `+}` 之间；在同一打印行内，消失的词位于新增的词之前。
+跨行时，消失的词放在其所在行中下一个保留的词所在的行；其后没有保留的词时，放在最后一个保留的词之后。因此 `a X b` 改为分两行的 `a Y` 与 `b` 时，打印 `a {+Y+}`，下一行是 `[-X-] b`。
+含有标记的每一行，以及两个在两份文本中都相邻匹配的词之间空白或换行不同的每一行，连同其相邻行都会保留，其余各行每一段以一行 `…` 代替；跨行的标记在每行末尾关闭，并在下一行开头重新打开。
+有这样的空白或换行不同时，该项以 `white space or line breaks also differ` 一行结束。
+折行只在空白处断开，并保留条目自身的换行与空白。
+条目本身含有的 `[-`、`-]`、`{+`、`+}`、反斜杠，或单独一个 `…` 的行，打印时前面加一个反斜杠。
+只有空白或换行不同时，该项写 `only white space or line breaks differ; as it stands:`，其下是当前文本。
+早先文本是上一份记录所存摘要对应的那个条目，在仓库已持有的历史中、从 `HEAD` 可达的某个提交里找到，无论其文件当时位于何处；不会抓取任何内容。
+没有提交含有它、项目不是 Git 仓库、Git 无法运行或不支持 `--no-lazy-fetch` 时，已改变的项写 `earlier wording unavailable; as it stands:`，其下是当前文本，消失的项写 `earlier wording unavailable`；批准照样记录。
+
 成功时以 `0` 退出。
-如果写入失败，标准输出中保留至第 5 步的审阅内容，标准错误中给出原因，命令以 `1` 退出，不打印 `Approved` 行。
+如果写入失败，标准输出中保留审阅内容，标准错误中给出原因，命令以 `1` 退出，不打印 `Approved` 行。
 对于无法被检查的守卫，它以 `1` 退出并给出原因，什么都不写。
 在每个用例之下打印各步，是为了让用户能看到它们说的是文字所说的内容：没有工具检查这一点。
 
@@ -1395,3 +1416,26 @@ Also recorded, not printed here:
 First approval.
 Approved lock-9 — commit guards/lock-9/approval.json.
 ```
+
+那份记录提交之后，把 `lock-4`（位于 `specs/packages/lock.md`）的一个词改掉，它打印：
+
+```text
+lock-9 — checks the rule lock-3. Since the last approval:
+
+changed: item lock-4 — specs/packages/lock.md
+  …
+
+  When the holder leaves, the lock shall pass to the waiting user who [-comes-] {+ranks+} first
+  among ann, bob and cy.
+
+Unchanged, not printed here:
+  item lock-3 — specs/packages/lock.md
+  item lock-9 — specs/packages/lock.md
+
+Not an approved input, not compared: the steps of its cases — guards/lock-9/guard.yaml
+
+To see the rule and every case with its steps: spex approve --full lock-9
+Approved lock-9 — commit guards/lock-9/approval.json.
+```
+
+这种审阅是给之前批准过该守卫的人看的；代用户批准之前，它绝不能代替向用户完整展示每一项输入。

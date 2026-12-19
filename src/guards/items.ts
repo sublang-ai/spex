@@ -89,9 +89,22 @@ const KINDS: Record<string, ItemCase["kind"]> = {
 const LIKE_CASE_RE =
   /^\s*(?:[-*+]|\d+[.)])\s+((?:permitted|forbidden)(?![A-Za-z0-9])|(?:允许|禁止)(?!\p{Script=Han}))/iu;
 
-function toItem(source: SpecItem): Item {
-  const lines = source.lines.map((line) => line.replace(/\r$/, ""));
+/** An item's lines as its text holds them: line endings as LF and
+ * trailing blank lines dropped. */
+function textLines(source: readonly string[]): string[] {
+  const lines = source.map((line) => line.replace(/\r$/, ""));
   while (lines.length > 1 && lines[lines.length - 1].trim() === "") lines.pop();
+  return lines;
+}
+
+/** An item's text from its heading and body lines as a file holds
+ * them: the text approval digests (guards-14). */
+export function itemText(source: readonly string[]): string {
+  return textLines(source).join("\n");
+}
+
+function toItem(source: SpecItem): Item {
+  const lines = textLines(source.lines);
   const paragraph: string[] = [];
   for (const line of lines.slice(1)) {
     if (line.trim() === "") {

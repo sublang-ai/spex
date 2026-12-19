@@ -1563,6 +1563,21 @@ export type SpecItem = {
 };
 
 /**
+ * The spec items of one file, given its path from the base and its
+ * text, read with the linter's own parser and item rules as
+ * `readSpecItems` reads them: each item's ID and its heading and body
+ * lines. A file outside `specs/packages/` and other than
+ * `specs/meta.md` holds none.
+ */
+export function readFileItems(relPath: string, text: string): { id: string; lines: string[] }[] {
+  const ctx: LintContext = { basePath: "", files: new Map([[relPath, parseFile(relPath, text)]]), findings: [] };
+  return collectItems(ctx).map((item) => ({
+    id: item.id,
+    lines: item.file.lines.slice(item.heading.line - 1, item.bodyEnd - 1),
+  }));
+}
+
+/**
  * Every spec item under `specs/packages/` and in `specs/meta.md`, read
  * with the linter's own parser and item rules and reporting nothing.
  */

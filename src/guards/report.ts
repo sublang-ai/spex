@@ -13,7 +13,8 @@ import { itemLabel, type ApprovalState } from "./approval.js";
 import { seconds, type Cannot, type Comparison, type Shown } from "./checks.js";
 import type { Guard } from "./files.js";
 import { TLC_PIN } from "./tlc.js";
-import { showFields, showValue, type Call, type Fields } from "./types.js";
+import { markedText, sameWords, wrapText } from "./marked.js";
+import { byText, showFields, showValue, type Call, type Fields } from "./types.js";
 import type { Cause, Checked, Dispute, Finding, GuardReport, OnCode } from "./verify.js";
 
 /** The widest a wrapped line may be. */
@@ -610,8 +611,29 @@ export function sayBroughtInStep(notFit: readonly string[] | null): void {
  * text for one that could not be read. */
 export type Since = ApprovalState | string | null;
 
+/** Each case in the item's order: its kind and label, its plain words
+ * and under them its steps (guards-16 step 3), each after a blank line. */
+function caseLines(guard: Guard): string[] {
+  const lines: string[] = [];
+  for (const entry of guard.cases) {
+    lines.push("", `${entry.kind} \u2014 ${entry.label}`, ...wrap(entry.words, "  "));
+    entry.steps.forEach((step, at) => {
+      const stated: Fields = step.effect;
+      lines.push(`    ${stepLine(at + 1, { event: step.event, params: step.params }, showFields(stated))}`);
+    });
+  }
+  return lines;
+}
+
+/** The line that says nothing changed since the last approval, and
+ * that the record stands as it was where it is not written again. */
+function nothingChanged(path: string, willWrite: boolean): string {
+  return willWrite ? "Nothing changed since the last approval." : `Nothing changed since the last approval: ${path} stands as it was.`;
+}
+
 /** Finish printing what a person is approving before the caller
- * replaces the record, even when standard output is a pipe. */
+ * replaces the record, even when standard output is a pipe: the whole
+ * review (guards-16). */
 export function sayReview(guard: Guard, since: Since, path: string, willWrite: boolean): Promise<void> {
   const { items } = guard;
   const lines = [
@@ -620,14 +642,8 @@ export function sayReview(guard: Guard, since: Since, path: string, willWrite: b
     "",
     `${items.behavior.id} \u2014 the rule:`,
     ...wrap(items.behavior.statement, "  "),
+    ...caseLines(guard),
   ];
-  for (const entry of guard.cases) {
-    lines.push("", `${entry.kind} \u2014 ${entry.label}`, ...wrap(entry.words, "  "));
-    entry.steps.forEach((step, at) => {
-      const stated: Fields = step.effect;
-      lines.push(`    ${stepLine(at + 1, { event: step.event, params: step.params }, showFields(stated))}`);
-    });
-  }
   // The record holds more than is printed above: each item the two
   // cite, by the label it is recorded under.
   const shown = new Set([itemLabel(items.guard.id), itemLabel(items.behavior.id)]);
@@ -637,8 +653,73 @@ export function sayReview(guard: Guard, since: Since, path: string, willWrite: b
   if (since === null) lines.push("First approval.");
   else if (typeof since === "string") lines.push(`The last record cannot be read \u2014 ${since}.`);
   else if (!since.approved) lines.push("Since the last approval:", ...changes(since).map((line) => `  ${line}`));
-  else if (willWrite) lines.push("Nothing changed since the last approval.");
-  else lines.push(`Nothing changed since the last approval: ${path} stands as it was.`);
+  else lines.push(nothingChanged(path, willWrite));
+  return approvalOutput(lines.join("\n"));
+}
+
+/**
+ * The review of what changed since the last approval record (guards-86):
+ * where nothing did, the one line that says so; else the heading, the
+ * entry of each label changed, added or gone in label order, each case
+ * where the guard item changed or was added, the unchanged labels, the
+ * line on the cases' steps where the cases are not printed, and the
+ * line that names the whole review. `earlier` holds each item's earlier
+ * text that was found, by its label.
+ */
+export function sayChanges(
+  guard: Guard,
+  since: ApprovalState,
+  earlier: ReadonlyMap<string, string>,
+  path: string,
+  willWrite: boolean,
+): Promise<void> {
+  if (since.approved) return approvalOutput(nothingChanged(path, willWrite));
+  const { items } = guard;
+  const current = new Map([items.guard, items.behavior, ...items.cited].map((item) => [itemLabel(item.id), item]));
+  const lines = [`${guard.name} \u2014 checks the rule ${items.behavior.id}. Since the last approval:`];
+  const entries = [
+    ...since.changed.map((label) => ({ label, how: "changed" as const })),
+    ...since.added.map((label) => ({ label, how: "added" as const })),
+    ...since.gone.map((label) => ({ label, how: "gone" as const })),
+  ].sort((a, b) => byText(a.label, b.label));
+  // Lines are appended one at a time: an entry may hold more lines than
+  // one call can take as arguments.
+  const append = (more: readonly string[]): void => {
+    for (const said of more) lines.push(said);
+  };
+  for (const { label, how } of entries) {
+    lines.push("");
+    const before = earlier.get(label);
+    if (how === "gone") {
+      lines.push(`gone: ${label}`);
+      append(before === undefined ? ["  earlier wording unavailable"] : wrapText(before, "  "));
+      continue;
+    }
+    const item = current.get(label);
+    if (item === undefined) throw new Error(`${label} is an input with no item`);
+    lines.push(`${how}: ${label} \u2014 ${item.file}`);
+    if (how === "added") append(wrapText(item.text, "  "));
+    else if (before === undefined) {
+      lines.push("  earlier wording unavailable; as it stands:");
+      append(wrapText(item.text, "  "));
+    } else if (sameWords(before, item.text)) {
+      lines.push("  only white space or line breaks differ; as it stands:");
+      append(wrapText(item.text, "  "));
+    } else append(markedText(before, item.text, "  "));
+  }
+  const guardLabel = itemLabel(items.guard.id);
+  const casesShown = since.changed.includes(guardLabel) || since.added.includes(guardLabel);
+  if (casesShown) append(caseLines(guard));
+  const moved = new Set([...since.changed, ...since.added]);
+  const unchanged = Object.keys(guard.inputs)
+    .filter((label) => !moved.has(label))
+    .sort(byText);
+  if (unchanged.length > 0) {
+    lines.push("", "Unchanged, not printed here:");
+    for (const label of unchanged) append(wrapText(`${label} \u2014 ${current.get(label)?.file ?? ""}`, "  "));
+  }
+  if (!casesShown) lines.push("", `Not an approved input, not compared: the steps of its cases \u2014 ${guard.folder}/guard.yaml`);
+  lines.push("", `To see the rule and every case with its steps: spex approve --full ${guard.name}`);
   return approvalOutput(lines.join("\n"));
 }
 

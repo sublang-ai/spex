@@ -231,7 +231,7 @@ const COMMAND_HELP: Record<string, { aliases?: string[]; options: string[] }> = 
   scaffold: { options: ["--update", "--lang <code>", "--agents <names>"] },
   lint: { options: [] },
   verify: { options: ["--full", "--revise", "--keep <folder>"] },
-  approve: { options: [] },
+  approve: { options: ["--full"] },
 };
 
 /** Run the CLI in an empty folder with a home not yet made, and check

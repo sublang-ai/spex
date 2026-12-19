@@ -7,7 +7,8 @@
  * `spex verify [--full | --revise] [--keep <folder>] [<guard>…]`
  * checks every guard, or the ones named, and exits 0 only when each
  * passes. `spex approve <guard>` prints what a person is approving
- * and writes the approval record. Both keep their own exits, as
+ * and writes the approval record: the whole review, or with a last
+ * record what changed since it. Both keep their own exits, as
  * `spex lint` does.
  */
 
@@ -16,14 +17,15 @@ import * as nodeModule from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { resolveBase } from "../resolve-base.js";
-import { compareApproval, prepareApproval, readApproval } from "./approval.js";
+import { compareApproval, itemLabel, prepareApproval, readApproval, type Inputs } from "./approval.js";
 import { keptBySpex } from "./checks.js";
 import { inside, removeCopies } from "./copy.js";
 import { listGuards, loadGuard, type Guard } from "./files.js";
+import { earlierTexts } from "./history.js";
 import { stopProcesses } from "./processes.js";
 import { readRecord } from "./record.js";
 import { agentWords, broughtReasons, headState, newAgentRun, notFit, settleLate } from "./agent.js";
-import { refuse, refuseUse, sayApproved, sayBroughtInStep, sayCount, sayGuard, sayHeading, sayNoGuards, sayReview, type Since as Approved } from "./report.js";
+import { refuse, refuseUse, sayApproved, sayBroughtInStep, sayCount, sayGuard, sayHeading, sayNoGuards, sayChanges, sayReview, type Since as Approved } from "./report.js";
 import { findTools, type Tools } from "./tlc.js";
 import { formFaults } from "./translation.js";
 import { GuardError } from "./types.js";
@@ -296,11 +298,16 @@ export async function verify(words: string[]): Promise<number> {
 }
 
 /**
- * `spex approve <guard>` (guards-16). Returns the exit status: 0 with
- * the record written or already current, else 1. It runs no TLC
- * and asks no question.
+ * `spex approve [--full] <guard>` (guards-16, guards-86). Returns the
+ * exit status: 0 with the record written or already current, else 1.
+ * It prints the whole review where `--full` is given, before or after
+ * the guard and as often as given, where there is no last record or it
+ * cannot be read; else what changed since the last record. It runs no
+ * TLC and asks no question.
  */
-export async function approve(args: string[]): Promise<number> {
+export async function approve(words: string[]): Promise<number> {
+  const full = words.includes("--full");
+  const args = words.filter((word) => word !== "--full");
   const option = optionIn(args);
   if (option !== undefined) {
     refuseUse("approve", `unknown option ${option}`);
@@ -339,15 +346,26 @@ export async function approve(args: string[]): Promise<number> {
       return 1;
     }
     let since: Approved;
+    let last: Inputs | null = null;
     try {
-      const record = readApproval(root, name);
-      since = record === null ? null : compareApproval(guard.inputs, record);
+      last = readApproval(root, name);
+      since = last === null ? null : compareApproval(guard.inputs, last);
     } catch (error) {
       if (!(error instanceof GuardError)) throw error;
       since = error.message;
     }
     const record = prepareApproval(root, name, guard.inputs);
-    await sayReview(guard, since, record.path, record.write !== null);
+    if (full || since === null || typeof since === "string" || last === null) {
+      await sayReview(guard, since, record.path, record.write !== null);
+    } else {
+      // Each changed or gone item's earlier wording, by the digest the
+      // last record holds, in one walk of the history for them all.
+      const sought = new Map<string, string>();
+      for (const label of [...since.changed, ...since.gone]) sought.set(label.slice("item ".length), last[label]);
+      const found = since.approved ? new Map<string, string>() : earlierTexts(root, sought);
+      const earlier = new Map([...found].map(([id, text]) => [itemLabel(id), text]));
+      await sayChanges(guard, since, earlier, record.path, record.write !== null);
+    }
     if (record.write !== null) {
       record.write();
       await sayApproved(name, record.path);

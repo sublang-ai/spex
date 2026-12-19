@@ -1342,7 +1342,7 @@ Follow Step 6. Show the complete inputs and cases with their steps. Stop at `awa
 Run `spex verify <guard>` before and after approval.
 It records what a person approves: the guard item, the rule and each item either cites, and nothing else.
 The translations, the proofs, the kept faults, the binding and the cases' steps in the guard file are outside the approval.
-It prints, in order:
+At a first approval, where the last record cannot be read, and with `--full`, given before or after the guard, it prints the whole review, in order:
 
 1. `<guard> — the guard item:`, and under it the guard item's statement;
 2. `<behavior item> — the rule:`, and under it the rule's statement;
@@ -1351,10 +1351,31 @@ It prints, in order:
 5. how the guard stands against the last record: `First approval.`, `Since the last approval:` with the `changed: …`, `added: …` and `gone: …` lines under it, or `The last record cannot be read — <path>: <cause>.`;
 6. `Approved <guard> — commit guards/<guard>/approval.json.`, once the record is written.
 
-Where nothing changed since the last approval, it writes nothing and ends, in place of 5 and 6, with the one line `Nothing changed since the last approval: guards/<guard>/approval.json stands as it was.`
+With `--full` and nothing changed since the last approval, it writes nothing and ends, in place of 5 and 6, with the one line `Nothing changed since the last approval: guards/<guard>/approval.json stands as it was.`
 Where the record held the same digests in a file laid out otherwise, as one an earlier version wrote with digests of files beside those of the items, it prints `Nothing changed since the last approval.` at 5 and writes the record again.
+
+Otherwise it prints what changed since the last approval in place of steps 1 to 5:
+
+1. where nothing changed, only the same one line as with `--full`, writing nothing, or, for a record laid out otherwise, only `Nothing changed since the last approval.`, writing the record again;
+2. `<guard> — checks the rule <rule id>. Since the last approval:`;
+3. an entry for each item changed, added or gone, in the sorted order of their labels: `changed: <label> — <path>` with the earlier and current text as one marked text, `added: <label> — <path>` with the current text, or `gone: <label>` with the earlier text;
+4. where the guard item changed or was added, each case as in step 3 above, with its steps;
+5. `Unchanged, not printed here:` with `<label> — <path>` for each unchanged item, where there is one;
+6. where the cases are not printed, `Not an approved input, not compared: the steps of its cases — <path of the guard file>`;
+7. `To see the rule and every case with its steps: spex approve --full <guard>`.
+
+In a marked text, words only the earlier text holds stand between `[-` and `-]` and those only the current text holds between `{+` and `+}`, words gone before words added within one printed line.
+Across lines, words gone stand on the line of the next word of their own line that stays, or after the last where none follows, so `a X b` changed to `a Y` and `b` on two lines prints `a {+Y+}` over `[-X-] b`.
+Each line holding a mark, and each line where the white space or line break between two words matched next to each other differs, is kept with the lines next to it, each run of other lines stands as one `…`, and a mark spanning lines is closed at each line's end and opened again at the next.
+Where such white space or a line break differs, the entry ends with `white space or line breaks also differ`.
+Wrapping breaks a line only at white space and keeps the item's own line breaks and spacing.
+A `[-`, `-]`, `{+`, `+}`, backslash or line of `…` alone that the item itself holds is printed with a backslash before it.
+Where only white space or line breaks differ, the entry says `only white space or line breaks differ; as it stands:` over the current text.
+The earlier text is the item whose digest the last record holds, found in a commit reachable from `HEAD` in the history the repository already holds, wherever its file then stood; nothing is fetched.
+Where no commit holds it, the project is no Git repository, Git cannot run or does not support `--no-lazy-fetch`, a changed entry says `earlier wording unavailable; as it stands:` over the current text and a gone entry `earlier wording unavailable`; the approval is recorded all the same.
+
 On success it exits `0`.
-A failed write leaves the review through step 5 on standard output, reports the cause on standard error and exits `1` without an `Approved` line.
+A failed write leaves the review on standard output, reports the cause on standard error and exits `1` without an `Approved` line.
 On a guard that cannot be checked it exits `1` with the cause and writes nothing.
 The steps are printed under each case so that the person can see they say what the words say: no tool checks that.
 
@@ -1393,3 +1414,26 @@ Also recorded, not printed here:
 First approval.
 Approved lock-9 — commit guards/lock-9/approval.json.
 ```
+
+What it prints once that record is committed and one word of `lock-4`, kept in `specs/packages/lock.md`, is changed:
+
+```text
+lock-9 — checks the rule lock-3. Since the last approval:
+
+changed: item lock-4 — specs/packages/lock.md
+  …
+
+  When the holder leaves, the lock shall pass to the waiting user who [-comes-] {+ranks+} first
+  among ann, bob and cy.
+
+Unchanged, not printed here:
+  item lock-3 — specs/packages/lock.md
+  item lock-9 — specs/packages/lock.md
+
+Not an approved input, not compared: the steps of its cases — guards/lock-9/guard.yaml
+
+To see the rule and every case with its steps: spex approve --full lock-9
+Approved lock-9 — commit guards/lock-9/approval.json.
+```
+
+This review is for the person who approved the guard before; it never replaces showing the person every input in full before a delegated approval.

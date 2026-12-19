@@ -1254,10 +1254,12 @@ Run `spex verify <guard>` to check the change.
 A record an earlier version wrote may also hold digests of files: they are ignored.
 
 Show the person the whole inputs yourself before any delegated approval. The command does not ask for confirmation.
-`spex approve` prints the guard item's statement, the rule's statement, then each case with its kind, plain words and steps from the guard file.
+At a first approval, where the last record cannot be read, and with `--full`, `spex approve` prints the whole review: the guard item's statement, the rule's statement, then each case with its kind, plain words and steps from the guard file.
 Under `Also recorded, not printed here:` it then names every other item of the record, one to a line, and prints nothing there where the two items cite no other item.
+Otherwise it prints only what changed since the last approval: each changed item marked against its earlier wording from the repository's own Git history (`[-gone-]`, `{+added+}`) where that wording is found and its words differ, a gone item whose earlier wording is not found only as `earlier wording unavailable`, each unchanged item by its file, and, where the guard item changed or was added, every case with its steps, else that the cases' steps are not an approved input and not compared; or one line that nothing changed.
+That review never replaces showing the person every input in full yourself.
 It checks each translation's form on its text first, and needs neither Java, nor TLC, nor the proof system.
-Where nothing changed since the last approval it leaves the record as it is and says so.
+Where nothing changed since the last approval and the record's file holds the bytes it would write, it leaves the record as it is and says so.
 Never write or edit the record by hand.
 `spex verify` names each item that has changed, been added or gone since, and the guard does not pass until it is approved again.
 A record that cannot be read as written, as after a merge conflict, leaves the guard `not approved — <path>: <cause>`; `spex approve` says so and replaces it.
