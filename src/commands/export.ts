@@ -28,9 +28,10 @@ import {
   isLanguageTag,
   packageNameRefusal,
   parseManifestText,
-  serializeManifest,
+  readPlacedMarker,
   readPlacedRecord,
   rewriteForRelease,
+  serializeManifest,
   type CitationWarning,
   type ReleaseManifest,
 } from "../lib/environment/index.js";
@@ -279,13 +280,18 @@ function findSkill(root: string, id: string): { folder: string; shown: string } 
   return found.find((entry) => entry.real) ?? found[0] ?? null;
 }
 
-/** The spec `<name>.md` found under the root's `specs/`, whose
- * basenames are unique (meta-10), in a walk of sorted entries that
- * follows no link and passes over a file another package's install
- * placed there; null where none stands. */
-function findSpec(root: string, name: string, placedByOthers: ReadonlySet<string>): string | null {
+interface SpecSource {
+  file: string;
+  text: string;
+}
+
+/** Find the author's original without following links. A fresh clone
+ * can have a placement marker without its record, or an edit can leave
+ * the record alone. Neither copy is a refresh source (cli-23). */
+function findSpec(root: string, name: string): SpecSource | null {
   const base = join(root, "specs");
-  const walk = (relativeDir: string): string | null => {
+  const placed = new Set(Object.values(readPlacedRecord(root)?.specs ?? {}).map((spec) => posix.normalize(spec.path)));
+  const walk = (relativeDir: string): SpecSource | null => {
     let entries: string[];
     try { entries = readdirSync(join(base, ...relativeDir.split("/").filter(Boolean))).sort(); } catch { return null; }
     for (const entry of entries) {
@@ -294,8 +300,9 @@ function findSpec(root: string, name: string, placedByOthers: ReadonlySet<string
       if (lstatOrNull(full)?.isDirectory()) {
         const inner = walk(path);
         if (inner !== null) return inner;
-      } else if (entry === `${name}.md` && lstatOrNull(full)?.isFile() && !placedByOthers.has(`specs/${path}`)) {
-        return full;
+      } else if (entry === `${name}.md` && lstatOrNull(full)?.isFile() && !placed.has(`specs/${path}`)) {
+        const text = readFileSync(full, "utf8");
+        if (readPlacedMarker(text) === null) return { file: full, text };
       }
     }
     return null;
@@ -485,12 +492,12 @@ export const exportPackage: Command = async (args) => {
     flagged.push(skill);
   }
 
-  const placedByOthers = new Set(Object.entries(readPlacedRecord(root)?.specs ?? {}).filter(([owner]) => owner !== pkg).map(([, spec]) => posix.normalize(spec.path)));
-  let specFile: string | null = null;
+  let spec: SpecSource | null = null;
   if (options.spec !== undefined) {
-    specFile = resolve(cwd, options.spec);
-    if (!isFile(specFile)) refuse(`--spec ${options.spec} is not a file — give your spec file, ${name}.md under specs/`);
-    if (basename(specFile) !== `${name}.md`) refuse(`the spec file must be named ${name}.md, as its items are ${name}-<N> — rename it or the package`);
+    const file = resolve(cwd, options.spec);
+    if (!isFile(file)) refuse(`--spec ${options.spec} is not a file — give your spec file, ${name}.md under specs/`);
+    if (basename(file) !== `${name}.md`) refuse(`the spec file must be named ${name}.md, as its items are ${name}-<N> — rename it or the package`);
+    spec = { file, text: readFileSync(file, "utf8") };
   }
 
   const refreshed: SkillSource[] = [];
@@ -498,9 +505,9 @@ export const exportPackage: Command = async (args) => {
   const from = new Map<string, string>();
   for (const entry of entries) {
     if (entry === "spec") {
-      if (specFile !== null) continue;
-      specFile = findSpec(root, name, placedByOthers);
-      if (specFile === null) held.push({ kind: "spec", id: name, note: `no ${name}.md under specs/ — left as it was` });
+      if (spec !== null) continue;
+      spec = findSpec(root, name);
+      if (spec === null) held.push({ kind: "spec", id: name, note: `no original ${name}.md under specs/ — left as it was` });
     } else if (entry.startsWith("skills/")) {
       const id = entry.slice("skills/".length);
       if (flagged.some((skill) => skill.id === id)) continue;
@@ -520,11 +527,7 @@ export const exportPackage: Command = async (args) => {
     }
   }
 
-  let specText: string | null = null;
-  if (specFile !== null) {
-    specText = readFileSync(specFile, "utf8");
-    from.set(`spec:${name}`, shownAt(root, specFile));
-  }
+  if (spec !== null) from.set(`spec:${name}`, shownAt(root, spec.file));
   for (const skill of flagged) from.set(`skill:${skill.id}`, `${shownAt(root, skill.folder)}/`);
 
   let description: string | undefined;
@@ -533,7 +536,7 @@ export const exportPackage: Command = async (args) => {
   if (kept === null) {
     description = options.description
       ?? flagged[0]?.description
-      ?? (specText !== null ? intentParagraph(specText) : undefined);
+      ?? (spec !== null ? intentParagraph(spec.text) : undefined);
     if (!description?.trim()) refuse("no description in the first skill's SKILL.md or under the spec's Intent heading — pass --description <text>");
     const licenseFile = join(root, "LICENSE");
     if (isFile(licenseFile)) licenseText = readFileSync(licenseFile);
@@ -542,9 +545,9 @@ export const exportPackage: Command = async (args) => {
 
   let warnings: CitationWarning[] = [];
   let releaseSpec: string | null = null;
-  if (specFile !== null && specText !== null) {
-    const selfPath = relative(join(root, "specs"), specFile).split(sep).join("/");
-    const rewritten = rewriteForRelease(specText, { selfPath, packageOf: specOwners(root) });
+  if (spec !== null) {
+    const selfPath = relative(join(root, "specs"), spec.file).split(sep).join("/");
+    const rewritten = rewriteForRelease(spec.text, { selfPath, packageOf: specOwners(root) });
     releaseSpec = rewritten.text.replace(/\r\n/g, "\n");
     warnings = rewritten.warnings;
   }

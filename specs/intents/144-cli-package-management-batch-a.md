@@ -31,7 +31,9 @@ Keep the usage block and its verbatim tests in step [[cli-21](../packages/cli.md
 Record each finding's correction or evidence for keeping the behavior, including the checks run, in its commit.
 
 1. [x] Reproduce all 24 findings before changing code. Record concise results by ID here, including any difference from the report and the governing spec for behavior kept by design.
-2. [ ] E34 — Skip Spex placements when finding the author's original on refresh. If absent, report it and preserve the exported spec [[cli-23](../packages/cli.md#cli-23)]. Check marker handling against `lint.md` [[lint-9](../packages/lint.md#lint-9)] and update affected items and tests.
+2. [x] E34 — Skip Spex placements when finding the author's original on refresh. If absent, report it and preserve the exported spec [[cli-23](../packages/cli.md#cli-23)]. Check marker handling against `lint.md` [[lint-9](../packages/lint.md#lint-9)] and update affected items and tests.
+   The packed CLI and both scratch replays preserved the original and its language [[cli-26](../packages/cli.md#cli-26)].
+   Export reuses the existing placement marker [[environments-41](../packages/environments.md#environments-41)] and lint's first-line parser, leaving the map exemption unchanged [[lint-9](../packages/lint.md#lint-9)].
 3. [ ] E40 — Handle an unwritable project and an unwritable spec destination. Leave the prior request and lock intact on these failed adds, preserve concurrent edits and name the file and remedy on add, install and remove.
 4. [ ] E55 — Report an overtaken package swap or placement as a conflict naming the changed file or folder [[environments-7](../packages/environments.md#environments-7)]. Keep the winning installation intact.
 5. [ ] E35 — Render each search result on one line without emitting publisher-controlled terminal controls. Preserve the query and ordinary text.

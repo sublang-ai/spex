@@ -298,10 +298,12 @@ applet route. Their installed files provide no execution isolation.
   under its Intent heading. Its license is `--license <id>`, else the
   root license's recognized Apache-2.0 or MIT header, else `Apache-2.0`.
   The folder's `LICENSE` is copied in, and a README made.
-- Run again, it refreshes the spec `<pkg>.md` wherever it stands under
-  `specs/`, and each skill from a folder of its name in
-  `.claude/skills/` or `.agents/skills/` that
-  Spex did not place. Refresh includes support entries outside `main`.
+- On refresh, Spex looks for your original `<pkg>.md` under `specs/`.
+  It skips copies placed by an install, including this package's own
+  copy in any language. If your original lives elsewhere, pass its
+  path with `--spec`. Spex looks for each skill in a folder of its
+  name in `.claude/skills/` or `.agents/skills/` that Spex did not place.
+  Refresh includes support entries outside `main`.
   `meta.yaml` stays as authored, including `main` order, dependencies
   and language. Flags naming new entries append their public paths.
   Existing playbooks, applets and spec translations stay as authored.

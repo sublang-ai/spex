@@ -916,6 +916,35 @@ test("cli-26: export builds spex-packages/<org>/<pkg>/ by copying the project's 
   assert.equal(readFileSync(join(dir, "specs/packages/hello.md"), "utf8"), `${CITING_MD}A line added later.\n`, "[cli-23] the project's spec as written");
 });
 
+test("cli-26: refresh skips the package's own placed spec, translated or original", async () => {
+  for (const language of ["zh-Hans", undefined]) {
+    const dir = project();
+    const placed = join(dir, "specs/packages/hello.md");
+    renameSync(placed, join(dir, "hello.md"));
+    writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, language, packages: {} }));
+    await ok(dir, "export", "acme/hello", "--spec", "hello.md", "--language", "en");
+    const folder = "spex-packages/acme/hello";
+    const translation = SPEC_MD.replace("This package states the greeting.", "这个包规定问候。");
+    writeFileSync(join(dir, folder, "spec/hello.zh-Hans.md"), translation);
+    await ok(dir, "add", "acme/hello", "--path", folder);
+    const copy = readFileSync(placed, "utf8");
+    assert.match(copy, /^<!-- Placed by Spex from acme\/hello /);
+    assert.ok(copy.endsWith(language ? translation : SPEC_MD));
+
+    const checkRefresh = async () => {
+      const before = snapshot(dir);
+      const output = await ok(dir, "export", "acme/hello");
+      assert.match(output, /spec hello +no original hello\.md under specs\/ — left as it was/);
+      assert.deepEqual(snapshot(dir), before, "[cli-23] original, language, translation and placement stay as they were");
+    };
+    await checkRefresh();
+    // A fresh clone has only the marker. An edit can leave only the record.
+    if (language) rmSync(join(dir, ".spex/placed.json"));
+    else writeFileSync(placed, `${SPEC_MD}Edited placement.\n`);
+    await checkRefresh();
+  }
+});
+
 test("cli-26: refresh keeps authored main order and support roles, refreshes sources by identity and leaves native companions unchanged", async () => {
   const dir = project();
   await ok(dir, "export", "acme/hello", "--spec", "specs/packages/hello.md", "--skill", ".claude/skills/greet");
