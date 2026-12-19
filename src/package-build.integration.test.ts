@@ -103,12 +103,14 @@ test("cli-19: the scaffold's files and the library's modules resolve by name fro
     'for (const name of ["environment", "files", "instance", "git-host", "home-file", "words", "guards", "testing"]) {',
     "  out[name] = Object.keys(await import(`@sublang/spex/${name}`)).length;",
     "}",
+    'out.migrate = typeof (await import("@sublang/spex/environment")).migrateRelease;',
     'out.guard = Object.keys(await import("@sublang/spex/testing/exit-guard"));',
     "console.log(JSON.stringify(out));",
   ].join("\n"));
   const result = spawnSync(process.execPath, [probe], { cwd: SCRATCH, encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
   const out = JSON.parse(result.stdout);
+  assert.equal(out.migrate, "function");
   assert.deepEqual(out.guard, [], "the installed test-runner preload is a side-effect-only module");
   for (const name of ["@sublang/spex/scaffold/specs/meta.md", "@sublang/spex/scaffold/i18n/zh/specs/meta.md"]) {
     assert.ok(!relative(join(MODULES, "@sublang", "spex"), out[name].file).startsWith(".."), `[cli-14] ${name} resolves inside the installed package`);

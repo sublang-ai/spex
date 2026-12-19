@@ -58,12 +58,17 @@ export interface ReleaseFile {
 }
 
 export interface Issue {
+  format?: number;
   path?: string;
   rule: string;
   message: string;
 }
 
 export class FormatError extends Error {
+  get legacyRelease(): boolean {
+    return this.issues.some((issue) => issue.rule === "format" && issue.format === 2);
+  }
+
   constructor(readonly issues: Issue[], subject = "release") {
     super(`${subject} refused: ${issues.map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message)).join("; ")}`);
     this.name = "FormatError";
@@ -242,9 +247,9 @@ export function parseReleaseManifest(raw: unknown): { manifest: ReleaseManifest 
   const issues: Issue[] = [];
   const reject = (rule: string, message: string) => issues.push({ path: "meta.yaml", rule, message });
   if (!isPlainObject(raw) || raw.format !== 3) {
-    reject("format", isPlainObject(raw) && raw.format === 2
-      ? "format 2 requires spex migrate <source> <destination> to a separate format 3 folder"
-      : "expected a format 3 manifest mapping");
+    if (isPlainObject(raw) && raw.format === 2) {
+      issues.push({ path: "meta.yaml", rule: "format", format: 2, message: "format 2 requires spex migrate <source> <destination> to a separate format 3 folder" });
+    } else reject("format", "expected a format 3 manifest mapping");
     return { manifest: null, issues };
   }
   const fields = packageFields(raw, issues);

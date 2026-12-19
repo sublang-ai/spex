@@ -18,6 +18,7 @@ export type RegistryErrorKind = "not_found" | "forbidden" | "unauthenticated" | 
 export class RegistryError extends Error {
   /** The HTTP status the registry answered, where it answered one. */
   readonly status?: number;
+  readonly version?: string;
   /** The registry that answered, by its URL, where one did. */
   readonly registry?: string;
   constructor(
@@ -28,10 +29,11 @@ export class RegistryError extends Error {
     /** The registry's error code and issues, for a refused publish. */
     readonly code?: string,
     readonly details?: unknown[],
-    answer: { status?: number; registry?: string } = {},
+    answer: { status?: number; registry?: string; version?: string } = {},
   ) {
     super(message);
     this.name = "RegistryError";
+    if (answer.version !== undefined) this.version = answer.version;
     if (answer.status !== undefined) this.status = answer.status;
     if (answer.registry !== undefined) this.registry = answer.registry;
   }
@@ -283,7 +285,7 @@ export class RegistryClient implements RegistrySource {
     });
   }
 
-  private async request(path: string, name: string | undefined, init: RequestInit = {}): Promise<Response> {
+  private async request(path: string, name: string | undefined, init: RequestInit = {}, version?: string): Promise<Response> {
     const headers = new Headers(init.headers);
     if (!headers.has("accept")) headers.set("accept", "application/json");
     const about = name ? `${name}: ` : "";
@@ -312,7 +314,7 @@ export class RegistryClient implements RegistrySource {
       throw new RegistryError("unavailable", name, `${about}${host} could not be reached`, "unreachable", undefined, at);
     }
     if (response.status === (init.method === "PUT" ? 201 : 200)) return response;
-    const answered = { status: response.status, registry: this.url };
+    const answered = { status: response.status, registry: this.url, ...(version ? { version } : {}) };
     const protocol = (): RegistryError => new RegistryError("unreadable", name, `${about}${host} returned an invalid error response (${response.status})`, "protocol_error", undefined, answered);
     if (response.ok) throw protocol();
     let body: unknown;
@@ -342,8 +344,8 @@ export class RegistryClient implements RegistrySource {
     throw new RegistryError(kind, name, `${about}${host}: ${message}`, code, details as unknown[] | undefined, answered);
   }
 
-  private async json(path: string, name: string | undefined, init: RequestInit = {}): Promise<unknown> {
-    const response = await this.request(path, name, init);
+  private async json(path: string, name: string | undefined, init: RequestInit = {}, version?: string): Promise<unknown> {
+    const response = await this.request(path, name, init, version);
     try {
       return await response.json();
     } catch (error) {
@@ -358,18 +360,18 @@ export class RegistryClient implements RegistrySource {
 
   async version(name: string, version: string): Promise<VersionResource> {
     const [org, pkg] = splitName(name);
-    return readVersionResource(name, version, await this.json(`/api/v1/packages/${org}/${pkg}/${encodeURIComponent(version)}`, name));
+    return readVersionResource(name, version, await this.json(`/api/v1/packages/${org}/${pkg}/${encodeURIComponent(version)}`, name, {}, version));
   }
 
   async file(name: string, version: string, path: string): Promise<Uint8Array> {
     const [org, pkg] = splitName(name);
-    const response = await this.request(`/${org}/${pkg}/${encodeURIComponent(version)}/${encodePath(path)}`, name, { headers: { accept: "*/*" } });
+    const response = await this.request(`/${org}/${pkg}/${encodeURIComponent(version)}/${encodePath(path)}`, name, { headers: { accept: "*/*" } }, version);
     return new Uint8Array(await response.arrayBuffer());
   }
 
   async archive(name: string, version: string): Promise<Uint8Array> {
     const [org, pkg] = splitName(name);
-    const response = await this.request(`/api/v1/packages/${org}/${pkg}/${encodeURIComponent(version)}/download`, name, { headers: { accept: "application/gzip" } });
+    const response = await this.request(`/api/v1/packages/${org}/${pkg}/${encodeURIComponent(version)}/download`, name, { headers: { accept: "application/gzip" } }, version);
     return new Uint8Array(await response.arrayBuffer());
   }
 
@@ -433,7 +435,7 @@ export class RegistryClient implements RegistrySource {
     const orgs = await this.readOrgs(timeoutMs).catch((error: unknown) => {
       // Keep an expired/revoked sign-in distinct from an unreadable or
       // unavailable list; request() already applied its refusal hook.
-      if (error instanceof RegistryError && error.kind === "unauthenticated") throw error;
+      if (error instanceof RegistryError && (error.kind === "unauthenticated" || error.code === "reauth_required")) throw error;
       return null;
     });
     if (orgs === null) {

@@ -23,6 +23,7 @@ import {
   AGENT_FOLDERS,
   BUILTIN_PACKAGE_NAME,
   exportEnvironment,
+  type EnvironmentInspection,
   GitSourceError,
   install,
   InstallError,
@@ -35,6 +36,7 @@ import {
   packageRoot,
   installedDir,
   readRequestsFile,
+  requestCandidate,
   readManifest,
   publicEntries,
   placedSkills,
@@ -49,13 +51,14 @@ import {
   type InstallReport,
   type Lock,
   type ReleaseManifest,
+  type Request,
   type Requests,
   type Resolution,
   type SpecPlacement,
 } from "../lib/environment/index.js";
-import { fileVersion, sha256, VersionConflictError, type FileVersion } from "../lib/files.js";
+import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
 import type { AuthScope } from "../lib/git-host.js";
-import { shown, type Environment } from "./environment.js";
+import { legacyFolder, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
 
 /** `install`: resolve only where the lock is missing or stale;
@@ -167,6 +170,11 @@ function resolvePhrase(error: ResolveError): string | null {
     case "name_mismatch":
       return `${pkg}: ${where} holds ${found} — fix the name in spex.yaml, or in its meta.yaml`;
     case "not_a_package":
+      if (error.detail.legacyRelease) {
+        return git !== undefined
+          ? `${pkg} at ${rev} uses format 2 — choose a Git revision with a format 3 release`
+          : legacyFolder(path!).message;
+      }
       return `${pkg}: ${where} is not a package: ${issues} — fix its meta.yaml, then retry`;
     case "bound":
       return "no versions found that fit every package in time — loosen a version in spex.yaml, then spex update";
@@ -194,10 +202,19 @@ export async function refusalOf(env: Environment, error: unknown, context: { ori
   return new Refusal(unnamedText(/ — /.test(message) ? message : `${message} — retry`, locators));
 }
 
-/** Settle the environment; null where it holds neither file. */
-export async function settle(env: Environment, mode: SettleMode): Promise<Settled | null> {
-  const read = env.readRequests();
-  const locked = mode === "resolve" ? env.readLockForUpdate() : env.readLock();
+export interface RequestEdit {
+  prior: ReadRequests | null;
+  name: string;
+  request: Request | null;
+}
+
+/** Only an explicit update can replace an old lock. Resolve proposed
+ * edits before writing either file, so a legacy source changes neither. */
+export async function settle(env: Environment, mode: SettleMode, edit?: RequestEdit): Promise<Settled | null> {
+  const read = edit
+    ? { ...requestCandidate(edit.prior?.text ?? null, edit.name, edit.request), version: edit.prior?.version ?? null }
+    : env.readRequests();
+  const locked = mode === "resolve" && !edit ? env.readLockForUpdate() : env.readLock();
   if (read === null && locked === null) return null;
   const { root, requestsFile, lockFile } = env;
   // Use the registry named in `spex.yaml` or the public default
@@ -242,6 +259,12 @@ export async function settle(env: Environment, mode: SettleMode): Promise<Settle
     // the lock as read, both checked at the instant of the write; a lock
     // already holding these bytes is left as it is.
     try {
+      if (edit && read.text !== edit.prior?.text) {
+        checkInputs();
+        writeVersionedBytes(requestsFile, read.text, read.version);
+        read.version = sha256(read.text);
+        if (!edit.prior) console.log(`Made spex.yaml in ${root}`);
+      }
       if (serializeLock(result.lock) !== locked?.text) {
         checkInputs();
         lockVersion = sha256(await writeLock(lockFile, result.lock, lockVersion));
@@ -366,13 +389,16 @@ function standing(path: string): boolean {
  * reader's keeps it out of, and why it is placed nowhere (environments-8). */
 export interface SkillPlace { skill: string; placed: string[]; yours: string[]; why: string | null }
 
-export function skillPlaces(root: string, lock: Lock, name: string, state: PackageState): SkillPlace[] {
+export function skillPlaces(root: string, lock: Lock, name: string, state: PackageState, inspection?: EnvironmentInspection): SkillPlace[] {
   const resolution = lock.packages[name]!;
-  const alias = readRequestsFile(join(root, "spex.yaml"))?.requests.packages[name]?.alias;
+  const requests = inspection ? inspection.requests : readRequestsFile(join(root, "spex.yaml"))?.requests;
+  const alias = requests?.packages[name]?.alias;
   const skills = publicEntries(name, resolution.main, alias)
     .filter((entry) => entry.path !== "spec")
     .sort((a, b) => a.exportedName < b.exportedName ? -1 : a.exportedName > b.exportedName ? 1 : 0);
-  const folders = projectFolders().map((entry) => ({ ...entry, skills: new Set(exportedIn(root, entry.folder)) }));
+  const folders = projectFolders().map((entry) => ({
+    ...entry, skills: new Set(inspection?.skills.get(join(root, entry.folder)) ?? exportedIn(root, entry.folder)),
+  }));
   return skills.map(({ exportedName: skill, path }) => {
     const playbook = path.startsWith("playbooks/");
     const placed: string[] = [];

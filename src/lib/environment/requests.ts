@@ -55,6 +55,16 @@ export class RequestsError extends Error {
   }
 }
 
+/** Candidate locations for a host to show before any resolution (environments-80). */
+export class LegacyRequestsError extends RequestsError {
+  readonly candidates: ReturnType<typeof reviewCandidates>;
+  constructor(raw: Record<string, unknown>, readonly format: 1 | 2) {
+    const candidates = reviewCandidates(raw);
+    super([{ rule: format === 1 ? "format" : "select", message: reviewGuidance(candidates) }]);
+    this.candidates = candidates;
+  }
+}
+
 export function isRegistryRequest(request: Request): request is RegistryRequest {
   return "version" in request && typeof request.version === "string";
 }
@@ -91,8 +101,8 @@ export function isAliasPath(value: string): boolean {
   return (kind === "skills" || kind === "playbooks") && isSkillName(id) && extra === undefined;
 }
 
-function reviewGuidance(raw: Record<string, unknown>): string {
-  const candidates: string[] = [];
+function reviewCandidates(raw: Record<string, unknown>) {
+  const candidates: { name: string; location: string }[] = [];
   const packages = isPlainObject(raw.packages) ? raw.packages : {};
   let registry = PUBLIC_REGISTRY_ORIGIN;
   if (typeof raw.registry === "string") {
@@ -100,11 +110,18 @@ function reviewGuidance(raw: Record<string, unknown>): string {
   }
   for (const [name, request] of Object.entries(packages)) {
     if (!isPackageName(name) || !isPlainObject(request)) continue;
-    const location = typeof request.git === "string" ? `at the reader-chosen Git revision (${name})`
-      : typeof request.path === "string" ? `in the reader-chosen folder (${name})`
+    if (raw.format === 2 && !("select" in request)) continue;
+    const location = typeof request.git === "string" ? "at the reader-chosen Git revision"
+      : typeof request.path === "string" ? "in the reader-chosen folder"
         : `at ${registry}/${name}/<version>/meta.yaml (<version> is the reader-chosen candidate version)`;
-    candidates.push(`${name}: compare prior selections with main in the candidate's meta.yaml ${location}`);
+    candidates.push({ name, location });
   }
+  return candidates;
+}
+
+function reviewGuidance(locations: ReturnType<typeof reviewCandidates>): string {
+  const candidates = locations.map(({ name, location }) =>
+    `${name}: compare prior selections with main in the candidate's meta.yaml ${location}`);
   return `spex.yaml format 1 or select requires review of reader-chosen format 3 candidates; ${candidates.join("; ")}; remove select, use path-based alias keys and compatible sources, then set request format 2 and run an explicit update (through the IDE for its global environment). No candidate version has been resolved`;
 }
 
@@ -144,7 +161,7 @@ export function requestIssues(name: string, request: unknown): Issue[] {
       issues.push({ path: at, rule: "path", message: `path ${JSON.stringify(request.path)} is not a relative folder inside the repository` });
     }
   }
-  if ("select" in request) issues.push({ path: at, rule: "select", message: reviewGuidance({ packages: { [name]: request } }) });
+  if ("select" in request) issues.push({ path: at, rule: "select", message: reviewGuidance(reviewCandidates({ packages: { [name]: request } })) });
   if (request.alias !== undefined) {
     if (!isPlainObject(request.alias)) {
       issues.push({ path: at, rule: "alias", message: `alias is not a mapping of public paths to names` });
@@ -176,10 +193,10 @@ export function parseRequestsValue(raw: unknown): Requests {
   if (typeof raw.format === "number" && Number.isInteger(raw.format) && raw.format > 2) {
     throw new RequestsError([{ rule: "format", message: `spex.yaml is from a newer Spex (format ${raw.format})` }], raw.format);
   }
-  if (raw.format === 1) throw new RequestsError([{ rule: "format", message: reviewGuidance(raw) }]);
+  if (raw.format === 1) throw new LegacyRequestsError(raw, 1);
   if (raw.format !== 2) throw new RequestsError([{ rule: "format", message: `spex.yaml format ${JSON.stringify(raw.format ?? null)} is unsupported; require format 2` }]);
   if (isPlainObject(raw.packages) && Object.values(raw.packages).some((request) => isPlainObject(request) && "select" in request)) {
-    throw new RequestsError([{ rule: "select", message: reviewGuidance(raw) }]);
+    throw new LegacyRequestsError(raw, 2);
   }
   for (const key of Object.keys(raw)) {
     if (key !== "format" && key !== "language" && key !== "space" && key !== "registry" && key !== "packages") {
@@ -406,14 +423,27 @@ export async function setRequest(file: string, name: string, request: Request | 
     const issues = requestIssues(name, request);
     if (issues.length > 0) throw new RequestsError(issues);
   }
-  return editRequests(file, (doc) => {
-    if (!doc.has("packages") || !isMap(doc.get("packages", true))) doc.set("packages", doc.createNode({}));
-    // An empty map reads `{}`, which YAML can only write in flow style:
-    // its first request takes block style, as every other file's do.
-    const packages = doc.get("packages", true);
-    if (isMap(packages) && packages.items.length === 0) packages.flow = false;
-    if (request === null) doc.deleteIn(["packages", name]);
-    else if (doc.hasIn(["packages", name])) syncNode(doc, ["packages", name], requestValue(request));
-    else doc.setIn(["packages", name], doc.createNode(requestValue(request)));
-  });
+  return editRequests(file, (doc) => changeRequest(doc, name, request));
+}
+
+/** Resolve an add or removal against the exact YAML that would be saved.
+ * An incompatible dependency must leave the original requests alone. */
+export function requestCandidate(text: string | null, name: string, request: Request | null) {
+  const doc = documentOf(text);
+  if (text === null) setRegistryIn(doc, PUBLIC_REGISTRY_ORIGIN);
+  else parseRequestsValue(doc.toJS());
+  changeRequest(doc, name, request);
+  const candidate = doc.toString({ lineWidth: 0 });
+  return { requests: parseRequests(candidate), text: candidate };
+}
+
+function changeRequest(doc: Document, name: string, request: Request | null): void {
+  if (!doc.has("packages") || !isMap(doc.get("packages", true))) doc.set("packages", doc.createNode({}));
+  // An empty map reads `{}`, which YAML can only write in flow style:
+  // its first request takes block style, as every other file's do.
+  const packages = doc.get("packages", true);
+  if (isMap(packages) && packages.items.length === 0) packages.flow = false;
+  if (request === null) doc.deleteIn(["packages", name]);
+  else if (doc.hasIn(["packages", name])) syncNode(doc, ["packages", name], requestValue(request));
+  else doc.setIn(["packages", name], doc.createNode(requestValue(request)));
 }

@@ -55,9 +55,9 @@ async function checkDestination(source: string, destination: string): Promise<vo
       parent = dirname(parent);
     }
   }
-  if (parent === destination) throw new Error(`${destination} already exists`);
+  if (parent === destination) throw Object.assign(new Error(`${destination} already exists`), { code: "EEXIST" });
   if (inside(source, destination) || inside(original, await realpath(parent))) {
-    throw new Error(`${destination} must be outside the source folder`);
+    throw Object.assign(new Error(`${destination} must be outside the source folder`), { code: "EINVAL" });
   }
 }
 

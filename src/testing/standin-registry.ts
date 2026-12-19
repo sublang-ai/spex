@@ -86,6 +86,8 @@ export interface StandinRegistryRequest {
   method: string;
   /** The path without its query. */
   path: string;
+  /** The query, including its leading `?`, or empty when absent. */
+  query: string;
   /** The stand-in instance that relayed it, by its origin; null for a
    * request made to the registry directly. */
   instance: string | null;
@@ -362,7 +364,7 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
     const method = req.method ?? "GET";
     const caller = callerOf(req);
     requests.push(`${method} ${url.pathname}`);
-    received.push({ method, path: url.pathname, instance: caller.instance, account: caller.account, bearer: caller.bearer !== null });
+    received.push({ method, path: url.pathname, query: url.search, instance: caller.instance, account: caller.account, bearer: caller.bearer !== null });
     if (outages > 0) {
       outages -= 1;
       sendError(res, 500, "internal_error", "the stand-in registry is scripted to be unavailable");

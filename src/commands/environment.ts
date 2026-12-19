@@ -27,6 +27,9 @@ import {
   FormatError,
   gitSource,
   installRegistryOrder,
+  IncompatibleReleasesError,
+  LegacyLockError,
+  LegacyRequestsError,
   LockError,
   parseLock,
   parseRequests,
@@ -137,6 +140,45 @@ export function shown(root: string, path: string): string {
   return inside === "" ? "." : inside.split(sep).join("/");
 }
 
+export function legacyFolder(folder: string): Refusal {
+  return new Refusal(`${folder} uses format 2 — spex migrate ${folder} <new-folder>, review the copy, then replace the old folder or change its request path. Republish at a new version.`);
+}
+
+export function incompatibleReleases(name: string, releases: IncompatibleReleasesError["releases"]): Refusal {
+  const versions = releases.map(({ version, format }) => `${version} (format ${format})`).join(", ");
+  return new Refusal(`${name}: incompatible releases ${versions} — choose a published format 3 release`);
+}
+
+function requestGuidance(error: LegacyRequestsError): Refusal {
+  if (error.format === 2 && !error.candidates.length) return new Refusal("spex.yaml still uses select — fix the package name, then review main and remove select");
+  const causes = error.format === 1
+    ? ["spex.yaml uses format 1 — review main in each candidate's meta.yaml, remove select, convert alias keys to public paths, update sources, set format: 2, then spex update"]
+    : error.candidates.map(({ name }) => `${name}: spex.yaml still uses select — compare it with main in the candidate's meta.yaml, remove select, then spex update`);
+  const locations = error.candidates.map(({ name, location }) => `${name}: review main in the candidate's meta.yaml ${location}`);
+  return new Refusal([...causes, ...locations].join("\n"));
+}
+
+/** Use the same recovery for read-only inspection and changes. */
+export function inputRefusal(error: unknown): Refusal {
+  if (error instanceof LegacyRequestsError) return requestGuidance(error);
+  if (error instanceof RequestsError && error.newerFormat !== undefined) return new Refusal("spex.yaml is from a newer Spex — update Spex");
+  if (error instanceof LegacyLockError) return new Refusal("spex.lock uses format 1 — review spex.yaml for format 2, then spex update");
+  if (error instanceof LockError) {
+    if (error.newerFormat !== undefined) return new Refusal("spex.lock is from a newer Spex — update Spex");
+    if (error.incompatibleFormat !== undefined) return new Refusal(`spex.lock uses unsupported format ${JSON.stringify(error.incompatibleFormat)} — use a compatible Spex`);
+    const missing = error.issues.filter((issue) => issue.rule === "registry");
+    if (missing.length) {
+      return new Refusal(missing.map(({ path }) => {
+        const name = path!.slice("packages.".length, -".source".length);
+        return `${name}: spex.lock names no registry address for it — spex update writes spex.lock again`;
+      }).join("\n"));
+    }
+    return new Refusal(`${error.message} — spex update rewrites it`);
+  }
+  if (error instanceof RequestsError) return new Refusal(`${error.message} — fix the file, then retry`);
+  throw error;
+}
+
 export class Environment {
   readonly root: string;
   readonly homeDir: string;
@@ -172,38 +214,28 @@ export class Environment {
     try {
       return { requests: parseRequests(text), text, version };
     } catch (error) {
-      if (error instanceof RequestsError && error.newerFormat !== undefined) throw new Refusal(`spex.yaml uses unsupported format ${error.newerFormat} — update Spex`);
-      // The same words as the Packages tab's (DR-165).
-      throw new Refusal(`${(error as Error).message} — fix the file, then retry`);
+      throw inputRefusal(error);
     }
   }
 
-  /** `spex.lock` as it stands, null where absent; one from a newer Spex,
-   * or one that does not read, refuses the command saying what to do
-   * (environments-3, cli-13): `spex update` writes it again, where the
-   * Packages tab, whose Update refuses a lock that does not read, says
-   * to remove it first. */
+  /** Refuse an unreadable lock outside an explicit update. */
   readLock(): ReadLock | null {
     const read = this.readLockForUpdate();
-    if (read !== null && read.lock === null) throw new Refusal(`${read.cause} — spex update rewrites it`);
-    return read as ReadLock | null;
+    if (read && !read.lock) throw inputRefusal(read.error);
+    return read;
   }
 
-  /** `spex.lock` as `spex update` reads it: one that does not read stands
-   * with its version and no lock, for the update to rewrite under that
-   * version; one from a newer Spex still refuses the command, as this
-   * Spex would lose what it records. */
-  readLockForUpdate(): (Omit<ReadLock, "lock"> & { lock: Lock | null; cause?: string }) | null {
+  /** Retain the file version even when an update has to resolve from
+   * scratch. Unknown lock formats cannot be replaced (environments-80). */
+  readLockForUpdate(): ReadLock | (Omit<ReadLock, "lock"> & { lock: null; error: LockError }) | null {
     const { bytes, version } = readVersioned(this.lockFile);
     if (bytes === null) return null;
     const text = bytes.toString("utf8");
     try {
       return { lock: parseLock(text), text, version };
     } catch (error) {
-      if (error instanceof LockError && error.incompatibleFormat !== undefined && error.incompatibleFormat !== 1) {
-        throw new Refusal(`spex.lock uses unsupported format ${error.incompatibleFormat} — update Spex`);
-      }
-      return { lock: null, text, version, cause: (error as Error).message };
+      if (!(error instanceof LockError) || (error.incompatibleFormat !== undefined && !(error instanceof LegacyLockError))) throw inputRefusal(error);
+      return { lock: null, text, version, error };
     }
   }
 
@@ -253,6 +285,7 @@ export class Environment {
       return new Refusal(`the package is not ready: ${issues} — fix its meta.yaml, then retry`);
     }
     if (!(error instanceof RegistryError)) return new Refusal(`${error instanceof Error ? error.message : String(error)} — retry`);
+    if (error instanceof IncompatibleReleasesError) return incompatibleReleases(error.packageName!, error.releases);
     let origin = context.origin;
     try { if (error.registry !== undefined) origin = canonicalOrigin(error.registry); } catch { /* the registry asked */ }
     const name = await this.registryName(origin);
@@ -264,18 +297,21 @@ export class Environment {
       : `spex login --registry ${origin}`;
     const about = pkg ? `${pkg}: ` : "";
     if (error.cause instanceof CredentialChanged) return new Refusal(`your sign-in at ${name} changed meanwhile — retry`);
+    if (error.code === "reauth_required") return new Refusal(`sign-in expired at ${name} — ${login}`);
+    if (error.code === "suppressed" && error.version) {
+      return new Refusal(`${pkg}@${error.version} is suppressed at ${name} — choose another release`);
+    }
+    if (context.operation === "publish" && (error.kind === "forbidden" || error.code === "not_found")) {
+      const org = pkg?.split("/")[0] ?? "this org";
+      return new Refusal(`${org} is not yours at ${name} — claim it at ${origin}/account/orgs?scope=registry`);
+    }
     switch (error.kind) {
       case "not_found": {
-        if (error.code === "suppressed") return new Refusal(`${about}withdrawn at ${name} — spex update picks another version`);
         const who = await this.loginAt(origin);
         if (who === null) return new Refusal(`${about}not at ${name}, or private — ${login}, then retry`);
         return new Refusal(`${about}not at ${name}, or not shared with ${who === undefined ? "this account" : `@${who}`} — check the name, or ask its owner`);
       }
       case "forbidden": {
-        if (context.operation === "publish") {
-          const org = pkg?.split("/")[0] ?? "this org";
-          return new Refusal(`${org} is not yours at ${name} — claim it at ${origin}/account/orgs?scope=registry`);
-        }
         const who = await this.loginAt(origin);
         return new Refusal(`${about}not shared with ${typeof who === "string" ? `@${who}` : "this account"} at ${name} — ask its owner`);
       }
@@ -286,21 +322,22 @@ export class Environment {
         if (error.code === "unreachable") return new Refusal(`${name} could not be reached — check the connection, then retry`);
         // A registry the lock names by no address is never asked.
         if (error.code === "unasked") return new Refusal(`${about}spex.lock names no registry address for it — spex update writes spex.lock again`);
-        if (error.status !== undefined && error.status >= 500) return new Refusal(`${name} is down (${error.status}) — retry later`);
-        if (error.status !== undefined) return new Refusal(`${name} answered ${error.status} — retry later`);
+        if (error.status === 429) return new Refusal(`too many requests to ${name} — retry later`);
+        if (error.status !== undefined) return new Refusal(`${name} could not complete the request (HTTP ${error.status}) — retry later`);
         // No sign-in to present: its cause, which says what to do.
         return new Refusal(/ — /.test(error.message) ? error.message : `${error.message} — retry later`);
       case "rejected": {
-        const release = pkg && context.version ? `${pkg}@${context.version}` : pkg ?? "the package";
-        if (error.status === 409) return new Refusal(`${release} is already at ${name} — raise the version in meta.yaml, then retry`);
-        if (error.status === 413) return new Refusal(`${release} is too large for ${name} — leave out what it does not need, then retry`);
-        const details = (error.details ?? []).map((detail) => typeof detail === "object" && detail !== null && "message" in detail ? String((detail as { message: unknown }).message) : JSON.stringify(detail));
-        return new Refusal(`${name} refused ${release}${details.length > 0 ? `: ${details.join("; ")}` : ""} — fix the package, then retry`);
+        if (error.status === 409) return new Refusal(`${pkg}@${context.version} already exists at ${name} — publish a new version`);
+        if (error.status === 413) return new Refusal(`${pkg} exceeds the archive limit at ${name} — reduce the release size`);
+        const issues = (error.details ?? []).map((issue) => {
+          const { code, path, message } = issue as { code: string; path?: string; message: string };
+          return `${code}: ${path ? `${path}: ` : ""}${message}`;
+        });
+        return new Refusal([`${name} refused ${pkg} — fix the reported issues`, ...issues].join("\n"));
       }
       case "format":
-        return new Refusal(`${error.message} — update Spex`);
       case "unreadable":
-        return new Refusal(`${error.message} — retry later, or update Spex`);
+        return new Refusal(`invalid response from ${name} (HTTP ${error.status ?? 200}) — check the registry and Spex versions`);
     }
   }
 

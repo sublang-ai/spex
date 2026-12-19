@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises";
 import { Document, isMap, isSeq, parseDocument } from "yaml";
 import { writeVersionedBytes, writeWorkingBytes, type FileVersion } from "../files.js";
 import { canonicalOrigin } from "../instance.js";
-import { isPackageName, isSkillName, portablePathIssues, sha256Hex, type Issue, type ReleaseManifest } from "./format.js";
+import { FormatError, isPackageName, isSkillName, portablePathIssues, sha256Hex, type Issue, type ReleaseManifest } from "./format.js";
 import { inventoryIssues } from "./release.js";
 import { isInsidePath, requestsDigest } from "./requests.js";
 import { isRequirement, isVersion } from "./semver.js";
@@ -93,13 +93,13 @@ function closed(value: Record<string, unknown>, keys: string[], at: string, issu
 const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
 const isHex64 = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
 function parseSource(raw: unknown, at: string, issues: Issue[]): SourceLock | undefined {
-  const fail = (message: string): undefined => { issues.push({ path: at, rule: "source", message: `${at} ${message}` }); return undefined; };
+  const fail = (message: string, rule = "source"): undefined => { issues.push({ path: at, rule, message: `${at} ${message}` }); return undefined; };
   if (!isPlainObject(raw)) return fail("is not a source");
   if ("registry" in raw) {
     closed(raw, ["registry", "version", "checksum"], at, issues);
     if (typeof raw.registry !== "string" || !isVersion(raw.version) || !isHex64(raw.checksum)) return fail("is not {registry, version, checksum}");
-    try { if (canonicalOrigin(raw.registry) !== raw.registry) return fail("registry is not a canonical origin"); }
-    catch { return fail("registry is not a canonical origin"); }
+    try { if (canonicalOrigin(raw.registry) !== raw.registry) return fail("registry is not a canonical origin", "registry"); }
+    catch { return fail("registry is not a canonical origin", "registry"); }
     return { registry: raw.registry, version: raw.version, checksum: raw.checksum };
   }
   if ("git" in raw) {
@@ -176,10 +176,11 @@ export async function writeLock(file: string, lock: Lock, expected?: FileVersion
   return text;
 }
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, inner: unknown) => isPlainObject(inner) ? Object.fromEntries(Object.keys(inner).sort().map((key) => [key, inner[key]])) : inner);
-export type Staleness = { stale: false } | { stale: true; reasons: string[] };
+export type Staleness = { stale: false } | { stale: true; reasons: string[]; legacyFolders?: string[] };
 /** Missing live folders are unavailable; changed declarations require resolution. */
 export function lockStaleness(lock: Lock, requestsText: string | null, pathSources: (path: string) => ReleaseManifest | null): Staleness {
   const reasons: string[] = [];
+  const legacyFolders: string[] = [];
   if (requestsText === null) reasons.push("spex.yaml is missing");
   else if (requestsDigest(requestsText) !== lock.requests) reasons.push("spex.yaml changed");
   for (const name of sortedKeys(lock.packages)) {
@@ -188,13 +189,18 @@ export function lockStaleness(lock: Lock, requestsText: string | null, pathSourc
     if (!isPathSource(source)) continue;
     let manifest: ReleaseManifest | null;
     try { manifest = pathSources(source.path); }
-    catch (error) { reasons.push(`${name} changed in ${source.path}: its meta.yaml cannot be read: ${(error as Error).message}`); continue; }
+    catch (error) {
+      if (error instanceof FormatError && error.legacyRelease) legacyFolders.push(source.path);
+      const cause = error instanceof FormatError ? error.issues.map(({ message }) => message).join("; ") : (error as Error).message;
+      reasons.push(`${name} changed in ${source.path}: its meta.yaml cannot be read: ${cause}`);
+      continue;
+    }
     if (manifest === null) continue;
     if (`${manifest.org}/${manifest.name}` !== name) reasons.push(`${name} changed in ${source.path}: it is now ${manifest.org}/${manifest.name}`);
     if (manifest.version !== source.version) reasons.push(`${name} changed in ${source.path}: version ${source.version} is now ${manifest.version}`);
     if (canonical(manifest.dependencies) !== canonical(source.dependencies)) reasons.push(`${name} changed in ${source.path}: the packages it needs`);
     if (canonical(manifest.main) !== canonical(resolution.main)) reasons.push(`${name} changed in ${source.path}: its main public paths`);
   }
-  return reasons.length > 0 ? { stale: true, reasons } : { stale: false };
+  return reasons.length > 0 ? { stale: true, reasons, ...(legacyFolders.length ? { legacyFolders } : {}) } : { stale: false };
 }
 export function lockDigest(lock: Lock): string { return sha256Hex(serializeLock(lock)); }

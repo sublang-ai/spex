@@ -17,8 +17,8 @@ Bring the shared package manager and CLI to [DR-266](../decisions/266-spec-packa
 - [x] Format 3 release validation and offline folder conversion with integration fixtures.
 - [x] Whole-package resolution and installation with format 2 requests and locks, the stand-in registry and built-in sources.
 - [x] Format 3 placement, read-only inspection and public playbook and applet lookups.
-- [ ] Format 3 package commands.
-- [ ] Migrated repository inputs and guides, with any unavailable upstream release identified.
+- [x] Format 3 package commands, packed CLI coverage and guides for use and upgrades.
+- [ ] Migrated repository inputs, with any unavailable upstream release identified.
 - [ ] Integration evidence and guards in step with the change.
 
 ## Tasks
@@ -27,7 +27,7 @@ Bring the shared package manager and CLI to [DR-266](../decisions/266-spec-packa
 2. [x] Implement release validation and offline migration with folder fixtures. Settle the three review corrections below in the specs.
 3. [x] Switch resolution, registry reads, requests, locks and installs together with the stand-in registry and built-in sources.
 4. [x] Update placement, library inspection and host lookups with integration coverage.
-5. [ ] Update the package commands, packed CLI tests and guides.
+5. [x] Update the package commands, packed CLI tests and guides.
 6. [ ] Migrate repository fixtures and the project environment when its compatible playbook source is available.
 7. [ ] Align guard bindings and kept faults, obtain renewed approvals for changed inputs and record the checks.
 
@@ -42,6 +42,11 @@ Check the library side of R15 in `registry.integration.test.ts`, R16 in `resolve
 For task 4 repeat the task 3 build, lint and test commands.
 Check the multilingual registry, engine and live-folder cases in `placement.integration.test.ts`, including inspection of incompatible inputs and missing files.
 Check inspection and module lookup through the installed package in `package-build.integration.test.ts`.
+
+For task 5 run `npm run build`, `node dist/cli.js lint`, `npm run smoke` and `node scripts/run-tests.cjs '(lib.environment.|^registry-purpose\.|^lint\.|^package-).*test\.js$'`.
+Check packed help, add, remove, install in a fresh clone, update, list, export, publication to the stand-in and interruption in `package-commands.integration.test.ts`.
+Check the default search window and registry failures in `package-registry.integration.test.ts`, and offline migration and refusal before any request edit or lookup of a candidate in `package-upgrade.integration.test.ts`.
+Compare the package and upgrade guides with these flows and the source build instructions.
 
 Check the following corrections separately against the task 2 specs and again at delivery with the implementations from tasks 3 and 5:
 

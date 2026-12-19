@@ -144,7 +144,7 @@ test("environments-86: disagreement between index, chosen version and verified m
   ];
   for (const change of changes) {
     registry.script.answer(route, { status: 200, body: { ...version, ...change } });
-    await assert.rejects(settle(env, "resolve"), /acme\/other/);
+    await assert.rejects(settle(env, "resolve"), /invalid response from .*\(HTTP 200\) — check the registry and Spex versions/);
     assert.equal(readFileSync(lock, "utf8"), previous);
   }
   registry.script.clearRequests();
@@ -164,7 +164,7 @@ test("environments-87: only an explicit successful update replaces a legacy lock
   registry.script.clearRequests();
   for (const input of [text.replace('"format":2', '"format":1'), text.replace('"version"', '"select":[],"version"')]) {
     writeFileSync(env.requestsFile, input);
-    await assert.rejects(settle(env, "resolve"), /review.*main.*<version>\/meta.yaml/);
+    await assert.rejects(settle(env, "resolve"), /review main in the candidate's meta\.yaml at .*<version>\/meta.yaml/);
     assert.equal(readFileSync(env.requestsFile, "utf8"), input);
   }
   writeFileSync(env.requestsFile, text);
@@ -172,11 +172,11 @@ test("environments-87: only an explicit successful update replaces a legacy lock
   assert.deepEqual(registry.script.requests, []);
   assert.equal(readFileSync(env.lockFile, "utf8"), previous);
   writeFileSync(env.lockFile, "format: 91\n");
-  await assert.rejects(settle(env, "resolve"), /spex.lock.*91/);
+  await assert.rejects(settle(env, "resolve"), /spex.lock is from a newer Spex — update Spex/);
   assert.equal(readFileSync(env.lockFile, "utf8"), "format: 91\n");
   writeFileSync(env.lockFile, previous);
   writeFileSync(env.requestsFile, text.replace("^1.0.0", "1.9.0"));
-  await assert.rejects(settle(env, "resolve"), /acme\/flow.*format 2.*compatible format 3/);
+  await assert.rejects(settle(env, "resolve"), /acme\/flow: incompatible releases 1\.9\.0 \(format 2\) — choose a published format 3 release/);
   assert.equal(readFileSync(env.lockFile, "utf8"), previous);
   writeFileSync(env.requestsFile, text);
   const result = await settle(env, "resolve");

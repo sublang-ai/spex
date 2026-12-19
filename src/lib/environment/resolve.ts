@@ -74,6 +74,7 @@ export interface ResolveErrorDetail {
   folderMissing?: boolean;
   found?: string;
   issues?: string;
+  legacyRelease?: boolean;
   confined?: OwnPathIssue;
 }
 
@@ -122,7 +123,7 @@ async function readRequested(name: string, dir: string, where: string, detail: R
     if (!(error instanceof FormatError)) throw error;
     const issues = detail.git && error.issues.some((issue) => issue.rule === "format")
       ? "use a Git revision containing a migrated format 3 folder" : issuesText(error);
-    throw new ResolveError("not_a_package", name, `${name}: ${where} is not a package: ${issues}`, { ...detail, issues });
+    throw new ResolveError("not_a_package", name, `${name}: ${where} is not a package: ${issues}`, { ...detail, issues, legacyRelease: error.legacyRelease });
   }
 }
 
@@ -198,7 +199,7 @@ async function registryRelease(registry: RegistrySource, name: string, entry: Ve
   const { version } = entry;
   const resource = await registry.version(name, version);
   const invalid = (why: string) => new RegistryError("unreadable", name, `${name} ${version}: ${why}`);
-  if (resource.suppressed) throw new RegistryError("unavailable", name, `${name} ${version} is suppressed`, "suppressed");
+  if (resource.suppressed) throw new RegistryError("unavailable", name, `${name} ${version} is suppressed`, "suppressed", undefined, { version, status: 200, registry: registry.url });
   if (`${resource.org}/${resource.name}` !== name || resource.version !== version
     || resource.format !== entry.format || resource.checksum !== entry.checksum
     || resource.yanked !== entry.yanked || !isDeepStrictEqual(resource.dependencies, entry.dependencies)) {
@@ -227,7 +228,14 @@ export function matchingVersions(entries: VersionIndexEntry[], requirements: Req
   const matching = entries.filter((entry) => isVersion(entry.version)
     && requirements.every((requirement) => satisfies(entry.version, requirement)));
   const compatible = matching.filter((entry) => entry.format === KNOWN_FORMAT);
-  return { compatible, incompatibleFormat: compatible.length === 0 ? matching[0]?.format : undefined };
+  return { compatible, incompatible: matching.filter((entry) => entry.format !== KNOWN_FORMAT) };
+}
+
+export class IncompatibleReleasesError extends RegistryError {
+  constructor(name: string, readonly releases: Pick<VersionIndexEntry, "version" | "format">[]) {
+    const versions = releases.map(({ version, format }) => `${version} (format ${format})`).join(", ");
+    super("format", name, `${name}: ${versions} — require a compatible format 3 release`);
+  }
 }
 
 /** Resolve requests into a lock (environments-5, environments-6). */
@@ -267,7 +275,7 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
 
   const assigned = new Map<string, Candidate>();
   const failures: Conflict[] = [];
-  const incompatible = new Map<string, number>();
+  const incompatible = new Map<string, VersionIndexEntry[]>();
 
   function requirementsOn(name: string): ConflictRequirement[] {
     const out: ConflictRequirement[] = [];
@@ -307,8 +315,8 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
       return parsed.every((requirement) => satisfies(candidate.version, requirement)) ? [candidate] : [];
     }
     const entries = await indexOf(name);
-    const { compatible, incompatibleFormat } = matchingVersions(entries, parsed);
-    if (incompatibleFormat !== undefined) incompatible.set(name, incompatibleFormat);
+    const { compatible, incompatible: skipped } = matchingVersions(entries, parsed);
+    if (!compatible.length && skipped.length) incompatible.set(name, skipped);
     return compatible
       .filter((entry) => !entry.suppressed && (!entry.yanked || parsed.some((requirement) => requirement.op === "exact")))
       .sort((a, b) => compareVersions(b.version, a.version))
@@ -353,8 +361,8 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     }
     const missing = conflicts.find((conflict) => unlisted.has(conflict.name));
     if (missing) throw unlisted.get(missing.name)!;
-    for (const [name, format] of incompatible) {
-      throw new RegistryError("format", name, `${name}: matching releases use format ${format} — require a compatible format 3 release`);
+    for (const [name, skipped] of incompatible) {
+      throw new IncompatibleReleasesError(name, skipped);
     }
     return { ok: false, conflicts };
   }

@@ -3,11 +3,17 @@
 
 # Spec packages from the command line
 
-A spec package holds specs with the skills and playbooks made from them.
+A spec package holds an optional spec with skills, playbooks and applets.
 The package commands act on the folder you run them in. They need no
 running Spex app. The behavior is specified in
 [cli](../specs/packages/cli.md) and
 [environments](../specs/packages/environments.md).
+
+> [!IMPORTANT]
+> This guide describes format 3 packages in this revision.
+> [Build the CLI from this checkout](guard-quickstart.md#use-a-source-checkout) before following it.
+> Registry workflows also need a registry and published packages that support format 3.
+> For existing environments, follow [the upgrade steps](upgrading.md#spec-package-format-3) first.
 
 ## Use and publish packages
 
@@ -21,10 +27,10 @@ spex list
 git add spex.yaml spex.lock
 ```
 
-`spex add` adds the newest version as `^<version>`. To choose the
-version, write it after the name: `spex add my-org/toolkit@~1.2.0`.
+`spex add` adds the newest compatible stable version as `^<version>`.
+To choose the version, use `spex add my-org/toolkit@~1.2.0`.
 After a clone, `spex install` installs what `spex.lock` records. Public
-packages need no sign-in; private ones need `spex login` first. Put real
+packages need no sign-in. Private ones need `spex login` first. Put real
 names in place of the examples.
 
 Build a package from a skill you already have, then publish it. This
@@ -41,11 +47,11 @@ The login command signs you in to the public registry with a code in
 your browser. Open the address it prints and enter the code it shows.
 `spex export`
 builds `spex-packages/my-org/my-skill/` by copying the skill, which
-stays in `.claude/skills/` for your agent; it adds nothing to
+stays in `.claude/skills/` for your agent. It adds nothing to
 `spex.yaml`. After you edit the skill, `spex export my-org/my-skill`
 refreshes the copy. The dry run shows the registry, the version and the
 files, and publishes nothing. Replace `my-org` with a namespace your
-registry account can use; check
+registry account can use. Check
 [Your orgs](https://spex.sublang.ai/account/orgs?scope=registry) when using
 Spex Space. You can publish under your personal namespace when it is
 available after registry sign-in.
@@ -54,8 +60,9 @@ available after registry sign-in.
 
 A folder's packages are listed in two files at its top, `spex.yaml` and
 `spex.lock`, and installed under `.spex/`. Each package command acts on
-the nearest folder holding `spex.yaml`, the current one included, else
-the top level of the Git work tree, else the current folder.
+the nearest eligible folder holding `spex.yaml`, the current one included,
+else the top level of the Git work tree, else the current folder.
+The user home itself and folders inside the Spex home are ineligible.
 
 | Path | Holds | In Git |
 | --- | --- | --- |
@@ -67,16 +74,19 @@ the top level of the Git work tree, else the current folder.
 | `.gitattributes` | the lines keeping `spex.yaml`, `spex.lock` and placed specs at LF on every checkout | commit it |
 | `.claude/skills/`, `.agents/skills/` | the skills placed for your agents | ignored through `.git/info/exclude` |
 
-A `spex.yaml` looks like this:
+Both environment files use `format: 2`. This example assumes `my-org/toolkit`
+provides `skills/check` in its `main` list.
 
 ```yaml
-format: 1
+format: 2
 registry: https://spex.sublang.ai
 space: https://your-space.example
 language: en
 packages:
   my-org/toolkit:
     version: ^1.2.0
+    alias:
+      skills/check: toolkit-check
   my-org/my-skill:
     path: spex-packages/my-org/my-skill
 ```
@@ -87,11 +97,16 @@ packages:
   is absent.
 - `space`, optional, is the Space this project's records sync with. It
   changes nothing about where packages come from.
-- `language`, optional, picks each package's files in that language
-  where the package has them, else its original.
+- `language`, optional, chooses spec text whose complete language tag
+  matches without regard to case, falling back to the original spec.
+  Skills, playbooks and applets keep their native files.
 - Each package has one source: `version` from the registry, `path` for a
   folder in this project, used in place, or `git` with `rev` and an
   optional `path` for a Git repository.
+- `alias`, optional, maps a public path such as `skills/check` or
+  `playbooks/review` to its placed name. Use a path the candidate release
+  lists in `main`. A `spec` alias affects only a global spec skill.
+  Aliases keep native ids and project spec filenames unchanged.
 - A version is exact (`1.2.3`), caret (`^1.2.3`: any 1.x from 1.2.3) or
   tilde (`~1.2.3`: any 1.2.x from 1.2.3).
 
@@ -101,47 +116,59 @@ the other fields. `spex search` and `spex add` use that choice.
 `spex login --registry <url>` signs in at an address without changing
 the project's configuration.
 
+Each request installs the entire package and all its dependencies.
+Dependencies expose their `main` entries on the same terms as direct requests.
+To alias a dependency, add it as a direct request with its source and aliases.
+There is no per-entry selection. Conflicting placed skill names require
+aliases before resolution can succeed.
+
+`spex.lock` records each package's source, dependents, public `main` paths
+and every immutable file's digest and executable flag. A path package is
+read from its live folder and has no locked file inventory.
+
 `spex install` installs what `spex.lock` records, so every clone
 installs the same files. It updates `spex.lock` first only where the
-file is missing or out of date: `spex.yaml` changed since, or a folder
-package's `meta.yaml` no longer matches it. `spex update` moves to the
-newest versions `spex.yaml` allows, on purpose. Downloaded files are
+format 2 lock is missing or stale because `spex.yaml` changed or a
+folder package's `meta.yaml` no longer matches it. A format 1 lock needs
+[review and an explicit update](upgrading.md#spec-package-format-3).
+`spex update` moves to the newest versions `spex.yaml` allows, on purpose. Downloaded files are
 checked against the digests in `spex.lock` and kept once in the home's
 `store/`, then copied into `.spex/packages/`, as npm copies from its
 cache, so a folder's installed files are its own.
 
-Only what a package's `meta.yaml` `provides` is placed: a playbook's
-source spec, or a skill the playbook requires, is installed but placed
-nowhere. Installed skills reach every agent. Each one is placed in
+Only the explicit paths in a package's `meta.yaml` `main` list are
+placed or publicly discoverable. Support files and translations are
+installed too. A support spec or skill omitted from `main` has no
+placement. Public skills reach every agent. Each one is placed in
 `.claude/skills/<name>/` for Claude Code and `.agents/skills/<name>/` for
 Codex, Gemini CLI, Kimi Code and OpenCode. A playbook's launch skill
 goes to `.claude/skills/` only. A folder of yours under the same name
 stays as it is, and the command says it left that skill out. Each
 folder Spex places holds a `.spex-placed` file, and the next install
-writes that folder again over any edit; to keep a skill of your own
+writes that folder again over any edit. To keep a skill of your own
 under its name, remove the folder and put yours in its place. A copy of
 a placed folder that keeps its `.spex-placed` file is still taken as
 Spex's, so leave that file out of a folder you mean to keep.
 
-A package's spec is placed in your `specs/` as
+A spec listed in `main` is placed in your `specs/` as
 `specs/packages/<pkg>.md`, its first line naming the package and
-version, for you to commit with your code. Edit it and it is yours: Spex
+version, for you to commit with your code. Edit it and Spex
 leaves it standing and says which newer version waits. A file of that
 name of your own keeps the spec out, and a folder without `specs/` gets
 none until you run `spex scaffold`.
 
 The Spex app reads the same files. Open the folder as a project in the
 app, before or after you use the CLI, and its **Packages** tab shows the
-same packages. What one writes, the other reads at its next use. Only
-the app:
+same packages when it uses a compatible package manager. What one
+writes, the other reads at its next use. Only the app:
 
 - runs an installed playbook in a session, with a default player for
   each role and choices on the **Playbooks** tab;
 - prepares each installed playbook to run on its engine;
 - holds the built-in playbooks, `sublang/playbooks`, which come with
-  Spex as a global package. `spex install` uses a copy the app keeps in
-  the same home, or a registry, where it can; otherwise it leaves them
-  to the app and says so.
+  Spex as a global package. `spex install` uses a compatible copy in
+  the same home or the locked registry release. If neither serves it,
+  the package stays uninstalled and the command says so.
 
 ## Commands
 
@@ -153,7 +180,7 @@ installed version.
 
 | Command | What it does |
 | --- | --- |
-| `spex add <org>/<pkg>[@<version>]` | Add a package (newest by default) |
+| `spex add <org>/<pkg>[@<version>]` | Add a package (newest compatible by default) |
 | `spex add <org>/<pkg> --path <folder>` | Add a package from a folder in this project |
 | `spex remove <org>/<pkg>`, alias `rm` | Remove a package |
 | `spex install`, alias `i` | Install what `spex.lock` records |
@@ -166,6 +193,7 @@ installed version.
 | Command | What it does |
 | --- | --- |
 | `spex export <org>/<pkg> [--spec <file>] [--skill <folder>]…` | Build it in `spex-packages/<org>/<pkg>/` from your files |
+| `spex migrate <source> <destination>` | Copy a format 2 release into format 3 |
 | `spex publish [<org>/<pkg>] [--registry <url>] [--dry-run]` | Publish it to the registry |
 
 ### Sign-in
@@ -182,9 +210,10 @@ installed version.
 
 ### `spex add`, `remove`, `update` and `list`
 
-- `spex add <org>/<pkg>` adds the newest version the registry lists
-  that is no prerelease, as `^<version>`; `@<version>` adds the one you
-  write. `--path` adds a folder in this project instead, read in place.
+- `spex add <org>/<pkg>` adds the newest readable format 3 version the
+  registry lists that is stable, neither yanked nor suppressed, as
+  `^<version>`. `@<version>` adds the requirement you write. `--path`
+  adds a folder in this project, read in place.
   It installs and places what each package provides, a spec in
   `specs/packages/<pkg>.md`, and prints where each went, the spec's line
   as `spex list` reads it. A malformed name or version, a version and
@@ -193,7 +222,7 @@ installed version.
   to you are each refused before anything is written.
 - `spex remove` drops a package you added, with what only it needed,
   and refuses one `spex.yaml` does not list. The built-in playbooks
-  cannot be removed: "sublang/playbooks comes with Spex".
+  are removable like any other requested package.
 - `spex update` updates every package at once and prints each one whose
   version changed. It takes no package name.
 - `spex list` heads with the folder and the registry, then lists what
@@ -220,39 +249,80 @@ installed version.
   `spec not placed — specs/ holds <pkg>.md already`, and one in a folder
   with no `specs/` reads `spec needs specs/ — spex scaffold`.
 
+### Release layout
+
+A format 3 release keeps its manifest separate from its optional spec.
+
+| Path | Contents |
+| --- | --- |
+| `meta.yaml` | `format: 3`, identity, version, description, license, optional dependencies and `main` |
+| `spec/<pkg>.md` | original spec |
+| `spec/<pkg>.<tag>.md` | supplied spec translation with the same item ids |
+| `skills/<id>/SKILL.md` | native skill and its companions |
+| `playbooks/<id>/` | native `<id>.md` source, a compiled module or both, with companions |
+| `applets/<id>/index.html` | static applet and its companions |
+| `README.md`, `LICENSE` | optional release files |
+
+Publication requires a nonempty `description` and `license`.
+Both fields are optional for local packages.
+`main` is a nonempty list of explicit paths such as `spec`, `skills/check`,
+`playbooks/review` and `applets/report`. Each entry must exist.
+A skill's folder id matches its `SKILL.md` name. Skills and playbooks
+cannot share an id. Applet ids are independent.
+A source-only playbook is a valid draft, with a compiled module needed
+when a host runs it. Entries outside `main` have no public module or
+applet route. Their installed files provide no execution isolation.
+
 ### `spex export`
 
 - `<org>` and `<pkg>` are lowercase letters, digits and single hyphens,
   at most 64 characters each.
-- It copies: your skill folders and your spec stay where they are, and
-  nothing is added to `spex.yaml`.
+- Your skill folders and spec stay where they are, and nothing is
+  added to `spex.yaml`.
 - Each `--skill` folder needs a `SKILL.md` whose frontmatter `name` is an
-  Agent Skills name. It lands at `skills/<language>/<name>/`.
+  Agent Skills name. It lands at `skills/<name>/`.
 - The `--spec` file must be named `<pkg>.md`. It lands at
-  `specs/<language>/<pkg>.md`. A package holds at most one spec.
-- The spec's citations are rewritten for the package: one of the spec of
-  a package in `spex-packages/`, or of a spec this folder's install
-  placed, becomes its address, `spex:<org>/<pkg>#<id>`; one of a spec of
-  no package is dropped, its words kept; a decision record's link keeps
-  its text. Each citation dropped or reduced is printed as a warning.
-- `--language <tag>` sets `<language>`, else `en`.
-- A first export writes `meta.yaml` at version `0.1.0`, with `provides`
-  listing the kinds you gave. Its description is `--description <text>`,
+  `spec/<pkg>.md`. A package holds at most one original spec.
+- A citation to a spec in `spex-packages/` or placed by this folder's
+  install becomes its release address, `spex:<org>/<pkg>#<id>`. A citation
+  to a spec of no package loses its link and keeps its words. A decision
+  record's link keeps its text. Each citation dropped or reduced is
+  printed as a warning.
+- `--language <tag>` labels the original spec and is accepted only with
+  `--spec`. Omitting it assumes no language. Add spec translations as
+  `spec/<pkg>.<tag>.md`.
+- A first export writes `format: 3` in `meta.yaml` at version `0.1.0`,
+  with `main` listing the supplied `spec` and `skills/<id>` paths in
+  argument order. Its description is `--description <text>`,
   else the first skill's `description`, else the spec's first paragraph
-  under its Intent heading. Its license is `--license <id>`, else `MIT`
-  where the folder's `LICENSE` begins with "MIT License", else
-  `Apache-2.0`. The folder's `LICENSE` is copied in, and a README made.
-- Run again, it refreshes the spec and each skill from your files: the
-  spec `<pkg>.md` wherever it stands under `specs/`, and each skill from
-  a folder of its name in `.claude/skills/` or `.agents/skills/` that
-  Spex did not place. `meta.yaml` stays as you left it; a `--skill` or
-  `--spec` naming something new adds its entry. A playbook stays as it
-  is, and anything not found is reported and left as it was.
+  under its Intent heading. Its license is `--license <id>`, else the
+  root license's recognized Apache-2.0 or MIT header, else `Apache-2.0`.
+  The folder's `LICENSE` is copied in, and a README made.
+- Run again, it refreshes the spec `<pkg>.md` wherever it stands under
+  `specs/`, and each skill from a folder of its name in
+  `.claude/skills/` or `.agents/skills/` that
+  Spex did not place. Refresh includes support entries outside `main`.
+  `meta.yaml` stays as authored, including `main` order, dependencies
+  and language. Flags naming new entries append their public paths.
+  Existing playbooks, applets and spec translations stay as authored.
+  Anything not found is reported and left as it was.
 - Every rule is checked before anything is written. A refusal writes
   nothing.
 - Export works without signing in or contacting a registry. Its
   publishing-rights notice reminds you to check the namespace with the
-  registry; creating a local package grants no right to publish it.
+  registry. Creating a local package grants no right to publish it.
+
+### `spex migrate`
+
+`spex migrate <source> <destination>` converts a format 2 release to a
+separate format 3 folder offline. Both paths are relative to the invoking
+directory. It needs no environment or sign-in and uses no Spex home.
+An existing destination is refused. The source stays unchanged and a
+failure leaves no partial destination.
+
+Review the reported `main` entries, path changes and embedded references
+before using the copy. See [the migration steps](upgrading.md#spec-package-format-3)
+for refusals, old requests and locks, and republication.
 
 ### `spex publish`
 
@@ -268,7 +338,7 @@ installed version.
 - The org is the namespace before `/` in the package's name. At Spex
   Space, check [Your orgs](https://spex.sublang.ai/account/orgs?scope=registry)
   in your registry account. A valid, available sign-in name becomes your
-  personal namespace automatically; you can also claim an organization
+  personal namespace automatically. You can also claim an organization
   you own.
 - Packages are public by default. **Private packages** restricts a
   namespace's packages to its personal owner or organization members.
@@ -276,12 +346,14 @@ installed version.
   authorizes your account to publish under the namespace. An unsigned
   dry run still validates local files, and reports that publishing
   rights are unchecked.
-- `meta.yaml` needs a `description` and a `license`.
+- The folder must be a valid format 3 release whose `meta.yaml` names
+  the requested package and includes a `description` and a `license`.
+  A format 2 folder requires offline migration and review first.
 - `--dry-run` prints `Publishing <org>/<pkg>@<version> to <registry>`
   and the files, and publishes nothing. A publish prints the same first
   line, then the package's page at the registry.
 - A release never changes. Raise `version` in `meta.yaml` before you
-  publish again.
+  publish again, including after migration to format 3.
 
 ## Signing in
 
@@ -342,8 +414,9 @@ The package commands exit with these codes. `scaffold`, `lint`,
 | `1` | a refusal or a failure, its cause on standard error |
 | `130` | interrupted, as by Ctrl-C |
 
-A cause is one line naming the registry, the Space or the file by its
-name, and ends in what to do where there is something to do:
+The CLI names the registry, Space or file and suggests how to recover.
+Migration guidance can list several candidate manifests. A registry
+that refuses a release can report multiple issues. Here are some examples.
 
 ```text
 acme/secret: not at Spex Space, or private — spex login, then retry
@@ -368,6 +441,6 @@ already accepted.
   access. A registry sign-in gives no Git access.
 - The built-in playbooks, `sublang/playbooks`, come with the Spex app as a
   global package, removable there like any other package.
-  `spex install` installs them from the copy the app keeps in the same
-  home, where there is one, or from the registry, else leaves them to
-  the app.
+  `spex install` uses a compatible copy the app keeps in the same home
+  or the locked registry release. If neither serves the locked release,
+  it leaves the built-in package uninstalled and installs the rest.

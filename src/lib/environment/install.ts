@@ -391,7 +391,8 @@ function validateStaged(root: string, name: string, resolution: Resolution): voi
 async function fetchFrom(options: InstallOptions, registry: RegistrySource, name: string, source: RegistrySourceLock, resolution: Resolution, missing: LockedFile[]): Promise<boolean> {
   const { store } = options;
   const resource = await cachedResource(options.cache, registry, name, source);
-  if (resource.suppressed) throw new InstallError(name, `${name} ${source.version}: the registry has suppressed this release; nothing was installed`);
+  if (resource.suppressed) throw new RegistryError("unavailable", name, `${name} ${source.version}: the registry has suppressed this release; nothing was installed`,
+    "suppressed", undefined, { version: source.version, status: 200, registry: registry.url });
   if (resource.format !== 3 || resource.checksum !== source.checksum) return false;
   if (`${resource.org}/${resource.name}` !== name || resource.version !== source.version) {
     throw new InstallError(name, `${name}: registry package identity or version differs from spex.lock; nothing was installed`);
