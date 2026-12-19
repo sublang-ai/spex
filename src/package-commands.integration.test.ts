@@ -15,14 +15,16 @@
 
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
+import { installPackedCli, runPackedCli, snapshot, type Ran } from "./testing/packed-cli.test.js";
+import { packFiles } from "./lib/environment/archive.js";
 import { ContentStore, parseLock, publishRelease, readPlacedRecord, readPublishableRelease, RegistryClient, requestsDigest, seedBuiltinPackage, serializeLock, type RegistrySourceLock, type Resolution } from "./lib/environment/index.js";
 import { readOwnerAndDacl } from "@openclaw/fs-safe/permissions";
 import { fileCredentialStore } from "./lib/git-host.js";
@@ -39,7 +41,6 @@ const TOKEN = `spex-at-${randomUUID()}`;
 
 let CLI = "";
 let registry: StandinRegistry;
-let client: RegistryClient;
 let host = "";
 /** The stand-in registry's display name, as its descriptor gives it. */
 const REGISTRY = "Stand-in Registry";
@@ -47,17 +48,6 @@ const REGISTRY = "Stand-in Registry";
 const exactly = (text: string): string => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 /** Everything every run printed. */
 const printed: string[] = [];
-
-function npm(args: string[], cwd: string): string {
-  const npmPath = process.env.npm_execpath;
-  const result = npmPath && npmPath.endsWith(".js")
-    ? spawnSync(process.execPath, [npmPath, ...args], { cwd, encoding: "utf8" })
-    : spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
-  assert.equal(result.status, 0, result.stderr);
-  return result.stdout;
-}
-
-interface Ran { code: number | null; stdout: string; stderr: string }
 
 /** The packed CLI in `cwd` on the scratch home, or the one named. */
 function spex(cwd: string, ...args: string[]): Promise<Ran> {
@@ -69,25 +59,12 @@ function spexAt(home: string, cwd: string, ...args: string[]): Promise<Ran> {
 }
 
 /** The packed CLI with variables of its environment set beside the home. */
-function spexWith(vars: NodeJS.ProcessEnv, home: string, cwd: string, ...args: string[]): Promise<Ran> {
-  const env: NodeJS.ProcessEnv = { ...process.env, ...vars, SPEX_HOME: home };
-  delete env.SPEX_SERVER_URL;
-  delete env.SPEX_HOST_URL;
-  const proc = spawn(process.execPath, [CLI, ...args], { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
-  let stdout = "";
-  let stderr = "";
-  proc.stdout.on("data", (data) => { stdout += String(data); });
-  proc.stderr.on("data", (data) => { stderr += String(data); });
-  return new Promise((resolveRun, rejectRun) => {
-    proc.on("error", rejectRun);
-    proc.on("close", (code) => {
-      printed.push(stdout, stderr);
-      resolveRun({ code, stdout, stderr });
-    });
-  });
+async function spexWith(vars: NodeJS.ProcessEnv, home: string, cwd: string, ...args: string[]): Promise<Ran> {
+  const ran = await runPackedCli(CLI, cwd, home, args, vars);
+  printed.push(ran.stdout, ran.stderr);
+  return ran;
 }
 
-/** A run that succeeded, with what it printed. */
 /** The LF rules an install keeps in a project's `.gitattributes`. */
 const LF_RULES = "spex.yaml text eol=lf\nspex.lock text eol=lf\nspecs/packages/*.md text eol=lf\n";
 
@@ -108,24 +85,6 @@ function workingFolder(dir: string): string {
   return dir;
 }
 
-/** Every path below a folder with its bytes, `.git` aside: what a
- * refusal leaves as it stood. */
-function snapshot(dir: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (!existsSync(dir)) return out;
-  const walk = (relative: string): void => {
-    for (const entry of readdirSync(join(dir, relative)).sort()) {
-      if (!relative && entry === ".git") continue;
-      const path = relative ? `${relative}/${entry}` : entry;
-      const stat = lstatSync(join(dir, path));
-      if (stat.isDirectory()) { out[`${path}/`] = ""; walk(path); }
-      else out[path] = stat.isFile() ? readFileSync(join(dir, path), "base64") : "other";
-    }
-  };
-  walk("");
-  return out;
-}
-
 /** Every file below a folder with its bytes, its modification time and
  * its inode: what a run that rewrites nothing leaves as it stood. */
 function stamps(dir: string): Record<string, string> {
@@ -138,23 +97,22 @@ function stamps(dir: string): Record<string, string> {
   return out;
 }
 
-function manifestOf(name: string, version: string, artifacts: Record<string, unknown>, dependencies?: Record<string, string>): Record<string, unknown> {
+function manifestOf(name: string, version: string, main: string[], dependencies?: Record<string, string>): Record<string, unknown> {
   const [org, pkg] = name.split("/");
-  return { format: 2, org, name: pkg, version, description: `The ${name} spec package`, license: "Apache-2.0", ...(dependencies ? { dependencies } : {}), artifacts };
+  return { format: 3, org, name: pkg, version, description: `The ${name} spec package`, license: "Apache-2.0", ...(dependencies ? { dependencies } : {}), main };
 }
 
 function skillFiles(id: string, version: string): Record<string, ReleaseFixture> {
-  return { [`skills/en/${id}/SKILL.md`]: `---\nname: ${id}\ndescription: The ${id} skill at ${version}\n---\n\nDo ${id}.\n` };
+  return { [`skills/${id}/SKILL.md`]: `---\nname: ${id}\ndescription: The ${id} skill at ${version}\n---\n\nDo ${id}.\n` };
 }
 
-async function publish(name: string, version: string, artifacts: Record<string, unknown>, files: Record<string, ReleaseFixture>, dependencies?: Record<string, string>): Promise<void> {
+async function publish(name: string, version: string, main: string[], files: Record<string, ReleaseFixture>, dependencies?: Record<string, string>): Promise<void> {
   const dir = join(SCRATCH, "releases", `${name.replace("/", "-")}-${version}`);
-  await makeRelease(dir, manifestOf(name, version, artifacts, dependencies), files);
-  await publishRelease(client, dir);
+  await makeRelease(dir, manifestOf(name, version, main, dependencies), files);
+  await publishRelease(registry.publisher(name.split("/")[0]!), dir);
 }
 
 const readYaml = (file: string): any => parseYaml(readFileSync(file, "utf8"));
-const skill = { kind: "skill", language: "en" };
 
 /** demo/spec's spec, citing demo/other's and demo/absent's by address
  * and the specs root's meta.md relatively. */
@@ -164,40 +122,38 @@ const OTHER_MD = "# other: Other\n\n## Intent\n\nThe other.\n\n## External Behav
 
 before(async () => {
   registry = await startStandinRegistry({ dir: join(SCRATCH, "registry") });
-  client = new RegistryClient({ url: registry.url });
   host = new URL(registry.url).host;
-  await publish("demo/tool", "1.0.0", { tool: skill }, skillFiles("tool", "1.0.0"));
-  await publish("demo/base", "1.0.0", { base: { kind: "spec", language: "en" } }, {
-    "specs/en/base.md": "# base: Base\n\n## Intent\n\nThe base.\n\n## External Behavior\n\n### base-1\n\nThe base shall stand.\n\n## Verification\n\n### base-2\n\nWhen read, the suite shall assert it stands [[base-1](#base-1)].\n",
+  await publish("demo/tool", "1.0.0", ["skills/tool"], skillFiles("tool", "1.0.0"));
+  await publish("demo/base", "1.0.0", ["spec"], {
+    "spec/base.md": "# base: Base\n\n## Intent\n\nThe base.\n\n## External Behavior\n\n### base-1\n\nThe base shall stand.\n\n## Verification\n\n### base-2\n\nWhen read, the suite shall assert it stands [[base-1](#base-1)].\n",
   });
   for (const version of ["1.0.0", "1.2.0", "1.3.0", "2.0.0-beta.1"]) {
-    await publish("demo/other", version, { other: skill }, skillFiles("other", version), { "demo/base": "^1.0.0" });
+    await publish("demo/other", version, ["skills/other"], skillFiles("other", version), { "demo/base": "^1.0.0" });
   }
-  // The newest listed release that is no prerelease and not yanked is
+  // A newer historical release remains readable at the registry, but
+  // default add and search skip its incompatible format (cli-2, cli-7).
+  registry.script.seed("demo/other", "1.9.0", packFiles("other", [
+    { path: "meta.yaml", executable: false, data: Buffer.from(stringifyYaml({ format: 2, org: "demo", name: "other", version: "1.9.0", description: "The demo/other spec package", artifacts: { other: { kind: "skill", language: "en" } } })) },
+    { path: "skills/en/other/SKILL.md", executable: false, data: Buffer.from("---\nname: other\ndescription: Legacy\n---\n") },
+  ]));
+  // The newest readable release that is no prerelease and not yanked is
   // 1.2.0.
   registry.script.yank("demo/other", "1.3.0");
   // A suppressed release is passed over too: 1.2.1 is never picked.
-  await publish("demo/other", "1.2.1", { other: skill }, skillFiles("other", "1.2.1"), { "demo/base": "^1.0.0" });
+  await publish("demo/other", "1.2.1", ["skills/other"], skillFiles("other", "1.2.1"), { "demo/base": "^1.0.0" });
   registry.script.suppress("demo/other", "1.2.1");
   // A spec citing two other releases' specs by address (environments-41).
-  await publish("demo/spec", "1.0.0", { spec: { kind: "spec", language: "en" } }, { "specs/en/spec.md": DEMO_SPEC_MD });
+  await publish("demo/spec", "1.0.0", ["spec"], { "spec/spec.md": DEMO_SPEC_MD });
 
   // The home names the stand-in as its default instance (storage-2).
   mkdirSync(HOME, { recursive: true });
   writeFileSync(join(HOME, "home.yaml"), stringifyYaml({ format: 2, device: randomUUID(), origin: registry.url, instances: [], own: "tester", folders: [] }));
 
-  // The published artifact: packed once, installed into a scratch prefix,
-  // its dependencies from the npm cache where it holds them.
-  const packed = JSON.parse(npm(["pack", "--json", "--pack-destination", SCRATCH], ROOT))[0];
-  assert.ok(packed.files.some((file: { path: string }) => file.path === "dist/commands/settle.js"));
-  const prefix = join(SCRATCH, "prefix");
-  npm(["install", "--global", "--prefix", prefix, "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline", join(SCRATCH, packed.filename)], SCRATCH);
-  CLI = join(prefix, process.platform === "win32" ? "node_modules" : "lib/node_modules", "@sublang/spex/dist/cli.js");
-  assert.ok(existsSync(CLI), CLI);
+  CLI = installPackedCli(SCRATCH).cli;
   // The scratch working folder holds a scaffolded specs/ (cli-15),
   // committed, so Git shows what the commands write beside it.
   workingFolder(WORK);
-  writeFileSync(join(WORK, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(WORK, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   await ok(WORK, "scaffold");
   git(WORK, "add", "--all", "--", ".", ":(exclude)spex.yaml");
   git(WORK, "commit", "--quiet", "-m", "Scaffold specs/");
@@ -213,7 +169,7 @@ after(async () => {
   rmSync(SCRATCH, { recursive: true, force: true });
 });
 
-test("cli-15: --help prints the usage, add, scaffold and approve their lines and options, --version the installed version, each writing nothing", async () => {
+test("cli-15: --help prints the usage, every command its lines and options, --version the installed version, each writing nothing", async () => {
   const spec = readFileSync(join(ROOT, "specs", "packages", "cli.md"), "utf8").replace(/\r\n/g, "\n");
   const usage = /```text\n([\s\S]*?)\n```/.exec(spec.slice(spec.indexOf("#### cli-21")))?.[1];
   assert.ok(usage, "cli-21 holds the usage block");
@@ -228,20 +184,31 @@ test("cli-15: --help prints the usage, add, scaffold and approve their lines and
     assert.equal(ran.stderr, "", `[cli-21] spex ${args.join(" ")} prints nothing on standard error`);
     return ran.stdout;
   };
+  assert.equal(await asked(), `${usage}\n`, "[cli-21] spex alone prints the usage");
   assert.equal(await asked("--help"), `${usage}\n`, "[cli-21] spex --help prints the usage as cli-21 writes it");
   const add = await asked("add", "--help");
   for (const line of usage.split("\n").filter((line) => line.startsWith("  add "))) assert.ok(add.split("\n").includes(line), `[cli-21] add's help holds ${JSON.stringify(line)}`);
   assert.match(add, /^ {2}--path <folder> {2,}\S/m, "[cli-21] add's help lists --path");
   assert.match(add, /^ {2}-h, --help {2,}\S/m, "[cli-21] add's help lists --help");
+  for (const command of ["remove", "install", "update", "list", "search", "export", "migrate", "publish", "login", "logout", "whoami", "lint", "verify", "approve"]) {
+    const help = await asked(command, "--help");
+    for (const line of usage.split("\n").filter((row) => row.startsWith(`  ${command} `) || row.startsWith(`  ${command},`))) {
+      assert.ok(help.split("\n").includes(line), `[cli-21] ${command}'s help holds ${JSON.stringify(line)}`);
+    }
+    assert.match(help, /^ {2}-h, --help {2,}\S/m, `[cli-21] ${command}'s help lists --help`);
+    const options = command === "export" ? ["--spec <file>", "--skill <folder>", "--language <tag>", "--description <text>", "--license <id>"]
+      : command === "publish" ? ["--registry <url>", "--dry-run"]
+      : ["login", "logout", "whoami"].includes(command) ? ["--registry <url>", "--space <url>", ...(command === "login" ? ["--force"] : [])]
+      : command === "verify" ? ["--full", "--revise", "--keep <folder>"]
+      : command === "approve" ? ["--full"] : [];
+    for (const option of options) assert.ok(help.split("\n").some((row) => row.startsWith(`  ${option}  `)), `[cli-21] ${command}'s help lists ${option}`);
+  }
+  const exportHelp = await asked("export", "--help");
+  assert.match(exportHelp, /^ {2}--language <tag> {2,}.*original spec/m, "[cli-21] --language labels the original spec");
   const scaffold = await asked("scaffold", "--help");
   for (const line of usage.split("\n").filter((row) => row.startsWith("  scaffold "))) assert.ok(scaffold.split("\n").includes(line), `[cli-21] scaffold's help holds ${JSON.stringify(line)}`);
   for (const option of ["--update", "--lang <code>", "--agents <names>", "-h, --help"]) {
     assert.ok(scaffold.split("\n").some((row) => row.startsWith(`  ${option}  `)), `[cli-21] scaffold's help lists ${option}`);
-  }
-  const approve = await asked("approve", "--help");
-  for (const line of usage.split("\n").filter((row) => row.startsWith("  approve "))) assert.ok(approve.split("\n").includes(line), `[cli-21] approve's help holds ${JSON.stringify(line)}`);
-  for (const option of ["--full", "-h, --help"]) {
-    assert.ok(approve.split("\n").some((row) => row.startsWith(`  ${option}  `)), `[cli-21] approve's help lists ${option}`);
   }
   assert.equal(await asked("--version"), `spex ${installed}\n`, "[cli-21] spex --version prints the installed version");
   assert.deepEqual(snapshot(dir), before, "[cli-21] asking writes nothing in the folder");
@@ -252,18 +219,20 @@ test("cli-15: add writes the package into spex.yaml, installs under .spex/ and p
   const added = await ok(WORK, "add", "demo/tool@^1.0.0");
   // The file is made naming the default instance (cli-2).
   const requests = readYaml(join(WORK, "spex.yaml"));
-  assert.deepEqual(requests, { format: 1, space: registry.url, registry: registry.url, packages: { "demo/tool": { version: "^1.0.0" } } }, "[cli-2] the requirement written into the existing spex.yaml, its space kept");
+  assert.deepEqual(requests, { format: 2, space: registry.url, registry: registry.url, packages: { "demo/tool": { version: "^1.0.0" } } }, "[cli-2] the requirement written into the existing spex.yaml, its space kept");
   assert.match(added, /^Added demo\/tool 1\.0\.0\n {2}tool {2}\.agents\/skills, \.claude\/skills$/m, "[cli-2] the package added, with its version and where its skill went");
   assert.equal(readFileSync(join(WORK, ".spex", ".gitignore"), "utf8"), "*\n", "[cli-2] .spex/ ignores everything in it");
   assert.equal(readFileSync(join(WORK, ".gitattributes"), "utf8"), LF_RULES, "[cli-2] .gitattributes keeps spex.yaml, spex.lock and the placed specs at LF");
-  assert.match(readFileSync(join(WORK, ".spex", "packages", "demo", "tool", "skills", "en", "tool", "SKILL.md"), "utf8"), /at 1\.0\.0/);
+  assert.match(readFileSync(join(WORK, ".spex", "packages", "demo", "tool", "skills", "tool", "SKILL.md"), "utf8"), /at 1\.0\.0/);
   for (const folder of [".claude", ".agents"]) assert.match(readFileSync(join(WORK, folder, "skills", "tool", "SKILL.md"), "utf8"), /name: tool/, `[cli-2] exported into ${folder}/skills`);
 
   const other = await ok(WORK, "add", "demo/other");
-  assert.equal(readYaml(join(WORK, "spex.yaml")).packages["demo/other"].version, "^1.2.0", "[cli-2] a caret at the newest listed release, no prerelease, none yanked or suppressed");
+  assert.equal(readYaml(join(WORK, "spex.yaml")).packages["demo/other"].version, "^1.2.0", "[cli-2] a caret at the newest compatible release, skipping legacy, prerelease, yanked and suppressed versions");
   assert.match(other, /^Added demo\/other 1\.2\.0$/m);
   assert.match(other, /^Added demo\/base 1\.0\.0 for demo\/other$/m, "[cli-2] what came beside it, and what for");
   const lock = readYaml(join(WORK, "spex.lock"));
+  assert.equal(lock.format, 2, "[cli-2] the lock uses format 2");
+  assert.deepEqual(lock.packages["demo/tool"].main, ["skills/tool"], "[cli-2] the lock records public paths");
   assert.deepEqual(Object.keys(lock.packages).sort(), ["demo/base", "demo/other", "demo/tool"]);
   assert.deepEqual(lock.packages["demo/base"]["required-by"], ["demo/other"]);
   assert.equal(lock.packages["demo/tool"].source.registry, registry.url);
@@ -289,7 +258,7 @@ test("cli-15: add writes the package into spex.yaml, installs under .spex/ and p
   // Each refusal, where spex.yaml stands and where none does yet; the
   // folders given by --path stand in this one alone.
   mkdirSync(join(WORK, "kits", "empty"), { recursive: true });
-  await makeRelease(join(WORK, "kits", "wrong"), manifestOf("demo/other", "1.0.0", { other: skill }), skillFiles("other", "1.0.0"));
+  await makeRelease(join(WORK, "kits", "wrong"), manifestOf("demo/other", "1.0.0", ["skills/other"]), skillFiles("other", "1.0.0"));
   const here = new Set(["a package the registry does not list", "a folder holding no meta.yaml", "a folder holding another package"]);
   const fresh = workingFolder(join(SCRATCH, "fresh"));
   for (const at of [WORK, fresh]) {
@@ -356,6 +325,7 @@ test("cli-15: install from the committed files alone writes no spex.lock and ins
   const base = join(second, "specs", "packages", "base.md");
   assert.deepEqual(readPlacedRecord(second)?.specs["demo/base"], { path: "specs/packages/base.md", version: "1.0.0", sha256: createHash("sha256").update(readFileSync(base)).digest("hex"), waiting: {} }, "[environments-41] the committed copy recorded as the package's");
   assert.deepEqual(snapshot(join(second, ".spex", "packages")), snapshot(join(WORK, ".spex", "packages")), "[cli-4] byte-identical .spex/packages/");
+  assert.equal(JSON.parse(readFileSync(join(second, ".spex", "packages", ".spex-install.json"), "utf8")).format, 3, "[cli-4] a format 3 install record certifies the whole installation");
   for (const folder of [".claude", ".agents"]) {
     assert.deepEqual(snapshot(join(second, folder, "skills")), snapshot(join(WORK, folder, "skills")), `[cli-4] byte-identical exports in ${folder}/skills`);
   }
@@ -391,7 +361,7 @@ test("cli-15: install from the committed files alone writes no spex.lock and ins
 });
 
 test("cli-15: update takes a newer release, naming both versions, and then says it is up to date", async () => {
-  await publish("demo/tool", "1.1.0", { tool: skill }, skillFiles("tool", "1.1.0"));
+  await publish("demo/tool", "1.1.0", ["skills/tool"], skillFiles("tool", "1.1.0"));
   const moved = await ok(WORK, "update");
   assert.match(moved, /^Updated demo\/tool 1\.0\.0 → 1\.1\.0$/m, "[cli-5] both versions");
   assert.equal(readYaml(join(WORK, "spex.lock")).packages["demo/tool"].source.version, "1.1.0");
@@ -432,7 +402,7 @@ test("cli-15: the root is found from a subfolder, and at the Git top level of a 
   const fifth = workingFolder(join(SCRATCH, "fifth"));
   const sub = join(fifth, "app", "lib");
   mkdirSync(sub, { recursive: true });
-  writeFileSync(join(fifth, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(fifth, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   await ok(sub, "add", "demo/tool");
   assert.ok(existsSync(join(fifth, "spex.yaml")), "[cli-1] made at the Git top level");
   assert.equal(existsSync(join(sub, "spex.yaml")), false);
@@ -446,7 +416,7 @@ test("cli-15: the root is found from a subfolder, and at the Git top level of a 
   const mono = workingFolder(join(SCRATCH, "mono"));
   const app = join(mono, "packages", "app");
   mkdirSync(join(app, "src"), { recursive: true });
-  writeFileSync(join(app, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(app, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   await ok(join(app, "src"), "add", "demo/tool@^1.0.0");
   assert.ok((await ok(join(app, "src"), "list")).startsWith(`Folder    ${app}\n`), "[cli-1] the nearest spex.yaml, below the Git top level");
   assert.equal(existsSync(join(mono, "spex.yaml")), false);
@@ -457,7 +427,7 @@ test("cli-15: the root is found from a subfolder, and at the Git top level of a 
   // Outside any Git work tree and below no spex.yaml, the current folder.
   const loose = join(SCRATCH, "loose", "here");
   mkdirSync(loose, { recursive: true });
-  writeFileSync(join(loose, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(loose, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   await ok(loose, "add", "demo/tool@^1.0.0");
   assert.ok(existsSync(join(loose, "spex.yaml")), "[cli-1] else the current folder");
   assert.equal(existsSync(join(SCRATCH, "loose", "spex.yaml")), false);
@@ -468,7 +438,7 @@ test("cli-15: the root is found from a subfolder, and at the Git top level of a 
   mkdirSync(home, { recursive: true });
   copyFileSync(join(HOME, "home.yaml"), join(home, "home.yaml"));
   const clone = workingFolder(join(home, "workspace", "tester", "tester-spex"));
-  writeFileSync(join(clone, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(clone, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   const user = join(SCRATCH, "user");
   mkdirSync(join(user, ".claude", "skills", "mine"), { recursive: true });
   writeFileSync(join(user, ".claude", "skills", "mine", "SKILL.md"), "---\nname: mine\ndescription: Mine\n---\n");
@@ -494,7 +464,7 @@ test("cli-15, cli-1: skip an ineligible user-home manifest while resolving a pro
   const user = join(ancestor, "user");
   const child = join(user, "project");
   mkdirSync(child, { recursive: true });
-  const manifest = `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`;
+  const manifest = `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`;
   writeFileSync(join(ancestor, "spex.yaml"), manifest);
   writeFileSync(join(user, "spex.yaml"), "not a manifest\n");
   const list = () => spexWith({ HOME: user, USERPROFILE: user }, HOME, child, "list");
@@ -512,7 +482,7 @@ test("cli-15: a Git source is shown with no network remote named, and a source c
   // failure: it may lie under an instance's Git origin (DR-127).
   const dir = workingFolder(join(SCRATCH, "git-source"));
   const remote = "http://127.0.0.1:1/acme/kit-spex.git";
-  writeFileSync(join(dir, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n  acme/kit:\n    git: ${remote}\n    rev: main\n`);
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n  acme/kit:\n    git: ${remote}\n    rev: main\n`);
   const listed = await ok(dir, "list");
   assert.match(listed, /^ {2}acme\/kit {2}a Git remote at main$/m, "[cli-6] the Git package, its remote unnamed");
   const failed = await spex(dir, "install");
@@ -523,15 +493,15 @@ test("cli-15: a Git source is shown with no network remote named, and a source c
   // A registry package moved to a path source at the same version is a
   // move of its source, not a package gained.
   const moved = workingFolder(join(SCRATCH, "source-move"));
-  writeFileSync(join(moved, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(moved, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   await ok(moved, "add", "demo/tool@~1.0.0");
-  await makeRelease(join(moved, "vendor", "tool"), manifestOf("demo/tool", "1.0.0", { tool: skill }), skillFiles("tool", "1.0.0"));
+  await makeRelease(join(moved, "vendor", "tool"), manifestOf("demo/tool", "1.0.0", ["skills/tool"]), skillFiles("tool", "1.0.0"));
   const changed = await ok(moved, "add", "demo/tool", "--path", "vendor/tool");
   assert.match(changed, /^Updated demo\/tool 1\.0\.0, now from folder vendor\/tool$/m, `[cli-2] the source changed: ${changed}`);
   assert.doesNotMatch(changed, /^Added /m);
   // Its folder's dependencies change at one version: no version moved.
   const meta = join(moved, "vendor", "tool", "meta.yaml");
-  writeFileSync(meta, stringifyYaml(manifestOf("demo/tool", "1.0.0", { tool: skill }, { "demo/base": "^1.0.0" })));
+  writeFileSync(meta, stringifyYaml(manifestOf("demo/tool", "1.0.0", ["skills/tool"], { "demo/base": "^1.0.0" })));
   const updated = await ok(moved, "update");
   assert.match(updated, /^Added demo\/base 1\.0\.0 for demo\/tool$/m);
   assert.doesNotMatch(updated, /^Updated demo\/tool/m, "[cli-5] only a version changed is an update");
@@ -539,14 +509,14 @@ test("cli-15: a Git source is shown with no network remote named, and a source c
 
 test("cli-15: list says the lock is missing or stale, and a skill a folder of yours keeps out", async () => {
   const dir = workingFolder(join(SCRATCH, "list-states"));
-  writeFileSync(join(dir, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n  demo/tool:\n    version: ^1.0.0\n`);
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n  demo/tool:\n    version: ^1.0.0\n`);
   assert.match(await ok(dir, "list"), /^Added\n {2}demo\/tool {2}\^1\.0\.0\nNot installed yet — spex install\n$/m, "[cli-6] the lock missing, last with the command that installs it");
   mkdirSync(join(dir, ".claude", "skills", "tool"), { recursive: true });
   writeFileSync(join(dir, ".claude", "skills", "tool", "SKILL.md"), "---\nname: tool\ndescription: Mine\n---\n");
   await ok(dir, "install");
   const listed = await ok(dir, "list");
   assert.match(listed, /^Skills for agents\n {2}tool {2}\.agents\/skills, not \.claude\/skills \(yours is there\)$/m, "[cli-6] the skill's folders, and the one yours keeps it out of");
-  writeFileSync(join(dir, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n  demo/tool:\n    version: ^1.0.0\n  demo/base:\n    version: ^1.0.0\n`);
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n  demo/tool:\n    version: ^1.0.0\n  demo/base:\n    version: ^1.0.0\n`);
   const stale = await ok(dir, "list");
   assert.match(stale, /^Added\n {2}demo\/base {2}\^1\.0\.0\n {2}demo\/tool {2}\^1\.0\.0$/m);
   assert.ok(stale.endsWith("\nspex.yaml changed — spex update\n"), `[cli-6] the lock stale, last with the command that updates it: ${stale}`);
@@ -559,27 +529,27 @@ test("cli-15: list says the lock is missing or stale, and a skill a folder of yo
   assert.ok(unplaced.endsWith("\nNot installed yet — spex install\n"), `[cli-6] the files not installed, last with the command that installs them: ${unplaced}`);
   // A folder package whose meta.yaml no longer reads: fix it first.
   const kit = workingFolder(join(SCRATCH, "list-kit"));
-  writeFileSync(join(kit, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
-  await makeRelease(join(kit, "kit"), manifestOf("acme/kit", "0.1.0", { kit: skill }), skillFiles("kit", "0.1.0"));
+  writeFileSync(join(kit, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
+  await makeRelease(join(kit, "kit"), manifestOf("acme/kit", "0.1.0", ["skills/kit"]), skillFiles("kit", "0.1.0"));
   await ok(kit, "add", "acme/kit", "--path", "kit");
-  writeFileSync(join(kit, "kit", "meta.yaml"), stringifyYaml(manifestOf("acme/kit", "0.2.0", { kit: skill })));
+  writeFileSync(join(kit, "kit", "meta.yaml"), stringifyYaml(manifestOf("acme/kit", "0.2.0", ["skills/kit"])));
   assert.ok((await ok(kit, "list")).endsWith("\nacme/kit changed in kit: version 0.1.0 is now 0.2.0 — spex update\n"), "[cli-6] a folder package changed, in the Packages tab's words");
-  writeFileSync(join(kit, "kit", "meta.yaml"), stringifyYaml(manifestOf("acme/kit", "0.2.0", {})));
+  writeFileSync(join(kit, "kit", "meta.yaml"), stringifyYaml(manifestOf("acme/kit", "0.2.0", [])));
   const broken = await ok(kit, "list");
   assert.match(broken, /\nacme\/kit changed in kit: its meta\.yaml cannot be read: .+ — fix kit\/meta\.yaml, then spex update\n$/, `[cli-6] a meta.yaml that cannot be read is fixed first: ${broken}`);
-  assert.doesNotMatch(broken, /release/, "[cli-6] no word of the library's own");
+  assert.doesNotMatch(broken, /release refused/, "[cli-6] no word of the library's own");
 });
 
 test("cli-15: a package's spec is placed in specs/ under its marker line, its links relative or waiting for their package, a file of its name blocking it, a hand edit left as yours across an update and at the removal", async () => {
   const dir = workingFolder(join(SCRATCH, "placing"));
-  writeFileSync(join(dir, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   await ok(dir, "scaffold");
   assert.ok(statSync(join(dir, "specs", "packages")).isDirectory(), "a scaffolded specs/");
   const placed = join(dir, "specs", "packages", "spec.md");
   const text = (): string => readFileSync(placed, "utf8");
 
   // demo/other first, from a folder: its spec placed.
-  await makeRelease(join(dir, "kits", "other"), manifestOf("demo/other", "1.0.0", { other: { kind: "spec", language: "en" } }), { "specs/en/other.md": OTHER_MD });
+  await makeRelease(join(dir, "kits", "other"), manifestOf("demo/other", "1.0.0", ["spec"]), { "spec/other.md": OTHER_MD });
   const other = await ok(dir, "add", "demo/other", "--path", "kits/other");
   assert.match(other, /^Added demo\/other 1\.0\.0\n {2}spec in specs\/packages\/other\.md$/m);
   assert.equal(readFileSync(join(dir, "specs", "packages", "other.md"), "utf8"), `<!-- Placed by Spex from demo/other 1.0.0; an edit makes this file yours. -->\n\n${OTHER_MD}`);
@@ -609,7 +579,7 @@ test("cli-15: a package's spec is placed in specs/ under its marker line, its li
 
   // A second package of one <pkg>, zeta/spec: demo/spec, whose copy
   // stands, stays placed and zeta/spec is reported blocked.
-  await makeRelease(join(dir, "kits", "zeta"), manifestOf("zeta/spec", "1.0.0", { spec: { kind: "spec", language: "en" } }), { "specs/en/spec.md": "# spec: Zeta\n\n## Intent\n\nZeta's spec.\n\n## External Behavior\n\n### spec-1\n\nZeta shall stand.\n" });
+  await makeRelease(join(dir, "kits", "zeta"), manifestOf("zeta/spec", "1.0.0", ["spec"]), { "spec/spec.md": "# spec: Zeta\n\n## Intent\n\nZeta's spec.\n\n## External Behavior\n\n### spec-1\n\nZeta shall stand.\n\n## Verification\n\n### spec-2\n\nThe suite shall check [[spec-1](#spec-1)].\n" });
   const before = text();
   const zeta = await ok(dir, "add", "zeta/spec", "--path", "kits/zeta");
   assert.match(zeta, /^Added zeta\/spec 1\.0\.0\n {2}spec not placed — specs\/ holds spec\.md already$/m, "[cli-2] the second of one <pkg> reported blocked");
@@ -639,11 +609,11 @@ test("cli-15: a package's spec is placed in specs/ under its marker line, its li
   // An update to a newer release: the edited copy stands, the newer
   // release's version waiting, its file under .spex/.
   const NEWER_MD = DEMO_SPEC_MD.replace("The spec.\n", "The spec, newer.\n");
-  await publish("demo/spec", "1.1.0", { spec: { kind: "spec", language: "en" } }, { "specs/en/spec.md": NEWER_MD });
+  await publish("demo/spec", "1.1.0", ["spec"], { "spec/spec.md": NEWER_MD });
   const moved = await ok(dir, "update");
   assert.match(moved, /^Updated demo\/spec 1\.0\.0 → 1\.1\.0\n {2}spec edited in specs\/ — left as yours, 1\.1\.0 waiting$/m, "[cli-5] the edited copy reported with the version that waits");
   assert.equal(text(), edited, "[cli-5] the edited copy left as it stands");
-  assert.equal(readFileSync(join(dir, ".spex", "packages", "demo", "spec", "specs", "en", "spec.md"), "utf8"), NEWER_MD, "[cli-5] the newer release's file waits under .spex/");
+  assert.equal(readFileSync(join(dir, ".spex", "packages", "demo", "spec", "spec", "spec.md"), "utf8"), NEWER_MD, "[cli-5] the newer release's file waits under .spex/");
   assert.match(await ok(dir, "list"), /^ {4}spec edited in specs\/ — left as yours, 1\.1\.0 waiting$/m, "[cli-6] read edited, the newer version waiting");
 
   // Removed: the edited copy left as the project's own, an unedited one gone.
@@ -663,18 +633,30 @@ test("cli-15: the built-in spec package a lock holds installs from this device's
   mkdirSync(home, { recursive: true });
   copyFileSync(join(HOME, "home.yaml"), join(home, "home.yaml"));
   const staged = join(SCRATCH, "builtins", "18.1.0");
-  await makeRelease(staged, manifestOf("sublang/playbooks", "18.1.0", { review: skill }), skillFiles("review", "18.1.0"));
+  const main = ["playbooks/code", "playbooks/review"];
+  await makeRelease(staged, manifestOf("sublang/playbooks", "18.1.0", main), {
+    "playbooks/code/code.md": "# Code\n",
+    "playbooks/code/code.playbook/code.registry.js": "export {};\n",
+    "playbooks/review/review.md": "# Review\n",
+    "playbooks/review/review.playbook/review.registry.js": "export {};\n",
+  });
   await seedBuiltinPackage(new ContentStore(home), join(home, "cache"), { name: "sublang/playbooks", version: "18.1.0", dir: staged });
   const dir = workingFolder(join(SCRATCH, "paired"));
-  writeFileSync(join(dir, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n  sublang/playbooks:\n    version: ^18.1.0\n`);
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n  sublang/playbooks:\n    version: ^18.1.0\n`);
   const added = await okAt(home, dir, "add", "demo/tool@^1.0.0");
   assert.match(added, /^Added sublang\/playbooks 18\.1\.0$/m, "[cli-2] resolved from the seed");
+  assert.deepEqual(parseLock(readFileSync(join(dir, "spex.lock"), "utf8")).packages["sublang/playbooks"]!.main, main);
   assert.match(added, /^Added demo\/tool 1\.\d\.\d$/m);
   const second = workingFolder(join(SCRATCH, "paired-clone"));
   copyFileSync(join(dir, "spex.yaml"), join(second, "spex.yaml"));
   copyFileSync(join(dir, "spex.lock"), join(second, "spex.lock"));
   assert.match(await okAt(home, second, "install"), /^Installed sublang\/playbooks 18\.1\.0$/m, "[cli-4] installed from the seed");
   assert.deepEqual(snapshot(join(second, ".spex", "packages")), snapshot(join(dir, ".spex", "packages")));
+  assert.deepEqual(snapshot(join(second, ".spex", "packages", "sublang", "playbooks")), snapshot(staged));
+  for (const id of ["code", "review"]) {
+    assert.ok(existsSync(join(second, ".claude", "skills", id, "SKILL.md")), "[cli-4] the playbook launcher");
+    assert.equal(existsSync(join(second, ".agents", "skills", id)), false, "[cli-4] no standalone skill");
+  }
   assert.match(await okAt(home, second, "list"), /^ {2}sublang\/playbooks +18\.1\.0 +built in +installed$/m, "[cli-6] the built-in row reads built in");
   // Removed as any other package (DR-165): the request, the lock's entry
   // and the installed files go, the rest stays.
@@ -688,7 +670,7 @@ test("cli-15: the built-in spec package a lock holds installs from this device's
 test("cli-15: a lock recording the app's built-in at a checksum no registry serves installs the rest and marks the built-in built in", async () => {
   // A real resolution of demo/tool, made in a folder of its own.
   const made = workingFolder(join(SCRATCH, "app-made"));
-  writeFileSync(join(made, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(made, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   await ok(made, "add", "demo/tool@^1.0.0");
   const tool = parseLock(readFileSync(join(made, "spex.lock"), "utf8")).packages["demo/tool"]!;
   const toolVersion = (tool.source as RegistrySourceLock).version.replace(/\./g, "\\.");
@@ -700,18 +682,17 @@ test("cli-15: a lock recording the app's built-in at a checksum no registry serv
   const locked = (name: string, version: string, id: string, paths: string[]): Resolution => ({
     source: { registry: registry.url, version, checksum: digest(`the archive of ${name} ${version} packed elsewhere`) },
     requiredBy: [],
-    artifacts: { [id]: { language: "en", fallback: false } },
+    main: [`${paths[0]!.split("/")[0]}/${id}`],
     files: ["meta.yaml", ...paths].map((path) => ({ path, sha256: digest(`${name} ${path}`), executable: false })),
-    exports: { [id]: id },
   });
-  const builtin = locked("sublang/playbooks", "18.1.0", "review", ["playbooks/en/review/review.md", "playbooks/en/review/review.playbook/review.registry.js"]);
+  const builtin = locked("sublang/playbooks", "18.1.0", "review", ["playbooks/review/review.md", "playbooks/review/review.playbook/review.registry.js"]);
   // spex.yaml requesting each at a caret of its locked version, and the
   // lock of it.
   const write = (dir: string, packages: Record<string, Resolution>): string => {
     const requests = Object.keys(packages).sort().map((name) => `  ${name}:\n    version: ^${(packages[name]!.source as RegistrySourceLock).version}\n`);
-    const text = `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n${requests.join("")}`;
+    const text = `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n${requests.join("")}`;
     writeFileSync(join(dir, "spex.yaml"), text);
-    writeFileSync(join(dir, "spex.lock"), serializeLock({ format: 1, requests: requestsDigest(text), packages }));
+    writeFileSync(join(dir, "spex.lock"), serializeLock({ format: 2, requests: requestsDigest(text), packages }));
     return readFileSync(join(dir, "spex.lock"), "utf8");
   };
   const dir = workingFolder(join(SCRATCH, "app-written"));
@@ -722,14 +703,14 @@ test("cli-15: a lock recording the app's built-in at a checksum no registry serv
   assert.match(installed, new RegExp(`^Installed demo/tool ${toolVersion}\n {2}tool {2}\\.agents/skills, \\.claude/skills$`, "m"), "[cli-4] the rest installed and placed");
   assert.doesNotMatch(installed, /not placed|yours is there/, "[cli-4] the exports cover the installed packages alone");
   assert.equal(readFileSync(join(dir, "spex.lock"), "utf8"), lockBytes, "[cli-4] the lock as written");
-  assert.ok(existsSync(join(dir, ".spex", "packages", "demo", "tool", "skills", "en", "tool", "SKILL.md")), "[cli-4] demo/tool under .spex/packages/");
+  assert.ok(existsSync(join(dir, ".spex", "packages", "demo", "tool", "skills", "tool", "SKILL.md")), "[cli-4] demo/tool under .spex/packages/");
   assert.equal(existsSync(join(dir, ".spex", "packages", "sublang")), false, "[cli-4] the built-in left out");
   for (const folder of [".claude", ".agents"]) assert.ok(existsSync(join(dir, folder, "skills", "tool", "SKILL.md")), `[cli-4] demo/tool exported into ${folder}/skills`);
 
   const listed = await ok(dir, "list");
   assert.match(listed, /^ {2}sublang\/playbooks +18\.1\.0 +built in +not installed$/m, "[cli-6] the built-in read built in and not installed");
   assert.match(listed, new RegExp(`^  demo/tool +${toolVersion} +from the registry +installed$`, "m"), "[cli-6] the rest installed");
-  assert.match(listed, /^ {2}review +not placed: the Spex app installs it$/m, "[cli-6] the built-in's skill not placed, and why");
+  assert.match(listed, /^ {2}review +not placed: the Spex app installs it$/m, "[cli-6] the built-in's playbook not placed, and why");
   assert.doesNotMatch(listed, /Not installed yet/, "[cli-6] the built-in waits for the Spex app, nothing to install");
 
   // Again, it installs as it stands: the built-in named, nothing rewritten.
@@ -740,7 +721,7 @@ test("cli-15: a lock recording the app's built-in at a checksum no registry serv
   // Any other spec package nothing serves fails the install naming it,
   // installing nothing (environments-7).
   const failing = workingFolder(join(SCRATCH, "app-written-gone"));
-  const gone = locked("demo/gone", "1.0.0", "gone", ["skills/en/gone/SKILL.md"]);
+  const gone = locked("demo/gone", "1.0.0", "gone", ["skills/gone/SKILL.md"]);
   write(failing, { "demo/gone": gone, "demo/tool": tool, "sublang/playbooks": builtin });
   const refused = await spex(failing, "install");
   assert.equal(refused.code, 1, `${refused.stdout}${refused.stderr}`);
@@ -757,8 +738,8 @@ let publishedFrom = "";
 
 /** A scratch Git working folder holding a LICENSE, a skill folder under
  * `.claude/skills/` with a nested executable script, and a spec file
- * under `specs/packages/`. A release names each artifact once, so the
- * skill beside the spec `hello` is `greet`. */
+ * under `specs/packages/`. The skill beside the
+ * spec `hello` is `greet`. */
 function project(license: string | null = APACHE): string {
   const dir = workingFolder(join(SCRATCH, `project-${++projects}`));
   mkdirSync(join(dir, ".claude/skills/greet/scripts"), { recursive: true });
@@ -806,22 +787,23 @@ const RELEASED_MD = CITING_MD
   .replace("[DR-012](../decisions/012-spec-package-files.md)", "DR-012")
   .replace("(hello.md#hello-1)", "(#hello-1)");
 
-test("cli-15: export builds spex-packages/<org>/<pkg>/ by copying the project's files, its spec's citations rewritten, requesting nothing; a second export refreshes it", async () => {
+test("cli-26: export builds spex-packages/<org>/<pkg>/ by copying the project's files, its spec's citations rewritten, requesting nothing; a second export refreshes it", async () => {
   // A project installing demo/base, whose spec its own spec cites, and
   // developing acme/tools, exported first.
   const dir = project();
-  writeFileSync(join(dir, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   await ok(dir, "add", "demo/base");
   writeFileSync(join(dir, "specs/packages/tools.md"), TOOLS_MD);
   writeFileSync(join(dir, "specs/packages/local.md"), LOCAL_MD);
   writeFileSync(join(dir, "specs/packages/hello.md"), CITING_MD);
   const tools = await ok(dir, "export", "acme/tools", "--spec", "specs/packages/tools.md");
   assert.match(tools, /^ {2}spec tools {2}from specs\/packages\/tools\.md$/m, "[cli-23] a spec alone");
-  assert.deepEqual(readYaml(join(dir, "spex-packages/acme/tools/meta.yaml")).provides, ["spec"], "[cli-23] provides the one kind given");
+  assert.deepEqual(readYaml(join(dir, "spex-packages/acme/tools/meta.yaml")).main, ["spec"], "[cli-23] main names the supplied spec");
   // A project spec holding CRLF line endings goes into its release with LF.
-  writeFileSync(join(dir, "specs", "packages", "crlf.md"), "# crlf: Crlf\r\n\r\n## Intent\r\n\r\nThe crlf.\r\n\r\n## External Behavior\r\n\r\n### crlf-1\r\n\r\nThe crlf shall stand.\r\n");
+  const crlf = "# crlf: Crlf\n\n## Intent\n\nThe crlf.\n\n## External Behavior\n\n### crlf-1\n\nThe crlf shall stand.\n\n## Verification\n\n### crlf-2\n\nThe suite shall check [[crlf-1](#crlf-1)].\n";
+  writeFileSync(join(dir, "specs", "packages", "crlf.md"), crlf.replaceAll("\n", "\r\n"));
   await ok(dir, "export", "acme/crlf", "--spec", "specs/packages/crlf.md");
-  assert.equal(readFileSync(join(dir, "spex-packages/acme/crlf/specs/en/crlf.md"), "utf8"), "# crlf: Crlf\n\n## Intent\n\nThe crlf.\n\n## External Behavior\n\n### crlf-1\n\nThe crlf shall stand.\n", "[cli-23] written with LF line endings");
+  assert.equal(readFileSync(join(dir, "spex-packages/acme/crlf/spec/crlf.md"), "utf8"), crlf, "[cli-23] written with LF line endings");
 
   const before = snapshot(dir);
   const requests = readFileSync(join(dir, "spex.yaml"), "utf8");
@@ -832,26 +814,25 @@ test("cli-15: export builds spex-packages/<org>/<pkg>/ by copying the project's 
   assert.equal(ran.code, 0, `${ran.stdout}${ran.stderr}`);
   const folder = join(dir, "spex-packages", "acme", "hello");
   assert.deepEqual(readYaml(join(folder, "meta.yaml")), {
-    format: 2, org: "acme", name: "hello", version: "0.1.0",
+    format: 3, org: "acme", name: "hello", version: "0.1.0",
     // The first skill's description; the license read from the Apache
     // LICENSE past its leading whitespace.
-    description: "Greets: whoever asks", license: "Apache-2.0",
-    provides: ["skill", "spec"],
-    artifacts: { greet: { kind: "skill", language: "en" }, hello: { kind: "spec", language: "en" } },
-  }, "[cli-23] meta.yaml with provides: [skill, spec]");
+    description: "Greets: whoever asks", license: "Apache-2.0", dependencies: {},
+    main: ["skills/greet", "spec"],
+  }, "[cli-23] format 3 meta.yaml with main in argument order and no assumed language");
   const release = await readPublishableRelease(folder);
   assert.deepEqual(release.files.map((file) => file.path), [
-    "LICENSE", "README.md", "meta.yaml", "skills/en/greet/SKILL.md", "skills/en/greet/scripts/wave.sh", "specs/en/hello.md",
+    "LICENSE", "README.md", "meta.yaml", "skills/greet/SKILL.md", "skills/greet/scripts/wave.sh", "spec/hello.md",
   ], "[cli-23] manifest, README, LICENSE, skill and spec, a release the library reads");
   if (process.platform !== "win32") assert.equal(release.files.find((file) => file.path.endsWith("wave.sh"))?.executable, true, "[cli-23] the script stays executable");
   assert.equal(readFileSync(join(folder, "README.md"), "utf8"), "# acme/hello\n\nGreets: whoever asks\n", "[cli-23] the README");
   assert.equal(readFileSync(join(folder, "LICENSE"), "utf8"), APACHE, "[cli-23] the root's LICENSE");
-  assert.equal(readFileSync(join(folder, "skills", "en", "greet", "SKILL.md"), "utf8"), GREET_MD, "[cli-23] the skill copied");
+  assert.equal(readFileSync(join(folder, "skills", "greet", "SKILL.md"), "utf8"), GREET_MD, "[cli-23] the skill copied");
   // The spec's citations rewritten for the release (environments-42):
   // the installed package's spec and the one under development cited by
   // address, the spec of no package's citation removed, the decision
   // record's link reduced to its text, its own file a same-file citation.
-  assert.equal(readFileSync(join(folder, "specs", "en", "hello.md"), "utf8"), RELEASED_MD, "[cli-23] the spec, its citations rewritten");
+  assert.equal(readFileSync(join(folder, "spec", "hello.md"), "utf8"), RELEASED_MD, "[cli-23] the spec, its citations rewritten");
   assert.match(RELEASED_MD, /\(DR-012\) \[\[meta-25\]\(\.\.\/meta\.md#meta-25\)\]\.$/m, "[environments-42] the citation of the specs root's meta.md kept as it is");
   assert.equal(ran.stderr, [
     "Warning: hello-1 cites specs/packages/local.md#local-1, a spec of no package — left out of the package, its phrase kept",
@@ -893,8 +874,8 @@ test("cli-15: export builds spex-packages/<org>/<pkg>/ by copying the project's 
   writeFileSync(join(dir, ".claude/skills/greet/SKILL.md"), `${GREET_MD}Wave too.\n`);
   const refreshed = await ok(dir, "export", "acme/hello");
   assert.equal(readFileSync(meta, "utf8"), edited, "[cli-23] meta.yaml kept as the author left it");
-  assert.equal(readFileSync(join(folder, "specs", "en", "hello.md"), "utf8"), `${RELEASED_MD}A line added later.\n`, "[cli-23] the spec refreshed from specs/, its citations rewritten again");
-  assert.equal(readFileSync(join(folder, "skills", "en", "greet", "SKILL.md"), "utf8"), `${GREET_MD}Wave too.\n`, "[cli-23] the skill refreshed from the folder Spex did not place");
+  assert.equal(readFileSync(join(folder, "spec", "hello.md"), "utf8"), `${RELEASED_MD}A line added later.\n`, "[cli-23] the spec refreshed from specs/, its citations rewritten again");
+  assert.equal(readFileSync(join(folder, "skills", "greet", "SKILL.md"), "utf8"), `${GREET_MD}Wave too.\n`, "[cli-23] the skill refreshed from the folder Spex did not place");
   assert.match(refreshed, /^Exported acme\/hello 0\.2\.0 to spex-packages\/acme\/hello\/\n {2}skill greet {2}from \.claude\/skills\/greet\/\n {2}spec hello {3}from specs\/packages\/hello\.md\nNext:$/m, "[cli-23] the refresh says what it holds");
   assert.equal(readFileSync(join(dir, "specs/packages/hello.md"), "utf8"), `${CITING_MD}A line added later.\n`, "[cli-23] the project's spec as written");
 
@@ -903,9 +884,8 @@ test("cli-15: export builds spex-packages/<org>/<pkg>/ by copying the project's 
   writeFileSync(join(dir, ".agents/skills/notes/SKILL.md"), "---\nname: notes\ndescription: Notes\n---\n");
   const adding = await ok(dir, "export", "acme/hello", "--skill", ".agents/skills/notes");
   assert.ok(readFileSync(meta, "utf8").startsWith("# Raised by hand\n"), "[cli-23] the author's comment kept");
-  assert.deepEqual(readYaml(meta).artifacts.notes, { kind: "skill", language: "en" }, "[cli-23] an entry for the artifact a flag adds");
-  assert.deepEqual(readYaml(meta).provides, ["skill", "spec"]);
-  assert.equal(readFileSync(join(folder, "skills", "en", "notes", "SKILL.md"), "utf8"), "---\nname: notes\ndescription: Notes\n---\n");
+  assert.deepEqual(readYaml(meta).main, ["skills/greet", "spec", "skills/notes"], "[cli-23] a new skill appended without reordering existing public paths");
+  assert.equal(readFileSync(join(folder, "skills", "notes", "SKILL.md"), "utf8"), "---\nname: notes\ndescription: Notes\n---\n");
   assert.match(adding, /^ {2}skill notes {2}from \.agents\/skills\/notes\/$/m);
   await readPublishableRelease(folder);
 
@@ -914,17 +894,17 @@ test("cli-15: export builds spex-packages/<org>/<pkg>/ by copying the project's 
   renameSync(join(dir, ".claude/skills/greet"), join(dir, ".claude/greet-aside"));
   const missing = await ok(dir, "export", "acme/hello");
   assert.match(missing, /^ {2}skill greet {2}not found in \.agents\/skills or \.claude\/skills — left as it was$/m, "[cli-23] a skill found nowhere reported");
-  assert.equal(readFileSync(join(folder, "skills", "en", "greet", "SKILL.md"), "utf8"), `${GREET_MD}Wave too.\n`, "[cli-23] and left as it was");
+  assert.equal(readFileSync(join(folder, "skills", "greet", "SKILL.md"), "utf8"), `${GREET_MD}Wave too.\n`, "[cli-23] and left as it was");
   renameSync(join(dir, ".claude/greet-aside"), join(dir, ".claude/skills/greet"));
 
   // A second package under development, of another org, providing a
   // spec tools.md too: the file two packages claim is no package's, its
   // citation removed and the warning naming both (environments-42).
   await ok(dir, "export", "other/tools", "--spec", "specs/packages/tools.md");
-  assert.deepEqual(readYaml(join(dir, "spex-packages/other/tools/meta.yaml")).provides, ["spec"]);
+  assert.deepEqual(readYaml(join(dir, "spex-packages/other/tools/meta.yaml")).main, ["spec"]);
   const claimed = await spex(dir, "export", "acme/hello");
   assert.equal(claimed.code, 0, `${claimed.stdout}${claimed.stderr}`);
-  assert.equal(readFileSync(join(folder, "specs", "en", "hello.md"), "utf8"),
+  assert.equal(readFileSync(join(folder, "spec", "hello.md"), "utf8"),
     `${RELEASED_MD.replace(" [[tools-1](spex:acme/tools#tools-1)]", "")}A line added later.\n`,
     "[cli-23] the citation two packages claim left out of the package, its phrase kept");
   assert.equal(claimed.stderr, [
@@ -936,23 +916,126 @@ test("cli-15: export builds spex-packages/<org>/<pkg>/ by copying the project's 
   assert.equal(readFileSync(join(dir, "specs/packages/hello.md"), "utf8"), `${CITING_MD}A line added later.\n`, "[cli-23] the project's spec as written");
 });
 
-test("cli-15: export leaves out a citation of the project's own file, though an installed package's spec shares its basename", async () => {
+test("cli-26: refresh keeps authored main order and support roles, refreshes sources by identity and leaves native companions unchanged", async () => {
+  const dir = project();
+  await ok(dir, "export", "acme/hello", "--spec", "specs/packages/hello.md", "--skill", ".claude/skills/greet");
+  const folder = join(dir, "spex-packages", "acme", "hello");
+  const meta = join(folder, "meta.yaml");
+  assert.deepEqual(readYaml(meta).main, ["spec", "skills/greet"], "[cli-23] spec before skill stays in argument order");
+  const companions = {
+    "spec/hello.zh-Hans.md": SPEC_MD.replace("This package states the greeting.", "这个包规定问候。"),
+    "playbooks/flow/flow.md": "# Flow\n\nRun the authored flow.\n",
+    "applets/greet/index.html": "<!doctype html><title>Greet</title>\n",
+    "skills/absent/SKILL.md": "---\nname: absent\ndescription: Authored support\n---\n",
+  };
+  for (const [path, bytes] of Object.entries(companions)) {
+    mkdirSync(join(folder, path, ".."), { recursive: true });
+    writeFileSync(join(folder, path), bytes);
+  }
+  const authored = `# Authored manifest\n${stringifyYaml({
+    ...readYaml(meta), version: "0.2.0", language: "en-GB", repository: "https://example.test/acme/hello",
+    dependencies: { "demo/base": "^1.0.0" }, main: ["applets/greet", "spec", "playbooks/flow", "skills/absent"],
+    "x-note": "Keep the skill greet as support",
+  })}`;
+  writeFileSync(meta, authored);
+  const held = Object.fromEntries(Object.keys(companions).map((path) => [path, readFileSync(join(folder, path), "base64")]));
+  writeFileSync(join(dir, "specs", "packages", "hello.md"), `${SPEC_MD}Refreshed original.\n`);
+  writeFileSync(join(dir, ".claude", "skills", "greet", "SKILL.md"), `${GREET_MD}Refreshed support.\n`);
+  const refreshed = await ok(dir, "export", "acme/hello", "--spec", "specs/packages/hello.md", "--language", "fr");
+  assert.equal(readFileSync(meta, "utf8"), authored, "[cli-23] refresh preserves authored fields, main order, support roles and the existing original-spec language");
+  assert.equal(readFileSync(join(folder, "spec", "hello.md"), "utf8"), `${SPEC_MD}Refreshed original.\n`, "[cli-23] the original refreshed by identity");
+  assert.equal(readFileSync(join(folder, "skills", "greet", "SKILL.md"), "utf8"), `${GREET_MD}Refreshed support.\n`, "[cli-23] a support skill absent from main still refreshes by identity");
+  assert.match(refreshed, /^ {2}skill absent {3}not found in \.agents\/skills or \.claude\/skills — left as it was$/m, "[cli-23] a missing source is reported");
+  for (const [path, bytes] of Object.entries(held)) assert.equal(readFileSync(join(folder, path), "base64"), bytes, `[cli-23] ${path} stays byte-identical`);
+  mkdirSync(join(dir, ".agents", "skills", "notes"), { recursive: true });
+  writeFileSync(join(dir, ".agents", "skills", "notes", "SKILL.md"), "---\nname: notes\ndescription: Notes\n---\n");
+  await ok(dir, "export", "acme/hello", "--skill", ".agents/skills/notes");
+  assert.deepEqual(readYaml(meta), { ...parseYaml(authored), main: ["applets/greet", "spec", "playbooks/flow", "skills/absent", "skills/notes"] }, "[cli-23] only the newly supplied identity appends to main");
+  await readPublishableRelease(folder);
+});
+
+test("cli-26: adding an original spec labels it without language folders, and skill ids may match a spec or applet but not a playbook", async () => {
+  const dir = project();
+  mkdirSync(join(dir, ".claude", "skills", "hello"), { recursive: true });
+  const hello = "---\nname: hello\ndescription: Same id as the spec\n---\n";
+  writeFileSync(join(dir, ".claude", "skills", "hello", "SKILL.md"), hello);
+  await ok(dir, "export", "acme/hello", "--skill", ".claude/skills/hello");
+  const folder = join(dir, "spex-packages", "acme", "hello");
+  const meta = join(folder, "meta.yaml");
+  await ok(dir, "export", "acme/hello", "--spec", "specs/packages/hello.md", "--language", "zh-Hans", "--skill", ".claude/skills/greet");
+  assert.deepEqual(readYaml(meta).main, ["skills/hello", "spec", "skills/greet"], "[cli-23] new entries append in flag order, even with a skill sharing the spec's id");
+  assert.equal(readYaml(meta).language, "zh-Hans", "[cli-23] a newly added original receives the supplied language");
+  assert.equal(readFileSync(join(folder, "spec", "hello.md"), "utf8"), SPEC_MD);
+  assert.equal(readFileSync(join(folder, "skills", "hello", "SKILL.md"), "utf8"), hello);
+  assert.equal(existsSync(join(folder, "spec", "zh-Hans")), false, "[cli-23] no language directory wraps the spec");
+  mkdirSync(join(folder, "applets", "hello"), { recursive: true });
+  writeFileSync(join(folder, "applets", "hello", "index.html"), "<!doctype html><title>Hello</title>\n");
+  writeFileSync(meta, stringifyYaml({ ...readYaml(meta), main: [...readYaml(meta).main, "applets/hello"] }));
+  await ok(dir, "export", "acme/hello");
+  await readPublishableRelease(folder);
+  mkdirSync(join(folder, "playbooks", "flow"), { recursive: true });
+  writeFileSync(join(folder, "playbooks", "flow", "flow.md"), "# Flow\n");
+  mkdirSync(join(dir, ".claude", "skills", "flow"), { recursive: true });
+  writeFileSync(join(dir, ".claude", "skills", "flow", "SKILL.md"), "---\nname: flow\ndescription: Same id as a playbook\n---\n");
+  const before = snapshot(dir);
+  const collision = await spex(dir, "export", "acme/hello", "--skill", ".claude/skills/flow");
+  assert.equal(collision.code, 1, collision.stdout + collision.stderr);
+  assert.match(collision.stderr, /(?:skill.*flow.*playbook|playbook.*flow.*skill)/, "[cli-23] the shared skill/playbook id is named");
+  assert.deepEqual(snapshot(dir), before, "[cli-23] a shared playbook id refuses before any write");
+});
+
+test("cli-26: skill capture skips real engine and Git directories, Git files and Finder metadata without following their contents", async () => {
+  const dir = project();
+  const skill = join(dir, ".claude", "skills", "greet");
+  for (const path of ["node_modules/engine", ".git/objects", "scripts/node_modules/support"]) {
+    mkdirSync(join(skill, path), { recursive: true });
+    writeFileSync(join(skill, path, "ignored"), "Excluded bytes\n");
+  }
+  writeFileSync(join(skill, "scripts", ".git"), "gitdir: elsewhere\n");
+  writeFileSync(join(skill, ".DS_Store"), "Finder metadata\n");
+  if (process.platform !== "win32") symlinkSync(join(SCRATCH, "absent-engine"), join(skill, "node_modules", "engine", "link"));
+  const before = snapshot(dir);
+  await ok(dir, "export", "acme/hello", "--skill", ".claude/skills/greet");
+  const release = await readPublishableRelease(join(dir, "spex-packages", "acme", "hello"));
+  assert.deepEqual(release.files.map((file) => file.path), ["LICENSE", "README.md", "meta.yaml", "skills/greet/SKILL.md", "skills/greet/scripts/wave.sh"], "[cli-23] excluded subtrees and files never enter the release");
+  assert.deepEqual(outsidePackages(snapshot(dir)), outsidePackages(before), "[cli-23] capture leaves source files and excluded links unchanged");
+});
+
+test("cli-26: export and refresh keep skill companions whose paths resemble release-root playbook output", async () => {
+  const dir = project();
+  const skill = join(dir, ".claude", "skills", "greet");
+  const exported = join(dir, "spex-packages", "acme", "hello", "skills", "greet");
+  const companions = ["playbooks/helper/helper.fsm.bundle.mjs", "playbooks/helper/.slc/keep.txt"];
+  mkdirSync(join(skill, "playbooks", "helper", ".slc"), { recursive: true });
+  mkdirSync(join(skill, "playbooks", "helper", "node_modules"), { recursive: true });
+  writeFileSync(join(skill, "playbooks", "helper", "node_modules", "ignored.txt"), "Excluded bytes\n");
+  for (const phase of ["first export", "refresh"]) {
+    for (const path of companions) writeFileSync(join(skill, path), `${path}: ${phase}\n`);
+    await okAt(HOME, dir, "export", "acme/hello", ...(phase === "first export" ? ["--skill", ".claude/skills/greet"] : []));
+    for (const path of companions) {
+      assert.equal(readFileSync(join(exported, path), "utf8"), `${path}: ${phase}\n`, `[cli-23] ${phase} preserves the skill companion ${path}`);
+    }
+    assert.equal(existsSync(join(exported, "playbooks", "helper", "node_modules")), false, `[cli-23] ${phase} still excludes real node_modules directories`);
+  }
+});
+
+test("cli-26: export leaves out a citation of the project's own file, though an installed package's spec shares its basename", async () => {
   // demo/base's placement is blocked by the project's own base.md, so
   // that file is no package's spec (environments-42).
   const dir = project();
-  writeFileSync(join(dir, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   const own = "# base: Ours\n\n## Intent\n\nThe project's own base.\n\n## External Behavior\n\n### base-1\n\nOurs shall stand.\n";
   writeFileSync(join(dir, "specs/packages/base.md"), own);
   assert.match(await ok(dir, "add", "demo/base"), /^ {2}spec not placed — specs\/ holds base\.md already$/m);
   writeFileSync(join(dir, "specs/packages/hello.md"), SPEC_MD.replace("The greeter shall greet.", "The greeter shall greet in our base's words [[base-1](base.md#base-1)]."));
   const ran = await spex(dir, "export", "acme/hello", "--spec", "specs/packages/hello.md");
   assert.equal(ran.code, 0, `${ran.stdout}${ran.stderr}`);
-  assert.equal(readFileSync(join(dir, "spex-packages", "acme", "hello", "specs", "en", "hello.md"), "utf8"), SPEC_MD.replace("The greeter shall greet.", "The greeter shall greet in our base's words."), "[cli-23] the citation removed, its phrase kept, never written as demo/base's address");
+  assert.equal(readFileSync(join(dir, "spex-packages", "acme", "hello", "spec", "hello.md"), "utf8"), SPEC_MD.replace("The greeter shall greet.", "The greeter shall greet in our base's words."), "[cli-23] the citation removed, its phrase kept, never written as demo/base's address");
   assert.equal(ran.stderr, "Warning: hello-1 cites specs/packages/base.md#base-1, a spec of no package — left out of the package, its phrase kept\n", "[cli-23] warned as a spec of no package");
   assert.equal(readFileSync(join(dir, "specs/packages/base.md"), "utf8"), own, "[cli-23] the project's file as it was");
 });
 
-test("cli-15: a first export reads its description and license from the project, and --language names its folders", async () => {
+test("cli-26: a first export reads its description and license from the project, and --language labels only the original spec", async () => {
   // A spec alone: the description from its Intent; MIT past a byte
   // order mark.
   const mit = project("﻿\n  MIT License\n\nCopyright (c) 2026\n");
@@ -960,27 +1043,29 @@ test("cli-15: a first export reads its description and license from the project,
   const spec = (await readPublishableRelease(join(mit, "spex-packages", "acme", "hello"))).manifest;
   assert.equal(spec.description, "This package states the greeting. It has two lines.", "[cli-23] the spec's first paragraph under its Intent heading");
   assert.equal(spec.license, "MIT", "[cli-23] MIT from the root's LICENSE");
-  assert.deepEqual(spec.provides, ["spec"]);
-  assert.equal(readFileSync(join(mit, "spex-packages", "acme", "hello", "specs", "en", "hello.md"), "utf8"), SPEC_MD, "[cli-23] a spec citing nothing outside itself copied as it is");
-  // --description, --license and --language given; no LICENSE where the
+  assert.deepEqual(spec.main, ["spec"]);
+  assert.equal(spec.language, undefined, "[cli-23] an omitted language tag assumes no English");
+  assert.equal(readFileSync(join(mit, "spex-packages", "acme", "hello", "spec", "hello.md"), "utf8"), SPEC_MD, "[cli-23] a spec citing nothing outside itself copied as it is");
+  // --description and --license given; no LICENSE where the
   // root holds none.
   const bare = project(null);
-  await ok(bare, "export", "acme/notes", "--skill", ".claude/skills/greet", "--description", 'Notes "quoted" #1: done', "--license", "MIT", "--language", "zh-Hans");
+  await ok(bare, "export", "acme/notes", "--skill", ".claude/skills/greet", "--description", 'Notes "quoted" #1: done', "--license", "MIT");
   const notes = await readPublishableRelease(join(bare, "spex-packages", "acme", "notes"));
   assert.equal(notes.manifest.description, 'Notes "quoted" #1: done', "[cli-23] --description");
   assert.equal(notes.manifest.license, "MIT", "[cli-23] --license");
-  assert.deepEqual(notes.manifest.artifacts, { greet: { kind: "skill", language: "zh-Hans", requires: [] } }, "[cli-23] --language");
-  assert.ok(notes.files.some((file) => file.path === "skills/zh-Hans/greet/SKILL.md"), "[cli-23] the skill at skills/<language>/<id>/");
+  assert.deepEqual(notes.manifest.main, ["skills/greet"], "[cli-23] native skill path");
+  assert.ok(notes.files.some((file) => file.path === "skills/greet/SKILL.md"), "[cli-23] the skill at skills/<id>/");
   assert.equal(existsSync(join(bare, "spex-packages", "acme", "notes", "LICENSE")), false, "[cli-23] no LICENSE where the root holds none");
   // No LICENSE and no --license: Apache-2.0.
   const plain = project(null);
   await ok(plain, "export", "acme/hello", "--spec", "specs/packages/hello.md", "--language", "zh-Hans");
   const placed = await readPublishableRelease(join(plain, "spex-packages", "acme", "hello"));
   assert.equal(placed.manifest.license, "Apache-2.0", "[cli-23] Apache-2.0 where the root holds no LICENSE");
-  assert.ok(placed.files.some((file) => file.path === "specs/zh-Hans/hello.md"), "[cli-23] the spec at specs/<language>/<pkg>.md");
+  assert.equal(placed.manifest.language, "zh-Hans");
+  assert.ok(placed.files.some((file) => file.path === "spec/hello.md"), "[cli-23] the original has no suffix");
 });
 
-test("cli-15: export refuses each rule before writing anything", async () => {
+test("cli-26: export refuses each rule before writing anything", async () => {
   const dir = project();
   const skillAt = (name: string, text: string): void => {
     mkdirSync(join(dir, ".claude/skills", name), { recursive: true });
@@ -1015,7 +1100,9 @@ test("cli-15: export refuses each rule before writing anything", async () => {
     ["a SKILL.md frontmatter that is no YAML", ["acme/hello", "--skill", ".claude/skills/colon"], /holds ": " unquoted/],
     ["a SKILL.md name that is no Agent Skills name", ["acme/hello", "--skill", ".claude/skills/spaced"], /names no skill/],
     ["two skills of one id", ["acme/hello", "--skill", ...skill, "--skill", ".claude/skills/twin"], /two skills are named greet/],
-    ["a skill of the spec's id", ["acme/hello", "--skill", ".claude/skills/hello", "--spec", "specs/packages/hello.md"], /takes the spec's name hello/],
+    ["an invalid original-spec language tag", ["acme/hello", "--spec", "specs/packages/hello.md", "--language", "en_US"], /--language.*language tag/],
+    ["an overlong language subtag", ["acme/hello", "--spec", "specs/packages/hello.md", "--language", "en-123456789"], /--language.*language tag/],
+    ["a language tag without a spec", ["acme/hello", "--skill", ...skill, "--language", "zh-Hans"], /--language.*--spec/],
     ["a spec of another basename", ["acme/hello", "--spec", "specs/packages/other.md"], /must be named hello\.md/],
     ["no description from any source", ["acme/plain", "--skill", ".claude/skills/undescribed", "--spec", "specs/packages/plain.md"], /--description/],
     ...(links ? [
@@ -1037,7 +1124,7 @@ test("cli-15: export refuses each rule before writing anything", async () => {
     assert.equal(existsSync(join(dir, "spex-packages")), false, `${label} makes no spex-packages/`);
   }
   // A folder whose meta.yaml names another package.
-  await makeRelease(join(dir, "spex-packages", "acme", "hello"), manifestOf("acme/other", "0.1.0", { greet: { kind: "skill", language: "en" } }), { "skills/en/greet/SKILL.md": GREET_MD });
+  await makeRelease(join(dir, "spex-packages", "acme", "hello"), manifestOf("acme/other", "0.1.0", ["skills/greet"]), { "skills/greet/SKILL.md": GREET_MD });
   await refused("a folder whose meta.yaml names another package", ["acme/hello", "--skill", ...skill], /^spex export: spex-packages\/acme\/hello\/ holds acme\/other, not acme\/hello — fix the name in its meta\.yaml, or export acme\/other$/m);
   // A later export refreshing a skill folder that now holds a link.
   if (links) {
@@ -1066,14 +1153,14 @@ test("cli-16: publish by name to the registry spex.yaml names, named by its own 
   const uploads = (): string[] => registry.script.requests.filter((request) => request.startsWith("PUT "));
 
   const dir = publishedFrom = project();
-  writeFileSync(join(dir, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   await okAt(PUBLISHER, dir, "export", "acme/hello", "--skill", ".claude/skills/greet", "--spec", "specs/packages/hello.md");
 
   const dry = await okAt(PUBLISHER, dir, "publish", "acme/hello", "--dry-run");
   assert.equal(dry, [
     `Publishing acme/hello@0.1.0 to ${REGISTRY}`,
     "Files (dry run, nothing published):",
-    "  LICENSE", "  README.md", "  meta.yaml", "  skills/en/greet/SKILL.md", "  skills/en/greet/scripts/wave.sh", "  specs/en/hello.md",
+    "  LICENSE", "  README.md", "  meta.yaml", "  skills/greet/SKILL.md", "  skills/greet/scripts/wave.sh", "  spec/hello.md",
     "",
   ].join("\n"), "[cli-9] the registry's own name, never the Space entry's at its origin, the package and its files");
   assert.deepEqual(uploads(), [], "[cli-9] a dry run publishes nothing");
@@ -1091,6 +1178,17 @@ test("cli-16: publish by name to the registry spex.yaml names, named by its own 
     }
   }
   registry.script.setOrgs(TOKEN, [{ name: "acme", path: "acme", role: "Owner" }]);
+  registry.script.answer("/api/v1/account/orgs", { status: 200, body: { unreadable: true } });
+  try {
+    for (const args of [["--dry-run"], []]) {
+      const refused = await spexAt(PUBLISHER, dir, "publish", "acme/hello", ...args);
+      assert.equal(refused.code, 1, refused.stdout + refused.stderr);
+      assert.match(refused.stderr, new RegExp(`(?:orgs at ${REGISTRY} could not be read|could not check publishing rights at ${REGISTRY})`), "[cli-9] an unavailable authorization answer is distinguished from denied rights");
+      assert.deepEqual(uploads(), [], "[cli-9] unavailable rights authorize no preview or upload");
+    }
+  } finally {
+    registry.script.answer("/api/v1/account/orgs", null);
+  }
   registry.script.refuseTokens(TOKEN, "token_expired");
   try {
     for (const args of [["--dry-run"], []]) {
@@ -1140,15 +1238,17 @@ test("cli-16: publish by name to the registry spex.yaml names, named by its own 
 
   // Each refusal, before any upload.
   cpSync(join(dir, "spex-packages", "acme", "hello"), join(dir, "spex-packages", "acme", "other"), { recursive: true });
-  await makeRelease(join(dir, "spex-packages", "acme", "bare"), { format: 2, org: "acme", name: "bare", version: "0.1.0", description: "Bare", artifacts: { greet: skill } }, { "skills/en/greet/SKILL.md": GREET_MD });
+  await makeRelease(join(dir, "spex-packages", "acme", "bare"), { format: 3, org: "acme", name: "bare", version: "0.1.0", description: "Bare", main: ["skills/greet"] }, { "skills/greet/SKILL.md": GREET_MD });
+  await makeRelease(join(dir, "spex-packages", "acme", "undescribed"), { format: 3, org: "acme", name: "undescribed", version: "0.1.0", license: "MIT", main: ["skills/greet"] }, { "skills/greet/SKILL.md": GREET_MD });
   mkdirSync(join(dir, "spex-packages", "acme", "broken"));
-  writeFileSync(join(dir, "spex-packages", "acme", "broken", "meta.yaml"), "format: 1\n");
+  writeFileSync(join(dir, "spex-packages", "acme", "broken", "meta.yaml"), "format: 3\n");
   const refusals: [string, string, string[], RegExp][] = [
     ["no folder", PUBLISHER, ["publish", "acme/nothing"], /^spex publish: no folder for acme\/nothing at spex-packages\/acme\/nothing — spex export acme\/nothing --spec <file> \| --skill <folder> builds one$/m],
     ["another package's manifest", PUBLISHER, ["publish", "acme/other"], /^spex publish: spex-packages\/acme\/other holds acme\/hello, not acme\/other — fix the name in its meta\.yaml, or publish acme\/hello$/m],
     ["a folder that is no release", PUBLISHER, ["publish", "acme/broken"], /^spex publish: spex-packages\/acme\/broken is not a package: .+ — fix it, then retry$/m],
     ["a missing license", PUBLISHER, ["publish", "acme/bare"], /^spex publish: spex-packages\/acme\/bare cannot be published: meta\.yaml: missing required field "license" — add it to its meta\.yaml$/m],
-    ["several packages and no name", PUBLISHER, ["publish"], /^spex publish: spex-packages\/ holds 4 packages: acme\/bare, acme\/broken, acme\/hello, acme\/other — name one: spex publish <org>\/<pkg>$/m],
+    ["a missing description", PUBLISHER, ["publish", "acme/undescribed"], /^spex publish: spex-packages\/acme\/undescribed cannot be published: meta\.yaml: missing required field "description" — add it to its meta\.yaml$/m],
+    ["several packages and no name", PUBLISHER, ["publish"], /^spex publish: spex-packages\/ holds 5 packages: acme\/bare, acme\/broken, acme\/hello, acme\/other, acme\/undescribed — name one: spex publish <org>\/<pkg>$/m],
     ["a device signed out there", HOME, ["publish", "acme/hello"], new RegExp(`^${exactly(`spex publish: not signed in at ${REGISTRY} to publish — spex login --registry ${registry.url}, then retry`)}$`, "m")],
   ];
   for (const [label, home, args, cause] of refusals) {
@@ -1194,9 +1294,9 @@ test("cli-16: publish defaults to the public registry and an explicit registry o
     const manifest = join(dir, "spex.yaml");
     const name = "routing/hello";
     const run = (...args: string[]): Promise<Ran> => spexWith(vars, home, dir, ...args);
-    const legacy = `format: 1\nspace: ${registry.url}\npackages: {}\n`;
+    const spaceOnly = `format: 2\nspace: ${registry.url}\npackages: {}\n`;
 
-    for (const contents of [undefined, legacy]) {
+    for (const contents of [undefined, spaceOnly]) {
       if (contents !== undefined) writeFileSync(manifest, contents);
       const exported = await run("export", name, "--spec", "specs/packages/hello.md");
       assert.equal(exported.code, 0, exported.stderr);
@@ -1205,7 +1305,7 @@ test("cli-16: publish defaults to the public registry and an explicit registry o
       assert.equal(preview.code, 0, preview.stderr);
       assert.match(preview.stdout, /^Publishing routing\/hello@0\.1\.0 to Public Registry$/m);
     }
-    assert.equal(registry.script.requests.length, 0, "[cli-9] the default and legacy Space are never asked");
+    assert.equal(registry.script.requests.length, 0, "[cli-9] the default and configured Space are never asked");
     assert.equal(publicRegistry.script.requests.filter((request) => request === "GET /api/v1/account/orgs").length, 2);
     assert.equal(publicRegistry.script.requests.some((request) => request.startsWith("PUT ")), false, "[cli-9] previews do not upload");
 
@@ -1213,9 +1313,17 @@ test("cli-16: publish defaults to the public registry and an explicit registry o
     assert.equal(published.code, 0, published.stderr);
     assert.ok(published.stdout.includes(`Published: ${publicOrigin}/${name}`));
     assert.ok(publicRegistry.script.requests.includes("PUT /api/v1/packages/routing/hello/0.1.0"));
-    assert.equal(readFileSync(manifest, "utf8"), legacy);
+    assert.equal(readFileSync(manifest, "utf8"), spaceOnly);
 
-    const configured = `format: 1\nregistry: ${publicOrigin}\npackages: {}\n`;
+    const requestsBeforeInvalid = { public: [...publicRegistry.script.requests], configured: [...registry.script.requests] };
+    const filesBeforeInvalid = snapshot(dir);
+    const invalid = await run("publish", name, "--registry", "https://example.test/not-an-origin");
+    assert.equal(invalid.code, 1, invalid.stdout + invalid.stderr);
+    assert.match(invalid.stderr, /--registry.*(?:origin|URL)/, "[cli-9] an invalid registry override names its rule");
+    assert.deepEqual({ public: publicRegistry.script.requests, configured: registry.script.requests }, requestsBeforeInvalid, "[cli-9] an invalid override contacts no registry");
+    assert.deepEqual(snapshot(dir), filesBeforeInvalid, "[cli-9] an invalid override changes no file");
+
+    const configured = `format: 2\nregistry: ${publicOrigin}\npackages: {}\n`;
     writeFileSync(manifest, configured);
     publicRegistry.script.clearRequests();
     const override = await run("publish", name, "--registry", registry.url);
@@ -1239,15 +1347,15 @@ test("cli-18: exit 0, 1 and 130 with the cause on standard error, no token print
   // A failure the registry answers, signed in: 1, its words, no token.
   const again = await spexAt(PUBLISHER, publishedFrom, "publish", "acme/hello");
   assert.equal(again.code, 1, again.stdout + again.stderr);
-  assert.equal(again.stderr, `spex publish: acme/hello@0.2.0 is already at ${REGISTRY} — raise the version in meta.yaml, then retry\n`, "[cli-13] the registry's refusal named, with what to do");
+  assert.equal(again.stderr, `spex publish: acme/hello@0.2.0 already exists at ${REGISTRY} — publish a new version\n`, "[cli-13] the registry's refusal named, with what to do");
 
   // An environment installed at demo/tool 1.1.0.
   const dir = workingFolder(join(SCRATCH, "interrupted"));
-  writeFileSync(join(dir, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n  demo/tool:\n    version: ^1.0.0\n`);
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n  demo/tool:\n    version: ^1.0.0\n`);
   assert.match(await ok(dir, "install"), /^Installed demo\/tool 1\.1\.0$/m, "[cli-13] success exits 0");
   // A newer lock arrives with the code, resolved on another device whose
   // store holds its files, so this home fetches them.
-  await publish("demo/tool", "1.2.0", { tool: skill }, skillFiles("tool", "1.2.0"));
+  await publish("demo/tool", "1.2.0", ["skills/tool"], skillFiles("tool", "1.2.0"));
   const device = join(SCRATCH, "other-device");
   mkdirSync(device);
   copyFileSync(join(HOME, "home.yaml"), join(device, "home.yaml"));
@@ -1301,23 +1409,14 @@ test("cli-18: each cause of the table names the registry by its name and ends in
   // A folder whose spex.yaml names the stand-in as its registry, and a
   // private org whose packages only one token reads.
   const dir = workingFolder(join(SCRATCH, "causes"));
-  writeFileSync(join(dir, "spex.yaml"), `format: 1\nregistry: ${registry.url}\npackages: {}\n`);
-  await publish("secret/tool", "1.0.0", { tool: skill }, skillFiles("tool", "1.0.0"));
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  await publish("secret/tool", "1.0.0", ["skills/tool"], skillFiles("tool", "1.0.0"));
   registry.script.setPrivate("secret", [`spex-at-${randomUUID()}`]);
   const refusedWith = async (home: string, at: string, args: string[], cause: string, label: string): Promise<void> => {
     const before = snapshot(at);
     const ran = await spexAt(home, at, ...args);
     assert.equal(ran.code, 1, `${label}: ${ran.stdout}${ran.stderr}`);
-    // A supported Windows fallback diagnoses itself on stderr. Keep those
-    // warnings visible in the test log and still compare every other byte;
-    // unrelated warnings/errors must not disappear from this assertion.
-    let stderr = ran.stderr;
-    const fallback = /^\(node:\d+\) \[FS_SAFE_NATIVE_FALLBACK\] FsSafeWarning: windows-(?:owner-dacl|private-creation|private-directory) is using its portable fallback because [^\r\n]+\r?\n/gm;
-    const diagnostics = process.platform === "win32" ? stderr.match(fallback) : null;
-    if (diagnostics?.length) {
-      for (const diagnostic of diagnostics) process.stderr.write(diagnostic);
-      stderr = stderr.replace(fallback, "").replace(/^\(Use `node --trace-warnings \.\.\.` to show where the warning was created\)\r?\n/m, "");
-    }
+    const { stderr } = ran;
     assert.equal(stderr, `spex ${args[0]}: ${cause}\n`, `[cli-13] ${label}`);
     assert.deepEqual(snapshot(at), before, `[cli-13] ${label} writes nothing`);
   };
@@ -1333,7 +1432,14 @@ test("cli-18: each cause of the table names the registry by its name and ends in
   assert.ok(fileCredentialStore(signedIn, registry.url, "registry").replace(null, { access: other, accessExpiresAt: Date.now() + 86_400_000, refresh: `refresh-${other}` }));
   registry.script.setAccount(other, { id: "8", login: "sam" });
   registry.script.setOrgs(other, []);
-  await refusedWith(signedIn, dir, ["add", "secret/tool"], `secret/tool: not shared with @sam at ${REGISTRY} — ask its owner`, "a refused read (403)");
+  const hidden = `secret/tool: not at ${REGISTRY}, or not shared with @sam — check the name, or ask its owner`;
+  const denied = `secret/tool: not shared with @sam at ${REGISTRY} — ask its owner`;
+  const route = "/api/v1/packages/secret/tool";
+  const forbidden = { status: 403, body: { error: { code: "forbidden", message: "Denied" } } };
+  await refusedWith(signedIn, dir, ["add", "secret/tool"], hidden, "a private package hidden from a signed-in account");
+  registry.script.answer(route, forbidden);
+  await refusedWith(signedIn, dir, ["add", "secret/tool"], denied, "a refused read (403)");
+  registry.script.answer(route, null);
   await refusedWith(signedIn, dir, ["add", "demo/none"], `demo/none: not at ${REGISTRY}, or not shared with @sam — check the name, or ask its owner`, "a package the registry lists to no account signed in");
   await refusedWith(signedIn, publishedFrom, ["publish", "acme/hello"], `acme is not yours at ${REGISTRY} — claim it at ${registry.url}/account/orgs?scope=registry`, "a refused publish (403)");
 
@@ -1341,15 +1447,18 @@ test("cli-18: each cause of the table names the registry by its name and ends in
   // install or an update: the registry's answer, never a conflict of
   // versions.
   const asking = workingFolder(join(SCRATCH, "causes-asking"));
-  writeFileSync(join(asking, "spex.yaml"), `format: 1\nregistry: ${registry.url}\npackages:\n  secret/tool:\n    version: ^1.0.0\n`);
+  writeFileSync(join(asking, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages:\n  secret/tool:\n    version: ^1.0.0\n`);
   for (const command of ["install", "update"]) {
     await refusedWith(HOME, asking, [command], `secret/tool: not at ${REGISTRY}, or private — spex login, then retry`, `a private package to a device signed out, at ${command}`);
-    await refusedWith(signedIn, asking, [command], `secret/tool: not shared with @sam at ${REGISTRY} — ask its owner`, `a refused read (403), at ${command}`);
+    await refusedWith(signedIn, asking, [command], hidden, `a private package hidden from a signed-in account at ${command}`);
+    registry.script.answer(route, forbidden);
+    await refusedWith(signedIn, asking, [command], denied, `a refused read (403), at ${command}`);
+    registry.script.answer(route, null);
   }
 
   // A valid Space-only credential grants no package access, even at the same origin.
   const legacy = workingFolder(join(SCRATCH, "causes-legacy"));
-  writeFileSync(join(legacy, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(legacy, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   const spaceOnly = join(SCRATCH, "space-only-home");
   mkdirSync(spaceOnly, { recursive: true });
   copyFileSync(join(HOME, "home.yaml"), join(spaceOnly, "home.yaml"));
@@ -1369,29 +1478,29 @@ test("cli-18: each cause of the table names the registry by its name and ends in
   // A registry that cannot be reached, by its host where no descriptor
   // names it; one that is down, by its name.
   const unreachable = workingFolder(join(SCRATCH, "causes-unreachable"));
-  writeFileSync(join(unreachable, "spex.yaml"), "format: 1\nregistry: http://127.0.0.1:1\npackages: {}\n");
+  writeFileSync(join(unreachable, "spex.yaml"), "format: 2\nregistry: http://127.0.0.1:1\npackages: {}\n");
   await refusedWith(HOME, unreachable, ["add", "demo/tool"], "127.0.0.1:1 could not be reached — check the connection, then retry", "an unreachable registry");
   registry.script.unavailable(1);
-  await refusedWith(HOME, dir, ["add", "demo/tool"], `${REGISTRY} is down (500) — retry later`, "a registry that is down");
+  await refusedWith(HOME, dir, ["add", "demo/tool"], `${REGISTRY} could not complete the request (HTTP 500) — retry later`, "a registry that is down");
 
   // A spex.lock from a newer Spex: update Spex, never rewritten.
   const newer = workingFolder(join(SCRATCH, "causes-newer"));
-  writeFileSync(join(newer, "spex.yaml"), `format: 1\nregistry: ${registry.url}\npackages:\n  demo/tool:\n    version: ^1.0.0\n`);
-  writeFileSync(join(newer, "spex.lock"), "format: 2\n");
+  writeFileSync(join(newer, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages:\n  demo/tool:\n    version: ^1.0.0\n`);
+  writeFileSync(join(newer, "spex.lock"), "format: 3\n");
   for (const command of ["install", "update", "list"]) await refusedWith(HOME, newer, [command], "spex.lock is from a newer Spex — update Spex", `a lock from a newer Spex at ${command}`);
 
   // A spex.lock that does not read: spex update rewrites it.
   const unreadable = workingFolder(join(SCRATCH, "causes-unreadable"));
-  writeFileSync(join(unreadable, "spex.yaml"), `format: 1\nregistry: ${registry.url}\npackages:\n  demo/tool:\n    version: ^1.0.0\n`);
-  writeFileSync(join(unreadable, "spex.lock"), "format: 1\nrequests: 5\npackages: {}\n");
-  await refusedWith(HOME, unreadable, ["install"], "spex.lock cannot be read: requests is not a digest — spex update rewrites it", "a lock that does not read");
+  writeFileSync(join(unreadable, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages:\n  demo/tool:\n    version: ^1.0.0\n`);
+  writeFileSync(join(unreadable, "spex.lock"), "format: 2\nrequests: 5\npackages: {}\n");
+  await refusedWith(HOME, unreadable, ["install"], "spex.lock cannot be read: requests is not a lowercase SHA-256 digest — spex update rewrites it", "a lock that does not read");
   const rewritten = await ok(unreadable, "update");
   assert.match(rewritten, /^Wrote spex\.lock\nAdded demo\/tool 1\.\d\.\d$/m, "[cli-5] spex update rewrites a lock that does not read");
   assert.ok(parseLock(readFileSync(join(unreadable, "spex.lock"), "utf8")).packages["demo/tool"]);
 
   // A spex.lock naming a package's registry by no address: never asked,
   // on a home whose store lacks the files.
-  const text = `format: 1\nregistry: ${registry.url}\npackages:\n  demo/tool:\n    version: ^1.0.0\n`;
+  const text = `format: 2\nregistry: ${registry.url}\npackages:\n  demo/tool:\n    version: ^1.0.0\n`;
   const made = workingFolder(join(SCRATCH, "causes-unasked-made"));
   writeFileSync(join(made, "spex.yaml"), text);
   await ok(made, "install");
@@ -1408,11 +1517,11 @@ test("cli-18: each cause of the table names the registry by its name and ends in
   // A folder package whose folder is missing, holds no meta.yaml, or
   // holds one that does not read: the CLI's words and what to do.
   const folders = workingFolder(join(SCRATCH, "causes-folders"));
-  writeFileSync(join(folders, "spex.yaml"), `format: 1\nregistry: ${registry.url}\npackages:\n  demo/tool:\n    path: kit\n`);
+  writeFileSync(join(folders, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages:\n  demo/tool:\n    path: kit\n`);
   await refusedWith(HOME, folders, ["install"], "demo/tool: no folder at kit — fix its path in spex.yaml, or spex remove demo/tool", "a folder package whose folder is missing");
   mkdirSync(join(folders, "kit"));
   await refusedWith(HOME, folders, ["update"], "demo/tool: kit has no meta.yaml, so it is no package — fix its path in spex.yaml, or spex remove demo/tool", "a folder package whose folder holds no meta.yaml");
-  writeFileSync(join(folders, "kit", "meta.yaml"), stringifyYaml(manifestOf("demo/tool", "1.0.0", {})));
+  writeFileSync(join(folders, "kit", "meta.yaml"), stringifyYaml(manifestOf("demo/tool", "1.0.0", [])));
   const notPackage = await spex(folders, "install");
   assert.equal(notPackage.code, 1, notPackage.stdout + notPackage.stderr);
   assert.match(notPackage.stderr, /^spex install: demo\/tool: kit is not a package: .+ — fix its meta\.yaml, then retry\n$/, `[cli-13] a folder that is no package: ${notPackage.stderr}`);
@@ -1430,7 +1539,7 @@ const usersRead = (file: string): boolean => {
 test("environments-50: add writes the environment as ordinary files of a project folder granting another principal access", async () => {
   const dir = workingFolder(join(SCRATCH, "shared"));
   const yaml = join(dir, "spex.yaml");
-  writeFileSync(yaml, `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(yaml, `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   if (process.platform === "win32") execFileSync("icacls.exe", [dir, "/grant", `*${USERS_SID.toUpperCase()}:(OI)(CI)(RX)`], { windowsHide: true });
   else { chmodSync(dir, 0o755); chmodSync(yaml, 0o664); }
   await ok(dir, "scaffold");

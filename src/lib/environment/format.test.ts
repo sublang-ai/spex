@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// The manifest's `provides` (environments-1, DR-174): the field read,
-// refused and written back in the format's order, a release naming it
-// read from a folder and from the archive the registry checks, and the
-// artifacts a release provides — those of the kinds it lists, every
-// kind where it is absent, never a sibling's support, a peer provided.
+// A format 2 catalog determines public entries during migration
+// (environments-79). Support stays private and peers remain public.
 
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -15,7 +12,9 @@ import { join } from "node:path";
 
 import { makeRelease } from "../../testing/index.js";
 import { packRelease, unpackRelease } from "./archive.js";
-import { parseManifest, parseManifestText, providedArtifacts, readRelease, serializeManifest, type Manifest } from "./format.js";
+import { migrateRelease } from "./migrate.js";
+import { readRelease, readPublishableRelease } from "./index.js";
+import { parseManifest, providedArtifacts, type Manifest } from "./format.js";
 
 const scratches: string[] = [];
 after(() => {
@@ -36,21 +35,14 @@ function parsed(raw: Record<string, unknown>): Manifest {
 const PLAYBOOK_AND_SKILL = { build: { kind: "playbook", language: "en" }, tip: { kind: "skill", language: "en" } };
 
 describe("provides", () => {
-  it("is accepted and written back between dependencies and artifacts", () => {
+  it("is accepted alongside dependencies and artifacts", () => {
     const manifest = parsed(manifestOf(PLAYBOOK_AND_SKILL, { dependencies: { "acme/base": "^1.0.0" }, provides: ["playbook", "skill"] }));
     assert.deepEqual(manifest.provides, ["playbook", "skill"]);
-    const text = serializeManifest(manifest);
-    const keys = text.split("\n").filter((line) => /^[a-z]/.test(line)).map((line) => line.split(":")[0]);
-    assert.deepEqual(keys, ["format", "org", "name", "version", "dependencies", "provides", "artifacts"]);
-    const again = parseManifestText(text);
-    assert.deepEqual(again.issues, []);
-    assert.deepEqual(again.manifest, manifest);
   });
 
-  it("is absent from a manifest without it, and from the text written back", () => {
+  it("is absent from a manifest without it", () => {
     const manifest = parsed(manifestOf(PLAYBOOK_AND_SKILL));
     assert.equal("provides" in manifest, false);
-    assert.doesNotMatch(serializeManifest(manifest), /provides/);
   });
 
   it("refuses an empty list, telling the author to list the kinds or leave it out", () => {
@@ -78,7 +70,7 @@ describe("provides", () => {
     }
   });
 
-  it("is read from a release folder and from the archive the registry checks", async () => {
+  it("is preserved as explicit public paths when a legacy folder is migrated and archived", async () => {
     const root = mkdtempSync(join(tmpdir(), "spex-provides-"));
     scratches.push(root);
     const dir = await makeRelease(join(root, "widgets"), manifestOf({
@@ -88,11 +80,15 @@ describe("provides", () => {
       "specs/en/widgets.md": "# widgets: Widgets\n\n## Intent\n\nWidgets spin.\n\n## External Behavior\n\n### widgets-1\n\nThe widget shall spin.\n\n## Verification\n\n### widgets-2\n\nWhen spun, the suite shall assert it spins [[widgets-1](#widgets-1)].\n",
       "skills/en/tip/SKILL.md": "---\nname: tip\ndescription: The tip skill\n---\n\nUse tip.\n",
     });
-    const release = await readRelease(dir);
-    assert.deepEqual(release.manifest.provides, ["skill"]);
-    const unpacked = unpackRelease(packRelease(dir, release.manifest, release.files), "widgets");
+    await assert.rejects(readRelease(dir), /format 2.*migrate/);
+    await assert.rejects(readPublishableRelease(dir), /format 2.*migrate/);
+    const migrated = join(root, "migrated");
+    await migrateRelease(dir, migrated);
+    const release = await readRelease(migrated);
+    assert.deepEqual(release.manifest.main, ["skills/tip"]);
+    const unpacked = unpackRelease(packRelease(migrated, release.manifest, release.files), "widgets");
     assert.deepEqual(unpacked.issues, []);
-    assert.deepEqual(unpacked.manifest?.provides, ["skill"]);
+    assert.deepEqual(unpacked.manifest?.main, ["skills/tip"]);
   });
 });
 

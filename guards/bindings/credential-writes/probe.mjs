@@ -181,14 +181,14 @@ export async function run(t, writer, initial, changes = [], { scope = 'registry'
         if (writer === 'call refused') {
           assert.equal(request.headers.get('authorization'), `Bearer ${original.access}`);
           await intervene();
-          return Response.json({ error: { code: 'invalid_token' } }, { status: 401 });
+          return Response.json({ error: { code: 'invalid_token', message: 'The presented access token is invalid.' } }, { status: 401 });
         }
         return Response.json({ id: 'reader', login: 'reader' });
       case '/api/v1/auth/revoke':
       case '/api/v1/packages/acme/kit':
         assert.equal(request.headers.get('authorization'), `Bearer ${original.access}`);
         await intervene();
-        return writer === 'refusal' ? Response.json({ error: { code: 'token_revoked' } }, { status: 401 }) : Response.json({});
+        return writer === 'refusal' ? Response.json({ error: { code: 'token_revoked', message: 'The presented grant was revoked.' } }, { status: 401 }) : Response.json({});
       default: throw new Error('unexpected service request');
     }
   };
@@ -208,7 +208,7 @@ export async function run(t, writer, initial, changes = [], { scope = 'registry'
       case 'refusal': {
         t.mock.method(Date, 'now', () => 0);
         t.mock.method(globalThis, 'fetch', fetch);
-        writeFileSync(join(root, 'spex.yaml'), 'format: 1\npackages: {}\n');
+        writeFileSync(join(root, 'spex.yaml'), 'format: 2\npackages: {}\n');
         await new Environment(root).registryClientAt(origin).index('acme/kit');
         break;
       }

@@ -6,7 +6,8 @@
 # 1.0.0 from the registry at one origin, run by `spex install` or by a
 # host of the library that trusts one origin in the place of the lock's
 # registry, while the person signs in at either origin to its registry,
-# its Space or both.
+# its Space or both. The release is format 3, with skills/greet in main;
+# spex.yaml and spex.lock are format 2.
 format: 1
 values:
   # The origins: any origin; TLC searches with these two. At each origin

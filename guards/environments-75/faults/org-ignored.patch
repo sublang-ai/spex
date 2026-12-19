@@ -1,19 +1,18 @@
 Plants a name check that compares only the package's own name and not its org, at both readings: a folder whose meta.yaml names another org's package of the same name goes up under the named package.
 
 diff --git a/src/commands/publish.ts b/src/commands/publish.ts
-index 45edec3f..6148595b 100644
 --- a/src/commands/publish.ts
 +++ b/src/commands/publish.ts
-@@ -95,7 +95,7 @@ export const publish: Command = async (args) => {
+@@ -91,7 +91,7 @@
    // (environments-74).
    const another = (held: string): Refusal => new Refusal(`${path} holds ${held}, not ${name} — fix the name in its meta.yaml, or publish ${held}`);
    const held = `${manifest.org}/${manifest.name}`;
 -  if (held !== name) throw another(held);
 +  if (manifest.name !== name.split("/")[1]) throw another(held);
-   const missing = publishIssues(manifest);
+   const missing = publicationIssues(manifest);
    if (missing.length > 0) throw new Refusal(`${path} cannot be published: ${issuesText(missing)} — add it to its meta.yaml`);
  
-@@ -121,7 +121,7 @@ export const publish: Command = async (args) => {
+@@ -122,7 +122,7 @@
      // naming another package (environments-59, environments-74).
      const captured = await preparePublication(folder);
      const uploading = `${captured.manifest.org}/${captured.manifest.name}`;

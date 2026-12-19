@@ -2,17 +2,17 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 // Requests: an environment's `spex.yaml` (environments-2, DR-104,
-// DR-165, DR-168). Exactly `{format: 1, language?, space?, registry?, packages}` — `space`
+// DR-165, DR-168). Exactly `{format: 2, language?, space?, registry?, packages}` — `space`
 // the origin of the environment's instance — each package named
 // `<org>/<pkg>` and requested from one source — a registry version
 // requirement, a path inside the working folder, or a Git repository at
-// a revision — with an optional `select` and `alias`. Edits go through
+// a revision — with an optional path-based `alias`. Edits go through
 // yaml's Document API, so comments and key order survive, and each is a
 // versioned write of the bytes it read (DR-111).
 
 import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { isAbsolute, posix } from "node:path";
+import { dirname, join, isAbsolute, posix } from "node:path";
 import { Document, isMap, isSeq, parseDocument } from "yaml";
 
 import { readVersioned, writeVersionedBytes } from "../files.js";
@@ -21,14 +21,9 @@ import { defaultInstanceOf, type HomeFile } from "../home-file.js";
 import { canonicalOrigin, OriginRefused } from "../instance.js";
 import { isLanguageTag, isPackageName, isSkillName, sha256Hex, type Issue } from "./format.js";
 import { isRequirement } from "./semver.js";
-
-export interface Selection {
-  artifact: string;
-  language?: string;
-}
+import { parseLock } from "./lock.js";
 
 interface RequestExtras {
-  select?: Selection[];
   alias?: Record<string, string>;
 }
 
@@ -38,7 +33,7 @@ export type GitRequest = { git: string; rev: string; path?: string } & RequestEx
 export type Request = RegistryRequest | PathRequest | GitRequest;
 
 export interface Requests {
-  format: 1;
+  format: 2;
   language?: string;
   /** The origin of the environment's instance, as `spex.yaml` names it
    * (environments-2). */
@@ -57,6 +52,16 @@ export class RequestsError extends Error {
       : `spex.yaml cannot be read: ${issues.map((issue) => issue.message).join("; ")}`);
     this.name = "RequestsError";
     if (newerFormat !== undefined) this.newerFormat = newerFormat;
+  }
+}
+
+/** Candidate locations for a host to show before any resolution (environments-80). */
+export class LegacyRequestsError extends RequestsError {
+  readonly candidates: ReturnType<typeof reviewCandidates>;
+  constructor(raw: Record<string, unknown>, readonly format: 1 | 2) {
+    const candidates = reviewCandidates(raw);
+    super([{ rule: format === 1 ? "format" : "select", message: reviewGuidance(candidates) }]);
+    this.candidates = candidates;
   }
 }
 
@@ -89,7 +94,38 @@ export function isInsidePath(path: string): boolean {
   return normalized !== ".." && !normalized.startsWith("../") && !posix.isAbsolute(normalized);
 }
 
-const REQUEST_FIELDS = new Set(["version", "path", "git", "rev", "select", "alias"]);
+/** Alias keys identify public entries rather than catalog ids. */
+export function isAliasPath(value: string): boolean {
+  if (value === "spec") return true;
+  const [kind, id, extra] = value.split("/");
+  return (kind === "skills" || kind === "playbooks") && isSkillName(id) && extra === undefined;
+}
+
+function reviewCandidates(raw: Record<string, unknown>) {
+  const candidates: { name: string; location: string }[] = [];
+  const packages = isPlainObject(raw.packages) ? raw.packages : {};
+  let registry = PUBLIC_REGISTRY_ORIGIN;
+  if (typeof raw.registry === "string") {
+    try { registry = canonicalOrigin(raw.registry); } catch { /* The format refusal requires no lookup. */ }
+  }
+  for (const [name, request] of Object.entries(packages)) {
+    if (!isPackageName(name) || !isPlainObject(request)) continue;
+    if (raw.format === 2 && !("select" in request)) continue;
+    const location = typeof request.git === "string" ? "at the reader-chosen Git revision"
+      : typeof request.path === "string" ? "in the reader-chosen folder"
+        : `at ${registry}/${name}/<version>/meta.yaml (<version> is the reader-chosen candidate version)`;
+    candidates.push({ name, location });
+  }
+  return candidates;
+}
+
+function reviewGuidance(locations: ReturnType<typeof reviewCandidates>): string {
+  const candidates = locations.map(({ name, location }) =>
+    `${name}: compare prior selections with main in the candidate's meta.yaml ${location}`);
+  return `spex.yaml format 1 or select requires review of reader-chosen format 3 candidates; ${candidates.join("; ")}; remove select, use path-based alias keys and compatible sources, then set request format 2 and run an explicit update (through the IDE for its global environment). No candidate version has been resolved`;
+}
+
+const REQUEST_FIELDS = new Set(["version", "path", "git", "rev", "alias"]);
 
 /** Every reason a request for a name is refused (environments-2,
  * environments-65): a bad name, no or several sources, a malformed
@@ -101,7 +137,7 @@ export function requestIssues(name: string, request: unknown): Issue[] {
   if (!isPackageName(name)) issues.push({ path: at, rule: "name", message: packageNameRefusal(name) });
   if (!isPlainObject(request)) return [...issues, { path: at, rule: "request", message: `${name} is not a mapping` }];
   for (const key of Object.keys(request)) {
-    if (!REQUEST_FIELDS.has(key) && !key.startsWith("x-")) issues.push({ path: at, rule: "field", message: `${name} has an unknown field "${key}"` });
+    if (!REQUEST_FIELDS.has(key) && key !== "select") issues.push({ path: at, rule: "field", message: `${name} has an unknown field "${key}"` });
   }
   const sources = [
     request.version !== undefined ? "registry" : undefined,
@@ -125,24 +161,13 @@ export function requestIssues(name: string, request: unknown): Issue[] {
       issues.push({ path: at, rule: "path", message: `path ${JSON.stringify(request.path)} is not a relative folder inside the repository` });
     }
   }
-  if (request.select !== undefined) {
-    if (!Array.isArray(request.select)) {
-      issues.push({ path: at, rule: "select", message: `select is not a list of {artifact, language}` });
-    } else {
-      for (const entry of request.select) {
-        if (!isPlainObject(entry) || typeof entry.artifact !== "string" || entry.artifact === ""
-          || (entry.language !== undefined && !isLanguageTag(entry.language))
-          || Object.keys(entry).some((key) => key !== "artifact" && key !== "language")) {
-          issues.push({ path: at, rule: "select", message: `select entry ${JSON.stringify(entry)} is not {artifact, language}` });
-        }
-      }
-    }
-  }
+  if ("select" in request) issues.push({ path: at, rule: "select", message: reviewGuidance(reviewCandidates({ packages: { [name]: request } })) });
   if (request.alias !== undefined) {
     if (!isPlainObject(request.alias)) {
-      issues.push({ path: at, rule: "alias", message: `alias is not a mapping of id to name` });
+      issues.push({ path: at, rule: "alias", message: `alias is not a mapping of public paths to names` });
     } else {
       for (const [id, alias] of Object.entries(request.alias)) {
+        if (!isAliasPath(id)) issues.push({ path: at, rule: "alias", message: `alias key ${JSON.stringify(id)} must be spec, skills/<id> or playbooks/<id>` });
         if (!isSkillName(alias)) issues.push({ path: at, rule: "alias", message: `alias of ${id}, ${JSON.stringify(alias)}, is not an Agent Skills name` });
       }
     }
@@ -152,12 +177,6 @@ export function requestIssues(name: string, request: unknown): Issue[] {
 
 function toRequest(value: Record<string, unknown>): Request {
   const extras: RequestExtras = {
-    ...(Array.isArray(value.select)
-      ? { select: (value.select as Record<string, unknown>[]).map((entry) => ({
-        artifact: entry.artifact as string,
-        ...(typeof entry.language === "string" ? { language: entry.language } : {}),
-      })) }
-      : {}),
     ...(isPlainObject(value.alias) ? { alias: { ...(value.alias as Record<string, string>) } } : {}),
   };
   if (value.version !== undefined) return { version: value.version as string, ...extras };
@@ -171,12 +190,16 @@ function toRequest(value: Record<string, unknown>): Request {
 export function parseRequestsValue(raw: unknown): Requests {
   const issues: Issue[] = [];
   if (!isPlainObject(raw)) throw new RequestsError([{ rule: "requests", message: "it is not a mapping" }]);
-  if (typeof raw.format === "number" && Number.isInteger(raw.format) && raw.format > 1) {
+  if (typeof raw.format === "number" && Number.isInteger(raw.format) && raw.format > 2) {
     throw new RequestsError([{ rule: "format", message: `spex.yaml is from a newer Spex (format ${raw.format})` }], raw.format);
   }
-  if (raw.format !== 1) throw new RequestsError([{ rule: "format", message: `format ${JSON.stringify(raw.format ?? null)} is not format 1` }]);
+  if (raw.format === 1) throw new LegacyRequestsError(raw, 1);
+  if (raw.format !== 2) throw new RequestsError([{ rule: "format", message: `spex.yaml format ${JSON.stringify(raw.format ?? null)} is unsupported; require format 2` }]);
+  if (isPlainObject(raw.packages) && Object.values(raw.packages).some((request) => isPlainObject(request) && "select" in request)) {
+    throw new LegacyRequestsError(raw, 2);
+  }
   for (const key of Object.keys(raw)) {
-    if (key !== "format" && key !== "language" && key !== "space" && key !== "registry" && key !== "packages" && !key.startsWith("x-")) {
+    if (key !== "format" && key !== "language" && key !== "space" && key !== "registry" && key !== "packages") {
       issues.push({ rule: "field", message: `unknown field "${key}"` });
     }
   }
@@ -192,7 +215,7 @@ export function parseRequestsValue(raw: unknown): Requests {
     if (refusal !== null) issues.push({ rule: "registry", message: refusal.replace(/^space/, "registry").replace(/a Space address/, "a registry address") });
   }
   const packages: Record<string, Request> = {};
-  const rawPackages = raw.packages ?? {};
+  const rawPackages = raw.packages;
   if (!isPlainObject(rawPackages)) {
     issues.push({ rule: "packages", message: "packages is not a mapping" });
   } else {
@@ -204,7 +227,7 @@ export function parseRequestsValue(raw: unknown): Requests {
   }
   if (issues.length > 0) throw new RequestsError(issues);
   return {
-    format: 1,
+    format: 2,
     ...(typeof raw.language === "string" ? { language: raw.language } : {}),
     ...(typeof raw.space === "string" ? { space: raw.space } : {}),
     ...(typeof raw.registry === "string" ? { registry: canonicalOrigin(raw.registry) } : {}),
@@ -219,7 +242,7 @@ export function parseRequestsValue(raw: unknown): Requests {
 function spaceRefusal(value: unknown): string | null {
   if (typeof value !== "string") return `space ${JSON.stringify(value)} is not a Space address`;
   try {
-    canonicalOrigin(value);
+    if (canonicalOrigin(value) !== value) return "space must be a canonical origin";
     return null;
   } catch (error) {
     if (!(error instanceof OriginRefused)) throw error;
@@ -289,7 +312,6 @@ function requestValue(request: Request): Record<string, unknown> {
     value.rev = request.rev;
     if (request.path !== undefined) value.path = request.path;
   } else value.path = request.path;
-  if (request.select !== undefined) value.select = request.select.map((entry) => ({ ...entry }));
   if (request.alias !== undefined) value.alias = { ...request.alias };
   return value;
 }
@@ -298,7 +320,7 @@ function requestsValue(requests: Requests): Record<string, unknown> {
   const packages: Record<string, unknown> = {};
   for (const [name, request] of Object.entries(requests.packages)) packages[name] = requestValue(request);
   return {
-    format: 1,
+    format: 2,
     ...(requests.language !== undefined ? { language: requests.language } : {}),
     ...(requests.space !== undefined ? { space: requests.space } : {}),
     ...(requests.registry !== undefined ? { registry: requests.registry } : {}),
@@ -366,11 +388,12 @@ function documentOf(text: string | null): Document {
     if (doc.errors.length > 0) throw new RequestsError(doc.errors.map((error) => ({ rule: "yaml", message: error.message })));
     if (doc.contents !== null) return doc;
   }
-  return new Document({ format: 1, packages: {} });
+  return new Document({ format: 2, packages: {} });
 }
 
 /** Write requests, preserving the file's comments and key order. */
 export async function writeRequests(file: string, requests: Requests): Promise<string> {
+  parseRequestsValue(requests);
   return (await editRequests(file, (doc) => syncNode(doc, [], requestsValue(requests)))).text;
 }
 
@@ -383,6 +406,9 @@ export async function editRequests(
   edit: (doc: Document) => void,
 ): Promise<{ requests: Requests; text: string; digest: string }> {
   const { bytes, version } = readVersioned(file);
+  if (bytes !== null) parseRequests(bytes.toString("utf8"));
+  const lockFile = join(dirname(file), "spex.lock");
+  if (existsSync(lockFile)) parseLock(readFileSync(lockFile, "utf8"));
   const doc = documentOf(bytes === null ? null : bytes.toString("utf8"));
   edit(doc);
   const text = doc.toString({ lineWidth: 0 });
@@ -397,14 +423,27 @@ export async function setRequest(file: string, name: string, request: Request | 
     const issues = requestIssues(name, request);
     if (issues.length > 0) throw new RequestsError(issues);
   }
-  return editRequests(file, (doc) => {
-    if (!doc.has("packages") || !isMap(doc.get("packages", true))) doc.set("packages", doc.createNode({}));
-    // An empty map reads `{}`, which YAML can only write in flow style:
-    // its first request takes block style, as every other file's do.
-    const packages = doc.get("packages", true);
-    if (isMap(packages) && packages.items.length === 0) packages.flow = false;
-    if (request === null) doc.deleteIn(["packages", name]);
-    else if (doc.hasIn(["packages", name])) syncNode(doc, ["packages", name], requestValue(request));
-    else doc.setIn(["packages", name], doc.createNode(requestValue(request)));
-  });
+  return editRequests(file, (doc) => changeRequest(doc, name, request));
+}
+
+/** Resolve an add or removal against the exact YAML that would be saved.
+ * An incompatible dependency must leave the original requests alone. */
+export function requestCandidate(text: string | null, name: string, request: Request | null) {
+  const doc = documentOf(text);
+  if (text === null) setRegistryIn(doc, PUBLIC_REGISTRY_ORIGIN);
+  else parseRequestsValue(doc.toJS());
+  changeRequest(doc, name, request);
+  const candidate = doc.toString({ lineWidth: 0 });
+  return { requests: parseRequests(candidate), text: candidate };
+}
+
+function changeRequest(doc: Document, name: string, request: Request | null): void {
+  if (!doc.has("packages") || !isMap(doc.get("packages", true))) doc.set("packages", doc.createNode({}));
+  // An empty map reads `{}`, which YAML can only write in flow style:
+  // its first request takes block style, as every other file's do.
+  const packages = doc.get("packages", true);
+  if (isMap(packages) && packages.items.length === 0) packages.flow = false;
+  if (request === null) doc.deleteIn(["packages", name]);
+  else if (doc.hasIn(["packages", name])) syncNode(doc, ["packages", name], requestValue(request));
+  else doc.setIn(["packages", name], doc.createNode(requestValue(request)));
 }

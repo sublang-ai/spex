@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+// Registry diagnostics and default search through the installed npm
+// artifact (cli-15, cli-18), with isolated homes and HTTP fixtures.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { stringify } from "yaml";
+
+import { packFiles } from "./lib/environment/archive.js";
+import { fileCredentialStore } from "./lib/git-host.js";
+import { installPackedCli, runPackedCli, snapshot, type Ran } from "./testing/packed-cli.test.js";
+import { makeRelease, startStandinRegistry, type StandinRegistry } from "./testing/standin-registry.js";
+
+const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), "spex-package-registry-")));
+const TOKEN = `spex-at-${randomUUID()}`;
+const REFRESH = `refresh-${TOKEN}`;
+const REGISTRY = "Fixture Registry";
+const RAW = "RAW_REGISTRY_FAILURE_MUST_NOT_ESCAPE";
+const registries: StandinRegistry[] = [];
+let cli = "";
+let sequence = 0;
+
+before(() => { cli = installPackedCli(SCRATCH).cli; });
+after(async () => {
+  await Promise.all(registries.map((registry) => registry.close()));
+  rmSync(SCRATCH, { recursive: true, force: true });
+});
+
+interface Fixture { registry: StandinRegistry; dir: string; home: string }
+
+async function run(fixture: Fixture, ...args: string[]): Promise<Ran> {
+  const result = await runPackedCli(cli, fixture.dir, fixture.home, args);
+  for (const secret of [TOKEN, REFRESH]) assert.ok(!`${result.stdout}${result.stderr}`.includes(secret), "[cli-13] no credential printed");
+  return result;
+}
+
+async function ok(fixture: Fixture, ...args: string[]): Promise<string> {
+  const result = await run(fixture, ...args);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  assert.equal(result.stderr, "");
+  return result.stdout;
+}
+
+async function fixture(packages: Record<string, unknown> = {}, maxArchiveBytes?: number): Promise<Fixture> {
+  const base = join(SCRATCH, `case-${++sequence}`);
+  const registry = await startStandinRegistry({ dir: join(base, "registry"), displayName: REGISTRY, maxArchiveBytes });
+  registries.push(registry);
+  const dir = join(base, "work");
+  const home = join(base, "home");
+  mkdirSync(dir, { recursive: true });
+  mkdirSync(home);
+  execFileSync("git", ["init", "--quiet", dir]);
+  writeFileSync(join(home, "home.yaml"), stringify({ format: 2, device: randomUUID(), origin: registry.url, instances: [], own: "tester", folders: [] }));
+  assert.ok(fileCredentialStore(home, registry.url, "registry").replace(null, { access: TOKEN, accessExpiresAt: Date.now() + 86_400_000, refresh: REFRESH }));
+  registry.script.setAccount(TOKEN, { id: "7", login: "tester" });
+  registry.script.setOrgs(TOKEN, [{ name: "acme", path: "acme", role: "Owner" }]);
+  writeFileSync(join(dir, "spex.yaml"), stringify({ format: 2, registry: registry.url, packages }));
+  return { registry, dir, home };
+}
+
+function manifest(name: string, version: string, format: number, description: string): Record<string, unknown> {
+  const [org, pkg] = name.split("/");
+  return { format, org, name: pkg, version, description, license: "MIT", ...(format === 3 ? { main: ["skills/help"] } : { artifacts: "opaque legacy metadata", dependencies: false }) };
+}
+const SKILL = "---\nname: help\ndescription: Help\n---\n# Help\n";
+function seed(fixture: Fixture, name: string, version = "1.0.0", format = 3, description = "A searchable package"): void {
+  fixture.registry.script.seed(name, version, packFiles(name.split("/")[1]!, [
+    { path: "meta.yaml", executable: false, data: Buffer.from(stringify(manifest(name, version, format, description))) },
+    { path: "skills/help/SKILL.md", executable: false, data: Buffer.from(SKILL) },
+  ]));
+}
+
+async function refused(fixture: Fixture, args: string[], cause: string): Promise<Ran> {
+  const previous = snapshot(fixture.dir);
+  const result = await run(fixture, ...args);
+  assert.equal(result.code, 1, result.stdout + result.stderr);
+  assert.equal(result.stderr, `spex ${args[0]}: ${cause}\n`, "[cli-13] the specified cause, with no runtime or library text");
+  assert.ok(!`${result.stdout}${result.stderr}`.includes(RAW));
+  assert.deepEqual(snapshot(fixture.dir), previous, "[cli-13] the lock, installation and project files remain intact");
+  return result;
+}
+
+test("cli-18: throttling, defined server failures and invalid HTTP replies keep distinct guidance and status", async () => {
+  const f = await fixture({ "acme/tool": { version: "^1.0.0" } });
+  seed(f, "acme/tool");
+  await ok(f, "install");
+  const route = "/api/v1/packages/acme/tool";
+  for (const [status, code, cause] of [
+    [429, "rate_limited", `too many requests to ${REGISTRY} — retry later`],
+    [500, "internal_error", `${REGISTRY} could not complete the request (HTTP 500) — retry later`],
+    [502, "provider_unavailable", `${REGISTRY} could not complete the request (HTTP 502) — retry later`],
+  ] as const) {
+    f.registry.script.answer(route, { status, body: { error: { code, message: RAW } } });
+    await refused(f, ["update"], cause);
+  }
+  const malformed: { status: number; body: unknown }[] = [
+    { status: 503, body: { error: { code: "provider_unavailable", message: RAW } } },
+    { status: 404, body: "not an error object" },
+    { status: 404, body: { error: { code: "not_found" } } },
+    { status: 404, body: { error: { code: "not_found", message: "  " } } },
+    { status: 404, body: { error: { code: "not_found", message: RAW, details: {} } } },
+    { status: 404, body: { error: { code: "token_revoked", message: RAW } } },
+    { status: 200, body: { org: "acme", name: "tool", versions: "invalid" } },
+    { status: 200, body: { org: "other", name: "tool", versions: [] } },
+    { status: 202, body: {} },
+  ];
+  for (const answer of malformed) {
+    f.registry.script.answer(route, answer);
+    await refused(f, ["update"], `invalid response from ${REGISTRY} (HTTP ${answer.status}) — check the registry and Spex versions`);
+  }
+  f.registry.script.answer(route, null);
+  f.registry.script.answer("/api/v1/search", { status: 200, body: { results: "invalid" } });
+  await refused(f, ["search", "tool"], `invalid response from ${REGISTRY} (HTTP 200) — check the registry and Spex versions`);
+});
+
+test("cli-18: a refused sign-in gives registry login guidance even on HTTP 403", async () => {
+  const f = await fixture();
+  f.registry.script.refuseTokens(TOKEN, "reauth_required");
+  await refused(f, ["add", "acme/tool"], `sign-in expired at ${REGISTRY} — spex login`);
+});
+
+test("cli-18: reauthentication during a rights check names the publication registry", async () => {
+  const f = await fixture();
+  await makeRelease(join(f.dir, "spex-packages", "acme", "tool"), manifest("acme/tool", "1.0.0", 3, "A signed-in preview"), { "skills/help/SKILL.md": SKILL });
+  f.registry.script.refuseTokens(TOKEN, "reauth_required");
+  await refused(f, ["publish", "acme/tool", "--dry-run"], `sign-in expired at ${REGISTRY} — spex login --registry ${f.registry.url}`);
+});
+
+test("cli-18: 410 and a suppressed 200 version identify the release without fetching content or replacing the lock", async () => {
+  const f = await fixture({ "acme/tool": { version: "1.0.0" } });
+  seed(f, "acme/tool");
+  await ok(f, "install");
+  const route = "/api/v1/packages/acme/tool/1.0.0";
+  const resource = await fetch(f.registry.url + route).then((response) => response.json()) as Record<string, unknown>;
+  const { files: _files, dist: _dist, ...metadata } = resource;
+  for (const answer of [
+    { status: 410, body: { error: { code: "suppressed", message: RAW } } },
+    { status: 200, body: { ...metadata, suppressed: true, suppress_reason: RAW } },
+  ]) {
+    f.registry.script.answer(route, answer);
+    f.registry.script.clearRequests();
+    await refused(f, ["update"], `acme/tool@1.0.0 is suppressed at ${REGISTRY} — choose another release`);
+    assert.deepEqual(f.registry.script.requests.filter((request) => request.includes("/acme/tool")), [
+      "GET /api/v1/packages/acme/tool", `GET ${route}`,
+    ], "[cli-13] no raw file or download requested");
+  }
+});
+
+test("cli-18: oversized, multi-issue, unclaimed and invalid-receipt publications preserve the project", async () => {
+  const f = await fixture({}, 1);
+  const folder = join(f.dir, "spex-packages", "acme", "tool");
+  await makeRelease(folder, manifest("acme/tool", "1.0.0", 3, "A publishable package"), { "skills/help/SKILL.md": SKILL });
+  const route = "/api/v1/packages/acme/tool/1.0.0";
+  await refused(f, ["publish", "acme/tool"], `acme/tool exceeds the archive limit at ${REGISTRY} — reduce the release size`);
+  assert.equal((await fetch(f.registry.url + route)).status, 404, "[cli-18] the real upload limit creates no version");
+  const issues = [
+    { code: "manifest_rule", message: "First reported problem", path: "meta.yaml" },
+    { code: "skill_rule", message: "Second reported problem", path: "skills/help/SKILL.md" },
+    { code: "release_rule", message: "Third reported problem" },
+  ];
+  f.registry.script.answer(route, { status: 422, body: { error: { code: "invalid_artifact", message: RAW, details: issues } } });
+  const previous = snapshot(f.dir);
+  const invalid = await run(f, "publish", "acme/tool");
+  assert.equal(invalid.code, 1, invalid.stdout + invalid.stderr);
+  assert.ok(invalid.stderr.includes(`spex publish: ${REGISTRY} refused acme/tool — fix the reported issues`), "[cli-13] invalid publication guidance");
+  for (const issue of issues) for (const value of Object.values(issue)) assert.ok(invalid.stderr.includes(value), `[cli-13] every issue field is printed: ${value}`);
+  assert.ok(!`${invalid.stdout}${invalid.stderr}`.includes(RAW));
+  assert.deepEqual(snapshot(f.dir), previous);
+  f.registry.script.answer(route, { status: 404, body: { error: { code: "not_found", message: RAW } } });
+  await refused(f, ["publish", "acme/tool"], `acme is not yours at ${REGISTRY} — claim it at ${f.registry.url}/account/orgs?scope=registry`);
+  for (const body of [{}, { org: "other", name: "tool", version: "1.0.0", checksum: "wrong" }]) {
+    f.registry.script.answer(route, { status: 201, body });
+    await refused(f, ["publish", "acme/tool"], `invalid response from ${REGISTRY} (HTTP 201) — check the registry and Spex versions`);
+  }
+  f.registry.script.answer(route, null);
+});
+
+test("cli-15: default search keeps the query and registry order, omits legacy releases and never refills twenty matches", async () => {
+  const f = await fixture();
+  const query = "MaTcH +? &";
+  for (let at = 20; at >= 0; at--) seed(f, `acme/match-${String(at).padStart(2, "0")}`, "1.0.0", at === 20 ? 3 : 2, query);
+  const previous = snapshot(f.dir);
+  f.registry.script.clearRequests();
+  assert.equal(await ok(f, "search", query), `No package at ${REGISTRY} matches "${query}"\n`);
+  const searches = f.registry.script.received.filter((request) => request.path === "/api/v1/search");
+  assert.equal(searches.length, 1, "[cli-7] no refill search");
+  assert.equal(searches[0]!.query, `?q=${encodeURIComponent(query)}`, "[cli-7] unchanged query and no limit");
+  assert.deepEqual(f.registry.script.requests.filter((request) => request.startsWith("GET /api/v1/packages/")),
+    Array.from({ length: 20 }, (_, at) => `GET /api/v1/packages/acme/match-${String(at).padStart(2, "0")}`), "[cli-7] only the first twenty indexes, in registry order");
+  for (const [name, version, format] of [
+    ["zeta/match", "1.0.0", 3], ["a-b/match", "1.0.0", 3], ["a/match", "9.0.0", 2],
+    ["a/match", "1.0.0", 3], ["a/match", "1.2.0", 3], ["a/match", "1.1.0", 3], ["a/match", "1.3.0", 3],
+  ] as const) seed(f, name, version, format, "Mixed needle");
+  f.registry.script.yank("a/match", "1.3.0");
+  f.registry.script.suppress("a/match", "1.1.0");
+  assert.equal(await ok(f, "search", "Mixed needle"), [
+    "a/match  Mixed needle", "  1.2.0, 1.0.0",
+    "a-b/match  Mixed needle", "  1.0.0", "zeta/match  Mixed needle", "  1.0.0", "",
+  ].join("\n"), "[cli-7] registry order and only compatible eligible versions, newest first");
+  assert.deepEqual(snapshot(f.dir), previous, "[cli-7] search writes nothing");
+});

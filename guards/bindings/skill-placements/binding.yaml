@@ -3,21 +3,24 @@
 
 # Installs through the library's exportEnvironment into a project that
 # is also the user's home, from the project's own lock or from the
-# global environment's, each selecting skills of one package, acme/kit,
+# global environment's, each providing skills of one package, acme/kit,
 # and the removal of the project's placed skills through removeExports,
 # with the reader putting, changing and removing skill folders in the
 # agent folders .claude/skills/ and .agents/skills/ between them, and
 # putting one while an install is placing a skill.
 format: 1
 values:
-  # A skill name. The package acme/kit provides a skill of each name,
-  # and the reader may put a folder of their own under any of them.
+  # A skill name. The package acme/kit contains a skill of each name;
+  # its main provides either, both or only an applet at each install.
+  # The reader may put a folder of their own under any skill name.
   # TLC searches with these two.
   skill:
     declared: [kit, tool]
 events:
-  # One install. `selected`: the skills of acme/kit that the lock
-  # selects; where it selects none, the lock holds no package. `global`:
+  # One install. `selected`: the skills of acme/kit provided by the
+  # release's main, as the format 2 lock records it; where empty, main
+  # provides only applets/page. Every install holds the complete format
+  # 3 package, including its private entries. `global`:
   # true for an install of the global environment, with its own lock,
   # into the user's home, whose user-level .claude/skills/ and
   # .agents/skills/ it writes; false for an install of the project's

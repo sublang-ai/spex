@@ -5,9 +5,9 @@
 
 ## Status
 
-Accepted (2026-10-29); revised (2026-12-14).
+Accepted (2026-10-29); revised (2026-12-18).
 Amends [DR-104](104-spec-package-format-and-client-environments.md).
-Amended by [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
+Amended by [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-266](266-spec-package-format-3.md).
 
 ## Context
 
@@ -19,8 +19,9 @@ Building it or starting a server supplied by the package would run that code out
 ## Decision
 
 An applet is a static web application.
-The manifest names the applet, and its entry is always a regular file at `applets/<id>/index.html`.
-Package validation rejects an applet without that entry.
+It is served as supplied, without a build or a server supplied by the package.
+Its entry is always a regular file at `applets/<id>/index.html` under the release layout of [DR-266](266-spec-package-format-3.md).
+Package validation rejects an applet without that entry, naming its id.
 
 ## Consequences
 

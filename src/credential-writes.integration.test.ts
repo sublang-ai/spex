@@ -69,12 +69,12 @@ test("storage-66: a registry refusal cannot erase a new pair with the same acces
   process.env.SPEX_HOME = home;
   const project = mkdtempSync(join(tmpdir(), "spex-reader-"));
   t.after(() => rmSync(project, { recursive: true, force: true }));
-  writeFileSync(join(project, "spex.yaml"), "format: 1\npackages: {}\n");
+  writeFileSync(join(project, "spex.yaml"), "format: 2\npackages: {}\n");
   const replacement = { ...initial, refresh: "replacement" };
   t.mock.method(globalThis, "fetch", async (_input: string, init: RequestInit) => {
     assert.equal(new Headers(init.headers).get("authorization"), "Bearer first");
     assert.ok(store.replace(initial, replacement));
-    return Response.json({ error: { code: "token_revoked" } }, { status: 401 });
+    return Response.json({ error: { code: "token_revoked", message: "This device was signed out." } }, { status: 401 });
   });
   const registry = new Environment(project).registryClientAt(origin);
   await assert.rejects(registry.index("acme/kit"), { code: "token_revoked" });

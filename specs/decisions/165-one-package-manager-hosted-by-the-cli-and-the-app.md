@@ -5,9 +5,9 @@
 
 ## Status
 
-Accepted (2026-10-29); revised (2026-12-14).
+Accepted (2026-10-29); revised (2026-12-18).
 Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-124](124-skills-reach-every-agent.md), [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md).
-Amended by [DR-168](168-independent-package-registry.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-251](251-installs-copy-from-the-store.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-255](255-two-repositories-spex-and-spex-ide.md).
+Amended by [DR-168](168-independent-package-registry.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-251](251-installs-copy-from-the-store.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-255](255-two-repositories-spex-and-spex-ide.md), [DR-266](266-spec-package-format-3.md).
 
 ## Context
 
@@ -29,7 +29,7 @@ A host supplies its engine and any preparation that engine needs, such as bundli
 ### An environment is complete in its folder
 
 A project’s root is its working folder.
-The CLI looks upward from the current folder for the nearest eligible root holding `spex.yaml`, then falls back to the Git work tree’s top level or, outside Git, the current folder.
+For environment commands the CLI looks upward from the current folder for the nearest eligible root holding `spex.yaml`, then falls back to the Git work tree’s top level or, outside Git, the current folder.
 It refuses an ineligible fallback [[cli-1](../packages/cli.md#cli-1)].
 The global environment has its own root in the global records clone.
 Resolve path sources relative to and inside their environment’s root so each checkout uses its own files.
@@ -52,12 +52,13 @@ The list describes the folder’s files as they stand, including edited specs an
 
 | Verb | Meaning |
 | --- | --- |
-| `add <org>/<pkg>[@<requirement>]`, `add <org>/<pkg> --path <folder>` | record a request and install it; without a requirement, a caret at the newest available stable version |
+| `add <org>/<pkg>[@<requirement>]`, `add <org>/<pkg> --path <folder>` | record a request and install it, using a caret at the newest compatible stable version when no requirement is given |
 | `remove <org>/<pkg>` (`rm`) | drop any requested package, including `sublang/playbooks`, and install what remains |
-| `install` (`i`) | materialize the lock, resolving first where it is missing or stale |
-| `update` | resolve again from `spex.yaml` and install |
-| `list` (`ls`), `search <query>` | read the environment; search the registry |
+| `install` (`i`) | materialize the current lock, resolving first if it is missing or stale and refusing an incompatible format |
+| `update` | resolve again from current requests and install, replacing an old lock only after successful resolution |
+| `list` (`ls`), `search <query>` | read the environment or search the registry, respectively |
 | `export <org>/<pkg>` | build `spex-packages/<org>/<pkg>/` from the project's own files ([DR-174](174-what-a-package-provides-is-placed.md)) |
+| `migrate <source> <destination>` | copy a legacy release into the current format without overwriting, under [DR-266](266-spec-package-format-3.md) |
 | `publish [<org>/<pkg>] [--registry <url>] [--dry-run]` | publish or preview that folder at the selected registry ([DR-216](216-registry-and-space-accounts-stay-apart.md)) |
 | `login`, `logout`, `whoami` [`--registry <origin>` \| `--space <origin>`] | sign this device in at a registry or a Space by the device flow, sign it out, say who is signed in where ([DR-216](216-registry-and-space-accounts-stay-apart.md)) |
 
@@ -70,7 +71,7 @@ Projects can use those global playbooks, so a fresh project needs no request of 
 If a project adds the package, it can remove that request like any other.
 
 When an environment’s lock selects `sublang/playbooks` from a registry, the installer first tries the device’s seed for missing files so installation can work offline.
-The seed must match the locked version and every selected file’s digest.
+The seed must match the locked version and every locked file’s digest.
 
 `scaffold` and `lint` have their own contracts, as do `verify` ([DR-243](243-guards-protect-critical-behavior-on-every-change.md)) and `approve` ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
 

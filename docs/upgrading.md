@@ -5,6 +5,78 @@
 
 The [changelog](../CHANGELOG.md) lists every change of each release.
 
+## Spec package format 3
+
+Format 3 packages require [a CLI built from this checkout](guard-quickstart.md#use-a-source-checkout).
+Registry downloads and publication require a registry that supports format 3.
+Use a compatible IDE for the same environment.
+If a required upstream package has no format 3 release yet, keep using the earlier client and environment until one is available.
+
+### Convert a release folder
+
+The converter reads a format 2 package's `meta.yaml` and copies the release into a new folder.
+It needs no environment, network or Spex home.
+Run it from the directory against which both paths should resolve.
+
+```sh
+spex migrate spex-packages/my-org/toolkit spex-packages/my-org/toolkit-format3
+```
+
+The source is unchanged. The destination must not exist or be inside the source.
+The copy keeps the package's identity and version. It rewrites the manifest and preserves the bytes and executable flags of the files it moves.
+The converter skips Git metadata, `node_modules/`, `.DS_Store` and [excluded compiler output](../specs/packages/environments.md#environments-1).
+
+| Format 2 | Format 3 |
+| --- | --- |
+| `specs/<language>/<pkg>.md` | `spec/<pkg>.md` for the original, `spec/<pkg>.<tag>.md` for translations |
+| `skills/<language>/<id>/` | `skills/<id>/` |
+| `playbooks/<language>/<id>/` | `playbooks/<id>/` |
+| `applets/<id>/` | unchanged |
+| `artifacts` and `provides` | explicit public paths in `main` |
+
+Review the reported `main` list and every path change.
+The converter preserves the prior public entries, with support entries outside `main`.
+It rewrites no embedded references and runs no release code.
+Fix references to old paths in text, scripts and compiled modules before using the copy.
+
+Conversion refuses source artifacts or `sources/`, multiple language folders for a skill or playbook, unaccounted files, an empty public list and invalid or colliding paths.
+Those releases need an author's review to produce a valid format 3 folder.
+A refusal changes no source and leaves no partial destination.
+
+After review, replace the old folder with the copy or change the environment's path request to the new folder.
+For a Git source, choose a revision containing the migrated release.
+Raise the release version before publishing the migrated package.
+Published versions and checksums stay immutable.
+
+### Review requests and replace the old lock
+
+Format 3 installs every package and dependency whole and exposes each one's `main` entries.
+An old per-entry selection could therefore add commands or adopt a spec as project law if discarded without review.
+Commands refuse format 1 requests and any remaining `select` before changing the environment.
+
+1. Choose a format 3 candidate for each package and review its `meta.yaml`.
+   Read it in the source folder, at the chosen Git revision or at the registry's raw file address, such as `https://spex.sublang.ai/<org>/<pkg>/<version>/meta.yaml`.
+   Fill in `<version>` with the candidate you chose. The recovery guidance does no version lookup.
+2. Compare each old selection with the candidate's `main`, including public entries from dependencies, and decide whether to adopt them.
+3. Remove every `select`. Convert alias keys to public paths such as `skills/check` or `playbooks/review`.
+   A `spec` alias names only the global spec skill and leaves project spec paths unchanged.
+4. Update registry requirements to compatible published releases, folder paths to reviewed format 3 copies and Git revisions to migrated releases.
+5. Set `format: 2` in `spex.yaml`, then run `spex update` explicitly.
+   A successful resolution replaces the format 1 lock with a format 2 lock and installs the packages. A failed resolution preserves the old lock.
+6. Review and commit `spex.yaml`, `spex.lock` and the placed specs with your code.
+   A fresh clone can then run `spex install` without resolving again.
+
+Do not change the old lock's format number by hand.
+`add`, `remove`, `install` and `list` refuse a format 1 lock even after requests have been reviewed.
+Search and default version selection omit incompatible registry releases.
+An exact incompatible version, or a range with no compatible match, requires a compatible publication from its author.
+
+The IDE must apply the same review to its global environment, including requests it created itself, and explicitly update it through the shared library.
+The CLI does not manage environments inside the Spex home.
+A format 2 built-in seed must be replaced by a format 3 seed.
+When installing a current lock, an unavailable compatible seed falls back to the locked registry release.
+If neither source serves the built-in release, it is left uninstalled while the other packages install.
+
 ## Guard check records
 
 Earlier versions could record a file edited during verification as proved even though the proof covered the previous contents.
@@ -83,10 +155,11 @@ Spex 7.0 adds guards (`spex verify`, `spex approve`) and needs Node.js
 
 If your source build used `spex new`, use `spex export <org>/<pkg>` in its
 place. It builds the folder by copying your files and can be run again
-to refresh it; it adds nothing to `spex.yaml` and has no `--move`.
-A folder `spex new` made keeps working; a skill `--move` took into it is
-edited there, since `spex export` refreshes a skill only from a folder
-of yours.
+to refresh it. It adds nothing to `spex.yaml` and has no `--move`.
+Before reusing a folder `spex new` made, follow the
+[format 3 migration steps](#spec-package-format-3). A skill `--move` took
+into it is edited there, since `spex export` refreshes a skill only from
+a folder of yours.
 
 Your next install places each package's spec in
 `specs/packages/<pkg>.md`, where the folder holds `specs/`, in place of
@@ -133,8 +206,9 @@ into its project folder at the app's next start.
   counts at a registry: run `spex login --registry <url>` once for
   private packages and publishing.
 
-A folder `spex package init` made at `spex-packages/<name>/` still
-publishes by name while `spex.yaml` adds it from that path. Exit code
+A folder `spex package init` made at `spex-packages/<name>/` needs
+[format 3 migration and review](#spec-package-format-3) before publication.
+It publishes by name while `spex.yaml` adds it from its reviewed path. Exit code
 `2` is gone. Deep imports such as `@sublang/spex/dist/cli.js` are no
 longer importable; the `exports` of `package.json` name its modules.
 

@@ -25,7 +25,8 @@ test('two registries on the same host use one environment', async (t) => {
 test('an older lock still names another registry', async (t) => {
   const client = probe(t, first, { registries: [first] });
   await client.index();
-  await client.locked('HTTPS://Packages.Invalid:8443/');
+  // An earlier lock keeps its canonical source after the project registry changes.
+  await client.locked(second);
   assert.deepEqual(client.calls.map(c => c.to), [first, second]);
   assert.match(client.calls[1].pathname, /\/download$/);
 });

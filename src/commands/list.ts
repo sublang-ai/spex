@@ -15,10 +15,10 @@
 // run: `spex update` for a stale lock, as the Packages tab's chip offers
 // Update, else `spex install`.
 
-import { BUILTIN_PACKAGE_NAME, isGitRequest, isPathRequest, isPathSource, readSpecPlacements, type Request } from "../lib/environment/index.js";
-import { Environment } from "./environment.js";
-import { gitLabel, gitLocators, packageStates, placeText, skillPlaces, sourceLabel, specLines, staleReasons, table, unnamedText, versionOf } from "./settle.js";
-import { parsed, type Command } from "./run.js";
+import { BUILTIN_PACKAGE_NAME, isGitRequest, isPathRequest, isPathSource, inspectEnvironment, type Request } from "../lib/environment/index.js";
+import { Environment, inputRefusal, legacyFolder } from "./environment.js";
+import { gitLabel, gitLocators, placeText, skillPlaces, sourceLabel, specLines, table, unnamedText } from "./settle.js";
+import { parsed, Refusal, type Command } from "./run.js";
 
 /** A package as `spex.yaml` adds it: its version, its folder, or its Git
  * repository at a branch, tag or commit. */
@@ -40,44 +40,45 @@ function staleLine(reasons: string[]): string {
 export const list: Command = async (args) => {
   parsed("list", args, {}, { min: 0, max: 0 });
   const env = new Environment();
-  const read = env.readRequests();
-  const locked = env.readLock();
-  if (read === null && locked === null) {
+  let inspection;
+  try { inspection = inspectEnvironment(env.root); }
+  catch (error) { throw inputRefusal(error); }
+  const { requests, lock, packages, specs, staleness } = inspection;
+  if (staleness?.stale && staleness.legacyFolders) {
+    throw new Refusal(staleness.legacyFolders.map((path) => legacyFolder(path).message).join("\n"));
+  }
+  if (requests === null && lock === null) {
     console.log(`No packages in ${env.root} yet — spex add <org>/<pkg>`);
     return;
   }
-  const registry = await env.registryName(env.registryOf(read?.requests ?? null).origin);
+  const registry = await env.registryName(env.registryOf(requests).origin);
   const lines = [`Folder    ${env.root}`, `Registry  ${registry}`];
-  const locators = gitLocators(read?.requests ?? null, locked?.lock ?? null);
+  const locators = gitLocators(requests, lock);
 
-  const added = Object.entries(read?.requests.packages ?? {}).sort(([a], [b]) => a.localeCompare(b));
+  const added = Object.entries(requests?.packages ?? {}).sort(([a], [b]) => a.localeCompare(b));
   if (added.length > 0) lines.push("Added", ...table(added.map(([name, request]) => [name, addedLabel(request)])));
-  else if (read !== null) lines.push("Nothing added yet — spex add <org>/<pkg>");
+  else if (requests !== null) lines.push("Nothing added yet — spex add <org>/<pkg>");
 
-  if (locked === null) {
+  if (lock === null) {
     if (added.length > 0) lines.push("Not installed yet — spex install");
     console.log(lines.join("\n"));
     return;
   }
-  const { lock } = locked;
   const names = Object.keys(lock.packages).sort();
-  const states = packageStates(env.root, lock);
   if (names.length > 0) {
     const rows = table(names.map((name) => {
       const resolution = lock.packages[name]!;
       const requiredBy = resolution.requiredBy.length > 0 ? `for ${resolution.requiredBy.join(", ")}` : "";
-      return [name, versionOf(env.root, name, resolution), sourceLabel(name, resolution), requiredBy, states.get(name)!];
+      return [name, packages.get(name)!.version ?? "?", sourceLabel(name, resolution), requiredBy, packages.get(name)!.state];
     }));
-    const specs = readSpecPlacements(env.root, lock);
     lines.push("Installed", ...names.flatMap((name, at) => [rows[at]!, ...specLines(specs, name, "    ")]));
   }
-  const skills = names.flatMap((name) => skillPlaces(env.root, lock, name, states.get(name)!).map((place) => [place.skill, placeText(place)]));
+  const skills = names.flatMap((name) => skillPlaces(env.root, lock, name, packages.get(name)!.state, inspection).map((place) => [place.skill, placeText(place)]));
   if (skills.length > 0) lines.push("Skills for agents", ...table(skills));
-  const stale = staleReasons(env.root, lock, read?.text ?? null);
-  if (stale !== null) lines.push(staleLine(stale));
+  if (staleness?.stale) lines.push(staleLine(staleness.reasons));
   // A lock that stands with files an install places not in place, as
   // after a clone; the built-in waits for the Spex app (cli-4), and a
   // folder package's files are its folder's.
-  else if (names.some((name) => name !== BUILTIN_PACKAGE_NAME && !isPathSource(lock.packages[name]!.source) && states.get(name) !== "installed")) lines.push("Not installed yet — spex install");
+  else if (names.some((name) => name !== BUILTIN_PACKAGE_NAME && !isPathSource(lock.packages[name]!.source) && packages.get(name)!.state !== "installed")) lines.push("Not installed yet — spex install");
   console.log(unnamedText(lines.join("\n"), locators));
 };

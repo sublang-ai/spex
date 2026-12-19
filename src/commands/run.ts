@@ -21,7 +21,7 @@ import { SUPPORTED_LANGUAGES } from "../copy-templates.js";
 export const USAGE = `Usage: spex <command> [options]
 
 Packages in this folder (spex.yaml, spex.lock, .spex/)
-  add <org>/<pkg>[@<version>]      Add a package (newest by default)
+  add <org>/<pkg>[@<version>]      Add a package (newest compatible by default)
   add <org>/<pkg> --path <folder>  Add a package from a folder in this project
   remove, rm <org>/<pkg>           Remove a package
   install, i                       Install what spex.lock records
@@ -31,6 +31,7 @@ Packages in this folder (spex.yaml, spex.lock, .spex/)
 
 Your packages
   export <org>/<pkg> [--spec <file>] [--skill <folder>]…   Build it in spex-packages/<org>/<pkg>/ from your files
+  migrate <source> <destination>                            Copy a format 2 release into format 3
   publish [<org>/<pkg>] [--registry <url>] [--dry-run]      Publish it to the registry
 
 Sign-in
@@ -85,11 +86,12 @@ const HELP: Readonly<Record<string, Help>> = {
     options: [
       ["--spec <file>", "Your spec file to build it from, named <pkg>.md", "a file"],
       ["--skill <folder>", "Your skill folder to build it from; repeat for more", "a folder"],
-      ["--language <tag>", "The language of what it adds (en by default)", "a language tag"],
+      ["--language <tag>", "The language of the original spec added with --spec", "a language tag"],
       ["--description <text>", "What it is for, on a first export (by default from its first skill, else its spec)", "a description"],
       ["--license <id>", "Its license, on a first export (by default from this project's LICENSE, else Apache-2.0)", "a license id"],
     ],
   },
+  migrate: { usage: "spex migrate <source> <destination>", words: "<source> <destination>", options: [] },
   publish: {
     usage: "spex publish [<org>/<pkg>] [--registry <url>] [--dry-run]",
     options: [

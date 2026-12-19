@@ -186,7 +186,7 @@ export async function start() {
   registry.script.setOrgs(TOKEN, ORGS);
   const store = credentialsOf(home, registry.url, 'registry');
   if (!store.replace(await store.read(), PAIR)) throw new Error('the sign-in changed while it was stored');
-  writeFileSync(join(project, 'spex.yaml'), `format: 1\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(project, 'spex.yaml'), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
   cpSync(folders, join(project, 'spex-packages'), { recursive: true });
   return { base, project, registry };
 }

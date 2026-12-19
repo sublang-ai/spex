@@ -4,7 +4,7 @@
 // The binding `skill-placements` (DR-252): installs through the
 // library's exportEnvironment, as built in the copy, into a scratch
 // project that is also the scratch user's home, from the project's
-// environment or from the global one, each with a lock selecting skills
+// environment or from the global one, each with a lock providing skills
 // of one package, acme/kit, and the removal of the project's placed
 // skills through removeExports, while the reader puts, changes and
 // removes skill folders in the agent folders .claude/skills/ and
@@ -19,6 +19,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 
 import { exportEnvironment, removeExports } from '../../../dist/lib/environment/exports.js';
+import { installRecord, INSTALL_RECORD } from '../../../dist/lib/environment/install-record.js';
+import { requestsDigest } from '../../../dist/lib/environment/requests.js';
 
 const SKILLS = ['kit', 'tool'];
 
@@ -51,38 +53,41 @@ const agentFolder = (state, agents) => join(state.project, agents ? '.agents' : 
 const folder = (state, { skill, agents }) => join(agentFolder(state, agents), skill);
 const place = ({ skill, agents }) => `${agents ? 'agents' : 'claude'} ${skill}`;
 
-// The release of acme/kit provides both skills. Write the files a lock
-// selecting `selected` of them lists, as an install leaves them under
-// the environment root's .spex/packages/, and return that lock entry as
-// the resolver writes one where a request selects them: the root file
-// and each selected skill's file with its digest, and the selected
-// skills alone among the artifacts and exports.
+// A whole release of acme/kit, with both native skills and an applet.
+// `selected` names the skills its main provides at this install; where
+// empty, it provides the applet alone. Private entries remain installed.
+// Return the format 2 lock entry for this complete installed inventory.
 function release(root, selected) {
   const dir = join(root, '.spex', 'packages', 'acme', 'kit');
   rmSync(dir, { recursive: true, force: true });
+  // Changing the public entries takes a different release, even with
+  // exactly the same supporting files.
+  const ids = SKILLS.filter((id) => selected.includes(id));
+  const main = ids.length ? ids.map((id) => `skills/${id}`) : ['applets/page'];
+  const version = `1.0.0-${ids.join('.') || 'page'}`;
   const files = {
     'meta.yaml': [
-      'format: 2', 'org: acme', 'name: kit', 'version: 1.0.0',
-      'description: The acme/kit package', 'license: Apache-2.0', 'artifacts:',
-      ...SKILLS.flatMap((id) => [`  ${id}:`, '    kind: skill', '    language: en']),
+      'format: 3', 'org: acme', 'name: kit', `version: ${version}`,
+      'description: The acme/kit package', 'license: Apache-2.0',
+      `main: [${main.join(', ')}]`,
       '',
     ].join('\n'),
+    'applets/page/index.html': '<!doctype html><title>Package page</title>\n',
   };
-  for (const id of selected) files[`skills/en/${id}/SKILL.md`] = released(id);
+  for (const id of SKILLS) files[`skills/${id}/SKILL.md`] = released(id);
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
   }
   return {
-    source: { registry: 'https://spex.sublang.ai', version: '1.0.0', checksum: '0'.repeat(64) },
+    source: { registry: 'https://spex.sublang.ai', version, checksum: '0'.repeat(64) },
     requiredBy: [],
-    artifacts: Object.fromEntries(selected.map((id) => [id, { language: 'en', fallback: false }])),
+    main,
     files: Object.keys(files).sort().map((path) => ({
       path,
       sha256: createHash('sha256').update(files[path]).digest('hex'),
       executable: false,
     })),
-    exports: Object.fromEntries(selected.map((id) => [id, id])),
   };
 }
 
@@ -205,16 +210,19 @@ async function arriving(state, at, work) {
 }
 
 export const events = {
-  // One install of a lock selecting `selected` of acme/kit, or holding
-  // no package where it selects none: of the global environment into
+  // One install of a release providing `selected` skills of acme/kit,
+  // or only its applet where empty: of the global environment into
   // the user's home, as a host installs that environment, where `global`,
   // else of the project's environment into the project as its working
   // folder; the reader putting a folder of their own under `arriving` in
   // .claude/skills/ while it runs.
   async install(state, { selected, global, arriving: skill }) {
     const root = global ? state.global : state.project;
-    const packages = selected.length === 0 ? {} : { 'acme/kit': release(root, selected) };
-    const lock = { format: 1, requests: '0'.repeat(64), packages };
+    const entry = release(root, selected);
+    const requestsText = `format: 2\npackages:\n  acme/kit: {version: ${entry.source.version}}\n`;
+    writeFileSync(join(root, 'spex.yaml'), requestsText);
+    const lock = { format: 2, requests: requestsDigest(requestsText), packages: { 'acme/kit': entry } };
+    writeFileSync(join(root, '.spex', 'packages', INSTALL_RECORD), JSON.stringify(installRecord(lock)));
     const options = global
       ? { root, lock, workingFolder: null, userHome: state.project, agents: ['claude', 'codex'] }
       : { root, lock, workingFolder: root, userHome: null, agents: [] };

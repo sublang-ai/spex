@@ -16,13 +16,14 @@
 // package providing a spec where that spec stands in `specs/` with the
 // packages its links wait for (cli-6, environments-41, DR-174).
 
-import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import { isAbsolute, join, posix } from "node:path";
 
 import {
   AGENT_FOLDERS,
   BUILTIN_PACKAGE_NAME,
   exportEnvironment,
+  type EnvironmentInspection,
   GitSourceError,
   install,
   InstallError,
@@ -34,9 +35,11 @@ import {
   lockStaleness,
   packageRoot,
   installedDir,
-  parseManifestText,
+  readRequestsFile,
+  requestCandidate,
+  readManifest,
+  publicEntries,
   placedSkills,
-  providedArtifacts,
   recordedPackages,
   RegistryError,
   resolve,
@@ -47,14 +50,15 @@ import {
   type ExportReport,
   type InstallReport,
   type Lock,
-  type Manifest,
+  type ReleaseManifest,
+  type Request,
   type Requests,
   type Resolution,
   type SpecPlacement,
 } from "../lib/environment/index.js";
-import { fileVersion, sha256, VersionConflictError, type FileVersion } from "../lib/files.js";
+import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
 import type { AuthScope } from "../lib/git-host.js";
-import { shown, type Environment } from "./environment.js";
+import { legacyFolder, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
 
 /** `install`: resolve only where the lock is missing or stale;
@@ -79,12 +83,10 @@ export interface Settled {
 
 /** A path source's manifest where its path resolves under the root; null
  * where the folder holds none (environments-7). */
-function pathManifest(root: string, path: string): Manifest | null {
+function pathManifest(root: string, path: string): ReleaseManifest | null {
   const file = join(root, ...path.split("/"), "meta.yaml");
   if (!existsSync(file)) return null;
-  const { manifest, issues } = parseManifestText(readFileSync(file, "utf8"));
-  if (!manifest) throw new Error(issues.map((issue) => issue.message).join("; "));
-  return manifest;
+  return readManifest(join(root, ...path.split("/")));
 }
 
 /** Why a lock no longer stands against the files at the root, or null. */
@@ -168,6 +170,11 @@ function resolvePhrase(error: ResolveError): string | null {
     case "name_mismatch":
       return `${pkg}: ${where} holds ${found} — fix the name in spex.yaml, or in its meta.yaml`;
     case "not_a_package":
+      if (error.detail.legacyRelease) {
+        return git !== undefined
+          ? `${pkg} at ${rev} uses format 2 — choose a Git revision with a format 3 release`
+          : legacyFolder(path!).message;
+      }
       return `${pkg}: ${where} is not a package: ${issues} — fix its meta.yaml, then retry`;
     case "bound":
       return "no versions found that fit every package in time — loosen a version in spex.yaml, then spex update";
@@ -195,10 +202,19 @@ export async function refusalOf(env: Environment, error: unknown, context: { ori
   return new Refusal(unnamedText(/ — /.test(message) ? message : `${message} — retry`, locators));
 }
 
-/** Settle the environment; null where it holds neither file. */
-export async function settle(env: Environment, mode: SettleMode): Promise<Settled | null> {
-  const read = env.readRequests();
-  const locked = mode === "resolve" ? env.readLockForUpdate() : env.readLock();
+export interface RequestEdit {
+  prior: ReadRequests | null;
+  name: string;
+  request: Request | null;
+}
+
+/** Only an explicit update can replace an old lock. Resolve proposed
+ * edits before writing either file, so a legacy source changes neither. */
+export async function settle(env: Environment, mode: SettleMode, edit?: RequestEdit): Promise<Settled | null> {
+  const read = edit
+    ? { ...requestCandidate(edit.prior?.text ?? null, edit.name, edit.request), version: edit.prior?.version ?? null }
+    : env.readRequests();
+  const locked = mode === "resolve" && !edit ? env.readLockForUpdate() : env.readLock();
   if (read === null && locked === null) return null;
   const { root, requestsFile, lockFile } = env;
   // Use the registry named in `spex.yaml` or the public default
@@ -216,14 +232,22 @@ export async function settle(env: Environment, mode: SettleMode): Promise<Settle
   let lockWritten = false;
   if (needsResolve) {
     if (read === null) throw new Refusal(`no spex.yaml in ${root} — spex add <org>/<pkg>`);
+    // A failed resolution can also be overtaken. Name the changed input
+    // before the caller acts on an obsolete answer.
+    const checkInputs = (): void => {
+      if (fileVersion(requestsFile) !== read.version) throw new VersionConflictError(requestsFile);
+      if (fileVersion(lockFile) !== lockVersion) throw new VersionConflictError(lockFile);
+    };
     let result;
     try {
-      result = await resolve({
-        requests: read.requests, requestsText: read.text, registry, pathRoot: root, git: env.git,
-        // A package resolving to the release its lock records keeps the
-        // registry recorded there (environments-5).
-        ...(locked?.lock ? { previous: locked.lock } : {}),
-      });
+      try {
+        result = await resolve({
+          requests: read.requests, requestsText: read.text, registry, pathRoot: root, git: env.git,
+          ...(locked?.lock ? { previous: locked.lock } : {}),
+        });
+      } finally {
+        checkInputs();
+      }
     } catch (error) {
       throw await refusalOf(env, error, context, locators);
     }
@@ -235,8 +259,14 @@ export async function settle(env: Environment, mode: SettleMode): Promise<Settle
     // the lock as read, both checked at the instant of the write; a lock
     // already holding these bytes is left as it is.
     try {
-      if (fileVersion(requestsFile) !== read.version) throw new VersionConflictError(requestsFile);
+      if (edit && read.text !== edit.prior?.text) {
+        checkInputs();
+        writeVersionedBytes(requestsFile, read.text, read.version);
+        read.version = sha256(read.text);
+        if (!edit.prior) console.log(`Made spex.yaml in ${root}`);
+      }
       if (serializeLock(result.lock) !== locked?.text) {
+        checkInputs();
         lockVersion = sha256(await writeLock(lockFile, result.lock, lockVersion));
         lockWritten = true;
       }
@@ -262,7 +292,6 @@ export async function settle(env: Environment, mode: SettleMode): Promise<Settle
       // out as not installed for the app's next use to install, the rest
       // installed (environments-7).
       seed: env.seed(),
-      builtinUnserved: "leave",
       git: env.git,
       pathRoot: root,
       requestsText: read?.text ?? null,
@@ -283,8 +312,9 @@ export async function settle(env: Environment, mode: SettleMode): Promise<Settle
     if (!Object.entries(lock.packages).every(([name, resolution]) => isPathSource(resolution.source) || left.has(name) || installed.has(name))) {
       throw new VersionConflictError(installedDir(root));
     }
-    const exportedLock = left.size === 0 ? lock : { ...lock, packages: Object.fromEntries(Object.entries(lock.packages).filter(([name]) => !left.has(name))) };
-    exported = await exportEnvironment({ root, lock: exportedLock, workingFolder: root, pathRoot: root, userHome: null, agents: [] });
+    // Placement reads the install record to distinguish a skipped
+    // built-in while checking the complete lock against the file.
+    exported = await exportEnvironment({ root, lock, workingFolder: root, pathRoot: root, userHome: null, agents: [] });
   } catch (error) {
     throw await refusalOf(env, error, context);
   }
@@ -358,31 +388,18 @@ function standing(path: string): boolean {
  * reader's keeps it out of, and why it is placed nowhere (environments-8). */
 export interface SkillPlace { skill: string; placed: string[]; yours: string[]; why: string | null }
 
-export function skillPlaces(root: string, lock: Lock, name: string, state: PackageState): SkillPlace[] {
+export function skillPlaces(root: string, lock: Lock, name: string, state: PackageState, inspection?: EnvironmentInspection): SkillPlace[] {
   const resolution = lock.packages[name]!;
-  if (Object.keys(resolution.exports).length === 0) return [];
-  const dir = packageRoot(name, resolution, installedDir(root), root);
-  let manifest: Manifest | null = null;
-  try { manifest = dir === null ? null : pathManifest(dir, "."); } catch { manifest = null; }
-  // A skill for the agents of what the release provides alone, and
-  // never a provided spec's: the command line's root is a project's,
-  // where a spec stands in `specs/packages/` or nowhere (environments-6,
-  // environments-8); a release not here is read as its lock names it,
-  // its spec by the file the lock selects, or a folder's by its id
-  // `<pkg>` (environments-1).
-  const provided = manifest === null ? null : providedArtifacts(manifest);
-  const pkg = name.slice(name.indexOf("/") + 1);
-  const lockedSpec = (id: string): boolean => (isPathSource(resolution.source)
-    ? id === pkg
-    : resolution.files.some((file) => file.path.startsWith("specs/") && file.path.endsWith(`/${id}.md`)));
-  const skills = Object.keys(resolution.exports).sort().filter((skill) => {
-    const id = resolution.exports[skill]!;
-    if (manifest === null || provided === null) return !lockedSpec(id);
-    return provided.has(id) && manifest.artifacts[id]?.kind !== "spec";
-  });
-  const folders = projectFolders().map((entry) => ({ ...entry, skills: new Set(exportedIn(root, entry.folder)) }));
-  return skills.map((skill) => {
-    const playbook = manifest?.artifacts[resolution.exports[skill]!]?.kind === "playbook";
+  const requests = inspection ? inspection.requests : readRequestsFile(join(root, "spex.yaml"))?.requests;
+  const alias = requests?.packages[name]?.alias;
+  const skills = publicEntries(name, resolution.main, alias)
+    .filter((entry) => entry.path !== "spec")
+    .sort((a, b) => a.exportedName < b.exportedName ? -1 : a.exportedName > b.exportedName ? 1 : 0);
+  const folders = projectFolders().map((entry) => ({
+    ...entry, skills: new Set(inspection?.skills.get(join(root, entry.folder)) ?? exportedIn(root, entry.folder)),
+  }));
+  return skills.map(({ exportedName: skill, path }) => {
+    const playbook = path.startsWith("playbooks/");
     const placed: string[] = [];
     const yours: string[] = [];
     for (const folder of folders) {

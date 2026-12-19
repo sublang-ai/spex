@@ -1,22 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// What a lock places (environments-1, environments-3, environments-6):
-// a resolution against the library's stand-in registry, and by path,
-// names under `exports` only what each release provides — a support
-// skill a playbook requires, a playbook's source spec and a kind its
-// `provides` leaves out are selected and installed with the rest, but
-// placed under no name — so two packages clash only over a name both
-// place.
+// Resolution against the HTTP registry, live folders and immutable Git
+// sources (environments-20, environments-86).
 
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { Environment } from "../../commands/environment.js";
+import { settle } from "../../commands/settle.js";
 import { makeRelease, startStandinRegistry, type ReleaseFixture, type StandinRegistry } from "../../testing/index.js";
-import { gitSource, parseRequests, publishRelease, RegistryClient, resolve } from "./index.js";
+import { gitSource, packFiles, parseLock, parseRequests, publicEntries, publishRelease, RegistryClient, resolve, type VersionResource } from "./index.js";
 
 const scratches: string[] = [];
 const scratch = (prefix: string): string => {
@@ -25,82 +23,241 @@ const scratch = (prefix: string): string => {
   return dir;
 };
 
+const previousHome = process.env.SPEX_HOME;
 let registry: StandinRegistry;
 let client: RegistryClient;
 let releases = "";
 
-function manifestOf(name: string, artifacts: Record<string, unknown>, provides?: string[]): Record<string, unknown> {
+function manifestOf(name: string, main: string[], version = "1.0.0"): Record<string, unknown> {
   const [org, pkg] = name.split("/");
-  return { format: 2, org, name: pkg, version: "1.0.0", description: `The ${name} spec package`, license: "Apache-2.0", ...(provides ? { provides } : {}), artifacts };
+  return { format: 3, org, name: pkg, version, description: `The ${name} package`, license: "Apache-2.0", main };
 }
 
-const skillFiles = (id: string): Record<string, ReleaseFixture> => ({ [`skills/en/${id}/SKILL.md`]: `---\nname: ${id}\ndescription: The ${id} skill\n---\n\nDo ${id}.\n` });
-const playbookFiles = (id: string): Record<string, ReleaseFixture> => ({ [`playbooks/en/${id}/${id}.md`]: `# ${id}\n\nRoles:\n\n- Worker\n` });
+const skillFiles = (id: string): Record<string, ReleaseFixture> => ({ [`skills/${id}/SKILL.md`]: `---\nname: ${id}\ndescription: The ${id} skill\n---\n\nDo ${id}.\n` });
+const playbookFiles = (id: string): Record<string, ReleaseFixture> => ({ [`playbooks/${id}/${id}.md`]: `# ${id}\n\nRoles:\n\n- Worker\n` });
 const specFiles = (pkg: string): Record<string, ReleaseFixture> => ({
-  [`specs/en/${pkg}.md`]: `# ${pkg}: ${pkg}\n\n## Intent\n\nThe ${pkg}.\n\n## External Behavior\n\n### ${pkg}-1\n\nThe ${pkg} shall stand.\n\n## Verification\n\n### ${pkg}-2\n\nWhen read, the suite shall assert it stands [[${pkg}-1](#${pkg}-1)].\n`,
+  [`spec/${pkg}.md`]: `# ${pkg}: ${pkg}\n\n## Intent\n\nThe ${pkg}.\n\n## External Behavior\n\n### ${pkg}-1\n\nThe ${pkg} shall stand.\n\n## Verification\n\n### ${pkg}-2\n\nWhen read, the suite shall assert it stands [[${pkg}-1](#${pkg}-1)].\n`,
 });
 
-/** acme/flow: a playbook compiled from its spec, requiring a skill, a
- * peer playbook, and a spec and a skill of kinds `provides` lists. */
-const FLOW = manifestOf("acme/flow", {
-  flow: { kind: "spec", language: "en" },
-  make: { kind: "playbook", language: "en", from: "flow", requires: ["lint", "check"] },
-  check: { kind: "playbook", language: "en" },
-  lint: { kind: "skill", language: "en" },
-});
+const FLOW = manifestOf("acme/flow", ["playbooks/make", "playbooks/check"]);
 const FLOW_FILES = { ...specFiles("flow"), ...playbookFiles("make"), ...playbookFiles("check"), ...skillFiles("lint") };
 
 async function publish(name: string, manifest: Record<string, unknown>, files: Record<string, ReleaseFixture>): Promise<void> {
   const dir = await makeRelease(join(releases, name.replace("/", "-")), manifest, files);
-  await publishRelease(client, dir);
+  await publishRelease(registry.publisher("acme"), dir);
 }
 
 before(async () => {
+  process.env.SPEX_HOME = scratch("spex-resolve-home-");
   registry = await startStandinRegistry({ dir: scratch("spex-resolve-standin-") });
   client = new RegistryClient({ url: registry.url });
   releases = scratch("spex-resolve-releases-");
   await publish("acme/flow", FLOW, FLOW_FILES);
-  // A skill of the support skill's name, placed by its own package.
-  await publish("acme/style", manifestOf("acme/style", { lint: { kind: "skill", language: "en" } }), skillFiles("lint"));
-  // The same name placed by a second package: a real clash.
-  await publish("acme/other", manifestOf("acme/other", { lint: { kind: "skill", language: "en" } }), skillFiles("lint"));
-  // A spec and a skill, providing the skill alone.
-  await publish("acme/tips", manifestOf("acme/tips", { tips: { kind: "spec", language: "en" }, tip: { kind: "skill", language: "en" } }, ["skill"]), { ...specFiles("tips"), ...skillFiles("tip") });
+  const legacy = { format: 2, org: "acme", name: "flow", version: "1.9.0", artifacts: { old: { kind: "skill", language: "en" } } };
+  registry.script.seed("acme/flow", "1.9.0", packFiles("flow", [
+    { path: "meta.yaml", data: Buffer.from(JSON.stringify(legacy)), executable: false },
+    { path: "skills/en/old/SKILL.md", data: Buffer.from("---\nname: old\n---\n"), executable: false },
+  ]));
+  for (const name of ["acme/style", "acme/other"]) await publish(name, manifestOf(name, ["skills/lint"]), skillFiles("lint"));
+  await publish("acme/tips", manifestOf("acme/tips", ["skills/tip"]), { ...specFiles("tips"), ...skillFiles("tip") });
+  await publish("acme/tools", manifestOf("acme/tools", ["spec"]), specFiles("tools"));
+  await publish("acme/app", { ...manifestOf("acme/app", ["skills/lint"]), dependencies: { "acme/style": "^1.0.0" } }, skillFiles("lint"));
 });
 
 after(async () => {
   await registry.close();
+  if (previousHome === undefined) delete process.env.SPEX_HOME;
+  else process.env.SPEX_HOME = previousHome;
   for (const dir of scratches) rmSync(dir, { recursive: true, force: true });
 });
 
-async function resolved(text: string, pathRoot: string | null = null) {
-  const root = pathRoot ?? scratch("spex-resolve-root-");
-  return resolve({ requests: parseRequests(text), requestsText: text, registry: client, pathRoot: root, git: gitSource(join(scratch("spex-resolve-cache-"), "cache")) });
+function resolved(packages: Record<string, unknown>, pathRoot = scratch("spex-resolve-root-"), confined = false) {
+  const text = JSON.stringify({ format: 2, packages });
+  return resolve({ requests: parseRequests(text), requestsText: text, registry: client, pathRoot, confined, git: gitSource(join(pathRoot, "cache")) });
 }
 
-test("environments-6: a lock names only what each release provides, so a support skill's name clashes with no package's", async () => {
-  const result = await resolved("format: 1\npackages:\n  acme/flow: {\"version\":\"^1.0.0\"}\n  acme/style: {\"version\":\"^1.0.0\"}\n  acme/tips: {\"version\":\"^1.0.0\"}\n");
-  if (!result.ok) assert.fail(`[environments-6] no clash over a name only one package places: ${JSON.stringify(result.conflicts)}`);
-  const { packages } = result.lock;
-  assert.deepEqual(packages["acme/flow"]!.exports, { check: "check", make: "make" }, "[environments-6] the provided playbooks alone: no support skill, no source spec");
-  assert.deepEqual(Object.keys(packages["acme/flow"]!.artifacts).sort(), ["check", "flow", "lint", "make"], "[environments-6] every artifact selected, installed with the rest");
-  assert.ok(packages["acme/flow"]!.files.some((file) => file.path === "skills/en/lint/SKILL.md"), "[environments-6] the support skill's files locked");
-  assert.deepEqual(packages["acme/style"]!.exports, { lint: "lint" }, "[environments-6] the one package placing lint");
-  assert.deepEqual(packages["acme/tips"]!.exports, { tip: "tip" }, "[environments-1] a spec of a kind provides does not list placed under no name");
+const range = { version: "^1.0.0" };
 
-  // Two packages placing one name are refused naming both.
-  const clash = await resolved("format: 1\npackages:\n  acme/flow: {\"version\":\"^1.0.0\"}\n  acme/other: {\"version\":\"^1.0.0\"}\n  acme/style: {\"version\":\"^1.0.0\"}\n");
-  assert.equal(clash.ok, false, "[environments-6] two placed skill names alike refused");
-  if (!clash.ok) {
-    assert.deepEqual(clash.conflicts, [{ name: "lint", requirements: [{ by: "acme/other", requirement: "skill lint" }, { by: "acme/style", requirement: "skill lint" }] }], "[environments-6] naming both, and not the playbook's support skill");
-  }
+test("environments-20: support stays in the locked inventory without reserving a name", async () => {
+  const result = await resolved({ "acme/flow": range, "acme/style": range, "acme/tips": range });
+  if (!result.ok) assert.fail(JSON.stringify(result.conflicts));
+  const packages = result.lock.packages;
+  assert.deepEqual(packages["acme/flow"]!.main, FLOW.main);
+  assert.deepEqual(packages["acme/flow"]!.files.map((file) => file.path), ["meta.yaml", ...Object.keys(FLOW_FILES)].sort());
+  assert.deepEqual(packages["acme/tips"]!.main, ["skills/tip"]);
+  const clash = await resolved({ "acme/app": range });
+  assert.deepEqual(clash, { ok: false, conflicts: [{ name: "lint", requirements: [
+    { by: "acme/app", requirement: "skills/lint" }, { by: "acme/style", requirement: "skills/lint" },
+  ] }] });
+  const root = scratch("spex-resolve-path-");
+  await makeRelease(join(root, "style"), manifestOf("acme/style", ["skills/lint"]), skillFiles("lint"));
+  const fixed = await resolved({ "acme/app": range, "acme/style": { path: "style", alias: { "skills/lint": "check-style" } } }, root);
+  if (!fixed.ok) assert.fail(JSON.stringify(fixed.conflicts));
+  assert.deepEqual(fixed.lock.packages["acme/style"], {
+    source: { path: "style", version: "1.0.0", dependencies: {} }, main: ["skills/lint"], files: [], requiredBy: ["acme/app"],
+  });
 });
 
-test("environments-6: a release requested by path is read for what it provides alike", async () => {
-  const root = scratch("spex-resolve-path-");
-  await makeRelease(join(root, "kits", "flow"), FLOW, FLOW_FILES);
-  const result = await resolved("format: 1\npackages:\n  acme/flow: {\"path\":\"kits/flow\"}\n  acme/style: {\"version\":\"^1.0.0\"}\n", root);
-  if (!result.ok) assert.fail(`[environments-6] ${JSON.stringify(result.conflicts)}`);
-  assert.deepEqual(result.lock.packages["acme/flow"]!.exports, { check: "check", make: "make" }, "[environments-6] the folder's provided playbooks alone");
-  assert.deepEqual(result.lock.packages["acme/style"]!.exports, { lint: "lint" });
+test("environments-20: path aliases bind the winning release, including global spec skills and launchers", async () => {
+  const root = scratch("spex-resolve-alias-");
+  await publish("acme/changing", manifestOf("acme/changing", ["skills/lint"]), skillFiles("lint"));
+  await publish("acme/changing-new", manifestOf("acme/changing", ["skills/fix"], "1.1.0"), skillFiles("fix"));
+  for (const [name, path] of [["acme/flow", "skills/lint"], ["acme/flow", "skills/absent"], ["acme/changing", "skills/lint"]] as const) {
+    const result = await resolved({ [name]: { ...range, alias: { [path]: "alias" } } });
+    assert.ok(!result.ok && result.conflicts.some((item) => item.name === name && item.requirements[0]!.requirement.includes(path)));
+  }
+  const aliased = { "acme/tools": { ...range, alias: { spec: "run" } }, "acme/flow": { ...range, alias: { "playbooks/make": "run" } } };
+  assert.equal((await resolved(aliased, root)).ok, true, "a project spec reserves no skill name");
+  const global = await resolved(aliased, root, true);
+  assert.deepEqual(global, { ok: false, conflicts: [{ name: "run", requirements: [
+    { by: "acme/flow", requirement: "playbooks/make" }, { by: "acme/tools", requirement: "spec" },
+  ] }] });
+  assert.equal(publicEntries("acme/tools", ["spec"])[0]!.exportedName, "acme-tools");
+  assert.equal(publicEntries(`${"a".repeat(63)}/tools`, ["spec"])[0]!.exportedName, "tools");
+});
+
+test("environments-86: skip a legacy release before interpreting its fields, explain incompatible matches", async () => {
+  registry.script.clearRequests();
+  const result = await resolved({ "acme/flow": range });
+  assert.ok(result.ok && result.lock.packages["acme/flow"]!.main.includes("playbooks/make"));
+  for (const version of ["1.9.0", "^1.8.0", "~1.9.0"]) {
+    await assert.rejects(resolved({ "acme/flow": { version } }), /acme\/flow.*format 2.*compatible format 3/);
+  }
+  assert.ok(registry.script.requests.every((path) => !path.includes("/1.9.0")));
+});
+
+test("environments-86: a discarded format-only branch does not hide another branch's version conflict", async () => {
+  for (const [version, dependency] of [["1.1.0", "^1.8.0"], ["1.0.0", "^1.0.0"]] as const) {
+    await publish(`branch-${version}`, {
+      ...manifestOf("acme/branch", ["playbooks/branch"], version),
+      dependencies: { "acme/flow": dependency, ...(version === "1.0.0" ? { "acme/style": "^2.0.0" } : {}) },
+    }, playbookFiles("branch"));
+  }
+  const root = scratch("spex-resolve-branches-");
+  const previous = "format: 1\npackages: {}\n";
+  writeFileSync(join(root, "spex.lock"), previous);
+  const result = await resolved({ "acme/branch": range }, root);
+  assert.deepEqual(result, { ok: false, conflicts: [{ name: "acme/style", requirements: [
+    { by: "acme/branch", requirement: "^2.0.0" },
+  ] }] });
+  assert.equal(readFileSync(join(root, "spex.lock"), "utf8"), previous);
+});
+
+test("environments-20: Git resolution excludes dependency folders and Git metadata from its inventory", async () => {
+  const root = scratch("spex-resolve-git-");
+  const repo = join(root, "repo");
+  await makeRelease(repo, manifestOf("acme/git-flow", ["playbooks/make"]), {
+    ...playbookFiles("make"),
+    "node_modules/engine/index.js": "root dependency\n",
+    "playbooks/make/node_modules/engine/index.js": "nested dependency\n",
+  });
+  const git = (...args: string[]) => execFileSync("git", [
+    "-c", "core.autocrlf=false", "-c", "commit.gpgsign=false", "-c", "user.name=Spex",
+    "-c", "user.email=spex@example.invalid", "-C", repo, ...args,
+  ], { encoding: "utf8" }).trim();
+  git("init", "--quiet", "--initial-branch=main");
+  git("add", "--force", ".");
+  git("commit", "--quiet", "-m", "Fixture");
+  const commit = git("rev-parse", "HEAD");
+  const source = gitSource(join(root, "cache"));
+  const text = JSON.stringify({ format: 2, packages: { "acme/git-flow": { git: repo, rev: "main" } } });
+  const result = await resolve({ requests: parseRequests(text), requestsText: text, registry: client, pathRoot: root,
+    git: { async fetch(...args) {
+      const tree = await source.fetch(...args);
+      // GitSource adapters may return checkouts with their own metadata.
+      for (const path of [".git", "playbooks/make/.git"]) {
+        mkdirSync(join(tree.dir, path), { recursive: true });
+        writeFileSync(join(tree.dir, path, "config"), "incidental Git metadata\n");
+      }
+      return tree;
+    } },
+  });
+  assert.ok(result.ok);
+  assert.deepEqual(result.lock.packages["acme/git-flow"]!.source, { git: repo, commit });
+  assert.deepEqual(result.lock.packages["acme/git-flow"]!.files.map(({ path }) => path), ["meta.yaml", "playbooks/make/make.md"]);
+});
+
+test("environments-86: disagreement between index, chosen version and verified manifest stops resolution", async () => {
+  const root = scratch("spex-resolve-verify-");
+  const lock = join(root, "spex.lock");
+  const previous = "format: 1\npackages: {}\n";
+  writeFileSync(lock, previous);
+  writeFileSync(join(root, "spex.yaml"), JSON.stringify({ format: 2, registry: registry.url, packages: { "acme/other": range } }));
+  const env = new Environment(root);
+  const name = "acme/other";
+  const route = "/api/v1/packages/acme/other/1.0.0";
+  const version = await client.version(name, "1.0.0");
+  const files = version.files!;
+  const checksum = "0".repeat(64);
+  const changes: Partial<VersionResource>[] = [
+    { dependencies: { "acme/flow": "^1.0.0" } }, { checksum, dist: { ...version.dist!, sha256: checksum } },
+    { yanked: true }, { files: files.map((file) => file.path === "meta.yaml" ? { ...file, sha256: checksum } : file) },
+    { files: files.filter((file) => file.path === "meta.yaml") }, { files: [...files, files[0]!] },
+  ];
+  for (const change of changes) {
+    registry.script.answer(route, { status: 200, body: { ...version, ...change } });
+    await assert.rejects(settle(env, "resolve"), /invalid response from .*\(HTTP 200\) — check the registry and Spex versions/);
+    assert.equal(readFileSync(lock, "utf8"), previous);
+  }
+  registry.script.clearRequests();
+  const { files: _files, dist: _dist, ...metadata } = version;
+  registry.script.answer(route, { status: 200, body: { ...metadata, suppressed: true, suppress_reason: "withdrawn" } });
+  await assert.rejects(resolved({ [name]: range }, root), /acme\/other 1\.0\.0.*suppressed/);
+  assert.deepEqual(registry.script.requests, ["GET /api/v1/packages/acme/other", "GET " + route]);
+  registry.script.answer(route, null);
+});
+
+test("environments-87: only an explicit successful update replaces a legacy lock, without selecting for the reader", async () => {
+  const root = scratch("spex-resolve-update-");
+  const env = new Environment(root);
+  const text = JSON.stringify({ format: 2, registry: registry.url, packages: { "acme/flow": range } });
+  const previous = "format: 1\npackages: {}\n";
+  writeFileSync(env.lockFile, previous);
+  registry.script.clearRequests();
+  for (const input of [text.replace('"format":2', '"format":1'), text.replace('"version"', '"select":[],"version"')]) {
+    writeFileSync(env.requestsFile, input);
+    await assert.rejects(settle(env, "resolve"), /review main in the candidate's meta\.yaml at .*<version>\/meta.yaml/);
+    assert.equal(readFileSync(env.requestsFile, "utf8"), input);
+  }
+  writeFileSync(env.requestsFile, text);
+  await assert.rejects(settle(env, "install"), /spex.lock.*format 1/);
+  assert.deepEqual(registry.script.requests, []);
+  assert.equal(readFileSync(env.lockFile, "utf8"), previous);
+  writeFileSync(env.lockFile, "format: 91\n");
+  await assert.rejects(settle(env, "resolve"), /spex.lock is from a newer Spex — update Spex/);
+  assert.equal(readFileSync(env.lockFile, "utf8"), "format: 91\n");
+  writeFileSync(env.lockFile, previous);
+  writeFileSync(env.requestsFile, text.replace("^1.0.0", "1.9.0"));
+  await assert.rejects(settle(env, "resolve"), /acme\/flow: incompatible releases 1\.9\.0 \(format 2\) — choose a published format 3 release/);
+  assert.equal(readFileSync(env.lockFile, "utf8"), previous);
+  writeFileSync(env.requestsFile, text);
+  const result = await settle(env, "resolve");
+  assert.ok(result?.lockWritten);
+  const lock = readFileSync(env.lockFile, "utf8");
+  assert.equal(parseLock(lock).format, 2);
+  assert.deepEqual(result.lock.packages["acme/flow"]!.main, FLOW.main);
+  registry.script.clearRequests();
+  assert.equal((await settle(env, "install"))?.resolved, false);
+  assert.equal(readFileSync(env.lockFile, "utf8"), lock);
+  assert.deepEqual(registry.script.requests, []);
+});
+
+test("environments-20: a resolution overtaken during a manifest read preserves both current files", async () => {
+  const env = new Environment(scratch("spex-resolve-overtaken-"));
+  const text = JSON.stringify({ format: 2, registry: registry.url, packages: { "acme/tools": range } });
+  const previous = "format: 1\npackages: {}\n";
+  for (const file of [env.requestsFile, env.lockFile]) {
+    writeFileSync(env.requestsFile, text);
+    writeFileSync(env.lockFile, previous);
+    const hold = registry.script.holdDownload();
+    const pending = settle(env, "resolve");
+    try {
+      const path = await Promise.race([hold.reached, pending.then(() => "unexpected completion")]);
+      assert.equal(path, "/acme/tools/1.0.0/meta.yaml");
+      writeFileSync(file, "another writer");
+    } finally { hold.release(); }
+    await assert.rejects(pending, /changed meanwhile/);
+    assert.equal(readFileSync(env.requestsFile, "utf8"), file === env.requestsFile ? "another writer" : text);
+    assert.equal(readFileSync(env.lockFile, "utf8"), file === env.lockFile ? "another writer" : previous);
+  }
 });
