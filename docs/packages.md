@@ -240,6 +240,14 @@ installed version.
   alone and names any file it could not restore. Installed packages
   may already be in place. Review any reported edits, make the
   destination folder writable and repeat the add.
+  If no version fits your request, Spex explains why and shows
+  available versions. For a prerelease, give its full version, for
+  example `spex add my-org/toolkit@1.2.0-beta.1`. A bare add and
+  ranges such as `^1.2.0` and `~1.2.0` skip yanked versions. An exact
+  version can still select one if you intend to use it.
+  If another package requires the unavailable version, choose a
+  release of that package with a compatible requirement or ask its
+  publisher to update it.
 - `spex remove` drops a package you added, with what only it needed,
   and refuses one `spex.yaml` does not list. It reports removing the
   request even if it was never locked. If the package stays installed

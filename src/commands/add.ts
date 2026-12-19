@@ -24,6 +24,7 @@ import {
 import { actualPath, Environment, incompatibleReleases, legacyFolder } from "./environment.js";
 import { editLines, leftToAppLines, missingPathLines, settle, type RequestEdit } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
+import { versionFailure } from "./versions.js";
 
 /** Resolve, install and export, then say what was added, updated or
  * removed, with where each package's skills went. */
@@ -111,7 +112,7 @@ export const add: Command = async (args) => {
     } else {
       const newest = newestRelease(compatible);
       if (!newest && incompatible.length) throw incompatibleReleases(name, incompatible);
-      if (newest === undefined) throw new Refusal(`${name} has no released version at ${await env.registryName(target.origin)} — name one: spex add ${name}@<version>`);
+      if (newest === undefined) throw new Refusal(versionFailure(name, await env.registryName(target.origin), compatible));
       request = { version: `^${newest}` };
     }
   }

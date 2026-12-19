@@ -386,8 +386,14 @@ test("environments-20: a graph resolves to the highest solution from the version
   // A yanked version: skipped by caret, taken by exact. A suppressed one: never.
   const yanked = locked(await resolveText(home.clone, requestsYaml({ "acme/lib": { version: "1.2.0" } })));
   assert.equal((yanked.packages["acme/lib"]!.source as { version: string }).version, "1.2.0");
+  registry.script.clearRequests();
   const caret = await resolveText(home.clone, requestsYaml({ "acme/lib": { version: "^1.2.0" } }));
-  assert.equal(caret.ok, false);
+  assert.deepEqual(caret, { ok: false, conflicts: [{
+    name: "acme/lib", requirements: [{ by: "spex.yaml", requirement: "^1.2.0" }],
+    versions: ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "2.0.0"].map((version) =>
+      ({ version, yanked: version === "1.2.0", suppressed: version === "1.3.0" })),
+  }] }, "[environments-5] the index explains the failed requirement");
+  assert.deepEqual(registry.script.requests, ["GET /api/v1/packages/acme/lib"]);
   const suppressed = await resolveText(home.clone, requestsYaml({ "acme/lib": { version: "1.3.0" } }));
   assert.equal(suppressed.ok, false);
 

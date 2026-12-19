@@ -42,11 +42,13 @@ import {
   placedSkills,
   recordedPackages,
   RegistryError,
+  REQUESTS_FILE,
   resolve,
   ResolveError,
   resolutionVersion,
   serializeLock,
   writeLock,
+  type Conflict,
   type ExportReport,
   type InstallReport,
   type Lock,
@@ -60,6 +62,7 @@ import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type Fi
 import type { AuthScope } from "../lib/git-host.js";
 import { incompatibleReleases, legacyFolder, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
+import { versionFailure } from "./versions.js";
 
 /** `install`: resolve only where the lock is missing or stale;
  * `resolve`: resolve again from `spex.yaml` whatever the lock holds,
@@ -208,6 +211,27 @@ export interface RequestEdit {
   request: Request | null;
 }
 
+async function conflictMessage(
+  env: Environment, origin: string, conflicts: Conflict[], requests: Requests, adding?: string,
+): Promise<string> {
+  const causes = new Set<string>();
+  const unresolved: string[] = [];
+  let registry: string | undefined;
+  for (const { name, requirements, incompatible, versions } of conflicts) {
+    if (incompatible) causes.add(incompatibleReleases(name, incompatible).message);
+    else if (versions) {
+      registry ??= await env.registryName(origin);
+      causes.add(versionFailure(name, registry, versions, { need: requirements[0], requests, adding }));
+    } else {
+      const details = requirements.map(({ by, requirement }) =>
+        `${by === REQUESTS_FILE && name === adding ? "spex add" : by}: ${requirement}`);
+      unresolved.push(`${name} (${details.join(", ")})`);
+    }
+  }
+  if (unresolved.length) causes.add(`no version fits every package: ${unresolved.join(", ")} — change or remove one`);
+  return [...causes].join("\n");
+}
+
 /** Name the destination, never the temporary file or internal staging tree. */
 function deniedWrite(root: string, error: unknown): string | null {
   const cause = (error instanceof InstallError ? error.cause : error) as (NodeJS.ErrnoException & { dest?: string }) | undefined;
@@ -286,21 +310,16 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
           requests: read.requests, requestsText: read.text, registry, pathRoot: root, git: env.git,
           ...(locked?.lock ? { previous: locked.lock } : {}),
         });
+        if (!result.ok) {
+          const adding = edit?.request ? edit.name : undefined;
+          const message = await conflictMessage(env, instance, result.conflicts, read.requests, adding);
+          throw new Refusal(unnamedText(message, locators));
+        }
       } finally {
         checkInputs();
       }
     } catch (error) {
       throw await refusalOf(env, error, context, locators);
-    }
-    if (!result.ok) {
-      const causes = new Set<string>();
-      const conflicts: string[] = [];
-      for (const { name, requirements, incompatible } of result.conflicts) {
-        if (incompatible) causes.add(incompatibleReleases(name, incompatible).message);
-        else conflicts.push(`${name} (${requirements.map((entry) => `${entry.by}: ${entry.requirement}`).join(", ")})`);
-      }
-      if (conflicts.length) causes.add(`no version fits every package: ${conflicts.join(", ")} — change or remove one`);
-      throw new Refusal(unnamedText([...causes].join("\n"), locators));
     }
     // The lock is written only while `spex.yaml` stands as resolved and
     // the lock as read, both checked at the instant of the write; a lock

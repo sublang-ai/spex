@@ -86,6 +86,60 @@ async function refused(fixture: Fixture, args: string[], cause: string): Promise
   return result;
 }
 
+test("cli-18: version failures distinguish an add argument, a saved range and a suppressed match", async () => {
+  const f = await fixture({ "acme/tool": { version: "^3.0.0" } });
+  for (const version of ["1.0.0", "1.2.0", "2.0.0"]) seed(f, "acme/tool", version);
+  seed(f, "acme/tool", "4.0.0", 2);
+  f.registry.script.suppress("acme/tool", "2.0.0");
+  await refused(f, ["add", "acme/tool@9.9.9"],
+    `you asked for acme/tool@9.9.9, but ${REGISTRY} has no such version (found 1.2.0, 1.0.0) — spex add acme/tool@1.2.0`);
+  await refused(f, ["add", "acme/tool@2.0.0"],
+    `you asked for acme/tool@2.0.0, but ${REGISTRY} has suppressed that version (found 1.2.0, 1.0.0) — spex add acme/tool@1.2.0`);
+  for (const command of ["install", "update"]) {
+    await refused(f, [command],
+      `spex.yaml requests acme/tool@^3.0.0, but ${REGISTRY} has no matching version (found 1.2.0, 1.0.0) — set acme/tool to 1.2.0 in spex.yaml, then spex update`);
+  }
+  await ok(f, "add", "acme/tool@1.2.0");
+  await refused(f, ["add", "acme/tool@~3.0.0"],
+    `you asked for acme/tool@~3.0.0, but ${REGISTRY} has no matching version (found 1.2.0, 1.0.0) — spex add acme/tool@1.2.0`);
+});
+
+test("cli-18: version failures show usable exact pins for prereleases and yanked versions", async () => {
+  const pre = await fixture();
+  for (const version of ["1.0.0-beta.1", "1.0.0-beta.2"]) seed(pre, "acme/pre", version);
+  await refused(pre, ["add", "acme/pre"],
+    `acme/pre at ${REGISTRY} has only prereleases (1.0.0-beta.2, 1.0.0-beta.1) — spex add acme/pre@1.0.0-beta.2`);
+  seed(pre, "acme/pre", "1.0.0");
+  pre.registry.script.yank("acme/pre", "1.0.0");
+  await refused(pre, ["add", "acme/pre"],
+    `acme/pre at ${REGISTRY} has only prereleases left after yanks (1.0.0-beta.2, 1.0.0-beta.1) — spex add acme/pre@1.0.0-beta.2`);
+  await ok(pre, "add", "acme/pre@1.0.0-beta.2");
+
+  const yanked = await fixture();
+  seed(yanked, "acme/tool", "1.2.0");
+  yanked.registry.script.yank("acme/tool", "1.2.0");
+  const advice = "to use a yanked version, run spex add acme/tool@1.2.0";
+  await refused(yanked, ["add", "acme/tool"], `acme/tool at ${REGISTRY} has only yanked versions (1.2.0) — ${advice}`);
+  seed(yanked, "acme/tool", "1.0.0");
+  await refused(yanked, ["add", "acme/tool@^1.2.0"],
+    `you asked for acme/tool@^1.2.0, but ${REGISTRY} has only yanked matches (1.2.0) — ${advice}`);
+  await ok(yanked, "add", "acme/tool@1.2.0");
+});
+
+test("cli-18: version failures identify the requiring package and direct the fix to it", async () => {
+  const f = await fixture();
+  seed(f, "acme/pre", "1.0.0-beta.1");
+  const parent = { ...manifest("acme/parent", "1.0.0", 3, "Parent"), dependencies: { "acme/pre": "^1.0.0" } };
+  f.registry.script.seed("acme/parent", "1.0.0", packFiles("parent", [
+    { path: "meta.yaml", executable: false, data: Buffer.from(stringify(parent)) },
+    { path: "skills/help/SKILL.md", executable: false, data: Buffer.from(SKILL) },
+  ]));
+  await refused(f, ["add", "acme/parent"],
+    `acme/parent requires acme/pre@^1.0.0, but ${REGISTRY} has only prereleases (1.0.0-beta.1) — choose a different release of acme/parent or ask its publisher to update the requirement`);
+  assert.deepEqual(f.registry.script.requests.filter((line) => line.includes("/acme/pre")), ["GET /api/v1/packages/acme/pre"],
+    "[cli-13] version advice uses the original index");
+});
+
 test("cli-18: throttling, defined server failures and invalid HTTP replies keep distinct guidance and status", async () => {
   const f = await fixture({ "acme/tool": { version: "^1.0.0" } });
   seed(f, "acme/tool");

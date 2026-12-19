@@ -33,6 +33,8 @@ export interface Conflict {
   requirements: ConflictRequirement[];
   /** Only these incompatible releases met this branch's requirements. */
   incompatible?: Pick<VersionIndexEntry, "version" | "format">[];
+  /** The readable index when a single registry requirement failed. */
+  versions?: Pick<VersionIndexEntry, "version" | "yanked" | "suppressed">[];
 }
 
 export type ResolveResult = { ok: true; lock: Lock } | { ok: false; conflicts: Conflict[] };
@@ -367,6 +369,13 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     // host needs every branch's cause, regardless of traversal order.
     const only = conflicts.length === 1 ? conflicts[0] : undefined;
     if (only?.incompatible) throw new IncompatibleReleasesError(only.name, only.incompatible);
+    for (const conflict of conflicts) {
+      const entries = indexes.get(conflict.name);
+      if (entries && !conflict.incompatible && conflict.requirements.length === 1) {
+        conflict.versions = matchingVersions(entries, []).compatible.map(({ version, yanked, suppressed }) =>
+          ({ version, yanked, suppressed }));
+      }
+    }
     return { ok: false, conflicts };
   }
 

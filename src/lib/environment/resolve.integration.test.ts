@@ -141,7 +141,8 @@ test("environments-86: a discarded format-only branch does not hide another bran
   assert.deepEqual(result, { ok: false, conflicts: [
     { name: "acme/flow", requirements: [{ by: "acme/branch", requirement: "^1.8.0" }],
       incompatible: [{ version: "1.9.0", format: 2 }] },
-    { name: "acme/style", requirements: [{ by: "acme/branch", requirement: "^2.0.0" }] },
+    { name: "acme/style", requirements: [{ by: "acme/branch", requirement: "^2.0.0" }],
+      versions: [{ version: "1.0.0", yanked: false, suppressed: false }] },
   ] });
   assert.equal(readFileSync(join(root, "spex.lock"), "utf8"), previous);
 });
