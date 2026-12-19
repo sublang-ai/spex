@@ -1367,6 +1367,73 @@ test("cli-16: publish defaults to the public registry and an explicit registry o
   }
 });
 
+test("cli-18: denied writes name the destination and a failed add restores both inputs", { skip: process.platform === "win32" || process.getuid?.() === 0 }, async () => {
+  const dir = project();
+  writeFileSync(join(dir, "spex.yaml"), `# keep this comment\nformat: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  await ok(dir, "add", "demo/tool");
+  const inputs = () => ["spex.yaml", "spex.lock"].map((file) => readFileSync(join(dir, file)));
+  const before = inputs();
+  const denied = async (target: string, ...args: string[]) => {
+    const ran = await spex(dir, ...args);
+    assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+    assert.equal(ran.stderr, `spex ${args[0]}: cannot write ${target} — make the folder writable, then retry\n`, "[cli-13] name the destination and remedy");
+    assert.deepEqual(inputs(), before, "[cli-2] the request and lock bytes stay as they were");
+  };
+  const internal = join(dir, ".spex");
+  const specs = join(dir, "specs/packages");
+  try {
+    chmodSync(dir, 0o555);
+    chmodSync(internal, 0o555);
+    await denied("spex.yaml", "add", "demo/base");
+    await denied(".spex/", "install");
+    await denied("spex.yaml", "remove", "demo/tool");
+  } finally {
+    chmodSync(dir, 0o755);
+    chmodSync(internal, 0o755);
+  }
+  try {
+    chmodSync(specs, 0o555);
+    await denied("specs/packages/base.md", "add", "demo/base");
+  } finally {
+    chmodSync(specs, 0o755);
+  }
+  await ok(dir, "add", "demo/base");
+  assert.ok(existsSync(join(specs, "base.md")), "[cli-13] the suggested retry places the spec");
+});
+
+test("cli-18: a denied lock or placement write undoes a first add and preserves concurrent edits", async () => {
+  // Deny the write after the request alone, or after both inputs have been published.
+  const preload = join(SCRATCH, "deny-write.cjs");
+  writeFileSync(preload, `
+    const fs = require("node:fs");
+    const target = require("node:path").resolve(process.env.DENY_WRITE);
+    const open = fs.openSync;
+    fs.openSync = function(file, flags, ...rest) {
+      if (flags === "wx" && file.startsWith(target + ".")) {
+        if (process.env.EDIT_INPUT) fs.writeFileSync(process.env.EDIT_INPUT, "concurrent edit");
+        const code = process.env.DENY_WRITE === "spex.lock" ? "EPERM" : "EROFS";
+        throw Object.assign(new Error(code), { code, path: file });
+      }
+      return open(file, flags, ...rest);
+    };
+    require("node:module").syncBuiltinESMExports();
+  `);
+  const spec = "specs/packages/base.md";
+  for (const [target, edit] of [["spex.lock", ""], [spec, ""], [spec, "spex.yaml"], [spec, "spex.lock"]] as const) {
+    const dir = project();
+    await makeRelease(join(dir, "local"), manifestOf("demo/base", "1.0.0", ["spec"]), { "spec/base.md": OTHER_MD.replaceAll("other", "base") });
+    const ran = await runPackedCli(CLI, dir, HOME, ["add", "demo/base", "--path", "local"], { DENY_WRITE: target, EDIT_INPUT: edit }, preload);
+    assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+    assert.equal(ran.stdout, "", "[cli-2] no creation announced for a failed add");
+    assert.ok(ran.stderr.startsWith(`spex add: cannot write ${target}`), ran.stderr);
+    if (edit) assert.ok(ran.stderr.includes(`${edit} changed meanwhile`), ran.stderr);
+    for (const file of ["spex.yaml", "spex.lock"]) {
+      if (file === edit) assert.equal(readFileSync(join(dir, file), "utf8"), "concurrent edit", "[cli-2] preserve the other writer's bytes");
+      else assert.equal(existsSync(join(dir, file)), false, "[cli-2] undo only this add's creation");
+    }
+  }
+});
+
 test("cli-18: exit 0, 1 and 130 with the cause on standard error, no token printed, an interrupted install leaving the last files and lock", async () => {
   // A refusal: 1, its cause on standard error naming the command.
   const unknown = await spex(WORK, "install", "--bogus");

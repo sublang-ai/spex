@@ -34,7 +34,9 @@ Record each finding's correction or evidence for keeping the behavior, including
 2. [x] E34 — Skip Spex placements when finding the author's original on refresh. If absent, report it and preserve the exported spec [[cli-23](../packages/cli.md#cli-23)]. Check marker handling against `lint.md` [[lint-9](../packages/lint.md#lint-9)] and update affected items and tests.
    The packed CLI and both scratch replays preserved the original and its language [[cli-26](../packages/cli.md#cli-26)].
    Export reuses the existing placement marker [[environments-41](../packages/environments.md#environments-41)] and lint's first-line parser, leaving the map exemption unchanged [[lint-9](../packages/lint.md#lint-9)].
-3. [ ] E40 — Handle an unwritable project and an unwritable spec destination. Leave the prior request and lock intact on these failed adds, preserve concurrent edits and name the file and remedy on add, install and remove.
+3. [x] E40 — Handle an unwritable project and an unwritable spec destination. Leave the prior request and lock intact on these failed adds, preserve concurrent edits and name the file and remedy on add, install and remove.
+   Both permission replays preserved the input bytes and all four retries succeeded after restoring write access [[cli-18](../packages/cli.md#cli-18)].
+   The spec placement failure left the committed package tree in place [[environments-7](../packages/environments.md#environments-7)].
 4. [ ] E55 — Report an overtaken package swap or placement as a conflict naming the changed file or folder [[environments-7](../packages/environments.md#environments-7)]. Keep the winning installation intact.
 5. [ ] E35 — Render each search result on one line without emitting publisher-controlled terminal controls. Preserve the query and ordinary text.
 6. [ ] E17 — Give a working refresh path after a skill's declared name changes. Exercise implicit refresh and explicit `--skill` and preserve the old entry.

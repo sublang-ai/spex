@@ -220,6 +220,11 @@ installed version.
   `--path` together, a folder outside this project or holding no
   `meta.yaml` of that package, and a package the registry does not list
   to you are each refused before anything is written.
+  If a write is denied, `add` restores `spex.yaml` and `spex.lock`.
+  It removes either file if it created it, leaves concurrent edits
+  alone and names any file it could not restore. Installed packages
+  may already be in place. Review any reported edits, make the
+  destination folder writable and repeat the add.
 - `spex remove` drops a package you added, with what only it needed,
   and refuses one `spex.yaml` does not list. The built-in playbooks
   are removable like any other requested package.
@@ -426,6 +431,7 @@ Spex Space could not be reached — check the connection, then retry
 my-org is not yours at Spex Space — claim it at https://spex.sublang.ai/account/orgs?scope=registry
 sign-in expired at Spex Space — spex login
 spex.lock is from a newer Spex — update Spex
+cannot write specs/packages/toolkit.md — make the folder writable, then retry
 ```
 
 An interrupted install leaves the last installed files and `spex.lock`

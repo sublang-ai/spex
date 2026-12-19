@@ -130,9 +130,10 @@ function gitTopLevel(cwd: string): string | null {
   return top === "" ? null : spelledAs(cwd, resolve(top));
 }
 
-/** A file of the environment as read, with the version it was read at. */
-export interface ReadRequests { requests: Requests; text: string; version: FileVersion }
-export interface ReadLock { lock: Lock; text: string; version: FileVersion }
+/** Retain the exact input bytes in case a denied write undoes an add. */
+interface ReadInput { bytes: Buffer; text: string; version: FileVersion }
+export interface ReadRequests extends ReadInput { requests: Requests }
+export interface ReadLock extends ReadInput { lock: Lock }
 
 /** A path under the root as a reader sees it, `/`-separated. */
 export function shown(root: string, path: string): string {
@@ -212,7 +213,7 @@ export class Environment {
     if (bytes === null) return null;
     const text = bytes.toString("utf8");
     try {
-      return { requests: parseRequests(text), text, version };
+      return { requests: parseRequests(text), bytes, text, version };
     } catch (error) {
       throw inputRefusal(error);
     }
@@ -232,10 +233,10 @@ export class Environment {
     if (bytes === null) return null;
     const text = bytes.toString("utf8");
     try {
-      return { lock: parseLock(text), text, version };
+      return { lock: parseLock(text), bytes, text, version };
     } catch (error) {
       if (!(error instanceof LockError) || (error.incompatibleFormat !== undefined && !(error instanceof LegacyLockError))) throw inputRefusal(error);
-      return { lock: null, text, version, error };
+      return { lock: null, bytes, text, version, error };
     }
   }
 

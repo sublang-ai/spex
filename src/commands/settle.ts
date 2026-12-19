@@ -16,7 +16,7 @@
 // package providing a spec where that spec stands in `specs/` with the
 // packages its links wait for (cli-6, environments-41, DR-174).
 
-import { existsSync, lstatSync } from "node:fs";
+import { existsSync, lstatSync, unlinkSync } from "node:fs";
 import { isAbsolute, join, posix } from "node:path";
 
 import {
@@ -208,6 +208,20 @@ export interface RequestEdit {
   request: Request | null;
 }
 
+/** Name the destination, never the temporary file or internal staging tree. */
+function deniedWrite(root: string, error: unknown): string | null {
+  const cause = (error instanceof InstallError ? error.cause : error) as (NodeJS.ErrnoException & { dest?: string }) | undefined;
+  if (cause?.code !== "EACCES" && cause?.code !== "EPERM" && cause?.code !== "EROFS") return null;
+  for (const path of [cause.dest, cause.path]) {
+    if (!path) continue;
+    const file = shown(root, path);
+    if (isAbsolute(file) || file === ".." || file.startsWith("../")) continue;
+    if (file === ".spex" || file.startsWith(".spex/")) return ".spex/";
+    return file.replace(/\.[0-9a-f-]{36}\.tmp$/i, "").replace(/\/\.spex-staging-.*$/, "/");
+  }
+  return cause.path || cause.dest ? "the Spex home" : "the package files";
+}
+
 /** Only an explicit update can replace an old lock. Resolve proposed
  * edits before writing either file, so a legacy source changes neither. */
 export async function settle(env: Environment, mode: SettleMode, edit?: RequestEdit): Promise<Settled | null> {
@@ -230,6 +244,33 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
   const staleBefore = lock !== null && read !== null ? staleReasons(root, lock, read.text) : null;
   const needsResolve = mode === "resolve" || lock === null || staleBefore !== null;
   let lockWritten = false;
+  const failedWrite = async (error: unknown): Promise<Refusal> => {
+    const target = deniedWrite(root, error);
+    if (!target) return refusalOf(env, error, context, locators);
+    const issues = [`cannot write ${target}`];
+    // The installed tree may already have committed. Undo only the
+    // inputs this add published, under their published versions (DR-111).
+    if (edit?.request && read) {
+      for (const [file, prior, written] of [
+        [requestsFile, edit.prior, read.version],
+        [lockFile, locked, lockVersion],
+      ] as const) {
+        if (written === (prior?.version ?? null)) continue;
+        try {
+          if (prior) writeVersionedBytes(file, prior.bytes, written);
+          else {
+            if (fileVersion(file) !== written) throw new VersionConflictError(file);
+            unlinkSync(file);
+          }
+        } catch (failure) {
+          const name = shown(root, file);
+          issues.push(failure instanceof VersionConflictError ? `${name} changed meanwhile` : `could not restore ${name}`);
+        }
+      }
+    }
+    const action = issues.length > 1 ? "review spex.yaml and spex.lock, make the folder writable" : "make the folder writable";
+    return new Refusal(`${issues.join(", ")} — ${action}, then retry`);
+  };
   if (needsResolve) {
     if (read === null) throw new Refusal(`no spex.yaml in ${root} — spex add <org>/<pkg>`);
     // A failed resolution can also be overtaken. Name the changed input
@@ -269,7 +310,6 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
         checkInputs();
         writeVersionedBytes(requestsFile, read.text, read.version);
         read.version = sha256(read.text);
-        if (!edit.prior) console.log(`Made spex.yaml in ${root}`);
       }
       if (serializeLock(result.lock) !== locked?.text) {
         checkInputs();
@@ -277,7 +317,7 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
         lockWritten = true;
       }
     } catch (error) {
-      throw await refusalOf(env, error, context);
+      throw await failedWrite(error);
     }
     lock = result.lock;
   }
@@ -303,7 +343,7 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
       requestsText: read?.text ?? null,
     });
   } catch (error) {
-    throw await refusalOf(env, error, context, locators);
+    throw await failedWrite(error);
   }
   // A stale lock installs and exports nothing (environments-7).
   if (report.stale) throw new Refusal(unnamedText(`${report.stale.join("; ")} while spex ran — retry`, locators));
@@ -322,8 +362,9 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
     // built-in while checking the complete lock against the file.
     exported = await exportEnvironment({ root, lock, workingFolder: root, pathRoot: root, userHome: null, agents: [] });
   } catch (error) {
-    throw await refusalOf(env, error, context);
+    throw await failedWrite(error);
   }
+  if (edit && !edit.prior) console.log(`Made spex.yaml in ${root}`);
   return { before: locked?.lock ?? null, staleBefore, lock, resolved: needsResolve, lockWritten, install: report, exported };
 }
 

@@ -78,6 +78,7 @@ When a package command other than offline migration [[cli-24](#cli-24)] runs, th
 When `spex add <org>/<pkg>[@<version>]` or `spex add <org>/<pkg> --path <folder>` runs, the CLI shall write the request into `spex.yaml` [[environments-65](environments.md#environments-65)], made explicitly naming the public registry as `registry` where the root holds none [[environments-2](environments.md#environments-2)] — a registry request at the version requirement given, else a caret requirement at the newest readable format 3 version the registry lists that is no prerelease and is neither yanked nor suppressed [[environments-12](environments.md#environments-12)] [[environments-80](environments.md#environments-80)], or a path request at `<folder>` relative to the root — then resolve the graph and derive its public placements [[environments-5](environments.md#environments-5)] [[environments-6](environments.md#environments-6)], install and place [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package the lock gained or moved with its version and where its placements went, a provided spec's line as [[cli-6](#cli-6)] reads it:
 
 - An incompatible request, source or lock receives the guidance in [[cli-25](#cli-25)] before the request file changes. A name that is not `<org>/<pkg>`, a malformed version requirement, a version and a path together, a path leading out of the root, a folder holding no `meta.yaml` of that package, and a package the registry does not list to this device each refuse the command before any write, naming the rule and what to do, the last as [[cli-13](#cli-13)] words it.
+- If a write is denied, restore each of `spex.yaml` and `spex.lock` that this add wrote to its prior bytes or absence, only while it still holds the bytes this add wrote ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)). Report any intervening edit or failed restoration by file name [[cli-13](#cli-13)]. An install already committed stays in place [[environments-7](environments.md#environments-7)].
 
 #### cli-3
 
@@ -209,6 +210,7 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 
 | Case | Cause |
 | --- | --- |
+| a write denied while changing, installing or placing packages | `cannot write <file or folder> — make the folder writable, then retry`, naming the destination, omitting temporary paths and calling for review of any input left unrestored |
 | the registry lists no `<org>/<pkg>` to a device signed out there | `<org>/<pkg>: not at <registry>, or private — spex login, then retry` |
 | the registry lists no `<org>/<pkg>` to the account signed in there | `<org>/<pkg>: not at <registry>, or not shared with @<login> — check the name, or ask its owner` |
 | the registry refuses the account a read of `<org>/<pkg>` (403 `forbidden`) | `<org>/<pkg>: not shared with @<login> at <registry> — ask its owner` |
@@ -287,6 +289,7 @@ When a forced Space login signs in against an HTTP fixture and then fails to rec
 When the packed CLI runs the outcome matrix against the stand-in registry, the integration suite shall verify exit codes `0` for success, `1` for refusal or failure and `130` for interruption, with no token in any output [[cli-13](#cli-13)]:
 
 - Exercise each case in the causes table and check its phrase on standard error, including private reads signed out and signed in at `add`, `install` and `update`, and an invalid publication with several reported issues.
+- Deny project writes during add, install and remove and deny a spec placement during add. Check the named destination and remedy [[cli-13](#cli-13)], the previous request and lock bytes or absence after failed adds, and preservation of a concurrent edit to either file [[cli-2](#cli-2)].
 - Check the distinct guidance for throttling, both defined server failures, an unexpected `503`, malformed success and error replies, and a mismatched error code. Preserve the status where specified and expose no runtime or library text [[cli-13](#cli-13)].
 - Interrupt an install mid-download and verify that the previous files and lock remain intact [[cli-13](#cli-13)].
 
