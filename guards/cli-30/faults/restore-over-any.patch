@@ -1,0 +1,15 @@
+Puts the displaced pair back over whatever the slot holds when the record fails, a pair or none, read again at that moment, in place of comparing with the pair the sign-in issued.
+
+diff --git a/src/commands/login.ts b/src/commands/login.ts
+index 7ca4b35..353560c 100644
+--- a/src/commands/login.ts
++++ b/src/commands/login.ts
+@@ -190,7 +190,7 @@ export const login: Command = async (args, interrupt) => {
+       });
+     } catch (error) {
+       // Roll back and revoke only while this sign-in's pair still stands.
+-      if (issued && credentials.replace(issued, held)) {
++      if (issued && credentials.replace(await credentials.read(), held)) {
+         await clientOf(origin, heldOnly(issued)).signOut().catch(() => undefined);
+       }
+       // The home file's own words name it and why; a layout from a

@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# `spex login --space <origin> --force`, the command line's own command
+# as built in the copy, on a scratch home, at one Space that answers the
+# device flow at once, while other processes of this device store or
+# remove the pair in that Space's credential slot, and the account's
+# record in home.yaml then fails.
+format: 1
+values:
+  # A pair in the Space's slot of local/credentials.yaml: its access
+  # secret, access expiry and refresh secret together, one value for
+  # each pair. The Space issues a pair to a login; another process of
+  # this device can store a pair there too.
+  pair:
+    declared: [issued, other, prior]
+events:
+  # Another process of this device stores `pair` in the Space's slot,
+  # whatever the slot held, or, where `pair` is missing, removes the
+  # slot's pair: a sign-in, refresh or sign-out of its own, between the
+  # login's steps.
+  outside:
+    params: { pair: pair? }
+  # A forced Space login runs by the device flow; the Space confirms
+  # the code at once and issues a pair, and the flow ends. One login
+  # runs at a time: another starts only once the last ended.
+  signin:
+    # `issued`: the pair the Space issues to this login.
+    params: { issued: pair }
+    # `slot`: the pair the slot holds once the flow ended, missing
+    # where it holds none.
+    effect: { slot: pair? }
+  # The login, waiting for the Space's display name once its flow
+  # ended, then cannot record the account: home.yaml has turned
+  # unreadable. The login ends.
+  fail:
+    # `slot`: the pair the slot holds once the login ended, missing
+    # where it holds none. `revoked`: the pairs the login revoked at the
+    # Space between the record's failure and its end.
+    effect: { slot: pair?, revoked: set of pair }
+files:
+  - src
+  - tsconfig.json
+  - package.json
+# The code the rule depends on: the command, which reads the slot,
+# signs in through the client and undoes the sign-in where the record
+# fails; the client's device flow, sign-out and the slot's store; and
+# the helpers that open the store and the client (review.md).
+code:
+  - src/commands/login.ts
+  - src/commands/home.ts
+  - src/lib/git-host.ts
+commands:
+  # The library's TypeScript build, into dist of the copy.
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+# The in-memory store through which a login revokes a pair without
+# touching the slot (review.md).
+sinks: [heldOnly]
