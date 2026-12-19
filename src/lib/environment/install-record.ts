@@ -28,12 +28,12 @@ function writerGone({ payload, lockPath }: { payload: unknown; lockPath: string 
 
 /** A swap and a placement both need this environment's installed tree
  * to stand throughout their synchronous update (environments-7). */
-export function withInstalledTree<T, R>(root: string, check: () => T, update: (current: T) => R): R {
+export function withInstalledTree<T, R>(root: string, check: () => T, update: (current: T) => R, report?: { changed: boolean }): R {
   // An overtaken first install must not even create .spex/. Check
   // again under the lock, since another writer may get there first.
   if (!existsSync(spexDir(root))) {
     check();
-    ensureSpexDir(root);
+    ensureSpexDir(root, report);
   }
   const target = installedDir(root);
   try {
@@ -45,7 +45,7 @@ export function withInstalledTree<T, R>(root: string, check: () => T, update: (c
       shouldRemoveStaleLock: writerGone,
     }, () => {
       const current = check();
-      ensureSpexDir(root);
+      ensureSpexDir(root, report);
       return update(current);
     });
   } catch (error) {

@@ -18,7 +18,7 @@ Leave the registry, releases, tags, versions, the checkout's `.claude/` and the 
 ## Deliverables
 
 - [x] A result for every reproduction on the unchanged CLI, with the evidence for each disposition (task 1).
-- [ ] Priorities 1–5 covered by fixes, regression tests, specs and user guidance (tasks 2–8).
+- [x] Priorities 1–5 covered by fixes, regression tests, specs and user guidance (tasks 2–8).
 - [ ] Resolution and lock failures explained with a recovery that works, and yanks visible to consumers (tasks 9–13).
 - [ ] Request changes, empty installs, folder skills and language choices covered (tasks 14–17).
 - [ ] All delivered findings checked against the candidate, with any remaining work named (task 17 or the first delivery after task 8).
@@ -48,7 +48,9 @@ Record each finding's correction or evidence for keeping the behavior, including
 7. [x] E18 — Reject invalid UTF-8 in `meta.yaml` locally during both publish preview and publication, identifying the file and encoding before upload.
    Both commands refused the lone `0xE9` without contacting the registry or changing project files. Saving the same description as UTF-8 allowed preview and publication [[cli-16](../packages/cli.md#cli-16)].
    The release reader checked the bytes even in a comment and accepted a correctly encoded U+FFFD [[environments-19](../packages/environments.md#environments-19)].
-8. [ ] E01, E61 — Report adding a transitive package directly, changing a requirement including a prerelease, and removing an unlocked request even when selected versions stay put. Reserve “Nothing changed.” for a true no-op.
+8. [x] E01, E61 — Report adding a transitive package directly, changing a requirement including a prerelease, and removing an unlocked request even when selected versions stay put. Reserve “Nothing changed.” for a true no-op.
+   E01 reported the new direct request and the caret at 1.1.0. E61 reported the caret at 1.2.0-beta.1. Both kept the selected versions and updated the request digest. Repeating either caret left the files untouched [[cli-15](../packages/cli.md#cli-15)].
+   Removing an unlocked request changed only `spex.yaml`. Removing a direct request still needed by another package named that package [[cli-3](../packages/cli.md#cli-3)]. A repeated add reported a lock refresh, reinstall or placement repair when needed [[cli-2](../packages/cli.md#cli-2)].
 9. [ ] E05, E46, E67, E56 (versions) — Distinguish missing exact versions, unmatched ranges, prereleases and yanked-only choices, direct or transitive. Show usable candidates where available and distinguish command arguments from saved requests.
 10. [ ] E06, E07, E13 — Group real conflicts by package with each requirer's version and requirement. Identify the parent of a missing dependency, including folder sources, and name the package and valid form for malformed requests.
 11. [ ] E56 (placement) — Explain skill collisions and bad aliases separately from version conflicts. Name both providers and how to alias the skill, or list the public paths an alias may target.

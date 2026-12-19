@@ -675,6 +675,35 @@ test("environments-6: a support skill is not copied, a peer playbook gets its sk
   assert.ok(existsSync(join(root, ".spex", "packages", "acme", "widgets", "skills", "lint", "SKILL.md")), "[environments-6] installed with the rest");
 });
 
+test("environments-22: placement reports repairs even when the same releases stay installed", async () => {
+  const root = scratchRoot(true);
+  writeFileSync(join(root, ".git", "info", "exclude"), "");
+  const packages = {
+    "acme/tools": specRelease(root, "acme/tools", "1.0.0"),
+    "acme/kit": installRelease(root, "acme/kit", "1.0.0", ["skills/kit"], {
+      "skills/kit/SKILL.md": "---\nname: kit\ndescription: A kit\n---\n\nKit.\n",
+    }),
+  };
+  assert.equal((await place(root, packages)).changed, true, "[environments-92] initial placement");
+  assert.equal((await place(root, packages)).changed, false, "[environments-92] files match");
+  for (const file of [
+    ".gitattributes", ".git/info/exclude", ".spex/.gitignore",
+    ".agents/skills/kit/SKILL.md", ".spex/skills/kit/SKILL.md", "specs/packages/tools.md",
+  ]) {
+    const before = read(root, file);
+    rmSync(join(root, file));
+    assert.equal((await place(root, packages)).changed, true, `[environments-92] repaired ${file}`);
+    assert.equal(read(root, file), before);
+    assert.equal((await place(root, packages)).changed, false, `[environments-92] ${file} now matches`);
+  }
+  for (const file of [join(root, ".agents", "skills", ".spex-exports.json"), placedRecordPath(root)]) {
+    const before = readFileSync(file, "utf8");
+    writeFileSync(file, before + "\n");
+    assert.equal((await place(root, packages)).changed, true, "[environments-92] rewrote only the record");
+    assert.equal(readFileSync(file, "utf8"), before);
+  }
+});
+
 test("environments-76: a folder the reader put where a skill was placed stays through later placements and an unpairing, while a placed folder the reader edited is written again", async () => {
   const root = scratchRoot(true);
   const skillMd = (name: string, note: string): string => `---\nname: ${name}\ndescription: The ${name} skill\n---\n\n${note}\n`;

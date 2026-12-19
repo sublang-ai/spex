@@ -557,13 +557,31 @@ export function changeLine(change: LockChange, lock?: Lock, added?: ReadonlySet<
   return `Updated ${change.name} ${version}${change.source ? `, now ${change.source}` : ""}`;
 }
 
-/** The lines naming each package gained, updated or removed, with where
- * each one's spec and skills went — a removed package's edited copy left
- * as the project's own (cli-2, cli-3, environments-41). */
-export function gainedLines(root: string, settled: Settled, added: ReadonlySet<string>): string[] {
+/** Report the request itself when the lock's package changes would
+ * leave it out, then the packages gained, moved or lost (cli-2, cli-3). */
+export function editLines(root: string, settled: Settled, { prior, name, request }: RequestEdit): string[] {
   const lines: string[] = [];
+  const added = new Set(Object.keys(prior?.requests.packages ?? {}));
+  const changes = lockChanges(root, settled.before, settled.lock);
+  const kept = settled.lock.packages[name];
+  if (request === null) {
+    added.delete(name);
+    if (kept || !settled.before?.packages[name]) {
+      const why = kept?.requiredBy.length ? ` (still required by ${kept.requiredBy.join(", ")})` : "";
+      lines.push(`Removed ${name} from spex.yaml${why}`);
+    }
+  } else {
+    added.add(name);
+    // The new lock names the digest of the exact request bytes saved.
+    if (kept && prior?.version !== settled.lock.requests && !changes.some((change) => change.name === name)) {
+      const value = "version" in request ? request.version : `folder ${request.path}`;
+      lines.push(prior?.requests.packages[name]
+        ? `Updated ${name} in spex.yaml to ${value} (still ${versionOf(root, name, kept)})`
+        : `Added ${name} ${value} to spex.yaml`);
+    }
+  }
   const states = packageStates(root, settled.lock);
-  for (const change of lockChanges(root, settled.before, settled.lock)) {
+  for (const change of changes) {
     lines.push(changeLine(change, settled.lock, added), ...specLines(settled.exported.specs, change.name));
     if (change.to === null) continue;
     lines.push(...skillLines(root, settled.lock, change.name, states.get(change.name)!));

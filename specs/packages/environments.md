@@ -231,6 +231,10 @@ When an environment is installed, the package manager shall place the skills, pl
 - a placement leaves nothing it did not write: a folder the agent table names holds only the placed skills of that environment beside the reader's own folders [[environments-76](#environments-76)];
 - where the reader's own folder [[environments-76](#environments-76)] stands in an agent folder under a placed name, that skill is left out of that agent folder alone, and a provided artifact whose files the placement does not find, as a path source the working folder lacks [[environments-7](#environments-7)], is placed nowhere.
 
+#### environments-92
+
+When placement [[environments-8](#environments-8)] succeeds, the package manager shall report to its caller whether it changed any files, including the placement records [[environments-41](#environments-41)] [[environments-78](#environments-78)], Git exclusions [[environments-26](#environments-26)] and line-ending rules [[environments-44](#environments-44)].
+
 #### environments-76
 
 When the package manager changes the skills it places in an agent folder, by a placement of an environment's skills [[environments-8](#environments-8)] or the removal of those it placed, it shall change and remove no skill folder the reader put there, whatever its name, even one the reader put in place of a placed skill or while a placement was under way ([DR-124](../decisions/124-skills-reach-every-agent.md), [DR-174](../decisions/174-what-a-package-provides-is-placed.md)).
@@ -551,6 +555,7 @@ When the CLI integration suite fetches one real Git source twice concurrently in
 
 When an integration suite places an installed environment's skills into a working folder with the library's agent table, it shall assert:
 
+- the first placement and a repair report changes, and a repeat with matching files reports none [[environments-92](#environments-92)];
 - each selected skill stands in the root's `.spex/skills/<name>/` and in the folder's `.claude/skills/<name>/` and `.agents/skills/<name>/`, an aliased one with its `name` rewritten as a YAML string even where YAML would read the alias as another type, the folder's `.git/info/exclude` listing them, and the global skills in the scratch user home's `.claude/skills/` and, once an agent reading it has a home folder there, `.agents/skills/` [[environments-8](#environments-8)] [[environments-16](#environments-16)];
 - where the working folder's `.agents/skills` links to its `.claude/skills` before that folder exists, a placement, and a second one, leaves every skill and the playbook's generated skill standing there [[environments-16](#environments-16)];
 - a generated skill per playbook stands in `.claude/skills/` and not in `.agents/skills/`, and a generated playbook's or spec's `name` stays the string it is placed under even where YAML would read it as another type [[environments-16](#environments-16)]; it names the spec package, version and id and runs that playbook in the working folder [[environments-8](#environments-8)] [[environments-16](#environments-16)], its `description` within 1024 characters and saying it is not for an agent already playing a role in a playbook, and its body ending by sending such a player back to the step it was given [[environments-16](#environments-16)]; the project's and the global skill of one name both stand [[environments-8](#environments-8)] [[environments-16](#environments-16)];

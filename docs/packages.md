@@ -226,7 +226,12 @@ installed version.
   adds a folder in this project, read in place.
   It installs and places what each package provides, a spec in
   `specs/packages/<pkg>.md`, and prints where each went, the spec's line
-  as `spex list` reads it. A malformed name or version, a version and
+  as `spex list` reads it. If you add a dependency directly or change
+  a requirement without changing the installed version, Spex shows
+  what it wrote to `spex.yaml`. Check both `spex.yaml` and `spex.lock`
+  for changes to commit. A repeat that repairs files reports the
+  repair. `Nothing changed.` means the project files already matched.
+  A malformed name or version, a version and
   `--path` together, a folder outside this project or holding no
   `meta.yaml` of that package, and a package the registry does not list
   to you are each refused before anything is written.
@@ -236,7 +241,9 @@ installed version.
   may already be in place. Review any reported edits, make the
   destination folder writable and repeat the add.
 - `spex remove` drops a package you added, with what only it needed,
-  and refuses one `spex.yaml` does not list. The built-in playbooks
+  and refuses one `spex.yaml` does not list. It reports removing the
+  request even if it was never locked. If the package stays installed
+  as a dependency, Spex lists who still needs it. The built-in playbooks
   are removable like any other requested package.
 - `spex update` updates every package at once and prints each one whose
   version changed. It takes no package name.

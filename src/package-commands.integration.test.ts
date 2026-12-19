@@ -274,6 +274,66 @@ test("cli-15: add writes the package into spex.yaml, installs under .spex/ and p
   assert.deepEqual(snapshot(fresh), {}, "[cli-2] no spex.yaml made by a refusal");
 });
 
+test("cli-15: request edits report a direct dependency and removals without losing the package", async () => {
+  const dir = workingFolder(join(SCRATCH, "request-edits"));
+  const yaml = join(dir, "spex.yaml");
+  const lock = join(dir, "spex.lock");
+  writeFileSync(yaml, `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  await ok(dir, "add", "demo/other@1.2.0");
+  const original = readFileSync(yaml, "utf8");
+  const locked = readFileSync(lock, "utf8");
+  assert.equal(await ok(dir, "add", "demo/base@1.0.0"), "Added demo/base 1.0.0 to spex.yaml\n");
+  assert.equal(readYaml(yaml).packages["demo/base"].version, "1.0.0");
+  assert.deepEqual(readYaml(lock), { ...parseYaml(locked), requests: requestsDigest(readFileSync(yaml)) }, "[cli-2] only the request digest changes in the lock");
+  assert.equal(await ok(dir, "rm", "demo/base"), "Removed demo/base from spex.yaml (still required by demo/other)\n");
+  assert.equal(readFileSync(yaml, "utf8"), original);
+  assert.equal(readFileSync(lock, "utf8"), locked, "[cli-3] the dependency remains locked");
+
+  writeFileSync(yaml, original + "  demo/unlocked:\n    version: ^1.0.0\n");
+  assert.equal(await ok(dir, "remove", "demo/unlocked"), "Removed demo/unlocked from spex.yaml\n");
+  assert.equal(readFileSync(yaml, "utf8"), original, "[cli-3] dropped the unlocked request");
+  assert.equal(readFileSync(lock, "utf8"), locked);
+});
+
+for (const version of ["1.2.0", "2.0.0-beta.1"]) {
+  test(`cli-15: request edits report a new requirement at the same version ${version}`, async () => {
+    const dir = workingFolder(join(SCRATCH, `requirement-${version}`));
+    const yaml = join(dir, "spex.yaml");
+    const lock = join(dir, "spex.lock");
+    writeFileSync(yaml, `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+    await ok(dir, "add", `demo/other@${version}`);
+    const before = readYaml(lock);
+    const add = () => ok(dir, "add", `demo/other@^${version}`);
+    assert.equal(await add(), `Updated demo/other in spex.yaml to ^${version} (still ${version})\n`);
+    assert.equal(readYaml(yaml).packages["demo/other"].version, `^${version}`);
+    assert.deepEqual(readYaml(lock), { ...before, requests: requestsDigest(readFileSync(yaml)) }, "[cli-2] the same packages stay locked");
+    const files = stamps(dir);
+    assert.equal(await add(), "Nothing changed.\n");
+    assert.deepEqual(stamps(dir), files, "[cli-2] the identical request rewrites nothing");
+  });
+}
+
+test("cli-15: repeated add reports a lock refresh, reinstall or placement repair", async () => {
+  const dir = workingFolder(join(SCRATCH, "repeat-add"));
+  const yaml = join(dir, "spex.yaml");
+  writeFileSync(yaml, `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  const add = () => ok(dir, "add", "demo/tool@1.0.0");
+  await add();
+  writeFileSync(yaml, "# keep this comment\n" + readFileSync(yaml, "utf8"));
+  assert.equal(await add(), "Updated spex.lock\n");
+  assert.equal(readYaml(join(dir, "spex.lock")).requests, requestsDigest(readFileSync(yaml)));
+  const skill = join("skills", "tool", "SKILL.md");
+  const installed = join(dir, ".spex", "packages", "demo", "tool", skill);
+  rmSync(installed);
+  assert.equal(await add(), "Reinstalled packages\n");
+  assert.ok(existsSync(installed));
+  const placed = join(dir, ".agents", skill);
+  rmSync(placed);
+  assert.equal(await add(), "Updated package placements\n");
+  assert.deepEqual(readFileSync(placed), readFileSync(installed));
+  assert.equal(await add(), "Nothing changed.\n");
+});
+
 test("cli-15: list heads with the folder and the registry's name, then what is added, installed and placed for the agents; search lists newest first", async () => {
   const listed = await ok(WORK, "list");
   assert.equal(listed, [

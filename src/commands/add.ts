@@ -22,7 +22,7 @@ import {
   type Request,
 } from "../lib/environment/index.js";
 import { actualPath, Environment, incompatibleReleases, legacyFolder } from "./environment.js";
-import { gainedLines, leftToAppLines, missingPathLines, settle, type RequestEdit } from "./settle.js";
+import { editLines, leftToAppLines, missingPathLines, settle, type RequestEdit } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
 
 /** Resolve, install and export, then say what was added, updated or
@@ -30,8 +30,13 @@ import { parsed, Refusal, type Command } from "./run.js";
 export async function settleAndTell(env: Environment, edit: RequestEdit): Promise<void> {
   const settled = await settle(env, "resolve", edit);
   if (settled === null) return;
-  const added = new Set(Object.keys(env.readRequests()?.requests.packages ?? {}));
-  const lines = [...gainedLines(env.root, settled, added), ...missingPathLines(settled), ...leftToAppLines(env.root, settled)];
+  const lines = editLines(env.root, settled, edit);
+  if (lines.length === 0) {
+    if (settled.lockWritten) lines.push("Updated spex.lock");
+    if (!settled.install.unchanged) lines.push("Reinstalled packages");
+    if (settled.exported.changed) lines.push("Updated package placements");
+  }
+  lines.push(...missingPathLines(settled), ...leftToAppLines(env.root, settled));
   console.log(lines.length > 0 ? lines.join("\n") : "Nothing changed.");
 }
 

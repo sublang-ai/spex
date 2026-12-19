@@ -131,6 +131,8 @@ export interface SpecPlacement {
 }
 
 export interface ExportReport {
+  /** Whether placement changed any project or agent files. */
+  changed: boolean;
   /** Every exported skill name, as it stands in `<root>/.spex/skills/`. */
   skills: string[];
   /** Each agent folder written, with the agents that read it. */
@@ -432,6 +434,7 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
       }
       try {
         rename(staged, target);
+        report.changed = true;
       } catch (error) {
         if (hadTarget) renameSync(replaced, target);
         throw error;
@@ -444,7 +447,10 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
   const text = `${JSON.stringify({ format: 2, skills: written.sort() }, null, 2)}\n`;
   let current: string | null = null;
   try { current = readFileSync(manifest, "utf8"); } catch { current = null; }
-  if (current !== text) writeFileSync(manifest, text);
+  if (current !== text) {
+    writeFileSync(manifest, text);
+    report.changed = true;
+  }
   return written;
 }
 
@@ -484,9 +490,9 @@ export function gitExcludeFile(workingFolder: string): string | null {
  * kept; one made new is 0644. A folder below its work tree's top keeps
  * a block of its own, its anchored entries placed under its path, so
  * two such folders of one work tree never replace each other's. */
-export function writeExcludeBlock(workingFolder: string, entries: string[], block: ExcludeBlock = "exports"): void {
+export function writeExcludeBlock(workingFolder: string, entries: string[], block: ExcludeBlock = "exports"): boolean {
   const found = gitExclude(workingFolder);
-  if (!found) return;
+  if (!found) return false;
   const { file, prefix } = found;
   const label = prefix === "" ? block : `${block} /${prefix}/`;
   const begin = excludeBegin(label);
@@ -506,12 +512,13 @@ export function writeExcludeBlock(workingFolder: string, entries: string[], bloc
   const managed = placed.length > 0 ? [begin, ...placed, end] : [];
   const out = [...kept, ...managed].join("\n");
   const next = out.length > 0 ? `${out}\n` : "";
-  if (next === text) return;
+  if (next === text) return false;
   let mode = 0o644;
   try { mode = statSync(file).mode & 0o7777; }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   mkdirSync(dirname(file), { recursive: true });
   writeVersionedBytes(file, next, read.version, mode);
+  return true;
 }
 
 /**
@@ -655,15 +662,16 @@ const LF_RULES = ["spex.yaml text eol=lf", "spex.lock text eol=lf", "specs/packa
 /** Append to the root's `.gitattributes` each LF rule it lacks, the rest
  * of the file kept (environments-44) — an append, as DR-111 allows — and
  * leave it the reader's to commit. */
-function pinLineEndings(root: string): void {
+function pinLineEndings(root: string): boolean {
   const file = join(root, ".gitattributes");
   let prior = "";
   try { prior = readFileSync(file, "utf8"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   const present = new Set(prior.split(/\r?\n/).map((line) => line.trim()));
   const missing = LF_RULES.filter((rule) => !present.has(rule));
-  if (missing.length === 0) return;
+  if (missing.length === 0) return false;
   const lead = prior === "" || prior.endsWith("\n") ? "" : "\n";
   writeFileSync(file, `${lead}${missing.join("\n")}\n`, { flag: "a" });
+  return true;
 }
 
 /** Remove a copy only while it still holds the bytes recorded, checked
@@ -942,19 +950,24 @@ function planSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, rem
  * bytes recorded, each file written under the version read so a hand
  * edit meanwhile is refused (DR-111), and the record written whole only
  * where it changed, removed once it records nothing. */
-function placeSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs): SpecPlacement[] {
+function placeSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, report: ExportReport): SpecPlacement[] {
   const plan = planSpecs(root, sources, unread, (path, digest) => removeUnchanged(root, path, digest));
   for (const { path, text, digest } of plan.writes) {
     // A project file the reader commits.
     const file = join(root, ...path.split("/"));
     mkdirSync(dirname(file), { recursive: true });
     writeVersionedBytes(file, text, digest, 0o644);
+    report.changed = true;
   }
   const record = { format: 1 as const, specs: plan.record };
   if (Object.keys(plan.record).length === 0) {
-    if (plan.recorded !== null) rmSync(placedRecordPath(root), { force: true });
+    if (plan.recorded !== null) {
+      rmSync(placedRecordPath(root), { force: true });
+      report.changed = true;
+    }
   } else if (plan.recorded !== serializePlacedRecord(record)) {
     writePlacedRecord(root, record);
+    report.changed = true;
   }
   return plan.placements;
 }
@@ -1069,15 +1082,15 @@ export function inspectEnvironment(root: string, options: {
 export async function exportEnvironment(options: ExportOptions): Promise<ExportReport> {
   const { root, lock, workingFolder } = options;
   const pathRoot = options.pathRoot === undefined ? workingFolder ?? root : options.pathRoot;
-  return withInstalledTree(root, () => requireCurrentPackages(root, lock, pathRoot), (current) => placeEnvironment(options, current));
+  const report: ExportReport = { changed: false, skills: [], folders: [], removed: [], skipped: [], missing: [], specs: [], specLanguages: {} };
+  return withInstalledTree(root, () => requireCurrentPackages(root, lock, pathRoot), (current) => placeEnvironment(options, current, report), report);
 }
 
-function placeEnvironment(options: ExportOptions, { requests, releases, recorded }: CurrentPackages): ExportReport {
+function placeEnvironment(options: ExportOptions, { requests, releases, recorded }: CurrentPackages, report: ExportReport): ExportReport {
   const { root: envRoot, lock, workingFolder } = options;
   for (const name of recorded) {
     if (!releases.has(name)) throw new VersionConflictError(join(envRoot, SPEX_DIR, "packages", name));
   }
-  const report: ExportReport = { skills: [], folders: [], removed: [], skipped: [], missing: [], specs: [], specLanguages: {} };
   const playbookSkills = new Set<string>();
   const mode = specMode(envRoot, workingFolder);
   const specSources: SpecSource[] = [];
@@ -1142,13 +1155,14 @@ function placeEnvironment(options: ExportOptions, { requests, releases, recorded
   else {
     rmSync(finalSkillsDir, { recursive: true, force: true });
     renameSync(skillsDir, finalSkillsDir);
+    report.changed = true;
   }
   const mirrored = mirrorExports(options, finalSkillsDir, report, playbookSkills);
   // A project's `.gitattributes`, then the specs after the skills, in the
   // project's `specs/`, never listed in its Git's exclude: they are the
   // reader's to commit.
-  if (mode !== "skills") pinLineEndings(envRoot);
-  if (mode === "files") mirrored.specs = placeSpecs(envRoot, specSources, unread);
+  if (mode !== "skills" && pinLineEndings(envRoot)) mirrored.changed = true;
+  if (mode === "files") mirrored.specs = placeSpecs(envRoot, specSources, unread, mirrored);
   return mirrored;
 }
 
@@ -1192,7 +1206,7 @@ function mirrorExports(options: ExportOptions, skillsDir: string, report: Export
         if (!excluded.includes(line)) excluded.push(line);
       }
     }
-    writeExcludeBlock(workingFolder, excluded);
+    if (writeExcludeBlock(workingFolder, excluded)) report.changed = true;
   }
   if (userHome !== null) {
     const present = new Set(options.agents);
