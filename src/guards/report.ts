@@ -682,30 +682,41 @@ export function sayChanges(
     ...since.added.map((label) => ({ label, how: "added" as const })),
     ...since.gone.map((label) => ({ label, how: "gone" as const })),
   ].sort((a, b) => byText(a.label, b.label));
+  // Lines are appended one at a time: an entry may hold more lines than
+  // one call can take as arguments.
+  const append = (more: readonly string[]): void => {
+    for (const said of more) lines.push(said);
+  };
   for (const { label, how } of entries) {
     lines.push("");
     const before = earlier.get(label);
     if (how === "gone") {
-      lines.push(`gone: ${label}`, ...(before === undefined ? ["  earlier wording unavailable"] : wrapText(before, "  ")));
+      lines.push(`gone: ${label}`);
+      append(before === undefined ? ["  earlier wording unavailable"] : wrapText(before, "  "));
       continue;
     }
     const item = current.get(label);
     if (item === undefined) throw new Error(`${label} is an input with no item`);
     lines.push(`${how}: ${label} \u2014 ${item.file}`);
-    if (how === "added") lines.push(...wrapText(item.text, "  "));
-    else if (before === undefined) lines.push("  earlier wording unavailable; as it stands:", ...wrapText(item.text, "  "));
-    else if (sameWords(before, item.text)) lines.push("  only white space or line breaks differ; as it stands:", ...wrapText(item.text, "  "));
-    else lines.push(...markedText(before, item.text, "  "));
+    if (how === "added") append(wrapText(item.text, "  "));
+    else if (before === undefined) {
+      lines.push("  earlier wording unavailable; as it stands:");
+      append(wrapText(item.text, "  "));
+    } else if (sameWords(before, item.text)) {
+      lines.push("  only white space or line breaks differ; as it stands:");
+      append(wrapText(item.text, "  "));
+    } else append(markedText(before, item.text, "  "));
   }
   const guardLabel = itemLabel(items.guard.id);
   const casesShown = since.changed.includes(guardLabel) || since.added.includes(guardLabel);
-  if (casesShown) lines.push(...caseLines(guard));
+  if (casesShown) append(caseLines(guard));
   const moved = new Set([...since.changed, ...since.added]);
   const unchanged = Object.keys(guard.inputs)
     .filter((label) => !moved.has(label))
     .sort(byText);
   if (unchanged.length > 0) {
-    lines.push("", "Unchanged, not printed here:", ...unchanged.map((label) => `  ${label} \u2014 ${current.get(label)?.file ?? ""}`));
+    lines.push("", "Unchanged, not printed here:");
+    for (const label of unchanged) append(wrapText(`${label} \u2014 ${current.get(label)?.file ?? ""}`, "  "));
   }
   if (!casesShown) lines.push("", `Not an approved input, not compared: the steps of its cases \u2014 ${guard.folder}/guard.yaml`);
   lines.push("", `To see the rule and every case with its steps: spex approve --full ${guard.name}`);

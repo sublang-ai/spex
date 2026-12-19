@@ -7,19 +7,27 @@
  * a longest common subsequence of word occurrences that prefers earlier
  * positions in the earlier text, then in the current one. At each gap
  * the words only the earlier text holds stand between `[-` and `-]`
- * before those only the current one holds between `{+` and `+}`; a
- * matched word stands once, on the lines of the current text, and a
- * line only the earlier text held stands where it stood; the same holds
- * before the first match and after the last. A mark is closed at each
- * line's end and opened again at the next line's start. What a text
- * holds that reads as a mark, a backslash, and a line that is `…` alone
- * are printed with a backslash before them. Of the marked text, every
- * line with a mark, and every line of the current text where the white
- * space or line break between two words matched next to each other
- * differs, is kept with the lines next to it, each run of other lines
- * standing as one `…`; such a difference ends the text with a notice.
- * What is kept is wrapped at 100 columns, only at white space, each
- * printed line keeping the text's own spacing.
+ * before those only the current one holds between `{+` and `+}`; the
+ * same holds before the first match and after the last. A matched word
+ * stands once, on the lines of the current text; words gone from a line
+ * of the earlier text stand on the current line of the next word of
+ * that line that stays, or of the last where none follows, and a line
+ * of the earlier text none of whose words stays stands as a line of its
+ * own where it stood. A mark is closed at
+ * each line's end, and at each break wrapping makes, and opened again
+ * at the next line's start. What a text holds that reads as a mark, a
+ * backslash, and a printed line that is `…` alone, as the text holds it
+ * or as wrapping leaves it, are printed with a backslash before them.
+ * Of the marked text, every line with a mark, and every line of the
+ * current text from the first to the second of two words matched next
+ * to each other whose white space or line break differs, is kept with
+ * the lines next to it, each run of other lines standing as one `…`;
+ * such a difference ends the text with a notice. What is kept is
+ * wrapped at 100 columns, only at white space; within a printed line,
+ * a line's own leading white space stays, and between two words stands
+ * the current text's white space where they stand next to each other
+ * in it, the earlier text's where both are gone and stand next to each
+ * other in it, and one space elsewhere.
  */
 
 /** The widest a wrapped line may be. */
@@ -47,12 +55,14 @@ export type MarkedLine = { indent: string; segments: Segment[]; spacing?: boolea
 export function wordsOf(text: string): Word[] {
   const words: Word[] = [];
   let line = 0;
-  let lineStart = 0;
+  // The next line break, found once and passed only by the words after
+  // it, so that a long line is not scanned again for each word.
+  let next = text.indexOf("\n");
   const pattern = /\S+/g;
   for (let match = pattern.exec(text); match !== null; match = pattern.exec(text)) {
-    for (let at = text.indexOf("\n", lineStart); at >= 0 && at < match.index; at = text.indexOf("\n", lineStart)) {
+    while (next >= 0 && next < match.index) {
       line += 1;
-      lineStart = at + 1;
+      next = text.indexOf("\n", next + 1);
     }
     words.push({ word: match[0], line, start: match.index, end: match.index + match[0].length });
   }
@@ -77,9 +87,10 @@ export function matchWords(earlier: readonly string[], current: readonly string[
   const n = a.length;
   const m = b.length;
   if (n === 0 || m === 0) return pairs;
-  // L[i][j]: the length of a longest common subsequence of a[i:] and b[j:].
+  // L[i][j]: the length of a longest common subsequence of a[i:] and
+  // b[j:], never more than the shorter list's length.
   const width = m + 1;
-  const L = new Uint32Array((n + 1) * width);
+  const L = Math.min(n, m) < 0xffff ? new Uint16Array((n + 1) * width) : new Uint32Array((n + 1) * width);
   for (let i = n - 1; i >= 0; i -= 1) {
     for (let j = m - 1; j >= 0; j -= 1) {
       L[i * width + j] =
@@ -150,9 +161,9 @@ export function escapeWord(word: string, ellipsisLine: boolean): string {
   return said;
 }
 
-/** The white space a line starts with. */
+/** The white space a line starts with, of whatever kind. */
 function indentOf(line: string): string {
-  return /^[ \t]*/.exec(line)?.[0] ?? "";
+  return /^\s*/.exec(line)?.[0] ?? "";
 }
 
 /** The white space between a word of a text and the word after it. */
@@ -238,9 +249,9 @@ export function markLines(earlier: string, current: string): MarkedLine[] {
     shownC = Math.max(shownC, c);
     return open(indentOf(cLines[c]), c, null);
   };
-  // The white space a word's own text holds before it, where the word
-  // before it in that text stands right before it on the printed line
-  // and on the same line of that text; one space otherwise.
+  // The current text's white space between two of its words that
+  // stand next to each other in it and on the printed line, the earlier
+  // text's between two words gone that do so in it, one space elsewhere.
   const sepOf = (token: Token, last: Token | null): string => {
     if (last === null) return "";
     const j = token.c;
@@ -248,34 +259,60 @@ export function markLines(earlier: string, current: string): MarkedLine[] {
       return between(current, cw, j - 1);
     }
     const i = token.e;
-    if (token.kind !== "new" && last.kind !== "new" && i !== null && last.e === i - 1 && ew[i - 1].line === ew[i].line) {
+    if (token.kind === "gone" && last.kind === "gone" && i !== null && last.e === i - 1 && ew[i - 1].line === ew[i].line) {
       return between(earlier, ew, i - 1);
     }
     return " ";
   };
-  for (const token of tokens) {
-    let into: Line;
+  // Each token's next matched word and the one before it, by their
+  // place among the tokens, -1 for none.
+  const nextSame: number[] = new Array<number>(tokens.length).fill(-1);
+  const lastSame: number[] = new Array<number>(tokens.length).fill(-1);
+  for (let at = tokens.length - 2; at >= 0; at -= 1) nextSame[at] = tokens[at + 1].kind === "same" ? at + 1 : nextSame[at + 1];
+  for (let at = 1; at < tokens.length; at += 1) lastSame[at] = tokens[at - 1].kind === "same" ? at - 1 : lastSame[at - 1];
+  const cLineOf = (at: number): number => cw[tokens[at].c as number].line;
+  /** The line of the current text `c` as it stands now, or a new one. */
+  const onC = (c: number): Line => {
     const now = line as Line | null;
-    if (token.c !== null) {
-      const at = cw[token.c].line;
-      into = now !== null && now.eOnly === null && now.c === at ? now : toC(at);
-    } else {
-      // A word gone.
-      const at = ew[token.e as number].line;
-      if (!matchedLines.has(at)) into = now !== null && now.eOnly === at ? now : open(indentOf(eLines[at]), null, at);
-      // A word gone from a line that keeps a matched word stands on the
-      // line where the gap is.
-      else if (now === null) into = toC(0);
-      else if (now.eOnly !== null) into = shownC < 0 ? toC(0) : open(indentOf(cLines[shownC]), shownC, null);
-      else into = now;
-    }
+    return now !== null && now.eOnly === null && now.c === c ? now : toC(c);
+  };
+  const put = (into: Line, token: Token): void => {
     const word =
       token.c !== null
         ? escapeWord(cw[token.c].word, ellipsis(cLines[cw[token.c].line]))
         : escapeWord(ew[token.e as number].word, ellipsis(eLines[ew[token.e as number].line]));
     into.segments.push({ word, kind: token.kind, sep: sepOf(token, into.last) });
     into.last = token;
-  }
+  };
+  // Words gone from a line that keeps a matched word, waiting for the
+  // current line they stand on.
+  let waiting: { token: Token; on: number }[] = [];
+  const release = (into: Line): void => {
+    for (const { token } of waiting) put(into, token);
+    waiting = [];
+  };
+  tokens.forEach((token, at) => {
+    if (token.kind === "gone") {
+      const from = ew[token.e as number].line;
+      if (!matchedLines.has(from)) {
+        const now = line as Line | null;
+        put(now !== null && now.eOnly === from ? now : open(indentOf(eLines[from]), null, from), token);
+      } else if (nextSame[at] >= 0 && ew[tokens[nextSame[at]].e as number].line === from) {
+        // A word gone before a word of its line that stays stands on
+        // the current line of that word, right before what the gap there
+        // adds.
+        waiting.push({ token, on: cLineOf(nextSame[at]) });
+      } else {
+        // After the last word of its line that stays, on that word's
+        // current line: only words gone from that line stand between.
+        put(onC(cLineOf(lastSame[at])), token);
+      }
+      return;
+    }
+    const on = cw[token.c as number].line;
+    if (waiting.length > 0 && waiting[0].on === on) release(onC(on));
+    put(onC(on), token);
+  });
   for (let blank = shownC + 1; blank < cLines.length; blank += 1) open("", blank, null);
   return lines.map(({ indent, segments, c, eOnly }) => ({
     indent: segments.length === 0 ? "" : indent,
@@ -321,46 +358,50 @@ export function elide(lines: readonly MarkedLine[]): (MarkedLine | null)[] {
 
 /** A marked line wrapped at the width, broken only at white space, each
  * part after `indent` and the line's own white space, the marks closed at
- * each part's end and opened again at the next part's start. */
+ * each part's end and opened again at the next part's start, and a part
+ * that wrapping leaves with `…` alone printed with a backslash before it. */
 export function wrapMarked(line: MarkedLine, indent: string, width = WIDTH): string[] {
   if (line.segments.length === 0) return [""];
   const lead = indent + line.indent;
-  const parts: string[] = [];
+  const parts: Segment[][] = [];
   let part: Segment[] = [];
   for (const segment of line.segments) {
     if (part.length > 0 && lead.length + renderSegments([...part, segment]).length > width) {
-      parts.push(lead + renderSegments(part));
+      parts.push(part);
       part = [segment];
     } else part.push(segment);
   }
-  parts.push(lead + renderSegments(part));
-  return parts;
+  parts.push(part);
+  return parts.map((words) =>
+    lead + renderSegments(words.length === 1 && words[0].word === "\u2026" ? [{ ...words[0], word: "\\\u2026" }] : words),
+  );
 }
 
-/** A plain text's lines, each wrapped at the width after `indent` and
- * its own white space, broken only at white space and keeping the rest
- * of it; a blank line stays empty. */
+/** A plain text's lines, each wrapped at the width after `indent`,
+ * broken only at white space, each printed line keeping the white space
+ * the text holds but where wrapping breaks it; an empty line stays
+ * empty. */
 export function wrapText(text: string, indent: string, width = WIDTH): string[] {
   const lines: string[] = [];
   for (const source of text.split("\n")) {
-    const trimmed = source.trimEnd();
-    if (trimmed.trim() === "") {
+    if (source === "") {
       lines.push("");
       continue;
     }
-    if (indent.length + trimmed.length <= width) {
-      lines.push(indent + trimmed);
+    const content = source.trimEnd();
+    if (indent.length + content.length <= width) {
+      lines.push(indent + source);
       continue;
     }
-    const lead = indent + indentOf(trimmed);
+    const lead = indent + indentOf(content);
     let part = "";
-    for (const [, sep, word] of trimmed.slice(indentOf(trimmed).length).matchAll(/(\s*)(\S+)/g)) {
+    for (const [, sep, word] of content.slice(indentOf(content).length).matchAll(/(\s*)(\S+)/g)) {
       if (part !== "" && lead.length + part.length + sep.length + word.length > width) {
         lines.push(lead + part);
         part = word;
       } else part = part === "" ? word : part + sep + word;
     }
-    if (part !== "") lines.push(lead + part);
+    lines.push(lead + part + source.slice(content.length));
   }
   return lines;
 }

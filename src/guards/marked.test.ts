@@ -79,8 +79,8 @@ describe("the marked text of an item's two wordings", () => {
     assert.deepEqual(markedText("A  B C", "A  B D"), ["  A  B [-C-] {+D+}"]);
     // Spacing beside an unmatched word is no matched pair's spacing.
     assert.deepEqual(markedText("A X B", "A  B"), ["  A [-X-] B"]);
-    // A word gone after a matched word keeps the earlier spacing before it.
-    assert.deepEqual(markedText("A  X", "A Y"), ["  A  [-X-] {+Y+}"]);
+    // Next to a word gone and a word kept, one space stands.
+    assert.deepEqual(markedText("A  X", "A Y"), ["  A [-X-] {+Y+}"]);
     // The earlier text's own spacing within a run of words gone.
     assert.deepEqual(markedText("a b  c d", "a d"), ["  a [-b  c-] d"]);
     assert.equal(spacingChanges("a b", "a b").differs, false);
@@ -96,7 +96,7 @@ describe("the marked text of an item's two wordings", () => {
     assert.ok(lines.every((line) => line.length <= 100), lines.join("\n"));
     assert.ok(lines.slice(0, -2).every((line) => /^ {2}\S/.test(line) && !/\S \S/.test(line.trim())), lines.join("\n"));
     assert.equal(lines.at(-1), "  next");
-    assert.ok(lines.at(-2)?.endsWith("w28  [-w29-] {+W29+}"), lines.join("\n"));
+    assert.ok(lines.at(-2)?.endsWith("w28 [-w29-] {+W29+}"), lines.join("\n"));
     const plain = wrapText(`- ${words.join("  ")}`, "  ");
     assert.ok(plain.length > 1);
     assert.ok(plain[0].startsWith("  - w0  w1  w2"), plain.join("\n"));
@@ -106,15 +106,21 @@ describe("the marked text of an item's two wordings", () => {
   });
 
   it("keeps the current text's lines, a line only the earlier text held standing where it stood, and closes a mark at each line's end", () => {
+    // A word gone stands on the current line of the next word of its
+    // line that stays, or of the last where none follows.
     assert.deepEqual(markedText("l1 X1\nX2\nX3 l3", "l1 Y1\nY2\nY3 l3"), [
       "  l1 [-X1-]",
       "  [-X2-]",
-      "  [-X3-] {+Y1+}",
+      "  {+Y1+}",
       "  {+Y2+}",
-      "  {+Y3+} l3",
+      "  [-X3-] {+Y3+} l3",
     ]);
+    assert.deepEqual(markedText("### lock-3\n\nNo transfer.", "### lock-3\n\ntransfer."), ["  \u2026", "", "  [-No-] transfer."]);
+    assert.deepEqual(markedText("a X\nb c", "a\nY b c"), ["  a [-X-]", "  {+Y+} b c"]);
     assert.deepEqual(markedText("a\nb\nc", "a\nc"), ["  a", "  [-b-]", "  c"]);
     assert.deepEqual(markedText("a b\nc d", "a d"), ["  a [-b c-] d"]);
+    // White space of any kind at a line's start stays.
+    assert.deepEqual(markedText("\u3000a b", "\u3000a c"), ["  \u3000a [-b-] {+c+}"]);
     // A line's own white space at its start stays, a blank line stays
     // blank, and a line two from a mark is left out.
     assert.deepEqual(markedText("- a\n  b c\n\nd", "- a\n  b X\n\nd"), ["  - a", "    b [-c-] {+X+}", "", "  \u2026"]);
@@ -131,6 +137,9 @@ describe("the marked text of an item's two wordings", () => {
     // A line holding only a text's own marks is no marked line.
     const far = "[-x-] {+y+}\n1\n2\n3\nend";
     assert.deepEqual(markedText(far, far.replace("end", "END")), ["  \u2026", "  3", "  [-end-]", "  {+END+}"]);
+    // A line that wrapping leaves with `…` alone, but for white space.
+    const context = `${"x".repeat(98)} \u2026`;
+    assert.deepEqual(markedText(`${context}\na`, `${context}\nb`), [`  ${"x".repeat(98)}`, "  \\\u2026", "  [-a-]", "  {+b+}"]);
   });
 
   it("leaves out each run of lines far from a mark, one … in its place", () => {
@@ -160,6 +169,11 @@ describe("the marked text of an item's two wordings", () => {
 
   it("wraps a plain text line by line, each after its own white space", () => {
     assert.deepEqual(wrapText("a  b\n\n  c", "  "), ["  a  b", "", "    c"]);
+    // White space at a line's end, a line of white space alone and
+    // white space of any kind at a line's start stay; at a break wrapping
+    // makes, it goes.
+    assert.deepEqual(wrapText("a  \n \t\n\u3000b", "  "), ["  a  ", "   \t", "  \u3000b"]);
+    assert.deepEqual(wrapText(`${"x".repeat(97)}  y  `, "  "), [`  ${"x".repeat(97)}`, "  y  "]);
     const long = `- ${"word ".repeat(30).trim()}`;
     const wrapped = wrapText(long, "  ");
     assert.ok(wrapped.length > 1);

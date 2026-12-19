@@ -100,6 +100,35 @@ const CASES = [
   "    4. leave who=ann -> holder=bob queue=1",
 ];
 
+/** The rule's sentence as the whole review prints it, and with
+ * `refuse` turned to `decline`. */
+const RULE_SAID = [
+  "  While a user holds the lock, when another user takes it, the lock shall stay with its holder,",
+  "  refuse the taker and report the taker among those waiting, as [lock-4] orders them.",
+];
+const RULE_DECLINED_SAID = RULE_SAID.map((line) => line.replace("refuse", "decline"));
+
+/** The whole review (guards-16) with the rule's sentence `rule` and,
+ * as step 5 prints, `standing`, then the `Approved` line. */
+function wholeReview(rule: readonly string[], standing: readonly string[]): string {
+  return [
+    `${GUARD} — the guard item:`,
+    "  When `spex verify` checks the lock, it shall find that a held lock stays with its holder [lock-3],",
+    "  reading the rule by these cases:",
+    "",
+    "lock-3 — the rule:",
+    ...rule,
+    ...CASES,
+    "",
+    "Also recorded, not printed here:",
+    "  item lock-4",
+    "",
+    ...standing,
+    APPROVED,
+    "",
+  ].join("\n");
+}
+
 describe("spex approve: what changed since the last approval", { concurrency: 4 }, () => {
   it("prints only that nothing changed, leaving the record's file untouched", async () => {
     const dir = await fresh();
@@ -154,12 +183,7 @@ describe("spex approve: what changed since the last approval", { concurrency: 4 
       write(dir, APPROVAL, before);
       const ran = await spex(dir, args);
       assert.equal(ran.code, 0, ran.stderr);
-      assert.ok(ran.stdout.startsWith(`${GUARD} — the guard item:\n`), ran.stdout);
-      assert.ok(ran.stdout.includes(`\n${CASES.slice(1).join("\n")}\n`), ran.stdout);
-      assert.ok(ran.stdout.endsWith(`\n\nSince the last approval:\n  changed: item lock-3\n${APPROVED}\n`), ran.stdout);
-      for (const absent of [HEAD_LINE, "changed: item lock-3 —", "Unchanged, not printed here:", STEPS_LINE, CLOSING]) {
-        assert.ok(!ran.stdout.includes(absent), `${args.join(" ")} prints no ${JSON.stringify(absent)}`);
-      }
+      assert.equal(ran.stdout, wholeReview(RULE_DECLINED_SAID, ["Since the last approval:", "  changed: item lock-3"]), args.join(" "));
     }
   });
 
@@ -169,21 +193,29 @@ describe("spex approve: what changed since the last approval", { concurrency: 4 
     write(dir, SPEC_FILE, swap(SPEC, "who comes first", "who stands first"));
     const ran = await spex(dir, ["approve", GUARD]);
     assert.equal(ran.code, 0, ran.stderr);
-    assert.deepEqual(entry(ran.stdout, "changed: item lock-4"), [
-      `changed: item lock-4 — ${SPEC_FILE}`,
-      "  …",
-      "",
-      "  When the holder leaves, the lock shall pass to the waiting user who [-comes-] {+stands+} first",
-      "  among ann, bob and cy.",
-    ]);
-    assert.ok(ran.stdout.includes(`\nUnchanged, not printed here:\n  item lock-3 — ${SPEC_FILE}\n  item lock-9 — ${SPEC_FILE}\n`), ran.stdout);
-    assert.ok(!ran.stdout.includes("While a user holds"), "no text of the rule");
-    assert.ok(!ran.stdout.includes(`permitted — ${WAITS}`), "no case");
-    const now = record(dir);
-    assert.deepEqual(
-      Object.keys(now.inputs).filter((label) => now.inputs[label] !== first.inputs[label]),
-      ["item lock-4"],
+    assert.equal(
+      ran.stdout,
+      [
+        HEAD_LINE,
+        "",
+        `changed: item lock-4 — ${SPEC_FILE}`,
+        "  …",
+        "",
+        "  When the holder leaves, the lock shall pass to the waiting user who [-comes-] {+stands+} first",
+        "  among ann, bob and cy.",
+        "",
+        "Unchanged, not printed here:",
+        `  item lock-3 — ${SPEC_FILE}`,
+        `  item lock-9 — ${SPEC_FILE}`,
+        "",
+        STEPS_LINE,
+        "",
+        CLOSING,
+        APPROVED,
+        "",
+      ].join("\n"),
     );
+    assert.deepEqual(record(dir), { ...first, inputs: { ...first.inputs, "item lock-4": sha(`### lock-4\n\n${LOCK_4.replace("comes", "stands")}`) } });
   });
 
   it("with the rule and a case's steps edited together, prints the rule's entry, no case, and that the steps are not compared", async () => {
@@ -192,10 +224,29 @@ describe("spex approve: what changed since the last approval", { concurrency: 4 
     write(dir, GUARD_FILE, swap(GUARD_YAML, "effect: { holder: bob, queue: 1 }", "effect: { holder: bob }"));
     const ran = await spex(dir, ["approve", GUARD]);
     assert.equal(ran.code, 0, ran.stderr);
-    assert.ok(ran.stdout.includes(`\nchanged: item lock-3 — ${SPEC_FILE}\n`), ran.stdout);
-    assert.ok(!ran.stdout.includes("leave who=ann"), "no case's steps");
-    assert.ok(!ran.stdout.includes(`permitted — ${NEXT}`), "no case");
-    assert.ok(ran.stdout.includes(`\n\n${STEPS_LINE}\n\n${CLOSING}\n`), ran.stdout);
+    assert.equal(
+      ran.stdout,
+      [
+        HEAD_LINE,
+        "",
+        `changed: item lock-3 — ${SPEC_FILE}`,
+        "  …",
+        "",
+        "  While a user holds the lock, when another user takes it, the lock shall stay with its holder,",
+        "  [-refuse-] {+decline+} the taker and report the taker among those waiting, as [[lock-4](#lock-4)]",
+        "  orders them.",
+        "",
+        "Unchanged, not printed here:",
+        `  item lock-4 — ${SPEC_FILE}`,
+        `  item lock-9 — ${SPEC_FILE}`,
+        "",
+        STEPS_LINE,
+        "",
+        CLOSING,
+        APPROVED,
+        "",
+      ].join("\n"),
+    );
   });
 
   it("in an item of many lines, keeps each marked line with the lines next to it, and closes a mark at each line it spans", async () => {
@@ -215,16 +266,20 @@ describe("spex approve: what changed since the last approval", { concurrency: 4 
     ]);
 
     const again = await fresh({ [SPEC_FILE]: many });
-    write(again, SPEC_FILE, swap(many, "to the waiting user\nwho comes first\namong ann,", "to the user\nwho waits longest\nthat is, ann,"));
+    // One run of words replaced, from the end of one line through the
+    // next to the start of the third, no word between kept.
+    write(again, SPEC_FILE, swap(many, "waiting user\nwho comes first\namong ann,", "waiting client\nthat waits longest\nof ann,"));
     const three = await spex(again, ["approve", GUARD]);
     assert.equal(three.code, 0, three.stderr);
     assert.deepEqual(entry(three.stdout, "changed: item lock-4"), [
       `changed: item lock-4 — ${SPEC_FILE}`,
       "  …",
       "  the lock shall pass",
-      "  to the [-waiting-] user",
-      "  who [-comes first among-] {+waits longest+}",
-      "  {+that is,+} ann,",
+      "  to the waiting [-user-]",
+      "  [-who comes first-]",
+      "  {+client+}",
+      "  {+that waits longest+}",
+      "  [-among-] {+of+} ann,",
       "  bob",
       "  …",
     ]);
@@ -297,67 +352,131 @@ describe("spex approve: what changed since the last approval", { concurrency: 4 
     write(dir, SPEC_FILE, changed);
     const ran = await spex(dir, ["approve", GUARD]);
     assert.equal(ran.code, 0, ran.stderr);
-    const order = ran.stdout.split("\n").filter((line) => /^(changed|added|gone): /.test(line));
-    assert.deepEqual(order, [
-      `changed: item lock-3 — ${SPEC_FILE}`,
-      "gone: item lock-4",
-      `added: item lock-5 — ${SPEC_FILE}`,
-      `changed: item lock-9 — ${SPEC_FILE}`,
-    ]);
-    assert.deepEqual(entry(ran.stdout, "gone: item lock-4"), [
-      "gone: item lock-4",
-      "  ### lock-4",
-      "",
-      "  When the holder leaves, the lock shall pass to the waiting user who comes first among ann, bob and",
-      "  cy.",
-    ]);
-    assert.deepEqual(entry(ran.stdout, "added: item lock-5"), [`added: item lock-5 — ${SPEC_FILE}`, "  ### lock-5", "", "  The lock shall serve ann, bob and cy alike."]);
-    assert.ok(!ran.stdout.includes("Unchanged, not printed here:"), ran.stdout);
-    assert.ok(ran.stdout.includes(`\npermitted — ${WAITS}\n`), "the cases, the guard item having changed");
+    assert.equal(
+      ran.stdout,
+      [
+        HEAD_LINE,
+        "",
+        `changed: item lock-3 — ${SPEC_FILE}`,
+        "  …",
+        "",
+        "  While a user holds the lock, when another user takes it, the lock shall stay with its holder,",
+        "  refuse the taker and report the taker among those waiting, as [-[[lock-4](#lock-4)] orders them.-]",
+        "  {+[[lock-5](#lock-5)] says.+}",
+        "",
+        "gone: item lock-4",
+        "  ### lock-4",
+        "",
+        "  When the holder leaves, the lock shall pass to the waiting user who comes first among ann, bob and",
+        "  cy.",
+        "",
+        `added: item lock-5 — ${SPEC_FILE}`,
+        "  ### lock-5",
+        "",
+        "  The lock shall serve ann, bob and cy alike.",
+        "",
+        `changed: item lock-9 — ${SPEC_FILE}`,
+        "  …",
+        "",
+        "  When `spex verify` checks the lock, it shall find that a held lock [-stays-] {+remains+} with its",
+        "  holder [[lock-3](#lock-3)], reading the rule by these cases:",
+        "",
+        "  …",
+        ...CASES,
+        "",
+        CLOSING,
+        APPROVED,
+        "",
+      ].join("\n"),
+    );
   });
 
   it("says the earlier wording is unavailable where it was never committed, and records all the same", async () => {
     const dir = await project();
+    const first = record(dir);
     // The commit holds the record, but neither approved wording.
     write(dir, SPEC_FILE, swap(swap(SPEC, "refuse the taker", "turn away the taker"), "who comes first", "who stands first"));
     repository(dir);
     write(dir, SPEC_FILE, swap(swap(SPEC, "refuse the taker", "decline the taker"), ", as [[lock-4](#lock-4)] orders them.", "."));
     const ran = await spex(dir, ["approve", GUARD]);
     assert.equal(ran.code, 0, ran.stderr);
-    assert.deepEqual(entry(ran.stdout, "changed: item lock-3").slice(0, 3), [
-      `changed: item lock-3 — ${SPEC_FILE}`,
-      "  earlier wording unavailable; as it stands:",
-      "  ### lock-3",
-    ]);
-    assert.deepEqual(entry(ran.stdout, "gone: item lock-4"), ["gone: item lock-4", "  earlier wording unavailable"]);
-    assert.ok(ran.stdout.endsWith(`${APPROVED}\n`), ran.stdout);
-    assert.deepEqual(Object.keys(record(dir).inputs), ["item lock-3", "item lock-9"]);
+    const rule = "While a user holds the lock, when another user takes it, the lock shall stay with its holder, decline the taker and report the taker among those waiting.";
+    assert.equal(
+      ran.stdout,
+      [
+        HEAD_LINE,
+        "",
+        `changed: item lock-3 — ${SPEC_FILE}`,
+        "  earlier wording unavailable; as it stands:",
+        "  ### lock-3",
+        "",
+        "  While a user holds the lock, when another user takes it, the lock shall stay with its holder,",
+        "  decline the taker and report the taker among those waiting.",
+        "",
+        "gone: item lock-4",
+        "  earlier wording unavailable",
+        "",
+        "Unchanged, not printed here:",
+        `  item lock-9 — ${SPEC_FILE}`,
+        "",
+        STEPS_LINE,
+        "",
+        CLOSING,
+        APPROVED,
+        "",
+      ].join("\n"),
+    );
+    assert.deepEqual(record(dir), { ...first, inputs: { "item lock-3": sha(`### lock-3\n\n${rule}`), "item lock-9": first.inputs["item lock-9"] } });
   });
 
   it("says the earlier wording is unavailable with no repository and with no Git, and records all the same", async () => {
     const unavailable = (stdout: string): void => {
-      assert.deepEqual(entry(stdout, "changed: item lock-3").slice(0, 3), [
-        `changed: item lock-3 — ${SPEC_FILE}`,
-        "  earlier wording unavailable; as it stands:",
-        "  ### lock-3",
-      ]);
+      assert.equal(
+        stdout,
+        [
+          HEAD_LINE,
+          "",
+          `changed: item lock-3 — ${SPEC_FILE}`,
+          "  earlier wording unavailable; as it stands:",
+          "  ### lock-3",
+          "",
+          "  While a user holds the lock, when another user takes it, the lock shall stay with its holder,",
+          "  decline the taker and report the taker among those waiting, as [[lock-4](#lock-4)] orders them.",
+          "",
+          "Unchanged, not printed here:",
+          `  item lock-4 — ${SPEC_FILE}`,
+          `  item lock-9 — ${SPEC_FILE}`,
+          "",
+          STEPS_LINE,
+          "",
+          CLOSING,
+          APPROVED,
+          "",
+        ].join("\n"),
+      );
     };
+    const declined = (first: Record): Record => ({
+      ...first,
+      inputs: { ...first.inputs, "item lock-3": sha(`### lock-3\n\n${STATEMENT.replace("refuse", "decline")}`) },
+    });
     const gone = await fresh();
+    const goneFirst = record(gone);
     rmSync(join(gone, ".git"), { recursive: true, force: true });
     write(gone, SPEC_FILE, RULE_DECLINES);
     const noRepository = await spex(gone, ["approve", GUARD]);
     assert.equal(noRepository.code, 0, noRepository.stderr);
     unavailable(noRepository.stdout);
-    assert.equal(record(gone).inputs["item lock-3"], sha(`### lock-3\n\n${STATEMENT.replace("refuse", "decline")}`));
+    assert.deepEqual(record(gone), declined(goneFirst));
 
     const dir = await fresh();
+    const dirFirst = record(dir);
     write(dir, SPEC_FILE, RULE_DECLINES);
     const empty = join(scratch, "no-git");
     mkdirSync(empty, { recursive: true });
     const noGit = await spex(dir, ["approve", GUARD], { env: { PATH: empty } });
     assert.equal(noGit.code, 0, noGit.stderr);
     unavailable(noGit.stdout);
-    assert.equal(record(dir).inputs["item lock-3"], sha(`### lock-3\n\n${STATEMENT.replace("refuse", "decline")}`));
+    assert.deepEqual(record(dir), declined(dirFirst));
   });
 
   it("draws the marked text against the wording whose digest the record holds, held only by a commit before HEAD", async () => {
@@ -403,12 +522,19 @@ describe("spex approve: what changed since the last approval", { concurrency: 4 
 
   it("keeps a line's doubled space beside a word change, and ends the entry with the notice", async () => {
     const dir = await fresh();
-    write(dir, SPEC_FILE, swap(SPEC, "stay with its holder,", "stay  with its owner,"));
+    // `A B C` turned to `A  B D`.
+    write(dir, SPEC_FILE, swap(SPEC, "with its holder,", "with  its owner,"));
     const ran = await spex(dir, ["approve", GUARD]);
     assert.equal(ran.code, 0, ran.stderr);
-    const lines = entry(ran.stdout, "changed: item lock-3");
-    assert.ok(lines.some((line) => line.endsWith("the lock shall stay  with its [-holder,-]")), lines.join("\n"));
-    assert.equal(lines.at(-1), "  white space or line breaks also differ");
+    assert.deepEqual(entry(ran.stdout, "changed: item lock-3"), [
+      `changed: item lock-3 — ${SPEC_FILE}`,
+      "  …",
+      "",
+      "  While a user holds the lock, when another user takes it, the lock shall stay with  its [-holder,-]",
+      "  {+owner,+} refuse the taker and report the taker among those waiting, as [[lock-4](#lock-4)]",
+      "  orders them.",
+      "  white space or line breaks also differ",
+    ]);
   });
 
   it("draws the marked text against the wording held only by a merge's second parent, under another path of the specs tree", async () => {
@@ -437,10 +563,7 @@ describe("spex approve: what changed since the last approval", { concurrency: 4 
     write(dir, APPROVAL, "not json\n");
     const ran = await spex(dir, ["approve", GUARD]);
     assert.equal(ran.code, 0, ran.stderr);
-    assert.ok(ran.stdout.startsWith(`${GUARD} — the guard item:\n  When \`spex verify\` checks the lock`), ran.stdout);
-    assert.ok(ran.stdout.includes("\n\nlock-3 — the rule:\n"), ran.stdout);
-    assert.ok(ran.stdout.includes(`\n${CASES.slice(1).join("\n")}\n`), ran.stdout);
-    assert.ok(ran.stdout.endsWith(`\n\nThe last record cannot be read — ${APPROVAL}: not readable as JSON.\n${APPROVED}\n`), ran.stdout);
+    assert.equal(ran.stdout, wholeReview(RULE_SAID, [`The last record cannot be read — ${APPROVAL}: not readable as JSON.`]));
     assert.equal(read(dir, APPROVAL), first);
   });
 
