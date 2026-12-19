@@ -875,7 +875,7 @@ export const events = {
     }
     const report = await exportEnvironment({
       root,
-      lock: { format: 1, requests: '0'.repeat(64), packages },
+      lock: { format: 2, requests: '0'.repeat(64), packages },
       workingFolder: root,
       userHome: null,
       agents: [],

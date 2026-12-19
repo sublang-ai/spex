@@ -16,7 +16,7 @@ import { promisify } from "node:util";
 
 import { fileVersion } from "../files.js";
 import { makeRelease, startStandinRegistry, type StandinRegistry } from "../../testing/index.js";
-import { ContentStore, gitSource, install, packFiles, parseRequests, publishRelease, readRelease, RegistryClient, resolve, sha256Hex, unpackRelease, writeLock, type Lock } from "./index.js";
+import { ContentStore, gitSource, install, packFiles, parseRequests, publishRelease, readReleaseFolder, RegistryClient, resolve, sha256Hex, unpackRelease, writeLock, type Lock } from "./index.js";
 
 const scratches: string[] = [];
 const scratch = (): string => {
@@ -25,7 +25,7 @@ const scratch = (): string => {
   return dir;
 };
 const NAME = "acme/ship-kit";
-const BASE = "playbooks/en/ship/";
+const BASE = "playbooks/ship/";
 const CLI = fileURLToPath(new URL("../../cli.js", import.meta.url));
 const kept: Record<string, string> = {
   [`${BASE}ship.md`]: "# Ship\n",
@@ -42,9 +42,9 @@ const kept: Record<string, string> = {
   [`${BASE}other.fsm.bundle.mjs`]: "export {};\n",
   [`${BASE}support/ship.fsm.bundle.mjs`]: "export {};\n",
   [`${BASE}support/ship.prompt-contract.test.ts`]: "export {};\n",
-  "skills/en/help/SKILL.md": "---\nname: help\ndescription: Help\n---\n",
-  "skills/en/help/ship.playbook/ship.prompt-contract.test.ts": "export {};\n",
-  "skills/en/help/ship.fsm.bundle.mjs": "export {};\n",
+  "skills/help/SKILL.md": "---\nname: help\ndescription: Help\n---\n",
+  "skills/help/ship.playbook/ship.prompt-contract.test.ts": "export {};\n",
+  "skills/help/ship.fsm.bundle.mjs": "export {};\n",
   "applets/view/index.html": "<!doctype html><title>View</title>\n",
   "applets/view/ship.playbook/ship.prompt-contract.test.ts": "export {};\n",
   "applets/view/ship.fsm.bundle.mjs": "export {};\n",
@@ -74,9 +74,9 @@ after(async () => {
 
 async function fixture(dir: string): Promise<string> {
   return makeRelease(dir, {
-    format: 2, org: "acme", name: "ship-kit", version: "1.0.0",
+    format: 3, org: "acme", name: "ship-kit", version: "1.0.0",
     description: "Ship kit", license: "Apache-2.0",
-    artifacts: { ship: { kind: "playbook", language: "en" }, help: { kind: "skill", language: "en" }, view: { kind: "applet" } },
+    main: ["playbooks/ship", "skills/help", "applets/view"],
   }, { ...kept, ...generated, ...compilerSupport });
 }
 
@@ -111,11 +111,11 @@ test("environments-19/24: folder reads, CLI previews and registry installs omit 
   const root = scratch();
   const folder = await fixture(join(root, "spex-packages/acme/ship-kit"));
   const before = filesUnder(folder);
-  const release = await readRelease(folder);
+  const release = await readReleaseFolder(folder);
   assert.deepEqual(release.files.map((file) => file.path), expected, "[environments-1] exact release file set");
 
   // The path source is read in place, with no compiler outputs deleted.
-  const text = `format: 1\nregistry: ${registry.url}\npackages:\n  ${NAME}: { path: spex-packages/acme/ship-kit }\n`;
+  const text = `format: 2\nregistry: ${registry.url}\npackages:\n  ${NAME}: { path: spex-packages/acme/ship-kit }\n`;
   writeFileSync(join(root, "spex.yaml"), text);
   const cache = join(scratch(), "cache");
   const git = gitSource(cache);
@@ -131,11 +131,11 @@ test("environments-19/24: folder reads, CLI previews and registry installs omit 
   assert.deepEqual(preview.stdout.split("\n").filter((line) => line.startsWith("  ")).map((line) => line.slice(2)), expected);
   assert.deepEqual(registry.script.requests.filter((request) => request.startsWith("PUT ")), [], "[environments-59] the preview uploads nothing");
 
-  await publishRelease(client, folder);
+  await publishRelease(registry.publisher("acme"), folder);
   const archive = unpackRelease(await client.archive(NAME, "1.0.0"), "ship-kit");
   assert.deepEqual(archive.issues, []);
   assert.deepEqual(archive.files.map((file) => file.path), expected);
-  const second = await installed(`format: 1\npackages:\n  ${NAME}: { version: 1.0.0 }\n`);
+  const second = await installed(`format: 2\npackages:\n  ${NAME}: { version: 1.0.0 }\n`);
   assert.deepEqual(Object.keys(filesUnder(second.root)).sort(), expected);
   assert.deepEqual(filesUnder(folder), before, "publishing leaves the author's files intact");
 });
@@ -154,11 +154,17 @@ test("environments-21: new Git resolutions exclude compiler-owned paths while ex
   git("init", "--quiet");
   git("add", ".");
   git("-c", "user.name=Spex Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "Release fixture");
-  const text = `format: 1\npackages:\n  ${NAME}: { git: ${JSON.stringify(folder)}, rev: HEAD }\n`;
+  const text = `format: 2\npackages:\n  ${NAME}: { git: ${JSON.stringify(folder)}, rev: HEAD }\n`;
   await t.test("a new Git resolution and install select the filtered files", async () => {
     const fresh = await installed(text);
     assert.deepEqual(fresh.lock.packages[NAME]!.files.map((file) => file.path), expected);
     assert.deepEqual(Object.keys(filesUnder(fresh.root)).sort(), expected);
+  });
+  await t.test("a Git lock cannot silently omit a supporting file", async () => {
+    await assert.rejects(installed(text, (lock) => {
+      const pkg = lock.packages[NAME]!;
+      pkg.files = pkg.files.filter((file) => file.path !== `${BASE}ship.ts`);
+    }), /Git inventory.*ship\.ts is absent from spex\.lock/);
   });
   await t.test("an existing Git lock installs every previously selected file", async () => {
     const legacy = await installed(text, (lock) => {
@@ -170,10 +176,32 @@ test("environments-21: new Git resolutions exclude compiler-owned paths while ex
     }
   });
   await t.test("a registry release published by an older reader installs whole", async () => {
-    await client.publish(NAME, "1.1.0", packFiles("ship-kit", legacyFiles.map((file) => file.path === "meta.yaml"
+    await registry.publisher("acme").publish(NAME, "1.1.0", packFiles("ship-kit", legacyFiles.map((file) => file.path === "meta.yaml"
       ? { ...file, data: Buffer.from(raw["meta.yaml"]!.replace("version: 1.0.0", "version: 1.1.0")) } : file)));
-    const legacy = await installed(`format: 1\npackages:\n  ${NAME}: { version: 1.1.0 }\n`);
+    const legacy = await installed(`format: 2\npackages:\n  ${NAME}: { version: 1.1.0 }\n`);
     assert.deepEqual(Object.keys(filesUnder(legacy.root)).sort(), legacyPaths);
     for (const file of Object.keys(generated)) assert.ok(existsSync(join(legacy.root, file)));
   });
+});
+
+test("environments-87: old folder and Git inputs identify the recovery for each source without registry reads", async () => {
+  const root = scratch();
+  const dir = await makeRelease(join(root, "legacy"), {
+    format: 2, org: "acme", name: "ship-kit", version: "1.0.0",
+    description: "Ship kit", license: "Apache-2.0",
+    artifacts: { ship: { kind: "playbook", language: "en" } },
+  }, { "playbooks/en/ship/ship.md": "# Ship\n" });
+  const git = (...args: string[]): Buffer => execFileSync("git", ["-C", dir, ...args]);
+  git("init", "--quiet");
+  git("add", ".");
+  git("-c", "user.name=Spex Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "Legacy fixture");
+  registry.script.clearRequests();
+  for (const [source, guidance] of [
+    [{ path: "legacy" }, /spex migrate <source> <destination>.*separate format 3 folder/],
+    [{ git: dir, rev: "HEAD" }, /Git revision containing a migrated format 3 folder/],
+  ] as const) {
+    const text = JSON.stringify({ format: 2, packages: { [NAME]: source } });
+    await assert.rejects(resolve({ requests: parseRequests(text), requestsText: text, registry: client, pathRoot: root, git: gitSource(scratch()) }), guidance);
+  }
+  assert.deepEqual(registry.script.requests, []);
 });

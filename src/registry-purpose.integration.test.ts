@@ -65,7 +65,7 @@ test("cli-17: the packed CLI and shared clients isolate registry purpose at the 
       const next = { access: "registry-replacement", refresh: "refresh-replacement", accessExpiresAt: Date.now() + 3_600_000 };
       grants.set(next.access, { scope: "registry", refresh: next.refresh });
       assert.ok(store.replace(held, next));
-      return answer({ error: { code: "token_revoked" } }, 401);
+      return answer({ error: { code: "token_revoked", message: "This device was signed out." } }, 401);
     }
     if (path === "/api/v1/auth/device") { const code = `code-${++next}`; codes.set(code, body.scope); return answer({ device_code: code, user_code: code, verification_uri: `${origin}/device`, expires_in: 60, interval: 0.001 }); }
     if (path === "/api/v1/auth/token") {
@@ -81,22 +81,22 @@ test("cli-17: the packed CLI and shared clients isolate registry purpose at the 
     if (path === "/api/v1/auth/revoke") { if (grants.get(bearer!)?.scope !== body.scope) return answer({ error: "invalid_token" }, 401); grants.delete(bearer!); return answer({}); }
     if (path === "/api/v1/whoami?scope=registry" || path === "/api/v1/host/me") {
       const scope = path.includes("whoami") ? "registry" : "space";
-      if (grants.get(bearer!)?.scope !== scope || (scope === "registry" && rejectRegistry)) return answer({ error: { code: "invalid_token" } }, 401);
+      if (grants.get(bearer!)?.scope !== scope || (scope === "registry" && rejectRegistry)) return answer({ error: { code: "invalid_token", message: "The token is not known." } }, 401);
       return answer(account);
     }
     if (path === "/api/v1/host/credential") {
-      if (grants.get(bearer!)?.scope !== "space" || body.origin !== gitOrigin) return answer({ error: { code: "bad_request" } }, 400);
+      if (grants.get(bearer!)?.scope !== "space" || body.origin !== gitOrigin) return answer({ error: { code: "bad_request", message: "The credential request is invalid." } }, 400);
       return answer({ username: "git-user", secret: "git-credential", expires_at: credentialExpiry });
     }
     if (path.startsWith("/api/v1/search?")) { assert.equal(bearer, undefined); return answer({ results: [] }); }
-    return answer({ error: { code: "not_found" } }, 404);
+    return answer({ error: { code: "not_found", message: "Not found." } }, 404);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
     const { cli: entry } = installPackedCli(scratch);
     const run = (...args: string[]) => runCli(entry, home, work, ...args);
-    writeFileSync(join(work, "spex.yaml"), `format: 1\nregistry: ${origin}\nspace: https://private.example\npackages: {}\n`);
+    writeFileSync(join(work, "spex.yaml"), `format: 2\nregistry: ${origin}\nspace: https://private.example\npackages: {}\n`);
     const login = await run("login");
     assert.equal(login.code, 0, login.out);
     assert.match(login.out, /^Signed in at Registry as @reader\.$/m, "[cli-10] the registry named by its descriptor, the login in whoami's grammar");
@@ -197,25 +197,24 @@ test("cli-17: the packed CLI and shared clients isolate registry purpose at the 
 
 test("missing registry settings select public packages independently of Space and preserve locked provenance", async () => {
   const home = { origin: "https://private.example", instances: [] };
-  assert.deepEqual(environmentRegistry(parseRequests("format: 1\npackages: {}\n"), home), { origin: PUBLIC_REGISTRY_ORIGIN, scope: "registry", legacy: false });
-  assert.deepEqual(environmentRegistry(parseRequests("format: 1\nspace: https://team.example\npackages: {}\n"), home), { origin: PUBLIC_REGISTRY_ORIGIN, scope: "registry", legacy: false });
+  assert.deepEqual(environmentRegistry(parseRequests("format: 2\npackages: {}\n"), home), { origin: PUBLIC_REGISTRY_ORIGIN, scope: "registry", legacy: false });
+  assert.deepEqual(environmentRegistry(parseRequests("format: 2\nspace: https://team.example\npackages: {}\n"), home), { origin: PUBLIC_REGISTRY_ORIGIN, scope: "registry", legacy: false });
   assert.deepEqual(environmentRegistry(null, home), { origin: PUBLIC_REGISTRY_ORIGIN, scope: "registry", legacy: false });
   assert.deepEqual(installRegistryOrder("https://packages.example", "https://locked.example", ["https://private.example"], { independent: true }), [{ origin: "https://locked.example" }]);
   assert.deepEqual(installRegistryOrder("https://packages.example", "https://locked.example", ["https://private.example"]), [{ origin: "https://locked.example" }], "older callers cannot inherit signed-in Space sources");
   const scratch = mkdtempSync(join(tmpdir(), "spex-registry-new-"));
   try {
     const work = join(scratch, "work"); mkdirSync(work);
-    const skill = join(work, "greet"); mkdirSync(skill);
-    writeFileSync(join(skill, "SKILL.md"), "---\nname: greet\ndescription: Greet the reader.\n---\nHello.\n");
-    const exported = await cli(join(scratch, "home"), work, "export", "acme/hello", "--skill", "greet");
-    assert.equal(exported.code, 0, exported.out);
-    assert.equal(existsSync(join(work, "spex.yaml")), false, "export requests nothing");
+    await makeRelease(join(work, "spex-packages/acme/hello"), {
+      format: 3, org: "acme", name: "hello", version: "1.0.0", main: ["skills/greet"],
+    }, { "skills/greet/SKILL.md": "---\nname: greet\ndescription: Greet the reader.\n---\nHello.\n" });
+    assert.equal(existsSync(join(work, "spex.yaml")), false, "a release folder requests nothing");
     const result = await cli(join(scratch, "home"), work, "add", "acme/hello", "--path", "spex-packages/acme/hello");
     assert.equal(result.code, 0, result.out);
     const manifest = parse(readFileSync(join(work, "spex.yaml"), "utf8"));
     assert.equal(manifest.registry, PUBLIC_REGISTRY_ORIGIN);
     assert.equal(manifest.space, undefined);
-    const seed = await makeRelease(join(scratch, "seed"), { format: 2, org: "sublang", name: "playbooks", version: "1.0.0", artifacts: { greet: { kind: "skill", language: "en" } } }, { "skills/en/greet/SKILL.md": "---\nname: greet\ndescription: Greet.\n---\nHello.\n" });
+    const seed = await makeRelease(join(scratch, "seed"), { format: 3, org: "sublang", name: "playbooks", version: "1.0.0", main: ["skills/greet"] }, { "skills/greet/SKILL.md": "---\nname: greet\ndescription: Greet.\n---\nHello.\n" });
     const builtin = { name: "sublang/playbooks" as const, version: "1.0.0", dir: seed };
     const paired = join(scratch, "paired"); mkdirSync(paired);
     prepareBuiltinEnvironment(paired, builtin, "https://private.example", "https://private.example");
@@ -228,7 +227,7 @@ test("missing registry settings select public packages independently of Space an
     assert.equal(readFileSync(join(paired, "spex.lock"), "utf8"), pairedLock);
     const legacy = join(scratch, "legacy"); mkdirSync(legacy);
     writeFileSync(join(legacy, "spex.yaml"), "format: 1\nspace: https://private.example\npackages: {}\n");
-    ensureBuiltinRequest(legacy, "1.0.0");
+    assert.throws(() => ensureBuiltinRequest(legacy, "1.0.0"), /format 1.*review.*IDE/);
     assert.equal(parse(readFileSync(join(legacy, "spex.yaml"), "utf8")).registry, undefined);
     const gone = join(scratch, "gone");
     assert.equal(ensureBuiltinRequest(gone, "1.0.0"), false, "a root that does not exist is left as it is");
@@ -251,17 +250,17 @@ test("real CLI installs public packages, isolates private reads and publishing, 
   writeFileSync(join(home, "home.yaml"), homeText);
   fileCredentialStore(home, first.url).replace(null, oldPair);
   fileCredentialStore(home, unrelated.url).replace(null, oldPair);
-  const manifest = (org: string) => ({ format: 2, org, name: "hello", version: "1.0.0", description: "Hello", license: "Apache-2.0", artifacts: { greet: { kind: "skill", language: "en" } } });
-  const files = { "skills/en/greet/SKILL.md": "---\nname: greet\ndescription: Greet.\n---\nHello.\n" };
+  const manifest = (org: string) => ({ format: 3, org, name: "hello", version: "1.0.0", description: "Hello", license: "Apache-2.0", main: ["skills/greet"] });
+  const files = { "skills/greet/SKILL.md": "---\nname: greet\ndescription: Greet.\n---\nHello.\n" };
   try {
     const publicFolder = await makeRelease(join(scratch, "public"), manifest("demo"), files);
     const privateFolder = await makeRelease(join(scratch, "private"), manifest("private"), files);
-    await publishRelease(new RegistryClient({ url: first.url }), publicFolder);
-    await publishRelease(new RegistryClient({ url: first.url }), privateFolder);
-    await publishRelease(new RegistryClient({ url: unrelated.url }), publicFolder);
+    await publishRelease(first.publisher("demo"), publicFolder);
+    await publishRelease(first.publisher("private"), privateFolder);
+    await publishRelease(unrelated.publisher("demo"), publicFolder);
     first.script.setPrivate("private", [pair.access]);
     first.script.setOrgs(pair.access, [{ name: "private", path: "private", role: "Owner" }]);
-    const text = `format: 1\nregistry: ${first.url}\nspace: ${unrelated.url}\npackages: {}\n`;
+    const text = `format: 2\nregistry: ${first.url}\nspace: ${unrelated.url}\npackages: {}\n`;
     writeFileSync(join(work, "spex.yaml"), text);
     first.script.clearRequests();
     const publicInstall = await cli(home, work, "add", "demo/hello@1.0.0");
@@ -276,7 +275,7 @@ test("real CLI installs public packages, isolates private reads and publishing, 
     assert.equal((await cli(home, work, "remove", "demo/hello")).code, 0);
     const privateInstall = await cli(home, work, "add", "private/hello@1.0.0");
     assert.equal(privateInstall.code, 0, privateInstall.out);
-    assert.match(readFileSync(join(work, ".spex/packages/private/hello/skills/en/greet/SKILL.md"), "utf8"), /Hello/);
+    assert.match(readFileSync(join(work, ".spex/packages/private/hello/skills/greet/SKILL.md"), "utf8"), /Hello/);
     assert.ok(first.script.received.some((request) => request.path.includes("private") && request.bearer));
     mkdirSync(join(work, "spex-packages/private"), { recursive: true });
     const own = join(work, "spex-packages/private/owned");
@@ -296,9 +295,9 @@ test("real CLI installs public packages, isolates private reads and publishing, 
     const isolated = join(scratch, "isolated"); mkdirSync(isolated);
     const locked = parseLock(readFileSync(join(work, "spex.lock"), "utf8"));
     const resolution = locked.packages["private/hello"];
-    const isolatedText = `format: 1\nregistry: ${unrelated.url}\npackages:\n  private/hello: {version: 1.0.0}\n`;
+    const isolatedText = `format: 2\nregistry: ${unrelated.url}\npackages:\n  private/hello: {version: 1.0.0}\n`;
     writeFileSync(join(isolated, "spex.yaml"), isolatedText);
-    writeFileSync(join(isolated, "spex.lock"), serializeLock({ format: 1, requests: requestsDigest(isolatedText), packages: { "private/hello": resolution } }));
+    writeFileSync(join(isolated, "spex.lock"), serializeLock({ format: 2, requests: requestsDigest(isolatedText), packages: { "private/hello": resolution } }));
     first.script.clearRequests(); unrelated.script.clearRequests();
     const isolatedResult = await cli(join(scratch, "fresh-home"), isolated, "install");
     assert.equal(isolatedResult.code, 1, isolatedResult.out);
@@ -308,7 +307,7 @@ test("real CLI installs public packages, isolates private reads and publishing, 
     fileCredentialStore(readerHome, first.url, "registry").replace(null, pair);
     const restored = await cli(readerHome, isolated, "install");
     assert.equal(restored.code, 0, restored.out);
-    assert.match(readFileSync(join(isolated, ".spex/packages/private/hello/skills/en/greet/SKILL.md"), "utf8"), /Hello/);
+    assert.match(readFileSync(join(isolated, ".spex/packages/private/hello/skills/greet/SKILL.md"), "utf8"), /Hello/);
     assert.deepEqual(parseLock(readFileSync(join(isolated, "spex.lock"), "utf8")).packages["private/hello"].source, resolution.source);
     assert.equal(unrelated.script.requests.length, 0);
   } finally {

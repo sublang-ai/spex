@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+// Folder conversion has no environment, home or registry (cli-24).
+import { FormatError, migrateRelease } from "../lib/environment/index.js";
+import { parsed, Refusal, type Command } from "./run.js";
+
+export const migrate: Command = async (args) => {
+  const { positionals } = parsed("migrate", args, {}, { min: 2, max: 2 });
+  const [source, destination] = positionals;
+  const report = await migrateRelease(source!, destination!).catch((error) => {
+    if (error.code === "EEXIST") throw new Refusal(`${destination} already exists — choose a new destination`);
+    if (error instanceof FormatError) {
+      const issues = error.issues.map(({ path, message }) => `${path ?? source}: ${message}`);
+      throw new Refusal(`${issues.join("\n")} — fix the source, then retry`);
+    }
+    if (error.code === "ENOENT") throw new Refusal(`${source} has no format 2 release — check the source folder`);
+    if (error.code === "EINVAL") throw new Refusal(`${destination} must be outside the source folder`);
+    throw new Refusal(`cannot copy ${source} to ${destination} — check the folders and permissions`);
+  });
+  console.log([
+    `Migrated ${report.name} to ${report.destination}`,
+    `main: ${report.main.join(", ")}`,
+    ...report.paths.map(({ from, to }) => `${from} -> ${to}`),
+    `Removed metadata: ${JSON.stringify(report.removed)}`,
+    ...report.warnings.map((warning) => `Warning: ${warning}`),
+  ].join("\n"));
+};

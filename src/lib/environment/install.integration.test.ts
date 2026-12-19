@@ -23,6 +23,8 @@ import {
   ENGINE_LINKS_EXCLUDE,
   install,
   InstallError,
+  LockError,
+  readLock,
   parseRequests,
   publishRelease,
   RegistryClient,
@@ -47,7 +49,7 @@ before(async () => {
   client = new RegistryClient({ url: registry.url });
   const dir = join(scratch("spex-cli-release-"), "release");
   await makeRelease(dir, manifestOf("acme/ship-kit", "1.0.0", { ship: { kind: "playbook", language: "en" } }), playbookFiles("ship"));
-  await publishRelease(client, dir);
+  await publishRelease(registry.publisher("acme"), dir);
 });
 
 after(async () => {
@@ -57,13 +59,13 @@ after(async () => {
 
 function manifestOf(name: string, version: string, artifacts: Record<string, unknown>): Record<string, unknown> {
   const [org, pkg] = name.split("/");
-  return { format: 2, org, name: pkg, version, description: `The ${name} spec package`, license: "Apache-2.0", artifacts };
+  return { format: 3, org, name: pkg, version, description: `The ${name} spec package`, license: "Apache-2.0", main: Object.entries(artifacts).map(([id, value]) => `${(value as { kind: string }).kind}s/${id}`) };
 }
 
 function playbookFiles(id: string): Record<string, ReleaseFixture> {
   return {
-    [`playbooks/en/${id}/${id}.md`]: `# ${id}\n\nRoles:\n\n- Worker\n`,
-    [`playbooks/en/${id}/${id}.registry.mjs`]: `export default { id: ${JSON.stringify(id)} };\n`,
+    [`playbooks/${id}/${id}.md`]: `# ${id}\n\nRoles:\n\n- Worker\n`,
+    [`playbooks/${id}/${id}.registry.mjs`]: `export default { id: ${JSON.stringify(id)} };\n`,
   };
 }
 
@@ -95,7 +97,7 @@ async function environment(): Promise<Environment> {
   const workingFolder = scratch("spex-cli-wf-");
   execFileSync("git", ["init", "--quiet", workingFolder]);
   await makeRelease(join(workingFolder, "tools", "local"), manifestOf("acme/local-kit", "0.1.0", { walk: { kind: "playbook", language: "en" } }), playbookFiles("walk"));
-  const text = `format: 1\npackages:\n  acme/ship-kit: {"version":"^1.0.0"}\n  acme/local-kit: {"path":"tools/local"}\n`;
+  const text = `format: 2\npackages:\n  acme/ship-kit: {"version":"^1.0.0"}\n  acme/local-kit: {"path":"tools/local"}\n`;
   writeFileSync(join(workingFolder, "spex.yaml"), text);
   const cache = join(home, "cache");
   const git = gitSource(cache);
@@ -114,14 +116,23 @@ test("environments-70: an exact install never asks an unrelated default even if 
   assert.ok("registry" in source);
   const file = join(env.workingFolder, "spex.lock");
   registry.script.clearRequests();
-  for (const recorded of ["https://elsewhere.invalid", "no address"]) {
-    source.registry = recorded;
-    await writeLock(file, env.base.lock);
-    await assert.rejects(installAsOnDisk(env), (error) => error instanceof InstallError && error.message.includes(`spex.lock records it from ${JSON.stringify(recorded)}, and this install has no registry for that origin, so none is asked`));
+  source.registry = "https://elsewhere.invalid";
+  await writeLock(file, env.base.lock);
+  await assert.rejects(installAsOnDisk(env), (error) => error instanceof InstallError && error.message.includes(`spex.lock records it from "https://elsewhere.invalid", and this install has no registry for that origin, so none is asked`));
+  assert.deepEqual(registry.script.requests, []);
+
+  source.registry = registry.url;
+  await writeLock(file, env.base.lock);
+  const valid = readFileSync(file, "utf8");
+  for (const recorded of ["no address", `${registry.url.toUpperCase()}/`, `${registry.url}/path`]) {
+    // Malformed persisted inputs fail at the lock reader, before installation.
+    const invalid = valid.replace(`registry: ${registry.url}`, `registry: ${JSON.stringify(recorded)}`);
+    assert.notEqual(invalid, valid);
+    writeFileSync(file, invalid);
+    await assert.rejects(readLock(file), (error) => error instanceof LockError && /registry is not a canonical origin/.test(error.message));
+    assert.equal(readFileSync(file, "utf8"), invalid);
     assert.deepEqual(registry.script.requests, []);
   }
-
-  source.registry = `${registry.url.toUpperCase()}/`;
   await writeLock(file, env.base.lock);
   assert.deepEqual((await installAsOnDisk(env)).installed, ["acme/ship-kit"]);
   assert.equal(registry.script.requests[0], "GET /api/v1/packages/acme/ship-kit/1.0.0");
@@ -140,12 +151,12 @@ test("cli-14: an install with no engine places the release's files and prepares 
 
   const installed = join(env.workingFolder, ".spex", "packages", "acme", "ship-kit");
   assert.equal(readFileSync(join(env.workingFolder, ".spex", ".gitignore"), "utf8"), "*\n", "[environments-26] .spex/ ignores everything in it");
-  const ship = join(installed, "playbooks", "en", "ship");
-  assert.deepEqual(filesUnder(ship), Object.fromEntries(Object.entries(playbookFiles("ship")).map(([path, text]) => [path.slice("playbooks/en/ship/".length), text])),
+  const ship = join(installed, "playbooks", "ship");
+  assert.deepEqual(filesUnder(ship), Object.fromEntries(Object.entries(playbookFiles("ship")).map(([path, text]) => [path.slice("playbooks/ship/".length), text])),
     "the installed playbook folder holds the release's files alone");
   assert.equal(existsSync(join(ship, "node_modules")), false, "no engine link in the installed playbook");
   assert.deepEqual(filesUnder(local), localBefore, "the path source is left as it is");
-  assert.equal(existsSync(join(local, "playbooks", "en", "walk", "node_modules")), false, "no engine link in the path source");
+  assert.equal(existsSync(join(local, "playbooks", "walk", "node_modules")), false, "no engine link in the path source");
   const exclude = join(env.workingFolder, ".git", "info", "exclude");
   assert.ok(!existsSync(exclude) || !readFileSync(exclude, "utf8").includes(ENGINE_LINKS_EXCLUDE), "no engine links excluded where none is made");
 
@@ -163,13 +174,13 @@ test("cli-14: the same install given an engine hands it every playbook folder", 
   const linked: string[] = [];
   const engine: InstallEngine = {
     // Prepared where the install stages it, before the swap.
-    prepare: async (folder, id) => { prepared.push(`${folder.split(/[\\/]/).slice(-5).join("/")}#${id}`); return null; },
+    prepare: async (folder, id) => { prepared.push(`${folder.split(/[\\/]/).slice(-4).join("/")}#${id}`); return null; },
     link: (folder) => { linked.push(relative(env.workingFolder, folder).split("\\").join("/")); },
   };
   const report = await installAsOnDisk(env, engine);
   assert.deepEqual(report.installed, ["acme/ship-kit"]);
-  assert.deepEqual(prepared, ["acme/ship-kit/playbooks/en/ship#ship"]);
-  assert.deepEqual(linked, ["tools/local/playbooks/en/walk"]);
+  assert.deepEqual(prepared, ["acme/ship-kit/playbooks/ship#ship"]);
+  assert.deepEqual(linked, ["tools/local/playbooks/walk"]);
 });
 
 test("environments-45: a Git source's files are read as the repository holds them, whatever this device's Git line-ending settings", async () => {
@@ -191,7 +202,7 @@ test("environments-45: a Git source's files are read as the repository holds the
   const first = scratch("spex-cli-home-");
   const onCrlfDevice = gitSource(join(first, "cache"), { runGit: (args, options) => defaultRunGit(args, { env: { ...(options?.env ?? {}), ...crlfDevice } }) });
   const workingFolder = scratch("spex-cli-wf-");
-  const text = `format: 1\npackages:\n  acme/git-kit: ${JSON.stringify({ git: repo, rev: "main" })}\n`;
+  const text = `format: 2\npackages:\n  acme/git-kit: ${JSON.stringify({ git: repo, rev: "main" })}\n`;
   writeFileSync(join(workingFolder, "spex.yaml"), text);
   const result = await resolve({ requests: parseRequests(text), requestsText: text, registry: client, pathRoot: workingFolder, git: onCrlfDevice });
   if (!result.ok) assert.fail(`resolution failed: ${JSON.stringify(result.conflicts)}`);

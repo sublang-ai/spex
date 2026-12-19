@@ -199,8 +199,11 @@ function plainInlineText(node: Node): string {
   return plain;
 }
 
-function loadFile(basePath: string, relPath: string, given?: string): SpecFile {
-  const text = given ?? readFileSync(join(basePath, relPath), "utf-8");
+function loadFile(basePath: string, relPath: string): SpecFile {
+  return parseFile(relPath, readFileSync(join(basePath, relPath), "utf-8"));
+}
+
+function parseFile(relPath: string, text: string): SpecFile {
   const tree = parseMarkdown(text);
 
   const rawHeadings: Omit<HeadingInfo, "slug" | "root">[] = [];
@@ -1409,6 +1412,18 @@ function lintAnchors(ctx: LintContext): void {
 // Entry points
 // ---------------------------------------------------------------
 
+/** Check a release spec without loading a project or resolving
+ * release citations against the local working tree. */
+export function inspectPackageSpec(pkg: string, text: string) {
+  const path = `specs/packages/${pkg}.md`;
+  const file = parseFile(path, text);
+  const ctx: LintContext = { basePath: "", files: new Map([[path, file]]), findings: [] };
+  lintPackageFile(ctx, file);
+  const items = collectItems(ctx);
+  lintItems(ctx, items);
+  return { findings: ctx.findings, ids: items.map((item) => item.id), links: file.links };
+}
+
 /** Lint the specs tree under basePath (lint-10). */
 export function lintSpecs(basePath: string): LintFinding[] {
   const specsDir = join(basePath, "specs");
@@ -1555,7 +1570,7 @@ export type SpecItem = {
  * `specs/meta.md` holds none.
  */
 export function readFileItems(relPath: string, text: string): { id: string; lines: string[] }[] {
-  const ctx: LintContext = { basePath: "", files: new Map([[relPath, loadFile("", relPath, text)]]), findings: [] };
+  const ctx: LintContext = { basePath: "", files: new Map([[relPath, parseFile(relPath, text)]]), findings: [] };
   return collectItems(ctx).map((item) => ({
     id: item.id,
     lines: item.file.lines.slice(item.heading.line - 1, item.bodyEnd - 1),

@@ -1,26 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// `spex export <org>/<pkg>` (cli-23, environments-59, environments-42,
-// DR-174): a spec package under development built at
-// `spex-packages/<org>/<pkg>/` under the environment's root, in the
-// release layout the library reads, by copying the project's own files,
-// which stay where they are. A first export takes its artifacts from
-// `--skill` and `--spec` and writes `meta.yaml` with the kinds it
-// `provides`, a README and the root's LICENSE; a later one keeps
-// `meta.yaml` as the author left it, adding an entry per artifact a flag
-// adds, and refreshes every artifact it names from the project by
-// identity: the spec `<pkg>.md` wherever it stands under `specs/`, a
-// skill from an agent folder of the root holding a folder of its name
-// that no placement wrote. A playbook, a source or an applet stays as
-// it is: the folder is its home. The spec's citations are rewritten for
-// the release, each one removed or reduced printed as a warning. It
-// requests nothing: the project has its files in place. Every rule is
-// checked before anything is written; a refusal writes nothing.
+// `spex export <org>/<pkg>` (cli-23, DR-266): capture project-owned
+// skills and the original spec into a format 3 release. Refresh existing
+// entries without changing their public/support roles or translations.
+// Validate the complete proposed release before writing anything.
 
 import {
   chmodSync,
-  copyFileSync,
   lstatSync,
   mkdirSync,
   readdirSync,
@@ -37,17 +24,19 @@ import { basename, dirname, join, posix, relative, resolve, sep } from "node:pat
 import { parseDocument } from "yaml";
 
 import {
+  FormatError,
+  isLanguageTag,
   packageNameRefusal,
   parseManifestText,
-  providedArtifacts,
+  serializeManifest,
   readPlacedRecord,
   rewriteForRelease,
-  serializeManifest,
-  type ArtifactKind,
   type CitationWarning,
-  type Manifest,
+  type ReleaseManifest,
 } from "../lib/environment/index.js";
-import { Environment, isDirectory } from "./environment.js";
+import { captureFolderSync } from "../lib/environment/capture.js";
+import { validateRelease } from "../lib/environment/release.js";
+import { Environment, isDirectory, legacyFolder } from "./environment.js";
 import { exportedIn, projectFolders, table } from "./settle.js";
 import { misuse, needs, Refusal, type Command } from "./run.js";
 
@@ -60,28 +49,14 @@ function refuse(message: string): never {
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const isName = (value: string): boolean => value.length <= 64 && KEBAB.test(value);
 
-// BCP 47's langtag in its common form, or a private-use tag, as the
-// core reads a release's language folders.
-const LANGTAG = new RegExp(
-  "^(?:" +
-    "(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4}|[a-z]{5,8})" +
-    "(?:-[a-z]{4})?" +
-    "(?:-(?:[a-z]{2}|\\d{3}))?" +
-    "(?:-(?:[a-z\\d]{5,8}|\\d[a-z\\d]{3}))*" +
-    "(?:-[\\da-wyz](?:-[a-z\\d]{2,8})+)*" +
-    "(?:-x(?:-[a-z\\d]{1,8})+)?" +
-    "|x(?:-[a-z\\d]{1,8})+" +
-  ")$",
-  "i",
-);
-
 interface ExportOptions {
   org: string;
   name: string;
   skills: string[];
   spec?: string;
-  /** `--language`, else `en`: the language of what this export adds. */
-  language: string;
+  /** The original spec's language, only when explicitly supplied. */
+  language?: string;
+  entries: ("spec" | number)[];
   description?: string;
   license?: string;
 }
@@ -94,6 +69,7 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 function parseExport(args: string[]): ExportOptions {
   const words: string[] = [];
   const skills: string[] = [];
+  const entries: ("spec" | number)[] = [];
   const single: Record<string, string> = {};
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
@@ -104,17 +80,19 @@ function parseExport(args: string[]): ExportOptions {
     const inline = match![2];
     const value = inline ?? args[++i];
     if (value === undefined || value === "" || (inline === undefined && value.startsWith("-"))) throw misuse("export", `--${key} needs ${needs("export", key)}`);
-    if (key === "skill") { skills.push(value); continue; }
+    if (key === "skill") { entries.push(skills.length); skills.push(value); continue; }
     if (Object.hasOwn(single, key)) throw misuse("export", `--${key} given twice — give it once`);
     single[key] = value;
+    if (key === "spec") entries.push("spec");
   }
   if (words.length === 0) throw misuse("export", "missing <org>/<pkg>");
   if (words.length > 1) throw misuse("export", `unexpected argument ${words[1]}`);
   const parts = words[0]!.split("/");
   if (parts.length !== 2 || !isName(parts[0]!) || !isName(parts[1]!))
     refuse(packageNameRefusal(words[0]!));
-  const language = single.language ?? "en";
-  if (!LANGTAG.test(language) || language.length > 64) refuse(`--language ${JSON.stringify(language)} is not a language tag — use one like en or zh-Hans`);
+  const language = single.language;
+  if (language !== undefined && !isLanguageTag(language)) refuse(`--language ${JSON.stringify(language)} is not a language tag — use one like en or zh-Hans`);
+  if (language !== undefined && single.spec === undefined) refuse("--language labels the original spec — also give --spec <file>");
   if (single.description !== undefined && CONTROL.test(single.description.replace(/[\n\t]/g, " "))) refuse("--description holds control characters — remove them");
   if (single.license !== undefined && CONTROL.test(single.license)) refuse("--license holds control characters — remove them");
   if (single.license !== undefined && !single.license.trim()) throw misuse("export", `--license needs ${needs("export", "license")}`);
@@ -123,8 +101,9 @@ function parseExport(args: string[]): ExportOptions {
     org: parts[0]!,
     name: parts[1]!,
     skills,
+    entries,
     ...(single.spec !== undefined ? { spec: single.spec } : {}),
-    language,
+    ...(language !== undefined ? { language } : {}),
     ...(single.description !== undefined ? { description: single.description.trim() } : {}),
     ...(single.license !== undefined ? { license: single.license.trim() } : {}),
   };
@@ -231,9 +210,10 @@ interface SkillSource {
   folder: string;
   id: string;
   description?: string;
-  /** Every folder and regular file below it, by its relative path. */
-  dirs: string[];
-  files: string[];
+  /** Captured bytes and modes, after the release exclusions. */
+  dirs: Set<string>;
+  files: Map<string, Buffer>;
+  executable: Set<string>;
 }
 
 function lstatOrNull(path: string): Stats | null {
@@ -255,21 +235,17 @@ function readSkill(folder: string, label: string): SkillSource {
   const stat = lstatOrNull(folder);
   if (stat?.isSymbolicLink()) refuse(`${label} is a link — name the skill's own folder`);
   if (!stat?.isDirectory()) refuse(`${label} is not a folder holding a SKILL.md`);
-  const dirs: string[] = [];
-  const files: string[] = [];
-  const walk = (relativeDir: string): void => {
-    for (const entry of readdirSync(join(folder, relativeDir)).sort()) {
-      const path = relativeDir ? `${relativeDir}/${entry}` : entry;
-      const entryStat = lstatSync(join(folder, path));
-      if (entryStat.isSymbolicLink()) refuse(`${label} holds a link at ${path} — a package holds files only`);
-      if (entryStat.isDirectory()) { dirs.push(path); walk(path); }
-      else if (entryStat.isFile()) files.push(path);
-      else refuse(`${label} holds a special file at ${path} — a package holds files only`);
+  const captured = captureFolderSync(folder, "skill");
+  if (captured.issues.length) {
+    const issue = captured.issues[0]!;
+    if (issue.rule === "link" || issue.rule === "special") {
+      refuse(`${label} holds a ${issue.rule === "link" ? "link" : "special file"} at ${issue.path} — a package holds files only`);
     }
-  };
-  walk("");
-  if (!files.includes("SKILL.md")) refuse(`${label} holds no SKILL.md`);
-  const text = readFileSync(join(folder, "SKILL.md"), "utf8");
+    refuse(`${label}: ${issuesText(captured.issues)} — fix the skill, then retry`);
+  }
+  const bytes = captured.data.get("SKILL.md");
+  if (!bytes) refuse(`${label} holds no SKILL.md`);
+  const text = bytes.toString("utf8");
   // A release's readers find the frontmatter from the first byte, so a
   // byte order mark would hide the name from the app and the registry.
   if (text.startsWith("﻿"))
@@ -279,7 +255,7 @@ function readSkill(folder: string, label: string): SkillSource {
     refuse(`${label}: its SKILL.md's ${frontmatter.unreadable} holds ": " unquoted, so its name cannot be read — put the value in quotes`);
   if (frontmatter.name === undefined || !isName(frontmatter.name))
     refuse(`${label}: its SKILL.md names no skill — give it a name of lowercase letters, digits and single hyphens, at most 64 characters`);
-  return { folder, id: frontmatter.name, ...(frontmatter.description ? { description: frontmatter.description } : {}), dirs, files };
+  return { folder, id: frontmatter.name, ...(frontmatter.description?.trim() ? { description: frontmatter.description } : {}), dirs: captured.directories, files: captured.data, executable: new Set(captured.files.filter((file) => file.executable).map((file) => file.path)) };
 }
 
 /** A path under the root as a reader sees it, `/`-separated. */
@@ -318,7 +294,7 @@ function findSpec(root: string, name: string, placedByOthers: ReadonlySet<string
       if (lstatOrNull(full)?.isDirectory()) {
         const inner = walk(path);
         if (inner !== null) return inner;
-      } else if (entry === `${name}.md` && isFile(full) && !placedByOthers.has(`specs/${path}`)) {
+      } else if (entry === `${name}.md` && lstatOrNull(full)?.isFile() && !placedByOthers.has(`specs/${path}`)) {
         return full;
       }
     }
@@ -330,14 +306,9 @@ function findSpec(root: string, name: string, placedByOthers: ReadonlySet<string
 // -- the packages a citation may name ------------------------------------
 
 /** A manifest standing in a folder, or null where none reads. */
-function manifestIn(dir: string | null): Manifest | null {
+function manifestIn(dir: string | null): ReleaseManifest | null {
   if (dir === null) return null;
   try { return parseManifestText(readFileSync(join(dir, "meta.yaml"), "utf8")).manifest; } catch { return null; }
-}
-
-/** Whether a release provides its spec (environments-1, DR-174). */
-function providesSpec(manifest: Manifest): boolean {
-  return manifest.artifacts[manifest.name]?.kind === "spec" && providedArtifacts(manifest).has(manifest.name);
 }
 
 /** The `<org>/<pkg>` names of the folders two levels below the root's
@@ -351,11 +322,11 @@ function developedNames(root: string): string[] {
 }
 
 /**
- * The package whose provided spec a specs-relative file is, as building
+ * The package whose original spec a specs-relative file is, as building
  * a release's spec asks it (environments-42): the package whose install
  * placed that very file, by the placed specs' record; else, by the
  * file's basename `<pkg>.md`, the one package under development at
- * `spex-packages/<org>/<pkg>/` providing its spec, or, where two or more
+ * `spex-packages/<org>/<pkg>/` holding its original spec, or, where two or more
  * do, their claims, which leave the file no package's. Any other file —
  * the project's own, though an installed package's spec shares its
  * basename, or one outside `specs/` — is no package's.
@@ -367,7 +338,7 @@ function specOwners(root: string): (specsPath: string) => string | { claims: str
   const byFile = new Map<string, string[]>();
   for (const name of developedNames(root)) {
     const manifest = manifestIn(join(root, "spex-packages", ...name.split("/")));
-    if (manifest === null || `${manifest.org}/${manifest.name}` !== name || !providesSpec(manifest)) continue;
+    if (manifest === null || `${manifest.org}/${manifest.name}` !== name || !lstatOrNull(join(root, "spex-packages", ...name.split("/"), "spec", `${manifest.name}.md`))?.isFile()) continue;
     const file = `${manifest.name}.md`;
     byFile.set(file, [...(byFile.get(file) ?? []), name]);
   }
@@ -403,36 +374,42 @@ function claimants(names: string[]): string {
  * and how to write it at a staged path. */
 interface Piece {
   path: string;
+  data: Map<string, Buffer>;
+  dirs: Set<string>;
   write: (at: string) => void;
 }
 
 /** What the folder holds, one line per artifact: where it came from, or
  * why it stands as it was. */
 interface Held {
-  kind: ArtifactKind;
+  kind: string;
   id: string;
   note: string;
 }
 
-function copyFile(from: string, to: string): void {
-  copyFileSync(from, to);
-  chmodSync(to, statSync(from).mode & 0o777);
-}
-
-function skillPiece(skill: SkillSource, language: string): Piece {
+function skillPiece(skill: SkillSource): Piece {
   return {
-    path: `skills/${language}/${skill.id}`,
+    path: `skills/${skill.id}`,
+    data: skill.files,
+    dirs: skill.dirs,
     write: (into) => {
       mkdirSync(into, { recursive: true });
       for (const dir of skill.dirs) mkdirSync(join(into, ...dir.split("/")), { recursive: true });
-      for (const file of skill.files) copyFile(join(skill.folder, ...file.split("/")), join(into, ...file.split("/")));
+      for (const [file, bytes] of skill.files) {
+        const at = join(into, ...file.split("/"));
+        writeFileSync(at, bytes);
+        if (skill.executable.has(file)) chmodSync(at, 0o755);
+      }
     },
   };
 }
 
 function filePiece(path: string, bytes: string | Buffer): Piece {
-  return { path, write: (at) => writeFileSync(at, bytes) };
+  return { path, data: new Map([["", Buffer.from(bytes)]]), dirs: new Set(), write: (at) => writeFileSync(at, bytes) };
 }
+
+const issuesText = (issues: readonly { path?: string; message: string }[]): string =>
+  issues.map((issue) => `${issue.path ? `${issue.path}: ` : ""}${issue.message}`).join("; ");
 
 /** Put a staged piece at its place, the one standing there moved aside
  * first and back where the move in fails. */
@@ -472,35 +449,42 @@ export const exportPackage: Command = async (args) => {
   const destinationStat = lstatOrNull(destination);
   if (destinationStat && !destinationStat.isDirectory()) refuse(`${folder} in ${root} is not a folder — move it aside, then retry`);
 
-  // A later export keeps the manifest the author left (cli-23).
+  // Capture the authored release without changing its bytes. The final
+  // merged inventory below checks support entries as well as main.
   const metaFile = join(destination, "meta.yaml");
-  const metaText = destinationStat && isFile(metaFile) ? readFileSync(metaFile, "utf8") : null;
-  let kept: Manifest | null = null;
-  if (metaText !== null) {
+  const metaText = destinationStat && lstatOrNull(metaFile)?.isFile() ? readFileSync(metaFile, "utf8") : null;
+  let kept: ReleaseManifest | null = null;
+  let existing: ReturnType<typeof captureFolderSync> | null = null;
+  if (destinationStat) {
+    if (metaText === null) refuse(`${folder}/meta.yaml is missing or not a regular file — give this folder a format 3 manifest, then retry`);
     const { manifest, issues } = parseManifestText(metaText);
-    if (!manifest) refuse(`${folder}/meta.yaml cannot be read: ${issues.map((issue) => issue.message).join("; ")} — fix it, then retry`);
+    if (issues.some((issue) => issue.format === 2)) throw legacyFolder(folder);
+    if (!manifest) refuse(`${folder}/meta.yaml cannot be read: ${issuesText(issues)} — fix it, then retry`);
     const held = `${manifest.org}/${manifest.name}`;
     if (held !== pkg) refuse(`${folder}/ holds ${held}, not ${pkg} — fix the name in its meta.yaml, or export ${held}`);
     kept = manifest;
+    existing = captureFolderSync(destination, 3);
+    if (existing.issues.length) refuse(`${folder} is not a package: ${issuesText(existing.issues)} — fix it, then retry`);
   }
   if (kept === null && options.skills.length === 0 && options.spec === undefined) refuse("name at least one skill or spec — --skill <folder> or --spec <file>");
-  const hasSpec = options.spec !== undefined || kept?.artifacts[name]?.kind === "spec";
 
-  // The skills the flags name, each read whole.
+  // The inventory, rather than main, identifies support entries too.
+  const entries = new Set<string>();
+  if (existing) {
+    for (const path of [...existing.directories, ...existing.data.keys()]) {
+      const native = /^(skills|playbooks|applets)\/[^/]+(?=\/|$)/.exec(path);
+      if (native) entries.add(native[0]);
+    }
+    if (existing.data.has(`spec/${name}.md`)) entries.add("spec");
+  }
   const flagged: SkillSource[] = [];
   for (const argument of options.skills) {
     const skill = readSkill(resolve(cwd, argument), `--skill ${argument}`);
     if (flagged.some((other) => other.id === skill.id)) refuse(`two skills are named ${skill.id} — give each its own name in its SKILL.md`);
-    if (hasSpec && skill.id === name) refuse(`the skill ${skill.id} takes the spec's name ${name} — rename the skill or the package`);
-    const other = kept?.artifacts[skill.id];
-    if (other !== undefined && other.kind !== "skill") refuse(`${folder}/ holds a ${other.kind} named ${skill.id} already — give the skill its own name in its SKILL.md`);
+    if (entries.has(`playbooks/${skill.id}`)) refuse(`${folder}/ holds a playbook named ${skill.id} already — give the skill its own name in its SKILL.md`);
     flagged.push(skill);
   }
-  if (options.spec !== undefined && kept?.artifacts[name] !== undefined && kept.artifacts[name]!.kind !== "spec") {
-    refuse(`the ${kept.artifacts[name]!.kind} ${name} takes the spec's name ${name} — rename it or the package`);
-  }
 
-  // The spec the flag names.
   const placedByOthers = new Set(Object.entries(readPlacedRecord(root)?.specs ?? {}).filter(([owner]) => owner !== pkg).map(([, spec]) => posix.normalize(spec.path)));
   let specFile: string | null = null;
   if (options.spec !== undefined) {
@@ -509,14 +493,16 @@ export const exportPackage: Command = async (args) => {
     if (basename(specFile) !== `${name}.md`) refuse(`the spec file must be named ${name}.md, as its items are ${name}-<N> — rename it or the package`);
   }
 
-  // Each artifact the manifest names and no flag does, refreshed from
-  // the project by identity (cli-23); one found nowhere is reported and
-  // stands as it was.
   const refreshed: SkillSource[] = [];
   const held: Held[] = [];
   const from = new Map<string, string>();
-  for (const [id, artifact] of Object.entries(kept?.artifacts ?? {})) {
-    if (artifact.kind === "skill") {
+  for (const entry of entries) {
+    if (entry === "spec") {
+      if (specFile !== null) continue;
+      specFile = findSpec(root, name, placedByOthers);
+      if (specFile === null) held.push({ kind: "spec", id: name, note: `no ${name}.md under specs/ — left as it was` });
+    } else if (entry.startsWith("skills/")) {
+      const id = entry.slice("skills/".length);
       if (flagged.some((skill) => skill.id === id)) continue;
       const found = findSkill(root, id);
       if (found === null) {
@@ -528,12 +514,9 @@ export const exportPackage: Command = async (args) => {
       if (skill.id !== id) refuse(`${label}: its SKILL.md names ${skill.id} — name it ${id}, or export it with --skill`);
       refreshed.push(skill);
       from.set(`skill:${id}`, `${found.shown}/`);
-    } else if (artifact.kind === "spec") {
-      if (specFile !== null) continue;
-      specFile = findSpec(root, name, placedByOthers);
-      if (specFile === null) held.push({ kind: "spec", id, note: `no ${name}.md under specs/ — left as it was` });
     } else {
-      held.push({ kind: artifact.kind, id, note: "left as it is" });
+      const [kind, id] = entry.split("/");
+      held.push({ kind: kind === "playbooks" ? "playbook" : "applet", id: id!, note: "left as it is" });
     }
   }
 
@@ -544,7 +527,6 @@ export const exportPackage: Command = async (args) => {
   }
   for (const skill of flagged) from.set(`skill:${skill.id}`, `${shownAt(root, skill.folder)}/`);
 
-  // A first export's description and license (cli-23).
   let description: string | undefined;
   let license: string | undefined;
   let licenseText: Buffer | undefined;
@@ -552,13 +534,12 @@ export const exportPackage: Command = async (args) => {
     description = options.description
       ?? flagged[0]?.description
       ?? (specText !== null ? intentParagraph(specText) : undefined);
-    if (!description) refuse("no description in the first skill's SKILL.md or under the spec's Intent heading — pass --description <text>");
+    if (!description?.trim()) refuse("no description in the first skill's SKILL.md or under the spec's Intent heading — pass --description <text>");
     const licenseFile = join(root, "LICENSE");
     if (isFile(licenseFile)) licenseText = readFileSync(licenseFile);
     license = options.license ?? detectLicense(licenseText?.toString("utf8"));
   }
 
-  // The spec, its citations rewritten for the release (environments-42).
   let warnings: CitationWarning[] = [];
   let releaseSpec: string | null = null;
   if (specFile !== null && specText !== null) {
@@ -568,26 +549,17 @@ export const exportPackage: Command = async (args) => {
     warnings = rewritten.warnings;
   }
 
-  // The pieces to write, the manifest last.
-  const languageOf = (id: string): string => kept?.artifacts[id]?.language ?? options.language;
-  const added = [
-    ...flagged.filter((skill) => kept?.artifacts[skill.id] === undefined).map((skill) => ({ id: skill.id, kind: "skill" as const })),
-    ...(options.spec !== undefined && kept?.artifacts[name] === undefined ? [{ id: name, kind: "spec" as const }] : []),
-  ];
+  const supplied = options.entries.map((entry) => entry === "spec" ? "spec" : `skills/${flagged[entry]!.id}`);
+  const added = supplied.filter((entry) => !entries.has(entry));
   const pieces: Piece[] = [
-    ...[...flagged, ...refreshed].map((skill) => skillPiece(skill, languageOf(skill.id))),
-    ...(releaseSpec !== null ? [filePiece(`specs/${languageOf(name)}/${name}.md`, releaseSpec)] : []),
+    ...[...flagged, ...refreshed].map(skillPiece),
+    ...(releaseSpec !== null ? [filePiece(`spec/${name}.md`, releaseSpec)] : []),
   ];
-  let manifest: Manifest;
+  let manifest: ReleaseManifest;
   if (kept === null) {
     manifest = {
-      format: 2, org, name, version: "0.1.0", description: description!, license: license!, dependencies: {},
-      // The kinds given, in the order the artifacts are listed.
-      provides: [...(flagged.length > 0 ? ["skill" as const] : []), ...(options.spec !== undefined ? ["spec" as const] : [])],
-      artifacts: Object.fromEntries([
-        ...flagged.map((skill) => [skill.id, { kind: "skill" as const, language: options.language, requires: [] }]),
-        ...(options.spec !== undefined ? [[name, { kind: "spec" as const, language: options.language, requires: [] }]] : []),
-      ]),
+      format: 3, org, name, version: "0.1.0", description: description!, license: license!, dependencies: {}, main: supplied,
+      ...(options.language !== undefined ? { language: options.language } : {}),
     };
     pieces.push(filePiece("README.md", `# ${pkg}\n\n${description}\n`));
     if (licenseText) pieces.push(filePiece("LICENSE", licenseText));
@@ -595,13 +567,31 @@ export const exportPackage: Command = async (args) => {
   } else {
     manifest = kept;
     if (added.length > 0) {
-      // The author's file edited in place: its comments, order and
-      // fields kept, an entry added per artifact a flag adds.
+      // Edit only the public list and the language of a newly added
+      // original. YAML comments, extensions and all other fields stay.
       const doc = parseDocument(metaText!);
-      for (const artifact of added) doc.setIn(["artifacts", artifact.id], doc.createNode({ kind: artifact.kind, language: options.language }));
-      manifest = { ...kept, artifacts: { ...kept.artifacts, ...Object.fromEntries(added.map((artifact) => [artifact.id, { kind: artifact.kind, language: options.language, requires: [] }])) } };
+      for (const entry of added) doc.addIn(["main"], entry);
+      if (added.includes("spec") && options.language !== undefined) doc.set("language", options.language);
       pieces.push(filePiece("meta.yaml", doc.toString({ lineWidth: 0 })));
     }
+  }
+
+  // Validate in memory, before even a staging directory is made. A
+  // refreshed native directory replaces its old tree; translations and
+  // other authored entries remain in the proposed inventory.
+  const data = new Map(existing?.data ?? []);
+  const directories = new Set(existing?.directories ?? []);
+  for (const piece of pieces) {
+    for (const path of data.keys()) if (path === piece.path || path.startsWith(`${piece.path}/`)) data.delete(path);
+    for (const path of directories) if (path === piece.path || path.startsWith(`${piece.path}/`)) directories.delete(path);
+    for (const [path, bytes] of piece.data) data.set(path ? `${piece.path}/${path}` : piece.path, bytes);
+    for (const dir of piece.dirs) directories.add(`${piece.path}/${dir}`);
+    if (piece.dirs.size || piece.path.startsWith("skills/")) directories.add(piece.path);
+  }
+  try { manifest = validateRelease(data, pkg, directories); }
+  catch (error) {
+    if (error instanceof FormatError) refuse(`${folder} is not a package: ${issuesText(error.issues)} — fix it, then retry`);
+    throw error;
   }
 
   // Everything is staged beside the folder: a first export's folder is
@@ -642,9 +632,12 @@ export const exportPackage: Command = async (args) => {
   // What the folder holds, each artifact with where it came from or why
   // it stands as it was, then the next steps (cli-23).
   const notes = new Map(held.map((entry) => [`${entry.kind}:${entry.id}`, entry.note]));
-  const rows = Object.entries(manifest.artifacts).map(([id, artifact]) => {
-    const key = `${artifact.kind}:${id}`;
-    return [`${artifact.kind} ${id}`, from.has(key) ? `from ${from.get(key)}` : notes.get(key) ?? "left as it is"];
+  const finalEntries = [...new Set([...entries, ...supplied])];
+  const rows = finalEntries.map((entry) => {
+    const [kind, id] = entry === "spec" ? ["spec", name] : entry.split("/");
+    const singular = kind === "skills" ? "skill" : kind === "playbooks" ? "playbook" : kind === "applets" ? "applet" : kind!;
+    const key = `${singular}:${id}`;
+    return [`${singular} ${id}`, from.has(key) ? `from ${from.get(key)}` : notes.get(key) ?? "left as it is"];
   });
   console.log([
     `Exported ${pkg} ${manifest.version} to ${folder}/`,

@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { stringify as stringifyYaml } from "yaml";
 
-import { ENGINE_LINKS_EXCLUDE, publishRelease, RegistryClient } from "./lib/environment/index.js";
+import { ENGINE_LINKS_EXCLUDE, publishRelease } from "./lib/environment/index.js";
 import { makeRelease, startStandinRegistry, type ReleaseFixture, type StandinRegistry } from "./testing/index.js";
 import { installPackedCli } from "./testing/packed-cli.test.js";
 
@@ -103,12 +103,14 @@ test("cli-19: the scaffold's files and the library's modules resolve by name fro
     'for (const name of ["environment", "files", "instance", "git-host", "home-file", "words", "guards", "testing"]) {',
     "  out[name] = Object.keys(await import(`@sublang/spex/${name}`)).length;",
     "}",
+    'out.migrate = typeof (await import("@sublang/spex/environment")).migrateRelease;',
     'out.guard = Object.keys(await import("@sublang/spex/testing/exit-guard"));',
     "console.log(JSON.stringify(out));",
   ].join("\n"));
   const result = spawnSync(process.execPath, [probe], { cwd: SCRATCH, encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
   const out = JSON.parse(result.stdout);
+  assert.equal(out.migrate, "function");
   assert.deepEqual(out.guard, [], "the installed test-runner preload is a side-effect-only module");
   for (const name of ["@sublang/spex/scaffold/specs/meta.md", "@sublang/spex/scaffold/i18n/zh/specs/meta.md"]) {
     assert.ok(!relative(join(MODULES, "@sublang", "spex"), out[name].file).startsWith(".."), `[cli-14] ${name} resolves inside the installed package`);
@@ -121,14 +123,14 @@ test("cli-19: the scaffold's files and the library's modules resolve by name fro
 
 function playbookFiles(id: string): Record<string, ReleaseFixture> {
   return {
-    [`playbooks/en/${id}/${id}.md`]: `# ${id}\n\nRoles:\n\n- Worker\n`,
-    [`playbooks/en/${id}/${id}.registry.mjs`]: `export default { id: ${JSON.stringify(id)} };\n`,
+    [`playbooks/${id}/${id}.md`]: `# ${id}\n\nRoles:\n\n- Worker\n`,
+    [`playbooks/${id}/${id}.registry.mjs`]: `export default { id: ${JSON.stringify(id)} };\n`,
   };
 }
 
 const manifestOf = (name: string, id: string): Record<string, unknown> => {
   const [org, pkg] = name.split("/");
-  return { format: 2, org, name: pkg, version: "1.0.0", description: `The ${name} spec package`, license: "Apache-2.0", artifacts: { [id]: { kind: "playbook", language: "en" } } };
+  return { format: 3, org, name: pkg, version: "1.0.0", description: `The ${name} spec package`, license: "Apache-2.0", main: [`playbooks/${id}`] };
 };
 
 /** Every file below a folder by its `/`-separated path. */
@@ -141,24 +143,54 @@ function filesUnder(dir: string): string[] {
 
 test("cli-19: the CLI's install of a playbook artifact leaves its folder without engine links", async () => {
   const release = await makeRelease(join(SCRATCH, "ship-kit"), manifestOf("acme/ship-kit", "ship"), playbookFiles("ship"));
-  await publishRelease(new RegistryClient({ url: registry.url }), release);
+  await publishRelease(registry.publisher("acme"), release);
   const work = join(SCRATCH, "work");
   mkdirSync(work);
   execFileSync("git", ["init", "--quiet", work]);
-  writeFileSync(join(work, "spex.yaml"), `format: 1\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(work, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
   await makeRelease(join(work, "kits", "walk"), manifestOf("acme/walk-kit", "walk"), playbookFiles("walk"));
 
   for (const args of [["add", "acme/ship-kit"], ["add", "acme/walk-kit", "--path", "kits/walk"]]) {
     const ran = await spex(work, ...args);
     assert.equal(ran.code, 0, `${ran.stdout}${ran.stderr}`);
   }
-  const ship = join(work, ".spex", "packages", "acme", "ship-kit", "playbooks", "en", "ship");
+  const ship = join(work, ".spex", "packages", "acme", "ship-kit", "playbooks", "ship");
   assert.deepEqual(filesUnder(ship), ["ship.md", "ship.registry.mjs"], "[cli-14] the installed playbook folder holds the release's files alone");
   assert.equal(existsSync(join(ship, "node_modules")), false, "[cli-14] no engine link in the installed playbook");
-  const walk = join(work, "kits", "walk", "playbooks", "en", "walk");
+  const walk = join(work, "kits", "walk", "playbooks", "walk");
   assert.deepEqual(filesUnder(walk), ["walk.md", "walk.registry.mjs"], "[cli-14] the path source is left as it is");
   const exclude = join(work, ".git", "info", "exclude");
   assert.ok(!existsSync(exclude) || !readFileSync(exclude, "utf8").includes(ENGINE_LINKS_EXCLUDE), "[cli-14] no engine links excluded where none is made");
   // Each playbook still reaches the agent that runs playbooks.
   for (const id of ["ship", "walk"]) assert.ok(existsSync(join(work, ".claude", "skills", id, "SKILL.md")), `${id} exported`);
+  // Read through the installed package's public API, as an IDE host does.
+  const probe = join(MODULES, "inspect.mjs");
+  writeFileSync(probe, `
+    import { inspectEnvironment, moduleLocations, appletLocations } from "@sublang/spex/environment";
+    const root = process.cwd();
+    const state = inspectEnvironment(root);
+    const modules = moduleLocations(state.lock, root, root);
+    console.log(JSON.stringify({
+      requested: Object.keys(state.requests.packages).sort(),
+      packages: [...state.packages],
+      placed: [...state.skills.values()].flat().sort(),
+      native: [...modules].map(([key, value]) => [key, value.module]),
+      applets: appletLocations(state.lock, root, root).size,
+      stale: state.staleness.stale,
+    }));
+  `);
+  const ran = spawnSync(process.execPath, [probe], { cwd: work, encoding: "utf8", env: { ...process.env, SPEX_HOME: HOME } });
+  assert.equal(ran.status, 0, ran.stderr);
+  const inspected = JSON.parse(ran.stdout);
+  assert.deepEqual(inspected.requested, ["acme/ship-kit", "acme/walk-kit"]);
+  assert.deepEqual(inspected.placed, ["ship", "walk"]);
+  assert.deepEqual(inspected.native, [["ship", join(ship, "ship.registry.mjs")], ["walk", join(walk, "walk.registry.mjs")]]);
+  assert.equal(inspected.applets, 0);
+  assert.equal(inspected.stale, false);
+  assert.equal(inspected.packages[0][1].source.registry, registry.url);
+  assert.equal(inspected.packages[1][1].source.path, "kits/walk");
+  for (const [, pkg] of inspected.packages) {
+    assert.equal(pkg.version, "1.0.0");
+    assert.equal(pkg.state, "installed");
+  }
 });

@@ -38,31 +38,40 @@ import {
   lstatSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
 import { seedServes } from "./builtins.js";
 import { fileVersion, removeTree, VersionConflictError, type FileVersion } from "../files.js";
 import { canonicalOrigin, instanceFolder, parseOrigin } from "../instance.js";
 import { BUILTIN_PACKAGE_NAME, writeExcludeBlock } from "./exports.js";
-import { listReleaseFiles, parseManifestText, portablePathIssues, sha256Hex, type Manifest } from "./format.js";
+import { portablePathIssues, sha256Hex, type ReleaseManifest } from "./format.js";
+import { parseRequests } from "./requests.js";
+import { captureFolder } from "./capture.js";
+import { requireCurrentPackages } from "./current.js";
 import type { GitCredential, GitSource } from "./git-source.js";
-import { isGitSource, isPathSource, isRegistrySource, lockStaleness, sourceValue, type Lock, type LockedFile, type RegistrySourceLock, type Resolution } from "./lock.js";
+import { INSTALL_RECORD, installRecord, missingPathSources, treeMatches } from "./install-record.js";
+import { isGitSource, isPathSource, isRegistrySource, lockStaleness, parseLockValue, type Lock, type LockedFile, type RegistrySourceLock, type Resolution } from "./lock.js";
 import { ownFolderIssue, ownPathIssue, ownPathMessage, type OwnPathIssue } from "./own-paths.js";
 import { readVersionResource, RegistryError, registryHost, type RegistrySource, type VersionResource } from "./registry.js";
+import { readReleaseManifestSync, validateRelease } from "./release.js";
 import { isVersion } from "./semver.js";
 import { DigestError, type ContentStore } from "./store.js";
-import { gunzip, readTar } from "./tar.js";
+import { unpackRelease } from "./archive.js";
 import { ensureSpexDir, installedDir } from "./layout.js";
+
+export { INSTALL_RECORD, installedPackages, missingPathSources, recordedPackages } from "./install-record.js";
 
 /** Where a working folder's Git is told to ignore every playbook
  * artifact folder's engine links: a release-layout
- * `playbooks/<language>/<id>/` folder anywhere in it. */
-export const ENGINE_LINKS_EXCLUDE = "**/playbooks/*/*/node_modules/";
+ * `playbooks/<id>/` folder anywhere in it. */
+export const ENGINE_LINKS_EXCLUDE = "**/playbooks/*/node_modules/";
 
 /** A host's engine (DR-165): how an installed playbook artifact's folder
  * is prepared to run on it. */
@@ -100,11 +109,6 @@ export interface InstallOptions {
    * locked version with each locked file at the lock's digest, whatever
    * archive checksum the lock records (environments-7). */
   seed?: RegistrySource;
-  /** Where no seed and no registry serves the built-in spec package's
-   * locked release (environments-7): `fail`, the default, fails the
-   * install naming it; `leave` leaves it out as not installed, for the
-   * app's next use to install from its seed, and installs the rest. */
-  builtinUnserved?: "fail" | "leave";
   git: GitSource;
   gitCredential?: (repo: string) => Promise<GitCredential | undefined>;
   /** The folder a path source's path is relative to (environments-2):
@@ -155,117 +159,16 @@ export class InstallError extends Error {
   }
 }
 
-/** The installed tree's record of what it holds, beside the packages. */
-export const INSTALL_RECORD = ".spex-install.json";
-
-
-function readPathManifest(dir: string): Manifest | null {
+function readPathManifest(dir: string): ReleaseManifest | null {
   const file = join(dir, "meta.yaml");
   if (!existsSync(file)) return null;
-  const { manifest, issues } = parseManifestText(readFileSync(file, "utf8"));
-  if (!manifest) throw new Error(issues.map((issue) => issue.message).join("; "));
-  return manifest;
-}
-
-/** The path sources of a lock this device lacks where their paths
- * resolve (environments-7). */
-export function missingPathSources(lock: Lock, pathRoot: string | null): string[] {
-  const missing: string[] = [];
-  for (const name of Object.keys(lock.packages).sort()) {
-    const source = lock.packages[name]!.source;
-    if (!isPathSource(source)) continue;
-    if (pathRoot === null || !existsSync(join(pathRoot, ...source.path.split("/"), "meta.yaml"))) missing.push(name);
-  }
-  return missing;
-}
-
-const canonical = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical((value as Record<string, unknown>)[key])]));
-  }
-  return value;
-};
-
-/** One spec package as the install record holds it: what the lock
- * locks of it, in one order however the lock was read. */
-function recordEntry(resolution: Resolution): unknown {
-  return canonical({
-    source: sourceValue(resolution.source),
-    files: [...resolution.files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-      .map((file) => ({ path: file.path, sha256: file.sha256, executable: file.executable })),
-    artifacts: Object.fromEntries(Object.entries(resolution.artifacts).map(([id, artifact]) => [id, { language: artifact.language, fallback: artifact.fallback }])),
-  });
+  return readReleaseManifestSync(dir);
 }
 
 /** A lock without the spec packages named: what an install leaving them
  * out places and records. */
 function lockWithout(lock: Lock, names: readonly string[]): Lock {
   return { ...lock, packages: Object.fromEntries(Object.entries(lock.packages).filter(([name]) => !names.includes(name))) };
-}
-
-/** The install record's format (environments-7, DR-251): `2` says the
- * tree's files are copies. A tree under the former `1`, hard links into
- * the store, matches no lock an install installs, so the next install
- * replaces it whole; it reads installed meanwhile. */
-const INSTALL_RECORD_FORMAT = 2;
-
-function installRecord(lock: Lock): Record<string, unknown> {
-  const packages: Record<string, unknown> = {};
-  for (const name of Object.keys(lock.packages).sort()) {
-    const resolution = lock.packages[name]!;
-    if (isPathSource(resolution.source)) continue;
-    packages[name] = recordEntry(resolution);
-  }
-  return { format: INSTALL_RECORD_FORMAT, packages };
-}
-
-function readInstallRecord(target: string): { text: string; packages: Record<string, unknown> } | null {
-  try {
-    const text = readFileSync(join(target, INSTALL_RECORD), "utf8");
-    const value = JSON.parse(text) as { packages?: unknown };
-    return { text, packages: typeof value.packages === "object" && value.packages !== null ? value.packages as Record<string, unknown> : {} };
-  } catch {
-    return null;
-  }
-}
-
-function filesStand(target: string, name: string, resolution: Resolution): boolean {
-  return resolution.files.every((entry) => existsSync(join(target, ...name.split("/"), ...entry.path.split("/"))));
-}
-
-function treeMatches(target: string, lock: Lock, record: Record<string, unknown>): boolean {
-  if (readInstallRecord(target)?.text !== JSON.stringify(record)) return false;
-  return Object.entries(lock.packages).every(([name, resolution]) => isPathSource(resolution.source) || filesStand(target, name, resolution));
-}
-
-/** The registry and Git packages the install record holds as the lock
- * locks them, whether or not every file still stands: one recorded here
- * that `installedPackages` lacks has files missing (environments-64). */
-export function recordedPackages(root: string, lock: Lock): Set<string> {
-  const record = readInstallRecord(installedDir(root));
-  const out = new Set<string>();
-  if (!record) return out;
-  for (const [name, resolution] of Object.entries(lock.packages)) {
-    if (!isPathSource(resolution.source) && JSON.stringify(record.packages[name]) === JSON.stringify(recordEntry(resolution))) out.add(name);
-  }
-  return out;
-}
-
-/** The registry and Git sources of a lock whose files stand installed
- * under the root's `.spex/` as the lock locks them: recorded by the
- * install that placed them, the same source, files and artifacts, every
- * file there. */
-export function installedPackages(root: string, lock: Lock): Set<string> {
-  const target = installedDir(root);
-  const record = readInstallRecord(target);
-  const out = new Set<string>();
-  if (!record) return out;
-  for (const [name, resolution] of Object.entries(lock.packages)) {
-    if (isPathSource(resolution.source)) continue;
-    if (JSON.stringify(record.packages[name]) === JSON.stringify(recordEntry(resolution)) && filesStand(target, name, resolution)) out.add(name);
-  }
-  return out;
 }
 
 /** Refuse a swap the files changed under (DR-111): the root gone, its
@@ -387,28 +290,32 @@ async function fetchMissing(options: InstallOptions, name: string, resolution: R
       if (left.length === 0) return true;
       try {
         if (await fetchFrom(options, registry, name, source, resolution, left)) return true;
-        reasons.push(`${registryHost(registry.url)} has it, but not as spex.lock records it`);
+        reasons.push(`${registryHost(registry.url)} has it, but its format or archive checksum differs from spex.lock`);
       } catch (error) {
-        if (!(error instanceof RegistryError)) throw error;
+        if (!(error instanceof RegistryError) || error.kind === "unreadable" || error.kind === "format" || error.code === "token_expired" || error.code === "suppressed") throw error;
         refusal ??= error;
         reasons.push(error.message.startsWith(`${name}: `) ? error.message.slice(name.length + 2) : error.message);
       }
     }
     // The built-in nothing serves is the app's to install from its seed.
-    if (name === BUILTIN_PACKAGE_NAME && options.builtinUnserved === "leave") return false;
+    if (name === BUILTIN_PACKAGE_NAME) return false;
     throw new InstallError(name, `${name} ${source.version}: no registry has it as spex.lock records it${reasons.length > 0 ? `: ${reasons.join("; ")}` : ""}`, refusal);
   }
   if (isGitSource(source)) {
     const credential = options.gitCredential ? await options.gitCredential(source.git) : undefined;
-    const { dir } = await options.git.fetch(source.git, source.commit, credential);
+    const { dir, commit } = await options.git.fetch(source.git, source.commit, credential);
+    if (commit !== source.commit) throw new InstallError(name, `${name}: Git returned ${commit} instead of ${source.commit}`);
     const root = source.path ? join(dir, ...source.path.split("/")) : dir;
-    for (const file of missing) {
-      const absolute = join(root, ...file.path.split("/"));
-      let stat;
-      try { stat = lstatSync(absolute); } catch { stat = undefined; }
-      if (!stat?.isFile()) throw new InstallError(name, `${name}: ${file.path} is not a file at ${source.commit}`);
-      putVerified(store, name, file, readFileSync(absolute));
+    const subdir = relative(realpathSync(dir), realpathSync(root));
+    if (subdir === ".." || subdir.startsWith(`..${sep}`) || isAbsolute(subdir)) {
+      throw new InstallError(name, `${name}: ${source.path} leads out of the repository`);
     }
+    const release = await captureFolder(root, 3, true, resolution.files);
+    const issue = release.issues[0];
+    if (issue) throw new InstallError(name, `${name}: ${issue.path} ${issue.message} at ${commit}`);
+    const difference = inventoryDifference(release.files, resolution.files);
+    if (difference) throw new InstallError(name, `${name}: Git inventory differs from spex.lock: ${difference}`);
+    for (const file of missing) putVerified(store, name, file, release.data.get(file.path)!);
   }
   return true;
 }
@@ -444,13 +351,49 @@ function registriesFor(options: InstallOptions, source: RegistrySourceLock): rea
   }
 }
 
+/** The first immutable-file disagreement, with the path and cause. */
+function inventoryDifference(actual: readonly LockedFile[], expected: readonly LockedFile[]): string | null {
+  const entries = new Map<string, LockedFile>();
+  for (const file of actual) {
+    if (entries.has(file.path)) return `${file.path} appears more than once`;
+    entries.set(file.path, file);
+  }
+  for (const file of expected) {
+    const other = entries.get(file.path);
+    if (!other) return `${file.path} is missing from the release inventory`;
+    if (other.sha256 !== file.sha256) return `${file.path} does not match spex.lock (SHA-256 digest ${other.sha256}, expected ${file.sha256})`;
+    if (other.executable !== file.executable) return `${file.path} does not match spex.lock (owner-execute flag ${other.executable}, expected ${file.executable})`;
+    entries.delete(file.path);
+  }
+  const extra = entries.keys().next().value as string | undefined;
+  return extra === undefined ? null : `${extra} is absent from spex.lock`;
+}
+
+/** Validate bytes copied from every source, including a fully warm store. */
+function validateStaged(root: string, name: string, resolution: Resolution): void {
+  const data = new Map(resolution.files.map((file) => [file.path, readFileSync(join(root, ...file.path.split("/")))]));
+  if (data.size !== resolution.files.length) throw new InstallError(name, `${name}: repeated locked file; nothing was installed`);
+  const manifest = validateRelease(data, name);
+  if (JSON.stringify(manifest.main) !== JSON.stringify(resolution.main)
+    || (isRegistrySource(resolution.source) && manifest.version !== resolution.source.version)) {
+    throw new InstallError(name, `${name}: release version or main differs from spex.lock; nothing was installed`);
+  }
+}
+
 /** Fetch a registry package's missing files from one registry, each
  * verified by digest: false where it holds the release at another
  * checksum than the lock's. */
 async function fetchFrom(options: InstallOptions, registry: RegistrySource, name: string, source: RegistrySourceLock, resolution: Resolution, missing: LockedFile[]): Promise<boolean> {
   const { store } = options;
   const resource = await cachedResource(options.cache, registry, name, source);
-  if (resource.checksum !== source.checksum) return false;
+  if (resource.suppressed) throw new RegistryError("unavailable", name, `${name} ${source.version}: the registry has suppressed this release; nothing was installed`,
+    "suppressed", undefined, { version: source.version, status: 200, registry: registry.url });
+  if (resource.format !== 3 || resource.checksum !== source.checksum) return false;
+  if (`${resource.org}/${resource.name}` !== name || resource.version !== source.version) {
+    throw new InstallError(name, `${name}: registry package identity or version differs from spex.lock; nothing was installed`);
+  }
+  const difference = inventoryDifference(resource.files ?? [], resolution.files);
+  if (difference) throw new InstallError(name, `${name}: registry file inventory differs from spex.lock: ${difference}; nothing was installed`);
   const total = resource.files?.length ?? resolution.files.length;
   let remaining = missing;
   if (missing.length > total / 2) {
@@ -459,16 +402,14 @@ async function fetchFrom(options: InstallOptions, registry: RegistrySource, name
     const pkg = name.split("/")[1]!;
     const entries = new Map<string, Uint8Array>();
     if (archive !== null) {
-      try {
-        for (const entry of readTar(gunzip(archive))) {
-          if (entry.type !== "file" || !entry.path.startsWith(`${pkg}/`)) continue;
-          entries.set(entry.path.slice(pkg.length + 1), entry.data);
-        }
-      } catch {
+      const release = unpackRelease(archive, pkg);
+      const difference = inventoryDifference(release.files, resolution.files);
+      if (!release.manifest || release.issues.length || difference) {
         const file = archiveFile(options.cache, name, source);
         if (file !== null) rmSync(file, { force: true });
-        entries.clear();
+        throw new InstallError(name, `${name}: archive release or inventory differs from spex.lock: ${[difference, ...release.issues.map((issue) => `${issue.path ?? ""} ${issue.message}`)].filter(Boolean).join("; ")}`);
       }
+      for (const [path, bytes] of release.data) entries.set(path, bytes);
     }
     remaining = [];
     for (const file of missing) {
@@ -481,16 +422,12 @@ async function fetchFrom(options: InstallOptions, registry: RegistrySource, name
   return true;
 }
 
-/** The playbook artifact folders of a spec package's selected
- * artifacts under `root`, with their ids. */
-function playbookFolders(root: string, resolution: Resolution): { id: string; folder: string }[] {
-  const out: { id: string; folder: string }[] = [];
-  for (const [id, chosen] of Object.entries(resolution.artifacts)) {
-    if (chosen.language === null) continue;
-    const folder = join(root, "playbooks", chosen.language, id);
-    if (existsSync(folder)) out.push({ id, folder });
-  }
-  return out;
+/** Every native playbook, including the release's support entries. */
+function playbookFolders(root: string): { id: string; folder: string }[] {
+  const dir = join(root, "playbooks");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).sort().filter((id) => lstatSync(join(dir, id)).isDirectory())
+    .map((id) => ({ id, folder: join(dir, id) }));
 }
 
 /** Prepare every playbook artifact folder under `target` to run on the
@@ -498,11 +435,11 @@ function playbookFolders(root: string, resolution: Resolution): { id: string; fo
  * they are; each is named at `named`'s spelling of its folder. A tree
  * standing installed already is `tolerant`: a folder it cannot prepare
  * is logged and left, since the install itself places nothing. */
-async function prepareInstalled(target: string, names: readonly string[], lock: Lock, engine: InstallEngine | undefined, named: (folder: string) => string, tolerant = false): Promise<InstallReport["engineKept"]> {
+async function prepareInstalled(target: string, names: readonly string[], engine: InstallEngine | undefined, named: (folder: string) => string, tolerant = false): Promise<InstallReport["engineKept"]> {
   const kept: InstallReport["engineKept"] = [];
   if (engine === undefined) return kept;
   for (const name of names) {
-    for (const { id, folder } of playbookFolders(join(target, ...name.split("/")), lock.packages[name]!)) {
+    for (const { id, folder } of playbookFolders(join(target, ...name.split("/")))) {
       let reason: string | null;
       try {
         reason = await engine.prepare(folder, id);
@@ -525,7 +462,7 @@ function pathSourcePlaybooks(lock: Lock, pathRoot: string | null): string[] {
   for (const name of Object.keys(lock.packages).sort()) {
     const resolution = lock.packages[name]!;
     if (!isPathSource(resolution.source)) continue;
-    for (const { folder } of playbookFolders(join(pathRoot, ...resolution.source.path.split("/")), resolution)) folders.push(folder);
+    for (const { folder } of playbookFolders(join(pathRoot, ...resolution.source.path.split("/")))) folders.push(folder);
   }
   return folders;
 }
@@ -565,7 +502,7 @@ async function assertConfined(lock: Lock, pathRoot: string): Promise<void> {
     const folder = join(pathRoot, ...source.path.split("/"));
     if (!existsSync(join(folder, "meta.yaml"))) continue;
     const issue = ownPathIssue(pathRoot, source.path)
-      ?? ownFolderIssue(pathRoot, source.path, (await listReleaseFiles(folder)).files.map((file) => file.path));
+      ?? ownFolderIssue(pathRoot, source.path, (await captureFolder(folder, 3, false)).files.map((file) => file.path));
     if (issue) throw new InstallError(name, ownPathMessage(name, source.path, issue), undefined, { path: source.path, issue });
   }
 }
@@ -573,10 +510,12 @@ async function assertConfined(lock: Lock, pathRoot: string): Promise<void> {
 /** Install a lock's selected files (environments-7). */
 export async function install(options: InstallOptions): Promise<InstallReport> {
   const { root, lock, store, pathRoot } = options;
+  if (lock.format !== 2) parseLockValue(lock);
   const missingPaths = missingPathSources(lock, pathRoot);
   const requestsText = options.requestsText !== undefined
     ? options.requestsText
     : existsSync(join(root, "spex.yaml")) ? readFileSync(join(root, "spex.yaml"), "utf8") : null;
+  if (requestsText !== null) parseRequests(requestsText);
   const staleness = lockStaleness(lock, requestsText, (path) => (pathRoot === null ? null : readPathManifest(join(pathRoot, ...path.split("/")))));
   if (staleness.stale) return { installed: [], missingPaths, stale: staleness.reasons, unchanged: true, engineKept: [] };
 
@@ -600,7 +539,7 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
     // Installed already, by this app or an earlier one: each playbook is
     // prepared in place, where an earlier app left a module carrying the
     // engine it was bundled with.
-    const engineKept = await prepareInstalled(target, names, lock, engine, (folder) => folder, true);
+    const engineKept = await prepareInstalled(target, names, engine, (folder) => folder, true);
     return { installed: [], missingPaths, unchanged: true, engineKept };
   }
 
@@ -621,7 +560,7 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
     const kept = lockWithout(lock, left);
     record = installRecord(kept);
     if (treeMatches(target, kept, record)) {
-      const engineKept = await prepareInstalled(target, placed, lock, engine, (folder) => folder, true);
+      const engineKept = await prepareInstalled(target, placed, engine, (folder) => folder, true);
       return { installed: [], missingPaths, unchanged: true, engineKept, left };
     }
   }
@@ -644,8 +583,9 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
           throw error;
         }
       }
+      validateStaged(root, name, resolution);
     }
-    engineKept = await prepareInstalled(staging, placed, lock, engine, (folder) => join(target, relative(staging, folder)));
+    engineKept = await prepareInstalled(staging, placed, engine, (folder) => join(target, relative(staging, folder)));
     writeFileSync(join(staging, INSTALL_RECORD), JSON.stringify(record));
     await options.beforeReplace?.();
     // Checked at the instant before the swap, nothing awaited between.
@@ -723,17 +663,23 @@ export interface PrepareOptions {
  * (environments-7, environments-8): each installed
  * as the lock locks it, and each path source's where its path resolves,
  * so a playbook another host installed — the command line prepares
- * none — runs. Nothing here fails the use: a folder that cannot be
+ * none — runs. Check the same inputs as module lookup before calling
+ * the engine. A current folder that cannot be
  * prepared is logged and left; a path source's links are made only once
  * its Git lists them, the global records repository otherwise taking none.
  * Returns the registry modules kept carrying their own engine.
  */
 export async function prepareEnvironment(options: PrepareOptions): Promise<InstallReport["engineKept"]> {
   const { root, lock, pathRoot, engine } = options;
-  const installed = installedPackages(root, lock);
-  const names = Object.keys(lock.packages).sort().filter((name) => installed.has(name));
-  const kept = await prepareInstalled(installedDir(root), names, lock, engine, (folder) => folder, true);
-  const playbooks = pathSourcePlaybooks(lock, pathRoot);
+  const { releases } = requireCurrentPackages(root, lock, pathRoot);
+  const names: string[] = [];
+  const playbooks: string[] = [];
+  for (const [name, { dir }] of releases) {
+    if (isPathSource(lock.packages[name]!.source)) {
+      for (const { folder } of playbookFolders(dir)) playbooks.push(folder);
+    } else names.push(name);
+  }
+  const kept = await prepareInstalled(installedDir(root), names, engine, (folder) => folder, true);
   try {
     // The global environment's path sources are confined as an install confines
     // them: one refused takes no link, nothing linked

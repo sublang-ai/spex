@@ -36,11 +36,10 @@ import { stringify as stringifyYaml } from "yaml";
 
 import { sha256 } from "../files.js";
 import { exportEnvironment, PLACED_MARK, PlacementReadError, placedSkills, readSpecPlacements, removeExports, type SpecPlacement } from "./exports.js";
+import { INSTALL_RECORD, recordEntry } from "./install-record.js";
 import type { Lock, Resolution } from "./lock.js";
 import { placedMarker } from "./marker.js";
 import { placedRecordPath, readPlacedRecord } from "./placed-record.js";
-
-type Artifacts = Record<string, { kind: string; language?: string; from?: string; requires?: string[] }>;
 
 const scratches: string[] = [];
 after(() => { for (const dir of scratches) rmSync(dir, { recursive: true, force: true }); });
@@ -49,6 +48,7 @@ after(() => { for (const dir of scratches) rmSync(dir, { recursive: true, force:
 function scratchRoot(specs: boolean): string {
   const root = mkdtempSync(join(tmpdir(), "spex-place-"));
   scratches.push(root);
+  writeFileSync(join(root, "spex.yaml"), requestsText);
   execFileSync("git", ["init", "--quiet", root]);
   if (specs) mkdirSync(join(root, "specs", "packages"), { recursive: true });
   return root;
@@ -61,38 +61,45 @@ function specText(pkg: string, cites: string[] = [], extra = ""): string {
   return `# ${pkg}: ${pkg}\n\n## Intent\n\nThe ${pkg} package.${extra}\n\n## External Behavior\n\n### ${pkg}-1\n\nThe ${pkg} shall stand${citations}.\n\n## Verification\n\n### ${pkg}-2\n\nWhen read, the suite shall assert it stands [[${pkg}-1](#${pkg}-1)].\n`;
 }
 
-/** Install a release under `<root>/.spex/packages/<org>/<pkg>/` as an
- * install leaves it, and its resolution: every artifact selected in
- * `en`, each placed under its id, a spec under `<org>-<pkg>`. */
-function installRelease(root: string, name: string, version: string, artifacts: Artifacts, files: Record<string, string>, provides?: string[]): Resolution {
+/** Install a format 3 release and its format 2 resolution with explicit public paths. */
+function installRelease(root: string, name: string, version: string, main: string[], files: Record<string, string>): Resolution {
   const [org, pkg] = name.split("/") as [string, string];
   const dir = join(root, ".spex", "packages", org, pkg);
   rmSync(dir, { recursive: true, force: true });
   const manifest = {
-    format: 2, org, name: pkg, version, description: `The ${name} package`, license: "Apache-2.0",
-    ...(provides ? { provides } : {}),
-    artifacts: Object.fromEntries(Object.entries(artifacts).map(([id, artifact]) => [id, { language: "en", ...artifact }])),
+    format: 3, org, name: pkg, version, description: `The ${name} package`, license: "Apache-2.0", main,
   };
-  for (const [path, text] of Object.entries({ "meta.yaml": stringifyYaml(manifest), ...files })) {
+  const contents = { "meta.yaml": stringifyYaml(manifest), ...files };
+  for (const [path, text] of Object.entries(contents)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
   }
-  return {
-    source: { registry: "https://spex.sublang.ai", version, checksum: "0".repeat(64) },
+  const source = { registry: "https://spex.sublang.ai", version, checksum: "0".repeat(64) };
+  const resolution: Resolution = {
+    source,
     requiredBy: [],
-    artifacts: Object.fromEntries(Object.keys(artifacts).map((id) => [id, { language: "en", fallback: false }])),
-    files: [],
-    exports: Object.fromEntries(Object.entries(artifacts).filter(([, artifact]) => artifact.kind !== "source").map(([id, artifact]) => [artifact.kind === "spec" ? `${org}-${pkg}` : id, id])),
+    main: [...main],
+    files: Object.entries(contents).sort(([a], [b]) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
+      .map(([path, text]) => ({ path, sha256: sha256(text), executable: false })),
   };
+  // Record each installation once, independently of the lock later read.
+  const recordPath = join(root, ".spex", "packages", INSTALL_RECORD);
+  const record = existsSync(recordPath)
+    ? JSON.parse(readFileSync(recordPath, "utf8")) as { format: number; packages: Record<string, unknown> }
+    : { format: 3, packages: {} as Record<string, unknown> };
+  record.packages[name] = recordEntry(resolution);
+  writeFileSync(recordPath, JSON.stringify(record));
+  return resolution;
 }
 
 /** A release providing one spec, `<pkg>`, citing the packages given. */
 function specRelease(root: string, name: string, version: string, cites: string[] = [], extra = ""): Resolution {
   const pkg = name.split("/")[1]!;
-  return installRelease(root, name, version, { [pkg]: { kind: "spec" } }, { [`specs/en/${pkg}.md`]: specText(pkg, cites, extra) });
+  return installRelease(root, name, version, ["spec"], { [`spec/${pkg}.md`]: specText(pkg, cites, extra) });
 }
 
-const lockOf = (packages: Record<string, Resolution>): Lock => ({ format: 1, requests: "0".repeat(64), packages });
+const requestsText = "format: 2\npackages: {}\n";
+const lockOf = (packages: Record<string, Resolution>): Lock => ({ format: 2, requests: sha256(requestsText), packages });
 
 /** Export a project's environment: its root is its working folder. */
 const place = (root: string, packages: Record<string, Resolution>) =>
@@ -159,7 +166,7 @@ test("environments-41: an edited copy stands across a re-placement, reported edi
   assert.deepEqual(report.specs, [placement("acme/tools", "edited", [], "1.1.0")], "[environments-41] reported edited, naming the version that waits");
   assert.equal(read(root, "specs/packages/tools.md"), edited, "[environments-41] the edited copy left standing, nothing placed over it");
   assert.deepEqual(readPlacedRecord(root), recorded, "[environments-41] its record kept, so it reads edited until the reader's bytes are Spex's again");
-  assert.match(read(root, ".spex/packages/acme/tools/specs/en/tools.md"), /Now newer\./, "[environments-41] the newer release's file waits under .spex/");
+  assert.match(read(root, ".spex/packages/acme/tools/spec/tools.md"), /Now newer\./, "[environments-41] the newer release's file waits under .spex/");
 
   // Back at the version its marker names: edited, nothing waiting.
   const same = { "acme/tools": specRelease(root, "acme/tools", "1.0.0") };
@@ -289,12 +296,11 @@ test("environments-43: a copy whose marker line names one selected package and w
 
   // The record naming a selected package whose files are not here: its
   // entry holds no path where another selected package's copy stands.
-  const absent = (path: string, id = "tools"): Resolution => ({
-    source: { path, version: "1.0.0", dependencies: {}, requires: {} },
+  const absent = (path: string, main = ["spec"]): Resolution => ({
+    source: { path, version: "1.0.0", dependencies: {} },
     requiredBy: [],
-    artifacts: { [id]: { language: "en", fallback: false } },
+    main,
     files: [],
-    exports: { [id]: id },
   });
   // Nor does a package whose files are not here own the file where its
   // lock entry selects no such spec: the record's package keeps it.
@@ -303,7 +309,7 @@ test("environments-43: a copy whose marker line names one selected package and w
     await place(away, { "acme/tools": specRelease(away, "acme/tools", "1.0.0") });
     writeFileSync(join(away, "specs", "packages", "tools.md"), placedText("zeta/tools", "1.0.0", specText("tools")));
     const kept = readPlacedRecord(away)?.specs["acme/tools"];
-    const mixed = { "acme/other": specRelease(away, "acme/other", "1.0.0", ["zeta/tools", "acme/tools"]), "acme/tools": absent("kits/acme"), "zeta/tools": absent("kits/zeta", "notes") };
+    const mixed = { "acme/other": specRelease(away, "acme/other", "1.0.0", ["zeta/tools", "acme/tools"]), "acme/tools": absent("kits/acme"), "zeta/tools": absent("kits/zeta", ["skills/notes"]) };
     const reported = [placement("acme/other", "placed", [{ name: "zeta/tools", count: 1 }])];
     assert.deepEqual((await place(away, mixed)).specs, reported, "[environments-41] the link to the record's package resolves, the other's waits");
     assert.deepEqual(readSpecPlacements(away, lockOf(mixed)), reported, "[environments-64] read alike");
@@ -339,11 +345,10 @@ test("environments-43: a folder or a link where a recorded copy stood is no copy
     // Its package's files not here: the entry holds the path, the link waits.
     stand();
     const absent: Resolution = {
-      source: { path: "kits/tools", version: "1.0.0", dependencies: {}, requires: {} },
+      source: { path: "kits/tools", version: "1.0.0", dependencies: {} },
       requiredBy: [],
-      artifacts: { tools: { language: "en", fallback: false } },
+      main: ["spec"],
       files: [],
-      exports: { "acme-tools": "tools" },
     };
     const held = await place(root, { "acme/other": other, "acme/tools": absent });
     assert.deepEqual(held.specs, [placement("acme/other", "placed", [{ name: "acme/tools", count: 1 }])], `[environments-41] ${kind}: the link waits for a spec that does not stand`);
@@ -416,17 +421,16 @@ test("environments-43: a file no selected package's spec takes is not read: unre
   const skill = (source: Resolution["source"], files: Resolution["files"]): Resolution => ({
     source,
     requiredBy: [],
-    artifacts: { notes: { language: "en", fallback: false }, tools: { language: "en", fallback: false } },
+    main: ["skills/notes", "skills/tools"],
     files,
-    exports: { notes: "notes", tools: "tools" },
   });
   const notes = join(root, "specs", "packages", "notes.md");
   writeFileSync(notes, "# notes: the project's own\n");
   chmodSync(notes, 0o000);
   try {
     for (const zeta of [
-      skill({ path: "kits/zeta", version: "1.0.0", dependencies: {}, requires: {} }, []),
-      skill({ registry: "https://spex.sublang.ai", version: "1.0.0", checksum: "0".repeat(64) }, [{ path: "skills/en/tools/SKILL.md", sha256: "0".repeat(64), executable: false }]),
+      skill({ path: "kits/zeta", version: "1.0.0", dependencies: {} }, []),
+      skill({ registry: "https://spex.sublang.ai", version: "1.0.0", checksum: "0".repeat(64) }, [{ path: "skills/tools/SKILL.md", sha256: "0".repeat(64), executable: false }]),
     ]) {
       const lock = { "acme/other": specRelease(root, "acme/other", "1.0.0"), "zeta/tools": zeta };
       assert.deepEqual((await place(root, lock)).specs, [placement("acme/other", "placed")], "[environments-67] a path no provided spec takes is not read");
@@ -442,11 +446,10 @@ test("environments-41: on a fresh clone a committed copy of a package whose file
   const other = specRelease(root, "acme/other", "1.0.0", ["acme/tools"]);
   // A folder package whose folder this clone lacks.
   const tools: Resolution = {
-    source: { path: "kits/tools", version: "1.0.0", dependencies: {}, requires: {} },
+    source: { path: "kits/tools", version: "1.0.0", dependencies: {} },
     requiredBy: [],
-    artifacts: { tools: { language: "en", fallback: false } },
+    main: ["spec"],
     files: [],
-    exports: { "acme-tools": "tools" },
   };
   const committedTools = placedText("acme/tools", "1.0.0", specText("tools"));
   const committedOther = placedText("acme/other", "1.0.0", specText("other").replace("shall stand.", "shall stand [[tools-1](tools.md#tools-1)]."));
@@ -504,10 +507,10 @@ test("environments-41: a removal takes an unedited copy and keeps an edited one 
   // a skill alone.
   const skillOnly = (name: string): Resolution => {
     const pkg = name.split("/")[1]!;
-    return installRelease(root, name, "2.0.0", { [pkg]: { kind: "spec" }, tip: { kind: "skill" } }, {
-      [`specs/en/${pkg}.md`]: specText(pkg),
-      "skills/en/tip/SKILL.md": "---\nname: tip\ndescription: A tip\n---\n",
-    }, ["skill"]);
+    return installRelease(root, name, "2.0.0", ["skills/tip"], {
+      [`spec/${pkg}.md`]: specText(pkg),
+      "skills/tip/SKILL.md": "---\nname: tip\ndescription: A tip\n---\n",
+    });
   };
   const report = await place(root, { "acme/four": skillOnly("acme/four"), "acme/three": skillOnly("acme/three") });
   assert.equal(existsSync(join(root, "specs", "packages", "one.md")), false, "[environments-41] an unedited copy leaves with its package");
@@ -647,21 +650,16 @@ test("environments-8: a project without specs/ places its spec nowhere and repor
 
 test("environments-6: a support skill is not copied, a peer playbook gets its skill, and a spec a release does not provide is not placed", async () => {
   const root = scratchRoot(true);
-  const widgets = installRelease(root, "acme/widgets", "1.0.0", {
-    widgets: { kind: "spec" },
-    make: { kind: "playbook", from: "widgets", requires: ["lint", "check"] },
-    check: { kind: "playbook" },
-    lint: { kind: "skill" },
-  }, {
-    "specs/en/widgets.md": specText("widgets"),
-    "playbooks/en/make/make.md": "Roles: maker\n",
-    "playbooks/en/check/check.md": "Roles: checker\n",
-    "skills/en/lint/SKILL.md": "---\nname: lint\ndescription: Lint\n---\n",
+  const widgets = installRelease(root, "acme/widgets", "1.0.0", ["playbooks/make", "playbooks/check"], {
+    "spec/widgets.md": specText("widgets"),
+    "playbooks/make/make.md": "Roles: maker\n",
+    "playbooks/check/check.md": "Roles: checker\n",
+    "skills/lint/SKILL.md": "---\nname: lint\ndescription: Lint\n---\n",
   });
-  const tips = installRelease(root, "acme/tips", "1.0.0", { tips: { kind: "spec" }, tip: { kind: "skill" } }, {
-    "specs/en/tips.md": specText("tips"),
-    "skills/en/tip/SKILL.md": "---\nname: tip\ndescription: A tip\n---\n",
-  }, ["skill"]);
+  const tips = installRelease(root, "acme/tips", "1.0.0", ["skills/tip"], {
+    "spec/tips.md": specText("tips"),
+    "skills/tip/SKILL.md": "---\nname: tip\ndescription: A tip\n---\n",
+  });
   const lock = { "acme/tips": tips, "acme/widgets": widgets };
   const exportsBefore = JSON.stringify(lock);
   const report = await place(root, lock);
@@ -670,20 +668,19 @@ test("environments-6: a support skill is not copied, a peer playbook gets its sk
   assert.ok(existsSync(join(root, ".spex", "skills", "check", "SKILL.md")), "[environments-6] a playbook a playbook requires is a peer, its skill placed");
   assert.equal(existsSync(join(root, ".claude", "skills", "lint")), false);
   assert.equal(existsSync(join(root, "specs", "packages", "widgets.md")), false, "[environments-6] a playbook's source spec is not placed");
-  assert.equal(existsSync(join(root, "specs", "packages", "tips.md")), false, "[environments-6] a spec of a kind provides does not list is not placed");
+  assert.equal(existsSync(join(root, "specs", "packages", "tips.md")), false, "[environments-6] a spec absent from main is not placed");
   assert.deepEqual(report.specs, [], "[environments-41] no spec placement to report");
-  // The lock names every selected artifact, as a Spex resolving before
-  // `provides` wrote it: a name no release provides is placed nowhere.
-  assert.equal(JSON.stringify(lock), exportsBefore, "[environments-6] an older lock placed as it stands, never rewritten by a placement");
-  assert.ok(existsSync(join(root, ".spex", "packages", "acme", "widgets", "skills", "en", "lint", "SKILL.md")), "[environments-6] installed with the rest");
+  // The lock records the explicit public paths; supporting entries stay installed.
+  assert.equal(JSON.stringify(lock), exportsBefore, "[environments-6] the lock placed as it stands, never rewritten by a placement");
+  assert.ok(existsSync(join(root, ".spex", "packages", "acme", "widgets", "skills", "lint", "SKILL.md")), "[environments-6] installed with the rest");
 });
 
 test("environments-76: a folder the reader put where a skill was placed stays through later placements and an unpairing, while a placed folder the reader edited is written again", async () => {
   const root = scratchRoot(true);
   const skillMd = (name: string, note: string): string => `---\nname: ${name}\ndescription: The ${name} skill\n---\n\n${note}\n`;
   const kitRelease = (skills: string[]): Record<string, Resolution> => (skills.length === 0 ? {} : {
-    "acme/kit": installRelease(root, "acme/kit", "1.0.0", Object.fromEntries(skills.map((id) => [id, { kind: "skill" }])),
-      Object.fromEntries(skills.map((id) => [`skills/en/${id}/SKILL.md`, skillMd(id, "Placed.")]))),
+    "acme/kit": installRelease(root, "acme/kit", "1.0.0", skills.map((id) => `skills/${id}`),
+      Object.fromEntries(skills.map((id) => [`skills/${id}/SKILL.md`, skillMd(id, "Placed.")]))),
   });
   const claude = join(root, ".claude", "skills");
   const agents = join(root, ".agents", "skills");
@@ -741,7 +738,7 @@ test("environments-78: a folder an earlier version placed, without the mark, is 
   writeFileSync(join(claude, "kit", "SKILL.md"), "---\nname: kit\ndescription: An older placement\n---\n");
   writeFileSync(join(claude, ".spex-exports.json"), `${JSON.stringify({ format: 1, skills: ["kit"] }, null, 2)}\n`);
   assert.deepEqual(placedSkills(claude), ["kit"]);
-  const kit = installRelease(root, "acme/kit", "1.0.0", { kit: { kind: "skill" } }, { "skills/en/kit/SKILL.md": "---\nname: kit\ndescription: The kit skill\n---\n" });
+  const kit = installRelease(root, "acme/kit", "1.0.0", ["skills/kit"], { "skills/kit/SKILL.md": "---\nname: kit\ndescription: The kit skill\n---\n" });
   const report = await place(root, { "acme/kit": kit });
   assert.deepEqual(report.skipped, []);
   assert.equal(read(root, ".claude/skills/kit/SKILL.md"), "---\nname: kit\ndescription: The kit skill\n---\n", "[environments-78] written again as the placement's");
@@ -753,7 +750,7 @@ test("environments-76: a folder the reader puts under a free name while a placem
   const root = scratchRoot(true);
   const claude = join(root, ".claude", "skills");
   const own = "---\nname: kit\ndescription: The reader's own kit\n---\n";
-  const kit = installRelease(root, "acme/kit", "1.0.0", { kit: { kind: "skill" } }, { "skills/en/kit/SKILL.md": "---\nname: kit\ndescription: The kit skill\n---\n" });
+  const kit = installRelease(root, "acme/kit", "1.0.0", ["skills/kit"], { "skills/kit/SKILL.md": "---\nname: kit\ndescription: The kit skill\n---\n" });
   // The reader puts their folder in .claude/skills/ once the placement
   // has found the name free and copied the skill's first file into its
   // staging copy beside that agent folder.

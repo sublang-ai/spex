@@ -20,12 +20,12 @@ import {
   isPathRequest,
   packageNameRefusal,
   preparePublication,
-  publishIssues,
-  readRelease,
-  type Manifest,
+  publicationIssues,
+  readReleaseFolder,
+  type ReleaseManifest,
 } from "../lib/environment/index.js";
 import { registryOption } from "./auth-target.js";
-import { Environment, isDirectory } from "./environment.js";
+import { Environment, isDirectory, legacyFolder } from "./environment.js";
 import { parsed, Refusal, type Command } from "./run.js";
 
 /** Every package folder under `spex-packages/`: `<org>/<pkg>` names of
@@ -76,18 +76,14 @@ export const publish: Command = async (args) => {
   if (inside === "" || isAbsolute(inside) || inside.split(sep).includes("..")) throw new Refusal(`${path} lies outside this project folder, ${env.root} — keep the package inside it`);
   if (!isDirectory(folder)) throw new Refusal(`no folder for ${name} at ${path} — spex export ${name} --spec <file> | --skill <folder> builds one`);
 
-  const registryName = await env.registryName(instance);
-  const signedIn = (await env.tokenAt(instance).catch(() => "")) !== null;
-  if (!dryRun && !signedIn) {
-    throw new Refusal(`not signed in at ${registryName} to publish — ${login}, then retry`);
-  }
-  let manifest: Manifest;
+  let manifest: ReleaseManifest;
   let files: string[];
   try {
-    const release = await readRelease(folder);
+    const release = await readReleaseFolder(folder);
     manifest = release.manifest;
     files = release.files.map((file) => file.path).sort();
   } catch (error) {
+    if (error instanceof FormatError && error.legacyRelease) throw legacyFolder(path);
     if (error instanceof FormatError) throw new Refusal(`${path} is not a package: ${issuesText(error.issues)} — fix it, then retry`);
     throw new Refusal(error instanceof Error ? error.message : String(error));
   }
@@ -96,9 +92,14 @@ export const publish: Command = async (args) => {
   const another = (held: string): Refusal => new Refusal(`${path} holds ${held}, not ${name} — fix the name in its meta.yaml, or publish ${held}`);
   const held = `${manifest.org}/${manifest.name}`;
   if (held !== name) throw another(held);
-  const missing = publishIssues(manifest);
+  const missing = publicationIssues(manifest);
   if (missing.length > 0) throw new Refusal(`${path} cannot be published: ${issuesText(missing)} — add it to its meta.yaml`);
 
+  const registryName = await env.registryName(instance);
+  const signedIn = (await env.tokenAt(instance).catch(() => "")) !== null;
+  if (!dryRun && !signedIn) {
+    throw new Refusal(`not signed in at ${registryName} to publish — ${login}, then retry`);
+  }
   if (signedIn) {
     try {
       await env.registryClientAt(instance).checkPublishOrg(held);
@@ -125,6 +126,7 @@ export const publish: Command = async (args) => {
     version = captured.manifest.version;
     await registry.publish(name, version, captured.archive);
   } catch (error) {
+    if (error instanceof FormatError && error.legacyRelease) throw legacyFolder(path);
     throw await env.registryRefusal(error, { origin: instance, scope: "registry", operation: "publish", version });
   }
   // The package's page at the registry.

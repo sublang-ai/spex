@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 # Installs into a project whose three packages each hold a spec `kit`,
-# through the library's exportEnvironment.
+# through the library's exportEnvironment, with whole format 3 releases,
+# format 2 requests and lock, and a format 3 install record.
 format: 1
 values:
   # Any package `<org>/<pkg>`; TLC searches with these three. Packages
@@ -14,7 +15,7 @@ values:
     order: { parts: "/" }
 events:
   # One install. `selected`: the packages the lock holds. `providing`:
-  # the packages whose release provides a `kit` spec. Listing a package
+  # the packages whose release lists `spec` in main. Listing a package
   # that is not selected changes nothing.
   install:
     params: { selected: set of package, providing: set of package }

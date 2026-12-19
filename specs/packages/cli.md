@@ -5,8 +5,11 @@
 
 ## Intent
 
-This package defines the package commands of the published `spex` executable under [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md): the environment of the current folder read and changed with `add`, `remove`, `install`, `update`, `list` and `search`, a package built with `export` from the project's own files and published with `publish`, and a device independently signed in to a package registry or Space with `login`, `logout` and `whoami` ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)).
-The commands run the same package-manager library the app's core hosts, on the home `SPEX_HOME` names or `~/.spex` [[storage-63](storage.md#storage-63)], and need no running app.
+This package defines the package commands of the published `spex` executable under [DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md).
+It covers the environment of the current folder read and changed with `add`, `remove`, `install`, `update`, `list` and `search`, packages built from project files with `export`, migrated with `migrate` or published with `publish`, and a device independently signed in to a package registry or Space with `login`, `logout` and `whoami` ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)).
+The CLI runs the same library as the IDE without needing a running app.
+Its home is the one `SPEX_HOME` names or `~/.spex` [[storage-63](storage.md#storage-63)].
+Release migration follows [DR-266](../decisions/266-spec-package-format-3.md).
 The CLI and IDE use the same words for package actions ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
 Scaffolding and linting keep their own contracts, and so do guards, whose `verify`, with its `--full` [[guards-63](guards.md#guards-63)] and `--revise` [[guards-64](guards.md#guards-64)], and `approve` the `guards` package defines [[guards-17](guards.md#guards-17)] [[guards-16](guards.md#guards-16)] ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md), [DR-260](../decisions/260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-265](../decisions/265-checks-follow-what-a-change-can-affect.md)).
 
@@ -28,7 +31,7 @@ When `spex` is asked for its usage, a command's help or its version, the CLI sha
 Usage: spex <command> [options]
 
 Packages in this folder (spex.yaml, spex.lock, .spex/)
-  add <org>/<pkg>[@<version>]      Add a package (newest by default)
+  add <org>/<pkg>[@<version>]      Add a package (newest compatible by default)
   add <org>/<pkg> --path <folder>  Add a package from a folder in this project
   remove, rm <org>/<pkg>           Remove a package
   install, i                       Install what spex.lock records
@@ -38,6 +41,7 @@ Packages in this folder (spex.yaml, spex.lock, .spex/)
 
 Your packages
   export <org>/<pkg> [--spec <file>] [--skill <folder>]…   Build it in spex-packages/<org>/<pkg>/ from your files
+  migrate <source> <destination>                            Copy a format 2 release into format 3
   publish [<org>/<pkg>] [--registry <url>] [--dry-run]      Publish it to the registry
 
 Sign-in
@@ -60,20 +64,20 @@ spex --version · spex <command> --help · Home: $SPEX_HOME or ~/.spex
 
 #### cli-1
 
-When a package command runs, the CLI shall read and write the selected environment’s files where they live [[environments-26](environments.md#environments-26)] without starting, finding or needing a core ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
+When a package command other than offline migration [[cli-24](#cli-24)] runs, the CLI shall read and write the selected environment’s files where they live [[environments-26](environments.md#environments-26)] without starting, finding or needing a core ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
 
-- search upward from the current folder for the nearest eligible folder containing `spex.yaml`, skipping manifests in ineligible folders. If none qualifies, use the Git work tree’s top level or, outside a work tree, the current folder;
-- the environment's instance is the `space` its `spex.yaml` names, else the home's default instance [[environments-2](environments.md#environments-2)], independently of its selected registry [[environments-38](environments.md#environments-38)];
-- the home is created where it is missing, with nothing in it but what the command writes; no clone, lease or record of the home is read or written;
-- a root is ineligible if it is the user’s home directory itself, equals or lies beneath the Spex home, or contains the Spex home at or below its `.spex` directory. Refuse the command if its fallback root is ineligible.
+- Search upward from the current folder for the nearest eligible folder containing `spex.yaml`, skipping manifests in ineligible folders. If none qualifies, use the Git work tree’s top level or, outside a work tree, the current folder.
+- The environment's instance is the `space` its `spex.yaml` names, else the home's default instance [[environments-2](environments.md#environments-2)], independently of its selected registry [[environments-38](environments.md#environments-38)].
+- The home is created where it is missing, with nothing in it but what the command writes. No clone, lease or record of the home is read or written.
+- A root is ineligible if it is the user’s home directory itself, equals or lies beneath the Spex home, or contains the Spex home at or below its `.spex` directory. Refuse the command if its fallback root is ineligible.
 
 ### The environment
 
 #### cli-2
 
-When `spex add <org>/<pkg>[@<version>]` or `spex add <org>/<pkg> --path <folder>` runs, the CLI shall write the request into `spex.yaml` [[environments-65](environments.md#environments-65)], made explicitly naming the public registry as `registry` where the root holds none [[environments-2](environments.md#environments-2)] — a registry request at the version requirement given, else a caret requirement at the newest version the registry lists that is no prerelease and is neither yanked nor suppressed, or a path request at `<folder>` relative to the root — then resolve, install and place [[environments-5](environments.md#environments-5)] [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package the lock gained or moved with its version and where its placements went, a provided spec's line as [[cli-6](#cli-6)] reads it:
+When `spex add <org>/<pkg>[@<version>]` or `spex add <org>/<pkg> --path <folder>` runs, the CLI shall write the request into `spex.yaml` [[environments-65](environments.md#environments-65)], made explicitly naming the public registry as `registry` where the root holds none [[environments-2](environments.md#environments-2)] — a registry request at the version requirement given, else a caret requirement at the newest readable format 3 version the registry lists that is no prerelease and is neither yanked nor suppressed [[environments-12](environments.md#environments-12)] [[environments-80](environments.md#environments-80)], or a path request at `<folder>` relative to the root — then resolve the graph and derive its public placements [[environments-5](environments.md#environments-5)] [[environments-6](environments.md#environments-6)], install and place [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package the lock gained or moved with its version and where its placements went, a provided spec's line as [[cli-6](#cli-6)] reads it:
 
-- a name that is not `<org>/<pkg>`, a malformed version requirement, a version and a path together, a path leading out of the root, a folder holding no `meta.yaml` of that package, and a package the registry does not list to this device each refuse the command before any write, naming the rule and what to do, the last as [[cli-13](#cli-13)] words it.
+- An incompatible request, source or lock receives the guidance in [[cli-25](#cli-25)] before the request file changes. A name that is not `<org>/<pkg>`, a malformed version requirement, a version and a path together, a path leading out of the root, a folder holding no `meta.yaml` of that package, and a package the registry does not list to this device each refuse the command before any write, naming the rule and what to do, the last as [[cli-13](#cli-13)] words it.
 
 #### cli-3
 
@@ -81,15 +85,16 @@ When `spex remove <org>/<pkg>` or its alias `spex rm` runs, the CLI shall drop t
 
 #### cli-4
 
-When `spex install` or its alias `spex i` runs, the CLI shall install the lock [[environments-7](environments.md#environments-7)] and place [[environments-8](environments.md#environments-8)], resolving first [[environments-5](environments.md#environments-5)] where the lock is missing or stale, and print each package installed with its version, what was placed for your agents and into `specs/` — beneath the package, a provided spec's line as [[cli-6](#cli-6)] reads it — and what was left out:
+When `spex install` or its alias `spex i` runs, the CLI shall install the lock [[environments-7](environments.md#environments-7)] and place [[environments-8](environments.md#environments-8)], resolving first [[environments-5](environments.md#environments-5)] where a format 2 request file has no lock or a stale format 2 lock [[environments-2](environments.md#environments-2)] [[environments-3](environments.md#environments-3)], and print each package installed with its version, what was placed for your agents and into `specs/` — beneath the package, a provided spec's line as [[cli-6](#cli-6)] reads it — and what was left out:
 
-- a root holding no `spex.yaml` is refused naming the folder and `spex add`;
-- a lock installing as it stands resolves nothing and rewrites no file;
-- the app's built-in package that no seed and no registry serves is left out as not installed and marked `built in`, the rest installed [[environments-7](environments.md#environments-7)].
+- A root holding no `spex.yaml` is refused naming the folder and `spex add`.
+- A format 1 request file or lock is refused with the upgrade guidance [[cli-25](#cli-25)].
+- A current lock is installed without resolution or rewriting the lock. If the installation and placements already match and the inputs are unchanged, a repeat install rewrites no environment or placement file.
+- The app's built-in package that no seed and no registry serves is left out as not installed and marked `built in`, the rest installed [[environments-7](environments.md#environments-7)].
 
 #### cli-5
 
-When `spex update` runs, the CLI shall resolve again from `spex.yaml` [[environments-5](environments.md#environments-5)], install and place [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package whose version moved, with both versions and, beneath it, a provided spec's line as [[cli-6](#cli-6)] reads it, or that nothing moved.
+When `spex update` runs, the CLI shall resolve again from format 2 `spex.yaml` [[environments-2](environments.md#environments-2)] [[environments-5](environments.md#environments-5)], replacing a format 1 lock only after successful resolution into format 2 without using its entries [[environments-3](environments.md#environments-3)] [[environments-80](environments.md#environments-80)], install and place [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package whose version moved with both versions, or that nothing moved, and each newly locked package with its version where no compatible prior lock exists, each provided spec's line beneath its package as [[cli-6](#cli-6)] reads it.
 
 #### cli-6
 
@@ -107,35 +112,44 @@ When `spex list` or its alias `spex ls` runs, the CLI shall print the environmen
 
 #### cli-7
 
-When `spex search <query>` runs, the CLI shall ask the environment's registry, presenting the selected registry grant when held [[environments-68](environments.md#environments-68)], for the packages matching the query and print each package found with its description and versions, newest first.
+When `spex search <query>` runs, the CLI shall pass the query unchanged to the selected registry search [[environments-81](environments.md#environments-81)] and print each returned package with its description and compatible versions newest first, succeeding with no matches if the registry's default result set has no compatible release.
 
 ### A package of your own
 
 #### cli-23
 
-When `spex export <org>/<pkg>` runs — `--spec <file>` and `--skill <folder>`, once or more, naming the project's own files on a first export and wherever an artifact is added, and optionally `--language <tag>`, `--description <text>` and `--license <id>` — the CLI shall build `spex-packages/<org>/<pkg>/` under the root as a release folder [[environments-1](environments.md#environments-1)] from those files by copying, so the project's files stay where they are, requesting nothing from the environment ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)):
+When `spex export <org>/<pkg>` runs with `--spec <file>` or one or more `--skill <folder>` options or both, optionally omitting them all on a refresh, and optional `--language <tag>`, `--description <text>` and `--license <id>`, the CLI shall build `spex-packages/<org>/<pkg>/` under the root as a format 3 release [[environments-1](environments.md#environments-1)] by copying the project's own files without changing them or adding an environment request ([DR-174](../decisions/174-what-a-package-provides-is-placed.md), [DR-266](../decisions/266-spec-package-format-3.md)):
 
 | Written | Content |
 | --- | --- |
-| `meta.yaml` | on a first export, `format: 2`, `org`, `name`, `version: 0.1.0`, `description`, `license`, `provides` listing the kinds given, and under `artifacts` each skill as `{kind: skill, language}` under its id and the spec as `{kind: spec, language}` under `<pkg>`; afterwards kept as the author left it, gaining an entry per artifact a flag adds |
+| `meta.yaml` | on a first export, `format: 3`, `org`, `name`, `version: 0.1.0`, separate `description` and `license`, and a `main` list of the supplied `spec` and `skills/<id>` entries in argument order, with `language` only where `--language` labels the original spec |
 | `README.md` | a heading naming `<org>/<pkg>` and the description, on a first export |
 | `LICENSE` | the root's `LICENSE`, copied where the root holds one, on a first export |
-| `skills/<language>/<id>/` | each skill folder's regular files and folders, copied, under the `name` its `SKILL.md` frontmatter declares when read as a release's [[environments-1](environments.md#environments-1)] |
-| `specs/<language>/<pkg>.md` | the spec file with its citations rewritten for the release [[environments-42](environments.md#environments-42)] |
+| `skills/<id>/` | each skill folder's files after the release capture exclusions, under the `name` its `SKILL.md` frontmatter declares [[environments-1](environments.md#environments-1)] |
+| `spec/<pkg>.md` | the original spec with citations rewritten and LF line endings [[environments-42](environments.md#environments-42)] |
 
-- without flags, each artifact the manifest names is refreshed from the project by identity — the spec `<pkg>.md` wherever it stands under `specs/`, a skill from an agent folder of the root [[environments-8](environments.md#environments-8)] holding a folder of its name that no placement wrote — a playbook's folder left as it is and an artifact found nowhere reported and left as it was;
-- `<language>` is `--language`, else `en`; the description is `--description`, else the first skill's `SKILL.md` `description`, else the spec's first paragraph under its Intent heading; the license is `--license`, else `Apache-2.0` where the root's `LICENSE` begins with "Apache License" past a byte order mark and whitespace, `MIT` where it begins with "MIT License", else `Apache-2.0`;
-- refused before anything is written, naming the rule: a name that is not `<org>/<pkg>` in lowercase kebab-case of at most 64 characters each; a first export naming no artifact; a folder whose `meta.yaml` names another package; a skill folder without a `SKILL.md` whose `name` is an Agent Skills name, two skills of one id, or a skill of the spec's id `<pkg>`; a spec file whose basename is not `<pkg>.md`; a skill folder holding a link or a special file; no description from any source;
-- every successful export states that publishing rights for its org have not been checked and directs the author to claim a usable name at `<origin>/account/orgs?scope=registry` for the destination `spex publish` would use without an override [[cli-9](#cli-9)], without contacting the registry or requiring sign-in ([DR-200](../decisions/200-publishing-names-need-registry-authority.md));
-- each citation the rewrite removed or reduced is printed as a warning naming the item and the target, and the command ends naming the folder, what it holds, and the next steps: `spex publish <org>/<pkg> --dry-run` and `spex publish <org>/<pkg>`.
+- A refresh finds existing entries by identity, whether public in `main` or support, with the original `<pkg>.md` under the project's `specs/` and each skill in a root agent folder holding its name that no placement wrote [[environments-8](environments.md#environments-8)]. An explicit flag supplies that entry's source. An entry found nowhere is reported and left as it was.
+- A refresh preserves the authored manifest, including its `main` order, support roles, dependencies and optional repository and original-spec language [[environments-1](environments.md#environments-1)]. Only newly added entries named by flags are appended to `main` in argument order, and `--language` labels the original only where `--spec` adds it to the release. Existing playbooks, applets and spec translations stay as authored, with no language directory added around any artifact.
+- On a first export, the description is `--description`, else the first skill's `SKILL.md` description, else the spec's first paragraph under its Intent heading. The license is `--license`, else `Apache-2.0` where the root's `LICENSE` begins with "Apache License" past a byte order mark and whitespace, `MIT` where it begins with "MIT License", else `Apache-2.0`.
+- `--language` is accepted only with `--spec` and a valid BCP 47 tag for that spec's original text [[environments-1](environments.md#environments-1)]. An omitted tag assigns no language to a newly added original and assumes no English, while a refresh keeps the existing tag.
+- A refusal names its rule before any write. Cases are a name outside lowercase kebab-case `<org>/<pkg>` or with either component over 64 characters, a first export naming no artifact, an existing package folder of another name or format, a skill without `SKILL.md` or with an invalid Agent Skills name, two skills with one id, a skill id shared with an existing playbook, a spec basename other than `<pkg>.md`, a link or special file encountered during skill capture, no description on a first export, or an invalid or unaccompanied `--language`. A skill may share the spec's or an applet's id [[environments-1](environments.md#environments-1)].
+- Every successful export states that publishing rights for its org have not been checked and directs the author to claim a usable name at `<origin>/account/orgs?scope=registry` for the destination `spex publish` would use without an override [[cli-9](#cli-9)], without contacting the registry or requiring sign-in ([DR-200](../decisions/200-publishing-names-need-registry-authority.md)).
+- Each citation the rewrite removed or reduced is printed as a warning naming the item and target [[environments-42](environments.md#environments-42)]. The command ends naming the folder, its entries and both next commands, `spex publish <org>/<pkg> --dry-run` and `spex publish <org>/<pkg>`.
+
+#### cli-24
+
+When `spex migrate <source> <destination>` runs, the CLI shall resolve both paths relative to the invoking directory and call the library's offline release migration to copy a format 2 release into a new format 3 destination [[environments-79](environments.md#environments-79)], without requiring an environment, reading or writing the Spex home or contacting a service ([DR-266](../decisions/266-spec-package-format-3.md)):
+
+- Print the library's report [[environments-79](environments.md#environments-79)] including the resulting `<org>/<pkg>`, destination, `main`, path changes, removed metadata and warnings about embedded paths and republishing.
+- An existing destination is refused without overwrite, and a failed migration reports its cause without modifying the source or leaving a partial destination [[environments-79](environments.md#environments-79)].
 
 #### cli-9
 
-When `spex publish [<org>/<pkg>] [--registry <url>] [--dry-run]` runs, the CLI shall publish the package's folder — the folder of the environment's path request for that name where it has one, else `spex-packages/<org>/<pkg>/` under the root [[environments-59](environments.md#environments-59)], and with no name the one package folder under `spex-packages/` — to the canonical origin given by `--registry`, else the environment's `registry` in `spex.yaml`, else `https://spex.sublang.ai` [[environments-38](environments.md#environments-38)], using only the registry-purpose credential at the chosen origin [[environments-68](environments.md#environments-68)] and printing `Publishing <org>/<pkg>@<version> to <registry>`, the registry named as [[cli-22](#cli-22)] names it, with a dry run listing the declared files and publishing nothing, and a publish printing the package's page at the registry, `<origin>/<org>/<pkg>` ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)):
+When `spex publish [<org>/<pkg>] [--registry <url>] [--dry-run]` runs, the CLI shall publish the package's folder — the folder of the environment's path request for that name where it has one, else `spex-packages/<org>/<pkg>/` under the root [[environments-59](environments.md#environments-59)], and with no name the one package folder under `spex-packages/` — to the canonical origin given by `--registry`, else the environment's `registry` in `spex.yaml`, else `https://spex.sublang.ai` [[environments-38](environments.md#environments-38)], using only the registry-purpose credential at the chosen origin [[environments-68](environments.md#environments-68)] and printing `Publishing <org>/<pkg>@<version> to <registry>`, the registry named as [[cli-22](#cli-22)] names it, with a dry run listing all captured release files and publishing nothing, and a successful upload [[environments-83](environments.md#environments-83)] printing the package's page at the registry, `<origin>/<org>/<pkg>` ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)):
 
-- the override applies to this invocation only and an invalid origin is refused before any registry request;
-- a signed-in dry run and each upload check the org against the selected registry's current authorized namespaces, distinguishing denial from an unavailable answer [[environments-47](environments.md#environments-47)]; an unsigned dry run states that publishing rights are unchecked; sign-in guidance for unsigned previews and missing or expired grants names `spex login --registry <origin>` for the chosen registry [[cli-10](#cli-10)];
-- refused before anything is published, naming the rule: no folder found; a folder whose `meta.yaml` names another package [[environments-74](environments.md#environments-74)]; a folder that is no release; a `meta.yaml` without `description` or `license`; no name given while `spex-packages/` holds no package or several, those listed; the device not signed in for an upload at the selected registry.
+- The override applies to this invocation only and an invalid origin is refused before any registry request.
+- A signed-in dry run and each upload check the org against the selected registry's current authorized namespaces, distinguishing denial from an unavailable answer [[environments-47](environments.md#environments-47)]. An unsigned dry run states that publishing rights are unchecked. Sign-in guidance for unsigned previews and missing or expired grants names `spex login --registry <origin>` for the chosen registry [[cli-10](#cli-10)].
+- Refusals before publication name the rule for no folder found, a folder whose `meta.yaml` names another package [[environments-74](environments.md#environments-74)], a folder that is no readable format 3 release [[environments-1](environments.md#environments-1)] with migration guidance for format 2 [[environments-80](environments.md#environments-80)], a `meta.yaml` without `description` or `license`, no name while `spex-packages/` holds no package or several, those listed, or the device not signed in for an upload at the selected registry.
 
 ### A device at a service
 
@@ -165,6 +179,21 @@ $ spex whoami --space https://team.example
 Space     Team Space  @me
 ```
 
+### Compatibility
+
+#### cli-25
+
+When a command other than offline migration [[cli-24](#cli-24)] requires an input of an incompatible format, the CLI shall refuse before changing the environment and give recovery guidance for each offending file or requested package [[environments-80](environments.md#environments-80)] ([DR-266](../decisions/266-spec-package-format-3.md)):
+
+| Encountered | Recovery guidance |
+| --- | --- |
+| format 1 `spex.yaml` | for each package the reader chooses a format 3 release to review (the candidate). Compare prior selections with `main` in the candidate's `meta.yaml`, remove `select`, convert alias keys to public paths, update sources, set request `format: 2` and run `spex update` |
+| `select` remaining in format 2 requests | name the package, compare the selection with `main` in its candidate `meta.yaml`, remove `select` and run `spex update` |
+| format 1 `spex.lock` encountered by a command other than explicit `update`, including with format 2 requests | review and upgrade `spex.yaml`, then explicitly run `spex update`, preserving the old lock until resolution succeeds [[cli-5](#cli-5)] |
+| format 2 folder used by a path request, `export` or `publish` (including preview) | name the folder, convert to a new destination with `spex migrate` [[cli-24](#cli-24)], review the copy, then replace the old folder with it or change a path request to the new folder. Use a new version before republishing. |
+| format 2 Git source | switch to a revision containing a format 3 release |
+| incompatible exact registry version or only incompatible matches for a range or default | name the package, versions and formats and require a compatible published release. Include this guidance alongside any version conflicts from other branches [[environments-5](environments.md#environments-5)] |
+
 ### Output
 
 #### cli-22
@@ -175,31 +204,48 @@ Where a package command names a registry or a Space in what it prints, the CLI s
 
 When a package command ends, the CLI shall exit `0` only on its success, `1` on a refusal or failure with the cause on standard error, and `130` on an interrupt, printing no token or code of an app token at any time:
 
-- an interrupted install or publish leaves the last files standing [[environments-7](environments.md#environments-7)], the interrupt promising no rollback of an upload the registry already took;
-- a cause is one phrase in the usage's words, never a runtime's or a library's own text, naming the registry or Space as [[cli-22](#cli-22)] does and a file by its name, and ends in what to do where there is something to do ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)), as in these cases:
+- An interrupted install or publish leaves the last files standing [[environments-7](environments.md#environments-7)], the interrupt promising no rollback of an upload the registry already took.
+- A cause is one phrase in the usage's words, never a runtime's or a library's own text, naming the registry or Space as [[cli-22](#cli-22)] does and a file by its name, and ends in what to do where there is something to do ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
 
 | Case | Cause |
 | --- | --- |
 | the registry lists no `<org>/<pkg>` to a device signed out there | `<org>/<pkg>: not at <registry>, or private — spex login, then retry` |
 | the registry lists no `<org>/<pkg>` to the account signed in there | `<org>/<pkg>: not at <registry>, or not shared with @<login> — check the name, or ask its owner` |
-| the registry refuses the account a read of `<org>/<pkg>` (403) | `<org>/<pkg>: not shared with @<login> at <registry> — ask its owner` |
-| the registry refuses the account a publish to `<org>` (403) | `<org> is not yours at <registry> — claim it at <origin>/account/orgs?scope=registry` |
-| the registry finds the sign-in expired (401) | `sign-in expired at <registry> — spex login`, with `--registry <origin>` for publication [[cli-9](#cli-9)] |
+| the registry refuses the account a read of `<org>/<pkg>` (403 `forbidden`) | `<org>/<pkg>: not shared with @<login> at <registry> — ask its owner` |
+| the registry refuses publication to `<org>` (`403 forbidden` or unclaimed org `404 not_found`) | `<org> is not yours at <registry> — claim it at <origin>/account/orgs?scope=registry` |
+| the registry rejects the sign-in (`401` or `403 reauth_required`) | `sign-in expired at <registry> — spex login`, with `--registry <origin>` for publication [[cli-9](#cli-9)] |
+| a suppressed version record [[environments-12](environments.md#environments-12)] or `410 suppressed` [[environments-89](environments.md#environments-89)] | `<org>/<pkg>@<version> is suppressed at <registry> — choose another release` |
+| `409 version_exists` | `<org>/<pkg>@<version> already exists at <registry> — publish a new version` |
+| `413 payload_too_large` | `<org>/<pkg> exceeds the archive limit at <registry> — reduce the release size` |
+| `422 invalid_artifact` | `<registry> refused <org>/<pkg> — fix the reported issues`, listing each issue's code, message and path when supplied [[environments-89](environments.md#environments-89)] |
+| `429 rate_limited` | `too many requests to <registry> — retry later` |
+| `500 internal_error` or `502 provider_unavailable` | `<registry> could not complete the request (HTTP <status>) — retry later` |
+| malformed reply, unexpected status or mismatched error code [[environments-89](environments.md#environments-89)] | `invalid response from <registry> (HTTP <status>) — check the registry and Spex versions` |
 | the registry cannot be reached | `<registry> could not be reached — check the connection, then retry` |
+| format 1 `spex.yaml` | `spex.yaml uses format 1 — review main in each candidate's meta.yaml, remove select, convert alias keys to public paths, update sources, set format: 2, then spex update` [[cli-25](#cli-25)] |
+| format 1 `spex.lock` outside explicit update | `spex.lock uses format 1 — review spex.yaml for format 2, then spex update` [[cli-25](#cli-25)] |
+| `select` in format 2 requests | `<org>/<pkg>: spex.yaml still uses select — compare it with main in the candidate's meta.yaml, remove select, then spex update` [[cli-25](#cli-25)] |
+| path, export or publication folder in format 2 | `<folder> uses format 2 — spex migrate <folder> <new-folder>, review the copy, then replace the old folder or change its request path. Republish at a new version.` [[cli-25](#cli-25)] |
+| Git release in format 2 | `<org>/<pkg> at <rev> uses format 2 — choose a Git revision with a format 3 release` [[cli-25](#cli-25)] |
+| incompatible exact version or only incompatible registry matches | `<org>/<pkg>: incompatible releases <versions and formats> — choose a published format 3 release` [[cli-25](#cli-25)] |
+| the migration destination exists | `<destination> already exists — choose a new destination` [[cli-24](#cli-24)] |
+| `spex.yaml` is of a format newer than this Spex reads | `spex.yaml is from a newer Spex — update Spex` |
 | `spex.lock` is of a format newer than this Spex reads | `spex.lock is from a newer Spex — update Spex` |
 | `spex.lock` cannot be read | `spex.lock cannot be read: <cause> — spex update rewrites it` |
 | `spex.lock` names a package's registry by no address | `<org>/<pkg>: spex.lock names no registry address for it — spex update writes spex.lock again` |
 | a folder package's folder is missing | `<org>/<pkg>: no folder at <path> — fix its path in spex.yaml, or spex remove <org>/<pkg>` |
 
+- Where the guidance calls for reviewing `main`, point to the candidate folder's or Git revision's `meta.yaml`, or print the registry URL form `<origin>/<org>/<pkg>/<version>/meta.yaml` with `<version>` left literal for the reader to fill in [[environments-12](environments.md#environments-12)] [[environments-80](environments.md#environments-80)].
+
 ## Internal Behavior
 
 #### cli-14
 
-The published `@sublang/spex` package shall export the package-manager library — the format, requests and lock, resolution, the store and installs, placement, the registry client and stand-in registry, publishing, the sign-in client with its credential store and the home's instance entries — as its own modules, for the executable and consumers of the published package ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
+The published `@sublang/spex` package shall export the package-manager library — the format, requests and lock, resolution, the store and installs, offline release migration [[environments-79](environments.md#environments-79)], placement, the registry client and stand-in registry, publishing, the sign-in client with its credential store and the home's instance entries — as its own modules, for the executable and consumers of the published package ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
 
-- the library depends on no agent SDK and on no Cligent, Playbook or compiler package;
-- beside the library, its exports keep the scaffold's files resolvable by name, as `@sublang/spex/scaffold/<path>`;
-- the CLI prepares no playbook artifact to run on an engine, which the app does at its installs and uses [[environments-7](environments.md#environments-7)].
+- The library depends on no agent SDK and on no Cligent, Playbook or compiler package.
+- Beside the library, its exports keep the scaffold's files resolvable by name, as `@sublang/spex/scaffold/<path>`.
+- The CLI prepares no playbook artifact to run on an engine, which the app does at its installs and uses [[environments-7](environments.md#environments-7)].
 
 ## Verification
 
@@ -207,27 +253,26 @@ The published `@sublang/spex` package shall export the package-manager library �
 
 When the packed CLI, installed into a scratch prefix from `npm pack`, runs with a scratch home against the library's stand-in registry in a scratch Git working folder holding a scaffolded `specs/`, with no core running, the integration suite shall assert:
 
-- `spex --help` prints the usage as [[cli-21](#cli-21)] writes it, `spex add --help`, `spex scaffold --help` and `spex approve --help` print that command's lines and options, `spex approve --help` among them showing `--full`, and `spex --version` prints the installed version, each exiting `0` and writing nothing [[cli-21](#cli-21)];
-- `spex export acme/hello --skill .claude/skills/greet --spec specs/packages/hello.md` writes `spex-packages/acme/hello/` with its `meta.yaml` carrying `provides: [skill, spec]`, README, LICENSE, skill and spec — the spec's citation of an installed package's spec written as an address and its citation of another project spec removed with a warning naming both — writes no request, leaves the project's two files as they were, and ends naming the folder and the two publish commands with an unchecked-rights notice pointing to the default publish destination's registry claim page without a registry request; a second `spex export acme/hello` after an edit to the project's spec refreshes the release's copy; a project spec holding CRLF line endings is written into its release with LF; each refusal of the list writes nothing [[cli-23](#cli-23)];
-- `spex add demo/tool@^1.0.0` and `spex add demo/other` from the stand-in registry write the requirement given and `^` at the newest listed non-prerelease version, resolve, install under `.spex/packages/` and place, with `.spex/.gitignore` ignoring everything and `.gitattributes` pinning `spex.yaml`, `spex.lock` and `specs/packages/*.md` to LF, and each refusal of the list writes nothing [[cli-2](#cli-2)]; `spex add demo/spec`, a package providing a spec citing `demo/other` and `demo/absent` by address, prints its spec placed at `specs/packages/spec.md` with the one link to `demo/other` relative and `1 link waits for demo/absent — spex add demo/absent` [[cli-2](#cli-2)];
-- `spex list` heads with `Folder` and `Registry` naming the stand-in registry's display name, lists both requests under `Added`, each package under `Installed` with its version, `from the registry` and `installed`, `demo/spec` with `spec in specs/packages/spec.md` and its waiting line, then `spec edited in specs/ — left as yours` after a hand edit, each placed skill under `Skills for agents` with its folders, a stale lock last with what changed and `spex update`, the committed files alone last with `Not installed yet — spex install`, and, in a folder holding neither file, prints `No packages in <folder> yet — spex add <org>/<pkg>` alone [[cli-6](#cli-6)]; `spex search tool` lists the registry's match with its versions newest first [[cli-7](#cli-7)];
-- in a second clone of the committed `spex.yaml`, `spex.lock`, placed spec and `.gitattributes`, made by a Git converting line endings, each of the four checked out with LF, `spex install` resolves nothing, reads the committed copy as the package's, rewrites nothing in `specs/` and yields byte-identical `.spex/packages/` and skills, and a second `spex install` rewrites nothing; with `spex.yaml` alone beside a `.gitattributes` line of the reader's, it resolves first, appends the three LF rules beneath that line and places no spec where `specs/` is missing, naming `spex scaffold`; with neither, it is refused naming `spex add` [[cli-4](#cli-4)];
-- a lock recording the app's built-in package at a checksum no registry serves installs the rest and marks the built-in `built in`, and `spex list` reads it `built in` and `not installed` [[cli-4](#cli-4)] [[cli-6](#cli-6)];
-- once the registry publishes `demo/tool` 1.1.0, `spex update` moves the lock and prints both versions, and prints that nothing moved when run again [[cli-5](#cli-5)];
-- after a hand edit to `demo/spec`'s placed copy, `spex install` prints `spec edited in specs/ — left as yours` beneath `demo/spec` [[cli-4](#cli-4)], and once the registry publishes `demo/spec` 1.1.0, `spex update` prints `demo/spec` with both versions and, beneath it, `spec edited in specs/ — left as yours, 1.1.0 waiting` [[cli-5](#cli-5)];
-- `spex remove demo/other` drops the request, the files and the placement and prints the loss, a name not requested refused, and `spex remove sublang/playbooks`, in the folder whose lock records the built-in package, drops its request and prints the loss as for any other [[cli-3](#cli-3)];
-- root discovery skips an ineligible manifest and accepts an eligible ancestor, including project folders beneath the user's home. Without an eligible manifest it defaults to the Git top level or the current folder and refuses an ineligible fallback before writing package files [[cli-1](#cli-1)].
+- `spex --help` prints the usage as [[cli-21](#cli-21)] writes it, every command's `--help`, including `export` and `migrate`, prints that command's lines and options, with `--full` in the help for `approve`, and `spex --version` prints the installed version, each exiting `0` and writing nothing [[cli-21](#cli-21)].
+- `spex add demo/tool@^1.0.0` and `spex add demo/other` from the stand-in registry write format 2 requests and locks, the requirement given and `^` at the newest eligible readable format 3 non-prerelease version, skipping a newer legacy version, then resolve, install under `.spex/packages/` and place, with `.spex/.gitignore` ignoring everything and `.gitattributes` pinning `spex.yaml`, `spex.lock` and `specs/packages/*.md` to LF, and each refusal of the list writes nothing [[cli-2](#cli-2)]. `spex add demo/spec`, a package providing a spec citing `demo/other` and `demo/absent` by address, prints its spec placed at `specs/packages/spec.md` with the one link to `demo/other` relative and `1 link waits for demo/absent — spex add demo/absent` [[cli-2](#cli-2)].
+- `spex list` heads with `Folder` and `Registry` naming the stand-in registry's display name, lists both requests under `Added`, each package under `Installed` with its version, `from the registry` and `installed`, `demo/spec` with `spec in specs/packages/spec.md` and its waiting line, then `spec edited in specs/ — left as yours` after a hand edit, each placed skill under `Skills for agents` with its folders, a stale lock last with what changed and `spex update`, the committed files alone last with `Not installed yet — spex install`, and, in a folder holding neither file, prints `No packages in <folder> yet — spex add <org>/<pkg>` alone [[cli-6](#cli-6)]. `spex search tool` leaves the query unchanged, sends no limit and lists only the returned matches with readable format 3 versions newest first. It omits legacy entries in a mixed index and succeeds with no matches when only the twenty-first match is compatible [[cli-7](#cli-7)].
+- In a second clone of the committed `spex.yaml`, `spex.lock`, placed spec and `.gitattributes`, made by a Git converting line endings, each of the four checked out with LF, `spex install` resolves nothing, reads the committed copy as the package's, rewrites nothing in `specs/` and yields byte-identical `.spex/packages/` and skills with a format 3 install record, and a second `spex install` with unchanged inputs and matching placements rewrites no environment or placement file [[cli-4](#cli-4)]. With `spex.yaml` alone beside a `.gitattributes` line of the reader's, it resolves first, appends the three LF rules beneath that line and places no spec where `specs/` is missing, naming `spex scaffold`. With neither, it is refused naming `spex add` [[cli-4](#cli-4)].
+- A lock recording the app's built-in package at a checksum no registry serves installs the rest and marks the built-in `built in`, and `spex list` reads it `built in` and `not installed` [[cli-4](#cli-4)] [[cli-6](#cli-6)].
+- Once the registry publishes `demo/tool` 1.1.0, `spex update` moves the lock and prints both versions, and prints that nothing moved when run again [[cli-5](#cli-5)].
+- After a hand edit to `demo/spec`'s placed copy, `spex install` prints `spec edited in specs/ — left as yours` beneath `demo/spec` [[cli-4](#cli-4)], and once the registry publishes `demo/spec` 1.1.0, `spex update` prints `demo/spec` with both versions and, beneath it, `spec edited in specs/ — left as yours, 1.1.0 waiting` [[cli-5](#cli-5)].
+- `spex remove demo/other` drops the request, the files and the placement and prints the loss, a name not requested refused, and `spex remove sublang/playbooks`, in the folder whose lock records the built-in package, drops its request and prints the loss as for any other [[cli-3](#cli-3)].
+- Root discovery skips an ineligible manifest and accepts an eligible ancestor, including project folders beneath the user's home. Without an eligible manifest it defaults to the Git top level or the current folder and refuses an ineligible fallback before writing package files [[cli-1](#cli-1)].
 
 #### cli-16
 
 When the packed CLI runs `publish` in a scratch environment with stand-in registry fixtures, the integration suite shall verify publication and its preflight:
 
-- a preview and upload with `--registry` use the override's registry account and origin even with a different registry in `spex.yaml`, which stays byte-identical; without the flag, the CLI uses the configured registry or the public origin for a legacy manifest with only `space`; an invalid override is refused before a registry request [[cli-9](#cli-9)];
-- `--dry-run` prints the registry's own display name [[cli-22](#cli-22)] and the declared files, publishing nothing [[cli-9](#cli-9)];
-- an unsigned dry run reports unchecked rights, an authorized signed-in preview succeeds, an omitted org or empty list refuses with the claim page, an unavailable authorization answer refuses as unable to check, and permission lost after preview refuses the upload [[cli-9](#cli-9)];
-- a publish lands the release there and prints its page, including with no name and one package under `spex-packages/` [[cli-9](#cli-9)];
-- a `meta.yaml` rewritten to name another org's package while the registry answers the org check is refused naming both, uploading nothing [[cli-9](#cli-9)];
-- no folder, a mismatched manifest name, a missing license, several packages with no name and a signed-out upload each refuse without publishing [[cli-9](#cli-9)].
+- A preview and upload with `--registry` use the override's registry account and origin even with a different registry in `spex.yaml`, which stays byte-identical. Without the flag, the CLI uses the configured registry or the public origin for a format 2 request file with `space` and no `registry`. An invalid override is refused before a registry request [[cli-9](#cli-9)].
+- `--dry-run` prints the registry's own display name [[cli-22](#cli-22)] and the declared files, publishing nothing [[cli-9](#cli-9)].
+- An unsigned dry run reports unchecked rights, an authorized signed-in preview succeeds, an omitted org or empty list refuses with the claim page, an unavailable authorization answer refuses as unable to check, and permission lost after preview refuses the upload [[cli-9](#cli-9)].
+- A publish lands the release there and prints its page, including with no name and one package under `spex-packages/` [[cli-9](#cli-9)].
+- A `meta.yaml` rewritten to name another org's package while the registry answers the org check is refused naming both, uploading nothing [[cli-9](#cli-9)].
+- No folder, a mismatched manifest name, a missing description or license, a format 2 release with migration guidance, several packages with no name and a signed-out upload each refuse without publishing [[cli-9](#cli-9)].
 
 #### cli-17
 
@@ -239,12 +284,48 @@ When a forced Space login signs in against an HTTP fixture and then fails to rec
 
 #### cli-18
 
-When the packed CLI's commands end in success, refusal and interrupt, the integration suite shall assert the exit codes `0`, `1` and `130`, the cause on standard error, no token in any output, each case of the causes table printing its phrase against a stand-in registry answering it — a private package to a device signed out and signed in, at `add`, `install` and `update`, a refused read, a refused publish, an expired sign-in, an unreachable registry, a `spex.lock` of a newer format, one that cannot be read and one naming a registry by no address, and a folder package's missing folder — and that an install interrupted mid-download leaves the previous files and lock standing [[cli-13](#cli-13)].
+When the packed CLI runs the outcome matrix against the stand-in registry, the integration suite shall verify exit codes `0` for success, `1` for refusal or failure and `130` for interruption, with no token in any output [[cli-13](#cli-13)]:
+
+- Exercise each case in the causes table and check its phrase on standard error, including private reads signed out and signed in at `add`, `install` and `update`, and an invalid publication with several reported issues.
+- Check the distinct guidance for throttling, both defined server failures, an unexpected `503`, malformed success and error replies, and a mismatched error code. Preserve the status where specified and expose no runtime or library text [[cli-13](#cli-13)].
+- Interrupt an install mid-download and verify that the previous files and lock remain intact [[cli-13](#cli-13)].
 
 #### cli-19
 
-When the package-build integration inspects the packed `@sublang/spex`, it shall assert that its dependencies name no agent SDK, no Cligent, no Playbook and no compiler package, that the scaffold's `specs/meta.md` and `i18n/zh/specs/meta.md` resolve by name from the installed package, and that the CLI's install of a playbook artifact leaves its folder without engine links [[cli-14](#cli-14)].
+When the package-build integration inspects the packed `@sublang/spex`, it shall assert that its dependencies name no agent SDK, no Cligent, no Playbook and no compiler package, that the scaffold's `specs/meta.md` and `i18n/zh/specs/meta.md` resolve by name from the installed package, that release migration resolves from the installed package's declared exports, and that the CLI's install of a playbook artifact leaves its folder without engine links [[cli-14](#cli-14)].
 
 #### cli-20
 
 When the real CLI runs against a scoped HTTP fixture, the integration suite shall verify the public registry named in a new `spex.yaml`, public registry selection for a manifest without `registry` [[cli-2](#cli-2)], exact locked-source preservation without Space fallback [[cli-4](#cli-4)], independent registry and Space login with mutually exclusive flags [[cli-10](#cli-10)], registry-only default whoami and an explicit Space account report [[cli-12](#cli-12)] and logout preserving the other purpose [[cli-11](#cli-11)].
+
+#### cli-26
+
+When the packed CLI runs an export flow in a scratch project with its own spec and skills, the integration suite shall verify format 3 export and refresh [[cli-23](#cli-23)]:
+
+- `spex export acme/hello --skill <folder> --spec specs/packages/hello.md` writes `spex-packages/acme/hello/` with `format: 3`, separate description and license, a unique `main` containing `skills/greet` and `spec`, README, LICENSE, `skills/greet/SKILL.md` and `spec/hello.md`, leaving language absent when not supplied, the project's source files unchanged and requests unwritten [[cli-23](#cli-23)].
+- The exported spec uses LF, keeps a citation to an installed package as a release address and removes a citation to another project spec with a warning naming the citing item and target [[cli-23](#cli-23)].
+- A refresh after source edits updates the original spec and skills by identity, including a support skill omitted from `main`, preserves manifest fields and `main` order, leaves playbooks, applets and suffixed spec translations byte-identical, reports a missing source without changing its copy and appends a newly supplied skill identity to `main` [[cli-23](#cli-23)].
+- A skill with the spec's id or an applet's id succeeds, while one sharing a playbook id refuses before any write [[cli-23](#cli-23)].
+- Adding the original spec with `--spec` and a BCP 47 `--language`, on a first export or a refresh, records that tag for the original spec without a language directory, while an invalid tag or `--language` without `--spec` refuses before writing [[cli-23](#cli-23)].
+- A skill with engine links under `node_modules/` exports without that directory, Git metadata or `.DS_Store`, while a link outside excluded subtrees refuses the export [[cli-23](#cli-23)].
+- Export and refresh preserve the bytes of skill companions whose paths within the skill resemble playbook compiler output [[cli-23](#cli-23)].
+- Every other refusal case leaves the project and destination unchanged, an installed skill is never treated as the project's own refresh source, and success prints the folder, entries, both publish commands and an unchecked-rights notice pointing to the selected registry's claim page without a registry request [[cli-23](#cli-23)].
+
+#### cli-27
+
+When the packed CLI runs `spex migrate <source> <destination>` in a scratch invoking directory outside any environment, the integration suite shall verify the conversion and refusals [[cli-24](#cli-24)]:
+
+- Resolve relative paths there, produce a format 3 copy and leave the source byte-identical without network or Spex-home access.
+- Name the resulting package, folder, `main`, removed metadata and path changes with every warning about embedded paths and a new publication version.
+- Refuse a destination that already exists or appears during copying and preserve it unchanged. An invalid source, write failure or interrupt during copying leaves no partial destination.
+
+#### cli-28
+
+When the packed CLI runs against old and current inputs in scratch environments, the integration suite shall verify the following recovery cases [[cli-25](#cli-25)]:
+
+- Format 1 requests at `add`, `remove`, `install`, `update`, `list`, `search`, `export` and `publish` leave requests, lock, installed files and placements unchanged and print guidance to review `main` in each candidate `meta.yaml`, remove `select`, convert alias keys to public paths, update sources, set request format 2 and run `spex update` [[cli-25](#cli-25)].
+- Format 2 requests beside a format 1 lock make `add`, `remove`, `install` and `list` refuse with explicit-update guidance, and a failed `spex update` preserves that lock, while successful explicit update replaces it with format 2 and prints newly locked versions without using old lock entries [[cli-25](#cli-25)] [[cli-5](#cli-5)].
+- Check that guidance for both request formats locates the candidate manifest in a folder, at a Git revision or at the registry's raw file URL with literal `<version>`, without requesting an index, fetching a manifest or attempting an update [[cli-13](#cli-13)].
+- A remaining `select` in a format 2 request names the package and prompts comparison with `main` in its candidate `meta.yaml` before removal and update, leaving the request untouched [[cli-25](#cli-25)] [[cli-13](#cli-13)].
+- A legacy folder at path add, export, preview or upload prompts migration to a new destination, review, folder replacement or path change, and a fresh version for republication. A legacy Git revision prompts a change of revision [[cli-25](#cli-25)]. No refusal changes files or uploads a release [[cli-2](#cli-2)] [[cli-23](#cli-23)] [[cli-9](#cli-9)].
+- Exact, ranged and default registry requests with only incompatible matches identify the versions and formats and direct the reader to a compatible publication without suggesting a local migration [[cli-25](#cli-25)] [[cli-13](#cli-13)]. Check that a failed update reports both this guidance and another branch's version conflict in either search order. Search omits the same releases [[cli-7](#cli-7)].

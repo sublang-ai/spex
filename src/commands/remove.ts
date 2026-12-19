@@ -8,10 +8,8 @@
 // does (environments-41, DR-174). Refuse an unrequested package before
 // any write. Remove a built-in request like any other (DR-165).
 
-import { RequestsError, setRequest } from "../lib/environment/index.js";
-import { VersionConflictError } from "../lib/files.js";
 import { settleAndTell } from "./add.js";
-import { Environment, shown } from "./environment.js";
+import { Environment } from "./environment.js";
 import { parsed, Refusal, type Command } from "./run.js";
 
 export const remove: Command = async (args) => {
@@ -19,13 +17,7 @@ export const remove: Command = async (args) => {
   const name = positionals[0]!;
   const env = new Environment();
   const read = env.readRequests();
+  env.readLock();
   if (!read || !Object.hasOwn(read.requests.packages, name)) throw new Refusal(`${name} is not in spex.yaml — spex list shows what is added`);
-  try {
-    await setRequest(env.requestsFile, name, null);
-  } catch (error) {
-    if (error instanceof VersionConflictError) throw new Refusal(`${shown(env.root, error.file)} changed meanwhile — retry`);
-    if (error instanceof RequestsError) throw new Refusal(`${error.message} — fix the file, then retry`);
-    throw error;
-  }
-  await settleAndTell(env);
+  await settleAndTell(env, { prior: read, name, request: null });
 };

@@ -41,11 +41,11 @@ const VERSION = '1.0.0';
 // The release both registries hold: one skill, so that an install places
 // it and nothing else.
 const MANIFEST = {
-  format: 2, org: 'team', name: 'kit', version: VERSION,
+  format: 3, org: 'team', name: 'kit', version: VERSION,
   description: 'The kit of the team', license: 'Apache-2.0',
-  artifacts: { greet: { kind: 'skill', language: 'en' } },
+  main: ['skills/greet'],
 };
-const FILES = { 'skills/en/greet/SKILL.md': '---\nname: greet\ndescription: Greet the reader.\n---\n\nHello.\n' };
+const FILES = { 'skills/greet/SKILL.md': '---\nname: greet\ndescription: Greet the reader.\n---\n\nHello.\n' };
 // An access secret that expires far beyond any run, so no command
 // refreshes it and nothing depends on the clock.
 const EXPIRES = Date.UTC(2999, 0, 1);
@@ -79,7 +79,7 @@ globalThis.fetch = (input, init) => {
 // spex.yaml as the project writes it: the registry and the Space at
 // `url`, and the request for `team/kit` 1.0.0.
 function requestsText(url) {
-  return `format: 1\nregistry: ${url}\nspace: ${url}\npackages:\n  ${NAME}: {version: ${VERSION}}\n`;
+  return `format: 2\nregistry: ${url}\nspace: ${url}\npackages:\n  ${NAME}: {version: ${VERSION}}\n`;
 }
 
 // The release a registry at `dir` serves from its start.
@@ -210,7 +210,7 @@ export const events = {
   async install(state, { locked, project, trusted }) {
     const text = requestsText(state.urls[project]);
     const lock = {
-      format: 1,
+      format: 2,
       requests: requestsDigest(text),
       packages: { [NAME]: { ...state.entry, source: { ...state.entry.source, registry: state.urls[locked] } } },
     };

@@ -1,47 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// Resolution and selection (environments-5, environments-6, DR-104).
-// The graph holds the requested spec packages and everything they
-// require at any depth; a solution gives each one version so that every
-// requirement and `select` entry holds. A backtracking search assigns
-// the requested names first, then the rest, each in name order, trying
-// candidates newest first — so the first solution found is the highest
-// by the record's comparison. Registry versions are picked from the
-// version index alone; a version resource is read only for each version
-// picked. Each registry package records the registry asked, or keeps
-// the one the lock being replaced records where it resolves to the
-// version and checksum recorded there (environments-5, DR-168): only the
-// label is kept, never the solution. Within the solution, artifacts,
-// languages, files and exports are selected in the record's four steps,
-// the exports naming only what each release provides (environments-1),
-// read from its manifest: a registry release's `meta.yaml` fetched as
-// a raw file and checked against the digest its version resource lists.
+// Resolve whole packages from indexes (environments-5, DR-266).
+// Choose versions before reading manifests or checking public names.
+// An invalid alias or a conflict cannot silently downgrade a package.
 
+import { isDeepStrictEqual } from "node:util";
 import { existsSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
 
-import {
-  ARTIFACT_KINDS,
-  artifactLanguages,
-  FormatError,
-  inArtifact,
-  parseManifestText,
-  providedArtifacts,
-  readRelease,
-  ROOT_FILES,
-  type ArtifactKind,
-  type Release,
-  type ReleaseFile,
-} from "./format.js";
+import { FormatError } from "./format.js";
+import { readReleaseFolder, validateInventory, type PackageRelease } from "./release.js";
+import { byPath } from "./capture.js";
 import { sha256 } from "../files.js";
 import { canonicalOrigin } from "../instance.js";
-import { specExportName } from "./exports.js";
+import { publicEntries } from "./exports.js";
 import type { GitCredential, GitSource } from "./git-source.js";
-import { isRegistrySource, manifestRequires, type Lock, type LockedArtifact, type LockedFile, type Resolution, type SourceLock } from "./lock.js";
+import { isRegistrySource, type Lock, type Resolution, type SourceLock } from "./lock.js";
 import { ownFolderIssue, ownPathIssue, ownPathMessage, type OwnPathIssue } from "./own-paths.js";
 import { RegistryError, type RegistrySource, type VersionIndexEntry, KNOWN_FORMAT } from "./registry.js";
-import { isGitRequest, isInsidePath, isPathRequest, isRegistryRequest, requestsDigest, type Request, type Requests, type Selection } from "./requests.js";
+import { isGitRequest, isInsidePath, isPathRequest, isRegistryRequest, parseRequests, parseRequestsValue, requestsDigest, type Request, type Requests } from "./requests.js";
 import { compareVersions, isVersion, parseRequirement, satisfies, type Requirement } from "./semver.js";
 
 export interface ConflictRequirement {
@@ -53,6 +31,8 @@ export interface ConflictRequirement {
 export interface Conflict {
   name: string;
   requirements: ConflictRequirement[];
+  /** Only these incompatible releases met this branch's requirements. */
+  incompatible?: Pick<VersionIndexEntry, "version" | "format">[];
 }
 
 export type ResolveResult = { ok: true; lock: Lock } | { ok: false; conflicts: Conflict[] };
@@ -96,6 +76,7 @@ export interface ResolveErrorDetail {
   folderMissing?: boolean;
   found?: string;
   issues?: string;
+  legacyRelease?: boolean;
   confined?: OwnPathIssue;
 }
 
@@ -113,16 +94,9 @@ const issuesText = (error: FormatError): string =>
 /** Where the request file names spec packages in a conflict report. */
 export const REQUESTS_FILE = "spex.yaml";
 
-interface ArtifactInfo {
-  kind: ArtifactKind;
-  language?: string;
-  languages: string[];
-  requires: string[];
-}
-
 interface Fixed {
   kind: "path" | "git";
-  release: Release;
+  release: PackageRelease;
   /** The request's path, for a path source. */
   path?: string;
   repo?: string;
@@ -133,21 +107,8 @@ interface Fixed {
 interface Candidate {
   version: string;
   dependencies: Record<string, string>;
-  /** The artifacts as the index or manifest names them. */
-  artifacts: Record<string, { kind: string; languages: string[] }>;
   entry?: VersionIndexEntry;
   fixed?: Fixed;
-}
-
-function describeSelection(selection: Selection): string {
-  return `select ${selection.artifact}${selection.language ? ` in ${selection.language}` : ""}`;
-}
-
-function selectionHolds(selection: readonly Selection[], artifacts: Candidate["artifacts"]): boolean {
-  return selection.every((entry) => {
-    const artifact = artifacts[entry.artifact];
-    return artifact !== undefined && (entry.language === undefined || artifact.languages.includes(entry.language));
-  });
 }
 
 /** A path the global records repository refuses, in the library's words, with its reason for a host to phrase. */
@@ -157,12 +118,14 @@ function confinedError(name: string, path: string, issue: OwnPathIssue): Resolve
 
 /** A release read from a request's folder; one whose `meta.yaml` does not
  * read is no package, named with where it was asked. */
-async function readRequested(name: string, dir: string, where: string, detail: ResolveErrorDetail): Promise<Release> {
+async function readRequested(name: string, dir: string, where: string, detail: ResolveErrorDetail): Promise<PackageRelease> {
   try {
-    return await readRelease(dir);
+    return await readReleaseFolder(dir);
   } catch (error) {
     if (!(error instanceof FormatError)) throw error;
-    throw new ResolveError("not_a_package", name, `${name}: ${where} is not a package: ${issuesText(error)}`, { ...detail, issues: issuesText(error) });
+    const issues = detail.git && error.issues.some((issue) => issue.rule === "format")
+      ? "use a Git revision containing a migrated format 3 folder" : issuesText(error);
+    throw new ResolveError("not_a_package", name, `${name}: ${where} is not a package: ${issues}`, { ...detail, issues, legacyRelease: error.legacyRelease });
   }
 }
 
@@ -175,7 +138,7 @@ async function loadFixed(name: string, request: Request, input: ResolveInput): P
     if (!isInsidePath(path)) throw new ResolveError("path_outside", name, `${name}: ${path} is outside ${place}`, { path });
     const dir = resolvePath(root, path);
     const inside = relative(resolvePath(root), dir);
-    if (inside.startsWith("..") || inside.startsWith(sep)) throw new ResolveError("path_outside", name, `${name}: ${path} is outside ${place}`, { path });
+    if (inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) throw new ResolveError("path_outside", name, `${name}: ${path} is outside ${place}`, { path });
     if (input.confined) {
       const issue = ownPathIssue(root, path);
       if (issue) throw confinedError(name, path, issue);
@@ -186,7 +149,7 @@ async function loadFixed(name: string, request: Request, input: ResolveInput): P
     }
     // A link may not lead the path out of the folder either.
     const real = relative(realpathSync(root), realpathSync(dir));
-    if (real.startsWith("..") || isAbsolute(real)) throw new ResolveError("path_outside", name, `${name}: ${path} leads out of ${place} through a link`, { path });
+    if (real === ".." || real.startsWith(`..${sep}`) || isAbsolute(real)) throw new ResolveError("path_outside", name, `${name}: ${path} leads out of ${place} through a link`, { path });
     const release = await readRequested(name, dir, path, { path });
     // The global records repository syncs the files it tracks.
     if (input.confined) {
@@ -204,6 +167,10 @@ async function loadFixed(name: string, request: Request, input: ResolveInput): P
     const detail: ResolveErrorDetail = { git: request.git, rev: request.rev, ...(request.path ? { path: request.path } : {}) };
     const where = `${request.git} at ${request.rev}${request.path ? `, folder ${request.path}` : ""}`;
     if (!existsSync(join(releaseDir, "meta.yaml"))) throw new ResolveError("path_missing", name, `${name}: ${where} holds no package`, detail);
+    const subdir = relative(realpathSync(dir), realpathSync(releaseDir));
+    if (subdir === ".." || subdir.startsWith(`..${sep}`) || isAbsolute(subdir)) {
+      throw new ResolveError("path_outside", name, `${name}: ${where} leads out of the repository`, detail);
+    }
     const release = await readRequested(name, releaseDir, where, detail);
     const found = `${release.manifest.org}/${release.manifest.name}`;
     if (found !== name) throw new ResolveError("name_mismatch", name, `${name}: ${where} holds ${found}`, { ...detail, found });
@@ -213,18 +180,8 @@ async function loadFixed(name: string, request: Request, input: ResolveInput): P
 }
 
 function candidateOfFixed(fixed: Fixed): Candidate {
-  const { manifest, files } = fixed.release;
-  const languages = artifactLanguages(manifest, files);
-  const artifacts: Candidate["artifacts"] = {};
-  for (const [id, artifact] of Object.entries(manifest.artifacts)) artifacts[id] = { kind: artifact.kind, languages: languages[id] ?? [] };
-  return { version: manifest.version, dependencies: { ...manifest.dependencies }, artifacts, fixed };
-}
-
-function usableEntry(entry: VersionIndexEntry): boolean {
-  if (entry.format !== KNOWN_FORMAT || !isVersion(entry.version)) return false;
-  return Object.values(entry.dependencies).every((requirement) => {
-    try { parseRequirement(requirement); return true; } catch { return false; }
-  });
+  const { manifest } = fixed.release;
+  return { version: manifest.version, dependencies: manifest.dependencies, fixed };
 }
 
 /** The registry a registry package keeps from the lock being replaced:
@@ -238,28 +195,58 @@ function keptRegistry(previous: Lock | undefined, name: string, version: string,
   try { return canonicalOrigin(source.registry); } catch { return undefined; }
 }
 
-/** The kinds whose artifacts are placed under a skill name
- * (environments-6). */
-const PLACED_KINDS: readonly ArtifactKind[] = ["skill", "playbook", "spec"];
-
-/** What a registry release provides (environments-1): read from its
- * `meta.yaml`, which its version resource does not restate, fetched as a
- * raw file (environments-12) and taken only where its bytes carry the
- * digest the resource lists for it. */
-async function registryProvided(registry: RegistrySource, name: string, version: string, files: readonly ReleaseFile[]): Promise<Set<string>> {
-  const unreadable = (why: string): RegistryError => new RegistryError("unreadable", name, `the registry's meta.yaml for ${name} ${version} is unreadable: ${why}`);
-  const listed = files.find((file) => file.path === "meta.yaml");
-  if (listed === undefined) throw unreadable("the release lists none");
+/** The index chose the release. Its version record binds the inventory,
+ * and the inventory binds the manifest that declares the public paths. */
+async function registryRelease(registry: RegistrySource, name: string, entry: VersionIndexEntry) {
+  const { version } = entry;
+  const resource = await registry.version(name, version);
+  const invalid = (why: string) => new RegistryError("unreadable", name, `${name} ${version}: ${why}`);
+  if (resource.suppressed) throw new RegistryError("unavailable", name, `${name} ${version} is suppressed`, "suppressed", undefined, { version, status: 200, registry: registry.url });
+  if (`${resource.org}/${resource.name}` !== name || resource.version !== version
+    || resource.format !== entry.format || resource.checksum !== entry.checksum
+    || resource.yanked !== entry.yanked || !isDeepStrictEqual(resource.dependencies, entry.dependencies)) {
+    throw invalid("the version record disagrees with the index");
+  }
+  const files = resource.files;
+  const listed = files?.find((file) => file.path === "meta.yaml");
+  if (!files || !listed) throw invalid("the release lists no meta.yaml");
   const bytes = Buffer.from(await registry.file(name, version, "meta.yaml"));
-  if (sha256(bytes) !== listed.sha256) throw unreadable("its bytes do not match the digest the registry lists");
-  const { manifest, issues } = parseManifestText(bytes.toString("utf8"));
-  if (manifest === null) throw unreadable(issues.map((issue) => issue.message).join("; "));
-  return providedArtifacts(manifest);
+  if (bytes.length !== listed.size || sha256(bytes) !== listed.sha256) throw invalid("meta.yaml does not match its listed size or digest");
+  try {
+    const manifest = validateInventory(bytes, files.map((file) => file.path), name);
+    if (manifest.version !== version || !isDeepStrictEqual(manifest.dependencies, entry.dependencies)) {
+      throw invalid("meta.yaml disagrees with the index");
+    }
+    return { manifest, files };
+  } catch (error) {
+    if (!(error instanceof FormatError)) throw error;
+    throw invalid(issuesText(error));
+  }
+}
+
+/** A format mismatch is distinct from a version conflict. Only inspect
+ * the common version and format fields of an incompatible entry. */
+export function matchingVersions(entries: VersionIndexEntry[], requirements: Requirement[]) {
+  const matching = entries.filter((entry) => isVersion(entry.version)
+    && requirements.every((requirement) => satisfies(entry.version, requirement)));
+  const compatible = matching.filter((entry) => entry.format === KNOWN_FORMAT);
+  return { compatible, incompatible: matching.filter((entry) => entry.format !== KNOWN_FORMAT) };
+}
+
+export class IncompatibleReleasesError extends RegistryError {
+  constructor(name: string, readonly releases: Pick<VersionIndexEntry, "version" | "format">[]) {
+    const versions = releases.map(({ version, format }) => `${version} (format ${format})`).join(", ");
+    super("format", name, `${name}: ${versions} — require a compatible format 3 release`);
+  }
 }
 
 /** Resolve requests into a lock (environments-5, environments-6). */
 export async function resolve(input: ResolveInput): Promise<ResolveResult> {
-  const { requests, registry } = input;
+  const { registry } = input;
+  const requests = parseRequestsValue(input.requests);
+  if (input.requestsText !== undefined && !isDeepStrictEqual(requests, parseRequests(input.requestsText))) {
+    throw new Error("the requests differ from the supplied spex.yaml bytes");
+  }
   const requested = Object.keys(requests.packages).sort();
   const fixed = new Map<string, Fixed>();
   for (const name of requested) {
@@ -313,33 +300,29 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     return next;
   }
 
-  function fail(name: string, requirements: ConflictRequirement[]): void {
+  function fail(name: string, requirements: ConflictRequirement[], incompatible?: VersionIndexEntry[]): void {
     const request = requests.packages[name];
     const extra: ConflictRequirement[] = [];
     if (request && isPathRequest(request)) extra.push({ by: REQUESTS_FILE, requirement: `path ${request.path} at ${fixed.get(name)?.release.manifest.version}` });
     if (request && isGitRequest(request)) extra.push({ by: REQUESTS_FILE, requirement: `git ${request.git} at ${request.rev} (${fixed.get(name)?.release.manifest.version})` });
-    for (const selection of request?.select ?? []) extra.push({ by: REQUESTS_FILE, requirement: describeSelection(selection) });
-    failures.push({ name, requirements: [...extra, ...requirements] });
+    failures.push({ name, requirements: [...extra, ...requirements],
+      ...(incompatible && { incompatible: incompatible.map(({ version, format }) => ({ version, format })) }) });
   }
 
-  async function candidates(name: string, requirements: ConflictRequirement[]): Promise<Candidate[]> {
+  async function candidates(name: string, requirements: ConflictRequirement[]): Promise<{ found: Candidate[]; incompatible?: VersionIndexEntry[] }> {
     const parsed: Requirement[] = requirements.map((entry) => parseRequirement(entry.requirement));
-    const selection = requests.packages[name]?.select ?? [];
     const own = fixed.get(name);
     if (own) {
       const candidate = candidateOfFixed(own);
-      return parsed.every((requirement) => satisfies(candidate.version, requirement)) && selectionHolds(selection, candidate.artifacts) ? [candidate] : [];
+      return { found: parsed.every((requirement) => satisfies(candidate.version, requirement)) ? [candidate] : [] };
     }
     const entries = await indexOf(name);
-    return entries
-      .filter((entry) => {
-        if (!usableEntry(entry) || entry.suppressed) return false;
-        if (entry.yanked && !parsed.some((requirement) => requirement.op === "exact" && compareVersions(requirement.version, entry.version) === 0)) return false;
-        if (!parsed.every((requirement) => satisfies(entry.version, requirement))) return false;
-        return selectionHolds(selection, entry.artifacts);
-      })
+    const { compatible, incompatible: skipped } = matchingVersions(entries, parsed);
+    const found = compatible
+      .filter((entry) => !entry.suppressed && (!entry.yanked || parsed.some((requirement) => requirement.op === "exact")))
       .sort((a, b) => compareVersions(b.version, a.version))
-      .map((entry) => ({ version: entry.version, dependencies: { ...entry.dependencies }, artifacts: entry.artifacts, entry }));
+      .map((entry) => ({ version: entry.version, dependencies: entry.dependencies, entry }));
+    return { found, incompatible: compatible.length === 0 && skipped.length > 0 ? skipped : undefined };
   }
 
   const maxSteps = input.maxSteps ?? 20000;
@@ -348,9 +331,9 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     const name = pickNext();
     if (name === undefined) return true;
     const requirements = requirementsOn(name);
-    const found = await candidates(name, requirements);
+    const { found, incompatible } = await candidates(name, requirements);
     if (found.length === 0) {
-      fail(name, requirements);
+      fail(name, requirements, incompatible);
       return false;
     }
     for (const candidate of found) {
@@ -380,6 +363,10 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     }
     const missing = conflicts.find((conflict) => unlisted.has(conflict.name));
     if (missing) throw unlisted.get(missing.name)!;
+    // Keep the standalone registry refusal. With competing failures the
+    // host needs every branch's cause, regardless of traversal order.
+    const only = conflicts.length === 1 ? conflicts[0] : undefined;
+    if (only?.incompatible) throw new IncompatibleReleasesError(only.name, only.incompatible);
     return { ok: false, conflicts };
   }
 
@@ -391,127 +378,51 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     for (const dependency of Object.keys(candidate.dependencies)) requiredBy.get(dependency)?.push(by);
   }
 
-  interface Picked {
-    name: string;
-    version: string;
-    artifacts: Record<string, ArtifactInfo>;
-    files: ReleaseFile[];
-    source: SourceLock;
-    lockFiles: boolean;
-    /** The artifacts its release provides, or null where it holds none
-     * placed under a skill name. */
-    provided: Set<string> | null;
-  }
-  const picked: Picked[] = [];
-  for (const name of names) {
-    const candidate = assigned.get(name)!;
-    if (candidate.fixed) {
-      const { release } = candidate.fixed;
-      const languages = artifactLanguages(release.manifest, release.files);
-      const artifacts: Record<string, ArtifactInfo> = {};
-      for (const [id, artifact] of Object.entries(release.manifest.artifacts)) {
-        artifacts[id] = { kind: artifact.kind, ...(artifact.language !== undefined ? { language: artifact.language } : {}), languages: languages[id] ?? [], requires: artifact.requires };
-      }
-      const source: SourceLock = candidate.fixed.kind === "path"
-        ? { path: candidate.fixed.path!, version: release.manifest.version, dependencies: { ...release.manifest.dependencies }, requires: manifestRequires(release.manifest) }
-        : { git: candidate.fixed.repo!, commit: candidate.fixed.commit!, ...(candidate.fixed.subpath ? { path: candidate.fixed.subpath } : {}) };
-      picked.push({ name, version: candidate.version, artifacts, files: release.files, source, lockFiles: candidate.fixed.kind === "git", provided: providedArtifacts(release.manifest) });
-      continue;
-    }
-    const resource = await registry.version(name, candidate.version);
-    if (!resource.files) throw new RegistryError("not_found", name, `${name} ${candidate.version} lists no files: the registry withholds it`);
-    const artifacts: Record<string, ArtifactInfo> = {};
-    for (const [id, artifact] of Object.entries(resource.artifacts)) {
-      if (!(ARTIFACT_KINDS as readonly string[]).includes(artifact.kind)) continue;
-      artifacts[id] = {
-        kind: artifact.kind as ArtifactKind,
-        ...(artifact.language !== undefined ? { language: artifact.language } : {}),
-        languages: artifact.languages.length > 0 ? artifact.languages : artifact.language ? [artifact.language] : [],
-        requires: Array.isArray(artifact.requires) ? artifact.requires : [],
-      };
-    }
-    const placed = Object.values(artifacts).some((artifact) => PLACED_KINDS.includes(artifact.kind));
-    picked.push({
-      name,
-      version: candidate.version,
-      artifacts,
-      files: resource.files,
-      source: { registry: keptRegistry(input.previous, name, candidate.version, resource.checksum) ?? registry.url, version: candidate.version, checksum: resource.checksum },
-      lockFiles: true,
-      provided: placed ? await registryProvided(registry, name, candidate.version, resource.files) : null,
-    });
-  }
-
-  // Selection, in the record's four steps.
   const packages: Record<string, Resolution> = {};
-  const exported = new Map<string, { by: string; kind: ArtifactKind; id: string }[]>();
-  for (const entry of picked) {
-    const request = requests.packages[entry.name];
-    const required = (requiredBy.get(entry.name) ?? []).length > 0;
-    // 1. Artifacts: the selected ones and what they require, or all.
-    let selected: string[];
-    if (!request?.select || request.select.length === 0 || required) {
-      selected = Object.keys(entry.artifacts);
+  for (const name of names) {
+    const { fixed, entry, version } = assigned.get(name)!;
+    const { manifest, files } = fixed?.release ?? await registryRelease(registry, name, entry!);
+    let source: SourceLock;
+    if (fixed?.kind === "path") {
+      source = { path: fixed.path!, version, dependencies: manifest.dependencies };
+    } else if (fixed) {
+      source = { git: fixed.repo!, commit: fixed.commit!, ...(fixed.subpath ? { path: fixed.subpath } : {}) };
     } else {
-      const chosen = new Set<string>();
-      const queue = request.select.map((selection) => selection.artifact);
-      while (queue.length > 0) {
-        const id = queue.shift()!;
-        if (chosen.has(id) || !entry.artifacts[id]) continue;
-        chosen.add(id);
-        queue.push(...entry.artifacts[id]!.requires);
-      }
-      selected = [...chosen];
+      const checksum = entry!.checksum;
+      source = { registry: keptRegistry(input.previous, name, version, checksum) ?? canonicalOrigin(registry.url), version, checksum };
     }
-    selected.sort();
-    // 2. Languages.
-    const artifacts: Record<string, LockedArtifact> = {};
-    for (const id of selected) {
-      const artifact = entry.artifacts[id]!;
-      if (artifact.kind === "applet") { artifacts[id] = { language: null, fallback: false }; continue; }
-      const named = request?.select?.find((selection) => selection.artifact === id && selection.language !== undefined)?.language;
-      if (named !== undefined && artifact.languages.includes(named)) artifacts[id] = { language: named, fallback: false };
-      else if (requests.language !== undefined && artifact.languages.includes(requests.language)) artifacts[id] = { language: requests.language, fallback: false };
-      else {
-        const wanted = named ?? requests.language;
-        artifacts[id] = { language: artifact.language ?? null, fallback: wanted !== undefined && wanted !== artifact.language };
-      }
-    }
-    // 3. Files: the root files and each selected artifact's in its language.
-    const pkg = entry.name.split("/")[1]!;
-    const files: LockedFile[] = entry.lockFiles
-      ? entry.files
-        .filter((file) => (ROOT_FILES as readonly string[]).includes(file.path)
-          || selected.some((id) => inArtifact(file.path, entry.artifacts[id]!.kind, id, artifacts[id]!.language, pkg)))
-        .map((file) => ({ path: file.path, sha256: file.sha256, executable: file.executable }))
-        .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-      : [];
-    // 4. Exports: one skill per provided skill and playbook under its
-    // id, and per provided spec under `<org>-<pkg>` (DR-174), or alias;
-    // a selected artifact its release does not provide — a sibling's
-    // support, or of a kind `provides` leaves out — is installed with the
-    // rest and placed nowhere, so its name clashes with none.
-    const exports: Record<string, string> = {};
-    for (const id of selected) {
-      const kind = entry.artifacts[id]!.kind;
-      if (!PLACED_KINDS.includes(kind) || entry.provided?.has(id) !== true) continue;
-      const name = request?.alias?.[id] ?? (kind === "spec" ? specExportName(entry.name) : id);
-      exports[name] = id;
-      const list = exported.get(name) ?? [];
-      list.push({ by: entry.name, kind, id });
-      exported.set(name, list);
-    }
-    packages[entry.name] = { source: entry.source, requiredBy: [...(requiredBy.get(entry.name) ?? [])].sort(), artifacts, files, exports };
+    const { main } = manifest;
+    packages[name] = {
+      source, requiredBy: requiredBy.get(name)!.sort(), main,
+      files: fixed?.kind === "path" ? [] : files.map(({ path, sha256, executable }) =>
+        ({ path, sha256, executable })).sort((a, b) => byPath(a.path, b.path)),
+    };
   }
-
-  const clashes: Conflict[] = [];
-  for (const name of [...exported.keys()].sort()) {
-    const list = exported.get(name)!;
-    if (list.length < 2) continue;
-    clashes.push({ name, requirements: list.map((item) => ({ by: item.by, requirement: `${item.kind} ${item.id}` })) });
-  }
-  if (clashes.length > 0) return { ok: false, conflicts: clashes };
-
+  const conflicts = publicNameConflicts(packages, requests, input.confined === true);
+  if (conflicts.length) return { ok: false, conflicts };
   const digest = requestsDigest(input.requestsText ?? JSON.stringify(requests));
-  return { ok: true, lock: { format: 1, requests: digest, packages } };
+  return { ok: true, lock: { format: 2, requests: digest, packages } };
+}
+
+/** Check the chosen entries before either resolution or built-in startup
+ * commits a lock. Only a global environment places the spec as a skill. */
+export function publicNameConflicts(packages: Lock["packages"], requests: Requests, global: boolean): Conflict[] {
+  const exported = new Map<string, ConflictRequirement[]>();
+  const conflicts: Conflict[] = [];
+  for (const [name, { main }] of Object.entries(packages)) {
+    const alias = requests.packages[name]?.alias;
+    for (const path of Object.keys(alias ?? {})) {
+      if (!main.includes(path)) conflicts.push({ name, requirements: [{ by: REQUESTS_FILE, requirement: `alias for non-public entry ${path}` }] });
+    }
+    for (const { path, exportedName } of publicEntries(name, main, alias)) {
+      if (path === "spec" && !global) continue;
+      const list = exported.get(exportedName) ?? [];
+      list.push({ by: name, requirement: path });
+      exported.set(exportedName, list);
+    }
+  }
+  for (const [name, requirements] of exported) {
+    if (requirements.length > 1) conflicts.push({ name, requirements });
+  }
+  return conflicts;
 }
