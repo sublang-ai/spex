@@ -4,34 +4,46 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration
 
-\* State: the number of publications is not needed by the rule or the
-\* code's choice, so the state is a constant record.
-Start == [phase |-> "idle"]
+\* "idle": no publication waits. "capturing": a publication waits after
+\* the capture's first reading of README.md, the folder unchanged since.
+\* "edited": it waits, and the person rewrote README.md meanwhile.
+Start == "idle"
 
 Legal(s, e) ==
-  CASE e.event = "publish" -> TRUE
+  CASE e.event = "publish" -> s = "idle"
+    [] e.event = "rewrite" -> TRUE
+    [] e.event = "finish" -> s \in {"capturing", "edited"}
     [] OTHER -> FALSE
 
-\* src/lib/environment/archive.ts preparePublication: a file read again
-\* with another digest raises FormatError, which publish.ts reports as a
-\* refusal, so registry.publish is not reached.
-\* src/commands/publish.ts: otherwise captured.archive is uploaded; the
-\* person rewrote nothing, so the release holds no rewrite.
+\* src/commands/publish.ts runs preparePublication
+\* (src/lib/environment/archive.ts), which compares each file's second
+\* reading with the digest its listing took and raises a FormatError
+\* where they differ, so registry.publish is not reached; else the
+\* captured archive, the folder as the publication began, is uploaded.
 Effect(s, e) ==
-  [sent |-> ~e.rewrite, rewritten |-> FALSE]
+  CASE e.event = "publish" -> [held |-> TRUE, sent |-> FALSE, release |-> Missing]
+    [] e.event = "finish" /\ s = "edited" -> [sent |-> FALSE, release |-> Missing]
+    [] e.event = "finish" /\ s # "edited" -> [sent |-> TRUE, release |-> "begun"]
+    [] OTHER -> <<>>
 
-After(s, e) == Start
+After(s, e) ==
+  CASE e.event = "publish" -> "capturing"
+    [] e.event = "rewrite" /\ s = "idle" -> "idle"
+    [] e.event = "rewrite" /\ s # "idle" -> "edited"
+    [] e.event = "finish" -> "idle"
+    [] OTHER -> s
 
-\* environments-93, its trigger: a publication of a package's folder runs.
-When(e) == e.event = "publish"
+\* environments-93, its trigger: a publication of a package's folder
+\* runs, at its beginning and its going on alike.
+When(e) == e.event = "publish" \/ e.event = "finish"
 
 \* environments-93 has no Where or While clause.
 While(s, e) == TRUE
 
-\* environments-93: a file changed during the capture leaves nothing to
-\* upload; otherwise what goes up is what was captured, which holds no
-\* rewrite.
+\* environments-93: where a file held other bytes at the capture's last
+\* reading than at its first, nothing goes up; otherwise a release that
+\* goes up holds what the capture read, the folder as it began.
 Shall(s, e, f) ==
-  /\ e.rewrite => f.sent = FALSE
-  /\ ~e.rewrite => f.rewritten = FALSE
+  /\ (e.event = "finish" /\ s = "edited") => f.sent = FALSE
+  /\ ~(e.event = "finish" /\ s = "edited") => (f.sent = TRUE => f.release = "begun")
 ====

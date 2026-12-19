@@ -4,37 +4,61 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration
 
-\* The model keeps nothing between publications: each publication reads
-\* the folder afresh (src/commands/publish.ts, preparePublication in
-\* src/lib/environment/archive.ts), and the rewrite of a publication is
-\* judged within that publication alone.
-Start == "ready"
+\* The state: whether a publication waits after its capture's first
+\* reading of README.md, and whether README.md was rewritten while it
+\* waits. Nothing else is kept: each publication reads the folder afresh
+\* (src/commands/publish.ts, preparePublication in
+\* src/lib/environment/archive.ts).
+Start == [waiting |-> FALSE, changed |-> FALSE]
 
-\* A publication can run in any state.
-Legal(s, e) == e.event = "publish"
+\* A publication begins where none waits; the person may rewrite
+\* README.md at any time; only a waiting publication goes on.
+Legal(s, e) ==
+  CASE e.event = "publish" -> s.waiting = FALSE
+    [] e.event = "rewrite" -> TRUE
+    [] e.event = "finish" -> s.waiting = TRUE
+    [] OTHER -> FALSE
 
-\* src/lib/environment/archive.ts, preparePublication: readRelease hashes
-\* each file (listReleaseFiles), then each file is read again and a file
-\* whose digest differs throws "changed while preparing publication";
-\* src/commands/publish.ts turns the error into a refusal before
-\* registry.publish. Without a rewrite the captured archive is sent.
+\* src/lib/environment/archive.ts, preparePublication: readRelease lists
+\* each file and takes its digest (listReleaseFiles reads README.md with
+\* readFile), then reads each file again with readFileSync and throws
+\* "changed while preparing publication" where the digest differs; the
+\* archive packed from the second readings is checked and returned, and
+\* src/commands/publish.ts uploads it with registry.publish, or sends
+\* nothing on the error. Without a change the second readings are the
+\* folder as the publication began.
 Effect(s, e) ==
-  IF e.rewrite
-  THEN [sent |-> FALSE, rewritten |-> FALSE]
-  ELSE [sent |-> TRUE, rewritten |-> FALSE]
+  CASE e.event = "publish" -> [held |-> TRUE, sent |-> FALSE, release |-> Missing]
+    [] e.event = "rewrite" -> <<>>
+    [] e.event = "finish" ->
+         IF s.changed = TRUE
+         THEN [sent |-> FALSE, release |-> Missing]
+         ELSE [sent |-> TRUE, release |-> "begun"]
+    [] OTHER -> <<>>
 
-After(s, e) == s
+\* A rewrite while a publication waits is a change during its capture; a
+\* rewrite while none waits is part of the folder the next one begins
+\* with.
+After(s, e) ==
+  CASE e.event = "publish" -> [waiting |-> TRUE, changed |-> FALSE]
+    [] e.event = "rewrite" -> [waiting |-> s.waiting, changed |-> s.waiting]
+    [] e.event = "finish" -> [waiting |-> FALSE, changed |-> FALSE]
+    [] OTHER -> s
 
-\* environments-93: when a publication runs.
-When(e) == e.event = "publish"
+\* environments-93: when a publication runs; it may send a release when
+\* it begins or when it goes on.
+When(e) == e.event \in {"publish", "finish"}
 
-\* environments-93 states no further condition.
+\* environments-93 states no Where or While clause.
 While(s, e) == TRUE
 
-\* environments-93: upload only the bytes captured and validated, and
-\* nothing where a file of the folder changed while they were captured.
+\* environments-93: a release sent holds the bytes the capture read,
+\* which, with no explicit org or license, is every file of the folder as
+\* the publication began where nothing changed while it captured; and
+\* nothing is sent where README.md changed between the capture's first
+\* and last readings of it.
 Shall(s, e, f) ==
-  IF e.rewrite
+  IF e.event = "finish" /\ s.changed = TRUE
   THEN ~f.sent
-  ELSE ~f.rewritten
+  ELSE f.sent => f.release = "begun"
 ====

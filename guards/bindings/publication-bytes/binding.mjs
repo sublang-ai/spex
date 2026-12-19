@@ -9,18 +9,19 @@
 // global fetch, where this module notes the registry's answer to which
 // orgs the account may publish to and keeps the body of every upload.
 // Every reading of a file's bytes through Node's `readFile` of
-// node:fs/promises or `readFileSync` of node:fs passes through this
-// module too, which, where the event asks for a rewrite, rewrites the
-// folder's README.md just after the publication's first reading of it
-// once the registry has answered. A publication reports whether it sent
-// a release and whether that release's README.md holds the rewrite,
-// read from the bytes sent; it holds no expected outcome.
+// node:fs/promises passes through this module too, which holds the
+// publication at the first such reading of the folder's README.md once
+// the registry has answered, until `finish` lets it go on; the person's
+// rewrite of README.md is an event of its own. A publication reports
+// whether it sent a release and what that release holds, compared file
+// by file with the folder as it was when the publication began and as it
+// is after the person's rewrites; it holds no expected outcome.
 
-import fs, { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import fsp from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
@@ -34,10 +35,10 @@ import { startStandinRegistry } from '../../../dist/testing/standin-registry.js'
 const PACKAGE = 'acme/kit';
 // The skill its folder is built from, as an author writes one.
 const SKILL = '---\nname: greet\ndescription: Greet the reader.\n---\n\n# Greet\n\nSay hello.\n';
-// The text the person writes over README.md where it holds the text
-// `spex export` wrote; where it holds this text, the person writes back
-// what `spex export` wrote, so every rewrite changes the file.
-const OTHER = '# acme/kit\n\nRewritten by the person while the publication ran.\n';
+// The text of the person's `n`th rewrite of README.md in a sequence:
+// never one `spex export` wrote nor one an earlier rewrite wrote, so
+// every rewrite changes the file.
+const rewriteText = (n) => `# acme/kit\n\nRewritten by the person, rewrite ${n}.\n`;
 // The account's sign-in for publishing: an access secret that expires
 // far beyond any run, so no publication refreshes it and nothing depends
 // on the clock.
@@ -55,7 +56,7 @@ let running = null;
 // to any origin but the stand-in of the running sequence is refused as a
 // network failure and fails the event, so no run reaches a real service.
 // While a publication runs, the answer to its question for the account's
-// orgs arms the rewrite, and the body of each upload, a PUT under
+// orgs arms the hold, and the body of each upload, a PUT under
 // /api/v1/packages/, is kept as it was sent.
 const allowed = new Set();
 const strays = [];
@@ -93,32 +94,26 @@ function pathOf(file) {
   try { return realpathSync(full); } catch { return full; }
 }
 
-// After a reading of `file` has returned: where the running publication
-// asks for a rewrite, has had the registry's answer and has not yet been
-// rewritten, and `file` is its README.md, the person rewrites it now.
-function afterReading(file) {
+// After a reading of `file` has returned through `readFile`: where the
+// running publication has had the registry's answer, has not yet been
+// held and `file` is its README.md, the publication waits here, before
+// its caller gets the bytes, until `finish` lets it go on. The bytes that
+// reading returned are the file's before any rewrite while it waits.
+async function afterReading(file) {
   const publication = running;
-  if (publication === null || !publication.rewrite || !publication.answered || publication.written !== null) return;
+  if (publication === null || !publication.answered || publication.reached) return;
   if (pathOf(file) !== publication.readme) return;
-  const before = realReadFileSync(publication.readme, 'utf8');
-  const text = before === OTHER ? publication.authored : OTHER;
-  realWriteFileSync(publication.readme, text);
-  publication.written = text;
+  publication.reached = true;
+  publication.held.resolve();
+  await publication.go.promise;
 }
 
-// Node's own readings, wrapped: each returns what Node returned, and the
-// rewrite, where due, follows it before the caller sees the bytes.
-const realReadFileSync = fs.readFileSync;
-const realWriteFileSync = fs.writeFileSync;
+// Node's own reading, wrapped: it returns what Node returned, the
+// publication waiting first where it is due to.
 const realReadFile = fsp.readFile;
-fs.readFileSync = function readFileSync(file, ...rest) {
-  const bytes = realReadFileSync.call(this, file, ...rest);
-  afterReading(file);
-  return bytes;
-};
 fsp.readFile = async function readFile(file, ...rest) {
   const bytes = await realReadFile.call(this, file, ...rest);
-  afterReading(file);
+  await afterReading(file);
   return bytes;
 };
 syncBuiltinESMExports();
@@ -145,16 +140,60 @@ function entriesOf(tgz) {
     }
     const path = longPath ?? (prefix ? `${prefix}/${name}` : name);
     longPath = null;
-    if (type === '0') files.set(path, Buffer.from(data));
+    const mode = parseInt(text(header.subarray(100, 108)).trim() || '0', 8);
+    if (type === '0') files.set(path, { data: Buffer.from(data), executable: (mode & 0o100) !== 0 });
   }
   return files;
 }
 
-// The README.md at the root of a release archive, as text.
-function readmeIn(tgz) {
-  const readmes = [...entriesOf(tgz)].filter(([path]) => /^[^/]+\/README\.md$/.test(path));
-  if (readmes.length !== 1) throw new Error(`an uploaded release holds ${readmes.length} README.md files at its root`);
-  return readmes[0][1].toString('utf8');
+// The files of a folder, by path from it written with `/`: their bytes
+// and executable bit, read without the publication's wrapped reading.
+function filesOf(folder) {
+  const files = new Map();
+  const walk = (dir) => {
+    for (const name of readdirSync(dir).sort()) {
+      const path = join(dir, name);
+      const stat = lstatSync(path);
+      if (stat.isDirectory()) walk(path);
+      else files.set(relative(folder, path).split(sep).join('/'), { data: readFileSync(path), executable: (stat.mode & 0o100) !== 0 });
+    }
+  };
+  walk(folder);
+  return files;
+}
+
+// The files a release archive holds under its root `kit/`, as
+// `filesOf` gives them; an entry outside that root counts as a file of
+// its own, so that it matches no folder.
+function releaseFiles(tgz) {
+  const files = new Map();
+  for (const [path, entry] of entriesOf(tgz)) {
+    files.set(path.startsWith('kit/') ? path.slice('kit/'.length) : `../${path}`, entry);
+  }
+  return files;
+}
+
+// Whether two sets of files hold the same paths, bytes and executable
+// bits.
+function same(a, b) {
+  if (a.size !== b.size) return false;
+  for (const [path, file] of a) {
+    const other = b.get(path);
+    if (!other || other.executable !== file.executable || !Buffer.from(other.data).equals(Buffer.from(file.data))) return false;
+  }
+  return true;
+}
+
+// What the release sent holds: `begun` where it holds every file of the
+// folder as the publication began, `edited` where it holds them as they
+// are now and that differs, else `other`; null where none was sent.
+function releaseOf(publication, folder) {
+  if (publication.uploads.length > 1) throw new Error(`the publication sent ${publication.uploads.length} releases`);
+  if (publication.uploads.length === 0) return null;
+  const sent = releaseFiles(publication.uploads[0]);
+  if (same(sent, publication.begun)) return 'begun';
+  if (same(sent, filesOf(folder))) return 'edited';
+  return 'other';
 }
 
 // Run a command of the command line in `cwd`, as from a shell there,
@@ -193,9 +232,8 @@ function build() {
     delete process.env.SPEX_HOST_URL;
     await run(project, exportPackage, [PACKAGE, '--skill', '.claude/skills/greet', '--license', 'Apache-2.0']);
     const folder = join(project, 'spex-packages', ...PACKAGE.split('/'));
-    const authored = readFileSync(join(folder, 'README.md'), 'utf8');
-    if (authored === OTHER) throw new Error('spex export wrote the rewrite text into README.md');
-    return { packages: join(project, 'spex-packages'), authored };
+    if (!filesOf(folder).has('README.md')) throw new Error('spex export wrote no README.md');
+    return { packages: join(project, 'spex-packages') };
   })();
   return built;
 }
@@ -205,7 +243,7 @@ function build() {
 // its spex.yaml and holding the folder as `spex export` built it. The
 // empty .git folder makes the project its own root.
 export async function start() {
-  const { packages, authored } = await build();
+  const { packages } = await build();
   const base = mkdtempSync(join(tmpdir(), 'spex-guard-publication-bytes-'));
   const home = join(base, 'home');
   const project = join(base, 'project');
@@ -224,35 +262,69 @@ export async function start() {
   if (!store.replace(await store.read(), PAIR)) throw new Error('the sign-in changed while it was stored');
   writeFileSync(join(project, 'spex.yaml'), `format: 1\nregistry: ${registry.url}\npackages: {}\n`);
   cpSync(packages, join(project, 'spex-packages'), { recursive: true });
-  const readme = realpathSync(join(project, 'spex-packages', ...PACKAGE.split('/'), 'README.md'));
-  return { base, project, registry, readme, authored };
+  const folder = realpathSync(join(project, 'spex-packages', ...PACKAGE.split('/')));
+  return { base, project, registry, folder, readme: join(folder, 'README.md'), rewrites: 0, publication: null };
+}
+
+// Wait for the publication to be held or to end, whichever comes first.
+async function heldOrEnded(publication) {
+  return Promise.race([publication.held.promise.then(() => true), publication.call.then(() => false)]);
+}
+
+// The checks every event makes of what the publication did.
+function checked(publication) {
+  if (strays.length > 0) throw new Error(`a request left the stand-in registry: ${strays[0]}`);
+  if (publication.unreadable) throw new Error('an upload carried a body this binding cannot read');
 }
 
 export const events = {
-  // `spex publish acme/kit` in the project, the person rewriting its
-  // README.md just after the publication's first reading of it once the
-  // registry has answered, where `rewrite` asks for it.
-  async publish(state, { rewrite }) {
-    const publication = { rewrite, readme: state.readme, authored: state.authored, answered: false, written: null, uploads: [], unreadable: false };
+  // `spex publish acme/kit` in the project, until its capture's first
+  // reading of README.md once the registry has answered, where it waits,
+  // or until it ends.
+  async publish(state) {
+    const publication = {
+      readme: state.readme,
+      begun: filesOf(state.folder),
+      answered: false,
+      reached: false,
+      held: Promise.withResolvers(),
+      go: Promise.withResolvers(),
+      uploads: [],
+      unreadable: false,
+    };
     running = publication;
-    try {
-      await run(state.project, publish, [PACKAGE]);
-    } finally {
-      running = null;
+    publication.call = run(state.project, publish, [PACKAGE]).finally(() => { if (running === publication) running = null; });
+    state.publication = publication;
+    const held = await heldOrEnded(publication);
+    if (!held) {
+      await publication.call;
+      state.publication = null;
     }
-    if (strays.length > 0) throw new Error(`a request left the stand-in registry: ${strays[0]}`);
-    if (publication.unreadable) throw new Error('an upload carried a body this binding cannot read');
-    if (rewrite && publication.written === null) {
-      throw new Error(`the publication ${publication.answered ? 'read README.md no more once the registry had answered' : 'never had the registry\'s answer'}, so the person's rewrite could not be made as declared`);
-    }
-    if (publication.uploads.length > 1) throw new Error(`the publication sent ${publication.uploads.length} releases`);
-    const sent = publication.uploads.length === 1;
-    const rewritten = sent && publication.written !== null && readmeIn(publication.uploads[0]) === publication.written;
-    return { sent, rewritten };
+    checked(publication);
+    return { held, sent: publication.uploads.length > 0, release: releaseOf(publication, state.folder) };
+  },
+  // The person rewrites README.md with a text it has not held before.
+  rewrite(state) {
+    state.rewrites += 1;
+    writeFileSync(state.readme, rewriteText(state.rewrites));
+  },
+  // The publication that waits goes on and ends.
+  async finish(state) {
+    const publication = state.publication;
+    if (publication === null) throw new Error('no publication waits');
+    publication.go.resolve();
+    await publication.call;
+    state.publication = null;
+    checked(publication);
+    return { sent: publication.uploads.length > 0, release: releaseOf(publication, state.folder) };
   },
 };
 
 export async function stop(state) {
+  if (state?.publication) {
+    state.publication.go.resolve();
+    await Promise.allSettled([state.publication.call]);
+  }
   running = null;
   if (!state) return;
   allowed.delete(state.registry.url);

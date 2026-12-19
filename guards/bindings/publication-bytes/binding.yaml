@@ -5,26 +5,47 @@
 # acme/kit, which `spex export` built into spex-packages/acme/kit/ with
 # its meta.yaml, its README.md and its skill, on a device signed in for
 # publishing at the registry the project's spex.yaml names, as an
-# account that registry lets publish to `acme`, while the person
-# rewrites that README.md as the publication captures the release it
-# uploads.
+# account that registry lets publish to `acme`, while the person may
+# rewrite that README.md before a publication or while it captures the
+# release it uploads.
 format: 1
+values:
+  # What a release sent holds, compared file by file, path, bytes and
+  # executable bit, with the files of the package's folder:
+  # `begun`: every file as the folder held it when this publication
+  # began, and no other file;
+  # `edited`: every file as the folder holds it after the person's
+  # rewrite during this publication, and no other file, where that
+  # differs from `begun`;
+  # `other`: anything else, a file missing, added or with other bytes.
+  release:
+    declared: [begun, edited, other]
 events:
-  # `spex publish acme/kit` runs once in the project.
+  # `spex publish acme/kit` begins in the project, and goes on until its
+  # capture of the release, once the registry has said which orgs the
+  # account may publish to, has first read the bytes of
+  # spex-packages/acme/kit/README.md, where it waits for `finish`; or
+  # until it ends, where it never reads that file there.
   publish:
-    # `rewrite`: whether the person rewrites spex-packages/acme/kit/
-    # README.md while the publication captures the release: just after
-    # the publication, having been told by the registry which orgs the
-    # account may publish to, first reads the bytes of that file, the
-    # person replaces them with other text, every other file of the
-    # folder left as it was.
-    params: { rewrite: bool }
+    # `held`: whether the publication reached that reading and waits
+    # there; false where it ended first.
+    # `sent`: whether the publication sent a release to the registry so
+    # far, whatever the registry answered.
+    # `release`: what the release it sent holds; none where it sent
+    # none.
+    effect: { held: bool, sent: bool, release: release? }
+  # The person replaces the bytes of spex-packages/acme/kit/README.md
+  # with a text it has not held before in this sequence, every other
+  # file of the folder left as it was; whether or not a publication
+  # waits.
+  rewrite: {}
+  # The publication that waits goes on and ends.
+  finish:
     # `sent`: whether the publication sent a release to the registry,
     # whatever the registry answered.
-    # `rewritten`: whether the README.md of the release it sent holds
-    # the text the person wrote in this publication's rewrite; false
-    # where it sent none or the person rewrote nothing.
-    effect: { sent: bool, rewritten: bool }
+    # `release`: what the release it sent holds; none where it sent
+    # none.
+    effect: { sent: bool, release: release? }
 files:
   - src
   - tsconfig.json

@@ -10,20 +10,29 @@ cases:
   - case: a release goes up as captured
     steps:
       - event: publish
-        params: { rewrite: false }
-        effect: { sent: true, rewritten: false }
+      - event: finish
+        effect: { sent: true, release: begun }
+  - case: a change before the publication goes up
+    steps:
+      - event: rewrite
+      - event: publish
+      - event: finish
+        effect: { sent: true, release: begun }
   - case: a change during the capture uploads nothing
     steps:
       - event: publish
-        params: { rewrite: true }
+      - event: rewrite
+      - event: finish
         effect: { sent: false }
   - case: a change during the capture goes up
     steps:
       - event: publish
-        params: { rewrite: true }
-        effect: { sent: true, rewritten: true }
+      - event: rewrite
+      - event: finish
+        effect: { sent: true, release: edited }
   - case: a release goes up despite a change during the capture
     steps:
       - event: publish
-        params: { rewrite: true }
-        effect: { sent: true, rewritten: false }
+      - event: rewrite
+      - event: finish
+        effect: { sent: true, release: begun }

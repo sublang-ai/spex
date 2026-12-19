@@ -1,19 +1,41 @@
 ---- MODULE b_proofs ----
 \* SPDX-License-Identifier: Apache-2.0
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
-\* The proofs of translation b: its model keeps the rule, and it agrees
-\* with a in any pair of states, since neither answer depends on the state.
+\* The proofs of translation b: its model keeps the rule in any state,
+\* and it agrees with a in every pair of states the two reach together,
+\* which correspond as Corr says.
 EXTENDS SpexStatements_b, TLAPS
 
 LEMMA RuleAnyState == \A s : RuleAt(s)
-BY DEF RuleAt, Events, T!Legal, T!When, T!While, T!Shall, T!Effect
+<1> SUFFICES ASSUME NEW s, NEW e \in Events,
+                    T!Legal(s, e), T!When(e), T!While(s, e)
+             PROVE T!Shall(s, e, T!Effect(s, e))
+  BY DEF RuleAt
+<1>1. CASE e.event = "publish" BY <1>1 DEF T!Shall, T!Effect
+<1>2. CASE e.event = "finish" /\ s = "edited" BY <1>2 DEF T!Shall, T!Effect
+<1>3. CASE e.event = "finish" /\ s # "edited" BY <1>3 DEF T!Shall, T!Effect
+<1>4. CASE e.event = "rewrite" BY <1>4 DEF T!When
+<1> QED BY <1>1, <1>2, <1>3, <1>4 DEF Events
 
 THEOREM RuleProved == KeepsRule
 <1>1. RuleAt(state) BY RuleAnyState
 <1> QED BY <1>1, PTL DEF KeepsRule
 
-LEMMA AgreeAny == \A x, y : AgreeAt(x, y)
-<1> SUFFICES ASSUME NEW x, NEW y, NEW e \in Events PROVE
+\* The states of a and b that stand for the same moment: no publication
+\* waits; one waits with the folder unchanged; one waits after a rewrite.
+Corr(x, y) ==
+  \/ x = [waiting |-> FALSE, changed |-> FALSE] /\ y = "idle"
+  \/ x = [waiting |-> TRUE, changed |-> FALSE] /\ y = "capturing"
+  \/ x = [waiting |-> TRUE, changed |-> TRUE] /\ y = "edited"
+
+LEMMA EventKinds == \A e \in Events :
+  \/ e = [event |-> "publish"]
+  \/ e = [event |-> "rewrite"]
+  \/ e = [event |-> "finish"]
+BY DEF Events
+
+LEMMA AgreeCorr == \A x, y : Corr(x, y) => AgreeAt(x, y)
+<1> SUFFICES ASSUME NEW x, NEW y, Corr(x, y), NEW e \in Events PROVE
       /\ F!Legal(x, e) = T!Legal(y, e)
       /\ F!Legal(x, e) =>
            /\ (F!When(e) /\ F!While(x, e)) = (T!When(e) /\ T!While(y, e))
@@ -21,12 +43,50 @@ LEMMA AgreeAny == \A x, y : AgreeAt(x, y)
            /\ (F!When(e) /\ F!While(x, e)) =>
                 \A f \in Effects(e) : F!Shall(x, e, f) = T!Shall(y, e, f)
   BY DEF AgreeAt
-<1>1. e.event = "publish" /\ e.rewrite \in BOOLEAN BY DEF Events
-<1>2. \A f \in Effects(e) : f.sent \in BOOLEAN /\ f.rewritten \in BOOLEAN BY <1>1 DEF Effects
-<1> QED BY <1>1, <1>2 DEF F!Legal, T!Legal, F!When, T!When, F!While, T!While,
-                         F!Effect, T!Effect, F!Shall, T!Shall
+<1>1. CASE e = [event |-> "publish"]
+  <2>1. \A f \in Effects(e) : f.sent \in BOOLEAN BY <1>1 DEF Effects
+  <2> QED BY <1>1, <2>1 DEF Corr, F!Legal, T!Legal, F!When, T!When, F!While, T!While,
+                            F!Effect, T!Effect, F!Shall, T!Shall
+<1>2. CASE e = [event |-> "rewrite"]
+  BY <1>2 DEF Corr, F!Legal, T!Legal, F!When, T!When, F!While, T!While, F!Effect, T!Effect
+<1>3. CASE e = [event |-> "finish"]
+  <2>1. \A f \in Effects(e) : f.sent \in BOOLEAN BY <1>3 DEF Effects
+  <2> QED BY <1>3, <2>1 DEF Corr, F!Legal, T!Legal, F!When, T!When, F!While, T!While,
+                            F!Effect, T!Effect, F!Shall, T!Shall
+<1> QED BY <1>1, <1>2, <1>3, EventKinds
+
+LEMMA CorrStep == \A x, y, e :
+  (Corr(x, y) /\ e \in Events /\ F!Legal(x, e) /\ T!Legal(y, e))
+    => Corr(F!After(x, e), T!After(y, e))
+<1> SUFFICES ASSUME NEW x, NEW y, NEW e, Corr(x, y), e \in Events,
+                    F!Legal(x, e), T!Legal(y, e)
+             PROVE Corr(F!After(x, e), T!After(y, e))
+  OBVIOUS
+<1>1. CASE e = [event |-> "publish"]
+  BY <1>1 DEF Corr, F!Legal, T!Legal, F!After, T!After
+<1>2. CASE e = [event |-> "rewrite"]
+  BY <1>2 DEF Corr, F!After, T!After
+<1>3. CASE e = [event |-> "finish"]
+  BY <1>3 DEF Corr, F!Legal, T!Legal, F!After, T!After
+<1> QED BY <1>1, <1>2, <1>3, EventKinds
+
+\* Corr of the two translations' states, as one state predicate.
+Inv == Corr(first, other)
 
 THEOREM AgreementProved == Agrees
-<1>1. AgreeAt(first, other) BY AgreeAny
-<1> QED BY <1>1, PTL DEF Agrees
+<1>1. AgreeInit => Inv BY DEF AgreeInit, Inv, Corr, F!Start, T!Start
+<1>2. Inv /\ [AgreeNext]_<<first, other>> => Inv'
+  <2> SUFFICES ASSUME Inv, [AgreeNext]_<<first, other>>
+               PROVE Inv'
+    OBVIOUS
+  <2>1. CASE AgreeNext
+    <3>1. PICK e \in Events : /\ F!Legal(first, e) /\ T!Legal(other, e)
+                              /\ first' = F!After(first, e) /\ other' = T!After(other, e)
+      BY <2>1 DEF AgreeNext
+    <3>2. Corr(F!After(first, e), T!After(other, e)) BY <3>1, CorrStep DEF Inv
+    <3> QED BY <3>1, <3>2 DEF Inv
+  <2>2. CASE UNCHANGED <<first, other>> BY <2>2 DEF Inv, Corr
+  <2> QED BY <2>1, <2>2
+<1>3. Inv => AgreeAt(first, other) BY AgreeCorr DEF Inv
+<1> QED BY <1>1, <1>2, <1>3, PTL DEF AgreeSpec, Agrees
 ====
