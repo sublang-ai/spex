@@ -313,6 +313,29 @@ for (const version of ["1.2.0", "2.0.0-beta.1"]) {
   });
 }
 
+test("cli-15: bare re-add reports the replaced requirement and the installed major change", async () => {
+  const dir = workingFolder(join(SCRATCH, "bare-readd"));
+  const yaml = join(dir, "spex.yaml");
+  const lock = join(dir, "spex.lock");
+  writeFileSync(yaml, `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  for (const version of ["1.1.0", "2.0.0"]) {
+    await publish("demo/major", version, ["skills/major"], skillFiles("major", version));
+  }
+  await ok(dir, "add", "demo/major@^1.0.0");
+  assert.equal(readYaml(yaml).packages["demo/major"].version, "^1.0.0");
+  assert.equal(readYaml(lock).packages["demo/major"].source.version, "1.1.0");
+
+  const add = () => ok(dir, "add", "demo/major");
+  const output = await add();
+  assert.match(output, /^Updated demo\/major requirement \^1\.0\.0 → \^2\.0\.0 in spex\.yaml$/m, "[cli-2] both saved requirements");
+  assert.match(output, /^Updated demo\/major 1\.1\.0 → 2\.0\.0$/m, "[cli-2] the installed versions");
+  assert.equal(readYaml(yaml).packages["demo/major"].version, "^2.0.0");
+  assert.equal(readYaml(lock).packages["demo/major"].source.version, "2.0.0");
+  const files = stamps(dir);
+  assert.equal(await add(), "Nothing changed.\n");
+  assert.deepEqual(stamps(dir), files);
+});
+
 test("cli-15: repeated add reports a lock refresh, reinstall or placement repair", async () => {
   const dir = workingFolder(join(SCRATCH, "repeat-add"));
   const yaml = join(dir, "spex.yaml");

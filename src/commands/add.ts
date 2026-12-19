@@ -119,5 +119,5 @@ export const add: Command = async (args) => {
   }
   const issues = requestIssues(name, request);
   if (issues.length > 0) throw new Refusal(issues.map((issue) => issue.message).join("; "));
-  await settleAndTell(env, { prior: read, name, request });
+  await settleAndTell(env, { prior: read, name, request, bare: version === undefined && values.path === undefined });
 };

@@ -242,7 +242,11 @@ installed version.
 
 - `spex add <org>/<pkg>` adds the newest readable format 3 version the
   registry lists that is stable, neither yanked nor suppressed, as
-  `^<version>`. `@<version>` adds the requirement you write. `--path`
+  `^<version>`. Running it again without a version can replace a saved
+  requirement even across major versions. Spex shows the change in
+  `spex.yaml` (for example, `^1.0.0 → ^2.0.0`) separately from the
+  installed versions. Use `spex update` to stay within the saved
+  requirement. `@<version>` adds the requirement you write. `--path`
   adds a folder in this project, read in place.
   It installs and places what each package provides, a spec in
   `specs/packages/<pkg>.md`, and prints where each went, the spec's line

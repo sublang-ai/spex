@@ -217,6 +217,7 @@ export interface RequestEdit {
   prior: ReadRequests | null;
   name: string;
   request: Request | null;
+  bare?: boolean;
 }
 
 async function conflictMessage(
@@ -621,9 +622,9 @@ export function changeLine(change: LockChange, lock?: Lock, added?: ReadonlySet<
   return `Updated ${change.name} ${version}${change.source ? `, now ${change.source}` : ""}`;
 }
 
-/** Report the request itself when the lock's package changes would
- * leave it out, then the packages gained, moved or lost (cli-2, cli-3). */
-export function editLines(root: string, settled: Settled, { prior, name, request }: RequestEdit): string[] {
+/** Report requirements replaced by a bare add and edits the lock
+ * changes leave out, then the packages gained, moved or lost (cli-2, cli-3). */
+export function editLines(root: string, settled: Settled, { prior, name, request, bare }: RequestEdit): string[] {
   const lines: string[] = [];
   const added = new Set(Object.keys(prior?.requests.packages ?? {}));
   const changes = lockChanges(root, settled.before, settled.lock);
@@ -636,10 +637,13 @@ export function editLines(root: string, settled: Settled, { prior, name, request
     }
   } else {
     added.add(name);
-    // The new lock names the digest of the exact request bytes saved.
-    if (kept && prior?.version !== settled.lock.requests && !changes.some((change) => change.name === name)) {
+    const previous = prior?.requests.packages[name];
+    if (bare && previous && "version" in previous && "version" in request && previous.version !== request.version) {
+      lines.push(`Updated ${name} requirement ${previous.version} → ${request.version} in spex.yaml`);
+    } else if (kept && prior?.version !== settled.lock.requests && !changes.some((change) => change.name === name)) {
+      // The new lock names the digest of the exact request bytes saved.
       const value = "version" in request ? request.version : `folder ${request.path}`;
-      lines.push(prior?.requests.packages[name]
+      lines.push(previous
         ? `Updated ${name} in spex.yaml to ${value} (still ${versionOf(root, name, kept)})`
         : `Added ${name} ${value} to spex.yaml`);
     }
