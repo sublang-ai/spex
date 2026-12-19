@@ -89,10 +89,16 @@ const tools = process.env.SPEX_HOME && path.join(process.env.SPEX_HOME, 'tools')
 const toolsSeen = tools && has(tools)
   ? { link: fs.lstatSync(tools).isSymbolicLink(), files: Object.fromEntries(fs.readdirSync(tools).sort().map((f) => [f, fs.readFileSync(path.join(tools, f), 'utf8')])) }
   : null;
+// A build that writes into node_modules, as a cache does.
+if (process.env.STANDIN_WRITE_MODULES && has('node_modules')) {
+  fs.mkdirSync('node_modules/.cache', { recursive: true });
+  fs.writeFileSync('node_modules/.cache/built', 'x');
+}
 fs.mkdirSync(keep, { recursive: true });
 fs.writeFileSync(path.join(keep, 'seen.json'), JSON.stringify({
   cwd: process.cwd(), args, faults, record, files: files('.').filter((f) => !f.startsWith('node_modules/')).sort(),
   modules: has('node_modules') ? fs.realpathSync('node_modules') : null,
+  modulesLinked: has('node_modules') ? fs.lstatSync('node_modules').isSymbolicLink() : null,
   env: { git: Object.fromEntries(Object.entries(process.env).filter(([n]) => n.startsWith('GIT_'))), agent: 'SPEX_AGENT' in process.env,
     TMPDIR: process.env.TMPDIR, TMP: process.env.TMP, TEMP: process.env.TEMP, SPEX_HOME: process.env.SPEX_HOME,
     tools: toolsSeen, npmCache: process.env.npm_config_cache ?? null, npmLogs: process.env.npm_config_logs_dir ?? null,
@@ -101,11 +107,13 @@ fs.writeFileSync(path.join(keep, 'seen.json'), JSON.stringify({
   kinds: Object.fromEntries(['bin/run.sh', 'link.txt', 'vendor/sub', 'test/apart.test.mjs', 'src', 'guards/demo-1/checked.json'].map((f) => [f, kind(f)])),
   read: Object.fromEntries(['src/store.js', 'specs/packages/demo.md', 'guards/demo-1/checked.json', 'test/probe.mjs',
     'test/helper.mjs', 'test/adapter.mjs', 'test/apart.test.mjs', 'test/missing.mjs', 'notes/absent.txt', 'src/parts/new.js',
-    'ignored.txt', 'subst.txt', 'src/parts/probe.mjs', 'specs/linked.md', 'filtered.txt'].map((f) => [f, read(f)])),
+    'ignored.txt', 'subst.txt', 'src/parts/probe.mjs', 'specs/linked.md', 'filtered.txt', 'specs/policy.md', 'config/policy.json'].map((f) => [f, read(f)])),
 }, null, 2));
 const out = ['Protect critical behavior on every change', ''];
 const code = read('src/store.js');
 const mode = process.env.STANDIN_MODE;
+const records = process.env.STANDIN_RECORDS;
+const mixed = records === 'mixed';
 const opening = [\`\${guard} — checks the rule demo-1:\`, '  The store shall keep every value it is given.', '  Approval: approved'];
 const cases = '  Cases, without the code: each of 2 translations allows the 1 permitted case and forbids the 1 forbidden case';
 const agree = '  Translations against each other: 2 translations, in agreement at every step TLC reached';
@@ -123,7 +131,8 @@ if (code === null) {
 } else if (mode === 'failing' || mode === 'tests-failing') {
   // A command of the binding failed, or the tests did: Spex keeps only
   // the status.
-  const cause = mode === 'failing' ? 'a failing binding: command 1 (node test/build.mjs) ended with status 2: boom' : 'the tests ended with status 1';
+  const cause = process.env.STANDIN_FAILED ??
+    (mode === 'failing' ? 'a failing binding: command 1 (node test/build.mjs) ended with status 2: boom' : 'the tests ended with status 1');
   out.push(...opening, '  Not run again: the model check and the proofs, as the check record holds them.',
     \`  On the code: not validated — \${cause}\`, '  Result: Inconclusive', \`    \${cause}\`, assumes,
     '  Does not pass — the result is Inconclusive; no kept fault');
@@ -151,16 +160,25 @@ if (code === null) {
       '      1. put value=a -> kept={a}', '      2. put value=b', '         the model gives kept={a, b}', '         the code gave   kept={b}', '         forbidden by the rule',
       '    Case failed — case "a value is kept", step 2, field kept: stated {a, b}, observed {b}');
   }
-  out.push(\`  Result: \${bad ? 'Violated on the code' : 'Rule proved, code validated'}\`, assumes,
+  if (records === 'timeout') {
+    out.push('  Result: Inconclusive', '    a timeout: TLC was stopped after 30 seconds while it judged the records');
+  } else out.push(\`  Result: \${bad ? 'Violated on the code' : 'Rule proved, code validated'}\`);
+  out.push(assumes,
     '             the check record is true of this model: not checked',
     \`    Spex \${process.env.STANDIN_REPORTED ?? '0.0.0-standin'}, Node 22, TLC 2.19 (the pinned copy), no proof system, Java 21\`);
   // What --keep leaves of the code's sequences: the list, the records
-  // TLC judged and what it printed of each, as Spex writes them.
+  // TLC judged, what it printed of each and its own output, as Spex
+  // writes them. STANDIN_RECORDS=mixed adds a probe's sequence, named
+  // after its test, one of its 3 records not handed to TLC, which the
+  // report names for the forbidden case; =timeout leaves a run TLC was
+  // stopped in, one line of it printed, which Spex discards.
+  const probe = '"TestLose" (4711.jsonl, seq "3")';
   const at = path.join(keep, guard);
   fs.mkdirSync(path.join(at, 'records'), { recursive: true });
   fs.writeFileSync(path.join(at, 'sequences.txt'), [
     'records 1: the module, the permitted case "a value is kept": whole; 2 records, 2 handed to TLC',
     'records 2: the module, the forbidden case "a value is lost": whole; 2 records, 2 handed to TLC',
+    ...(mixed ? [\`records 3: \${probe}: not whole: place 3 is missing; 3 records, 2 handed to TLC\`] : []),
     'test command: node --test: status 0, 0.1 seconds', ''].join('\\n'));
   const second = bad ? '{"b"}' : '{"a", "b"}';
   fs.writeFileSync(path.join(at, 'records', 'SpexRecords.tla'), [
@@ -171,10 +189,15 @@ if (code === null) {
     \`  <<[event |-> "put", value |-> "b"], [kept |-> \${second}]>>\`,
     '>>', '', 'SpexSequence == <<',
     '  \\\\* 1: the module, the permitted case "a value is kept"', '  <<1, 2>>,',
-    '  \\\\* 2: the module, the forbidden case "a value is lost"', '  <<1, 2>>',
+    '  \\\\* 2: the module, the forbidden case "a value is lost"', mixed ? '  <<1, 2>>,' : '  <<1, 2>>',
+    ...(mixed ? [\`  \\\\* 3: \${probe}\`, '  <<1, 2>>'] : []),
     '>>', '====', ''].join('\\n'));
   const judged = bad ? '<<1, 1, "forbidden", [kept |-> {"a", "b"}]>>' : '<<2, 1, "matched", Missing>>';
-  fs.writeFileSync(path.join(at, 'records', 'SpexRecords.user'), \`<<"sequence", 1, \${judged}>>\\n<<"sequence", 2, \${judged}>>\\n\`);
+  const userLines = (mixed ? [1, 2, 3] : [1, 2]).map((k) => \`<<"sequence", \${k}, \${judged}>>\`);
+  fs.writeFileSync(path.join(at, 'records', 'SpexRecords.user'), \`\${(records === 'timeout' ? userLines.slice(1) : userLines).join('\\n')}\\n\`);
+  fs.writeFileSync(path.join(at, 'records', 'SpexRecords.out'), records === 'timeout'
+    ? '@!@!@STARTMSG 2185:0 @!@!@\\nStarting...\\n@!@!@ENDMSG 2185 @!@!@\\n'
+    : '@!@!@STARTMSG 2193:0 @!@!@\\nModel checking completed. No error has been found.\\n@!@!@ENDMSG 2193 @!@!@\\n');
   // Each kept fault caught, reproducing the forbidden case, as Spex
   // prints it; the reasons it does not pass in Spex's order.
   const names = (faults ?? []).map((patch) => patch.replace(/\\.patch$/, ''));
@@ -185,7 +208,7 @@ if (code === null) {
   const reasons = [];
   if (bad) reasons.push('the result is Violated on the code');
   if (names.length === 0) reasons.push('no kept fault');
-  if (bad) out.push('  Forbidden case "a value is lost": the code as it stands does this', '    the module, the forbidden case "a value is lost"');
+  if (bad) out.push('  Forbidden case "a value is lost": the code as it stands does this', mixed ? \`    \${probe}\` : '    the module, the forbidden case "a value is lost"');
   else if (names.length === 0) {
     out.push('  Forbidden case "a value is lost": reproduced by no kept fault');
     reasons.push('forbidden case "a value is lost" reproduced by no kept fault');
@@ -280,6 +303,18 @@ fs.symlinkSync('lib', path.join(project, 'src'));
 const LINKED_SRC = commit('refactor: Keep the store in lib');
 fs.rmSync(path.join(project, 'src'));
 fs.rmSync(path.join(project, 'lib'), { recursive: true });
+// Files of the code that are links to files outside its folders: one to
+// a config file, one into specs/.
+write(project, 'src/store.js', 'export const put = (kept, v) => [...kept, v]; // policy\n');
+write(project, 'config/policy.json', '{"then": true}\n');
+write(project, 'specs/policy.md', 'then policy\n');
+fs.mkdirSync(path.join(project, 'src', 'parts'));
+fs.symlinkSync('../../config/policy.json', path.join(project, 'src', 'parts', 'policy.json'));
+fs.symlinkSync('../../specs/policy.md', path.join(project, 'src', 'parts', 'spec.md'));
+const POLICY = commit('feat: Read the policy');
+fs.rmSync(path.join(project, 'src'), { recursive: true });
+fs.rmSync(path.join(project, 'config'), { recursive: true });
+fs.rmSync(path.join(project, 'specs', 'policy.md'));
 write(project, 'src/store.js', 'export const put = (kept, v) => [...kept, v]; // fixed\n');
 fs.rmSync(path.join(project, 'specs/old.md'));
 write(project, 'specs/packages/demo.md', 'today\n');
@@ -413,9 +448,9 @@ test('on the commit with the defect: Violated on the code, the forbidden case an
 test('--sequence prints a kept sequence, by its case or its number, each record with its params, the code\'s effect and how it was judged', () => {
   const r = replay(['--guard', 'demo-1', '--at', DEFECT, '--sequence', 'a value is lost', '--sequence', '1', '--sequence', 'no such case']);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^Sequence 2 of the code: the module, the forbidden case "a value is lost" \(whole; records 2, judged by translation a\)\n  1\. put value=a -> kept=\{a\}\n     matched\n  2\. put value=b -> kept=\{b\}\n     forbidden; the model gives kept=\{a, b\}\n  forbidden at record 2 of 2$/m);
+  assert.match(r.stdout, /^Sequence 2 of the code: the module, the forbidden case "a value is lost" \(whole; 2 recorded, 2 handed to TLC; records 2, judged by translation a\)\n  1\. put value=a -> kept=\{a\}\n     matched\n  2\. put value=b -> kept=\{b\}\n     forbidden; the model gives kept=\{a, b\}\n  forbidden at record 2 of 2$/m);
   assert.match(r.stdout, /^Sequence 1 of the code: the module, the permitted case "a value is kept" /m);
-  assert.match(r.stdout, /^Sequence "no such case": no kept sequence has this number or name$/m);
+  assert.match(r.stdout, /^Sequence "no such case": no kept sequence has this number or name, and the report names none for a case of this label$/m);
   const [lost] = r.summary.sequences;
   assert.deepEqual(lost.found[0].records, [
     { call: 'put value=a', effect: 'kept={a}', judged: 'matched', model: null },
@@ -704,18 +739,46 @@ test('the model is told as the report gives it: checked here with the proofs\' o
   assert.match(cases.stdout, /^Model check and proofs: not checked — TLC was stopped after 30 seconds on the cases; Proofs: no line$/m);
 });
 
-test('--modules is linked as the tree\'s node_modules and reported; one that links back into the project is refused', () => {
+test('--modules is cloned into the tree where the file system can clone it, so a build writing into it changes only the clone, else linked with a warning; one that links back into the project is refused', () => {
   const modules = path.join(outside, 'modules');
   write(modules, 'pkg/index.js', 'export {};\n');
   fs.mkdirSync(path.join(modules, '.bin'));
   fs.symlinkSync('../pkg/index.js', path.join(modules, '.bin', 'pkg'));
-  const r = replay(['--guard', 'demo-1', '--at', 'HEAD', '--modules', modules]);
+  const esc = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const r = replay(['--guard', 'demo-1', '--at', 'HEAD', '--modules', modules], { env: { STANDIN_WRITE_MODULES: '1' } });
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.seen.modules, fs.realpathSync(modules));
   assert.equal(r.summary.modules, fs.realpathSync(modules));
-  assert.match(r.stdout, new RegExp(`^Modules: ${fs.realpathSync(modules).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
+  const cloned = r.summary.modulesHow.how === 'cloned';
+  if (['darwin', 'linux'].includes(process.platform) && !cloned) {
+    // Only a file system that cannot clone, as some Linux ones, falls back.
+    assert.match(r.summary.modulesHow.cause, /^cp .* failed: /);
+  }
+  if (cloned) {
+    assert.equal(r.seen.modulesLinked, false, 'the tree has a node_modules of its own');
+    assert.equal(r.seen.modules, fs.realpathSync(path.join(r.keep, 'tree', 'node_modules')));
+    assert.equal(fs.readlinkSync(path.join(r.keep, 'tree', 'node_modules', '.bin', 'pkg')), '../pkg/index.js', 'a link stays a link');
+    assert.equal(typeof r.summary.modulesHow.seconds, 'number');
+    assert.match(r.stdout, new RegExp(`^Modules: ${esc(fs.realpathSync(modules))}, cloned into the tree in \\d+(\\.\\d)? s; a build writing into node_modules changes only the clone$`, 'm'));
+    assert.ok(!fs.existsSync(path.join(modules, '.cache')), 'the build\'s write did not reach the folder named');
+    assert.ok(fs.existsSync(path.join(r.keep, 'tree', 'node_modules', '.cache', 'built')));
+  }
+
+  // Where cloning fails, the folder is linked and the summary says plainly
+  // that a build writing into it changes it.
+  const bin = path.join(outside, 'failing-cp');
+  write(bin, 'cp', '#!/bin/sh\necho "cp: clonefile failed: Operation not supported" >&2\nexit 1\n');
+  fs.chmodSync(path.join(bin, 'cp'), 0o755);
+  if (process.platform !== 'win32') {
+    const linked = replay(['--guard', 'demo-1', '--at', 'HEAD', '--modules', modules], { env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
+    assert.equal(linked.status, 0, linked.stderr);
+    assert.equal(linked.seen.modulesLinked, true);
+    assert.equal(linked.seen.modules, fs.realpathSync(modules));
+    assert.equal(linked.summary.modulesHow.how, 'linked');
+    assert.match(linked.stdout, new RegExp(`^Modules: ${esc(fs.realpathSync(modules))}, linked, not copied \\(cp .* failed: cp: clonefile failed: Operation not supported\\)\\n  A build that writes into node_modules, such as node_modules/\\.cache, writes into that folder and changes it$`, 'm'));
+  }
   const none = replay(['--guard', 'demo-1', '--at', 'HEAD']);
-  assert.match(none.stdout, /^Modules: none linked$/m);
+  assert.match(none.stdout, /^Modules: none$/m);
+  assert.equal(none.summary.modulesHow, null);
 
   // A link to the project's own files deep inside a package: refused,
   // wherever it stands.
@@ -1048,7 +1111,7 @@ test('where a command of the binding or the tests failed, they are rerun for the
     assert.equal(r.status, 0, r.stderr);
     const output = path.join(r.keep, 'rerun', 'command-1.txt');
     assert.match(fs.readFileSync(output, 'utf8'), /^line 1\n[\s\S]*error TS2307/);
-    assert.match(r.stdout, /^Failed: a failing binding: command 1 \(node test\/build\.mjs\) ended with status 2: boom\n  Rerun for its output, no part of the result, in .*rerun:\n  command 1 \(node test\/build\.mjs\): status 2; output in .*command-1\.txt\n(    .*\n){19}    src\/x\.ts\(1,8\): error TS2307: Cannot find module '\.\/gone\.js'$/m);
+    assert.match(r.stdout, /^Failed: command 1 \(node test\/build\.mjs\) ended with status 2: boom\n  Rerun of the failing stage for its output, no part of the result, in .*rerun:\n  command 1 \(node test\/build\.mjs\): status 2; output in .*command-1\.txt\n(    .*\n){19}    src\/x\.ts\(1,8\): error TS2307: Cannot find module '\.\/gone\.js'$/m);
     assert.ok(!fs.existsSync(path.join(r.keep, 'rerun', 'tests.txt')), 'the tests are not run after a failing command');
   });
   const tests = BINDING_YAML.replace(/^tests: .*$/m, 'commands:\n  - [node, test/ok.mjs]\ntests: [node, --test, --test-reporter=tap, test/bad.test.mjs]');
@@ -1066,4 +1129,136 @@ test('where a command of the binding or the tests failed, they are rerun for the
   const fine = replay(['--guard', 'demo-1', '--at', 'HEAD']);
   assert.equal(fine.summary.rerun, null);
   assert.ok(!fs.existsSync(path.join(fine.keep, 'rerun')));
+});
+
+test('nothing laid replaces or removes a file a path of the code leads to, at any depth: --carry and --with are refused, the specs overlay keeps it', () => {
+  // In this commit src/parts/policy.json leads to config/policy.json and
+  // src/parts/spec.md into specs/: both targets are the code's files.
+  write(project, 'config/policy.json', '{"today": true}\n');
+  write(project, 'specs/policy.md', 'today policy\n');
+  try {
+    const carried = replay(['--guard', 'demo-1', '--at', POLICY, '--carry', 'config']);
+    refused(carried, /config\/policy\.json: is code the rule depends on, the file src\/parts\/policy\.json leads to; a replay checks the past code as it was/);
+    assert.equal(fs.readFileSync(path.join(carried.keep, 'tree', 'config', 'policy.json'), 'utf8'), '{"then": true}\n', 'nothing was replaced');
+    const over = path.join(outside, 'over-policy');
+    write(over, 'config/policy.json', '{"over": true}\n');
+    refused(replay(['--guard', 'demo-1', '--at', POLICY, '--with', over]), /config\/policy\.json: is code the rule depends on, the file src\/parts\/policy\.json leads to/);
+    const overSpec = path.join(outside, 'over-spec');
+    write(overSpec, 'specs/policy.md', 'over\n');
+    refused(replay(['--guard', 'demo-1', '--at', POLICY, '--with', overSpec]), /specs\/policy\.md: is code the rule depends on, the file src\/parts\/spec\.md leads to/);
+
+    // Today's specs, laid by themselves, keep the spec the code reads as
+    // the commit had it, and report it.
+    const r = replay(['--guard', 'demo-1', '--at', POLICY]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.seen.read['specs/policy.md'], 'then policy\n');
+    assert.equal(r.seen.read['specs/packages/demo.md'], 'today\n', 'the rest of today\'s specs is laid');
+    assert.equal(r.seen.read['config/policy.json'], '{"then": true}\n');
+    assert.deepEqual(r.summary.keptAsTheCommitHadIt, ['specs/policy.md']);
+  } finally {
+    fs.rmSync(path.join(project, 'config'), { recursive: true });
+    fs.rmSync(path.join(project, 'specs', 'policy.md'));
+  }
+});
+
+test('the check record is told by the identity of its place, not by how a path names it: a linked record named in other letter case is not carried', () => {
+  const target = path.join(project, 'notes', 'record.json');
+  write(project, 'notes/record.json', RECORD_TEXT);
+  const shouted = 'guards/demo-1/CHECKED.json';
+  try {
+    withFile(RECORD_FILE, null, () => {
+      const spelled = replay(['--guard', 'demo-1', '--at', 'HEAD', '--carry', RECORD_FILE]);
+      assert.equal(spelled.status, 0, spelled.stderr);
+      assert.match(spelled.stdout, /^Check record: linked, not carried$/m);
+      if (!fs.existsSync(path.join(project, ...shouted.split('/')))) return; // a file system that keeps letter case apart
+      const r = replay(['--guard', 'demo-1', '--at', 'HEAD', '--carry', shouted]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stdout, /^Check record: linked, not carried$/m);
+      assert.equal(r.seen.kinds[RECORD_FILE], null);
+      assert.equal(r.seen.record, null);
+      assert.match(r.stdout, /^Model check and proofs: checked here/m);
+    }, path.relative(path.join(project, 'guards', 'demo-1'), target));
+  } finally {
+    fs.rmSync(path.join(project, 'notes'), { recursive: true });
+  }
+});
+
+test('a forbidden case and --sequence find the sequence the report names for the case, a probe\'s named after its test, beside the module\'s, with its records recorded and handed told apart', () => {
+  const r = replay(['--guard', 'demo-1', '--at', DEFECT, '--sequence', 'a value is lost'], { env: { STANDIN_RECORDS: 'mixed' } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^  "a value is lost": carried out, the report says: the code as it stands does this\n    kept sequence 3, "TestLose" \(4711\.jsonl, seq "3"\): forbidden at record 2 of 2; 1 of its 3 records not handed to TLC, not judged\n    kept sequence 2, the module, the forbidden case "a value is lost": forbidden at record 2 of 2$/m);
+  const [lost] = r.summary.forbiddenCases;
+  assert.deepEqual(lost.sequences.map(({ number, namedByReport }) => [number, namedByReport]), [[3, true], [2, false]]);
+  assert.match(r.stdout, /^Sequence 3 of the code: "TestLose" \(4711\.jsonl, seq "3"\) \(not whole: place 3 is missing; 3 recorded, 2 handed to TLC; records 3, judged by translation a\)\n  1\. put value=a -> kept=\{a\}\n     matched\n  2\. put value=b -> kept=\{b\}\n     forbidden; the model gives kept=\{a, b\}\n  1 more record, not handed to TLC: not judged\n  forbidden at record 2 of 2; 1 of its 3 records not handed to TLC, not judged$/m);
+  assert.match(r.stdout, /^Sequence 2 of the code: the module, the forbidden case "a value is lost" /m);
+  const found = r.summary.sequences[0].found;
+  assert.deepEqual(found.map(({ number, recorded, handed }) => [number, recorded, handed]), [[3, 3, 2], [2, 2, 2]]);
+});
+
+test('a run of TLC Spex did not complete gives no verdict, though it printed a line', () => {
+  const r = replay(['--guard', 'demo-1', '--at', DEFECT, '--sequence', '2'], { env: { STANDIN_RECORDS: 'timeout' } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(fs.readFileSync(path.join(r.keep, 'verify', 'demo-1', 'records', 'SpexRecords.user'), 'utf8'), /"forbidden"/, 'the partial run printed a forbidden line');
+  const noVerdict = 'no verdict: the run of TLC in records was not completed \\(TLC did not say it completed, as where it was stopped at the time limit\\), and Spex takes no line of such a run';
+  assert.match(r.stdout, new RegExp(`^    kept sequence 2, the module, the forbidden case "a value is lost": ${noVerdict}$`, 'm'));
+  assert.match(r.stdout, new RegExp(`^  2\\. put value=b -> kept=\\{b\\}\\n     not judged\\n  ${noVerdict}$`, 'm'));
+  assert.doesNotMatch(r.stdout, /forbidden at record/);
+  assert.equal(r.summary.sequences[0].found[0].completed, false);
+});
+
+test('the rerun runs only the failing stage, the commands without SPEX_RECORDS and the tests with the rerun\'s own, and says where it does not reproduce the failure or does not apply', () => {
+  const failing = path.join(outside, 'stages');
+  write(failing, 'test/ok.mjs', "import fs from 'node:fs';\nfs.writeFileSync('ok-ran.txt', String(process.env.SPEX_RECORDS ?? 'none'));\n");
+  write(failing, 'test/build.mjs', "import fs from 'node:fs';\nfs.writeFileSync('build-ran.txt', String(process.env.SPEX_RECORDS ?? 'none'));\nconsole.error('boom');\nprocess.exit(2);\n");
+  write(failing, 'test/after.mjs', "import fs from 'node:fs';\nfs.writeFileSync('after-ran.txt', 'x');\n");
+  write(failing, 'test/env.test.mjs', "import fs from 'node:fs';\nimport { test } from 'node:test';\ntest('records', () => { fs.writeFileSync('tests-ran.txt', String(process.env.SPEX_RECORDS)); throw new Error('lost'); });\n");
+  const outer = path.join(outside, 'outer-records');
+  const binding = BINDING_YAML.replace(/^tests: .*$/m, 'commands:\n  - [node, test/ok.mjs]\n  - [node, test/build.mjs]\n  - [node, test/after.mjs]\ntests: [node, --test, test/env.test.mjs]');
+  withFile(BINDING_FILE, binding, () => {
+    // Command 2 failed: commands 1 and 2 rerun, command 3 and the tests not.
+    const r = replay(['--guard', 'demo-1', '--at', 'HEAD', '--with', failing], {
+      env: { STANDIN_MODE: 'failing', STANDIN_FAILED: 'a failing binding: command 2 (node test/build.mjs) ended with status 2: boom', SPEX_RECORDS: outer },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const copy = path.join(r.keep, 'rerun', 'copy');
+    assert.deepEqual(r.summary.rerun.steps.map(({ what, ended }) => [what, ended]), [['command 1', 'status 0'], ['command 2', 'status 2']]);
+    assert.equal(fs.readFileSync(path.join(copy, 'ok-ran.txt'), 'utf8'), 'none', 'a command runs without SPEX_RECORDS');
+    assert.equal(fs.readFileSync(path.join(copy, 'build-ran.txt'), 'utf8'), 'none');
+    assert.ok(!fs.existsSync(path.join(copy, 'after-ran.txt')), 'no command after the failing one');
+    assert.ok(!fs.existsSync(path.join(copy, 'tests-ran.txt')), 'no tests after a failing command');
+    assert.ok(!fs.existsSync(outer), 'nothing written where the outer SPEX_RECORDS names');
+    assert.equal(r.summary.rerun.reproduced, true);
+    assert.equal(r.summary.rerun.note, null);
+
+    // The tests failed: every command, then the tests, with a records
+    // folder of the rerun's own.
+    const tests = replay(['--guard', 'demo-1', '--at', 'HEAD', '--with', failing], {
+      env: { STANDIN_MODE: 'failing', STANDIN_FAILED: 'the tests ended with status 1', SPEX_RECORDS: outer, NODE_TEST_CONTEXT: null },
+    });
+    assert.deepEqual(tests.summary.rerun.steps.map(({ what }) => what), ['command 1', 'command 2']);
+    assert.match(tests.stdout, /^  The rerun failed elsewhere than the run did: at command 2, not tests, so its output is not the failing run's$/m);
+
+    // Command 1 failed in the run, but not in the rerun.
+    const unreproduced = replay(['--guard', 'demo-1', '--at', 'HEAD', '--with', failing], {
+      env: { STANDIN_MODE: 'failing', STANDIN_FAILED: 'a failing binding: command 1 (node test/ok.mjs) ended with status 1' },
+    });
+    assert.deepEqual(unreproduced.summary.rerun.steps.map(({ what, ended }) => [what, ended]), [['command 1', 'status 0']]);
+    assert.equal(unreproduced.summary.rerun.reproduced, false);
+    assert.match(unreproduced.stdout, /^  The rerun does not reproduce the failure: command 1 passed this time, so the output above is not the failing run's$/m);
+
+    // Failures a rerun cannot show: nothing is rerun, and the summary
+    // says why.
+    for (const [failed, why] of [
+      ['the test command (node --test test/env.test.mjs) could not start: spawn ENOENT', /the rerun does not apply: the test command could not start/],
+      ['the tests were ended before they finished: killed', /the rerun does not apply: the tests were ended by a signal/],
+      ['a timeout: the tests were not done after 300 seconds', /the rerun does not apply: the tests were stopped at the time limit/],
+      ['a timeout: not done after 300 seconds', /the rerun does not apply: a command, the module or the tests were stopped at the time limit/],
+      ['a failing binding: command 2 (node test/build.mjs) could not start: spawn ENOENT', /the rerun does not apply: the command could not start/],
+    ]) {
+      const none = replay(['--guard', 'demo-1', '--at', 'HEAD', '--with', failing], { env: { STANDIN_MODE: 'failing', STANDIN_FAILED: failed } });
+      assert.equal(none.status, 0, none.stderr);
+      assert.match(none.stdout, new RegExp(`^Failed: ${failed.replace(/^a failing binding: /, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n  ${why.source}`, 'm'));
+      assert.ok(!fs.existsSync(path.join(none.keep, 'rerun')), failed);
+    }
+  });
 });

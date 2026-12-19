@@ -45,7 +45,7 @@ Go on only if it prints `Result: Rule proved, code validated`. A guard that fail
 
 ## Step 2. Find the past defects
 
-Follow [Finding past defects](references/finding-defects.md). Where the person names a defect ledger that `guard-candidates` wrote, start from its rows for this rule and search only what it does not cover. For each defect record the **fix**, the **introducing commit**, the events that reached the wrong effect, the forbidden case or clause of the rule it broke, and whether the defect came with the commit that first added the behavior.
+Follow [Finding past defects](references/finding-defects.md). Where the person names a defect ledger that `guard-candidates` wrote, start from its rows for this rule as that reference says, and search only what it has not covered. For each defect record the **fix**, the **introducing commit**, the events that reached the wrong effect, the forbidden case or clause of the rule it broke, and whether the defect came with the commit that first added the behavior.
 
 Keep a defect only if all of these hold. Set the others aside with one line each.
 
@@ -131,7 +131,7 @@ Give, for each guard, in this order:
 - what was searched: the paths and their earlier names, the range of history, the issue and pull request sources, and what was not available;
 - every fitting used, with each adapter's whole difference.
 
-Where the person asked for the ledger to be updated, write each defect's outcome, the guard and the commit compared in its row's `Checked` column, add a row for each defect the ledger lacked, and change nothing else in it.
+Where the person asked for the ledger to be updated, write in each defect's `Checked` column the guard, the commit that last changed the guard's folder, its binding and its probes, the outcome and the commits replayed, add a row for each defect the ledger lacked, and change nothing else in it.
 
 Close with one line for each guard: how many past defects it would have stopped at their commits, how many more before their fixes, how many more it flagged, how many more it saw without a control, and how many more it catches only when restored. Say plainly when the count is zero. A guard that stops no past defect can still protect against a serious loss, and a defect out of its reach is a reason to strengthen it, not to forget the defect; whether to keep the guard is the person's decision.
 

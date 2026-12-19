@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=754c36a1615fe049b61aea0e4d04baf258c49178a4c2d649d129516545c2368f own=3bfbae30057f416f1bff97b4ecf62e1a25cbf55f2dd3d11a25eec80b6c5d726b -->
+<!-- skill-atlas:source sha256=f2528f772b21eccebd6fa2421a95ab1d6d65900488abaace143008ae791f8023 own=41f1514f72423bc80eba757a751e8f96ac2a6cabed9fe8a32e8f0ea50e116c91 -->
 
 # 适配过去的树
 
@@ -34,7 +34,7 @@ node <skill>/scripts/replay.mjs --guard <guard> --at <commit> \
 
 ## 3. 构建运行不了
 
-这棵树链接今天安装的依赖，并用今天的工具构建。
+这棵树取得今天安装的依赖的一份自有副本，在文件系统无法低成本复制时改为链接，并用今天的工具构建。
 
 - 如果过去的构建配置在今天的编译器下失败，用 `--with <folder>` 覆盖一份调整过的配置，只限于如何编译同样的源代码。
 - 如果过去的树自己的构建会在编译前生成某个文件，就按那棵树的构建脚本的方式生成它，并用 `--with` 覆盖上去。

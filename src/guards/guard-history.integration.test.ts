@@ -137,6 +137,9 @@ describe("guard-history replay with the real CLI (agent-skills-26)", () => {
     const gets = (v.forbiddenCases as Forbidden[]).find(({ label }) => label === GETS);
     assert.ok(gets !== undefined && gets.carriedOut, JSON.stringify(v.forbiddenCases));
     assert.ok(gets.sequences.length > 0 && gets.sequences.every(({ verdict }) => /^forbidden at record (\d+) of \1$/.test(verdict)), JSON.stringify(gets.sequences));
+    // Each from a run of TLC Spex completed, its records all handed to TLC.
+    type Counted = Kept & { completed: boolean; recorded: number; handed: number };
+    assert.ok((gets.sequences as Counted[]).every(({ completed, recorded, handed }) => completed && recorded === handed && handed > 0), JSON.stringify(gets.sequences));
     const [asked] = v.sequences as { found: Kept[] }[];
     assert.ok(asked.found.length > 0, JSON.stringify(v.sequences));
     const last = asked.found[0].records.at(-1);

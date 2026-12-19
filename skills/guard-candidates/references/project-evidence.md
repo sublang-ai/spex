@@ -43,9 +43,9 @@ It opens with what was searched: the commit the search ended at, the sources, th
 | Old effect | what the code then did |
 | Rule | the one rule it is attributed to, with its item ID or source |
 | Released | whether it reached released code |
-| Checked | `not checked`, or what `guard-history` found: the guard, the outcome and the commit compared |
+| Checked | `not checked`, or what `guard-history` found: the guard, the commit that last changed the guard's folder, its binding and its probes, the outcome and the commits replayed |
 
-A row whose `Checked` holds an outcome is a fact: do not search for it or classify it again. A **change of intent** or a defect of the opposite direction stays in the file with that outcome, so that no later search counts it. Search only the history after the recorded commit and the sources the file says were left out, add the new rows as `not checked`, and move the recorded commit forward.
+A row whose `Checked` holds an outcome needs no new search. Its replay outcome counts only while the guard it names is unchanged: where `git log -1` on the guard's folder, its binding and its probes gives another commit than the row, treat the row as `not checked`. A **change of intent** or a defect of the opposite direction is a reading of the specs of its day and stays, so that no later search counts it. Search the history after the recorded commit and whatever the file says was left out or only sampled, add the new rows as `not checked`, and move the recorded commit forward while keeping every gap that remains.
 
 ## Compare assertions with recent changes
 

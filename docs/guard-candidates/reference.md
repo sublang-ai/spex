@@ -4,7 +4,7 @@
 # The rules most worth a guard
 
 The reference list: the rules of this repository whose guard has been shown, on the repository's own history, to stop at least one defect the code really had.
-Each guard was checked as it stands today against the code of past commits by the [`guard-history`](../../skills/guard-history/SKILL.md) skill, at `cbe7f946`.
+Each guard was checked as it stands against the code of past commits by the [`guard-history`](../../skills/guard-history/SKILL.md) skill: the approved guards at `cbe7f946`, each drafted guard at the head of its branch.
 A rule stays on this list only while its guard stops a past defect.
 Every past defect found and what each check showed are kept in the [defect ledger](defects.md).
 
@@ -19,8 +19,8 @@ A guard **stops** a defect where, on a commit that had it, the guard's run finds
 
 | Guard | The rule | Past defect | Introduced | Fixed | Outcome |
 | --- | --- | --- | --- | --- | --- |
-| `scaffold-41` | `spex scaffold --update` leaves a seed file that matches no bundled version exactly as it is. | An edit saved between the update's read of a seed and its write was replaced by the template. | `9a633abd` | `0f8df5e0` | Stopped before its fix with no fitting. Stopped at its commit with the fix as control, under an adapter for that commit's command line |
-| | | A file the person created where a seed was missing, after the update found it missing, was overwritten. | `42751067` | `0f8df5e0` | Stopped at its commit and before its fix, with the fix as control, each under an adapter that makes the person's save when the old code looks whether the file exists |
+| `scaffold-41` | `spex scaffold --update` leaves a seed file that matches no bundled version exactly as it is. | An edit saved between the update's read of a seed and its write was replaced by the template. | `9a633abd` | `0f8df5e0` | Stopped before its fix with no fitting for this defect: the only change to that run and its control makes the person's save also just after the old code finds the seed missing. Stopped at its commit with the fix as control, under an adapter that runs `--update` alone, makes the save also just after the code finds the seed missing, reads a missing Chinese history as empty, skips the Chinese and language-switch tests, takes the other seed's template from its earlier path, supplies the earlier English `specs/map.md`, commits `specs/decisions/000-spec-structure-format.md` in the test project as that update requires, adds empty `src/bundled-scaffold.ts` and `src/lib/files.ts` where the binding names them and leaves test files out of the build |
+| | | A file the person created where a seed was missing, after the update found it missing, was overwritten. | `42751067` | `0f8df5e0` | Stopped at its commit and before its fix, with the fix as control, each run making the person's save also just after the old code finds the seed missing. At its commit the adapter also runs `--update` alone, reads a missing Chinese history as empty, skips the Chinese and language-switch tests, takes the other seed's template from its earlier path, supplies the earlier English `specs/map.md`, adds an empty `src/lib/files.ts` where the binding names it and leaves test files out of the build |
 | `environments-75` | A publication naming `<org>/<pkg>` uploads no release whose manifest names another package. | A manifest changed to name another package while the command waited for the registry was uploaded as that other package. | `3d1b7eed` | `13cc1c78` | Stopped at its commit, with the fix as control: the defect came with the wait |
 | `guards-80` | A check record names as checked only the model files a run loaded and found to pass. | A model file edited just after loading was recorded as checked and proved. | `415f3a75` | `629e1de2` | Stopped at its commit, against a later control, `c75822d4`: the fix and `b5be31f2` between them still differ from the model on when a run may skip |
 | `environments-77` | A placement never changes or removes a skill folder the reader put there. | A second install wrote a skill over the reader's folder put where that skill had been placed. | `4554d488` | `fee28556` | Stopped before its fix |
@@ -48,7 +48,7 @@ Out of the guard's reach, and a reason to strengthen it:
 
 A new selection by `guard-candidates`, with the defect history counted, named six more rules.
 A guard was drafted for each and checked against its past defects; an independent audit by GPT-6.3 Astra confirmed the outcomes below from the kept records.
-The four guards here stop a past defect. Each waits on its branch for the owner's review of its item and cases and for `spex approve`.
+The four guards here stop a past defect. None is approved. `guards-89` and `environments-94` wait on their branches for the owner's review of their items and cases. The other two each need a decision first, given under the table.
 
 | Branch | Guard | The rule | Past defect | Introduced | Fixed | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -57,6 +57,12 @@ The four guards here stop a past defect. Each waits on its branch for the owner'
 | `guards/publish-bytes` | `environments-94` | A publication uploads only the bytes it captured and checked. | The folder was checked in one reading and packed in a second, so a rewrite between them was uploaded unchecked. | `b0882584`, with the behavior | `153026d0` | Stopped at its commit and before its fix |
 | `guards/atlas-save` | `skill-atlas-42` | A save of the Atlas's pipelines is written only over the version the page last read, the check and the write being one step among every server. | Two servers sharing a state folder both accepted a save of one version, and the later write replaced the earlier. | `a42a71b3`, with the behavior | `b8669ad7` | Stopped at its commit and before its fix |
 | `guards/keep-folder` | `guards-89` | `spex verify --keep` replaces only a folder whose `spex-verify.txt` opens with Spex's mark as its whole first line. | A first line that only started with the mark was taken for it, and the person's folder was replaced. | `e188d5db` | `a913696c` | Stopped before its fix; seen at its commit, whose parent replaced the folder under the wider rule of its day |
+
+Open before approval:
+
+- `skill-atlas-42`: a save stalled for more than ten seconds lets a second server's save of the same version through, because its lock is then taken as stale. The rule as written forbids that, and the guard's review note shows it on today's code. Either the rule gains the time limit or the code is repaired.
+- `cli-30`: the rule promises that revocation of the issued pair is asked once the displaced pair is back. Where that pair is close to expiry and its refresh fails, the request is never made, a path the binding does not drive.
+- `environments-94`: its rule item replaces a sentence of `environments-59`, so the approved guard `environments-75` needs approval again.
 
 Two drafts stop no past defect and are not offered:
 

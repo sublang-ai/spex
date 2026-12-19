@@ -63,7 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `npx skills add sublang-ai/spex --skill guard-history` and
   [ask about a guard](README.md#check-a-guard-against-past-defects).
   It starts from a defect ledger file that `guard-candidates` wrote and,
-  on request, records each outcome in it. Its replay script's
+  on request, records each outcome in it with the guard's revision and
+  the commits replayed. Its replay script's
   `--sequence` prints one sequence of the kept records with how each
   record was judged, and where the binding's commands or tests fail it
   shows their output from a rerun kept under `rerun/`.
@@ -125,9 +126,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Each serious kind of harm keeps its strongest rule, marked
   `no past defect` where it has none. It says how far the history can
   be trusted, and under a thin history lets it decide only between rules
-  otherwise equal. It starts from a defect ledger file you name, takes
-  its checked rows as facts, and writes the ledger to a file on request,
-  in a form `guard-history` shares; see
+  otherwise equal. It starts from a defect ledger file you name, reuses
+  a checked row's replay outcome only while the guard it names is
+  unchanged, and writes the ledger to a file on request, in a form
+  `guard-history` shares; see
   [this repository's ledger](docs/guard-candidates/defects.md).
 - [Documentation and skill changes](specs/packages/release.md#release-63),
   including SVG diagrams directly in `docs/assets/`, get a shorter

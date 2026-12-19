@@ -33,7 +33,7 @@ A mapping moves a path to a place the tree does not hold; the script refuses one
 
 ## 3. The build does not run
 
-The tree links today's installed dependencies and builds with today's tools.
+The tree takes its own copy of today's installed dependencies, or a link to them where the file system cannot copy cheaply, and builds with today's tools.
 
 - Where the past build configuration fails with today's compiler, lay an adapted configuration with `--with <folder>`, limited to how the same sources are compiled.
 - Where the past tree's own build generates a file before compiling, generate it as that tree's build script does and lay it with `--with`.

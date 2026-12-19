@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=042920fe711baf452f881f1665983b7f90a8b793d337c3fc2079b74454a2bd6a own=41f8502e94f11c7f60fdedc0148c2e0e917ce8dab124719bb1dda03b5fed4e90 -->
+<!-- skill-atlas:source sha256=13d169cbe522ac3f98f19f2ef303bb19f82498ec3ae7d31429c3b72bf61898ed own=b01d884462dee4796ade73ace761ac3cd1659bb00a297d38478eec76fe18808a -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # 守卫历史
@@ -47,7 +47,7 @@ node <skill>/scripts/replay.mjs --guard <guard> --at HEAD --keep <folder>/today
 
 ## 步骤 2. 找出以往缺陷
 
-按[查找以往缺陷](references/finding-defects.zh-CN.md)操作。如果用户指定了 `guard-candidates` 写下的缺陷台账，就从其中属于这条规则的行开始，只检索它没有覆盖的部分。对每个缺陷记录**修复**、**引入提交**、导致错误效果的事件、它违反的禁止用例或规则条款，以及缺陷是否随最初加入该行为的提交一同出现。
+按[查找以往缺陷](references/finding-defects.zh-CN.md)操作。如果用户指定了 `guard-candidates` 写下的缺陷台账，就按该参考所述，从其中属于这条规则的行开始，只检索它尚未覆盖的部分。对每个缺陷记录**修复**、**引入提交**、导致错误效果的事件、它违反的禁止用例或规则条款，以及缺陷是否随最初加入该行为的提交一同出现。
 
 只保留同时满足以下各项的缺陷。其余的逐个搁置，各写一行。
 
@@ -133,7 +133,7 @@ node <skill>/scripts/replay.mjs --guard <guard> --at <introducing commit>~1 --ke
 - 检索了什么：各路径及其早先的名称、历史范围、问题和拉取请求的来源，以及哪些不可获得；
 - 用到的每项适配，以及每个适配器的完整差异。
 
-如果用户要求更新台账，就把每个缺陷的结论、守卫和作比较的提交写入其所在行的 `Checked` 列，为台账缺少的每个缺陷添加一行，台账中的其他内容一概不改。
+如果用户要求更新台账，就在每个缺陷所在行的 `Checked` 列写入守卫、最后一次改动该守卫文件夹、绑定及其探针的提交、结论，以及重放的提交，为台账缺少的每个缺陷添加一行，台账中的其他内容一概不改。
 
 最后为每个守卫写一行：它本可在提交处拦下多少个以往缺陷，另有多少个能在修复前拦下，另有多少个被报出，另有多少个在没有对照提交的情况下已见，还有多少个只有在恢复后才能抓住。数量为零时要明说。一个拦不下任何以往缺陷的守卫仍可能防范严重损失，而它触及不了的缺陷是加强它的理由，而不是忘掉这个缺陷的理由；是否保留守卫由用户决定。
 

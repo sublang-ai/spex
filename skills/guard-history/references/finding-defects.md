@@ -7,7 +7,7 @@ Use these passes to list the repaired defects one rule could have stopped. Read 
 
 ## Start from the ledger
 
-`guard-candidates` can keep a ledger file of the project's repaired defects: what was searched and up to which commit, then a row for each defect with its fix, introducing commit, trigger, old effect, the rule it is attributed to, whether it was released and a `Checked` column. Where the person names one, take the rows attributed to this guard's rule and the rows of neighbor rules on the same code. A row whose `Checked` holds an outcome for this guard needs no new replay while the guard is unchanged since. Every other row is an estimate: check its commits, its intent of the day and its attribution yourself. Then search only the history after the ledger's commit and the sources it left out.
+`guard-candidates` can keep a ledger file of the project's repaired defects: what was searched and up to which commit, then a row for each defect with its fix, introducing commit, trigger, old effect, the rule it is attributed to, whether it was released and a `Checked` column. Where the person names one, take the rows attributed to this guard's rule and the rows of neighbor rules on the same code. A row whose `Checked` holds an outcome for this guard needs no new replay while the commit it names is still the last to change the guard's folder, its binding and its probes: check with `git log -1` on those paths. Every other row is an estimate: check its commits, its intent of the day and its attribution yourself. Then search the history after the ledger's commit and whatever it says was left out or only sampled.
 
 ## Where to look
 
