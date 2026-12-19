@@ -7,12 +7,13 @@
 # carries over, while each download carrying the skill's or the
 # playbook's file arrives as the registry holds it or altered, and other
 # bytes are written at the store's file of either file's digest between
-# installs.
+# installs. The whole format 3 release lists skills/greet and
+# playbooks/ship in main; spex.yaml and spex.lock are format 2.
 format: 1
 values:
   # The release's two files this binding follows: `playbook`, the
-  # playbook's file playbooks/en/ship/ship.md, and `skill`, the skill's
-  # file skills/en/greet/SKILL.md. The lock lists a release's files in
+  # playbook's file playbooks/ship/ship.md, and `skill`, the skill's
+  # file skills/greet/SKILL.md. The lock lists a release's files in
   # the order of their paths, the manifest meta.yaml first, and an
   # install fetches and copies them in that order: the playbook's file
   # before the skill's. The declaration in TLA+ gives that order as
@@ -25,7 +26,7 @@ events:
   # holding the project's spex.yaml and spex.lock and nothing installed.
   # The lock is current, so the install resolves nothing, and records
   # `team/kit` 1.0.0 from the registry at the release's checksum, with
-  # its three selected files, meta.yaml, the playbook's file and the
+  # its three locked files, meta.yaml, the playbook's file and the
   # skill's file, each at the SHA-256 of the bytes the registry holds for
   # it. The home is the run's one home, its store as the events before
   # left it. Its `cache/`, which the package manager may lose at any

@@ -57,6 +57,8 @@ code:
   - src/lib/environment/archive.ts
   - src/lib/environment/builtins.ts
   - src/lib/environment/format.ts
+  - src/lib/environment/release.ts
+  - src/lib/environment/capture.ts
 commands:
   # The library's TypeScript build, into dist of the copy.
   - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]

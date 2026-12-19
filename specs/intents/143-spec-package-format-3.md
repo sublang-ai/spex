@@ -5,7 +5,7 @@
 
 ## Status
 
-In progress (2026-12-18).
+Completed (2026-12-19).
 
 ## Intent
 
@@ -19,7 +19,7 @@ Bring the shared package manager and CLI to [DR-266](../decisions/266-spec-packa
 - [x] Format 3 placement, read-only inspection and public playbook and applet lookups.
 - [x] Format 3 package commands, packed CLI coverage and guides for use and upgrades.
 - [x] Migrated repository fixtures and identified the unavailable format 3 source for `sublang/playbooks`.
-- [ ] Integration evidence and guards in step with the change.
+- [x] Integration evidence and guards in step with the change.
 
 ## Tasks
 
@@ -31,7 +31,10 @@ Bring the shared package manager and CLI to [DR-266](../decisions/266-spec-packa
 6. [x] Migrate repository fixtures and the project environment when its compatible playbook source is available.
    The public index returned 404, the locked registry `spex.pub` did not resolve and the local releases and IDE seed were format 2.
    Keep `spex.yaml` and `spex.lock` together at the earlier client’s pin of `sublang/playbooks@17.9.0` until a compatible source is available.
-7. [ ] Align guard bindings and kept faults, obtain renewed approvals for changed inputs and record the checks.
+7. [x] Align guard bindings and kept faults, obtain renewed approvals for changed inputs and record the checks.
+   Full checks of the eight affected guards proved the rules, validated the code, caught all 33 kept faults and reproduced all 36 forbidden cases.
+   The owner renewed approval for `environments-73` (changed lock item `environments-3`) and `environments-77` (changed placement cases) under [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md).
+   Both full checks passed again and recorded the current code and fault digests.
 
 ## Verification
 

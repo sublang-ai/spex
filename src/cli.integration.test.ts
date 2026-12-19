@@ -223,6 +223,7 @@ const COMMAND_HELP: Record<string, { aliases?: string[]; options: string[] }> = 
   list: { aliases: ["ls"], options: [] },
   search: { options: [] },
   export: { options: ["--spec <file>", "--skill <folder>", "--language <tag>", "--description <text>", "--license <id>"] },
+  migrate: { options: [] },
   publish: { options: ["--registry <url>", "--dry-run"] },
   login: { options: ["--registry <url>", "--space <url>", "--force"] },
   logout: { options: ["--registry <url>", "--space <url>"] },

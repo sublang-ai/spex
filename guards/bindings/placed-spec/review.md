@@ -11,6 +11,8 @@ The [binding declaration](binding.yaml) names three events. The [driver](binding
 | `write(to)` | The driver acts as a project user and writes one of two known byte sequences to that path. | This sets up the next install with an edited placed copy or a file wholly the user's own. The event reports no effect. |
 | `forget()` | The driver removes `.spex/placed.json`, as when a clone has the project files without the local placement record. | This sets up an install without the record and leaves the file at the path alone. The event reports no effect. |
 
+Each release is a format 3 live folder: `spec/kit.md` stays present while `main` provides either `spec` or `skills/acme-notes`. The driver writes format 2 requests before resolving them, so placement reads the same request bytes bound by the resulting lock. No artifact selection or translated path is involved.
+
 ## environments-58
 
 When [environments-57](../../../specs/packages/environments.md#environments-57) requires the file to survive, the driver knows the exact bytes it wrote. A missing file or any byte difference after return exposes a breach. The release copies come from separate clean installs of each version. The known user-written bytes supply an independent reference for preservation.

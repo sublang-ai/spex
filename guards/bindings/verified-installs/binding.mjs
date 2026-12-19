@@ -30,17 +30,17 @@ import { makeRelease, startStandinRegistry } from '../../../dist/testing/standin
 const NAME = 'team/kit';
 const VERSION = '1.0.0';
 // The followed files, by the declared values, at their paths in the
-// release. The lock selects them and the release's manifest, meta.yaml.
+// release. The lock lists them and the release's manifest, meta.yaml.
 const PATHS = {
-  playbook: 'playbooks/en/ship/ship.md',
-  skill: 'skills/en/greet/SKILL.md',
+  playbook: 'playbooks/ship/ship.md',
+  skill: 'skills/greet/SKILL.md',
 };
 const FOLLOWED = Object.keys(PATHS);
 // The release the registry holds: one skill and one playbook.
 const MANIFEST = {
-  format: 2, org: 'team', name: 'kit', version: VERSION,
+  format: 3, org: 'team', name: 'kit', version: VERSION,
   description: 'The kit of the team', license: 'Apache-2.0',
-  artifacts: { greet: { kind: 'skill', language: 'en' }, ship: { kind: 'playbook', language: 'en' } },
+  main: ['skills/greet', 'playbooks/ship'],
 };
 const FILES = {
   [PATHS.playbook]: '# Ship\n\nRoles:\n\n- Worker\n',
@@ -96,7 +96,7 @@ globalThis.fetch = async (input, init) => {
 // spex.yaml as the project writes it: the registry at `url`, and the
 // request for `team/kit` 1.0.0.
 function requestsText(url) {
-  return `format: 1\nregistry: ${url}\npackages:\n  ${NAME}: {version: ${VERSION}}\n`;
+  return `format: 2\nregistry: ${url}\npackages:\n  ${NAME}: {version: ${VERSION}}\n`;
 }
 
 // The release a registry at `dir` serves from its start.
@@ -128,7 +128,7 @@ function prepare() {
         const entry = result.lock.packages[NAME];
         const paths = entry.files.map((file) => file.path);
         const expected = ['meta.yaml', PATHS.playbook, PATHS.skill];
-        if (paths.join(', ') !== expected.join(', ')) throw new Error(`the lock selects ${paths.join(', ')}, not ${expected.join(', ')}`);
+        if (paths.join(', ') !== expected.join(', ')) throw new Error(`the lock lists ${paths.join(', ')}, not ${expected.join(', ')}`);
         const digests = {};
         for (const file of FOLLOWED) {
           digests[file] = entry.files.find((locked) => locked.path === PATHS[file]).sha256;
@@ -189,7 +189,7 @@ export const events = {
     const clone = join(state.base, 'clones', String(state.clones));
     mkdirSync(join(clone, '.git'), { recursive: true });
     const text = requestsText(state.registry.url);
-    const lock = { format: 1, requests: requestsDigest(text), packages: { [NAME]: state.entry } };
+    const lock = { format: 2, requests: requestsDigest(text), packages: { [NAME]: state.entry } };
     writeFileSync(join(clone, 'spex.yaml'), text);
     writeFileSync(join(clone, 'spex.lock'), serializeLock(lock));
     rmSync(join(state.home, 'cache'), { recursive: true, force: true });

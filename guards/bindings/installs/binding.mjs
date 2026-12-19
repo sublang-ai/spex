@@ -13,6 +13,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { exportEnvironment } from '../../../dist/lib/environment/exports.js';
+import { INSTALL_RECORD, installRecord } from '../../../dist/lib/environment/install-record.js';
+import { serializeLock } from '../../../dist/lib/environment/lock.js';
+import { requestsDigest } from '../../../dist/lib/environment/requests.js';
 
 const PACKAGES = ['acme/kit', 'mid/kit', 'zeta/kit'];
 const MARKER = /^<!-- Placed by Spex from (\S+) \S+; an edit makes this file yours\. -->$/;
@@ -31,26 +34,25 @@ export function start() {
 
 // Write one package's release as installed under .spex/packages/, and
 // return its entry in the lock as the resolver writes one: every
-// artifact selected, each release file with its digest, and an export
-// for each provided artifact alone. Release 1.0.0 provides its spec;
-// release 2.0.0 keeps the spec file and provides only a skill.
+// release file with its digest and its explicit public paths in main.
+// Release 1.0.0 provides its spec; release 2.0.0 keeps the spec file
+// installed as support and provides only a skill.
 function release(root, name, provides) {
   const [org, pkg] = name.split('/');
   const version = provides ? '1.0.0' : '2.0.0';
   const skill = `${org}-notes`;
-  const ids = provides ? [pkg] : [pkg, skill];
+  const main = provides ? ['spec'] : [`skills/${skill}`];
   const files = {
     'meta.yaml': [
-      'format: 2', `org: ${org}`, `name: ${pkg}`, `version: ${version}`,
+      'format: 3', `org: ${org}`, `name: ${pkg}`, `version: ${version}`,
       `description: The ${name} package`, 'license: Apache-2.0',
-      ...(provides ? [] : ['provides: [skill]']),
-      'artifacts:',
-      ...ids.flatMap((id) => [`  ${id}:`, `    kind: ${id === pkg ? 'spec' : 'skill'}`, '    language: en']),
+      'language: en',
+      `main: [${main.join(', ')}]`,
       '',
     ].join('\n'),
-    [`specs/en/${pkg}.md`]: `# ${pkg}: ${pkg}\n\n## Intent\n\nThe ${pkg} of ${name} ${version}.\n\n## External Behavior\n\n### ${pkg}-1\n\nIt shall stand.\n`,
+    [`spec/${pkg}.md`]: `# ${pkg}: ${pkg}\n\n## Intent\n\nThe ${pkg} of ${name} ${version}.\n\n## External Behavior\n\n### ${pkg}-1\n\nIt shall stand.\n\n## Verification\n\n### ${pkg}-2\n\nAn install shall verify the release stands [[${pkg}-1](#${pkg}-1)].\n`,
   };
-  if (!provides) files[`skills/en/${skill}/SKILL.md`] = `---\nname: ${skill}\ndescription: Notes from ${name}\n---\n\nNotes.\n`;
+  if (!provides) files[`skills/${skill}/SKILL.md`] = `---\nname: ${skill}\ndescription: Notes from ${name}\n---\n\nNotes.\n`;
   const dir = join(root, '.spex', 'packages', org, pkg);
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -59,13 +61,12 @@ function release(root, name, provides) {
   return {
     source: { registry: 'https://spex.sublang.ai', version, checksum: '0'.repeat(64) },
     requiredBy: [],
-    artifacts: Object.fromEntries(ids.map((id) => [id, { language: 'en', fallback: false }])),
+    main,
     files: Object.keys(files).sort().map((path) => ({
       path,
       sha256: createHash('sha256').update(files[path]).digest('hex'),
       executable: false,
     })),
-    exports: provides ? { [`${org}-${pkg}`]: pkg } : { [skill]: skill },
   };
 }
 
@@ -79,9 +80,16 @@ export const events = {
       rmSync(join(root, '.spex', 'packages', ...name.split('/')), { recursive: true, force: true });
       if (selected.includes(name)) packages[name] = release(root, name, providing.includes(name));
     }
+    const requests = selected.map((name) => `  ${name}: {version: ${packages[name].source.version}}`);
+    const text = `format: 2\npackages:\n${requests.join('\n') || '  {}'}\n`;
+    const lock = { format: 2, requests: requestsDigest(text), packages };
+    writeFileSync(join(root, 'spex.yaml'), text);
+    writeFileSync(join(root, 'spex.lock'), serializeLock(lock));
+    mkdirSync(join(root, '.spex', 'packages'), { recursive: true });
+    writeFileSync(join(root, '.spex', 'packages', INSTALL_RECORD), JSON.stringify(installRecord(lock)));
     const report = await exportEnvironment({
       root,
-      lock: { format: 1, requests: '0'.repeat(64), packages },
+      lock,
       workingFolder: root,
       userHome: null,
       agents: [],

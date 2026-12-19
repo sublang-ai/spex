@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,6 +16,12 @@ import { homeFilePath, newHomeFile, withSignIn } from '../../../dist/lib/home-fi
 const pkg = 'acme/kit';
 const version = '1.0.0';
 const checksum = '0'.repeat(64);
+const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const manifest = `format: 3\norg: acme\nname: kit\nversion: ${version}\ndescription: Fixture package.\nlicense: Apache-2.0\nmain: [skills/greet]\n`;
+const skill = '---\nname: greet\ndescription: Greet the reader.\n---\n';
+const inventory = [['meta.yaml', manifest], ['skills/greet/SKILL.md', skill]].map(([path, bytes]) => ({
+  path, size: Buffer.byteLength(bytes), sha256: digest(bytes), executable: false,
+}));
 const descriptor = '/api/v1/registry';
 const directory = '/api/v1/spaces';
 const token = '/api/v1/auth/token';
@@ -98,7 +105,7 @@ export function probe(t, origin, { registries = [], spaces = [], expired, revoke
     assert.ok(fileCredentialStore(home, at, 'registry').replace(null, pair));
   }
   writeFileSync(file, JSON.stringify(info));
-  writeFileSync(join(root, 'spex.yaml'), `format: 1\nregistry: ${origin}\npackages: {}\n`);
+  writeFileSync(join(root, 'spex.yaml'), `format: 2\nregistry: ${origin}\npackages: {}\n`);
   const env = new Environment(root);
   const current = env.registryOf(env.readRequests().requests).origin;
   const calls = [];
@@ -108,12 +115,13 @@ export function probe(t, origin, { registries = [], spaces = [], expired, revoke
     const request = new Request(input, init);
     const { origin: to, pathname } = new URL(request.url);
     const params = { to, ...grants(home), discovery: pathname === descriptor || pathname === directory };
-    const body = await request.text();
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    const body = new TextDecoder().decode(bytes);
     const effect = observe(request, body, issued);
     line('record', { event: 'call', params, effect });
     calls.push({ to, pathname, method: request.method, redirect: request.redirect });
     if (revokeFirst && calls.length === 1) {
-      return Response.json({ error: { code: 'token_revoked' } }, { status: 401 });
+      return Response.json({ error: { code: 'token_revoked', message: 'The presented grant was revoked.' } }, { status: 401 });
     }
     switch (pathname) {
       case descriptor: return Response.json({ origin: to, display_name: 'Packages', providers: [] });
@@ -129,9 +137,21 @@ export function probe(t, origin, { registries = [], spaces = [], expired, revoke
       }
       case '/api/v1/whoami': return Response.json({ id: 'reader', login: 'reader' });
       case '/api/v1/account/orgs': return Response.json({ orgs: [{ name: 'acme', path: 'acme', role: 'Owner' }] });
-      case '/api/v1/search': return Response.json({ results: [{ org: 'acme', name: 'kit' }] });
-      case `/api/v1/packages/${pkg}`: return Response.json({ versions: [{ version, checksum }] });
-      case `/api/v1/packages/${pkg}/${version}`: return Response.json({ format: 2, version, checksum, artifacts: {} });
+      case '/api/v1/search': return Response.json({ results: [{ org: 'acme', name: 'kit', description: 'Fixture package.' }] });
+      case `/api/v1/packages/${pkg}`: return Response.json({
+        org: 'acme', name: 'kit', latest: version,
+        versions: [{ version, format: 3, checksum, dependencies: {}, yanked: false, suppressed: false }],
+      });
+      case `/api/v1/packages/${pkg}/${version}`:
+        if (request.method === 'PUT') {
+          return Response.json({ org: 'acme', name: 'kit', version, checksum: digest(bytes) }, { status: 201 });
+        }
+        return Response.json({
+          org: 'acme', name: 'kit', format: 3, version, checksum,
+          dependencies: {}, yanked: false, suppressed: false, files: inventory,
+          dist: { tarball: `/api/v1/packages/${pkg}/${version}/download`, sha256: checksum },
+        });
+      case `/acme/kit/${version}/meta.yaml`: return new Response(manifest);
       default: return new Response('file bytes');
     }
   });
@@ -144,8 +164,8 @@ export function probe(t, origin, { registries = [], spaces = [], expired, revoke
     // Exercise the CLI's exact-install choice with a parsed lock entry.
     locked(at) {
       const source = { registry: at, version, checksum };
-      const entry = { source, requiredBy: [], artifacts: {}, files: [], exports: {} };
-      const lock = parseLock(serializeLock({ format: 1, requests: checksum, packages: { [pkg]: entry } }));
+      const entry = { source, requiredBy: [], main: ['skills/greet'], files: inventory.map(({ size, ...file }) => file) };
+      const lock = parseLock(serializeLock({ format: 2, requests: checksum, packages: { [pkg]: entry } }));
       const [registry] = env.installRegistries(current, lock.packages[pkg].source);
       return registry.archive(pkg, version);
     },

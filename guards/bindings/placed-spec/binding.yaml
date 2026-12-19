@@ -4,7 +4,8 @@
 # Installs into a project whose one package, `acme/kit`, provides a spec
 # `kit`, with the reader writing the file at specs/packages/kit.md and
 # the placement record going between them. The package is a path
-# source: a folder of the project, used in place.
+# source: a format 3 folder of the project, used in place, resolved from
+# format 2 requests. Its explicit main provides the spec or a skill.
 format: 1
 values:
   # Any version of `acme/kit`; TLC searches with these two. Each

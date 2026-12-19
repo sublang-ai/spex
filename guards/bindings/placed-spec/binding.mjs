@@ -56,19 +56,17 @@ function project(prefix) {
 // to decide what to export.
 function release(root, version, providing) {
   const skill = `${ORG}-notes`;
-  const ids = providing ? [PKG] : [PKG, skill];
   const files = {
     'meta.yaml': [
-      'format: 2', `org: ${ORG}`, `name: ${PKG}`, `version: ${version}`,
+      'format: 3', `org: ${ORG}`, `name: ${PKG}`, `version: ${version}`,
       `description: The ${NAME} package`, 'license: Apache-2.0',
-      ...(providing ? [] : ['provides: [skill]']),
-      'artifacts:',
-      ...ids.flatMap((id) => [`  ${id}:`, `    kind: ${id === PKG ? 'spec' : 'skill'}`, '    language: en']),
+      'language: en',
+      `main: [${providing ? 'spec' : `skills/${skill}`}]`,
       '',
     ].join('\n'),
-    [`specs/en/${PKG}.md`]: `# ${PKG}: ${PKG}\n\n## Intent\n\nThe ${PKG} of ${NAME} ${version}.\n\n## External Behavior\n\n### ${PKG}-1\n\nIt shall stand at release ${version}.\n`,
+    [`spec/${PKG}.md`]: `# ${PKG}: ${PKG}\n\n## Intent\n\nThe ${PKG} of ${NAME} ${version}.\n\n## External Behavior\n\n### ${PKG}-1\n\nIt shall stand at release ${version}.\n\n## Verification\n\n### ${PKG}-2\n\nAn install shall verify the release stands [[${PKG}-1](#${PKG}-1)].\n`,
   };
-  if (!providing) files[`skills/en/${skill}/SKILL.md`] = `---\nname: ${skill}\ndescription: Notes from ${NAME}\n---\n\nNotes.\n`;
+  if (!providing) files[`skills/${skill}/SKILL.md`] = `---\nname: ${skill}\ndescription: Notes from ${NAME}\n---\n\nNotes.\n`;
   const dir = join(root, ...FOLDER.split('/'));
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -82,8 +80,9 @@ async function install(root, holds, providing) {
   rmSync(join(root, ...FOLDER.split('/')), { recursive: true, force: true });
   if (holds !== null) release(root, holds, providing);
   const requestsText = holds === null
-    ? 'format: 1\npackages: {}\n'
-    : `format: 1\npackages:\n  ${NAME}: {path: ${FOLDER}}\n`;
+    ? 'format: 2\npackages: {}\n'
+    : `format: 2\npackages:\n  ${NAME}: {path: ${FOLDER}}\n`;
+  writeFileSync(join(root, 'spex.yaml'), requestsText);
   const result = await resolve({
     requests: parseRequests(requestsText),
     requestsText,
