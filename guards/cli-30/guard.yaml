@@ -3,7 +3,7 @@
 
 format: 1
 binding: login-rollback
-limits: { seconds: 300 }
+limits: { seconds: 1200 }
 cases:
   - case: rolled back
     steps:
@@ -13,6 +13,7 @@ cases:
         params: { issued: issued }
         effect: { slot: issued }
       - event: fail
+        params: { busy: false }
         effect: { slot: prior, revoked: [issued] }
   - case: a later sign-in stands
     steps:
@@ -24,6 +25,7 @@ cases:
       - event: outside
         params: { pair: other }
       - event: fail
+        params: { busy: false }
         effect: { slot: other, revoked: [] }
   - case: a later sign-out stands
     steps:
@@ -35,7 +37,42 @@ cases:
       - event: outside
         params: { pair: null }
       - event: fail
+        params: { busy: false }
         effect: { slot: null, revoked: [] }
+  - case: a refresh of the issued pair stands
+    steps:
+      - event: outside
+        params: { pair: prior }
+      - event: signin
+        params: { issued: issued }
+        effect: { slot: issued }
+      - event: outside
+        params: { pair: renewed }
+      - event: fail
+        params: { busy: false }
+        effect: { slot: renewed, revoked: [] }
+  - case: a later expiry of the issued pair stands
+    steps:
+      - event: outside
+        params: { pair: prior }
+      - event: signin
+        params: { issued: issued }
+        effect: { slot: issued }
+      - event: outside
+        params: { pair: extended }
+      - event: fail
+        params: { busy: false }
+        effect: { slot: extended, revoked: [] }
+  - case: a busy credential file keeps the sign-in
+    steps:
+      - event: outside
+        params: { pair: prior }
+      - event: signin
+        params: { issued: issued }
+        effect: { slot: issued }
+      - event: fail
+        params: { busy: true }
+        effect: { slot: issued, revoked: [] }
   - case: the former pair is lost
     steps:
       - event: outside
@@ -44,6 +81,7 @@ cases:
         params: { issued: issued }
         effect: { slot: issued }
       - event: fail
+        params: { busy: false }
         effect: { slot: null }
   - case: a later sign-in is overwritten
     steps:
@@ -55,6 +93,7 @@ cases:
       - event: outside
         params: { pair: other }
       - event: fail
+        params: { busy: false }
         effect: { slot: prior }
   - case: a later sign-in is revoked
     steps:
@@ -66,6 +105,7 @@ cases:
       - event: outside
         params: { pair: other }
       - event: fail
+        params: { busy: false }
         effect: { revoked: [other] }
   - case: a later sign-out is undone
     steps:
@@ -77,4 +117,27 @@ cases:
       - event: outside
         params: { pair: null }
       - event: fail
+        params: { busy: false }
         effect: { slot: prior }
+  - case: a refresh of the issued pair is undone
+    steps:
+      - event: outside
+        params: { pair: prior }
+      - event: signin
+        params: { issued: issued }
+        effect: { slot: issued }
+      - event: outside
+        params: { pair: renewed }
+      - event: fail
+        params: { busy: false }
+        effect: { slot: prior }
+  - case: a busy credential file's sign-in is revoked
+    steps:
+      - event: outside
+        params: { pair: prior }
+      - event: signin
+        params: { issued: issued }
+        effect: { slot: issued }
+      - event: fail
+        params: { busy: true }
+        effect: { revoked: [issued] }

@@ -1,0 +1,19 @@
+Compares the slot with the issued pair by its access secret alone: puts the displaced pair back over a refresh of the issued pair that kept its access secret, and asks its revocation.
+
+diff --git a/src/commands/login.ts b/src/commands/login.ts
+index 7ca4b354..1f138a80 100644
+--- a/src/commands/login.ts
++++ b/src/commands/login.ts
+@@ -190,8 +190,10 @@ export const login: Command = async (args, interrupt) => {
+       });
+     } catch (error) {
+       // Roll back and revoke only while this sign-in's pair still stands.
+-      if (issued && credentials.replace(issued, held)) {
+-        await clientOf(origin, heldOnly(issued)).signOut().catch(() => undefined);
++      const own = issued as StoredCredential | null;
++      const standing = await credentials.read().catch(() => null);
++      if (own && standing && standing.access === own.access && credentials.replace(standing, held)) {
++        await clientOf(origin, heldOnly(own)).signOut().catch(() => undefined);
+       }
+       // The home file's own words name it and why; a layout from a
+       // newer Spex needs that Spex.

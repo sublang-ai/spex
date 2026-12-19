@@ -28,7 +28,8 @@ LEMMA StepSame ==
 <1>2. CASE e.event = "signin"
   BY <1>2 DEF Same, F!After, T!After, T!Slot, T!Displaced, T!Issued, T!Pending
 <1>3. CASE e.event = "fail"
-  BY <1>3 DEF Same, F!After, T!After, F!Rolls, T!StillIssued, T!Slot, T!Displaced, T!Issued, T!Pending
+  <2>1. e.busy \in BOOLEAN BY <1>3 DEF Events
+  <2> QED BY <1>3, <2>1 DEF Same, F!After, T!After, F!Rolls, T!StillIssued, T!Slot, T!Displaced, T!Issued, T!Pending
 <1> QED BY <1>1, <1>2, <1>3 DEF Events
 
 LEMMA AgreeSame ==
@@ -45,9 +46,10 @@ LEMMA AgreeSame ==
 <1>1. CASE e.event = "outside"
   BY <1>1 DEF Same, F!Legal, T!Legal, F!When, T!When, F!Effect, T!Effect, T!Pending
 <1>2. CASE e.event = "signin"
-  BY <1>2 DEF Same, F!Legal, T!Legal, F!When, T!When, F!Effect, T!Effect, T!Pending
+  BY <1>2 DEF Same, F!Legal, T!Legal, F!When, T!When, F!Effect, T!Effect, T!Pending, T!Slot
 <1>3. CASE e.event = "fail"
-  BY <1>3 DEF Same, F!Legal, T!Legal, F!When, T!When, F!While, T!While, F!Effect, T!Effect,
+  <2>1. e.busy \in BOOLEAN BY <1>3 DEF Events
+  <2> QED BY <1>3, <2>1 DEF Same, F!Legal, T!Legal, F!When, T!When, F!While, T!While, F!Effect, T!Effect,
               F!Shall, T!Shall, F!Rolls, T!StillIssued, T!Slot, T!Displaced, T!Issued, T!Pending
 <1> QED BY <1>1, <1>2, <1>3 DEF Events
 

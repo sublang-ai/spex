@@ -1,0 +1,20 @@
+Asks the Space to revoke the issued pair once the slot reads as it, before the write that puts the displaced pair back: where that write fails on a busy credential file, the issued pair stays stored and is revoked.
+
+diff --git a/src/commands/login.ts b/src/commands/login.ts
+index 7ca4b354..35950748 100644
+--- a/src/commands/login.ts
++++ b/src/commands/login.ts
+@@ -190,8 +190,11 @@ export const login: Command = async (args, interrupt) => {
+       });
+     } catch (error) {
+       // Roll back and revoke only while this sign-in's pair still stands.
+-      if (issued && credentials.replace(issued, held)) {
+-        await clientOf(origin, heldOnly(issued)).signOut().catch(() => undefined);
++      const own = issued as StoredCredential | null;
++      const standing = await credentials.read().catch(() => null);
++      if (own && standing && standing.access === own.access && standing.accessExpiresAt === own.accessExpiresAt && standing.refresh === own.refresh) {
++        await clientOf(origin, heldOnly(own)).signOut().catch(() => undefined);
++        credentials.replace(own, held);
+       }
+       // The home file's own words name it and why; a layout from a
+       // newer Spex needs that Spex.
