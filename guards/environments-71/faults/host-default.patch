@@ -1,0 +1,61 @@
+Restores the behavior before 0e24062e: an install handed no registries asks its default registry about every registry package, whatever registry the lock records.
+
+diff --git a/src/lib/environment/install.ts b/src/lib/environment/install.ts
+index d7d95774..b2c93479 100644
+--- a/src/lib/environment/install.ts
++++ b/src/lib/environment/install.ts
+@@ -47,7 +47,7 @@ import { dirname, join, relative } from "node:path";
+ 
+ import { seedServes } from "./builtins.js";
+ import { fileVersion, removeTree, VersionConflictError, type FileVersion } from "../files.js";
+-import { canonicalOrigin, instanceFolder, parseOrigin } from "../instance.js";
++import { instanceFolder, parseOrigin } from "../instance.js";
+ import { BUILTIN_PACKAGE_NAME, writeExcludeBlock } from "./exports.js";
+ import { listReleaseFiles, parseManifestText, portablePathIssues, sha256Hex, type Manifest } from "./format.js";
+ import type { GitCredential, GitSource } from "./git-source.js";
+@@ -87,13 +87,10 @@ export interface InstallOptions {
+   store: ContentStore;
+   /** The home's `cache/` folder. */
+   cache: string;
+-  /** The default client: asked, where `registries` is omitted, only for
+-   * a package the lock records from its own origin (environments-70). */
+   registry: RegistrySource;
+-  /** The registries asked for a registry source's files, in order: the
+-   * one the lock records and those the host explicitly trusts in its
+-   * place (environments-70). The first serving its release at the
+-   * locked version and checksum serves them. */
++  /** The registries asked for a registry source's files, in order
++   * (environments-7): the first serving its release at the locked
++   * version and checksum serves them. `[registry]` where omitted. */
+   registries?: (source: RegistrySourceLock) => readonly RegistrySource[];
+   /** This device's seed of the built-in spec package,
+    * asked first for its locked release: it serves where it holds the
+@@ -377,9 +374,7 @@ async function fetchMissing(options: InstallOptions, name: string, resolution: R
+     const reasons: string[] = [];
+     // The first registry's refusal, for a host to phrase by its kind.
+     let refusal: RegistryError | undefined;
+-    const registries = registriesFor(options, source);
+-    if (registries.length === 0) reasons.push(`spex.lock records it from ${JSON.stringify(source.registry)}, and this install has no registry for that origin, so none is asked`);
+-    for (const registry of registries) {
++    for (const registry of options.registries ? options.registries(source) : [options.registry]) {
+       const left = missing.filter((file) => !store.has(file.sha256));
+       if (left.length === 0) return true;
+       try {
+@@ -430,17 +425,6 @@ async function fetchSeeded(seed: RegistrySource, store: ContentStore, name: stri
+   return true;
+ }
+ 
+-/** Only a source-specific mapping can authorize another origin.
+- * A default client cannot fill in a missing or invalid address. */
+-function registriesFor(options: InstallOptions, source: RegistrySourceLock): readonly RegistrySource[] {
+-  if (options.registries) return options.registries(source);
+-  try {
+-    return canonicalOrigin(source.registry) === canonicalOrigin(options.registry.url) ? [options.registry] : [];
+-  } catch {
+-    return [];
+-  }
+-}
+-
+ /** Fetch a registry package's missing files from one registry, each
+  * verified by digest: false where it holds the release at another
+  * checksum than the lock's. */

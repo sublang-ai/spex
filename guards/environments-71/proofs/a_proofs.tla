@@ -8,19 +8,20 @@ EXTENDS SpexStatements_a, TLAPS
 
 \* At an install, in any state, the model asks only the locked origin and
 \* the one trusted in its place.
-LEMMA AskedAtInstall ==
-  \A s, e : e.event = "install" => T!Asked(s, e) \subseteq T!Allowed(e)
-BY DEF T!Asked, T!Allowed, T!Beyond
-
-\* At an install, in any state, the model's effect keeps Shall.
 LEMMA ShallAtInstall ==
   \A s, e : e.event = "install" => T!Shall(s, e, T!Effect(s, e))
-BY AskedAtInstall DEF T!Shall, T!Effect
+BY DEF T!Shall, T!Effect, T!Permitted
+
+\* At an install handed no registries, in any state, the model asks only
+\* the locked origin.
+LEMMA ShallAtDefaultInstall ==
+  \A s, e : e.event = "default_install" => T!Shall(s, e, T!Effect(s, e))
+BY DEF T!Shall, T!Effect, T!Permitted
 
 \* The rule holds of the model's effect in every state, reached or not:
-\* every event is legal there, and the rule applies at an install alone.
+\* every event is legal there, and the rule applies at the two installs.
 LEMMA RuleAnyState == \A s : RuleAt(s)
-BY ShallAtInstall DEF RuleAt, T!Legal, T!When, T!While
+BY ShallAtInstall, ShallAtDefaultInstall DEF RuleAt, T!Legal, T!When, T!While
 
 THEOREM RuleProved == KeepsRule
 <1>1. RuleAt(state) BY RuleAnyState

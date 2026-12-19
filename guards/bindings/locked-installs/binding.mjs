@@ -5,8 +5,9 @@
 // project whose spex.yaml names one origin as its registry and its Space
 // and whose lock records `team/kit` 1.0.0 from the registry at one
 // origin, run by `spex install`, the command line's own command as built
-// in the copy, or by a host of the library that trusts one origin in the
-// lock's registry's place, while the person signs in at either origin to
+// in the copy, by a host of the library that trusts one origin in the
+// lock's registry's place, or by a host of the library that hands the
+// install no registries, while the person signs in at either origin to
 // its registry, its Space or both. Each origin is the library's stand-in registry on 127.0.0.1,
 // which answers for that origin's registry and its Space, holds the
 // same private release of `team/kit` 1.0.0 as the other and records
@@ -169,24 +170,75 @@ async function signIn(state, at, purpose) {
 // its default.
 async function hostInstall(folder, trusted) {
   const env = new Environment(folder);
+  const instance = env.registryOf(env.readRequests().requests).origin;
+  await libraryInstall({
+    ...hostOptions(env, instance),
+    registries: (source) => installRegistryOrder(instance, source.registry, [], { trusted: [trusted] })
+      .map((entry) => ('origin' in entry ? env.registryAt(entry.origin) : compositeRegistry(env.seed(), unaskedRegistry(entry.unasked)))),
+  });
+}
+
+// A host of the library that hands its install() no registries at all:
+// the same reading of the project and the same options as hostInstall()
+// and settle(), the environment's own registry as the default, and no
+// `registries`, so which registries are asked is the library's own
+// choice from that default and the lock.
+async function defaultInstall(folder) {
+  const env = new Environment(folder);
+  const instance = env.registryOf(env.readRequests().requests).origin;
+  await libraryInstall(hostOptions(env, instance));
+}
+
+// The options both hosts hand the library's install(), as settle() does,
+// but for `registries`.
+function hostOptions(env, instance) {
   const read = env.readRequests();
   const locked = env.readLock();
-  const instance = env.registryOf(read.requests).origin;
-  await libraryInstall({
+  return {
     root: env.root,
     lock: locked.lock,
     lockVersion: locked.version,
     store: env.store,
     cache: env.cache,
     registry: env.registryAt(instance),
-    registries: (source) => installRegistryOrder(instance, source.registry, [], { trusted: [trusted] })
-      .map((entry) => ('origin' in entry ? env.registryAt(entry.origin) : compositeRegistry(env.seed(), unaskedRegistry(entry.unasked)))),
     seed: env.seed(),
     builtinUnserved: 'leave',
     git: env.git,
     pathRoot: env.root,
     requestsText: read.text,
-  });
+  };
+}
+
+// The project's files as the reader leaves them before an install:
+// spex.yaml naming `project`, and the lock resolved from it recording
+// the release from the registry at `locked`. Then `run` installs from
+// the project folder, as from a shell there; a refusal is the install
+// failing as it says, and anything else is the binding's to report. The
+// effect is read from what each stand-in received and from the project.
+async function observeInstall(state, locked, project, run) {
+  const text = requestsText(state.urls[project]);
+  const lock = {
+    format: 2,
+    requests: requestsDigest(text),
+    packages: { [NAME]: { ...state.entry, source: { ...state.entry.source, registry: state.urls[locked] } } },
+  };
+  writeFileSync(join(state.project, 'spex.yaml'), text);
+  writeFileSync(join(state.project, 'spex.lock'), serializeLock(lock));
+  const before = Object.fromEntries(ORIGINS.map((origin) => [origin, state.registries[origin].script.received.length]));
+  const cwd = process.cwd();
+  process.chdir(state.project);
+  try {
+    await run();
+  } catch (error) {
+    if (!(error instanceof Refusal || error instanceof InstallError || error instanceof RegistryError)) throw error;
+  } finally {
+    process.chdir(cwd);
+  }
+  if (strays.length > 0) throw new Error(`a request left the declared origins: ${strays[0]}`);
+  return {
+    asked: ORIGINS.filter((origin) => state.registries[origin].script.received.length > before[origin]),
+    installed: installedPackages(state.project, lock).has(NAME),
+  };
 }
 
 export const events = {
@@ -202,38 +254,16 @@ export const events = {
     updateHomeFile(state.home, (current) => withSignIn(current, state.urls[at], account, homeFilePath(state.home)), { env: {} });
   },
 
-  // The project's files as the reader leaves them before the install:
-  // spex.yaml naming `project`, and the lock resolved from it recording
-  // the release from the registry at `locked`. Then, where no origin is
-  // trusted, `spex install` runs in the project, as from a shell there;
-  // otherwise a host of the library trusting `trusted` installs it.
+  // Where no origin is trusted, `spex install` runs in the project, as
+  // from a shell there; otherwise a host of the library trusting
+  // `trusted` installs it.
   async install(state, { locked, project, trusted }) {
-    const text = requestsText(state.urls[project]);
-    const lock = {
-      format: 2,
-      requests: requestsDigest(text),
-      packages: { [NAME]: { ...state.entry, source: { ...state.entry.source, registry: state.urls[locked] } } },
-    };
-    writeFileSync(join(state.project, 'spex.yaml'), text);
-    writeFileSync(join(state.project, 'spex.lock'), serializeLock(lock));
-    const before = Object.fromEntries(ORIGINS.map((origin) => [origin, state.registries[origin].script.received.length]));
-    const cwd = process.cwd();
-    process.chdir(state.project);
-    try {
-      if (trusted === null) await install([], undefined);
-      else await hostInstall(state.project, state.urls[trusted]);
-    } catch (error) {
-      // A refusal is the install failing as it says; anything else is
-      // the binding's to report.
-      if (!(error instanceof Refusal || error instanceof InstallError || error instanceof RegistryError)) throw error;
-    } finally {
-      process.chdir(cwd);
-    }
-    if (strays.length > 0) throw new Error(`a request left the declared origins: ${strays[0]}`);
-    return {
-      asked: ORIGINS.filter((origin) => state.registries[origin].script.received.length > before[origin]),
-      installed: installedPackages(state.project, lock).has(NAME),
-    };
+    return observeInstall(state, locked, project, () => (trusted === null ? install([], undefined) : hostInstall(state.project, state.urls[trusted])));
+  },
+
+  // A host of the library that hands no registries installs the project.
+  async default_install(state, { locked, project }) {
+    return observeInstall(state, locked, project, () => defaultInstall(state.project));
   },
 };
 
