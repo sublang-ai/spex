@@ -884,14 +884,15 @@ When `spex approve <guard>` prints what changed since the guard's last approval 
 - the search reads only objects the repository already holds, fetching nothing, asking nothing and writing nothing;
 - the earlier text is not found where no commit holds it, the project is no Git repository, or Git cannot be run or cannot read the history, none of which fails the command or keeps the record from being written;
 - a marked text holds the words of both texts in order, matched by a longest common subsequence of word occurrences that prefers earlier positions in the earlier text, then earlier positions in the current text;
-- at each gap between matched words, and before the first and after the last, the words only the earlier text holds stand between `[-` and `-]` before the words only the current text holds between `{+` and `+}`, and a matched word stands once, on the lines of the current text, a line only the earlier text held standing where it stood;
-- a mark that spans lines is closed at the end of each line it spans and opened again at the start of the next;
-- before the marks are put in, each `[-`, `-]`, `{+`, `+}` and backslash that a text holds, and each line of a text that is `…` alone, is printed with a backslash before it;
-- of a marked text, every line that holds a mark is kept, as is every line of the current text where the white space or the line break between two matched words is not what the earlier text held, each with the lines next to it, and each run of other lines is left out, one line `…` standing in its place, only the marks the command adds counting as marks;
+- at each gap between matched words, and before the first and after the last, the words only the earlier text holds stand between `[-` and `-]` before the words only the current text holds between `{+` and `+}`, and a matched word stands once, on the lines of the current text;
+- words gone stand on the current line of the next word that stays, or of the last where none follows, and a line of the earlier text none of whose words stays stands as a line of its own where it stood;
+- a mark that spans lines, or a break made by wrapping, is closed at the end of each line it spans and opened again at the start of the next;
+- before the marks are put in, each `[-`, `-]`, `{+`, `+}` and backslash that a text holds, and each printed line of a text that is `…` alone but for white space, as the text holds it or as wrapping leaves it, is printed with a backslash before it;
+- of a marked text, every line that holds a mark is kept, as is every line of the current text from the first to the second of two words matched next to each other in both texts where the white space or the line break between them is not what the earlier text held, each with the lines next to it, and each run of other lines is left out, one line `…` standing in its place, only the marks the command adds counting as marks;
 - where the white space or the line break between two words matched next to each other in both texts differs, the entry ends with the line `white space or line breaks also differ`;
-- lines are left out before the text is wrapped, and wrapping breaks a line only at white space, keeping the text's own line breaks and the spacing within each printed line;
+- lines are left out before the text is wrapped, and wrapping breaks a line only at white space, keeping the text's own line breaks and, within each printed line, the white space the text holds, that of the current text between two of its words that stand next to each other, that of the earlier text between two words gone, and one space elsewhere;
 - a blank line stands before each entry, before each case and before what steps 5, 6 and 7 print;
-- a text under an entry is wrapped at 100 columns and indented two spaces, as is each line under `Unchanged, not printed here:`.
+- a text under an entry is wrapped at 100 columns and indented two spaces, as are each line under `Unchanged, not printed here:` and each line an entry holds that says the earlier wording is unavailable or that white space or line breaks differ.
 
 ### What `spex verify` checks
 
