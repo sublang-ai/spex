@@ -58,7 +58,7 @@ import {
 } from "../lib/environment/index.js";
 import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
 import type { AuthScope } from "../lib/git-host.js";
-import { legacyFolder, shown, type Environment, type ReadRequests } from "./environment.js";
+import { incompatibleReleases, legacyFolder, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
 
 /** `install`: resolve only where the lock is missing or stale;
@@ -252,8 +252,14 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
       throw await refusalOf(env, error, context, locators);
     }
     if (!result.ok) {
-      const conflicts = result.conflicts.map((conflict) => `${conflict.name} (${conflict.requirements.map((entry) => `${entry.by}: ${entry.requirement}`).join(", ")})`);
-      throw new Refusal(unnamedText(`no version fits every package: ${conflicts.join(", ")} — change or remove one`, locators));
+      const causes = new Set<string>();
+      const conflicts: string[] = [];
+      for (const { name, requirements, incompatible } of result.conflicts) {
+        if (incompatible) causes.add(incompatibleReleases(name, incompatible).message);
+        else conflicts.push(`${name} (${requirements.map((entry) => `${entry.by}: ${entry.requirement}`).join(", ")})`);
+      }
+      if (conflicts.length) causes.add(`no version fits every package: ${conflicts.join(", ")} — change or remove one`);
+      throw new Refusal(unnamedText([...causes].join("\n"), locators));
     }
     // The lock is written only while `spex.yaml` stands as resolved and
     // the lock as read, both checked at the instant of the write; a lock

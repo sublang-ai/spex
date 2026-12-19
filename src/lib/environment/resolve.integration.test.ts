@@ -7,14 +7,15 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { Environment } from "../../commands/environment.js";
 import { settle } from "../../commands/settle.js";
 import { makeRelease, startStandinRegistry, type ReleaseFixture, type StandinRegistry } from "../../testing/index.js";
-import { gitSource, packFiles, parseLock, parseRequests, publicEntries, publishRelease, RegistryClient, resolve, type VersionResource } from "./index.js";
+import { fileVersion } from "../files.js";
+import { ContentStore, gitSource, install, packFiles, parseLock, parseRequests, publicEntries, publishRelease, RegistryClient, resolve, ResolveError, writeLock, type VersionResource } from "./index.js";
 
 const scratches: string[] = [];
 const scratch = (prefix: string): string => {
@@ -137,20 +138,26 @@ test("environments-86: a discarded format-only branch does not hide another bran
   const previous = "format: 1\npackages: {}\n";
   writeFileSync(join(root, "spex.lock"), previous);
   const result = await resolved({ "acme/branch": range }, root);
-  assert.deepEqual(result, { ok: false, conflicts: [{ name: "acme/style", requirements: [
-    { by: "acme/branch", requirement: "^2.0.0" },
-  ] }] });
+  assert.deepEqual(result, { ok: false, conflicts: [
+    { name: "acme/flow", requirements: [{ by: "acme/branch", requirement: "^1.8.0" }],
+      incompatible: [{ version: "1.9.0", format: 2 }] },
+    { name: "acme/style", requirements: [{ by: "acme/branch", requirement: "^2.0.0" }] },
+  ] });
   assert.equal(readFileSync(join(root, "spex.lock"), "utf8"), previous);
 });
 
-test("environments-20: Git resolution excludes dependency folders and Git metadata from its inventory", async () => {
-  const root = scratch("spex-resolve-git-");
-  const repo = join(root, "repo");
-  await makeRelease(repo, manifestOf("acme/git-flow", ["playbooks/make"]), {
-    ...playbookFiles("make"),
-    "node_modules/engine/index.js": "root dependency\n",
-    "playbooks/make/node_modules/engine/index.js": "nested dependency\n",
-  });
+test("environments-86: a skipped candidate cannot hide a later format-only dependency", async () => {
+  await publish("a", { ...manifestOf("acme/a", ["skills/a"]), dependencies: { "acme/flow": "^1.8.0" } }, skillFiles("a"));
+  await publish("z-new", { ...manifestOf("acme/z", ["skills/z"], "1.1.0"), dependencies: { "acme/a": "^2.0.0" } }, skillFiles("z"));
+  await publish("z", manifestOf("acme/z", ["skills/z"]), skillFiles("z"));
+  assert.deepEqual(await resolved({ "acme/a": range, "acme/z": range }), { ok: false, conflicts: [
+    { name: "acme/a", requirements: [{ by: "spex.yaml", requirement: "^1.0.0" }, { by: "acme/z", requirement: "^2.0.0" }] },
+    { name: "acme/flow", requirements: [{ by: "acme/a", requirement: "^1.8.0" }],
+      incompatible: [{ version: "1.9.0", format: 2 }] },
+  ] });
+});
+
+function commitFixture(repo: string) {
   const git = (...args: string[]) => execFileSync("git", [
     "-c", "core.autocrlf=false", "-c", "commit.gpgsign=false", "-c", "user.name=Spex",
     "-c", "user.email=spex@example.invalid", "-C", repo, ...args,
@@ -158,6 +165,21 @@ test("environments-20: Git resolution excludes dependency folders and Git metada
   git("init", "--quiet", "--initial-branch=main");
   git("add", "--force", ".");
   git("commit", "--quiet", "-m", "Fixture");
+  return git;
+}
+
+test("environments-20: Git resolution excludes dependency folders, .DS_Store and Git metadata from its inventory", async () => {
+  const root = scratch("spex-resolve-git-");
+  const repo = join(root, "repo");
+  await makeRelease(repo, manifestOf("acme/git-flow", ["playbooks/make"]), {
+    ...playbookFiles("make"),
+    ".DS_Store": "root desktop metadata\n", "playbooks/make/.DS_Store": "nested metadata\n",
+    "node_modules/engine/index.js": "root dependency\n",
+    "playbooks/make/node_modules/engine/index.js": "nested dependency\n",
+  });
+  const git = commitFixture(repo);
+  const tracked = git("ls-tree", "-r", "--name-only", "HEAD").split("\n");
+  assert.ok(tracked.includes(".DS_Store") && tracked.includes("playbooks/make/.DS_Store"));
   const commit = git("rev-parse", "HEAD");
   const source = gitSource(join(root, "cache"));
   const text = JSON.stringify({ format: 2, packages: { "acme/git-flow": { git: repo, rev: "main" } } });
@@ -175,6 +197,33 @@ test("environments-20: Git resolution excludes dependency folders and Git metada
   assert.ok(result.ok);
   assert.deepEqual(result.lock.packages["acme/git-flow"]!.source, { git: repo, commit });
   assert.deepEqual(result.lock.packages["acme/git-flow"]!.files.map(({ path }) => path), ["meta.yaml", "playbooks/make/make.md"]);
+});
+
+test("environments-19: Git capture refuses links even at excluded names", async (t) => {
+  const root = scratch("spex-resolve-git-link-");
+  const repo = join(root, "repo");
+  await makeRelease(repo, manifestOf("acme/git-flow", ["playbooks/make"]), playbookFiles("make"));
+  const links = ["playbooks/make/link", "node_modules", ".DS_Store", "playbooks/make/.slc"];
+  try {
+    for (const path of links) symlinkSync("meta.yaml", join(repo, path));
+  } catch (error) {
+    if (["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) {
+      t.skip("symlink creation unavailable");
+      return;
+    }
+    throw error;
+  }
+  const git = commitFixture(repo);
+  for (const path of links) assert.match(git("ls-tree", "-r", "HEAD", "--", path), /^120000 blob /);
+  await assert.rejects(resolved({ "acme/git-flow": { git: repo, rev: "main" } }, root), (error: unknown) => {
+    assert.ok(error instanceof ResolveError);
+    assert.equal(error.kind, "not_a_package");
+    assert.equal(error.packageName, "acme/git-flow");
+    assert.equal(error.detail.git, repo);
+    assert.equal(error.detail.rev, "main");
+    for (const path of links) assert.ok(error.detail.issues?.includes(`${path}: is a link`), error.message);
+    return true;
+  });
 });
 
 test("environments-86: disagreement between index, chosen version and verified manifest stops resolution", async () => {
@@ -260,4 +309,40 @@ test("environments-20: a resolution overtaken during a manifest read preserves b
     assert.equal(readFileSync(env.requestsFile, "utf8"), file === env.requestsFile ? "another writer" : text);
     assert.equal(readFileSync(env.lockFile, "utf8"), file === env.lockFile ? "another writer" : previous);
   }
+});
+
+test("environments-21: removing a live public entry with unchanged main leaves the current installation and lock intact", async () => {
+  const root = scratch("spex-live-removed-entry-");
+  const folder = join(root, "live");
+  await makeRelease(folder, manifestOf("acme/live", ["skills/live"]), skillFiles("live"));
+  const manifest = readFileSync(join(folder, "meta.yaml"), "utf8");
+  const text = JSON.stringify({ format: 2, registry: registry.url, packages: {
+    "acme/live": { path: "live" }, "acme/style": range,
+  } });
+  writeFileSync(join(root, "spex.yaml"), text);
+  const result = await resolve({ requests: parseRequests(text), requestsText: text, registry: client,
+    pathRoot: root, git: gitSource(join(root, "cache")) });
+  assert.ok(result.ok);
+  const lockFile = join(root, "spex.lock");
+  const lockText = await writeLock(lockFile, result.lock);
+  const options = { root, lock: result.lock, lockVersion: fileVersion(lockFile), pathRoot: root,
+    store: new ContentStore(join(root, "home")), cache: join(root, "cache"), registry: client,
+    git: gitSource(join(root, "cache")) };
+  const first = await install(options);
+  assert.deepEqual(first.installed, ["acme/style"]);
+  const installedSkill = join(root, ".spex", "packages", "acme", "style", "skills", "lint", "SKILL.md");
+  writeFileSync(installedSkill, "last installation stays\n");
+  rmSync(join(folder, "skills", "live"), { recursive: true });
+  assert.equal(readFileSync(join(folder, "meta.yaml"), "utf8"), manifest);
+  assert.deepEqual(result.lock.packages["acme/live"]!.main, ["skills/live"]);
+  registry.script.clearRequests();
+  const report = await install(options);
+  assert.deepEqual(report.installed, []);
+  assert.equal(report.unchanged, true);
+  assert.deepEqual(report.missingPaths, [], "the live package folder remains present");
+  assert.ok(report.stale?.some((reason) => reason.includes("acme/live") && reason.includes("main entry skills/live is absent")), JSON.stringify(report));
+  assert.equal(readFileSync(installedSkill, "utf8"), "last installation stays\n");
+  assert.equal(readFileSync(lockFile, "utf8"), lockText);
+  assert.equal(readFileSync(join(root, "spex.yaml"), "utf8"), text);
+  assert.deepEqual(registry.script.requests, []);
 });

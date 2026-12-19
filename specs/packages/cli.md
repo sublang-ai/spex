@@ -192,7 +192,7 @@ When a command other than offline migration [[cli-24](#cli-24)] requires an inpu
 | format 1 `spex.lock` encountered by a command other than explicit `update`, including with format 2 requests | review and upgrade `spex.yaml`, then explicitly run `spex update`, preserving the old lock until resolution succeeds [[cli-5](#cli-5)] |
 | format 2 folder used by a path request, `export` or `publish` (including preview) | name the folder, convert to a new destination with `spex migrate` [[cli-24](#cli-24)], review the copy, then replace the old folder with it or change a path request to the new folder. Use a new version before republishing. |
 | format 2 Git source | switch to a revision containing a format 3 release |
-| incompatible exact registry version or only incompatible matches for a range or default | name the package, versions and formats and require a compatible published release |
+| incompatible exact registry version or only incompatible matches for a range or default | name the package, versions and formats and require a compatible published release. Include this guidance alongside any version conflicts from other branches [[environments-5](environments.md#environments-5)] |
 
 ### Output
 
@@ -313,7 +313,11 @@ When the packed CLI runs an export flow in a scratch project with its own spec a
 
 #### cli-27
 
-When the packed CLI runs `spex migrate <source> <destination>` in a scratch invoking directory outside any environment, the integration suite shall verify that relative paths resolve there, the library's migration produces a format 3 copy, the source stays byte-identical, and output names the resulting package, folder, `main`, removed metadata and path changes with every warning about embedded paths and a new publication version, with no network or Spex-home access, while an invalid source, a competing destination, a write failure or an interrupt during copying leaves no partial destination [[cli-24](#cli-24)].
+When the packed CLI runs `spex migrate <source> <destination>` in a scratch invoking directory outside any environment, the integration suite shall verify the conversion and refusals [[cli-24](#cli-24)]:
+
+- Resolve relative paths there, produce a format 3 copy and leave the source byte-identical without network or Spex-home access.
+- Name the resulting package, folder, `main`, removed metadata and path changes with every warning about embedded paths and a new publication version.
+- Refuse a destination that already exists or appears during copying and preserve it unchanged. An invalid source, write failure or interrupt during copying leaves no partial destination.
 
 #### cli-28
 
@@ -324,4 +328,4 @@ When the packed CLI runs against old and current inputs in scratch environments,
 - Check that guidance for both request formats locates the candidate manifest in a folder, at a Git revision or at the registry's raw file URL with literal `<version>`, without requesting an index, fetching a manifest or attempting an update [[cli-13](#cli-13)].
 - A remaining `select` in a format 2 request names the package and prompts comparison with `main` in its candidate `meta.yaml` before removal and update, leaving the request untouched [[cli-25](#cli-25)] [[cli-13](#cli-13)].
 - A legacy folder at path add, export, preview or upload prompts migration to a new destination, review, folder replacement or path change, and a fresh version for republication. A legacy Git revision prompts a change of revision [[cli-25](#cli-25)]. No refusal changes files or uploads a release [[cli-2](#cli-2)] [[cli-23](#cli-23)] [[cli-9](#cli-9)].
-- Exact, ranged and default registry requests with only incompatible matches identify the versions and formats and direct the reader to a compatible publication without suggesting a local migration [[cli-25](#cli-25)] [[cli-13](#cli-13)]. Search omits the same releases [[cli-7](#cli-7)].
+- Exact, ranged and default registry requests with only incompatible matches identify the versions and formats and direct the reader to a compatible publication without suggesting a local migration [[cli-25](#cli-25)] [[cli-13](#cli-13)]. Check that a failed update reports both this guidance and another branch's version conflict in either search order. Search omits the same releases [[cli-7](#cli-7)].

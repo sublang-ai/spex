@@ -12,7 +12,7 @@ import { captureFolderSync } from "./capture.js";
 import type { ReleaseManifest } from "./format.js";
 import { installation } from "./install-record.js";
 import { installedDir } from "./layout.js";
-import { isPathSource, lockStaleness, parseLock, parseLockValue, resolutionVersion, type Lock, type Resolution } from "./lock.js";
+import { isPathSource, lockStaleness, parseLock, parseLockValue, resolutionVersion, StaleLockError, type Lock, type Resolution } from "./lock.js";
 import { parseManifestText, validateRelease } from "./release.js";
 import { readRequestsFile } from "./requests.js";
 
@@ -44,7 +44,7 @@ export function readInputs(root: string) {
  * mistake an out-of-date project for one without public entries. */
 export function requireCurrentPackages(root: string, lock: Lock, pathRoot: string | null) {
   const current = currentPackages(root, lock, pathRoot);
-  if (current.staleness.stale) throw new Error(`${current.staleness.reasons.join("; ")}; resolve again before using this environment`);
+  if (current.staleness.stale) throw new StaleLockError(current.staleness.reasons);
   return current;
 }
 

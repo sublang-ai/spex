@@ -31,6 +31,8 @@ export interface ConflictRequirement {
 export interface Conflict {
   name: string;
   requirements: ConflictRequirement[];
+  /** Only these incompatible releases met this branch's requirements. */
+  incompatible?: Pick<VersionIndexEntry, "version" | "format">[];
 }
 
 export type ResolveResult = { ok: true; lock: Lock } | { ok: false; conflicts: Conflict[] };
@@ -275,7 +277,6 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
 
   const assigned = new Map<string, Candidate>();
   const failures: Conflict[] = [];
-  let formatFailure: IncompatibleReleasesError | undefined;
 
   function requirementsOn(name: string): ConflictRequirement[] {
     const out: ConflictRequirement[] = [];
@@ -299,12 +300,13 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     return next;
   }
 
-  function fail(name: string, requirements: ConflictRequirement[]): void {
+  function fail(name: string, requirements: ConflictRequirement[], incompatible?: VersionIndexEntry[]): void {
     const request = requests.packages[name];
     const extra: ConflictRequirement[] = [];
     if (request && isPathRequest(request)) extra.push({ by: REQUESTS_FILE, requirement: `path ${request.path} at ${fixed.get(name)?.release.manifest.version}` });
     if (request && isGitRequest(request)) extra.push({ by: REQUESTS_FILE, requirement: `git ${request.git} at ${request.rev} (${fixed.get(name)?.release.manifest.version})` });
-    failures.push({ name, requirements: [...extra, ...requirements] });
+    failures.push({ name, requirements: [...extra, ...requirements],
+      ...(incompatible && { incompatible: incompatible.map(({ version, format }) => ({ version, format })) }) });
   }
 
   async function candidates(name: string, requirements: ConflictRequirement[]): Promise<{ found: Candidate[]; incompatible?: VersionIndexEntry[] }> {
@@ -331,8 +333,7 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     const requirements = requirementsOn(name);
     const { found, incompatible } = await candidates(name, requirements);
     if (found.length === 0) {
-      if (incompatible) formatFailure ??= new IncompatibleReleasesError(name, incompatible);
-      else fail(name, requirements);
+      fail(name, requirements, incompatible);
       return false;
     }
     for (const candidate of found) {
@@ -362,9 +363,10 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     }
     const missing = conflicts.find((conflict) => unlisted.has(conflict.name));
     if (missing) throw unlisted.get(missing.name)!;
-    // A format mismatch from an abandoned version branch must not hide
-    // a real version conflict reached by another branch.
-    if (!conflicts.length && formatFailure) throw formatFailure;
+    // Keep the standalone registry refusal. With competing failures the
+    // host needs every branch's cause, regardless of traversal order.
+    const only = conflicts.length === 1 ? conflicts[0] : undefined;
+    if (only?.incompatible) throw new IncompatibleReleasesError(only.name, only.incompatible);
     return { ok: false, conflicts };
   }
 

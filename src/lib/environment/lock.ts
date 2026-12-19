@@ -177,6 +177,15 @@ export async function writeLock(file: string, lock: Lock, expected?: FileVersion
 }
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, inner: unknown) => isPlainObject(inner) ? Object.fromEntries(Object.keys(inner).sort().map((key) => [key, inner[key]])) : inner);
 export type Staleness = { stale: false } | { stale: true; reasons: string[]; legacyFolders?: string[] };
+
+/** A host must resolve again before using the locked entries. */
+export class StaleLockError extends Error {
+  constructor(readonly reasons: string[]) {
+    super(`${reasons.join("; ")}; resolve again before using this environment`);
+    this.name = "StaleLockError";
+  }
+}
+
 /** Missing live folders are unavailable; changed declarations require resolution. */
 export function lockStaleness(lock: Lock, requestsText: string | null, pathSources: (path: string) => ReleaseManifest | null): Staleness {
   const reasons: string[] = [];

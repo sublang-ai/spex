@@ -112,9 +112,9 @@ async function refused(root: string, args: string[], patterns: RegExp[], offline
   return ran;
 }
 
-function seed(name: string, version: string, format: number): void {
+function seed(name: string, version: string, format: number, dependencies?: Record<string, string>): void {
   const [org, pkg] = name.split("/");
-  const manifest = { format, org, name: pkg, version, description: "A registry fixture", license: "MIT",
+  const manifest = { format, org, name: pkg, version, dependencies, description: "A registry fixture", license: "MIT",
     ...(format === 3 ? { main: [`skills/${pkg}`] } : { artifacts: { [pkg!]: { kind: "skill", language: "en" } } }),
   };
   const files = { "meta.yaml": stringifyYaml(manifest), [`skills/${format === 3 ? "" : "en/"}${pkg}/SKILL.md`]: skill(pkg!) };
@@ -516,6 +516,24 @@ test("cli-28: an old Git release requests a format 3 revision and preserves the 
   const ran = await refused(root, ["update"], [/acme\/kit/, /uses format 2/, /Git revision.*format 3/]);
   assert.ok(ran.stderr.includes(revision), "the offending revision is named");
   assert.deepEqual(registry.script.requests, []);
+});
+
+test("cli-28: update reports incompatible releases alongside version conflicts in either search order", async () => {
+  seed("acme/a", "1.0.0", 3, { "acme/c": "^2.0.0" });
+  seed("acme/c", "2.0.0", 2);
+  for (const [pkg, rejected] of [["z", "1.1.0"], ["y", "1.0.0"]]) {
+    const root = folder("mixed-conflicts");
+    for (const version of ["1.1.0", "1.0.0"]) {
+      seed(`acme/${pkg}`, version, 3, version === rejected ? { "acme/a": "^2.0.0" } : {});
+    }
+    environment(root, { "acme/a": { version: "^1.0.0" }, [`acme/${pkg}`]: { version: "^1.0.0" } });
+    standingFiles(root);
+    const ran = await refused(root, ["update"], [
+      /acme\/c: incompatible releases 2\.0\.0 \(format 2\) — choose a published format 3 release/,
+      /no version fits every package: acme\/a \(spex\.yaml: \^1\.0\.0, acme\/[zy]: \^2\.0\.0\)/,
+    ], false);
+    assert.ok(ran.stderr.includes(`acme/${pkg}: ^2.0.0`));
+  }
 });
 
 test("cli-28: incompatible exact, range and default registry adds name versions and formats without local migration guidance; search omits them", async () => {

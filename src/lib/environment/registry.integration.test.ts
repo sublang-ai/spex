@@ -147,6 +147,14 @@ test("environments-90: publishing enforces authority, immutable versions and a m
   const client = server.publisher("acme");
   const bytes = archive("acme/kit", "1.0.0");
   await client.publish("acme/kit", "1.0.0", bytes);
+  const original = await client.version("acme/kit", "1.0.0");
+  const replacement = archive("acme/kit", "1.0.0", 3, "Different release bytes");
+  assert.notDeepEqual(replacement, bytes);
+  await assert.rejects(client.publish("acme/kit", "1.0.0", replacement), (error: unknown) => error instanceof RegistryError && error.status === 409 && error.code === "version_exists" && error.message.includes("acme/kit 1.0.0 is already published"));
+  assert.deepEqual(await client.version("acme/kit", "1.0.0"), original);
+  assert.deepEqual(await client.archive("acme/kit", "1.0.0"), bytes);
+  assert.deepEqual(readFileSync(join(dirs.at(-1)!, "acme", "kit", "1.0.0", "release.tgz")), Buffer.from(bytes));
+  assert.deepEqual((await client.index("acme/kit")).versions.map(({ version }) => version), ["1.0.0"]);
   for (const state of ["active", "yanked", "suppressed"]) {
     if (state === "yanked") server.script.yank("acme/kit", "1.0.0");
     if (state === "suppressed") server.script.suppress("acme/kit", "1.0.0");
@@ -209,6 +217,19 @@ test("environments-90: actual upload authorization, validation and size refusals
   const stranger = server.publisher("other");
   const anonymous = new RegistryClient({ url: server.url });
   const bytes = archive("acme/kit", "1.0.0");
+  server.script.setOrgs("invalid-name-publisher", [{ name: "acme", path: "acme", role: "owner" }]);
+  const invalidName = await fetch(`${server.url}/api/v1/packages/acme/Invalid_Name/1.0.0`, {
+    method: "PUT", headers: { authorization: "Bearer invalid-name-publisher", "content-type": "application/gzip" }, body: Buffer.from(bytes),
+  });
+  assert.equal(invalidName.status, 422);
+  assert.deepEqual(await invalidName.json(), { error: {
+    code: "invalid_artifact", message: "invalid package name or version",
+    details: [{ code: "identity", message: "invalid package name or version" }],
+  } });
+  for (const path of ["acme/Invalid_Name", "acme/Invalid_Name/1.0.0"]) {
+    assert.equal((await fetch(`${server.url}/api/v1/packages/${path}`)).status, 404);
+  }
+  assert.equal(existsSync(join(dirs.at(-1)!, "acme", "Invalid_Name")), false, "invalid names never write release folders");
   for (const [client, name, status] of [[anonymous, "acme/kit", 401], [stranger, "acme/kit", 403], [owner, "unclaimed/kit", 404]] as const) {
     await assert.rejects(client.publish(name, "1.0.0", bytes), (error: unknown) => error instanceof RegistryError && error.status === status);
     assert.equal((await fetch(`${server.url}/api/v1/packages/${name}/1.0.0`)).status, 404);

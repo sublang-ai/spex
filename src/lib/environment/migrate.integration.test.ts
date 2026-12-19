@@ -105,7 +105,7 @@ for (const variant of ["all kinds", "cross-kind support", "provides", "from"] as
     if (process.platform !== "win32") chmodSync(join(source, "skills/en/help/scripts/run.sh"), 0o755);
     const before = snapshot(root);
     const report = await migrateRelease(source, destination);
-    if (process.platform !== "win32") assert.equal(lstatSync(destination).mode & 0o777, 0o777 & ~process.umask(), "the completed release has ordinary directory permissions");
+    if (process.platform !== "win32") assert.equal(lstatSync(destination).mode & 0o777, lstatSync(source).mode & 0o777, "the completed release has ordinary directory permissions");
     assert.equal(report.name, "acme/kit");
     assert.equal(report.destination, destination);
     assert.deepEqual(report.main, main);

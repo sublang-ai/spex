@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `spex migrate <source> <destination>` converts a format 2 package
   folder offline into a separate format 3 copy. Review embedded paths
   and public entries before publishing under a new version.
+- `@sublang/spex/environment` exports `migrateRelease(source, destination)`
+  for the same conversion, `inspectEnvironment` for installation status,
+  `publicEntries` for public paths and `appletLocations` for applet lookup.
 - `@sublang/spex/guards` exports `readGuards(root)`: each guard of a
   project with its guard item, rule, cited items, cases and steps,
   binding, translations, proofs, kept faults and approval state, as
@@ -54,6 +57,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compatible sources. Set `format: 2` in `spex.yaml` and run
   `spex update` to replace the old lock. Use the earlier client until
   compatible releases are available.
+- **Breaking** — In `@sublang/spex/environment`, `Manifest`, `Release`
+  and their readers now use format 3. `readManifest` validates the
+  whole folder. `Resolution.main` replaces `artifacts` and `exports`.
+  Check `ModuleLocation.present` before reading `module`. Stale locks
+  now raise `StaleLockError` with `reasons` on lookup, placement and
+  playbook preparation.
+- **Breaking** — Removed `InstallOptions.builtinUnserved`. If neither
+  seed nor registry serves the locked built-in, installation leaves
+  it out and continues with the other packages.
+- **Breaking** — The environment library no longer exports
+  `ARTIFACT_KINDS`, `KIND_FOLDERS`, `Artifact`, `ArtifactKind`,
+  `IndexArtifact`, `LockedArtifact`, `PathPlace`, `ReadReleaseFile`,
+  `ResourceArtifact`, `Selection`, `artifactFolder`, `artifactLanguages`,
+  `checkRelease`, `inArtifact`, `manifestRequires`, `placeOf` or
+  `providedArtifacts`. Use the release's `main` paths and inventory.
 - `spex approve` on a guard approved before shows only what changed:
   each changed item marked against its earlier wording from your
   repository's Git history (`[-gone-]`, `{+added+}`) where that wording

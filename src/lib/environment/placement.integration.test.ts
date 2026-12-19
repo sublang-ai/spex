@@ -14,7 +14,7 @@ import { makeRelease, startStandinRegistry, type StandinRegistry } from "../../t
 import {
   appletLocations, ContentStore, exportEnvironment, gitSource, inspectEnvironment, install, INSTALL_RECORD,
   launchModules, moduleLocations, parseRequests, prepareEnvironment, publishRelease, RegistryClient,
-  readSpecPlacements, resolve, writeLock, type InstallEngine, type Lock,
+  readSpecPlacements, resolve, StaleLockError, writeLock, type InstallEngine, type Lock,
 } from "./index.js";
 
 const scratches: string[] = [];
@@ -256,7 +256,12 @@ test("environments-87: host preparation checks the current inputs before prepari
     const requests = join(env.root, "spex.yaml");
     const original = readFileSync(requests, "utf8");
     writeFileSync(requests, original.replace("run-first", "stale"));
-    await assert.rejects(prepare(), /resolve again/);
+    await assert.rejects(prepare(), (error: unknown) => {
+      assert.ok(error instanceof StaleLockError);
+      assert.deepEqual(error.reasons, ["spex.yaml changed"]);
+      assert.match(error.message, /resolve again/);
+      return true;
+    });
     writeFileSync(requests, "format: 1\npackages: {}\n");
     await assert.rejects(prepare(), /spex\.yaml.*review/);
     writeFileSync(requests, original);
@@ -375,12 +380,19 @@ test("environments-64: stale aliases and changed live main paths cannot replace 
   ]) {
     const text = readFileSync(file, "utf8");
     writeFileSync(file, text.replace(from, to));
-    assert.equal(inspectEnvironment(env.root).staleness?.stale, true);
+    const stale = inspectEnvironment(env.root).staleness;
+    assert.ok(stale?.stale);
+    const requiresResolution = (error: unknown) => {
+      assert.ok(error instanceof StaleLockError);
+      assert.deepEqual(error.reasons, stale.reasons);
+      assert.match(error.message, /resolve again/);
+      return true;
+    };
     assert.throws(() => launchModules(["run-first"], {
       repository: env.root, locations: moduleLocations(lock, env.root, env.root),
-    }, own), /resolve again/);
-    assert.throws(() => appletLocations(lock, env.root, env.root), /resolve again/);
-    await assert.rejects(exportEnvironment(options), /resolve again/);
+    }, own), requiresResolution);
+    assert.throws(() => appletLocations(lock, env.root, env.root), requiresResolution);
+    await assert.rejects(exportEnvironment(options), requiresResolution);
     assert.deepEqual(readFileSync(skill), before);
     writeFileSync(file, text);
   }

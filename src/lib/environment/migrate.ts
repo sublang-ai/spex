@@ -87,7 +87,6 @@ async function writeCopy(destination: string, data: Map<string, Buffer>, executa
         await handle.close();
       }
     }
-    if (process.platform !== "win32") chmodSync(staged, 0o777 & ~process.umask());
     if (process.platform === "win32") {
       // Windows refuses to rename a directory onto an existing entry.
       try { renameSync(staged, destination); }
@@ -106,6 +105,9 @@ async function writeCopy(destination: string, data: Map<string, Buffer>, executa
       mkdirSync(destination);
       const owned = lstatSync(destination);
       try {
+        // Reuse the permissions applied by mkdir without reading or
+        // changing the process-wide mask.
+        chmodSync(staged, owned.mode & 0o777);
         renameSync(staged, destination);
       } catch (error) {
         try {
