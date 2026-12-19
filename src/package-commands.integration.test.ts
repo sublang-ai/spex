@@ -632,18 +632,30 @@ test("cli-15: the built-in spec package a lock holds installs from this device's
   mkdirSync(home, { recursive: true });
   copyFileSync(join(HOME, "home.yaml"), join(home, "home.yaml"));
   const staged = join(SCRATCH, "builtins", "18.1.0");
-  await makeRelease(staged, manifestOf("sublang/playbooks", "18.1.0", ["skills/review"]), skillFiles("review", "18.1.0"));
+  const main = ["playbooks/code", "playbooks/review"];
+  await makeRelease(staged, manifestOf("sublang/playbooks", "18.1.0", main), {
+    "playbooks/code/code.md": "# Code\n",
+    "playbooks/code/code.playbook/code.registry.js": "export {};\n",
+    "playbooks/review/review.md": "# Review\n",
+    "playbooks/review/review.playbook/review.registry.js": "export {};\n",
+  });
   await seedBuiltinPackage(new ContentStore(home), join(home, "cache"), { name: "sublang/playbooks", version: "18.1.0", dir: staged });
   const dir = workingFolder(join(SCRATCH, "paired"));
   writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n  sublang/playbooks:\n    version: ^18.1.0\n`);
   const added = await okAt(home, dir, "add", "demo/tool@^1.0.0");
   assert.match(added, /^Added sublang\/playbooks 18\.1\.0$/m, "[cli-2] resolved from the seed");
+  assert.deepEqual(parseLock(readFileSync(join(dir, "spex.lock"), "utf8")).packages["sublang/playbooks"]!.main, main);
   assert.match(added, /^Added demo\/tool 1\.\d\.\d$/m);
   const second = workingFolder(join(SCRATCH, "paired-clone"));
   copyFileSync(join(dir, "spex.yaml"), join(second, "spex.yaml"));
   copyFileSync(join(dir, "spex.lock"), join(second, "spex.lock"));
   assert.match(await okAt(home, second, "install"), /^Installed sublang\/playbooks 18\.1\.0$/m, "[cli-4] installed from the seed");
   assert.deepEqual(snapshot(join(second, ".spex", "packages")), snapshot(join(dir, ".spex", "packages")));
+  assert.deepEqual(snapshot(join(second, ".spex", "packages", "sublang", "playbooks")), snapshot(staged));
+  for (const id of ["code", "review"]) {
+    assert.ok(existsSync(join(second, ".claude", "skills", id, "SKILL.md")), "[cli-4] the playbook launcher");
+    assert.equal(existsSync(join(second, ".agents", "skills", id)), false, "[cli-4] no standalone skill");
+  }
   assert.match(await okAt(home, second, "list"), /^ {2}sublang\/playbooks +18\.1\.0 +built in +installed$/m, "[cli-6] the built-in row reads built in");
   // Removed as any other package (DR-165): the request, the lock's entry
   // and the installed files go, the rest stays.
@@ -697,7 +709,7 @@ test("cli-15: a lock recording the app's built-in at a checksum no registry serv
   const listed = await ok(dir, "list");
   assert.match(listed, /^ {2}sublang\/playbooks +18\.1\.0 +built in +not installed$/m, "[cli-6] the built-in read built in and not installed");
   assert.match(listed, new RegExp(`^  demo/tool +${toolVersion} +from the registry +installed$`, "m"), "[cli-6] the rest installed");
-  assert.match(listed, /^ {2}review +not placed: the Spex app installs it$/m, "[cli-6] the built-in's skill not placed, and why");
+  assert.match(listed, /^ {2}review +not placed: the Spex app installs it$/m, "[cli-6] the built-in's playbook not placed, and why");
   assert.doesNotMatch(listed, /Not installed yet/, "[cli-6] the built-in waits for the Spex app, nothing to install");
 
   // Again, it installs as it stands: the built-in named, nothing rewritten.

@@ -18,7 +18,7 @@ Bring the shared package manager and CLI to [DR-266](../decisions/266-spec-packa
 - [x] Whole-package resolution and installation with format 2 requests and locks, the stand-in registry and built-in sources.
 - [x] Format 3 placement, read-only inspection and public playbook and applet lookups.
 - [x] Format 3 package commands, packed CLI coverage and guides for use and upgrades.
-- [ ] Migrated repository inputs, with any unavailable upstream release identified.
+- [x] Migrated repository fixtures and identified the unavailable format 3 source for `sublang/playbooks`.
 - [ ] Integration evidence and guards in step with the change.
 
 ## Tasks
@@ -28,7 +28,9 @@ Bring the shared package manager and CLI to [DR-266](../decisions/266-spec-packa
 3. [x] Switch resolution, registry reads, requests, locks and installs together with the stand-in registry and built-in sources.
 4. [x] Update placement, library inspection and host lookups with integration coverage.
 5. [x] Update the package commands, packed CLI tests and guides.
-6. [ ] Migrate repository fixtures and the project environment when its compatible playbook source is available.
+6. [x] Migrate repository fixtures and the project environment when its compatible playbook source is available.
+   The public index returned 404, the locked registry `spex.pub` did not resolve and the local releases and IDE seed were format 2.
+   Keep `spex.yaml` and `spex.lock` together at the earlier client’s pin of `sublang/playbooks@17.9.0` until a compatible source is available.
 7. [ ] Align guard bindings and kept faults, obtain renewed approvals for changed inputs and record the checks.
 
 ## Verification
@@ -47,6 +49,13 @@ For task 5 run `npm run build`, `node dist/cli.js lint`, `npm run smoke` and `no
 Check packed help, add, remove, install in a fresh clone, update, list, export, publication to the stand-in and interruption in `package-commands.integration.test.ts`.
 Check the default search window and registry failures in `package-registry.integration.test.ts`, and offline migration and refusal before any request edit or lookup of a candidate in `package-upgrade.integration.test.ts`.
 Compare the package and upgrade guides with these flows and the source build instructions.
+
+For task 6 repeat the task 5 build, lint, smoke and test commands, adding `^credential-writes\.` to the test alternatives.
+Run `node --test scripts/skill-atlas.test.mjs` for the shipped skill example and translation.
+Check the public index, the locked registry and any available playbook manifests before replacing the project pin.
+In a scratch project with a copy of the old lock, verify that an unresolved update with format 2 requests preserves both files.
+With a local format 2 playbook release, run `spex migrate` on a copy and compare the public ids, payload bytes and executable flags after flattening.
+Request the converted folder by path, then run `spex update`, `spex install` and `spex list` and check the launchers and unchanged lock on reinstall.
 
 Check the following corrections separately against the task 2 specs and again at delivery with the implementations from tasks 3 and 5:
 

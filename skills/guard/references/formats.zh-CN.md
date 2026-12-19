@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=4e730178aac4eb72607b44574386d14eb641987970f0c4ccc74ca997880b7aa5 own=b5f088f3fde36febd056727a90be9b59cb01dc53177b0d99c30edf15ec03c092 -->
+<!-- skill-atlas:source sha256=f28165b6395f40ac0bb7dcb160e5887f8655609047ed7861468129b68a0934ed own=e129725c2e542fec6135f09734d19ca92ade441049e05e8066e63a39b9933a4b -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -877,7 +877,7 @@ export const events = {
     }
     const report = await exportEnvironment({
       root,
-      lock: { format: 1, requests: '0'.repeat(64), packages },
+      lock: { format: 2, requests: '0'.repeat(64), packages },
       workingFolder: root,
       userHome: null,
       agents: [],
