@@ -27,7 +27,7 @@ It finds the repaired defects of a guard's rule in the commit history, issues an
 - A defect is **carried out** on a commit where one sequence is its incident, by what the test or step behind it really did, matches the model up to the defect's own wrong effect, and that effect is judged forbidden by the rule. A commit is a **control** where the guard reports `Rule proved, code validated` and the same incident ends in the model's effect.
 - A defect is **stopped at its commit** where the commit that introduced it carries it out and that commit's parent is a control, or the fix where the defect came with the behavior.
 - It is **stopped before its fix** where the fix's parent carries it out and the fix is a control. Both pairs are tried; the first outcome is left unclaimed only where the introducing commit cannot be driven.
-- Where the fix is a pair's control and still holds another defect, the nearest later control may stand in for it, named with every commit between.
+- Where the fix is a pair's control and the guard finds something else on it, the nearest later control may stand in for it, named with each commit between that touches the binding's files.
 - A defect carried out with no control is only **seen**, and one tried as the reverse of its fix on today's code, as the guard's one kept fault in a fresh trial, is **caught when restored**.
 - The outcomes are reported apart. A run that did not reach or judge the incident shows nothing about the guard, and a violation it confirmed stands whatever the tests then did.
 - A repair of what the specs of its day required is a change of intent and no defect.
@@ -38,7 +38,7 @@ A script of the skill exports the commit's tree outside the project, lays today'
 No new command or option is added to `spex`: the guard is judged by the same tool that judges it on every change.
 The check record goes with the guard, so the model already checked and proved is not checked again ([DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md)) and a replay only validates the past code against it.
 A past tree that keeps the code elsewhere or offers other calls is fitted by moving paths, carrying test helpers or an adapter that changes only how the binding reaches the same events, never the model, a case, what a probe reports or the code under check.
-The skill writes nothing in the project, calls no agent and never approves.
+The skill writes nothing in the project but a defect ledger the person asks it to update, calls no agent and never approves.
 
 ### 3. History ranks rules of comparable loss
 
@@ -47,6 +47,9 @@ The order is loss, then spread across harms, then history: within one kind of ha
 A first pick with no past defect is marked as such.
 A defect noticed in today's code is still no evidence, and unknown history still carries no penalty.
 A listed defect remains an estimate until `guard-history` runs the drafted guard against it, and stays in the ledger whatever that run shows.
+The ledger is one file both skills read: what was searched and up to which commit, then each defect with its fix, introducing commit, trigger, old effect, rule, release and what a check found.
+Either skill writes it only where the person asks; a later run takes its checked rows as facts, a change of intent among them, and searches only what it does not cover.
+A record of repairs follows where people looked as much as where code breaks, so `guard-candidates` states how far the history can be trusted, and under a thin history lets it decide only between otherwise equal rules while still reading it for the kinds of mistake to look for at the operations of greatest loss.
 
 ## Consequences
 

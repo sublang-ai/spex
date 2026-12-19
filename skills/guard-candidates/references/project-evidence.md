@@ -27,7 +27,25 @@ Read each production diff. Record the trigger and the old, observable wrong resu
 
 A breach found while an earlier guard was drafted, and then repaired, is a past defect like any other. So is a repair a reviewer asked for before release: the defect was committed. Whether the tests of its day passed is a separate fact; claim it only where the history shows it.
 
-Credit a confirmed production fix only when the trigger could reach a violation of this exact rule in a model and a case would very likely distinguish the old effect from the repaired one in the application. Separate opposite directions. Refusing a permitted action provides no evidence of allowing a forbidden one. Separate a change of intent too: read the specs and decisions at the fix's parent, and where they required the old effect, the repair is no defect of the rule. Exclude fixes confined to an exception outside the proposed scope, test-only changes and nearby symptoms. When joint review is requested, count only agreed matches.
+Credit a confirmed production fix only when the trigger could reach a violation of this exact rule in a model and a case would very likely distinguish the old effect from the repaired one in the application. Separate opposite directions. Refusing a permitted action provides no evidence of allowing a forbidden one. Separate a change of intent too: read the specs and decisions at the fix's parent, and where they required the old effect, in words or by a mechanism they laid down, the repair is no defect of the rule. Where they were silent or general and the fix first wrote the precise clause, the committed code had a defect, reported or not. A change log that files a repair under fixes does not settle which it was. Exclude fixes confined to an exception outside the proposed scope, test-only changes and nearby symptoms. When joint review is requested, count only agreed matches.
+
+## The ledger file
+
+The ledger is one Markdown file, shared with `guard-history`. Read it where the person names one, and write it only where the person asks, to the path they give.
+
+It opens with what was searched: the commit the search ended at, the sources, the range of history and any sample. Then one table, a row for each repaired defect:
+
+| Column | Holds |
+| --- | --- |
+| Fix | the commit that repaired it |
+| Introduced | the introducing commit, `unknown`, and whether the defect came with the behavior |
+| Trigger | the events that reached the wrong effect, in order |
+| Old effect | what the code then did |
+| Rule | the one rule it is attributed to, with its item ID or source |
+| Released | whether it reached released code |
+| Checked | `not checked`, or what `guard-history` found: the guard, the outcome and the commit compared |
+
+A row whose `Checked` holds an outcome is a fact: do not search for it or classify it again. A **change of intent** or a defect of the opposite direction stays in the file with that outcome, so that no later search counts it. Search only the history after the recorded commit and the sources the file says were left out, add the new rows as `not checked`, and move the recorded commit forward.
 
 ## Compare assertions with recent changes
 

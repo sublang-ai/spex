@@ -9,6 +9,7 @@ The behavior is specified in [guards](../specs/packages/guards.md).
 The `guard` skill's [SKILL.md](../skills/guard/SKILL.md) drafts a guard with you.
 The [`guard-candidates` skill](../skills/guard-candidates/SKILL.md) recommends rules from your specs, code, tests and history, even if you have no specs yet.
 The [`guard-history` skill](../skills/guard-history/SKILL.md) shows which past defects a guard would have stopped, by running it on the commits that had them.
+Both can share a defect ledger file, as in this repository's [ledger](guard-candidates/defects.md).
 For the shortest path from finding a rule to CI, start with [Guard your first rule](guard-quickstart.md).
 
 Every example below is one small project: a lock that one user holds while others wait.

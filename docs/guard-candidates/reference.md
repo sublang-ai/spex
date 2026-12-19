@@ -6,6 +6,7 @@
 The reference list: the rules of this repository whose guard has been shown, on the repository's own history, to stop at least one defect the code really had.
 Each guard was checked as it stands today against the code of past commits by the [`guard-history`](../../skills/guard-history/SKILL.md) skill, at `cbe7f946`.
 A rule stays on this list only while its guard stops a past defect.
+Every past defect found and what each check showed are kept in the [defect ledger](defects.md).
 
 A guard **stops** a defect where, on a commit that had it, the guard's run finds the defect's own sequence of events ending in an effect the rule forbids, and on a **control** commit without it the guard validates the code and the same sequence ends as the model says.
 
@@ -43,6 +44,25 @@ Out of the guard's reach, and a reason to strengthen it:
 - `guards-82`: a guard named twice on the command line was checked twice (fixed by `6778e31d`). A test written for this review on the code before that fix showed the second block passing after an agent changed the code; the fix's own regression test covers another effect. The guard's tests never name a guard twice.
 - `environments-71`: an install handed no mapping asked its default registry (fixed by `0e24062e`), on a library path the binding does not drive.
 
+## Drafted guards that stop a past defect
+
+A new selection by `guard-candidates`, with the defect history counted, named six more rules.
+A guard was drafted for each and checked against its past defects; an independent audit by GPT-6.3 Astra confirmed the outcomes below from the kept records.
+The four guards here stop a past defect. Each waits on its branch for the owner's review of its item and cases and for `spex approve`.
+
+| Branch | Guard | The rule | Past defect | Introduced | Fixed | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+| `guards/login-rollback` | `cli-30` | A failed Space sign-in puts back the pair it displaced only in place of the pair it was issued, and asks revocation of that issued pair alone. | A sign-in whose record failed signed out through the file store, so the displaced pair was lost. | `6cb5d403`, with the behavior | `d929010c` | Stopped at its commit, against a later control, `c78457de` |
+| | | | The rollback read the slot again as its own pair, put the displaced pair over a later sign-in and asked revocation of that sign-in. | `d929010c` | `c78457de` | Stopped before its fix; seen at its commit, whose parent holds the first defect |
+| `guards/publish-bytes` | `environments-94` | A publication uploads only the bytes it captured and checked. | The folder was checked in one reading and packed in a second, so a rewrite between them was uploaded unchecked. | `b0882584`, with the behavior | `153026d0` | Stopped at its commit and before its fix |
+| `guards/atlas-save` | `skill-atlas-42` | A save of the Atlas's pipelines is written only over the version the page last read, the check and the write being one step among every server. | Two servers sharing a state folder both accepted a save of one version, and the later write replaced the earlier. | `a42a71b3`, with the behavior | `b8669ad7` | Stopped at its commit and before its fix |
+| `guards/keep-folder` | `guards-89` | `spex verify --keep` replaces only a folder whose `spex-verify.txt` opens with Spex's mark as its whole first line. | A first line that only started with the mark was taken for it, and the person's folder was replaced. | `e188d5db` | `a913696c` | Stopped before its fix; seen at its commit, whose parent replaced the folder under the wider rule of its day |
+
+Two drafts stop no past defect and are not offered:
+
+- `guards/record-reuse`: of the three repairs counted for its rule, one changed the intent of its day (`b5be31f2`) and two need events its model lacks, a record another version wrote (`6fda1ffc`) and two guards in one run (`c75822d4`).
+- `guards/fault-copy`: its guard catches two past defects only when their fixes are reversed on today's code (`97f3fb9e`, `56e7ca70`). On past trees one needed a change to a value the probe measures, which no fitting may make, and the other had no way to stage its trigger before its fix.
+
 ## Rules taken off the list
 
 Five guards stop no past defect.
@@ -65,4 +85,5 @@ The guards remain in the repository; whether to keep them is the owner's decisio
 - **Not a guard's work**: a stateless predicate, text parsing, filesystem identity, or an effect that happens in an outside service, however much it protects.
 
 For six of the seven rules the fix was committed on the day the guard was added; only `environments-73` had its defect repaired weeks earlier.
-A search of the history made before those guards were drafted would therefore have found little, which is why [`guard-candidates`](../../skills/guard-candidates/SKILL.md) lets a serious harm keep its strongest rule even with no past defect, marked as such.
+The four drafted guards differ: each of their defects was repaired before any guard existed for its rule, and the ledger found them.
+For the first seven, a search of the history made before those guards were drafted would therefore have found little, which is why [`guard-candidates`](../../skills/guard-candidates/SKILL.md) lets a serious harm keep its strongest rule even with no past defect, marked as such.

@@ -110,12 +110,15 @@ describe("guard-history replay with the real CLI (agent-skills-26)", () => {
     write(dir, SRC, CODE);
     commitAll(dir, "fix: Keep the lock with its holder");
 
-    const violated = await replay(dir, ["--at", defect]);
+    const violated = await replay(dir, ["--at", defect, "--sequence", GETS]);
     const v = violated.summary;
     assert.equal(v.result, "Violated on the code", violated.report);
     assert.equal(v.model, "taken from the check record", violated.report);
     assert.equal(v.checkRecord, "carried");
-    assert.equal(v.verifier, `spex ${JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8")).version}`);
+    const version = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8")).version as string;
+    assert.equal(v.verifier, `spex ${version}`);
+    assert.equal(v.verifierReported, version, "the version the run reports is read from its report");
+    assert.equal(v.verifierDiffers, false);
     const findings = v.findings as string[];
     assert.ok(
       findings.some((finding) => finding.startsWith(`Violated on the code — found at step 2 of the permitted case "${WAITS}"`)),
@@ -127,9 +130,25 @@ describe("guard-history replay with the real CLI (agent-skills-26)", () => {
       violated.report,
     );
 
-    const proved = await replay(dir, ["--at", clean]);
+    // The forbidden case carried out, and its sequence read from the
+    // kept records: the code's effect judged forbidden at its last record.
+    type Kept = { name: string; verdict: string; records: { call: string; effect: string | null; judged: string; model: string | null }[] };
+    type Forbidden = { label: string; carriedOut: boolean; sequences: Kept[] };
+    const gets = (v.forbiddenCases as Forbidden[]).find(({ label }) => label === GETS);
+    assert.ok(gets !== undefined && gets.carriedOut, JSON.stringify(v.forbiddenCases));
+    assert.ok(gets.sequences.length > 0 && gets.sequences.every(({ verdict }) => /^forbidden at record (\d+) of \1$/.test(verdict)), JSON.stringify(gets.sequences));
+    const [asked] = v.sequences as { found: Kept[] }[];
+    assert.ok(asked.found.length > 0, JSON.stringify(v.sequences));
+    const last = asked.found[0].records.at(-1);
+    assert.equal(last?.judged, "forbidden", JSON.stringify(asked.found[0]));
+    assert.ok(last?.model !== null && last?.effect !== null, JSON.stringify(last));
+
+    const proved = await replay(dir, ["--at", clean, "--sequence", GETS]);
     assert.equal(proved.summary.result, "Rule proved, code validated", proved.report);
     assert.equal(proved.summary.model, "taken from the check record", proved.report);
+    const clean1 = (proved.summary.forbiddenCases as Forbidden[]).find(({ label }) => label === GETS);
+    assert.ok(clean1 !== undefined && !clean1.carriedOut, JSON.stringify(proved.summary.forbiddenCases));
+    assert.ok(clean1.sequences.length > 0 && clean1.sequences.every(({ verdict }) => /^the model's effect at each of its \d+ records$/.test(verdict)), JSON.stringify(clean1.sequences));
 
     // The fixture's own kept fault restored on the clean commit, by the
     // same name and bytes the check record's faults part was taken of,

@@ -22,7 +22,7 @@ node <skill>/scripts/replay.mjs --guard <guard> --at <commit> \
   --map packages/cli/src=src --map packages/cli/tsconfig.json=tsconfig.json --keep <folder>
 ```
 
-A mapping moves a path to a place the tree does not hold; the script refuses one that would replace a file. Map everything the binding's `files` name. Where `spex verify` then refuses the guard because a copied file outside `code` holds one of its `sinks`, the commit is not replayed. Look at what matched: the search is by bytes, so a comment or a string matches too, and only a real call there is another route to the guarded effect worth a line in the report.
+A mapping moves a path to a place the tree does not hold; the script refuses one that would replace a file. The mappings apply in the order given, so a file of the old layout that stands in the way, as a workspace's own `package.json` at the root, can be moved aside first. Map everything the binding's `files` name. Where `spex verify` then refuses the guard because a copied file outside `code` holds one of its `sinks`, the commit is not replayed. Look at what matched: the search is by bytes, so a comment or a string matches too, and only a real call there is another route to the guarded effect worth a line in the report.
 
 ## 2. Files the binding names are missing
 
@@ -43,19 +43,22 @@ To see why a build or the tests fail, read the reasons under the result, then ru
 
 ## 4. The calls differ
 
-Write an adapter in a folder outside the project and give it with `--with <folder>`. It holds changed copies of the binding's module, probes or tests at their paths in the project.
+Write an adapter in a folder outside the project and give it with `--with <folder>`. It holds changed copies of the binding's module, probes, tests or the helper files they load, at their paths in the project.
 
 An adapter may change:
 
 - how the module, a probe or a test reaches the same event through the past code's own interface, wired as the past production caller wired it;
 - where a probe hooks an outside event, when the past code makes another call at that point;
-- how an effect is read, when the past code wrote it another way, as long as the reading still reports only what the code did.
+- how an effect is read, when the past code wrote it another way, as long as the reading still reports only what the code did;
+- which interface of each tree reaches the same declared events, where the two commits of a pair offer different ones.
+
+An adapter never changes what a probe measures or the set-up a measured value comes from, such as the mode of a folder whose mode is an effect.
 
 An adapter never changes a translation, a proof, a case, a declared event, value or effect, never makes a probe report what the model expects, and never changes which implementation the past tree runs. Avoid changing `guard.yaml` or `binding.yaml` at all: either makes the model check and the proofs run again. The script refuses such an adapter unless `--redeclare` is given.
 
 Where no adapter can stage an event at its declared place on that tree, say so as a limit of the binding there. It is no result about the defect.
 
-Stop adapting when the past code no longer has the events the model speaks of, or when the adapter would have to stand in for product code. That commit is not replayed.
+Stop adapting when the past code no longer has the events the defect's sequence needs, or every event of the model under a binding with a module, or when the adapter would have to stand in for product code. That commit is not replayed.
 
 ## 5. The defect restored on today's code
 

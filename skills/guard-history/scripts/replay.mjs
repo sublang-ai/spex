@@ -28,9 +28,13 @@ import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync,
+  closeSync,
+  copyFileSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   readdirSync,
   readlinkSync,
@@ -52,7 +56,7 @@ Options
   --guard <guard>        The guard to check, by name (required)
   --at <commit>          The commit whose tree is checked (required)
   --map <then>=<now>     Move a folder or file of that tree to the path it has today,
-                         which the tree must not hold (repeatable)
+                         which the tree must not hold at that moment (repeatable)
   --carry <path>         Lay this path of the working folder over the tree as well (repeatable)
   --with <folder>        Lay the files of this folder over the tree, at the same paths
   --redeclare            Let --with replace the guard's guard.yaml or its binding's
@@ -66,7 +70,13 @@ Options
   --keep <folder>        A new or empty folder outside the project where to leave the tree,
                          the report, replay.json and what spex verify keeps
                          (default: a fresh folder under the system's temp folder)
-  --spex <command>       The spex command (default: spex; e.g. "npx @sublang/spex@<version>")
+  --spex <command>       The spex command (default: spex; e.g. "npx @sublang/spex@<version>";
+                         an installed command is faster, since npx installs into the
+                         kept folder's own npm cache)
+  --sequence <sequence>  Print this sequence of the kept records, by its number in
+                         sequences.txt or its name, or the label of a case it causes,
+                         each record with its params, the code's effect and how it
+                         was judged (repeatable)
   --full                 Give spex verify --full
   --json                 Print the summary as JSON
   -h, --help             Show this help
@@ -86,40 +96,66 @@ keeps it.
 
 The tree is the commit's: each file written from the blob the repository
 holds, with its mode, and each link as a link, fetching nothing and
-running no hook or filter; a submodule is left out and reported. Over it
-are laid, in this order: today's specs, the guard's folder without its
-faults/ and without a check record that is a link, the binding's folder
-and its probes, each --carry, the files of --with, the --fault patch as
-the one file of faults/, the placeholders and the node_modules link. A
-link among what is laid, from the working folder or from --with, is laid
-as the file or folder it leads to, and reported, where it leads to one
-inside the folder it is taken from; one that leads outside it or nowhere
-is refused. A path whose folder leads out of the tree through a link is
-refused, and a link at a path laid over is replaced, never followed.
+running no hook or filter; a submodule is left out and reported. The
+--map entries then apply one after another in the order given, so a
+file of the old layout may be moved aside first to free its path, as
+--map package.json=old/package.json --map packages/cli/package.json=package.json.
+Over the tree are laid, in this order: today's specs, the guard's folder
+without its faults/, the binding's folder and its probes, each --carry,
+the files of --with, the --fault patch as the one file of faults/, the
+placeholders and the node_modules link. A link among what is laid, from
+the working folder or from --with, is laid as the file or folder it
+leads to, and reported, where it leads to one inside the folder it is
+taken from; one that leads outside it or nowhere is refused. A path
+whose folder leads out of the tree through a link is refused, and a link
+at a path laid over is replaced, never followed.
 
-The code is every file under the binding's files, and under its code
-where that names any, except its probes, by its path or by where it
-leads in the tree. A --carry or a file of --with may not replace or
-remove a file the tree holds there: the past code is what is checked;
-one added there is reported. A path of the binding's apart the tree
-lacks gets a placeholder as --absent writes. A binding.yaml whose files,
-code, probes or apart this script cannot read for certain is refused:
-it reads a mapping of plain keys at the line's start, with each of the
-four a block list or a one-line [a, b] list of plain or quoted paths.
+The code is every file under the binding's code, or under its files
+where code names none, except its probes, by its path or by where it
+leads in the tree; with --redeclare, the code of today's declaration and
+of the replacing one alike. The code is protected by the identity of
+each file it holds: no file is written whose path is code or leads to a
+file of the code, and no link is removed that leads to one. A --carry
+or a file of --with that would replace or remove such a file or link is
+refused before anything is laid: the past code is what is checked. The
+specs, the guard's and the binding's folders and the probes laid by
+themselves leave such a file as the commit had it, and it is reported.
+A file added under code is reported. A path of the binding's apart the
+tree lacks gets a placeholder as --absent writes. A binding.yaml whose
+files, code, probes or apart this script cannot read for certain is
+refused: it reads a mapping of plain keys at the line's start, with each
+of the four a block list or a one-line [a, b] list of plain or quoted
+paths.
 
-The check record goes with the guard as the file it is; one the tree
-holds at the end that is a link or no file is removed and reported. With
---fault the patch is kept under a name no check record was taken of, so
-the record's outcome of the kept faults cannot stand for it and it is
-tried afresh; the record itself is not changed.
+The check record goes with the guard as the file it is. One that would
+be laid from a link, or through a folder that is one, whichever option
+names it, is not laid, and what the tree holds there is removed; one
+the tree holds at the end that is a link or no file is removed too;
+either is reported. With --fault the patch is kept under a name no check
+record was taken of, so the record's outcome of the kept faults cannot
+stand for it and it is tried afresh; the record itself is not changed.
+What was laid from the working folder, the --fault patch among it, and
+differs from HEAD is reported as modified, untracked or ignored.
 
 spex verify runs in the tree with no GIT_ variable but
 GIT_CEILING_DIRECTORIES, which keeps it from any repository above,
-without SPEX_AGENT, so no agent is called, and with TMPDIR, TMP, TEMP and
-SPEX_HOME naming folders under the kept folder; that Spex home's tools/
-links to the one of SPEX_HOME (default ~/.spex) where that is outside the
-project, so a TLC kept there is used and not downloaded again. A
-node_modules holding a link back into the project's own files is refused.
+without SPEX_AGENT, so no agent is called, with TMPDIR, TMP, TEMP and
+SPEX_HOME naming folders under the kept folder, and with npm's cache and
+logs there too, so that an npx verifier writes nothing outside it. The
+pinned TLC the user's Spex home (SPEX_HOME, default ~/.spex) holds in
+tools/ is copied into that Spex home where it is there and outside the
+project, and reported; one that is missing or not the pinned bytes is
+downloaded by spex verify into the kept folder. A node_modules holding,
+at any depth, a link into the project outside every node_modules folder
+is refused; the walk reads folders only, following no link.
+
+The summary gives the verifier's version as --version says it and as
+the run reports it, and flags a difference; each forbidden case of the
+guard, as the report tells it and as the kept records judge the
+sequences that cause it; and, where a command of the binding or the
+tests failed, their output, from a rerun of the binding's commands and
+tests in a copy of the tree's declared files, kept under rerun/ (spex
+verify keeps only their status), which takes no part in any result.
 
 Exit status: 0 where spex verify gave the guard a result or a kept fault
 an outcome, 1 where the guard could not be checked, 2 for a usage error,
@@ -129,8 +165,8 @@ prepared.`;
 /** A usage or preparation error: printed, exit 2. */
 class Refusal extends Error {}
 
-const VALUED = ["guard", "at", "with", "fault", "keep", "spex", "modules", "map", "carry", "absent"];
-const MANY = new Set(["map", "carry", "absent"]);
+const VALUED = ["guard", "at", "with", "fault", "keep", "spex", "modules", "map", "carry", "absent", "sequence"];
+const MANY = new Set(["map", "carry", "absent", "sequence"]);
 const FLAGS = new Set(["full", "json", "redeclare"]);
 const OPTION_NAMES = [...VALUED, ...FLAGS, "help"];
 
@@ -142,7 +178,7 @@ function unsplit(word) {
 }
 
 function parseArgs(argv) {
-  const opts = { map: [], carry: [], absent: [], spex: "spex", full: false, json: false, redeclare: false };
+  const opts = { map: [], carry: [], absent: [], sequence: [], spex: "spex", full: false, json: false, redeclare: false };
   const several = (arg) =>
     new Refusal(`one argument holds several options: pass each option as its own word (a shell variable may have gone unsplit): ${arg}`);
   for (let i = 0; i < argv.length; i += 1) {
@@ -441,10 +477,16 @@ const LEFT_OUT = ["node_modules", ".git", ".DS_Store"];
  * folder the entry stands in is resolved, links followed, from the
  * deepest part of it that exists, and must be the tree or under it.
  * The entry itself, where it is a link, is removed and never followed.
- * Where `protect` is given, nothing the tree holds as code is replaced
- * or removed, and each file added as code is noted in `added`.
+ *
+ * Where `protect` is given, the code is kept by identity: no file is
+ * written or removed whose path is code or leads to a file of the code
+ * (`protect.ids`), and no link is removed that leads to one. Under
+ * `refuse` such a write refuses the replay; otherwise the file or link
+ * is left as the commit had it and noted in `kept`. Each file added as
+ * code is noted in `added`. The check record is laid only from a file
+ * reached without a link (`record`).
  */
-function treeWriter(tree) {
+function treeWriter(tree, record) {
   const top = real(tree);
   const full = (path) => join(tree, ...path.split("/"));
   const contain = (path) => {
@@ -468,31 +510,71 @@ function treeWriter(tree) {
     return readdirSync(full(path)).sort().flatMap((name) => entriesAt(`${path}/${name}`));
   };
 
+  /** The first entry at `path` that is code or leads to it, in words. */
+  const guarded = (path, protect) => {
+    if (!protect) return null;
+    const there = full(path);
+    if (stands(there) && protect.ids.has(real(there))) return `${path}: is code the rule depends on`;
+    for (const entry of entriesAt(path)) {
+      if (protect.isCode(entry)) return `${entry}: is code the rule depends on`;
+      if (!lstatSync(full(entry)).isSymbolicLink()) continue;
+      const leads = real(full(entry));
+      const reached = [...protect.ids].sort().find((id) => within(leads, id));
+      if (reached !== undefined) return `${entry}: is a link to code the rule depends on (${relative(top, reached).split(sep).join("/")})`;
+    }
+    return null;
+  };
+  const refusal = (said) => new Refusal(`${said}; a replay checks the past code as it was`);
+
   const write = {
     full,
     holds: (path) => stands(full(path)),
     remove: (path) => rmSync(contain(path), { recursive: true, force: true }),
     /** Nothing at `path` that the tree holds as code may go. */
     keepCode(path, protect) {
-      if (!protect) return;
-      const replaced = entriesAt(path).find(protect.isCode);
-      if (replaced !== undefined) throw new Refusal(`${replaced}: is code the rule depends on; a replay checks the past code as it was`);
+      const hit = guarded(path, protect);
+      if (hit !== null) throw refusal(hit);
     },
-    /** Write a file's bytes at `path`, with its mode. */
+    /** Write a file's bytes at `path`, with its mode; under a keeping
+     * protection, a file or link of the code there stays. */
     file(path, bytes, mode, protect) {
       const target = contain(path);
-      if (stands(target)) {
-        write.keepCode(path, protect);
-        rmSync(target, { recursive: true, force: true });
-      } else if (protect?.isCode(path) && !protect.added.includes(path)) protect.added.push(path);
+      const hit = guarded(path, protect);
+      if (hit !== null) {
+        if (protect.refuse) throw refusal(hit);
+        protect.kept.add(hit.slice(0, hit.indexOf(": ")));
+        return;
+      }
+      if (stands(target)) rmSync(target, { recursive: true, force: true });
+      else if (protect?.isCode(path) && !protect.added.includes(path)) protect.added.push(path);
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, bytes, { mode });
       chmodSync(target, mode);
     },
-    /** Lay what `from` holds over `path`, replacing what stands there. */
+    /** Remove what stands at `path` but the code, which stays and is
+     * noted. */
+    prune(path, protect) {
+      const stat = lstatSync(full(path), { throwIfNoEntry: false });
+      if (stat === undefined) return;
+      const hit = guarded(path, protect);
+      if (hit === null) {
+        write.remove(path);
+        return;
+      }
+      if (stat.isDirectory()) {
+        for (const name of readdirSync(full(path)).sort()) write.prune(`${path}/${name}`, protect);
+        return;
+      }
+      protect.kept.add(hit.slice(0, hit.indexOf(": ")));
+    },
+    /** Lay what `from` holds over `path`, replacing what stands there:
+     * under a refusing protection, refused where code would go; under
+     * a keeping one, the code stays. */
     lay(source, from, path, protect = null) {
-      write.keepCode(path, protect);
-      write.remove(path);
+      if (protect === null || protect.refuse) {
+        write.keepCode(path, protect);
+        write.remove(path);
+      } else write.prune(path, protect);
       write.copy(source, from, path, protect, []);
     },
     /** Lay the files `from` holds at the same paths, replacing only
@@ -502,6 +584,10 @@ function treeWriter(tree) {
         if (LEFT_OUT.includes(name)) continue;
         const path = prefix ? `${prefix}/${name}` : name;
         const at = join(from, name);
+        if (record.leavesOut(source, at, path)) {
+          write.remove(path);
+          continue;
+        }
         const stat = source.read(at, path);
         if (stat.isDirectory()) {
           const target = contain(path);
@@ -519,16 +605,35 @@ function treeWriter(tree) {
     },
     /** Copy `from`, links inside the source followed, to `path`. */
     copy(source, from, path, protect, held) {
+      if (source.skip(from)) return;
+      if (record.leavesOut(source, from, path)) {
+        write.remove(path);
+        return;
+      }
       const stat = source.read(from, path);
       if (stat.isDirectory()) {
         const reached = realpathSync.native(from);
         if (held.includes(reached)) throw new Refusal(`${source.what}: ${path} leads back to a folder that holds it`);
-        mkdirSync(contain(path), { recursive: true });
+        const target = contain(path);
+        const there = statSync(target, { throwIfNoEntry: false });
+        if (there !== undefined && !there.isDirectory()) {
+          // A file of the code where the source has a folder stays.
+          const hit = guarded(path, protect);
+          if (hit !== null && !protect.refuse) {
+            protect.kept.add(hit.slice(0, hit.indexOf(": ")));
+            return;
+          }
+          write.keepCode(path, protect);
+          write.remove(path);
+        }
+        mkdirSync(target, { recursive: true });
         for (const name of readdirSync(from).sort()) {
-          if (LEFT_OUT.includes(name) || source.skip(join(from, name))) continue;
+          if (LEFT_OUT.includes(name)) continue;
           write.copy(source, join(from, name), `${path}/${name}`, protect, [...held, reached]);
         }
-      } else if (stat.isFile()) write.file(path, readFileSync(from), stat.mode & 0o777, protect);
+      } else if (stat.isFile()) {
+        write.file(path, readFileSync(from), stat.mode & 0o777, protect);
+      }
     },
     move(then, now) {
       const from = contain(then);
@@ -551,6 +656,34 @@ function treeWriter(tree) {
 }
 
 /**
+ * The check record's path and how it was laid: a record that would be
+ * laid from a link, or through a folder that is one, in whichever
+ * folder it is taken from, is left out, and the writer removes what
+ * the tree holds there, so no record laid before stands for it.
+ */
+function recordKeeper(path) {
+  const keeper = {
+    path,
+    linked: false,
+    /** Whether the entry `at` of `source`, laid at `laidAt`, is the
+     * record reached through a link: then it is left out. */
+    leavesOut(source, at, laidAt) {
+      if (laidAt !== path) return false;
+      let reached = null;
+      try {
+        reached = realpathSync.native(at);
+      } catch {
+        // A link to nothing.
+      }
+      if (reached === join(source.base, ...path.split("/"))) return false;
+      keeper.linked = true;
+      return true;
+    },
+  };
+  return keeper;
+}
+
+/**
  * A folder files are laid from: the working folder or --with's. Each
  * entry read from it is checked to lead to a file or folder inside it,
  * links followed; one that leads outside it or nowhere is refused, as
@@ -560,6 +693,7 @@ function treeWriter(tree) {
 function sourceFolder(folder, what, skip = () => false) {
   const base = real(folder);
   const source = {
+    base,
     what,
     skip,
     links: [],
@@ -738,14 +872,22 @@ function asText(summary) {
   };
   out.push(`Guard: ${summary.guard}`);
   out.push(`Code of: ${summary.commit.slice(0, 12)} ${summary.subject}`);
-  out.push(`Verifier: ${summary.verifier}`);
+  if (summary.verifierDiffers) {
+    out.push(`Verifier: ${summary.verifier}, but the run reports Spex ${summary.verifierReported}: they differ, and the run's is the one that checked`);
+  } else if (summary.verifierReported === null) out.push(`Verifier: ${summary.verifier}; the run reports no version`);
+  else out.push(`Verifier: ${summary.verifier} (the run reports Spex ${summary.verifierReported})`);
   out.push(`Check record: ${summary.checkRecord}`);
   if (summary.redeclared) out.push("Declaration: replaced by --with, so the model check and the proofs run again");
   out.push(`Modules: ${summary.modules ?? "none linked"}`);
-  out.push(`Spex home: ${summary.spexHome}${summary.tools ? `, its tools/ linked to ${summary.tools}` : ""}`);
+  out.push(`Spex home: ${summary.spexHome}`);
+  const jar = summary.tlcJar;
+  if (jar === null) out.push("TLC: none in the user's Spex home to copy; spex verify downloads it into the replay's home unless SPEX_TLC_JAR names one");
+  else out.push(`TLC: copied from ${jar.from}, ${jar.pinned ? "the pinned bytes" : "not the pinned bytes, so spex verify downloads TLC into the replay's home"}`);
+  out.push(`npm cache: ${summary.npmCache}`);
   list("Submodules left out", summary.submodules);
   list("Placeholders written", summary.placeholders);
   list("Added under code", summary.addedUnderCode);
+  list("Kept as the commit had it, the code the specs, guard, binding or probes laid over", summary.keptAsTheCommitHadIt);
   list("Links laid as what they lead to", summary.linksFollowed);
   if (summary.uncommitted === "unknown") out.push(`Uncommitted in the working folder: unknown — ${summary.uncommittedCause}`);
   else list("Uncommitted in the working folder", summary.uncommitted.map(({ path, state }) => `${path} (${state})`));
@@ -767,6 +909,38 @@ function asText(summary) {
     const detail = !fault.detail ? "" : fault.outcome === "caught" ? ` ${fault.detail}` : ` — ${fault.detail}`;
     out.push(`Kept fault ${fault.name}: ${fault.outcome}${detail}`);
     for (const line of fault.sequence) out.push(`  ${line}`);
+  }
+  if (summary.forbiddenCases.length > 0) {
+    out.push("Each forbidden case on this code:");
+    for (const one of summary.forbiddenCases) {
+      out.push(`  "${one.label}": ${one.carriedOut ? "carried out" : "not carried out"}, the report says: ${one.report}`);
+      if (one.sequences.length === 0) out.push("    no sequence of the kept records causes it");
+      for (const sequence of one.sequences) out.push(`    kept sequence ${sequence.number}, ${sequence.name}: ${sequence.verdict}`);
+    }
+  }
+  for (const { wanted, found, cause } of summary.sequences) {
+    if (cause !== null) out.push(`Sequence ${JSON.stringify(wanted)}: ${cause}`);
+    for (const sequence of found) {
+      const by = sequence.translation ? `, judged by translation ${sequence.translation}` : "";
+      out.push(`Sequence ${sequence.number} of ${sequence.copy}: ${sequence.name} (${sequence.whole}; ${sequence.folder ?? "no run"} ${sequence.place ?? ""}${by})`.replace(" )", ")"));
+      sequence.records.forEach((step, at) => {
+        out.push(`  ${at + 1}. ${step.call}${step.effect === null ? "" : ` -> ${step.effect}`}`);
+        out.push(`     ${step.judged}${step.model === null ? "" : `; the model gives ${step.model}`}`);
+      });
+      out.push(`  ${sequence.verdict}`);
+    }
+  }
+  if (summary.rerun !== null) {
+    const { because, cause, folder, steps } = summary.rerun;
+    out.push(`Failed: ${because}`);
+    if (cause) out.push(`  ${cause}`);
+    else {
+      out.push(`  Rerun for its output, no part of the result, in ${folder}:`);
+      for (const step of steps) {
+        out.push(`  ${step.what} (${step.words.join(" ")}): ${step.ended}; output in ${step.output}`);
+        for (const line of step.excerpt ?? []) out.push(`    ${line}`);
+      }
+    }
   }
   if (summary.fault !== null) out.push(`Fault ${summary.fault} kept as ${summary.faultFile}, a name no check record was taken of`);
   const cause = summary.modelCause ? ` — ${summary.modelCause}` : "";
@@ -802,9 +976,10 @@ function keepFolder(given, rootReal) {
   return keep;
 }
 
-/** Each link of a node_modules folder, at its top, under a scope and
- * under .bin, that leads into the project outside every node_modules
- * folder: an installed package that is the project's own files. */
+/** Each link inside a node_modules folder, at any depth, that leads
+ * into the project outside every node_modules folder: an installed
+ * package that is the project's own files. The walk reads folders
+ * only, follows no link and reads no file. */
 function selfLinks(modules, rootReal) {
   const found = [];
   const look = (folder, prefix) => {
@@ -819,7 +994,7 @@ function selfLinks(modules, rootReal) {
           continue;
         }
         if (within(rootReal, reached) && !relative(rootReal, reached).split(sep).includes("node_modules")) found.push(path);
-      } else if (entry.isDirectory() && prefix === "" && (entry.name.startsWith("@") || entry.name === ".bin")) look(at, `${path}/`);
+      } else if (entry.isDirectory()) look(at, `${path}/`);
     }
   };
   look(modules, "");
@@ -900,6 +1075,454 @@ function exportTree(root, commit, write) {
   return submodules;
 }
 
+// ---------------------------------------------------------------
+// The kept records: what `spex verify --keep` leaves of each sequence
+// ---------------------------------------------------------------
+
+/** One TLA+ value as TLC prints it and Spex writes it: a string, a
+ * number, TRUE, FALSE, Missing, a set, a tuple or a record. Null where
+ * the text is none of these. */
+function parseTla(text) {
+  let at = 0;
+  const space = () => {
+    while (at < text.length && /\s/.test(text[at])) at += 1;
+  };
+  const value = () => {
+    space();
+    if (text.startsWith("<<", at)) {
+      at += 2;
+      return { tuple: items(">>") };
+    }
+    if (text[at] === "{") {
+      at += 1;
+      return { set: items("}") };
+    }
+    if (text[at] === "[") {
+      at += 1;
+      const fields = [];
+      space();
+      if (text[at] === "]") {
+        at += 1;
+        return { record: fields };
+      }
+      for (;;) {
+        space();
+        const name = /^[A-Za-z_][A-Za-z0-9_]*/.exec(text.slice(at));
+        if (!name) throw new Error("a field");
+        at += name[0].length;
+        space();
+        if (!text.startsWith("|->", at)) throw new Error("|->");
+        at += 3;
+        fields.push([name[0], value()]);
+        space();
+        if (text[at] === ",") at += 1;
+        else if (text[at] === "]") {
+          at += 1;
+          return { record: fields };
+        } else throw new Error("a record");
+      }
+    }
+    if (text[at] === '"') {
+      let out = "";
+      at += 1;
+      while (at < text.length && text[at] !== '"') {
+        if (text[at] === "\\") at += 1;
+        out += text[at];
+        at += 1;
+      }
+      at += 1;
+      return out;
+    }
+    const word = /^(-?\d+|TRUE|FALSE|Missing)/.exec(text.slice(at));
+    if (!word) throw new Error("a value");
+    at += word[0].length;
+    if (word[0] === "TRUE" || word[0] === "FALSE") return word[0] === "TRUE";
+    if (word[0] === "Missing") return { missing: true };
+    return Number(word[0]);
+  };
+  const items = (close) => {
+    const found = [];
+    space();
+    if (text.startsWith(close, at)) {
+      at += close.length;
+      return found;
+    }
+    for (;;) {
+      found.push(value());
+      space();
+      if (text[at] === ",") at += 1;
+      else if (text.startsWith(close, at)) {
+        at += close.length;
+        return found;
+      } else throw new Error("a list");
+    }
+  };
+  try {
+    const read = value();
+    space();
+    return at === text.length ? read : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A TLA+ value in a report's words: a string as itself where it can
+ * be read as nothing else, a set between braces, nothing as `none`. */
+function shownTla(value) {
+  if (typeof value === "string") return value !== "" && !/[\s,{}=":]/.test(value) && !/^(none|true|false|-?\d+)$/.test(value) ? value : JSON.stringify(value);
+  if (typeof value !== "object" || value === null) return String(value);
+  if (value.missing) return "none";
+  if (value.set) return `{${value.set.map(shownTla).join(", ")}}`;
+  if (value.record) return value.record.map(([name, one]) => `${name}=${shownTla(one)}`).join(" ");
+  return `<<${value.tuple.map(shownTla).join(", ")}>>`;
+}
+
+/** One record of `SpexRecord` as a step: the event with its params,
+ * and the effect the code gave, or null where it gave none. */
+function recordStep(text) {
+  const read = parseTla(text);
+  const [call, effect] = read?.tuple ?? [];
+  if (!call?.record) return { call: text, effect: null };
+  const event = call.record.find(([name]) => name === "event");
+  const params = call.record.filter(([name]) => name !== "event");
+  const shown = [event ? shownTla(event[1]) : "?", ...params.map(([name, one]) => `${name}=${shownTla(one)}`)].join(" ");
+  const gave = effect?.record && effect.record.length > 0 ? shownTla(effect) : null;
+  return { call: shown, effect: gave };
+}
+
+/** A run folder's `SpexRecords.tla`: its records, its sequences by
+ * their places, and the translation that judged them. */
+function readRecordsModule(file) {
+  const lines = readFileSync(file, "utf8").split(/\r?\n/);
+  const translation = /walked through the model of translation (\S+?)\.?$/.exec(lines.find((line) => line.includes("walked through the model of translation")) ?? "")?.[1] ?? null;
+  const records = [];
+  const sequences = [];
+  let part = null;
+  let current = null;
+  for (const line of lines) {
+    if (line === "SpexRecord == <<") part = "records";
+    else if (line === "SpexSequence == <<") part = "sequences";
+    else if (line === ">>") part = null;
+    else if (part === "records") records.push(line.trim().replace(/\s*\\\* \d+$/, "").replace(/,$/, ""));
+    else if (part === "sequences") {
+      if (/^\s*\\\* \d+: /.test(line)) {
+        current = [];
+        sequences.push(current);
+      } else if (current !== null) current.push(...(line.match(/\d+/g) ?? []).map(Number));
+    }
+  }
+  return { translation, records, sequences };
+}
+
+/** What TLC printed of each sequence in a run folder's
+ * `SpexRecords.user`: by its number there, the records matched, what
+ * the model says of the first not matched and the model's effect. */
+function readJudged(file) {
+  const judged = new Map();
+  if (!existsSync(file)) return judged;
+  for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
+    const read = parseTla(line.trim());
+    const [what, k, tuple] = read?.tuple ?? [];
+    const [matched, , said, model] = tuple?.tuple ?? [];
+    if (what !== "sequence" || typeof k !== "number" || typeof matched !== "number" || typeof said !== "string") continue;
+    judged.set(k, { matched, said, model: model?.record ? shownTla(model) : null });
+  }
+  return judged;
+}
+
+/** The lines of one `sequences*.txt`: each sequence with its run
+ * folder, its number there, its name and whether it is whole. */
+function readSequenceList(file) {
+  const found = [];
+  for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
+    const one = /^(?:(\S+) (\d+)|no run): (.*?): (whole|not whole: .*); (\d+) records?, (\d+) handed to TLC$/.exec(line);
+    if (one) {
+      found.push({ number: found.length + 1, folder: one[1] ?? null, place: one[2] ? Number(one[2]) : null, name: one[3], whole: one[4], records: Number(one[5]) });
+    }
+  }
+  return found;
+}
+
+/**
+ * One sequence as the kept files give it: each record handed to TLC
+ * with the code's effect and how the walk of the first translation
+ * judged it. The walk stops at the first record not matched, so the
+ * records after it are not judged.
+ */
+function sequenceOf(kept, entry) {
+  const shown = { number: entry.number, name: entry.name, whole: entry.whole, folder: entry.folder, place: entry.place, translation: null, records: [], verdict: null };
+  if (entry.folder === null) {
+    shown.verdict = "not judged: no run of TLC holds it";
+    return shown;
+  }
+  const folder = join(kept, entry.folder);
+  const module = join(folder, "SpexRecords.tla");
+  if (!existsSync(module)) {
+    shown.verdict = `not told: ${entry.folder}/SpexRecords.tla is not kept`;
+    return shown;
+  }
+  const { translation, records, sequences } = readRecordsModule(module);
+  shown.translation = translation;
+  const places = sequences[entry.place - 1] ?? [];
+  const judged = readJudged(join(folder, "SpexRecords.user")).get(entry.place);
+  places.forEach((place, at) => {
+    const step = recordStep(records[place - 1] ?? "?");
+    let judgedAs = "not told";
+    if (judged !== undefined) {
+      if (at < judged.matched) judgedAs = "matched";
+      else if (at === judged.matched && judged.said !== "matched") judgedAs = judged.said;
+      else judgedAs = "not judged";
+    }
+    shown.records.push({ ...step, judged: judgedAs, model: judged !== undefined && at === judged.matched && judged.said !== "matched" ? judged.model : null });
+  });
+  if (judged === undefined) shown.verdict = `not told: ${entry.folder}/SpexRecords.user holds no line of it`;
+  else if (judged.said === "matched") shown.verdict = places.length === 1 ? "the model's effect at its one record" : `the model's effect at each of its ${places.length} records`;
+  else shown.verdict = `${judged.said} at record ${judged.matched + 1} of ${places.length}`;
+  return shown;
+}
+
+/** The copies whose sequences the kept folder lists: the project's
+ * code first, then each kept fault's. */
+function keptCopies(kept) {
+  if (!existsSync(kept)) return [];
+  return readdirSync(kept)
+    .filter((name) => /^sequences(-.+)?\.txt$/.test(name))
+    .sort((a, b) => (a === "sequences.txt" ? -1 : b === "sequences.txt" ? 1 : a < b ? -1 : 1))
+    .map((name) => ({ copy: name === "sequences.txt" ? "the code" : `kept fault ${name.slice("sequences-".length, -".txt".length)}`, list: readSequenceList(join(kept, name)) }));
+}
+
+/** The sequences `--sequence` names: by number, by name, or by the
+ * label of a case it causes. */
+function chosenSequences(list, wanted) {
+  if (/^\d+$/.test(wanted)) return list.filter((entry) => entry.number === Number(wanted));
+  const exact = list.filter((entry) => entry.name === wanted);
+  if (exact.length > 0) return exact;
+  const quoted = list.filter((entry) => entry.name.includes(`"${wanted}"`));
+  return quoted.length > 0 ? quoted : list.filter((entry) => entry.name.includes(wanted));
+}
+
+/**
+ * Each forbidden case of the guard, from the report's own lines, with
+ * how this code stood against it: carried out where the report says
+ * the code as it stands does it; and the verdict of each sequence of
+ * the kept records that causes it.
+ */
+function forbiddenCases(block, kept) {
+  const project = keptCopies(kept).find((one) => one.copy === "the code")?.list ?? [];
+  const cases = [];
+  for (const line of block) {
+    const one = /^  Forbidden case "(.*)": (.*)$/.exec(line);
+    if (!one) continue;
+    const sequences = project.filter((entry) => entry.name.includes(`the forbidden case "${one[1]}"`)).map((entry) => sequenceOf(kept, entry));
+    cases.push({ label: one[1], report: one[2], carriedOut: one[2] === "the code as it stands does this", sequences });
+  }
+  return cases;
+}
+
+// ---------------------------------------------------------------
+// A rerun of the binding's commands and tests, for their output
+// ---------------------------------------------------------------
+
+/** The words of a one-line flow list, plain or quoted; null where one
+ * is in another form. */
+function flowList(inner) {
+  const found = [];
+  for (const word of inner.trim() === "" ? [] : flowWords(inner)) {
+    const text = word.trim();
+    const quoted = /^"([^"\\]*)"$/.exec(text) ?? /^'([^']*)'$/.exec(text);
+    if (quoted) found.push(quoted[1]);
+    else if (text !== "" && !/^[\s#'"&*!|>%@`{}[\],]/.test(text) && !text.includes(": ")) found.push(text);
+    else return null;
+  }
+  return found;
+}
+
+/** binding.yaml's `commands` and `tests` where they are written as
+ * block lists of one-line lists and a one-line list; a cause where
+ * not, since they are read only to rerun them. */
+function readRunnable(raw) {
+  const lines = raw.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const commands = [];
+  let tests = null;
+  let key = null;
+  for (const line of lines) {
+    if (/^\s*(#.*)?$/.test(line) || /^---\s*$/.test(line)) continue;
+    const head = /^([A-Za-z_][A-Za-z0-9_-]*)[ \t]*:(.*)$/.exec(line);
+    if (head) {
+      key = head[1];
+      const value = (beforeComment(head[2]) ?? "").trim();
+      if (key === "commands" && value !== "") return { cause: "commands are not written as a block list of one-line lists" };
+      if (key === "tests" && value !== "" && value !== "~" && value !== "null") {
+        tests = value.startsWith("[") && value.endsWith("]") ? flowList(value.slice(1, -1)) : null;
+        if (tests === null) return { cause: "tests are not written as a one-line list" };
+      }
+      continue;
+    }
+    if (key === "commands") {
+      const entry = /^\s+-[ \t]+\[(.*)\]$/.exec((beforeComment(line) ?? "").trimEnd());
+      const words = entry ? flowList(entry[1]) : null;
+      if (words === null || words.length === 0) return { cause: "commands are not written as a block list of one-line lists" };
+      commands.push(words);
+    } else if (key === "tests") return { cause: "tests are not written as a one-line list" };
+  }
+  return { commands, tests };
+}
+
+/** Copy `from`, links followed, to `to`, leaving out node_modules and
+ * .git; each folder copied is listed in `folders`. */
+function copyFollowing(from, to, rel, folders, held = []) {
+  const stat = statSync(from, { throwIfNoEntry: false });
+  if (stat === undefined) return;
+  if (stat.isDirectory()) {
+    const reached = realpathSync.native(from);
+    if (held.includes(reached)) return;
+    mkdirSync(to, { recursive: true });
+    folders.add(rel);
+    for (const name of readdirSync(from).sort()) {
+      if (LEFT_OUT.includes(name)) continue;
+      copyFollowing(join(from, name), join(to, name), rel === "" ? name : `${rel}/${name}`, folders, [...held, reached]);
+    }
+  } else if (stat.isFile()) {
+    mkdirSync(dirname(to), { recursive: true });
+    writeFileSync(to, readFileSync(from), { mode: stat.mode & 0o777 });
+  }
+}
+
+/** The last `count` lines of a text that are not blank. */
+function lastLines(text, count) {
+  return text.split(/\r?\n/).filter((line) => line.trim() !== "").slice(-count);
+}
+
+/** The first failing test a test runner printed, with the lines that
+ * tell its failure: node --test's `not ok` or `✖` line, or another
+ * runner's `FAIL` line, and what follows it; null where none is found. */
+function firstFailing(text) {
+  const lines = text.split(/\r?\n/);
+  const at = lines.findIndex((line) => /^\s*not ok \d+ /.test(line) || /^\s*✖ /.test(line) || /^\s*(FAIL|×) /.test(line));
+  if (at < 0) return null;
+  const found = [lines[at]];
+  for (const line of lines.slice(at + 1, at + 40)) {
+    if (/^\s*(ok|not ok) \d+ /.test(line) || /^\s*[✔✖] /.test(line)) break;
+    found.push(line);
+  }
+  return found.filter((line) => line.trim() !== "").slice(0, 25);
+}
+
+/**
+ * Rerun the binding's commands, then its tests, in a copy of the
+ * tree's declared files and the binding's folder as Spex makes one,
+ * with the project's node_modules linked in, each command's output and
+ * the tests' kept under `<keep>/rerun/`. It takes no part in any
+ * result: Spex keeps only their status, and the rerun gives their words.
+ */
+function rerun({ keep, tree, lists, bindingFolder, runnable, env, seconds }) {
+  const folder = join(keep, "rerun");
+  const copy = join(folder, "copy");
+  const temp = join(folder, "temp");
+  const records = join(folder, "records");
+  for (const one of [copy, temp, records]) mkdirSync(one, { recursive: true });
+  const folders = new Set([""]);
+  for (const path of [...lists.files, bindingFolder]) {
+    const parts = path.split("/");
+    for (let k = 1; k < parts.length; k += 1) folders.add(parts.slice(0, k).join("/"));
+    copyFollowing(join(tree, ...parts), join(copy, ...parts), path, folders);
+  }
+  for (const path of folders) {
+    const modules = join(tree, ...path.split("/").filter(Boolean), "node_modules");
+    if (!statSync(modules, { throwIfNoEntry: false })?.isDirectory()) continue;
+    const at = join(copy, ...path.split("/").filter(Boolean), "node_modules");
+    if (stands(at)) continue;
+    mkdirSync(dirname(at), { recursive: true });
+    symlinkSync(realpathSync.native(modules), at, "junction");
+  }
+  const steps = [];
+  const run = (what, words, file, extra = {}) => {
+    const out = join(folder, file);
+    const fd = openSync(out, "w");
+    let ran;
+    try {
+      const program = words[0] === "node" ? process.execPath : words[0];
+      ran = spawnSync(program, words.slice(1), {
+        cwd: copy,
+        env: { ...env, TMPDIR: temp, TMP: temp, TEMP: temp, ...extra },
+        stdio: ["ignore", fd, fd],
+        timeout: seconds * 1000,
+        windowsHide: true,
+      });
+    } finally {
+      closeSync(fd);
+    }
+    const text = readFileSync(out, "utf8");
+    const ended = ran.error ? `could not start: ${ran.error.message}` : ran.signal ? `ended by ${ran.signal}` : `status ${ran.status}`;
+    const step = { what, words, ended, ok: !ran.error && ran.status === 0, output: out };
+    if (!step.ok) step.excerpt = (what === "tests" && firstFailing(text)) || lastLines(text, 20);
+    steps.push(step);
+    return step.ok;
+  };
+  let ok = true;
+  for (const [index, words] of runnable.commands.entries()) {
+    ok = run(`command ${index + 1}`, words, `command-${index + 1}.txt`);
+    if (!ok) break;
+  }
+  if (ok && runnable.tests !== null) run("tests", runnable.tests, "tests.txt", { SPEX_RECORDS: records });
+  return { folder, steps };
+}
+
+/** The pinned TLC jar, as src/guards/tlc.ts names and checks it. */
+const TLC_JAR = "tla2tools-1.7.4.jar";
+const TLC_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88";
+
+/** The version in a line such as `spex 5.0.0` or `Spex 5.0.0`. */
+const versionIn = (line) => /\d+\.\d+\.\d+[^\s,]*/.exec(line ?? "")?.[0] ?? null;
+
+/** The code test of one declaration: a path is code where it is under
+ * the declaration's code, or under its files where code names none,
+ * by its words or by where it leads in the tree, and no probe, which an
+ * adapter may replace wherever it stands. */
+function codeTest(lists, full) {
+  const reaches = (entry, path) => {
+    if (!stands(full(entry))) return false;
+    try {
+      return within(realpathSync.native(full(entry)), real(full(path)));
+    } catch {
+      return false;
+    }
+  };
+  return (path) => {
+    const parts = path.split("/");
+    if (parts.includes("node_modules") || parts.includes(".git")) return false;
+    const reached = real(full(path));
+    if (lists.probes.includes(path) || lists.probes.some((probe) => stands(full(probe)) && real(full(probe)) === reached)) return false;
+    const byWords = under(path, lists.files) && (lists.code.length === 0 || under(path, lists.code));
+    const byIdentity = lists.files.some((entry) => reaches(entry, path)) && (lists.code.length === 0 || lists.code.some((entry) => reaches(entry, path)));
+    return byWords || byIdentity;
+  };
+}
+
+/** The identity of each file of the code: each file reached from the
+ * declarations' files, links followed inside the tree, that is code. */
+function codeIdentities(tree, entries, isCode) {
+  const top = real(tree);
+  const ids = new Set();
+  const walk = (path, held) => {
+    const at = join(tree, ...path.split("/"));
+    let reached;
+    try {
+      reached = realpathSync.native(at);
+    } catch {
+      return;
+    }
+    if (!within(top, reached)) return;
+    const stat = statSync(at);
+    if (stat.isDirectory()) {
+      if (held.includes(reached)) return;
+      for (const name of readdirSync(at).sort()) if (!LEFT_OUT.includes(name)) walk(`${path}/${name}`, [...held, reached]);
+    } else if (stat.isFile() && isCode(path)) ids.add(reached);
+  };
+  for (const entry of entries) walk(entry, []);
+  return ids;
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
@@ -943,7 +1566,12 @@ function main() {
   if (!stands(here(declarationFile))) throw new Refusal(`${declarationFile}: no such binding`);
   const declaration = declared(declarationFile);
   const lists = readDeclaration(declaration.text, declarationFile);
+  // With --redeclare, today's declaration's code is protected beside
+  // the replacing one's.
+  const todayLists = declaration.replaced ? readDeclaration(readFileSync(here(declarationFile), "utf8"), declarationFile) : lists;
   const redeclared = guardDeclared.replaced || declaration.replaced;
+  const runnable = readRunnable(declaration.text);
+  const limit = Number(/^limits:.*\bseconds:\s*(\d+)/m.exec(guardDeclared.text)?.[1] ?? 300);
 
   const named = git(root, ["rev-parse", "--verify", "--quiet", "--end-of-options", `${opts.at}^{commit}`]);
   if (named.status !== 0) throw new Refusal(`no commit: ${opts.at}`);
@@ -978,22 +1606,40 @@ function main() {
   const kept = join(keep, "verify");
   const temp = join(keep, "temp");
   const home = join(keep, "home");
+  const npm = join(keep, "npm");
   for (const folder of [tree, temp, home]) mkdirSync(folder);
 
   // The verifier's environment: no Git variable leads it to the
   // project's repository, none above the folder is found, no agent is
-  // named, and its temp folder and Spex home are the replay's own. The
-  // home's tools/ is the user's, where that lies outside the project,
-  // so a TLC kept there is read and not downloaded again.
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^GIT_/i.test(name) && name.toUpperCase() !== "SPEX_AGENT"));
+  // named, and its temp folder, Spex home and npm cache and logs are the
+  // replay's own, so an npx verifier writes nothing outside it.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([name]) => !/^GIT_/i.test(name) && name.toUpperCase() !== "SPEX_AGENT" && !/^npm_config_(cache|logs_dir|logs_max|update_notifier)$/i.test(name),
+    ),
+  );
   env.GIT_CEILING_DIRECTORIES = [...new Set([real(keep), keep])].join(delimiter);
-  Object.assign(env, { TMPDIR: temp, TMP: temp, TEMP: temp, SPEX_HOME: home });
-  const userTools = join(process.env.SPEX_HOME?.trim() ? resolve(process.env.SPEX_HOME.trim()) : join(homedir(), ".spex"), "tools");
-  let tools = null;
-  if (statSync(userTools, { throwIfNoEntry: false })?.isDirectory() && !within(rootReal, real(userTools))) {
-    symlinkSync(real(userTools), join(home, "tools"), "junction");
-    tools = real(userTools);
+  Object.assign(env, {
+    TMPDIR: temp,
+    TMP: temp,
+    TEMP: temp,
+    SPEX_HOME: home,
+    npm_config_cache: join(npm, "cache"),
+    npm_config_logs_dir: join(npm, "logs"),
+    npm_config_update_notifier: "false",
+  });
+
+  // The pinned TLC of the user's Spex home, copied, never linked: a
+  // missing or stale one is downloaded into the replay's home.
+  const userJar = join(process.env.SPEX_HOME?.trim() ? resolve(process.env.SPEX_HOME.trim()) : join(homedir(), ".spex"), "tools", TLC_JAR);
+  let tlcJar = null;
+  if (statSync(userJar, { throwIfNoEntry: false })?.isFile() && !within(rootReal, real(userJar))) {
+    mkdirSync(join(home, "tools"));
+    copyFileSync(userJar, join(home, "tools", TLC_JAR));
+    const pinned = createHash("sha256").update(readFileSync(join(home, "tools", TLC_JAR))).digest("hex") === TLC_SHA256;
+    tlcJar = { from: real(userJar), pinned };
   }
+
   const [command, ...first] = words(opts.spex);
   if (!command) throw new Refusal("--spex: no command");
   const spawn = (args, extra = {}) =>
@@ -1001,11 +1647,13 @@ function main() {
 
   // A comparison needs the verifier it ran: one that cannot say its
   // version is not run.
-  const asked = spawn(["--version"], { timeout: 60_000 });
+  const asked = spawn(["--version"], { timeout: 600_000 });
   const verifier = asked.status === 0 ? asked.stdout.trim().split(/\r?\n/)[0] : "";
   if (!verifier) throw new Refusal(`${opts.spex} --version said no version: a replay needs an identified verifier`);
 
-  const write = treeWriter(tree);
+  const recordPath = `${guardFolder}/checked.json`;
+  const record = recordKeeper(recordPath);
+  const write = treeWriter(tree, record);
   const submodules = exportTree(root, commit, write);
 
   for (const { then, now } of opts.map) {
@@ -1014,49 +1662,27 @@ function main() {
     write.move(then, now);
   }
 
-  // The code the rule depends on, as Spex takes it: under `files`, and
-  // under `code` where it names any, by its path or by where it leads in
-  // the tree, and no probe, which an adapter may replace wherever it
-  // stands.
+  // The code the rule depends on, as Spex takes it, by the declaration
+  // in force and, with --redeclare, today's as well; and the identity
+  // of each of its files in the tree, which nothing laid may replace.
   const full = (path) => join(tree, ...path.split("/"));
-  const reaches = (entry, path) => {
-    if (!stands(full(entry))) return false;
-    try {
-      return within(realpathSync.native(full(entry)), real(full(path)));
-    } catch {
-      return false;
-    }
-  };
-  const isCode = (path) => {
-    const parts = path.split("/");
-    if (parts.includes("node_modules") || parts.includes(".git")) return false;
-    const reached = real(full(path));
-    if (lists.probes.includes(path) || lists.probes.some((probe) => stands(full(probe)) && real(full(probe)) === reached)) return false;
-    const byWords = under(path, lists.files) && (lists.code.length === 0 || under(path, lists.code));
-    const byIdentity = lists.files.some((entry) => reaches(entry, path)) && (lists.code.length === 0 || lists.code.some((entry) => reaches(entry, path)));
-    return byWords || byIdentity;
-  };
-  // The past code stays as the commit held it: nothing carried or laid
-  // from --with replaces or removes a file the tree holds under code.
-  // A file under code the tree lacks may be added, and is reported.
-  const protect = { isCode, added: [] };
+  const tests = [codeTest(lists, full), ...(todayLists === lists ? [] : [codeTest(todayLists, full)])];
+  const isCode = (path) => tests.some((test) => test(path));
+  const ids = codeIdentities(tree, [...new Set([...lists.files, ...todayLists.files])], isCode);
+  const refusing = { isCode, ids, refuse: true, added: [], kept: new Set() };
+  const keeping = { isCode, ids, refuse: false, added: refusing.added, kept: refusing.kept };
 
-  // Today's specs, guard, binding and probes, then what was asked for.
-  // The kept faults and a check record that is a link are not read.
-  const recordPath = `${guardFolder}/checked.json`;
-  const todayRecordLinked = lstatSync(here(recordPath), { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
-  const notRead = [here(`${guardFolder}/faults`), here(recordPath)];
-  const working = sourceFolder(root, "the working folder", (at) => notRead.includes(at) && (at !== here(recordPath) || todayRecordLinked));
-  for (const path of carried) write.lay(working, here(path), path);
-  for (const path of opts.carry) write.lay(working, here(path), path, protect);
-  // A check record --with gives as a link takes the place of the one
-  // laid, and is not read either.
-  const withRecord = withFolder && join(withFolder, ...recordPath.split("/"));
-  const withRecordLinked = withRecord !== null && (lstatSync(withRecord, { throwIfNoEntry: false })?.isSymbolicLink() ?? false);
+  // Today's specs, guard, binding and probes, which leave the code as
+  // the commit had it, then what was asked for, which may not touch it.
+  // The kept faults are not read, nor a check record from a link.
+  const faultsFolder = here(`${guardFolder}/faults`);
+  const working = sourceFolder(root, "the working folder", (at) => at === faultsFolder);
+  for (const path of carried) write.lay(working, here(path), path, keeping);
+  for (const path of opts.carry) write.lay(working, here(path), path, refusing);
   let over = null;
   if (withFolder) {
-    over = sourceFolder(withFolder, "--with", (at) => withRecordLinked && at === withRecord);
-    write.layOver(over, withFolder, "", protect);
+    over = sourceFolder(withFolder, "--with");
+    write.layOver(over, withFolder, "", refusing);
   }
 
   // The kept faults: none, or the --fault patch alone, under a name no
@@ -1071,13 +1697,14 @@ function main() {
   }
 
   // The check record as the tree holds it now, after every overlay: one
-  // that is a link or no file is not carried.
+  // laid from a link was left out; one that is a link or no file is not
+  // carried.
   const recordStat = lstatSync(write.full(recordPath), { throwIfNoEntry: false });
-  let checkRecord = todayRecordLinked ? "linked, not carried" : "none";
-  if (withRecordLinked || recordStat?.isSymbolicLink()) checkRecord = "linked, not carried";
+  let checkRecord = record.linked ? "linked, not carried" : "none";
+  if (recordStat?.isSymbolicLink()) checkRecord = "linked, not carried";
   else if (recordStat?.isFile()) checkRecord = "carried";
   else if (recordStat) checkRecord = "not a file, not carried";
-  if (recordStat && (withRecordLinked || !recordStat.isFile())) write.remove(recordPath);
+  if (recordStat && !recordStat.isFile()) write.remove(recordPath);
 
   // Placeholders where a path must stand and the past tree has none.
   const placeholders = [];
@@ -1098,8 +1725,15 @@ function main() {
     linkedModules = real(modules);
   }
 
-  // How what was read from the working folder stands against HEAD.
-  const standing = provenance(root, working.files);
+  // How what was read from the working folder, the --fault patch and
+  // --with's files where they lie in the project, stands against HEAD.
+  const inProject = (path) => (within(rootReal, path) ? relative(rootReal, path).split(sep).join("/") : null);
+  const fromProject = [
+    ...working.files,
+    ...(faultPatch ? [inProject(real(faultPatch))] : []),
+    ...(over ? over.files.map((path) => inProject(join(over.base, ...path.split("/")))) : []),
+  ].filter((path) => path !== null && path !== "" && !path.startsWith(".."));
+  const standing = provenance(root, fromProject);
 
   const args = ["verify", ...(opts.full ? ["--full"] : []), "--keep", kept, opts.guard];
   const started = Date.now();
@@ -1110,20 +1744,59 @@ function main() {
   const reportFile = join(keep, "report.txt");
   writeFileSync(reportFile, report);
 
+  const block = blockOf(report, opts.guard);
   const told = summarize(report, opts.guard);
   // The kept fault by the name it was given, with the name it was kept under.
   const laidName = faultFile && basename(faultFile, ".patch");
   const fault = faultPatch ? basename(faultPatch, ".patch") : null;
   for (const one of told.faults) if (one.name === laidName) Object.assign(one, { name: fault, keptAs: laidName });
 
+  // The version the run itself reports, against --version's.
+  const reportedLine = block.find((line) => /^ {4}Spex \S+, Node /.test(line));
+  const verifierReported = reportedLine ? versionIn(reportedLine) : null;
+  const verifierDiffers = verifierReported !== null && versionIn(verifier) !== verifierReported;
+
+  // What the kept records tell of each forbidden case and of each
+  // sequence asked for.
+  const keptGuard = join(kept, opts.guard);
+  const cases = forbiddenCases(block, keptGuard);
+  const sequences = [];
+  for (const wanted of opts.sequence) {
+    const copies = keptCopies(keptGuard);
+    const found = copies.flatMap(({ copy, list }) => chosenSequences(list, wanted).map((entry) => ({ copy, ...sequenceOf(keptGuard, entry) })));
+    sequences.push({ wanted, found, cause: copies.length === 0 ? `${keptGuard} holds no sequences.txt` : found.length === 0 ? "no kept sequence has this number or name" : null });
+  }
+
+  // Where the project's run failed at a command of the binding or at
+  // the tests, their output, which Spex does not keep.
+  let inFault = false;
+  const projectLines = block.filter((line) => {
+    if (/^ {2}\S/.test(line)) inFault = line.startsWith("  Kept fault ");
+    return !inFault;
+  });
+  const failing = /(?:a failing binding: )?command \d+ \(.*\) (?:ended with status|ended early|could not start).*|the tests ended with status.*/;
+  const failedAt = projectLines.map((line) => failing.exec(line)?.[0]).find((found) => found !== undefined) ?? null;
+  let rerunOf = null;
+  if (failedAt !== null) {
+    rerunOf =
+      "cause" in runnable
+        ? { because: failedAt.trim(), cause: `not rerun: ${runnable.cause}` }
+        : { because: failedAt.trim(), ...rerun({ keep, tree, lists, bindingFolder, runnable, env, seconds: limit }) };
+  }
+
   const summary = {
     guard: opts.guard,
     commit,
     subject,
     verifier,
+    verifierReported,
+    verifierDiffers,
     checkRecord,
     redeclared,
     ...told,
+    forbiddenCases: cases,
+    sequences,
+    rerun: rerunOf,
     fault,
     faultFile,
     spexExit: run.status,
@@ -1137,16 +1810,19 @@ function main() {
       fault: faultPatch,
       absent: opts.absent,
       modules: modulesFolder,
+      sequence: opts.sequence,
       full: opts.full,
       spex: opts.spex,
     },
     modules: linkedModules,
     spexHome: home,
-    tools,
+    tlcJar,
+    npmCache: env.npm_config_cache,
     temp,
     submodules,
     placeholders,
-    addedUnderCode: protect.added,
+    addedUnderCode: refusing.added,
+    keptAsTheCommitHadIt: [...refusing.kept].sort(),
     linksFollowed: [...working.links, ...(over?.links ?? [])],
     uncommitted: standing.states ?? "unknown",
     uncommittedCause: standing.cause ?? null,
