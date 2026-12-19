@@ -46,7 +46,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, delimiter, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, delimiter, dirname, extname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 
 const USAGE = `Usage: node replay.mjs --guard <guard> --at <commit> [options]
 
@@ -328,6 +328,58 @@ function real(path) {
   }
 }
 
+/** A link's text as the file system reads it: its names in turn, an
+ * empty name or `.` read as nothing, and whether it ends in a separator
+ * (or `.`), so that what it reaches must be a folder. */
+function linkParts(target) {
+  const names = target.split(/[\\/]/);
+  const dirOnly = names.length > 1 && (names.at(-1) === "" || names.at(-1) === ".");
+  return { parts: names.filter((name) => name !== "" && name !== "."), dirOnly };
+}
+
+/**
+ * Where an absolute link target leads, read as the file system reads it,
+ * hop by hop: from the root of the file system each name in turn, each
+ * link met outside `base` followed by its own text, `..` taken from the
+ * folder reached, until the walk enters `base` (a real path). Then the
+ * names left, relative to `base`, for the caller to walk on, so that a
+ * link inside `base` that the target passes through is met as an entry
+ * of its own. Null where the walk never enters `base`.
+ */
+function enterFrom(base, target) {
+  let { root } = parse(target);
+  let at = root;
+  let parts = linkParts(target.slice(root.length)).parts;
+  let hops = 0;
+  for (;;) {
+    const inside = relative(base, at);
+    if (inside === "" || (!inside.startsWith("..") && !isAbsolute(inside))) return [...inside.split(sep).filter(Boolean), ...parts];
+    if (parts.length === 0) return null;
+    const name = parts.shift();
+    if (name === "..") {
+      at = dirname(at);
+      continue;
+    }
+    const next = join(at, name);
+    const stat = lstatSync(next, { throwIfNoEntry: false });
+    if (stat === undefined) return null;
+    if (stat.isSymbolicLink()) {
+      hops += 1;
+      if (hops > 40) return null;
+      const text = readlinkSync(next);
+      if (isAbsolute(text)) {
+        ({ root } = parse(text));
+        at = root;
+        parts = [...linkParts(text.slice(root.length)).parts, ...parts];
+      } else parts = [...linkParts(text).parts, ...parts];
+      continue;
+    }
+    if (!stat.isDirectory()) return null;
+    // A real folder: its name in the case the file system keeps.
+    at = realpathSync.native(next);
+  }
+}
+
 /** Whether `path` is `base` or under it, both identities as `real`
  * gives them. */
 function within(base, path) {
@@ -592,7 +644,7 @@ function treeWriter(tree, record, insensitive) {
   const chainOf = (path) => {
     const found = [];
     let done = []; // the real folders reached, from the tree's root
-    let parts = path.split("/");
+    let parts = linkParts(path).parts;
     let hops = 0;
     while (parts.length > 0) {
       const name = parts.shift();
@@ -616,12 +668,13 @@ function treeWriter(tree, record, insensitive) {
         if (hops > 40) return found;
         const target = readlinkSync(full(at));
         if (isAbsolute(target)) {
-          // Spelled from the tree's root, its own links still to walk.
-          const inside = [relative(tree, target), relative(top, target)].find((one) => !one.startsWith("..") && !isAbsolute(one));
-          if (inside === undefined) return found;
+          // Read from the file system's root, hop by hop, into the tree,
+          // whose own links are still to walk.
+          const inside = enterFrom(top, target);
+          if (inside === null) return found;
           done = [];
-          parts = [...inside.split(sep), ...parts];
-        } else parts = [...target.split(/[\\/]/), ...parts];
+          parts = [...inside, ...parts];
+        } else parts = [...linkParts(target).parts, ...parts];
         continue;
       }
       if (last || !stat.isDirectory()) {
@@ -638,15 +691,28 @@ function treeWriter(tree, record, insensitive) {
    * under where that place is one the tree lacked, in words: each judged
    * by the file system's identity of its place. A place the tree lacked
    * is neither made nor filled, so a chain broken there stays broken. */
-  const guarded = (path, protect) => {
+  const guarded = (path, protect, asFolder = false) => {
     if (!protect) return null;
     const at = place(path);
+    // An --absent placeholder stands where a declared entry of the code
+    // would resolve and the tree lacks it: inert, empty and told.
+    if (protect.placeholder && protect.chains.placeholders?.has(at)) return null;
+    // The places only a declared entry the tree lacks puts on the chains
+    // (`named`). No automatic overlay writes at or under one, but a
+    // probe, which may be laid wherever it stands. An option is refused
+    // a file at one, or the replacement of a folder holding one; a
+    // folder it makes there is taken as the code's folder, and what it
+    // adds under it is added under code and reported, as under a folder
+    // of the code the tree holds.
+    const named = protect.chains.named;
+    const probe = protect.isProbe?.(path);
+    const counts = (one, how) => !named?.has(one) || (!probe && (!protect.refuse || how === "replaced" || (how === "exact" && !asFolder)));
     const exact = protect.chains.get(at);
-    if (exact !== undefined) return exact;
+    if (exact !== undefined && counts(at, "exact")) return exact;
     const holder = at.endsWith(sep) ? at : at + sep;
-    for (const [one, said] of protect.chains) if (one.startsWith(holder)) return said;
+    for (const [one, said] of protect.chains) if (one.startsWith(holder) && counts(one, "replaced")) return said;
     for (let up = dirname(at); up !== dirname(up); up = dirname(up)) {
-      if (protect.chains.lacking?.has(up)) return protect.chains.get(up);
+      if (protect.chains.lacking?.has(up) && counts(up, "under")) return protect.chains.get(up);
     }
     // Today's files add nothing to the code: under a keeping protection,
     // nothing is laid at a path of the code, whatever folder it reaches
@@ -680,17 +746,26 @@ function treeWriter(tree, record, insensitive) {
      * descended into, never replaced; nothing is made at or under a
      * place the tree lacks (`lacking`), a folder no more than a file.
      */
-    protection(codePaths, folders = []) {
+    protection(codePaths, folders = [], declared = []) {
       const chains = new Map();
       chains.lacking = new Set();
       chains.territory = new Set();
-      for (const code of [...codePaths].sort()) {
+      // The place each declared entry the tree lacks would resolve to,
+      // where an --absent placeholder may stand.
+      chains.placeholders = new Set();
+      // The places only a declared entry the tree lacks puts here: a
+      // probe, which an adapter may lay wherever it stands, is let in.
+      chains.named = new Set();
+      const named = new Set(declared);
+      for (const code of [...[...codePaths].sort(), ...[...named].sort()]) {
         const chain = chainOf(code);
         const end = chain.at(-1)?.path ?? code;
         for (const { path, last } of chain) {
           const at = place(path);
-          if (chains.has(at)) continue;
           const there = stands(full(path));
+          if (!there && last && named.has(code)) chains.placeholders.add(at);
+          if (chains.has(at)) continue;
+          if (named.has(code)) chains.named.add(at);
           if (!there) chains.lacking.add(at);
           let said;
           if (path === code) said = `${path}: is code the rule depends on`;
@@ -730,9 +805,10 @@ function treeWriter(tree, record, insensitive) {
         write.remove(path);
       } else write.prune(path, protect);
     },
-    /** Nothing at `path` that the tree holds as code may go. */
-    keepCode(path, protect) {
-      const hit = guarded(path, protect);
+    /** Nothing at `path` that the tree holds as code may go; `asFolder`
+     * where what is made there is a folder. */
+    keepCode(path, protect, asFolder = false) {
+      const hit = guarded(path, protect, asFolder);
       if (hit !== null) throw refusal(hit);
     },
     /** Write a file's bytes at `path`, with its mode; under a keeping
@@ -790,7 +866,7 @@ function treeWriter(tree, record, insensitive) {
           const target = contain(path);
           const there = lstatSync(target, { throwIfNoEntry: false });
           if (there && (there.isSymbolicLink() || !there.isDirectory())) write.drop(path, protect);
-          else if (!there) write.keepCode(path, protect);
+          else if (!there) write.keepCode(path, protect, true);
           mkdirSync(target, { recursive: true });
           write.layOver(source, at, path, protect);
         } else if (stat.isFile()) {
@@ -816,7 +892,7 @@ function treeWriter(tree, record, insensitive) {
         if (there === undefined) {
           // A folder made where the tree lacks one on the code's way would
           // mend the chain there: it is not made, nor anything under it.
-          const hit = guarded(path, protect);
+          const hit = guarded(path, protect, true);
           if (hit !== null) {
             if (protect.refuse) throw refusal(hit);
             protect.kept.add(hit.slice(0, hit.indexOf(": ")));
@@ -867,7 +943,7 @@ function treeWriter(tree, record, insensitive) {
           // tree has none may not be one the code's chain lacks.
           if (there && (there.isSymbolicLink() || !there.isDirectory())) write.keepCode(path, protect);
           else {
-            if (!there) write.keepCode(path, protect);
+            if (!there) write.keepCode(path, protect, true);
             write.checkOver(source, at, path, protect);
           }
         } else if (stat.isFile()) write.keepCode(path, protect);
@@ -961,6 +1037,8 @@ function sourceFolder(folder, what, skip = () => false) {
     what,
     skip,
     links: [],
+    /** Each file read, by its resolved path. */
+    files: [],
     read(at, path) {
       let reached;
       try {
@@ -970,7 +1048,9 @@ function sourceFolder(folder, what, skip = () => false) {
       }
       if (!within(base, reached)) throw new Refusal(`${what}: ${path} leads out of ${what} through a link; it is not followed`);
       if (lstatSync(at).isSymbolicLink()) source.links.push(path);
-      return statSync(at);
+      const stat = statSync(at);
+      if (stat.isFile()) source.files.push(reached);
+      return stat;
     },
   };
   return source;
@@ -1304,9 +1384,12 @@ function blobId(bytes, format) {
  * entries met through links outside every root are returned apart
  * (`through`): a later commit that changes one changes what the replay
  * read. `skip` is the one path, as the replay names it, that is not
- * read. A cause where Git could not say.
+ * read. Apart from the walk, and whatever it reached, each file the
+ * copy read (`readFiles`, by its resolved path) is compared too, where
+ * it lies in the project, and told among the entries met through links
+ * where it lies outside every root. A cause where Git could not say.
  */
-function readThrough(root, rootReal, roots, skip) {
+function readThrough(root, rootReal, roots, skip, readFiles = []) {
   const head = git(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]);
   const entries = head.status === 0 ? treeEntries(root, head.stdout.trim()) : [];
   if (entries === null) return { cause: "git ls-tree HEAD failed" };
@@ -1398,9 +1481,12 @@ function readThrough(root, rootReal, roots, skip) {
    * root: each link met is an entry of its own, its text spliced in. */
   const resolveOne = ({ path, spelled }) => {
     let done = [];
-    let parts = path.split("/");
+    let parts = linkParts(path).parts;
     let linked = false;
     let hops = 0;
+    // Whether what the path ends at must be a folder: a link's text that
+    // ends in a separator, with nothing after it.
+    let dirOnly = false;
     while (parts.length > 0) {
       const name = parts.shift();
       if (name === "" || name === ".") continue;
@@ -1428,18 +1514,24 @@ function readThrough(root, rootReal, roots, skip) {
         hops += 1;
         if (hops > 40) return;
         const target = readlinkSync(at(here));
+        const text = linkParts(target);
+        if (parts.length === 0) dirOnly ||= text.dirOnly;
         if (isAbsolute(target)) {
-          const inside = relative(rootReal, real(target));
-          if (inside.startsWith("..") || isAbsolute(inside)) return;
+          // Read from the file system's root, hop by hop, so that each
+          // link of the project the target passes through is met too.
+          const inside = enterFrom(rootReal, target);
+          if (inside === null) return;
           done = [];
-          parts = [...inside.split(sep).filter(Boolean), ...parts];
-        } else parts = [...target.split(/[\\/]/), ...parts];
+          parts = [...inside, ...parts];
+        } else parts = [...text.parts, ...parts];
         continue;
       }
       if (parts.length > 0 && stat.isDirectory()) {
         done.push(name);
         continue;
       }
+      // A file where a folder must be is not read: the path fails there.
+      if (dirOnly && !stat.isDirectory()) return;
       if (linked) note(here);
       if (stat.isDirectory()) walk(here, spelled);
       else if (stat.isFile()) compare(here, stat);
@@ -1448,6 +1540,21 @@ function readThrough(root, rootReal, roots, skip) {
     }
   };
   while (queue.length > 0) resolveOne(queue.shift());
+  // A second, independent account: each file the copy read, where it
+  // resolved to, whether or not the walk reached it.
+  for (const file of [...new Set(readFiles)].sort()) {
+    if (!within(rootReal, file) || file === rootReal) continue;
+    const path = relative(rootReal, file).split(sep).join("/");
+    if (path.split("/").some((part) => LEFT_OUT.includes(part))) continue;
+    const stat = lstatSync(file, { throwIfNoEntry: false });
+    if (stat === undefined) {
+      gone(path);
+      continue;
+    }
+    // Listed apart unless a folder listed already holds it.
+    if (![...through].some((one) => path === one || path.startsWith(`${one}/`))) note(path);
+    if (stat.isFile()) compare(path, stat);
+  }
 
   if (fresh.size > 0) {
     const listed = [...fresh].sort();
@@ -2502,7 +2609,15 @@ function main() {
       if (tests.some((test) => test.lies(folder))) folders.push(folder);
     }
   }
-  const chains = write.protection(found, folders);
+  // Each entry a declaration names as code, file or folder, is the
+  // code's whether or not the tree holds it: one it holds is protected
+  // above, as a path of the code or a folder of it; where the tree lacks
+  // it, the place it would resolve to, through the tree's links, is
+  // protected as lacking, so nothing laid makes it.
+  const namedCode = [...new Set(tests.flatMap((test) => test.entries))].filter(
+    (path) => !write.holds(path) && !tests.some((test) => test.isProbe(path)),
+  );
+  const chains = write.protection(found, folders, namedCode);
   // A path is code by the declaration, or where it lies in a folder of
   // the code, by its identity in the tree; never a probe.
   const isCode = (path) =>
@@ -2510,8 +2625,12 @@ function main() {
     (!path.split("/").some((part) => part === "node_modules" || part === ".git") &&
       !tests.some((test) => test.isProbe(path)) &&
       write.territoryOf(path, chains) !== null);
-  const refusing = { isCode, chains, refuse: true, added: [], kept: new Set() };
-  const keeping = { isCode, chains, refuse: false, added: refusing.added, kept: refusing.kept };
+  const isProbe = (path) => tests.some((test) => test.isProbe(path));
+  const refusing = { isCode, isProbe, chains, refuse: true, added: [], kept: new Set() };
+  const keeping = { isCode, isProbe, chains, refuse: false, added: refusing.added, kept: refusing.kept };
+  // --absent alone may stand at a declared entry of the code the tree
+  // lacks: an empty placeholder, which Spex needs where the past had none.
+  const placing = { ...refusing, placeholder: true };
 
   // What was asked for may not touch the code: each --carry, each file
   // of --with, the --fault patch and each --absent placeholder is
@@ -2520,7 +2639,8 @@ function main() {
   const faultFile = faultPatch ? `${faults}/${basename(faultPatch, ".patch")}-replayed-${randomBytes(4).toString("hex")}.patch` : null;
   for (const path of opts.carry) write.keepCode(path, refusing);
   if (withFolder) write.checkOver(sourceFolder(withFolder, "--with"), withFolder, "", refusing);
-  for (const path of [...(faultFile ? [faultFile] : []), ...opts.absent]) write.keepCode(path, refusing);
+  if (faultFile) write.keepCode(faultFile, refusing);
+  for (const path of opts.absent) write.keepCode(path, placing);
 
   // Today's specs, guard, binding and probes, which leave the code as
   // the commit had it, then what was asked for, which may not touch it.
@@ -2555,7 +2675,7 @@ function main() {
   const placeholders = [];
   for (const path of opts.absent) {
     if (write.holds(path)) throw new Refusal(`--absent: the tree holds ${path}`);
-    write.place(path, placeholderText(path), refusing);
+    write.place(path, placeholderText(path), placing);
     placeholders.push(path);
   }
   // An apart placeholder is inert and Spex needs the path to stand: it
@@ -2599,7 +2719,10 @@ function main() {
     return relative(rootReal, found).split(sep).join("/");
   };
   const roots = [...carried, ...opts.carry, ...[faultPatch, withFolder].filter(Boolean).map(projectPath).filter((path) => path !== null)];
-  const standing = readThrough(root, rootReal, [...new Set(roots)], faults);
+  // Each file the copy read from the working folder, and the --fault
+  // patch and --with's files, by where each resolved, is compared too.
+  const readFiles = [...working.files, ...(over?.files ?? []), ...(faultPatch ? [real(faultPatch)] : [])];
+  const standing = readThrough(root, rootReal, [...new Set(roots)], faults, readFiles);
 
   const args = ["verify", ...(opts.full ? ["--full"] : []), "--keep", kept, opts.guard];
   const started = Date.now();

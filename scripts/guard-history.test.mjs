@@ -1796,3 +1796,124 @@ test('a kept fault\'s verdict from the last run Spex made of its copy says that 
   assert.ok(onCode.length > 0);
   for (const one of onCode) assert.doesNotMatch(one.verdict, /as the kept files show/);
 });
+
+test('each path a declaration names as code is the code\'s whether or not the tree holds it: where the tree lacks it, the place it would resolve to through the tree\'s links is not made by an overlay, an option making it is refused, and --absent alone may stand there', () => {
+  // The reviewer's case: code names two schemas reached through the link
+  // src/parts/schemas -> specs/schemas; the commit holds only legacy.json,
+  // today's specs hold default.json too.
+  const declared = BINDING_YAML.replace(/^code:\n(?: {2}- .*\n)+/m,
+    'code:\n  - src/store.js\n  - src/parts/schemas/legacy.json\n  - src/parts/schemas/default.json\n');
+  const said = /specs\/schemas\/default\.json: is code the rule depends on, the file src\/parts\/schemas\/default\.json leads to; a replay checks the past code as it was/;
+  write(project, 'specs/schemas/legacy.json', 'today legacy\n');
+  write(project, 'specs/schemas/default.json', 'today\n');
+  try {
+    withFile(BINDING_FILE, declared, () => {
+      const r = replay(['--guard', 'demo-1', '--at', LINKED_FOLDER]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.seen.read['src/parts/schemas/default.json'], null, 'the code reads no schema of today');
+      assert.equal(r.seen.read['src/parts/schemas/legacy.json'], 'then\n');
+      assert.equal(r.seen.read['specs/packages/demo.md'], 'today\n', 'the rest of today\'s specs is laid');
+      assert.deepEqual(r.summary.keptAsTheCommitHadIt, ['specs/schemas/default.json', 'specs/schemas/legacy.json']);
+      assert.deepEqual(r.summary.addedUnderCode, []);
+      assert.match(r.stdout, /^Kept as the commit had it, the code the specs, guard, binding or probes laid over:\n {2}specs\/schemas\/default\.json\n {2}specs\/schemas\/legacy\.json$/m);
+
+      // An option that would make it is refused, by either spelling,
+      // before anything is laid.
+      const overs = ['specs/schemas/default.json', 'src/parts/schemas/default.json'].map((file, k) => {
+        const over = path.join(outside, `over-declared-${k}`);
+        write(over, file, 'over\n');
+        return over;
+      });
+      // (A folder laid at src/parts/schemas would first replace the link.)
+      const replacing = /src\/parts\/schemas: is a link on the way from src\/parts\/schemas\/default\.json|src\/parts\/schemas: is a link on the way/;
+      for (const [args, why] of [[['--with', overs[0]], said], [['--with', overs[1]], replacing], [['--carry', 'specs/schemas/default.json'], said]]) {
+        const run = replay(['--guard', 'demo-1', '--at', LINKED_FOLDER, ...args]);
+        refused(run, why);
+        assert.equal(fs.readFileSync(path.join(run.keep, 'tree', 'specs', 'packages', 'demo.md'), 'utf8'), 'then\n', `${args.join(' ')}: nothing laid before the refusal`);
+      }
+
+      // --absent, the fitting for a file of the code that did not exist
+      // yet, writes the empty placeholder there, by either spelling.
+      for (const spelled of ['src/parts/schemas/default.json', 'specs/schemas/default.json']) {
+        const placed = replay(['--guard', 'demo-1', '--at', LINKED_FOLDER, '--absent', spelled]);
+        assert.equal(placed.status, 0, placed.stderr);
+        assert.equal(placed.seen.read['src/parts/schemas/default.json'], '');
+        assert.deepEqual(placed.summary.keptAsTheCommitHadIt, ['specs/schemas/default.json', 'specs/schemas/legacy.json'], 'today\'s file was still not laid');
+      }
+    });
+  } finally {
+    fs.rmSync(path.join(project, 'specs', 'schemas'), { recursive: true });
+  }
+
+  // The sibling without a link: a declared file of the code the commit
+  // lacks, which today's specs would lay directly.
+  const direct = BINDING_YAML.replace(/^files:\n/m, 'files:\n  - specs/policy.json\n').replace(/^code:\n/m, 'code:\n  - specs/policy.json\n');
+  write(project, 'specs/policy.json', '{"today": true}\n');
+  try {
+    withFile(BINDING_FILE, direct, () => {
+      const r = replay(['--guard', 'demo-1', '--at', DEFECT]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.seen.read['config/policy.json'], null);
+      assert.ok(!r.seen.files.includes('specs/policy.json'), 'today\'s file is not laid as the code');
+      assert.deepEqual(r.summary.keptAsTheCommitHadIt, ['specs/policy.json']);
+      assert.deepEqual(r.summary.addedUnderCode, []);
+      refused(replay(['--guard', 'demo-1', '--at', DEFECT, '--carry', 'specs/policy.json']), /specs\/policy\.json: is code the rule depends on; a replay checks the past code as it was/);
+      const placed = replay(['--guard', 'demo-1', '--at', DEFECT, '--absent', 'specs/policy.json']);
+      assert.equal(placed.status, 0, placed.stderr);
+      assert.ok(placed.seen.files.includes('specs/policy.json'));
+      assert.match(placed.stdout, /^Placeholders written:\n {2}specs\/policy\.json$/m);
+    });
+  } finally {
+    fs.rmSync(path.join(project, 'specs', 'policy.json'));
+  }
+  assert.equal(git('status', '--porcelain'), '', 'the fixture is as it was');
+});
+
+test('link targets are read as the file system reads them: a trailing separator, and an absolute target hop by hop, each link it passes met; and every file the copy read is compared with HEAD by where it resolved', () => {
+  const base = git('rev-parse', 'HEAD');
+  // Committed: a binding link to a shared folder spelled with a trailing
+  // slash, and a link hop -> shared at the root.
+  write(project, 'shared/driver.mjs', 'export const driver = 1;\n');
+  fs.symlinkSync('../../../shared/', path.join(project, 'guards', 'bindings', 'demo', 'lib'));
+  fs.symlinkSync('shared', path.join(project, 'hop'));
+  commit('test: Share the binding\'s driver');
+  // An absolute target, spelled through a link outside the project.
+  const alias = path.join(outside, 'project-alias');
+  fs.symlinkSync(project, alias);
+  const absolute = path.join(project, 'guards', 'bindings', 'demo', 'abs');
+  try {
+    const clean = replay(['--guard', 'demo-1', '--at', 'HEAD']);
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.deepEqual(clean.summary.uncommitted, []);
+    assert.deepEqual(clean.summary.alsoReadThroughLinks, ['shared']);
+
+    write(project, 'shared/driver.mjs', 'export const driver = 2;\n');
+    const edited = replay(['--guard', 'demo-1', '--at', 'HEAD']);
+    assert.equal(edited.status, 0, edited.stderr);
+    assert.deepEqual(edited.summary.uncommitted, [{ path: 'shared/driver.mjs', state: 'modified' }]);
+    assert.deepEqual(edited.summary.alsoReadThroughLinks, ['shared']);
+    assert.match(edited.stdout, /^Uncommitted in the working folder:\n {2}shared\/driver\.mjs \(modified\)$/m);
+
+    // An absolute link through the outside alias and the committed link
+    // hop: hop is met as an entry of its own, not jumped over.
+    fs.symlinkSync(path.join(alias, 'hop'), absolute);
+    const chained = replay(['--guard', 'demo-1', '--at', 'HEAD']);
+    assert.equal(chained.status, 0, chained.stderr);
+    assert.deepEqual(chained.summary.uncommitted, [
+      { path: 'guards/bindings/demo/abs', state: 'untracked' },
+      { path: 'shared/driver.mjs', state: 'modified' },
+    ]);
+    assert.deepEqual(chained.summary.alsoReadThroughLinks, ['hop', 'shared']);
+    // A changed hop is told.
+    fs.rmSync(path.join(project, 'hop'));
+    fs.symlinkSync('./shared/', path.join(project, 'hop'));
+    const moved = replay(['--guard', 'demo-1', '--at', 'HEAD']);
+    assert.equal(moved.status, 0, moved.stderr);
+    assert.ok(moved.summary.uncommitted.some(({ path: one, state }) => one === 'hop' && state === 'modified'), JSON.stringify(moved.summary.uncommitted));
+  } finally {
+    fs.rmSync(absolute, { force: true });
+    fs.rmSync(alias, { force: true });
+    git('reset', '-q', '--hard', base);
+  }
+  assert.equal(git('status', '--porcelain'), '', 'the fixture is as it was');
+});
