@@ -223,6 +223,7 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 - Show available versions newest first, excluding suppressed and incompatible releases. For a direct request give an exact add or a correction to `spex.yaml` where possible, marking a yanked choice explicitly. For a dependency direct the reader to the requiring package.
 - Group conflicting requirements [[environments-5](environments.md#environments-5)] once per package. Give the direct request and its source when present, and each distinct requiring release with its requirement, including alternatives tried during resolution.
 - For an invalid version or scalar request, show the package and the valid form [[environments-2](environments.md#environments-2)].
+- For a placement conflict [[environments-6](environments.md#environments-6)], name the skill and each providing package and path, and explain how to give the paths distinct names under `alias` in `spex.yaml`. For an alias outside `main`, name the package and key, list eligible paths and offer removal of the alias.
 
 | Case | Cause |
 | --- | --- |
@@ -314,6 +315,7 @@ When the packed CLI runs the outcome matrix against the stand-in registry, the i
 - Exercise each case in the causes table and check its phrase on standard error, including private reads signed out and signed in at `add`, `install` and `update`, and an invalid publication with several reported issues.
 - Refuse missing exact versions, unmatched ranges, prerelease-only and yanked-only choices, including bare adds [[cli-2](#cli-2)]. Check the source of each requirement, available versions, the recovery and unchanged files, including saved requests and dependencies [[cli-13](#cli-13)].
 - Check one conflict per package across candidate releases, including their versions and requirements. Check the parent of an unlisted dependency for registry and folder sources, and the named correction for invalid versions and scalar requests. Verify unchanged project files on refusal [[cli-13](#cli-13)].
+- Trigger a skill collision and an alias outside `main`. Check that each refusal explains the placement error and its remedy [[cli-13](#cli-13)] and preserves the project. Correct the aliases and verify the resulting skill names.
 - Deny project writes during add, install and remove and deny a spec placement during add. Check the named destination and remedy [[cli-13](#cli-13)], the previous request and lock bytes or absence after failed adds, and preservation of a concurrent edit to either file [[cli-2](#cli-2)].
 - Overlap two installs during package replacement and skill placement. Check the conflict and exit status [[cli-13](#cli-13)], the winning files and placement records, and that retrying leaves them unchanged [[cli-4](#cli-4)].
 - Check the distinct guidance for throttling, both defined server failures, an unexpected `503`, malformed success and error replies, and a mismatched error code. Preserve the status where specified and expose no runtime or library text [[cli-13](#cli-13)].

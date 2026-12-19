@@ -7,7 +7,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stringify } from "yaml";
@@ -186,6 +186,48 @@ test("cli-18: malformed requests identify the package and show a valid version f
   await refused(scalar, ["update"],
     "spex.yaml cannot be read: acme/tool needs a source mapping — write acme/tool: {version: ^1.0.0}");
   assert.deepEqual([...bad.registry.script.requests, ...scalar.registry.script.requests], []);
+});
+
+test("cli-18: placement collisions point to a saved provider and accept the suggested alias", async () => {
+  const f = await fixture();
+  seed(f, "acme/tool");
+  seed(f, "acme/extra");
+  await ok(f, "add", "acme/tool");
+  await refused(f, ["add", "acme/extra"],
+    "skill help would be placed by acme/extra (skills/help) and acme/tool (skills/help) — in spex.yaml, map skills/help to an unused name under alias for acme/tool");
+  writeFileSync(join(f.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages: {
+    "acme/tool": { version: "^1.0.0", alias: { "skills/help": "tool-help" } },
+  } }));
+  await ok(f, "add", "acme/extra");
+  for (const skill of ["help", "tool-help"]) {
+    assert.ok(readFileSync(join(f.dir, ".spex", "skills", skill, "SKILL.md"), "utf8").includes(`name: ${skill}\n`));
+  }
+});
+
+test("cli-18: placement collisions with no saved provider explain direct requests", async () => {
+  const f = await fixture();
+  seed(f, "acme/tool");
+  seedParent(f, "1.0.0", { "acme/tool": "^1.0.0" });
+  await refused(f, ["add", "acme/parent"],
+    "skill help would be placed by acme/parent (skills/help) and acme/tool (skills/help) — request the providers directly in spex.yaml and give their paths distinct names under alias");
+});
+
+test("cli-18: placement aliases outside main list only eligible public paths or offer removal", async () => {
+  const f = await fixture({ "acme/kit": { path: "kit", alias: { "skills/internal": "help-me" } } });
+  const meta = { ...manifest("acme/kit", "1.0.0", 3, "Kit"), main: ["skills/help", "playbooks/review", "applets/view"] };
+  await makeRelease(join(f.dir, "kit"), meta, {
+    "skills/help/SKILL.md": SKILL, "skills/internal/SKILL.md": SKILL.replace("name: help", "name: internal"),
+    "playbooks/review/review.md": "# Review\n\nRoles:\n\n- Worker\n", "applets/view/index.html": "<title>Kit</title>",
+  });
+  const cause = "alias key skills/internal is outside main for acme/kit — remove the alias from spex.yaml";
+  await refused(f, ["install"], `${cause} or use a public path (skills/help, playbooks/review)`);
+  writeFileSync(join(f.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages: {
+    "acme/kit": { path: "kit", alias: { "skills/help": "help-me" } },
+  } }));
+  await ok(f, "install");
+  assert.match(readFileSync(join(f.dir, ".spex", "skills", "help-me", "SKILL.md"), "utf8"), /name: help-me\n/);
+  writeFileSync(join(f.dir, "kit", "meta.yaml"), stringify({ ...meta, main: ["applets/view"] }));
+  await refused(f, ["update"], cause.replace("skills/internal", "skills/help"));
 });
 
 test("cli-18: throttling, defined server failures and invalid HTTP replies keep distinct guidance and status", async () => {

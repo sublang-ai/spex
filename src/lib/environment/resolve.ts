@@ -33,6 +33,8 @@ export interface ConflictRequirement {
 export interface Conflict {
   name: string;
   requirements: ConflictRequirement[];
+  /** Placement failures concern the chosen releases, after version selection. */
+  placement?: { kind: "collision" } | { kind: "alias"; path: string; targets: string[] };
   /** Only these incompatible releases met this branch's requirements. */
   incompatible?: Pick<VersionIndexEntry, "version" | "format">[];
   /** The readable index when a single registry requirement failed. */
@@ -448,10 +450,14 @@ export function publicNameConflicts(packages: Lock["packages"], requests: Reques
   const conflicts: Conflict[] = [];
   for (const [name, { main }] of Object.entries(packages)) {
     const alias = requests.packages[name]?.alias;
+    const entries = publicEntries(name, main, alias);
     for (const path of Object.keys(alias ?? {})) {
-      if (!main.includes(path)) conflicts.push({ name, requirements: [{ by: REQUESTS_FILE, requirement: `alias for non-public entry ${path}` }] });
+      if (!main.includes(path)) conflicts.push({
+        name, placement: { kind: "alias", path, targets: entries.map((entry) => entry.path) },
+        requirements: [{ by: REQUESTS_FILE, requirement: `alias for non-public entry ${path}` }],
+      });
     }
-    for (const { path, exportedName } of publicEntries(name, main, alias)) {
+    for (const { path, exportedName } of entries) {
       if (path === "spec" && !global) continue;
       const list = exported.get(exportedName) ?? [];
       list.push({ by: name, requirement: path });
@@ -459,7 +465,7 @@ export function publicNameConflicts(packages: Lock["packages"], requests: Reques
     }
   }
   for (const [name, requirements] of exported) {
-    if (requirements.length > 1) conflicts.push({ name, requirements });
+    if (requirements.length > 1) conflicts.push({ name, placement: { kind: "collision" }, requirements });
   }
   return conflicts;
 }

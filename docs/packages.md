@@ -126,9 +126,19 @@ the project's configuration.
 
 Each request installs the entire package and all its dependencies.
 Dependencies expose their `main` entries on the same terms as direct requests.
-To alias a dependency, add it as a direct request with its source and aliases.
-There is no per-entry selection. Conflicting placed skill names require
-aliases before resolution can succeed.
+There is no per-entry selection.
+
+If two packages place the same skill name, Spex names both packages
+and their entry paths. In `spex.yaml`, give one path an unused name
+under that package's `alias` map. The example above renames
+`skills/check` to `toolkit-check`. If `spex add` failed, alias the
+package already in `spex.yaml` and repeat the add. To alias a
+dependency, request it directly with its source and alias, then
+run `spex install`.
+
+If an alias points outside the chosen release's `main`, remove that
+alias or use one of the public paths Spex lists. Applets and support
+files cannot take aliases.
 
 `spex.lock` records each package's source, dependents, public `main` paths
 and every immutable file's digest and executable flag. A path package is

@@ -216,24 +216,31 @@ async function conflictMessage(
 ): Promise<string> {
   const causes = new Set<string>();
   const grouped = new Map<string, Set<string>>();
-  const unresolved: string[] = [];
   let registry: string | undefined;
-  for (const { name, requirements, incompatible, versions } of conflicts) {
-    if (incompatible) causes.add(incompatibleReleases(name, incompatible).message);
+  for (const { name, requirements, placement, incompatible, versions } of conflicts) {
+    if (placement?.kind === "alias") {
+      const paths = placement.targets.map((path) => path === "spec" ? "spec (global skill only)" : path);
+      const choices = paths.length ? ` or use a public path (${paths.join(", ")})` : "";
+      causes.add(`alias key ${placement.path} is outside main for ${name} — remove the alias from spex.yaml${choices}`);
+    } else if (placement?.kind === "collision") {
+      const providers = requirements.map(({ by, requirement }) => `${by} (${requirement})`);
+      // A failed add has not saved its request. Prefer a provider already in the file.
+      const saved = requirements.find(({ by }) => by !== adding && requests.packages[by]);
+      const action = saved && requirements.length === 2
+        ? `in spex.yaml, map ${saved.requirement} to an unused name under alias for ${saved.by}`
+        : "request the providers directly in spex.yaml and give their paths distinct names under alias";
+      causes.add(`skill ${name} would be placed by ${providers.join(" and ")} — ${action}`);
+    } else if (incompatible) causes.add(incompatibleReleases(name, incompatible).message);
     else if (versions) {
       registry ??= await env.registryName(origin);
       causes.add(versionFailure(name, registry, versions, { need: requirements[0], requests, adding }));
-    } else if (requirements.some(({ version }) => version !== undefined)) {
+    } else {
       const details = grouped.get(name) ?? new Set<string>();
       for (const { by, version, requirement } of requirements) {
         const source = by === REQUESTS_FILE ? `${name === adding ? "spex add" : by} requests` : `${by}@${version} requires`;
         details.add(`${source} ${requirement}`);
       }
       grouped.set(name, details);
-    } else {
-      const details = requirements.map(({ by, requirement }) =>
-        `${by === REQUESTS_FILE && name === adding ? "spex add" : by}: ${requirement}`);
-      unresolved.push(`${name} (${details.join(", ")})`);
     }
   }
   for (const [name, details] of grouped) {
@@ -242,7 +249,6 @@ async function conflictMessage(
       : "choose compatible versions in spex.yaml";
     causes.add(`no version of ${name} meets all requirements (${[...details].join(", ")}) — ${action}`);
   }
-  if (unresolved.length) causes.add(`no version fits every package: ${unresolved.join(", ")} — change or remove one`);
   return [...causes].join("\n");
 }
 

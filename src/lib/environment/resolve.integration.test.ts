@@ -87,7 +87,7 @@ test("environments-20: support stays in the locked inventory without reserving a
   assert.deepEqual(packages["acme/flow"]!.files.map((file) => file.path), ["meta.yaml", ...Object.keys(FLOW_FILES)].sort());
   assert.deepEqual(packages["acme/tips"]!.main, ["skills/tip"]);
   const clash = await resolved({ "acme/app": range });
-  assert.deepEqual(clash, { ok: false, conflicts: [{ name: "lint", requirements: [
+  assert.deepEqual(clash, { ok: false, conflicts: [{ name: "lint", placement: { kind: "collision" }, requirements: [
     { by: "acme/app", requirement: "skills/lint" }, { by: "acme/style", requirement: "skills/lint" },
   ] }] });
   const root = scratch("spex-resolve-path-");
@@ -105,12 +105,16 @@ test("environments-20: path aliases bind the winning release, including global s
   await publish("acme/changing-new", manifestOf("acme/changing", ["skills/fix"], "1.1.0"), skillFiles("fix"));
   for (const [name, path] of [["acme/flow", "skills/lint"], ["acme/flow", "skills/absent"], ["acme/changing", "skills/lint"]] as const) {
     const result = await resolved({ [name]: { ...range, alias: { [path]: "alias" } } });
-    assert.ok(!result.ok && result.conflicts.some((item) => item.name === name && item.requirements[0]!.requirement.includes(path)));
+    const targets = name === "acme/flow" ? FLOW.main : ["skills/fix"];
+    assert.deepEqual(result, { ok: false, conflicts: [{
+      name, placement: { kind: "alias", path, targets },
+      requirements: [{ by: "spex.yaml", requirement: `alias for non-public entry ${path}` }],
+    }] }, "[environments-6] alias choices come from the selected release");
   }
   const aliased = { "acme/tools": { ...range, alias: { spec: "run" } }, "acme/flow": { ...range, alias: { "playbooks/make": "run" } } };
   assert.equal((await resolved(aliased, root)).ok, true, "a project spec reserves no skill name");
   const global = await resolved(aliased, root, true);
-  assert.deepEqual(global, { ok: false, conflicts: [{ name: "run", requirements: [
+  assert.deepEqual(global, { ok: false, conflicts: [{ name: "run", placement: { kind: "collision" }, requirements: [
     { by: "acme/flow", requirement: "playbooks/make" }, { by: "acme/tools", requirement: "spec" },
   ] }] });
   assert.equal(publicEntries("acme/tools", ["spec"])[0]!.exportedName, "acme-tools");
