@@ -124,7 +124,8 @@ lay files inside that folder; as src/policy may lead through the link
 config/shared to defaults/policy, a link itself, and on to
 data/policy. A --carry, a file of --with, the --fault patch or an
 --absent placeholder that would is refused before anything is laid: the
-past code is what is checked. The specs, the guard's and the binding's
+past code is what is checked. The one exception is --absent at a path
+the declaration names as code and the tree lacks. The specs, the guard's and the binding's
 folders, the probes, the removal of the kept faults and of a check
 record not carried and the placeholders of apart leave such a place as
 the commit had it, and it is reported.
