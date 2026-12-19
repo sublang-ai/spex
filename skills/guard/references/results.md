@@ -1364,14 +1364,15 @@ Otherwise it prints what changed since the last approval in place of steps 1 to 
 6. where the cases are not printed, `Not an approved input, not compared: the steps of its cases — <path of the guard file>`;
 7. `To see the rule and every case with its steps: spex approve --full <guard>`.
 
-In a marked text, words only the earlier text holds stand between `[-` and `-]` before those only the current text holds between `{+` and `+}`.
+In a marked text, words only the earlier text holds stand between `[-` and `-]` and those only the current text holds between `{+` and `+}`, words gone before words added within one printed line.
+Across lines, words gone stand on the line of the next word of their own line that stays, or after the last where none follows, so `a X b` changed to `a Y` and `b` on two lines prints `a {+Y+}` over `[-X-] b`.
 Each line holding a mark, and each line where the white space or line break between two words matched next to each other differs, is kept with the lines next to it, each run of other lines stands as one `…`, and a mark spanning lines is closed at each line's end and opened again at the next.
 Where such white space or a line break differs, the entry ends with `white space or line breaks also differ`.
 Wrapping breaks a line only at white space and keeps the item's own line breaks and spacing.
 A `[-`, `-]`, `{+`, `+}`, backslash or line of `…` alone that the item itself holds is printed with a backslash before it.
 Where only white space or line breaks differ, the entry says `only white space or line breaks differ; as it stands:` over the current text.
 The earlier text is the item whose digest the last record holds, found in a commit reachable from `HEAD` in the history the repository already holds, wherever its file then stood; nothing is fetched.
-Where no commit holds it, the project is no Git repository or Git cannot run, a changed entry says `earlier wording unavailable; as it stands:` over the current text and a gone entry `earlier wording unavailable`; the approval is recorded all the same.
+Where no commit holds it, the project is no Git repository, Git cannot run or does not support `--no-lazy-fetch`, a changed entry says `earlier wording unavailable; as it stands:` over the current text and a gone entry `earlier wording unavailable`; the approval is recorded all the same.
 
 On success it exits `0`.
 A failed write leaves the review on standard output, reports the cause on standard error and exits `1` without an `Approved` line.

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=27744b63ff10e407040864ffb3622878af0c8adec0683d88ba646bb34019f373 own=bc3b74c00f6ec88f0294236d713d63731def9a46d5c9c87b884e01ba91840c55 -->
+<!-- skill-atlas:source sha256=b55645679fc6f975f0291c3fa1c84f470f78639e32a78877046f13b0b7f3f699 own=1d9c4913145a9f456da543d6737aeb6cdaea98c00410f517db16f478130366af -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -1366,14 +1366,15 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 6. 未打印用例时，打印 `Not an approved input, not compared: the steps of its cases — <path of the guard file>`；
 7. `To see the rule and every case with its steps: spex approve --full <guard>`。
 
-在标记文本中，只有早先文本含有的词放在 `[-` 与 `-]` 之间，位于只有当前文本含有的词之前，后者放在 `{+` 与 `+}` 之间。
+在标记文本中，只有早先文本含有的词放在 `[-` 与 `-]` 之间，只有当前文本含有的词放在 `{+` 与 `+}` 之间；在同一打印行内，消失的词位于新增的词之前。
+跨行时，消失的词放在其所在行中下一个保留的词所在的行；其后没有保留的词时，放在最后一个保留的词之后。因此 `a X b` 改为分两行的 `a Y` 与 `b` 时，打印 `a {+Y+}`，下一行是 `[-X-] b`。
 含有标记的每一行，以及两个在两份文本中都相邻匹配的词之间空白或换行不同的每一行，连同其相邻行都会保留，其余各行每一段以一行 `…` 代替；跨行的标记在每行末尾关闭，并在下一行开头重新打开。
 有这样的空白或换行不同时，该项以 `white space or line breaks also differ` 一行结束。
 折行只在空白处断开，并保留条目自身的换行与空白。
 条目本身含有的 `[-`、`-]`、`{+`、`+}`、反斜杠，或单独一个 `…` 的行，打印时前面加一个反斜杠。
 只有空白或换行不同时，该项写 `only white space or line breaks differ; as it stands:`，其下是当前文本。
 早先文本是上一份记录所存摘要对应的那个条目，在仓库已持有的历史中、从 `HEAD` 可达的某个提交里找到，无论其文件当时位于何处；不会抓取任何内容。
-没有提交含有它、项目不是 Git 仓库或 Git 无法运行时，已改变的项写 `earlier wording unavailable; as it stands:`，其下是当前文本，消失的项写 `earlier wording unavailable`；批准照样记录。
+没有提交含有它、项目不是 Git 仓库、Git 无法运行或不支持 `--no-lazy-fetch` 时，已改变的项写 `earlier wording unavailable; as it stands:`，其下是当前文本，消失的项写 `earlier wording unavailable`；批准照样记录。
 
 成功时以 `0` 退出。
 如果写入失败，标准输出中保留审阅内容，标准错误中给出原因，命令以 `1` 退出，不打印 `Approved` 行。
