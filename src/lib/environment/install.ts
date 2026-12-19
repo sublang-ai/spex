@@ -55,7 +55,8 @@ import { portablePathIssues, sha256Hex, type ReleaseManifest } from "./format.js
 import { parseRequests } from "./requests.js";
 import { captureFolder } from "./capture.js";
 import type { GitCredential, GitSource } from "./git-source.js";
-import { isGitSource, isPathSource, isRegistrySource, lockStaleness, parseLockValue, sourceValue, type Lock, type LockedFile, type RegistrySourceLock, type Resolution } from "./lock.js";
+import { INSTALL_RECORD, installRecord, installedPackages, missingPathSources, treeMatches } from "./install-record.js";
+import { isGitSource, isPathSource, isRegistrySource, lockStaleness, parseLockValue, type Lock, type LockedFile, type RegistrySourceLock, type Resolution } from "./lock.js";
 import { ownFolderIssue, ownPathIssue, ownPathMessage, type OwnPathIssue } from "./own-paths.js";
 import { readVersionResource, RegistryError, registryHost, type RegistrySource, type VersionResource } from "./registry.js";
 import { readReleaseManifestSync, validateRelease } from "./release.js";
@@ -63,6 +64,8 @@ import { isVersion } from "./semver.js";
 import { DigestError, type ContentStore } from "./store.js";
 import { unpackRelease } from "./archive.js";
 import { ensureSpexDir, installedDir } from "./layout.js";
+
+export { INSTALL_RECORD, installedPackages, missingPathSources, recordedPackages } from "./install-record.js";
 
 /** Where a working folder's Git is told to ignore every playbook
  * artifact folder's engine links: a release-layout
@@ -159,115 +162,16 @@ export class InstallError extends Error {
   }
 }
 
-/** The installed tree's record of what it holds, beside the packages. */
-export const INSTALL_RECORD = ".spex-install.json";
-
-
 function readPathManifest(dir: string): ReleaseManifest | null {
   const file = join(dir, "meta.yaml");
   if (!existsSync(file)) return null;
   return readReleaseManifestSync(dir);
 }
 
-/** The path sources of a lock this device lacks where their paths
- * resolve (environments-7). */
-export function missingPathSources(lock: Lock, pathRoot: string | null): string[] {
-  const missing: string[] = [];
-  for (const name of Object.keys(lock.packages).sort()) {
-    const source = lock.packages[name]!.source;
-    if (!isPathSource(source)) continue;
-    if (pathRoot === null || !existsSync(join(pathRoot, ...source.path.split("/"), "meta.yaml"))) missing.push(name);
-  }
-  return missing;
-}
-
-const canonical = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical((value as Record<string, unknown>)[key])]));
-  }
-  return value;
-};
-
-/** One spec package as the install record holds it: what the lock
- * locks of it, in one order however the lock was read. */
-function recordEntry(resolution: Resolution): unknown {
-  return canonical({
-    source: sourceValue(resolution.source),
-    files: [...resolution.files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-      .map((file) => ({ path: file.path, sha256: file.sha256, executable: file.executable })),
-    main: [...resolution.main],
-  });
-}
-
 /** A lock without the spec packages named: what an install leaving them
  * out places and records. */
 function lockWithout(lock: Lock, names: readonly string[]): Lock {
   return { ...lock, packages: Object.fromEntries(Object.entries(lock.packages).filter(([name]) => !names.includes(name))) };
-}
-
-/** The install record's format (environments-7, DR-251): `3` says the
- * tree is a whole format 3 release. Earlier records cannot establish a
- * current installation and the next successful install replaces them. */
-const INSTALL_RECORD_FORMAT = 3;
-
-function installRecord(lock: Lock): Record<string, unknown> {
-  const packages: Record<string, unknown> = {};
-  for (const name of Object.keys(lock.packages).sort()) {
-    const resolution = lock.packages[name]!;
-    if (isPathSource(resolution.source)) continue;
-    packages[name] = recordEntry(resolution);
-  }
-  return { format: INSTALL_RECORD_FORMAT, packages };
-}
-
-function readInstallRecord(target: string): { text: string; packages: Record<string, unknown> } | null {
-  try {
-    const text = readFileSync(join(target, INSTALL_RECORD), "utf8");
-    const value = JSON.parse(text) as { format?: unknown; packages?: unknown };
-    if (value.format !== INSTALL_RECORD_FORMAT) return null;
-    return { text, packages: typeof value.packages === "object" && value.packages !== null ? value.packages as Record<string, unknown> : {} };
-  } catch {
-    return null;
-  }
-}
-
-function filesStand(target: string, name: string, resolution: Resolution): boolean {
-  return resolution.files.every((entry) => existsSync(join(target, ...name.split("/"), ...entry.path.split("/"))));
-}
-
-function treeMatches(target: string, lock: Lock, record: Record<string, unknown>): boolean {
-  if (readInstallRecord(target)?.text !== JSON.stringify(record)) return false;
-  return Object.entries(lock.packages).every(([name, resolution]) => isPathSource(resolution.source) || filesStand(target, name, resolution));
-}
-
-/** The registry and Git packages the install record holds as the lock
- * locks them, whether or not every file still stands: one recorded here
- * that `installedPackages` lacks has files missing (environments-64). */
-export function recordedPackages(root: string, lock: Lock): Set<string> {
-  const record = readInstallRecord(installedDir(root));
-  const out = new Set<string>();
-  if (!record) return out;
-  for (const [name, resolution] of Object.entries(lock.packages)) {
-    if (!isPathSource(resolution.source) && JSON.stringify(record.packages[name]) === JSON.stringify(recordEntry(resolution))) out.add(name);
-  }
-  return out;
-}
-
-/** The registry and Git sources of a lock whose files stand installed
- * under the root's `.spex/` as the lock locks them: recorded by the
- * install that placed them, the same source, files and public paths, every
- * file there. */
-export function installedPackages(root: string, lock: Lock): Set<string> {
-  const target = installedDir(root);
-  const record = readInstallRecord(target);
-  const out = new Set<string>();
-  if (!record) return out;
-  for (const [name, resolution] of Object.entries(lock.packages)) {
-    if (isPathSource(resolution.source)) continue;
-    if (JSON.stringify(record.packages[name]) === JSON.stringify(recordEntry(resolution)) && filesStand(target, name, resolution)) out.add(name);
-  }
-  return out;
 }
 
 /** Refuse a swap the files changed under (DR-111): the root gone, its

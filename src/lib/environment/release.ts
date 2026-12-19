@@ -3,12 +3,11 @@
 
 // The format 3 release boundary (DR-266, environments-1). Check bytes,
 // never import a package, compile a draft or resolve its dependencies.
-import { sep } from "node:path";
+import { join, sep } from "node:path";
 import { parseDocument, stringify } from "yaml";
 import { inspectPackageSpec } from "../../lint.js";
 import { captureFolder, captureFolderSync } from "./capture.js";
 import { parseAddress } from "./citations.js";
-import { playbookModuleCandidates } from "./exports.js";
 import {
   FormatError, isKebabName, isLanguageTag, isSkillName, parseReleaseManifest, portablePathIssues,
   ROOT_FILES, skillFrontmatterName, type Issue, type ReleaseFile, type ReleaseManifest,
@@ -86,6 +85,16 @@ export function validateInventory(
   issues.push(...inventoryIssues(name, parsed?.manifest?.main ?? [], paths, language, data, directories));
   if (!parsed?.manifest || issues.length) throw new FormatError(issues);
   return parsed.manifest;
+}
+
+/** The module candidates of a playbook artifact folder, preferred first. */
+export function playbookModuleCandidates(folder: string, id: string): string[] {
+  return [
+    join(folder, `${id}.playbook`, `${id}.registry.js`),
+    join(folder, `${id}.playbook`, `${id}.registry.mjs`),
+    join(folder, `${id}.registry.mjs`),
+    join(folder, `${id}.registry.js`),
+  ];
 }
 
 /** Locks and version records carry names before any payload is available. */

@@ -290,8 +290,9 @@ export async function settle(env: Environment, mode: SettleMode): Promise<Settle
     if (!Object.entries(lock.packages).every(([name, resolution]) => isPathSource(resolution.source) || left.has(name) || installed.has(name))) {
       throw new VersionConflictError(installedDir(root));
     }
-    const exportedLock = left.size === 0 ? lock : { ...lock, packages: Object.fromEntries(Object.entries(lock.packages).filter(([name]) => !left.has(name))) };
-    exported = await exportEnvironment({ root, lock: exportedLock, workingFolder: root, pathRoot: root, userHome: null, agents: [] });
+    // Placement reads the install record to distinguish a skipped
+    // built-in while checking the complete lock against the file.
+    exported = await exportEnvironment({ root, lock, workingFolder: root, pathRoot: root, userHome: null, agents: [] });
   } catch (error) {
     throw await refusalOf(env, error, context);
   }

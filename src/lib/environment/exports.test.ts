@@ -36,6 +36,7 @@ import { stringify as stringifyYaml } from "yaml";
 
 import { sha256 } from "../files.js";
 import { exportEnvironment, PLACED_MARK, PlacementReadError, placedSkills, readSpecPlacements, removeExports, type SpecPlacement } from "./exports.js";
+import { INSTALL_RECORD, recordEntry } from "./install-record.js";
 import type { Lock, Resolution } from "./lock.js";
 import { placedMarker } from "./marker.js";
 import { placedRecordPath, readPlacedRecord } from "./placed-record.js";
@@ -47,6 +48,7 @@ after(() => { for (const dir of scratches) rmSync(dir, { recursive: true, force:
 function scratchRoot(specs: boolean): string {
   const root = mkdtempSync(join(tmpdir(), "spex-place-"));
   scratches.push(root);
+  writeFileSync(join(root, "spex.yaml"), requestsText);
   execFileSync("git", ["init", "--quiet", root]);
   if (specs) mkdirSync(join(root, "specs", "packages"), { recursive: true });
   return root;
@@ -72,13 +74,22 @@ function installRelease(root: string, name: string, version: string, main: strin
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
   }
-  return {
-    source: { registry: "https://spex.sublang.ai", version, checksum: "0".repeat(64) },
+  const source = { registry: "https://spex.sublang.ai", version, checksum: "0".repeat(64) };
+  const resolution: Resolution = {
+    source,
     requiredBy: [],
     main: [...main],
     files: Object.entries(contents).sort(([a], [b]) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
       .map(([path, text]) => ({ path, sha256: sha256(text), executable: false })),
   };
+  // Record each installation once, independently of the lock later read.
+  const recordPath = join(root, ".spex", "packages", INSTALL_RECORD);
+  const record = existsSync(recordPath)
+    ? JSON.parse(readFileSync(recordPath, "utf8")) as { format: number; packages: Record<string, unknown> }
+    : { format: 3, packages: {} as Record<string, unknown> };
+  record.packages[name] = recordEntry(resolution);
+  writeFileSync(recordPath, JSON.stringify(record));
+  return resolution;
 }
 
 /** A release providing one spec, `<pkg>`, citing the packages given. */
@@ -87,7 +98,8 @@ function specRelease(root: string, name: string, version: string, cites: string[
   return installRelease(root, name, version, ["spec"], { [`spec/${pkg}.md`]: specText(pkg, cites, extra) });
 }
 
-const lockOf = (packages: Record<string, Resolution>): Lock => ({ format: 2, requests: "0".repeat(64), packages });
+const requestsText = "format: 2\npackages: {}\n";
+const lockOf = (packages: Record<string, Resolution>): Lock => ({ format: 2, requests: sha256(requestsText), packages });
 
 /** Export a project's environment: its root is its working folder. */
 const place = (root: string, packages: Record<string, Resolution>) =>

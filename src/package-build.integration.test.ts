@@ -161,4 +161,34 @@ test("cli-19: the CLI's install of a playbook artifact leaves its folder without
   assert.ok(!existsSync(exclude) || !readFileSync(exclude, "utf8").includes(ENGINE_LINKS_EXCLUDE), "[cli-14] no engine links excluded where none is made");
   // Each playbook still reaches the agent that runs playbooks.
   for (const id of ["ship", "walk"]) assert.ok(existsSync(join(work, ".claude", "skills", id, "SKILL.md")), `${id} exported`);
+  // Read through the installed package's public API, as an IDE host does.
+  const probe = join(MODULES, "inspect.mjs");
+  writeFileSync(probe, `
+    import { inspectEnvironment, moduleLocations, appletLocations } from "@sublang/spex/environment";
+    const root = process.cwd();
+    const state = inspectEnvironment(root);
+    const modules = moduleLocations(state.lock, root, root);
+    console.log(JSON.stringify({
+      requested: Object.keys(state.requests.packages).sort(),
+      packages: [...state.packages],
+      placed: [...state.skills.values()].flat().sort(),
+      native: [...modules].map(([key, value]) => [key, value.module]),
+      applets: appletLocations(state.lock, root, root).size,
+      stale: state.staleness.stale,
+    }));
+  `);
+  const ran = spawnSync(process.execPath, [probe], { cwd: work, encoding: "utf8", env: { ...process.env, SPEX_HOME: HOME } });
+  assert.equal(ran.status, 0, ran.stderr);
+  const inspected = JSON.parse(ran.stdout);
+  assert.deepEqual(inspected.requested, ["acme/ship-kit", "acme/walk-kit"]);
+  assert.deepEqual(inspected.placed, ["ship", "walk"]);
+  assert.deepEqual(inspected.native, [["ship", join(ship, "ship.registry.mjs")], ["walk", join(walk, "walk.registry.mjs")]]);
+  assert.equal(inspected.applets, 0);
+  assert.equal(inspected.stale, false);
+  assert.equal(inspected.packages[0][1].source.registry, registry.url);
+  assert.equal(inspected.packages[1][1].source.path, "kits/walk");
+  for (const [, pkg] of inspected.packages) {
+    assert.equal(pkg.version, "1.0.0");
+    assert.equal(pkg.state, "installed");
+  }
 });

@@ -50,16 +50,20 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseDocument, stringify as stringifyYaml } from "yaml";
 
-import { readVersioned, sha256, writeVersionedBytes } from "../files.js";
+import { readVersioned, sha256, VersionConflictError, writeVersionedBytes } from "../files.js";
 import { AGENT_FOLDERS } from "./agent-folders.js";
 import { rewriteForTree } from "./citations.js";
-import { SPEX_DIR, ensureSpexDir, installedDir, skillsDir as generatedSkillsDir } from "./layout.js";
-import type { ReleaseManifest } from "./format.js";
-import { parseManifestText } from "./release.js";
-import { readRequestsFile } from "./requests.js";
-import { isPathSource, resolutionVersion, type Lock, type Resolution } from "./lock.js";
+import { SPEX_DIR, ensureSpexDir, skillsDir as generatedSkillsDir } from "./layout.js";
+import { missingPathSources } from "./install-record.js";
+import { currentPackages, readInputs, type CurrentPackages, type CurrentRelease } from "./current.js";
+import { playbookModuleCandidates } from "./release.js";
+import { isPathSource, resolutionVersion, type Lock, type Resolution, type SourceLock, type Staleness } from "./lock.js";
+import type { Requests } from "./requests.js";
 import { placedMarker, readPlacedMarker } from "./marker.js";
 import { PLACED_RECORD, parsePlacedRecord, placedRecordPath, serializePlacedRecord, writePlacedRecord, type PlacedSpec } from "./placed-record.js";
+
+export { packageRoot } from "./current.js";
+export { playbookModuleCandidates } from "./release.js";
 
 /** The built-in spec package's name. */
 export const BUILTIN_PACKAGE_NAME = "sublang/playbooks";
@@ -145,23 +149,24 @@ export interface ExportReport {
    * lists its packages; none where the root is no working folder, as
    * the global records repository. */
   specs: SpecPlacement[];
+  /** Public spec text chosen per package, including global spec skills. */
+  specLanguages: Record<string, string>;
 }
 
-/** Where a spec package's files stand: its installed folder, or a path
- * source's folder where its path resolves (environments-8). */
-export function packageRoot(name: string, resolution: Resolution, packagesDir: string, pathRoot: string | null): string | null {
-  const source = resolution.source;
-  if (isPathSource(source)) return pathRoot === null ? null : join(pathRoot, ...source.path.split("/"));
-  return join(packagesDir, ...name.split("/"));
+/** Copy the native skill from the release inventory. A working tree
+ * can have local files beside the captured ones (environments-1). */
+function copySkill(release: CurrentRelease, path: string, target: string): void {
+  for (const file of release.paths) {
+    if (!file.startsWith(`${path}/`)) continue;
+    const from = join(release.dir, file);
+    const to = join(target, file.slice(path.length + 1));
+    mkdirSync(dirname(to), { recursive: true });
+    copyFileSync(from, to);
+    chmodSync(to, lstatSync(from).mode & 0o100 ? 0o755 : 0o644);
+  }
 }
 
-function readManifestAt(root: string): ReleaseManifest | null {
-  const file = join(root, "meta.yaml");
-  if (!existsSync(file)) return null;
-  return parseManifestText(readFileSync(file, "utf8")).manifest;
-}
-
-/** Copy a folder's files, writable, links and engine links left out. */
+/** Mirror a generated skill folder, writable, leaving links out. */
 function copyTree(from: string, to: string): void {
   mkdirSync(to, { recursive: true });
   for (const name of readdirSync(from).sort()) {
@@ -169,7 +174,6 @@ function copyTree(from: string, to: string): void {
     const target = join(to, name);
     const stat = lstatSync(source);
     if (stat.isDirectory()) {
-      if (name === "node_modules") continue;
       copyTree(source, target);
     } else if (stat.isFile()) {
       copyFileSync(source, target);
@@ -208,13 +212,14 @@ export function rewriteSkillName(text: string, name: string): string {
  * the Agent Skills limit. */
 export function playbookSkill(options: { name: string; id: string; packageName: string; version: string }): string {
   const { name, id, packageName, version } = options;
+  const native = name === id ? "" : ` (native id \`${id}\`)`;
   return [
     "---",
     yamlName(name),
     `description: Starts the ${id} playbook of ${packageName} through Spex in this working folder. Not for an agent already playing a role in this or any playbook; that agent does the step it was given.`,
     "---",
     "",
-    `Run the playbook \`${id}\` of the spec package \`${packageName}\`, version \`${version}\`, through Spex in this working folder: start the playbook's command in a Spex session of this working folder.`,
+    `Run the playbook \`${name}\`${native} of the spec package \`${packageName}\`, version \`${version}\`, through Spex in this working folder: start the playbook's command in a Spex session of this working folder.`,
     "",
     "If you are already inside a Spex session as a player of a playbook, given a role and a step, this skill does not apply: do the step you were given.",
     "",
@@ -954,32 +959,20 @@ function placeSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs): S
   return plan.placements;
 }
 
-/** The provided specs of a lock as an install places them, from release
- * files that stand here as the lock locks them, and the spec packages
- * whose files do not: not installed, another version installed, or a
- * path source missing where its path resolves (environments-8). */
-function lockedSpecs(root: string, lock: Lock, pathRoot: string | null): { sources: SpecSource[]; unread: Map<string, Set<string>> } {
-  const sources: SpecSource[] = [];
-  const unread = new Map<string, Set<string>>();
-  const packagesDir = installedDir(root);
-  for (const name of Object.keys(lock.packages).sort()) {
-    const resolution = lock.packages[name]!;
-    const dir = packageRoot(name, resolution, packagesDir, pathRoot);
-    let manifest: ReleaseManifest | null = null;
-    try { manifest = dir === null ? null : readManifestAt(dir); } catch { manifest = null; }
-    const locked = resolutionVersion(resolution);
-    if (dir === null || manifest === null || (locked !== undefined && manifest.version !== locked)) {
-      noteUnread(unread, name, lockedSpecPaths(name, resolution));
-      continue;
-    }
-    if (resolution.main.includes("spec")) {
-      const id = name.split("/")[1]!;
-      const file = join(dir, "spec", `${id}.md`);
-      if (existsSync(file)) sources.push({ name, id, version: locked ?? manifest.version, file });
-      else noteUnread(unread, name, [placedSpecPath(id)]);
+/** Choose only a complete tag match, preserving the release spelling.
+ * The original may itself have any language (environments-82). */
+function chosenSpec(release: CurrentRelease, preference?: string) {
+  const id = release.manifest.name;
+  const prefix = `spec/${id}.`;
+  if (preference) {
+    const wanted = `${prefix}${preference.toLowerCase()}.md`;
+    for (const path of release.paths) {
+      if (path.toLowerCase() === wanted) {
+        return { file: join(release.dir, path), language: path.slice(prefix.length, -3) };
+      }
     }
   }
-  return { sources, unread };
+  return { file: join(release.dir, `${prefix}md`), language: "original" };
 }
 
 /**
@@ -993,20 +986,95 @@ function lockedSpecs(root: string, lock: Lock, pathRoot: string | null): { sourc
  * and so is one whose copy is not written yet.
  */
 export function readSpecPlacements(root: string, lock: Lock, pathRoot: string | null = root): SpecPlacement[] {
-  const { sources, unread } = lockedSpecs(root, lock, pathRoot);
+  return inspectSpecs(root, currentPackages(root, lock, pathRoot));
+}
+
+function inspectSpecs(root: string, current: CurrentPackages): SpecPlacement[] {
+  const sources: SpecSource[] = [];
+  const unread = new Map<string, Set<string>>();
+  for (const name of Object.keys(current.lock.packages).sort()) {
+    const resolution = current.lock.packages[name]!;
+    const release = current.releases.get(name);
+    if (!release) noteUnread(unread, name, lockedSpecPaths(name, resolution));
+    else if (resolution.main.includes("spec")) {
+      const { file } = chosenSpec(release, current.requests?.language);
+      sources.push({ name, id: release.manifest.name, version: release.manifest.version, file });
+    }
+  }
   if (!isDirectory(join(root, SPECS))) return sources.map(({ name, id }) => ({ name, path: placedSpecPath(id), state: "no-specs" as const, waiting: [] }));
   const plan = planSpecs(root, sources, unread, () => true);
   const unwritten = new Set(plan.writes.filter((write) => write.digest === null).map((write) => write.path));
   return plan.placements.filter((placement) => placement.state !== "placed" || !unwritten.has(placement.path));
 }
 
+export interface EnvironmentInspection {
+  requests: Requests | null;
+  lock: Lock | null;
+  /** Null means there is no lock to compare. */
+  staleness: Staleness | null;
+  packages: Map<string, {
+    source: SourceLock;
+    /** A Git commit has no known package version until its release is here. */
+    version: string | null;
+    state: "installed" | "not installed" | "files missing";
+  }>;
+  missingPaths: string[];
+  specs: SpecPlacement[];
+  /** Each agent folder's actual managed skills, keyed by absolute path. */
+  skills: Map<string, string[]>;
+}
+
+/** Inspect a project, or the global environment with workingFolder:
+ * null. Read both inputs before considering any recorded installation.
+ * Never create a file, consult a registry or change a placement. */
+export function inspectEnvironment(root: string, options: {
+  workingFolder?: string | null;
+  pathRoot?: string | null;
+  userHome?: string | null;
+} = {}): EnvironmentInspection {
+  const inputs = readInputs(root);
+  const { read, lock } = inputs;
+  const result: EnvironmentInspection = {
+    requests: read?.requests ?? null, lock, staleness: null,
+    packages: new Map(), missingPaths: [], specs: [], skills: new Map(),
+  };
+  if (!lock) return result;
+  const workingFolder = options.workingFolder === undefined ? root : options.workingFolder;
+  const pathRoot = options.pathRoot === undefined ? workingFolder ?? root : options.pathRoot;
+  const current = currentPackages(root, lock, pathRoot, inputs);
+  result.staleness = current.staleness;
+  result.missingPaths = missingPathSources(lock, pathRoot);
+  for (const [name, resolution] of Object.entries(lock.packages)) {
+    const { source } = resolution;
+    const release = current.releases.get(name);
+    const live = isPathSource(source);
+    result.packages.set(name, {
+      source,
+      version: resolutionVersion(resolution) ?? release?.manifest.version ?? null,
+      state: release ? "installed" : live || current.recorded.has(name) ? "files missing" : "not installed",
+    });
+  }
+  if (workingFolder !== null) result.specs = inspectSpecs(root, current);
+  const home = workingFolder ?? options.userHome;
+  if (home) {
+    for (const entry of Object.values(AGENT_FOLDERS)) {
+      const dir = workingFolder ? join(home, entry.project) : userFolder(home, entry.user);
+      if (!result.skills.has(dir)) result.skills.set(dir, placedSkills(dir));
+    }
+  }
+  return result;
+}
+
 /** Export an installed environment (environments-8). */
 export async function exportEnvironment(options: ExportOptions): Promise<ExportReport> {
   const { root: envRoot, lock, workingFolder } = options;
-  const packagesDir = installedDir(envRoot);
-  const requests = readRequestsFile(join(envRoot, "spex.yaml"))?.requests;
-  const pathRoot = options.pathRoot === undefined ? workingFolder : options.pathRoot;
-  const report: ExportReport = { skills: [], folders: [], removed: [], skipped: [], missing: [], specs: [] };
+  const pathRoot = options.pathRoot === undefined ? workingFolder ?? envRoot : options.pathRoot;
+  const { requests, releases, recorded, staleness } = currentPackages(envRoot, lock, pathRoot);
+  if (staleness.stale) throw new Error(`${staleness.reasons.join("; ")}; resolve again before placement`);
+  for (const name of recorded) {
+    if (!releases.has(name)) throw new VersionConflictError(join(envRoot, SPEX_DIR, "packages", name));
+  }
+  const report: ExportReport = { skills: [], folders: [], removed: [], skipped: [], missing: [], specs: [], specLanguages: {} };
   const playbookSkills = new Set<string>();
   const mode = specMode(envRoot, workingFolder);
   const specSources: SpecSource[] = [];
@@ -1024,34 +1092,30 @@ export async function exportEnvironment(options: ExportOptions): Promise<ExportR
   try {
     for (const name of Object.keys(lock.packages).sort()) {
       const resolution = lock.packages[name]!;
-      const root = packageRoot(name, resolution, packagesDir, pathRoot);
-      const manifest = root === null ? null : readManifestAt(root);
-      if (root === null || manifest === null) {
-        if (resolution.main.length > 0) report.missing.push(name);
+      const release = releases.get(name);
+      if (!release) {
+        report.missing.push(name);
         noteUnread(unread, name, lockedSpecPaths(name, resolution));
         continue;
       }
-      const version = resolutionVersion(resolution) ?? manifest.version;
+      const { manifest } = release;
+      const { version } = manifest;
       const entries = publicEntries(name, resolution.main, requests?.packages[name]?.alias);
       for (const { path, id, exportedName: exported } of entries) {
         const target = join(skillsDir, exported);
         if (path.startsWith("skills/")) {
-          const folder = join(root, "skills", id);
-          if (!existsSync(folder)) { if (!report.missing.includes(name)) report.missing.push(name); continue; }
-          copyTree(folder, target);
+          copySkill(release, path, target);
           if (exported !== id) {
             const skill = join(target, "SKILL.md");
             writeFileSync(skill, rewriteSkillName(readFileSync(skill, "utf8"), exported));
           }
         } else if (path.startsWith("playbooks/")) {
-          // No skill runs a playbook whose folder is not here.
-          if (!existsSync(join(root, "playbooks", id))) { if (!report.missing.includes(name)) report.missing.push(name); continue; }
           mkdirSync(target, { recursive: true });
           writeFileSync(join(target, "SKILL.md"), playbookSkill({ name: exported, id, packageName: name, version }));
           playbookSkills.add(exported);
         } else if (path === "spec") {
-          const file = join(root, "spec", `${id}.md`);
-          if (!existsSync(file)) { if (!report.missing.includes(name)) report.missing.push(name); noteUnread(unread, name, [placedSpecPath(id)]); continue; }
+          const { file, language } = chosenSpec(release, requests?.language);
+          report.specLanguages[name] = language;
           // In a project's `specs/`, a file placed after the skills
           // (environments-41); in a project holding no `specs/`, nowhere,
           // reported waiting for it; for the global environment, a generated
@@ -1138,56 +1202,51 @@ function mirrorExports(options: ExportOptions, skillsDir: string, report: Export
   return report;
 }
 
-export interface ModuleLocation {
-  /** The playbook's registry module, absolute. */
-  module: string;
-  /** The spec package it came from, and its version. */
+/** A source-only playbook names its package and native id, never a
+ * guessed runnable path (environments-84). */
+export type ModuleLocation = {
   package: string;
   version: string;
-  /** Whether it is the app's built-in spec package. */
   builtin: boolean;
-  /** The playbook's own id (the key is its exported name). */
   id: string;
-  /** Whether the module file is there. */
-  present: boolean;
-}
+} & ({ present: true; module: string } | { present: false; module?: never });
 
-/** The module candidates of a playbook artifact folder, preferred first. */
-export function playbookModuleCandidates(folder: string, id: string): string[] {
-  return [
-    join(folder, `${id}.playbook`, `${id}.registry.js`),
-    join(folder, `${id}.playbook`, `${id}.registry.mjs`),
-    join(folder, `${id}.registry.mjs`),
-    join(folder, `${id}.registry.js`),
-  ];
-}
-
-/** Each exported playbook's module location (environments-8): the
- * installed artifact under the root's `.spex/packages/`, or a path
- * source's where its path resolves, `pathRoot` being the folder its path
- * is relative to. Keyed by the exported name. */
+/** The first native registry module per public playbook, keyed by its
+ * exported name. Discovering a module never evaluates release code. */
 export function moduleLocations(lock: Lock, root: string, pathRoot: string | null): Map<string, ModuleLocation> {
   const out = new Map<string, ModuleLocation>();
-  const requests = readRequestsFile(join(root, "spex.yaml"))?.requests;
-  const packagesDir = installedDir(root);
-  for (const name of Object.keys(lock.packages).sort()) {
-    const resolution = lock.packages[name]!;
-    const root = packageRoot(name, resolution, packagesDir, pathRoot);
-    if (root === null) continue;
-    const version = resolutionVersion(resolution) ?? readManifestAt(root)?.version ?? "";
-    for (const { path, id, exportedName: exported } of publicEntries(name, resolution.main, requests?.packages[name]?.alias)) {
+  const { releases, requests, staleness } = currentPackages(root, lock, pathRoot);
+  if (staleness.stale) return out;
+  for (const [name, { dir, manifest, paths }] of releases) {
+    for (const { path, id, exportedName } of publicEntries(name, manifest.main, requests?.packages[name]?.alias)) {
       if (!path.startsWith("playbooks/")) continue;
-      const candidates = playbookModuleCandidates(join(root, "playbooks", id), id);
-      const found = candidates.find((candidate) => existsSync(candidate));
-      out.set(exported, {
-        module: found ?? candidates[0]!,
-        package: name,
-        version,
-        builtin: name === BUILTIN_PACKAGE_NAME,
-        id,
-        present: found !== undefined,
-      });
+      const file = playbookModuleCandidates(path, id).find((candidate) => paths.has(candidate.split(sep).join("/")));
+      const entry = { package: name, version: manifest.version, builtin: name === BUILTIN_PACKAGE_NAME, id };
+      out.set(exportedName, file ? { ...entry, present: true, module: join(dir, file) } : { ...entry, present: false });
     }
+  }
+  return out;
+}
+
+export interface AppletLocation {
+  folder: string;
+  index: string;
+}
+
+/** Public applets are keyed first by package, then by full main path.
+ * Neither an unqualified id nor a translated page is an entry point. */
+export function appletLocations(lock: Lock, root: string, pathRoot: string | null): Map<string, Map<string, AppletLocation>> {
+  const out = new Map<string, Map<string, AppletLocation>>();
+  const { releases, staleness } = currentPackages(root, lock, pathRoot);
+  if (staleness.stale) return out;
+  for (const [name, { dir, manifest, paths }] of releases) {
+    const applets = new Map<string, AppletLocation>();
+    for (const path of manifest.main) {
+      if (!path.startsWith("applets/") || !paths.has(`${path}/index.html`)) continue;
+      const folder = join(dir, path);
+      applets.set(path, { folder, index: join(folder, "index.html") });
+    }
+    if (applets.size) out.set(name, applets);
   }
   return out;
 }
@@ -1198,23 +1257,26 @@ export interface EnvironmentModules {
   locations: Map<string, ModuleLocation>;
 }
 
+type RunnableModule = ModuleLocation & { present: true; repository: string };
+type MissingModule = { playbook: string; repository: string; package?: string; id?: string };
+
 export type LaunchModules =
-  | { ok: true; modules: Map<string, ModuleLocation & { repository: string }> }
-  | { ok: false; errors: { playbook: string; repository: string }[] };
+  | { ok: true; modules: Map<string, RunnableModule> }
+  | { ok: false; errors: MissingModule[] };
 
 /** The modules a session hands the launcher (environments-8): each
  * enabled playbook from the project's environment, else the global
  * environment; one no environment exports is a config error naming the
  * playbook and the spex repository whose environment lacks it. */
 export function launchModules(enabled: Iterable<string>, project: EnvironmentModules | null, own: EnvironmentModules): LaunchModules {
-  const modules = new Map<string, ModuleLocation & { repository: string }>();
-  const errors: { playbook: string; repository: string }[] = [];
+  const modules = new Map<string, RunnableModule>();
+  const errors: MissingModule[] = [];
   for (const playbook of [...new Set(enabled)].sort()) {
-    const fromProject = project?.locations.get(playbook);
-    if (fromProject) { modules.set(playbook, { ...fromProject, repository: project!.repository }); continue; }
-    const fromOwn = own.locations.get(playbook);
-    if (fromOwn) { modules.set(playbook, { ...fromOwn, repository: own.repository }); continue; }
-    errors.push({ playbook, repository: (project ?? own).repository });
+    const from = project?.locations.has(playbook) ? project : own;
+    const entry = from.locations.get(playbook);
+    if (!entry) errors.push({ playbook, repository: (project ?? own).repository });
+    else if (!entry.present) errors.push({ playbook, repository: from.repository, package: entry.package, id: entry.id });
+    else modules.set(playbook, { ...entry, repository: from.repository });
   }
   return errors.length > 0 ? { ok: false, errors } : { ok: true, modules };
 }
