@@ -190,7 +190,16 @@ When `spex login [--registry <url> | --space <url>] [--force]` runs, the CLI sha
 - registry login reads the public descriptor [[environments-39](environments.md#environments-39)], stores only its registry credential and records no Space;
 - explicit Space login keeps the instance account/default registration and same-account admission rules and saves the Git address when the Space reports one, advancing the home to format 3 on the first such write [[storage-2](storage.md#storage-2)];
 - an existing selected credential is reported without replacement unless `--force`, and a replaced credential is revoked after successful replacement;
-- a failed flow preserves its prior credential, rolling back a Space sign-in that could not be recorded only while its issued pair still stands [[storage-66](storage.md#storage-66)].
+- a failed flow preserves its prior credential, a Space sign-in that could not be recorded being undone as [[cli-29](#cli-29)] states.
+
+#### cli-29
+
+While a Space login's device sign-in has stored the pair the Space issued it in that Space's credential slot [[storage-19](storage.md#storage-19)], in place of the pair the slot held or of none, when the login then cannot record the account in `home.yaml` [[storage-2](storage.md#storage-2)], the CLI shall undo that sign-in only while the slot still holds the issued pair [[storage-66](storage.md#storage-66)], revoking no other pair ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)):
+
+| The slot when the record fails | The slot afterwards | Revoked at the Space |
+| --- | --- | --- |
+| the issued pair | the pair the sign-in displaced, or none where it displaced none | the issued pair alone |
+| another pair, or none, written by another process since the sign-in stored its pair | as that process left it | nothing |
 
 #### cli-11
 
@@ -333,7 +342,19 @@ When the packed CLI installed into a scratch prefix runs `login`, `whoami` and `
 
 #### cli-8
 
-When a forced Space login signs in against an HTTP fixture and then fails to record the account, the integration suite shall verify, with the issued pair left as it was, replaced or removed meanwhile, that the prior pair is restored and the issued pair revoked only where it was left as it was, and that the replacement or the removal otherwise stands with nothing revoked [[cli-10](#cli-10)].
+When a forced Space login signs in against an HTTP fixture and then fails to record the account, the integration suite shall verify, with the issued pair left as it was, replaced or removed meanwhile, that the prior pair is restored and the issued pair revoked only where it was left as it was, and that the replacement or the removal otherwise stands with nothing revoked [[cli-29](#cli-29)].
+
+#### cli-30
+
+When `spex verify` checks a forced Space login whose account cannot be recorded, it shall find that the login undoes only its own sign-in [[cli-29](#cli-29)], reading the rule by these cases:
+
+- permitted — rolled back: another process stores a former pair, a forced Space login stores the pair the Space issued it, and recording the account fails; the former pair stands again and the issued pair alone is revoked;
+- permitted — a later sign-in stands: another process stores a former pair, the login stores its issued pair, another process then signs in with a new pair, and recording the account fails; the new pair stands and nothing is revoked;
+- permitted — a later sign-out stands: another process stores a former pair, the login stores its issued pair, another process then signs out, and recording the account fails; the slot stays empty and nothing is revoked;
+- forbidden — the former pair is lost: another process stores a former pair, the login stores its issued pair, and recording the account fails; the slot ends empty;
+- forbidden — a later sign-in is overwritten: the steps of a later sign-in stands, ending with the former pair in the slot;
+- forbidden — a later sign-in is revoked: the steps of a later sign-in stands, ending with the new pair revoked;
+- forbidden — a later sign-out is undone: the steps of a later sign-out stands, ending with the former pair in the slot.
 
 #### cli-18
 
