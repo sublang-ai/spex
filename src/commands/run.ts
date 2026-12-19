@@ -31,7 +31,7 @@ Packages in this folder (spex.yaml, spex.lock, .spex/)
   add <org>/<pkg>[@<version>]      Add a package (newest compatible by default)
   add <org>/<pkg> --path <folder>  Add a package from a folder in this project
   remove, rm <org>/<pkg>           Remove a package
-  install, i                       Install what spex.lock records
+  install, i                       Install from spex.lock and refresh skill copies for agents
   update                           Update to the newest versions spex.yaml allows
   list, ls                         What is added, installed, and placed for your agents
   search <query>                   Find packages at the registry
@@ -80,7 +80,7 @@ const HELP: Readonly<Record<string, Help>> = {
   add: {
     usage: "spex add <org>/<pkg>[@<version>] | <org>/<pkg> --path <folder>",
     words: "<org>/<pkg>",
-    options: [["--path <folder>", "Add the package in this folder of the project", "a folder"]],
+    options: [["--path <folder>", "After editing a skill in this folder, run spex install to refresh the copies agents use.", "a folder"]],
   },
   remove: { usage: "spex remove <org>/<pkg>", words: "<org>/<pkg>", options: [] },
   install: { usage: "spex install", options: [] },

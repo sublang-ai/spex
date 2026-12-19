@@ -70,7 +70,8 @@ Record each finding's correction or evidence for keeping the behavior, including
     Re-adding `de-org/a` reported `^1.0.0 → ^2.0.0` in `spex.yaml` separately from `1.1.0 → 2.0.0` installed. Both dependencies stayed locked. Repeating the bare add printed `Nothing changed.` and rewrote nothing [[cli-15](../packages/cli.md#cli-15)].
 15. [x] E62 — Avoid creating empty agent folders and remove empty placement manifests after the last skill leaves. Preserve user files and required lock, install and line-ending records.
     An empty install made neither agent folder. Removing the last skill dropped both manifests and kept the reader's files, lock, install record and LF rules. Repeating each install rewrote nothing [[cli-15](../packages/cli.md#cli-15)]. A playbook alone needed only Claude Code's folder. An earlier empty manifest was removed once [[environments-22](../packages/environments.md#environments-22)].
-16. [ ] E70 — Explain in the guide and command help that agents see copied skills and how to refresh them with `spex install` after editing a live folder.
+16. [x] E70 — Explain in the guide and command help that agents see copied skills and how to refresh them with `spex install` after editing a live folder.
+    The package guide and `spex add --help` give the refresh command, and install help names the copies [[cli-21](../packages/cli.md#cli-21)]. After a `SKILL.md` edit, list showed the previous placement. Install refreshed all three copies without changing the requests or lock. A repeat rewrote nothing [[cli-15](../packages/cli.md#cli-15)].
 17. [ ] E36 — Show the chosen spec language or original on add, install, update and list. Explain fallback and available tags while retaining exact tag matching [[environments-82](../packages/environments.md#environments-82)]. Complete the candidate checks and record the dispositions.
 
 ### Task 1 baseline

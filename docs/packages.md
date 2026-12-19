@@ -106,8 +106,8 @@ packages:
   matches without regard to case, falling back to the original spec.
   Skills, playbooks and applets keep their native files.
 - Each package has one source: `version` from the registry, `path` for a
-  folder in this project, used in place, or `git` with `rev` and an
-  optional `path` for a Git repository.
+  folder in this project, or `git` with `rev` and an optional `path` for
+  a Git repository.
 - `alias`, optional, maps a public path such as `skills/check` or
   `playbooks/review` to its placed name. Use a path the candidate release
   lists in `main`. A `spec` alias affects only a global spec skill.
@@ -141,11 +141,15 @@ alias or use one of the public paths Spex lists. Applets and support
 files cannot take aliases.
 
 `spex.lock` records each package's source, dependents, public `main` paths
-and every immutable file's digest and executable flag. A path package is
-read from its live folder and has no locked file inventory.
+and every immutable file's digest and executable flag. Spex reads a path
+package from its live folder and records no file inventory for it.
+Agents use copies of its skills. After editing a skill in the source
+folder, run `spex install` to refresh the copies in `.spex/skills/`,
+`.agents/skills/` and `.claude/skills/`. Editing the skill text alone
+leaves `spex.lock` unchanged.
 
-`spex install` installs what `spex.lock` records, so every clone
-installs the same files. It updates `spex.lock` first only where the
+`spex install` installs the locked releases and reads folder packages
+from the current working tree. It updates `spex.lock` first only where the
 format 2 lock is missing or stale because `spex.yaml` changed or a
 folder package's `meta.yaml` no longer matches it. A format 1 lock needs
 [review and an explicit update](upgrading.md#spec-package-format-3).
@@ -219,7 +223,7 @@ installed version.
 | `spex add <org>/<pkg>[@<version>]` | Add a package (newest compatible by default) |
 | `spex add <org>/<pkg> --path <folder>` | Add a package from a folder in this project |
 | `spex remove <org>/<pkg>`, alias `rm` | Remove a package |
-| `spex install`, alias `i` | Install what `spex.lock` records |
+| `spex install`, alias `i` | Install from `spex.lock` and refresh skill copies for agents |
 | `spex update` | Update to the newest versions `spex.yaml` allows |
 | `spex list`, alias `ls` | What is added, installed, and placed for your agents |
 | `spex search <query>` | Find packages at the registry |
@@ -253,8 +257,9 @@ installed version.
   `spex.yaml` (for example, `^1.0.0 → ^2.0.0`) separately from the
   installed versions. Use `spex update` to stay within the saved
   requirement. `@<version>` adds the requirement you write. `--path`
-  adds a folder in this project, read in place.
-  It installs and places what each package provides, a spec in
+  adds a package from a folder in this project. Run `spex install`
+  after editing its skills to refresh the copies agents use.
+  `spex add` installs and places what each package provides, a spec in
   `specs/packages/<pkg>.md`, and prints where each went, the spec's line
   as `spex list` reads it. If you add a dependency directly or change
   a requirement without changing the installed version, Spex shows
@@ -297,7 +302,9 @@ installed version.
   and source — from the registry, from a folder, from Git or built in —
   and the **Skills for agents** with the folders each is placed in. A
   last line suggests `spex install` after a clone or `spex update`
-  when `spex.yaml` or a folder package changed. If Spex can already
+  when `spex.yaml` changes or a folder's `meta.yaml` makes the lock
+  stale. The skill list shows where copies were placed, so an edit
+  to `SKILL.md` alone gives no update prompt. If Spex can already
   tell that the locked release cannot be installed, it explains how
   to repair the lock. In a folder with no packages, it says so and names
   `spex add`.

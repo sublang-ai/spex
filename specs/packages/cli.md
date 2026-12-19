@@ -24,7 +24,7 @@ When `spex` is asked for its usage, a command's help or its version, the CLI sha
 | Asked | Printed |
 | --- | --- |
 | `spex` alone, or `spex --help` | the usage below, each command under its heading with its one-line intent |
-| `spex <command> --help`, for every command of the usage | that command's lines of the usage and every option it takes |
+| `spex <command> --help`, for every command of the usage | that command's lines of the usage and every option it takes. For `add`, explain under `--path` that after editing a skill in the folder, `spex install` refreshes the copies agents use [[cli-4](#cli-4)]. |
 | `spex --version` | the version of the installed `@sublang/spex` |
 
 ```text
@@ -34,7 +34,7 @@ Packages in this folder (spex.yaml, spex.lock, .spex/)
   add <org>/<pkg>[@<version>]      Add a package (newest compatible by default)
   add <org>/<pkg> --path <folder>  Add a package from a folder in this project
   remove, rm <org>/<pkg>           Remove a package
-  install, i                       Install what spex.lock records
+  install, i                       Install from spex.lock and refresh skill copies for agents
   update                           Update to the newest versions spex.yaml allows
   list, ls                         What is added, installed, and placed for your agents
   search <query>                   Find packages at the registry
@@ -101,6 +101,7 @@ When `spex install` or its alias `spex i` runs, the CLI shall install the lock [
 - With no packages, keep the lock and install record [[environments-7](environments.md#environments-7)] and the line-ending rules [[environments-44](environments.md#environments-44)] without creating agent folders [[environments-8](environments.md#environments-8)]. Print `Nothing added yet — spex add <org>/<pkg>`.
 - A format 1 request file or lock is refused with the upgrade guidance [[cli-25](#cli-25)].
 - A current lock is installed without resolution or rewriting the lock. If the installation and placements already match and the inputs are unchanged, a repeat install rewrites no environment or placement file.
+- Refresh the copies of a folder package's skills [[environments-8](environments.md#environments-8)] from its live source [[environments-7](environments.md#environments-7)] even when the lock is current.
 - Report an unavailable locked release or a disagreement with the locked files before replacement [[environments-7](environments.md#environments-7)], with the recovery in [[cli-13](#cli-13)].
 - Warn about known yanks [[cli-13](#cli-13)] using the version records read or cached for the installed releases. A locked install makes no request for notices alone [[environments-7](environments.md#environments-7)].
 - The app's built-in package that no seed and no registry serves is left out as not installed and marked `built in`, the rest installed [[environments-7](environments.md#environments-7)].
@@ -287,6 +288,7 @@ The published `@sublang/spex` package shall export the package-manager library �
 When the packed CLI, installed into a scratch prefix from `npm pack`, runs with a scratch home against the library's stand-in registry in a scratch Git working folder holding a scaffolded `specs/`, with no core running, the integration suite shall assert:
 
 - `spex --help` prints the usage as [[cli-21](#cli-21)] writes it, every command's `--help`, including `export` and `migrate`, prints that command's lines and options, with `--full` in the help for `approve`, and `spex --version` prints the installed version, each exiting `0` and writing nothing [[cli-21](#cli-21)].
+- `spex add --help` explains how to refresh skill copies after a folder edit [[cli-21](#cli-21)]. Edit a skill added with `--path`. Check that `spex list` shows its placements [[cli-6](#cli-6)] and that `spex install` refreshes the copies under `.spex/`, `.agents/` and `.claude/` without changing the lock [[cli-4](#cli-4)].
 - `spex add demo/tool@^1.0.0` and `spex add demo/other` from the stand-in registry write format 2 requests and locks, the requirement given and `^` at the newest eligible readable format 3 non-prerelease version, skipping a newer legacy version, then resolve, install under `.spex/packages/` and place, with `.spex/.gitignore` ignoring everything and `.gitattributes` pinning `spex.yaml`, `spex.lock` and `specs/packages/*.md` to LF, and each refusal of the list writes nothing [[cli-2](#cli-2)]. `spex add demo/spec`, a package providing a spec citing `demo/other` and `demo/absent` by address, prints its spec placed at `specs/packages/spec.md` with the one link to `demo/other` relative and `1 link waits for demo/absent — spex add demo/absent` [[cli-2](#cli-2)].
 - `spex list` heads with `Folder` and `Registry` naming the stand-in registry's display name, lists both requests under `Added`, each package under `Installed` with its version, `from the registry` and `installed`, `demo/spec` with `spec in specs/packages/spec.md` and its waiting line, then `spec edited in specs/ — left as yours` after a hand edit, each placed skill under `Skills for agents` with its folders, a stale lock last with what changed and `spex update`, the committed files alone last with `Not installed yet — spex install`, and, in a folder holding neither file, prints `No packages in <folder> yet — spex add <org>/<pkg>` alone [[cli-6](#cli-6)].
 - `spex search tool` leaves the query unchanged, sends no limit and lists only the returned matches with readable format 3 versions newest first. It omits legacy entries in a mixed index and succeeds with no matches when only the twenty-first match is compatible [[cli-7](#cli-7)].

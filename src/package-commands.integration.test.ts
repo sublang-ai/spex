@@ -188,7 +188,7 @@ test("cli-15: --help prints the usage, every command its lines and options, --ve
   assert.equal(await asked("--help"), `${usage}\n`, "[cli-21] spex --help prints the usage as cli-21 writes it");
   const add = await asked("add", "--help");
   for (const line of usage.split("\n").filter((line) => line.startsWith("  add "))) assert.ok(add.split("\n").includes(line), `[cli-21] add's help holds ${JSON.stringify(line)}`);
-  assert.match(add, /^ {2}--path <folder> {2,}\S/m, "[cli-21] add's help lists --path");
+  assert.match(add, /^ {2}--path <folder> {2,}.*editing a skill.*spex install.*copies agents use/m, "[cli-21] how to refresh a folder's skills");
   assert.match(add, /^ {2}-h, --help {2,}\S/m, "[cli-21] add's help lists --help");
   for (const command of ["remove", "install", "update", "list", "search", "export", "migrate", "publish", "login", "logout", "whoami", "lint", "verify", "approve"]) {
     const help = await asked(command, "--help");
@@ -642,11 +642,26 @@ test("cli-15: list says the lock is missing or stale, and a skill a folder of yo
   const unplaced = await ok(cloned, "list");
   assert.match(unplaced, /^ {2}demo\/tool +1\.\d\.\d +from the registry +not installed$/m);
   assert.ok(unplaced.endsWith("\nNot installed yet — spex install\n"), `[cli-6] the files not installed, last with the command that installs them: ${unplaced}`);
-  // A folder package whose meta.yaml no longer reads: fix it first.
+});
+
+test("cli-15: install refreshes a folder's edited skill and list flags a version change", async () => {
   const kit = workingFolder(join(SCRATCH, "list-kit"));
   writeFileSync(join(kit, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   await makeRelease(join(kit, "kit"), manifestOf("acme/kit", "0.1.0", ["skills/kit"]), skillFiles("kit", "0.1.0"));
   await ok(kit, "add", "acme/kit", "--path", "kit");
+  const source = join(kit, "kit", "skills", "kit", "SKILL.md");
+  const original = readFileSync(source, "utf8");
+  const edited = `${original}Live edit.\n`;
+  const lock = readFileSync(join(kit, "spex.lock"));
+  writeFileSync(source, edited);
+  assert.match(await ok(kit, "list"), /^ {2}kit {2}\.agents\/skills, \.claude\/skills$/m, "[cli-6] the placed skill");
+  const copies = [".spex", ".agents", ".claude"].map((folder) => join(kit, folder, "skills", "kit", "SKILL.md"));
+  for (const copy of copies) assert.equal(readFileSync(copy, "utf8"), original, "[cli-6] list leaves the copies alone");
+  await ok(kit, "install");
+  for (const copy of copies) assert.equal(readFileSync(copy, "utf8"), edited, "[cli-4] install refreshes each copy");
+  assert.deepEqual(readFileSync(join(kit, "spex.lock")), lock, "[cli-4] a skill edit leaves the lock unchanged");
+
+  // A change to the version in meta.yaml does make the lock stale.
   writeFileSync(join(kit, "kit", "meta.yaml"), stringifyYaml(manifestOf("acme/kit", "0.2.0", ["skills/kit"])));
   assert.ok((await ok(kit, "list")).endsWith("\nacme/kit changed in kit: version 0.1.0 is now 0.2.0 — spex update\n"), "[cli-6] a folder package changed, in the Packages tab's words");
   writeFileSync(join(kit, "kit", "meta.yaml"), stringifyYaml(manifestOf("acme/kit", "0.2.0", [])));
