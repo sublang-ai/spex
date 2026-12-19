@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=4e730178aac4eb72607b44574386d14eb641987970f0c4ccc74ca997880b7aa5 own=b5f088f3fde36febd056727a90be9b59cb01dc53177b0d99c30edf15ec03c092 -->
+<!-- skill-atlas:source sha256=d7c0e721c3ee681f1e917f5e4896554667dfe23844f7f964440a7bda5654e1d3 own=c59c24e21a0b1e374966421a0461d29d91a142c0916f8f6346a82c8f245c726e -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -1256,8 +1256,10 @@ diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 早先版本写下的记录还可能含有文件的摘要：它们被忽略。
 
 代用户批准之前，你要先向用户展示完整的输入。命令不会请求确认。
-`spex approve` 会打印守卫条目的语句、规则的语句，然后是每个用例及其类别、平实文字和守卫文件中对应的各步。
+第一次批准、上一份记录无法读取以及给出 `--full` 时，`spex approve` 打印完整的审阅：守卫条目的语句、规则的语句，然后是每个用例及其类别、平实文字和守卫文件中对应的各步。
 然后在 `Also recorded, not printed here:` 之下，它列出该记录中其他每个条目，每行一个；两个条目没有引用其他条目时，那里什么也不打印。
+其余情况下，它只打印自上次批准以来变了什么：每个已改变的条目，与取自仓库自身 Git 历史的早先措辞对照标记（`[-gone-]`、`{+added+}`）；每个未变的条目只列出其文件；并说明用例的各步不是被批准的输入、不做比较；或者用一行说明没有任何变化。
+这种审阅绝不能代替你自己向用户完整展示每一项输入。
 它先在文本上检查每份转译的形式，既不需要 Java，也不需要 TLC 或证明系统。
 如果自上次批准以来没有任何变化，它让记录保持原样，并说明这一点。
 绝不要手工编写或编辑这份记录。

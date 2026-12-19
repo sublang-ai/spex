@@ -197,6 +197,7 @@ spex verify --full              # run every step, taking nothing from the check 
 spex verify --revise            # have the agent SPEX_AGENT names bring guards in step
 spex verify --keep ../kept      # also leave every file TLC ran on
 spex approve lock-9             # record your approval of the rule and its cases
+spex approve --full lock-9      # the same, printing the whole review even where little changed
 ```
 
 With guard names on the command line, Spex checks each guard once, in the order you first name it.
@@ -265,8 +266,9 @@ You approve the whole guard item with its cases, the rule, and every item either
 Nothing else needs your approval.
 The guard file, the translations, the proofs, the kept faults, the binding and its probes are each checked by `spex verify` instead.
 
-Before writing the record, `spex approve` prints the guard and rule statements and each case in plain words with its steps.
-It names the other inputs by label only.
+Before writing the record, `spex approve` prints a review of what you are approving.
+At a first approval, where the last record cannot be read, and with `--full`, the review is whole: the guard and rule statements, each case in plain words with its steps, and the other inputs by label only.
+Otherwise it shows what changed since the last approval ([below](#approving-again)).
 It asks no question and prints `Approved` only after a successful write.
 If Spex cannot print the review, it leaves the record untouched and exits `1`.
 If the write fails, the review remains on standard output and the cause appears on standard error.
@@ -344,6 +346,43 @@ Read the binding's `review.md` before approving.
 It says who performs each event, which actions only prepare state, and where and when the test reads an effect.
 It explains why that observation can expose a breach.
 It lists known relevant paths the tests did not exercise separately from paths the observation cannot see.
+
+### Approving again
+
+Run again after an approval, `spex approve` shows only what changed, so that you read the difference and not the whole guard again.
+Under a heading naming the rule, each item that changed is printed with its earlier wording marked against the current one: `[-gone words-]` before `{+added words+}`.
+Lines next to a change are kept and each run of other lines stands as one `…`.
+Where only white space or line breaks differ, the entry says so over the current text.
+An added item is printed whole and a gone one with its earlier text.
+Each unchanged item is named with its file, and the cases' steps, which are no approved input, are not compared.
+Where the guard item itself changed, every case is printed with its steps as well.
+Here one word of `lock-4` changed:
+
+```text
+$ spex approve lock-9
+lock-9 — checks the rule lock-3. Since the last approval:
+
+changed: item lock-4 — specs/packages/lock.md
+  …
+
+  When the holder leaves, the lock shall pass to the waiting user who [-comes-]{+ranks+} first among
+  ann, bob and cy.
+
+Unchanged, not printed here:
+  item lock-3 — specs/packages/lock.md
+  item lock-9 — specs/packages/lock.md
+
+Not an approved input, not compared: the steps of its cases — guards/lock-9/guard.yaml
+
+To see the rule and every case with its steps: spex approve --full lock-9
+Approved lock-9 — commit guards/lock-9/approval.json.
+```
+
+The earlier wording comes from your repository's own Git history: the commit whose item has the digest the last record holds, searched without fetching anything.
+Where no commit holds it, as for a wording approved and changed before it was committed, or with no Git, the entry says `earlier wording unavailable; as it stands:` over the current text; the approval is still recorded.
+Where nothing changed, it prints one line that the record stands as it was, and writes nothing.
+Either review records your approval at once.
+Run `spex approve --full <guard>` whenever you want to read the rule and every case with its steps again.
 
 ## What a run checks
 
