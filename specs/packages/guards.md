@@ -831,14 +831,14 @@ The approval record of a guard shall be the JSON file `approval.json` holding `f
 
 #### guards-16
 
-When `spex approve <guard>` runs, the CLI shall load the one guard named [[guards-18](#guards-18)], check each translation's form by its text [[guards-6](#guards-6)], print what a person is approving, each case's plain words above its steps, and write its approval record [[guards-15](#guards-15)], running no TLC, needing no Java and asking no question ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md)):
+When `spex approve <guard>` runs, the CLI shall load the one guard named [[guards-18](#guards-18)], check each translation's form by its text [[guards-6](#guards-6)], print what a person is approving — the whole review of steps 1 to 5 below, each case's plain words above its steps, where `--full` is given, the guard has no last record or that record cannot be read, and otherwise what changed since the last record [[guards-86](#guards-86)] in their place — and write its approval record [[guards-15](#guards-15)], running no TLC, needing no Java and asking no question ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md), [DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md)):
 
 1. print `<guard> — the guard item:` and, under it, the guard item's sentence [[guards-2](#guards-2)];
 2. print `<behavior item> — the rule:` and, under it, that item's sentence;
 3. print each case, in the item's order: `<kind> — <label>`, under it its plain words [[guards-37](#guards-37)], and under them its steps from the guard file [[guards-10](#guards-10)], one line for each, as the report writes a step [[guards-26](#guards-26)];
 4. print `Also recorded, not printed here:` and, under it, the label [[guards-14](#guards-14)] of every input but the guard item and the rule, one to a line in sorted order, printing nothing where the two items cite no other item;
 5. print how the inputs stand against the last record [[guards-19](#guards-19)], as the table below says;
-6. after the output of steps 1 to 5 completes, write the record and only on success print `Approved <guard> — commit guards/<guard>/approval.json.`
+6. after the review completes, write the record and only on success print `Approved <guard> — commit guards/<guard>/approval.json.`
 
 | The last record | Printed by step 5 |
 | --- | --- |
@@ -851,11 +851,39 @@ When `spex approve <guard>` runs, the CLI shall load the one guard named [[guard
 - a blank line stands before what step 2 prints, before each case, before what step 4 prints, where it prints anything, and before what step 5 prints;
 - a sentence and a case's plain words are wrapped at 100 columns and indented two spaces, a step is indented four, and a label of step 4 two;
 - a step prints the effect fields it states and no other;
-- if the review in steps 1 to 5 cannot be printed in full, the record stays as it was and the command fails with the cause [[guards-27](#guards-27)];
+- if the review cannot be printed in full, the record stays as it was and the command fails with the cause [[guards-27](#guards-27)];
 - if step 6 cannot write the record, the review remains on standard output and the command fails with the cause [[guards-27](#guards-27)];
 - a last record that is a link, whatever it leads to, cannot be read, `<cause>` being `a link, not a file`, and step 6 removes the link and writes the record as a file in its place, so that nothing is read or written through a link [[guards-28](#guards-28)];
 - a last record that an earlier version wrote, holding `file <path>` labels besides, is compared without them [[guards-19](#guards-19)], and step 6 writes the record without them;
 - a guard that does not load, or whose translation's form does not hold, fails the command, which writes nothing and says `<guard> cannot be checked — <cause>`, the causes joined by `; ` [[guards-27](#guards-27)].
+
+#### guards-86
+
+Where a guard's last approval record can be read and `--full` is not given, when `spex approve <guard>` prints its review [[guards-16](#guards-16)], the CLI shall print what changed since that record [[guards-19](#guards-19)] in place of the whole review, taking an item's earlier wording from the project's Git history ([DR-258](../decisions/258-a-guard-keeps-in-step-with-the-code.md)):
+
+1. where the record holds the same labels and digests, print the line step 5 of [[guards-16](#guards-16)] prints for it and nothing more of this list;
+2. print `<guard> — approved before. Since the last approval:`;
+3. print the entry of each label that differs, in sorted order, as the table below says;
+4. where the guard item's label differs, print each case as step 3 of [[guards-16](#guards-16)] prints it;
+5. print `Unchanged, not printed here:` and, under it, `<label> — <path>` for each label that does not differ, in sorted order, then, where the guard item's label does not differ, `the steps of its cases — <path of the guard file>`;
+6. print `The whole review: spex approve --full <guard>`.
+
+| The label | Its entry |
+| --- | --- |
+| changed, its earlier text found | `changed: <label> — <path>` and, under it, the earlier and the current text as one marked text |
+| changed, its earlier text not found | `changed: <label> — <path>`, under it `no earlier wording in the Git history; as it stands:` and, under that, the current text |
+| added | `added: <label> — <path>` and, under it, the current text |
+| gone, its earlier text found | `gone: <label>` and, under it, the earlier text |
+| gone, its earlier text not found | `gone: <label>` and, under it, `no earlier wording in the Git history` |
+
+- an item's text is the text its digest is taken over [[guards-14](#guards-14)], and `<path>` is the file that holds the item, from the project's root;
+- an item's earlier text is its text, read as an item is read [[guards-2](#guards-2)], in the most recent commit reachable from `HEAD` in which that text has the digest the last record holds for its label;
+- it is not found where no such commit exists, the project is no Git repository or Git cannot be run, none of which fails the command;
+- a marked text holds the words of both texts in order, a word being a run of characters without white space: each run of words only the earlier text holds between `[-` and `-]`, each run only the current text holds between `{+` and `+}`, and a word both hold once, on the lines of the current text, a line only the earlier text held standing where it stood;
+- of a marked text, a line that holds no mark and stands next to no line that holds one is left out, one line `…` standing for each run of such lines;
+- a blank line stands before each entry, before the first case, before what step 5 prints and before what step 6 prints;
+- a text under an entry is wrapped at 100 columns and indented two spaces, as is each line under `Unchanged, not printed here:`;
+- step 6 of [[guards-16](#guards-16)] and that item's failures apply to this review as to the whole one.
 
 ### What `spex verify` checks
 
@@ -2295,7 +2323,7 @@ When `spex verify` or `spex approve` ends, the CLI shall exit with the status of
 | `spex verify` interrupted, by the signal SIGINT | `130` | nothing more |
 | `spex verify` hung up, by SIGHUP, quit, by SIGQUIT, or asked to end, by SIGTERM | `129`, `131`, `143` | nothing more |
 
-- the usage lines are `Usage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]` and `Usage: spex approve <guard>`;
+- the usage lines are `Usage: spex verify [--full | --revise] [--keep <folder>] [<guard>…]` and `Usage: spex approve [--full] <guard>`;
 - except where printing the review or writing the approval fails, a refusal is found before any guard is checked and prints nothing on standard output;
 - before it exits on any of the four signals, `spex verify` stops every process it started and removes every folder it made under the OS temp folder [[guards-12](#guards-12)] [[guards-40](#guards-40)].
 
@@ -2364,11 +2392,27 @@ When the built CLI runs `spex approve` in the fixture project of [[guards-29](#g
 - with the output pipe closed at the review, the command writes no record, reports the cause on standard error and exits `1`; with it closed only at the `Approved` line, it leaves the written record, prints no error and exits `0` [[guards-16](#guards-16)] [[guards-27](#guards-27)];
 - the record it writes holds `format` `1` and, in sorted order, one label for each of the guard item, the rule and the item the rule cites, and none for any file, the guard file, a translation, a proof file, the kept fault and the files of the binding's folder among them, an item's digest being the SHA-256 of its text with LF line endings [[guards-15](#guards-15)] [[guards-14](#guards-14)] [[guards-2](#guards-2)];
 - with the rule's citation of the other item taken out of the rule and of the guard item, it prints no `Also recorded, not printed here:` line [[guards-16](#guards-16)];
-- run again, it ends with the one line that nothing changed and that the record stands as it was, prints no `Approved` line, exits `0` and leaves the record's file untouched, after an edit to a translation it still says that nothing changed, and after an edit to the rule's text it names the rule's label under `changed` and ends with the `Approved` line [[guards-16](#guards-16)] [[guards-19](#guards-19)] [[guards-27](#guards-27)];
-- given a record an earlier version wrote, holding `file <path>` labels beside the same `item` labels and digests, `spex verify` says `Approval: approved`, and `spex approve` prints `Nothing changed since the last approval.`, writes the record without the `file` labels and exits `0` [[guards-19](#guards-19)] [[guards-16](#guards-16)] [[guards-15](#guards-15)];
+- run again with `--full`, it prints the same review and ends with the one line that nothing changed and that the record stands as it was, prints no `Approved` line, exits `0` and leaves the record's file untouched, after an edit to a translation it still says that nothing changed, and after an edit to the rule's text it names the rule's label under `Since the last approval:` as `changed` and ends with the `Approved` line [[guards-16](#guards-16)] [[guards-19](#guards-19)] [[guards-27](#guards-27)];
+- given a record an earlier version wrote, holding `file <path>` labels beside the same `item` labels and digests, `spex verify` says `Approval: approved`, and `spex approve` prints `Nothing changed since the last approval.` and nothing above it, writes the record without the `file` labels and exits `0` [[guards-19](#guards-19)] [[guards-16](#guards-16)] [[guards-15](#guards-15)];
 - with no Java on `PATH`, no `JAVA_HOME` and no `SPEX_TLC_JAR`, it still exits `0` [[guards-16](#guards-16)] [[guards-9](#guards-9)];
 - on macOS and Linux, with `guards/lock-9/approval.json` a link to a record outside the project, `spex verify` says `Approval: not approved — guards/lock-9/approval.json: a link, not a file`, and `spex approve` prints `The last record cannot be read — guards/lock-9/approval.json: a link, not a file.`, exits `0`, leaves a file and not a link at that path and the file the link led to as it was [[guards-19](#guards-19)] [[guards-16](#guards-16)] [[guards-28](#guards-28)];
 - with a translation that holds `CONSTANT`, it exits `1`, says on standard error that the guard cannot be checked, with the file, the line, the column and why the word is not for a translation, and leaves the record as it was [[guards-16](#guards-16)] [[guards-6](#guards-6)] [[guards-27](#guards-27)].
+
+
+#### guards-87
+
+When the built CLI runs `spex approve` in the fixture project of [[guards-29](#guards-29)], made a Git repository whose one commit holds the approval record `spex approve` first wrote, the integration suite shall assert:
+
+- run again, it prints only the one line that nothing changed and that the record stands as it was, exits `0` and leaves the record's file untouched [[guards-86](#guards-86)] [[guards-16](#guards-16)];
+- after an edit that replaces one word of the rule's sentence, it prints `lock-9 — approved before. Since the last approval:`, then `changed: item lock-3 — ` with the path of the rule's file and under it the rule's text with the word gone between `[-` and `-]` and the word that replaced it between `{+` and `+}`, no sentence of the guard item and no case, then under `Unchanged, not printed here:` the labels of the guard item and of the item the rule cites, each with its path, and the line of the cases' steps with the guard file's path, then the line that names `spex approve --full lock-9` and the `Approved` line, exits `0` and writes the record of the new digests [[guards-86](#guards-86)] [[guards-16](#guards-16)] [[guards-27](#guards-27)];
+- after that edit, with `--full` it prints the whole review with `Since the last approval:` and the rule's label as `changed`, and no line of the review above [[guards-16](#guards-16)] [[guards-86](#guards-86)];
+- in an item of many lines, after an edit to one line, the marked text holds that line, the lines next to it and `…` for the runs of lines left out [[guards-86](#guards-86)];
+- after an edit to a case's plain words, it prints the guard item's entry with its marked text and then each case with its steps, and under `Unchanged, not printed here:` no line of the cases' steps [[guards-86](#guards-86)];
+- with a citation of a new item put into the rule, and with the rule's citation of the other item taken out, it prints `added: ` with the new item's label, path and text, and `gone: ` with the other item's label and its earlier text [[guards-86](#guards-86)];
+- with the first record committed while the rule's file had never been committed with the approved wording, and with the project's `.git` folder removed, the changed rule's entry says `no earlier wording in the Git history; as it stands:` over the rule's current text, a label that is gone says `no earlier wording in the Git history`, and the command still writes the record and exits `0` [[guards-86](#guards-86)];
+- with the earlier wording held only by a commit before `HEAD`, later commits having changed the rule twice, the marked text is drawn against the wording whose digest the record holds [[guards-86](#guards-86)];
+- with the output pipe closed at this review, the command writes no record, reports the cause on standard error and exits `1` [[guards-86](#guards-86)] [[guards-27](#guards-27)];
+- `spex approve --full` with no guard, and `spex approve --since lock-9`, each exits `1` with its error and the usage line `Usage: spex approve [--full] <guard>` [[guards-27](#guards-27)].
 
 #### guards-31
 

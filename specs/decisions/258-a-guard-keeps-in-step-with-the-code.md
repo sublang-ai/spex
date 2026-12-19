@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-12-10); revised (2026-12-14).
+Accepted (2026-12-10); revised (2026-12-18).
 Amends [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-256](256-what-a-guard-models-and-observes.md).
 Amended by [DR-260](260-a-guard-keeps-a-record-of-what-was-checked.md), [DR-265](265-checks-follow-what-a-change-can-affect.md).
 
@@ -21,6 +21,8 @@ Agents change code often enough that asking a person to approve every revision o
 A person's recorded approval covers only the guard item with its cases, the rule and each item either cites directly.
 Following citations further could require renewed approval for changes across much of the project.
 Before writing the items' digests to `approval.json`, `spex approve` prints the guard item's sentence and the rule, each case's kind, label and words above its steps, the other input labels and the comparison with the last approval where available.
+On a later approval it prints only what changed instead: each changed item's earlier wording, found in the Git history by the digest the record holds, marked against the current one, with the unchanged items named by their files, so that a person reads the difference and not the whole again.
+`--full` prints the whole review.
 Printing the steps lets a person inspect the drafter's reading because no tool establishes that the steps mean what the words say.
 Ignore old file entries when comparing approval records and omit them on rewrite.
 Report changed, added and missing inputs and require fresh approval when they differ.

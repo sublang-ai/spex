@@ -51,7 +51,7 @@ Specs
 
 Guards
   verify [--full | --revise] [--keep <folder>] [<guard>…]  Check that each guard's protected behavior still holds
-  approve <guard>                                       Record your approval of a guard's rule and cases
+  approve [--full] <guard>                              Record your approval of a guard's rule and cases
 
 spex --version · spex <command> --help · Home: $SPEX_HOME or ~/.spex
 ```
