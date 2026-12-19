@@ -1915,10 +1915,17 @@ When `spex verify --keep <folder>` or `--keep=<folder>` runs, the CLI shall leav
 ```
 
 - these are the `command.txt` of a run of TLC on the model and of the runs on a proof file `b_proofs.tla`, in `proofs-b/parse` and `proofs-b/prove`;
-- a second run replaces `<folder>/<guard>` where it is a folder and no link, and its `spex-verify.txt` a file and no link whose first line is that line and nothing more, the mark that decides this alone: no copy and no list of a guard's files looks for it [[guards-12](#guards-12)];
+- a second run replaces `<folder>/<guard>` where it bears that mark [[guards-88](#guards-88)], which decides this alone: no copy and no list of a guard's files looks for it [[guards-12](#guards-12)];
 - for a guard that loads but for having no translation yet, `<folder>/<guard>/` holds `spex-verify.txt` and `Declaration.tla`, the declaration in TLA+ [[guards-8](#guards-8)], alone, so that it can be handed to drafters, no Java being needed, and the guard still cannot be checked [[guards-18](#guards-18)];
-- these are refused before any guard is checked [[guards-27](#guards-27)]: no folder after `--keep`, a folder that, links followed, lies in the project, a link to a place there that does not yet exist among them, a `<folder>/<guard>` that, links followed, is the project or holds it, a folder that is a file or lies below one, a folder whose path cannot be looked up, and a `<folder>/<guard>` that stands without that mark;
+- these are refused before any guard is checked [[guards-27](#guards-27)]: no folder after `--keep`, a folder that, links followed, lies in the project, a link to a place there that does not yet exist among them, a `<folder>/<guard>` that, links followed, is the project or holds it, a folder that is a file or lies below one, a folder whose path cannot be looked up, and a `<folder>/<guard>` that stands without that mark [[guards-88](#guards-88)];
 - a folder in the project is never taken, whether or not Git ignores it, so that no guard, of this run or of a later one, meets what a run kept among the files it copies [[guards-12](#guards-12)] or loads [[guards-1](#guards-1)], and what the project itself holds in such a folder stays in every copy [[guards-28](#guards-28)].
+
+#### guards-88
+
+When `spex verify --keep <folder>` runs for a guard while something stands at `<folder>/<guard>`, the CLI shall remove or replace what stands there only where it is a folder and no link that holds `spex-verify.txt`, a file and no link whose first line is the line `Kept by spex verify.` and nothing more, leaving anything else that stands there, and whatever a link there leads to, as it was ([DR-252](../decisions/252-a-guard-is-kept-beside-the-code.md)):
+
+- that mark decides this alone, whoever wrote it, whatever else the folder holds;
+- a folder without `spex-verify.txt`, a `spex-verify.txt` whose first line is other text or the mark followed by more, a `spex-verify.txt` that is a link, and a link in the place of the folder are each left as they were.
 
 ### What `spex verify` reports
 
@@ -2545,7 +2552,7 @@ When the CLI's guards library makes copies, runs processes and runs real TLC on 
 - the declaration in TLA+ of the first guard's binding is the one its translations and proofs were written over, byte for byte, and each type is written as its set of values [[guards-8](#guards-8)];
 - TLC parses the declaration in TLA+ generated from a declaration with every form of type, an ordered set and a set in no order whose values hold a space, a `"` and a `\`, bound as Spex's own files bind them, counts its events and effects as the suite works them out, gives a set's order and the first of a set, holds those values, finds `Missing` in no set and equal to nothing, and leaves nothing in the run's `java-tmp` [[guards-8](#guards-8)] [[guards-40](#guards-40)];
 - the command line holds the fixed options, with the jar's path alone outside the run's folder [[guards-40](#guards-40)];
-- the folder of `--keep` is made with its mark, one Spex marked is replaced, and any other is left alone and refused: one holding a `spex-verify.txt` whose first line is more than the mark, one whose `spex-verify.txt` is a link, and a link to a marked folder or to nothing [[guards-41](#guards-41)].
+- the folder of `--keep` is made with its mark, one Spex marked is replaced, and any other is left alone and refused: one holding a `spex-verify.txt` whose first line is more than the mark, one whose `spex-verify.txt` is a link, and a link to a marked folder or to nothing [[guards-41](#guards-41)] [[guards-88](#guards-88)].
 
 #### guards-48
 
@@ -2912,6 +2919,19 @@ When the suite calls `readGuards` through the built package's `@sublang/spex/gua
 - for an approval record that is no JSON, the state is `unknown` and the error is a problem, the rest of the entry being read [[guards-73](#guards-73)];
 - a project with no `guards/` folder, and one whose `guards/` holds `bindings` alone, give an empty list [[guards-73](#guards-73)];
 - the project's files are the same after the call as before it, byte for byte [[guards-73](#guards-73)].
+
+#### guards-89
+
+When `spex verify` checks what `spex verify --keep` does with what stands in the folder it keeps a guard's files in, it shall find that only a folder bearing the mark is removed or replaced [[guards-88](#guards-88)], reading the rule by these cases:
+
+- permitted — a kept folder is replaced: a run keeps its files where nothing stood, and a second run replaces them;
+- permitted — the mark decides alone: the person's own folder holds a file of theirs and a `spex-verify.txt` whose first line is the mark and nothing more, and a run replaces the folder;
+- permitted — the person's folder stays: the person's own folder holds a file of theirs and no `spex-verify.txt`, and a run leaves it as it was;
+- forbidden — the person's folder is replaced: the same folder, and a run removes or changes it;
+- forbidden — other text is taken for the mark: the person's folder holds a `spex-verify.txt` whose first line is other text, and a run removes or changes it;
+- forbidden — a longer first line is taken for the mark: the person's folder holds a `spex-verify.txt` whose first line is the mark followed by more, and a run removes or changes it;
+- forbidden — a linked mark is taken: the person's folder holds a `spex-verify.txt` that is a link to a file whose first line is the mark and nothing more, and a run removes or changes the folder or that file;
+- forbidden — a linked folder is taken: a link stands in the place of the folder and leads to a folder that holds a `spex-verify.txt` whose first line is the mark and nothing more, and a run removes or changes the link or that folder.
 
 ## References
 
