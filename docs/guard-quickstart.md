@@ -96,7 +96,7 @@ spex approve <guard>
 ```
 
 The command asks no question: it prints the rule, the guard item and every case with its steps, and records your approval at once in `guards/<guard>/approval.json`.
-Approving again after a change, it shows only what changed since your last approval, each changed item marked against its earlier wording; `spex approve --full <guard>` prints everything again.
+Approving again after a change, it shows only what changed since your last approval, each changed item marked against its earlier wording where Git still holds it; `spex approve --full <guard>` prints the guard and rule statements and every case with its steps, listing cited items only by label.
 If a printed step is not what the case says, delete that file and have your agent correct the case.
 
 ## 5. Verify and commit

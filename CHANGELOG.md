@@ -44,11 +44,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `spex approve` on a guard approved before shows only what changed:
   each changed item marked against its earlier wording from your
-  repository's Git history (`[-gone-]`, `{+added+}`), each unchanged
-  item by its file, and that the cases' steps are not compared, or one
-  line that nothing changed. A first approval, an unreadable record and
-  the new `--full` print the whole review. Either review records the
-  approval at once. See [Approving again](docs/guards.md#approving-again).
+  repository's Git history (`[-gone-]`, `{+added+}`) where that wording
+  is found and its words differ, a gone item whose earlier wording is
+  not found as `earlier wording unavailable` alone, each unchanged item
+  by its file, and every case with its steps where the guard item
+  changed or was added, else that the cases' steps are not compared; or
+  one line that nothing changed. A first approval, an unreadable record
+  and the new `--full` print the whole review. Either review records
+  the approval at once, except that a record whose file already holds
+  what it would write is left untouched. See
+  [Approving again](docs/guards.md#approving-again).
   The `guard` skill 3.13.0 describes the new review and still shows every
   input in full before a delegated approval.
 - `spex verify` reuses model checks and proofs across Spex versions

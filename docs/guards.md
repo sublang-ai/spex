@@ -350,13 +350,13 @@ It lists known relevant paths the tests did not exercise separately from paths t
 ### Approving again
 
 Run again after an approval, `spex approve` shows only what changed, so that you read the difference and not the whole guard again.
-Under a heading naming the rule, each item that changed is printed with its earlier wording marked against the current one: `[-gone words-]` before `{+added words+}`.
+Under a heading naming the rule, each item that changed is printed with its earlier wording marked against the current one, where that wording is found and its words differ: `[-gone words-]` before `{+added words+}`.
 Lines next to a change are kept and each run of other lines stands as one `…`.
 Where white space or a line break between unchanged words also differs, the lines it touches are kept too, and the entry ends with `white space or line breaks also differ`.
 Where only white space or line breaks differ, the entry says so over the current text.
 An added item is printed whole and a gone one with its earlier text.
 Each unchanged item is named with its file, and the cases' steps, which are no approved input, are not compared.
-Where the guard item itself changed, every case is printed with its steps as well.
+Where the guard item itself changed or was added, every case is printed with its steps in place of that note.
 Here one word of `lock-4` changed:
 
 ```text
@@ -380,9 +380,10 @@ Approved lock-9 — commit guards/lock-9/approval.json.
 ```
 
 The earlier wording comes from your repository's own Git history: the commit whose item has the digest the last record holds, searched without fetching anything.
-Where no commit holds it, as for a wording approved and changed before it was committed, or with no Git, the entry says `earlier wording unavailable; as it stands:` over the current text; the approval is still recorded.
-Where nothing changed, it prints one line that the record stands as it was, and writes nothing.
-Either review records your approval at once.
+Where no commit holds it, as for a wording approved and changed before it was committed, or with no Git, a changed item's entry says `earlier wording unavailable; as it stands:` over the current text and a gone item's says only `earlier wording unavailable`; the approval is still recorded.
+Where nothing changed and `approval.json` already holds exactly what the command would write, it prints one line that the record stands as it was, and writes nothing.
+Where nothing changed but the file differs, as one an earlier version wrote, it says nothing changed and writes the record again.
+Otherwise either review records your approval at once.
 Run `spex approve --full <guard>` whenever you want to read the rule and every case with its steps again.
 
 ## What a run checks
