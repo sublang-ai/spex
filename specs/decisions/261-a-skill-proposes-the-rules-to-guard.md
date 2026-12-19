@@ -5,8 +5,9 @@
 
 ## Status
 
-Accepted (2026-12-12); revised (2026-12-15).
+Accepted (2026-12-12); revised (2026-12-19).
 Amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md).
+Amended by [DR-267](267-a-guard-is-checked-against-past-defects.md).
 
 ## Context
 
@@ -32,7 +33,7 @@ Keep one inventory and cutoff so the user needs neither to assess spec coverage 
 Read the specs, code and tests without changing the project or running its tests.
 Exclude only the precise promises already guarded and their restatements, then pool every consequential requirement before pruning.
 Look for histories, routes and evidence that ordinary tests can miss and a small model can distinguish on the real code.
-Rank by loss first, then escape, fit and fault, spreading the choices across serious harms.
+Rank by loss first, then escape, fit and fault, spreading the choices across serious harms, and let past defects decide between rules of comparable loss ([DR-267](267-a-guard-is-checked-against-past-defects.md)).
 Have a fresh reader select from the full inventory without seeing the ranking, then challenge even agreed choices against omissions.
 Recommend up to n rules (default 10) with model sketches, faults, alternates and reasons for exclusions.
 
