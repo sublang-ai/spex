@@ -1,0 +1,19 @@
+Restores the test between e188d5db and a913696c: a spex-verify.txt whose
+text starts with the mark, read through any link, at a folder or at a
+link to one, is enough for a run to remove <folder>/<guard>. a913696c
+required a folder and no link, a file and no link, and a whole first
+line that is the mark; this restores keptBySpex as e188d5db wrote it.
+
+diff --git a/src/guards/checks.ts b/src/guards/checks.ts
+--- a/src/guards/checks.ts
++++ b/src/guards/checks.ts
+@@ -113,8 +113,7 @@ export const KEPT_FILE = "spex-verify.txt";
+  */
+ export function keptBySpex(dir: string): boolean {
+   try {
+-    if (!lstatSync(dir).isDirectory() || !lstatSync(join(dir, KEPT_FILE)).isFile()) return false;
+-    return readFileSync(join(dir, KEPT_FILE), "utf8").split(/\r?\n/, 1)[0] === KEPT_MARK;
++    return readFileSync(join(dir, KEPT_FILE), "utf8").startsWith(KEPT_MARK);
+   } catch {
+     return false;
+   }

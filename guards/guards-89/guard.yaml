@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# The cases of guards-89 as steps: the person's things put at
+# <folder>/<guard>, then runs of spex verify --keep <folder>.
+format: 1
+binding: kept-folders
+limits: { seconds: 300 }
+cases:
+  - case: a kept folder is replaced
+    steps:
+      - event: run
+        effect: { gone: false }
+      - event: run
+        effect: { gone: true }
+  - case: the mark decides alone
+    steps:
+      - event: stand
+        params: { folderlink: false, marklink: false, text: 3 }
+      - event: run
+        effect: { gone: true }
+  - case: the person's folder stays
+    steps:
+      - event: stand
+        params: { folderlink: false, marklink: false, text: 0 }
+      - event: run
+        effect: { gone: false }
+  - case: the person's folder is replaced
+    steps:
+      - event: stand
+        params: { folderlink: false, marklink: false, text: 0 }
+      - event: run
+        effect: { gone: true }
+  - case: other text is taken for the mark
+    steps:
+      - event: stand
+        params: { folderlink: false, marklink: false, text: 1 }
+      - event: run
+        effect: { gone: true }
+  - case: a longer first line is taken for the mark
+    steps:
+      - event: stand
+        params: { folderlink: false, marklink: false, text: 2 }
+      - event: run
+        effect: { gone: true }
+  - case: a linked mark is taken
+    steps:
+      - event: stand
+        params: { folderlink: false, marklink: true, text: 3 }
+      - event: run
+        effect: { gone: true }
+  - case: a linked folder is taken
+    steps:
+      - event: stand
+        params: { folderlink: true, marklink: false, text: 3 }
+      - event: run
+        effect: { gone: true }
