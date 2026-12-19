@@ -323,6 +323,12 @@ applet route. Their installed files provide no execution isolation.
   and language. Flags naming new entries append their public paths.
   Existing playbooks, applets and spec translations stay as authored.
   Anything not found is reported and left as it was.
+- If you changed `name` in `SKILL.md` from `greet` to `greet2` but kept
+  the folder `greet`, refresh stops even if you pass that folder with
+  `--skill`. To refresh `skills/greet`, restore `name: greet`. To add
+  `greet2`, rename the source folder to `greet2` and run
+  `spex export my-org/my-skill --skill .claude/skills/greet2`.
+  Spex keeps `skills/greet` and appends `skills/greet2` to `main`.
 - Every rule is checked before anything is written. A refusal writes
   nothing.
 - Export works without signing in or contacting a registry. Its

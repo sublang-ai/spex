@@ -518,7 +518,7 @@ export const exportPackage: Command = async (args) => {
       }
       const label = `the skill ${id} in ${found.shown}`;
       const skill = readSkill(found.folder, label);
-      if (skill.id !== id) refuse(`${label}: its SKILL.md names ${skill.id} — name it ${id}, or export it with --skill`);
+      if (skill.id !== id) refuse(`${label}: its SKILL.md names ${skill.id} — restore the name ${id}, or rename the folder to ${skill.id} and export that folder`);
       refreshed.push(skill);
       from.set(`skill:${id}`, `${found.shown}/`);
     } else {

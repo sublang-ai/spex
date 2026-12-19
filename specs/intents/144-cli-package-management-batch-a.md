@@ -43,7 +43,8 @@ Record each finding's correction or evidence for keeping the behavior, including
 5. [x] E35 — Render each search result on one line without emitting publisher-controlled terminal controls. Preserve the query and ordinary text.
    The packed CLI and the scratch replay kept each package and its versions together, removed terminal controls and preserved ordinary Unicode text and spacing [[cli-15](../packages/cli.md#cli-15)].
    The registry received the unchanged query without a limit [[environments-81](../packages/environments.md#environments-81)].
-6. [ ] E17 — Give a working refresh path after a skill's declared name changes. Exercise implicit refresh and explicit `--skill` and preserve the old entry.
+6. [x] E17 — Give a working refresh path after a skill's declared name changes. Exercise implicit refresh and explicit `--skill` and preserve the old entry.
+   Both refusals left the project and export unchanged. Restoring the name refreshed the existing skill. Exporting the renamed folder added the new skill to `main` and kept the old skill and its companions intact [[cli-26](../packages/cli.md#cli-26)].
 7. [ ] E18 — Reject invalid UTF-8 in `meta.yaml` locally during both publish preview and publication, identifying the file and encoding before upload.
 8. [ ] E01, E61 — Report adding a transitive package directly, changing a requirement including a prerelease, and removing an unlocked request even when selected versions stay put. Reserve “Nothing changed.” for a true no-op.
 9. [ ] E05, E46, E67, E56 (versions) — Distinguish missing exact versions, unmatched ranges, prereleases and yanked-only choices, direct or transitive. Show usable candidates where available and distinguish command arguments from saved requests.

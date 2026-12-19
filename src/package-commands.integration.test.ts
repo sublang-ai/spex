@@ -945,6 +945,39 @@ test("cli-26: refresh skips the package's own placed spec, translated or origina
   }
 });
 
+test("cli-26: refresh after a skill name change explains how to keep or add the skill", async () => {
+  const dir = project();
+  const pkg = "my-org/my-skill";
+  const folder = ".claude/skills/greet";
+  const source = join(dir, folder, "SKILL.md");
+  const release = join(dir, "spex-packages", pkg);
+  await ok(dir, "export", pkg, "--skill", folder);
+  const updated = `${GREET_MD}Wave too.\n`;
+  const renamed = updated.replace("name: greet", "name: greet2");
+  writeFileSync(source, renamed);
+  const before = snapshot(dir);
+  for (const args of [[], ["--skill", folder]]) {
+    const ran = await spex(dir, "export", pkg, ...args);
+    assert.equal(ran.code, 1);
+    assert.equal(ran.stdout, "");
+    assert.equal(ran.stderr, "spex export: the skill greet in .claude/skills/greet: its SKILL.md names greet2 — restore the name greet, or rename the folder to greet2 and export that folder\n");
+    assert.deepEqual(snapshot(dir), before, "[cli-23] neither refusal changes the project or export");
+  }
+
+  writeFileSync(source, updated);
+  await ok(dir, "export", pkg);
+  const old = join(release, "skills/greet");
+  assert.equal(readFileSync(join(old, "SKILL.md"), "utf8"), updated, "[cli-23] restoring the name refreshes the original skill");
+  const kept = snapshot(old);
+  writeFileSync(source, renamed);
+  renameSync(join(dir, folder), join(dir, ".claude/skills/greet2"));
+  const added = await ok(dir, "export", pkg, "--skill", ".claude/skills/greet2");
+  assert.match(added, /skill greet +not found .*left as it was/);
+  assert.deepEqual(snapshot(old), kept, "[cli-23] the old skill and its companions stay intact");
+  assert.equal(readFileSync(join(release, "skills/greet2/SKILL.md"), "utf8"), renamed);
+  assert.deepEqual(readYaml(join(release, "meta.yaml")).main, ["skills/greet", "skills/greet2"]);
+});
+
 test("cli-26: refresh keeps authored main order and support roles, refreshes sources by identity and leaves native companions unchanged", async () => {
   const dir = project();
   await ok(dir, "export", "acme/hello", "--spec", "specs/packages/hello.md", "--skill", ".claude/skills/greet");
