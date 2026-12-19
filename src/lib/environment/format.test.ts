@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-// The manifest's `provides` (environments-1, DR-174): the field read,
-// refused and written back in the format's order, a release naming it
-// read from a folder and from the archive the registry checks, and the
-// artifacts a release provides — those of the kinds it lists, every
-// kind where it is absent, never a sibling's support, a peer provided.
+// A format 2 catalog determines public entries during migration
+// (environments-79). Support stays private and peers remain public.
 
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -17,7 +14,7 @@ import { makeRelease } from "../../testing/index.js";
 import { packRelease, unpackRelease } from "./archive.js";
 import { migrateRelease } from "./migrate.js";
 import { readRelease, readPublishableRelease } from "./index.js";
-import { parseManifest, parseManifestText, providedArtifacts, serializeManifest, type Manifest } from "./format.js";
+import { parseManifest, providedArtifacts, type Manifest } from "./format.js";
 
 const scratches: string[] = [];
 after(() => {
@@ -38,21 +35,14 @@ function parsed(raw: Record<string, unknown>): Manifest {
 const PLAYBOOK_AND_SKILL = { build: { kind: "playbook", language: "en" }, tip: { kind: "skill", language: "en" } };
 
 describe("provides", () => {
-  it("is accepted and written back between dependencies and artifacts", () => {
+  it("is accepted alongside dependencies and artifacts", () => {
     const manifest = parsed(manifestOf(PLAYBOOK_AND_SKILL, { dependencies: { "acme/base": "^1.0.0" }, provides: ["playbook", "skill"] }));
     assert.deepEqual(manifest.provides, ["playbook", "skill"]);
-    const text = serializeManifest(manifest);
-    const keys = text.split("\n").filter((line) => /^[a-z]/.test(line)).map((line) => line.split(":")[0]);
-    assert.deepEqual(keys, ["format", "org", "name", "version", "dependencies", "provides", "artifacts"]);
-    const again = parseManifestText(text);
-    assert.deepEqual(again.issues, []);
-    assert.deepEqual(again.manifest, manifest);
   });
 
-  it("is absent from a manifest without it, and from the text written back", () => {
+  it("is absent from a manifest without it", () => {
     const manifest = parsed(manifestOf(PLAYBOOK_AND_SKILL));
     assert.equal("provides" in manifest, false);
-    assert.doesNotMatch(serializeManifest(manifest), /provides/);
   });
 
   it("refuses an empty list, telling the author to list the kinds or leave it out", () => {

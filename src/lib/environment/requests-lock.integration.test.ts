@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parse as parseYaml } from "yaml";
-import { editRequests, parseRequests, readRequestsFile, requestsDigest, setRequest, writeRequests } from "./requests.js";
-import { LegacyLockError, lockStaleness, parseLock, readLock, serializeLock, writeLock, type Lock } from "./lock.js";
+import { LegacyRequestsError, RequestsError, editRequests, parseRequests, readRequestsFile, requestsDigest, setRequest, writeRequests } from "./requests.js";
+import { LockError, LegacyLockError, lockStaleness, parseLock, readLock, serializeLock, writeLock, type Lock } from "./lock.js";
 import { parseReleaseManifest, sha256Hex } from "./format.js";
 
 function scratch(): string { return mkdtempSync(join(tmpdir(), "spex-requests-lock-")); }
@@ -28,22 +28,32 @@ test("format 2 filesystem edits preserve comments and qualified aliases, and ref
     const text = readFileSync(file, "utf8");
     assert.match(text, /# Keep this review note/);
     assert.deepEqual(readRequestsFile(file)?.requests.packages["acme/tool"], { path: "tool", alias: { "skills/run": "run-tool", spec: "tool-law" } });
-    for (const invalid of [
-      {}, { version: "1.0.0", extra: "unexpected" }, { version: "1.0.0", path: "tool" },
-      { version: "1.0.0", alias: "tool" }, { path: "/outside" }, { git: "repo", rev: "HEAD", path: "../outside" },
-      { version: "1.0.0", alias: { "skills/run": "BAD_NAME" } },
-      { version: "*" }, { path: "../outside" }, { git: "repo" }, { version: "1.0.0", alias: { run: "run" } },
-      { version: "1.0.0", alias: { "applets/view": "view" } }, { version: "1.0.0", select: [] },
-    ]) {
-      await assert.rejects(editRequests(file, (doc) => doc.setIn(["packages", "acme/tool"], invalid)));
+    const rejectsRule = (rule: string) => (error: unknown) =>
+      error instanceof RequestsError && error.issues.some((issue) => issue.rule === rule);
+    for (const [invalid, rule] of [
+      [{}, "source"],
+      [{ version: "1.0.0", extra: "unexpected" }, "field"],
+      [{ version: "1.0.0", path: "tool" }, "source"],
+      [{ version: "1.0.0", alias: "tool" }, "alias"],
+      [{ path: "/outside" }, "path"],
+      [{ git: "repo", rev: "HEAD", path: "../outside" }, "path"],
+      [{ version: "1.0.0", alias: { "skills/run": "BAD_NAME" } }, "alias"],
+      [{ version: "*" }, "version"],
+      [{ path: "../outside" }, "path"],
+      [{ git: "repo" }, "git"],
+      [{ version: "1.0.0", alias: { run: "run" } }, "alias"],
+      [{ version: "1.0.0", alias: { "applets/view": "view" } }, "alias"],
+      [{ version: "1.0.0", select: [] }, "select"],
+    ] as const) {
+      await assert.rejects(editRequests(file, (doc) => doc.setIn(["packages", "acme/tool"], invalid)), rejectsRule(rule));
       assert.equal(readFileSync(file, "utf8"), text);
     }
-    for (const [field, value] of [["language", "bad_tag"], ["extra", true], ["packages", { Bad: { path: "tool" } }]] as const) {
-      await assert.rejects(editRequests(file, (doc) => doc.set(field, value)));
+    for (const [field, value, rule] of [["language", "bad_tag", "language"], ["extra", true, "field"], ["packages", { Bad: { path: "tool" } }, "name"]] as const) {
+      await assert.rejects(editRequests(file, (doc) => doc.set(field, value)), rejectsRule(rule));
       assert.equal(readFileSync(file, "utf8"), text);
     }
     for (const origin of ["https://EXAMPLE.com", "https://example.com/"]) {
-      await assert.rejects(editRequests(file, (doc) => doc.set("registry", origin)));
+      await assert.rejects(editRequests(file, (doc) => doc.set("registry", origin)), rejectsRule("registry"));
       assert.equal(readFileSync(file, "utf8"), text);
     }
   } finally { rmSync(root, { recursive: true, force: true }); }
@@ -60,7 +70,8 @@ test("legacy inputs reject before edit callbacks, preserve both files and give r
     await assert.rejects(editRequests(file, () => { called = true; }), /reader-chosen.*<version>.*meta.yaml/);
     assert.equal(called, false);
     assert.equal(readFileSync(file, "utf8"), old);
-    await assert.rejects(writeRequests(file, { format: 2, packages: {} }));
+    await assert.rejects(writeRequests(file, { format: 2, packages: {} }), LegacyRequestsError);
+    assert.equal(readFileSync(file, "utf8"), old);
     writeFileSync(file, requestsText);
     const oldLock = "format: 1\nrequests: prior\npackages: {}\n";
     writeFileSync(lockFile, oldLock);
@@ -86,6 +97,10 @@ test("format 2 locks roundtrip exact public order, canonical sources and full so
       main: ["spec", "skills/do"], files: [
         { path: "spec/immutable.md", sha256: sha256Hex("spec"), executable: false },
         { path: "skills/do/SKILL.md", sha256: sha256Hex("skill"), executable: true },
+        // UTF-16 sorts this supplementary character before the private-use
+        // character. UTF-8 byte order puts it after.
+        { path: "skills/do/\u{10000}", sha256: sha256Hex("supplementary"), executable: false },
+        { path: "skills/do/\ue000", sha256: sha256Hex("private"), executable: false },
         { path: "meta.yaml", sha256: sha256Hex("manifest"), executable: false },
       ],
     };
@@ -94,30 +109,36 @@ test("format 2 locks roundtrip exact public order, canonical sources and full so
     const roundtrip = await readLock(join(root, "spex.lock"));
     assert.equal(roundtrip?.format, 2);
     assert.deepEqual(roundtrip?.packages["acme/tool"]?.main, ["skills/run", "spec"]);
-    assert.deepEqual(roundtrip?.packages["acme/immutable"]?.files.map((file) => file.path), ["meta.yaml", "skills/do/SKILL.md", "spec/immutable.md"]);
+    assert.deepEqual(roundtrip?.packages["acme/immutable"]?.files.map((file) => file.path), [
+      "meta.yaml", "skills/do/SKILL.md", "skills/do/\ue000", "skills/do/\u{10000}", "spec/immutable.md",
+    ]);
     assert.ok(!/artifacts:|exports:|requires:/.test(text));
     assert.ok(text.indexOf("acme/immutable:") < text.indexOf("acme/tool:"));
-    const invalid: ((raw: any) => void)[] = [
-      (raw) => { raw.requests = "SHA"; },
-      (raw) => { raw.packages["acme/immutable"].files.pop(); },
-      (raw) => { raw.packages["acme/immutable"].main.push("skills/missing"); },
-      (raw) => { raw.packages["acme/tool"].source.requires = {}; },
-      (raw) => { delete raw.packages["acme/tool"].main; },
-      (raw) => { raw.packages["acme/tool"].main = ["run"]; },
-      (raw) => { raw.packages["acme/immutable"].source.registry += "/"; },
-      (raw) => { raw.packages["acme/immutable"].files[0].path = "../escape"; },
-      (raw) => { raw.packages["acme/immutable"].files[0].path = "NUL.txt"; },
-      (raw) => { raw.packages["acme/immutable"].files.push({ ...raw.packages["acme/immutable"].files[0], path: "META.YAML" }); },
+    const invalid: [string, (raw: any) => void][] = [
+      ["requests", (raw) => { raw.requests = "SHA"; }],
+      ["main", (raw) => { raw.packages["acme/immutable"].files.pop(); }],
+      ["main", (raw) => { raw.packages["acme/immutable"].main.push("skills/missing"); }],
+      ["field", (raw) => { raw.packages["acme/tool"].source.requires = {}; }],
+      ["field", (raw) => { delete raw.packages["acme/tool"].main; }],
+      ["main", (raw) => { raw.packages["acme/tool"].main = ["run"]; }],
+      ["registry", (raw) => { raw.packages["acme/immutable"].source.registry += "/"; }],
+      ["path", (raw) => { raw.packages["acme/immutable"].files[0].path = "../escape"; }],
+      ["path", (raw) => { raw.packages["acme/immutable"].files[0].path = "NUL.txt"; }],
+      ["path", (raw) => { raw.packages["acme/immutable"].files.push({ ...raw.packages["acme/immutable"].files[0], path: "META.YAML" }); }],
     ];
-    for (const change of invalid) {
+    for (const [rule, change] of invalid) {
       const raw = parseYaml(text);
       change(raw);
       // Parsing files from disk exercises the same boundary an installer reads.
       writeFileSync(join(root, "bad.lock"), JSON.stringify(raw));
-      await assert.rejects(readLock(join(root, "bad.lock")));
+      await assert.rejects(readLock(join(root, "bad.lock")), (error: unknown) =>
+        error instanceof LockError && error.issues.some((issue) => issue.rule === rule));
       assert.equal(readFileSync(join(root, "spex.lock"), "utf8"), text);
     }
     assert.deepEqual(parseLock(text), roundtrip);
+    // JavaScript callers can hand the library an old in-memory lock.
+    await assert.rejects(writeLock(join(root, "spex.lock"), { ...lock, format: 1 } as unknown as Lock), LegacyLockError);
+    assert.equal(readFileSync(join(root, "spex.lock"), "utf8"), text);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 

@@ -6,7 +6,8 @@
 
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -123,6 +124,57 @@ test("environments-86: skip a legacy release before interpreting its fields, exp
     await assert.rejects(resolved({ "acme/flow": { version } }), /acme\/flow.*format 2.*compatible format 3/);
   }
   assert.ok(registry.script.requests.every((path) => !path.includes("/1.9.0")));
+});
+
+test("environments-86: a discarded format-only branch does not hide another branch's version conflict", async () => {
+  for (const [version, dependency] of [["1.1.0", "^1.8.0"], ["1.0.0", "^1.0.0"]] as const) {
+    await publish(`branch-${version}`, {
+      ...manifestOf("acme/branch", ["playbooks/branch"], version),
+      dependencies: { "acme/flow": dependency, ...(version === "1.0.0" ? { "acme/style": "^2.0.0" } : {}) },
+    }, playbookFiles("branch"));
+  }
+  const root = scratch("spex-resolve-branches-");
+  const previous = "format: 1\npackages: {}\n";
+  writeFileSync(join(root, "spex.lock"), previous);
+  const result = await resolved({ "acme/branch": range }, root);
+  assert.deepEqual(result, { ok: false, conflicts: [{ name: "acme/style", requirements: [
+    { by: "acme/branch", requirement: "^2.0.0" },
+  ] }] });
+  assert.equal(readFileSync(join(root, "spex.lock"), "utf8"), previous);
+});
+
+test("environments-20: Git resolution excludes dependency folders and Git metadata from its inventory", async () => {
+  const root = scratch("spex-resolve-git-");
+  const repo = join(root, "repo");
+  await makeRelease(repo, manifestOf("acme/git-flow", ["playbooks/make"]), {
+    ...playbookFiles("make"),
+    "node_modules/engine/index.js": "root dependency\n",
+    "playbooks/make/node_modules/engine/index.js": "nested dependency\n",
+  });
+  const git = (...args: string[]) => execFileSync("git", [
+    "-c", "core.autocrlf=false", "-c", "commit.gpgsign=false", "-c", "user.name=Spex",
+    "-c", "user.email=spex@example.invalid", "-C", repo, ...args,
+  ], { encoding: "utf8" }).trim();
+  git("init", "--quiet", "--initial-branch=main");
+  git("add", "--force", ".");
+  git("commit", "--quiet", "-m", "Fixture");
+  const commit = git("rev-parse", "HEAD");
+  const source = gitSource(join(root, "cache"));
+  const text = JSON.stringify({ format: 2, packages: { "acme/git-flow": { git: repo, rev: "main" } } });
+  const result = await resolve({ requests: parseRequests(text), requestsText: text, registry: client, pathRoot: root,
+    git: { async fetch(...args) {
+      const tree = await source.fetch(...args);
+      // GitSource adapters may return checkouts with their own metadata.
+      for (const path of [".git", "playbooks/make/.git"]) {
+        mkdirSync(join(tree.dir, path), { recursive: true });
+        writeFileSync(join(tree.dir, path, "config"), "incidental Git metadata\n");
+      }
+      return tree;
+    } },
+  });
+  assert.ok(result.ok);
+  assert.deepEqual(result.lock.packages["acme/git-flow"]!.source, { git: repo, commit });
+  assert.deepEqual(result.lock.packages["acme/git-flow"]!.files.map(({ path }) => path), ["meta.yaml", "playbooks/make/make.md"]);
 });
 
 test("environments-86: disagreement between index, chosen version and verified manifest stops resolution", async () => {

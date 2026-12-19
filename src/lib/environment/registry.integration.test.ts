@@ -3,13 +3,15 @@
 
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stringify } from "yaml";
 import { startStandinRegistry, type StandinRegistry } from "../../testing/standin-registry.js";
 import { packFiles } from "./archive.js";
 import { RegistryClient, RegistryError } from "./registry.js";
+import { fileVersion } from "../files.js";
+import { ContentStore, gitSource, install, parseRequests, resolve, writeLock } from "./index.js";
 
 const dirs: string[] = [];
 const registries: StandinRegistry[] = [];
@@ -17,17 +19,17 @@ after(async () => {
   await Promise.all(registries.map((registry) => registry.close()));
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 });
-async function registry(): Promise<StandinRegistry> {
+async function registry(maxArchiveBytes?: number): Promise<StandinRegistry> {
   const dir = mkdtempSync(join(tmpdir(), "spex-registry-format3-"));
   dirs.push(dir);
-  const instance = await startStandinRegistry({ dir });
+  const instance = await startStandinRegistry({ dir, maxArchiveBytes });
   registries.push(instance);
   return instance;
 }
-function archive(name: string, version: string, format = 3, description = "Searchable package"): Uint8Array {
+function archive(name: string, version: string, format = 3, description = "Searchable package", patch: Record<string, unknown> = {}): Uint8Array {
   const [org, pkg] = name.split("/");
   return packFiles(pkg!, [
-    { path: "meta.yaml", executable: false, data: Buffer.from(stringify({ format, org, name: pkg, version, description, license: "MIT", ...(format === 3 ? { main: ["skills/help"] } : { artifacts: "deliberately opaque", dependencies: false }) })) },
+    { path: "meta.yaml", executable: false, data: Buffer.from(stringify({ format, org, name: pkg, version, description, license: "MIT", ...(format === 3 ? { main: ["skills/help"] } : { artifacts: "deliberately opaque", dependencies: false }), ...patch })) },
     { path: "skills/help/SKILL.md", executable: false, data: Buffer.from("---\nname: help\ndescription: Help\n---\n# Help\n") },
   ]);
 }
@@ -157,6 +159,73 @@ test("environments-90: publishing enforces authority, immutable versions and a m
   await assert.rejects(client.search("kit"), (error: unknown) => error instanceof RegistryError && error.kind === "unreadable");
 });
 
+test("environments-86: build metadata accepts only the exact raw or encoded distribution path", async () => {
+  const server = await registry();
+  const version = "1.0.0+build.7";
+  seed(server, "acme/kit", version);
+  const client = new RegistryClient({ url: server.url });
+  const route = `/api/v1/packages/acme/kit/${encodeURIComponent(version)}`;
+  const rawPath = `/api/v1/packages/acme/kit/${version}/download`;
+  const encodedPath = `${route}/download`;
+  const resource = await fetch(server.url + route).then((response) => response.json()) as Record<string, unknown>;
+  assert.equal((resource.dist as { tarball: string }).tarball, rawPath, "the registry emits the documented raw version path");
+  for (const tarball of [rawPath, encodedPath, encodedPath.replace("%2B", "%2b")]) {
+    server.script.answer(route, { status: 200, body: { ...resource, dist: { tarball, sha256: resource.checksum } } });
+    assert.equal((await client.version("acme/kit", version)).dist?.tarball, tarball);
+    assert.deepEqual(await fetch(server.url + tarball).then(async (response) => {
+      assert.equal(response.status, 200);
+      return new Uint8Array(await response.arrayBuffer());
+    }), archive("acme/kit", version));
+    const root = mkdtempSync(join(tmpdir(), "spex-build-version-install-"));
+    dirs.push(root);
+    const requestsText = stringify({ format: 2, registry: server.url, packages: { "acme/kit": { version } } });
+    writeFileSync(join(root, "spex.yaml"), requestsText);
+    const cache = join(root, "home", "cache");
+    const git = gitSource(cache);
+    const resolved = await resolve({ requests: parseRequests(requestsText), requestsText, registry: client, pathRoot: root, git });
+    assert.ok(resolved.ok, tarball);
+    const source = resolved.lock.packages["acme/kit"]!.source;
+    assert.ok("registry" in source);
+    assert.equal(source.version, version);
+    await writeLock(join(root, "spex.lock"), resolved.lock);
+    const report = await install({ root, lock: resolved.lock, lockVersion: fileVersion(join(root, "spex.lock")), store: new ContentStore(join(root, "home")), cache, registry: client, git, pathRoot: root });
+    assert.deepEqual(report.installed, ["acme/kit"], tarball);
+    assert.equal(readFileSync(join(root, ".spex", "packages", "acme", "kit", "skills", "help", "SKILL.md"), "utf8"), "---\nname: help\ndescription: Help\n---\n# Help\n");
+  }
+  for (const tarball of [
+    `${server.url}${rawPath}`, `//other.invalid${rawPath}`, `${rawPath}?elsewhere=1`, `${rawPath}#fragment`,
+    rawPath.replace(version, "1.0.0+other"), encodedPath.replace("%2B", "%252B"),
+    encodedPath.replace("%2B", "%ZZ"), encodedPath.replace("%2B", "%"),
+    rawPath.replace("/acme/", "/other/"), rawPath.replace("/kit/", "/other/"),
+  ]) {
+    server.script.answer(route, { status: 200, body: { ...resource, dist: { tarball, sha256: resource.checksum } } });
+    await assert.rejects(client.version("acme/kit", version), (error: unknown) => error instanceof RegistryError && error.kind === "unreadable", tarball);
+  }
+});
+
+test("environments-90: actual upload authorization, validation and size refusals create no release", async () => {
+  const server = await registry();
+  const owner = server.publisher("acme");
+  const stranger = server.publisher("other");
+  const anonymous = new RegistryClient({ url: server.url });
+  const bytes = archive("acme/kit", "1.0.0");
+  for (const [client, name, status] of [[anonymous, "acme/kit", 401], [stranger, "acme/kit", 403], [owner, "unclaimed/kit", 404]] as const) {
+    await assert.rejects(client.publish(name, "1.0.0", bytes), (error: unknown) => error instanceof RegistryError && error.status === status);
+    assert.equal((await fetch(`${server.url}/api/v1/packages/${name}/1.0.0`)).status, 404);
+  }
+  for (const patch of [{ org: "other" }, { name: "other" }, { version: "2.0.0" }, { format: 2 }, { main: ["skills/missing"] }, { description: undefined, license: undefined }]) {
+    await assert.rejects(owner.publish("acme/kit", "1.0.0", archive("acme/kit", "1.0.0", 3, "Searchable package", patch)), (error: unknown) => error instanceof RegistryError && error.status === 422 && !!error.details?.length);
+    assert.equal((await fetch(`${server.url}/api/v1/packages/acme/kit/1.0.0`)).status, 404);
+  }
+  await assert.rejects(owner.publish("acme/kit", "1.0.0", Buffer.from("not an archive")), (error: unknown) => error instanceof RegistryError && error.status === 422);
+  assert.equal((await fetch(`${server.url}/api/v1/packages/acme/kit`)).status, 404);
+  assert.equal(existsSync(join(dirs.at(-1)!, "acme", "kit")), false, "invalid uploads never write release folders");
+  const limited = await registry(bytes.length - 1);
+  const publisher = limited.publisher("acme");
+  await assert.rejects(publisher.publish("acme/kit", "1.0.0", bytes), (error: unknown) => error instanceof RegistryError && error.status === 413 && error.code === "payload_too_large");
+  assert.equal((await fetch(`${limited.url}/api/v1/packages/acme/kit`)).status, 404);
+  assert.equal(existsSync(join(dirs.at(-1)!, "acme", "kit")), false, "oversized uploads never write release folders");
+});
 
 test("environments-86: malformed identities, inventories and distributions fail over HTTP", async () => {
   const server = await registry();

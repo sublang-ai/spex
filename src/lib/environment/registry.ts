@@ -193,9 +193,9 @@ export function readVersionResource(name: string, version: string, raw: unknown)
     });
     const paths = files.map((file) => file.path);
     if (!paths.includes("meta.yaml") || new Set(paths).size !== paths.length || portablePathIssues(paths).length) throw unreadable("invalid, duplicate or missing inventory path");
-    const tarball = `/api/v1/packages/${org}/${pkg}/${encodeURIComponent(version)}/download`;
-    if (!isPlainObject(raw.dist) || raw.dist.tarball !== tarball || raw.dist.sha256 !== raw.checksum) throw unreadable("invalid distribution path or checksum");
-    dist = { tarball, sha256: raw.checksum };
+    const tarball = `/api/v1/packages/${org}/${pkg}/${version}/download`;
+    if (!isPlainObject(raw.dist) || typeof raw.dist.tarball !== "string" || raw.dist.tarball.replace(/%2b/ig, "+") !== tarball || raw.dist.sha256 !== raw.checksum) throw unreadable("invalid distribution path or checksum");
+    dist = { tarball: raw.dist.tarball, sha256: raw.checksum };
   }
   for (const field of ["yank_reason", "suppress_reason"]) {
     if (raw[field] !== undefined && typeof raw[field] !== "string") throw unreadable(`invalid ${field}`);

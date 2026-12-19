@@ -275,7 +275,7 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
 
   const assigned = new Map<string, Candidate>();
   const failures: Conflict[] = [];
-  const incompatible = new Map<string, VersionIndexEntry[]>();
+  let formatFailure: IncompatibleReleasesError | undefined;
 
   function requirementsOn(name: string): ConflictRequirement[] {
     const out: ConflictRequirement[] = [];
@@ -307,20 +307,20 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     failures.push({ name, requirements: [...extra, ...requirements] });
   }
 
-  async function candidates(name: string, requirements: ConflictRequirement[]): Promise<Candidate[]> {
+  async function candidates(name: string, requirements: ConflictRequirement[]): Promise<{ found: Candidate[]; incompatible?: VersionIndexEntry[] }> {
     const parsed: Requirement[] = requirements.map((entry) => parseRequirement(entry.requirement));
     const own = fixed.get(name);
     if (own) {
       const candidate = candidateOfFixed(own);
-      return parsed.every((requirement) => satisfies(candidate.version, requirement)) ? [candidate] : [];
+      return { found: parsed.every((requirement) => satisfies(candidate.version, requirement)) ? [candidate] : [] };
     }
     const entries = await indexOf(name);
     const { compatible, incompatible: skipped } = matchingVersions(entries, parsed);
-    if (!compatible.length && skipped.length) incompatible.set(name, skipped);
-    return compatible
+    const found = compatible
       .filter((entry) => !entry.suppressed && (!entry.yanked || parsed.some((requirement) => requirement.op === "exact")))
       .sort((a, b) => compareVersions(b.version, a.version))
       .map((entry) => ({ version: entry.version, dependencies: entry.dependencies, entry }));
+    return { found, incompatible: compatible.length === 0 && skipped.length > 0 ? skipped : undefined };
   }
 
   const maxSteps = input.maxSteps ?? 20000;
@@ -329,9 +329,10 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     const name = pickNext();
     if (name === undefined) return true;
     const requirements = requirementsOn(name);
-    const found = await candidates(name, requirements);
+    const { found, incompatible } = await candidates(name, requirements);
     if (found.length === 0) {
-      fail(name, requirements);
+      if (incompatible) formatFailure ??= new IncompatibleReleasesError(name, incompatible);
+      else fail(name, requirements);
       return false;
     }
     for (const candidate of found) {
@@ -361,9 +362,9 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     }
     const missing = conflicts.find((conflict) => unlisted.has(conflict.name));
     if (missing) throw unlisted.get(missing.name)!;
-    for (const [name, skipped] of incompatible) {
-      throw new IncompatibleReleasesError(name, skipped);
-    }
+    // A format mismatch from an abandoned version branch must not hide
+    // a real version conflict reached by another branch.
+    if (!conflicts.length && formatFailure) throw formatFailure;
     return { ok: false, conflicts };
   }
 

@@ -187,7 +187,7 @@ When a command other than offline migration [[cli-24](#cli-24)] requires an inpu
 
 | Encountered | Recovery guidance |
 | --- | --- |
-| format 1 `spex.yaml` | review `main` in each candidate format 3 release's `meta.yaml`, remove `select`, convert alias keys to public paths, update sources, set request `format: 2` and run `spex update` |
+| format 1 `spex.yaml` | for each package the reader chooses a format 3 release to review (the candidate). Compare prior selections with `main` in the candidate's `meta.yaml`, remove `select`, convert alias keys to public paths, update sources, set request `format: 2` and run `spex update` |
 | `select` remaining in format 2 requests | name the package, compare the selection with `main` in its candidate `meta.yaml`, remove `select` and run `spex update` |
 | format 1 `spex.lock` encountered by a command other than explicit `update`, including with format 2 requests | review and upgrade `spex.yaml`, then explicitly run `spex update`, preserving the old lock until resolution succeeds [[cli-5](#cli-5)] |
 | format 2 folder used by a path request, `export` or `publish` (including preview) | name the folder, convert to a new destination with `spex migrate` [[cli-24](#cli-24)], review the copy, then replace the old folder with it or change a path request to the new folder. Use a new version before republishing. |
@@ -313,7 +313,7 @@ When the packed CLI runs an export flow in a scratch project with its own spec a
 
 #### cli-27
 
-When the packed CLI runs `spex migrate <source> <destination>` in a scratch invoking directory outside any environment, the integration suite shall verify that relative paths resolve there, the library's migration produces a format 3 copy, the source stays byte-identical, and output names the resulting package, folder, `main`, removed metadata and path changes with every warning about embedded paths and a new publication version, with no network or Spex-home access, while an existing destination or invalid source refuses without a partial destination [[cli-24](#cli-24)].
+When the packed CLI runs `spex migrate <source> <destination>` in a scratch invoking directory outside any environment, the integration suite shall verify that relative paths resolve there, the library's migration produces a format 3 copy, the source stays byte-identical, and output names the resulting package, folder, `main`, removed metadata and path changes with every warning about embedded paths and a new publication version, with no network or Spex-home access, while an invalid source, a competing destination, a write failure or an interrupt during copying leaves no partial destination [[cli-24](#cli-24)].
 
 #### cli-28
 

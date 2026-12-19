@@ -105,6 +105,7 @@ for (const variant of ["all kinds", "cross-kind support", "provides", "from"] as
     if (process.platform !== "win32") chmodSync(join(source, "skills/en/help/scripts/run.sh"), 0o755);
     const before = snapshot(root);
     const report = await migrateRelease(source, destination);
+    if (process.platform !== "win32") assert.equal(lstatSync(destination).mode & 0o777, 0o777 & ~process.umask(), "the completed release has ordinary directory permissions");
     assert.equal(report.name, "acme/kit");
     assert.equal(report.destination, destination);
     assert.deepEqual(report.main, main);
@@ -130,6 +131,22 @@ for (const variant of ["all kinds", "cross-kind support", "provides", "from"] as
     assert.deepEqual(snapshot(root, ["converted"]), before, "source, environment and existing installation remain unchanged");
   });
 }
+
+test("environments-85: legacy empty dependencies migrate to a valid empty format 3 mapping", async () => {
+  for (const dependencies of [undefined, null, {}]) {
+    const metadata = manifest();
+    if (dependencies === undefined) delete metadata.dependencies;
+    else metadata.dependencies = dependencies;
+    const { root, source, destination } = fixture(metadata);
+    const before = snapshot(root);
+    await migrateRelease(source, destination);
+    const release = await readReleaseFolder(destination);
+    assert.deepEqual(release.manifest.dependencies, {});
+    const raw = parseYaml(readFileSync(join(destination, "meta.yaml"), "utf8")) as Record<string, unknown>;
+    assert.deepEqual(raw.dependencies, dependencies === undefined ? undefined : {});
+    assert.deepEqual(snapshot(root, ["converted"]), before);
+  }
+});
 
 test("environments-85: a playbook-only release needs no artificial spec and runs no release code", async () => {
   const metadata = manifest();

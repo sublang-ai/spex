@@ -58,6 +58,9 @@ Review old requests explicitly before re-resolving [[environments-80](../package
 Raising the request format as well as the lock format lets an older host refuse even a project with no aliases or lock.
 The IDE applies the same review to the global environment it created and updates it through the library, since the CLI excludes roots under the Spex home [[cli-1](../packages/cli.md#cli-1)].
 
+A host collecting the store skips collection if any known lock cannot be read, including a format 1 lock.
+This retains all selected files during upgrades ([DR-251](251-installs-copy-from-the-store.md)) without a second lock reader.
+
 The registry must accept and serve format 3 before public packages can move.
 Coordinate the breaking library beta, a compatible `sublang/playbooks` release and seed, and IDE adoption under [DR-255](255-two-repositories-spex-and-spex-ide.md).
 The IDE must use the new paths, requests, lock, applet identities and install record together.

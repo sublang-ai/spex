@@ -3,7 +3,8 @@
 
 // Offline format 2 conversion (environments-79). Compute public entries
 // before discarding the catalog and validate the exact output bytes.
-import { lstat, mkdir, open, realpath, rm } from "node:fs/promises";
+import { chmodSync, lstatSync, mkdirSync, renameSync, rmdirSync, rmSync } from "node:fs";
+import { lstat, mkdir, mkdtemp, open, realpath, rm } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { stringify } from "yaml";
 import { byPath, captureFolder } from "./capture.js";
@@ -63,15 +64,17 @@ async function checkDestination(source: string, destination: string): Promise<vo
 
 async function writeCopy(destination: string, data: Map<string, Buffer>, executable: Set<string>): Promise<void> {
   await mkdir(dirname(destination), { recursive: true });
-  // Unlike a directory rename, mkdir will never replace a competing
-  // writer's empty directory. Only the winner owns cleanup on failure.
-  await mkdir(destination, { mode: 0o700 });
+  const staged = await mkdtemp(join(dirname(destination), ".spex-migrate-"));
+  // The CLI exits immediately on SIGINT. Clean up our private staging
+  // tree even on that exit, without touching any destination.
+  const onExit = (): void => { rmSync(staged, { recursive: true, force: true }); };
+  process.on("exit", onExit);
   try {
     const directories = new Set<string>();
     for (const [path, bytes] of data) {
-      const file = join(destination, path);
+      const file = join(staged, path);
       const parent = dirname(file);
-      if (parent !== destination && !directories.has(parent)) {
+      if (parent !== staged && !directories.has(parent)) {
         await mkdir(parent, { recursive: true });
         directories.add(parent);
       }
@@ -84,9 +87,37 @@ async function writeCopy(destination: string, data: Map<string, Buffer>, executa
         await handle.close();
       }
     }
-  } catch (error) {
-    await rm(destination, { recursive: true, force: true });
-    throw error;
+    if (process.platform !== "win32") chmodSync(staged, 0o777 & ~process.umask());
+    if (process.platform === "win32") {
+      // Windows refuses to rename a directory onto an existing entry.
+      try { renameSync(staged, destination); }
+      catch (error) {
+        // Windows can report EPERM rather than EEXIST for directories.
+        let exists = false;
+        try { lstatSync(destination); exists = true; } catch { /* Keep the original failure. */ }
+        if (exists) throw Object.assign(new Error(`${destination} already exists`), { code: "EEXIST" });
+        throw error;
+      }
+    } else {
+      // POSIX rename can replace an empty directory. Claim the name with
+      // mkdir first, so competing conversions and existing entries refuse.
+      // Keep claim and promotion synchronous: SIGINT cannot exit between
+      // them and leave an empty destination behind.
+      mkdirSync(destination);
+      const owned = lstatSync(destination);
+      try {
+        renameSync(staged, destination);
+      } catch (error) {
+        try {
+          const current = lstatSync(destination);
+          if (current.dev === owned.dev && current.ino === owned.ino) rmdirSync(destination);
+        } catch { /* Preserve an entry another writer changed or populated. */ }
+        throw error;
+      }
+    }
+  } finally {
+    try { await rm(staged, { recursive: true, force: true }); }
+    finally { process.off("exit", onExit); }
   }
 }
 
@@ -137,7 +168,8 @@ export async function migrateRelease(source: string, destination: string): Promi
   });
   // Write the manifest last, after all files it names.
   output.set("meta.yaml", Buffer.from(stringify({
-    ...fields, format: 3, ...(spec?.kind === "spec" ? { language: spec.language } : {}), main,
+    ...fields, ...(fields.dependencies === null ? { dependencies: manifest.dependencies } : {}),
+    format: 3, ...(spec?.kind === "spec" ? { language: spec.language } : {}), main,
   })));
   const name = `${manifest.org}/${manifest.name}`;
   validateRelease(output, name);

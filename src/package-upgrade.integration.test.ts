@@ -6,7 +6,8 @@
 // records attempted network access, including attempts a command catches;
 // migration also audits reads and writes below its unused Spex home.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { after, before, test } from "node:test";
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -256,6 +257,96 @@ test("cli-27: migrate refuses existing destinations and invalid sources with no 
     assert.deepEqual(registry.script.requests, []);
   }
 });
+
+for (const interruption of ["SIGINT", "empty destination", "populated destination", "file destination", "write failure"] as const) {
+  test(`cli-27: migration held during a real write preserves the destination on ${interruption}`, { timeout: 30_000 }, async (t) => {
+    const root = folder("migration-write");
+    const source = join(root, "old");
+    const destination = join(root, "new");
+    const home = join(SCRATCH, `unused-write-home-${serial}`);
+    const audit = join(SCRATCH, `write-audit-${serial}.txt`);
+    const preload = join(SCRATCH, `hold-write-${serial}.cjs`);
+    legacy(source);
+    const before = snapshot(root);
+    // Hold after the first file's real write. The IPC notification makes
+    // interruption and a competing destination deterministic, without a
+    // large release or a timing-dependent delay.
+    writeFileSync(preload, `
+require(${JSON.stringify(AUDIT)});
+const fs = require('node:fs');
+const open = fs.promises.open;
+let held = false;
+fs.promises.open = async function (...args) {
+  const handle = await open.apply(this, args);
+  if (!held && args[1] === 'wx') {
+    held = true;
+    const write = handle.writeFile.bind(handle);
+    handle.writeFile = async function (...values) {
+      await write(...values);
+      const continued = new Promise(resolve => process.once('message', resolve));
+      process.send({ file: String(args[0]) });
+      const action = await continued;
+      if (action === 'fail') throw Object.assign(new Error('injected disk write failure'), { code: 'EIO' });
+    };
+  }
+  return handle;
+};
+require('node:module').syncBuiltinESMExports();
+`);
+    const env: NodeJS.ProcessEnv = { ...process.env, SPEX_HOME: home, SPEX_UPGRADE_AUDIT: audit, SPEX_UPGRADE_OFFLINE: "1", SPEX_UPGRADE_NO_HOME: "1" };
+    delete env.SPEX_SERVER_URL;
+    delete env.SPEX_HOST_URL;
+    const child = spawn(process.execPath, ["--require", preload, cli, "migrate", "old", "new"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe", "ipc"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout!.on("data", (data) => { stdout += String(data); });
+    child.stderr!.on("data", (data) => { stderr += String(data); });
+    const closed = new Promise<Ran>((done, reject) => {
+      child.on("error", reject);
+      child.on("close", (code) => done({ code, stdout, stderr }));
+    });
+    try {
+      const message = await Promise.race([
+        once(child, "message", { signal: t.signal }).then(([value]) => value as { file: string }),
+        closed.then((ran) => { throw new Error(`migration exited before its held write: ${ran.stdout}${ran.stderr}`); }),
+      ]);
+      assert.equal(existsSync(destination), false, "the destination does not exist while its copy is incomplete");
+      assert.ok(existsSync(message.file), "a real output file has already been written to staging");
+      if (interruption === "empty destination" || interruption === "populated destination") mkdirSync(destination);
+      if (interruption === "populated destination") put(destination, { "keep.txt": "competing writer's bytes\n" });
+      if (interruption === "file destination") writeFileSync(destination, "competing writer's file\n");
+      const expected = { ...before };
+      for (const [path, bytes] of Object.entries(snapshot(root))) {
+        if (path === "new" || path.startsWith("new/")) expected[path] = bytes;
+      }
+      if (interruption === "SIGINT") child.kill("SIGINT");
+      else child.send(interruption === "write failure" ? "fail" : "continue");
+      const ran = await closed;
+      if (interruption === "SIGINT") {
+        if (process.platform !== "win32") {
+          assert.equal(ran.code, 130, ran.stdout + ran.stderr);
+          assert.equal(ran.stderr, "spex migrate: interrupted\n");
+        }
+      } else {
+        assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+        assert.match(ran.stderr, interruption === "write failure" ? /cannot copy/ : /already exists.*choose a new destination/);
+      }
+      assert.equal(ran.stdout, "");
+      const actual = snapshot(root);
+      if (process.platform === "win32" && interruption === "SIGINT") {
+        // Windows terminates a child without running its exit handlers.
+        // Its sibling staging tree may remain; the destination stays absent.
+        for (const path of Object.keys(actual)) if (path.startsWith(".spex-migrate-")) delete actual[path];
+      }
+      assert.deepEqual(actual, expected, "the source, environment and competing destination stay intact, without a partial destination");
+      assert.equal(existsSync(home), false);
+      assert.equal(existsSync(audit), false);
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      await closed;
+    }
+  });
+}
 
 const commands: string[][] = [
   ["add", "acme/current"], ["remove", "acme/old"], ["install"], ["update"], ["list"],

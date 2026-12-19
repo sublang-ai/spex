@@ -40,6 +40,14 @@ export function readInputs(root: string) {
   return { read, lock: bytes === null ? null : parseLock(bytes.toString("utf8")) };
 }
 
+/** Only inspection may treat a stale lock as data. A host must never
+ * mistake an out-of-date project for one without public entries. */
+export function requireCurrentPackages(root: string, lock: Lock, pathRoot: string | null) {
+  const current = currentPackages(root, lock, pathRoot);
+  if (current.staleness.stale) throw new Error(`${current.staleness.reasons.join("; ")}; resolve again before using this environment`);
+  return current;
+}
+
 /** Capture live folders once with the same rules as resolution. A host
  * can supply a lock before writing it, but cannot mix that snapshot
  * with a different one on disk. */

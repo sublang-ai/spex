@@ -13,6 +13,7 @@ import { builtinLock, builtinRegistrySource, prepareBuiltinEnvironment, prepareP
 import { install, installedPackages, INSTALL_RECORD } from "./install.js";
 import { gitSource } from "./git-source.js";
 import { serializeLock, type Lock } from "./lock.js";
+import { RegistryError } from "./registry.js";
 import { ContentStore } from "./store.js";
 
 const scratches: string[] = [];
@@ -118,9 +119,17 @@ test("environments-87: a locked install skips a legacy seed, fetches the compati
   const recordPath = join(tree, INSTALL_RECORD);
   const record = JSON.parse(readFileSync(recordPath, "utf8"));
   assert.equal(record.format, 3);
+  put(tree, `${pkg.name}/playbooks/en/help/help.md`, "# Old layout\n");
+  put(tree, "acme/removed/skills/old/SKILL.md", "old unselected package\n");
+  put(tree, `${pkg.name}/playbooks/help/support.txt`, "old installed bytes\n");
   writeFileSync(recordPath, JSON.stringify({ ...record, format: 2 }));
   assert.equal(installedPackages(env.root, env.lock).has(pkg.name), false);
   assert.equal((await install({ ...env, registry: remote, seed: old })).unchanged, false);
+  assert.equal(existsSync(join(tree, pkg.name, "playbooks/en")), false);
+  assert.equal(existsSync(join(tree, "acme/removed")), false);
+  assert.equal(readFileSync(join(tree, pkg.name, "playbooks/help/support.txt"), "utf8"), "private supporting bytes\n");
+  assert.deepEqual(JSON.parse(readFileSync(recordPath, "utf8")), record);
+  assert.equal(installedPackages(env.root, env.lock).has(pkg.name), true);
   const before = readFileSync(recordPath, "utf8");
   env.lock.packages[pkg.name]!.main = ["playbooks/other"];
   put(env.root, "spex.lock", serializeLock(env.lock));
@@ -163,6 +172,35 @@ test("environments-87: an unserved built-in is omitted while the rest of the loc
   assert.deepEqual(report.installed, ["acme/other"]);
   assert.equal(installedPackages(env.root, lock).has(pkg.name), false);
   assert.equal(existsSync(join(env.root, ".spex/packages", pkg.name)), false);
+});
+
+test("environments-87: sign-in refusals omit only the unavailable built-in and install the rest", async () => {
+  const pkg = seed(3);
+  const text = `${requests}  acme/other: { version: 1.0.0 }\n`;
+  const other = scratch();
+  put(other, "meta.yaml", "format: 3\norg: acme\nname: other\nversion: 1.0.0\nmain: [playbooks/other]\n");
+  put(other, "playbooks/other/other.md", "# Other\n");
+  const release = captureFolderSync(other, 3);
+  for (const kind of ["unauthenticated", "forbidden"] as const) {
+    const lock = builtinLock(pkg, origin, text);
+    lock.packages["acme/other"] = { source: { registry: origin, version: "1.0.0", checksum: "a".repeat(64) }, requiredBy: [], main: ["playbooks/other"], files: release.files.map(({ path, sha256, executable }) => ({ path, sha256, executable })) };
+    const env = environment(lock, text);
+    for (const file of release.files) env.store.put(release.data.get(file.path)!, file.sha256);
+    const unavailable = builtinRegistrySource({ store: env.store, cacheDir: env.cache, shipped: seed(2), url: origin });
+    const asked: string[] = [];
+    const remote = { ...unavailable, async version(name: string) {
+      asked.push(name);
+      throw new RegistryError(kind, name, `${name}: sign in to this registry`, kind);
+    } };
+    const report = await install({ ...env, registry: remote, seed: unavailable });
+    assert.deepEqual(asked, [pkg.name]);
+    assert.deepEqual(report.left, [pkg.name]);
+    assert.deepEqual(report.installed, ["acme/other"]);
+    assert.equal(installedPackages(env.root, lock).has(pkg.name), false);
+    assert.equal(existsSync(join(env.root, ".spex/packages", pkg.name)), false);
+    assert.equal(readFileSync(join(env.root, ".spex/packages/acme/other/playbooks/other/other.md"), "utf8"), "# Other\n");
+    assert.equal(readFileSync(join(env.root, "spex.lock"), "utf8"), serializeLock(lock));
+  }
 });
 
 test("environments-87: host startup reports old global and project inputs before creating or replacing files", () => {

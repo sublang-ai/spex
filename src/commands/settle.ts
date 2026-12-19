@@ -292,7 +292,6 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
       // out as not installed for the app's next use to install, the rest
       // installed (environments-7).
       seed: env.seed(),
-      builtinUnserved: "leave",
       git: env.git,
       pathRoot: root,
       requestsText: read?.text ?? null,

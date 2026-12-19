@@ -56,7 +56,7 @@ async function refused(dir: string, location: string, cause: RegExp, expectedNam
     assert.ok(error instanceof FormatError, String(error));
     assert.ok(error.issues.some((issue) => {
       const diagnostic = `${issue.path ?? ""}: ${issue.message}`;
-      return diagnostic.includes(location) && cause.test(diagnostic);
+      return diagnostic.includes(location) && cause.test(issue.message);
     }), `expected ${location} and ${cause}: ${error.message}`);
     return true;
   });
@@ -145,22 +145,22 @@ test("environments-19: folder capture skips real engine directories and regular 
 
 test("environments-19: release manifest refusals identify the offending field", async (t) => {
   const cases: [string, Record<string, unknown>, RegExp][] = [
-    ["format", { format: 2 }, /format|3|migrat/i],
+    ["format", { format: 2 }, /requires spex migrate/i],
     ["surprise", { surprise: true }, /unknown|unexpected|field/i],
-    ["name", { name: "other" }, /name|kit|differ|match/i],
+    ["name", { name: "other" }, /differs from acme\/kit/i],
     ["language", { language: "en" }, /spec|original/i],
-    ["org", { org: "A bad org" }, /name|kebab/i],
-    ["version", { version: "1.0" }, /version/i],
+    ["org", { org: "A bad org" }, /kebab-case/i],
+    ["version", { version: "1.0" }, /not a Semantic Versioning/i],
     ["description", { description: " " }, /nonempty/i],
     ["license", { license: "" }, /nonempty/i],
     ["repository", { repository: "not a url" }, /URL/],
     ["dependencies", { dependencies: [] }, /mapping/],
     ["acme/tools", { dependencies: { "acme/tools": "*" } }, /requirement/i],
-    ["main", { main: undefined }, /main|required|list/i],
+    ["main", { main: undefined }, /nonempty list/i],
     ["main", { main: [] }, /empty|nonempty|at least/i],
     ["main", { main: "skills/help" }, /list|array/i],
     ["main", { main: ["skills/help", "skills/help"] }, /duplicat|distinct|repeat/i],
-    ["main", { main: ["skills/absent"] }, /absent|exist|present|missing/i],
+    ["main", { main: ["skills/absent"] }, /is absent/i],
     ["main", { main: ["help"] }, /path|entry|spec|skills/i],
     ["main", { main: ["../skills/help"] }, /path|entry|portable|invalid/i],
   ];
@@ -179,29 +179,29 @@ test("environments-19: report independent invalid fields and paths together", as
 test("environments-19: malformed layouts and native identities are refused by cause", async (t) => {
   const cases: [string, Record<string, string>, string, RegExp][] = [
     ["stray file", { "notes.txt": "stray" }, "notes.txt", /layout|unexpected|outside|unknown|root/i],
-    ["legacy folder", { "skills/en/help/SKILL.md": skill }, "skills/en", /skill|layout|legacy|SKILL/i],
+    ["legacy folder", { "skills/en/help/SKILL.md": skill }, "skills/en", /missing SKILL\.md/i],
     ["missing skill entry", { "skills/support/notes.md": "notes" }, "skills/support", /SKILL\.md|missing/i],
-    ["mismatched skill name", { "skills/help/SKILL.md": skill.replace("name: help", "name: other") }, "skills/help/SKILL.md", /name|differ|match/i],
+    ["mismatched skill name", { "skills/help/SKILL.md": skill.replace("name: help", "name: other") }, "skills/help/SKILL.md", /name differs/i],
     ["shared native id", { "playbooks/help/help.md": "# Help\n" }, "help", /shar|colli|both|skill.*playbook|playbook.*skill/i],
     ["unrecognized module", { "playbooks/ship/other.registry.js": "export {};\n" }, "playbooks/ship", /source|module|ship\.md|registry/i],
     ["suffixed module", { "playbooks/ship/ship.zh.registry.mjs": "export {};\n" }, "playbooks/ship", /source|module|ship\.md|registry/i],
     ["missing applet entry", { "applets/view/nested/index.html": "<!doctype html>" }, "view", /index\.html|entry/i],
-    ["invalid native id", { "playbooks/Bad_Name/Bad_Name.md": "# Invalid\n" }, "Bad_Name", /name|id|portable/i],
+    ["invalid native id", { "playbooks/Bad_Name/Bad_Name.md": "# Invalid\n" }, "Bad_Name", /invalid Agent Skills name/i],
   ];
   for (const [label, files, path, cause] of cases) await t.test(label, () => refused(fixture({}, { "skills/help/SKILL.md": skill, ...files }), path, cause));
 });
 
 test("environments-19: spec identity, sections and translation item ids are validated", async (t) => {
   const cases: [string, Record<string, unknown>, Record<string, string>, string, RegExp][] = [
-    ["wrong basename", {}, { "spec/other.md": spec }, "spec/other.md", /name|kit|spec|unexpected/i],
-    ["orphan translation", {}, { "spec/kit.fr.md": spec }, "spec/kit.fr.md", /original|orphan|spec/i],
+    ["wrong basename", {}, { "spec/other.md": spec }, "spec/other.md", /outside the release layout/i],
+    ["orphan translation", {}, { "spec/kit.fr.md": spec }, "spec/kit.fr.md", /missing original/i],
     ["different item ids", {}, { "spec/kit.md": spec, "spec/kit.fr.md": spec.replaceAll("kit-2", "kit-3") }, "spec/kit.fr.md", /item|ids|translation/i],
     ["same language", { language: "en" }, { "spec/kit.md": spec, "spec/kit.en.md": spec }, "spec/kit.en.md", /language|original|tag/i],
     ["same language ignoring case", { language: "en-US" }, { "spec/kit.md": spec, "spec/kit.EN-us.md": spec }, "spec/kit.EN-us.md", /language|original|tag/i],
     ["missing section", {}, { "spec/kit.md": spec.replace("## Verification", "## Checks") }, "spec/kit.md", /section|Verification/i],
     ["duplicate item", {}, { "spec/kit.md": spec.replaceAll("kit-2", "kit-1") }, "spec/kit.md", /item|duplicat|repeat/i],
     ["relative peer citation", {}, { "spec/kit.md": spec + "\n[[peer-1](peer.md#peer-1)]" }, "spec/kit.md", /citation/i],
-    ["wrong item prefix", {}, { "spec/kit.md": spec.replaceAll("kit-", "other-") }, "spec/kit.md", /item|prefix|kit/i],
+    ["wrong item prefix", {}, { "spec/kit.md": spec.replaceAll("kit-", "other-") }, "spec/kit.md", /item|prefix|must start|expected/i],
   ];
   for (const [label, fields, files, path, cause] of cases) await t.test(label, () => refused(fixture(fields, { "skills/help/SKILL.md": skill, ...files }), path, cause));
   await t.test("duplicate tag", async (child) => {

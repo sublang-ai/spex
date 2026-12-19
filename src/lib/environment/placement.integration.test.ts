@@ -365,6 +365,10 @@ test("environments-64: stale aliases and changed live main paths cannot replace 
   await exportEnvironment(options);
   const skill = join(env.root, ".spex", "skills", "true", "SKILL.md");
   const before = readFileSync(skill);
+  const global = environment("registry", false);
+  const globalLock = await installEnvironment(global);
+  const own = { repository: global.root, locations: moduleLocations(globalLock, global.root, global.root) };
+  assert.equal(launchModules(["run-first"], null, own).ok, true);
   for (const [file, from, to] of [
     [join(env.root, "spex.yaml"), "run-first", "wrong-alias"],
     [join(packageFolder(env, name), "meta.yaml"), "playbooks/first", "playbooks/helper"],
@@ -372,9 +376,38 @@ test("environments-64: stale aliases and changed live main paths cannot replace 
     const text = readFileSync(file, "utf8");
     writeFileSync(file, text.replace(from, to));
     assert.equal(inspectEnvironment(env.root).staleness?.stale, true);
-    assert.equal(moduleLocations(lock, env.root, env.root).size, 0);
+    assert.throws(() => launchModules(["run-first"], {
+      repository: env.root, locations: moduleLocations(lock, env.root, env.root),
+    }, own), /resolve again/);
+    assert.throws(() => appletLocations(lock, env.root, env.root), /resolve again/);
     await assert.rejects(exportEnvironment(options), /resolve again/);
     assert.deepEqual(readFileSync(skill), before);
     writeFileSync(file, text);
+  }
+});
+
+test("environments-21: changed live identity or dependencies refuse installation before replacement", async () => {
+  const env = environment("path");
+  const lock = await installEnvironment(env);
+  const file = join(packageFolder(env, peer), "meta.yaml");
+  const original = parse(readFileSync(file, "utf8"));
+  const record = join(env.root, ".spex", "packages", INSTALL_RECORD);
+  const before = fileVersion(record);
+  const lockFile = join(env.root, "spex.lock");
+  const lockVersion = fileVersion(lockFile);
+  for (const [change, reason] of [
+    [{ name: "other" }, /it is now zeta\/other/],
+    [{ dependencies: { [name]: "^1.2.3" } }, /the packages it needs/],
+  ] as const) {
+    writeFileSync(file, stringify({ ...original, ...change }));
+    const report = await install({ root: env.root, lock, lockVersion, store: env.store, cache: env.cache,
+      registry: client, git: gitSource(env.cache), pathRoot: env.root });
+    assert.match(report.stale?.join(" ") ?? "", reason);
+    assert.deepEqual(report.installed, []);
+    assert.equal(report.unchanged, true);
+    assert.deepEqual(fileVersion(record), before);
+    assert.deepEqual(fileVersion(lockFile), lockVersion);
+    assert.throws(() => moduleLocations(lock, env.root, env.root), reason);
+    assert.throws(() => appletLocations(lock, env.root, env.root), reason);
   }
 });

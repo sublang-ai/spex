@@ -47,9 +47,9 @@ async function ok(fixture: Fixture, ...args: string[]): Promise<string> {
   return result.stdout;
 }
 
-async function fixture(packages: Record<string, unknown> = {}): Promise<Fixture> {
+async function fixture(packages: Record<string, unknown> = {}, maxArchiveBytes?: number): Promise<Fixture> {
   const base = join(SCRATCH, `case-${++sequence}`);
-  const registry = await startStandinRegistry({ dir: join(base, "registry"), displayName: REGISTRY });
+  const registry = await startStandinRegistry({ dir: join(base, "registry"), displayName: REGISTRY, maxArchiveBytes });
   registries.push(registry);
   const dir = join(base, "work");
   const home = join(base, "home");
@@ -153,12 +153,12 @@ test("cli-18: 410 and a suppressed 200 version identify the release without fetc
 });
 
 test("cli-18: oversized, multi-issue, unclaimed and invalid-receipt publications preserve the project", async () => {
-  const f = await fixture();
+  const f = await fixture({}, 1);
   const folder = join(f.dir, "spex-packages", "acme", "tool");
   await makeRelease(folder, manifest("acme/tool", "1.0.0", 3, "A publishable package"), { "skills/help/SKILL.md": SKILL });
   const route = "/api/v1/packages/acme/tool/1.0.0";
-  f.registry.script.answer(route, { status: 413, body: { error: { code: "payload_too_large", message: RAW } } });
   await refused(f, ["publish", "acme/tool"], `acme/tool exceeds the archive limit at ${REGISTRY} — reduce the release size`);
+  assert.equal((await fetch(f.registry.url + route)).status, 404, "[cli-18] the real upload limit creates no version");
   const issues = [
     { code: "manifest_rule", message: "First reported problem", path: "meta.yaml" },
     { code: "skill_rule", message: "Second reported problem", path: "skills/help/SKILL.md" },
@@ -179,7 +179,6 @@ test("cli-18: oversized, multi-issue, unclaimed and invalid-receipt publications
     await refused(f, ["publish", "acme/tool"], `invalid response from ${REGISTRY} (HTTP 201) — check the registry and Spex versions`);
   }
   f.registry.script.answer(route, null);
-  assert.equal((await fetch(f.registry.url + route)).status, 404, "[cli-18] rejected uploads created no version");
 });
 
 test("cli-15: default search keeps the query and registry order, omits legacy releases and never refills twenty matches", async () => {

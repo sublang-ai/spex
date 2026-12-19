@@ -6,7 +6,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseDocument, stringify } from "yaml";
+import { parseDocument } from "yaml";
 
 import { captureFolder } from "./capture.js";
 import { isRequirement, isVersion } from "./semver.js";
@@ -371,41 +371,6 @@ export function parseManifest(raw: unknown): { manifest: Manifest | null; issues
   };
 }
 
-/** Parse `meta.yaml` text, YAML errors reported as issues. */
-export function parseManifestText(text: string): { manifest: Manifest | null; issues: Issue[] } {
-  const doc = parseDocument(text, { prettyErrors: false, uniqueKeys: true });
-  if (doc.errors.length > 0) {
-    return { manifest: null, issues: doc.errors.map((error) => ({ path: "meta.yaml", rule: "manifest", message: error.message })) };
-  }
-  return parseManifest(doc.toJS());
-}
-
-/** The manifest as `meta.yaml` text, fields in the format's order. */
-export function serializeManifest(manifest: Manifest): string {
-  const artifacts: Record<string, unknown> = {};
-  for (const [id, artifact] of Object.entries(manifest.artifacts)) {
-    artifacts[id] = {
-      kind: artifact.kind,
-      ...(artifact.language !== undefined ? { language: artifact.language } : {}),
-      ...(artifact.from !== undefined ? { from: artifact.from } : {}),
-      ...(artifact.requires.length > 0 ? { requires: artifact.requires } : {}),
-      ...(artifact.generatedBy ? { "generated-by": artifact.generatedBy } : {}),
-    };
-  }
-  return stringify({
-    format: 2,
-    org: manifest.org,
-    name: manifest.name,
-    version: manifest.version,
-    ...(manifest.description !== undefined ? { description: manifest.description } : {}),
-    ...(manifest.license !== undefined ? { license: manifest.license } : {}),
-    ...(manifest.repository !== undefined ? { repository: manifest.repository } : {}),
-    ...(Object.keys(manifest.dependencies).length > 0 ? { dependencies: manifest.dependencies } : {}),
-    ...(manifest.provides !== undefined ? { provides: manifest.provides } : {}),
-    artifacts,
-  }, { lineWidth: 0 });
-}
-
 /** The ids of the artifacts a release provides (environments-1,
  * DR-174): each whose kind `provides` lists — every kind where it is
  * absent — save a sibling's support, whatever `provides` lists. An
@@ -466,27 +431,6 @@ export function artifactFolder(kind: ArtifactKind, id: string, language: string 
   if (kind === "applet") return `applets/${id}/`;
   if (kind === "spec") return `specs/${language}/`;
   return `${KIND_FOLDERS[kind]}/${language}/${id}/`;
-}
-
-/** Whether a release path belongs to an artifact in a language. */
-export function inArtifact(path: string, kind: ArtifactKind, id: string, language: string | null | undefined, pkg: string): boolean {
-  if (kind === "spec") return path === `specs/${language}/${pkg}.md`;
-  return path.startsWith(artifactFolder(kind, id, language));
-}
-
-/** Each artifact's language folders, read from the files. */
-export function artifactLanguages(manifest: Manifest, files: readonly { path: string }[]): Record<string, string[]> {
-  const languages: Record<string, Set<string>> = {};
-  for (const file of files) {
-    const place = placeOf(file.path, manifest.name);
-    if (!place || place.root || place.language === undefined) continue;
-    const artifact = manifest.artifacts[place.id];
-    if (!artifact || artifact.kind !== place.kind) continue;
-    (languages[place.id] ??= new Set()).add(place.language);
-  }
-  const out: Record<string, string[]> = {};
-  for (const id of Object.keys(manifest.artifacts)) out[id] = [...(languages[id] ?? [])].sort();
-  return out;
 }
 
 const ITEM_HEADING = (pkg: string): RegExp => new RegExp(`^#{3,4}[ \\t]+(${pkg.replace(/[-]/g, "\\-")}-([1-9]\\d*))[ \\t]*$`, "gm");

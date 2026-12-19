@@ -98,6 +98,9 @@ export interface StandinRegistryRequest {
   bearer: boolean;
 }
 
+/** A scripted JSON response, or literal bytes for malformed JSON tests. */
+export type StandinRegistryAnswer = { status: number; body: unknown } | { status: number; rawBody: string };
+
 /**
  * A reader of a private org, a holder of orgs and a scripted refusal
  * name the bearers they cover: a literal token presented as the bearer,
@@ -108,7 +111,7 @@ export interface StandinRegistryScript {
   /** Seed immutable historical bytes without publication checks. */
   seed(name: string, version: string, archive: Uint8Array): void;
   /** Override a route's JSON answer, including malformed answers; null removes it. */
-  answer(path: string, answer: { status: number; body: unknown } | null): void;
+  answer(path: string, answer: StandinRegistryAnswer | null): void;
   /** Script a live credential failure before any route or lookup. */
   refuse(reader: string, status: number, code: string, message: string, details?: unknown[]): void;
   /** Yank a version: caret and tilde stop picking it. */
@@ -198,7 +201,7 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
   const accounts = new Map<string, { id: string; login: string }>();
   let origin = "";
   const refusedReaders = new Map<string, string>();
-  const answers = new Map<string, { status: number; body: unknown }>();
+  const answers = new Map<string, StandinRegistryAnswer>();
   const liveRefusals = new Map<string, { status: number; code: string; message: string; details?: unknown[] }>();
   let orgsDelay = 0;
   const requests: string[] = [];
@@ -354,7 +357,7 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
       suppressed: stored.suppressed,
       ...(stored.suppressed ? {} : {
         files: stored.files.map((file) => ({ path: file.path, size: file.size, sha256: file.sha256, executable: file.executable })),
-        dist: { tarball: `/api/v1/packages/${stored.org}/${stored.pkg}/${encodeURIComponent(stored.version)}/download`, sha256: stored.checksum },
+        dist: { tarball: `/api/v1/packages/${stored.org}/${stored.pkg}/${stored.version}/download`, sha256: stored.checksum },
       }),
     };
   }
@@ -377,7 +380,13 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
     const liveFailure = readersOf(caller).map((reader) => liveRefusals.get(reader)).find((answer) => answer !== undefined);
     if (liveFailure) { sendError(res, liveFailure.status, liveFailure.code, liveFailure.message, liveFailure.details); return; }
     const override = answers.get(url.pathname);
-    if (override) { sendJson(res, override.status, override.body); return; }
+    if (override) {
+      if ("rawBody" in override) {
+        res.writeHead(override.status, { "content-type": "application/json", "cache-control": "no-store" });
+        res.end(override.rawBody);
+      } else sendJson(res, override.status, override.body);
+      return;
+    }
     const segments = url.pathname.split("/").filter(Boolean).map((segment) => decodeURIComponent(segment));
     // The public descriptor, read with no credential (environments-39).
     if (method === "GET" && url.pathname === "/api/v1/registry") {

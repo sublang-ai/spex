@@ -55,7 +55,7 @@ import { AGENT_FOLDERS } from "./agent-folders.js";
 import { rewriteForTree } from "./citations.js";
 import { SPEX_DIR, ensureSpexDir, skillsDir as generatedSkillsDir } from "./layout.js";
 import { missingPathSources } from "./install-record.js";
-import { currentPackages, readInputs, type CurrentPackages, type CurrentRelease } from "./current.js";
+import { currentPackages, readInputs, requireCurrentPackages, type CurrentPackages, type CurrentRelease } from "./current.js";
 import { playbookModuleCandidates } from "./release.js";
 import { isPathSource, resolutionVersion, type Lock, type Resolution, type SourceLock, type Staleness } from "./lock.js";
 import type { Requests } from "./requests.js";
@@ -1069,8 +1069,7 @@ export function inspectEnvironment(root: string, options: {
 export async function exportEnvironment(options: ExportOptions): Promise<ExportReport> {
   const { root: envRoot, lock, workingFolder } = options;
   const pathRoot = options.pathRoot === undefined ? workingFolder ?? envRoot : options.pathRoot;
-  const { requests, releases, recorded, staleness } = currentPackages(envRoot, lock, pathRoot);
-  if (staleness.stale) throw new Error(`${staleness.reasons.join("; ")}; resolve again before placement`);
+  const { requests, releases, recorded } = requireCurrentPackages(envRoot, lock, pathRoot);
   for (const name of recorded) {
     if (!releases.has(name)) throw new VersionConflictError(join(envRoot, SPEX_DIR, "packages", name));
   }
@@ -1215,8 +1214,7 @@ export type ModuleLocation = {
  * exported name. Discovering a module never evaluates release code. */
 export function moduleLocations(lock: Lock, root: string, pathRoot: string | null): Map<string, ModuleLocation> {
   const out = new Map<string, ModuleLocation>();
-  const { releases, requests, staleness } = currentPackages(root, lock, pathRoot);
-  if (staleness.stale) return out;
+  const { releases, requests } = requireCurrentPackages(root, lock, pathRoot);
   for (const [name, { dir, manifest, paths }] of releases) {
     for (const { path, id, exportedName } of publicEntries(name, manifest.main, requests?.packages[name]?.alias)) {
       if (!path.startsWith("playbooks/")) continue;
@@ -1237,8 +1235,7 @@ export interface AppletLocation {
  * Neither an unqualified id nor a translated page is an entry point. */
 export function appletLocations(lock: Lock, root: string, pathRoot: string | null): Map<string, Map<string, AppletLocation>> {
   const out = new Map<string, Map<string, AppletLocation>>();
-  const { releases, staleness } = currentPackages(root, lock, pathRoot);
-  if (staleness.stale) return out;
+  const { releases } = requireCurrentPackages(root, lock, pathRoot);
   for (const [name, { dir, manifest, paths }] of releases) {
     const applets = new Map<string, AppletLocation>();
     for (const path of manifest.main) {

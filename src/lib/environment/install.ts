@@ -54,7 +54,7 @@ import { BUILTIN_PACKAGE_NAME, writeExcludeBlock } from "./exports.js";
 import { portablePathIssues, sha256Hex, type ReleaseManifest } from "./format.js";
 import { parseRequests } from "./requests.js";
 import { captureFolder } from "./capture.js";
-import { currentPackages } from "./current.js";
+import { requireCurrentPackages } from "./current.js";
 import type { GitCredential, GitSource } from "./git-source.js";
 import { INSTALL_RECORD, installRecord, missingPathSources, treeMatches } from "./install-record.js";
 import { isGitSource, isPathSource, isRegistrySource, lockStaleness, parseLockValue, type Lock, type LockedFile, type RegistrySourceLock, type Resolution } from "./lock.js";
@@ -109,10 +109,6 @@ export interface InstallOptions {
    * locked version with each locked file at the lock's digest, whatever
    * archive checksum the lock records (environments-7). */
   seed?: RegistrySource;
-  /** Where no seed and no registry serves the built-in spec package's
-   * locked release (environments-7), it is left out as not installed.
-   * @deprecated Unavailable built-ins are always omitted. */
-  builtinUnserved?: "fail" | "leave";
   git: GitSource;
   gitCredential?: (repo: string) => Promise<GitCredential | undefined>;
   /** The folder a path source's path is relative to (environments-2):
@@ -287,7 +283,6 @@ async function fetchMissing(options: InstallOptions, name: string, resolution: R
     const reasons: string[] = [];
     // The first registry's refusal, for a host to phrase by its kind.
     let refusal: RegistryError | undefined;
-    let denied = false;
     const registries = registriesFor(options, source);
     if (registries.length === 0) reasons.push(`spex.lock records it from ${JSON.stringify(source.registry)}, and this install has no registry for that origin, so none is asked`);
     for (const registry of registries) {
@@ -298,13 +293,12 @@ async function fetchMissing(options: InstallOptions, name: string, resolution: R
         reasons.push(`${registryHost(registry.url)} has it, but its format or archive checksum differs from spex.lock`);
       } catch (error) {
         if (!(error instanceof RegistryError) || error.kind === "unreadable" || error.kind === "format" || error.code === "token_expired" || error.code === "suppressed") throw error;
-        if (error.kind === "forbidden" || error.kind === "unauthenticated") denied = true;
         refusal ??= error;
         reasons.push(error.message.startsWith(`${name}: `) ? error.message.slice(name.length + 2) : error.message);
       }
     }
     // The built-in nothing serves is the app's to install from its seed.
-    if (name === BUILTIN_PACKAGE_NAME && !denied) return false;
+    if (name === BUILTIN_PACKAGE_NAME) return false;
     throw new InstallError(name, `${name} ${source.version}: no registry has it as spex.lock records it${reasons.length > 0 ? `: ${reasons.join("; ")}` : ""}`, refusal);
   }
   if (isGitSource(source)) {
@@ -677,8 +671,7 @@ export interface PrepareOptions {
  */
 export async function prepareEnvironment(options: PrepareOptions): Promise<InstallReport["engineKept"]> {
   const { root, lock, pathRoot, engine } = options;
-  const { releases, staleness } = currentPackages(root, lock, pathRoot);
-  if (staleness.stale) throw new Error(`${staleness.reasons.join("; ")}; resolve again before preparing playbooks`);
+  const { releases } = requireCurrentPackages(root, lock, pathRoot);
   const names: string[] = [];
   const playbooks: string[] = [];
   for (const [name, { dir }] of releases) {
