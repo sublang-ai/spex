@@ -530,9 +530,9 @@ test("cli-28: update reports incompatible releases alongside version conflicts i
     standingFiles(root);
     const ran = await refused(root, ["update"], [
       /acme\/c: incompatible releases 2\.0\.0 \(format 2\) — choose a published format 3 release/,
-      /no version fits every package: acme\/a \(spex\.yaml: \^1\.0\.0, acme\/[zy]: \^2\.0\.0\)/,
+      /no version of acme\/a meets all requirements \(spex\.yaml requests \^1\.0\.0, acme\/[zy]@1\.[01]\.0 requires \^2\.0\.0\)/,
     ], false);
-    assert.ok(ran.stderr.includes(`acme/${pkg}: ^2.0.0`));
+    assert.ok(ran.stderr.includes(`acme/${pkg}@${rejected} requires ^2.0.0`));
   }
 });
 

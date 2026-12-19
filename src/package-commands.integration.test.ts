@@ -246,7 +246,7 @@ test("cli-15: add writes the package into spex.yaml, installs under .spex/ and p
 
   const refusals: [string, string[], RegExp][] = [
     ["a name that is not <org>/<pkg>", ["add", "Demo/tool"], /^spex add: "Demo\/tool" is not a package name — use <org>\/<pkg>, /m],
-    ["a malformed version", ["add", "demo/tool@1.x"], /^spex add: "1\.x" is not a version — use 1\.2\.3, \^1\.2\.3 or ~1\.2\.3$/m],
+    ["a malformed version", ["add", "demo/tool@1.x"], /^spex add: "1\.x" is not a version for demo\/tool — use 1\.2\.3, \^1\.2\.3 or ~1\.2\.3$/m],
     ["a version and a path together", ["add", "demo/tool@^1.0.0", "--path", "kits/tool"], /^spex add: a version and --path together — give one$/m],
     ["a path leading out of the root", ["add", "demo/tool", "--path", "../elsewhere"], /^spex add: --path \.\.\/elsewhere leads out of this project folder, .+ — use a folder inside it$/m],
     ["a path to no folder", ["add", "demo/tool", "--path", "kits/none"], /^spex add: --path kits\/none: no folder there — give the folder holding the package's meta\.yaml$/m],

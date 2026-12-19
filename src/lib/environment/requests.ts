@@ -135,7 +135,10 @@ export function requestIssues(name: string, request: unknown): Issue[] {
   const at = `packages.${name}`;
   const issues: Issue[] = [];
   if (!isPackageName(name)) issues.push({ path: at, rule: "name", message: packageNameRefusal(name) });
-  if (!isPlainObject(request)) return [...issues, { path: at, rule: "request", message: `${name} is not a mapping` }];
+  if (!isPlainObject(request)) {
+    const version = isRequirement(request) ? request : "1.2.3";
+    return [...issues, { path: at, rule: "request", message: `${name} needs a source mapping — write ${name}: {version: ${version}}` }];
+  }
   for (const key of Object.keys(request)) {
     if (!REQUEST_FIELDS.has(key) && key !== "select") issues.push({ path: at, rule: "field", message: `${name} has an unknown field "${key}"` });
   }
@@ -147,7 +150,7 @@ export function requestIssues(name: string, request: unknown): Issue[] {
   if (sources.length !== 1) {
     issues.push({ path: at, rule: "source", message: `${name} needs exactly one of version, path, or git with rev` });
   } else if (sources[0] === "registry") {
-    if (!isRequirement(request.version)) issues.push({ path: at, rule: "version", message: `${JSON.stringify(request.version)} is not a version — use 1.2.3, ^1.2.3 or ~1.2.3` });
+    if (!isRequirement(request.version)) issues.push({ path: at, rule: "version", message: `${JSON.stringify(request.version)} is not a version for ${name} — use 1.2.3, ^1.2.3 or ~1.2.3` });
     if (request.rev !== undefined || request.path !== undefined) issues.push({ path: at, rule: "source", message: `${name} needs exactly one of version, path, or git with rev` });
   } else if (sources[0] === "path") {
     if (typeof request.path !== "string" || !isInsidePath(request.path)) {

@@ -413,9 +413,22 @@ test("environments-20: a graph resolves to the highest solution from the version
     const lib = conflicted.conflicts.find((conflict) => conflict.name === "acme/lib");
     assert.ok(lib, JSON.stringify(conflicted.conflicts));
     assert.deepEqual(lib.requirements.filter((entry) => entry.by !== "spex.yaml").sort((a, b) => a.by.localeCompare(b.by)),
-      [{ by: "acme/left", requirement: "^1.0.0" }, { by: "acme/right", requirement: "^2.0.0" }]);
+      [{ by: "acme/left", version: "1.0.0", requirement: "^1.0.0" }, { by: "acme/right", version: "1.0.0", requirement: "^2.0.0" }]);
   }
   assert.equal(existsSync(join(home.clone, ".spex", "packages")), false);
+});
+
+test("environments-20: a missing dependency retains the registry answer and its requiring release", async () => {
+  const home = makeHome();
+  await publishSimple("acme/parent", "1.1.0", { "acme/absent": "~2.0.0" });
+  await assert.rejects(resolveText(home.clone, requestsYaml({ "acme/parent": { version: "^1.0.0" } })), (error) => {
+    assert.ok(error instanceof RegistryError && error.kind === "not_found" && error.status === 404);
+    assert.equal(error.packageName, "acme/absent");
+    assert.ok("requiredBy" in error);
+    assert.deepEqual(error.requiredBy, [{ by: "acme/parent", version: "1.1.0", requirement: "~2.0.0" }]);
+    return true;
+  });
+  assert.equal(existsSync(join(home.clone, "spex.lock")), false);
 });
 
 test("environments-20: language and aliases leave main, support and translations intact", async () => {

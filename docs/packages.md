@@ -114,6 +114,9 @@ packages:
   Aliases keep native ids and project spec filenames unchanged.
 - A version is exact (`1.2.3`), caret (`^1.2.3`: any 1.x from 1.2.3) or
   tilde (`~1.2.3`: any 1.2.x from 1.2.3).
+  Under `packages`, put the requirement in a `version` field, as in
+  `my-org/toolkit: {version: ^1.2.3}`. Spex names the package to
+  correct if you omit the field or use an unsupported range.
 
 To change the project registry, edit `registry` in `spex.yaml`, preserving
 the other fields. `spex search` and `spex add` use that choice.
@@ -455,6 +458,12 @@ The package commands exit with these codes. `scaffold`, `lint`,
 | `130` | interrupted, as by Ctrl-C |
 
 The CLI names the registry, Space or file and suggests how to recover.
+When requirements conflict, Spex lists each affected package once
+and shows what each release it tried requires. Choose releases whose
+requirements overlap. If a dependency is missing or private, Spex
+names the package that needs it. Check that package's `meta.yaml`
+for a local folder, or ask its publisher about the dependency.
+
 Migration guidance can list several candidate manifests. A registry
 that refuses a release can report multiple issues. Here are some examples.
 

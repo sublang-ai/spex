@@ -76,6 +76,14 @@ function seed(fixture: Fixture, name: string, version = "1.0.0", format = 3, des
   ]));
 }
 
+function seedParent(f: Fixture, version: string, dependencies: Record<string, string>): void {
+  const parent = { ...manifest("acme/parent", version, 3, "Parent"), dependencies };
+  f.registry.script.seed("acme/parent", version, packFiles("parent", [
+    { path: "meta.yaml", executable: false, data: Buffer.from(stringify(parent)) },
+    { path: "skills/help/SKILL.md", executable: false, data: Buffer.from(SKILL) },
+  ]));
+}
+
 async function refused(fixture: Fixture, args: string[], cause: string): Promise<Ran> {
   const previous = snapshot(fixture.dir);
   const result = await run(fixture, ...args);
@@ -129,15 +137,55 @@ test("cli-18: version failures show usable exact pins for prereleases and yanked
 test("cli-18: version failures identify the requiring package and direct the fix to it", async () => {
   const f = await fixture();
   seed(f, "acme/pre", "1.0.0-beta.1");
-  const parent = { ...manifest("acme/parent", "1.0.0", 3, "Parent"), dependencies: { "acme/pre": "^1.0.0" } };
-  f.registry.script.seed("acme/parent", "1.0.0", packFiles("parent", [
-    { path: "meta.yaml", executable: false, data: Buffer.from(stringify(parent)) },
-    { path: "skills/help/SKILL.md", executable: false, data: Buffer.from(SKILL) },
-  ]));
+  seedParent(f, "1.0.0", { "acme/pre": "^1.0.0" });
   await refused(f, ["add", "acme/parent"],
     `acme/parent requires acme/pre@^1.0.0, but ${REGISTRY} has only prereleases (1.0.0-beta.1) — choose a different release of acme/parent or ask its publisher to update the requirement`);
   assert.deepEqual(f.registry.script.requests.filter((line) => line.includes("/acme/pre")), ["GET /api/v1/packages/acme/pre"],
     "[cli-13] version advice uses the original index");
+});
+
+test("cli-18: conflicting releases group by package and retain each parent's version even for identical requirements", async () => {
+  const f = await fixture({ "acme/parent": { version: "^1.0.0" }, "acme/tool": { version: "^2.0.0" } });
+  seed(f, "acme/tool", "2.0.0");
+  seed(f, "acme/tool", "1.3.0");
+  seedParent(f, "1.2.0", { "acme/tool": "^1.3.0" });
+  seedParent(f, "1.1.0", { "acme/tool": "^1.0.0" });
+  seedParent(f, "1.0.0", { "acme/tool": "^1.0.0" });
+  const needs = "acme/parent@1.2.0 requires ^1.3.0, acme/parent@1.1.0 requires ^1.0.0, acme/parent@1.0.0 requires ^1.0.0";
+  await refused(f, ["add", "acme/tool"],
+    `no version of acme/tool meets all requirements (spex add requests ^2.0.0, ${needs}) — change the version in spex add or choose compatible releases of the requiring packages`);
+  await refused(f, ["update"],
+    `no version of acme/tool meets all requirements (spex.yaml requests ^2.0.0, ${needs}) — choose compatible versions in spex.yaml`);
+});
+
+test("cli-18: missing dependencies name the registry or folder parent and retain the access distinction", async () => {
+  const f = await fixture({ "acme/parent": { version: "1.0.0" } });
+  const dependencies = { "acme/missing": "^1.0.0" };
+  seedParent(f, "1.0.0", dependencies);
+  const reason = `acme/missing: not at ${REGISTRY}, or not shared with @tester`;
+  for (const args of [["add", "acme/parent"], ["install"], ["update"]]) {
+    await refused(f, args, `${reason} (acme/parent@1.0.0 requires ^1.0.0) — choose another release of acme/parent or ask its owner`);
+  }
+  await refused({ ...f, home: mkdtempSync(join(SCRATCH, "anonymous-")) }, ["install"],
+    `acme/missing: not at ${REGISTRY}, or private (acme/parent@1.0.0 requires ^1.0.0) — if private, run spex login, otherwise choose another release of acme/parent or ask its owner`);
+  seedParent(f, "1.1.0", { "acme/missing": "^2.0.0" });
+  await refused(f, ["add", "acme/parent@^1.0.0"],
+    `${reason} (acme/parent@1.1.0 requires ^2.0.0, acme/parent@1.0.0 requires ^1.0.0) — choose another release of acme/parent or ask its owner`);
+  const local = { ...manifest("acme/parent", "2.3.0", 3, "Local parent"), dependencies };
+  await makeRelease(join(f.dir, "local"), local, { "skills/help/SKILL.md": SKILL });
+  await refused(f, ["add", "acme/parent", "--path", "local"],
+    `${reason} (acme/parent@2.3.0 requires ^1.0.0) — check the dependency in local/meta.yaml`);
+});
+
+test("cli-18: malformed requests identify the package and show a valid version field before resolution", async () => {
+  const first = { "acme/other": { version: "^1.0.0" } };
+  const bad = await fixture({ ...first, "acme/tool": { version: ">=1.0.0" } });
+  await refused(bad, ["install"],
+    'spex.yaml cannot be read: ">=1.0.0" is not a version for acme/tool — use 1.2.3, ^1.2.3 or ~1.2.3');
+  const scalar = await fixture({ ...first, "acme/tool": "^1.0.0" });
+  await refused(scalar, ["update"],
+    "spex.yaml cannot be read: acme/tool needs a source mapping — write acme/tool: {version: ^1.0.0}");
+  assert.deepEqual([...bad.registry.script.requests, ...scalar.registry.script.requests], []);
 });
 
 test("cli-18: throttling, defined server failures and invalid HTTP replies keep distinct guidance and status", async () => {

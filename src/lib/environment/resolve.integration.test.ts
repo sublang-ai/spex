@@ -139,9 +139,9 @@ test("environments-86: a discarded format-only branch does not hide another bran
   writeFileSync(join(root, "spex.lock"), previous);
   const result = await resolved({ "acme/branch": range }, root);
   assert.deepEqual(result, { ok: false, conflicts: [
-    { name: "acme/flow", requirements: [{ by: "acme/branch", requirement: "^1.8.0" }],
+    { name: "acme/flow", requirements: [{ by: "acme/branch", version: "1.1.0", requirement: "^1.8.0" }],
       incompatible: [{ version: "1.9.0", format: 2 }] },
-    { name: "acme/style", requirements: [{ by: "acme/branch", requirement: "^2.0.0" }],
+    { name: "acme/style", requirements: [{ by: "acme/branch", version: "1.0.0", requirement: "^2.0.0" }],
       versions: [{ version: "1.0.0", yanked: false, suppressed: false }] },
   ] });
   assert.equal(readFileSync(join(root, "spex.lock"), "utf8"), previous);
@@ -152,8 +152,8 @@ test("environments-86: a skipped candidate cannot hide a later format-only depen
   await publish("z-new", { ...manifestOf("acme/z", ["skills/z"], "1.1.0"), dependencies: { "acme/a": "^2.0.0" } }, skillFiles("z"));
   await publish("z", manifestOf("acme/z", ["skills/z"]), skillFiles("z"));
   assert.deepEqual(await resolved({ "acme/a": range, "acme/z": range }), { ok: false, conflicts: [
-    { name: "acme/a", requirements: [{ by: "spex.yaml", requirement: "^1.0.0" }, { by: "acme/z", requirement: "^2.0.0" }] },
-    { name: "acme/flow", requirements: [{ by: "acme/a", requirement: "^1.8.0" }],
+    { name: "acme/a", requirements: [{ by: "spex.yaml", requirement: "^1.0.0" }, { by: "acme/z", version: "1.1.0", requirement: "^2.0.0" }] },
+    { name: "acme/flow", requirements: [{ by: "acme/a", version: "1.0.0", requirement: "^1.8.0" }],
       incompatible: [{ version: "1.9.0", format: 2 }] },
   ] });
 });

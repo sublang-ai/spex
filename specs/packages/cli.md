@@ -221,13 +221,16 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 - A cause is one phrase in the usage's words, never a runtime's or a library's own text, naming the registry or Space as [[cli-22](#cli-22)] does and a file by its name, and ends in what to do where there is something to do ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
 - For a single unmet registry requirement [[environments-5](environments.md#environments-5)], name the package, registry and requirement, distinguishing an argument to `add`, a request in `spex.yaml` and a dependency of a named package. Distinguish a missing exact version, an unmatched range, prereleases alone, yanked matches and suppression.
 - Show available versions newest first, excluding suppressed and incompatible releases. For a direct request give an exact add or a correction to `spex.yaml` where possible, marking a yanked choice explicitly. For a dependency direct the reader to the requiring package.
+- Group conflicting requirements [[environments-5](environments.md#environments-5)] once per package. Give the direct request and its source when present, and each distinct requiring release with its requirement, including alternatives tried during resolution.
+- For an invalid version or scalar request, show the package and the valid form [[environments-2](environments.md#environments-2)].
 
 | Case | Cause |
 | --- | --- |
 | a write denied while changing, installing or placing packages | `cannot write <file or folder> — make the folder writable, then retry`, naming the destination, omitting temporary paths and calling for review of any input left unrestored |
 | an install overtaken during replacement or placement [[environments-7](environments.md#environments-7)] | `<file or folder> changed meanwhile — retry`, naming the affected destination, never a staging path |
-| the registry lists no `<org>/<pkg>` to a device signed out there | `<org>/<pkg>: not at <registry>, or private — spex login, then retry` |
-| the registry lists no `<org>/<pkg>` to the account signed in there | `<org>/<pkg>: not at <registry>, or not shared with @<login> — check the name, or ask its owner` |
+| the registry lists no directly requested `<org>/<pkg>` to a device signed out there | `<org>/<pkg>: not at <registry>, or private — spex login, then retry` |
+| the registry lists no directly requested `<org>/<pkg>` to the account signed in there | `<org>/<pkg>: not at <registry>, or not shared with @<login> — check the name, or ask its owner` |
+| the registry lists no dependency [[environments-5](environments.md#environments-5)] | keep the same absence or access distinction, name the requiring release and requirement, and direct the reader to that package or its folder manifest. Offer sign-in for a private dependency when signed out |
 | the registry refuses the account a read of `<org>/<pkg>` (403 `forbidden`) | `<org>/<pkg>: not shared with @<login> at <registry> — ask its owner` |
 | the registry refuses publication to `<org>` (`403 forbidden` or unclaimed org `404 not_found`) | `<org> is not yours at <registry> — claim it at <origin>/account/orgs?scope=registry` |
 | the registry rejects the sign-in (`401` or `403 reauth_required`) | `sign-in expired at <registry> — spex login`, with `--registry <origin>` for publication [[cli-9](#cli-9)] |
@@ -310,6 +313,7 @@ When the packed CLI runs the outcome matrix against the stand-in registry, the i
 
 - Exercise each case in the causes table and check its phrase on standard error, including private reads signed out and signed in at `add`, `install` and `update`, and an invalid publication with several reported issues.
 - Refuse missing exact versions, unmatched ranges, prerelease-only and yanked-only choices, including bare adds [[cli-2](#cli-2)]. Check the source of each requirement, available versions, the recovery and unchanged files, including saved requests and dependencies [[cli-13](#cli-13)].
+- Check one conflict per package across candidate releases, including their versions and requirements. Check the parent of an unlisted dependency for registry and folder sources, and the named correction for invalid versions and scalar requests. Verify unchanged project files on refusal [[cli-13](#cli-13)].
 - Deny project writes during add, install and remove and deny a spec placement during add. Check the named destination and remedy [[cli-13](#cli-13)], the previous request and lock bytes or absence after failed adds, and preservation of a concurrent edit to either file [[cli-2](#cli-2)].
 - Overlap two installs during package replacement and skill placement. Check the conflict and exit status [[cli-13](#cli-13)], the winning files and placement records, and that retrying leaves them unchanged [[cli-4](#cli-4)].
 - Check the distinct guidance for throttling, both defined server failures, an unexpected `503`, malformed success and error replies, and a mismatched error code. Preserve the status where specified and expose no runtime or library text [[cli-13](#cli-13)].

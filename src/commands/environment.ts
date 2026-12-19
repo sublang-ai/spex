@@ -31,6 +31,7 @@ import {
   LegacyLockError,
   LegacyRequestsError,
   LockError,
+  MissingDependencyError,
   parseLock,
   parseRequests,
   RegistryClient,
@@ -176,7 +177,10 @@ export function inputRefusal(error: unknown): Refusal {
     }
     return new Refusal(`${error.message} — spex update rewrites it`);
   }
-  if (error instanceof RequestsError) return new Refusal(`${error.message} — fix the file, then retry`);
+  if (error instanceof RequestsError) {
+    if (error.issues.every(({ rule }) => rule === "version" || rule === "request")) return new Refusal(error.message);
+    return new Refusal(`${error.message} — fix the file, then retry`);
+  }
   throw error;
 }
 
@@ -309,8 +313,16 @@ export class Environment {
     switch (error.kind) {
       case "not_found": {
         const who = await this.loginAt(origin);
-        if (who === null) return new Refusal(`${about}not at ${name}, or private — ${login}, then retry`);
-        return new Refusal(`${about}not at ${name}, or not shared with ${who === undefined ? "this account" : `@${who}`} — check the name, or ask its owner`);
+        const access = who === null ? "private" : `not shared with ${who === undefined ? "this account" : `@${who}`}`;
+        const reason = `${about}not at ${name}, or ${access}`;
+        if (error instanceof MissingDependencyError) {
+          const needs = error.requiredBy.map(({ by, version, requirement }) => `${by}@${version} requires ${requirement}`);
+          const fixes = new Set(error.requiredBy.map(({ by, folder }) => folder
+            ? `check the dependency in ${folder}/meta.yaml` : `choose another release of ${by} or ask its owner`));
+          const signIn = who === null ? `if private, run ${login}, otherwise ` : "";
+          return new Refusal(`${reason} (${needs.join(", ")}) — ${signIn}${[...fixes].join(", ")}`);
+        }
+        return new Refusal(`${reason} — ${who === null ? `${login}, then retry` : "check the name, or ask its owner"}`);
       }
       case "forbidden": {
         const who = await this.loginAt(origin);

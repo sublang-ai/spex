@@ -25,6 +25,8 @@ import { compareVersions, isVersion, parseRequirement, satisfies, type Requireme
 export interface ConflictRequirement {
   /** The spec package stating it, or `spex.yaml` for a request. */
   by: string;
+  /** The release stating a dependency, including a candidate rejected during search. */
+  version?: string;
   requirement: string;
 }
 
@@ -242,6 +244,17 @@ export class IncompatibleReleasesError extends RegistryError {
   }
 }
 
+type RequiringRelease = ConflictRequirement & { folder?: string };
+
+/** A dependency absent from this reader's index is still a registry
+ * refusal. Keep the releases that led to it when resolution failed. */
+export class MissingDependencyError extends RegistryError {
+  constructor(error: RegistryError, readonly requiredBy: RequiringRelease[]) {
+    super(error.kind, error.packageName, error.message, error.code, error.details, error);
+    this.cause = error;
+  }
+}
+
 /** Resolve requests into a lock (environments-5, environments-6). */
 export async function resolve(input: ResolveInput): Promise<ResolveResult> {
   const { registry } = input;
@@ -286,7 +299,7 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     if (request && isRegistryRequest(request)) out.push({ by: REQUESTS_FILE, requirement: request.version });
     for (const [by, candidate] of assigned) {
       const requirement = candidate.dependencies[name];
-      if (requirement !== undefined) out.push({ by, requirement });
+      if (requirement !== undefined) out.push({ by, version: candidate.version, requirement });
     }
     return out;
   }
@@ -344,7 +357,7 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
       const broken = Object.entries(candidate.dependencies)
         .find(([dependency, requirement]) => assigned.has(dependency) && !satisfies(assigned.get(dependency)!.version, requirement));
       if (broken) {
-        failures.push({ name: broken[0], requirements: [...requirementsOn(broken[0]), { by: name, requirement: broken[1] }] });
+        fail(broken[0], [...requirementsOn(broken[0]), { by: name, version: candidate.version, requirement: broken[1] }]);
         continue;
       }
       assigned.set(name, candidate);
@@ -358,13 +371,28 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     const seen = new Set<string>();
     const conflicts: Conflict[] = [];
     for (const failure of failures) {
-      const key = `${failure.name}\u0000${failure.requirements.map((entry) => `${entry.by}:${entry.requirement}`).sort().join("\u0000")}`;
+      const needs = failure.requirements.map(({ by, version, requirement }) => `${by}@${version ?? ""}:${requirement}`);
+      const key = `${failure.name}\u0000${needs.sort().join("\u0000")}`;
       if (seen.has(key)) continue;
       seen.add(key);
       conflicts.push(failure);
     }
     const missing = conflicts.find((conflict) => unlisted.has(conflict.name));
-    if (missing) throw unlisted.get(missing.name)!;
+    if (missing) {
+      const error = unlisted.get(missing.name)!;
+      const parents = new Map<string, RequiringRelease>();
+      for (const { name, requirements } of conflicts) {
+        if (name !== missing.name) continue;
+        for (const entry of requirements) {
+          if (entry.by === REQUESTS_FILE) continue;
+          const source = requests.packages[entry.by];
+          const folder = source && isPathRequest(source) ? { folder: source.path } : {};
+          parents.set(`${entry.by}@${entry.version}`, { ...entry, ...folder });
+        }
+      }
+      if (parents.size) throw new MissingDependencyError(error, [...parents.values()]);
+      throw error;
+    }
     // Keep the standalone registry refusal. With competing failures the
     // host needs every branch's cause, regardless of traversal order.
     const only = conflicts.length === 1 ? conflicts[0] : undefined;

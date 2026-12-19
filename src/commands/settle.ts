@@ -215,6 +215,7 @@ async function conflictMessage(
   env: Environment, origin: string, conflicts: Conflict[], requests: Requests, adding?: string,
 ): Promise<string> {
   const causes = new Set<string>();
+  const grouped = new Map<string, Set<string>>();
   const unresolved: string[] = [];
   let registry: string | undefined;
   for (const { name, requirements, incompatible, versions } of conflicts) {
@@ -222,11 +223,24 @@ async function conflictMessage(
     else if (versions) {
       registry ??= await env.registryName(origin);
       causes.add(versionFailure(name, registry, versions, { need: requirements[0], requests, adding }));
+    } else if (requirements.some(({ version }) => version !== undefined)) {
+      const details = grouped.get(name) ?? new Set<string>();
+      for (const { by, version, requirement } of requirements) {
+        const source = by === REQUESTS_FILE ? `${name === adding ? "spex add" : by} requests` : `${by}@${version} requires`;
+        details.add(`${source} ${requirement}`);
+      }
+      grouped.set(name, details);
     } else {
       const details = requirements.map(({ by, requirement }) =>
         `${by === REQUESTS_FILE && name === adding ? "spex add" : by}: ${requirement}`);
       unresolved.push(`${name} (${details.join(", ")})`);
     }
+  }
+  for (const [name, details] of grouped) {
+    const action = name === adding
+      ? "change the version in spex add or choose compatible releases of the requiring packages"
+      : "choose compatible versions in spex.yaml";
+    causes.add(`no version of ${name} meets all requirements (${[...details].join(", ")}) — ${action}`);
   }
   if (unresolved.length) causes.add(`no version fits every package: ${unresolved.join(", ")} — change or remove one`);
   return [...causes].join("\n");
