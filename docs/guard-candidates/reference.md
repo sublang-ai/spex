@@ -69,19 +69,20 @@ Two drafts stop no past defect and are not offered:
 - `guards/record-reuse`: of the three repairs counted for its rule, one changed the intent of its day (`b5be31f2`) and two need events its model lacks, a record another version wrote (`6fda1ffc`) and two guards in one run (`c75822d4`).
 - `guards/fault-copy`: its guard catches two past defects only when their fixes are reversed on today's code (`97f3fb9e`, `56e7ca70`). On past trees one needed a change to a value the probe measures, which no fitting may make, and the other had no way to stage its trigger before its fix.
 
-## Rules taken off the list
+## Guards kept without a past defect
 
 Five guards stop no past defect.
 A search of the history by Claude Opus 5.5, checked independently by GPT-6.3 Astra, found no repaired defect that their rules forbid and their bindings observe.
-The guards remain in the repository; whether to keep them is the owner's decision.
+That says little about how much they matter: the history is short, and most of the defects above were found by drafting the guard itself.
+The guards stay in the repository, approved and checked on every change, for the loss each prevents.
 
-| Guard | The rule | Nearest repairs, and why they do not count |
-| --- | --- | --- |
-| `environments-56` | A standing copy of a placed spec keeps its path, and only the other packages are reported blocked. | `6000e8ca` changed which copy is placed. The guard fails on the code before it and validates the code after, but the specs of that day required the old effect: a change of intent, not a defect. |
-| `environments-69` | A call to a registry carries only that registry origin's own registry-purpose credential, or none. | `503278ed` stopped sending a Space grant to a registry at the Space's origin, which the specs of that day required. |
-| `environments-71` | An exact install asks only the registry its lock records, or an explicitly trusted mapping of it. | `0e24062e`, above, is a breach of the rule that the binding cannot reach. |
-| `environments-58` | An install leaves an edited placed spec where it is and unchanged. | `e8e0cce0`, `1aee6e48` and `0b05442b` repaired untouched copies left stale, the opposite direction. |
-| `guards-78` | A forbidden case counts as reproduced by a kept fault only on a full match on that fault's copy. | `48384910` repaired credit for a violation the project's own code also gave, which another rule forbids. |
+| Guard | The rule | The loss it prevents | Nearest repairs, and why they do not count |
+| --- | --- | --- | --- |
+| `environments-56` | A standing copy of a placed spec keeps its path, and only the other packages are reported blocked. | A person's placed spec moved or replaced without their choice. | `6000e8ca` changed which copy is placed. The guard fails on the code before it and validates the code after, but the specs of that day required the old effect: a change of intent, not a defect. |
+| `environments-69` | A call to a registry carries only that registry origin's own registry-purpose credential, or none. | A credential sent to a service it was not issued for. | `503278ed` stopped sending a Space grant to a registry at the Space's origin, which the specs of that day required. |
+| `environments-71` | An exact install asks only the registry its lock records, or an explicitly trusted mapping of it. | Files installed from an origin the lock does not record. | `0e24062e`, above, is a breach of the rule that the binding cannot reach. |
+| `environments-58` | An install leaves an edited placed spec where it is and unchanged. | A person's edit to a placed spec overwritten. | `e8e0cce0`, `1aee6e48` and `0b05442b` repaired untouched copies left stale, the opposite direction. |
+| `guards-78` | A forbidden case counts as reproduced by a kept fault only on a full match on that fault's copy. | A guard reported as proven against a case its fault never reproduced. | `48384910` repaired credit for a violation the project's own code also gave, which another rule forbids. |
 
 ## What decided the list
 
