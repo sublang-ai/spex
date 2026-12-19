@@ -9,8 +9,10 @@
  * with `node dist/cli.js` on each past commit outside the project: the
  * commit with the defect is Violated on the code with the model taken
  * from the check record, the commit without it is Rule proved, code
- * validated, and the defect restored there with --fault is tried afresh,
- * the record's faults part dropped, and caught. The fast cases of the
+ * validated, and the defect restored there with --fault, by the very
+ * bytes and name the check record's faults part was taken of, is kept
+ * under a name no record was taken of, so it is tried afresh, the
+ * record unchanged, and caught. The fast cases of the
  * script, with a stand-in for spex, are in scripts/guard-history.test.mjs.
  */
 
@@ -85,8 +87,9 @@ function replay(dir: string, args: string[]): Promise<Replayed> {
     child.on("close", (code) => {
       try {
         assert.deepEqual(state(dir), before, "the replay leaves the project as it was");
-        assert.deepEqual(readdirSync(temp), [], "the run leaves nothing in its temp folder");
+        assert.deepEqual(readdirSync(temp), [], "the replay leaves nothing in the temp folder it was given");
         assert.equal(code, 0, `${stdout}\n${stderr}`);
+        assert.deepEqual(readdirSync(join(keep, "temp")), [], "spex verify, run with a temp folder of the replay's own, leaves nothing there");
         const summary = JSON.parse(stdout) as Record<string, unknown>;
         done({ code, stdout, stderr, report: readFileSync(join(keep, "report.txt"), "utf8"), summary });
       } catch (error) {
@@ -129,17 +132,19 @@ describe("guard-history replay with the real CLI (agent-skills-26)", () => {
     assert.equal(proved.summary.model, "taken from the check record", proved.report);
 
     // The fixture's own kept fault restored on the clean commit, by the
-    // same name and bytes the check record's faults part was taken of:
-    // the part dropped, it is tried afresh, not taken from the record.
+    // same name and bytes the check record's faults part was taken of,
+    // on the same code: kept under another name, it is tried afresh, not
+    // taken from the record, which goes unchanged.
     const folder = join(scratch, "restored-fault");
     write(folder, "grants-twice.patch", FAULT);
     const patch = join(folder, "grants-twice.patch");
     const restored = await replay(dir, ["--at", clean, "--fault", patch]);
     const r = restored.summary;
-    assert.equal(r.checkRecord, "carried without its faults part");
+    assert.equal(r.checkRecord, "carried");
     assert.ok(!restored.report.includes(FAULTS_NOT_RUN_AGAIN), restored.report);
-    const faults = r.faults as { name: string; outcome: string; detail: string }[];
+    const faults = r.faults as { name: string; outcome: string; keptAs: string }[];
     assert.deepEqual(faults.map(({ name, outcome }) => [name, outcome]), [["grants-twice", "caught"]], restored.report);
+    assert.match(faults[0].keptAs, /^grants-twice-replayed-[0-9a-f]{8}$/);
     assert.equal(r.model, "taken from the check record", restored.report);
   });
 });

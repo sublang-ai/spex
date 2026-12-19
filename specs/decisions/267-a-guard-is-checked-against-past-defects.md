@@ -24,12 +24,12 @@ The four were chosen for the size of the loss, and the code that decides them ha
 Ship `guard-history` as a third guard skill, beside `guard-candidates`, which chooses rules, and `guard`, which drafts one.
 It finds the repaired defects of a guard's rule in the commit history, issues and pull requests, then checks the guard as it stands today against the code of a past commit.
 
-- A defect is **carried out** on a commit where one sequence of its trigger's events matches the model up to its last record, which is the defect's own wrong effect, judged forbidden by the rule. A commit is a **control** where the guard reports `Rule proved, code validated` and the same sequence ends in the model's effect.
+- A defect is **carried out** on a commit where one sequence is its incident, by what the test or step behind it really did, matches the model up to the defect's own wrong effect, and that effect is judged forbidden by the rule. A commit is a **control** where the guard reports `Rule proved, code validated` and the same incident ends in the model's effect.
 - A defect is **stopped at its commit** where the commit that introduced it carries it out and that commit's parent is a control, or the fix where the defect came with the behavior.
 - It is **stopped before its fix** where the fix's parent carries it out and the fix is a control. Both pairs are tried; the first outcome is left unclaimed only where the introducing commit cannot be driven.
-- Where the fix still holds another defect, the nearest later control may stand in for it, named with every commit between.
+- Where the fix is a pair's control and still holds another defect, the nearest later control may stand in for it, named with every commit between.
 - A defect carried out with no control is only **seen**, and one tried as the reverse of its fix on today's code, as the guard's one kept fault in a fresh trial, is **caught when restored**.
-- The outcomes are reported apart. A run that did not reach the trigger or did not finish shows nothing about the guard.
+- The outcomes are reported apart. A run that did not reach or judge the incident shows nothing about the guard, and a violation it confirmed stands whatever the tests then did.
 - A repair of what the specs of its day required is a change of intent and no defect.
 
 ### 2. The replay is `spex verify` on an exported tree

@@ -57,7 +57,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   have stopped. It finds repaired defects in your history, issues and
   pull requests, then runs the guard as it stands on commits that had each
   defect, the one before its fix and the one that introduced it, and on a
-  control commit without it, in a folder outside your project. Install it with
+  control commit without it, in a folder outside your project. It needs a
+  `spex` command that reports its version, the same for every run of a
+  comparison. Install it with
   `npx skills add sublang-ai/spex --skill guard-history` and
   [ask about a guard](README.md#check-a-guard-against-past-defects).
 

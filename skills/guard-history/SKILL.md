@@ -2,7 +2,7 @@
 name: guard-history
 description: Shows which past defects of a project a Spex guard would have stopped. Finds repaired defects in the commit history, issues and pull requests, then checks the guard as it stands today against the code of the commit that introduced each defect and against a commit without it. Use when asked whether a guard earns its keep, which real bugs a guard would have prevented, to back a guard with history, or to prune guards and guard candidates that stop no known defect. Changes nothing in the project. Use guard-candidates to choose rules and guard to draft one.
 license: Apache-2.0
-compatibility: Requires Git with the project's history, Node 22.15 or newer, tar, and the spex command with verify --keep and --revise and what it needs (Java 11 or later), the same build for every replay of a comparison. A committed check record that matches the guard's model supplies the model check and the proofs; a fresh proof check needs TLAPM via SPEX_TLAPM, as do a binding's tests that check proofs themselves. Issue and pull request history needs the host's command line, such as gh.
+compatibility: Requires Git with the project's history, Node 22.15 or newer, tar, and the spex command with verify --keep and --revise and what it needs (Java 11 or later), one identified version for every replay of a comparison. A committed check record that matches the guard's model supplies the model check and the proofs; a fresh proof check needs TLAPM via SPEX_TLAPM, as do a binding's tests that check proofs themselves. Issue and pull request history needs the host's command line, such as gh.
 metadata:
   author: sublang-ai
   version: "1.0.0"
@@ -76,7 +76,7 @@ Run the pair before the fix first: it is the cheapest sign of whether the guard 
 
 Read what else each commit of a pair changes. A fix that also changes other behavior on the trigger's path is a weaker control: say so.
 
-The script exports the commit's tree, lays today's `specs/`, guard, binding and probes over it from the working folder, leaves the kept faults behind and runs `spex verify --keep` there, with no agent to call. It prints the guard's result with its reasons, the sequence of each finding, each forbidden case the code carried out and where the whole report is. Give `--spex "npx @sublang/spex"` where `spex` is not installed.
+The script exports the commit's tree, lays today's `specs/`, guard, binding and probes over it from the working folder, leaves the kept faults behind and runs `spex verify --keep` there, with no agent to call. It prints the guard's result with its reasons, the sequence of each finding, each forbidden case the code carried out and where the whole report is. Give `--spex` the command where `spex` is not on the path, as `--spex "npx @sublang/spex@<version>"` with the version the project uses. The script prints the version it ran: every replay of a comparison must show the same one.
 
 These lines of a replay are expected and no finding:
 
@@ -85,7 +85,7 @@ These lines of a replay are expected and no finding:
 
 `Model check and proofs: checked here` is a finding about the replay: the check record was missing, unreadable or no longer matched the model, which an adapter can cause. The proofs then need `SPEX_TLAPM`. Without it a run can still report a violation, a difference or a failed case on the code, but never `Rule proved, code validated`.
 
-A past tree often keeps the code elsewhere, lacks a file or offers other calls. [Fitting a past tree](references/fitting-a-tree.md) gives the allowed ways in order, from moving paths to an adapter, and their limits. Use the same fitting for both commits of a pair. Where no past tree can be driven within those limits, that reference shows how to restore the defect on today's code as the guard's one kept fault.
+A past tree often keeps the code elsewhere, lacks a file or offers other calls. [Fitting a past tree](references/fitting-a-tree.md) gives the allowed ways in order, from moving paths to an adapter, and their limits. Use the same fitting for both commits of a pair wherever both need one, and say so where the control needed none or another. Where no past tree can be driven within those limits, that reference shows how to restore the defect on today's code as the guard's one kept fault.
 
 One replay at a time is fastest for a binding with long tests; more than two at once rarely saves time.
 
@@ -93,9 +93,13 @@ One replay at a time is fastest for a binding with long tests; more than two at 
 
 Judge each defect by its own sequence, never by the result line alone. A tree can hold several defects, one fix can repair several, and the result line belongs to whichever the run met first.
 
-A defect is **carried out** on a tree where one sequence there holds the events recorded in Step 2, every record before its last gives the model's effect, and its last record is the defect's own wrong effect, judged forbidden by the rule. The script prints the first finding's sequence and names the sequence of each forbidden case the code carried out; the records and how each was judged are in `<keep>/verify/<guard>/`. A wrong effect that follows an earlier difference in its sequence was never judged: it shows nothing.
+A defect is **carried out** on a tree where one sequence there is the incident of Step 2: the test or the module step that produced it sets up the defect's own conditions, takes its route and makes any outside change at its moment; every record before the wrong effect gives the model's effect; and the record of the wrong effect is judged forbidden by the rule, under every translation where their agreement is not proved. Records after it do not matter. The script prints the first finding's sequence and names the sequence of each forbidden case the code carried out; the records and how each was judged are in `<keep>/verify/<guard>/`. A wrong effect that follows an earlier difference in its sequence was never judged: it shows nothing. A violation that matches no named forbidden case still counts: name the clause of the rule.
 
-A commit is a **control** for a defect where the run reports `Rule proved, code validated` and the same sequence is present there, ending in the model's effect. A control that never reaches the trigger shows nothing either.
+Recorded events can be the same for different incidents, since a binding maps several concrete situations to one event. Read the test or the driver step behind the sequence on each tree, and say what it really did there.
+
+A commit is a **control** for a defect where the run reports `Rule proved, code validated` and the same incident, by the same test or step with the same conditions and timing, is present there and ends in the model's effect. A control that never reaches the trigger shows nothing either.
+
+A confirmed violation stands even where the tests then fail: a test that asserts the right effect fails on the very defect. The run reports `Violated on the code` in that case, and the failed assertion is worth a line beside it.
 
 | On the commit with the defect | On the other commit | The defect is |
 | --- | --- | --- |
@@ -103,14 +107,14 @@ A commit is a **control** for a defect where the run reports `Rule proved, code 
 | carried out on the fix's parent | the fix, a control | **stopped before its fix** |
 | its sequence first differs at the wrong effect, judged a difference from the model and not forbidden | a control | **flagged**, at its commit or before its fix |
 | carried out | no control: the other commit fails for another reason, or lacks the sequence | **seen**, at its commit or before its fix, with what the other commit reported |
-| the trigger reached and every record matched, in a run that judged every record | any | **not stopped** |
-| today's code with the fix reversed: the fault's trial carries the defect out | | **caught when restored** |
-| today's code with the fix reversed: the trial ran whole and every record matched | | **not stopped** |
+| the incident present and every record of it matched, in a run that judged every record | any | **not stopped** |
+| today's code with the fix reversed: the fault's trial carries the defect out, and today's code without the patch does not | | **caught when restored** |
+| today's code with the fix reversed: the incident present in the trial and every record of it matched, in a trial that judged every record | | **not stopped** |
 | anything else | | **not shown**, with what each run reported |
 
-Where the fix cannot serve as a control because it still holds another defect, the nearest later commit that is a control may take its place. Name it and every commit between with what each changes, and give the outcome as stopped **against a later control**.
+Where the fix is the control of a pair and cannot serve because it still holds another defect, the nearest later commit that is a control may take its place. Name it and every commit between with what each changes, and give the outcome as stopped **against a later control**. Nothing stands in for an introducing commit's parent.
 
-An unreached trigger, a build or a test that failed, a fault not tried or a patch that did not apply shows nothing about the guard: that is **not shown**, with its cause. A defect can hold several outcomes. Report the strongest, in the table's order, with the others beside it.
+An unreached trigger, a build that failed, tests that failed before the incident was recorded and judged, a fault not tried or a patch that did not apply shows nothing about the guard: that is **not shown**, with its cause. A defect can hold several outcomes. Report the strongest, in the table's order, with the others beside it.
 
 Never edit the guard, a case or a probe to turn a result. Where a replay shows the guard missing a defect its rule forbids, or a wrong effect that matches no forbidden case, that is a finding about the guard: report it for `guard` to add as a case or a test.
 

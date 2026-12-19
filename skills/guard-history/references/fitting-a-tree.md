@@ -3,13 +3,13 @@
 
 # Fitting a past tree
 
-A replay judges past code by today's guard. The past tree may keep that code elsewhere, lack files the binding names, build differently or offer other calls. Fit it by the steps below, in order, and stop at the first that works. Use the same fitting on both commits of a pair, and show every fitting in the report.
+A replay judges past code by today's guard. The past tree may keep that code elsewhere, lack files the binding names, build differently or offer other calls. Fit it by the steps below, in order, and stop at the first that works. Use the same fitting on both commits of a pair wherever both need one, and show every fitting in the report.
 
 One limit holds throughout: the past code under the binding's `code` is what is checked, as it was. Nothing below replaces or edits it.
 
 ## Before running anything
 
-Check that the commit can show the defect at all. Its tree must hold every event the model speaks of and every place an effect is read from. A commit from before an event existed, as an install with no removal yet, can never match the model: record the defect as not replayed at that commit and go to the next pair.
+Check that the commit can show the defect at all. Its tree must hold every event of the defect's own sequence and every place its effects are read from. A binding with a module tests every step of the model, so there the tree must hold every event the model speaks of: a commit from before one existed, as an install with no removal yet, cannot be judged whole. A binding with probes alone judges the sequences the tests record, and can show a defect on a tree that lacks an unrelated event. Where the commit cannot show it, record the defect as not replayed there and go to the next pair.
 
 Note the command line and the file formats of that commit too, such as an option since renamed or a record with fewer parts. An adapter has to speak them.
 
@@ -22,7 +22,7 @@ node <skill>/scripts/replay.mjs --guard <guard> --at <commit> \
   --map packages/cli/src=src --map packages/cli/tsconfig.json=tsconfig.json --keep <folder>
 ```
 
-A mapping moves a path to a place the tree does not hold; the script refuses one that would replace a file. Map everything the binding's `files` name. Where `spex verify` then refuses the guard because a copied file outside `code` holds one of its `sinks`, that past tree had another route to the guarded effect: the commit is not replayed, and the route is worth a line in the report.
+A mapping moves a path to a place the tree does not hold; the script refuses one that would replace a file. Map everything the binding's `files` name. Where `spex verify` then refuses the guard because a copied file outside `code` holds one of its `sinks`, the commit is not replayed. Look at what matched: the search is by bytes, so a comment or a string matches too, and only a real call there is another route to the guarded effect worth a line in the report.
 
 ## 2. Files the binding names are missing
 
@@ -51,7 +51,7 @@ An adapter may change:
 - where a probe hooks an outside event, when the past code makes another call at that point;
 - how an effect is read, when the past code wrote it another way, as long as the reading still reports only what the code did.
 
-An adapter never changes a translation, a proof, a case, a declared event, value or effect, never makes a probe report what the model expects, and never changes which implementation the past tree runs. Avoid changing `guard.yaml` or `binding.yaml` at all: either makes the model check and the proofs run again.
+An adapter never changes a translation, a proof, a case, a declared event, value or effect, never makes a probe report what the model expects, and never changes which implementation the past tree runs. Avoid changing `guard.yaml` or `binding.yaml` at all: either makes the model check and the proofs run again. The script refuses such an adapter unless `--redeclare` is given.
 
 Where no adapter can stage an event at its declared place on that tree, say so as a limit of the binding there. It is no result about the defect.
 
@@ -72,6 +72,6 @@ Where no past tree can be driven, reverse the fix on today's code and try it as 
    A fix made before the sources moved gives a patch at the old paths: rewrite them to today's. Where one fix repaired several defects, restore each with only the hunks that repair it, one patch and one run for each.
 3. Where the patch no longer applies, write by hand the smallest patch that restores the same wrong decision at the place today's code decides it, with a first line that says what it restores.
 
-The script tries the fault afresh, whatever the check record holds. Read the trial's sequence as in Step 4: the fault counts only where its trial carries out this defect.
+The script tries the fault afresh, whatever the check record holds. Read the trial's sequence as in Step 4: the fault counts only where its trial carries out this defect and the same run's code without the patch does not. `caught` in the report can come from another violation.
 
 This shows that the guard catches the defect's return. It does not show the guard on the code that had the defect, and the report keeps the two apart.

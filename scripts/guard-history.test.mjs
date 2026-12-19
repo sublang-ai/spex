@@ -58,6 +58,7 @@ const hex = (word) => createHash('sha256').update(word).digest('hex');
 const STANDIN = path.join(outside, 'standin.mjs');
 fs.writeFileSync(STANDIN, `
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 const args = process.argv.slice(2);
@@ -82,38 +83,51 @@ const kind = (file) => {
 let record = null;
 try { record = JSON.parse(read(\`guards/\${guard}/checked.json\`)); } catch {}
 const repository = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' });
+// What a run writes in its temp folder, to show where that folder is.
+fs.writeFileSync(path.join(os.tmpdir(), 'standin-was-here'), 'x');
+const tools = process.env.SPEX_HOME && path.join(process.env.SPEX_HOME, 'tools');
 fs.mkdirSync(keep, { recursive: true });
 fs.writeFileSync(path.join(keep, 'seen.json'), JSON.stringify({
   cwd: process.cwd(), args, faults, record, files: files('.').filter((f) => !f.startsWith('node_modules/')).sort(),
   modules: has('node_modules') ? fs.realpathSync('node_modules') : null,
-  env: { git: Object.fromEntries(Object.entries(process.env).filter(([n]) => n.startsWith('GIT_'))), agent: 'SPEX_AGENT' in process.env },
+  env: { git: Object.fromEntries(Object.entries(process.env).filter(([n]) => n.startsWith('GIT_'))), agent: 'SPEX_AGENT' in process.env,
+    TMPDIR: process.env.TMPDIR, TMP: process.env.TMP, TEMP: process.env.TEMP, SPEX_HOME: process.env.SPEX_HOME,
+    tools: tools && has(tools) ? fs.realpathSync(tools) : null },
   repository: repository.status === 0 ? repository.stdout.trim() : null,
-  kinds: Object.fromEntries(['bin/run.sh', 'link.txt', 'vendor/sub', 'test/apart.test.mjs'].map((f) => [f, kind(f)])),
+  kinds: Object.fromEntries(['bin/run.sh', 'link.txt', 'vendor/sub', 'test/apart.test.mjs', 'src', 'guards/demo-1/checked.json'].map((f) => [f, kind(f)])),
   read: Object.fromEntries(['src/store.js', 'specs/packages/demo.md', 'guards/demo-1/checked.json', 'test/probe.mjs',
     'test/helper.mjs', 'test/adapter.mjs', 'test/apart.test.mjs', 'test/missing.mjs', 'notes/absent.txt', 'src/parts/new.js',
-    'ignored.txt', 'subst.txt', 'src/parts/probe.mjs'].map((f) => [f, read(f)])),
+    'ignored.txt', 'subst.txt', 'src/parts/probe.mjs', 'specs/linked.md', 'filtered.txt'].map((f) => [f, read(f)])),
 }, null, 2));
 const out = ['Protect critical behavior on every change', ''];
 const code = read('src/store.js');
 const mode = process.env.STANDIN_MODE;
+const opening = [\`\${guard} — checks the rule demo-1:\`, '  The store shall keep every value it is given.', '  Approval: approved'];
+const cases = '  Cases, without the code: each of 2 translations allows the 1 permitted case and forbids the 1 forbidden case';
+const agree = '  Translations against each other: 2 translations, in agreement at every step TLC reached';
+const assumes = '    assumes: the translations say what the rule\\'s item says and what the code does: checked by the cases';
 if (code === null) {
   out.push(guard, "  Cannot be checked — guards/bindings/demo/binding.yaml: code: 'src/store.js' is not in the project");
 } else if (mode === 'broken') {
-  out.push(\`\${guard} — checks the rule demo-1:\`, '  The store shall keep every value it is given.', '  Approval: approved',
-    '  Cases, without the code: each of 2 translations allows the 1 permitted case and forbids the 1 forbidden case',
-    '  Translations against each other: 2 translations, in agreement at every step TLC reached',
+  out.push(...opening, cases, agree,
     '  On the model: Rule broken on the model — TLC 2.19 found it at step 2 of this sequence, in the model of translation a',
     '    1. put value=a -> kept={a}', '    2. put value=b', '       the model gives kept={b}', '       forbidden by the rule',
     '  Proofs: not checked — the rule is broken on the model',
     '  On the code: not validated — the rule is broken on the model',
-    '  Result: Rule broken on the model',
-    '    assumes: the translations say what the rule\\'s item says and what the code does: checked by the cases',
-    '  Does not pass — the result is Rule broken on the model');
+    '  Result: Rule broken on the model', assumes,
+    '  Does not pass — the result is Rule broken on the model; no kept fault');
+} else if (mode === 'stopped' || mode === 'cases-stopped') {
+  // The model's check stopped: TLC past its time limit, or the cases.
+  out.push(...opening);
+  if (mode === 'stopped') {
+    out.push(cases, agree, '  On the model: not checked — TLC was stopped after 30 seconds', '  Proofs: not checked — the model was not checked');
+  } else out.push('  Cases, without the code: not checked — TLC was stopped after 30 seconds on the cases');
+  out.push('  On the code: not validated — the model was not checked', '  Result: Inconclusive', '    TLC was stopped after 30 seconds', assumes,
+    '  Does not pass — the result is Inconclusive; no kept fault');
 } else {
-  out.push(\`\${guard} — checks the rule demo-1:\`, '  The store shall keep every value it is given.', '  Approval: approved');
+  out.push(...opening);
   if (record?.model && !args.includes('--full')) out.push('  Not run again: the model check and the proofs, as the check record holds them.');
-  else out.push('  Cases, without the code: each of 2 translations allows the 1 permitted case and forbids the 1 forbidden case',
-    '  Translations against each other: 2 translations, in agreement at every step TLC reached',
+  else out.push(cases, agree,
     '  On the model: TLC 2.19 checked every state the model of translation a reaches: 3 states, 4 steps; the rule applied at 2 steps',
     '  Proofs: accepted — the proof system 1.6 proved, for any values, that each model keeps the rule and b agrees with a');
   const bad = code.includes('DEFECT');
@@ -126,17 +140,28 @@ if (code === null) {
       '      1. put value=a -> kept={a}', '      2. put value=b', '         the model gives kept={a, b}', '         the code gave   kept={b}', '         forbidden by the rule',
       '    Case failed — case "a value is kept", step 2, field kept: stated {a, b}, observed {b}');
   }
-  out.push(\`  Result: \${bad ? 'Violated on the code' : 'Rule proved, code validated'}\`,
-    '    assumes: the translations say what the rule\\'s item says and what the code does: checked by the cases',
+  out.push(\`  Result: \${bad ? 'Violated on the code' : 'Rule proved, code validated'}\`, assumes,
     '             the check record is true of this model: not checked',
     '    Spex 0.0.0, Node 22, TLC 2.19 (the pinned copy), no proof system, Java 21');
-  for (const patch of faults ?? []) {
-    out.push(\`  Kept fault \${patch.replace(/\\.patch$/, '')}: caught at step 2 of the permitted case "a value is kept"\`,
+  // Each kept fault caught, reproducing the forbidden case, as Spex
+  // prints it; the reasons it does not pass in Spex's order.
+  const names = (faults ?? []).map((patch) => patch.replace(/\\.patch$/, ''));
+  for (const name of names) {
+    out.push(\`  Kept fault \${name}: caught at step 2 of the permitted case "a value is kept"\`,
       '    1. put value=a -> kept={a}', '    2. put value=b', '       the model gives kept={a, b}', '       the code gave   kept={b}', '       forbidden by the rule');
   }
+  const reasons = [];
+  if (bad) reasons.push('the result is Violated on the code');
+  if (names.length === 0) reasons.push('no kept fault');
   if (bad) out.push('  Forbidden case "a value is lost": the code as it stands does this', '    the module, the forbidden case "a value is lost"');
-  else out.push('  Forbidden case "a value is lost": reproduced by no kept fault');
-  out.push(bad ? '  Does not pass — the result is Violated on the code' : '  Passes');
+  else if (names.length === 0) {
+    out.push('  Forbidden case "a value is lost": reproduced by no kept fault');
+    reasons.push('forbidden case "a value is lost" reproduced by no kept fault');
+  } else {
+    out.push(\`  Forbidden case "a value is lost": reproduced by kept \${names.length === 1 ? 'fault' : 'faults'} \${names.join(', ')}\`,
+      ...names.map((name) => \`    \${name}: the module, the forbidden case "a value is lost"\`));
+  }
+  out.push(reasons.length === 0 ? '  Passes' : \`  Does not pass — \${reasons.join('; ')}\`);
 }
 out.push('', '0 of 1 guards pass.');
 console.log(out.join('\\n'));
@@ -198,7 +223,8 @@ write(project, 'src/store.js', 'export const put = (kept, v) => [...kept, v];\n'
 const MOVED = commit('refactor: Move the store');
 write(project, 'src/store.js', 'export const put = (kept, v) => [v]; // DEFECT\n');
 const DEFECT = commit('fix: Keep the newest value');
-write(project, '.gitattributes', 'ignored.txt export-ignore\nsubst.txt export-subst\n');
+write(project, '.gitattributes', 'ignored.txt export-ignore\nsubst.txt export-subst\nfiltered.txt filter=fx\n');
+write(project, 'filtered.txt', 'as the repository holds it\n');
 write(project, 'ignored.txt', 'kept by a checkout\n');
 write(project, 'subst.txt', '$Format:%H$\n');
 write(project, 'bin/run.sh', '#!/bin/sh\n');
@@ -215,6 +241,13 @@ fs.mkdirSync(path.join(project, 'test'));
 fs.symlinkSync(path.join(outside, 'nowhere', 'apart.mjs'), path.join(project, 'test', 'apart.test.mjs'));
 const DANGLING = commit('test: Link the apart test to nothing');
 fs.rmSync(path.join(project, 'test'), { recursive: true });
+// The code kept in lib, src a link to it.
+write(project, 'lib/store.js', 'export const put = (kept, v) => [...kept, v]; // in lib\n');
+fs.rmSync(path.join(project, 'src'), { recursive: true });
+fs.symlinkSync('lib', path.join(project, 'src'));
+const LINKED_SRC = commit('refactor: Keep the store in lib');
+fs.rmSync(path.join(project, 'src'));
+fs.rmSync(path.join(project, 'lib'), { recursive: true });
 write(project, 'src/store.js', 'export const put = (kept, v) => [...kept, v]; // fixed\n');
 fs.rmSync(path.join(project, 'specs/old.md'));
 write(project, 'specs/packages/demo.md', 'today\n');
@@ -226,6 +259,16 @@ write(project, 'src/parts/probe.mjs', 'export const partsProbe = 1;\n');
 write(project, 'test/probe.mjs', 'export const probe = 1;\n');
 write(project, 'test/helper.mjs', 'export const helper = 1;\n');
 commit('fix: Keep every value');
+
+// A filter driver and hooks of the project's Git that a replay must not
+// run: each leaves a mark outside the project where it runs.
+const MARKS = path.join(outside, 'marks');
+fs.mkdirSync(MARKS);
+git('config', 'filter.fx.smudge', `sh -c 'touch "${MARKS}/smudge"; cat'`);
+for (const hook of ['post-index-change', 'post-checkout', 'reference-transaction']) {
+  write(project, `.git/hooks/${hook}`, `#!/bin/sh\ntouch "${MARKS}/${hook}"\n`);
+  fs.chmodSync(path.join(project, '.git', 'hooks', hook), 0o755);
+}
 
 const ADAPTER = path.join(outside, 'adapter');
 write(ADAPTER, 'test/adapter.mjs', 'export const adapter = 1;\n');
@@ -245,7 +288,7 @@ fs.writeFileSync(FAULT, '--- a/src/store.js\n+++ b/src/store.js\n');
 function state() {
   const files = fs.readdirSync(project, { recursive: true }).filter((f) => !f.split(path.sep).includes('.git')).sort();
   return {
-    status: git('status', '--porcelain', '--untracked-files=all', '--ignored'),
+    status: git('--no-optional-locks', 'status', '--porcelain', '--untracked-files=all', '--ignored'),
     index: hex(fs.readFileSync(path.join(project, '.git', 'index'))),
     head: git('rev-parse', 'HEAD'),
     branches: git('branch', '--list', '--all'),
@@ -368,11 +411,13 @@ test('on the commit without it: Rule proved, code validated, in a tree of that c
   assert.deepEqual(summary.placeholders, ['test/apart.test.mjs']);
 });
 
-test('the tree is the commit\'s as a checkout writes it: attributes of an archive ignored, modes and links kept, a submodule left out and reported', () => {
+test('the tree is the commit\'s, blob by blob: attributes of an archive ignored, modes and links kept, no filter or hook run, a submodule left out and reported', () => {
   const r = replay(['--guard', 'demo-1', '--at', EXPORTED]);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.seen.read['ignored.txt'], 'kept by a checkout\n', 'export-ignore does not apply');
   assert.equal(r.seen.read['subst.txt'], '$Format:%H$\n', 'export-subst does not apply');
+  assert.equal(r.seen.read['filtered.txt'], 'as the repository holds it\n', 'no smudge filter applies');
+  assert.deepEqual(fs.readdirSync(MARKS), [], 'no filter driver and no hook of the project ran');
   assert.deepEqual(r.seen.kinds['bin/run.sh'], { file: true, executable: true });
   assert.deepEqual(r.seen.kinds['link.txt'], { link: 'subst.txt' });
   assert.equal(r.seen.kinds['vendor/sub'], null, 'no folder stands for the submodule');
@@ -398,10 +443,39 @@ test('spex verify runs with no GIT_ variable but the ceiling at the kept folder,
   assert.equal(r.seen.env.agent, false, 'SPEX_AGENT is taken away');
   assert.equal(r.summary.verifier, 'spex 0.0.0-standin');
 
-  const unknown = replay(['--guard', 'demo-1', '--at', 'HEAD'], { env: { STANDIN_NO_VERSION: '1' } });
-  assert.equal(unknown.status, 0, unknown.stderr);
-  assert.match(unknown.stdout, /^Verifier: unknown$/m);
-  assert.equal(unknown.summary.verifier, 'unknown');
+  // A verifier that cannot say its version is not run: a comparison
+  // needs an identified one.
+  refused(replay(['--guard', 'demo-1', '--at', 'HEAD'], { env: { STANDIN_NO_VERSION: '1' } }),
+    /--version said no version: a replay needs an identified verifier/);
+});
+
+test('the verifier\'s temp folder and Spex home are the replay\'s own, whatever --keep and the temp folder are; a TLC kept outside the project is shared', () => {
+  // The temp folder inside the project, with an explicit --keep outside.
+  const inside = path.join(project, 'tmp-inside');
+  const home = path.join(outside, 'user-home');
+  write(home, 'tools/tla2tools-0.jar', 'jar\n');
+  const r = replay(['--guard', 'demo-1', '--at', 'HEAD'], { env: { TMPDIR: inside, TMP: inside, TEMP: inside, SPEX_HOME: home } });
+  assert.equal(r.status, 0, r.stderr);
+  const temp = path.join(r.keep, 'temp');
+  for (const name of ['TMPDIR', 'TMP', 'TEMP']) assert.equal(r.seen.env[name], temp);
+  assert.deepEqual(fs.readdirSync(temp), ['standin-was-here'], 'what the run writes in its temp folder lands there');
+  assert.ok(!fs.existsSync(inside), 'and not in the project');
+  assert.equal(r.seen.env.SPEX_HOME, path.join(r.keep, 'home'));
+  assert.equal(r.seen.env.tools, fs.realpathSync(path.join(home, 'tools')), 'the user\'s TLC is read, not downloaded again');
+  assert.match(r.stdout, new RegExp(`^Spex home: .*home, its tools/ linked to ${fs.realpathSync(path.join(home, 'tools')).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
+
+  // A Spex home inside the project is not linked: nothing the run
+  // downloads lands there.
+  const projectHome = path.join(project, 'home-inside');
+  write(projectHome, 'tools/tla2tools-0.jar', 'jar\n');
+  try {
+    const own = replay(['--guard', 'demo-1', '--at', 'HEAD'], { env: { SPEX_HOME: projectHome } });
+    assert.equal(own.status, 0, own.stderr);
+    assert.equal(own.seen.env.tools, null);
+    assert.equal(own.summary.tools, null);
+  } finally {
+    fs.rmSync(projectHome, { recursive: true });
+  }
 });
 
 test('--map, --carry, --with and --absent are each seen in the tree', () => {
@@ -446,84 +520,161 @@ test('the --name=value form reads as --name value, and a value may hold spaces',
   assert.match(own.stdout, /^Result: Rule proved, code validated$/m);
 });
 
-test('--fault is kept as the only kept fault, after --with, and the record\'s faults part is dropped so it is tried afresh', () => {
+test('--fault is kept as the only kept fault, after --with, under a name no check record was taken of, and the record is carried unchanged', () => {
   const r = replay(['--guard', 'demo-1', '--at', 'HEAD', '--with', OVER_FAULTS, '--fault', FAULT]);
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(r.seen.faults, ['y.patch'], 'the --with patch does not stay beside it');
+  assert.equal(r.seen.faults.length, 1, 'the --with patch does not stay beside it');
+  assert.match(r.seen.faults[0], /^y-replayed-[0-9a-f]{8}\.patch$/);
+  assert.equal(r.summary.faultFile, `guards/demo-1/faults/${r.seen.faults[0]}`);
   assert.match(r.stdout, /^Kept fault y: caught at step 2 of the permitted case "a value is kept"\n  1\. put value=a -> kept=\{a\}/m);
+  assert.deepEqual(r.summary.faults.map(({ name, keptAs }) => [name, keptAs]), [['y', r.seen.faults[0].replace(/\.patch$/, '')]]);
   assert.doesNotMatch(r.stdout, /kept faults were left behind/);
-  const { faults: _faults, ...rest } = RECORD;
-  assert.deepEqual(r.seen.record, rest, 'the model part stays');
-  assert.match(r.stdout, /^Check record: carried without its faults part$/m);
+  assert.deepEqual(r.seen.record, RECORD, 'the record is not changed');
+  assert.match(r.stdout, /^Check record: carried$/m);
   assert.match(r.stdout, /^Model check and proofs: taken from the check record$/m);
   assert.equal(r.summary.options.fault, FAULT);
+  // Two replays give the patch two names.
+  const again = replay(['--guard', 'demo-1', '--at', 'HEAD', '--fault', FAULT]);
+  assert.notDeepEqual(again.seen.faults, r.seen.faults);
 
   const without = replay(['--guard', 'demo-1', '--at', 'HEAD', '--with', OVER_FAULTS]);
   assert.equal(without.status, 0, without.stderr);
   assert.equal(without.seen.faults, null, 'no kept fault without --fault');
   assert.deepEqual(without.seen.record, RECORD);
+  assert.match(fs.readFileSync(without.summary.report, 'utf8'), /^  Does not pass — no kept fault; forbidden case "a value is lost" reproduced by no kept fault$/m,
+    'the stand-in never passes a guard whose forbidden case no kept fault reproduced');
 });
 
-test('a check record that is a link is not carried', () => {
+test('a check record is judged as the tree holds it after every overlay: one that is a link or no file is not carried', () => {
+  // Today's record a link: not read, even through --carry guards.
   const linked = path.join(outside, 'linked-record.json');
   fs.writeFileSync(linked, RECORD_TEXT);
-  const r = withFile(RECORD_FILE, null, () => replay(['--guard', 'demo-1', '--at', 'HEAD']), linked);
+  withFile(RECORD_FILE, null, () => {
+    for (const args of [[], ['--carry', 'guards']]) {
+      const r = replay(['--guard', 'demo-1', '--at', 'HEAD', ...args]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stdout, /^Check record: linked, not carried$/m);
+      assert.equal(r.seen.kinds[RECORD_FILE], null);
+      assert.equal(r.summary.checkRecord, 'linked, not carried');
+      assert.match(r.stdout, /^Model check and proofs: checked here; Proofs: accepted — the proof system 1\.6 proved/m);
+    }
+  }, linked);
+
+  // A --with that gives the record as a link, inside it: not read, and
+  // today's record does not stand in its place.
+  const linkedWith = path.join(outside, 'record-linked-with');
+  write(linkedWith, 'record.json', RECORD_TEXT);
+  fs.mkdirSync(path.join(linkedWith, 'guards', 'demo-1'), { recursive: true });
+  fs.symlinkSync(path.join(linkedWith, 'record.json'), path.join(linkedWith, ...RECORD_FILE.split('/')));
+  const viaWith = replay(['--guard', 'demo-1', '--at', 'HEAD', '--with', linkedWith]);
+  assert.equal(viaWith.status, 0, viaWith.stderr);
+  assert.match(viaWith.stdout, /^Check record: linked, not carried$/m);
+  assert.equal(viaWith.seen.kinds[RECORD_FILE], null);
+
+  // A --with that puts a folder where the record stands.
+  const folder = path.join(outside, 'record-folder');
+  write(folder, `${RECORD_FILE}/inner.json`, '{}\n');
+  const r = replay(['--guard', 'demo-1', '--at', 'HEAD', '--with', folder]);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^Check record: linked, not carried$/m);
-  assert.equal(r.seen.read[RECORD_FILE], null);
-  assert.equal(r.summary.checkRecord, 'linked, not carried');
-  assert.match(r.stdout, /^Model check and proofs: checked here; Proofs: accepted — the proof system 1\.6 proved/m);
+  assert.match(r.stdout, /^Check record: not a file, not carried$/m);
+  assert.equal(r.seen.kinds[RECORD_FILE], null);
 });
 
-test('the model checked here is told with the proofs\' own line, and a finding on the model kept with its sequence', () => {
+test('the model is told as the report gives it: checked here with the proofs\' own line, broken, not checked with its cause, taken from the record', () => {
   const full = replay(['--guard', 'demo-1', '--at', 'HEAD', '--full', '--json']);
   assert.equal(full.status, 0, full.stderr);
   assert.ok(full.seen.args.includes('--full'));
   assert.equal(full.summary.model, 'checked here');
   assert.equal(full.summary.proofs, 'accepted — the proof system 1.6 proved, for any values, that each model keeps the rule and b agrees with a');
+  assert.equal(full.summary.withoutCode.translations, '2 translations, in agreement at every step TLC reached');
   assert.equal(full.summary.options.full, true);
 
   const broken = replay(['--guard', 'demo-1', '--at', 'HEAD'], { env: { STANDIN_MODE: 'broken' } });
   assert.equal(broken.status, 0, broken.stderr);
   assert.match(broken.stdout, /^Result: Rule broken on the model$/m);
-  assert.match(broken.stdout, /^Model check and proofs: checked here; Proofs: not checked — the rule is broken on the model$/m);
+  assert.match(broken.stdout, /^Model check and proofs: rule broken on the model; Proofs: not checked — the rule is broken on the model$/m);
   assert.equal(broken.summary.proofs, 'not checked — the rule is broken on the model');
   assert.deepEqual(broken.summary.findings, [
     'On the model: Rule broken on the model — TLC 2.19 found it at step 2 of this sequence, in the model of translation a\n1. put value=a -> kept={a}\n2. put value=b\n   the model gives kept={b}\n   forbidden by the rule',
   ]);
   assert.match(broken.stdout, /^On the model: Rule broken on the model — .*\n  1\. put value=a -> kept=\{a\}\n  2\. put value=b\n     the model gives kept=\{b\}$/m);
+
+  // TLC stopped: the model was not checked, whatever else ran.
+  const stopped = replay(['--guard', 'demo-1', '--at', 'HEAD'], { env: { STANDIN_MODE: 'stopped' } });
+  assert.equal(stopped.summary.model, 'not checked');
+  assert.equal(stopped.summary.modelCause, 'TLC was stopped after 30 seconds');
+  assert.match(stopped.stdout, /^Model check and proofs: not checked — TLC was stopped after 30 seconds; Proofs: not checked — the model was not checked$/m);
+  const cases = replay(['--guard', 'demo-1', '--at', 'HEAD'], { env: { STANDIN_MODE: 'cases-stopped' } });
+  assert.equal(cases.summary.model, 'not checked');
+  assert.equal(cases.summary.modelCause, 'TLC was stopped after 30 seconds on the cases');
+  assert.match(cases.stdout, /^Model check and proofs: not checked — TLC was stopped after 30 seconds on the cases; Proofs: no line$/m);
 });
 
-test('--modules is linked as the tree\'s node_modules', () => {
+test('--modules is linked as the tree\'s node_modules and reported; one that links back into the project is refused', () => {
   const modules = path.join(outside, 'modules');
-  fs.mkdirSync(modules, { recursive: true });
+  write(modules, 'pkg/index.js', 'export {};\n');
+  fs.mkdirSync(path.join(modules, '.bin'));
+  fs.symlinkSync('../pkg/index.js', path.join(modules, '.bin', 'pkg'));
   const r = replay(['--guard', 'demo-1', '--at', 'HEAD', '--modules', modules]);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.seen.modules, fs.realpathSync(modules));
+  assert.equal(r.summary.modules, fs.realpathSync(modules));
+  assert.match(r.stdout, new RegExp(`^Modules: ${fs.realpathSync(modules).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
+  const none = replay(['--guard', 'demo-1', '--at', 'HEAD']);
+  assert.match(none.stdout, /^Modules: none linked$/m);
+
+  // A workspace's link to the project itself.
+  const selfLinked = path.join(outside, 'self-linked');
+  fs.mkdirSync(path.join(selfLinked, '@demo'), { recursive: true });
+  fs.symlinkSync(project, path.join(selfLinked, '@demo', 'store'));
+  refused(replay(['--guard', 'demo-1', '--at', 'HEAD', '--modules', selfLinked]),
+    /holds @demo\/store, which leads back into the project: the past code would load today's; name a node_modules folder without it with --modules/);
 });
 
-test('what is laid from the working folder and not committed is reported', () => {
-  const extra = path.join(project, 'specs', 'draft.md');
-  fs.writeFileSync(extra, 'draft\n');
+test('what is laid from the working folder and differs from HEAD is reported as modified, untracked or ignored', () => {
+  const draft = path.join(project, 'specs', 'draft.md');
+  const ignored = path.join(project, 'specs', 'ignored.md');
+  const exclude = path.join(project, '.git', 'info', 'exclude');
+  const excluded = fs.existsSync(exclude) ? fs.readFileSync(exclude) : null;
+  fs.writeFileSync(draft, 'draft\n');
+  fs.writeFileSync(ignored, 'ignored\n');
+  fs.mkdirSync(path.dirname(exclude), { recursive: true });
+  fs.writeFileSync(exclude, 'specs/ignored.md\n');
   try {
-    const r = replay(['--guard', 'demo-1', '--at', 'HEAD']);
-    assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /^Uncommitted in the working folder:\n  specs\/draft\.md$/m);
-    assert.equal(r.seen.files.includes('specs/draft.md'), true);
+    withFile('specs/packages/demo.md', 'today, edited\n', () => {
+      const r = replay(['--guard', 'demo-1', '--at', 'HEAD']);
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stdout, /^Uncommitted in the working folder:\n  specs\/draft\.md \(untracked\)\n  specs\/ignored\.md \(ignored\)\n  specs\/packages\/demo\.md \(modified\)$/m);
+      assert.deepEqual(r.summary.uncommitted, [
+        { path: 'specs/draft.md', state: 'untracked' },
+        { path: 'specs/ignored.md', state: 'ignored' },
+        { path: 'specs/packages/demo.md', state: 'modified' },
+      ]);
+      assert.equal(r.seen.read['specs/packages/demo.md'], 'today, edited\n');
+    });
   } finally {
-    fs.rmSync(extra);
+    fs.rmSync(draft);
+    fs.rmSync(ignored);
+    if (excluded === null) fs.rmSync(exclude);
+    else fs.writeFileSync(exclude, excluded);
   }
 });
 
-test('a git status that fails is told as unknown, not as nothing uncommitted', { skip: process.platform === 'win32' && 'a shell stand-in for git' }, () => {
+test('a Git that cannot tell what is ignored is told as unknown, not as nothing uncommitted', { skip: process.platform === 'win32' && 'a shell stand-in for git' }, () => {
   const real = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
-  const bin = path.join(outside, 'failing-status');
-  write(bin, 'git', `#!/bin/sh\nfor a in "$@"; do [ "$a" = status ] && { echo "fatal: status refused" >&2; exit 128; }; done\nexec "${real}" "$@"\n`);
+  const bin = path.join(outside, 'failing-check');
+  write(bin, 'git', `#!/bin/sh\nfor a in "$@"; do [ "$a" = check-ignore ] && { echo "fatal: check-ignore refused" >&2; exit 128; }; done\nexec "${real}" "$@"\n`);
   fs.chmodSync(path.join(bin, 'git'), 0o755);
-  const r = replay(['--guard', 'demo-1', '--at', 'HEAD'], { env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^Uncommitted in the working folder: unknown — git status failed: fatal: status refused$/m);
-  assert.equal(r.summary.uncommitted, 'unknown');
+  const draft = path.join(project, 'specs', 'draft.md');
+  fs.writeFileSync(draft, 'draft\n');
+  try {
+    const r = replay(['--guard', 'demo-1', '--at', 'HEAD'], { env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^Uncommitted in the working folder: unknown — git check-ignore failed: fatal: check-ignore refused$/m);
+    assert.equal(r.summary.uncommitted, 'unknown');
+  } finally {
+    fs.rmSync(draft);
+  }
 });
 
 test('a guard that cannot be checked gives exit 1 with its cause', () => {
@@ -559,6 +710,70 @@ test('where the binding names no code, every file under its files but the probes
   });
 });
 
+test('a path is code by where it leads in the tree: a file laid through a link to the code is refused', () => {
+  // In this commit src is a link to lib: lib/store.js is the code.
+  const viaLib = path.join(outside, 'via-lib');
+  write(viaLib, 'lib/store.js', 'export const put = () => [];\n');
+  refused(replay(['--guard', 'demo-1', '--at', LINKED_SRC, '--with', viaLib]), /lib\/store\.js: is code the rule depends on/);
+  const r = replay(['--guard', 'demo-1', '--at', LINKED_SRC]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.seen.kinds.src, { link: 'lib' });
+});
+
+test('--with may replace guard.yaml or binding.yaml only with --redeclare, and the lists are then read from the replacing file', () => {
+  const redeclared = path.join(outside, 'redeclared');
+  write(redeclared, BINDING_FILE, BINDING_YAML.replace(/^code:\n(?: {2}- .*\n)+/m, 'code: [src/parts]\n'));
+  write(redeclared, 'src/store.js', 'export const put = (kept, v) => [...kept, v]; // adapted\n');
+  refused(replay(['--guard', 'demo-1', '--at', DEFECT, '--with', redeclared]),
+    /--with: replaces guards\/bindings\/demo\/binding\.yaml, which makes the model check and the proofs run again: give --redeclare/);
+  const r = replay(['--guard', 'demo-1', '--at', DEFECT, '--with', redeclared, '--redeclare']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.seen.read['src/store.js'], 'export const put = (kept, v) => [...kept, v]; // adapted\n', 'src/store.js is no code by the replacing declaration');
+  assert.equal(r.summary.redeclared, true);
+  assert.match(r.stdout, /^Declaration: replaced by --with, so the model check and the proofs run again$/m);
+
+  // By the replacing declaration src/store.js is still code: refused.
+  const strict = path.join(outside, 'redeclared-strict');
+  write(strict, BINDING_FILE, BINDING_YAML.replace('probes:', 'probes:\n  - test/other.mjs'));
+  write(strict, 'test/other.mjs', 'export const other = 1;\n');
+  write(strict, 'src/store.js', 'export const put = () => [];\n');
+  refused(replay(['--guard', 'demo-1', '--at', DEFECT, '--with', strict, '--redeclare']), /src\/store\.js: is code the rule depends on/);
+
+  const other = path.join(outside, 'other-guard');
+  write(other, GUARD_FILE, 'format: 1\nbinding: elsewhere\n');
+  refused(replay(['--guard', 'demo-1', '--at', 'HEAD', '--with', other]), /--with: replaces guards\/demo-1\/guard\.yaml/);
+  refused(replay(['--guard', 'demo-1', '--at', 'HEAD', '--with', other, '--redeclare']), /guard\.yaml names another binding than today's demo/);
+});
+
+test('a link among what is laid is laid as what it leads to and reported where that is inside the folder it is taken from, and refused where it leads outside or nowhere', () => {
+  // A spec that is a link to another spec of the project.
+  const linkedSpec = path.join(project, 'specs', 'linked.md');
+  fs.symlinkSync(path.join('packages', 'demo.md'), linkedSpec);
+  try {
+    const r = replay(['--guard', 'demo-1', '--at', 'HEAD']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.seen.read['specs/linked.md'], 'today\n');
+    assert.deepEqual(r.summary.linksFollowed, ['specs/linked.md']);
+    assert.match(r.stdout, /^Links laid as what they lead to:\n  specs\/linked\.md$/m);
+  } finally {
+    fs.rmSync(linkedSpec);
+  }
+  // A probe that leads out of the project, as Spex refuses it.
+  const outsideProbe = path.join(outside, 'outside-probe.mjs');
+  fs.writeFileSync(outsideProbe, 'export const probe = 9;\n');
+  withFile('test/probe.mjs', null, () => {
+    refused(replay(['--guard', 'demo-1', '--at', 'HEAD']), /the working folder: test\/probe\.mjs leads out of the working folder through a link; it is not followed/);
+  }, outsideProbe);
+  withFile('test/probe.mjs', null, () => {
+    refused(replay(['--guard', 'demo-1', '--at', 'HEAD']), /the working folder: test\/probe\.mjs is a link that leads nowhere/);
+  }, path.join(outside, 'no-such-probe.mjs'));
+  // A file of --with that leads out of --with.
+  const leaking = path.join(outside, 'leaking');
+  fs.mkdirSync(path.join(leaking, 'test'), { recursive: true });
+  fs.symlinkSync(outsideProbe, path.join(leaking, 'test', 'adapter.mjs'));
+  refused(replay(['--guard', 'demo-1', '--at', 'HEAD', '--with', leaking]), /--with: test\/adapter\.mjs leads out of --with through a link/);
+});
+
 test('binding.yaml\'s lists are read in the forms the script knows, and any other form of them is refused naming the key', () => {
   // A one-line list between brackets, quoted entries among them.
   const flow = BINDING_YAML.replace(/^code:\n(?: {2}- .*\n)+/m, 'code: ["src/store.js", \'src/parts\'] # the store\n');
@@ -566,17 +781,26 @@ test('binding.yaml\'s lists are read in the forms the script knows, and any othe
     refused(replay(['--guard', 'demo-1', '--at', DEFECT, '--with', OVER_CODE]), /src\/store\.js: is code the rule depends on/);
   });
   const forms = [
-    [BINDING_YAML.replace(/^code:/m, '"code":'), /binding\.yaml: code: the key is quoted/],
-    [BINDING_YAML.replace(/^code:\n(?: {2}- .*\n)+/m, 'code: [src/store.js,\n  src/parts]\n'), /binding\.yaml: code: a list between brackets over several lines/],
+    [BINDING_YAML.replace(/^code:/m, '"code":'), /binding\.yaml: '"code":' is not a top-level key this script can read/],
+    [BINDING_YAML.replace(/^code:\n(?: {2}- .*\n)+/m, 'code: [src/store.js,\n  src/parts]\n'), /binding\.yaml: code: a list or mapping between brackets over several lines/],
     [BINDING_YAML.replace(/^code:\n/m, 'code: &code\n'), /binding\.yaml: code: '&code' is not a list/],
     [BINDING_YAML.replace(/^apart: .*$/m, 'apart: [*tests]'), /binding\.yaml: apart: '\*tests' is not a path/],
     [BINDING_YAML.replace(/^ {2}- test\/probe\.mjs$/m, '  - test/\n    probe.mjs'), /binding\.yaml: probes: 'probe\.mjs' is not an entry/],
-    [BINDING_YAML.replace(/^files:/m, "'files':"), /binding\.yaml: files: the key is quoted/],
+    [BINDING_YAML.replace(/^files:/m, "'files':"), /binding\.yaml: ''files':' is not a top-level key this script can read/],
     [BINDING_YAML.replace(/^code:\n(?: {2}- .*\n)+/m, 'code: [src\\store.js]\n'), /binding\.yaml: code: not a path inside the project, written with '\/': src\\store\.js/],
+    [BINDING_YAML.replace(/^/gm, '  '), /binding\.yaml: the top-level keys are indented/],
+    ['--- {format: 1, events: {put: {}}, files: [src]}\n', /binding\.yaml: the document is written in a form this script cannot read/],
+    [`${BINDING_YAML}---\nfiles: [src]\n`, /binding\.yaml: the document is written in a form this script cannot read/],
+    [BINDING_YAML.replace(/^sinks: .*$/m, 'sinks: "put(\n  files: [x]"'), /binding\.yaml: sinks: a quoted value over several lines/],
+    [BINDING_YAML.replace(/^events:/m, '? events'), /binding\.yaml: '\? events' is not a top-level key/],
   ];
   for (const [text, message] of forms) {
     withFile(BINDING_FILE, text, () => refused(replay(['--guard', 'demo-1', '--at', 'HEAD']), message));
   }
+  // A byte order mark and a document start are read.
+  withFile(BINDING_FILE, `\uFEFF---\n${BINDING_YAML}`, () => {
+    refused(replay(['--guard', 'demo-1', '--at', DEFECT, '--with', OVER_CODE]), /src\/store\.js: is code the rule depends on/);
+  });
 });
 
 test('a write is never made through a link that leads out of the tree, and a dangling link is not written through', () => {
@@ -619,6 +843,14 @@ test('--keep must be a new or empty folder outside the project; the default temp
   // A --keep inside the project, named through the temp folder's link.
   refused(replay(['--guard', 'demo-1', '--at', 'HEAD'], { keep: path.join(project, 'out') }), /--keep: name a folder outside the project/);
   assert.ok(!fs.existsSync(path.join(project, 'out')));
+
+  // Named in other letter case, where the file system ignores it: the
+  // same folder by the file system's identity.
+  const shouted = path.join(tmp, 'PROJECT');
+  if (fs.existsSync(shouted)) {
+    refused(replay(['--guard', 'demo-1', '--at', 'HEAD'], { keep: path.join(shouted, 'new', 'keep') }), /--keep: name a folder outside the project/);
+    assert.ok(!fs.existsSync(path.join(project, 'new')));
+  }
 });
 
 test('a file system failure while preparing exits 2 with one line', () => {
@@ -641,6 +873,8 @@ test('usage errors are refused with exit 2', () => {
     [['--guard', 'demo-1', '--at', 'HEAD', '--carry test/helper.mjs'], /one argument holds several options: pass each option as its own word \(a shell variable may have gone unsplit\): --carry test\/helper\.mjs/],
     [['--guard', 'demo-1', '--at', 'HEAD', '--carry', 'test/helper.mjs --json'], /one argument holds several options: .*: test\/helper\.mjs --json/],
     [['--guard', 'demo-1', '--at', 'HEAD', '--absent', '--json'], /--absent needs a value/],
+    [['--guard', 'demo-1', '--at', 'HEAD', '--absent=--json'], /--absent needs a value/],
+    [['--guard', 'demo-1', '--at=-HEAD'], /--at needs a value/],
     [['--guard', 'demo-1', '--at', 'HEAD', '--json=yes'], /--json takes no value/],
     [['--guard', 'demo-1'], /--at is required/],
   ];

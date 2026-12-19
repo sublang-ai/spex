@@ -18,8 +18,8 @@ A guard **stops** a defect where, on a commit that had it, the guard's run finds
 
 | Guard | The rule | Past defect | Introduced | Fixed | Outcome |
 | --- | --- | --- | --- | --- | --- |
-| `scaffold-41` | `spex scaffold --update` leaves a seed file that matches no bundled version exactly as it is. | An edit saved between the update's read of a seed and its write was replaced by the template. | `9a633abd` | `0f8df5e0` | Stopped at its commit |
-| | | A file the person created where a seed was missing, after the update found it missing, was overwritten. | `42751067` | `0f8df5e0` | Stopped at its commit |
+| `scaffold-41` | `spex scaffold --update` leaves a seed file that matches no bundled version exactly as it is. | An edit saved between the update's read of a seed and its write was replaced by the template. | `9a633abd` | `0f8df5e0` | Stopped before its fix with no fitting. Stopped at its commit with the fix as control, under an adapter for that commit's command line |
+| | | A file the person created where a seed was missing, after the update found it missing, was overwritten. | `42751067` | `0f8df5e0` | Stopped at its commit and before its fix, with the fix as control, each under an adapter that makes the person's save when the old code looks whether the file exists |
 | `environments-75` | A publication naming `<org>/<pkg>` uploads no release whose manifest names another package. | A manifest changed to name another package while the command waited for the registry was uploaded as that other package. | `3d1b7eed` | `13cc1c78` | Stopped at its commit, with the fix as control: the defect came with the wait |
 | `guards-80` | A check record names as checked only the model files a run loaded and found to pass. | A model file edited just after loading was recorded as checked and proved. | `415f3a75` | `629e1de2` | Stopped at its commit, against a later control, `c75822d4`: the fix and `b5be31f2` between them still differ from the model on when a run may skip |
 | `environments-77` | A placement never changes or removes a skill folder the reader put there. | A second install wrote a skill over the reader's folder put where that skill had been placed. | `4554d488` | `fee28556` | Stopped before its fix |
@@ -40,7 +40,7 @@ Shown only by reversing the fix on today's code, where the guard catches the def
 
 Out of the guard's reach, and a reason to strengthen it:
 
-- `guards-82`: a guard named twice on the command line was checked twice, and its second block passed after an agent changed the code (fixed by `6778e31d`). The guard's tests never name a guard twice.
+- `guards-82`: a guard named twice on the command line was checked twice (fixed by `6778e31d`). A test written for this review on the code before that fix showed the second block passing after an agent changed the code; the fix's own regression test covers another effect. The guard's tests never name a guard twice.
 - `environments-71`: an install handed no mapping asked its default registry (fixed by `0e24062e`), on a library path the binding does not drive.
 
 ## Rules taken off the list

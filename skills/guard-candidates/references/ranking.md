@@ -7,7 +7,7 @@ Use the same order with or without history. Compare loss, escape, fit and fault 
 
 ## Weigh evidence and reach
 
-Within one kind of harm, a rule that past defects prove comes before a rule of comparable loss with none found in a searched history. A decision repaired in several independent changes is likely to break again. A decision that as many changes over as long a time left unrepaired is one ordinary tests and review have held so far. A serious harm keeps its first pick even where that rule has no past defect.
+Within one kind of harm, a rule that past defects prove comes before a rule of comparable loss with none found in a searched history. A decision repaired in several independent changes is likely to break again. A decision that as many changes over as long a time left unrepaired has not been seen to break, which is weaker evidence than a repair and none at all where the search was sampled. A serious harm keeps its first pick even where that rule has no past defect.
 
 High official priority and recurrence across independent fixes raise a rule’s priority. Weigh the next tier separately when the patch demonstrates serious consequences. A partial sample cannot establish defect rates. Leave unavailable evidence unknown.
 

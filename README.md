@@ -248,6 +248,7 @@ It finds repaired defects in your history, issues and pull requests.
 It then runs the guard as it stands on commits that had each defect, the one just before its fix and the one that introduced it, and on a control commit without it.
 It reports each defect as stopped at its commit, stopped before its fix, flagged, seen, caught when restored, not stopped or not shown.
 Each run happens in a folder outside your project, so your project stays unchanged.
+It needs a `spex` command that reports its version, such as `npx @sublang/spex@<version>`, and the same version for every run of a comparison.
 
 ## Development
 
