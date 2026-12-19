@@ -1,4 +1,10 @@
 {
+  "code": {
+    "sha256": "a5f004c074425fe32eb0be685bd631d7a5dfa1ca93ea506bb288abed8af0fd58"
+  },
+  "faults": {
+    "sha256": "083b758adfd64a494d3ab7ca50d3b722f6597ce7dc2d7a4bf2c1518b63eb85c9"
+  },
   "format": 2,
   "model": {
     "proofs": "3d9a552",
