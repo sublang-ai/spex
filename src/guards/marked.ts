@@ -5,10 +5,11 @@
  * Guards package (guards-86), DR-258: an item's earlier and current
  * text as one marked text. The words of both stand in order, matched by
  * a longest common subsequence of word occurrences that prefers earlier
- * positions in the earlier text, then in the current one. At each gap
- * the words only the earlier text holds stand between `[-` and `-]`
- * before those only the current one holds between `{+` and `+}`; the
- * same holds before the first match and after the last. A matched word
+ * positions in the earlier text, then in the current one. At each gap,
+ * and before the first match and after the last, the words only the
+ * earlier text holds stand between `[-` and `-]` and those only the
+ * current one holds between `{+` and `+}`, words gone before words added
+ * where both stand on one printed line. A matched word
  * stands once, on the lines of the current text; words gone from a line
  * of the earlier text stand on the current line of the next word of
  * that line that stays, or of the last where none follows, and a line
@@ -27,7 +28,8 @@
  * a line's own leading white space stays, and between two words stands
  * the current text's white space where they stand next to each other
  * in it, the earlier text's where both are gone and stand next to each
- * other in it, and one space elsewhere.
+ * other in it, and one space elsewhere; the white space a line of the
+ * current text ends with, or is, ends the last printed part of it.
  */
 
 /** The widest a wrapped line may be. */
@@ -46,9 +48,10 @@ export type Kind = "same" | "gone" | "new";
 export type Segment = { word: string; kind: Kind; sep: string };
 
 /** A line of the marked text before it is wrapped: the white space it
- * starts with, its words, and whether it is kept for its white space or
- * line break. */
-export type MarkedLine = { indent: string; segments: Segment[]; spacing?: boolean };
+ * starts with, its words, the white space the line of the current text
+ * ends with, or is, where this is the last printed line of it, and
+ * whether it is kept for its white space or line break. */
+export type MarkedLine = { indent: string; segments: Segment[]; trail?: string; spacing?: boolean };
 
 /** The words of a text, each with its line and place: runs of
  * characters without white space. */
@@ -314,9 +317,16 @@ export function markLines(earlier: string, current: string): MarkedLine[] {
     put(onC(on), token);
   });
   for (let blank = shownC + 1; blank < cLines.length; blank += 1) open("", blank, null);
-  return lines.map(({ indent, segments, c, eOnly }) => ({
+  // The white space a line of the current text ends with, or is, stands
+  // at the end of the last printed line of it.
+  const lastOf = new Map<number, number>();
+  lines.forEach(({ c, eOnly }, at) => {
+    if (eOnly === null && c !== null) lastOf.set(c, at);
+  });
+  return lines.map(({ indent, segments, c, eOnly }, at) => ({
     indent: segments.length === 0 ? "" : indent,
     segments,
+    trail: eOnly === null && c !== null && lastOf.get(c) === at ? cLines[c].slice(cLines[c].trimEnd().length) : "",
     spacing: eOnly === null && c !== null && spacing.has(c),
   }));
 }
@@ -358,10 +368,13 @@ export function elide(lines: readonly MarkedLine[]): (MarkedLine | null)[] {
 
 /** A marked line wrapped at the width, broken only at white space, each
  * part after `indent` and the line's own white space, the marks closed at
- * each part's end and opened again at the next part's start, and a part
- * that wrapping leaves with `…` alone printed with a backslash before it. */
+ * each part's end and opened again at the next part's start, a part
+ * that wrapping leaves with `…` alone printed with a backslash before it,
+ * and the white space the line ends with after the last part; a line of
+ * white space alone stands after `indent`, an empty one stays empty. */
 export function wrapMarked(line: MarkedLine, indent: string, width = WIDTH): string[] {
-  if (line.segments.length === 0) return [""];
+  const trail = line.trail ?? "";
+  if (line.segments.length === 0) return [trail === "" ? "" : indent + trail];
   const lead = indent + line.indent;
   const parts: Segment[][] = [];
   let part: Segment[] = [];
@@ -372,8 +385,11 @@ export function wrapMarked(line: MarkedLine, indent: string, width = WIDTH): str
     } else part.push(segment);
   }
   parts.push(part);
-  return parts.map((words) =>
-    lead + renderSegments(words.length === 1 && words[0].word === "\u2026" ? [{ ...words[0], word: "\\\u2026" }] : words),
+  return parts.map(
+    (words, at) =>
+      lead +
+      renderSegments(words.length === 1 && words[0].word === "\u2026" ? [{ ...words[0], word: "\\\u2026" }] : words) +
+      (at === parts.length - 1 ? trail : ""),
   );
 }
 

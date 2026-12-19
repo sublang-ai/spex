@@ -14,10 +14,10 @@
  * One `git log` lists the commits that touched the specs; `git cat-file`
  * reads their trees and files a few dozen commits at a time, each tree
  * and file once, and the walk ends once every item asked for is found.
- * A link the specs tree holds is followed through Git's objects, as the
- * linter follows it on disk, and where a commit holds one, every other
- * commit is walked too, since a change behind a link need not touch the
- * specs. No file is kept once read: each is summed up, for all the
+ * A link the specs tree holds, or `specs` itself where it is a link, is
+ * followed through Git's objects, as the linter follows it on disk, and
+ * where a commit holds one, every other commit is walked too, since a
+ * change behind a link need not touch the specs. No file is kept once read: each is summed up, for all the
  * items asked for together, by what a cheap reading shows the parser
  * could find in it. That reading only ever says too much: a file it
  * clears of an item is one in which the linter's parser would find no
@@ -115,11 +115,11 @@ function catFile(root: string, names: readonly string[], follow = false): GitObj
   return found;
 }
 
-/** Where each name leads, following links within the repository, by
- * one `git cat-file --batch-check`. */
-function resolve(root: string, names: readonly string[]): Resolved[] {
+/** Where each name leads, following links within the repository where
+ * `follow` is set, by one `git cat-file --batch-check`. */
+function resolve(root: string, names: readonly string[], follow = true): Resolved[] {
   if (names.length === 0) return [];
-  const lines = git(root, ["cat-file", "--batch-check", "--follow-symlinks"], `${names.join("\n")}\n`)
+  const lines = git(root, ["cat-file", "--batch-check", ...(follow ? ["--follow-symlinks"] : [])], `${names.join("\n")}\n`)
     .toString("utf8")
     .split("\n");
   const found: Resolved[] = [];
@@ -173,6 +173,9 @@ const ATX_RE = /^[ \t]*#/;
 /** A line that could underline a setext heading, at any indent. */
 const UNDERLINE_RE = /^[ \t]*(?:=+|-+)[ \t]*$/;
 
+/** A blank line, as Markdown has it: spaces and tabs alone. */
+const BLANK_RE = /^[ \t]*$/;
+
 /** What a heading's words may hold beyond the characters of its plain
  * text, where it holds no `<`, `[` or `&`: white space, the marks of an
  * ATX heading, of emphasis, strikethrough and code, and escapes. */
@@ -209,7 +212,7 @@ function headingRegions(lines: readonly string[]): { start: number; region: stri
     // The heading's words run from some line after a blank one to the
     // line before the underline.
     let region = "";
-    for (let first = index - 1; first >= 0 && at(first).trim() !== ""; first -= 1) {
+    for (let first = index - 1; first >= 0 && !BLANK_RE.test(at(first)); first -= 1) {
       if (index - first > MOST) return null;
       region = region === "" ? at(first) : `${at(first)}\n${region}`;
       regions.push({ start: first, region });
@@ -344,6 +347,9 @@ function search(root: string, wanted: ReadonlyMap<string, string>, found: Map<st
   const specFiles = (chunk: readonly string[]): Map<string, SpecFiles> => {
     const files = new Map<string, SpecFiles>();
     const tops = catFile(root, chunk.map((commit) => `${commit}:${prefix}specs`), true);
+    // Where `specs` is itself a link, read without following it as the
+    // blob a link is, a change behind it need not touch it either.
+    const unfollowed = resolve(root, chunk.map((commit) => `${commit}:${prefix}specs`), false);
     type Folder = { commit: string; path: string; oid: string; above: ReadonlySet<string> };
     type Link = { commit: string; path: string; place: "meta" | "packages" | "within"; above: ReadonlySet<string> };
     let folders: Folder[] = [];
@@ -358,6 +364,8 @@ function search(root: string, wanted: ReadonlyMap<string, string>, found: Map<st
         return;
       }
       files.set(commit, []);
+      const own = unfollowed[at];
+      if (typeof own !== "string" && own.type === "blob") linked = true;
       for (const entry of treeEntries(object.data, hashLength)) {
         if (entry.name === "meta.md") {
           if (entry.mode.startsWith("100")) add(commit, "specs/meta.md", entry.oid);

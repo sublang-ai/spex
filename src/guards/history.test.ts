@@ -131,6 +131,25 @@ describe("the earlier wording of an item in the Git history", () => {
     assert.deepEqual(earlierTexts(dir, new Map([["lock-3", digest(text)]])), new Map([["lock-3", text]]));
   });
 
+  it("walks every commit where the specs folder is itself a link, a change behind it touching only its target", () => {
+    const dir = repository();
+    const file = PACKAGE("### lock-3\n\nThe lock shall refuse the taker.");
+    const text = textOf("specs/packages/lock.md", file, "lock-3");
+    commit(dir, { "kept/packages/lock.md": PACKAGE("### lock-3\n\nFirst."), specs: { link: "kept" } });
+    commit(dir, { "kept/packages/lock.md": file });
+    commit(dir, { "kept/packages/lock.md": PACKAGE("### lock-3\n\nLast.") });
+    assert.deepEqual(earlierTexts(dir, new Map([["lock-3", digest(text)]])), new Map([["lock-3", text]]));
+  });
+
+  it("reads an underlined heading whose words end in a line of no-break space alone", () => {
+    const dir = repository();
+    const file = PACKAGE("lock-3\n\u00a0\n---\n\nThe lock shall refuse the taker.");
+    const text = textOf("specs/packages/lock.md", file, "lock-3");
+    commit(dir, { "specs/packages/lock.md": file });
+    commit(dir, { "specs/packages/lock.md": PACKAGE("### lock-3\n\nNo more.") });
+    assert.deepEqual(earlierTexts(dir, new Map([["lock-3", digest(text)]])), new Map([["lock-3", text]]));
+  });
+
   it("passes over a commit whose specs hold a link that leads nowhere or out of the repository", () => {
     const file = PACKAGE("### lock-3\n\nThe lock shall refuse the taker.");
     const text = textOf("specs/packages/lock.md", file, "lock-3");

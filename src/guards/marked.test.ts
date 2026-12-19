@@ -126,6 +126,31 @@ describe("the marked text of an item's two wordings", () => {
     assert.deepEqual(markedText("- a\n  b c\n\nd", "- a\n  b X\n\nd"), ["  - a", "    b [-c-] {+X+}", "", "  \u2026"]);
   });
 
+  it("keeps the white space a line of the current text ends with, and a line of white space alone", () => {
+    // A hard break made by trailing spaces is seen.
+    assert.deepEqual(markedText("A C\nB", "A D  \nB"), ["  A [-C-] {+D+}  ", "  B"]);
+    assert.notDeepEqual(markedText("A C\nB", "A D  \nB"), markedText("A C\nB", "A D\nB"));
+    // Trailing white space beside no matched pair gives no notice; the
+    // same white space between words matched next to each other does.
+    assert.ok(!markedText("A C\nB", "A D  \nB").includes(`  ${SPACING_NOTICE}`));
+    assert.deepEqual(markedText("A\nB X", "A  \nB Y"), ["  A  ", "  B [-X-] {+Y+}", `  ${SPACING_NOTICE}`]);
+    // A line of white space alone stays, after the indent; an empty one
+    // stays empty.
+    assert.deepEqual(markedText("a\n\nb c", "a\n \t\nb C"), ["  a", "   \t", "  b [-c-] {+C+}", `  ${SPACING_NOTICE}`]);
+    assert.deepEqual(markedText("a\n\nb c", "a\n\nb C"), ["  \u2026", "", "  b [-c-] {+C+}"]);
+    // Only the last printed part of a wrapped line ends with it.
+    const words = Array.from({ length: 30 }, (_, at) => `w${at}`).join(" ");
+    const lines = markedText(`${words} x`, `${words} y  `);
+    assert.ok(lines.length > 1, lines.join("\n"));
+    assert.ok(lines.slice(0, -1).every((line) => !line.endsWith(" ")), lines.join("\n"));
+    assert.ok(lines.at(-1)?.endsWith("[-x-] {+y+}  "), lines.join("\n"));
+  });
+
+  it("puts words gone before words added on one printed line, and words gone on the line of the next word of their own line that stays", () => {
+    assert.deepEqual(markedText("a X b", "a Y\nb"), ["  a {+Y+}", "  [-X-] b"]);
+    assert.deepEqual(markedText("a X b", "a Y b"), ["  a [-X-] {+Y+} b"]);
+  });
+
   it("escapes a text's own marks, its backslashes and a line of … alone, and counts only the command's marks", () => {
     assert.equal(escapeWord("[-x-]", false), "\\[-x\\-]");
     assert.equal(escapeWord("{+y+}", false), "\\{+y\\+}");
