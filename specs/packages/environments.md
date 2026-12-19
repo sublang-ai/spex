@@ -307,7 +307,7 @@ When the package manager is given a spec package name `<org>/<pkg>` for publicat
 
 #### environments-93
 
-When a publication of a package's folder [[environments-59](#environments-59)] runs, the package manager shall upload only the release bytes it captured from that folder and validated, and nothing where a file of the folder changed while it captured them ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
+When a publication of a package's folder [[environments-59](#environments-59)] runs, the package manager shall upload only the release it checked, each file holding the bytes its capture of the release read from that folder but for an org and license the publication explicitly supplies in `meta.yaml` [[environments-59](#environments-59)], and nothing where a file held other bytes at the capture's last reading of it than at its first ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
 
 #### environments-47
 
@@ -728,12 +728,13 @@ When `spex verify` checks installs into a project that is also the user's home, 
 
 #### environments-94
 
-When `spex verify` checks `spex publish` in a project developing `acme/kit`, built by `spex export` into `spex-packages/acme/kit/` with its `README.md`, on a device signed in for publishing at the project's registry as an account that may publish to `acme`, the person rewriting that `README.md` while a publication captures the release, it shall find that the code keeps the rule that a publication uploads only the release bytes it captured and validated [[environments-93](#environments-93)] at every step it tries, reading the rule by these cases:
+When `spex verify` checks `spex publish` in a project developing `acme/kit`, built by `spex export` into `spex-packages/acme/kit/` with its `README.md`, on a device signed in for publishing at the project's registry as an account that may publish to `acme`, the person rewriting that `README.md` before a publication or while it captures the release, it shall find that the code keeps the rule that a publication uploads only the release it checked, holding the bytes its capture read, and nothing where a file changed during its capture [[environments-93](#environments-93)] at every step it tries, reading the rule by these cases:
 
-- permitted — a release goes up as captured: `spex publish acme/kit` runs and nobody changes the folder; it uploads a release holding `README.md` as written;
-- permitted — a change during the capture uploads nothing: `spex publish acme/kit` runs, and while it captures the release, just after it has read `README.md`, the person rewrites that file; it uploads nothing;
-- forbidden — a change during the capture goes up: the same publication and rewrite, ending with a release holding the rewritten `README.md` uploaded;
-- forbidden — a release goes up despite a change during the capture: the same publication and rewrite, ending with a release holding `README.md` as first written uploaded.
+- permitted — a release goes up as captured: `spex publish acme/kit` runs and nobody changes the folder; it uploads a release holding every file of the folder as it was when the publication began;
+- permitted — a change before the publication goes up: the person rewrites `README.md`, then `spex publish acme/kit` runs and nobody changes the folder; it uploads a release holding every file of the folder as it was when the publication began, the rewritten `README.md` among them;
+- permitted — a change during the capture uploads nothing: `spex publish acme/kit` runs, and while it captures the release, after its first reading of `README.md` and before its last, the person rewrites that file; it uploads nothing;
+- forbidden — a change during the capture goes up: the same publication and rewrite, ending with a release uploaded holding every file of the folder as it is after the rewrite;
+- forbidden — a release goes up despite a change during the capture: the same publication and rewrite, ending with a release uploaded holding every file of the folder as it was when the publication began.
 
 ## References
 
