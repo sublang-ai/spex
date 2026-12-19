@@ -1365,7 +1365,9 @@ Otherwise it prints what changed since the last approval in place of steps 1 to 
 7. `To see the rule and every case with its steps: spex approve --full <guard>`.
 
 In a marked text, words only the earlier text holds stand between `[-` and `-]` before those only the current text holds between `{+` and `+}`.
-Each line holding a mark is kept with the lines next to it, each run of other lines stands as one `…`, and a mark spanning lines is closed at each line's end and opened again at the next.
+Each line holding a mark, and each line where the white space or line break between two words matched next to each other differs, is kept with the lines next to it, each run of other lines stands as one `…`, and a mark spanning lines is closed at each line's end and opened again at the next.
+Where such white space or a line break differs, the entry ends with `white space or line breaks also differ`.
+Wrapping breaks a line only at white space and keeps the item's own line breaks and spacing.
 A `[-`, `-]`, `{+`, `+}`, backslash or line of `…` alone that the item itself holds is printed with a backslash before it.
 Where only white space or line breaks differ, the entry says `only white space or line breaks differ; as it stands:` over the current text.
 The earlier text is the item whose digest the last record holds, found in a commit reachable from `HEAD` in the history the repository already holds, wherever its file then stood; nothing is fetched.
@@ -1420,8 +1422,8 @@ lock-9 — checks the rule lock-3. Since the last approval:
 changed: item lock-4 — specs/packages/lock.md
   …
 
-  When the holder leaves, the lock shall pass to the waiting user who [-comes-]{+ranks+} first among
-  ann, bob and cy.
+  When the holder leaves, the lock shall pass to the waiting user who [-comes-] {+ranks+} first
+  among ann, bob and cy.
 
 Unchanged, not printed here:
   item lock-3 — specs/packages/lock.md

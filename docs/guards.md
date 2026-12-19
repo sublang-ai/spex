@@ -352,6 +352,7 @@ It lists known relevant paths the tests did not exercise separately from paths t
 Run again after an approval, `spex approve` shows only what changed, so that you read the difference and not the whole guard again.
 Under a heading naming the rule, each item that changed is printed with its earlier wording marked against the current one: `[-gone words-]` before `{+added words+}`.
 Lines next to a change are kept and each run of other lines stands as one `…`.
+Where white space or a line break between unchanged words also differs, the lines it touches are kept too, and the entry ends with `white space or line breaks also differ`.
 Where only white space or line breaks differ, the entry says so over the current text.
 An added item is printed whole and a gone one with its earlier text.
 Each unchanged item is named with its file, and the cases' steps, which are no approved input, are not compared.
@@ -365,8 +366,8 @@ lock-9 — checks the rule lock-3. Since the last approval:
 changed: item lock-4 — specs/packages/lock.md
   …
 
-  When the holder leaves, the lock shall pass to the waiting user who [-comes-]{+ranks+} first among
-  ann, bob and cy.
+  When the holder leaves, the lock shall pass to the waiting user who [-comes-] {+ranks+} first
+  among ann, bob and cy.
 
 Unchanged, not printed here:
   item lock-3 — specs/packages/lock.md

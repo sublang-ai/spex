@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=a0a24d06bacc9c320b33281ea57bba753d157cf127ed050e781822ebb529150f own=6fedaa4e2cb4f597c0973492fec30ad58eeb3dbdd3cc74d6e25ec962b60b990c -->
+<!-- skill-atlas:source sha256=27744b63ff10e407040864ffb3622878af0c8adec0683d88ba646bb34019f373 own=bc3b74c00f6ec88f0294236d713d63731def9a46d5c9c87b884e01ba91840c55 -->
 > 本文件是 `results.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 阅读报告
@@ -1367,7 +1367,9 @@ test command: node --test 'test/*.test.mjs': status 0, 0.1 seconds
 7. `To see the rule and every case with its steps: spex approve --full <guard>`。
 
 在标记文本中，只有早先文本含有的词放在 `[-` 与 `-]` 之间，位于只有当前文本含有的词之前，后者放在 `{+` 与 `+}` 之间。
-含有标记的每一行连同其相邻行都会保留，其余各行每一段以一行 `…` 代替；跨行的标记在每行末尾关闭，并在下一行开头重新打开。
+含有标记的每一行，以及两个在两份文本中都相邻匹配的词之间空白或换行不同的每一行，连同其相邻行都会保留，其余各行每一段以一行 `…` 代替；跨行的标记在每行末尾关闭，并在下一行开头重新打开。
+有这样的空白或换行不同时，该项以 `white space or line breaks also differ` 一行结束。
+折行只在空白处断开，并保留条目自身的换行与空白。
 条目本身含有的 `[-`、`-]`、`{+`、`+}`、反斜杠，或单独一个 `…` 的行，打印时前面加一个反斜杠。
 只有空白或换行不同时，该项写 `only white space or line breaks differ; as it stands:`，其下是当前文本。
 早先文本是上一份记录所存摘要对应的那个条目，在仓库已持有的历史中、从 `HEAD` 可达的某个提交里找到，无论其文件当时位于何处；不会抓取任何内容。
@@ -1422,8 +1424,8 @@ lock-9 — checks the rule lock-3. Since the last approval:
 changed: item lock-4 — specs/packages/lock.md
   …
 
-  When the holder leaves, the lock shall pass to the waiting user who [-comes-]{+ranks+} first among
-  ann, bob and cy.
+  When the holder leaves, the lock shall pass to the waiting user who [-comes-] {+ranks+} first
+  among ann, bob and cy.
 
 Unchanged, not printed here:
   item lock-3 — specs/packages/lock.md

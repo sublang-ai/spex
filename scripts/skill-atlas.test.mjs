@@ -4065,7 +4065,7 @@ describe('the repository\'s skills', () => {
     }
     for (const file of ['results.md', 'results.zh-CN.md']) {
       const guidance = reference(file);
-      assert.match(guidance, /\[-comes-\]\{\+ranks\+\}/, `${file}: the example marks the changed word`);
+      assert.match(guidance, /\[-comes-\] \{\+ranks\+\}/, `${file}: the example marks the changed word`);
       assert.match(guidance, /Not an approved input, not compared: the steps of its cases — guards\/lock-9\/guard\.yaml/);
       assert.match(guidance, /earlier wording unavailable; as it stands:/);
     }
