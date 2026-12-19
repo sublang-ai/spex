@@ -19,9 +19,12 @@ export function byPath(left: string, right: string): number {
 
 const CHECKS = ["fsm.coverage", "fsm.introspect", "gears-fsm", "prompt-contract"];
 
-export function excluded(path: string, name: string, directory: boolean, layout: 2 | 3): boolean {
+// A skill captured on its own has no release-root playbooks directory.
+type CaptureRoot = 2 | 3 | "skill";
+
+export function excluded(path: string, name: string, directory: boolean, layout: CaptureRoot): boolean {
   if (directory ? name === ".git" || name === "node_modules" : name === ".git" || name === ".DS_Store") return true;
-  if (!path.startsWith("playbooks/")) return false;
+  if (layout === "skill" || !path.startsWith("playbooks/")) return false;
   const parts = path.split("/");
   const root = layout === 2 ? 3 : 2;
   if (parts.length <= root) return false;
@@ -82,7 +85,7 @@ export async function captureFolder(dir: string, layout: 2 | 3, retain = true, l
 }
 
 /** Synchronous startup reader with the same capture boundary as resolution. */
-export function captureFolderSync(dir: string, layout: 2 | 3) {
+export function captureFolderSync(dir: string, layout: CaptureRoot) {
   const files: ReleaseFile[] = [];
   const issues: Issue[] = [];
   const data = new Map<string, Buffer>();

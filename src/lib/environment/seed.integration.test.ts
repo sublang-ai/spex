@@ -47,6 +47,51 @@ function environment(lock: Lock, text: string, store = new ContentStore(scratch(
 const origin = "https://registry.example";
 const requests = "format: 2\npackages:\n  sublang/playbooks: { version: 1.0.0 }\n";
 
+test("environments-20: built-in startup validates aliases before writing its initial lock", () => {
+  const pkg = seed(3);
+  put(pkg.dir, "meta.yaml", stringify({ format: 3, org: "sublang", name: "playbooks", version: pkg.version, main: ["playbooks/help", "skills/check"] }));
+  put(pkg.dir, "skills/check/SKILL.md", "---\nname: check\ndescription: Public check\n---\n# Check\n");
+  put(pkg.dir, "skills/internal/SKILL.md", "---\nname: internal\ndescription: Internal support\n---\n# Internal\n");
+  for (const alias of [
+    { "playbooks/help": "run", "skills/check": "run" },
+    { "playbooks/other": "run" },
+    { "skills/internal": "run" },
+  ]) {
+    const root = scratch();
+    const text = stringify({ format: 2, registry: origin, packages: { [pkg.name]: { version: pkg.version, alias } } });
+    put(root, "spex.yaml", text);
+    assert.throws(() => prepareBuiltinEnvironment(root, pkg, origin), (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.ok(error.message.includes(pkg.name), error.message);
+      for (const path of Object.keys(alias)) assert.ok(error.message.includes(path), error.message);
+      return true;
+    });
+    assert.equal(existsSync(join(root, "spex.lock")), false);
+    assert.equal(readFileSync(join(root, "spex.yaml"), "utf8"), text);
+  }
+
+  const root = scratch();
+  const text = stringify({ format: 2, registry: origin, packages: { [pkg.name]: { version: pkg.version, alias: { "playbooks/help": "run" } } } });
+  put(root, "spex.yaml", text);
+  assert.equal(prepareBuiltinEnvironment(root, pkg, origin), false);
+  assert.equal(readFileSync(join(root, "spex.yaml"), "utf8"), text);
+  assert.equal(readFileSync(join(root, "spex.lock"), "utf8"), serializeLock(builtinLock(pkg, origin, text)));
+});
+
+test("environments-20: a built-in launcher cannot shadow the global spec skill on first use", () => {
+  const root = scratch();
+  const pkg = seed(3);
+  put(pkg.dir, "meta.yaml", stringify({ format: 3, org: "sublang", name: "playbooks", version: pkg.version, main: ["spec", "playbooks/sublang-playbooks"] }));
+  put(pkg.dir, "playbooks/sublang-playbooks/sublang-playbooks.md", "# Launcher\n");
+  put(pkg.dir, "spec/playbooks.md", [
+    "# playbooks: Playbooks", "## Intent", "Explain the workflow.", "## External Behavior",
+    "### playbooks-1", "When invoked, the launcher shall explain the workflow.", "## Verification",
+    "### playbooks-2", "The integration suite shall check the explanation [[playbooks-1](#playbooks-1)].",
+  ].join("\n\n"));
+  assert.throws(() => prepareBuiltinEnvironment(root, pkg, origin), /name collision.*spec.*playbooks\/sublang-playbooks/);
+  for (const file of ["spex.yaml", "spex.lock"]) assert.equal(existsSync(join(root, file)), false);
+});
+
 test("environments-87: direct legacy seeding refuses before writing, while its registry source skips it", async () => {
   const pkg = seed(2);
   const home = scratch();

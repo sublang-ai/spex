@@ -1001,6 +1001,24 @@ test("cli-26: skill capture skips real engine and Git directories, Git files and
   assert.deepEqual(outsidePackages(snapshot(dir)), outsidePackages(before), "[cli-23] capture leaves source files and excluded links unchanged");
 });
 
+test("cli-26: export and refresh keep skill companions whose paths resemble release-root playbook output", async () => {
+  const dir = project();
+  const skill = join(dir, ".claude", "skills", "greet");
+  const exported = join(dir, "spex-packages", "acme", "hello", "skills", "greet");
+  const companions = ["playbooks/helper/helper.fsm.bundle.mjs", "playbooks/helper/.slc/keep.txt"];
+  mkdirSync(join(skill, "playbooks", "helper", ".slc"), { recursive: true });
+  mkdirSync(join(skill, "playbooks", "helper", "node_modules"), { recursive: true });
+  writeFileSync(join(skill, "playbooks", "helper", "node_modules", "ignored.txt"), "Excluded bytes\n");
+  for (const phase of ["first export", "refresh"]) {
+    for (const path of companions) writeFileSync(join(skill, path), `${path}: ${phase}\n`);
+    await okAt(HOME, dir, "export", "acme/hello", ...(phase === "first export" ? ["--skill", ".claude/skills/greet"] : []));
+    for (const path of companions) {
+      assert.equal(readFileSync(join(exported, path), "utf8"), `${path}: ${phase}\n`, `[cli-23] ${phase} preserves the skill companion ${path}`);
+    }
+    assert.equal(existsSync(join(exported, "playbooks", "helper", "node_modules")), false, `[cli-23] ${phase} still excludes real node_modules directories`);
+  }
+});
+
 test("cli-26: export leaves out a citation of the project's own file, though an installed package's spec shares its basename", async () => {
   // demo/base's placement is blocked by the project's own base.md, so
   // that file is no package's spec (environments-42).

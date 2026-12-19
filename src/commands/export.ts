@@ -235,7 +235,7 @@ function readSkill(folder: string, label: string): SkillSource {
   const stat = lstatOrNull(folder);
   if (stat?.isSymbolicLink()) refuse(`${label} is a link — name the skill's own folder`);
   if (!stat?.isDirectory()) refuse(`${label} is not a folder holding a SKILL.md`);
-  const captured = captureFolderSync(folder, 3);
+  const captured = captureFolderSync(folder, "skill");
   if (captured.issues.length) {
     const issue = captured.issues[0]!;
     if (issue.rule === "link" || issue.rule === "special") {

@@ -22,6 +22,7 @@ import { readReleaseFolder, readReleaseManifestSync, validateRelease } from "./r
 import { isRegistrySource, parseLock, serializeLock, type Lock, type LockedFile } from "./lock.js";
 import { RegistryError, type RegistrySource, type SearchResult, type VersionIndex, type VersionIndexEntry, type VersionResource } from "./registry.js";
 import { parseRequests, PUBLIC_REGISTRY_ORIGIN, setRegistryIn, requestsDigest, setSpaceIn } from "./requests.js";
+import { publicNameConflicts } from "./resolve.js";
 import { compareVersions, isVersion, parseRequirement, satisfies } from "./semver.js";
 import type { ContentStore } from "./store.js";
 
@@ -259,11 +260,17 @@ export function builtinLock(pkg: BuiltinPackage, registryUrl: string, requestsTe
   const manifest = validateRelease(data, BUILTIN_PACKAGE_NAME, directories, issues);
   if (manifest.version !== pkg.version) throw new Error(`${pkg.dir}: expected version ${pkg.version}, found ${manifest.version}`);
   const archive = packFiles(manifest.name, files.map((file) => ({ path: file.path, executable: file.executable, data: data.get(file.path)! })));
-  return { format: 2, requests: requestsDigest(requestsText), packages: { [BUILTIN_PACKAGE_NAME]: {
+  const packages = { [BUILTIN_PACKAGE_NAME]: {
     source: { registry: registryUrl.replace(/\/+$/, ""), version: manifest.version, checksum: sha256Hex(archive) },
     requiredBy: [], main: [...manifest.main],
     files: files.map((file) => ({ path: file.path, sha256: file.sha256, executable: file.executable })),
-  } } };
+  } };
+  const conflicts = publicNameConflicts(packages, parseRequests(requestsText), true);
+  if (conflicts.length) throw new FormatError(conflicts.map(({ name, requirements }) => ({
+    path: name, rule: "alias", message: (requirements.length > 1 ? "name collision between " : "")
+      + requirements.map(({ by, requirement }) => `${by}: ${requirement}`).join(", "),
+  })), "spex.yaml");
+  return { format: 2, requests: requestsDigest(requestsText), packages };
 }
 
 /**
@@ -277,19 +284,20 @@ export function prepareBuiltinEnvironment(root: string, pkg: BuiltinPackage, reg
   // Startup never edits inputs or creates requests from an incompatible seed.
   const manifest = readReleaseManifestSync(pkg.dir, BUILTIN_PACKAGE_NAME);
   if (manifest.version !== pkg.version) throw new Error(`${pkg.dir}: expected version ${pkg.version}, found ${manifest.version}`);
-  const wrote = ensureBuiltinRequest(root, pkg.version, space);
+  const pending = builtinRequest(root, pkg.version, space);
+  if (!pending) return false;
   const lockFile = join(root, "spex.lock");
-  if (existsSync(lockFile)) return wrote;
-  const { bytes } = readVersioned(join(root, "spex.yaml"));
-  if (bytes === null) return wrote;
-  const text = bytes.toString("utf8");
+  if (existsSync(lockFile)) return pending.write();
+  const { text } = pending;
   const parsed = parseRequests(text);
   const request = parsed.packages[BUILTIN_PACKAGE_NAME];
   if (!request || !("version" in request) || !satisfies(pkg.version, parseRequirement(request.version))
-    || Object.keys(parsed.packages).length !== 1 || Object.keys(manifest.dependencies).length !== 0) return wrote;
+    || Object.keys(parsed.packages).length !== 1 || Object.keys(manifest.dependencies).length !== 0) return pending.write();
+  const lock = builtinLock(pkg, parsed.registry ?? PUBLIC_REGISTRY_ORIGIN, text);
+  const wrote = pending.write();
   try {
     // Written only where no lock stands yet (DR-111).
-    writeVersionedBytes(lockFile, serializeLock(builtinLock(pkg, parsed.registry ?? PUBLIC_REGISTRY_ORIGIN, text)), null);
+    writeVersionedBytes(lockFile, serializeLock(lock), null);
   } catch (error) {
     // The first resolve writes it instead.
     console.error(`spex: ${root} holds no lock yet: ${error instanceof Error ? error.message : String(error)}`);
@@ -362,13 +370,19 @@ export function rehomeBuiltinLock(root: string, pkg: BuiltinPackage, registryUrl
  * and leave a missing root alone. Returns whether it wrote.
  */
 export function ensureBuiltinRequest(root: string, version: string, space: string | null = null): boolean {
-  if (!existsSync(root)) return false;
+  return builtinRequest(root, version, space)?.write() ?? false;
+}
+
+/** Keep a new request in memory until startup has checked the names
+ * of the release it is about to lock (environments-6). */
+function builtinRequest(root: string, version: string, space: string | null) {
+  if (!existsSync(root)) return null;
   const file = join(root, "spex.yaml");
   const lock = readVersioned(join(root, "spex.lock"));
   if (lock.bytes !== null) parseLock(lock.bytes.toString("utf8"));
   const read = readVersioned(file);
   const text = read.bytes === null ? "" : read.bytes.toString("utf8");
-  if (read.bytes !== null && parseRequests(text).packages[BUILTIN_PACKAGE_NAME]) return false;
+  if (read.bytes !== null && parseRequests(text).packages[BUILTIN_PACKAGE_NAME]) return { text, write: () => false };
   const doc = text.trim() === "" ? new Document({ format: 2, packages: {} }) : parseDocument(text);
   if (read.bytes === null) setRegistryIn(doc, PUBLIC_REGISTRY_ORIGIN);
   if (space !== null && !doc.has("space")) setSpaceIn(doc, space);
@@ -376,8 +390,13 @@ export function ensureBuiltinRequest(root: string, version: string, space: strin
   doc.setIn(["packages", BUILTIN_PACKAGE_NAME], doc.createNode({ version: `^${version}` }));
   const next = doc.toString({ lineWidth: 0 });
   parseRequests(next);
-  writeVersionedBytes(file, next, read.version);
-  return true;
+  return {
+    text: next,
+    write() {
+      writeVersionedBytes(file, next, read.version);
+      return true;
+    },
+  };
 }
 
 /**

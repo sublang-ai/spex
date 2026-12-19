@@ -308,6 +308,7 @@ When the packed CLI runs an export flow in a scratch project with its own spec a
 - A skill with the spec's id or an applet's id succeeds, while one sharing a playbook id refuses before any write [[cli-23](#cli-23)].
 - Adding the original spec with `--spec` and a BCP 47 `--language`, on a first export or a refresh, records that tag for the original spec without a language directory, while an invalid tag or `--language` without `--spec` refuses before writing [[cli-23](#cli-23)].
 - A skill with engine links under `node_modules/` exports without that directory, Git metadata or `.DS_Store`, while a link outside excluded subtrees refuses the export [[cli-23](#cli-23)].
+- Export and refresh preserve the bytes of skill companions whose paths within the skill resemble playbook compiler output [[cli-23](#cli-23)].
 - Every other refusal case leaves the project and destination unchanged, an installed skill is never treated as the project's own refresh source, and success prints the folder, entries, both publish commands and an unchecked-rights notice pointing to the selected registry's claim page without a registry request [[cli-23](#cli-23)].
 
 #### cli-27

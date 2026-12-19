@@ -376,8 +376,6 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
   }
 
   const packages: Record<string, Resolution> = {};
-  const exported = new Map<string, ConflictRequirement[]>();
-  const conflicts: Conflict[] = [];
   for (const name of names) {
     const { fixed, entry, version } = assigned.get(name)!;
     const { manifest, files } = fixed?.release ?? await registryRelease(registry, name, entry!);
@@ -396,12 +394,25 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
       files: fixed?.kind === "path" ? [] : files.map(({ path, sha256, executable }) =>
         ({ path, sha256, executable })).sort((a, b) => byPath(a.path, b.path)),
     };
+  }
+  const conflicts = publicNameConflicts(packages, requests, input.confined === true);
+  if (conflicts.length) return { ok: false, conflicts };
+  const digest = requestsDigest(input.requestsText ?? JSON.stringify(requests));
+  return { ok: true, lock: { format: 2, requests: digest, packages } };
+}
+
+/** Check the chosen entries before either resolution or built-in startup
+ * commits a lock. Only a global environment places the spec as a skill. */
+export function publicNameConflicts(packages: Lock["packages"], requests: Requests, global: boolean): Conflict[] {
+  const exported = new Map<string, ConflictRequirement[]>();
+  const conflicts: Conflict[] = [];
+  for (const [name, { main }] of Object.entries(packages)) {
     const alias = requests.packages[name]?.alias;
     for (const path of Object.keys(alias ?? {})) {
       if (!main.includes(path)) conflicts.push({ name, requirements: [{ by: REQUESTS_FILE, requirement: `alias for non-public entry ${path}` }] });
     }
     for (const { path, exportedName } of publicEntries(name, main, alias)) {
-      if (path === "spec" && !input.confined) continue;
+      if (path === "spec" && !global) continue;
       const list = exported.get(exportedName) ?? [];
       list.push({ by: name, requirement: path });
       exported.set(exportedName, list);
@@ -410,7 +421,5 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
   for (const [name, requirements] of exported) {
     if (requirements.length > 1) conflicts.push({ name, requirements });
   }
-  if (conflicts.length) return { ok: false, conflicts };
-  const digest = requestsDigest(input.requestsText ?? JSON.stringify(requests));
-  return { ok: true, lock: { format: 2, requests: digest, packages } };
+  return conflicts;
 }

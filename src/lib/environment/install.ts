@@ -54,8 +54,9 @@ import { BUILTIN_PACKAGE_NAME, writeExcludeBlock } from "./exports.js";
 import { portablePathIssues, sha256Hex, type ReleaseManifest } from "./format.js";
 import { parseRequests } from "./requests.js";
 import { captureFolder } from "./capture.js";
+import { currentPackages } from "./current.js";
 import type { GitCredential, GitSource } from "./git-source.js";
-import { INSTALL_RECORD, installRecord, installedPackages, missingPathSources, treeMatches } from "./install-record.js";
+import { INSTALL_RECORD, installRecord, missingPathSources, treeMatches } from "./install-record.js";
 import { isGitSource, isPathSource, isRegistrySource, lockStaleness, parseLockValue, type Lock, type LockedFile, type RegistrySourceLock, type Resolution } from "./lock.js";
 import { ownFolderIssue, ownPathIssue, ownPathMessage, type OwnPathIssue } from "./own-paths.js";
 import { readVersionResource, RegistryError, registryHost, type RegistrySource, type VersionResource } from "./registry.js";
@@ -668,17 +669,24 @@ export interface PrepareOptions {
  * (environments-7, environments-8): each installed
  * as the lock locks it, and each path source's where its path resolves,
  * so a playbook another host installed — the command line prepares
- * none — runs. Nothing here fails the use: a folder that cannot be
+ * none — runs. Check the same inputs as module lookup before calling
+ * the engine. A current folder that cannot be
  * prepared is logged and left; a path source's links are made only once
  * its Git lists them, the global records repository otherwise taking none.
  * Returns the registry modules kept carrying their own engine.
  */
 export async function prepareEnvironment(options: PrepareOptions): Promise<InstallReport["engineKept"]> {
   const { root, lock, pathRoot, engine } = options;
-  const installed = installedPackages(root, lock);
-  const names = Object.keys(lock.packages).sort().filter((name) => installed.has(name));
+  const { releases, staleness } = currentPackages(root, lock, pathRoot);
+  if (staleness.stale) throw new Error(`${staleness.reasons.join("; ")}; resolve again before preparing playbooks`);
+  const names: string[] = [];
+  const playbooks: string[] = [];
+  for (const [name, { dir }] of releases) {
+    if (isPathSource(lock.packages[name]!.source)) {
+      for (const { folder } of playbookFolders(dir)) playbooks.push(folder);
+    } else names.push(name);
+  }
   const kept = await prepareInstalled(installedDir(root), names, engine, (folder) => folder, true);
-  const playbooks = pathSourcePlaybooks(lock, pathRoot);
   try {
     // The global environment's path sources are confined as an install confines
     // them: one refused takes no link, nothing linked

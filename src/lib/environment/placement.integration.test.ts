@@ -13,7 +13,7 @@ import { fileVersion, VersionConflictError } from "../files.js";
 import { makeRelease, startStandinRegistry, type StandinRegistry } from "../../testing/index.js";
 import {
   appletLocations, ContentStore, exportEnvironment, gitSource, inspectEnvironment, install, INSTALL_RECORD,
-  launchModules, moduleLocations, parseRequests, publishRelease, RegistryClient,
+  launchModules, moduleLocations, parseRequests, prepareEnvironment, publishRelease, RegistryClient,
   readSpecPlacements, resolve, writeLock, type InstallEngine, type Lock,
 } from "./index.js";
 
@@ -242,6 +242,28 @@ test("environments-88: a missing live source supplies neither placements nor hos
   assert.equal(moduleLocations(lock, env.root, env.root).size, 0);
   const applets = appletLocations(lock, env.root, env.root);
   assert.deepEqual([...applets.keys()], [peer]);
+});
+
+test("environments-87: host preparation checks the current inputs before preparing or linking any playbook", async () => {
+  for (const mode of ["engine", "path"] as const) {
+    const env = environment(mode);
+    const lock = await installEnvironment(env);
+    const prepare = () => prepareEnvironment({ root: env.root, lock, engine: env.engine!, pathRoot: env.root });
+    env.calls.length = 0;
+    await prepare();
+    assert.ok(env.calls.some((call) => call.startsWith(mode === "engine" ? "prepare:" : "link:")));
+    env.calls.length = 0;
+    const requests = join(env.root, "spex.yaml");
+    const original = readFileSync(requests, "utf8");
+    writeFileSync(requests, original.replace("run-first", "stale"));
+    await assert.rejects(prepare(), /resolve again/);
+    writeFileSync(requests, "format: 1\npackages: {}\n");
+    await assert.rejects(prepare(), /spex\.yaml.*review/);
+    writeFileSync(requests, original);
+    writeFileSync(join(env.root, "spex.lock"), "format: 1\n");
+    await assert.rejects(prepare(), /spex\.lock.*format 1/);
+    assert.deepEqual(env.calls, []);
+  }
 });
 
 test("environments-87: project and global inspection reject incompatible inputs without changing the last placement", async () => {
