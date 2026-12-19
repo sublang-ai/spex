@@ -32,7 +32,8 @@ The release layout and environment schemas follow [DR-266](266-spec-package-form
 - A release keeps, per file, its path, its bytes and one executable flag.
   Nothing else.
 - A translated spec keeps the item ids of the original.
-- Native dependencies stay in the package's files.
+- Ship native dependencies in captured release files.
+  Bundle any required content outside `node_modules/` because folder capture skips those directories [[environments-1](../packages/environments.md#environments-1)].
   The release includes everything an applet needs to be served as it stands.
 
 ### Dependencies
