@@ -22,9 +22,10 @@ A person's recorded approval covers only the guard item with its cases, the rule
 Following citations further could require renewed approval for changes across much of the project.
 Before writing the items' digests to `approval.json`, `spex approve` prints a review.
 A first approval, an unreadable last record and `--full` print the whole review: the guard item's sentence and the rule, each case's kind, label and words above its steps, the other input labels and the comparison with the last approval where available.
-Otherwise the review shows each changed input, its earlier wording found in the repository's own Git history by the digest the record holds and marked against the current one, and names the unchanged items by their files, or reports that no approved input changed, so that a person reads the difference and not the whole again.
+Otherwise the review reports in one line that no approved input changed, or shows each changed input and names the unchanged items by their files, so that a person reads the difference and not the whole again.
+A changed input's earlier wording is found in the repository's own Git history by the digest the record holds and marked against the current one; where only white space differs, the current wording is shown with a notice.
 Either review records approval at once; a missing earlier wording never holds it back.
-Printing the steps lets a person inspect the drafter's reading because no tool establishes that the steps mean what the words say, so the review of what changed prints them where the guard item changed and otherwise names the guard file as holding steps it does not compare.
+Printing the steps lets a person inspect the drafter's reading because no tool establishes that the steps mean what the words say, so where inputs differ the review of what changed prints the cases with their steps if the guard item changed or was added, and otherwise names the guard file and says its steps were not compared.
 Ignore old file entries when comparing approval records and omit them on rewrite.
 Report changed, added and missing inputs and require fresh approval when they differ.
 
