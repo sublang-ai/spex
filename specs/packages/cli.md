@@ -98,6 +98,7 @@ When `spex install` or its alias `spex i` runs, the CLI shall install the lock [
 - A root holding no `spex.yaml` is refused naming the folder and `spex add`.
 - A format 1 request file or lock is refused with the upgrade guidance [[cli-25](#cli-25)].
 - A current lock is installed without resolution or rewriting the lock. If the installation and placements already match and the inputs are unchanged, a repeat install rewrites no environment or placement file.
+- Report an unavailable locked release or a disagreement with the locked files before replacement [[environments-7](environments.md#environments-7)], with the recovery in [[cli-13](#cli-13)].
 - Warn about known yanks [[cli-13](#cli-13)] using the version records read or cached for the installed releases. A locked install makes no request for notices alone [[environments-7](environments.md#environments-7)].
 - The app's built-in package that no seed and no registry serves is left out as not installed and marked `built in`, the rest installed [[environments-7](environments.md#environments-7)].
 
@@ -120,7 +121,7 @@ When `spex list` or its alias `spex ls` runs, the CLI shall print the environmen
 | a root holding neither `spex.yaml` nor `spex.lock` | the one line `No packages in <root> yet — spex add <org>/<pkg>` |
 
 - Warn about known yanks [[cli-13](#cli-13)]. Refresh the status of locked releases from the selected registry where it is their recorded source, falling back to cached information if unavailable [[environments-12](environments.md#environments-12)].
-- A last line says what to do where the lock is missing, `Not installed yet — spex install`, where it is stale, what changed with `spex update`, a folder package's `meta.yaml` that cannot be read named to fix first, and where a package an install places is not installed, `Not installed yet — spex install`.
+- For a stale lock, end with what changed and `spex update`, naming an unreadable folder package's `meta.yaml` to fix first. For a missing lock or installation, end with `Not installed yet — spex install` unless the available release information [[environments-12](environments.md#environments-12)] shows why that install would fail. In that case give the same cause and recovery as install [[cli-13](#cli-13)].
 
 #### cli-7
 
@@ -227,6 +228,7 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 - For a single unmet registry requirement [[environments-5](environments.md#environments-5)], name the package, registry and requirement, distinguishing an argument to `add`, a request in `spex.yaml` and a dependency of a named package. Distinguish a missing exact version, an unmatched range, prereleases alone, yanked matches and suppression.
 - Show available versions newest first, excluding suppressed and incompatible releases. For a direct request give an exact add or a correction to `spex.yaml` where possible, marking a yanked choice explicitly. For a dependency direct the reader to the requiring package.
 - Name the package and version in a yank warning and include the publisher's reason when available [[environments-12](environments.md#environments-12)], cleaning it as a search description [[cli-7](#cli-7)]. When a saved range matches only yanked releases, prefer an active release for the correction.
+- For an unavailable locked version or a disagreement with `spex.lock`, name the package and locked version. Identify the file and which inventory lacks it or label each side's digest or executable flag. For a version disagreement name the version in `meta.yaml`. Recommend restoring `spex.lock` from Git or running `spex update` [[cli-5](#cli-5)].
 - Group conflicting requirements [[environments-5](environments.md#environments-5)] once per package. Give the direct request and its source when present, and each distinct requiring release with its requirement, including alternatives tried during resolution.
 - For an invalid version or scalar request, show the package and the valid form [[environments-2](environments.md#environments-2)].
 - For a placement conflict [[environments-6](environments.md#environments-6)], name the skill and each providing package and path, and explain how to give the paths distinct names under `alias` in `spex.yaml`. For an alias outside `main`, name the package and key, list eligible paths and offer removal of the alias.
@@ -238,6 +240,7 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | the registry lists no directly requested `<org>/<pkg>` to a device signed out there | `<org>/<pkg>: not at <registry>, or private — spex login, then retry` |
 | the registry lists no directly requested `<org>/<pkg>` to the account signed in there | `<org>/<pkg>: not at <registry>, or not shared with @<login> — check the name, or ask its owner` |
 | the registry lists no dependency [[environments-5](environments.md#environments-5)] | keep the same absence or access distinction, name the requiring release and requirement, and direct the reader to that package or its folder manifest. Offer sign-in for a private dependency when signed out |
+| the registry answers `404` for a locked version [[environments-89](environments.md#environments-89)] | name the locked version unavailable at that registry, leave open the possibility of restricted access and give the lock recovery |
 | the registry refuses the account a read of `<org>/<pkg>` (403 `forbidden`) | `<org>/<pkg>: not shared with @<login> at <registry> — ask its owner` |
 | the registry refuses publication to `<org>` (`403 forbidden` or unclaimed org `404 not_found`) | `<org> is not yours at <registry> — claim it at <origin>/account/orgs?scope=registry` |
 | the registry rejects the sign-in (`401` or `403 reauth_required`) | `sign-in expired at <registry> — spex login`, with `--registry <origin>` for publication [[cli-9](#cli-9)] |
@@ -321,6 +324,7 @@ When the packed CLI runs the outcome matrix against the stand-in registry, the i
 - Exercise each case in the causes table and check its phrase on standard error, including private reads signed out and signed in at `add`, `install` and `update`, and an invalid publication with several reported issues.
 - Refuse missing exact versions, unmatched ranges, prerelease-only and yanked-only choices, including bare adds [[cli-2](#cli-2)]. Check the source of each requirement, available versions, the recovery and unchanged files, including saved requests and dependencies [[cli-13](#cli-13)].
 - Yank a locked release. Check the warning and its reason on exact add, list, install and update, including a cached install with no requests [[cli-4](#cli-4)], a dependency downgrade [[cli-5](#cli-5)] and recovery from a range with only yanked matches [[cli-13](#cli-13)].
+- Change a locked version, digest, executable flag or file list with warm and empty stores. Check that list [[cli-6](#cli-6)] and a refused install [[cli-4](#cli-4)] identify the disagreement and recovery [[cli-13](#cli-13)], leave project files unchanged and that update repairs the lock [[cli-5](#cli-5)].
 - Check one conflict per package across candidate releases, including their versions and requirements. Check the parent of an unlisted dependency for registry and folder sources, and the named correction for invalid versions and scalar requests. Verify unchanged project files on refusal [[cli-13](#cli-13)].
 - Trigger a skill collision and an alias outside `main`. Check that each refusal explains the placement error and its remedy [[cli-13](#cli-13)] and preserves the project. Correct the aliases and verify the resulting skill names.
 - Deny project writes during add, install and remove and deny a spec placement during add. Check the named destination and remedy [[cli-13](#cli-13)], the previous request and lock bytes or absence after failed adds, and preservation of a concurrent edit to either file [[cli-2](#cli-2)].

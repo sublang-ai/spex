@@ -27,6 +27,7 @@ import {
   GitSourceError,
   install,
   InstallError,
+  LockMismatchError,
   installedPackages,
   isGitRequest,
   isGitSource,
@@ -64,7 +65,7 @@ import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type Fi
 import type { AuthScope } from "../lib/git-host.js";
 import { incompatibleReleases, legacyFolder, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
-import { versionFailure, yankLines } from "./versions.js";
+import { LOCK_RECOVERY, unavailableVersion, versionFailure, yankLines } from "./versions.js";
 
 /** `install`: resolve only where the lock is missing or stale;
  * `resolve`: resolve again from `spex.yaml` whatever the lock holds,
@@ -195,14 +196,18 @@ export async function refusalOf(env: Environment, error: unknown, context: { ori
   if (error instanceof GitSourceError) return new Refusal(gitFailure(error, locators));
   if (error instanceof InstallError && error.cause instanceof GitSourceError) return new Refusal(gitFailure(error.cause, locators));
   const registryError = error instanceof RegistryError ? error : error instanceof InstallError && error.cause instanceof RegistryError ? error.cause : null;
+  if (error instanceof InstallError && error.packageName && registryError?.code === "not_found" && registryError.version) {
+    const registry = await env.registryName(registryError.registry ?? context.origin);
+    return new Refusal(unavailableVersion(error.packageName, registryError.version, registry));
+  }
   if (registryError !== null) return new Refusal(unnamedText((await env.registryRefusal(registryError, context)).message, locators));
   if (error instanceof VersionConflictError) return new Refusal(`${shown(env.root, error.file)} changed meanwhile — retry`);
   const phrase = error instanceof ResolveError ? resolvePhrase(error) : null;
   if (phrase !== null) return new Refusal(unnamedText(phrase, locators));
   const message = error instanceof Error ? error.message : String(error);
   if (error instanceof InstallError && message.startsWith(KEPT)) return new Refusal(unnamedText(`installing stopped, the last files stay: ${message.slice(KEPT.length)} — retry`, locators));
-  if (error instanceof InstallError && / no registry has it as spex\.lock records it/.test(message)) {
-    return new Refusal(unnamedText(`${message} — spex update picks a version the registry has`, locators));
+  if (error instanceof LockMismatchError) {
+    return new Refusal(unnamedText(`${message} — ${LOCK_RECOVERY}`, locators));
   }
   // Anything else still ends in what to do.
   return new Refusal(unnamedText(/ — /.test(message) ? message : `${message} — retry`, locators));

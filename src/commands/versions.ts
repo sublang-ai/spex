@@ -9,6 +9,14 @@ import {
 import type { Environment } from "./environment.js";
 import { terminalText } from "./run.js";
 
+export const LOCK_RECOVERY = "restore spex.lock from Git or run spex update";
+
+/** A version endpoint also returns 404 to a reader without access.
+ * That does not say the entire package is missing. */
+export function unavailableVersion(name: string, version: string, registry: string): string {
+  return `${name} ${version}: the version in spex.lock is unavailable at ${registry} — check registry access, ${LOCK_RECOVERY}`;
+}
+
 /** A reason is advisory. Never download content or hold up a command
  * indefinitely for it, and never consult a different registry. */
 async function noticeRecord(env: Environment, origin: string, name: string, version: string) {
@@ -19,10 +27,10 @@ function yankReason(record?: VersionResource): string {
   return record?.yanked && !record.suppressed ? terminalText(record.yank_reason ?? "").trim() : "";
 }
 
-/** List can refresh a locked release. Install uses only records it
- * already needed. A new solve also tells us which old pins were yanked. */
-export async function yankLines(env: Environment, origin: string, lock: Lock, solve?: {
-  selected: Map<string, VersionResource>; previous: Lock | null; indexes: Map<string, VersionIndexEntry[]>;
+/** List supplies refreshed records. Install uses only records it already
+ * needed. A new solve also tells us which old pins were yanked. */
+export async function yankLines(env: Environment, origin: string, lock: Lock, solve: {
+  selected: Map<string, VersionResource>; previous?: Lock | null; indexes?: Map<string, VersionIndexEntry[]>;
 }): Promise<string[]> {
   const lines = await Promise.all(Object.keys(lock.packages).sort().map(async (name) => {
     const resolution = lock.packages[name]!;
@@ -33,15 +41,15 @@ export async function yankLines(env: Environment, origin: string, lock: Lock, so
       const reason = yankReason(record);
       notices.push(`Warning: ${name} ${version} was yanked${reason ? `: ${reason}` : ""}`);
     };
-    const old = solve?.previous?.packages[name];
+    const old = solve.previous?.packages[name];
     if (old && isRegistrySource(old.source) && old.source.registry === origin && old.source.version !== source.version) {
       const { version, checksum } = old.source;
-      if (solve?.indexes.get(name)?.some((v) => v.version === version && v.checksum === checksum && v.yanked && !v.suppressed)) {
+      if (solve.indexes?.get(name)?.some((v) => v.version === version && v.checksum === checksum && v.yanked && !v.suppressed)) {
         warn(version, await lockedYank(env.cache, name, old, await noticeRecord(env, origin, name, version)));
       }
     }
-    const selected = solve?.selected.get(name);
-    const fresh = source.registry !== origin ? undefined : solve ? selected : await noticeRecord(env, origin, name, source.version);
+    const selected = solve.selected.get(name);
+    const fresh = source.registry === origin ? selected : undefined;
     const yanked = source.registry !== origin && selected?.yanked ? selected : await lockedYank(env.cache, name, resolution, fresh);
     if (yanked) warn(source.version, yanked);
     return notices;

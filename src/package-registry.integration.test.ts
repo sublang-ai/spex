@@ -10,9 +10,10 @@ import { randomUUID } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { stringify } from "yaml";
+import { parse, stringify } from "yaml";
 
 import { packFiles } from "./lib/environment/archive.js";
+import type { LockedFile, RegistrySourceLock } from "./lib/environment/lock.js";
 import { fileCredentialStore } from "./lib/git-host.js";
 import { installPackedCli, runPackedCli, snapshot, type Ran } from "./testing/packed-cli.test.js";
 import { makeRelease, startStandinRegistry, type StandinRegistry } from "./testing/standin-registry.js";
@@ -93,6 +94,115 @@ async function refused(fixture: Fixture, args: string[], cause: string): Promise
   assert.deepEqual(snapshot(fixture.dir), previous, "[cli-13] the lock, installation and project files remain intact");
   return result;
 }
+
+test("cli-18: locked version failures name the release with warm and fresh homes and update repairs it", async () => {
+  const f = await fixture();
+  seed(f, "acme/tool");
+  await ok(f, "add", "acme/tool@1.0.0");
+  const path = join(f.dir, "spex.lock");
+  const lock = parse(readFileSync(path, "utf8"));
+  lock.packages["acme/tool"].source.version = "9.9.9";
+  writeFileSync(path, stringify(lock));
+  for (const home of [f.home, mkdtempSync(join(SCRATCH, "locked-cold-"))]) {
+    const current = { ...f, home };
+    // The stored manifest can explain an edited lock even if list
+    // cannot reach the registry. The fresh home sees the actual 404.
+    f.registry.script.answer("/api/v1/packages/acme/tool/9.9.9", home === f.home ? { status: 503, body: RAW } : null);
+    for (const command of ["list", "install"]) {
+      const before = snapshot(f.dir);
+      f.registry.script.clearRequests();
+      const result = await run(current, command);
+      assert.equal(result.code, command === "list" ? 0 : 1, result.stdout + result.stderr);
+      const message = result.stdout + result.stderr;
+      assert.match(message, /acme\/tool 9\.9\.9: .*spex\.lock.*restore spex\.lock from Git or run spex update/);
+      if (home === f.home) assert.match(message, /1\.0\.0 in meta\.yaml/);
+      else assert.match(message, /unavailable at Fixture Registry/);
+      assert.doesNotMatch(message, /retry|not shared|check the name|ask its owner|Not installed yet.*spex install|(?:Error|TypeError):|\n\s+at /i);
+      assert.deepEqual(snapshot(f.dir), before, `${command} preserves the project`);
+      if (command === "install" && home === f.home) assert.equal(f.registry.script.requests.length, 0);
+      if (command === "install" && home !== f.home) assert.ok(!f.registry.script.requests.includes("GET /api/v1/packages/acme/tool"), "locked install reads no index");
+    }
+  }
+  await ok(f, "update");
+  assert.equal(parse(readFileSync(path, "utf8")).packages["acme/tool"].source.version, "1.0.0");
+  await ok(f, "install");
+});
+
+test("cli-18: locked digest, mode and complete inventory failures give actionable list and install recovery", async () => {
+  for (const change of ["digest", "executable", "extra", "omitted README"] as const) {
+    const f = await fixture();
+    f.registry.script.seed("acme/tool", "1.0.0", packFiles("tool", [
+      { path: "meta.yaml", executable: false, data: Buffer.from(stringify(manifest("acme/tool", "1.0.0", 3, "Tool"))) },
+      { path: "skills/help/SKILL.md", executable: false, data: Buffer.from(SKILL) },
+      { path: "README.md", executable: false, data: Buffer.from("Tool support documentation\n") },
+    ]));
+    await ok(f, "add", "acme/tool@1.0.0");
+    const path = join(f.dir, "spex.lock");
+    const good = readFileSync(path, "utf8");
+    const lock = parse(good) as { packages: Record<string, { files: LockedFile[] }> };
+    const release = lock.packages["acme/tool"]!;
+    const skill = release.files.find((file) => file.path === "skills/help/SKILL.md")!;
+    const registryDigest = skill.sha256;
+    const lockDigest = "0".repeat(64);
+    if (change === "digest") skill.sha256 = lockDigest;
+    if (change === "executable") skill.executable = true;
+    if (change === "extra") release.files.push({ ...skill, path: "skills/help/absent.txt" });
+    if (change === "omitted README") release.files = release.files.filter((file) => file.path !== "README.md");
+    writeFileSync(path, stringify(lock));
+    for (const home of [f.home, mkdtempSync(join(SCRATCH, "inventory-cold-"))]) {
+      for (const command of ["list", "install"]) {
+        const before = snapshot(f.dir);
+        f.registry.script.clearRequests();
+        const result = await run({ ...f, home }, command);
+        const message = result.stdout + result.stderr;
+        assert.equal(result.code, command === "list" ? 0 : 1, `${change}: ${message}`);
+        assert.match(message, /acme\/tool 1\.0\.0: .*restore spex\.lock from Git or run spex update/);
+        assert.doesNotMatch(message, /retry|Not installed yet.*spex install|(?:Error|TypeError):|\n\s+at /i);
+        if (change === "extra") assert.match(message, /spex\.lock lists skills\/help\/absent\.txt, missing from the registry inventory/);
+        else if (change === "omitted README") assert.match(message, /README\.md is absent from spex\.lock/);
+        else assert.match(message, /skills\/help\/SKILL\.md/);
+        if (change === "digest") {
+          assert.ok(message.includes(`SHA-256 in spex.lock: ${lockDigest}, registry: ${registryDigest}`), "each digest names its source");
+        }
+        if (change === "executable") assert.match(message, /execut|mode/i);
+        assert.deepEqual(snapshot(f.dir), before, `${change}: ${command} preserves the project`);
+        if (command === "install") {
+          assert.ok(!f.registry.script.requests.includes("GET /api/v1/packages/acme/tool"), "locked install reads no index");
+          if (home === f.home) assert.equal(f.registry.script.requests.length, 0);
+        }
+      }
+    }
+    await ok(f, "update");
+    assert.equal(readFileSync(path, "utf8"), good, "update restores the registry inventory");
+    rmSync(join(f.dir, ".spex", "packages"), { recursive: true });
+    const before = snapshot(f.dir);
+    assert.match(await ok(f, "list"), /Not installed yet.*spex install/);
+    assert.deepEqual(snapshot(f.dir), before, "ordinary missing-install advice is read-only");
+    await ok(f, "install");
+  }
+});
+
+test("cli-18: locked archive checksum failures label each digest on a fresh clone", async () => {
+  const f = await fixture();
+  seed(f, "acme/tool");
+  await ok(f, "add", "acme/tool");
+  const path = join(f.dir, "spex.lock");
+  const lock = parse(readFileSync(path, "utf8"));
+  const source: RegistrySourceLock = lock.packages["acme/tool"].source;
+  const original = source.checksum;
+  source.checksum = "0".repeat(64);
+  writeFileSync(path, stringify(lock));
+  const cold = { ...f, home: mkdtempSync(join(SCRATCH, "archive-cold-")) };
+  const before = snapshot(f.dir);
+  for (const command of ["list", "install"]) {
+    const result = await run(cold, command);
+    assert.equal(result.code, command === "list" ? 0 : 1);
+    const message = result.stdout + result.stderr;
+    assert.ok(message.includes(`SHA-256 in spex.lock: ${source.checksum}, registry: ${original}`), message);
+    assert.match(message, /restore spex\.lock from Git or run spex update/);
+    assert.deepEqual(snapshot(f.dir), before);
+  }
+});
 
 test("cli-18: version failures distinguish an add argument, a saved range and a suppressed match", async () => {
   const f = await fixture({ "acme/tool": { version: "^3.0.0" } });

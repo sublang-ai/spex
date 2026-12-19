@@ -154,6 +154,13 @@ checked against the digests in `spex.lock` and kept once in the home's
 `store/`, then copied into `.spex/packages/`, as npm copies from its
 cache, so a folder's installed files are its own.
 
+If the registry cannot supply a locked version, check your access to
+that registry. If the version is gone or the files disagree with
+`spex.lock`, restore a known good lock from Git or run `spex update`
+to pick versions allowed by `spex.yaml`. Review the resulting lock
+before committing it. A digest mismatch shows both the value in
+`spex.lock` and the value from the registry.
+
 If two installs overlap in the same project, one may stop with
 `.spex/packages changed meanwhile — retry`. Let the other install finish,
 then run `spex install` again. Spex keeps the other install's packages
@@ -279,9 +286,10 @@ installed version.
   is **Added** to `spex.yaml`, what is **Installed** with its version
   and source — from the registry, from a folder, from Git or built in —
   and the **Skills for agents** with the folders each is placed in. A
-  last line says what to do: `Not installed yet — spex install` after a
-  clone, or what changed with `spex update` once `spex.yaml` or a folder
-  package changed. In a folder with no packages, it says so and names
+  last line suggests `spex install` after a clone or `spex update`
+  when `spex.yaml` or a folder package changed. If Spex can already
+  tell that the locked release cannot be installed, it explains how
+  to repair the lock. In a folder with no packages, it says so and names
   `spex add`.
 - Beneath an installed package that provides a spec, `spex list` says
   where the spec stands, and each package its links wait for:

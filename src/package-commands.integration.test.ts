@@ -785,7 +785,7 @@ test("cli-15: a lock recording the app's built-in at a checksum no registry serv
   write(failing, { "demo/gone": gone, "demo/tool": tool, "sublang/playbooks": builtin });
   const refused = await spex(failing, "install");
   assert.equal(refused.code, 1, `${refused.stdout}${refused.stderr}`);
-  assert.equal(refused.stderr, `spex install: demo/gone: not at ${REGISTRY}, or private — spex login, then retry\n`, "[cli-4] the ordinary package nothing serves named");
+  assert.equal(refused.stderr, `spex install: demo/gone 1.0.0: the version in spex.lock is unavailable at ${REGISTRY} — check registry access, restore spex.lock from Git or run spex update\n`, "[cli-4] the unavailable locked version named");
   assert.equal(existsSync(join(failing, ".spex", "packages")), false, "[cli-4] nothing installed");
 });
 

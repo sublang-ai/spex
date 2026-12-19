@@ -19,7 +19,7 @@ Leave the registry, releases, tags, versions, the checkout's `.claude/` and the 
 
 - [x] A result for every reproduction on the unchanged CLI, with the evidence for each disposition (task 1).
 - [x] Priorities 1–5 covered by fixes, regression tests, specs and user guidance (tasks 2–8).
-- [ ] Resolution and lock failures explained with a recovery that works, and yanks visible to consumers (tasks 9–13).
+- [x] Resolution and lock failures explained with a recovery that works, and yanks visible to consumers (tasks 9–13).
 - [ ] Request changes, empty installs, folder skills and language choices covered (tasks 14–17).
 - [ ] All delivered findings checked against the candidate, with any remaining work named (task 17 or the first delivery after task 8).
 
@@ -63,7 +63,9 @@ Record each finding's correction or evidence for keeping the behavior, including
 12. [x] E57, E11 — Explain a yank and its reason when available on add, install, list and update, including keeping or moving off a locked version. Preserve exact and locked use and range exclusion [[environments-5](../packages/environments.md#environments-5)].
     E57 showed the yank and reason on list and the next locked install without an install request to the registry. Update preserved the project and named active 1.0.0. Setting that version in `spex.yaml` let update succeed [[cli-13](../packages/cli.md#cli-13)].
     E11 warned on exact add, warm and cold install, an unchanged exact update and a dependency moving from 1.2.0 to 1.1.0. Bare add named the yanked release and reason. All 12 replay commands gave the expected result [[cli-18](../packages/cli.md#cli-18)].
-13. [ ] E08, E59, E10 — Distinguish a missing locked version from a missing package and identify lock versus registry digests and inventory differences. Give consistent recovery in install and list without recommending an install that must fail.
+13. [x] E08, E59, E10 — Distinguish a missing locked version from a missing package and identify lock versus registry digests and inventory differences. Give consistent recovery in install and list without recommending an install that must fail.
+    E08 named the unavailable locked version on a registry refusal and the conflicting manifest version with stored files. E59 gave the same cause and recovery in list and install for each case [[cli-13](../packages/cli.md#cli-13)].
+    E10 labeled both digests and identified files missing on either side, including an omitted README with a cached inventory [[environments-21](../packages/environments.md#environments-21)]. In 56 replay commands, 16 refusals preserved the project and update repaired all eight locks. Restoring the lock from Git also worked for all five edits tested [[cli-18](../packages/cli.md#cli-18)].
 14. [ ] E04 — Show the old and new requirements on bare re-add across majors, keeping the caret write [[cli-2](../packages/cli.md#cli-2)].
 15. [ ] E62 — Avoid creating empty agent folders and remove empty placement manifests after the last skill leaves. Preserve user files and required lock, install and line-ending records.
 16. [ ] E70 — Explain in the guide and command help that agents see copied skills and how to refresh them with `spex install` after editing a live folder.
