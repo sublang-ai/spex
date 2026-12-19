@@ -49,7 +49,7 @@ A defect noticed in today's code is still no evidence, and unknown history still
 A listed defect remains an estimate until `guard-history` runs the drafted guard against it, and stays in the ledger whatever that run shows.
 The ledger is one file both skills read: what was searched and up to which commit, then each defect with its fix, introducing commit, trigger, old effect, rule, release and what a check found.
 Either skill writes it only where the person asks.
-A checked row names the guard, the commit that last changed the guard's folder, binding and probes, and the commits replayed, and counts as checked only while that commit is still the last and the working folder holds no change to them or to a file a link in them leads to, an outcome being written only from replays of committed inputs; a repair classed as a change of intent or the opposite direction stays classed.
+A checked row names the guard, the commit that last changed the guard's folder, binding and probes, and the commits replayed, and counts as checked only while that commit is still the last and the working folder holds no change to them or to a file a link in them leads to or the replay carried, an outcome being written only from replays of committed inputs; a repair classed as a change of intent or the opposite direction stays classed.
 A later run searches only what the file says was not covered, sampled parts among them.
 A record of repairs follows where people looked as much as where code breaks, so `guard-candidates` states how far the history can be trusted, and under a thin history lets it decide only between otherwise equal rules while still reading it for the kinds of mistake to look for at the operations of greatest loss.
 

@@ -821,11 +821,15 @@ function treeWriter(tree, record, insensitive) {
         protect.kept.add(hit.slice(0, hit.indexOf(": ")));
         return;
       }
-      if (stands(target)) rmSync(target, { recursive: true, force: true });
-      else if (protect?.isCode(path) && !protect.added.includes(path)) protect.added.push(path);
+      const existed = stands(target);
+      if (existed) rmSync(target, { recursive: true, force: true });
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, bytes, { mode });
       chmodSync(target, mode);
+      // Whether a new file is code is decided once it is laid, by the
+      // identity of where it landed: a folder made on the way may be one
+      // a declared entry of the code, lacking until now, resolves to.
+      if (!existed && protect?.isCode(path) && !protect.added.includes(path)) protect.added.push(path);
     },
     /** Remove what stands at `path` but the code, which stays and is
      * noted. */
@@ -1219,6 +1223,7 @@ function asText(summary) {
   else out.push(`Verifier: ${summary.verifier} (the run reports Spex ${summary.verifierReported})`);
   out.push(`Check record: ${summary.checkRecord}`);
   if (summary.redeclared) out.push("Declaration: replaced by --with, so the model check and the proofs run again");
+  if (summary.options.carry.length > 0) out.push(`Carried from the working folder: ${summary.options.carry.join(", ")}`);
   const how = summary.modulesHow;
   if (summary.modules === null) out.push("Modules: none");
   else if (how.how === "cloned") {
@@ -2373,7 +2378,11 @@ function codeTest(lists, full) {
     if (parts.includes("node_modules") || parts.includes(".git")) return false;
     const byWords = under(path, lists.files) && (lists.code.length === 0 || under(path, lists.code));
     const byIdentity = lists.files.some((entry) => reaches(entry, path)) && (lists.code.length === 0 || lists.code.some((entry) => reaches(entry, path)));
-    return byWords || byIdentity;
+    // Where it lands under an entry of the code, the entry being of the
+    // files by its words, however that entry is reached: through a link
+    // to a folder beside the files, one an overlay may have just made.
+    const byEntry = lists.code.some((entry) => under(entry, lists.files) && reaches(entry, path));
+    return byWords || byIdentity || byEntry;
   };
   const isProbe = (path) => {
     const reached = real(full(path));

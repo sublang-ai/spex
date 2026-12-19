@@ -1783,6 +1783,33 @@ test('a folder of the code, reached through a link, is the code\'s: today\'s spe
   }
 });
 
+test('a file a --carry or --with lays under a declared folder of the code the tree lacks, reached through a link, is reported as added under code once laid; the carried paths are named', () => {
+  // Code names a folder the commit lacks, src/parts/schemas/missing, which
+  // resolves through the link src/parts/schemas to specs/schemas/missing.
+  const declared = BINDING_YAML.replace(/^code:\n(?: {2}- .*\n)+/m, 'code:\n  - src/store.js\n  - src/parts/schemas/missing\n');
+  write(project, 'specs/schemas/missing/driver.mjs', 'export const driver = 1;\n');
+  const over = path.join(outside, 'over-missing-folder');
+  write(over, 'specs/schemas/missing/other.json', 'over\n');
+  try {
+    withFile(BINDING_FILE, declared, () => {
+      const carried = replay(['--guard', 'demo-1', '--at', LINKED_FOLDER, '--carry', 'specs/schemas/missing/driver.mjs']);
+      assert.equal(carried.status, 0, carried.stderr);
+      assert.equal(fs.readFileSync(path.join(carried.keep, 'tree', 'src', 'parts', 'schemas', 'missing', 'driver.mjs'), 'utf8'), 'export const driver = 1;\n');
+      assert.deepEqual(carried.summary.addedUnderCode, ['specs/schemas/missing/driver.mjs']);
+      assert.match(carried.stdout, /^Added under code:\n {2}specs\/schemas\/missing\/driver\.mjs$/m);
+      assert.match(carried.stdout, /^Carried from the working folder: specs\/schemas\/missing\/driver\.mjs$/m);
+
+      const laid = replay(['--guard', 'demo-1', '--at', LINKED_FOLDER, '--with', over]);
+      assert.equal(laid.status, 0, laid.stderr);
+      assert.deepEqual(laid.summary.addedUnderCode, ['specs/schemas/missing/other.json']);
+      assert.doesNotMatch(laid.stdout, /^Carried from the working folder/m);
+    });
+  } finally {
+    fs.rmSync(path.join(project, 'specs', 'schemas'), { recursive: true });
+  }
+  assert.equal(git('status', '--porcelain'), '', 'the fixture is as it was');
+});
+
 test('a kept fault\'s verdict from the last run Spex made of its copy says that the kept files cannot tell whether Spex stopped that run', () => {
   const r = replay(['--guard', 'demo-1', '--at', 'HEAD', '--fault', FAULT, '--sequence', 'a value is lost'], { env: { STANDIN_FAULT_RECORDS: '1' } });
   assert.equal(r.status, 0, r.stderr);
