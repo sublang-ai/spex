@@ -1,10 +1,10 @@
 ---
 name: guard-candidates
-description: Recommends the most valuable unguarded rules for Spex guards from specifications, code, tests, fixes and issue or pull request history. Works with complete, partial or no specs. Use when asked which rules to guard, where to start with formal verification or which defects a guard could catch. Gives recommendations only. Use guard to draft a chosen rule.
+description: Recommends the most valuable unguarded rules for Spex guards from specifications, code, tests and the project's defect history in commits, issues, pull requests or a bug tracker. Puts rules that past defects prove ahead of rules of comparable loss that none does. Works with complete, partial or no specs. Use when asked which rules to guard, where to start with formal verification or which defects a guard could catch. Gives recommendations only. Use guard to draft a chosen rule and guard-history to check a drafted guard against the past defects.
 license: Apache-2.0
 metadata:
   author: sublang-ai
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -18,7 +18,7 @@ A **guard** protects one **rule** on every change. It proves the rule on a small
 
 ## Step 1. Establish what a guard can check here
 
-Read project guidance, purpose and limits. Inspect the actual entry points, background jobs, major effects and shared controls. Read the spec index, guard decisions, definitions and examples where available. Check for tests, accessible history and issue or pull request sources. Find out what a model can expose and a binding can drive and observe.
+Read project guidance, purpose and limits. Inspect the actual entry points, background jobs, major effects and shared controls. Read the spec index, guard decisions, definitions and examples where available. Check for tests, accessible history and issue or pull request sources. Note every source of past defects the project has: version history, issues, pull requests, a bug tracker, change logs. Find out what a model can expose and a binding can drive and observe.
 
 If missing context could change the selection, **ask the user once** for what is missing, for example “Are there important losses to prioritize, or issues, PRs or incidents I should include? Links, exports or a date range help.” Use what they already supplied. Continue with available evidence if they have none or cannot answer. Never ask them to classify their specs.
 
@@ -28,9 +28,11 @@ Inspect each direct folder under `guards/` except `bindings`. For every existing
 
 Read every behavior item of every spec package in full within scope, including long packages and the project's own checking and automation tools. Follow cross-references. Map each consequential operation, its routes and effects to the promises actually stated. Check the match in both directions. A package name, a file count or the existence of `specs/` tells you little about coverage.
 
-- **Specified behavior.** Use the current requirements as intent. Trace them to code and assertions. If they cover the operations, proceed with that inventory. Investigate history where it could change a close decision or the user requests it.
+- **Specified behavior.** Use the current requirements as intent. Trace them to code and assertions. If they cover the operations, proceed with that inventory and add the defect ledger below.
 - **Gaps.** Follow [Mining project evidence](references/project-evidence.md) and the [ranking criteria](references/ranking.md) for every uncovered operation or clause, and for historical analysis. With no specs or only specs supporting existing guards, survey the whole scope this way. Start from intended outcomes, trace writers, compare tests with recent changes and check serious repairs. Continue even without Git or a tracker.
 - **Mixed evidence.** Merge both sources into one inventory before ranking. Cite item IDs where available and file and symbol otherwise. Label inferred promises and assumptions. Where implementation and intent disagree, keep the stated requirement and flag the conflict for the person. A current implementation alone cannot establish intent.
+
+**Build a defect ledger.** Where the project has version history, issues or a tracker, list its repaired defects before ranking, whatever the specs cover. Follow [Review the defect history](references/project-evidence.md#review-the-defect-history). For each serious repair record the fix, the commit that introduced the defect, the trigger and the old wrong result. Attribute it to the one rule that most directly forbids that result, after checking it against the exclusions, and count it under no other rule. The ledger is the one search of the history: readers of the inventory take their candidates' defects from it. Add an inventory line for any rule the ledger shows and the specs or the survey missed. A defect of a promise an existing guard already protects goes with the exclusions. A defect you notice in today's code is no entry: only a repaired one is evidence. Record the sources, the range read and any sample.
 
 Only the lead assigns readers. With subagents, divide packages or operations among them, splitting long ones. Give each the read-only scope, exclusions, steps 2 through 5 and applicable references. Without subagents, use separate passes.
 
@@ -85,6 +87,8 @@ Score Loss, Escape, Fit and Fault from 1 to 5 each. Keep a short reason for each
 
 **Fault.** Name one small change a refactor might make, such as narrowing a comparison, trying one more destination or acting on an earlier snapshot. Say which observation would expose it. Score its plausibility and precision. Without a credible fault or a way to check the real effect, set the rule aside.
 
+**History.** List the ledger's defects that this exact rule forbids. Each is a confirmed production repair whose trigger reaches a violation in the model and whose old effect the observation would show. Give the fix and the introducing commit of each. Count independent repairs separately, the rounds of review of one unmerged change as one repair, and neither the opposite direction, a refusal of something permitted, nor a change of intent, where the specs of the day required the old effect. Say whether each defect reached released code. Write `none found` for a history you searched and `unknown` where there is none to search. Where a past defect fits, name it as the fault to keep: a restored defect is a fault nobody has to imagine.
+
 **Last barrier.** With the proposed fault present, what independent check can still distinguish the bad history from the good one before the loss? Name it and the routes it covers. A check that would accept either target, or that saw only an earlier version, cannot prevent that substitution. Give priority to the rule where the last opportunity to prevent the loss disappears.
 
 **Reach.** Identify how often the effect occurs and who depends on it. Use reach and the convenience of existing test hooks to settle close comparisons once the consequences and the value added by a guard are comparable. Finding a defect today earns no points.
@@ -93,7 +97,11 @@ Score Loss, Escape, Fit and Fault from 1 to 5 each. Keep a short reason for each
 
 Name the project's kinds of harm by who loses what. Group different causes of the same harm. Keep distinct interests visible even when the same operation puts them at risk.
 
-**Rank by loss first.** Among rules a guard can check, compare the losses in words even when both scored 5. Prefer a direct, irreversible loss with no further barrier over damage to replaceable state whose lasting cost depends on another action. Then compare what ordinary tests miss, how faithfully a guard can check the effect and the strength of the fault. For comparable losses weigh confirmed serious failures, independent recurrence and reach. When several paths enforce the same outcome, prefer the rule at the effect over one path's internal safeguard if it catches the same loss. Do not count one repair again for its test or edit. Unknown history carries no penalty. Do not add the four numbers.
+**Rank by loss first.** Among rules a guard can check, compare the losses in words even when both scored 5. Prefer a direct, irreversible loss with no further barrier over damage to replaceable state whose lasting cost depends on another action. Then compare what ordinary tests miss, how faithfully a guard can check the effect and the strength of the fault. For comparable losses weigh confirmed serious failures, independent recurrence and reach. When several paths enforce the same outcome, prefer the rule at the effect over one path's internal safeguard if it catches the same loss. Do not count one repair again for its test or edit. Unknown history carries no penalty. A searched history that shows no defect of a rule counts as the next paragraph says. Do not add the four numbers.
+
+**Let history decide between comparable losses.** The order is loss, then spread across harms, then history. Within one kind of harm, and among the places left after each serious harm has its first pick, a rule that past defects prove comes before a rule of comparable loss that none does. The first has broken in this project. Prefer a rule repaired in several independent changes to one repaired once. History never takes a serious harm's only place: where the strongest rule for a harm has no past defect, recommend it and mark it `no past defect`.
+
+Count a missing defect against a rule only where the comparison is fair: its code has been open to change for about as long as the code of the rules that have defects, and the search covered both alike. For young code, a sampled history or none, write `unknown`, rank without it and say so.
 
 **Choose first picks.** For each serious kind of harm, nominate its strongest rule of state and order and its strongest barrier on every route where they exist. One rule may earn both. Prefer the decision that commits the harm over earlier preparation.
 
@@ -124,6 +132,8 @@ Check the following even where the lists agree.
 2. Reconsider serious exclusions and low scores. For any rejection based on a shared check, repeated checks or tests that catch their removal, explain what would catch the fault in section 3 that keeps every check. Did a different route, a claim assembled from different observations or a person's intervening action escape notice? Apply the same objections to your favorites.
 3. Compare the strongest omission in each kind of harm with the weakest finalist. Assume each proposed fault in turn and let everything else work correctly. What harm remains, who can still prevent it, and what could an ordinary fixture settle? Repeat the comparison without credit for a convenient hook or a defect found today.
 
+4. Reread the fix behind each past defect a finalist claims. Would the old code have reached the forbidden outcome of the rule as stated, where the proposed observation looks? Drop a claim that fails. For each finalist marked `no past defect`, name the strongest omitted rule that has one and the loss that justifies the choice.
+
 Change the list where the answers warrant it. Check that each first pick is present or lost an explicit comparison. Reapply the tests in section 5 for shared mechanisms and operations.
 
 ## Step 7. Report
@@ -131,9 +141,11 @@ Change the list where the answers warrant it. Check that each first pick is pres
 State scope, how well the specs cover it, sources used and gaps. Give these in order.
 
 - **Already guarded.** Identify the precise requirements and item IDs excluded in section 1. Distinguish uncertain matches.
-- **The n rules.** Give one ranked list, naming the harm for each. State one complete promise in plain language with scope, exceptions, source file and symbol, and item IDs where present. Mark inferences. Give a permitted history and a forbidden outcome, loss, test gap, model state and events, real observation, plausible fault and remaining protection. When mining, include the assertion, change and historical evidence described in the guide, how it affected selection and the limits of any estimates.
+- **The n rules.** Give one ranked list, naming the harm for each. State one complete promise in plain language with scope, exceptions, source file and symbol, and item IDs where present. Mark inferences. Give a permitted history and a forbidden outcome, loss, test gap, model state and events, real observation, plausible fault and remaining protection. Give each rule's past defects with their fixes and introducing commits, or `none found` or `unknown` as step 4 says, with the mark `no past defect` of step 5. When mining, include the assertion, change and historical evidence described in the guide, how it affected selection and the limits of any estimates.
 - **Alternates.** Give the next five eligible rules where available, each with its source and the comparison that cost it a place.
 - **Set aside.** Give the strongest exclusions with sources and reasons.
+
+A past defect listed here is an estimate until a guard is checked against it. Once a recommended rule has a guard, `guard-history` runs that guard on the commit that introduced each defect. The ledger stays as it is whatever the replays show: a defect the guard does not reach is still a breach of the rule, and a reason to strengthen the guard.
 
 If fewer than `n` qualify, explain the shortfall. Keep possible defects noticed while reading separate from the ranking. The person decides which rules deserve a guard.
 

@@ -7,6 +7,8 @@ Use the same order with or without history. Compare loss, escape, fit and fault 
 
 ## Weigh evidence and reach
 
+Within one kind of harm, a rule that past defects prove comes before a rule of comparable loss with none found in a searched history. A decision repaired in several independent changes is likely to break again. A decision that as many changes over as long a time left unrepaired is one ordinary tests and review have held so far. A serious harm keeps its first pick even where that rule has no past defect.
+
 High official priority and recurrence across independent fixes raise a rule’s priority. Weigh the next tier separately when the patch demonstrates serious consequences. A partial sample cannot establish defect rates. Leave unavailable evidence unknown.
 
 A shared control can fail across every operation it mediates. Even one confirmed failure there can outweigh several on a local boundary or optional variant. Ask how far damage propagates. Include people and systems that rely on intermediate records or future obligations, even when today's total is correct. For comparable losses, bring recurring high-priority failures across workflows to the cutoff before an isolated variant with a decisive direct test. Try a short history that exposes the error before rejecting a complex domain as too large to model.

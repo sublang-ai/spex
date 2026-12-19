@@ -1,36 +1,68 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
 
-# The ten rules most worth a guard
+# The rules most worth a guard
 
-The reference list: the ten rules of this repository's specs that Claude Fable 5.2 and GPT-6.3 Astra, proposing independently over three rounds, agreed are the most valuable and critical to protect with a guard.
-It was read from the tree at `45d28dd9`, after DR-255; `environments-55` and `environments-57` were already guarded and are not in it.
-Both round-3 proposals name nine of these ten and `environments-7` (overtaken install) as the tenth; the owner then put `scaffold-23`, the agents' first alternate among project-file rules, in its place as the least critical of the `environments` rules.
-They are listed by kind of harm, not by priority.
-Each is one requirement, to be split out of its item where the item holds several.
+The reference list: the rules of this repository whose guard has been shown, on the repository's own history, to stop at least one defect the code really had.
+Each guard was checked as it stands today against the code of past commits by the [`guard-history`](../../skills/guard-history/SKILL.md) skill, at `cbe7f946`.
+A rule stays on this list only while its guard stops a past defect.
 
-| # | Item | The rule | Harm if it breaks |
-| --- | --- | --- | --- |
-| 1 | `environments-12` | Every call to a registry carries only that registry origin's own registry-purpose credential, or none; never a Space grant or another origin's token. | A credential disclosed to the wrong service |
-| 2 | `storage-19` | A credential write or removal takes effect only while the stored pair still equals, in every field, the pair the writer read; a stale refresh, refusal or sign-out changes nothing. | A signed-out credential returns, or a fresh sign-in is erased |
-| 3 | `environments-38` | An exact install asks only the registry its lock records, or an explicitly trusted mapping of it; never every signed-in service. | Private package names disclosed; a package taken from another source |
-| 4 | `environments-7` (integrity) | No file whose bytes differ from the digest the lock records is installed; a stored file that no longer matches when copied fails the install. | Altered skills and playbooks installed as the locked release |
-| 5 | `scaffold-23`, with `scaffold-11` | `spex scaffold --update` overwrites a seed file only while its content is a bundled version of that seed; a seed the person changed is left exactly as it is. | A person's own spec edits overwritten |
-| 6 | `cli-9`, `environments-59` | A publication naming `<org>/<pkg>` never uploads a release whose manifest names another package. | The wrong package published under a trusted name |
-| 7 | `environments-8` | A placement never changes or removes a skill folder the reader put there, under a placed name included. | A person's own skills destroyed |
-| 8 | `guards-76`, with `guards-62` and `guards-63` | A guard's check record names as checked only the model files a run checked and proved, so a later run skips those steps for nothing else. | Every later run reports a rule proved that no run proved |
-| 9 | `guards-71` | A forbidden case counts as reproduced by a kept fault only where a sequence on that fault's copy holds every field the case's steps state and the rule forbids the effect at its last step. | An approved case that nothing exercises is credited as protected |
-| 10 | `guards-65`, with `guards-25` and `guards-27` | Where the agent's command that brings a guard in step changed code a rule depends on, a kept fault that still applied, an approved item or an approval record, the guard does not pass and the run is not fit to publish. | An agent authorizes its own change to what a person approved |
+A guard **stops** a defect where, on a commit that had it, the guard's run finds the defect's own sequence of events ending in an effect the rule forbids, and on a **control** commit without it the guard validates the code and the same sequence ends as the model says.
 
-## First alternates
+| Outcome | With the defect | Control |
+| --- | --- | --- |
+| Stopped at its commit | the commit that introduced the defect | its parent, or the fix where the defect came with the behavior |
+| Stopped before its fix | the fix's parent | the fix |
 
-Rules both agents ranked next, for a list longer than ten: `environments-7` (an overtaken install replaces the installed tree only while the root, the lock and `spex.yaml` still stand as it read them; in the agreed ten until the owner's change), `guards-24` (a kept fault is caught only by a judged forbidden record), `environments-5` (a resolved lock satisfies every requirement), `environments-47` (fresh authorization before an upload), `git-host-31` (registry and Space credentials at one origin kept apart).
+## The rules and the defects their guards stop
+
+| Guard | The rule | Past defect | Introduced | Fixed | Outcome |
+| --- | --- | --- | --- | --- | --- |
+| `scaffold-41` | `spex scaffold --update` leaves a seed file that matches no bundled version exactly as it is. | An edit saved between the update's read of a seed and its write was replaced by the template. | `9a633abd` | `0f8df5e0` | Stopped at its commit |
+| | | A file the person created where a seed was missing, after the update found it missing, was overwritten. | `42751067` | `0f8df5e0` | Stopped at its commit |
+| `environments-75` | A publication naming `<org>/<pkg>` uploads no release whose manifest names another package. | A manifest changed to name another package while the command waited for the registry was uploaded as that other package. | `3d1b7eed` | `13cc1c78` | Stopped at its commit, with the fix as control: the defect came with the wait |
+| `guards-80` | A check record names as checked only the model files a run loaded and found to pass. | A model file edited just after loading was recorded as checked and proved. | `415f3a75` | `629e1de2` | Stopped at its commit, against a later control, `c75822d4`: the fix and `b5be31f2` between them still differ from the model on when a run may skip |
+| `environments-77` | A placement never changes or removes a skill folder the reader put there. | A second install wrote a skill over the reader's folder put where that skill had been placed. | `4554d488` | `fee28556` | Stopped before its fix |
+| | | An install that no longer selected a skill removed the reader's folder under its name. | `4554d488` | `fee28556` | Stopped before its fix |
+| | | Removing the placed skills deleted the reader's folder under a recorded name. | `1b2372bb` | `fee28556` | Stopped before its fix |
+| | | A folder the reader put while an install staged a skill was moved aside and deleted. | `15d0fb86` | `fee28556` | Stopped before its fix |
+| `environments-73` | No file whose bytes differ from the digest the lock records is installed. | An install put a stored file into the tree without checking it again, so bytes altered in the store were installed. | `f96a6010`, the first `spex install`, with library code from `a7ff3e08` | `fc2f4442` | Stopped before its fix, and seen on `0a58d44d`, the earliest commit the binding drives |
+| `storage-67` | A credential write or removal takes effect only while the stored pair still equals the pair the writer read. | A registry's refusal of an earlier request removed a newer pair that kept the same access secret. | `f96a6010`, the first command to take that route, with library code from `17f90eb9` | `2b1137db` | Stopped before its fix |
+| `guards-82` | A change by the agent's command to what a person approved keeps the guard from passing. | An approved item changed only in the agent's commit was read as approved. | `165f5628` | `189cbb76` | Stopped before its fix |
+| | | A change written after the command returned was not counted, and the guard passed. The tests make that change from a module Spex loads, which stands in for a process the command left running. | `165f5628` | `4afcc1b5` | Stopped before its fix, against a later control, `189cbb76`, the next commit: the fix still held the defect above |
+
+The introducing commits of `environments-77`, `environments-73`, `storage-67` and `guards-82` could not be driven by today's bindings: their trees keep the code in an earlier package with dependencies no longer installed, or lack a file the binding names.
+
+Shown only by reversing the fix on today's code, where the guard catches the defect as a kept fault:
+
+- `storage-67`: credential writes made without comparing the stored pair, fixed by `95937d75`.
+- `scaffold-41`: a framework file written through a hard link into an edited seed, fixed by `0f8df5e0`. No forbidden case names that effect yet.
+
+Out of the guard's reach, and a reason to strengthen it:
+
+- `guards-82`: a guard named twice on the command line was checked twice, and its second block passed after an agent changed the code (fixed by `6778e31d`). The guard's tests never name a guard twice.
+- `environments-71`: an install handed no mapping asked its default registry (fixed by `0e24062e`), on a library path the binding does not drive.
+
+## Rules taken off the list
+
+Five guards stop no past defect.
+A search of the history by Claude Opus 5.5, checked independently by GPT-6.3 Astra, found no repaired defect that their rules forbid and their bindings observe.
+The guards remain in the repository; whether to keep them is the owner's decision.
+
+| Guard | The rule | Nearest repairs, and why they do not count |
+| --- | --- | --- |
+| `environments-56` | A standing copy of a placed spec keeps its path, and only the other packages are reported blocked. | `6000e8ca` changed which copy is placed. The guard fails on the code before it and validates the code after, but the specs of that day required the old effect: a change of intent, not a defect. |
+| `environments-69` | A call to a registry carries only that registry origin's own registry-purpose credential, or none. | `503278ed` stopped sending a Space grant to a registry at the Space's origin, which the specs of that day required. |
+| `environments-71` | An exact install asks only the registry its lock records, or an explicitly trusted mapping of it. | `0e24062e`, above, is a breach of the rule that the binding cannot reach. |
+| `environments-58` | An install leaves an edited placed spec where it is and unchanged. | `e8e0cce0`, `1aee6e48` and `0b05442b` repaired untouched copies left stale, the opposite direction. |
+| `guards-78` | A forbidden case counts as reproduced by a kept fault only on a full match on that fault's copy. | `48384910` repaired credit for a violation the project's own code also gave, which another rule forbids. |
 
 ## What decided the list
 
-- **Loss**: irreversible and silent losses first — a disclosed credential, an unintended publication, a person's files destroyed, a false statement that a rule is protected.
-- **Tests miss it**: stale answers, overtaken operations, bookkeeping across several runs, and several code paths to one effect.
-- **Guard fit**: a small model of events with one forbidden effect, real code that a module or the existing fixtures can drive, and one small believable defect to keep as the fault.
-- **A last barrier**: a rule ranks higher where no other check stands behind it.
+- **A past defect, replayed**: the guard fails on real code that had the defect, at the defect's own sequence, and validates real code without it.
+- **Loss**: irreversible and silent losses first, such as a person's files destroyed, an unintended publication, altered files installed as the locked release or a false statement that a rule is protected.
+- **Guard fit**: a small model of events with one forbidden effect, and real code that a module or the existing fixtures can drive.
 - **Not a guard's work**: a stateless predicate, text parsing, filesystem identity, or an effect that happens in an outside service, however much it protects.
-- **Spread**: the ten cover every kind of harm before any kind takes a further rule, and two rules on one mechanism both stay only where each can break while the other holds.
+
+For six of the seven rules the fix was committed on the day the guard was added; only `environments-73` had its defect repaired weeks earlier.
+A search of the history made before those guards were drafted would therefore have found little, which is why [`guard-candidates`](../../skills/guard-candidates/SKILL.md) lets a serious harm keep its strongest rule even with no past defect, marked as such.

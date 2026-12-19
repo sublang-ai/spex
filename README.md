@@ -163,7 +163,8 @@ npx skills add sublang-ai/spex --skill guard-candidates
 Ask your agent, “Use guard-candidates to find the five most valuable rules to guard in this project.”
 It checks what your guards already protect, reads the requirements you have and infers missing rules from code, tests and change history.
 It may ask for issue reports or pull requests that could change the ranking.
-Where it can trace a fix, it estimates which past failures a guard could have caught.
+Where it can trace a fix, it lists the past defects each rule forbids and the commit that introduced each one.
+Between rules of comparable loss within one kind of harm, it puts a rule that past defects prove first, while each serious kind of harm keeps its strongest rule.
 You get one shortlist with examples of what should pass and fail, what ordinary tests might miss and where to observe the difference.
 The skill leaves your project unchanged.
 
@@ -233,6 +234,20 @@ A full run checks every guard from scratch.
 This repository [checks its own guards](guards) without an agent and runs full verification for releases.
 [Pull requests limited to selected documentation and skill files](#development) skip guard verification.
 [Guard your first rule](docs/guard-quickstart.md) is the whole path on one page, from finding a rule to CI, and [Guards](docs/guards.md) explains guards in full.
+
+### Check a guard against past defects
+
+Use [`guard-history`](skills/guard-history/SKILL.md) to see which real bugs a guard would have stopped.
+
+```sh
+npx skills add sublang-ai/spex --skill guard-history
+```
+
+Ask your agent, “Use guard-history to show which past defects payments-3 would have stopped.”
+It finds repaired defects in your history, issues and pull requests.
+It then runs the guard as it stands on commits that had each defect, the one just before its fix and the one that introduced it, and on a control commit without it.
+It reports each defect as stopped at its commit, stopped before its fix, flagged, seen, caught when restored, not stopped or not shown.
+Each run happens in a folder outside your project, so your project stays unchanged.
 
 ## Development
 

@@ -53,6 +53,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from `@sublang/spex/environment`, with code `installed_tree_busy` and
   the installed tree's path in `file`, after waiting one second for
   another writer. Wait for that writer to finish, then retry.
+- The `guard-history` skill 1.0.0 shows which past defects a guard would
+  have stopped. It finds repaired defects in your history, issues and
+  pull requests, then runs the guard as it stands on commits that had each
+  defect, the one before its fix and the one that introduced it, and on a
+  control commit without it, in a folder outside your project. Install it with
+  `npx skills add sublang-ai/spex --skill guard-history` and
+  [ask about a guard](README.md#check-a-guard-against-past-defects).
 
 ### Changed
 
@@ -104,6 +111,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with `npx skills add sublang-ai/spex --skill guard-candidates` and
   [ask for one shortlist](README.md#find-rules-to-guard). See the
   [upgrade guide](docs/upgrading.md#from-rule-miner) to keep your ranking preferences.
+- `guard-candidates` 2.1.0 lists the repaired defects of your history
+  before ranking, gives each recommended rule its past defects with
+  their fixes and introducing commits, and, between rules of comparable
+  loss within one kind of harm, puts a rule that past defects prove first.
+  Each serious kind of harm keeps its strongest rule, marked
+  `no past defect` where it has none.
 - [Documentation and skill changes](specs/packages/release.md#release-63),
   including SVG diagrams directly in `docs/assets/`, get a shorter
   pre-push check and CI run. Other pull requests run the

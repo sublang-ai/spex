@@ -23,9 +23,11 @@ Start with the highest official defect priorities regardless of resolution. Sear
 
 For shared controls and related writers, search beyond recent changes by outcome and symbol, including older names. For each serious repair look for the same failure in another operation. Recent fixes to a response can obscure older repairs to the effect itself.
 
-Read each production diff. Record the trigger and the old, observable wrong result. Support a candidate, create one or explain the exclusion. Collapse aliases, backports, follow-ups and the accompanying test into one event. Attribute a defect to the rule that most directly detects it.
+Read each production diff. Record the trigger and the old, observable wrong result. Find the commit that introduced the defect: take the lines the fix removed or changed and ask who wrote them, with `git blame` on the fix's parent or `git log -S` for the defective expression, following renames and passing over commits that only moved the lines. Note whether the defect came with the commit that first added the behavior. Where the introducing commit cannot be told, record it as unknown. Support a candidate, create one or explain the exclusion. Collapse aliases, backports, follow-ups and the accompanying test into one event. Attribute a defect to the rule that most directly detects it.
 
-Credit a confirmed production fix only when the trigger could reach a violation of this exact rule in a model and a case would very likely distinguish the old effect from the repaired one in the application. Separate opposite directions. Refusing a permitted action provides no evidence of allowing a forbidden one. Exclude fixes confined to an exception outside the proposed scope, test-only changes and nearby symptoms. When joint review is requested, count only agreed matches.
+A breach found while an earlier guard was drafted, and then repaired, is a past defect like any other. So is a repair a reviewer asked for before release: the defect was committed and ordinary tests let it through.
+
+Credit a confirmed production fix only when the trigger could reach a violation of this exact rule in a model and a case would very likely distinguish the old effect from the repaired one in the application. Separate opposite directions. Refusing a permitted action provides no evidence of allowing a forbidden one. Separate a change of intent too: read the specs and decisions at the fix's parent, and where they required the old effect, the repair is no defect of the rule. Exclude fixes confined to an exception outside the proposed scope, test-only changes and nearby symptoms. When joint review is requested, count only agreed matches.
 
 ## Compare assertions with recent changes
 
@@ -51,6 +53,6 @@ Challenge speculative histories equally. If a patch fixed a local decision and d
 
 ## Return the evidence with each rule
 
-Add counts of distinct serious fixes by official priority with issue or commit IDs and a short reason for each match. Separate inferred impact. Show zero for no qualifying match in the reviewed sample and unknown for unavailable evidence. Deduplicate any overall total. Label likely detections as estimates.
+Add counts of distinct serious fixes by official priority with issue or commit IDs, each with its introducing commit where known, and a short reason for each match. Separate inferred impact. Show zero for no qualifying match in the reviewed sample and unknown for unavailable evidence. Deduplicate any overall total. Label likely detections as estimates.
 
 For each rule, briefly identify a relevant assertion and a substantive edit where available. State the window and grouping. Explain which choices these signals changed, or why none. Distinguish missing evidence from an observed gap.

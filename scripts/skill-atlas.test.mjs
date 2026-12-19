@@ -3377,12 +3377,12 @@ test('the zh-CN catalog holds every text the page looks up, and no other (skill-
   assert.deepEqual(Object.keys(catalog.messages).filter((k) => !keys.has(k)), [], 'zh-CN entries the page never looks up');
 });
 
-// agent-skills-7, agent-skills-8, agent-skills-14, agent-skills-18 and agent-skills-20 (specs/packages/agent-skills.md).
+// agent-skills-7, agent-skills-8, agent-skills-14, agent-skills-18, agent-skills-20 and agent-skills-24 (specs/packages/agent-skills.md).
 describe('the repository\'s skills', () => {
   const SKILLS = path.join(REPO, 'skills');
   const DESCRIPTION_MAX = 1024; // Agent Skills specification: description at most 1024 characters
   const BODY_MAX_LINES = 500; // Agent Skills specification: SKILL.md body at most 500 lines
-  const SHIPPED = ['code', 'review', 'decide', 'skill-atlas', 'guard', 'guard-candidates'];
+  const SHIPPED = ['code', 'review', 'decide', 'skill-atlas', 'guard', 'guard-candidates', 'guard-history'];
   const folders = fs.readdirSync(SKILLS, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name);
   // The repository's skills/ alone: an empty project, no home folder, no plugins and a state folder of its own,
   // so nothing installed on this machine can change what is reported.
@@ -3398,7 +3398,7 @@ describe('the repository\'s skills', () => {
   });
   const byName = (n) => atlas.skills.find((s) => s.name === n);
 
-  test('the scan of skills/ alone reports code, review, decide, skill-atlas, guard and guard-candidates (agent-skills-8, agent-skills-14, agent-skills-18, agent-skills-20)', () => {
+  test('the scan of skills/ alone reports code, review, decide, skill-atlas, guard, guard-candidates and guard-history (agent-skills-8, agent-skills-14, agent-skills-18, agent-skills-20, agent-skills-24)', () => {
     assert.ok(atlas.roots.every((r) => r.scope === 'extra'), `only skills/ is scanned: ${atlas.roots.map((r) => r.id)}`);
     for (const n of SHIPPED) {
       const skill = byName(n);
@@ -4231,6 +4231,11 @@ describe('the repository\'s skills', () => {
     assert.match(read, /item ID or source, operation or mode, effect, and condition/);
     assert.match(read, /different harm possible, give each its own inventory line, observation and fault/);
     assert.match(read, /Different ways of triggering one prohibition belong together/);
+    assert.match(guarded, /Note every source of past defects the project has/);
+    assert.match(read, /\*\*Build a defect ledger\.\*\* Where the project has version history, issues or a tracker, list its repaired defects before ranking, whatever the specs cover/);
+    assert.match(read, /checking it against the exclusions, and count it under no other rule/);
+    assert.match(read, /Add an inventory line for any rule the ledger shows and the specs or the survey missed/);
+    assert.match(read, /only a repaired one is evidence/);
 
     const [modelChecks, exclusions] = model.split('Set aside, with a reason');
     assert.ok(exclusions, 'step 3 gives reasons for exclusions after testing where a model adds value');
@@ -4247,8 +4252,20 @@ describe('the repository\'s skills', () => {
     assert.match(weigh, /no relevant test.*hypothetical.*Missing tests alone/);
     assert.match(weigh, /Give priority to the rule where the last opportunity to prevent the loss disappears/);
     assert.match(weigh, /Finding a defect today earns no points/);
+    assert.match(weigh, /\*\*History\.\*\* List the ledger's defects that this exact rule forbids.*Give the fix and the introducing commit of each/);
+    assert.match(weigh, /rounds of review of one unmerged change as one repair/);
+    assert.match(weigh, /nor a change of intent, where the specs of the day required the old effect/);
+    assert.match(weigh, /Write `none found` for a history you searched and `unknown` where there is none to search/);
+    assert.match(weigh, /Where a past defect fits, name it as the fault to keep/);
 
     assert.match(choose, /Rank by loss first.*Do not add the four numbers/);
+    assert.match(choose, /A searched history that shows no defect of a rule counts as the next paragraph says/);
+    assert.match(choose, /\*\*Let history decide between comparable losses\.\*\* The order is loss, then spread across harms, then history\./);
+    assert.match(choose, /Within one kind of harm, and among the places left after each serious harm has its first pick, a rule that past defects prove comes before a rule of comparable loss that none does/);
+    assert.match(choose, /Prefer a rule repaired in several independent changes to one repaired once/);
+    assert.match(choose, /History never takes a serious harm's only place: where the strongest rule for a harm has no past defect, recommend it and mark it `no past defect`/);
+    assert.match(choose, /Count a missing defect against a rule only where the comparison is fair: its code has been open to change for about as long as the code of the rules that have defects, and the search covered both alike/);
+    assert.match(choose, /For young code, a sampled history or none, write `unknown`, rank without it and say so/);
     assert.match(choose, /For each serious kind of harm.*strongest rule of state and order and its strongest barrier on every route/);
     assert.match(choose, /strongest eligible pick for each serious harm before repeating a kind/);
     assert.match(choose, /irreplaceable work.*ownership through replacement and later removal/);
@@ -4267,11 +4284,87 @@ describe('the repository\'s skills', () => {
     assert.match(challenge, /^1\. Reread the whole items behind the finalists/m);
     assert.match(challenge, /^2\. Reconsider serious exclusions and low scores/m);
     assert.match(challenge, /^3\. Compare the strongest omission in each kind of harm with the weakest finalist/m);
+    assert.match(challenge, /^4\. Reread the fix behind each past defect a finalist claims.*For each finalist marked `no past defect`, name the strongest omitted rule that has one/m);
 
     assert.deepEqual([...report.matchAll(/^- \*\*([^.]+)\.\*\*/gm)].map((m) => m[1]),
       ['Already guarded', 'The n rules', 'Alternates', 'Set aside']);
     assert.match(report, /next five eligible rules where available/);
     assert.match(report, /If fewer than `n` qualify, explain the shortfall/);
     assert.match(report, /The person decides which rules deserve a guard/);
+    assert.match(report, /past defects with their fixes and introducing commits, or `none found` or `unknown` as step 4 says, with the mark `no past defect` of step 5/);
+    assert.match(report, /A past defect listed here is an estimate until a guard is checked against it\..*`guard-history`/);
+    assert.match(report, /The ledger stays as it is whatever the replays show: a defect the guard does not reach is still a breach of the rule, and a reason to strengthen the guard/);
+  });
+
+  test('what the scan reads from guard-history (agent-skills-24)', () => {
+    const skill = byName('guard-history');
+    assert.ok(skill, 'the guard-history skill is reported');
+    assert.deepEqual(skill.steps.map((st) => st.title), [
+      'Read the guard',
+      'Find the past defects',
+      'Replay each defect',
+      'Read the results',
+      'Report',
+    ]);
+    const text = fs.readFileSync(skill.file, 'utf8');
+    assert.match(text, /Change no file of the project, make no branch or worktree and never run `spex approve`/);
+    assert.match(text, /For a rule with no guard yet.*report the defects found as \*\*not yet checked\*\*, and stop/);
+
+    const [guard, find, replay, results, report] = skill.steps.map((st) => stepText(skill, st));
+    assert.ok(guard.includes('(scripts/replay.mjs)'), 'step 1 links the replay script');
+    assert.match(guard, /replay\.mjs --guard <guard> --at HEAD/);
+    assert.match(guard, /Go on only if it prints `Result: Rule proved, code validated`/);
+    assert.match(guard, /not `spex verify` in the project, which may write the guard's check record/);
+
+    assert.ok(find.includes('(references/finding-defects.md)'), 'step 2 links the instructions for finding defects');
+    assert.match(find, /Production code changed/);
+    assert.match(find, /The old code allowed what this exact rule forbids\. A refusal of something permitted is the opposite direction/);
+    assert.match(find, /set the defect aside as \*\*out of reach\*\*/);
+    assert.match(find, /Where the specs or the decisions of that day required the old effect, the repair changed the intent: record it as a \*\*change of intent\*\*, apart from the defects/);
+    const finding = fs.readFileSync(path.join(skill.dir, 'references/finding-defects.md'), 'utf8');
+    assert.match(finding, /Read the intent of the day\. Open the specs and decisions at the fix's parent\..*record a change of intent/);
+
+    assert.match(replay, /on a commit \*\*with\*\* the defect and on a \*\*control\*\* without it/);
+    assert.match(replay, /\| Before its fix \| the fix's parent \| the fix \|/);
+    assert.match(replay, /\| At its commit \| the introducing commit \| its parent, or the fix where the defect came with the behavior \|/);
+    assert.ok(replay.indexOf('--at <fix>~1') < replay.indexOf('--at <introducing commit>'), 'the fix\'s parent and the fix before the introducing commit');
+    assert.match(replay, /Run the pair before the fix first.*Then always try the pair at the introducing commit.*leave it out only where that commit cannot be driven, saying why/);
+    assert.match(replay, /A miss before the fix does not excuse it/);
+    assert.match(replay, /A fix that also changes other behavior on the trigger's path is a weaker control/);
+    assert.match(replay, /`Model check and proofs: checked here` is a finding about the replay/);
+    assert.match(replay, /`Does not pass` and `reproduced by no kept fault`/);
+    assert.match(replay, /`Not brought in step: --revise is not given`/);
+    assert.ok(replay.includes('(references/fitting-a-tree.md)'), 'step 3 links the instructions for fitting a past tree');
+    const fitting = fs.readFileSync(path.join(skill.dir, 'references/fitting-a-tree.md'), 'utf8');
+    const headings = [...fitting.matchAll(/^## (\d)\. (.+)$/gm)].map((m) => `${m[1]}. ${m[2]}`);
+    assert.deepEqual(headings, ['1. Paths moved', '2. Files the binding names are missing', '3. The build does not run', '4. The calls differ', '5. The defect restored on today\'s code'], 'the fittings in order');
+    assert.match(fitting, /An adapter never changes a translation, a proof, a case, a declared event, value or effect, never makes a probe report what the model expects, and never changes which implementation the past tree runs/);
+    assert.match(fitting, /A placeholder must be inert/);
+    assert.match(fitting, /the script refuses one that would replace a file/);
+    assert.match(fitting, /the past code under the binding's `code` is what is checked, as it was/);
+    assert.match(fitting, /reverse the fix on today's code and try it as the guard's one kept fault/);
+    assert.match(fitting, /--fault <folder>\/<name>\.patch/);
+    assert.match(fitting, /The script tries the fault afresh, whatever the check record holds\..*the fault counts only where its trial carries out this defect/);
+
+    for (const outcome of ['stopped at its commit', 'stopped before its fix', 'flagged', 'seen', 'not stopped', 'caught when restored', 'not shown']) {
+      assert.ok(results.includes(`**${outcome}**`), `step 4's table holds ${outcome}`);
+    }
+    const outcomes = [...results.matchAll(/^\|[^|\n]*\|[^|\n]*\| [^*\n]*\*\*([^*]+)\*\*/gm)].map((m) => m[1]);
+    assert.deepEqual(outcomes, ['stopped at its commit', 'stopped before its fix', 'flagged', 'seen', 'not stopped', 'caught when restored', 'not stopped', 'not shown'], 'step 4\'s table in order');
+    assert.match(results, /Judge each defect by its own sequence, never by the result line alone/);
+    assert.match(results, /A defect is \*\*carried out\*\* on a tree where one sequence there holds the events recorded in Step 2, every record before its last gives the model's effect, and its last record is the defect's own wrong effect, judged forbidden by the rule/);
+    assert.match(results, /A commit is a \*\*control\*\* for a defect where the run reports `Rule proved, code validated` and the same sequence is present there, ending in the model's effect/);
+    assert.match(results, /give the outcome as stopped \*\*against a later control\*\*/);
+    assert.match(results, /Report the strongest, in the table's order, with the others beside it/);
+    assert.match(results, /Never edit the guard, a case or a probe to turn a result/);
+
+    for (const outcome of ['stopped at its commit', 'stopped before its fix', 'flagged', 'seen', 'caught when restored', 'not stopped', 'not shown', 'out of reach', 'change of intent']) {
+      assert.ok(report.includes(`**${outcome}**`), `step 5 reports ${outcome}`);
+    }
+    assert.match(report, /its control or why there is none/);
+    assert.match(report, /what was searched: the paths and their earlier names, the range of history/);
+    assert.match(report, /every fitting used, with each adapter's whole difference/);
+    assert.match(report, /how many past defects it would have stopped at their commits, how many more before their fixes, how many more it flagged, how many more it saw without a control, and how many more it catches only when restored\. Say plainly when the count is zero/);
+    assert.match(report, /whether to keep the guard is the person's decision/);
   });
 });

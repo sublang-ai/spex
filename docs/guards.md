@@ -8,6 +8,7 @@ This guide shows what a guard is made of, what `spex verify` does with it, what 
 The behavior is specified in [guards](../specs/packages/guards.md).
 The `guard` skill's [SKILL.md](../skills/guard/SKILL.md) drafts a guard with you.
 The [`guard-candidates` skill](../skills/guard-candidates/SKILL.md) recommends rules from your specs, code, tests and history, even if you have no specs yet.
+The [`guard-history` skill](../skills/guard-history/SKILL.md) shows which past defects a guard would have stopped, by running it on the commits that had them.
 For the shortest path from finding a rule to CI, start with [Guard your first rule](guard-quickstart.md).
 
 Every example below is one small project: a lock that one user holds while others wait.
