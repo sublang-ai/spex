@@ -5,154 +5,95 @@
 
 ## Status
 
-Accepted (2026-10-04); revised (2026-12-14).
-Amended by [DR-124](124-skills-reach-every-agent.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-251](251-installs-copy-from-the-store.md).
+Accepted (2026-10-04); revised (2026-12-18).
+Amended by [DR-124](124-skills-reach-every-agent.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-251](251-installs-copy-from-the-store.md), [DR-266](266-spec-package-format-3.md).
 
 ## Context
 
 Source material can lead to a spec in the GEARS form [[meta-6](../meta.md#meta-6)] and to skills, playbooks and applets.
 Each step is optional.
-A project commits its artifact and language choices in `spex.yaml` and the resulting selection in `spex.lock` so every clone can install the same tools.
+A project commits its package requests in `spex.yaml` and the resolved versions in `spex.lock` so every clone can install the same tools.
 Each person can make separate choices in the global environment.
-Keeping each artifact in its native layout lets its own tools read it, including Agent Skills [[1]].
-Spex separates requests from exact versions as Cargo does [[4]], supports registry, path and Git sources [[5]], installs dependencies with their package as npm does [[10]] and caches distinct files once as pnpm does [[6]].
-Spex defines the spec package format and the environments that use it.
-The registry defines its dependency checks [[8]] and transport [[9]] and adopts the Spex format for releases [[11]].
+Keeping content in its native layout lets its own tools read it, including Agent Skills [[1]].
+Spex separates requests from exact versions as Cargo does [[4]], supports registry, path and Git sources [[5]], installs dependencies with their package as npm does [[7]] and caches distinct files once as pnpm does [[6]].
 
 ## Decision
 
-The library validates a versioned release and publishes only its declared files.
-It resolves requests into an exact lock from which each checkout can install the same selection.
+The library validates releases and resolves requests into an exact lock from which each checkout can install the same packages.
+The release layout and environment schemas follow [DR-266](266-spec-package-format-3.md).
 
-### A spec package
+### Release identity and portable files
 
-| Term | Meaning |
-| --- | --- |
-| Spec package name | `<org>/<pkg>`, both lowercase kebab-case, at most 64 characters |
-| Release | The immutable files of one spec package at one version [[2]] |
-| Artifact | One thing in a release: a `source`, the `spec`, a `skill`, a `playbook` or an `applet`. A release has at least one artifact and at most one spec |
-
-| Path in a release | Content |
-| --- | --- |
-| `meta.yaml` | The manifest |
-| `README.md`, `LICENSE` | Optional description and license |
-| `sources/<language>/<id>/` | Source material: Markdown, entered at `SOURCE.md`, with attachments beside it |
-| `specs/<language>/<pkg>.md` | The spec: one spec file in the form of [[meta-30](../meta.md#meta-30)], with its sections, item ids and citations kept whole |
-| `skills/<language>/<id>/` | A skill: an Agent Skills folder [[1]] whose `SKILL.md` name is `<id>` |
-| `playbooks/<language>/<id>/` | A playbook: a workflow in Playbook's native layout, with the text the compiler reads, its compiled module and what the compiler wrote beside them |
-| `applets/<id>/` | A static web application entered at the regular file `index.html` in this folder ([DR-161](161-an-applet-is-a-page-the-ide-serves.md)) |
-
-- The manifest and the folders name the same artifacts and languages. Every file is under one artifact or is one of the three root files: `meta.yaml`, `README.md` and `LICENSE`.
-- Paths are portable: components of at most 255 bytes, no control characters, none of `/ \ : * ? " < > |`, no trailing dot or space, no Windows device name [[3]], unique after NFC and case folding. Links and special files are rejected.
-- A release keeps, per file, its path, its bytes and one executable flag. Nothing else.
-- Native dependencies stay in the artifact's files. The release includes everything an applet needs to be served as it stands.
-
-### The manifest
-
-| `meta.yaml` field | Content |
-| --- | --- |
-| `format` | `2` |
-| `org`, `name`, `version` | The identity and the version |
-| `description`, `license`, `repository` | A description, the license, and an optional repository URL |
-| `provides` | Optional: the artifact kinds the project is offered ([DR-174](174-what-a-package-provides-is-placed.md)) |
-| `dependencies` | Optional: `<org>/<pkg>` to a version requirement, for every spec package this one requires |
-| `artifacts` | Artifact id to `{kind, language, from, requires, generated-by}` |
-
-- `kind` is one of the five kinds above.
-- `language` is the original text's language: a BCP 47 tag [[7]], such as `en` or `zh-Hans`, that names its folder. An applet has none. The artifact's other language folders are its translations.
-- `from` is optional: the id of the artifact in this release this one was made from, such as the spec a skill implements or the source a spec was written from. It installs nothing.
-- `requires` is optional: the ids of artifacts in this release that must be installed with this one, as the playbook `code` requires `review`.
-- `generated-by` is optional: `{agent, model}` of generated content.
-- A skill's id is its Agent Skills name. A playbook's id is its Playbook id, and an Agent Skills name as well [[1]], because Spex exports under it a skill that runs the playbook. A skill and a playbook in one release never share an id. A spec's id is `<pkg>`. A source's or an applet's id is its folder name.
-- A translated spec keeps the item ids of the original.
+- A spec package is named `<org>/<pkg>`, both lowercase kebab-case and at most 64 characters each.
+- A release is the immutable files of one spec package at one Semantic Versioning 2.0.0 version [[2]].
+- Paths are portable, with components of at most 255 bytes, no control characters, none of `/ \ : * ? " < > |`, no trailing dot or space and no Windows device name [[3]].
+  Paths are unique after NFC and case folding.
+  Links and special files are rejected.
+- A release keeps, per file, its path, its bytes and one executable flag.
+  Nothing else.
+- Native dependencies stay in the package's files.
+  The release includes everything an applet needs to be served as it stands.
 
 ### Dependencies
 
-- A dependency names another spec package this one requires, and which versions fit. Installing a spec package installs what it requires, whichever of its artifacts you selected. When a playbook needs an artifact of another spec package, its spec package lists that spec package in `dependencies`; when it needs a sibling in its own spec package, it lists the sibling in `requires`. Either way both are installed.
+- A dependency names another spec package this one requires and which versions fit.
+  Installing a spec package installs every spec package it requires.
 - Installing supplies no credentials and authorizes nothing to run.
-- A citation of another spec package's items is not a dependency; `dependencies` lists only what must be installed.
+- A citation of another spec package's items is not a dependency.
+  `dependencies` lists only what must be installed.
 
 | Form | Example | Satisfied by |
 | --- | --- | --- |
 | exact | `1.2.3` | that version only |
-| caret | `^1.2.3` | that version up to the next major; for major zero, the next minor; for major and minor zero, the next patch |
+| caret | `^1.2.3` | that version up to the next major, the next minor for major zero, or the next patch for major and minor zero |
 | tilde | `~1.2.3` | that version up to the next minor |
 
-- Build metadata is ignored. A prerelease satisfies a version requirement only when the version requirement itself names a prerelease of the same `major.minor.patch`.
-
-### Requests: `spex.yaml`
-
-| Field | Content |
-| --- | --- |
-| `format` | `1` |
-| `language` | Optional preferred language. Absent means each artifact's original text |
-| `space` | Optional: the origin of the environment's Space ([DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md)) |
-| `registry` | Optional: the package registry's origin ([DR-168](168-independent-package-registry.md)) |
-| `packages` | `<org>/<pkg>` to a request |
-
-A request names one source:
-
-| Source | Fields | Meaning |
-| --- | --- | --- |
-| Registry | `version` | A version requirement, met from the registry |
-| Path | `path` | A folder relative to and inside the environment’s root ([DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md)) |
-| Git | `git`, `rev`, optional `path` | A repository the Git host or this device's Git can read, at a branch, tag or commit, with an optional folder inside |
-
-- A request may add `select`, a list of `{artifact, language}`, and `alias`, the id of a skill, playbook or spec to the Agent Skills name [[1]] its skill is exported under.
-- A direct request fixes the source of that spec package for everything that requires it. Every other spec package comes from the registry.
-
-### The lock: `spex.lock`
-
-| Field | Content |
-| --- | --- |
-| `format` | `1` |
-| `requests` | A digest of the `spex.yaml` this lock resolved |
-| `packages` | `<org>/<pkg>` to a resolution |
-
-- A resolution holds the exact `source`: a registry version and archive checksum; a path with the version, dependencies and `requires` its manifest states; or a repository and commit. It also holds `required-by`, which spec packages required it; `artifacts`, each selected artifact with its chosen language and whether that was a fallback, both shown where environments are listed; `files`, every selected file with its SHA-256 and executable flag; and `exports`, exported names to artifact ids.
-- A path source records no files. It is used where it is, as path dependencies are in Cargo [[5]] and npm [[10]]: nothing is copied into `.spex/packages/`, each working folder runs its own files, and a device whose working folder lacks it reports it missing.
-- A lock is stale when its `requests` digest no longer matches `spex.yaml`, or a path source's manifest no longer states the version, dependencies and `requires` the lock recorded or no longer holds an artifact the lock selected. Installing directly from a stale lock leaves the previous files in place and requires resolution. The CLI’s `install` resolves a missing or stale lock first ([DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
+Build metadata is ignored.
+A prerelease satisfies a version requirement only when the requirement itself names a prerelease of the same `major.minor.patch`.
 
 ### Resolution
 
-- The dependency graph holds the requested spec packages and everything they require, at any depth. A cycle is allowed and adds nothing.
-- A solution gives every spec package one version and every selected artifact one language, so that every version requirement and `select` entry holds. Caret and tilde never pick a version its publisher yanked; an exact version requirement or installing from the lock may. Nothing picks a version the registry's operator suppressed.
-- Among solutions Spex takes the highest: it compares the versions of the requested spec packages first, then of the rest, each in name order. A newer release that lacks a selected artifact never blocks an older solution.
-- When no solution exists, Spex reports, before anything runs, the version requirements in conflict. Installing from an existing lock takes what the lock says and resolves nothing.
-
-Selection, within a solution:
-
-1. Artifacts: those a request selects, or all of them by default, plus everything any requiring spec package needs, together with everything they require.
-2. Languages: for each selected artifact, the language its `select` entry names; else the environment's `language` when the artifact has it; else its original text, recorded as a fallback when another language was wanted.
-3. Files: the root files and every file of each selected artifact in its chosen language.
-4. Exports: each provided playbook under its id, and one skill for each provided skill and each provided playbook, under the artifact's id or its alias; a provided spec is placed as [DR-174](174-what-a-package-provides-is-placed.md) decides. Two playbooks with one id, or two skills with one name, in one environment are an error.
+- The dependency graph holds the requested spec packages and everything they require, at any depth.
+  A cycle is allowed and adds nothing.
+- A solution gives every spec package one version so that every version requirement holds.
+  Caret and tilde never pick a version its publisher yanked.
+  An exact requirement or installing from the lock may.
+  Nothing picks a version the registry's operator suppressed.
+- Among solutions Spex takes the highest, comparing the versions of requested spec packages first, then the rest, each in name order.
+- When no solution exists, Spex reports the version requirements in conflict before anything runs.
+- Installing from a valid existing lock takes what the lock says and resolves nothing.
+- A direct request fixes that package's source for everything that requires it.
+  Every other package comes from the registry.
 
 ### Installing
 
-- For registry and Git sources, install only the selected files, checking portable paths and each file's SHA-256 against the lock. The digest comes from the registry's file list [[9]] or the Git tree at the locked commit. Use the verified store under the home as [DR-251](251-installs-copy-from-the-store.md) decides. Installation runs no package code.
-- `cache/` holds disposable archives and metadata. Registry credentials live in `local/credentials.yaml`.
-- An environment changes atomically: the new installed files are complete before they replace the old ones.
-- An aliased skill is copied with its `name` rewritten, because Agent Skills requires a skill's `name` to match its folder's name [[1]]. Verified files are never changed.
+- For registry and Git sources, install the release files, checking portable paths and each file's SHA-256 against the lock.
+  The digest comes from the registry's file list or the Git tree at the locked commit.
+  Use the verified store under the home as [DR-251](251-installs-copy-from-the-store.md) decides.
+  Installation runs no package code.
+- A path source uses its files where they are, as path dependencies do in Cargo [[5]] and npm [[7]].
+  It copies nothing into `.spex/packages/`.
+  Each working folder runs its own files, and a device lacking the folder reports it missing.
+- `cache/` holds disposable archives and metadata.
+  Registry credentials live in `local/credentials.yaml`.
+- An environment changes atomically.
+  The new installed files are complete before they replace the old ones.
+- A locked registry release is fetched only from its recorded origin or an origin the host explicitly trusts in its place ([DR-168](168-independent-package-registry.md)).
 
 ### Publishing
 
-- A spec package under development is a folder in the release layout, `spex-packages/<org>/<pkg>/` in the environment's root ([DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md)). Publishing uploads it as it is, after the same checks the registry makes. It uploads the declared release files only. A working folder may hold any number of spec packages under development.
-- The registry checks shape and references only. It never compiles, converts, translates or runs content. Whether a translation says what its original says, and the content of sources, skills, playbooks and applets, are the publisher's.
-- To share before publishing, request the spec package by `git` from its repository at a commit, or publish a prerelease to a private namespace at the registry.
-
-### Schema versions
-
-| Schema | Version | Meaning |
-| --- | --- | --- |
-| Manifest | `format: 2` | This record's format |
-| Registry API | `/api/v1` [[9]] | Transport, independent of the format |
-
-- A breaking change raises `format`. A compatible addition is an `x-` prefixed field a reader ignores. A reader refuses a format it does not know.
+- A package under development is a release folder at `spex-packages/<org>/<pkg>/` in the environment's root ([DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
+  Publishing uploads its release files as they stand, after the same checks the registry makes.
+  A working folder may hold any number of packages under development.
+- The registry checks shape and references only.
+  It never compiles, converts, translates or runs content.
+  Whether a translation says what its original says, and the content of specs, skills, playbooks and applets, are the publisher's responsibility.
+- To share before publishing, request the package by Git from its repository at a commit or publish a prerelease to a private namespace at the registry.
 
 ## Consequences
 
-A lock fixes versions and languages across devices, including any fallback to the original language.
-A path dependency still uses the checkout’s own files, so two branches can run different work in progress under the same path.
+A lock fixes package versions across devices.
+A path dependency still uses the checkout's own files, so two branches can run different work in progress under the same path.
 
 ## References
 
@@ -160,10 +101,6 @@ A path dependency still uses the checkout’s own files, so two branches can run
 [2]: https://semver.org/spec/v2.0.0.html "Semantic Versioning 2.0.0"
 [3]: https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file "Naming Files, Paths, and Namespaces"
 [4]: https://doc.rust-lang.org/cargo/guide/cargo-toml-vs-cargo-lock.html "Cargo.toml vs Cargo.lock"
-[5]: https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html "Cargo: specifying dependencies from registries, paths and Git repositories"
-[6]: https://pnpm.io/motivation "pnpm: Motivation"
-[7]: https://www.rfc-editor.org/rfc/rfc5646 "BCP 47: Tags for Identifying Languages (RFC 5646)"
-[8]: https://github.com/sublang-ai/spex-pub/blob/main/specs/decisions/013-package-dependencies-compose-include.md "spex.pub DR-013: Package Dependencies with Compose and Include"
-[9]: https://github.com/sublang-ai/spex-pub/blob/main/specs/decisions/016-registry-interface-for-format-2.md "spex.pub DR-016: Registry Interface for Format 2"
-[10]: https://docs.npmjs.com/cli/v11/commands/npm-install/ "npm install: a package's declared dependencies are installed with it, and a folder is installed in place"
-[11]: https://github.com/sublang-ai/spex-pub/blob/main/specs/decisions/017-format-2-releases-at-the-registry.md "spex.pub DR-017: Format 2 Releases at the Registry"
+[5]: https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html "Cargo dependencies from registries, paths and Git repositories"
+[6]: https://pnpm.io/motivation "pnpm motivation"
+[7]: https://docs.npmjs.com/cli/v11/commands/npm-install/ "npm install"

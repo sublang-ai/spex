@@ -5,8 +5,9 @@
 
 ## Status
 
-Accepted (2026-11-25); revised (2026-12-14).
+Accepted (2026-11-25); revised (2026-12-18).
 Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
+Amended by [DR-266](266-spec-package-format-3.md).
 
 ## Context
 
@@ -29,7 +30,8 @@ Remove a corrupt stored file so the next install fetches it again.
 
 ### Existing installations and collection
 
-- A linked tree (install record format 1) remains usable until the next install replaces it with copies (format 2). Removal clears read-only marks as needed on Windows and follows no links.
+- Removal clears read-only marks as needed on Windows and follows no links.
+- Install-record versions and replacement of older trees follow [DR-266](266-spec-package-format-3.md).
 - Where the store lacks a digest, an install can reuse a verified copy from `store/x/<sha256>`.
 - Collection retains files selected by any known environment’s lock, even a stale lock or one whose folder is absent. Before removing `store/x/`, it adopts missing selected files after verification. A digest mismatch discards that copy. An I/O failure during adoption leaves it for a later collection and is reported.
 
