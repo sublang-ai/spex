@@ -5,7 +5,7 @@
 
 ## Status
 
-Planned (2026-12-19).
+In progress (2026-12-19).
 
 ## Intent
 
@@ -17,7 +17,7 @@ Leave the registry, releases, tags, versions, the checkout's `.claude/` and the 
 
 ## Deliverables
 
-- [ ] A result for every reproduction on the unchanged CLI, with the evidence for each disposition (task 1).
+- [x] A result for every reproduction on the unchanged CLI, with the evidence for each disposition (task 1).
 - [ ] Priorities 1–5 covered by fixes, regression tests, specs and user guidance (tasks 2–8).
 - [ ] Resolution and lock failures explained with a recovery that works, and yanks visible to consumers (tasks 9–13).
 - [ ] Request changes, empty installs, folder skills and language choices covered (tasks 14–17).
@@ -30,7 +30,7 @@ For each fix, reconcile the affected behavior and verification in `specs/package
 Keep the usage block and its verbatim tests in step [[cli-21](../packages/cli.md#cli-21)].
 Record each finding's correction or evidence for keeping the behavior, including the checks run, in its commit.
 
-1. [ ] Reproduce all 24 findings before changing code. Record concise results by ID here, including any difference from the report and the governing spec for behavior kept by design.
+1. [x] Reproduce all 24 findings before changing code. Record concise results by ID here, including any difference from the report and the governing spec for behavior kept by design.
 2. [ ] E34 — Skip Spex placements when finding the author's original on refresh. If absent, report it and preserve the exported spec [[cli-23](../packages/cli.md#cli-23)]. Check marker handling against `lint.md` [[lint-9](../packages/lint.md#lint-9)] and update affected items and tests.
 3. [ ] E40 — Handle an unwritable project and an unwritable spec destination. Leave the prior request and lock intact on these failed adds, preserve concurrent edits and name the file and remedy on add, install and remove.
 4. [ ] E55 — Report an overtaken package swap or placement as a conflict naming the changed file or folder [[environments-7](../packages/environments.md#environments-7)]. Keep the winning installation intact.
@@ -47,6 +47,39 @@ Record each finding's correction or evidence for keeping the behavior, including
 15. [ ] E62 — Avoid creating empty agent folders and remove empty placement manifests after the last skill leaves. Preserve user files and required lock, install and line-ending records.
 16. [ ] E70 — Explain in the guide and command help that agents see copied skills and how to refresh them with `spex install` after editing a live folder.
 17. [ ] E36 — Show the chosen spec language or original on add, install, update and list. Explain fallback and available tags while retaining exact tag matching [[environments-82](../packages/environments.md#environments-82)]. Complete the candidate checks and record the dispositions.
+
+### Task 1 baseline
+
+Built the unchanged CLI from `fb35b94` with Node 25.8.0 and ran it in fresh projects with scratch homes, local folders and the test registry on loopback.
+Exit codes exclude fixture setup.
+Outside E40 and E55, commands that exited 1 left project files unchanged.
+
+| Finding | Exit | Observation |
+| --- | --- | --- |
+| E34 | 0 | Refresh read `specs/packages/rx.md` and copied the placement marker into the exported original in both runs. With `zh-Hans` it also replaced the English body with Chinese. The manifest still said `en` and both dry runs passed. |
+| E40 | 1 | In a read-only project, add, install and remove exposed `EACCES`, temporary paths and retry advice without changing files. With only `specs/` read-only, add failed the same way but changed both `spex.yaml` and `spex.lock` and installed the package without its spec placement. |
+| E55 | 0, 1 | Two concurrent installs both passed. In 15 rounds of three, 33 succeeded, 9 exposed `ENOTEMPTY` and staging paths on rename, and 3 reported conflicts. None reported `ENOENT`. Four rounds left empty agent manifests beside placed skills [[environments-78](../packages/environments.md#environments-78)], including one with three successes. Another left a staged skills tree. |
+| E35 | 0 | Search returned three raw escapes, a bell, a newline splitting the description and a tab. No project files changed. |
+| E17 | 1 | After renaming the skill in its frontmatter, both refresh and the suggested explicit `--skill` gave the same refusal and left the export untouched. |
+| E18 | 0 | Publish preview listed the files despite byte `0xE9` before a newline in the manifest description. Strict UTF-8 decoding rejected it. The preview made no edits or uploads. |
+| E01 | 0 | Promotion and a same-version caret rewrite changed both request and lock. Removing an unlocked request changed only `spex.yaml`. All printed “Nothing changed.” as did a genuine no-op. The reported `^1.0.0` selected 1.1.0 and announced it, so the same-version case used `^1.1.0`. |
+| E61 | 0 | Switching from exact `1.2.0-beta.1` to its caret kept the version, changed both files and printed “Nothing changed.” |
+| E05 | 1 | A missing version, an unmatched range, prereleases alone and yanked matches alone all gave “no version fits every package” with a warm or empty store, including failing dependencies. |
+| E46 | 1 | Add attributed the unsaved `9.9.9` argument to `spex.yaml` and offered “change or remove one”. |
+| E06 | 1 | A real conflict repeated the dependency for three candidate requirements without naming the requirer's versions. |
+| E07 | 1 | Add, install and update named the missing dependency without its parent, version or requirement for both registry and folder parents. The parent was also missing when signed in. |
+| E13 | 1 | Install omitted the package for `>=1.0.0` and called a scalar request “not a mapping” without giving the accepted form. |
+| E56 | 1, 0 | Missing versions, yanked matches, a skill collision and an alias outside `main` all got the version-conflict heading and the same advice. Valid aliases resolved both placement errors. |
+| E67 | 1 | Bare add called both prerelease-only and all-yanked packages unreleased, offering a placeholder without candidates. |
+| E08 | 1 | With a nonexistent version in the lock, install reported a missing or private package with an empty store and a version or `main` mismatch with a warm store. Neither named the locked version. |
+| E59 | 0, 1 | With installed files retained, list reported “not installed” and advised install after a digest or version edit. Install failed repeatedly. Update repaired both locks and exited 0. |
+| E10 | 1, 0 | A changed skill digest and an extra locked file missing from the release produced repeatable inventory errors ending in retry with either store. The message called the lock digest “expected” without naming its source. Update restored the lock. Omitting the README from the lock instead passed warm and failed cold. |
+| E57 | 0, 1 | After a yank, list, locked install and exact add gave no warning. Update with no eligible version gave the generic conflict and left the lock intact. Keep range exclusion [[environments-5](../packages/environments.md#environments-5)]. |
+| E11 | 0, 1 | A pre-yank dependency lock downgraded from 1.2.0 to 1.1.0 on update, with no reason. Exact add and locked reinstall also omitted the yank. Bare add with every version yanked failed as “no released version”. Keep exact and locked use [[environments-5](../packages/environments.md#environments-5)]. |
+| E04 | 0 | Bare re-add announced the selected version change but silently rewrote `^1.0.0` to `^2.0.0` and replaced the lock. Retain the caret write [[cli-2](../packages/cli.md#cli-2)]. |
+| E62 | 0 | Empty install created both agent folders with empty export manifests. Removing the last skill left both manifests. Keep the lock, install record and LF rules [[cli-4](../packages/cli.md#cli-4)] [[environments-7](../packages/environments.md#environments-7)] [[environments-44](../packages/environments.md#environments-44)]. |
+| E70 | 0 | After a folder edit, list showed the skill as placed without guidance. Install refreshed all three stale copies. Keep live sources and copied placements [[environments-7](../packages/environments.md#environments-7)] [[environments-8](../packages/environments.md#environments-8)]. |
+| E36 | 0 | A folder release placed `zh-Hans`, then the original after an update left only other Chinese tags. Requesting `zh` with only `zh-Hans` also placed the original. Add, install, update and list omitted the choice. Retain whole-tag matching [[environments-82](../packages/environments.md#environments-82)]. |
 
 ## Verification
 
