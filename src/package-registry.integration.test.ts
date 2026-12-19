@@ -125,6 +125,27 @@ test("cli-18: a refused sign-in gives registry login guidance even on HTTP 403",
   await refused(f, ["add", "acme/tool"], `sign-in expired at ${REGISTRY} — spex login`);
 });
 
+test("cli-16: preview and publication reject invalid UTF-8 in meta.yaml before contacting the registry", async () => {
+  const f = await fixture();
+  const folder = join(f.dir, "spex-packages", "acme", "tool");
+  const meta = manifest("acme/tool", "1.0.0", 3, "café");
+  await makeRelease(folder, meta, { "skills/help/SKILL.md": SKILL });
+  const file = join(folder, "meta.yaml");
+  writeFileSync(file, stringify(meta), "latin1");
+  for (const args of [["--dry-run"], []]) {
+    const ran = await refused(f, ["publish", "acme/tool", ...args],
+      "spex-packages/acme/tool is not a package: meta.yaml: expected UTF-8 YAML — fix it, then retry");
+    assert.equal(ran.stdout, "", "[cli-9] no preview or publication announced");
+  }
+  assert.equal(f.registry.script.requests.length, 0, "[cli-9] the local check precedes any registry request");
+
+  writeFileSync(file, stringify(meta), "utf8");
+  await ok(f, "publish", "acme/tool", "--dry-run");
+  await ok(f, "publish", "acme/tool");
+  assert.deepEqual(f.registry.script.requests.filter((request) => request.startsWith("PUT ")),
+    ["PUT /api/v1/packages/acme/tool/1.0.0"], "[cli-9] only the corrected publication uploads");
+});
+
 test("cli-18: reauthentication during a rights check names the publication registry", async () => {
   const f = await fixture();
   await makeRelease(join(f.dir, "spex-packages", "acme", "tool"), manifest("acme/tool", "1.0.0", 3, "A signed-in preview"), { "skills/help/SKILL.md": SKILL });

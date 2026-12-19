@@ -18,7 +18,7 @@ When reading a release from a folder, Git, the registry or a built-in seed, the 
 
 | Path | Contents |
 | --- | --- |
-| `meta.yaml` | the sole manifest, a YAML mapping |
+| `meta.yaml` | the sole manifest, a YAML mapping encoded in UTF-8 |
 | `README.md`, `LICENSE` | optional files |
 | `spec/<pkg>.md` | the optional spec with the package basename, the sections of [[meta-30](../meta.md#meta-30)], its item ids and release citations [[environments-42](#environments-42)] |
 | `spec/<pkg>.<tag>.md` | a translation of that spec with the same item ids, one per BCP 47 tag [[3]] distinct from the original's declared language, comparing tags without regard to case |
@@ -460,6 +460,7 @@ The library shall supply in its public testing export an in-process HTTP registr
 
 When an integration suite reads release folders, it shall verify the following format 3 cases [[environments-1](#environments-1)]:
 
+- Reject invalid UTF-8 in `meta.yaml` by file and encoding, but accept a correctly encoded U+FFFD in a description [[environments-1](#environments-1)].
 - Accept a tool-only release, a playbook with only its matching source, one with only a recognized registry module and a release with all kinds, a translated spec, supporting entries omitted from `main`, native skill metadata and an applet sharing a skill id. Omit the listed compiler output while retaining source, module, rebuild inputs, editable intermediates and unrelated test and bundle files.
 - An `x-` manifest extension leaves the interpreted release unchanged. Refuse a manifest `name` differing from the requested package basename, a spec named for another package, `language` without a spec, and a translation tagged with the original language, including a case-only variant. Identify each offending field or path [[environments-1](#environments-1)].
 - In working folders and Git sources, omit nested `.git/`, `node_modules/` containing engine links, a worktree’s `.git` file and `.DS_Store`. Keep a skill's and an applet's bundled dependencies outside the skipped directories. Reject a link standing in for a skipped directory or a special file at a skipped name. Retain files at excluded paths in immutable release inventories [[environments-1](#environments-1)].

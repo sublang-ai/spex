@@ -45,7 +45,9 @@ Record each finding's correction or evidence for keeping the behavior, including
    The registry received the unchanged query without a limit [[environments-81](../packages/environments.md#environments-81)].
 6. [x] E17 — Give a working refresh path after a skill's declared name changes. Exercise implicit refresh and explicit `--skill` and preserve the old entry.
    Both refusals left the project and export unchanged. Restoring the name refreshed the existing skill. Exporting the renamed folder added the new skill to `main` and kept the old skill and its companions intact [[cli-26](../packages/cli.md#cli-26)].
-7. [ ] E18 — Reject invalid UTF-8 in `meta.yaml` locally during both publish preview and publication, identifying the file and encoding before upload.
+7. [x] E18 — Reject invalid UTF-8 in `meta.yaml` locally during both publish preview and publication, identifying the file and encoding before upload.
+   Both commands refused the lone `0xE9` without contacting the registry or changing project files. Saving the same description as UTF-8 allowed preview and publication [[cli-16](../packages/cli.md#cli-16)].
+   The release reader checked the bytes even in a comment and accepted a correctly encoded U+FFFD [[environments-19](../packages/environments.md#environments-19)].
 8. [ ] E01, E61 — Report adding a transitive package directly, changing a requirement including a prerelease, and removing an unlocked request even when selected versions stay put. Reserve “Nothing changed.” for a true no-op.
 9. [ ] E05, E46, E67, E56 (versions) — Distinguish missing exact versions, unmatched ranges, prereleases and yanked-only choices, direct or transitive. Show usable candidates where available and distinguish command arguments from saved requests.
 10. [ ] E06, E07, E13 — Group real conflicts by package with each requirer's version and requirement. Identify the parent of a missing dependency, including folder sources, and name the package and valid form for malformed requests.

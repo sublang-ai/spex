@@ -371,6 +371,8 @@ for refusals, old requests and locks, and republication.
   rights are unchecked.
 - The folder must be a valid format 3 release whose `meta.yaml` names
   the requested package and includes a `description` and a `license`.
+  Save `meta.yaml` as UTF-8. Both the dry run and publication check
+  its encoding before contacting the registry.
   A format 2 folder requires offline migration and review first.
 - `--dry-run` prints `Publishing <org>/<pkg>@<version> to <registry>`
   and the files, and publishes nothing. A publish prints the same first
