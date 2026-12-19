@@ -46,7 +46,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, delimiter, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, delimiter, dirname, extname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 
 const USAGE = `Usage: node replay.mjs --guard <guard> --at <commit> [options]
 
@@ -155,8 +155,10 @@ outside it. The past code loads only from the tree: the verifier and the
 rerun run without NODE_PATH, NODE_OPTIONS, NODE_COMPILE_CACHE,
 NODE_REPL_EXTERNAL_MODULE, NODE_V8_COVERAGE, INIT_CWD and every npm_
 variable, with npm reading an empty user config under the kept folder in
-place of ~/.npmrc, and with each PATH entry inside the project left out;
-the summary names what was left out. PATH's other entries, HOME and the
+place of ~/.npmrc, with each PATH entry inside the project left out,
+and without any other variable whose value is, or lists, a path inside
+the project, as an inherited PWD or OLDPWD; PWD names each child's own
+working folder; the summary names what was left out. PATH's other entries, HOME and the
 tools' variables, as JAVA_HOME, SPEX_TLAPM and SPEX_TLC_JAR, are kept:
 they name today's tools, not the project's code. The pinned TLC the
 user's Spex home (SPEX_HOME, default ~/.spex) holds in tools/ is copied
@@ -612,8 +614,10 @@ function treeWriter(tree, record, insensitive) {
     return found;
   };
 
-  /** The first place of the protection that `path` names or holds, in
-   * words: each judged by the file system's identity of its place. */
+  /** The first place of the protection that `path` names, holds or lies
+   * under where that place is one the tree lacked, in words: each judged
+   * by the file system's identity of its place. A place the tree lacked
+   * is neither made nor filled, so a chain broken there stays broken. */
   const guarded = (path, protect) => {
     if (!protect) return null;
     const at = place(path);
@@ -621,6 +625,9 @@ function treeWriter(tree, record, insensitive) {
     if (exact !== undefined) return exact;
     const holder = at.endsWith(sep) ? at : at + sep;
     for (const [one, said] of protect.chains) if (one.startsWith(holder)) return said;
+    for (let up = dirname(at); up !== dirname(up); up = dirname(up)) {
+      if (protect.chains.lacking?.has(up)) return protect.chains.get(up);
+    }
     return null;
   };
   const refusal = (said) => new Refusal(`${said}; a replay checks the past code as it was`);
@@ -633,20 +640,24 @@ function treeWriter(tree, record, insensitive) {
      * words that name it: for each path of the code, every entry of
      * the chain it resolves through, each link, the file it reaches, and
      * what the tree lacks of it. A folder that holds one may be
-     * descended into, never replaced.
+     * descended into, never replaced; nothing is made at or under a
+     * place the tree lacks (`lacking`), a folder no more than a file.
      */
     protection(codePaths) {
       const chains = new Map();
+      chains.lacking = new Set();
       for (const code of [...codePaths].sort()) {
         const chain = chainOf(code);
         const end = chain.at(-1)?.path ?? code;
         for (const { path, last } of chain) {
           const at = place(path);
           if (chains.has(at)) continue;
+          const there = stands(full(path));
+          if (!there) chains.lacking.add(at);
           let said;
           if (path === code) said = `${path}: is code the rule depends on`;
           else if (last) said = `${path}: is code the rule depends on, the file ${code} leads to`;
-          else if (stands(full(path))) said = `${path}: is a link on the way from ${code} to the code it leads to, ${end}`;
+          else if (there) said = `${path}: is a link on the way from ${code} to the code it leads to, ${end}`;
           else said = `${path}: is on the way from ${code} to the code it leads to, ${end}, which the tree lacks`;
           chains.set(at, said);
         }
@@ -723,6 +734,7 @@ function treeWriter(tree, record, insensitive) {
           const target = contain(path);
           const there = lstatSync(target, { throwIfNoEntry: false });
           if (there && (there.isSymbolicLink() || !there.isDirectory())) write.drop(path, protect);
+          else if (!there) write.keepCode(path, protect);
           mkdirSync(target, { recursive: true });
           write.layOver(source, at, path, protect);
         } else if (stat.isFile()) {
@@ -745,7 +757,16 @@ function treeWriter(tree, record, insensitive) {
         // What stands there is read, never followed: a link is replaced,
         // or kept with all it leads to where it is on the code's way.
         const there = lstatSync(target, { throwIfNoEntry: false });
-        if (there !== undefined && !there.isDirectory()) {
+        if (there === undefined) {
+          // A folder made where the tree lacks one on the code's way would
+          // mend the chain there: it is not made, nor anything under it.
+          const hit = guarded(path, protect);
+          if (hit !== null) {
+            if (protect.refuse) throw refusal(hit);
+            protect.kept.add(hit.slice(0, hit.indexOf(": ")));
+            return;
+          }
+        } else if (!there.isDirectory()) {
           // A file or link of the code where the source has a folder stays.
           const hit = guarded(path, protect);
           if (hit !== null && !protect.refuse) {
@@ -786,9 +807,13 @@ function treeWriter(tree, record, insensitive) {
         if (stat.isDirectory()) {
           const there = lstatSync(full(path), { throwIfNoEntry: false });
           // A link or file there is replaced by a new folder, all the
-          // files of which lie under its place.
+          // files of which lie under its place; a folder made where the
+          // tree has none may not be one the code's chain lacks.
           if (there && (there.isSymbolicLink() || !there.isDirectory())) write.keepCode(path, protect);
-          else write.checkOver(source, at, path, protect);
+          else {
+            if (!there) write.keepCode(path, protect);
+            write.checkOver(source, at, path, protect);
+          }
         } else if (stat.isFile()) write.keepCode(path, protect);
       }
     },
@@ -870,7 +895,8 @@ function recordKeeper(path, tree, insensitive) {
  * entry read from it is checked to lead to a file or folder inside it,
  * links followed; one that leads outside it or nowhere is refused, as
  * Spex refuses a probe that leads out of the project. Each link
- * followed is noted, and each file read by its path inside the folder.
+ * followed is noted, each file read by its path inside the folder, and
+ * each entry read as it was named, before any link was followed.
  */
 function sourceFolder(folder, what, skip = () => false) {
   const base = real(folder);
@@ -881,7 +907,9 @@ function sourceFolder(folder, what, skip = () => false) {
     skip,
     links: [],
     files: [],
+    named: [],
     read(at, path) {
+      source.named.push(at);
       let reached;
       try {
         reached = realpathSync.native(at);
@@ -1208,9 +1236,36 @@ function blobId(bytes, format) {
 }
 
 /**
- * How each file laid from the working folder stands against HEAD,
- * reading the files' bytes and HEAD's tree directly, so no filter of
- * the project's Git runs: `modified` where HEAD holds it otherwise,
+ * Each link inside the project that the path `at` passes through as the
+ * file system walks it, from its root, the entry itself among them: by
+ * its path in the project, its folders' links followed. A link's own
+ * entry, its text, is what HEAD must hold for the path to be committed,
+ * beside the file it reaches.
+ */
+function linksOnTheWay(at, rootReal) {
+  const found = [];
+  const whole = resolve(at);
+  let dir = parse(whole).root;
+  for (const part of whole.slice(dir.length).split(sep).filter(Boolean)) {
+    const one = join(dir, part);
+    const stat = lstatSync(one, { throwIfNoEntry: false });
+    if (stat === undefined) break;
+    if (stat.isSymbolicLink() && one !== rootReal && within(rootReal, one)) found.push(relative(rootReal, one).split(sep).join("/"));
+    try {
+      dir = realpathSync.native(one);
+    } catch {
+      break;
+    }
+  }
+  return found;
+}
+
+/**
+ * How each file laid from the working folder, and each link met on the
+ * way to one, stands against HEAD by its own entry (its mode, and its
+ * bytes or a link's text), reading the files' bytes and HEAD's tree
+ * directly, so no filter of the project's Git runs: `modified` where
+ * HEAD holds it otherwise,
  * `ignored` where HEAD lacks it and Git's ignore rules match it,
  * `untracked` where HEAD lacks it otherwise. A file as HEAD holds it is
  * not listed. "unknown" where Git could not say.
@@ -1499,11 +1554,16 @@ function runIncomplete(folder) {
  * - else each run made, where TLC completed it (`runIncomplete`), till
  *   the first it did not.
  */
-function runsTaken(kept, list, said) {
+function runsTaken(kept, list, said, fault = false) {
   const planned = [...new Set(list.map((entry) => entry.folder).filter((folder) => folder !== null))];
   const unmade = planned.findIndex((folder) => !existsSync(join(kept, folder)));
   const made = unmade < 0 ? planned.length : unmade;
   const taken = new Map();
+  // A kept fault's report line tells its catch or the first reason it
+  // was not caught, never a halt behind them, and Spex keeps no word of
+  // a run it stopped: the last run made of a kept fault's copy, complete
+  // by its files, may be one Spex stopped after TLC printed all of it.
+  taken.unsure = fault && said.none === null && !said.halted && made === planned.length && made > 0 ? planned[made - 1] : null;
   let before = null;
   planned.forEach((folder, at) => {
     if (said.none !== null) taken.set(folder, said.none);
@@ -1576,6 +1636,10 @@ function sequenceOf(kept, entry, taken = new Map()) {
   else if (judged.said === "matched") shown.verdict = places.length === 1 ? "the model's effect at its one record" : `the model's effect at each of its ${places.length} records`;
   else shown.verdict = `${judged.said} at record ${judged.matched + 1} of ${places.length}`;
   if (incomplete === null) shown.verdict += unhanded;
+  if (incomplete === null && taken.unsure === entry.folder) {
+    shown.mayBeStopped = true;
+    shown.verdict += `; as the kept files show: ${entry.folder} is the last run Spex made of this kept fault's copy, and Spex keeps nothing that tells whether it stopped that run at the time limit, which would make this no verdict`;
+  }
   return shown;
 }
 
@@ -1590,7 +1654,7 @@ function keptCopies(kept, said = new Map()) {
     .map((name) => {
       const copy = name === "sequences.txt" ? "the code" : `kept fault ${name.slice("sequences-".length, -".txt".length)}`;
       const list = readSequenceList(join(kept, name));
-      return { copy, list, taken: runsTaken(kept, list, said.get(copy) ?? { none: null, halted: false }) };
+      return { copy, list, taken: runsTaken(kept, list, said.get(copy) ?? { none: null, halted: false }, copy !== "the code") };
     });
 }
 
@@ -1841,7 +1905,7 @@ function rerun({ keep, tree, lists, bindingFolder, runnable, failure, env, secon
     mkdirSync(dirname(at), { recursive: true });
     symlinkSync(realpathSync.native(modules), at, "junction");
   }
-  const base = { ...env, TMPDIR: temp, TMP: temp, TEMP: temp };
+  const base = { ...env, PWD: copy, TMPDIR: temp, TMP: temp, TEMP: temp };
   delete base.SPEX_RECORDS;
   const steps = [];
   const run = (what, words, file, extra = {}) => {
@@ -2114,7 +2178,7 @@ function main() {
   // nothing outside it.
   const leftOut = (name) =>
     /^GIT_/i.test(name) ||
-    /^(SPEX_AGENT|SPEX_RECORDS|INIT_CWD)$/i.test(name) ||
+    /^(SPEX_AGENT|SPEX_RECORDS|INIT_CWD|PWD|OLDPWD)$/i.test(name) ||
     /^NODE_(PATH|OPTIONS|COMPILE_CACHE|REPL_EXTERNAL_MODULE|V8_COVERAGE)$/i.test(name) ||
     /^npm_/i.test(name);
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !leftOut(name)));
@@ -2125,10 +2189,28 @@ function main() {
     pathsLeftOut.push(...entries.filter((entry) => within(rootReal, real(entry))));
     env[name] = entries.filter((entry) => !within(rootReal, real(entry))).join(delimiter);
   }
+  // Any other variable that is, or lists, a path inside the project
+  // would lead a build to today's files: it is left out, whatever its
+  // name. Each part of its value, split as a path list is, is judged by
+  // its identity where it is spelled from a root (a `file:` URL's path
+  // among them); a relative word names no place of its own.
+  const inside = (value) =>
+    value.split(delimiter).some((part) => {
+      const spelled = part.trim().replace(/^file:\/\//i, "");
+      return spelled !== "" && isAbsolute(spelled) && within(rootReal, real(spelled));
+    });
+  for (const name of Object.keys(env)) {
+    if (name.toUpperCase() === "PATH" || !inside(env[name])) continue;
+    delete env[name];
+    removed.push(name);
+  }
+  removed.sort();
   env.GIT_CEILING_DIRECTORIES = [...new Set([real(keep), keep])].join(delimiter);
   mkdirSync(npm);
   writeFileSync(join(npm, "npmrc"), "");
   Object.assign(env, {
+    // The shell's word for the working folder: the verifier's own.
+    PWD: tree,
     TMPDIR: temp,
     TMP: temp,
     TEMP: temp,
@@ -2261,10 +2343,13 @@ function main() {
   // How what was read from the working folder, the --fault patch and
   // --with's files where they lie in the project, stands against HEAD.
   const inProject = (path) => (within(rootReal, path) ? relative(rootReal, path).split(sep).join("/") : null);
+  // Each file reached and each link met on the way to it, its own entry
+  // compared, so a link redirected to another committed file is told.
   const fromProject = [
     ...working.files,
     ...(faultPatch ? [inProject(real(faultPatch))] : []),
     ...(over ? over.files.map((path) => inProject(join(over.base, ...path.split("/")))) : []),
+    ...[...working.named, ...(over?.named ?? []), ...(faultPatch ? [faultPatch] : [])].flatMap((at) => linksOnTheWay(at, rootReal)),
   ].filter((path) => path !== null && path !== "" && !path.startsWith(".."));
   const standing = provenance(root, fromProject);
 

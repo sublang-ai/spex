@@ -4421,7 +4421,7 @@ describe('the repository\'s skills', () => {
     assert.match(report, /every fitting used, with each adapter's whole difference/);
     assert.match(report, /the forbidden case the code carried out or the clause of the rule where no case names it, and the step of the wrong effect in plain words/);
     assert.match(report, /Where the person asked for the ledger to be updated, write in each defect's `Checked` column the guard, the commit that last changed the guard's folder, its binding and its probes, the outcome and the commits replayed, which for a restored fault is today's commit\./);
-    assert.match(report, /Write an outcome only from replays whose script printed no uncommitted file among those paths: commit them first, or leave the row as it was\. [Aa]dd a row for each defect the ledger lacked, and change nothing else in it/);
+    assert.match(report, /Write an outcome only from replays whose script printed no uncommitted file among those paths\. Otherwise leave the row as it was and say why: committing the person's work is not yours to do\. Add a row for each defect the ledger lacked, and change nothing else in it/);
     assert.match(report, /how many past defects it would have stopped at their commits, how many more before their fixes, how many more it flagged, how many more it saw without a control, and how many more it catches only when restored\. Say plainly when the count is zero/);
     assert.match(report, /whether to keep the guard is the person's decision/);
   });
