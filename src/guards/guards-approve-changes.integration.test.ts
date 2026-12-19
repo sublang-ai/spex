@@ -28,6 +28,7 @@ import {
   STATEMENT,
   WAITS,
   commitAll,
+  git,
   project,
   read,
   repository,
@@ -371,6 +372,65 @@ describe("spex approve: what changed since the last approval", { concurrency: 4 
     assert.ok(!ran.stdout.includes("turn away"), ran.stdout);
   });
 
+  it("puts the last word pair turned around as the word added, the word kept and the word gone", async () => {
+    const plain = swap(SPEC, STATEMENT, `${STATEMENT.slice(0, -1)} alpha beta`);
+    const again = await fresh({ [SPEC_FILE]: plain });
+    write(again, SPEC_FILE, swap(plain, "alpha beta", "beta alpha"));
+    const ran = await spex(again, ["approve", GUARD]);
+    assert.equal(ran.code, 0, ran.stderr);
+    assert.ok(entry(ran.stdout, "changed: item lock-3").join("\n").endsWith("{+beta+} alpha [-beta-]"), ran.stdout);
+  });
+
+  it("keeps the line of a line break moved beside a word change, and ends the entry with the notice", async () => {
+    const lines = ["When the holder leaves,", "the lock shall pass", "to the waiting user", "who comes first", "among ann,", "bob", "and cy,", "one at a time,", "in this order."];
+    const many = swap(SPEC, LOCK_4, lines.join("\n"));
+    const dir = await fresh({ [SPEC_FILE]: many });
+    write(dir, SPEC_FILE, swap(swap(many, "among ann,", "among ann alone,"), "one at a time,\nin this", "one at a time, in\nthis"));
+    const ran = await spex(dir, ["approve", GUARD]);
+    assert.equal(ran.code, 0, ran.stderr);
+    assert.deepEqual(entry(ran.stdout, "changed: item lock-4"), [
+      `changed: item lock-4 — ${SPEC_FILE}`,
+      "  …",
+      "  who comes first",
+      "  among [-ann,-] {+ann alone,+}",
+      "  bob",
+      "  and cy,",
+      "  one at a time, in",
+      "  this order.",
+      "  white space or line breaks also differ",
+    ]);
+  });
+
+  it("keeps a line's doubled space beside a word change, and ends the entry with the notice", async () => {
+    const dir = await fresh();
+    write(dir, SPEC_FILE, swap(SPEC, "stay with its holder,", "stay  with its owner,"));
+    const ran = await spex(dir, ["approve", GUARD]);
+    assert.equal(ran.code, 0, ran.stderr);
+    const lines = entry(ran.stdout, "changed: item lock-3");
+    assert.ok(lines.some((line) => line.endsWith("the lock shall stay  with its [-holder,-]")), lines.join("\n"));
+    assert.equal(lines.at(-1), "  white space or line breaks also differ");
+  });
+
+  it("draws the marked text against the wording held only by a merge's second parent, under another path of the specs tree", async () => {
+    const dir = await project();
+    // The first commit holds the record, but not the approved wording.
+    write(dir, SPEC_FILE, swap(SPEC, "refuse the taker", "turn away the taker"));
+    repository(dir);
+    const main = git(dir, ["rev-parse", "--abbrev-ref", "HEAD"]).trim();
+    git(dir, ["checkout", "-q", "-b", "side"]);
+    git(dir, ["rm", "-q", SPEC_FILE]);
+    write(dir, "specs/packages/held/lock.md", SPEC);
+    commitAll(dir, "the approved wording elsewhere");
+    git(dir, ["checkout", "-q", main]);
+    git(dir, ["-c", "maintenance.auto=false", "merge", "-q", "-s", "ours", "--no-edit", "side"]);
+    git(dir, ["branch", "-q", "-D", "side"]);
+    write(dir, SPEC_FILE, RULE_DECLINES);
+    const ran = await spex(dir, ["approve", GUARD]);
+    assert.equal(ran.code, 0, ran.stderr);
+    assert.ok(ran.stdout.includes("\n  [-refuse-] {+decline+} the taker"), ran.stdout);
+    assert.ok(!ran.stdout.includes("turn away"), ran.stdout);
+  });
+
   it("prints the whole review where the last record cannot be read, and writes the record in its place", async () => {
     const dir = await fresh();
     const first = read(dir, APPROVAL);
@@ -384,7 +444,7 @@ describe("spex approve: what changed since the last approval", { concurrency: 4 
     assert.equal(read(dir, APPROVAL), first);
   });
 
-  it("with the output pipe closed at the review of what changed, leaves the record byte for byte and exits 1", async () => {
+  it("after an edit to the rule, with the output pipe closed at the review of what changed, leaves the record byte for byte and exits 1", async () => {
     const dir = await fresh();
     write(dir, SPEC_FILE, RULE_DECLINES);
     const before = read(dir, APPROVAL);

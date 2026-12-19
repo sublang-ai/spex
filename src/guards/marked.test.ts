@@ -10,14 +10,14 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { elide, escapeWord, markLines, markedText, matchWords, sameWords, wordsOf, wrapMarked, wrapText } from "./marked.js";
+import { SPACING_NOTICE, elide, escapeWord, markLines, markedText, matchWords, sameWords, spacingChanges, wordsOf, wrapMarked, wrapText } from "./marked.js";
 
 describe("the marked text of an item's two wordings", () => {
   it("splits words at white space, each with its line", () => {
     assert.deepEqual(wordsOf("a  b\n\n\tc"), [
-      { word: "a", line: 0 },
-      { word: "b", line: 0 },
-      { word: "c", line: 2 },
+      { word: "a", line: 0, start: 0, end: 1 },
+      { word: "b", line: 0, start: 3, end: 4 },
+      { word: "c", line: 2, start: 7, end: 8 },
     ]);
     assert.equal(sameWords("a b\nc", "a  b c"), true);
     assert.equal(sameWords("a b", "a c"), false);
@@ -44,6 +44,65 @@ describe("the marked text of an item's two wordings", () => {
     assert.deepEqual(markedText("a b c", "a X Y c"), ["  a [-b-] {+X Y+} c"]);
     assert.deepEqual(markedText("a b c", "a c"), ["  a [-b-] c"]);
     assert.deepEqual(markedText("a c", "a b c"), ["  a {+b+} c"]);
+  });
+
+  it("puts the words gone before the words added before the first match and after the last", () => {
+    assert.deepEqual(markedText("x alpha beta", "x beta alpha"), ["  x {+beta+} alpha [-beta-]"]);
+    assert.deepEqual(markedText("b c", "a c"), ["  [-b-] {+a+} c"]);
+    assert.deepEqual(markedText("a b", "a c"), ["  a [-b-] {+c+}"]);
+    // With no word matched, the earlier line stands on its own.
+    assert.deepEqual(markedText("a", "b"), ["  [-a-]", "  {+b+}"]);
+  });
+
+  it("keeps each line where white space or a line break between words matched next to each other differs, with the lines next to it, and ends with the notice", () => {
+    const earlier = ["l0", "l1 word", "l2", "l3", "l4", "l5 one", "two l6", "l7", "l8", "l9"].join("\n");
+    // l1's word replaced; four lines on, the break between `one` and
+    // `two` moved after `two`.
+    const current = earlier.replace("l1 word", "l1 WORD").replace("one\ntwo l6", "one two\nl6");
+    assert.deepEqual(markedText(earlier, current), [
+      "  l0",
+      "  l1 [-word-] {+WORD+}",
+      "  l2",
+      "  \u2026",
+      "  l4",
+      "  l5 one two",
+      "  l6",
+      "  l7",
+      "  \u2026",
+      `  ${SPACING_NOTICE}`,
+    ]);
+    assert.deepEqual([...spacingChanges(earlier, current).lines], [5, 6]);
+  });
+
+  it("keeps a line's own spacing, and gives the notice where spacing differs on a marked line too", () => {
+    assert.deepEqual(markedText("A B C", "A  B D"), ["  A  B [-C-] {+D+}", `  ${SPACING_NOTICE}`]);
+    assert.deepEqual(markedText("A  B C", "A  B D"), ["  A  B [-C-] {+D+}"]);
+    // Spacing beside an unmatched word is no matched pair's spacing.
+    assert.deepEqual(markedText("A X B", "A  B"), ["  A [-X-] B"]);
+    // A word gone after a matched word keeps the earlier spacing before it.
+    assert.deepEqual(markedText("A  X", "A Y"), ["  A  [-X-] {+Y+}"]);
+    // The earlier text's own spacing within a run of words gone.
+    assert.deepEqual(markedText("a b  c d", "a d"), ["  a [-b  c-] d"]);
+    assert.equal(spacingChanges("a b", "a b").differs, false);
+    assert.equal(spacingChanges("a b", "a\tb").differs, true);
+  });
+
+  it("wraps only at white space, keeping the spacing within each printed line and the text's own line breaks", () => {
+    const words = Array.from({ length: 30 }, (_, at) => `w${at}`);
+    const earlier = `${words.join("  ")}\nnext`;
+    const current = earlier.replace("w29", "W29");
+    const lines = markedText(earlier, current);
+    assert.ok(lines.length > 2, lines.join("\n"));
+    assert.ok(lines.every((line) => line.length <= 100), lines.join("\n"));
+    assert.ok(lines.slice(0, -2).every((line) => /^ {2}\S/.test(line) && !/\S \S/.test(line.trim())), lines.join("\n"));
+    assert.equal(lines.at(-1), "  next");
+    assert.ok(lines.at(-2)?.endsWith("w28  [-w29-] {+W29+}"), lines.join("\n"));
+    const plain = wrapText(`- ${words.join("  ")}`, "  ");
+    assert.ok(plain.length > 1);
+    assert.ok(plain[0].startsWith("  - w0  w1  w2"), plain.join("\n"));
+    assert.ok(plain.every((line) => line.length <= 100 && !/\S \S/.test(line.trim().slice(2))), plain.join("\n"));
+    // A word wider than the line stands alone, unbroken.
+    assert.deepEqual(wrapText(`a ${"x".repeat(120)} b`, "  "), ["  a", `  ${"x".repeat(120)}`, "  b"]);
   });
 
   it("keeps the current text's lines, a line only the earlier text held standing where it stood, and closes a mark at each line's end", () => {
