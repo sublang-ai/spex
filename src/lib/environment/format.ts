@@ -57,11 +57,6 @@ export interface ReleaseFile {
   executable: boolean;
 }
 
-export interface Release {
-  manifest: Manifest;
-  files: ReleaseFile[];
-}
-
 export interface Issue {
   path?: string;
   rule: string;
@@ -639,50 +634,8 @@ export function checkRelease(dir: string | ReadReleaseFile, manifest: Manifest, 
   return issues;
 }
 
-/** Inventory of a format 2 folder. */
+/** Capture a working tree for its release inventory (environments-1). */
 export async function listReleaseFiles(dir: string): Promise<{ files: ReleaseFile[]; issues: Issue[] }> {
-  const { files, issues } = await captureFolder(dir, 2, false);
+  const { files, issues } = await captureFolder(dir, 3, false);
   return { files, issues };
-}
-
-/** Read the manifest of a folder, refusing a missing or unknown one. */
-export function readManifest(dir: string): Manifest {
-  const file = join(dir, "meta.yaml");
-  if (!existsSync(file)) throw new FormatError([{ path: "meta.yaml", rule: "manifest", message: "the folder has no meta.yaml" }]);
-  const { manifest, issues } = parseManifestText(readFileSync(file, "utf8"));
-  if (!manifest) throw new FormatError(issues);
-  return manifest;
-}
-
-/** Read and check a release folder (environments-1). */
-export async function readRelease(dir: string): Promise<Release> {
-  const file = join(dir, "meta.yaml");
-  if (!existsSync(file)) throw new FormatError([{ path: "meta.yaml", rule: "manifest", message: "the folder has no meta.yaml" }]);
-  const { manifest, issues } = parseManifestText(readFileSync(file, "utf8"));
-  const listed = await listReleaseFiles(dir);
-  issues.push(...listed.issues);
-  if (manifest) issues.push(...checkRelease(dir, manifest, listed.files));
-  if (!manifest || issues.length > 0) throw new FormatError(issues);
-  return { manifest, files: listed.files };
-}
-
-/** The manifest fields the registry requires of a release it takes,
- * which reading a release leaves optional (environments-59). */
-const PUBLISH_FIELDS = ["description", "license"] as const;
-
-/** Every field the registry requires to publish that the manifest
- * lacks, named as the registry names it (environments-59). */
-export function publishIssues(manifest: Manifest): Issue[] {
-  return PUBLISH_FIELDS
-    .filter((field) => manifest[field] === undefined)
-    .map((field) => ({ path: "meta.yaml", rule: "field", message: `missing required field "${field}"` }));
-}
-
-/** Read a release folder as publishing takes it (environments-59):
- * every release check, then the fields the registry requires. */
-export async function readPublishableRelease(dir: string): Promise<Release> {
-  const release = await readRelease(dir);
-  const issues = publishIssues(release.manifest);
-  if (issues.length > 0) throw new FormatError(issues, "publishing");
-  return release;
 }

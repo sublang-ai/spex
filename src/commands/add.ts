@@ -10,7 +10,7 @@
 // Every refusal comes before any write: a folder given by `--path` holds
 // the package named, its `meta.yaml` read, before `spex.yaml` is written.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import {
@@ -18,9 +18,10 @@ import {
   editRequests,
   isPackageName,
   isVersion,
-  KNOWN_FORMAT,
+  matchingVersions,
+  parseRequirement,
   packageNameRefusal,
-  parseManifestText,
+  readReleaseFolder,
   parseVersion,
   requestIssues,
   RequestsError,
@@ -74,13 +75,14 @@ export async function settleAndTell(env: Environment, quiet = "Nothing changed."
 /** Why a folder given by `--path` holds no package of `name`, or
  * nothing: no folder there, no `meta.yaml`, one that cannot be read, or
  * another package's (cli-2). */
-function folderRefusal(root: string, path: string, given: string, name: string): void {
+async function folderRefusal(root: string, path: string, given: string, name: string): Promise<void> {
   const dir = join(root, ...path.split("/"));
   if (!existsSync(dir)) throw new Refusal(`--path ${given}: no folder there — give the folder holding the package's meta.yaml`);
   const file = join(dir, "meta.yaml");
   if (!existsSync(file)) throw new Refusal(`--path ${given} has no meta.yaml, so it is no package — spex export ${name} --spec <file> | --skill <folder> builds one`);
-  const { manifest, issues } = parseManifestText(readFileSync(file, "utf8"));
-  if (!manifest) throw new Refusal(`--path ${given}: its meta.yaml cannot be read: ${issues.map((issue) => issue.message).join("; ")} — fix it, then retry`);
+  const { manifest } = await readReleaseFolder(dir).catch((error: Error) => {
+    throw new Refusal(`--path ${given}: ${error.message} — fix the package, then retry`);
+  });
   const found = `${manifest.org}/${manifest.name}`;
   if (found !== name) throw new Refusal(`--path ${given} holds ${found}, not ${name} — spex add ${found} --path ${given}`);
 }
@@ -89,7 +91,7 @@ function folderRefusal(root: string, path: string, given: string, name: string):
  * nor suppressed. */
 function newestRelease(versions: { version: string; format: number; yanked: boolean; suppressed: boolean }[]): string | undefined {
   return versions
-    .filter((entry) => entry.format === KNOWN_FORMAT && isVersion(entry.version) && !entry.yanked && !entry.suppressed && parseVersion(entry.version).prerelease.length === 0)
+    .filter((entry) => isVersion(entry.version) && !entry.yanked && !entry.suppressed && parseVersion(entry.version).prerelease.length === 0)
     .map((entry) => entry.version)
     .sort((a, b) => compareVersions(b, a))[0];
 }
@@ -115,7 +117,7 @@ export const add: Command = async (args) => {
     if (out(inside)) inside = relative(actualPath(env.root), actualPath(resolve(values.path)));
     if (out(inside)) throw new Refusal(`--path ${values.path} leads out of this project folder, ${env.root} — use a folder inside it`);
     request = { path: inside.split(sep).join("/") };
-    folderRefusal(env.root, request.path, values.path, name);
+    await folderRefusal(env.root, request.path, values.path, name);
   } else {
     if (version !== undefined) {
       const malformed = requestIssues(name, { version });
@@ -128,10 +130,14 @@ export const add: Command = async (args) => {
     } catch (error) {
       throw await env.registryRefusal(error, { origin: target.origin, scope: target.scope });
     }
+    const { compatible, incompatibleFormat } = matchingVersions(versions, version ? [parseRequirement(version)] : []);
+    if (incompatibleFormat !== undefined) {
+      throw new Refusal(`${name} uses format ${incompatibleFormat} — require a compatible format 3 release`);
+    }
     if (version !== undefined) {
       request = { version };
     } else {
-      const newest = newestRelease(versions);
+      const newest = newestRelease(compatible);
       if (newest === undefined) throw new Refusal(`${name} has no released version at ${await env.registryName(target.origin)} — name one: spex add ${name}@<version>`);
       request = { version: `^${newest}` };
     }

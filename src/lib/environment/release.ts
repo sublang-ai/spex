@@ -4,9 +4,9 @@
 // The format 3 release boundary (DR-266, environments-1). Check bytes,
 // never import a package, compile a draft or resolve its dependencies.
 import { sep } from "node:path";
-import { parseDocument } from "yaml";
+import { parseDocument, stringify } from "yaml";
 import { inspectPackageSpec } from "../../lint.js";
-import { captureFolder } from "./capture.js";
+import { captureFolder, captureFolderSync } from "./capture.js";
 import { parseAddress } from "./citations.js";
 import { playbookModuleCandidates } from "./exports.js";
 import {
@@ -64,7 +64,16 @@ function checkSpec(path: string, bytes: Buffer, name: string, issues: Issue[], t
 export function validateRelease(
   data: Contents, expectedName?: string, directories: Iterable<string> = [], issues: Issue[] = [],
 ): ReleaseManifest {
-  const raw = manifestMapping(data.get("meta.yaml"), issues);
+  return validateInventory(data.get("meta.yaml"), [...data.keys()], expectedName, data, directories, issues);
+}
+
+/** Resolution has the verified manifest and file names only. Installation
+ * supplies the bytes as well, so both enforce the same layout. */
+export function validateInventory(
+  metadata: Buffer | undefined, paths: string[], expectedName?: string,
+  data?: Contents, directories: Iterable<string> = [], issues: Issue[] = [],
+): ReleaseManifest {
+  const raw = manifestMapping(metadata, issues);
   const parsed = raw && parseReleaseManifest(raw);
   if (parsed) issues.push(...parsed.issues);
   // Validate independent paths even when a field in the manifest failed.
@@ -74,19 +83,30 @@ export function validateRelease(
   if (name && expectedName !== undefined && expectedName !== `${org}/${name}`) {
     issues.push({ path: "meta.yaml", rule: "name", message: `package name ${org}/${name} differs from ${expectedName}` });
   }
-  issues.push(...portablePathIssues([...data.keys()]));
+  issues.push(...inventoryIssues(name, parsed?.manifest?.main ?? [], paths, language, data, directories));
+  if (!parsed?.manifest || issues.length) throw new FormatError(issues);
+  return parsed.manifest;
+}
+
+/** Locks and version records carry names before any payload is available. */
+export function inventoryIssues(
+  name: string | undefined, main: string[], paths: string[], language?: string,
+  data?: Contents, directories: Iterable<string> = [],
+): Issue[] {
+  const files = new Set(paths);
+  const issues = portablePathIssues(paths);
   const native = new Set<string>();
   const translations = new Set<string>();
   const original = `spec/${name}.md`;
-  const source = name ? data.get(original) : undefined;
+  const source = name ? data?.get(original) : undefined;
   const ids = source && name ? checkSpec(original, source, name, issues) : undefined;
-  if (!source && language !== undefined) {
+  if (!files.has(original) && language !== undefined) {
     issues.push({ path: "meta.yaml", rule: "language", message: "language requires an original spec" });
   }
   for (const path of directories) {
     if (/^(skills|playbooks|applets)\/[^/]+$/.test(path)) native.add(path);
   }
-  for (const [path, bytes] of data) {
+  for (const path of paths) {
     if ((ROOT_FILES as readonly string[]).includes(path) || path === original) continue;
     if (!name && path.startsWith("spec/")) continue;
     const entry = /^(skills|playbooks|applets)\/[^/]+(?=\/)/.exec(path);
@@ -100,12 +120,13 @@ export function validateRelease(
       continue;
     }
     const tag = spec[2].toLowerCase();
-    if (!ids) issues.push({ path, rule: "translation", message: `missing original ${original}` });
+    if (!files.has(original)) issues.push({ path, rule: "translation", message: `missing original ${original}` });
     if (!isLanguageTag(tag) || tag === language?.toLowerCase() || translations.has(tag)) {
       issues.push({ path, rule: "language", message: `invalid or repeated language tag ${spec[2]}` });
     }
     translations.add(tag);
-    const translated = checkSpec(path, bytes, name, issues, true);
+    if (!data) continue;
+    const translated = checkSpec(path, data.get(path)!, name, issues, true);
     if (ids && translated.join(",") !== ids.join(",")) {
       issues.push({ path, rule: "translation", message: "a translation must keep the original item ids" });
     }
@@ -114,29 +135,46 @@ export function validateRelease(
   for (const path of native) {
     const [kind, id] = path.split("/");
     if (kind === "applets") {
-      if (!data.has(`${path}/index.html`)) issues.push({ path, rule: "applet-entry", message: `applet ${id} has no index.html` });
+      if (!files.has(`${path}/index.html`)) issues.push({ path, rule: "applet-entry", message: `applet ${id} has no index.html` });
       continue;
     }
     if (!isSkillName(id)) issues.push({ path, rule: "name", message: `invalid Agent Skills name ${id}` });
     if (kind === "skills") {
       if (native.has(`playbooks/${id}`)) issues.push({ path, rule: "shared-id", message: `skill and playbook share id ${id}` });
       const file = `${path}/SKILL.md`;
-      const skill = data.get(file);
-      if (!skill || skillFrontmatterName(skill.toString("utf8")) !== id) {
+      const skill = data?.get(file);
+      if (!files.has(file) || (skill && skillFrontmatterName(skill.toString("utf8")) !== id)) {
         issues.push({ path: file, rule: "skill-md", message: `missing SKILL.md or its name differs from ${id}` });
       }
-    } else if (!data.has(`${path}/${id}.md`)
-      && !playbookModuleCandidates(path, id).some((file) => data.has(file.split(sep).join("/")))) {
+    } else if (!files.has(`${path}/${id}.md`)
+      && !playbookModuleCandidates(path, id).some((file) => files.has(file.split(sep).join("/")))) {
       issues.push({ path, rule: "playbook-entry", message: `missing ${id}.md source or registry module` });
     }
   }
-  for (const entry of parsed?.manifest?.main ?? []) {
-    if (entry === "spec" ? !source : !native.has(entry)) {
+  for (const entry of main) {
+    if (entry === "spec" ? !files.has(original) : !native.has(entry)) {
       issues.push({ path: "meta.yaml", rule: "main", message: `main entry ${entry} is absent` });
     }
   }
-  if (!parsed?.manifest || issues.length) throw new FormatError(issues);
-  return parsed.manifest;
+  return issues;
+}
+
+/** Validate a live release synchronously for startup and stale-lock checks. */
+export function readReleaseManifestSync(dir: string, expectedName?: string): ReleaseManifest {
+  const { data, directories, issues } = captureFolderSync(dir, 3);
+  return validateRelease(data, expectedName, directories, issues);
+}
+
+export function parseManifestText(text: string) {
+  const issues: Issue[] = [];
+  const raw = manifestMapping(Buffer.from(text), issues);
+  return raw ? parseReleaseManifest(raw) : { manifest: null, issues };
+}
+
+export function serializeManifest(manifest: ReleaseManifest): string {
+  const { issues } = parseReleaseManifest(manifest);
+  if (issues.length) throw new FormatError(issues);
+  return stringify(manifest);
 }
 
 export async function readReleaseFolder(dir: string, expectedName?: string): Promise<PackageRelease> {

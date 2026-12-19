@@ -20,9 +20,9 @@ import {
   isPathRequest,
   packageNameRefusal,
   preparePublication,
-  publishIssues,
-  readRelease,
-  type Manifest,
+  publicationIssues,
+  readReleaseFolder,
+  type ReleaseManifest,
 } from "../lib/environment/index.js";
 import { registryOption } from "./auth-target.js";
 import { Environment, isDirectory } from "./environment.js";
@@ -81,10 +81,10 @@ export const publish: Command = async (args) => {
   if (!dryRun && !signedIn) {
     throw new Refusal(`not signed in at ${registryName} to publish — ${login}, then retry`);
   }
-  let manifest: Manifest;
+  let manifest: ReleaseManifest;
   let files: string[];
   try {
-    const release = await readRelease(folder);
+    const release = await readReleaseFolder(folder);
     manifest = release.manifest;
     files = release.files.map((file) => file.path).sort();
   } catch (error) {
@@ -96,7 +96,7 @@ export const publish: Command = async (args) => {
   const another = (held: string): Refusal => new Refusal(`${path} holds ${held}, not ${name} — fix the name in its meta.yaml, or publish ${held}`);
   const held = `${manifest.org}/${manifest.name}`;
   if (held !== name) throw another(held);
-  const missing = publishIssues(manifest);
+  const missing = publicationIssues(manifest);
   if (missing.length > 0) throw new Refusal(`${path} cannot be published: ${issuesText(missing)} — add it to its meta.yaml`);
 
   if (signedIn) {

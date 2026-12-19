@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 // A stand-in for Spex Space (environments-18): an in-process HTTP server
-// serving the format 2 interface (Spex Space DR-016, DR-017) — version
+// serving the format 3 interface (Spex Space DR-016, DR-017) — version
 // index, version resources, raw files, release archives and search —
 // from a directory of releases, with a publish endpoint that validates
 // as the core's publishing does — the release checks and the fields the
@@ -23,11 +23,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFil
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
-import { stringify } from "yaml";
+import { parse, stringify } from "yaml";
 
-import { unpackRelease } from "../lib/environment/archive.js";
-import { artifactLanguages, publishIssues, sha256Hex, type Issue, type Manifest, type ReleaseFile } from "../lib/environment/format.js";
-import { compareVersions, isVersion } from "../lib/environment/semver.js";
+import { publicationIssues, unpackRelease } from "../lib/environment/archive.js";
+import { isKebabName, sha256Hex, type Issue, type ReleaseManifest, type ReleaseFile } from "../lib/environment/format.js";
+import { RegistryClient } from "../lib/environment/registry.js";
+import { compareVersions, isVersion, parseVersion } from "../lib/environment/semver.js";
 
 export type ReleaseFixture =
   | string
@@ -59,7 +60,7 @@ interface Stored {
   org: string;
   pkg: string;
   version: string;
-  manifest: Manifest;
+  manifest: Omit<ReleaseManifest, "format" | "main"> & { format: number };
   files: ReleaseFile[];
   data: Map<string, Uint8Array>;
   tgz: Uint8Array;
@@ -102,6 +103,12 @@ export interface StandinRegistryRequest {
  * standing for every bearer that instance relays as one it accepts.
  */
 export interface StandinRegistryScript {
+  /** Seed immutable historical bytes without publication checks. */
+  seed(name: string, version: string, archive: Uint8Array): void;
+  /** Override a route's JSON answer, including malformed answers; null removes it. */
+  answer(path: string, answer: { status: number; body: unknown } | null): void;
+  /** Script a live credential failure before any route or lookup. */
+  refuse(reader: string, status: number, code: string, message: string, details?: unknown[]): void;
   /** Yank a version: caret and tilde stop picking it. */
   yank(name: string, version: string): void;
   /** Suppress a version as the operator: nothing picks or serves it. */
@@ -117,7 +124,7 @@ export interface StandinRegistryScript {
    * `GET /api/v1/whoami` names; any other bearer, or none, is answered
    * 401. */
   setAccount(reader: string, account: { id: string; login: string }): void;
-  /** Answer every request presenting a bearer `reader` covers 401 with
+  /** Answer every request presenting a bearer `reader` covers 401 (403 for reauth_required) with
    * `code`, `token_revoked` unless given, as Spex Space answers a device
    * signed out; null lifts every such refusal. */
   refuseTokens(reader: string | null, code?: string): void;
@@ -141,6 +148,8 @@ export interface StandinRegistryScript {
 export interface StandinRegistry {
   url: string;
   script: StandinRegistryScript;
+  /** A fixture publisher with independent authority for this org. */
+  publisher(org: string): RegistryClient;
   close(): Promise<void>;
 }
 
@@ -177,7 +186,7 @@ async function readBody(req: IncomingMessage): Promise<Uint8Array> {
 }
 
 /** Start the stand-in over the releases stored under `dir`. */
-export async function startStandinRegistry(options: { dir: string; displayName?: string }): Promise<StandinRegistry> {
+export async function startStandinRegistry(options: { dir: string; displayName?: string; maxArchiveBytes?: number }): Promise<StandinRegistry> {
   const { dir } = options;
   const displayName = options.displayName ?? "Stand-in Registry";
   mkdirSync(dir, { recursive: true });
@@ -187,6 +196,8 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
   const accounts = new Map<string, { id: string; login: string }>();
   let origin = "";
   const refusedReaders = new Map<string, string>();
+  const answers = new Map<string, { status: number; body: unknown }>();
+  const liveRefusals = new Map<string, { status: number; code: string; message: string; details?: unknown[] }>();
   let orgsDelay = 0;
   const requests: string[] = [];
   const received: StandinRegistryRequest[] = [];
@@ -207,11 +218,23 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
   function store(org: string, pkg: string, version: string, tgz: Uint8Array, publishedAt: string, publishing = false): Issue[] {
     const unpacked = unpackRelease(tgz, pkg);
     const issues = [...unpacked.issues];
-    const manifest = unpacked.manifest;
+    let manifest: Stored["manifest"] | null = unpacked.manifest;
+    // Existing immutable releases may predate this client. Their bytes
+    // remain servable; their format-specific metadata is opaque.
+    if (!publishing && !manifest) {
+      try {
+        const raw = parse(Buffer.from(unpacked.data.get("meta.yaml") ?? []).toString("utf8")) as Record<string, unknown>;
+        if (raw && Number.isInteger(raw.format) && raw.format !== 3 && typeof raw.org === "string" && typeof raw.name === "string" && typeof raw.version === "string") {
+          manifest = raw as unknown as Stored["manifest"];
+          const structural = issues.filter((issue) => ["archive", "link", "special", "path"].includes(issue.rule));
+          issues.splice(0, issues.length, ...structural);
+        }
+      } catch { /* invalid archives are never stored */ }
+    }
     if (manifest && (manifest.org !== org || manifest.name !== pkg || manifest.version !== version)) {
       issues.push({ path: "meta.yaml", rule: "identity", message: `the manifest names ${manifest.org}/${manifest.name} ${manifest.version}, not ${org}/${pkg} ${version}` });
     }
-    if (manifest && publishing) issues.push(...publishIssues(manifest));
+    if (manifest && publishing && unpacked.manifest) issues.push(...publicationIssues(unpacked.manifest));
     if (!manifest || issues.length > 0) return issues;
     const name = `${org}/${pkg}`;
     const versions = releases.get(name) ?? new Map<string, Stored>();
@@ -263,7 +286,7 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
     return caller.account !== null && caller.instance !== null ? [caller.bearer, caller.instance] : [caller.bearer];
   }
 
-  /** The 401 a bearer earns before any route: the relaying instance's
+  /** The authentication refusal a bearer earns before any route: the relaying instance's
    * refusal of it, or a refusal scripted for a reader covering it. */
   function refusal(caller: Caller): string | null {
     if (caller.bearer === null) return null;
@@ -279,38 +302,15 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
     const readers = privateOrgs.get(org);
     if (!readers) return true;
     if (caller.bearer === null) { sendError(res, 404, "not_found", "not found"); return false; }
-    if (!readersOf(caller).some((reader) => readers.has(reader))) { sendError(res, 403, "forbidden", "this token may not read the namespace"); return false; }
+    if (!readersOf(caller).some((reader) => readers.has(reader))) { sendError(res, 404, "not_found", "not found"); return false; }
     return true;
-  }
-
-  function artifactsIndex(stored: Stored): Record<string, unknown> {
-    const languages = artifactLanguages(stored.manifest, stored.files);
-    const out: Record<string, unknown> = {};
-    for (const [id, artifact] of Object.entries(stored.manifest.artifacts)) {
-      out[id] = { kind: artifact.kind, ...(artifact.language ? { language: artifact.language } : {}), languages: languages[id] ?? [] };
-    }
-    return out;
-  }
-
-  function artifactsFull(stored: Stored): Record<string, unknown> {
-    const index = artifactsIndex(stored);
-    const out: Record<string, unknown> = {};
-    for (const [id, artifact] of Object.entries(stored.manifest.artifacts)) {
-      out[id] = {
-        ...(index[id] as Record<string, unknown>),
-        ...(artifact.from ? { from: artifact.from } : {}),
-        requires: artifact.requires,
-        ...(artifact.generatedBy ? { "generated-by": artifact.generatedBy } : {}),
-      };
-    }
-    return out;
   }
 
   const active = (stored: Stored): boolean => !stored.yanked && !stored.suppressed;
 
   function packageResource(name: string, versions: Map<string, Stored>): unknown {
     const all = [...versions.values()].sort((a, b) => compareVersions(a.version, b.version));
-    const stable = all.filter((stored) => active(stored) && !stored.version.includes("-"));
+    const stable = all.filter((stored) => active(stored) && parseVersion(stored.version).prerelease.length === 0);
     const latest = (stable.length > 0 ? stable : all.filter(active)).at(-1);
     const [org, pkg] = name.split("/");
     return {
@@ -321,17 +321,15 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
         ...(latest.manifest.description ? { description: latest.manifest.description } : {}),
         ...(latest.manifest.license ? { license: latest.manifest.license } : {}),
         ...(latest.manifest.repository ? { repository: latest.manifest.repository } : {}),
-        languages: [...new Set(Object.values(artifactLanguages(latest.manifest, latest.files)).flat())].sort(),
       } : {}),
       versions: all.map((stored) => ({
         version: stored.version,
-        format: 2,
+        format: stored.manifest.format,
         published_at: stored.publishedAt,
         checksum: stored.checksum,
         yanked: stored.yanked,
         suppressed: stored.suppressed,
         dependencies: stored.manifest.dependencies,
-        artifacts: artifactsIndex(stored),
       })),
     };
   }
@@ -342,12 +340,10 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
       org: stored.org,
       name: stored.pkg,
       version: stored.version,
-      format: 2,
+      format: manifest.format,
       ...(manifest.description ? { description: manifest.description } : {}),
       ...(manifest.license ? { license: manifest.license } : {}),
       ...(manifest.repository ? { repository: manifest.repository } : {}),
-      languages: [...new Set(Object.values(artifactLanguages(manifest, stored.files)).flat())].sort(),
-      artifacts: artifactsFull(stored),
       dependencies: manifest.dependencies,
       checksum: stored.checksum,
       size: stored.tgz.length,
@@ -356,7 +352,7 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
       suppressed: stored.suppressed,
       ...(stored.suppressed ? {} : {
         files: stored.files.map((file) => ({ path: file.path, size: file.size, sha256: file.sha256, executable: file.executable })),
-        dist: { tarball: `/api/v1/packages/${stored.org}/${stored.pkg}/${stored.version}/download`, sha256: stored.checksum },
+        dist: { tarball: `/api/v1/packages/${stored.org}/${stored.pkg}/${encodeURIComponent(stored.version)}/download`, sha256: stored.checksum },
       }),
     };
   }
@@ -372,10 +368,14 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
       sendError(res, 500, "internal_error", "the stand-in registry is scripted to be unavailable");
       return;
     }
-    // A refused bearer is answered 401 on every route, whatever it names
+    // A refused bearer is answered 401 (403 for reauthentication) on every route, whatever it names
     // and whether it exists, as Spex Space answers it.
     const refused = refusal(caller);
-    if (refused !== null) { sendError(res, 401, refused, REFUSED_WORDS[refused] ?? "The token was refused."); return; }
+    if (refused !== null) { sendError(res, refused === "reauth_required" ? 403 : 401, refused, REFUSED_WORDS[refused] ?? "The token was refused."); return; }
+    const liveFailure = readersOf(caller).map((reader) => liveRefusals.get(reader)).find((answer) => answer !== undefined);
+    if (liveFailure) { sendError(res, liveFailure.status, liveFailure.code, liveFailure.message, liveFailure.details); return; }
+    const override = answers.get(url.pathname);
+    if (override) { sendJson(res, override.status, override.body); return; }
     const segments = url.pathname.split("/").filter(Boolean).map((segment) => decodeURIComponent(segment));
     // The public descriptor, read with no credential (environments-39).
     if (method === "GET" && url.pathname === "/api/v1/registry") {
@@ -397,11 +397,21 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
     }
     if (method === "GET" && url.pathname === "/api/v1/search") {
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
-      const results = [...releases.entries()]
+      const results = q === "" ? [] : [...releases.entries()]
         .filter(([name]) => !privateOrgs.has(name.split("/")[0]!))
-        .map(([name, versions]) => ({ name, latest: [...versions.values()].sort((a, b) => compareVersions(a.version, b.version)).at(-1)! }))
-        .filter(({ name, latest }) => q === "" || name.includes(q) || (latest.manifest.description ?? "").toLowerCase().includes(q))
-        .map(({ name, latest }) => ({ org: name.split("/")[0], name: name.split("/")[1], description: latest.manifest.description ?? "" }));
+        .map(([name, versions]) => {
+          const all = [...versions.values()].filter(active).sort((a, b) => compareVersions(b.version, a.version));
+          const latest = all.find((stored) => parseVersion(stored.version).prerelease.length === 0) ?? all[0];
+          return { name, description: latest?.manifest.description ?? null };
+        })
+        .filter(({ name, description }) => name.toLowerCase().includes(q) || (description ?? "").toLowerCase().includes(q))
+        .sort((a, b) => {
+          const [aOrg, aName] = a.name.split("/");
+          const [bOrg, bName] = b.name.split("/");
+          return Buffer.compare(Buffer.from(aOrg!), Buffer.from(bOrg!)) || Buffer.compare(Buffer.from(aName!), Buffer.from(bName!));
+        })
+        .slice(0, 20)
+        .map(({ name, description }) => ({ org: name.split("/")[0], name: name.split("/")[1], description }));
       sendJson(res, 200, { results });
       return;
     }
@@ -409,12 +419,16 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
       const [org, pkg, version, tail] = [segments[3]!, segments[4]!, segments[5], segments[6]];
       const name = `${org}/${pkg}`;
       if (method === "PUT" && version && segments.length === 6) {
-        if (!access(org, caller, res)) return;
-        if (!isVersion(version)) { sendError(res, 400, "bad_request", `${version} is not a version`); return; }
+        const grants = readersOf(caller).map((reader) => accountOrgs.get(reader)).find((found) => found !== undefined);
+        if (!grants) { sendError(res, 401, "unauthenticated", "sign in to publish"); return; }
+        if (!isKebabName(org) || !isKebabName(pkg) || !isVersion(version)) { sendError(res, 422, "invalid_artifact", "invalid package name or version", [{ code: "identity", message: "invalid package name or version" }]); return; }
+        if (![...accountOrgs.values()].some((orgs) => orgs.some((entry) => entry.name === org))) { sendError(res, 404, "not_found", "not found"); return; }
+        if (!grants.some((entry) => entry.name === org)) { sendError(res, 403, "forbidden", "this account may not publish to the namespace"); return; }
         const body = await readBody(req);
+        if (body.length > (options.maxArchiveBytes ?? 20 * 1024 * 1024)) { sendError(res, 413, "payload_too_large", "archive exceeds the upload limit"); return; }
         if (releases.get(name)?.has(version)) { sendError(res, 409, "version_exists", `${name} ${version} is already published`); return; }
         const issues = store(org, pkg, version, body, new Date().toISOString(), true);
-        if (issues.length > 0) { sendError(res, 422, "invalid_artifact", `${name} ${version} is not a valid release`, issues); return; }
+        if (issues.length > 0) { sendError(res, 422, "invalid_artifact", `${name} ${version} is not a valid release`, issues.map(({ rule, message, path }) => ({ code: rule, message, ...(path ? { path } : {}) }))); return; }
         const target = join(dir, org, pkg, version);
         mkdirSync(target, { recursive: true });
         writeFileSync(join(target, "release.tgz"), body);
@@ -424,10 +438,10 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
       if (method !== "GET") { sendError(res, 400, "bad_request", "unsupported method"); return; }
       if (!access(org, caller, res)) return;
       const versions = releases.get(name);
-      if (!versions) { sendError(res, 404, "not_found", `${name} is not published`); return; }
+      if (!versions) { sendError(res, 404, "not_found", "not found"); return; }
       if (!version) { sendJson(res, 200, packageResource(name, versions)); return; }
       const stored = versions.get(version);
-      if (!stored) { sendError(res, 404, "not_found", `${name} ${version} is not published`); return; }
+      if (!stored) { sendError(res, 404, "not_found", "not found"); return; }
       if (tail === undefined && segments.length === 6) { sendJson(res, 200, versionResource(stored)); return; }
       if (tail === "download" && segments.length === 7) {
         if (stored.suppressed) { sendError(res, 410, "suppressed", `${name} ${version} is suppressed`); return; }
@@ -470,16 +484,30 @@ export async function startStandinRegistry(options: { dir: string; displayName?:
     return stored;
   }
 
+  let publisherId = 0;
   return {
     url: origin,
+    publisher: (org) => {
+      const token = `standin-publisher-${++publisherId}`;
+      accountOrgs.set(token, [{ name: org, path: org, role: "owner" }]);
+      return new RegistryClient({ url: origin, token: async () => token });
+    },
     script: {
+      seed: (name, version, archive) => {
+        const [org, pkg] = name.split("/");
+        if (!org || !pkg || !isVersion(version)) throw new Error(`invalid fixture identity ${name} ${version}`);
+        const issues = store(org, pkg, version, archive, new Date().toISOString());
+        if (issues.length) throw new Error(issues.map((issue) => issue.message).join("; "));
+      },
+      answer: (path, answer) => { if (answer === null) answers.delete(path); else answers.set(path, answer); },
+      refuse: (reader, status, code, message, details) => { liveRefusals.set(readerKey(reader), { status, code, message, ...(details ? { details } : {}) }); },
       yank: (name, version) => { find(name, version).yanked = true; },
       suppress: (name, version) => { find(name, version).suppressed = true; },
       setPrivate: (org, readers) => { privateOrgs.set(org, new Set([...readers].map(readerKey))); },
       setOrgs: (reader, orgs) => { accountOrgs.set(readerKey(reader), orgs.map((org) => ({ ...org }))); },
       setAccount: (reader, account) => { accounts.set(readerKey(reader), { ...account }); },
       refuseTokens: (reader, code = "token_revoked") => {
-        if (reader === null) refusedReaders.clear();
+        if (reader === null) { refusedReaders.clear(); liveRefusals.clear(); }
         else refusedReaders.set(readerKey(reader), code);
       },
       delayOrgs: (ms) => { orgsDelay = ms; },

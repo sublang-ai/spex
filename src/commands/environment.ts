@@ -172,7 +172,7 @@ export class Environment {
     try {
       return { requests: parseRequests(text), text, version };
     } catch (error) {
-      if (error instanceof RequestsError && error.newerFormat !== undefined) throw new Refusal("spex.yaml is from a newer Spex — update Spex");
+      if (error instanceof RequestsError && error.newerFormat !== undefined) throw new Refusal(`spex.yaml uses unsupported format ${error.newerFormat} — update Spex`);
       // The same words as the Packages tab's (DR-165).
       throw new Refusal(`${(error as Error).message} — fix the file, then retry`);
     }
@@ -200,7 +200,9 @@ export class Environment {
     try {
       return { lock: parseLock(text), text, version };
     } catch (error) {
-      if (error instanceof LockError && error.newerFormat !== undefined) throw new Refusal("spex.lock is from a newer Spex — update Spex");
+      if (error instanceof LockError && error.incompatibleFormat !== undefined && error.incompatibleFormat !== 1) {
+        throw new Refusal(`spex.lock uses unsupported format ${error.incompatibleFormat} — update Spex`);
+      }
       return { lock: null, text, version, cause: (error as Error).message };
     }
   }

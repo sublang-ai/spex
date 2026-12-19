@@ -27,7 +27,6 @@ import { parse as parseYaml } from "yaml";
 import { fileVersion, removeTree } from "../files.js";
 import { instanceFolder } from "../instance.js";
 import {
-  artifactLanguages,
   ContentStore,
   defaultRunGit,
   exportEnvironment,
@@ -44,7 +43,7 @@ import {
   portablePathIssues,
   publishRelease,
   readLock,
-  readRelease,
+  readReleaseFolder,
   RegistryClient,
   RegistryError,
   requestsDigest,
@@ -83,12 +82,12 @@ after(async () => {
   for (const dir of scratchDirs) removeTree(dir);
 });
 
-function manifestOf(name: string, version: string, artifacts: Record<string, unknown>, dependencies?: Record<string, string>): Record<string, unknown> {
+function manifestOf(name: string, version: string, main: string[], dependencies?: Record<string, string>): Record<string, unknown> {
   const [org, pkg] = name.split("/");
   return {
-    format: 2, org, name: pkg, version, description: `The ${name} spec package`, license: "Apache-2.0",
+    format: 3, org, name: pkg, version, description: `The ${name} spec package`, license: "Apache-2.0",
     ...(dependencies ? { dependencies } : {}),
-    artifacts,
+    main,
   };
 }
 
@@ -96,24 +95,19 @@ function skillText(id: string, body = `Use ${id}.`): string {
   return `---\nname: ${id}\ndescription: The ${id} skill\n---\n\n${body}\n`;
 }
 
-function skillFiles(id: string, language = "en", body?: string): Record<string, ReleaseFixture> {
-  return { [`skills/${language}/${id}/SKILL.md`]: skillText(id, body) };
+function skillFiles(id: string, body?: string): Record<string, ReleaseFixture> {
+  return { [`skills/${id}/SKILL.md`]: skillText(id, body) };
 }
 
-function playbookFiles(id: string, language = "en"): Record<string, ReleaseFixture> {
+function playbookFiles(id: string): Record<string, ReleaseFixture> {
   return {
-    [`playbooks/${language}/${id}/${id}.md`]: `# ${id}\n\nRoles:\n\n- Worker\n`,
-    [`playbooks/${language}/${id}/${id}.playbook/${id}.registry.mjs`]: `export default { id: ${JSON.stringify(id)} };\n`,
+    [`playbooks/${id}/${id}.md`]: `# ${id}\n\nRoles:\n\n- Worker\n`,
+    [`playbooks/${id}/${id}.playbook/${id}.registry.mjs`]: `export default { id: ${JSON.stringify(id)} };\n`,
   };
 }
 
-/** A spec file in the GEARS form, its items named after its spec package. */
-function specText(pkg: string): string {
-  return `# ${pkg}: The ${pkg} Spec\n\n## Intent\n\nThe ${pkg} spec.\n\n## External Behavior\n\n### ${pkg}-1\n\nThe ${pkg} tool shall split costs.\n\n## Verification\n\n### ${pkg}-2\n\nWhen run, the suite shall assert the split [[${pkg}-1](#${pkg}-1)].\n`;
-}
-
 /** Publish a release to the stand-in through the real publish path. */
-async function publish(manifest: Record<string, unknown>, files: Record<string, ReleaseFixture>, through: RegistryClient = client): Promise<void> {
+async function publish(manifest: Record<string, unknown>, files: Record<string, ReleaseFixture>, through: RegistryClient = registry.publisher(String(manifest.org))): Promise<void> {
   const dir = join(scratchDir("spex-release-"), "release");
   await makeRelease(dir, manifest, files);
   await publishRelease(through, dir);
@@ -121,7 +115,7 @@ async function publish(manifest: Record<string, unknown>, files: Record<string, 
 
 /** A package with one skill named after it, depending as given. */
 async function publishSimple(name: string, version: string, dependencies?: Record<string, string>, skill = name.split("/")[1]!): Promise<void> {
-  await publish(manifestOf(name, version, { [skill]: { kind: "skill", language: "en" } }, dependencies), skillFiles(skill, "en", `${name} ${version}`));
+  await publish(manifestOf(name, version, [`skills/${skill}`], dependencies), skillFiles(skill, `${name} ${version}`));
 }
 
 interface Home {
@@ -186,7 +180,7 @@ function snapshot(dir: string): Record<string, string> {
 const cacheFolderOf = (url: string): string => join(new URL(url).protocol.slice(0, -1), instanceFolder(url));
 
 const requestsYaml = (packages: Record<string, unknown>, language?: string): string =>
-  `# The environment's requests.\nformat: 1\n${language ? `language: ${language}\n` : ""}packages:\n${Object.entries(packages)
+  `# The environment's requests.\nformat: 2\n${language ? `language: ${language}\n` : ""}packages:\n${Object.entries(packages)
     .map(([name, request]) => `  ${name}: ${JSON.stringify(request)}\n`).join("")}`;
 
 function hermeticGit(scratch: string): { env: NodeJS.ProcessEnv; run: RunGit; git: (cwd: string, args: string[]) => string } {
@@ -215,13 +209,8 @@ const SPEC_ZH = "# widgets: 部件\n\n## Intent\n\n部件旋转。\n\n## Externa
 
 function widgetsManifest(): Record<string, unknown> {
   return {
-    ...manifestOf("acme/widgets", "1.0.0", {
-      brief: { kind: "source", language: "en" },
-      widgets: { kind: "spec", language: "en", from: "brief", "generated-by": { agent: "claude", model: "opus" } },
-      lint: { kind: "skill", language: "en", from: "widgets" },
-      build: { kind: "playbook", language: "en", from: "widgets", requires: ["lint"] },
-      viewer: { kind: "applet", from: "widgets" },
-    }),
+    ...manifestOf("acme/widgets", "1.0.0", ["playbooks/build", "spec", "applets/viewer"]),
+    language: "en",
     repository: "https://example.invalid/acme/widgets",
     "x-note": "an x- field a reader ignores",
   };
@@ -231,14 +220,11 @@ function widgetsFiles(): Record<string, ReleaseFixture> {
   return {
     "README.md": "# Widgets\n",
     LICENSE: "Apache-2.0\n",
-    "sources/en/brief/SOURCE.md": "# Brief\n\nWidgets spin.\n",
-    "sources/en/brief/sketch.txt": "a sketch\n",
-    "sources/zh-Hans/brief/SOURCE.md": "# 简介\n\n部件旋转。\n",
-    "specs/en/widgets.md": SPEC_EN,
-    "specs/zh-Hans/widgets.md": SPEC_ZH,
+    "spec/widgets.md": SPEC_EN,
+    "spec/widgets.zh-Hans.md": SPEC_ZH,
     ...skillFiles("lint"),
-    ...skillFiles("lint", "zh-Hans", "使用 lint。"),
-    "skills/en/lint/scripts/run.sh": { data: "#!/bin/sh\necho lint\n", executable: true },
+    "skills/lint/SKILL.zh-Hans.md": skillText("lint", "使用 lint。"),
+    "skills/lint/scripts/run.sh": { data: "#!/bin/sh\necho lint\n", executable: true },
     ...playbookFiles("build"),
     "applets/viewer/index.html": "<!doctype html>\n<title>Viewer</title>\n",
   };
@@ -247,19 +233,13 @@ function widgetsFiles(): Record<string, ReleaseFixture> {
 test("environments-19: the format accepts a whole release and refuses each broken rule by name", async () => {
   // A release with every kind and two languages is accepted whole.
   const accepted = await makeRelease(join(scratchDir("spex-format-"), "widgets"), widgetsManifest(), widgetsFiles());
-  const release = await readRelease(accepted);
-  assert.deepEqual(Object.keys(release.manifest.artifacts).sort(), ["brief", "build", "lint", "viewer", "widgets"]);
-  assert.equal(release.manifest.artifacts.widgets!.generatedBy?.agent, "claude");
+  const release = await readReleaseFolder(accepted);
+  assert.deepEqual(release.manifest.main, ["playbooks/build", "spec", "applets/viewer"]);
   assert.deepEqual(release.files.map((file) => file.path), Object.keys(widgetsFiles()).concat("meta.yaml").sort());
   if (process.platform !== "win32") {
-    assert.equal(release.files.find((file) => file.path === "skills/en/lint/scripts/run.sh")!.executable, true);
+    assert.equal(release.files.find((file) => file.path === "skills/lint/scripts/run.sh")!.executable, true);
   }
-  assert.equal(release.files.find((file) => file.path === "skills/en/lint/SKILL.md")!.executable, false);
-  const languages = artifactLanguages(release.manifest, release.files);
-  assert.deepEqual(languages.brief, ["en", "zh-Hans"]);
-  assert.deepEqual(languages.widgets, ["en", "zh-Hans"]);
-  assert.deepEqual(languages.viewer, []);
-
+  assert.equal(release.files.find((file) => file.path === "skills/lint/SKILL.md")!.executable, false);
   let fileLinks = true;
   if (process.platform === "win32") {
     try { symlinkSync("meta.yaml", join(accepted, "link-probe"), "file"); }
@@ -270,18 +250,15 @@ test("environments-19: the format accepts a whole release and refuses each broke
   }
   const nonportable = ["a:b.md", "aux.md", "notes."];
   const cases: { label: string; rule: string; change: (manifest: Record<string, unknown>, files: Record<string, ReleaseFixture>) => void }[] = [
-    { label: "a manifest without format 2", rule: "format", change: (manifest) => { manifest.format = 1; } },
+    { label: "a manifest without format 3", rule: "format", change: (manifest) => { manifest.format = 1; } },
     { label: "an unknown field", rule: "field", change: (manifest) => { manifest.colour = "red"; } },
     { label: "a file under no artifact", rule: "layout", change: (_manifest, files) => { files["notes.txt"] = "stray\n"; } },
-    { label: "a folder without a manifest entry", rule: "folder", change: (_manifest, files) => { Object.assign(files, skillFiles("extra")); } },
-    { label: "a skill whose SKILL.md name differs from its id", rule: "skill-md", change: (_manifest, files) => { files["skills/en/lint/SKILL.md"] = skillText("linter"); } },
-    { label: "a skill and a playbook sharing an id", rule: "shared-id", change: (_manifest, files) => { files["playbooks/en/lint/lint.md"] = "# lint\n"; } },
-    { label: "a translation whose item ids differ", rule: "translation", change: (_manifest, files) => { files["specs/zh-Hans/widgets.md"] = SPEC_ZH.replace("### widgets-2", "### widgets-9"); } },
-    { label: "a playbook id that is no Agent Skills name", rule: "skill-name", change: (manifest, files) => {
-      (manifest.artifacts as Record<string, unknown>).Build_It = { kind: "playbook", language: "en" };
-      files["playbooks/en/Build_It/Build_It.md"] = "# Build\n";
-    } },
-    { label: "a language folder that is no BCP 47 tag", rule: "language", change: (_manifest, files) => { files["sources/not_a_tag/brief/SOURCE.md"] = "# x\n"; } },
+    { label: "a missing public entry", rule: "main", change: (manifest) => { manifest.main = ["skills/extra"]; } },
+    { label: "a skill whose SKILL.md name differs from its id", rule: "skill-md", change: (_manifest, files) => { files["skills/lint/SKILL.md"] = skillText("linter"); } },
+    { label: "a skill and a playbook sharing an id", rule: "shared-id", change: (_manifest, files) => { files["playbooks/lint/lint.md"] = "# lint\n"; } },
+    { label: "a translation whose item ids differ", rule: "translation", change: (_manifest, files) => { files["spec/widgets.zh-Hans.md"] = SPEC_ZH.replace("### widgets-2", "### widgets-9"); } },
+    { label: "invalid playbook id", rule: "name", change: (_manifest, files) => { files["playbooks/Build_It/Build_It.md"] = "# Build\n"; } },
+    { label: "invalid spec tag", rule: "language", change: (_manifest, files) => { files["spec/widgets.not_a_tag.md"] = SPEC_ZH; } },
     // An applet is entered at `index.html` at its folder's root
     // (DR-161): one elsewhere in the folder is no entry.
     { label: "an applet without index.html at its folder's root", rule: "applet-entry", change: (_manifest, files) => {
@@ -291,18 +268,18 @@ test("environments-19: the format accepts a whole release and refuses each broke
   ];
   if (process.platform !== "win32") {
     for (const name of nonportable) {
-      cases.push({ label: name, rule: "path", change: (_manifest, files) => { files[`skills/en/lint/${name}`] = "invalid name\n"; } });
+      cases.push({ label: name, rule: "path", change: (_manifest, files) => { files[`skills/lint/${name}`] = "invalid name\n"; } });
     }
   }
   if (fileLinks) {
-    cases.push({ label: "a link", rule: "link", change: (_manifest, files) => { files["skills/en/lint/link.md"] = { symlink: "SKILL.md" }; } });
+    cases.push({ label: "a link", rule: "link", change: (_manifest, files) => { files["skills/lint/link.md"] = { symlink: "SKILL.md" }; } });
   }
   for (const { label, rule, change } of cases) {
     const manifest = widgetsManifest();
     const files = widgetsFiles();
     change(manifest, files);
     const dir = await makeRelease(join(scratchDir("spex-format-"), "widgets"), manifest, files);
-    await assert.rejects(readRelease(dir), (error: unknown) => {
+    await assert.rejects(readReleaseFolder(dir), (error: unknown) => {
       assert.ok(error instanceof FormatError, `${label}: ${String(error)}`);
       assert.ok(error.issues.some((issue) => issue.rule === rule), `${label} is refused as ${rule}: ${JSON.stringify(error.issues)}`);
       return true;
@@ -317,7 +294,7 @@ test("environments-19: the format accepts a whole release and refuses each broke
     files["applets/viewer/other.html"] = "<!doctype html>\n";
     if (entry) files["applets/viewer/index.html"] = entry;
     const dir = await makeRelease(join(scratchDir("spex-format-"), "widgets"), widgetsManifest(), files);
-    await assert.rejects(readRelease(dir), (error: unknown) => {
+    await assert.rejects(readReleaseFolder(dir), (error: unknown) => {
       assert.ok(error instanceof FormatError);
       assert.ok(error.issues.some((issue) => issue.rule === "applet-entry" && /applet viewer/.test(issue.message)), JSON.stringify(error.issues));
       return true;
@@ -326,28 +303,28 @@ test("environments-19: the format accepts a whole release and refuses each broke
 
   // Paths unique only before NFC and case folding are refused, here and
   // at the registry, which checks an archive as the core reads a release.
-  assert.ok(portablePathIssues(["skills/en/lint/Notes.md", "skills/en/lint/notes.md"]).some((issue) => /case folding/.test(issue.message)));
-  assert.ok(portablePathIssues(["skills/en/lint/café.md", "skills/en/lint/café.md"]).some((issue) => /NFC/.test(issue.message)));
+  assert.ok(portablePathIssues(["skills/lint/Notes.md", "skills/lint/notes.md"]).some((issue) => /case folding/.test(issue.message)));
+  assert.ok(portablePathIssues(["skills/lint/café.md", "skills/lint/café.md"]).some((issue) => /NFC/.test(issue.message)));
   const colliding = packFiles("collide", [
-    { path: "meta.yaml", executable: false, data: Buffer.from(`format: 2\norg: acme\nname: collide\nversion: 1.0.0\nartifacts:\n  tip: {kind: skill, language: en}\n`) },
-    { path: "skills/en/tip/SKILL.md", executable: false, data: Buffer.from(skillText("tip")) },
-    { path: "skills/en/tip/A.md", executable: false, data: Buffer.from("a") },
-    { path: "skills/en/tip/a.md", executable: false, data: Buffer.from("b") },
+    { path: "meta.yaml", executable: false, data: Buffer.from(`format: 3\norg: acme\nname: collide\nversion: 1.0.0\nmain: [skills/tip]\ndescription: Tip\nlicense: MIT\n`) },
+    { path: "skills/tip/SKILL.md", executable: false, data: Buffer.from(skillText("tip")) },
+    { path: "skills/tip/A.md", executable: false, data: Buffer.from("a") },
+    { path: "skills/tip/a.md", executable: false, data: Buffer.from("b") },
     // Archives can express these names even on a host whose filesystem cannot.
-    ...nonportable.map(name => ({ path: `skills/en/tip/${name}`, executable: false, data: Buffer.from("invalid name") })),
+    ...nonportable.map(name => ({ path: `skills/tip/${name}`, executable: false, data: Buffer.from("invalid name") })),
   ]);
-  await assert.rejects(client.publish("acme/collide", "1.0.0", colliding), (error: unknown) => {
+  await assert.rejects(registry.publisher("acme").publish("acme/collide", "1.0.0", colliding), (error: unknown) => {
     assert.ok(error instanceof RegistryError && error.kind === "rejected" && error.code === "invalid_artifact");
-    const pathIssues = (error.details as { rule: string; path: string }[]).filter(issue => issue.rule === "path");
+    const pathIssues = (error.details as { code: string; path: string }[]).filter(issue => issue.code === "path");
     for (const name of ["a.md", ...nonportable]) {
-      assert.ok(pathIssues.some(issue => issue.path === `skills/en/tip/${name}`), name);
+      assert.ok(pathIssues.some(issue => issue.path === `skills/tip/${name}`), name);
     }
     return true;
   });
   // A dependency carrying the retired `mode` is refused by name.
   const moded = widgetsManifest();
   moded.dependencies = { "acme/base": { version: "^1.0.0", mode: "include" } };
-  await assert.rejects(readRelease(await makeRelease(join(scratchDir("spex-format-"), "widgets"), moded, widgetsFiles())),
+  await assert.rejects(readReleaseFolder(await makeRelease(join(scratchDir("spex-format-"), "widgets"), moded, widgetsFiles())),
     (error: unknown) => error instanceof FormatError && error.issues.some((issue) => /mode/.test(issue.message)));
 });
 
@@ -435,81 +412,24 @@ test("environments-20: a graph resolves to the highest solution from the version
   assert.equal(existsSync(join(home.clone, ".spex", "packages")), false);
 });
 
-test("environments-20: selection chooses languages in order, takes what a playbook requires, and refuses a skill name twice", async () => {
-  const docs = (version: string, withTips: boolean): Promise<void> => publish(manifestOf("acme/docs", version, {
-    guide: { kind: "skill", language: "en" },
-    ...(withTips ? { tips: { kind: "skill", language: "en" } } : {}),
-    ship: { kind: "playbook", language: "en", requires: ["guide"] },
-  }), {
-    ...skillFiles("guide"),
-    ...skillFiles("guide", "zh-Hans", "使用指南。"),
-    ...(withTips ? skillFiles("tips") : {}),
-    ...playbookFiles("ship"),
-  });
-  await docs("1.0.0", true);
-  await docs("1.1.0", false);
+test("environments-20: language and aliases leave main, support and translations intact", async () => {
+  await publish(widgetsManifest(), widgetsFiles());
   const home = makeHome();
-
-  // The environment's language where the artifact has it, else the
-  // original as a fallback; what the playbook requires comes with it.
-  const preferred = locked(await resolveText(home.clone, requestsYaml({ "acme/docs": { version: "^1.0.0", select: [{ artifact: "ship" }] } }, "zh-Hans")));
-  const chosen = preferred.packages["acme/docs"]!;
-  assert.equal((chosen.source as { version: string }).version, "1.1.0");
-  assert.deepEqual(chosen.artifacts, { guide: { language: "zh-Hans", fallback: false }, ship: { language: "en", fallback: true } });
-  assert.ok(chosen.files.some((file) => file.path === "skills/zh-Hans/guide/SKILL.md"));
-  assert.ok(!chosen.files.some((file) => file.path === "skills/en/guide/SKILL.md"));
-  assert.ok(chosen.files.some((file) => file.path === "playbooks/en/ship/ship.md"));
-  assert.ok(chosen.files.some((file) => file.path === "meta.yaml"));
-  // The skill the playbook requires is its support: selected and
-  // installed with it, placed under no name (environments-1).
-  assert.deepEqual(chosen.exports, { ship: "ship" }, "[environments-6] the provided playbook alone placed");
-
-  // A select entry's language comes before the environment's.
-  const named = locked(await resolveText(home.clone, requestsYaml({ "acme/docs": { version: "^1.0.0", select: [{ artifact: "guide", language: "en" }] } }, "zh-Hans")));
-  assert.deepEqual(named.packages["acme/docs"]!.artifacts, { guide: { language: "en", fallback: false } });
-
-  // No language wanted: the original, no fallback.
-  const original = locked(await resolveText(home.clone, requestsYaml({ "acme/docs": { version: "^1.0.0" } })));
-  assert.deepEqual(original.packages["acme/docs"]!.artifacts, { guide: { language: "en", fallback: false }, ship: { language: "en", fallback: false } });
-
-  // A newer release lacking a selected artifact does not block an older solution.
-  const older = locked(await resolveText(home.clone, requestsYaml({ "acme/docs": { version: "^1.0.0", select: [{ artifact: "tips" }] } })));
-  assert.equal((older.packages["acme/docs"]!.source as { version: string }).version, "1.0.0");
-
-  // Two skills of one name are refused naming both, until one is aliased.
-  await publishSimple("acme/one", "1.0.0", undefined, "helper");
-  await publishSimple("acme/two", "1.0.0", undefined, "helper");
-  const clash = await resolveText(home.clone, requestsYaml({ "acme/one": { version: "^1.0.0" }, "acme/two": { version: "^1.0.0" } }));
-  assert.equal(clash.ok, false);
-  if (!clash.ok) {
-    assert.deepEqual(clash.conflicts, [{ name: "helper", requirements: [{ by: "acme/one", requirement: "skill helper" }, { by: "acme/two", requirement: "skill helper" }] }]);
-  }
-  const aliased = locked(await resolveText(home.clone, requestsYaml({ "acme/one": { version: "^1.0.0" }, "acme/two": { version: "^1.0.0", alias: { helper: "helper-two" } } })));
-  assert.deepEqual(aliased.packages["acme/two"]!.exports, { "helper-two": "helper" });
-  // A playbook's generated skill counts among the skill names.
-  await publish(manifestOf("acme/three", "1.0.0", { helper: { kind: "playbook", language: "en" } }), playbookFiles("helper"));
-  const playbookClash = await resolveText(home.clone, requestsYaml({ "acme/one": { version: "^1.0.0" }, "acme/three": { version: "^1.0.0" } }));
-  assert.equal(playbookClash.ok, false);
-
-  // A spec exports under <org>-<pkg>; under <pkg> where that is longer
-  // than an Agent Skills name may be; under its alias where one is named.
-  await publish(manifestOf("acme/trip-split", "1.0.0", { "trip-split": { kind: "spec", language: "en" } }), { "specs/en/trip-split.md": specText("trip-split") });
-  const spec = locked(await resolveText(home.clone, requestsYaml({ "acme/trip-split": { version: "^1.0.0" } })));
-  assert.deepEqual(spec.packages["acme/trip-split"]!.exports, { "acme-trip-split": "trip-split" });
-  const longOrg = `org-${"o".repeat(36)}`;
-  const longPkg = `pkg-${"p".repeat(26)}`;
-  assert.ok(`${longOrg}-${longPkg}`.length > 64);
-  await publish(manifestOf(`${longOrg}/${longPkg}`, "1.0.0", { [longPkg]: { kind: "spec", language: "en" } }), { [`specs/en/${longPkg}.md`]: specText(longPkg) });
-  const long = locked(await resolveText(home.clone, requestsYaml({ [`${longOrg}/${longPkg}`]: { version: "^1.0.0" } })));
-  assert.deepEqual(long.packages[`${longOrg}/${longPkg}`]!.exports, { [longPkg]: longPkg });
-  const renamed = locked(await resolveText(home.clone, requestsYaml({ "acme/trip-split": { version: "^1.0.0", alias: { "trip-split": "trips" } } })));
-  assert.deepEqual(renamed.packages["acme/trip-split"]!.exports, { trips: "trip-split" });
+  const original = locked(await resolveText(home.clone, requestsYaml({ "acme/widgets": { version: "1.0.0" } })));
+  const changed = locked(await resolveText(home.clone, requestsYaml({
+    "acme/widgets": { version: "1.0.0", alias: { "playbooks/build": "ship", spec: "notes" } },
+  }, "zh-Hans")));
+  assert.notEqual(changed.requests, original.requests);
+  assert.deepEqual(changed.packages, original.packages);
+  const pkg = changed.packages["acme/widgets"]!;
+  assert.deepEqual(pkg.main, ["playbooks/build", "spec", "applets/viewer"]);
+  assert.deepEqual(pkg.files.map((file) => file.path), ["meta.yaml", ...Object.keys(widgetsFiles())].sort());
 });
 
 test("environments-20: the lock is exactly its encoding, and a second home installs it byte for byte resolving nothing", async () => {
-  await publish(manifestOf("acme/press", "1.0.0", { press: { kind: "skill", language: "en" }, roll: { kind: "playbook", language: "en", requires: ["press"] } }), {
+  await publish(manifestOf("acme/press", "1.0.0", ["playbooks/roll"]), {
     ...skillFiles("press"),
-    "skills/en/press/bin/press.sh": { data: "#!/bin/sh\necho press\n", executable: true },
+    "skills/press/bin/press.sh": { data: "#!/bin/sh\necho press\n", executable: true },
     ...playbookFiles("roll"),
     "README.md": "# Press\n",
   });
@@ -519,13 +439,13 @@ test("environments-20: the lock is exactly its encoding, and a second home insta
   const written = await writeLock(join(first.clone, "spex.lock"), lock);
   const raw = parseYaml(written) as Record<string, unknown>;
   assert.deepEqual(Object.keys(raw), ["format", "requests", "packages"]);
-  assert.equal(raw.format, 1);
+  assert.equal(raw.format, 2);
   assert.equal(raw.requests, requestsDigest(readFileSync(join(first.clone, "spex.yaml"))));
   for (const [name, resolution] of Object.entries(raw.packages as Record<string, Record<string, unknown>>)) {
-    assert.deepEqual(Object.keys(resolution), ["source", "required-by", "artifacts", "files", "exports"], name);
+    assert.deepEqual(Object.keys(resolution), ["source", "required-by", "main", "files"], name);
     assert.deepEqual(Object.keys(resolution.source as object), ["registry", "version", "checksum"]);
     for (const file of resolution.files as Record<string, unknown>[]) assert.deepEqual(Object.keys(file), ["path", "sha256", "executable"]);
-    for (const artifact of Object.values(resolution.artifacts as Record<string, Record<string, unknown>>)) assert.deepEqual(Object.keys(artifact), ["language", "fallback"]);
+    assert.deepEqual(resolution.main, lock.packages[name]!.main);
   }
   assert.deepEqual(await readLock(join(first.clone, "spex.lock")), lock);
   const firstReport = await installAsOnDisk({ root: first.clone, lock, store: first.store, cache: first.cache, registry: client, git: gitSource(first.cache), pathRoot: null });
@@ -554,18 +474,18 @@ test("environments-21: files land with bytes and flags as copies from a store ke
   // A registry archive carries an executable flag on every host, including
   // Windows, where a file's mode cannot express that bit.
   const kitFiles: Record<string, string> = {
-    "meta.yaml": JSON.stringify(manifestOf("acme/kit", "1.0.0", { tidy: { kind: "skill", language: "en" } })),
-    "skills/en/tidy/SKILL.md": skillText("tidy"),
-    "skills/en/tidy/same-a.txt": "same bytes\n",
-    "skills/en/tidy/same-b.txt": "same bytes\n",
-    "skills/en/tidy/same-x.sh": "same bytes\n",
-    "skills/en/tidy/other.txt": "other\n",
+    "meta.yaml": JSON.stringify(manifestOf("acme/kit", "1.0.0", ["skills/tidy"])),
+    "skills/tidy/SKILL.md": skillText("tidy"),
+    "skills/tidy/same-a.txt": "same bytes\n",
+    "skills/tidy/same-b.txt": "same bytes\n",
+    "skills/tidy/same-x.sh": "same bytes\n",
+    "skills/tidy/other.txt": "other\n",
   };
-  await client.publish("acme/kit", "1.0.0", packFiles("kit", Object.entries(kitFiles).map(([path, text]) => ({
+  await registry.publisher("acme").publish("acme/kit", "1.0.0", packFiles("kit", Object.entries(kitFiles).map(([path, text]) => ({
     path, data: Buffer.from(text), executable: path.endsWith("/same-x.sh"),
   }))));
-  await publish(manifestOf("acme/kit", "1.1.0", { tidy: { kind: "skill", language: "en" } }), { ...skillFiles("tidy", "en", "newer"), "skills/en/tidy/same-a.txt": "same bytes\n" });
-  await publish(manifestOf("acme/peer", "1.0.0", { peer: { kind: "skill", language: "en" } }), { ...skillFiles("peer"), "skills/en/peer/same.txt": "same bytes\n" });
+  await publish(manifestOf("acme/kit", "1.1.0", ["skills/tidy"]), { ...skillFiles("tidy", "newer"), "skills/tidy/same-a.txt": "same bytes\n" });
+  await publish(manifestOf("acme/peer", "1.0.0", ["skills/peer"]), { ...skillFiles("peer"), "skills/peer/same.txt": "same bytes\n" });
   const home = makeHome("me/kit-spex");
   const text = requestsYaml({ "acme/kit": { version: "1.0.0" } });
   const lock = locked(await resolveText(home.clone, text));
@@ -596,7 +516,7 @@ test("environments-21: files land with bytes and flags as copies from a store ke
   const modeMask = process.platform === "win32" ? 0o600 : 0o777;
   assert.equal(stored.mode & modeMask, 0o444 & modeMask, "a stored file is read-only");
   for (const [name, mode] of [["same-a.txt", 0o644], ["same-b.txt", 0o644], ["same-x.sh", 0o755]] as const) {
-    const installed = statSync(join(root, "skills/en/tidy", name));
+    const installed = statSync(join(root, "skills/tidy", name));
     assert.notEqual(installed.ino, stored.ino, `${name} is a copy, no link into the store`);
     assert.equal(installed.nlink, 1, `${name} shares its bytes with no other file`);
     assert.equal(installed.mode & modeMask, mode & modeMask, `${name} is an ordinary writable file`);
@@ -605,7 +525,7 @@ test("environments-21: files land with bytes and flags as copies from a store ke
   // A wrong digest installs nothing and is reported.
   const before = snapshot(join(home.clone, ".spex", "packages"));
   const tampered = structuredClone(lock);
-  tampered.packages["acme/kit"]!.files.find((file) => file.path === "skills/en/tidy/other.txt")!.sha256 = "0".repeat(64);
+  tampered.packages["acme/kit"]!.files.find((file) => file.path === "skills/tidy/other.txt")!.sha256 = "0".repeat(64);
   await assert.rejects(installAsOnDisk({ ...base, lock: tampered }), (error: unknown) =>
     error instanceof InstallError && error.packageName === "acme/kit" && /other\.txt/.test(error.message));
   assert.deepEqual(snapshot(join(home.clone, ".spex", "packages")), before);
@@ -616,9 +536,16 @@ test("environments-21: files land with bytes and flags as copies from a store ke
   mkdirSync(fresh.clone, { recursive: true });
   writeFileSync(join(fresh.clone, "spex.yaml"), text);
   await writeLock(join(fresh.clone, "spex.lock"), tampered);
+  // Let the version record agree with the bad lock, so verification of
+  // the archive itself must catch the substituted digest.
+  const route = "/api/v1/packages/acme/kit/1.0.0";
+  const version = await client.version("acme/kit", "1.0.0");
+  version.files!.find((file) => file.path === "skills/tidy/other.txt")!.sha256 = "0".repeat(64);
+  registry.script.answer(route, { status: 200, body: version });
   registry.script.clearRequests();
   await assert.rejects(installAsOnDisk({ ...base, root: fresh.clone, store: fresh.store, cache: fresh.cache, git: gitSource(fresh.cache), lock: tampered }), (error: unknown) =>
-    error instanceof InstallError && error.packageName === "acme/kit" && /other\.txt does not match spex\.lock/.test(error.message));
+    error instanceof InstallError && error.packageName === "acme/kit" && /archive.*inventory.*spex\.lock/.test(error.message));
+  registry.script.answer(route, null);
   assert.ok(registry.script.requests.includes("GET /api/v1/packages/acme/kit/1.0.0/download"), "the release archive is taken");
   assert.equal(registry.script.requests.some((line) => line.endsWith("/other.txt")), false, "no raw download is taken");
   assert.equal(fresh.store.has("0".repeat(64)), false, "[environments-72] the differing file is not stored");
@@ -650,7 +577,7 @@ test("environments-21: files land with bytes and flags as copies from a store ke
   registry.script.clearRequests();
   const rebuilt = await installAsOnDisk({ ...base, lock });
   // Half the files or fewer missing: fetched as raw files.
-  assert.ok(registry.script.requests.includes("GET /acme/kit/1.0.0/skills/en/tidy/other.txt"), JSON.stringify(registry.script.requests));
+  assert.ok(registry.script.requests.includes("GET /acme/kit/1.0.0/skills/tidy/other.txt"), JSON.stringify(registry.script.requests));
   assert.equal(rebuilt.unchanged, false);
   assert.ok(existsSync(join(home.cache, "registry", cacheFolderOf(registry.url), "acme", "kit", "1.0.0.json")));
   assert.deepEqual(snapshot(join(home.clone, ".spex", "packages")), before);
@@ -666,10 +593,10 @@ test("environments-21: files land with bytes and flags as copies from a store ke
 });
 
 test("environments-21: two environments hold independent copies, an update fetches only what the store lacks, and a stored file changed behind the store installs nothing", async () => {
-  const kept = Object.fromEntries([1, 2, 3, 4].map((n) => [`skills/en/pair/kept-${n}.txt`, `kept ${n}\n`]));
-  const shared = { ...kept, "skills/en/pair/shared.txt": "shared\n", "skills/en/pair/run.sh": { data: "echo shared\n", executable: true } };
-  await publish(manifestOf("acme/pair", "1.0.0", { pair: { kind: "skill", language: "en" } }), { ...skillFiles("pair", "en", "first"), ...shared });
-  await publish(manifestOf("acme/pair", "1.1.0", { pair: { kind: "skill", language: "en" } }), { ...skillFiles("pair", "en", "second"), ...shared, "skills/en/pair/added.txt": "added\n" });
+  const kept = Object.fromEntries([1, 2, 3, 4].map((n) => [`skills/pair/kept-${n}.txt`, `kept ${n}\n`]));
+  const shared = { ...kept, "skills/pair/shared.txt": "shared\n", "skills/pair/run.sh": { data: "echo shared\n", executable: true } };
+  await publish(manifestOf("acme/pair", "1.0.0", ["skills/pair"]), { ...skillFiles("pair", "first"), ...shared });
+  await publish(manifestOf("acme/pair", "1.1.0", ["skills/pair"]), { ...skillFiles("pair", "second"), ...shared, "skills/pair/added.txt": "added\n" });
   const home = makeHome("me/one-spex");
   const environment = (key: string) => ({ root: cloneOf(home, key), store: home.store, cache: home.cache, registry: client, git: gitSource(home.cache), pathRoot: null });
   const installAt = async (key: string, version: string): Promise<Lock> => {
@@ -681,7 +608,7 @@ test("environments-21: two environments hold independent copies, an update fetch
   };
   /** The registry's requests since they were last cleared. */
   const requests = (): string[] => [...registry.script.requests];
-  const fileOf = (key: string, name: string): string => join(cloneOf(home, key), ".spex", "packages", "acme", "pair", "skills", "en", "pair", name);
+  const fileOf = (key: string, name: string): string => join(cloneOf(home, key), ".spex", "packages", "acme", "pair", "skills", "pair", name);
   const first = await installAt("me/one-spex", "1.0.0");
   await installAt("me/two-spex", "1.0.0");
   assert.deepEqual(requests(), [], "[environments-7] a second environment installs from the store alone");
@@ -703,7 +630,7 @@ test("environments-21: two environments hold independent copies, an update fetch
   // An update fetches only the files the store lacks.
   const second = await installAt("me/one-spex", "1.1.0");
   const fetched = requests().filter((request) => request.startsWith("GET /acme/pair/1.1.0/"));
-  assert.deepEqual(new Set(fetched), new Set(["meta.yaml", "skills/en/pair/SKILL.md", "skills/en/pair/added.txt"].map((path) => `GET /acme/pair/1.1.0/${path}`)),
+  assert.deepEqual(new Set(fetched), new Set(["meta.yaml", "skills/pair/SKILL.md", "skills/pair/added.txt"].map((path) => `GET /acme/pair/1.1.0/${path}`)),
     "[environments-7] only the files the store lacks are fetched");
 
   // A stored file changed behind the store is never installed: it is
@@ -722,15 +649,15 @@ test("environments-21: two environments hold independent copies, an update fetch
   assert.equal(existsSync(added), false, "[environments-72] the stored file that no longer matches is removed");
   registry.script.clearRequests();
   assert.deepEqual((await installAsOnDisk({ ...environment("me/three-spex"), lock: second })).installed, ["acme/pair"]);
-  assert.deepEqual(requests().filter((request) => request.startsWith("GET /acme/pair/1.1.0/skills/")), ["GET /acme/pair/1.1.0/skills/en/pair/added.txt"], "[environments-72] the next install fetches it again");
+  assert.deepEqual(requests().filter((request) => request.startsWith("GET /acme/pair/1.1.0/skills/")), ["GET /acme/pair/1.1.0/skills/pair/added.txt"], "[environments-72] the next install fetches it again");
   assert.equal(readFileSync(fileOf("me/three-spex", "added.txt"), "utf8"), "added\n");
 });
 
 test("environments-21: obsolete-tree cleanup cannot fail a committed install or prevent its exports", {
   skip: process.platform === "win32" || process.getuid?.() === 0,
 }, async (t) => {
-  await publish(manifestOf("acme/cleanup-kit", "1.0.0", { tidy: { kind: "skill", language: "en" } }), skillFiles("tidy", "en", "old release"));
-  await publish(manifestOf("acme/cleanup-kit", "1.1.0", { tidy: { kind: "skill", language: "en" } }), skillFiles("tidy", "en", "new release"));
+  await publish(manifestOf("acme/cleanup-kit", "1.0.0", ["skills/tidy"]), skillFiles("tidy", "old release"));
+  await publish(manifestOf("acme/cleanup-kit", "1.1.0", ["skills/tidy"]), skillFiles("tidy", "new release"));
   const home = makeHome("me/cleanup-spex");
   const scratch = scratchDir("spex-cleanup-export-");
   const workingFolder = join(scratch, "project");
@@ -745,7 +672,7 @@ test("environments-21: obsolete-tree cleanup cannot fail a committed install or 
   const first = locked(await resolveText(home.clone, requestsYaml({ "acme/cleanup-kit": { version: "1.0.0" } })));
   await writeLock(join(home.clone, "spex.lock"), first);
   await installAndExport(first);
-  const folder = join(home.clone, ".spex/packages/acme/cleanup-kit/skills/en/tidy");
+  const folder = join(home.clone, ".spex/packages/acme/cleanup-kit/skills/tidy");
   const oldMode = statSync(folder).mode & 0o777;
   // Restore only this test's directories, including the moved old tree,
   // even if an assertion fails before ordinary scratch cleanup runs.
@@ -772,7 +699,7 @@ test("environments-21: obsolete-tree cleanup cannot fail a committed install or 
     }
     const obsolete = readdirSync(join(home.cache, "trash"));
     assert.equal(obsolete.length, 1, "the failed garbage collection retains its obsolete tree");
-    const retained = join(home.cache, "trash", obsolete[0]!, "acme/cleanup-kit/skills/en/tidy");
+    const retained = join(home.cache, "trash", obsolete[0]!, "acme/cleanup-kit/skills/tidy");
     assert.match(readFileSync(join(retained, "SKILL.md"), "utf8"), /old release/);
     assert.equal(statSync(retained).mode & 0o777, 0o555);
     const diagnostic = diagnostics.mock.calls.map((call) => String(call.arguments[0]))
@@ -789,11 +716,10 @@ test("environments-21: obsolete-tree cleanup cannot fail a committed install or 
 test("environments-21: a path source is used in place per working folder, missing reported, its manifest change stale", async () => {
   await publishSimple("acme/solid", "1.0.0");
   const home = makeHome("acme/proj-spex");
-  // A skill requiring a skill, a peer, so each is placed (environments-1).
-  const local = (folder: string, version: string, note: string, withTidy = true): Promise<string> => makeRelease(join(folder, "tools", "local"), manifestOf("acme/local", version, {
-    pave: { kind: "playbook", language: "en" },
-    ...(withTidy ? { tidy: { kind: "skill", language: "en", requires: ["sweep"] }, sweep: { kind: "skill", language: "en" } } : {}),
-  }), { ...playbookFiles("pave"), ...(withTidy ? { ...skillFiles("tidy", "en", note), ...skillFiles("sweep") } : {}) });
+  const local = (folder: string, version: string, note: string, withTidy = true): Promise<string> => makeRelease(
+    join(folder, "tools", "local"),
+    manifestOf("acme/local", version, withTidy ? ["playbooks/pave", "skills/tidy", "skills/sweep"] : ["playbooks/pave"]),
+    { ...playbookFiles("pave"), ...(withTidy ? { ...skillFiles("tidy", note), ...skillFiles("sweep") } : {}) });
   const first = scratchDir("spex-wf-");
   const second = scratchDir("spex-wf-");
   execFileSync("git", ["init", "--quiet", second]);
@@ -802,16 +728,16 @@ test("environments-21: a path source is used in place per working folder, missin
   await local(second, "0.1.0", "the second folder's copy");
   const text = requestsYaml({ "acme/local": { path: "tools/local" }, "acme/solid": { version: "^1.0.0" } });
   const lock = locked(await resolveText(home.clone, text, { workingFolder: first }));
-  assert.deepEqual(lock.packages["acme/local"]!.source, { path: "tools/local", version: "0.1.0", dependencies: {}, requires: { tidy: ["sweep"] } });
+  assert.deepEqual(lock.packages["acme/local"]!.source, { path: "tools/local", version: "0.1.0", dependencies: {} });
   assert.deepEqual(lock.packages["acme/local"]!.files, []);
   const base = { root: home.clone, store: home.store, cache: home.cache, registry: client, git: gitSource(home.cache), lock };
 
   const report = await installAsOnDisk({ ...base, pathRoot: first });
   assert.deepEqual(report.missingPaths, []);
   assert.equal(existsSync(join(home.clone, ".spex", "packages", "acme", "local")), false, "a path source copies nothing");
-  assert.equal(moduleLocations(lock, home.clone, first).get("pave")!.module, join(first, "tools/local/playbooks/en/pave/pave.playbook/pave.registry.mjs"));
+  assert.equal(moduleLocations(lock, home.clone, first).get("pave")!.module, join(first, "tools/local/playbooks/pave/pave.playbook/pave.registry.mjs"));
   // A second working folder of the same project runs its own copy.
-  assert.equal(moduleLocations(lock, home.clone, second).get("pave")!.module, join(second, "tools/local/playbooks/en/pave/pave.playbook/pave.registry.mjs"));
+  assert.equal(moduleLocations(lock, home.clone, second).get("pave")!.module, join(second, "tools/local/playbooks/pave/pave.playbook/pave.registry.mjs"));
   await exportEnvironment({ root: home.clone, lock, workingFolder: second, userHome: null, agents: ["claude"] });
   assert.match(readFileSync(join(second, ".claude/skills/tidy/SKILL.md"), "utf8"), /the second folder's copy/);
   // A device whose working folder lacks it reports it missing; the rest installs.
@@ -827,7 +753,7 @@ test("environments-21: a path source is used in place per working folder, missin
   rmSync(join(first, "tools", "local"), { recursive: true, force: true });
   await local(first, "0.1.0", "", false);
   const lacking = await installAsOnDisk({ ...base, pathRoot: first });
-  assert.ok(lacking.stale?.some((reason) => /^acme\/local changed in tools\/local: it no longer has tidy$/.test(reason)), JSON.stringify(lacking));
+  assert.ok(lacking.stale?.some((reason) => /^acme\/local changed in tools\/local: its main public paths$/.test(reason)), JSON.stringify(lacking));
 });
 
 test("environments-21: a private namespace installs with the device's app token and refuses without, naming the spec package", async () => {
@@ -835,7 +761,7 @@ test("environments-21: a private namespace installs with the device's app token 
   const member = new RegistryClient({ url: registry.url, token: async () => "app-token-1" });
   const stranger = new RegistryClient({ url: registry.url, token: async () => "someone-else" });
   const anonymous = new RegistryClient({ url: registry.url });
-  await publish(manifestOf("vault/secrets", "1.0.0", { keep: { kind: "skill", language: "en" } }), skillFiles("keep"), member);
+  await publish(manifestOf("vault/secrets", "1.0.0", ["skills/keep"]), skillFiles("keep"));
 
   const home = makeHome();
   const text = requestsYaml({ "vault/secrets": { version: "^1.0.0" } });
@@ -849,7 +775,7 @@ test("environments-21: a private namespace installs with the device's app token 
   await assert.rejects(installAsOnDisk({ root: other.clone, lock, store: other.store, cache: other.cache, registry: anonymous, git: gitSource(other.cache), pathRoot: null }),
     (error: unknown) => error instanceof InstallError && error.packageName === "vault/secrets" && /vault\/secrets/.test(error.message));
   await assert.rejects(resolveText(other.clone, text, { through: stranger }),
-    (error: unknown) => error instanceof RegistryError && error.kind === "forbidden" && error.packageName === "vault/secrets");
+    (error: unknown) => error instanceof RegistryError && error.kind === "not_found" && error.status === 404 && error.packageName === "vault/secrets");
   // One the registry does not list to a reader is its answer, never a
   // conflict of versions (environments-5).
   await assert.rejects(resolveText(other.clone, text, { through: anonymous }),
@@ -913,7 +839,7 @@ test("environments-5, environments-3: a lock's registry is kept only as an insta
   const [r1, r2] = await ownRegistries(scratch, 2);
   try {
     const one = new RegistryClient({ url: r1.url });
-    await publishRelease(one, await makeRelease(join(scratch, "same"), manifestOf("acme/same", "1.0.0", { same: { kind: "skill", language: "en" } }), skillFiles("same")));
+    await publishRelease(r1.publisher("acme"), await makeRelease(join(scratch, "same"), manifestOf("acme/same", "1.0.0", ["skills/same"]), skillFiles("same")));
     const home = makeHome();
     const text = requestsYaml({ "acme/same": { version: "^1.0.0" } });
     const resolveAt = async (previous?: Lock): Promise<Lock> => locked(await resolve({
@@ -958,15 +884,15 @@ test("environments-7: an install takes each registry package from the first regi
     // The first holds `acme/kept` and `acme/both`; the second neither; the
     // third `acme/kept` as another release at that version, and `acme/both`
     // as the first holds it.
-    const keptRelease = await makeRelease(join(scratch, "kept"), manifestOf("acme/kept", "1.0.0", { kept: { kind: "skill", language: "en" } }), {
+    const keptRelease = await makeRelease(join(scratch, "kept"), manifestOf("acme/kept", "1.0.0", ["skills/kept"]), {
       ...skillFiles("kept"),
-      "skills/en/kept/notes.txt": "kept notes\n",
+      "skills/kept/notes.txt": "kept notes\n",
     });
-    await publishRelease(one, keptRelease);
-    await publish(manifestOf("acme/kept", "1.0.0", { kept: { kind: "skill", language: "en" } }), skillFiles("kept", "en", "another release"), three);
-    const bothRelease = await makeRelease(join(scratch, "both"), manifestOf("acme/both", "1.0.0", { both: { kind: "skill", language: "en" } }), skillFiles("both"));
-    await publishRelease(one, bothRelease);
-    await publishRelease(three, bothRelease);
+    await publishRelease(r1.publisher("acme"), keptRelease);
+    await publish(manifestOf("acme/kept", "1.0.0", ["skills/kept"]), skillFiles("kept", "another release"), r3.publisher("acme"));
+    const bothRelease = await makeRelease(join(scratch, "both"), manifestOf("acme/both", "1.0.0", ["skills/both"]), skillFiles("both"));
+    await publishRelease(r1.publisher("acme"), bothRelease);
+    await publishRelease(r3.publisher("acme"), bothRelease);
 
     const text = requestsYaml({ "acme/kept": { version: "1.0.0" }, "acme/both": { version: "1.0.0" } });
     const home = makeHome();
@@ -1049,8 +975,8 @@ test("environments-7: an install takes each registry package from the first regi
       assert.ok(error instanceof InstallError, String(error));
       assert.equal(error.packageName, "acme/kept");
       assert.match(error.message, /^acme\/kept 1\.0\.0: no registry has it as spex\.lock records it: /);
-      assert.ok(error.message.includes(`not at ${new URL(r2.url).host}, or private`), error.message);
-      assert.ok(error.message.includes(`${new URL(r3.url).host} has it, but not as spex.lock records it`), error.message);
+      assert.ok(error.message.includes(`${new URL(r2.url).host}: not found`), error.message);
+      assert.ok(error.message.includes(`${new URL(r3.url).host} has it, but its format or archive checksum differs from spex.lock`), error.message);
       return true;
     });
     assert.equal(existsSync(join(unserved.clone, ".spex", "packages")), false);
@@ -1076,9 +1002,9 @@ test("environments-7: two registries at one loopback host and port, apart by sch
     // The first holds the release the lock records; the second another
     // release at that version, answering as `https` at the first's host
     // and port, so the two registries' instances share one folder.
-    const manifest = manifestOf("acme/kept", "1.0.0", { kept: { kind: "skill", language: "en" } });
-    await publishRelease(one, await makeRelease(join(scratch, "kept"), manifest, skillFiles("kept")));
-    await publish(manifest, skillFiles("kept", "en", "another release"), two);
+    const manifest = manifestOf("acme/kept", "1.0.0", ["skills/kept"]);
+    await publishRelease(r1.publisher("acme"), await makeRelease(join(scratch, "kept"), manifest, skillFiles("kept")));
+    await publish(manifest, skillFiles("kept", "another release"), r2.publisher("acme"));
     const secure = `https://127.0.0.1:${new URL(r1.url).port}`;
     assert.equal(instanceFolder(secure), instanceFolder(r1.url));
     const apart: RegistrySource = {
@@ -1133,9 +1059,9 @@ test("environments-12: a registry answering invalid_token, token_revoked or reau
   const scratch = scratchDir("spex-refused-");
   const [registryAt, spare] = await ownRegistries(scratch, 2);
   try {
-    const release = await makeRelease(join(scratch, "open"), manifestOf("acme/open", "1.0.0", { open: { kind: "skill", language: "en" } }), skillFiles("open"));
-    await publishRelease(new RegistryClient({ url: registryAt.url }), release);
-    await publishRelease(new RegistryClient({ url: spare.url }), release);
+    const release = await makeRelease(join(scratch, "open"), manifestOf("acme/open", "1.0.0", ["skills/open"]), skillFiles("open"));
+    await publishRelease(registryAt.publisher("acme"), release);
+    await publishRelease(spare.publisher("acme"), release);
     const reported: [string, string][] = [];
     const presenting = (registry: StandinRegistry, token: string | null): RegistryClient =>
       new RegistryClient({ url: registry.url, token: async () => token, refused: (refused, code) => { reported.push([refused, code]); } });
@@ -1154,12 +1080,12 @@ test("environments-12: a registry answering invalid_token, token_revoked or reau
       registryAt.script.refuseTokens(token, code);
       const client = presenting(registryAt, token);
       reported.length = 0;
-      await assert.rejects(client.index("acme/open"), failedAs("unauthenticated", code));
-      await assert.rejects(client.version("acme/open", "1.0.0"), failedAs("unauthenticated", code));
-      await assert.rejects(client.file("acme/open", "1.0.0", "skills/en/open/SKILL.md"), failedAs("unauthenticated", code));
-      await assert.rejects(client.archive("acme/open", "1.0.0"), failedAs("unauthenticated", code));
-      await assert.rejects(client.search("open"), failedAs("unauthenticated", code));
-      await assert.rejects(publishRelease(client, release), failedAs("unauthenticated", code));
+      await assert.rejects(client.index("acme/open"), failedAs(code === "reauth_required" ? "forbidden" : "unauthenticated", code));
+      await assert.rejects(client.version("acme/open", "1.0.0"), failedAs(code === "reauth_required" ? "forbidden" : "unauthenticated", code));
+      await assert.rejects(client.file("acme/open", "1.0.0", "skills/open/SKILL.md"), failedAs(code === "reauth_required" ? "forbidden" : "unauthenticated", code));
+      await assert.rejects(client.archive("acme/open", "1.0.0"), failedAs(code === "reauth_required" ? "forbidden" : "unauthenticated", code));
+      await assert.rejects(client.search("open"), failedAs(code === "reauth_required" ? "forbidden" : "unauthenticated", code));
+      await assert.rejects(publishRelease(client, release), failedAs(code === "reauth_required" ? "forbidden" : "unauthenticated", code));
       assert.equal(await client.orgs(), null);
       assert.deepEqual(reported, Array.from({ length: 7 }, () => [token, code]), code);
     }

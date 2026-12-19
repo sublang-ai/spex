@@ -683,7 +683,7 @@ test("cli-15: the built-in spec package a lock holds installs from this device's
 test("cli-15: a lock recording the app's built-in at a checksum no registry serves installs the rest and marks the built-in built in", async () => {
   // A real resolution of demo/tool, made in a folder of its own.
   const made = workingFolder(join(SCRATCH, "app-made"));
-  writeFileSync(join(made, "spex.yaml"), `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(made, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   await ok(made, "add", "demo/tool@^1.0.0");
   const tool = parseLock(readFileSync(join(made, "spex.lock"), "utf8")).packages["demo/tool"]!;
   const toolVersion = (tool.source as RegistrySourceLock).version.replace(/\./g, "\\.");
@@ -695,18 +695,17 @@ test("cli-15: a lock recording the app's built-in at a checksum no registry serv
   const locked = (name: string, version: string, id: string, paths: string[]): Resolution => ({
     source: { registry: registry.url, version, checksum: digest(`the archive of ${name} ${version} packed elsewhere`) },
     requiredBy: [],
-    artifacts: { [id]: { language: "en", fallback: false } },
+    main: [`${paths[0]!.split("/")[0]}/${id}`],
     files: ["meta.yaml", ...paths].map((path) => ({ path, sha256: digest(`${name} ${path}`), executable: false })),
-    exports: { [id]: id },
   });
-  const builtin = locked("sublang/playbooks", "18.1.0", "review", ["playbooks/en/review/review.md", "playbooks/en/review/review.playbook/review.registry.js"]);
+  const builtin = locked("sublang/playbooks", "18.1.0", "review", ["playbooks/review/review.md", "playbooks/review/review.playbook/review.registry.js"]);
   // spex.yaml requesting each at a caret of its locked version, and the
   // lock of it.
   const write = (dir: string, packages: Record<string, Resolution>): string => {
     const requests = Object.keys(packages).sort().map((name) => `  ${name}:\n    version: ^${(packages[name]!.source as RegistrySourceLock).version}\n`);
-    const text = `format: 1\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n${requests.join("")}`;
+    const text = `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages:\n${requests.join("")}`;
     writeFileSync(join(dir, "spex.yaml"), text);
-    writeFileSync(join(dir, "spex.lock"), serializeLock({ format: 1, requests: requestsDigest(text), packages }));
+    writeFileSync(join(dir, "spex.lock"), serializeLock({ format: 2, requests: requestsDigest(text), packages }));
     return readFileSync(join(dir, "spex.lock"), "utf8");
   };
   const dir = workingFolder(join(SCRATCH, "app-written"));
@@ -735,7 +734,7 @@ test("cli-15: a lock recording the app's built-in at a checksum no registry serv
   // Any other spec package nothing serves fails the install naming it,
   // installing nothing (environments-7).
   const failing = workingFolder(join(SCRATCH, "app-written-gone"));
-  const gone = locked("demo/gone", "1.0.0", "gone", ["skills/en/gone/SKILL.md"]);
+  const gone = locked("demo/gone", "1.0.0", "gone", ["skills/gone/SKILL.md"]);
   write(failing, { "demo/gone": gone, "demo/tool": tool, "sublang/playbooks": builtin });
   const refused = await spex(failing, "install");
   assert.equal(refused.code, 1, `${refused.stdout}${refused.stderr}`);
@@ -955,7 +954,7 @@ test("cli-15: a first export reads its description and license from the project,
   const spec = (await readPublishableRelease(join(mit, "spex-packages", "acme", "hello"))).manifest;
   assert.equal(spec.description, "This package states the greeting. It has two lines.", "[cli-23] the spec's first paragraph under its Intent heading");
   assert.equal(spec.license, "MIT", "[cli-23] MIT from the root's LICENSE");
-  assert.deepEqual(spec.provides, ["spec"]);
+  assert.deepEqual(spec.main, ["spec"]);
   assert.equal(readFileSync(join(mit, "spex-packages", "acme", "hello", "specs", "en", "hello.md"), "utf8"), SPEC_MD, "[cli-23] a spec citing nothing outside itself copied as it is");
   // --description, --license and --language given; no LICENSE where the
   // root holds none.
@@ -964,15 +963,16 @@ test("cli-15: a first export reads its description and license from the project,
   const notes = await readPublishableRelease(join(bare, "spex-packages", "acme", "notes"));
   assert.equal(notes.manifest.description, 'Notes "quoted" #1: done', "[cli-23] --description");
   assert.equal(notes.manifest.license, "MIT", "[cli-23] --license");
-  assert.deepEqual(notes.manifest.artifacts, { greet: { kind: "skill", language: "zh-Hans", requires: [] } }, "[cli-23] --language");
-  assert.ok(notes.files.some((file) => file.path === "skills/zh-Hans/greet/SKILL.md"), "[cli-23] the skill at skills/<language>/<id>/");
+  assert.deepEqual(notes.manifest.main, ["skills/greet"], "[cli-23] native skill path");
+  assert.ok(notes.files.some((file) => file.path === "skills/greet/SKILL.md"), "[cli-23] the skill at skills/<id>/");
   assert.equal(existsSync(join(bare, "spex-packages", "acme", "notes", "LICENSE")), false, "[cli-23] no LICENSE where the root holds none");
   // No LICENSE and no --license: Apache-2.0.
   const plain = project(null);
   await ok(plain, "export", "acme/hello", "--spec", "specs/packages/hello.md", "--language", "zh-Hans");
   const placed = await readPublishableRelease(join(plain, "spex-packages", "acme", "hello"));
   assert.equal(placed.manifest.license, "Apache-2.0", "[cli-23] Apache-2.0 where the root holds no LICENSE");
-  assert.ok(placed.files.some((file) => file.path === "specs/zh-Hans/hello.md"), "[cli-23] the spec at specs/<language>/<pkg>.md");
+  assert.equal(placed.manifest.language, "zh-Hans");
+  assert.ok(placed.files.some((file) => file.path === "spec/hello.md"), "[cli-23] the original has no suffix");
 });
 
 test("cli-15: export refuses each rule before writing anything", async () => {

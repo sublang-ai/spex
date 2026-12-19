@@ -15,7 +15,9 @@ import { join } from "node:path";
 
 import { makeRelease } from "../../testing/index.js";
 import { packRelease, unpackRelease } from "./archive.js";
-import { parseManifest, parseManifestText, providedArtifacts, readRelease, serializeManifest, type Manifest } from "./format.js";
+import { migrateRelease } from "./migrate.js";
+import { readRelease, readPublishableRelease } from "./index.js";
+import { parseManifest, parseManifestText, providedArtifacts, serializeManifest, type Manifest } from "./format.js";
 
 const scratches: string[] = [];
 after(() => {
@@ -78,7 +80,7 @@ describe("provides", () => {
     }
   });
 
-  it("is read from a release folder and from the archive the registry checks", async () => {
+  it("is preserved as explicit public paths when a legacy folder is migrated and archived", async () => {
     const root = mkdtempSync(join(tmpdir(), "spex-provides-"));
     scratches.push(root);
     const dir = await makeRelease(join(root, "widgets"), manifestOf({
@@ -88,11 +90,15 @@ describe("provides", () => {
       "specs/en/widgets.md": "# widgets: Widgets\n\n## Intent\n\nWidgets spin.\n\n## External Behavior\n\n### widgets-1\n\nThe widget shall spin.\n\n## Verification\n\n### widgets-2\n\nWhen spun, the suite shall assert it spins [[widgets-1](#widgets-1)].\n",
       "skills/en/tip/SKILL.md": "---\nname: tip\ndescription: The tip skill\n---\n\nUse tip.\n",
     });
-    const release = await readRelease(dir);
-    assert.deepEqual(release.manifest.provides, ["skill"]);
-    const unpacked = unpackRelease(packRelease(dir, release.manifest, release.files), "widgets");
+    await assert.rejects(readRelease(dir), /format 2.*migrate/);
+    await assert.rejects(readPublishableRelease(dir), /format 2.*migrate/);
+    const migrated = join(root, "migrated");
+    await migrateRelease(dir, migrated);
+    const release = await readRelease(migrated);
+    assert.deepEqual(release.manifest.main, ["skills/tip"]);
+    const unpacked = unpackRelease(packRelease(migrated, release.manifest, release.files), "widgets");
     assert.deepEqual(unpacked.issues, []);
-    assert.deepEqual(unpacked.manifest?.provides, ["skill"]);
+    assert.deepEqual(unpacked.manifest?.main, ["skills/tip"]);
   });
 });
 

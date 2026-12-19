@@ -38,15 +38,11 @@ import { parseDocument } from "yaml";
 
 import {
   packageNameRefusal,
-  parseManifestText,
-  providedArtifacts,
   readPlacedRecord,
   rewriteForRelease,
-  serializeManifest,
-  type ArtifactKind,
   type CitationWarning,
-  type Manifest,
 } from "../lib/environment/index.js";
+import { parseManifestText, providedArtifacts, serializeManifest, type ArtifactKind, type Manifest } from "../lib/environment/format.js";
 import { Environment, isDirectory } from "./environment.js";
 import { exportedIn, projectFolders, table } from "./settle.js";
 import { misuse, needs, Refusal, type Command } from "./run.js";

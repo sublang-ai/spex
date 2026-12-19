@@ -54,7 +54,9 @@ import { readVersioned, sha256, writeVersionedBytes } from "../files.js";
 import { AGENT_FOLDERS } from "./agent-folders.js";
 import { rewriteForTree } from "./citations.js";
 import { SPEX_DIR, ensureSpexDir, installedDir, skillsDir as generatedSkillsDir } from "./layout.js";
-import { parseManifestText, providedArtifacts, type Manifest } from "./format.js";
+import type { ReleaseManifest } from "./format.js";
+import { parseManifestText } from "./release.js";
+import { readRequestsFile } from "./requests.js";
 import { isPathSource, resolutionVersion, type Lock, type Resolution } from "./lock.js";
 import { placedMarker, readPlacedMarker } from "./marker.js";
 import { PLACED_RECORD, parsePlacedRecord, placedRecordPath, serializePlacedRecord, writePlacedRecord, type PlacedSpec } from "./placed-record.js";
@@ -153,7 +155,7 @@ export function packageRoot(name: string, resolution: Resolution, packagesDir: s
   return join(packagesDir, ...name.split("/"));
 }
 
-function readManifestAt(root: string): Manifest | null {
+function readManifestAt(root: string): ReleaseManifest | null {
   const file = join(root, "meta.yaml");
   if (!existsSync(file)) return null;
   return parseManifestText(readFileSync(file, "utf8")).manifest;
@@ -230,6 +232,16 @@ const SKILL_DESCRIPTION_MAX = 1024;
 export function specExportName(packageName: string): string {
   const joined = packageName.replace("/", "-");
   return joined.length <= SKILL_NAME_MAX ? joined : packageName.slice(packageName.indexOf("/") + 1);
+}
+
+/** Public names are derived from paths and requests, never stored in a
+ * lock. Applets are addressed by package and path, outside this namespace. */
+export function publicEntries(name: string, main: string[], alias?: Record<string, string>) {
+  return main.filter((path) => !path.startsWith("applets/")).map((path) => {
+    const id = path === "spec" ? name.split("/")[1]! : path.split("/")[1]!;
+    const exportedName = alias?.[path] ?? (path === "spec" ? specExportName(name) : id);
+    return { path, id, exportedName };
+  });
 }
 
 /** The SKILL.md generated for an exported spec (environments-16): what
@@ -695,17 +707,9 @@ function deriveSpec(source: SpecSource, released: string, standing: ReadonlyMap<
  * may hold or own. */
 type UnreadSpecs = ReadonlyMap<string, ReadonlySet<string>>;
 
-/** The path the spec a lock entry selects would take, if it selects
- * one: a release's one spec has its package's name for its id
- * (environments-1), and the locked files tell it from a skill or a
- * playbook of that id; a path source's lock lists no file, so there the
- * id alone counts. */
+/** Only a public spec reserves a project path, even on a fresh clone. */
 function lockedSpecPaths(name: string, resolution: Resolution): string[] {
-  const id = name.slice(name.indexOf("/") + 1);
-  const language = resolution.artifacts[id]?.language;
-  if (!language || !Object.values(resolution.exports).includes(id)) return [];
-  if (resolution.files.length > 0 && !resolution.files.some((file) => file.path === `specs/${language}/${id}.md`)) return [];
-  return [placedSpecPath(id)];
+  return resolution.main.includes("spec") ? [placedSpecPath(name.split("/")[1]!)] : [];
 }
 
 /** Note `paths` as ones `name`, whose files are not here, would take. */
@@ -961,18 +965,16 @@ function lockedSpecs(root: string, lock: Lock, pathRoot: string | null): { sourc
   for (const name of Object.keys(lock.packages).sort()) {
     const resolution = lock.packages[name]!;
     const dir = packageRoot(name, resolution, packagesDir, pathRoot);
-    let manifest: Manifest | null = null;
+    let manifest: ReleaseManifest | null = null;
     try { manifest = dir === null ? null : readManifestAt(dir); } catch { manifest = null; }
     const locked = resolutionVersion(resolution);
     if (dir === null || manifest === null || (locked !== undefined && manifest.version !== locked)) {
       noteUnread(unread, name, lockedSpecPaths(name, resolution));
       continue;
     }
-    const provided = providedArtifacts(manifest);
-    for (const id of [...new Set(Object.values(resolution.exports))].sort()) {
-      const language = resolution.artifacts[id]?.language;
-      if (manifest.artifacts[id]?.kind !== "spec" || !provided.has(id) || !language) continue;
-      const file = join(dir, "specs", language, `${id}.md`);
+    if (resolution.main.includes("spec")) {
+      const id = name.split("/")[1]!;
+      const file = join(dir, "spec", `${id}.md`);
       if (existsSync(file)) sources.push({ name, id, version: locked ?? manifest.version, file });
       else noteUnread(unread, name, [placedSpecPath(id)]);
     }
@@ -1002,6 +1004,7 @@ export function readSpecPlacements(root: string, lock: Lock, pathRoot: string | 
 export async function exportEnvironment(options: ExportOptions): Promise<ExportReport> {
   const { root: envRoot, lock, workingFolder } = options;
   const packagesDir = installedDir(envRoot);
+  const requests = readRequestsFile(join(envRoot, "spex.yaml"))?.requests;
   const pathRoot = options.pathRoot === undefined ? workingFolder : options.pathRoot;
   const report: ExportReport = { skills: [], folders: [], removed: [], skipped: [], missing: [], specs: [] };
   const playbookSkills = new Set<string>();
@@ -1024,37 +1027,30 @@ export async function exportEnvironment(options: ExportOptions): Promise<ExportR
       const root = packageRoot(name, resolution, packagesDir, pathRoot);
       const manifest = root === null ? null : readManifestAt(root);
       if (root === null || manifest === null) {
-        if (Object.keys(resolution.exports).length > 0) report.missing.push(name);
+        if (resolution.main.length > 0) report.missing.push(name);
         noteUnread(unread, name, lockedSpecPaths(name, resolution));
         continue;
       }
       const version = resolutionVersion(resolution) ?? manifest.version;
-      // A support artifact, or one of a kind the release does not offer,
-      // is installed with the rest and placed nowhere; the lock's names
-      // stay as resolved (environments-6).
-      const provided = providedArtifacts(manifest);
-      for (const exported of Object.keys(resolution.exports).sort()) {
-        const id = resolution.exports[exported]!;
-        const artifact = manifest.artifacts[id];
-        const language = resolution.artifacts[id]?.language;
-        if (!artifact || !language || !provided.has(id)) continue;
+      const entries = publicEntries(name, resolution.main, requests?.packages[name]?.alias);
+      for (const { path, id, exportedName: exported } of entries) {
         const target = join(skillsDir, exported);
-        if (artifact.kind === "skill") {
-          const folder = join(root, "skills", language, id);
+        if (path.startsWith("skills/")) {
+          const folder = join(root, "skills", id);
           if (!existsSync(folder)) { if (!report.missing.includes(name)) report.missing.push(name); continue; }
           copyTree(folder, target);
           if (exported !== id) {
             const skill = join(target, "SKILL.md");
             writeFileSync(skill, rewriteSkillName(readFileSync(skill, "utf8"), exported));
           }
-        } else if (artifact.kind === "playbook") {
+        } else if (path.startsWith("playbooks/")) {
           // No skill runs a playbook whose folder is not here.
-          if (!existsSync(join(root, "playbooks", language, id))) { if (!report.missing.includes(name)) report.missing.push(name); continue; }
+          if (!existsSync(join(root, "playbooks", id))) { if (!report.missing.includes(name)) report.missing.push(name); continue; }
           mkdirSync(target, { recursive: true });
           writeFileSync(join(target, "SKILL.md"), playbookSkill({ name: exported, id, packageName: name, version }));
           playbookSkills.add(exported);
-        } else if (artifact.kind === "spec") {
-          const file = join(root, "specs", language, `${id}.md`);
+        } else if (path === "spec") {
+          const file = join(root, "spec", `${id}.md`);
           if (!existsSync(file)) { if (!report.missing.includes(name)) report.missing.push(name); noteUnread(unread, name, [placedSpecPath(id)]); continue; }
           // In a project's `specs/`, a file placed after the skills
           // (environments-41); in a project holding no `specs/`, nowhere,
@@ -1172,22 +1168,16 @@ export function playbookModuleCandidates(folder: string, id: string): string[] {
  * is relative to. Keyed by the exported name. */
 export function moduleLocations(lock: Lock, root: string, pathRoot: string | null): Map<string, ModuleLocation> {
   const out = new Map<string, ModuleLocation>();
+  const requests = readRequestsFile(join(root, "spex.yaml"))?.requests;
   const packagesDir = installedDir(root);
   for (const name of Object.keys(lock.packages).sort()) {
     const resolution = lock.packages[name]!;
     const root = packageRoot(name, resolution, packagesDir, pathRoot);
     if (root === null) continue;
-    const pathSource = isPathSource(resolution.source);
-    const manifest = pathSource ? readManifestAt(root) : null;
     const version = resolutionVersion(resolution) ?? readManifestAt(root)?.version ?? "";
-    for (const exported of Object.keys(resolution.exports).sort()) {
-      const id = resolution.exports[exported]!;
-      const language = resolution.artifacts[id]?.language;
-      if (!language) continue;
-      const prefix = `playbooks/${language}/${id}/`;
-      const isPlaybook = pathSource ? manifest?.artifacts[id]?.kind === "playbook" : resolution.files.some((file) => file.path.startsWith(prefix));
-      if (!isPlaybook) continue;
-      const candidates = playbookModuleCandidates(join(root, "playbooks", language, id), id);
+    for (const { path, id, exportedName: exported } of publicEntries(name, resolution.main, requests?.packages[name]?.alias)) {
+      if (!path.startsWith("playbooks/")) continue;
+      const candidates = playbookModuleCandidates(join(root, "playbooks", id), id);
       const found = candidates.find((candidate) => existsSync(candidate));
       out.set(exported, {
         module: found ?? candidates[0]!,

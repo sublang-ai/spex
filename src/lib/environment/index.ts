@@ -6,8 +6,17 @@
 // installs, exports, the placed specs' record and marker, citations across a
 // release's boundary (DR-174) and the built-in spec package.
 
-export * from "./format.js";
-export { readReleaseFolder, type PackageRelease } from "./release.js";
+export {
+  FormatError, ROOT_FILES, foldPath, isKebabName, isLanguageTag, isPackageName, isSkillName,
+  listReleaseFiles, parsePackageName, parseReleaseManifest, parseReleaseManifest as parseManifest,
+  portablePathIssues, sha256Hex, skillFrontmatterName, specItemIds,
+  type Issue, type ReleaseFile, type ReleaseManifest, type ReleaseManifest as Manifest,
+} from "./format.js";
+export {
+  readReleaseFolder, readReleaseFolder as readRelease, readReleaseManifestSync as readManifest,
+  parseManifestText, serializeManifest, type PackageRelease, type PackageRelease as Release,
+} from "./release.js";
+export { publicationIssues as publishIssues } from "./archive.js";
 export { migrateRelease, type MigrationReport } from "./migrate.js";
 export * from "./semver.js";
 export * from "./requests.js";

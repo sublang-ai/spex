@@ -3,14 +3,15 @@
 
 // The package registry source (environments-12), using its independent
 // registry account. The version index carries every
-// version with its dependencies and artifacts, so a dependency graph
+// version with its dependencies, so a dependency graph
 // resolves from indexes alone; a version resource is read only for a
 // version picked; files come by raw URL or the release archive, each
 // verified by its digest elsewhere. Registry-grant refusals are reported
 // with the token refused and never affect Space grants.
 
 import { canonicalOrigin } from "../instance.js";
-import { isPackageName } from "./format.js";
+import { isPackageName, portablePathIssues, sha256Hex } from "./format.js";
+import { compareVersions, isRequirement, isVersion } from "./semver.js";
 
 export type RegistryErrorKind = "not_found" | "forbidden" | "unauthenticated" | "unavailable" | "unreadable" | "format" | "rejected";
 
@@ -42,12 +43,6 @@ export function registryHost(url: string): string {
   try { return new URL(url).host || url; } catch { return url; }
 }
 
-export interface IndexArtifact {
-  kind: string;
-  language?: string;
-  languages: string[];
-}
-
 export interface VersionIndexEntry {
   version: string;
   format: number;
@@ -56,7 +51,6 @@ export interface VersionIndexEntry {
   yanked: boolean;
   suppressed: boolean;
   dependencies: Record<string, string>;
-  artifacts: Record<string, IndexArtifact>;
 }
 
 export interface VersionIndex {
@@ -64,12 +58,6 @@ export interface VersionIndex {
   name: string;
   latest?: string | null;
   versions: VersionIndexEntry[];
-}
-
-export interface ResourceArtifact extends IndexArtifact {
-  from?: string;
-  requires?: string[];
-  "generated-by"?: { agent: string; model: string };
 }
 
 export interface VersionResource {
@@ -81,13 +69,14 @@ export interface VersionResource {
   license?: string;
   repository?: string;
   languages?: string[];
-  artifacts: Record<string, ResourceArtifact>;
   dependencies: Record<string, string>;
   checksum: string;
   size?: number;
   published_at?: string;
   yanked: boolean;
   suppressed: boolean;
+  yank_reason?: string;
+  suppress_reason?: string;
   files?: { path: string; size: number; sha256: string; executable: boolean }[];
   dist?: { tarball: string; sha256: string };
 }
@@ -124,7 +113,7 @@ export interface RegistrySource {
 }
 
 /** The only manifest format this client reads (DR-104 schema versions). */
-export const KNOWN_FORMAT = 2;
+export const KNOWN_FORMAT = 3;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -139,53 +128,40 @@ function encodePath(path: string): string {
   return path.split("/").map(encodeURIComponent).join("/");
 }
 
-function readArtifacts(raw: unknown): Record<string, IndexArtifact> | undefined {
-  if (raw === undefined) return {};
-  if (!isPlainObject(raw)) return undefined;
-  const out: Record<string, IndexArtifact> = {};
-  for (const [id, value] of Object.entries(raw)) {
-    if (!isPlainObject(value) || typeof value.kind !== "string") return undefined;
-    const languages = Array.isArray(value.languages) ? value.languages.filter((item): item is string => typeof item === "string")
-      : typeof value.language === "string" ? [value.language] : [];
-    out[id] = {
-      ...(value as Record<string, unknown>),
-      kind: value.kind,
-      ...(typeof value.language === "string" ? { language: value.language } : {}),
-      languages,
-    } as IndexArtifact;
-  }
-  return out;
-}
-
 function readDependencies(raw: unknown): Record<string, string> | undefined {
-  if (raw === undefined || raw === null) return {};
-  if (!isPlainObject(raw) || !Object.values(raw).every((value) => typeof value === "string")) return undefined;
+  if (!isPlainObject(raw) || !Object.entries(raw).every(([name, value]) => isPackageName(name) && typeof value === "string" && isRequirement(value))) return undefined;
   return raw as Record<string, string>;
 }
+
+const checksum = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
 
 /** Validate a version index answer, or throw `unreadable`. */
 export function readVersionIndex(name: string, raw: unknown): VersionIndex {
   const unreadable = (why: string): RegistryError => new RegistryError("unreadable", name, `the registry's version index for ${name} is unreadable: ${why}`);
   if (!isPlainObject(raw) || !Array.isArray(raw.versions)) throw unreadable("no versions");
+  const [org, pkg] = splitName(name);
+  if (raw.org !== org || raw.name !== pkg) throw unreadable("package identity differs from the request");
+  const seen = new Set<string>();
   const versions: VersionIndexEntry[] = [];
   for (const entry of raw.versions) {
-    if (!isPlainObject(entry) || typeof entry.version !== "string" || typeof entry.checksum !== "string") throw unreadable("an entry lacks version or checksum");
+    if (!isPlainObject(entry) || typeof entry.version !== "string" || !isVersion(entry.version) || !Number.isInteger(entry.format)) throw unreadable("an entry lacks a valid version or integer format");
+    if (seen.has(entry.version)) throw unreadable(`duplicate version ${entry.version}`);
+    seen.add(entry.version);
+    // An older format's fields have no meaning to this client. Retain
+    // its identity so resolution can explain an incompatible request.
+    if (entry.format !== KNOWN_FORMAT) {
+      versions.push({ version: entry.version, format: entry.format as number, checksum: "", dependencies: {}, yanked: false, suppressed: false });
+      continue;
+    }
     const dependencies = readDependencies(entry.dependencies);
-    const artifacts = readArtifacts(entry.artifacts);
-    if (!dependencies || !artifacts) throw unreadable(`version ${entry.version} has unreadable dependencies or artifacts`);
+    if (!dependencies || !checksum(entry.checksum) || typeof entry.yanked !== "boolean" || typeof entry.suppressed !== "boolean") throw unreadable(`version ${entry.version} has invalid metadata`);
     versions.push({
-      version: entry.version,
-      format: typeof entry.format === "number" ? entry.format : -1,
+      version: entry.version, format: KNOWN_FORMAT,
       ...(typeof entry.published_at === "string" ? { published_at: entry.published_at } : {}),
-      checksum: entry.checksum,
-      yanked: entry.yanked === true,
-      suppressed: entry.suppressed === true,
-      dependencies,
-      artifacts,
+      checksum: entry.checksum, yanked: entry.yanked, suppressed: entry.suppressed, dependencies,
     });
   }
-  const [org, pkg] = name.split("/") as [string, string];
-  return { org: typeof raw.org === "string" ? raw.org : org, name: typeof raw.name === "string" ? raw.name : pkg, latest: typeof raw.latest === "string" ? raw.latest : null, versions };
+  return { org, name: pkg, latest: typeof raw.latest === "string" ? raw.latest : null, versions };
 }
 
 /** Validate a version resource answer: a format this client does not
@@ -196,34 +172,50 @@ export function readVersionResource(name: string, version: string, raw: unknown)
   if (raw.format !== KNOWN_FORMAT) {
     throw new RegistryError("format", name, `${name} ${version} is in format ${JSON.stringify(raw.format ?? null)}, which this Spex does not read`);
   }
-  if (typeof raw.version !== "string" || typeof raw.checksum !== "string") throw unreadable("no version or checksum");
+  const [org, pkg] = splitName(name);
+  if (raw.org !== org || raw.name !== pkg || raw.version !== version || !isVersion(version)) throw unreadable("package or version identity differs from the request");
   const dependencies = readDependencies(raw.dependencies);
-  const artifacts = readArtifacts(raw.artifacts);
-  if (!dependencies || !artifacts) throw unreadable("unreadable dependencies or artifacts");
+  if (!dependencies || !checksum(raw.checksum) || typeof raw.yanked !== "boolean" || typeof raw.suppressed !== "boolean") throw unreadable("invalid dependencies, checksum or eligibility");
   let files: VersionResource["files"];
-  if (raw.files !== undefined) {
+  let dist: VersionResource["dist"];
+  if (raw.suppressed) {
+    if (raw.files !== undefined || raw.dist !== undefined) throw unreadable("a suppressed version exposes files or distribution");
+  } else {
     if (!Array.isArray(raw.files)) throw unreadable("files is not a list");
     files = raw.files.map((file) => {
-      if (!isPlainObject(file) || typeof file.path !== "string" || typeof file.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(file.sha256)) {
-        throw unreadable("a file entry lacks path or sha256");
+      if (!isPlainObject(file) || typeof file.path !== "string" || !checksum(file.sha256)
+        || !Number.isSafeInteger(file.size) || (file.size as number) < 0 || typeof file.executable !== "boolean") {
+        throw unreadable("a file entry has invalid path, size, digest or executable flag");
       }
-      return { path: file.path, size: typeof file.size === "number" ? file.size : 0, sha256: file.sha256, executable: file.executable === true };
+      return { path: file.path, size: file.size as number, sha256: file.sha256, executable: file.executable };
     });
+    const paths = files.map((file) => file.path);
+    if (!paths.includes("meta.yaml") || new Set(paths).size !== paths.length || portablePathIssues(paths).length) throw unreadable("invalid, duplicate or missing inventory path");
+    const tarball = `/api/v1/packages/${org}/${pkg}/${encodeURIComponent(version)}/download`;
+    if (!isPlainObject(raw.dist) || raw.dist.tarball !== tarball || raw.dist.sha256 !== raw.checksum) throw unreadable("invalid distribution path or checksum");
+    dist = { tarball, sha256: raw.checksum };
   }
+  for (const field of ["yank_reason", "suppress_reason"]) {
+    if (raw[field] !== undefined && typeof raw[field] !== "string") throw unreadable(`invalid ${field}`);
+  }
+
   return {
-    ...(raw as Record<string, unknown>),
-    org: String(raw.org ?? name.split("/")[0]),
-    name: String(raw.name ?? name.split("/")[1]),
-    version: raw.version,
+    org,
+    name: pkg,
+    version,
     format: KNOWN_FORMAT,
-    artifacts: artifacts as Record<string, ResourceArtifact>,
     dependencies,
+    ...(typeof raw.description === "string" ? { description: raw.description } : {}),
+    ...(typeof raw.license === "string" ? { license: raw.license } : {}),
+    ...(typeof raw.repository === "string" ? { repository: raw.repository } : {}),
     checksum: raw.checksum,
     yanked: raw.yanked === true,
     suppressed: raw.suppressed === true,
     ...(files ? { files } : {}),
-    ...(isPlainObject(raw.dist) && typeof raw.dist.tarball === "string" ? { dist: { tarball: raw.dist.tarball, sha256: String(raw.dist.sha256 ?? raw.checksum) } } : {}),
-  } as VersionResource;
+    ...(dist ? { dist } : {}),
+    ...(typeof raw.yank_reason === "string" ? { yank_reason: raw.yank_reason } : {}),
+    ...(typeof raw.suppress_reason === "string" ? { suppress_reason: raw.suppress_reason } : {}),
+  };
 }
 
 /** The codes that invalidate only the presented registry grant
@@ -319,42 +311,35 @@ export class RegistryClient implements RegistrySource {
       // can act on.
       throw new RegistryError("unavailable", name, `${about}${host} could not be reached`, "unreachable", undefined, at);
     }
-    if (response.ok) return response;
-    let code: string | undefined;
-    let message: string | undefined;
-    let details: unknown[] | undefined;
-    try {
-      const body = (await response.json()) as { error?: { code?: string; message?: string; details?: unknown[] } };
-      code = body.error?.code;
-      message = body.error?.message;
-      details = body.error?.details;
-    } catch { /* not the envelope */ }
-    const said = message ? ` (${message})` : "";
+    if (response.status === (init.method === "PUT" ? 201 : 200)) return response;
     const answered = { status: response.status, registry: this.url };
-    // A private package answers a reader it does not share with as one
-    // that is not there.
-    if (response.status === 404) throw new RegistryError("not_found", name, `${about}not at ${host}, or private`, code, undefined, answered);
-    if (response.status === 410) throw new RegistryError("not_found", name, `${about}withdrawn at ${host}`, code ?? "suppressed", undefined, answered);
-    if (response.status === 401) {
-      // A refusal answers the token this call presented; a
-      // hook that throws says why the call fails instead.
-      if (token && code !== undefined && SIGN_OUT_CODES.includes(code) && refused) {
-        try {
-          await refused(token, code);
-        } catch (error) {
-          const refusal = new RegistryError("unauthenticated", name, `${about}${error instanceof Error ? error.message : String(error)}`, code, undefined, answered);
-          refusal.cause = error;
-          throw refusal;
-        }
+    const protocol = (): RegistryError => new RegistryError("unreadable", name, `${about}${host} returned an invalid error response (${response.status})`, "protocol_error", undefined, answered);
+    if (response.ok) throw protocol();
+    let body: unknown;
+    try { body = await response.json(); } catch { throw protocol(); }
+    if (!isPlainObject(body) || !isPlainObject(body.error)) throw protocol();
+    const { code, message, details } = body.error;
+    const allowed: Record<number, string[]> = {
+      404: ["not_found"], 410: ["suppressed"],
+      401: ["unauthenticated", "invalid_token", "token_revoked", "token_expired"],
+      403: ["forbidden", "reauth_required"], 409: ["version_exists"],
+      413: ["payload_too_large"], 422: ["invalid_artifact"],
+      429: ["rate_limited"], 500: ["internal_error"], 502: ["provider_unavailable"],
+    };
+    if (typeof code !== "string" || !allowed[response.status]?.includes(code) || typeof message !== "string" || !message.trim()
+      || (details !== undefined && (!Array.isArray(details) || !details.every((issue) => isPlainObject(issue) && typeof issue.code === "string" && typeof issue.message === "string" && issue.message.trim() && (issue.path === undefined || typeof issue.path === "string"))))) throw protocol();
+    if (token && SIGN_OUT_CODES.includes(code) && refused) {
+      try { await refused(token, code); }
+      catch (error) {
+        const failure = new RegistryError("unauthenticated", name, `${about}${error instanceof Error ? error.message : String(error)}`, code, details as unknown[] | undefined, answered);
+        failure.cause = error;
+        throw failure;
       }
-      throw new RegistryError("unauthenticated", name, `${about}sign-in expired at ${host}`, code, undefined, answered);
     }
-    if (response.status === 403) throw new RegistryError("forbidden", name, `${about}not shared with this account at ${host}`, code, undefined, answered);
-    if (response.status === 409 || response.status === 422 || response.status === 413) {
-      throw new RegistryError("rejected", name, `${about}${host} refused it${said}`, code, details, answered);
-    }
-    if (response.status >= 500) throw new RegistryError("unavailable", name, `${about}${host} is down (${response.status})`, code, undefined, answered);
-    throw new RegistryError("unavailable", name, `${about}${host} answered ${response.status}${said}`, code, undefined, answered);
+    const kind: RegistryErrorKind = response.status === 404 || response.status === 410 ? "not_found"
+      : response.status === 401 ? "unauthenticated" : response.status === 403 ? "forbidden"
+      : [409, 413, 422].includes(response.status) ? "rejected" : "unavailable";
+    throw new RegistryError(kind, name, `${about}${host}: ${message}`, code, details as unknown[] | undefined, answered);
   }
 
   private async json(path: string, name: string | undefined, init: RequestInit = {}): Promise<unknown> {
@@ -394,18 +379,23 @@ export class RegistryClient implements RegistrySource {
     const [org, pkg] = splitName(name);
     const host = registryHost(this.url);
     try {
-      await this.request(`/api/v1/packages/${org}/${pkg}/${encodeURIComponent(version)}`, name, {
+      const response = await this.request(`/api/v1/packages/${org}/${pkg}/${encodeURIComponent(version)}`, name, {
         method: "PUT",
         headers: { "content-type": "application/gzip" },
         body: tgz as unknown as BodyInit,
       });
+      let receipt: unknown;
+      try { receipt = await response.json(); } catch { /* checked below */ }
+      if (response.status !== 201 || !isPlainObject(receipt) || receipt.org !== org || receipt.name !== pkg || receipt.version !== version || receipt.checksum !== sha256Hex(tgz)) {
+        throw new RegistryError("unreadable", name, `${host} returned an invalid publication receipt (${response.status})`, "protocol_error", undefined, { status: response.status, registry: this.url });
+      }
     } catch (error) {
       if (!(error instanceof RegistryError)) throw error;
       const answer = { ...(error.status !== undefined ? { status: error.status } : {}), registry: this.url };
-      if (error.kind === "forbidden") throw new RegistryError("forbidden", name, `${org} is not yours at ${host}`, error.code, error.details, answer);
-      if (error.kind === "rejected" && error.status === 409) throw new RegistryError("rejected", name, `${name} ${version} is already at ${host}`, error.code, error.details, answer);
-      if (error.kind === "rejected" && error.status === 413) throw new RegistryError("rejected", name, `${name} ${version} is too large for ${host}`, error.code, error.details, answer);
-      if (error.kind === "rejected") throw new RegistryError("rejected", name, `${host} refused ${name} ${version}`, error.code, error.details, answer);
+      if (error.kind === "forbidden") throw new RegistryError("forbidden", name, `${org} is not yours at ${host}: ${error.message}`, error.code, error.details, answer);
+      if (error.kind === "rejected" && error.status === 409) throw new RegistryError("rejected", name, `${name} ${version} is already at ${host}: ${error.message}`, error.code, error.details, answer);
+      if (error.kind === "rejected" && error.status === 413) throw new RegistryError("rejected", name, `${name} ${version} is too large for ${host}: ${error.message}`, error.code, error.details, answer);
+      if (error.kind === "rejected") throw new RegistryError("rejected", name, `${host} refused ${name} ${version}: ${error.message}`, error.code, error.details, answer);
       throw error;
     }
   }
@@ -456,16 +446,19 @@ export class RegistryClient implements RegistrySource {
 
   async search(query: string): Promise<SearchResult[]> {
     const raw = await this.json(`/api/v1/search?q=${encodeURIComponent(query)}`, undefined);
-    const results = isPlainObject(raw) && Array.isArray(raw.results) ? raw.results : [];
+    const unreadable = (): RegistryError => new RegistryError("unreadable", undefined, "the registry's search answer is unreadable");
+    if (!isPlainObject(raw) || !Array.isArray(raw.results) || raw.results.length > 20) throw unreadable();
     const out: SearchResult[] = [];
-    for (const result of results) {
-      if (!isPlainObject(result) || typeof result.org !== "string" || typeof result.name !== "string") continue;
+    const seen = new Set<string>();
+    for (const result of raw.results) {
+      if (!isPlainObject(result) || typeof result.org !== "string" || typeof result.name !== "string" || (result.description !== null && typeof result.description !== "string")) throw unreadable();
       const name = `${result.org}/${result.name}`;
-      let versions: string[] = [];
-      try {
-        versions = (await this.index(name)).versions.filter((entry) => !entry.suppressed && !entry.yanked).map((entry) => entry.version);
-      } catch { /* listed without versions */ }
-      out.push({ name, description: typeof result.description === "string" ? result.description : "", versions });
+      if (!isPackageName(name) || seen.has(name)) throw unreadable();
+      seen.add(name);
+      const versions = (await this.index(name)).versions
+        .filter((entry) => entry.format === KNOWN_FORMAT && !entry.suppressed && !entry.yanked)
+        .sort((a, b) => compareVersions(b.version, a.version)).map((entry) => entry.version);
+      if (versions.length) out.push({ name, description: result.description ?? "", versions });
     }
     return out;
   }

@@ -4,7 +4,7 @@
 // Working folders and Git trees only. An archive or lock already names
 // its complete file set (environments-1, environments-79).
 import { createHash } from "node:crypto";
-import { constants } from "node:fs";
+import { constants, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { lstat, open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Issue, ReleaseFile } from "./format.js";
@@ -19,7 +19,7 @@ export function byPath(left: string, right: string): number {
 
 const CHECKS = ["fsm.coverage", "fsm.introspect", "gears-fsm", "prompt-contract"];
 
-function excluded(path: string, name: string, directory: boolean, layout: 2 | 3): boolean {
+export function excluded(path: string, name: string, directory: boolean, layout: 2 | 3): boolean {
   if (directory ? name === ".git" || name === "node_modules" : name === ".git" || name === ".DS_Store") return true;
   if (!path.startsWith("playbooks/")) return false;
   const parts = path.split("/");
@@ -34,26 +34,34 @@ function excluded(path: string, name: string, directory: boolean, layout: 2 | 3)
 
 /** Retain bytes when validation or conversion needs the exact files
  * that were captured. A link at an excluded name is still a link. */
-export async function captureFolder(dir: string, layout: 2 | 3, retain = true) {
+export async function captureFolder(dir: string, layout: 2 | 3, retain = true, locked: readonly { path: string }[] = []) {
+  // A Git lock can include compiler output that a fresh resolution
+  // would skip. Check it alongside the rest of the committed files.
+  const pinned = new Set<string>();
+  for (const { path } of locked) {
+    for (let end = path.length; end > 0; end = path.lastIndexOf("/", end - 1)) pinned.add(path.slice(0, end));
+  }
   const files: ReleaseFile[] = [];
   const issues: Issue[] = [];
   const data = new Map<string, Buffer>();
   const directories = new Set<string>();
-  async function walk(relative: string): Promise<void> {
+  async function walk(relative: string, pinnedOnly = false): Promise<void> {
     const folder = join(dir, relative);
     for (const name of (await readdir(folder)).sort(byPath)) {
       const path = relative ? `${relative}/${name}` : name;
       const absolute = join(folder, name);
+      if (pinnedOnly && !pinned.has(path)) continue;
       const stat = await lstat(absolute);
       if (!stat.isDirectory() && !stat.isFile()) {
         const link = stat.isSymbolicLink();
         issues.push({ path, rule: link ? "link" : "special", message: link ? "is a link" : "is a special file" });
         continue;
       }
-      if (excluded(path, name, stat.isDirectory(), layout)) continue;
+      const skip = pinnedOnly || excluded(path, name, stat.isDirectory(), layout);
+      if (skip && !pinned.has(path)) continue;
       if (stat.isDirectory()) {
         directories.add(path);
-        await walk(path);
+        await walk(path, skip);
         continue;
       }
       const file = await open(absolute, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
@@ -68,6 +76,34 @@ export async function captureFolder(dir: string, layout: 2 | 3, retain = true) {
   }
   const root = await lstat(dir);
   if (root.isDirectory()) await walk("");
+  else issues.push({ path: dir, rule: "folder", message: "a release must be a directory, not a file or link" });
+  files.sort((a, b) => byPath(a.path, b.path));
+  return { files, data, directories, issues };
+}
+
+/** Synchronous startup reader with the same capture boundary as resolution. */
+export function captureFolderSync(dir: string, layout: 2 | 3) {
+  const files: ReleaseFile[] = [];
+  const issues: Issue[] = [];
+  const data = new Map<string, Buffer>();
+  const directories = new Set<string>();
+  function walk(relative: string): void {
+    for (const name of readdirSync(join(dir, relative)).sort(byPath)) {
+      const path = relative ? `${relative}/${name}` : name;
+      const absolute = join(dir, path);
+      const stat = lstatSync(absolute);
+      if (!stat.isDirectory() && !stat.isFile()) {
+        issues.push({ path, rule: stat.isSymbolicLink() ? "link" : "special", message: stat.isSymbolicLink() ? "is a link" : "is a special file" });
+        continue;
+      }
+      if (excluded(path, name, stat.isDirectory(), layout)) continue;
+      if (stat.isDirectory()) { directories.add(path); walk(path); continue; }
+      const bytes = readFileSync(absolute);
+      data.set(path, bytes);
+      files.push({ path, size: bytes.length, sha256: sha256Hex(bytes), executable: (stat.mode & 0o100) !== 0 });
+    }
+  }
+  if (lstatSync(dir).isDirectory()) walk("");
   else issues.push({ path: dir, rule: "folder", message: "a release must be a directory, not a file or link" });
   files.sort((a, b) => byPath(a.path, b.path));
   return { files, data, directories, issues };

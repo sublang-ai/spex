@@ -11,13 +11,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "yaml";
 
-import { checkRelease, FormatError, parseManifestText, portablePathIssues, publishIssues, readRelease, sha256Hex, type Issue, type Manifest, type ReleaseFile } from "./format.js";
+import { byPath } from "./capture.js";
+import { FormatError, portablePathIssues, sha256Hex, type Issue, type ReleaseManifest, type ReleaseFile } from "./format.js";
+import { readReleaseFolder, validateRelease } from "./release.js";
 import type { RegistrySource } from "./registry.js";
 import { gunzip, gzip, readTar, writeTar } from "./tar.js";
 
 /** Pack files into a release archive rooted at `<pkg>/`. */
 export function packFiles(pkg: string, files: readonly { path: string; executable: boolean; data: Uint8Array }[]): Uint8Array {
-  const sorted = [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const sorted = [...files].sort((a, b) => byPath(a.path, b.path));
   return gzip(writeTar(sorted.map((file) => ({
     path: `${pkg}/${file.path}`,
     type: "file" as const,
@@ -27,7 +29,7 @@ export function packFiles(pkg: string, files: readonly { path: string; executabl
 }
 
 /** Pack a release folder's declared files. */
-export function packRelease(dir: string, manifest: Manifest, files: readonly ReleaseFile[]): Uint8Array {
+export function packRelease(dir: string, manifest: ReleaseManifest, files: readonly ReleaseFile[]): Uint8Array {
   return packFiles(manifest.name, files.map((file) => ({
     path: file.path,
     executable: file.executable,
@@ -36,7 +38,7 @@ export function packRelease(dir: string, manifest: Manifest, files: readonly Rel
 }
 
 export interface UnpackedRelease {
-  manifest: Manifest | null;
+  manifest: ReleaseManifest | null;
   files: ReleaseFile[];
   data: Map<string, Uint8Array>;
   issues: Issue[];
@@ -68,17 +70,17 @@ export function unpackRelease(tgz: Uint8Array, pkg: string): UnpackedRelease {
     data.set(path, entry.data);
     files.push({ path, size: entry.data.length, sha256: sha256Hex(entry.data), executable: (entry.mode & 0o100) !== 0 });
   }
-  files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  files.sort((a, b) => byPath(a.path, b.path));
   issues.push(...portablePathIssues(files.map((file) => file.path)).filter((issue) => !issues.some((other) => other.path === issue.path)));
   const meta = data.get("meta.yaml");
   if (!meta) {
     issues.push({ path: "meta.yaml", rule: "manifest", message: "the folder has no meta.yaml" });
     return { manifest: null, files, data, issues };
   }
-  const parsed = parseManifestText(Buffer.from(meta).toString("utf8"));
-  issues.push(...parsed.issues);
-  if (parsed.manifest) issues.push(...checkRelease((path) => data.get(path), parsed.manifest, files));
-  return { manifest: parsed.manifest, files, data, issues };
+  let manifest: ReleaseManifest | null = null;
+  try { manifest = validateRelease(new Map([...data].map(([path, bytes]) => [path, Buffer.from(bytes)])), undefined, [], issues); }
+  catch (error) { if (!(error instanceof FormatError)) throw error; }
+  return { manifest, files, data, issues };
 }
 
 /** Explicit metadata for a publication snapshot; the local package keeps
@@ -87,8 +89,8 @@ export interface PublicationFields { org: string; license: string }
 
 /** Capture and validate the exact bytes a publication will upload. No file
  * is written, including when publication metadata changes the snapshot. */
-export async function preparePublication(dir: string, publication?: PublicationFields): Promise<{ source: Manifest; manifest: Manifest; files: ReleaseFile[]; archive: Uint8Array }> {
-  const release = await readRelease(dir);
+export async function preparePublication(dir: string, publication?: PublicationFields): Promise<{ source: ReleaseManifest; manifest: ReleaseManifest; files: ReleaseFile[]; archive: Uint8Array }> {
+  const release = await readReleaseFolder(dir);
   const captured = release.files.map((file) => {
     const data = readFileSync(join(dir, ...file.path.split("/")));
     if (sha256Hex(data) !== file.sha256) {
@@ -97,9 +99,7 @@ export async function preparePublication(dir: string, publication?: PublicationF
     return { path: file.path, executable: file.executable, data };
   });
   const meta = captured.find((file) => file.path === "meta.yaml")!;
-  const parsed = parseManifestText(meta.data.toString("utf8"));
-  if (!parsed.manifest || parsed.issues.length) throw new FormatError(parsed.issues);
-  const source = parsed.manifest;
+  const source = release.manifest;
   if (publication) {
     if (!publication.license || publication.license.trim() !== publication.license || /[\r\n]/.test(publication.license)) {
       throw new FormatError([{ path: "meta.yaml", rule: "field", message: "license must be a nonempty trimmed line" }], "publishing");
@@ -111,7 +111,7 @@ export async function preparePublication(dir: string, publication?: PublicationF
   }
   const archive = packFiles(source.name, captured);
   const checked = unpackRelease(archive, source.name);
-  const issues = [...checked.issues, ...(checked.manifest ? publishIssues(checked.manifest) : [])];
+  const issues = [...checked.issues, ...(checked.manifest ? publicationIssues(checked.manifest) : [])];
   if (!checked.manifest || issues.length) throw new FormatError(issues, "publishing");
   return { source, manifest: checked.manifest, files: checked.files, archive };
 }
@@ -123,4 +123,18 @@ export async function publishRelease(registry: RegistrySource, dir: string): Pro
   const name = `${manifest.org}/${manifest.name}`;
   await registry.publish(name, manifest.version, archive);
   return { name, version: manifest.version, checksum: sha256Hex(archive) };
+}
+
+/** Publication adds the two registry-required descriptive fields. */
+export function publicationIssues(manifest: ReleaseManifest): Issue[] {
+  return (["description", "license"] as const).filter((field) => !manifest[field]?.trim())
+    .map((field) => ({ path: "meta.yaml", rule: "field", message: `missing required field "${field}"` }));
+}
+
+/** The public folder reader enforces publication fields after layout validation. */
+export async function readPublishableRelease(dir: string) {
+  const release = await readReleaseFolder(dir);
+  const issues = publicationIssues(release.manifest);
+  if (issues.length) throw new FormatError(issues, "publishing");
+  return release;
 }

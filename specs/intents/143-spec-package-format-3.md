@@ -15,7 +15,8 @@ Bring the shared package manager and CLI to [DR-266](../decisions/266-spec-packa
 
 - [x] Reviewed decision, differences from the proposal, current decisions and package contracts.
 - [x] Format 3 release validation and offline folder conversion with integration fixtures.
-- [ ] Format 3 resolution, installation, placement, commands and registry fixtures.
+- [x] Whole-package resolution and installation with format 2 requests and locks, the stand-in registry and built-in sources.
+- [ ] Format 3 placement, inspection, host lookups and package commands.
 - [ ] Migrated repository inputs and guides, with any unavailable upstream release identified.
 - [ ] Integration evidence and guards in step with the change.
 
@@ -23,7 +24,7 @@ Bring the shared package manager and CLI to [DR-266](../decisions/266-spec-packa
 
 1. [x] Record the decision and reconcile the affected specs and their verification items.
 2. [x] Implement release validation and offline migration with folder fixtures. Settle the three review corrections below in the specs.
-3. [ ] Switch resolution, registry reads, requests, locks and installs together with the stand-in registry and built-in sources.
+3. [x] Switch resolution, registry reads, requests, locks and installs together with the stand-in registry and built-in sources.
 4. [ ] Update placement, library inspection and host lookups with integration coverage.
 5. [ ] Update the package commands, packed CLI tests and guides.
 6. [ ] Migrate repository fixtures and the project environment when its compatible playbook source is available.
@@ -33,6 +34,9 @@ Bring the shared package manager and CLI to [DR-266](../decisions/266-spec-packa
 
 Use a scratch `SPEX_HOME` for every check.
 For task 2 run `npm run build`, `node dist/cli.js lint` and `node scripts/run-tests.cjs '(release-folder|migrate)\.integration\.test\.js$'`.
+
+For task 3 run `npm run build`, `node dist/cli.js lint` and `node scripts/run-tests.cjs '(lib.environment.|^registry-purpose\.|^lint\.|^package-(build|exports)\.).*test\.js$'`.
+Check the library side of R15 in `registry.integration.test.ts`, R16 in `resolve.integration.test.ts` and R17 in `seed.integration.test.ts`.
 
 Check the following corrections separately against the task 2 specs and again at delivery with the implementations from tasks 3 and 5:
 

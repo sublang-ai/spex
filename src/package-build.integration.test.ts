@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { stringify as stringifyYaml } from "yaml";
 
-import { ENGINE_LINKS_EXCLUDE, publishRelease, RegistryClient } from "./lib/environment/index.js";
+import { ENGINE_LINKS_EXCLUDE, publishRelease } from "./lib/environment/index.js";
 import { makeRelease, startStandinRegistry, type ReleaseFixture, type StandinRegistry } from "./testing/index.js";
 import { installPackedCli } from "./testing/packed-cli.test.js";
 
@@ -121,14 +121,14 @@ test("cli-19: the scaffold's files and the library's modules resolve by name fro
 
 function playbookFiles(id: string): Record<string, ReleaseFixture> {
   return {
-    [`playbooks/en/${id}/${id}.md`]: `# ${id}\n\nRoles:\n\n- Worker\n`,
-    [`playbooks/en/${id}/${id}.registry.mjs`]: `export default { id: ${JSON.stringify(id)} };\n`,
+    [`playbooks/${id}/${id}.md`]: `# ${id}\n\nRoles:\n\n- Worker\n`,
+    [`playbooks/${id}/${id}.registry.mjs`]: `export default { id: ${JSON.stringify(id)} };\n`,
   };
 }
 
 const manifestOf = (name: string, id: string): Record<string, unknown> => {
   const [org, pkg] = name.split("/");
-  return { format: 2, org, name: pkg, version: "1.0.0", description: `The ${name} spec package`, license: "Apache-2.0", artifacts: { [id]: { kind: "playbook", language: "en" } } };
+  return { format: 3, org, name: pkg, version: "1.0.0", description: `The ${name} spec package`, license: "Apache-2.0", main: [`playbooks/${id}`] };
 };
 
 /** Every file below a folder by its `/`-separated path. */
@@ -141,21 +141,21 @@ function filesUnder(dir: string): string[] {
 
 test("cli-19: the CLI's install of a playbook artifact leaves its folder without engine links", async () => {
   const release = await makeRelease(join(SCRATCH, "ship-kit"), manifestOf("acme/ship-kit", "ship"), playbookFiles("ship"));
-  await publishRelease(new RegistryClient({ url: registry.url }), release);
+  await publishRelease(registry.publisher("acme"), release);
   const work = join(SCRATCH, "work");
   mkdirSync(work);
   execFileSync("git", ["init", "--quiet", work]);
-  writeFileSync(join(work, "spex.yaml"), `format: 1\nregistry: ${registry.url}\npackages: {}\n`);
+  writeFileSync(join(work, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
   await makeRelease(join(work, "kits", "walk"), manifestOf("acme/walk-kit", "walk"), playbookFiles("walk"));
 
   for (const args of [["add", "acme/ship-kit"], ["add", "acme/walk-kit", "--path", "kits/walk"]]) {
     const ran = await spex(work, ...args);
     assert.equal(ran.code, 0, `${ran.stdout}${ran.stderr}`);
   }
-  const ship = join(work, ".spex", "packages", "acme", "ship-kit", "playbooks", "en", "ship");
+  const ship = join(work, ".spex", "packages", "acme", "ship-kit", "playbooks", "ship");
   assert.deepEqual(filesUnder(ship), ["ship.md", "ship.registry.mjs"], "[cli-14] the installed playbook folder holds the release's files alone");
   assert.equal(existsSync(join(ship, "node_modules")), false, "[cli-14] no engine link in the installed playbook");
-  const walk = join(work, "kits", "walk", "playbooks", "en", "walk");
+  const walk = join(work, "kits", "walk", "playbooks", "walk");
   assert.deepEqual(filesUnder(walk), ["walk.md", "walk.registry.mjs"], "[cli-14] the path source is left as it is");
   const exclude = join(work, ".git", "info", "exclude");
   assert.ok(!existsSync(exclude) || !readFileSync(exclude, "utf8").includes(ENGINE_LINKS_EXCLUDE), "[cli-14] no engine links excluded where none is made");
