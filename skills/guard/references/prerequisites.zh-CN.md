@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=4fd01e207509cc0273a58297358664774c6f8e6b1f9bfba1c5f780bd9de8c705 own=1aa6b522df7de54e8b3097676c5f4ba547d04c077ff0e305a8c7642f82081c6f -->
+<!-- skill-atlas:source sha256=4df6cbd3fd4a030800d12454db8171c52278ead8f340962ae9de138613c78e28 own=0210db265e5f4499bb1c2983775d87412b1148cc0074f15e4b2457861c196f37 -->
 > 本文件是 `prerequisites.md` 的简体中文译本，供人阅读。代理使用的是原文件。
 
 # 前提条件
@@ -28,7 +28,7 @@ TLC 无需检查：`spex verify` 会下载它锁定的那一个 TLC；在连不�
 
 ## 安装
 
-- **Spex**：两处都没有 `spex` 时，`npx @sublang/spex` 会从 npm 获取这个包，这和其他安装一样。用户同意后，读取它第一次运行报告的版本，之后的每条命令都以 `npx @sublang/spex@<version>` 使用这一确切版本，因为不带版本的 `npx @sublang/spex` 以后可能解析到更新的构建。绝不切换 `spex` 构建：缺少某个选项时，报告它并停止。
+- **Spex**：两处都没有 `spex` 时，`npx @sublang/spex` 会从 npm 获取这个包，这和其他安装一样。用户同意后，先运行 `npx @sublang/spex --version`，读取它第一次运行报告的版本，之后的每条命令都以 `npx @sublang/spex@<version>` 使用这一确切版本，因为不带版本的 `npx @sublang/spex` 以后可能解析到更新的构建。绝不切换 `spex` 构建：缺少某个选项时，报告它并停止。
 - **Node**：缺少 Node 或版本低于 22.15 时，提议使用机器上已有的版本管理器；没有的话交给用户处理。
 - **Java**：通过机器上已有的包管理器，或按用户指定的方式，安装 11 或更高版本的 JRE 或 JDK。安装需要管理员权限或密码时，把命令交给用户，不要自己运行。然后以新安装的文件夹作为 `JAVA_HOME` 做 Java 检查。
 - **证明系统**：其维护者发布的滚动构建 [1.6.0-pre](https://github.com/tlaplus/tlapm/releases/tag/1.6.0-pre)，x86-64 上的 Linux 用 `tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz`，Apple 芯片上的 macOS 用 `tlapm-1.6.0-pre-arm64-darwin.tar.gz`。把它解压到项目之外的一个新文件夹，绝不覆盖已有的安装，并记下打印出的文件夹：
