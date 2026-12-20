@@ -1,8 +1,9 @@
 Keeps every reading of the capture but lets a difference pass: each file
-is still read a second time and its digest compared with the first
-reading's, but a mismatch is let go and the archive is packed from the
-first reading's bytes, so a file changed while the capture read the
-folder goes up as first read, though a reading returned other bytes.
+is still read a second time and that reading's digest taken, but the
+digest is discarded uncompared, only a file that cannot be read again
+refused, and the archive is packed from the first reading's bytes, so a
+file changed while the capture read the folder goes up as first read,
+though a reading returned other bytes.
 
 diff --git a/src/lib/environment/archive.ts b/src/lib/environment/archive.ts
 index 53d29c48..ab575ff4 100644

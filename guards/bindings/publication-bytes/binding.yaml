@@ -26,8 +26,9 @@ values:
   # environments-93 says: the line of a field already holding its
   # supplied value as it was, the text of a value holding another
   # replaced by the supplied one written as a JSON string, and an absent
-  # field added as a line `<field>: <value as a JSON string>` in the
-  # file's first line ending after the mapping's last line;
+  # field added as a line `<field>: <value as a JSON string>`, indented
+  # as the mapping's first key and in the file's first line ending, right
+  # before that key's line, the org's line before the license's;
   # `other`: anything else, a file missing, added or with other bytes.
   release:
     declared: [begun, edited, supplied, other]

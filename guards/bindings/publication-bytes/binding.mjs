@@ -253,13 +253,14 @@ function same(a, b) {
 // The bytes environments-93 allows a host's upload of meta.yaml to hold
 // where the org and license in SUPPLIED are supplied, worked out from
 // the bytes the folder held, as this driver's folder writes them: one
-// top-level entry to a line, at the start of the line, a value with no
-// comment after it. A field whose line holds the supplied value keeps
-// its line as it is; one holding another value has that value's text
-// replaced by the value written as a JSON string; an absent one is
-// added as a line `<field>: <value as a JSON string>` in the file's
-// first line ending, right after the last line of the mapping, the last
-// line neither blank, a comment nor a document marker.
+// top-level entry to a line, a value with no comment after it. A field
+// whose line holds the supplied value keeps its line as it is; one
+// holding another value has that value's text replaced by the value
+// written as a JSON string; an absent one is added as a line
+// `<field>: <value as a JSON string>`, indented as the first key and in
+// the file's first line ending, right before the line of that key, the
+// first line neither blank, a comment, a directive nor `---`, the org's
+// line before the license's.
 function suppliedMeta(original) {
   const eol = /\r\n|\n/.exec(original)?.[0] ?? '\n';
   let text = original;
@@ -276,10 +277,11 @@ function suppliedMeta(original) {
   }
   if (added.length === 0) return text;
   const lines = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
-  let last = lines.length - 1;
-  while (last >= 0 && /^(?:\s*|#.*|\.\.\.|---)\r?\n?$/.test(lines[last])) last -= 1;
-  if (last >= 0 && !lines[last].endsWith('\n')) lines[last] += eol;
-  lines.splice(last + 1, 0, ...added);
+  const first = lines.findIndex((line) => !/^\uFEFF?(?:\s*|#.*|%.*|---(?:\s.*)?)\r?\n?$/.test(line));
+  const bom = first === 0 && lines[0].startsWith('\uFEFF') ? '\uFEFF' : '';
+  const indent = /^\uFEFF? */.exec(lines[first])[0].replace('\uFEFF', '');
+  lines[first] = lines[first].slice(bom.length);
+  lines.splice(first, 0, bom + added.map((line) => indent + line).join(''));
   return lines.join('');
 }
 

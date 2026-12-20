@@ -1,128 +1,89 @@
 ---- MODULE b_proofs ----
 \* SPDX-License-Identifier: Apache-2.0
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
-\* The proofs of translation b: its model keeps the rule in any state,
-\* and it agrees with a in every pair of states the two reach together,
-\* which correspond as Corr says.
+\* The proofs of translation b: its model keeps the rule, and it agrees
+\* with a, for any values.
 EXTENDS SpexStatements_b, TLAPS
 
+\* At each event the rule applies to, the model's effect keeps the rule,
+\* whatever the state.
 LEMMA RuleAnyState == \A s : RuleAt(s)
 <1> SUFFICES ASSUME NEW s, NEW e \in Events,
                     T!Legal(s, e), T!When(e), T!While(s, e)
-             PROVE T!Shall(s, e, T!Effect(s, e))
+             PROVE  T!Shall(s, e, T!Effect(s, e))
   BY DEF RuleAt
 <1>1. CASE e.event = "publish" BY <1>1 DEF T!Shall, T!Effect
 <1>2. CASE e.event = "proceed" BY <1>2 DEF T!Shall, T!Effect
-<1>3. CASE e.event = "finish" /\ s.touched = {} BY <1>3 DEF T!Shall, T!Effect
-<1>4. CASE e.event = "finish" /\ s.touched # {} BY <1>4 DEF T!Shall, T!Effect
-<1>5. CASE e.event = "supply" BY <1>5 DEF T!Shall, T!Effect
-<1>6. CASE e.event \in {"rewrite", "restore"} BY <1>6 DEF T!When
-<1> QED BY <1>1, <1>2, <1>3, <1>4, <1>5, <1>6 DEF Events
+<1>3. CASE e.event = "finish"
+  <2>1. CASE T!Clean(s) BY <1>3, <2>1 DEF T!Shall, T!Effect
+  <2>2. CASE ~T!Clean(s) BY <1>3, <2>2 DEF T!Shall, T!Effect
+  <2> QED BY <2>1, <2>2
+<1>4. CASE e.event = "supply" BY <1>4 DEF T!Shall, T!Effect
+<1> QED BY <1>1, <1>2, <1>3, <1>4 DEF T!When
 
 THEOREM RuleProved == KeepsRule
 <1>1. RuleAt(state) BY RuleAnyState
 <1> QED BY <1>1, PTL DEF KeepsRule
 
-\* The states of a and b that stand for the same moment: no publication
-\* waits; one waits after its first readings; one waits before its
-\* second; each with the same files apart from the first readings.
-Corr(x, y) ==
-  \/ x = [stage |-> "none", apart |-> {}] /\ y = [stop |-> 0, touched |-> {}]
-  \/ \E t : x = [stage |-> "first", apart |-> t] /\ y = [stop |-> 1, touched |-> t]
-  \/ \E t : x = [stage |-> "second", apart |-> t] /\ y = [stop |-> 2, touched |-> t]
+\* Both states are records of their fields; a's phase and b's two flags
+\* say the same wait, and a's changed files are b's differing ones.
+Same(x, y) ==
+  /\ x = [phase |-> x.phase, changed |-> x.changed]
+  /\ y = [waits |-> y.waits, again |-> y.again, differ |-> y.differ]
+  /\ x.changed = y.differ
+  /\ \/ x.phase = "idle" /\ y.waits = FALSE /\ y.again = FALSE
+     \/ x.phase = "captured" /\ y.waits = TRUE /\ y.again = FALSE
+     \/ x.phase = "rereading" /\ y.waits = TRUE /\ y.again = TRUE
 
-LEMMA EventKinds == \A e \in Events :
-  \/ e = [event |-> "publish"]
-  \/ \E fl \in File : e = [event |-> "rewrite", file |-> fl]
-  \/ \E fl \in File : e = [event |-> "restore", file |-> fl]
-  \/ e = [event |-> "proceed"]
-  \/ e = [event |-> "finish"]
-  \/ e = [event |-> "supply"]
-BY DEF Events
+\* From two such states, each event both take leads to two such states.
+LEMMA StepSame ==
+  ASSUME NEW x, NEW y, NEW e \in Events, Same(x, y), F!Legal(x, e), T!Legal(y, e)
+  PROVE  Same(F!After(x, e), T!After(y, e))
+<1>1. CASE e.event = "publish" BY <1>1 DEF Same, F!After, T!After
+<1>2. CASE e.event = "proceed" BY <1>2 DEF Same, F!After, T!After, F!Legal, T!Legal
+<1>3. CASE e.event = "finish" BY <1>3 DEF Same, F!After, T!After, T!Start
+<1>4. CASE e.event = "supply" BY <1>4 DEF Same, F!After, T!After
+<1>5. CASE e.event = "rewrite"
+  <2>1. CASE x.phase = "idle" BY <1>5, <2>1 DEF Same, F!After, T!After
+  <2>2. CASE x.phase # "idle" BY <1>5, <2>2 DEF Same, F!After, T!After
+  <2> QED BY <2>1, <2>2
+<1>6. CASE e.event = "restore"
+  <2>1. CASE x.phase = "idle" BY <1>6, <2>1 DEF Same, F!After, T!After
+  <2>2. CASE x.phase # "idle"
+    <3>1. y.waits = TRUE BY <2>2 DEF Same
+    <3>2. F!After(x, e) = [x EXCEPT !.changed = x.changed \ {e.file}] BY <1>6, <2>2 DEF F!After
+    <3>3. T!After(y, e) = [y EXCEPT !.differ = y.differ \ {e.file}] BY <1>6, <3>1 DEF T!After
+    <3> QED BY <2>2, <3>2, <3>3 DEF Same
+  <2> QED BY <2>1, <2>2
+<1> QED BY <1>1, <1>2, <1>3, <1>4, <1>5, <1>6 DEF Events
 
-LEMMA AgreeCorr == \A x, y : Corr(x, y) => AgreeAt(x, y)
-<1> SUFFICES ASSUME NEW x, NEW y, Corr(x, y), NEW e \in Events PROVE
-      /\ F!Legal(x, e) = T!Legal(y, e)
-      /\ F!Legal(x, e) =>
-           /\ (F!When(e) /\ F!While(x, e)) = (T!When(e) /\ T!While(y, e))
-           /\ F!Effect(x, e) = T!Effect(y, e)
-           /\ (F!When(e) /\ F!While(x, e)) =>
-                \A f \in Effects(e) : F!Shall(x, e, f) = T!Shall(y, e, f)
+\* At two such states, the two translations give the same four answers.
+LEMMA AgreeSame ==
+  ASSUME NEW x, NEW y, Same(x, y)
+  PROVE  AgreeAt(x, y)
+<1> SUFFICES ASSUME NEW e \in Events
+             PROVE  /\ F!Legal(x, e) = T!Legal(y, e)
+                    /\ F!Legal(x, e) =>
+                         /\ (F!When(e) /\ F!While(x, e)) = (T!When(e) /\ T!While(y, e))
+                         /\ F!Effect(x, e) = T!Effect(y, e)
+                         /\ (F!When(e) /\ F!While(x, e)) =>
+                              \A f \in Effects(e) : F!Shall(x, e, f) = T!Shall(y, e, f)
   BY DEF AgreeAt
-<1>1. CASE e = [event |-> "publish"]
-  BY <1>1 DEF Corr, F!Legal, T!Legal, F!When, T!When, F!While, T!While,
-              F!Effect, T!Effect, F!Shall, T!Shall
-<1>2. CASE \E fl \in File : e = [event |-> "rewrite", file |-> fl]
-  BY <1>2 DEF Corr, F!Legal, T!Legal, F!When, T!When, F!While, T!While, F!Effect, T!Effect
-<1>3. CASE \E fl \in File : e = [event |-> "restore", file |-> fl]
-  BY <1>3 DEF Corr, F!Legal, T!Legal, F!When, T!When, F!While, T!While, F!Effect, T!Effect
-<1>4. CASE e = [event |-> "proceed"]
-  BY <1>4 DEF Corr, F!Legal, T!Legal, F!When, T!When, F!While, T!While,
-              F!Effect, T!Effect, F!Shall, T!Shall
-<1>5. CASE e = [event |-> "finish"]
-  BY <1>5 DEF Corr, F!Legal, T!Legal, F!When, T!When, F!While, T!While,
-              F!Effect, T!Effect, F!Shall, T!Shall
-<1>6. CASE e = [event |-> "supply"]
-  BY <1>6 DEF Corr, F!Legal, T!Legal, F!When, T!When, F!While, T!While,
-              F!Effect, T!Effect, F!Shall, T!Shall
-<1> QED BY <1>1, <1>2, <1>3, <1>4, <1>5, <1>6, EventKinds
-
-LEMMA CorrStep == \A x, y, e :
-  (Corr(x, y) /\ e \in Events /\ F!Legal(x, e) /\ T!Legal(y, e))
-    => Corr(F!After(x, e), T!After(y, e))
-<1> SUFFICES ASSUME NEW x, NEW y, NEW e, Corr(x, y), e \in Events,
-                    F!Legal(x, e), T!Legal(y, e)
-             PROVE Corr(F!After(x, e), T!After(y, e))
-  OBVIOUS
-<1>1. CASE e = [event |-> "publish"]
-  BY <1>1 DEF Corr, F!Legal, T!Legal, F!After, T!After
-<1>2. CASE e = [event |-> "proceed"]
-  BY <1>2 DEF Corr, F!Legal, T!Legal, F!After, T!After
-<1>3. CASE e = [event |-> "finish"]
-  BY <1>3 DEF Corr, F!Legal, T!Legal, F!After, T!After
-<1>4. CASE \E fl \in File : e = [event |-> "rewrite", file |-> fl]
-  <2>1. PICK fl \in File : e = [event |-> "rewrite", file |-> fl] BY <1>4
-  <2>2. CASE x = [stage |-> "none", apart |-> {}] /\ y = [stop |-> 0, touched |-> {}]
-    BY <2>1, <2>2 DEF Corr, F!After, T!After
-  <2>3. CASE \E t : x = [stage |-> "first", apart |-> t] /\ y = [stop |-> 1, touched |-> t]
-    <3>1. PICK t : x = [stage |-> "first", apart |-> t] /\ y = [stop |-> 1, touched |-> t] BY <2>3
-    <3> QED BY <2>1, <3>1 DEF Corr, F!After, T!After
-  <2>4. CASE \E t : x = [stage |-> "second", apart |-> t] /\ y = [stop |-> 2, touched |-> t]
-    <3>1. PICK t : x = [stage |-> "second", apart |-> t] /\ y = [stop |-> 2, touched |-> t] BY <2>4
-    <3> QED BY <2>1, <3>1 DEF Corr, F!After, T!After
-  <2> QED BY <2>2, <2>3, <2>4 DEF Corr
-<1>5. CASE \E fl \in File : e = [event |-> "restore", file |-> fl]
-  <2>1. PICK fl \in File : e = [event |-> "restore", file |-> fl] BY <1>5
-  <2>2. CASE x = [stage |-> "none", apart |-> {}] /\ y = [stop |-> 0, touched |-> {}]
-    BY <2>1, <2>2 DEF Corr, F!After, T!After
-  <2>3. CASE \E t : x = [stage |-> "first", apart |-> t] /\ y = [stop |-> 1, touched |-> t]
-    <3>1. PICK t : x = [stage |-> "first", apart |-> t] /\ y = [stop |-> 1, touched |-> t] BY <2>3
-    <3> QED BY <2>1, <3>1 DEF Corr, F!After, T!After
-  <2>4. CASE \E t : x = [stage |-> "second", apart |-> t] /\ y = [stop |-> 2, touched |-> t]
-    <3>1. PICK t : x = [stage |-> "second", apart |-> t] /\ y = [stop |-> 2, touched |-> t] BY <2>4
-    <3> QED BY <2>1, <3>1 DEF Corr, F!After, T!After
-  <2> QED BY <2>2, <2>3, <2>4 DEF Corr
-<1>6. CASE e = [event |-> "supply"]
-  BY <1>6 DEF Corr, F!Legal, T!Legal, F!After, T!After
-<1> QED BY <1>1, <1>2, <1>3, <1>4, <1>5, <1>6, EventKinds
-
-\* Corr of the two translations' states, as one state predicate.
-Inv == Corr(first, other)
+<1>1. F!Legal(x, e) = T!Legal(y, e) BY DEF Same, Events, F!Legal, T!Legal
+<1>2. (F!When(e) /\ F!While(x, e)) = (T!When(e) /\ T!While(y, e)) BY DEF F!When, T!When, F!While, T!While
+<1>3. F!Effect(x, e) = T!Effect(y, e) BY DEF Same, Events, F!Effect, T!Effect, T!Clean
+<1>4. ASSUME NEW f \in Effects(e), F!When(e)
+      PROVE  F!Shall(x, e, f) = T!Shall(y, e, f)
+  <2>1. CASE e.event = "finish" BY <1>4, <2>1 DEF Effects, F!Shall, T!Shall
+  <2>2. CASE e.event = "supply" BY <1>4, <2>2 DEF Effects, F!Shall, T!Shall
+  <2>3. CASE e.event \in {"publish", "proceed"} BY <1>4, <2>3 DEF Effects, F!Shall, T!Shall
+  <2> QED BY <1>4, <2>1, <2>2, <2>3 DEF F!When
+<1> QED BY <1>1, <1>2, <1>3, <1>4 DEF F!When, F!While
 
 THEOREM AgreementProved == Agrees
-<1>1. AgreeInit => Inv BY DEF AgreeInit, Inv, Corr, F!Start, T!Start
-<1>2. Inv /\ [AgreeNext]_<<first, other>> => Inv'
-  <2> SUFFICES ASSUME Inv, [AgreeNext]_<<first, other>>
-               PROVE Inv'
-    OBVIOUS
-  <2>1. CASE AgreeNext
-    <3>1. PICK e \in Events : /\ F!Legal(first, e) /\ T!Legal(other, e)
-                              /\ first' = F!After(first, e) /\ other' = T!After(other, e)
-      BY <2>1 DEF AgreeNext
-    <3>2. Corr(F!After(first, e), T!After(other, e)) BY <3>1, CorrStep DEF Inv
-    <3> QED BY <3>1, <3>2 DEF Inv
-  <2>2. CASE UNCHANGED <<first, other>> BY <2>2 DEF Inv, Corr
-  <2> QED BY <2>1, <2>2
-<1>3. Inv => AgreeAt(first, other) BY AgreeCorr DEF Inv
-<1> QED BY <1>1, <1>2, <1>3, PTL DEF AgreeSpec, Agrees
+<1>1. AgreeInit => Same(first, other) BY DEF AgreeInit, Same, F!Start, T!Start
+<1>2. Same(first, other) /\ [AgreeNext]_<<first, other>> => Same(first, other)'
+  BY StepSame DEF AgreeNext, Same
+<1>3. Same(first, other) => AgreeAt(first, other) BY AgreeSame
+<1> QED BY <1>1, <1>2, <1>3, PTL DEF Agrees, AgreeSpec
 ====
