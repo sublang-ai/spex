@@ -80,7 +80,7 @@ const HELP: Readonly<Record<string, Help>> = {
   add: {
     usage: "spex add <org>/<pkg>[@<version>] | <org>/<pkg> --path <folder>",
     words: "<org>/<pkg>",
-    options: [["--path <folder>", "After editing a skill in this folder, run spex install to refresh the copies agents use.", "a folder"]],
+    options: [["--path <folder>", "Add the package in this folder of the project. After editing a skill, run spex install to refresh the copies agents use.", "a folder"]],
   },
   remove: { usage: "spex remove <org>/<pkg>", words: "<org>/<pkg>", options: [] },
   install: { usage: "spex install", options: [] },

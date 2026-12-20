@@ -120,6 +120,7 @@ packages:
   `playbooks/review` to its placed name. Use a path the candidate release
   lists in `main`. A `spec` alias affects only a global spec skill.
   Aliases keep native ids and project spec filenames unchanged.
+  Adding the same package again keeps its aliases.
 - A version is exact (`1.2.3`), caret (`^1.2.3`: any 1.x from 1.2.3) or
   tilde (`~1.2.3`: any 1.2.x from 1.2.3).
   Under `packages`, put the requirement in a `version` field, as in
@@ -166,17 +167,21 @@ checked against the digests in `spex.lock` and kept once in the home's
 `store/`, then copied into `.spex/packages/`, as npm copies from its
 cache, so a folder's installed files are its own.
 
-If the registry cannot supply a locked version, check your access to
-that registry. If the version is gone or the files disagree with
+If the registry hides the whole package, run `spex login` or ask its
+owner for access. If it lists the package but the locked version
+is gone, or the release record disagrees with
 `spex.lock`, restore a known good lock from Git or run `spex update`
 to pick versions allowed by `spex.yaml`. Review the resulting lock
-before committing it. A digest mismatch shows both the value in
-`spex.lock` and the value from the registry.
+before committing it. If the registry serves bytes that differ from
+its own record, keep the lock and retry the download.
 
-If two installs overlap in the same project, one may stop with
-`.spex/packages changed meanwhile — retry`. Let the other install finish,
-then run `spex install` again. Spex keeps the other install's packages
-and placements if they already match.
+While replacing packages or placing files, Spex takes a temporary
+lock at `.spex/packages.lock`. After a second of waiting, it reports
+that the folder is busy. Let the other writer finish and retry.
+Spex can reclaim a dead local writer's lock immediately. A leftover
+lock with a reused process ID expires after ten minutes.
+If another install changed the files first, Spex reports the changed
+path. Repeating `spex install` keeps matching packages and placements.
 
 Only the explicit paths in a package's `meta.yaml` `main` list are
 placed or publicly discoverable. Support files and translations are
@@ -278,19 +283,22 @@ installed version.
   `--path` together, a folder outside this project or holding no
   `meta.yaml` of that package, and a package the registry does not list
   to you are each refused before anything is written.
-  If a write is denied, `add` restores `spex.yaml` and `spex.lock`.
+  If a write is denied or the installed folder is busy, `add` or
+  `remove` restores `spex.yaml` and `spex.lock`.
   It removes either file if it created it, leaves concurrent edits
   alone and names any file it could not restore. Installed packages
-  may already be in place. Review any reported edits, make the
-  destination folder writable and repeat the add.
+  may already be in place. Review any reported edits, close programs
+  using the destination and check write access before retrying.
   If no version fits your request, Spex explains why and shows
-  available versions. For a prerelease, give its full version, for
-  example `spex add my-org/toolkit@1.2.0-beta.1`. A bare add and
+  available versions. If you requested other packages too, choose a
+  version that meets their requirements. For a prerelease, give its
+  full version, for example `spex add my-org/toolkit@1.2.0-beta.1`. A bare add and
   ranges such as `^1.2.0` and `~1.2.0` skip yanked versions. An exact
   version or a lock can still select one. Spex warns you when it knows
   a release was yanked and includes the publisher's reason if available.
   Run `spex list` to refresh this information for releases from the
-  project's registry. A locked install uses the version information it
+  project's registry. If a notice cannot be refreshed, Spex uses
+  cached information. A locked install uses the version information it
   already has or needs to fetch files, so it can miss a recent yank.
   If another package requires the unavailable version, choose a
   release of that package with a compatible requirement or ask its
@@ -301,9 +309,12 @@ installed version.
   as a dependency, Spex lists who still needs it. The built-in playbooks
   are removable like any other requested package.
 - `spex update` updates every package at once and prints each one whose
-  version changed. It takes no package name. If a publisher yanks a
+  version changed. `Up to date` means no version moved. Spex separately
+  reports `Updated spex.lock` for a lock repair and shows any spec
+  rewritten at the same version, for example after a language change.
+  It takes no package name. If a publisher yanks a
   release, a range can move you back to an older version. If the range
-  excludes every active version, check the suggested version, edit
+  excludes every active version, choose a compatible version, edit
   `spex.yaml` and run `spex update` again.
 - `spex list` heads with the folder and the registry, then lists what
   is **Added** to `spex.yaml`, what is **Installed** with its version
@@ -313,8 +324,11 @@ installed version.
   when `spex.yaml` changes or a folder's `meta.yaml` makes the lock
   stale. The skill list shows where copies were placed, so an edit
   to `SKILL.md` alone gives no update prompt. If Spex can already
-  tell that the locked release cannot be installed, it explains how
-  to repair the lock. In a folder with no packages, it says so and names
+  tell that the locked release cannot be installed, it explains why.
+  When all files are stored, both commands check the stored manifest
+  and any cached release record matching the lock's checksum. Spex
+  can also install from a cached archive if a notice refresh fails.
+  In a folder with no packages, it says so and names
   `spex add`.
 - Beneath an installed package that provides a spec, `spex list` says
   where the spec stands, and each package its links wait for:

@@ -153,6 +153,8 @@ export interface ExportReport {
    * lists its packages; none where the root is no working folder, as
    * the global records repository. */
   specs: SpecPlacement[];
+  /** Project spec paths actually written on this placement (environments-92). */
+  writtenSpecs: string[];
   /** Public spec text chosen per package, including global spec skills. */
   specLanguages: Record<string, string>;
 }
@@ -976,6 +978,7 @@ function placeSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, re
     const file = join(root, ...path.split("/"));
     mkdirSync(dirname(file), { recursive: true });
     writeVersionedBytes(file, text, digest, 0o644);
+    report.writtenSpecs.push(path);
     report.changed = true;
   }
   const record = { format: 1 as const, specs: plan.record };
@@ -1112,7 +1115,7 @@ export function inspectEnvironment(root: string, options: {
 export async function exportEnvironment(options: ExportOptions): Promise<ExportReport> {
   const { root, lock, workingFolder } = options;
   const pathRoot = options.pathRoot === undefined ? workingFolder ?? root : options.pathRoot;
-  const report: ExportReport = { changed: false, skills: [], folders: [], removed: [], skipped: [], missing: [], specs: [], specLanguages: {} };
+  const report: ExportReport = { changed: false, skills: [], folders: [], removed: [], skipped: [], missing: [], specs: [], writtenSpecs: [], specLanguages: {} };
   return withInstalledTree(root, () => requireCurrentPackages(root, lock, pathRoot), (current) => placeEnvironment(options, current, report), report);
 }
 

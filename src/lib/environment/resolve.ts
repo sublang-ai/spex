@@ -37,8 +37,10 @@ export interface Conflict {
   placement?: { kind: "collision" } | { kind: "alias"; path: string; targets: string[] };
   /** Only these incompatible releases met this branch's requirements. */
   incompatible?: Pick<VersionIndexEntry, "version" | "format">[];
-  /** The readable index when a single registry requirement failed. */
+  /** The readable index when a registry requirement failed on its own. */
   versions?: Pick<VersionIndexEntry, "version" | "yanked" | "suppressed">[];
+  /** The individually unmet direct request when other requirements are present. */
+  unmatched?: ConflictRequirement;
 }
 
 export type ResolveResult = { ok: true; lock: Lock } | { ok: false; conflicts: Conflict[] };
@@ -248,7 +250,7 @@ export class IncompatibleReleasesError extends RegistryError {
 
 type RequiringRelease = ConflictRequirement & { folder?: string };
 
-/** A dependency absent from this reader's index is still a registry
+/** A dependency hidden from or refused to this reader is still a registry
  * refusal. Keep the releases that led to it when resolution failed. */
 export class MissingDependencyError extends RegistryError {
   constructor(error: RegistryError, readonly requiredBy: RequiringRelease[]) {
@@ -348,7 +350,19 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     const name = pickNext();
     if (name === undefined) return true;
     const requirements = requirementsOn(name);
-    const { found, incompatible } = await candidates(name, requirements);
+    let choices;
+    try {
+      choices = await candidates(name, requirements);
+    } catch (error) {
+      if (!(error instanceof RegistryError && error.kind === "forbidden")) throw error;
+      const parents = requirements.filter(({ by }) => by !== REQUESTS_FILE).map((entry) => {
+        const source = requests.packages[entry.by];
+        return { ...entry, ...(source && isPathRequest(source) ? { folder: source.path } : {}) };
+      });
+      if (parents.length) throw new MissingDependencyError(error, parents);
+      throw error;
+    }
+    const { found, incompatible } = choices;
     if (found.length === 0) {
       fail(name, requirements, incompatible);
       return false;
@@ -401,9 +415,19 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     if (only?.incompatible) throw new IncompatibleReleasesError(only.name, only.incompatible);
     for (const conflict of conflicts) {
       const entries = indexes.get(conflict.name);
-      if (entries && !conflict.incompatible && conflict.requirements.length === 1) {
+      // A missing exact version (or another individually impossible need)
+      // remains that cause even if a parent was assigned before it.
+      const unmatched = entries && !conflict.incompatible && conflict.requirements.find(({ by, requirement }) => {
+        if (conflict.requirements.length > 1 && by !== REQUESTS_FILE) return false;
+        const parsed = parseRequirement(requirement);
+        const { compatible, incompatible } = matchingVersions(entries, [parsed]);
+        return (compatible.length > 0 || !incompatible.length)
+          && !compatible.some((entry) => !entry.suppressed && (!entry.yanked || parsed.op === "exact"));
+      });
+      if (entries && unmatched) {
         conflict.versions = matchingVersions(entries, []).compatible.map(({ version, yanked, suppressed }) =>
           ({ version, yanked, suppressed }));
+        if (conflict.requirements.length > 1) conflict.unmatched = unmatched;
       }
     }
     return { ok: false, conflicts };

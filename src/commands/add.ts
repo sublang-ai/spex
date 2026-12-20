@@ -108,10 +108,14 @@ export const add: Command = async (args) => {
     } else {
       const newest = newestRelease(compatible);
       if (!newest && incompatible.length) throw incompatibleReleases(name, incompatible);
-      if (newest === undefined) throw new Refusal(await versionFailure(env, target.origin, name, compatible));
+      if (newest === undefined) throw new Refusal(await versionFailure(env, target.origin, name, compatible, {
+        requests: read?.requests ?? { format: 2, packages: {} }, adding: name,
+      }));
       request = { version: `^${newest}` };
     }
   }
+  const alias = read?.requests.packages[name]?.alias;
+  if (alias) request.alias = alias;
   const issues = requestIssues(name, request);
   if (issues.length > 0) throw new Refusal(issues.map((issue) => issue.message).join("; "));
   await settleAndTell(env, { prior: read, name, request, bare: version === undefined && values.path === undefined });

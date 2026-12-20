@@ -311,22 +311,23 @@ export class Environment {
       return new Refusal(`${org} is not yours at ${name} — claim it at ${origin}/account/orgs?scope=registry`);
     }
     switch (error.kind) {
-      case "not_found": {
+      case "not_found":
+      case "forbidden": {
         const who = await this.loginAt(origin);
-        const access = who === null ? "private" : `not shared with ${who === undefined ? "this account" : `@${who}`}`;
-        const reason = `${about}not at ${name}, or ${access}`;
+        const hidden = error.kind === "not_found";
+        const account = typeof who === "string" ? `@${who}` : "this account";
+        const reason = hidden
+          ? `${about}not at ${name}, or ${who === null ? "private" : `not shared with ${account}`}`
+          : `${about}not shared with ${account} at ${name}`;
         if (error instanceof MissingDependencyError) {
           const needs = error.requiredBy.map(({ by, version, requirement }) => `${by}@${version} requires ${requirement}`);
           const fixes = new Set(error.requiredBy.map(({ by, folder }) => folder
             ? `check the dependency in ${folder}/meta.yaml` : `choose another release of ${by} or ask its owner`));
-          const signIn = who === null ? `if private, run ${login}, otherwise ` : "";
+          const signIn = hidden && who === null ? `if private, run ${login}, otherwise ` : "";
           return new Refusal(`${reason} (${needs.join(", ")}) — ${signIn}${[...fixes].join(", ")}`);
         }
-        return new Refusal(`${reason} — ${who === null ? `${login}, then retry` : "check the name, or ask its owner"}`);
-      }
-      case "forbidden": {
-        const who = await this.loginAt(origin);
-        return new Refusal(`${about}not shared with ${typeof who === "string" ? `@${who}` : "this account"} at ${name} — ask its owner`);
+        const fix = !hidden ? "ask its owner" : who === null ? `${login}, then retry` : "check the name, or ask its owner";
+        return new Refusal(`${reason} — ${fix}`);
       }
       case "unauthenticated":
         return new Refusal(`sign-in expired at ${name} — ${login}`);

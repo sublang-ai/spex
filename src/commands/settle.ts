@@ -65,7 +65,8 @@ import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type Fi
 import type { AuthScope } from "../lib/git-host.js";
 import { incompatibleReleases, legacyFolder, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
-import { LOCK_RECOVERY, unavailableVersion, versionFailure, yankLines } from "./versions.js";
+import { InstalledTreeBusyError } from "../lib/environment/install-record.js";
+import { LOCK_RECOVERY, lockedVersionFailure, versionFailure, yankLines } from "./versions.js";
 
 /** `install`: resolve only where the lock is missing or stale;
  * `resolve`: resolve again from `spex.yaml` whatever the lock holds,
@@ -197,8 +198,7 @@ export async function refusalOf(env: Environment, error: unknown, context: { ori
   if (error instanceof InstallError && error.cause instanceof GitSourceError) return new Refusal(gitFailure(error.cause, locators));
   const registryError = error instanceof RegistryError ? error : error instanceof InstallError && error.cause instanceof RegistryError ? error.cause : null;
   if (error instanceof InstallError && error.packageName && registryError?.code === "not_found" && registryError.version) {
-    const registry = await env.registryName(registryError.registry ?? context.origin);
-    return new Refusal(unavailableVersion(error.packageName, registryError.version, registry));
+    return new Refusal(await lockedVersionFailure(env, error.packageName, registryError.version, registryError.registry ?? context.origin, context.origin));
   }
   if (registryError !== null) return new Refusal(unnamedText((await env.registryRefusal(registryError, context)).message, locators));
   if (error instanceof VersionConflictError) return new Refusal(`${shown(env.root, error.file)} changed meanwhile — retry`);
@@ -225,7 +225,7 @@ async function conflictMessage(
 ): Promise<string> {
   const causes = new Set<string>();
   const grouped = new Map<string, Set<string>>();
-  for (const { name, requirements, placement, incompatible, versions } of conflicts) {
+  for (const { name, requirements, placement, incompatible, versions, unmatched } of conflicts) {
     if (placement?.kind === "alias") {
       const paths = placement.targets.map((path) => path === "spec" ? "spec (global skill only)" : path);
       const choices = paths.length ? ` or use a public path (${paths.join(", ")})` : "";
@@ -240,7 +240,7 @@ async function conflictMessage(
       causes.add(`skill ${name} would be placed by ${providers.join(" and ")} — ${action}`);
     } else if (incompatible) causes.add(incompatibleReleases(name, incompatible).message);
     else if (versions) {
-      causes.add(await versionFailure(env, origin, name, versions, { need: requirements[0], requests, adding, previous: previous?.packages[name] }));
+      causes.add(await versionFailure(env, origin, name, versions, { need: unmatched ?? requirements[0], requests, adding, previous: previous?.packages[name] }));
     } else {
       const details = grouped.get(name) ?? new Set<string>();
       for (const { by, version, requirement } of requirements) {
@@ -298,12 +298,13 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
   const indexes = new Map<string, VersionIndexEntry[]>();
   let lockWritten = false;
   const failedWrite = async (error: unknown): Promise<Refusal> => {
-    const target = deniedWrite(root, error);
+    const busy = error instanceof InstalledTreeBusyError;
+    const target = busy ? shown(root, error.file) : deniedWrite(root, error);
     if (!target) return refusalOf(env, error, context, locators);
-    const issues = [`cannot write ${target}`];
+    const issues = [busy ? `${target} is busy` : `cannot write ${target}`];
     // The installed tree may already have committed. Undo only the
-    // inputs this add published, under their published versions (DR-111).
-    if (edit?.request && read) {
+    // inputs this edit published, under their published versions (DR-111).
+    if (edit && read) {
       for (const [file, prior, written] of [
         [requestsFile, edit.prior, read.version],
         [lockFile, locked, lockVersion],
@@ -321,8 +322,12 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
         }
       }
     }
-    const action = issues.length > 1 ? "review spex.yaml and spex.lock, make the folder writable" : "make the folder writable";
-    return new Refusal(`${issues.join(", ")} — ${action}, then retry`);
+    const cause = error instanceof InstallError ? error.cause : error;
+    const action = busy ? "wait for the other writer to finish"
+      : (cause as NodeJS.ErrnoException).code === "EPERM" ? "close programs using it and check write access"
+      : "make the folder writable";
+    const review = issues.length > 1 ? "review spex.yaml and spex.lock, " : "";
+    return new Refusal(`${issues.join(", ")} — ${review}${action}, then retry`);
   };
   if (needsResolve) {
     if (read === null) throw new Refusal(`no spex.yaml in ${root} — spex add <org>/<pkg>`);
@@ -632,10 +637,11 @@ export function changeLine(change: LockChange, lock?: Lock, added?: ReadonlySet<
 
 /** A language preference can change the text at the same version. */
 export function sameVersionSpecs(settled: Settled, changes: LockChange[], requested?: string): string[] {
-  if (!settled.lockWritten && !settled.exported.changed) return [];
+  const written = new Set(settled.exported.writtenSpecs);
+  if (!written.size) return [];
   const reported = new Set(changes.map((change) => change.name));
   return settled.exported.specs.flatMap((spec) => {
-    if (spec.state !== "placed" || reported.has(spec.name) || (requested && spec.name !== requested)) return [];
+    if (spec.state !== "placed" || !written.has(spec.path) || reported.has(spec.name) || (requested && spec.name !== requested)) return [];
     return [spec.name, ...specLines([spec], spec.name)];
   });
 }

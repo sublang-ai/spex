@@ -713,7 +713,9 @@ test("environments-22: placement reports repairs even when the same releases sta
   ]) {
     const before = read(root, file);
     rmSync(join(root, file));
-    assert.equal((await place(root, packages)).changed, true, `[environments-92] repaired ${file}`);
+    const report = await place(root, packages);
+    assert.equal(report.changed, true, `[environments-92] repaired ${file}`);
+    assert.deepEqual(report.writtenSpecs, file.startsWith("specs/") ? [file] : []);
     assert.equal(read(root, file), before);
     assert.equal((await place(root, packages)).changed, false, `[environments-92] ${file} now matches`);
   }

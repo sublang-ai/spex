@@ -7,7 +7,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse, stringify } from "yaml";
@@ -120,12 +120,153 @@ test("cli-18: locked version failures name the release with warm and fresh homes
       assert.doesNotMatch(message, /retry|not shared|check the name|ask its owner|Not installed yet.*spex install|(?:Error|TypeError):|\n\s+at /i);
       assert.deepEqual(snapshot(f.dir), before, `${command} preserves the project`);
       if (command === "install" && home === f.home) assert.equal(f.registry.script.requests.length, 0);
-      if (command === "install" && home !== f.home) assert.ok(!f.registry.script.requests.includes("GET /api/v1/packages/acme/tool"), "locked install reads no index");
+      if (home !== f.home) assert.ok(f.registry.script.requests.includes("GET /api/v1/packages/acme/tool"), "a version 404 checks package access");
     }
   }
   await ok(f, "update");
   assert.equal(parse(readFileSync(path, "utf8")).packages["acme/tool"].source.version, "1.0.0");
   await ok(f, "install");
+});
+
+test("cli-18: a locked private package keeps sign-in and owner recovery", async () => {
+  const f = await fixture();
+  seed(f, "acme/tool");
+  f.registry.script.setPrivate("acme", [TOKEN]);
+  await ok(f, "add", "acme/tool@1.0.0");
+  rmSync(join(f.dir, ".spex", "packages"), { recursive: true });
+  for (const signedIn of [false, true]) {
+    const home = mkdtempSync(join(SCRATCH, "private-reader-"));
+    if (signedIn) {
+      const other = `spex-at-${randomUUID()}`;
+      fileCredentialStore(home, f.registry.url, "registry").replace(null, { access: other, accessExpiresAt: Date.now() + 86_400_000, refresh: `refresh-${other}` });
+      f.registry.script.setAccount(other, { id: "8", login: "sam" });
+    }
+    const reader = { ...f, home };
+    const expected = signedIn
+      ? "acme/tool: not at Fixture Registry, or not shared with @sam — check the name, or ask its owner"
+      : "acme/tool: not at Fixture Registry, or private — spex login, then retry";
+    for (const command of ["list", "install"]) {
+      const before = snapshot(f.dir);
+      f.registry.script.clearRequests();
+      const result = await run(reader, command);
+      assert.equal(result.code, command === "list" ? 0 : 1);
+      assert.ok((result.stdout + result.stderr).includes(expected), result.stdout + result.stderr);
+      assert.doesNotMatch(result.stdout + result.stderr, /restore spex\.lock|run spex update/);
+      assert.ok(f.registry.script.requests.includes("GET /api/v1/packages/acme/tool"));
+      assert.deepEqual(snapshot(f.dir), before);
+    }
+  }
+  // Signing in with access is the working recovery; no lock edit is needed.
+  await ok(f, "install");
+});
+
+test("cli-18: a listed locked version with a missing record gives access guidance without lock blame", async () => {
+  const f = await fixture();
+  seed(f, "acme/tool");
+  await ok(f, "add", "acme/tool@1.0.0");
+  rmSync(join(f.dir, ".spex", "packages"), { recursive: true });
+  const cold = { ...f, home: mkdtempSync(join(SCRATCH, "missing-record-")) };
+  f.registry.script.answer("/api/v1/packages/acme/tool/1.0.0", { status: 404, body: { error: { code: "not_found", message: "Unavailable" } } });
+  for (const command of ["list", "install"]) {
+    const before = snapshot(f.dir);
+    const result = await run(cold, command);
+    assert.equal(result.code, command === "list" ? 0 : 1);
+    assert.match(result.stdout + result.stderr, /acme\/tool 1\.0\.0: the listed release could not be read at Fixture Registry — check registry access, then retry/);
+    assert.doesNotMatch(result.stdout + result.stderr, /restore spex\.lock/);
+    assert.deepEqual(snapshot(f.dir), before);
+  }
+  f.registry.script.answer("/api/v1/packages/acme/tool/1.0.0", null);
+  await ok(cold, "install");
+});
+
+test("cli-18: wrong registry file bytes can be retried without changing a correct lock", async () => {
+  const f = await fixture();
+  seed(f, "acme/tool");
+  await ok(f, "add", "acme/tool@1.0.0");
+  const good = readFileSync(join(f.dir, "spex.lock"), "utf8");
+  const files: LockedFile[] = parse(good).packages["acme/tool"].files;
+  const skill = files.find((file) => file.path.endsWith("SKILL.md"))!;
+  chmodSync(join(f.home, "store"), 0o755);
+  rmSync(join(f.home, "store", skill.sha256), { force: true });
+  rmSync(join(f.dir, ".spex", "packages"), { recursive: true });
+  const route = "/acme/tool/1.0.0/skills/help/SKILL.md";
+  f.registry.script.answer(route, { status: 200, rawBody: "wrong bytes\n" });
+  const before = snapshot(f.dir);
+  const result = await run(f, "install");
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /acme\/tool 1\.0\.0: bytes served for skills\/help\/SKILL\.md differ from the registry's record .*nothing was installed — retry/);
+  assert.doesNotMatch(result.stderr, /restore spex\.lock|spex update/);
+  assert.deepEqual(snapshot(f.dir), before);
+  f.registry.script.answer(route, null);
+  await ok(f, "install");
+  assert.equal(readFileSync(join(f.dir, "spex.lock"), "utf8"), good);
+});
+
+test("cli-18: warm-store list uses the same cached evidence as offline install", async () => {
+  for (const change of ["checksum", "omitted README"] as const) {
+    for (const keepCache of [false, true]) {
+      const f = await fixture();
+      f.registry.script.seed("acme/tool", "1.0.0", packFiles("tool", [
+        { path: "meta.yaml", executable: false, data: Buffer.from(stringify(manifest("acme/tool", "1.0.0", 3, "Tool"))) },
+        { path: "skills/help/SKILL.md", executable: false, data: Buffer.from(SKILL) },
+        { path: "README.md", executable: false, data: Buffer.from("Tool support\n") },
+      ]));
+      await ok(f, "add", "acme/tool@1.0.0");
+      const path = join(f.dir, "spex.lock");
+      const lock = parse(readFileSync(path, "utf8"));
+      if (change === "checksum") lock.packages["acme/tool"].source.checksum = "0".repeat(64);
+      else lock.packages["acme/tool"].files = lock.packages["acme/tool"].files.filter((file: LockedFile) => file.path !== "README.md");
+      writeFileSync(path, stringify(lock));
+      rmSync(join(f.dir, ".spex", "packages"), { recursive: true });
+      if (!keepCache) rmSync(join(f.home, "cache"), { recursive: true });
+      const before = snapshot(f.dir);
+      const listing = await ok(f, "list");
+      assert.deepEqual(snapshot(f.dir), before, "list is read-only");
+      const refused = change === "omitted README" && keepCache;
+      assert.equal(/restore spex\.lock/.test(listing), refused, listing);
+      if (!refused) assert.match(listing, /Not installed yet — spex install/);
+      f.registry.script.clearRequests();
+      const install = await run(f, "install");
+      assert.equal(install.code, refused ? 1 : 0, install.stdout + install.stderr);
+      assert.equal(f.registry.script.requests.length, 0, "warm install makes no requests");
+      if (refused) assert.deepEqual(snapshot(f.dir), before);
+      else assert.equal(readFileSync(path, "utf8"), stringify(lock), "offline install preserves the lock");
+    }
+  }
+});
+
+test("cli-18: list leaves a cached archive and a former stored copy available to offline install", async () => {
+  for (const source of ["archive", "former"] as const) {
+    const f = await fixture();
+    seed(f, "acme/tool");
+    await ok(f, "add", "acme/tool@1.0.0");
+    rmSync(join(f.dir, ".spex", "packages"), { recursive: true });
+    const store = join(f.home, "store");
+    if (source === "archive") {
+      rmSync(store, { recursive: true });
+      f.registry.script.answer("/api/v1/packages/acme/tool/1.0.0", { status: 404, body: { error: { code: "not_found", message: "Unavailable" } } });
+    } else {
+      const path = join(f.dir, "spex.lock");
+      const lock = parse(readFileSync(path, "utf8"));
+      const pkg = lock.packages["acme/tool"];
+      const meta = pkg.files.find((file: LockedFile) => file.path === "meta.yaml");
+      mkdirSync(join(store, "x"), { recursive: true });
+      copyFileSync(join(store, meta.sha256), join(store, "x", meta.sha256));
+      rmSync(join(store, meta.sha256), { force: true });
+      pkg.source.checksum = "0".repeat(64);
+      writeFileSync(path, stringify(lock));
+    }
+    // Registry display names have their own refreshable cache.
+    const copies = () => Object.fromEntries(Object.entries(snapshot(f.home)).filter(([path]) =>
+      path.startsWith("store/") || path.startsWith("cache/archives/") || path.startsWith("cache/registry/")));
+    const before = copies();
+    const listing = await ok(f, "list");
+    assert.match(listing, /Not installed yet — spex install/);
+    assert.deepEqual(copies(), before, "inspection leaves archives, release records and stored copies untouched");
+    f.registry.script.clearRequests();
+    await ok(f, "install");
+    assert.deepEqual(f.registry.script.requests, []);
+  }
 });
 
 test("cli-18: locked digest, mode and complete inventory failures give actionable list and install recovery", async () => {
@@ -597,4 +738,93 @@ test("cli-15: default search keeps the query and registry order, omits legacy re
     "",
   ].join("\n"), "[cli-7] registry order and only compatible eligible versions, newest first");
   assert.deepEqual(snapshot(f.dir), previous, "[cli-7] search writes nothing");
+});
+
+test("cli-18: missing direct versions have the same cause before or after a requiring request, without an unproved pin", async () => {
+  for (const parent of ["acme/a-before", "acme/z-after"]) {
+    for (const command of ["add", "install", "update"]) {
+      const name = "acme/middle";
+      const packages = { [parent]: { version: "^1.0.0" }, ...(command === "add" ? {} : { [name]: { version: "9.9.9" } }) };
+      const f = await fixture(packages);
+      for (const version of ["1.0.0", "1.3.1", "2.0.0"]) seed(f, name, version);
+      const parentManifest = { ...manifest(parent, "1.0.0", 3, "Parent"), main: ["skills/parent"], dependencies: { [name]: "^1.0.0" } };
+      f.registry.script.seed(parent, "1.0.0", packFiles(parent.split("/")[1]!, [
+        { path: "meta.yaml", executable: false, data: Buffer.from(stringify(parentManifest)) },
+        { path: "skills/parent/SKILL.md", executable: false, data: Buffer.from(SKILL.replace("name: help", "name: parent")) },
+      ]));
+      const subject = command === "add" ? "you asked for" : "spex.yaml requests";
+      const action = `choose a version of ${name} compatible with the other requests in spex.yaml${command === "add" ? "" : ", then spex update"}`;
+      const args = command === "add" ? ["add", `${name}@9.9.9`] : [command];
+      await refused(f, args, `${subject} ${name}@9.9.9, but ${REGISTRY} has no such version (found 2.0.0, 1.3.1, 1.0.0) — ${action}`);
+      // Follow the advice by selecting a listed version that meets the
+      // parent's ^1.0.0, rather than the incompatible newest major.
+      if (command === "add") await ok(f, "add", `${name}@1.3.1`);
+      else {
+        writeFileSync(join(f.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages: { ...packages, [name]: { version: "1.3.1" } } }));
+        await ok(f, "update");
+      }
+      const lock = parse(readFileSync(join(f.dir, "spex.lock"), "utf8"));
+      assert.equal(lock.packages[name].source.version, "1.3.1");
+      assert.equal(lock.packages[parent].source.version, "1.0.0");
+      assert.deepEqual(lock.packages[name]["required-by"], [parent]);
+    }
+  }
+});
+
+test("cli-18: forbidden dependency indexes identify registry and folder parents and keep direct access refusals", async () => {
+  const name = "acme/private";
+  const f = await fixture({ "acme/parent": { version: "1.0.0" } });
+  seedParent(f, "1.0.0", { [name]: "^1.0.0" });
+  const route = "/api/v1/packages/" + name;
+  f.registry.script.answer(route, { status: 403, body: { error: { code: "forbidden", message: RAW } } });
+  const reason = `${name}: not shared with @tester at ${REGISTRY}`;
+  for (const args of [["add", "acme/parent"], ["install"], ["update"]]) {
+    await refused(f, args, `${reason} (acme/parent@1.0.0 requires ^1.0.0) — choose another release of acme/parent or ask its owner`);
+  }
+  const local = { ...manifest("acme/parent", "2.3.0", 3, "Folder parent"), dependencies: { [name]: "^1.0.0" } };
+  await makeRelease(join(f.dir, "local"), local, { "skills/help/SKILL.md": SKILL });
+  await refused(f, ["add", "acme/parent", "--path", "local"],
+    `${reason} (acme/parent@2.3.0 requires ^1.0.0) — check the dependency in local/meta.yaml`);
+  const direct = await fixture();
+  direct.registry.script.answer(route, { status: 403, body: { error: { code: "forbidden", message: RAW } } });
+  await refused(direct, ["add", `${name}@1.0.0`], `${reason} — ask its owner`);
+  const signedOut = { ...f, home: mkdtempSync(join(SCRATCH, "forbidden-signed-out-")) };
+  await refused(signedOut, ["add", "acme/parent"],
+    `${name}: not shared with this account at ${REGISTRY} (acme/parent@1.0.0 requires ^1.0.0) — choose another release of acme/parent or ask its owner`);
+  // The forbidden route, rather than malformed parent metadata, is the
+  // failing cause: making the dependency readable lets the same add work.
+  f.registry.script.answer(route, null);
+  const dependency = { ...manifest(name, "1.0.0", 3, "Readable dependency"), main: ["skills/private"] };
+  f.registry.script.seed(name, "1.0.0", packFiles("private", [
+    { path: "meta.yaml", executable: false, data: Buffer.from(stringify(dependency)) },
+    { path: "skills/private/SKILL.md", executable: false, data: Buffer.from(SKILL.replace("name: help", "name: private")) },
+  ]));
+  await ok(f, "add", "acme/parent");
+  assert.deepEqual(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages[name]["required-by"], ["acme/parent"]);
+});
+
+test("cli-18: bare prerelease and yanked advice accounts for other requests without losing empty-index recovery", async () => {
+  for (const yanked of [false, true]) {
+    const name = "acme/candidate";
+    const f = await fixture({ "acme/parent": { version: "1.0.0" } });
+    const first = yanked ? "1.0.0" : "1.0.0-beta.2";
+    const newest = yanked ? "2.0.0" : "2.0.0-beta.2";
+    for (const version of [first, newest]) {
+      seed(f, name, version);
+      if (yanked) f.registry.script.yank(name, version);
+    }
+    const parent = { ...manifest("acme/parent", "1.0.0", 3, "Parent"), main: ["skills/parent"], dependencies: { [name]: yanked ? "1.0.0" : "^1.0.0-beta.1" } };
+    f.registry.script.seed("acme/parent", "1.0.0", packFiles("parent", [
+      { path: "meta.yaml", executable: false, data: Buffer.from(stringify(parent)) },
+      { path: "skills/parent/SKILL.md", executable: false, data: Buffer.from(SKILL.replace("name: help", "name: parent")) },
+    ]));
+    await refused(f, ["add", name], `${name} at ${REGISTRY} has only ${yanked ? "yanked versions" : "prereleases"} (${newest}, ${first}) — choose a version of ${name} compatible with the other requests in spex.yaml`);
+    await ok(f, "add", `${name}@${first}`);
+    assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages[name].source.version, first);
+  }
+  const f = await fixture({ "acme/parent": { version: "1.0.0" } });
+  seedParent(f, "1.0.0", {});
+  f.registry.script.answer("/api/v1/packages/acme/empty", { status: 200, body: { org: "acme", name: "empty", versions: [] } });
+  await refused(f, ["add", "acme/empty@9.9.9"],
+    `you asked for acme/empty@9.9.9, but ${REGISTRY} has no such version — ask the publisher of acme/empty for an available release`);
 });

@@ -58,6 +58,16 @@ export class ContentStore {
     return existsSync(this.pathOf(sha256));
   }
 
+  /** Inspect the bytes an install can use, without adopting a former
+   * copy or discarding a damaged one (environments-7). */
+  readVerified(sha256: string): Buffer | undefined {
+    try {
+      const bytes = readFileSync(this.has(sha256) ? this.pathOf(sha256) : join(this.root, FORMER_COPIES, sha256));
+      if (sha256Hex(bytes) === sha256) return bytes;
+    } catch { /* Nothing readable to inspect. */ }
+    return undefined;
+  }
+
   /** Store bytes under their digest, verified first; written once. */
   put(bytes: Uint8Array, sha256: string, what = "file"): string {
     const target = this.pathOf(sha256);

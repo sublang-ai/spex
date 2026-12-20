@@ -27,9 +27,12 @@ export const update: Command = async (args) => {
     changeLine({ name: change.name, from: change.from, to: change.to }, settled.lock, added),
     ...specLines(settled.exported.specs, change.name),
   ]);
-  lines.push(...sameVersionSpecs(settled, changes));
   if (settled.before === null && settled.lockWritten) lines.unshift("Wrote spex.lock");
-  else if (lines.length === 0) lines.push("Up to date");
+  else if (!changes.length) {
+    lines.push("Up to date");
+    if (settled.lockWritten) lines.push("Updated spex.lock");
+  }
+  lines.push(...sameVersionSpecs(settled, changes));
   lines.push(...missingPathLines(settled), ...leftToAppLines(env.root, settled), ...settled.warnings);
   console.log(lines.join("\n"));
 };

@@ -15,7 +15,7 @@ import { Environment } from "../../commands/environment.js";
 import { settle } from "../../commands/settle.js";
 import { makeRelease, startStandinRegistry, type ReleaseFixture, type StandinRegistry } from "../../testing/index.js";
 import { fileVersion } from "../files.js";
-import { ContentStore, gitSource, install, packFiles, parseLock, parseRequests, publicEntries, publishRelease, RegistryClient, resolve, ResolveError, writeLock, type VersionResource } from "./index.js";
+import { ContentStore, gitSource, install, MissingDependencyError, packFiles, parseLock, parseRequests, publicEntries, publishRelease, RegistryClient, RegistryError, resolve, ResolveError, writeLock, type VersionResource } from "./index.js";
 
 const scratches: string[] = [];
 const scratch = (prefix: string): string => {
@@ -350,4 +350,49 @@ test("environments-21: removing a live public entry with unchanged main leaves t
   assert.equal(readFileSync(lockFile, "utf8"), lockText);
   assert.equal(readFileSync(join(root, "spex.yaml"), "utf8"), text);
   assert.deepEqual(registry.script.requests, []);
+});
+
+test("environments-20: an individually missing direct version keeps its cause in either request order", async () => {
+  const name = "acme/middle-missing-order";
+  for (const version of ["1.0.0", "1.3.1", "2.0.0"]) {
+    await publish(`middle-${version}`, manifestOf(name, ["skills/middle-order"], version), skillFiles("middle-order"));
+  }
+  for (const parent of ["acme/a-missing-order", "acme/z-missing-order"]) {
+    await publish(parent, { ...manifestOf(parent, ["skills/parent-order"]), dependencies: { [name]: "^1.0.0" } }, skillFiles("parent-order"));
+    const result = await resolved({ [parent]: range, [name]: { version: "9.9.9" } });
+    assert.equal(result.ok, false);
+    if (result.ok) assert.fail("missing direct version resolved");
+    const conflict = result.conflicts.find((entry) => entry.name === name)!;
+    assert.deepEqual(conflict.unmatched ?? conflict.requirements[0], { by: "spex.yaml", requirement: "9.9.9" });
+    assert.deepEqual(conflict.versions?.map(({ version }) => version).sort(), ["1.0.0", "1.3.1", "2.0.0"]);
+    if (parent.startsWith("acme/a")) assert.ok(conflict.requirements.some(({ by }) => by === parent), "the assigned parent's requirement is retained");
+    const corrected = await resolved({ [parent]: range, [name]: { version: "1.3.1" } });
+    assert.ok(corrected.ok);
+    assert.equal("version" in corrected.lock.packages[name]!.source && corrected.lock.packages[name]!.source.version, "1.3.1");
+    const incompatible = await resolved({ [parent]: range, [name]: { version: "2.0.0" } });
+    assert.ok(!incompatible.ok && incompatible.conflicts.every((entry) => !entry.versions), "individually available but conflicting versions remain real conflicts");
+  }
+});
+
+test("environments-20: a forbidden transitive index retains the requiring release, while a direct refusal stays direct", async () => {
+  const name = "acme/forbidden-dependency";
+  const parent = "acme/forbidden-parent";
+  await publish(parent, { ...manifestOf(parent, ["skills/forbidden-parent"], "2.3.0"), dependencies: { [name]: "^1.0.0" } }, skillFiles("forbidden-parent"));
+  const route = "/api/v1/packages/" + name;
+  registry.script.answer(route, { status: 403, body: { error: { code: "forbidden", message: "Private dependency" } } });
+  try {
+    await assert.rejects(resolved({ [parent]: { version: "2.3.0" } }), (error: unknown) => {
+      assert.ok(error instanceof MissingDependencyError);
+      assert.equal(error.kind, "forbidden");
+      assert.equal(error.packageName, name);
+      assert.equal(error.status, 403);
+      assert.deepEqual(error.requiredBy, [{ by: parent, version: "2.3.0", requirement: "^1.0.0" }]);
+      return true;
+    });
+    await assert.rejects(resolved({ [name]: range }), (error: unknown) => {
+      assert.ok(error instanceof RegistryError && !(error instanceof MissingDependencyError));
+      assert.equal(error.kind, "forbidden");
+      return true;
+    });
+  } finally { registry.script.answer(route, null); }
 });

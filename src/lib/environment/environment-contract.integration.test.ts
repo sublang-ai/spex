@@ -571,7 +571,7 @@ test("environments-21: files land with bytes and flags as copies from a store ke
   registry.script.answer(route, { status: 200, body: version });
   registry.script.clearRequests();
   await assert.rejects(installAsOnDisk({ ...base, root: fresh.clone, store: fresh.store, cache: fresh.cache, git: gitSource(fresh.cache), lock: tampered }), (error: unknown) =>
-    error instanceof InstallError && error.packageName === "acme/kit" && /archive.*inventory.*spex\.lock/.test(error.message));
+    error instanceof InstallError && error.packageName === "acme/kit" && /archive content differs from the registry's record.*other\.txt.*retry/.test(error.message) && !/restore spex\.lock/.test(error.message));
   registry.script.answer(route, null);
   assert.ok(registry.script.requests.includes("GET /api/v1/packages/acme/kit/1.0.0/download"), "the release archive is taken");
   assert.equal(registry.script.requests.some((line) => line.endsWith("/other.txt")), false, "no raw download is taken");
@@ -1160,4 +1160,142 @@ test("environments-12: a registry answering invalid_token, token_revoked or reau
   } finally {
     await Promise.all([registryAt.close(), spare.close()]);
   }
+});
+
+test("environments-21: writer sidecars bound busy waits, recover dead, self and aged holders, and keep fresh live owners", async () => {
+  const { hostname } = await import("node:os");
+  const { spawn } = await import("node:child_process");
+  const { once } = await import("node:events");
+  const { utimesSync } = await import("node:fs");
+  const { InstalledTreeBusyError } = await import("./install-record.js");
+  await publishSimple("acme/writer-lock", "1.0.0");
+  const home = makeHome();
+  const lock = locked(await resolveText(home.clone, requestsYaml({ "acme/writer-lock": { version: "1.0.0" } })));
+  await writeLock(join(home.clone, "spex.lock"), lock);
+  await installAsOnDisk({ root: home.clone, lock, store: home.store, cache: home.cache, registry: client, git: gitSource(home.cache), pathRoot: null });
+  const options = { root: home.clone, lock, workingFolder: home.clone, userHome: null, agents: [] };
+  const file = join(home.clone, ".spex", "packages.lock");
+  const live = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+  const dead = Number(execFileSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" }));
+  const payload = (host: string, pid: number): string => JSON.stringify({ host, pid, createdAt: new Date(0).toISOString() });
+  try {
+    assert.ok(live.pid);
+    // Age is the observed sidecar's mtime, including records touched by
+    // tools; an old payload timestamp cannot retire a fresh live owner.
+    for (const [raw, age] of [[payload(hostname(), live.pid), 60_000], [payload("another-machine", live.pid), 0], ["{}", 0]] as const) {
+      writeFileSync(file, raw);
+      const since = new Date(Date.now() - age);
+      utimesSync(file, since, since);
+      const before = snapshot(home.clone);
+      const started = Date.now();
+      await assert.rejects(exportEnvironment(options), (error: unknown) => {
+        assert.ok(error instanceof InstalledTreeBusyError);
+        assert.equal(error.file, join(home.clone, ".spex", "packages"));
+        assert.equal(error.code, "installed_tree_busy");
+        return true;
+      });
+      assert.ok(Date.now() - started < 5000, "a busy writer has a bounded wait");
+      assert.deepEqual(snapshot(home.clone), before, "busy means no environment or ownership change");
+      assert.equal(readFileSync(file, "utf8"), raw, "the fresh owner's sidecar stays");
+      rmSync(file);
+    }
+    for (const [raw, age] of [
+      [payload(hostname(), dead), 0],
+      [payload(hostname(), process.pid), 0],
+      [payload(hostname(), live.pid), 11 * 60_000],
+      [payload("another-machine", live.pid), 11 * 60_000],
+      ["{}", 31_000],
+    ] as const) {
+      writeFileSync(file, raw);
+      const since = new Date(Date.now() - age);
+      utimesSync(file, since, since);
+      await exportEnvironment(options);
+      assert.equal(existsSync(file), false, "the recovered sidecar is released by its new owner");
+      assert.deepEqual(JSON.parse(readFileSync(join(home.clone, ".agents", "skills", ".spex-exports.json"), "utf8")), { format: 2, skills: ["writer-lock"] });
+    }
+  } finally {
+    const exited = once(live, "exit");
+    live.kill();
+    await exited;
+    rmSync(file, { force: true });
+  }
+});
+
+test("environments-21: an overlapping install and placement preserve the winner's tree, skill marks and ownership records", async () => {
+  const { renameSync } = await import("node:fs");
+  await publishSimple("acme/overlap-owner", "1.0.0");
+  await publishSimple("acme/overlap-owner", "1.1.0");
+  const home = makeHome();
+  const first = locked(await resolveText(home.clone, requestsYaml({ "acme/overlap-owner": { version: "1.0.0" } })));
+  const base = { root: home.clone, store: home.store, cache: home.cache, registry: client, git: gitSource(home.cache), pathRoot: null };
+  await writeLock(join(home.clone, "spex.lock"), first);
+  await installAsOnDisk({ ...base, lock: first });
+  await exportEnvironment({ root: home.clone, lock: first, workingFolder: home.clone, userHome: null, agents: [] });
+  const lock = locked(await resolveText(home.clone, requestsYaml({ "acme/overlap-owner": { version: "1.1.0" } })));
+  await writeLock(join(home.clone, "spex.lock"), lock);
+  const options = { root: home.clone, lock, workingFolder: home.clone, userHome: null, agents: [] };
+  const expected = makeHome();
+  mkdirSync(expected.clone, { recursive: true });
+  for (const file of ["spex.yaml", "spex.lock"]) cpSync(join(home.clone, file), join(expected.clone, file));
+  await installAsOnDisk({ ...base, root: expected.clone, lock });
+  await exportEnvironment({ ...options, root: expected.clone, workingFolder: expected.clone });
+
+  let tried = false;
+  let winner: Record<string, string> | undefined;
+  const childHome = scratchDir("spex-overlap-child-home-");
+  const library = new URL("./index.js", import.meta.url).href;
+  await assert.rejects(installAsOnDisk({ ...base, lock, beforeReplace: async () => {
+    // This install started staging against the previous tree; a second
+    // install publishes and places the same lock before it can commit.
+    await installAsOnDisk({ ...base, lock });
+    await exportEnvironment({ ...options, rename: (from, to) => {
+      if (!tried) {
+        tried = true;
+        const script = `const { exportEnvironment } = await import(${JSON.stringify(library)}); try { await exportEnvironment(JSON.parse(process.argv[1])); process.exitCode = 2; } catch (error) { process.stdout.write(JSON.stringify({ code: error.code, file: error.file })); }`;
+        const reply = execFileSync(process.execPath, ["--input-type=module", "-e", script, JSON.stringify(options)], {
+          encoding: "utf8", timeout: 5000, env: { ...process.env, SPEX_HOME: childHome },
+        });
+        assert.deepEqual(JSON.parse(reply), { code: "installed_tree_busy", file: join(home.clone, ".spex", "packages") });
+      }
+      renameSync(from, to);
+    } });
+    winner = snapshot(home.clone);
+  } }), (error: unknown) => error instanceof VersionConflictError && error.file === join(home.clone, ".spex", "packages"));
+  assert.ok(tried, "another process attempted placement while the winner held the lock");
+  assert.deepEqual(snapshot(home.clone), winner, "the overtaken install leaves the entire winning project intact");
+  for (const folder of [".spex/packages", ".spex/skills", ".agents/skills", ".claude/skills"]) {
+    assert.deepEqual(snapshot(join(home.clone, folder)), snapshot(join(expected.clone, folder)), `${folder}: same files and ownership as one install`);
+  }
+  for (const folder of [".agents", ".claude"]) {
+    assert.deepEqual(JSON.parse(readFileSync(join(home.clone, folder, "skills", ".spex-exports.json"), "utf8")), { format: 2, skills: ["overlap-owner"] });
+    assert.ok(existsSync(join(home.clone, folder, "skills", "overlap-owner", ".spex-placed")));
+  }
+});
+
+test("environments-21: active self ownership is kept on nested placement and a replacement sidecar survives release", async () => {
+  const { renameSync } = await import("node:fs");
+  const { InstalledTreeBusyError } = await import("./install-record.js");
+  await publishSimple("acme/sidecar-owner", "1.0.0");
+  const home = makeHome();
+  const lock = locked(await resolveText(home.clone, requestsYaml({ "acme/sidecar-owner": { version: "1.0.0" } })));
+  await writeLock(join(home.clone, "spex.lock"), lock);
+  await installAsOnDisk({ root: home.clone, lock, store: home.store, cache: home.cache, registry: client, git: gitSource(home.cache), pathRoot: null });
+  const options = { root: home.clone, lock, workingFolder: home.clone, userHome: null, agents: [] };
+  const file = join(home.clone, ".spex", "packages.lock");
+  const replacement = JSON.stringify({ host: "a-new-owner", pid: 1 });
+  let nested: Promise<unknown> | undefined;
+  await exportEnvironment({ ...options, rename: (from, to) => {
+    if (!nested) {
+      const owned = readFileSync(file, "utf8");
+      nested = assert.rejects(exportEnvironment(options), InstalledTreeBusyError);
+      assert.equal(readFileSync(file, "utf8"), owned, "an active self writer is never reclaimed");
+      // A path replacement after acquisition is not ours to release.
+      rmSync(file);
+      writeFileSync(file, replacement);
+    }
+    renameSync(from, to);
+  } });
+  await nested;
+  assert.equal(readFileSync(file, "utf8"), replacement, "release checks the creator's ownership receipt");
+  rmSync(file);
 });

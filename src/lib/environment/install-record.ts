@@ -7,23 +7,42 @@ import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { withFileLockSync } from "@openclaw/fs-safe/file-lock";
-import { isObject, VersionConflictError } from "../files.js";
+import { isObject } from "../files.js";
 import { ensureSpexDir, installedDir, spexDir } from "./layout.js";
 import { isPathSource, sourceValue, type Lock, type Resolution } from "./lock.js";
 
 /** The installed tree's record of what it holds, beside the packages. */
 export const INSTALL_RECORD = ".spex-install.json";
 
-/** A killed writer can leave its sidecar behind. Never retire a live
- * local writer just because copying a large tree took a long time. */
-function writerGone({ payload, lockPath }: { payload: unknown; lockPath: string }): boolean {
-  if (isObject(payload) && payload.host === hostname() && typeof payload.pid === "number" && payload.pid > 0) {
-    try { process.kill(payload.pid, 0); return false; }
-    catch (error) { return (error as NodeJS.ErrnoException).code === "ESRCH"; }
+// Staging and downloads happen before this lock. Allow a generous lease
+// for synchronous placement, but bound a sidecar left with a reused PID.
+const WRITER_LOCK_STALE_MS = 10 * 60_000;
+const INCOMPLETE_LOCK_STALE_MS = 30_000;
+
+/** The environment is busy, without evidence that its files changed. */
+export class InstalledTreeBusyError extends Error {
+  readonly code = "installed_tree_busy";
+  constructor(readonly file: string) {
+    super(`Another Spex process is changing ${file}`);
+    this.name = "InstalledTreeBusyError";
   }
-  // Allow for a writer still filling in the sidecar.
+}
+
+/** Only a lost sidecar, never this manager's active synchronous writer,
+ * can be taken over. fs-safe rechecks the approved snapshot on removal. */
+function writerGone({ payload, lockPath, heldByThisProcess = false }: { payload: unknown; lockPath: string; heldByThisProcess?: boolean }): boolean {
+  if (heldByThisProcess) return false;
+  const identified = isObject(payload) && typeof payload.host === "string" && payload.host.length > 0
+    && Number.isSafeInteger(payload.pid) && (payload.pid as number) > 0;
+  if (identified && payload.host === hostname()) {
+    if (payload.pid === process.pid) return true;
+    try { process.kill(payload.pid as number, 0); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === "ESRCH") return true; }
+  }
+  // An incomplete record may still be being filled. A live or foreign
+  // PID gets the longer lease; EPERM does not prove a writer has ended.
   const stat = lstatSync(lockPath, { throwIfNoEntry: false });
-  return !!stat && Date.now() - stat.mtimeMs > 30_000;
+  return !!stat && Date.now() - stat.mtimeMs > (identified ? WRITER_LOCK_STALE_MS : INCOMPLETE_LOCK_STALE_MS);
 }
 
 /** A swap and a placement both need this environment's installed tree
@@ -38,8 +57,9 @@ export function withInstalledTree<T, R>(root: string, check: () => T, update: (c
   const target = installedDir(root);
   try {
     return withFileLockSync(target, {
-      payload: () => ({ host: hostname(), pid: process.pid }),
+      payload: () => ({ host: hostname(), pid: process.pid, createdAt: new Date().toISOString() }),
       timeoutMs: 1000,
+      staleMs: WRITER_LOCK_STALE_MS,
       staleRecovery: "remove-if-unchanged",
       shouldReclaim: writerGone,
       shouldRemoveStaleLock: writerGone,
@@ -50,7 +70,7 @@ export function withInstalledTree<T, R>(root: string, check: () => T, update: (c
     });
   } catch (error) {
     const code = (error as NodeJS.ErrnoException)?.code;
-    if (code === "file_lock_timeout" || code === "file_lock_stale") throw new VersionConflictError(target);
+    if (code === "file_lock_timeout" || code === "file_lock_stale") throw new InstalledTreeBusyError(target);
     throw error;
   }
 }

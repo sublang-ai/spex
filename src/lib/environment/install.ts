@@ -56,7 +56,7 @@ import { parseRequests } from "./requests.js";
 import { captureFolder } from "./capture.js";
 import { requireCurrentPackages } from "./current.js";
 import type { GitCredential, GitSource } from "./git-source.js";
-import { INSTALL_RECORD, installRecord, missingPathSources, treeMatches, withInstalledTree } from "./install-record.js";
+import { INSTALL_RECORD, InstalledTreeBusyError, installRecord, missingPathSources, treeMatches, withInstalledTree } from "./install-record.js";
 import { isGitSource, isPathSource, isRegistrySource, lockStaleness, parseLockValue, type Lock, type LockedFile, type RegistrySourceLock, type Resolution } from "./lock.js";
 import { ownFolderIssue, ownPathIssue, ownPathMessage, type OwnPathIssue } from "./own-paths.js";
 import { readVersionResource, RegistryError, registryHost, type RegistrySource, type VersionResource } from "./registry.js";
@@ -298,8 +298,10 @@ function putVerified(store: ContentStore, name: string, file: LockedFile, bytes:
   } catch (error) {
     if (error instanceof DigestError) {
       const release = version ? `${name} ${version}` : name;
-      const from = version ? "registry" : "source";
-      throw new LockMismatchError(name, `${release}: ${file.path} does not match spex.lock (SHA-256 in spex.lock: ${error.expected}, ${from}: ${error.actual}); nothing was installed`, error);
+      const message = version
+        ? `${release}: bytes served for ${file.path} differ from the registry's record (SHA-256 in record: ${error.expected}, received: ${error.actual}); nothing was installed — retry`
+        : `${release}: ${file.path} does not match spex.lock (SHA-256 in spex.lock: ${error.expected}, source: ${error.actual}); nothing was installed`;
+      throw version ? new InstallError(name, message, error) : new LockMismatchError(name, message, error);
     }
     throw error;
   }
@@ -403,7 +405,7 @@ function registriesFor(options: InstallOptions, source: RegistrySourceLock): rea
 }
 
 /** The first immutable-file disagreement, with the path and cause. */
-function inventoryDifference(actual: readonly LockedFile[], expected: readonly LockedFile[], from = "registry"): string | null {
+function inventoryDifference(actual: readonly LockedFile[], expected: readonly LockedFile[], from = "registry", expectedFrom = "spex.lock"): string | null {
   const entries = new Map<string, LockedFile>();
   for (const file of actual) {
     if (entries.has(file.path)) return `${file.path} appears more than once`;
@@ -411,13 +413,13 @@ function inventoryDifference(actual: readonly LockedFile[], expected: readonly L
   }
   for (const file of expected) {
     const other = entries.get(file.path);
-    if (!other) return `spex.lock lists ${file.path}, missing from the ${from} inventory`;
-    if (other.sha256 !== file.sha256) return `${file.path} SHA-256 in spex.lock: ${file.sha256}, ${from}: ${other.sha256}`;
-    if (other.executable !== file.executable) return `${file.path} executable in spex.lock: ${file.executable}, ${from}: ${other.executable}`;
+    if (!other) return `${expectedFrom} lists ${file.path}, missing from the ${from} inventory`;
+    if (other.sha256 !== file.sha256) return `${file.path} SHA-256 in ${expectedFrom}: ${file.sha256}, ${from}: ${other.sha256}`;
+    if (other.executable !== file.executable) return `${file.path} executable in ${expectedFrom}: ${file.executable}, ${from}: ${other.executable}`;
     entries.delete(file.path);
   }
   const extra = entries.keys().next().value as string | undefined;
-  return extra === undefined ? null : `${extra} is absent from spex.lock`;
+  return extra === undefined ? null : `${extra} is absent from ${expectedFrom}`;
 }
 
 /** List and install compare the same version record with the lock. */
@@ -446,8 +448,8 @@ export function storedManifestMismatch(store: ContentStore, name: string, resolu
   const meta = resolution.files.find((file) => file.path === "meta.yaml");
   if (!meta) return undefined;
   try {
-    const bytes = readFileSync(store.pathOf(meta.sha256));
-    if (sha256Hex(bytes) !== meta.sha256) return undefined;
+    const bytes = store.readVerified(meta.sha256);
+    if (!bytes) return undefined;
     const { manifest } = parseManifestText(bytes.toString("utf8"));
     if (manifest) return manifestMismatch(name, resolution, manifest);
   } catch { /* No readable manifest to compare. */ }
@@ -485,11 +487,11 @@ async function fetchFrom(options: InstallOptions, registry: RegistrySource, name
     const entries = new Map<string, Uint8Array>();
     if (archive !== null) {
       const release = unpackRelease(archive, pkg);
-      const difference = inventoryDifference(release.files, resolution.files, "archive");
+      const difference = inventoryDifference(release.files, resource.files ?? [], "archive", "registry record");
       if (!release.manifest || release.issues.length || difference) {
         const file = archiveFile(options.cache, name, source);
         if (file !== null) rmSync(file, { force: true });
-        throw new LockMismatchError(name, `${name} ${source.version}: archive release or inventory differs from spex.lock: ${[difference, ...release.issues.map((issue) => `${issue.path ?? ""} ${issue.message}`)].filter(Boolean).join("; ")}`);
+        throw new InstallError(name, `${name} ${source.version}: archive content differs from the registry's record: ${[difference, ...release.issues.map((issue) => `${issue.path ?? ""} ${issue.message}`)].filter(Boolean).join("; ")} — retry`);
       }
       for (const [path, bytes] of release.data) entries.set(path, bytes);
     }
@@ -681,7 +683,7 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
     // The failure's own cause is reported, never a cleanup's.
     try { removeTree(staging); }
     catch (cleanup) { console.error(`spex: the staged tree ${staging} could not be removed: ${String(cleanup)}`); }
-    if (error instanceof InstallError || error instanceof VersionConflictError) throw error;
+    if (error instanceof InstallError || error instanceof VersionConflictError || error instanceof InstalledTreeBusyError) throw error;
     throw new InstallError(undefined, `installing failed; the last files stay: ${(error as Error).message}`, error);
   }
   return { installed: placed, missingPaths, unchanged: false, engineKept, ...(left.length > 0 ? { left } : {}) };

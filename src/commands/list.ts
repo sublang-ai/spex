@@ -22,7 +22,7 @@ import {
 import { Environment, inputRefusal, legacyFolder } from "./environment.js";
 import { gitLabel, gitLocators, placeText, skillPlaces, sourceLabel, specLines, table, unnamedText } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
-import { LOCK_RECOVERY, unavailableVersion, yankLines } from "./versions.js";
+import { LOCK_RECOVERY, lockedVersionFailure, yankLines } from "./versions.js";
 
 /** A package as `spex.yaml` adds it: its version, its folder, or its Git
  * repository at a branch, tag or commit. */
@@ -86,12 +86,17 @@ export const list: Command = async (args) => {
       }
     }
     if (staleness?.stale || packages.get(name)!.state === "installed") return;
-    const record = await cachedLockedVersion(env.cache, name, source) ?? selected.get(name);
+    const missing = resolution.files.some(({ sha256 }) => !env.store.has(sha256) && !env.store.readVerified(sha256));
+    // An entirely stored install consults only a cached record at the
+    // locked checksum. Fresh notice metadata does not change that verdict.
+    const record = await cachedLockedVersion(env.cache, name, source) ?? (missing ? selected.get(name) : undefined);
     const mismatch = (record && registryInventoryMismatch(name, resolution, record))
       ?? storedManifestMismatch(env.store, name, resolution);
     if (mismatch) return `${mismatch.message} — ${LOCK_RECOVERY}`;
-    if (unavailable && resolution.files.some((file) => !env.store.has(file.sha256))) {
-      return unavailableVersion(name, source.version, registry);
+    // A cached record can also serve a missing file from a cached
+    // archive. Its failed notice refresh says nothing about that read.
+    if (unavailable && missing && !record) {
+      return lockedVersionFailure(env, name, source.version, source.registry, origin);
     }
   }));
   if (names.length > 0) {

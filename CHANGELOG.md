@@ -134,6 +134,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- [Package management](docs/packages.md) preserves the original spec
+  on export refresh, keeps aliases on repeated adds and protects
+  request and lock files on denied writes. Overlapping installs keep
+  the winning files and report when another writer is busy.
+- Package commands explain version, dependency, access and lock
+  failures, report actual repairs and show the selected spec language.
+  Search keeps control characters out of results. Publish rejects
+  invalid UTF-8 in the manifest before uploading.
+- Library callers can distinguish `MissingDependencyError` and
+  `LockMismatchError`, inspect the unmet requirement in a resolution
+  conflict and see which spec copies placement wrote in
+  `ExportReport.writtenSpecs`.
+
 These bugs affected 8.0.0-beta.2.
 
 - `spex verify` names each forbidden case your code already carries out

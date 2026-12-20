@@ -18,7 +18,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
@@ -188,7 +188,7 @@ test("cli-15: --help prints the usage, every command its lines and options, --ve
   assert.equal(await asked("--help"), `${usage}\n`, "[cli-21] spex --help prints the usage as cli-21 writes it");
   const add = await asked("add", "--help");
   for (const line of usage.split("\n").filter((line) => line.startsWith("  add "))) assert.ok(add.split("\n").includes(line), `[cli-21] add's help holds ${JSON.stringify(line)}`);
-  assert.match(add, /^ {2}--path <folder> {2,}.*editing a skill.*spex install.*copies agents use/m, "[cli-21] how to refresh a folder's skills");
+  assert.match(add, /^ {2}--path <folder> {2,}Add the package in this folder of the project\..*editing a skill.*spex install.*copies agents use/m, "[cli-21] add a folder and refresh its skills");
   assert.match(add, /^ {2}-h, --help {2,}\S/m, "[cli-21] add's help lists --help");
   for (const command of ["remove", "install", "update", "list", "search", "export", "migrate", "publish", "login", "logout", "whoami", "lint", "verify", "approve"]) {
     const help = await asked(command, "--help");
@@ -670,6 +670,44 @@ test("cli-15: install refreshes a folder's edited skill and list flags a version
   assert.doesNotMatch(broken, /release refused/, "[cli-6] no word of the library's own");
 });
 
+test("cli-15: update separates version changes, lock repairs and rewritten specs", async () => {
+  const dir = workingFolder(join(SCRATCH, "update-report"));
+  mkdirSync(join(dir, "specs"));
+  const yaml = join(dir, "spex.yaml");
+  const lock = join(dir, "spex.lock");
+  const spec = join(dir, "specs/packages/base.md");
+  const skill = join(dir, ".agents/skills/other/SKILL.md");
+  writeFileSync(yaml, `format: 2\nregistry: ${registry.url}\npackages:\n  demo/other:\n    version: 1.0.0\n`);
+  await ok(dir, "install");
+  const original = readFileSync(lock);
+  rmSync(skill);
+  assert.equal(await ok(dir, "update"), "Up to date\n");
+  assert.ok(existsSync(skill));
+  writeFileSync(lock, "# edit\n" + original);
+  assert.equal(await ok(dir, "update"), "Up to date\nUpdated spex.lock\n");
+  assert.deepEqual(readFileSync(lock), original);
+  rmSync(spec);
+  assert.equal(await ok(dir, "update"), "Up to date\ndemo/base\n  spec in specs/packages/base.md (original)\n");
+  writeFileSync(yaml, readFileSync(yaml, "utf8").replace("1.0.0", "1.2.0"));
+  assert.equal(await ok(dir, "update"), "Updated demo/other 1.0.0 → 1.2.0\n");
+});
+
+test("cli-15: re-adding a folder or registry package preserves its aliases", async () => {
+  const dir = workingFolder(join(SCRATCH, "re-add-alias"));
+  await makeRelease(join(dir, "local"), manifestOf("demo/tool", "1.0.0", ["skills/tool"]), skillFiles("tool", "1.0.0"));
+  const yaml = join(dir, "spex.yaml");
+  const alias = { "skills/tool": "renamed" };
+  writeFileSync(yaml, stringifyYaml({ format: 2, registry: registry.url, packages: { "demo/tool": { path: "local", alias } } }));
+  await ok(dir, "install");
+  for (const args of [["demo/tool", "--path", "local"], ["demo/tool@1.0.0"], ["demo/tool"]]) {
+    await ok(dir, "add", ...args);
+    assert.deepEqual(readYaml(yaml).packages["demo/tool"].alias, alias);
+    assert.ok(existsSync(join(dir, ".agents/skills/renamed/SKILL.md")));
+    assert.ok(!existsSync(join(dir, ".agents/skills/tool")));
+    assert.equal(await ok(dir, "add", ...args), "Nothing changed.\n");
+  }
+});
+
 test("cli-15: spec language choices name exact tags and explain fallback on add, install, update and list", async () => {
   const dir = workingFolder(join(SCRATCH, "spec-languages"));
   mkdirSync(join(dir, "specs", "packages"), { recursive: true });
@@ -728,16 +766,17 @@ test("cli-15: spec language choices name exact tags and explain fallback on add,
   check(await ok(dir, "install"), "original", missing);
   await listed("original", missing);
   preference("EN");
-  check(await ok(dir, "update"), "original");
+  assert.equal(await ok(dir, "update"), "Up to date\nUpdated spex.lock\n");
   await listed("original");
   preference();
-  check(await ok(dir, "update"), "original");
+  assert.equal(await ok(dir, "update"), "Up to date\nUpdated spex.lock\n");
   await listed("original");
 
   await fixture([]);
   preference("fr");
   const untagged = "language fr unavailable — using original. This release has no language tags.";
-  check(await ok(dir, "update"), "original", untagged);
+  assert.equal(await ok(dir, "update"), "Up to date\nUpdated spex.lock\n");
+  check(await ok(dir, "install"), "original", untagged);
   await listed("original", untagged);
 
   const noClaim = (output: string): void => assert.doesNotMatch(output, /\(original\)|\(zh-Hans\)|language fr unavailable|using original|This release/);
@@ -939,7 +978,7 @@ test("cli-15: a lock recording the app's built-in at a checksum no registry serv
   write(failing, { "demo/gone": gone, "demo/tool": tool, "sublang/playbooks": builtin });
   const refused = await spex(failing, "install");
   assert.equal(refused.code, 1, `${refused.stdout}${refused.stderr}`);
-  assert.equal(refused.stderr, `spex install: demo/gone 1.0.0: the version in spex.lock is unavailable at ${REGISTRY} — check registry access, restore spex.lock from Git or run spex update\n`, "[cli-4] the unavailable locked version named");
+  assert.equal(refused.stderr, `spex install: demo/gone: not at ${REGISTRY}, or private — spex login, then retry\n`, "[cli-4] a hidden package may be private");
   assert.equal(existsSync(join(failing, ".spex", "packages")), false, "[cli-4] nothing installed");
 });
 
@@ -1174,7 +1213,7 @@ test("cli-26: refresh after a skill name change explains how to keep or add the 
     const ran = await spex(dir, "export", pkg, ...args);
     assert.equal(ran.code, 1);
     assert.equal(ran.stdout, "");
-    assert.equal(ran.stderr, "spex export: the skill greet in .claude/skills/greet: its SKILL.md names greet2 — restore the name greet, or rename the folder to greet2 and export that folder\n");
+    assert.equal(ran.stderr, "spex export: the skill greet in .claude/skills/greet: its SKILL.md names greet2 — restore the name greet, or rename the folder to greet2 and export that folder with --skill\n");
     assert.deepEqual(snapshot(dir), before, "[cli-23] neither refusal changes the project or export");
   }
 
@@ -1646,6 +1685,33 @@ test("cli-18: denied writes name the destination and a failed add restores both 
   }
   await ok(dir, "add", "demo/base");
   assert.ok(existsSync(join(specs, "base.md")), "[cli-13] the suggested retry places the spec");
+  const placed = inputs();
+  try {
+    chmodSync(specs, 0o555);
+    const ran = await spex(dir, "remove", "demo/base");
+    assert.equal(ran.code, 1);
+    assert.equal(ran.stderr, "spex remove: cannot write specs/packages/base.md — make the folder writable, then retry\n");
+    assert.deepEqual(inputs(), placed, "[cli-3] the failed remove restores both inputs");
+  } finally {
+    chmodSync(specs, 0o755);
+  }
+  await ok(dir, "remove", "demo/base");
+  assert.ok(!existsSync(join(specs, "base.md")));
+});
+
+test("cli-18: a busy writer leaves the remove request available to retry", async () => {
+  const dir = project();
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  await ok(dir, "add", "demo/tool");
+  const sidecar = join(dir, ".spex/packages.lock");
+  writeFileSync(sidecar, JSON.stringify({ host: hostname(), pid: process.pid }));
+  const before = snapshot(dir);
+  const busy = await spex(dir, "remove", "demo/tool");
+  assert.equal(busy.code, 1);
+  assert.equal(busy.stderr, "spex remove: .spex/packages is busy — wait for the other writer to finish, then retry\n");
+  assert.deepEqual(snapshot(dir), before);
+  rmSync(sidecar);
+  await ok(dir, "remove", "demo/tool");
 });
 
 test("cli-18: a denied lock or placement write undoes a first add and preserves concurrent edits", async () => {
@@ -1673,6 +1739,7 @@ test("cli-18: a denied lock or placement write undoes a first add and preserves 
     assert.equal(ran.code, 1, ran.stdout + ran.stderr);
     assert.equal(ran.stdout, "", "[cli-2] no creation announced for a failed add");
     assert.ok(ran.stderr.startsWith(`spex add: cannot write ${target}`), ran.stderr);
+    if (target === "spex.lock") assert.match(ran.stderr, /close programs using it and check write access, then retry/);
     if (edit) assert.ok(ran.stderr.includes(`${edit} changed meanwhile`), ran.stderr);
     for (const file of ["spex.yaml", "spex.lock"]) {
       if (file === edit) assert.equal(readFileSync(join(dir, file), "utf8"), "concurrent edit", "[cli-2] preserve the other writer's bytes");
@@ -1732,8 +1799,8 @@ test("cli-18: concurrent installs cannot take a skill between its placement and 
   const winner = await runPackedCli(CLI, dir, HOME, ["install"], { RESULT: result }, preload);
   assert.equal(winner.code, 0, winner.stdout + winner.stderr);
   assert.deepEqual(JSON.parse(readFileSync(result, "utf8")), {
-    code: 1, stderr: "spex install: .spex/packages changed meanwhile — retry\n",
-  }, "[cli-13] report the conflict without staging paths");
+    code: 1, stderr: "spex install: .spex/packages is busy — wait for the other writer to finish, then retry\n",
+  }, "[cli-13] report the busy writer without claiming the tree changed");
   assert.deepEqual(snapshot(dir), expected, "[environments-78] both agent folders record the placed skill");
   const before = stamps(dir);
   await ok(dir, "install");

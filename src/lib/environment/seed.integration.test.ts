@@ -150,7 +150,8 @@ test("environments-87: a locked install skips a legacy seed, fetches the compati
   const corrupt = { ...remote, async archive() { return new Uint8Array(); }, async file(name: string, version: string, path: string) {
     return path.endsWith("support.txt") ? Buffer.from("changed bytes") : remote.file(name, version, path);
   } };
-  await assert.rejects(install({ ...cold, cache: scratch(), registry: corrupt }), /support.txt does not match spex.lock/);
+  await assert.rejects(install({ ...cold, cache: scratch(), registry: corrupt }),
+    /bytes served for playbooks\/help\/support\.txt differ from the registry's record.* — retry$/);
   assert.equal(readFileSync(recordPath, "utf8"), coldBefore);
 });
 

@@ -11,10 +11,17 @@ import { terminalText } from "./run.js";
 
 export const LOCK_RECOVERY = "restore spex.lock from Git or run spex update";
 
-/** A version endpoint also returns 404 to a reader without access.
- * That does not say the entire package is missing. */
-export function unavailableVersion(name: string, version: string, registry: string): string {
-  return `${name} ${version}: the version in spex.lock is unavailable at ${registry} — check registry access, ${LOCK_RECOVERY}`;
+/** A version's 404 cannot distinguish an absent release from private
+ * package access. The package index can, without revealing a private name. */
+export async function lockedVersionFailure(env: Environment, name: string, version: string, origin: string, selectedOrigin = origin): Promise<string> {
+  let index;
+  try { index = await env.registryClientAt(origin).index(name, AbortSignal.timeout(2_000)); }
+  catch (error) { return (await env.registryRefusal(error, { origin: selectedOrigin, scope: "registry" })).message; }
+  const registry = await env.registryName(origin);
+  if (index.versions.some((entry) => entry.version === version)) {
+    return `${name} ${version}: the listed release could not be read at ${registry} — check registry access, then retry`;
+  }
+  return `${name} ${version}: the version in spex.lock is unavailable at ${registry} — ${LOCK_RECOVERY}`;
 }
 
 /** A reason is advisory. Never download content or hold up a command
@@ -64,7 +71,7 @@ export async function versionFailure(
   origin: string,
   name: string,
   versions: NonNullable<Conflict["versions"]>,
-  context?: { need: ConflictRequirement; requests: Requests; adding?: string; previous?: Resolution },
+  context?: { need?: ConflictRequirement; requests: Requests; adding?: string; previous?: Resolution },
 ): Promise<string> {
   const registry = await env.registryName(origin);
   const need = context?.need;
@@ -113,6 +120,12 @@ export async function versionFailure(
       : `choose a different release of ${parent}${where} or ask its publisher to update the requirement`;
   } else if (!pin) {
     action = `ask the publisher of ${name} for an available release`;
+  } else if (context && Object.keys(context.requests.packages).some((requested) => requested !== name)) {
+    // Other requests may require this package through releases that the
+    // failed search never reached. The index alone cannot justify a pin.
+    action = saved
+      ? `choose a version of ${name} compatible with the other requests in spex.yaml, then spex update`
+      : `choose a version of ${name} compatible with the other requests in spex.yaml`;
   } else if (saved && yanked && active.length) {
     active.sort((a, b) => compareVersions(b.version, a.version));
     const alternative = active.find((entry) => !parseVersion(entry.version).prerelease.length) ?? active[0]!;
