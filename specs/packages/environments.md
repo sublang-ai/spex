@@ -410,7 +410,10 @@ When inspecting an environment for a caller, the package manager shall derive it
 
 #### environments-65
 
-When adding or removing a package request, the package manager shall edit the environment's `spex.yaml` [[environments-2](#environments-2)] under the revision it read, preserving other keys, their order and comments, and refusing a changed file before replacing it ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)).
+When adding or removing a package request, the package manager shall edit the environment's `spex.yaml` [[environments-2](#environments-2)] under the revision it read, preserving other keys, their order and comments, and refusing a changed file before replacing it ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)):
+
+- Remove the request's own comments, including the comment block directly above its key at the same indentation.
+- After removing the last request, write `packages: {}` on one line.
 
 #### environments-38
 
@@ -608,7 +611,7 @@ When the command line adds and installs a stand-in registry package in a project
 
 When the integration suite uses the packed library to add, inspect and publish a project package against the stand-in registry [[environments-18](#environments-18)], it shall verify the following flow:
 
-- Request edits preserve comments and unrelated keys and refuse stale revisions [[environments-65](#environments-65)]. Inspection reports the installed version, source and placement status [[environments-64](#environments-64)].
+- Request edits preserve comments and unrelated keys and refuse stale revisions. Remove the first and last of two annotated requests. Check that only their own comments leave with them, that the other keys stay in order and that the empty mapping reads `packages: {}` [[environments-65](#environments-65)]. Inspection reports the installed version, source and placement status [[environments-64](#environments-64)].
 - Preview reports the captured files, checksum and publishing status without uploading [[environments-59](#environments-59)] [[environments-47](#environments-47)]. Neither preview nor upload includes Git metadata, `.DS_Store`, `node_modules/` with linked engines or the excluded compiler outputs [[environments-1](#environments-1)].
 - Check publishing authority afresh for preview and upload. A signed-out preview is unchecked, a signed-in authorized preview is checked, and neither permits upload after losing access. Distinguish an absent org from a malformed or unavailable list and a rejected grant, with no upload on any refusal [[environments-47](#environments-47)].
 - Publication sends one gzip `PUT` to the package version URL. Check the archive root, captured bytes and digest. Only a `201` receipt matching the org, package, version and checksum succeeds [[environments-83](#environments-83)].

@@ -302,6 +302,27 @@ test("cli-15: add writes the package into spex.yaml, installs under .spex/ and p
   assert.deepEqual(snapshot(fresh), {}, "[cli-2] no spex.yaml made by a refusal");
 });
 
+test("cli-15: remove and rm distinguish a missing file, invalid arguments and an absent request", async () => {
+  for (const command of ["remove", "rm"]) {
+    const dir = workingFolder(join(SCRATCH, `${command}-refusals`));
+    const sent = registry.script.requests.length;
+    const refuse = async (name: string, cause: string) => {
+      const before = snapshot(dir);
+      const result = await spex(dir, command, name);
+      assert.equal(result.code, 1);
+      assert.equal(result.stdout, "");
+      assert.equal(result.stderr, `spex ${command}: ${cause}\n`);
+      assert.deepEqual(snapshot(dir), before, "[cli-3] a refusal writes nothing");
+    };
+    await refuse("demo/tool", `no spex.yaml in ${dir} — spex add <org>/<pkg>`);
+    writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages:\n  demo/tool: { version: 1.0.0 }\n`);
+    await refuse("bad", '"bad" is not a package name — use <org>/<pkg>, each part lowercase letters, digits and single hyphens, at most 64 characters, like acme/tool');
+    await refuse("demo/tool@1.0.0", "remove takes no version — spex remove demo/tool");
+    await refuse("demo/other", "demo/other is not in spex.yaml — spex list shows what is added");
+    assert.equal(registry.script.requests.length, sent);
+  }
+});
+
 test("cli-15: request edits report a direct dependency and removals without losing the package", async () => {
   const dir = workingFolder(join(SCRATCH, "request-edits"));
   const yaml = join(dir, "spex.yaml");

@@ -91,7 +91,7 @@ When `spex add <org>/<pkg>[@<version>]` or `spex add <org>/<pkg> --path <folder>
 
 When `spex remove <org>/<pkg>` or its alias `spex rm` runs, the CLI shall drop the request from `spex.yaml` [[environments-65](environments.md#environments-65)], resolve, install and place [[environments-5](environments.md#environments-5)] [[environments-7](environments.md#environments-7)] [[environments-8](environments.md#environments-8)], and print each package the lock lost ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
 
-- Refuse before any write a name `spex.yaml` does not request. The built-in package is removable as any other.
+- Refuse an invalid argument or absent request before any write [[cli-13](#cli-13)]. For a malformed name give the `<org>/<pkg>` rule. For a versioned name show how to remove it without the version. For a missing `spex.yaml` name the folder and suggest `spex add`. For a valid name absent from the requests suggest `spex list`. The built-in package is removable as any other.
 - If the requested package was absent from the lock or remains a dependency, report its removal from `spex.yaml`, naming any packages that still require it.
 - On a denied write or busy installed tree, restore the request file and lock under the same checks as add [[cli-2](#cli-2)].
 
@@ -329,6 +329,7 @@ When the packed CLI, installed into a scratch prefix from `npm pack`, runs with 
 - Re-add folder and registry packages and check that the saved aliases and placed names survive [[cli-2](#cli-2)].
 - Repeating an add with matching files prints `Nothing changed.` and rewrites nothing. A repeat that refreshes the lock, restores installed files or repairs placements reports the work [[cli-2](#cli-2)].
 - `spex remove demo/other` drops the request, the files and the placement and prints the loss, a name not requested refused, and `spex remove sublang/playbooks`, in the folder whose lock records the built-in package, drops its request and prints the loss as for any other [[cli-3](#cli-3)].
+- Run both `remove` and `rm` without a request file and with malformed, versioned and unrequested names. Check the typed command, distinct recovery advice and no writes or registry calls [[cli-3](#cli-3)] [[cli-13](#cli-13)].
 - Root discovery skips an ineligible manifest and accepts an eligible ancestor, including project folders beneath the user's home. Without an eligible manifest it defaults to the Git top level or the current folder and refuses an ineligible fallback before writing package files [[cli-1](#cli-1)].
 
 #### cli-16

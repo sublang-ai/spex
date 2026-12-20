@@ -13,7 +13,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join, isAbsolute, posix } from "node:path";
-import { Document, isMap, isSeq } from "yaml";
+import { Document, isMap, isScalar, isSeq } from "yaml";
 
 import { readVersioned, writeVersionedBytes } from "../files.js";
 import type { AuthScope } from "../git-host.js";
@@ -405,6 +405,43 @@ function documentOf(text: string | null): Document {
   return text === null ? new Document({ format: 2, packages: {} }) : requestsYaml(text).doc;
 }
 
+/** YAML attaches the first request's leading comments to the block map,
+ * later ones to their keys. Only adjacent lines at the key's indent
+ * belong to that request. Keep map notes separate across removals. */
+function editedText(doc: Document, original: string | null, edit: (doc: Document) => void): string {
+  const packages = doc.get("packages", true);
+  const before = isMap(packages) && !packages.flow ? [...packages.items] : [];
+  edit(doc);
+  if (original && isMap(packages) && packages.items.length < before.length) {
+    const notes: string[] = [];
+    const remaining = new Set(packages.items);
+    let offset = 0;
+    for (const pair of before) {
+      const key = pair.key;
+      if (!isScalar(key) || !key.range) continue;
+      const first = pair === before[0];
+      const comment = first ? packages.commentBefore : key.commentBefore;
+      if (!comment || (!first && remaining.has(pair))) continue;
+      const lines = original.slice(offset, key.range[0]).split(/\r?\n/);
+      offset = key.range[0];
+      const indent = lines.pop();
+      const comments = comment.split("\n");
+      let start = comments.length;
+      while (start && lines.pop()?.startsWith(`${indent}#`)) start--;
+      if (first) key.commentBefore = comments.slice(start).join("\n");
+      const kept = comments.slice(0, start).join("\n").trimEnd();
+      if (kept) notes.push(kept);
+    }
+    if (packages.items.length === 0) {
+      packages.flow = true;
+      packages.spaceBefore = false;
+      packages.comment = [...notes, packages.comment].filter(Boolean).join("\n");
+      packages.commentBefore = null;
+    } else packages.commentBefore = notes.length ? notes.join("\n") + "\n" : null;
+  }
+  return doc.toString({ lineWidth: 0 });
+}
+
 /** Write requests, preserving the file's comments and key order. */
 export async function writeRequests(file: string, requests: Requests): Promise<string> {
   parseRequestsValue(requests);
@@ -420,11 +457,11 @@ export async function editRequests(
   edit: (doc: Document) => void,
 ): Promise<{ requests: Requests; text: string; digest: string }> {
   const { bytes, version } = readVersioned(file);
-  const doc = documentOf(bytes === null ? null : bytes.toString("utf8"));
+  const original = bytes === null ? null : bytes.toString("utf8");
+  const doc = documentOf(original);
   const lockFile = join(dirname(file), "spex.lock");
   if (existsSync(lockFile)) parseLock(readFileSync(lockFile, "utf8"));
-  edit(doc);
-  const text = doc.toString({ lineWidth: 0 });
+  const text = editedText(doc, original, edit);
   const requests = parseRequests(text);
   writeVersionedBytes(file, text, version);
   return { requests, text, digest: requestsDigest(text) };
@@ -444,8 +481,7 @@ export async function setRequest(file: string, name: string, request: Request | 
 export function requestCandidate(text: string | null, name: string, request: Request | null) {
   const doc = documentOf(text);
   if (text === null) setRegistryIn(doc, PUBLIC_REGISTRY_ORIGIN);
-  changeRequest(doc, name, request);
-  const candidate = doc.toString({ lineWidth: 0 });
+  const candidate = editedText(doc, text, (doc) => changeRequest(doc, name, request));
   return { requests: parseRequests(candidate), text: candidate };
 }
 

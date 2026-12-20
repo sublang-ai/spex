@@ -308,8 +308,12 @@ Spex suggests a close match when it finds only one. For example,
   If another package requires the unavailable version, choose a
   release of that package with a compatible requirement or ask its
   publisher to update it.
-- `spex remove` drops a package you added, with what only it needed,
-  and refuses one `spex.yaml` does not list. It reports removing the
+- Use `spex remove <org>/<pkg>` or `spex rm <org>/<pkg>` without a
+  version. Run `spex list` to check the names you added. Spex drops the
+  package along with any dependencies only it needed. The request's
+  comments leave with it, including the comment block directly above
+  its name at the same indentation.
+  Spex refuses a package `spex.yaml` does not list. It reports removing the
   request even if it was never locked. If the package stays installed
   as a dependency, Spex lists who still needs it. The built-in playbooks
   are removable like any other requested package.
