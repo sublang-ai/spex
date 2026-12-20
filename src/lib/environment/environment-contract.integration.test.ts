@@ -22,6 +22,8 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { fileVersion, removeTree, VersionConflictError } from "../files.js";
@@ -327,6 +329,42 @@ test("environments-19: the format accepts a whole release and refuses each broke
   moded.dependencies = { "acme/base": { version: "^1.0.0", mode: "include" } };
   await assert.rejects(readReleaseFolder(await makeRelease(join(scratchDir("spex-format-"), "widgets"), moded, widgetsFiles())),
     (error: unknown) => error instanceof FormatError && error.issues.some((issue) => /mode/.test(issue.message)));
+});
+
+test("environments-93: a publication uploads nothing where meta.yaml changes between the reading it checks and the reading it uploads", async () => {
+  const dir = await makeRelease(join(scratchDir("spex-capture-"), "capture"),
+    manifestOf("acme/capture", "1.0.0", ["skills/capture"]), skillFiles("capture"));
+  const meta = join(dir, "meta.yaml");
+  const sent: string[] = [];
+  const publisher = registry.publisher("acme");
+  const counting = Object.create(publisher) as RegistryClient;
+  counting.publish = async (name, version, archive) => { sent.push(`${name}@${version}`); return publisher.publish(name, version, archive); };
+  // The person rewrites the description once the release's manifest has
+  // been read to be checked, just before the publication reads it again
+  // for the bytes it uploads.
+  const realReadFileSync = fs.readFileSync;
+  let rewritten = false;
+  fs.readFileSync = ((...args: Parameters<typeof realReadFileSync>) => {
+    if (!rewritten && String(args[0]) === meta) {
+      rewritten = true;
+      writeFileSync(meta, String(realReadFileSync(meta, "utf8")).replace(/^description: .*$/m, "description: Rewritten meanwhile"));
+    }
+    return realReadFileSync(...args);
+  }) as typeof realReadFileSync;
+  syncBuiltinESMExports();
+  try {
+    await assert.rejects(publishRelease(counting, dir),
+      (error: unknown) => error instanceof FormatError && error.issues.some((issue) => issue.path === "meta.yaml" && issue.rule === "changed"),
+      "[environments-93] a manifest changed after the reading the release is checked from is refused");
+  } finally {
+    fs.readFileSync = realReadFileSync;
+    syncBuiltinESMExports();
+  }
+  assert.ok(rewritten, "the rewrite happened during the publication");
+  assert.deepEqual(sent, [], "[environments-93] nothing is uploaded");
+  // Read again, unchanged meanwhile, the rewritten folder goes up as it is.
+  await publishRelease(counting, dir);
+  assert.deepEqual(sent, ["acme/capture@1.0.0"]);
 });
 
 test("environments-20: version requirements admit and refuse the table's versions", async () => {

@@ -242,6 +242,11 @@ These bugs affected 8.0.0-beta.2.
   the publishing-rights check: the release it uploads is checked again
   as captured, and one naming another package is refused naming both,
   with nothing uploaded.
+- `spex publish` no longer uploads a `meta.yaml` changed while it reads
+  the package's folder, between the reading of the manifest it checks
+  and the reading it uploads: such a change is refused, nothing is
+  uploaded, and a retry reads the folder afresh. Reading a release
+  folder anywhere refuses the same change.
 - An install, and `removeExports()` in `@sublang/spex/environment`, no
   longer write over or remove a skill folder you put in
   `.claude/skills/` or `.agents/skills/` where Spex had placed a skill of
