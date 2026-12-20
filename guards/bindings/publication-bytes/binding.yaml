@@ -5,7 +5,7 @@
 # a project developing the spec package acme/kit, which `spex export`
 # built into spex-packages/acme/kit/ with its meta.yaml, to which the
 # person added a comment and which is checked out with Windows line
-# endings, its README.md, its LICENSE and its skill, on a device
+# endings, its README.md and its skill, on a device
 # signed in for publishing at the registry the project's spex.yaml names,
 # as an account that registry lets publish to `acme`, while the person
 # may rewrite that README.md, the description in its meta.yaml or the
@@ -21,10 +21,13 @@ values:
   # rewrites during this publication, and no other file, where that
   # differs from `begun`;
   # `supplied`: every file as the folder held it when this publication
-  # began, and no other file, but meta.yaml, whose lines but those that
-  # set the org or the license at the start of a line are those it held,
-  # line endings included, and which reads as it read with the org and
-  # license the host supplied;
+  # began, and no other file, but meta.yaml, which holds exactly the
+  # bytes it held with the org and license the host supplied set as
+  # environments-93 says: the line of a field already holding its
+  # supplied value as it was, the text of a value holding another
+  # replaced by the supplied one written as a JSON string, and an absent
+  # field added as a line `<field>: <value as a JSON string>` in the
+  # file's first line ending after the mapping's last line;
   # `other`: anything else, a file missing, added or with other bytes.
   release:
     declared: [begun, edited, supplied, other]

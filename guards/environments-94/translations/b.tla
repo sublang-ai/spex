@@ -20,8 +20,9 @@ Legal(s, e) ==
 \* release from those bytes, reads each file again and refuses one whose
 \* digest changed, and packs the first readings, checked against them,
 \* for registry.publish. A host's publication with org `acme` and license
-\* `MIT` takes the same capture, setPublicationFields replacing only the
-\* license's value in meta.yaml since the org is already `acme`.
+\* `MIT` takes the same capture; setPublicationFields leaves the org's
+\* line, already `acme`, and writes `"MIT"` in place of the license's
+\* value text alone, every other byte of meta.yaml kept.
 Effect(s, e) ==
   IF e.event = "publish" \/ e.event = "proceed"
   THEN [held |-> TRUE, sent |-> FALSE, release |-> Missing]
@@ -50,10 +51,11 @@ While(s, e) == TRUE
 
 \* environments-93: what goes up is the capture's bytes, the folder as
 \* the publication began, but for "an org and license" the publication
-\* "explicitly supplies", set in `meta.yaml` with "nothing else in it
-\* changing"; and nothing goes up where "any reading of a file by the
-\* capture ... returned other bytes than its first reading", which
-\* `finish` reports as `seen`.
+\* "explicitly supplies", each value's text replaced "by the value
+\* written as a JSON string" where `meta.yaml` holds another, "nothing
+\* else in it changing", which is `supplied`; and nothing goes up where
+\* "any reading of a file by the capture ... returned other bytes than
+\* its first reading", which `finish` reports as `seen`.
 Shall(s, e, f) ==
   /\ (f.sent = TRUE /\ e.event = "supply") => f.release = "supplied"
   /\ (f.sent = TRUE /\ e.event # "supply") => f.release = "begun"

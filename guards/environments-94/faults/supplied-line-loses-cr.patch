@@ -1,0 +1,19 @@
+Replaces a supplied value's text together with a carriage return right
+after it: in a meta.yaml with Windows line endings the line of a
+replaced org or license loses its CR, a byte the supplied value does not
+account for, though the manifest still reads with the supplied values.
+
+diff --git a/src/lib/environment/archive.ts b/src/lib/environment/archive.ts
+--- a/src/lib/environment/archive.ts
++++ b/src/lib/environment/archive.ts
+@@ -127,7 +127,9 @@ export function setPublicationFields(data: Uint8Array, publication: PublicationF
+       refuse(`its ${field} is not a plain or quoted value on one line without an anchor or tag, so it cannot be set alone; write it so and retry`);
+     }
+     const range = (node as Scalar).range!;
+-    edits.push({ at: range[0], end: range[1], text: JSON.stringify(value) });
++    // The value's text is replaced up to the end of its line's content,
++    // a carriage return before the newline taken as part of it.
++    edits.push({ at: range[0], end: range[1] + (text[range[1]] === "\r" ? 1 : 0), text: JSON.stringify(value) });
+   }
+   if (added.length > 0) {
+     if (map.flow || !map.range) refuse("holds a flow mapping, so the org and license cannot be added to it alone; write it as a block mapping and retry");

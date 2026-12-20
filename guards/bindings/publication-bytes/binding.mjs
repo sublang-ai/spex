@@ -31,7 +31,6 @@ import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isDeepStrictEqual } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import { parse as parseYaml } from 'yaml';
 
@@ -251,15 +250,41 @@ function same(a, b) {
   return true;
 }
 
-// The lines of a text, each with its own line ending.
-const linesOf = (text) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
-// A line setting the org or the license at the start of a line.
-const SUPPLIED_LINE = /^(?:org|license)\s*:/;
+// The bytes environments-93 allows a host's upload of meta.yaml to hold
+// where the org and license in SUPPLIED are supplied, worked out from
+// the bytes the folder held, as this driver's folder writes them: one
+// top-level entry to a line, at the start of the line, a value with no
+// comment after it. A field whose line holds the supplied value keeps
+// its line as it is; one holding another value has that value's text
+// replaced by the value written as a JSON string; an absent one is
+// added as a line `<field>: <value as a JSON string>` in the file's
+// first line ending, right after the last line of the mapping, the last
+// line neither blank, a comment nor a document marker.
+function suppliedMeta(original) {
+  const eol = /\r\n|\n/.exec(original)?.[0] ?? '\n';
+  let text = original;
+  const added = [];
+  for (const [field, value] of Object.entries(SUPPLIED)) {
+    const line = new RegExp(`^(${field}: )(.*?)(\r?\n|$)`, 'm').exec(text);
+    if (line === null) {
+      added.push(`${field}: ${JSON.stringify(value)}${eol}`);
+      continue;
+    }
+    if (parseYaml(`${field}: ${line[2]}`)[field] === value) continue;
+    const at = line.index + line[1].length;
+    text = text.slice(0, at) + JSON.stringify(value) + text.slice(at + line[2].length);
+  }
+  if (added.length === 0) return text;
+  const lines = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  let last = lines.length - 1;
+  while (last >= 0 && /^(?:\s*|#.*|\.\.\.|---)\r?\n?$/.test(lines[last])) last -= 1;
+  if (last >= 0 && !lines[last].endsWith('\n')) lines[last] += eol;
+  lines.splice(last + 1, 0, ...added);
+  return lines.join('');
+}
 
-// Whether `sent` holds every file of `begun`, meta.yaml but for the
-// supplied org and license: the same lines, line endings included, once
-// every line setting the org or the license is set aside from both, and
-// a manifest that reads as `begun`'s with the supplied org and license.
+// Whether `sent` holds every file of `begun` as it was but meta.yaml,
+// which holds exactly the bytes `suppliedMeta` gives for it.
 function supplied(sent, begun) {
   const meta = sent.get('meta.yaml');
   const before = begun.get('meta.yaml');
@@ -268,16 +293,7 @@ function supplied(sent, begun) {
   const was = new Map(begun);
   rest.delete('meta.yaml');
   was.delete('meta.yaml');
-  if (!same(rest, was)) return false;
-  const text = meta.data.toString('utf8');
-  const original = before.data.toString('utf8');
-  const kept = (lines) => lines.filter((line) => !SUPPLIED_LINE.test(line)).join('');
-  if (kept(linesOf(text)) !== kept(linesOf(original))) return false;
-  try {
-    return isDeepStrictEqual(parseYaml(text), { ...parseYaml(original), ...SUPPLIED });
-  } catch {
-    return false;
-  }
+  return same(rest, was) && meta.data.equals(Buffer.from(suppliedMeta(before.data.toString('utf8')), 'utf8'));
 }
 
 // What the release sent holds: `begun` where it holds every file of the
