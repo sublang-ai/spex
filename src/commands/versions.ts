@@ -2,10 +2,11 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 import {
-  BUILTIN_PACKAGE_NAME, compareVersions, isPathRequest, isRegistrySource, lockedYank,
-  parseRequirement, parseVersion, REQUESTS_FILE, satisfies,
+  BUILTIN_PACKAGE_NAME, compareVersions, isPathRequest, isRegistrySource,
+  parseRequirement, parseVersion, REQUESTS_FILE, resolve, satisfies,
   type Conflict, type ConflictRequirement, type Lock, type Requests, type Resolution, type VersionIndexEntry, type VersionResource,
 } from "../lib/environment/index.js";
+import { lockedYank } from "../lib/environment/install.js";
 import type { Environment } from "./environment.js";
 import { terminalText } from "./run.js";
 
@@ -64,6 +65,19 @@ export async function yankLines(env: Environment, origin: string, lock: Lock, so
   return lines.flat();
 }
 
+/** Another request may require this package through a release the
+ * failed search never reached. Try just the proposed correction without
+ * publishing a lock or changing the original failure on a read error. */
+async function pinFits(env: Environment, origin: string, requests: Requests, name: string, version: string): Promise<boolean> {
+  if (!Object.keys(requests.packages).some((other) => other !== name)) return true;
+  const alias = requests.packages[name]?.alias;
+  const packages = { ...requests.packages, [name]: { version, ...(alias && { alias }) } };
+  try {
+    const result = await resolve({ requests: { ...requests, packages }, registry: env.registryAt(origin), pathRoot: env.root, git: env.git });
+    return result.ok;
+  } catch { return false; }
+}
+
 /** Explain a bare add or a single unmet requirement from the index that
  * failed it. A pin for a dependency cannot relax its parent's requirement. */
 export async function versionFailure(
@@ -99,7 +113,7 @@ export async function versionFailure(
   } else if (!need) reason = "has no published versions";
   else reason = requirement?.op === "exact" ? "has no such version" : "has no matching version";
 
-  const pin = stable ?? choices[0];
+  let pin = stable ?? choices[0];
   const previous = context?.previous;
   const source = previous?.source;
   const locked = source && isRegistrySource(source) && source.registry === origin ? source.version : undefined;
@@ -111,6 +125,11 @@ export async function versionFailure(
   const list = examples.map((entry) => entry === yank && why ? `${entry.version}: ${why}` : entry.version).join(", ");
   const label = yanked || prereleases ? "" : pin?.yanked ? "yanked " : "found ";
   let shown = pin ? ` (${label}${list}${choices.length > examples.length ? ", …" : ""})` : "";
+  if (yanked && active.length) {
+    active.sort((a, b) => compareVersions(b.version, a.version));
+    shown += `. Active: ${active.slice(0, 3).map((entry) => entry.version).join(", ")}`;
+    if (saved) pin = active.find((entry) => !parseVersion(entry.version).prerelease.length) ?? active[0]!;
+  }
   let action: string;
   if (parent && context) {
     const source = context.requests.packages[parent];
@@ -120,17 +139,10 @@ export async function versionFailure(
       : `choose a different release of ${parent}${where} or ask its publisher to update the requirement`;
   } else if (!pin) {
     action = `ask the publisher of ${name} for an available release`;
-  } else if (context && Object.keys(context.requests.packages).some((requested) => requested !== name)) {
-    // Other requests may require this package through releases that the
-    // failed search never reached. The index alone cannot justify a pin.
+  } else if (context && !await pinFits(env, origin, context.requests, name, pin.version)) {
     action = saved
       ? `choose a version of ${name} compatible with the other requests in spex.yaml, then spex update`
       : `choose a version of ${name} compatible with the other requests in spex.yaml`;
-  } else if (saved && yanked && active.length) {
-    active.sort((a, b) => compareVersions(b.version, a.version));
-    const alternative = active.find((entry) => !parseVersion(entry.version).prerelease.length) ?? active[0]!;
-    shown += `. Active: ${active.slice(0, 3).map((entry) => entry.version).join(", ")}`;
-    action = `set ${name} to ${alternative.version} in spex.yaml, then spex update`;
   } else {
     const fix = saved ? `set ${name} to ${pin.version} in spex.yaml, then spex update` : `spex add ${name}@${pin.version}`;
     action = pin.yanked ? `to use a yanked version, ${saved ? "" : "run "}${fix}` : fix;

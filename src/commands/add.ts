@@ -22,7 +22,7 @@ import {
   type Request,
 } from "../lib/environment/index.js";
 import { actualPath, Environment, incompatibleReleases, legacyFolder } from "./environment.js";
-import { editLines, leftToAppLines, missingPathLines, settle, type RequestEdit } from "./settle.js";
+import { editLines, settle, type RequestEdit } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
 import { versionFailure } from "./versions.js";
 
@@ -32,8 +32,6 @@ export async function settleAndTell(env: Environment, edit: RequestEdit): Promis
   const settled = await settle(env, "resolve", edit);
   if (settled === null) return;
   const lines = editLines(env.root, settled, edit);
-  lines.push(...missingPathLines(settled), ...leftToAppLines(env.root, settled));
-  if (lines.length === 0) lines.push("Nothing changed.");
   console.log([...lines, ...settled.warnings].join("\n"));
 }
 

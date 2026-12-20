@@ -49,7 +49,9 @@ The CLI offers top-level verbs for the current folder.
 Use the same action names and familiar words as the IDE’s Packages tab so switching hosts needs no new vocabulary.
 For example, say `update` and show what was added, installed, changed or removed.
 The list describes the folder’s files as they stand, including edited specs and pending versions.
-To warn about yanked releases it also asks the project's registry about versions locked from there, falling back to cached information. These notices do not determine what is installed or change project files.
+For releases locked from the project's registry, list asks that registry about yanks and checks its records for discrepancies that would prevent installation.
+It falls back to cached information when available.
+These reads do not determine what is installed or change project files.
 
 | Verb | Meaning |
 | --- | --- |

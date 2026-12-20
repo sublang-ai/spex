@@ -381,7 +381,7 @@ test("cli-18: version failures show usable exact pins for prereleases and yanked
   await refused(yanked, ["add", "acme/tool"], `acme/tool at ${REGISTRY} has only yanked versions (1.2.0) — ${advice}`);
   seed(yanked, "acme/tool", "1.0.0");
   await refused(yanked, ["add", "acme/tool@^1.2.0"],
-    `you asked for acme/tool@^1.2.0, but ${REGISTRY} has only yanked matches (1.2.0) — ${advice}`);
+    `you asked for acme/tool@^1.2.0, but ${REGISTRY} has only yanked matches (1.2.0). Active: 1.0.0 — ${advice}`);
   assert.ok((await ok(yanked, "add", "acme/tool@1.2.0")).includes("acme/tool 1.2.0 was yanked"));
 });
 
@@ -447,6 +447,38 @@ test("cli-18: yank update explains a transitive downgrade from a pre-yank lock",
   const output = await ok(f, "update");
   assert.ok(output.includes("Updated acme/tool 1.2.0 → 1.1.0"));
   assert.ok(output.includes("acme/tool 1.2.0 was yanked: broken build"));
+});
+
+test("cli-18: a failed yank reason lookup preserves update selection and refusal", async () => {
+  for (const requirement of ["^1.0.0", "^1.2.0"]) {
+    const f = await fixture({ "acme/tool": { version: requirement } });
+    for (const version of ["1.1.0", "1.2.0"]) seed(f, "acme/tool", version);
+    await ok(f, "update");
+    assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages["acme/tool"].source.version, "1.2.0");
+    f.registry.script.yank("acme/tool", "1.2.0", "broken build");
+    rmSync(join(f.home, "cache", "registry"), { recursive: true });
+    const route = "/api/v1/packages/acme/tool/1.2.0";
+    f.registry.script.answer(route, { status: 503, body: RAW });
+    f.registry.script.clearRequests();
+    const previous = snapshot(f.dir);
+    const result = await run(f, "update");
+    assert.deepEqual(f.registry.script.requests.filter((request) => request === `GET ${route}`), [`GET ${route}`],
+      "the uncached reason lookup actually receives the failed response");
+    assert.doesNotMatch(result.stdout + result.stderr, /RAW_REGISTRY_FAILURE_MUST_NOT_ESCAPE|Error:|fetch failed|ECONN\w*|retry|broken build/);
+    if (requirement === "^1.0.0") {
+      assert.equal(result.code, 0, result.stdout + result.stderr);
+      assert.equal(result.stderr, "");
+      assert.ok(result.stdout.includes("Updated acme/tool 1.2.0 → 1.1.0"));
+      assert.ok(result.stdout.includes("Warning: acme/tool 1.2.0 was yanked"));
+      assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages["acme/tool"].source.version, "1.1.0");
+      assert.equal(snapshot(f.dir)["spex.yaml"], previous["spex.yaml"]);
+    } else {
+      assert.equal(result.code, 1, result.stdout + result.stderr);
+      assert.equal(result.stdout, "");
+      assert.equal(result.stderr, `spex update: spex.yaml requests acme/tool@^1.2.0, but ${REGISTRY} has only yanked matches (1.2.0). Active: 1.1.0 — set acme/tool to 1.1.0 in spex.yaml, then spex update\n`);
+      assert.deepEqual(snapshot(f.dir), previous, "the refused update preserves the request, lock and installation");
+    }
+  }
 });
 
 test("cli-18: yank saved range refusal names the reason and active recovery without changing the project", async () => {
@@ -738,6 +770,37 @@ test("cli-15: default search keeps the query and registry order, omits legacy re
     "",
   ].join("\n"), "[cli-7] registry order and only compatible eligible versions, newest first");
   assert.deepEqual(snapshot(f.dir), previous, "[cli-7] search writes nothing");
+});
+
+test("cli-18: an unrelated request keeps usable version advice for exact, prerelease and yanked requests", async () => {
+  const other = { "acme/parent": { version: "1.0.0", alias: { "skills/help": "parent-help" } } };
+  for (const prerelease of [false, true]) {
+    const f = await fixture(other);
+    seedParent(f, "1.0.0", {});
+    const pin = prerelease ? "1.0.0-beta.1" : "1.0.0";
+    seed(f, "acme/tool", pin);
+    const cause = prerelease
+      ? `acme/tool at ${REGISTRY} has only prereleases (${pin})`
+      : `you asked for acme/tool@9.9.9, but ${REGISTRY} has no such version (found ${pin})`;
+    await refused(f, ["add", prerelease ? "acme/tool" : "acme/tool@9.9.9"], `${cause} — spex add acme/tool@${pin}`);
+    await ok(f, "add", `acme/tool@${pin}`);
+  }
+
+  for (const constrained of [false, true]) {
+    const f = await fixture({ ...other, "acme/tool": { version: "^1.1.0" } });
+    seedParent(f, "1.0.0", constrained ? { "acme/tool": "^1.1.0" } : {});
+    for (const version of ["1.0.0", "1.1.0"]) seed(f, "acme/tool", version);
+    await ok(f, "install");
+    f.registry.script.yank("acme/tool", "1.1.0", "broken build");
+    const action = constrained ? "choose a version of acme/tool compatible with the other requests in spex.yaml" : "set acme/tool to 1.0.0 in spex.yaml";
+    await refused(f, ["update"],
+      `spex.yaml requests acme/tool@^1.1.0, but ${REGISTRY} has only yanked matches (1.1.0: broken build). Active: 1.0.0 — ${action}, then spex update`);
+    if (!constrained) {
+      const file = join(f.dir, "spex.yaml");
+      writeFileSync(file, readFileSync(file, "utf8").replace("^1.1.0", "1.0.0"));
+      assert.ok((await ok(f, "update")).includes("Updated acme/tool 1.1.0 → 1.0.0"));
+    }
+  }
 });
 
 test("cli-18: missing direct versions have the same cause before or after a requiring request, without an unproved pin", async () => {

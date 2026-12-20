@@ -16,9 +16,10 @@
 // Update, else `spex install`.
 
 import {
-  BUILTIN_PACKAGE_NAME, cachedLockedVersion, isGitRequest, isPathRequest, isPathSource, isRegistrySource,
-  inspectEnvironment, RegistryError, registryInventoryMismatch, storedManifestMismatch, type Request, type VersionResource,
+  BUILTIN_PACKAGE_NAME, isGitRequest, isPathRequest, isPathSource, isRegistrySource,
+  inspectEnvironment, RegistryError, type Request, type VersionResource,
 } from "../lib/environment/index.js";
+import { cachedLockedVersion, registryInventoryMismatch, storedManifestMismatch } from "../lib/environment/install.js";
 import { Environment, inputRefusal, legacyFolder } from "./environment.js";
 import { gitLabel, gitLocators, placeText, skillPlaces, sourceLabel, specLines, table, unnamedText } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";

@@ -27,6 +27,7 @@ import {
   GitSourceError,
   install,
   InstallError,
+  InstalledTreeBusyError,
   LockMismatchError,
   installedPackages,
   isGitRequest,
@@ -65,7 +66,6 @@ import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type Fi
 import type { AuthScope } from "../lib/git-host.js";
 import { incompatibleReleases, legacyFolder, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
-import { InstalledTreeBusyError } from "../lib/environment/install-record.js";
 import { LOCK_RECOVERY, lockedVersionFailure, versionFailure, yankLines } from "./versions.js";
 
 /** `install`: resolve only where the lock is missing or stale;
@@ -225,6 +225,7 @@ async function conflictMessage(
 ): Promise<string> {
   const causes = new Set<string>();
   const grouped = new Map<string, Set<string>>();
+  const diagnosed = new Set<string>();
   for (const { name, requirements, placement, incompatible, versions, unmatched } of conflicts) {
     if (placement?.kind === "alias") {
       const paths = placement.targets.map((path) => path === "spec" ? "spec (global skill only)" : path);
@@ -240,7 +241,13 @@ async function conflictMessage(
       causes.add(`skill ${name} would be placed by ${providers.join(" and ")} — ${action}`);
     } else if (incompatible) causes.add(incompatibleReleases(name, incompatible).message);
     else if (versions) {
-      causes.add(await versionFailure(env, origin, name, versions, { need: unmatched ?? requirements[0], requests, adding, previous: previous?.packages[name] }));
+      const need = unmatched ?? requirements[0];
+      // Several rejected releases can lead to the same direct request.
+      if (need?.by === REQUESTS_FILE) {
+        if (diagnosed.has(name)) continue;
+        diagnosed.add(name);
+      }
+      causes.add(await versionFailure(env, origin, name, versions, { need, requests, adding, previous: previous?.packages[name] }));
     } else {
       const details = grouped.get(name) ?? new Set<string>();
       for (const { by, version, requirement } of requirements) {
@@ -570,17 +577,21 @@ export function specText(placement: SpecPlacement): string {
   }
 }
 
+function languageFallback(placement: SpecPlacement): string | undefined {
+  const fallback = placement.choice?.fallback;
+  if (!fallback) return;
+  const tags = fallback.available.length ? `offers ${fallback.available.join(", ")}` : "has no language tags";
+  return `language ${fallback.requested} unavailable — using original. This release ${tags}.`;
+}
+
 /** The lines beneath a package of its provided spec (cli-2, cli-4,
  * cli-6): where it stands, then one line per package its links wait
  * for, with the command adding it. */
 export function specLines(placements: readonly SpecPlacement[], name: string, indent = "  "): string[] {
   return placements.filter((placement) => placement.name === name).flatMap((placement) => {
     const lines = [`${indent}${specText(placement)}`];
-    const fallback = placement.choice?.fallback;
-    if (fallback) {
-      const tags = fallback.available.length ? `offers ${fallback.available.join(", ")}` : "has no language tags";
-      lines.push(`${indent}language ${fallback.requested} unavailable — using original. This release ${tags}.`);
-    }
+    const fallback = languageFallback(placement);
+    if (fallback) lines.push(indent + fallback);
     for (const wait of placement.waiting) {
       lines.push(`${indent}${wait.count === 1 ? "1 link waits" : `${wait.count} links wait`} for ${wait.name} — spex add ${wait.name}`);
     }
@@ -638,10 +649,13 @@ export function changeLine(change: LockChange, lock?: Lock, added?: ReadonlySet<
 /** A language preference can change the text at the same version. */
 export function sameVersionSpecs(settled: Settled, changes: LockChange[], requested?: string): string[] {
   const written = new Set(settled.exported.writtenSpecs);
-  if (!written.size) return [];
   const reported = new Set(changes.map((change) => change.name));
   return settled.exported.specs.flatMap((spec) => {
-    if (spec.state !== "placed" || !written.has(spec.path) || reported.has(spec.name) || (requested && spec.name !== requested)) return [];
+    if (spec.state !== "placed" || reported.has(spec.name) || (requested && spec.name !== requested)) return [];
+    if (!written.has(spec.path)) {
+      const fallback = languageFallback(spec);
+      return fallback ? [`Warning: ${spec.name}: ${fallback}`] : [];
+    }
     return [spec.name, ...specLines([spec], spec.name)];
   });
 }
@@ -677,13 +691,15 @@ export function editLines(root: string, settled: Settled, { prior, name, request
     if (!settled.install.unchanged) lines.push("Reinstalled packages");
     if (settled.exported.changed) lines.push("Updated package placements");
   }
-  if (request) lines.push(...sameVersionSpecs(settled, changes, name));
   const states = packageStates(root, settled.lock);
   for (const change of changes) {
     lines.push(changeLine(change, settled.lock, added), ...specLines(settled.exported.specs, change.name));
     if (change.to === null) continue;
     lines.push(...skillLines(root, settled.lock, change.name, states.get(change.name)!));
   }
+  lines.push(...missingPathLines(settled), ...leftToAppLines(root, settled));
+  if (lines.length === 0) lines.push("Nothing changed.");
+  if (request) lines.push(...sameVersionSpecs(settled, changes, name));
   return lines;
 }
 

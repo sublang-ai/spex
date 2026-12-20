@@ -45,6 +45,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Spex placed in an agent folder and that still stand there as its own,
   and `PLACED_MARK`, the name of the `.spex-placed` file each such
   folder holds.
+- Library callers can distinguish `MissingDependencyError` and
+  `LockMismatchError`, inspect the unmet requirement in a resolution
+  conflict and see which spec copies placement wrote in
+  `ExportReport.writtenSpecs`.
+- `install()` and `exportEnvironment()` can throw `InstalledTreeBusyError`
+  from `@sublang/spex/environment`, with code `installed_tree_busy` and
+  the installed tree's path in `file`, after waiting one second for
+  another writer. Wait for that writer to finish, then retry.
 
 ### Changed
 
@@ -142,10 +150,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   failures, report actual repairs and show the selected spec language.
   Search keeps control characters out of results. Publish rejects
   invalid UTF-8 in the manifest before uploading.
-- Library callers can distinguish `MissingDependencyError` and
-  `LockMismatchError`, inspect the unmet requirement in a resolution
-  conflict and see which spec copies placement wrote in
-  `ExportReport.writtenSpecs`.
 
 These bugs affected 8.0.0-beta.2.
 

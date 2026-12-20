@@ -290,8 +290,10 @@ installed version.
   may already be in place. Review any reported edits, close programs
   using the destination and check write access before retrying.
   If no version fits your request, Spex explains why and shows
-  available versions. If you requested other packages too, choose a
-  version that meets their requirements. For a prerelease, give its
+  available versions. If you requested other packages too, Spex checks
+  that the suggested version resolves with them. If it cannot confirm
+  a match, check their requirements before choosing a version.
+  For a prerelease, give its
   full version, for example `spex add my-org/toolkit@1.2.0-beta.1`. A bare add and
   ranges such as `^1.2.0` and `~1.2.0` skip yanked versions. An exact
   version or a lock can still select one. Spex warns you when it knows
@@ -312,10 +314,12 @@ installed version.
   version changed. `Up to date` means no version moved. Spex separately
   reports `Updated spex.lock` for a lock repair and shows any spec
   rewritten at the same version, for example after a language change.
-  It takes no package name. If a publisher yanks a
-  release, a range can move you back to an older version. If the range
-  excludes every active version, choose a compatible version, edit
-  `spex.yaml` and run `spex update` again.
+  Both `add` and `update` warn when the requested language is unavailable,
+  even when the original is already in place.
+  `spex update` takes no package name. If a publisher yanks a release,
+  a range can move you back to an older version. If only yanked releases
+  match, Spex lists active alternatives when available. Set a compatible
+  version in `spex.yaml` and run `spex update` again.
 - `spex list` heads with the folder and the registry, then lists what
   is **Added** to `spex.yaml`, what is **Installed** with its version
   and source — from the registry, from a folder, from Git or built in —

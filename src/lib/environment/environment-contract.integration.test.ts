@@ -34,6 +34,7 @@ import {
   gitSource,
   install,
   InstallError,
+  InstalledTreeBusyError,
   lockStoreKeys,
   moduleLocations,
   ORGS_TIMEOUT_MS,
@@ -1162,12 +1163,35 @@ test("environments-12: a registry answering invalid_token, token_revoked or reau
   }
 });
 
+test("environments-21: a busy install throws the public error without changing the environment", async () => {
+  await publishSimple("acme/busy-install", "1.0.0");
+  const home = makeHome();
+  const lock = locked(await resolveText(home.clone, requestsYaml({ "acme/busy-install": { version: "1.0.0" } })));
+  await writeLock(join(home.clone, "spex.lock"), lock);
+  const options = { root: home.clone, lock, store: home.store, cache: home.cache, registry: client, git: gitSource(home.cache), pathRoot: null };
+  mkdirSync(join(home.clone, ".spex"), { recursive: true });
+  const file = join(home.clone, ".spex", "packages.lock");
+  writeFileSync(file, JSON.stringify({ host: "another-machine", pid: 1, createdAt: new Date().toISOString() }));
+  const before = snapshot(home.clone);
+  const started = Date.now();
+  await assert.rejects(installAsOnDisk(options), (error: unknown) => {
+    assert.ok(error instanceof InstalledTreeBusyError);
+    assert.equal(error.code, "installed_tree_busy");
+    assert.equal(error.file, join(home.clone, ".spex", "packages"));
+    return true;
+  });
+  assert.ok(Date.now() - started < 5000, "a busy writer has a bounded wait");
+  assert.deepEqual(snapshot(home.clone), before, "the install leaves the writer and environment intact");
+  rmSync(file);
+  await installAsOnDisk(options);
+  assert.ok(existsSync(join(home.clone, ".spex", "packages", "acme", "busy-install", "meta.yaml")), "retry succeeds after the writer finishes");
+});
+
 test("environments-21: writer sidecars bound busy waits, recover dead, self and aged holders, and keep fresh live owners", async () => {
   const { hostname } = await import("node:os");
   const { spawn } = await import("node:child_process");
   const { once } = await import("node:events");
   const { utimesSync } = await import("node:fs");
-  const { InstalledTreeBusyError } = await import("./install-record.js");
   await publishSimple("acme/writer-lock", "1.0.0");
   const home = makeHome();
   const lock = locked(await resolveText(home.clone, requestsYaml({ "acme/writer-lock": { version: "1.0.0" } })));
@@ -1274,7 +1298,6 @@ test("environments-21: an overlapping install and placement preserve the winner'
 
 test("environments-21: active self ownership is kept on nested placement and a replacement sidecar survives release", async () => {
   const { renameSync } = await import("node:fs");
-  const { InstalledTreeBusyError } = await import("./install-record.js");
   await publishSimple("acme/sidecar-owner", "1.0.0");
   const home = makeHome();
   const lock = locked(await resolveText(home.clone, requestsYaml({ "acme/sidecar-owner": { version: "1.0.0" } })));

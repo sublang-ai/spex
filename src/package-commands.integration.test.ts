@@ -772,16 +772,28 @@ test("cli-15: spec language choices name exact tags and explain fallback on add,
   assert.equal(await ok(dir, "update"), "Up to date\nUpdated spex.lock\n");
   await listed("original");
 
-  await fixture([]);
+  // The original is already in place. A miss still needs explaining,
+  // separately from what moved or was written.
   preference("fr");
+  const warning = `Warning: ${name}: language fr unavailable — using original. This release offers en, zh, zh-CN, zh-TW.\n`;
+  const placedBytes = readFileSync(placed);
+  assert.equal(await ok(dir, "update"), `Up to date\nUpdated spex.lock\n${warning}`);
+  assert.deepEqual(readFileSync(placed), placedBytes);
+  const unchanged = stamps(dir);
+  assert.equal(await ok(dir, "update"), `Up to date\n${warning}`);
+  assert.equal(await ok(dir, "add", name, "--path", "local"), `Nothing changed.\n${warning}`);
+  assert.deepEqual(stamps(dir), unchanged);
+
+  await fixture([]);
   const untagged = "language fr unavailable — using original. This release has no language tags.";
-  assert.equal(await ok(dir, "update"), "Up to date\nUpdated spex.lock\n");
+  assert.equal(await ok(dir, "update"), `Up to date\nWarning: ${name}: ${untagged}\n`);
   check(await ok(dir, "install"), "original", untagged);
   await listed("original", untagged);
 
   const noClaim = (output: string): void => assert.doesNotMatch(output, /\(original\)|\(zh-Hans\)|language fr unavailable|using original|This release/);
   writeFileSync(placed, `${readFileSync(placed, "utf8")}\nOur edit.\n`);
   noClaim(await ok(dir, "install"));
+  noClaim(await ok(dir, "update"));
   noClaim(await ok(dir, "list"));
   await ok(dir, "remove", name);
   writeFileSync(placed, "Our own greeting.\n");

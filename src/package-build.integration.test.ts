@@ -103,7 +103,9 @@ test("cli-19: the scaffold's files and the library's modules resolve by name fro
     'for (const name of ["environment", "files", "instance", "git-host", "home-file", "words", "guards", "testing"]) {',
     "  out[name] = Object.keys(await import(`@sublang/spex/${name}`)).length;",
     "}",
-    'out.migrate = typeof (await import("@sublang/spex/environment")).migrateRelease;',
+    'const environment = await import("@sublang/spex/environment");',
+    "out.migrate = typeof environment.migrateRelease;",
+    "out.environmentNames = Object.keys(environment);",
     'out.guard = Object.keys(await import("@sublang/spex/testing/exit-guard"));',
     "console.log(JSON.stringify(out));",
   ].join("\n"));
@@ -111,6 +113,16 @@ test("cli-19: the scaffold's files and the library's modules resolve by name fro
   assert.equal(result.status, 0, result.stderr);
   const out = JSON.parse(result.stdout);
   assert.equal(out.migrate, "function");
+  for (const name of [
+    "ENGINE_LINKS_EXCLUDE", "INSTALL_RECORD", "InstallError", "LockMismatchError",
+    "install", "installedPackages", "missingPathSources", "prepareEnvironment", "recordedPackages",
+    "InstalledTreeBusyError", "MissingDependencyError",
+  ]) {
+    assert.ok(out.environmentNames.includes(name), `[cli-14] ${name} is public`);
+  }
+  for (const name of ["cachedLockedVersion", "lockedYank", "registryInventoryMismatch", "storedManifestMismatch"]) {
+    assert.ok(!out.environmentNames.includes(name), `[cli-14] ${name} stays internal`);
+  }
   assert.deepEqual(out.guard, [], "the installed test-runner preload is a side-effect-only module");
   for (const name of ["@sublang/spex/scaffold/specs/meta.md", "@sublang/spex/scaffold/i18n/zh/specs/meta.md"]) {
     assert.ok(!relative(join(MODULES, "@sublang", "spex"), out[name].file).startsWith(".."), `[cli-14] ${name} resolves inside the installed package`);
