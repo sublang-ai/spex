@@ -182,6 +182,7 @@ When `spex publish [<org>/<pkg>] [--registry <url>] [--dry-run]` runs, the CLI s
 - For a missing requested folder, give the path repair and removal advice in [[cli-13](#cli-13)] even when an export exists. Suggest export for a missing default folder.
 - Both a dry run and publication refuse a manifest with invalid UTF-8 [[environments-1](environments.md#environments-1)] locally, naming `meta.yaml` and the required encoding before any registry request.
 - A signed-in dry run and each upload check the org against the selected registry's current authorized namespaces, distinguishing denial from an unavailable answer [[environments-47](environments.md#environments-47)]. An unsigned dry run states that publishing rights are unchecked. Sign-in guidance for unsigned previews and missing or expired grants names `spex login --registry <origin>` for the chosen registry [[cli-10](#cli-10)].
+- In a dry run, list each captured path with its byte size, then the file count and total bytes before packaging. State which local and rights checks passed and that the registry checks upload limits and duplicate versions on upload. Do no version lookup or registry limit check in the preview.
 - Refusals before publication name the rule for no folder found, a folder whose `meta.yaml` names another package [[environments-74](environments.md#environments-74)], a folder that is no readable format 3 release [[environments-1](environments.md#environments-1)] with migration guidance for format 2 [[environments-80](environments.md#environments-80)], a `meta.yaml` without `description` or `license`, no name while `spex-packages/` holds no package or several, those listed, or the device not signed in for an upload at the selected registry.
 
 ### A device at a service
@@ -266,7 +267,7 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | the registry rejects the sign-in (`401` or `403 reauth_required`) | `sign-in expired at <registry> — spex login`, with `--registry <origin>` for publication [[cli-9](#cli-9)] |
 | a suppressed version record [[environments-12](environments.md#environments-12)] or `410 suppressed` [[environments-89](environments.md#environments-89)] | `<org>/<pkg>@<version> is suppressed at <registry> — choose another release` |
 | `409 version_exists` | `<org>/<pkg>@<version> already exists at <registry> — publish a new version` |
-| `413 payload_too_large` | `<org>/<pkg> exceeds the archive limit at <registry> — reduce the release size` |
+| `413 payload_too_large` | `<org>/<pkg> exceeds the archive limit at <registry> — reduce the release size`, inserting ` of <n> bytes` after `limit` when the registry reports `the archive exceeds <n> bytes` [[environments-89](environments.md#environments-89)] |
 | `422 invalid_artifact` | `<registry> refused <org>/<pkg> — fix the reported issues`, listing each issue's code, message and path when supplied [[environments-89](environments.md#environments-89)] |
 | `429 rate_limited` | `too many requests to <registry> — retry later` |
 | `500 internal_error` or `502 provider_unavailable` | `<registry> could not complete the request (HTTP <status>) — retry later` |
@@ -328,7 +329,7 @@ When the packed CLI, installed into a scratch prefix from `npm pack`, runs with 
 When the packed CLI runs `publish` in a scratch environment with stand-in registry fixtures, the integration suite shall verify publication and its preflight:
 
 - A preview and upload with `--registry` use the override's registry account and origin even with a different registry in `spex.yaml`, which stays byte-identical. Without the flag, the CLI uses the configured registry or the public origin for a format 2 request file with `space` and no `registry`. An invalid override is refused before a registry request [[cli-9](#cli-9)].
-- `--dry-run` prints the registry's own display name [[cli-22](#cli-22)] and the declared files, publishing nothing [[cli-9](#cli-9)].
+- `--dry-run` prints the registry's own display name [[cli-22](#cli-22)], each captured file's path and size, the count and total bytes. Check both sign-in states, the upload-only checks and that even an existing version prompts no package lookup or upload [[cli-9](#cli-9)].
 - Give `meta.yaml` a description containing invalid UTF-8. Both preview and publication name the file and encoding without a registry request or a project edit. Saving the manifest as UTF-8 allows both to succeed [[cli-9](#cli-9)].
 - An unsigned dry run reports unchecked rights, an authorized signed-in preview succeeds, an omitted org or empty list refuses with the claim page, an unavailable authorization answer refuses as unable to check, and permission lost after preview refuses the upload [[cli-9](#cli-9)].
 - A publish lands the release there and prints its page, including with no name and one package under `spex-packages/` [[cli-9](#cli-9)].
@@ -350,6 +351,7 @@ When a forced Space login signs in against an HTTP fixture and then fails to rec
 When the packed CLI runs the outcome matrix against the stand-in registry, the integration suite shall verify exit codes `0` for success, `1` for refusal or failure and `130` for interruption, with no token in any output [[cli-13](#cli-13)]:
 
 - Exercise each case in the causes table and check its phrase on standard error, including private reads signed out and signed in at `add`, `install` and `update`, and an invalid publication with several reported issues.
+- Check the archive refusal with a registry-supplied byte limit and without one. A malformed `413` gets the protocol diagnosis with no inferred limit [[cli-13](#cli-13)].
 - Break request YAML at list and search, lock YAML at list and manifest YAML at export, publish and migration. Check one located cause and the remedy, including a repeated key, bad indentation and an unclosed mapping, with no project changes or registry requests [[cli-13](#cli-13)].
 - At list, distinguish an unreadable `spex.yaml` from an empty file, missing `format` or `packages`, quoted `"2"`, empty `packages:`, a scalar request, a trailing registry slash and `language: zh_CN`. Check local refusal without writes and follow each suggested edit [[cli-13](#cli-13)].
 - At publication preview, check the path and remedy for missing `meta.yaml`, absent, quoted, old and newer formats, missing and incomplete versions and invalid or reused translation tags. Check the same field and tag guidance on export, no writes or registry requests on refusal and a successful corrected preview [[cli-13](#cli-13)].

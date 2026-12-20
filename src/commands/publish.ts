@@ -21,6 +21,7 @@ import {
   preparePublication,
   publicationIssues,
   readReleaseFolder,
+  type ReleaseFile,
   type ReleaseManifest,
 } from "../lib/environment/index.js";
 import { registryOption } from "./auth-target.js";
@@ -79,11 +80,11 @@ export const publish: Command = async (args) => {
   }
 
   let manifest: ReleaseManifest;
-  let files: string[];
+  let files: ReleaseFile[];
   try {
     const release = await readReleaseFolder(folder);
     manifest = release.manifest;
-    files = release.files.map((file) => file.path).sort();
+    files = release.files;
   } catch (error) {
     if (error instanceof FormatError) throw releaseRefusal(path, error.issues);
     throw new Refusal(error instanceof Error ? error.message : String(error));
@@ -112,7 +113,14 @@ export const publish: Command = async (args) => {
   console.log(`Publishing ${held}@${manifest.version} to ${registryName}`);
   if (dryRun) {
     if (!signedIn) console.log(`Org not checked — sign in to ${registryName} with ${login} to check publishing rights`);
-    console.log(["Files (dry run, nothing published):", ...files.map((file) => `  ${file}`)].join("\n"));
+    const total = files.reduce((sum, file) => sum + file.size, 0);
+    console.log([
+      "Files (dry run, nothing published):",
+      ...files.map(({ path, size }) => `  ${path}  ${size} ${size === 1 ? "byte" : "bytes"}`),
+      `Total: ${files.length} files, ${total} bytes before packaging`,
+      signedIn ? "Local files validated and publishing rights checked." : "Local files validated.",
+      "On upload, the registry checks size limits, the file count and whether this version already exists.",
+    ].join("\n"));
     return;
   }
   const registry = env.registryAt(instance);

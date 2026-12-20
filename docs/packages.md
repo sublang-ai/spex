@@ -54,8 +54,8 @@ your browser. Open the address it prints and enter the code it shows.
 builds `spex-packages/my-org/my-skill/` by copying the skill, which
 stays in `.claude/skills/` for your agent. It adds nothing to
 `spex.yaml`. After you edit the skill, `spex export my-org/my-skill`
-refreshes the copy. The dry run shows the registry, the version and the
-files, and publishes nothing. Replace `my-org` with a namespace your
+refreshes the copy. The dry run shows the registry, version, files and
+sizes, and publishes nothing. Replace `my-org` with a namespace your
 registry account can use. Check
 [Your orgs](https://spex.sublang.ai/account/orgs?scope=registry) when using
 Spex Space. You can publish under your personal namespace when it is
@@ -490,9 +490,14 @@ for refusals, old requests and locks, and republication.
   Save `meta.yaml` as UTF-8. Both the dry run and publication check
   its encoding before contacting the registry.
   A format 2 folder requires offline migration and review first.
-- `--dry-run` prints `Publishing <org>/<pkg>@<version> to <registry>`
-  and the files, and publishes nothing. A publish prints the same first
-  line, then the package's page at the registry.
+- `--dry-run` prints `Publishing <org>/<pkg>@<version> to <registry>`,
+  each file's size in bytes, the file count and the total bytes before
+  packaging. The compressed archive size can differ from that total.
+- The registry checks size and file count limits and whether the version
+  already exists on upload. A successful preview can still fail these
+  checks. If the archive is too large, Spex shows the byte limit when
+  the registry supplies it. Reduce the release size and try again.
+  A successful upload prints the package's page at the registry.
 - A release never changes. Raise `version` in `meta.yaml` before you
   publish again, including after migration to format 3.
 

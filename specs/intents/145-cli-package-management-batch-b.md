@@ -17,7 +17,7 @@ Retain behavior required by design and explain each such case in the report.
 ## Deliverables
 
 - [x] Evidence for all 25 findings on the unchanged batch A revision, identifying cases already fixed or changed (task 1).
-- [ ] Actionable YAML, request, manifest, export and publication diagnostics (tasks 2–8).
+- [x] Actionable YAML, request, manifest, export and publication diagnostics (tasks 2–8).
 - [ ] Usable migration reports, command suggestions and version advice, including R1 (tasks 9–12).
 - [ ] Accurate removal, placement, link and account messages (tasks 13–16).
 - [ ] The guide and changelog corrections from R3 and a verified disposition for every finding and follow-up (task 17).
@@ -48,7 +48,9 @@ Record by ID the correction's location, spec item and test, or evidence that the
 7. [x] E20, E21 — Distinguish a missing requested path from a missing default folder [[cli-9](../packages/cli.md#cli-9)]. Give a working identity correction on export and publish, accounting for the folder's location [[environments-74](../packages/environments.md#environments-74)].
    Publication now advises path repair or removal for a missing requested folder. Export explains when that request would select another folder [[cli-23](../packages/cli.md#cli-23)]. Both path repair and removal allowed preview of the export [[cli-16](../packages/cli.md#cli-16)].
    Identity refusals name the fields to correct and offer a folder move or request key change where it would select the release [[cli-13](../packages/cli.md#cli-13)]. Moving the release allowed refresh and preview under the manifest name [[cli-26](../packages/cli.md#cli-26)].
-8. [ ] E19 — Show file sizes and totals. Explain that preview covers local validation and the existing rights check [[cli-9](../packages/cli.md#cli-9)], leaving registry limits and duplicate-version checks to upload. Preserve registry error codes, give the archive limit when known and cover early 413 responses without masking malformed replies [[environments-89](../packages/environments.md#environments-89)].
+8. [x] E19 — Show file sizes and totals. Explain that preview covers local validation and the existing rights check [[cli-9](../packages/cli.md#cli-9)], leaving registry limits and duplicate-version checks to upload. Preserve registry error codes, give the archive limit when known and cover early 413 responses without masking malformed replies [[environments-89](../packages/environments.md#environments-89)].
+   Preview lists captured bytes and the file count before packaging. Its scope and the registry's `artifact_unreadable` and `spec_file_too_large` codes remain intentional [[cli-16](../packages/cli.md#cli-16)].
+   The intermittent unreadable 413 recurred on the task 7 build. Upload now requests an uncompressed reply and reports the registry's byte limit when supplied. Malformed replies remain protocol errors [[environments-90](../packages/environments.md#environments-90)] [[cli-18](../packages/cli.md#cli-18)].
 9. [ ] E43 — Keep the migration refusals for formats 3 and 1 and file inputs. Name the supplied path and actual cause without secondary layout errors or a partial destination [[cli-24](../packages/cli.md#cli-24)].
 10. [ ] E44 — Keep every path mapping and make removed metadata readable [[environments-79](../packages/environments.md#environments-79)]. Send warnings to stderr and explain review, replacement or path change and republication at a new version. Correct the sibling-copy publish advice and use a destination outside package discovery in `docs/upgrading.md` [[documentation-4](../packages/documentation.md#documentation-4)].
 11. [ ] E47 — Suggest the existing command for `instal`, `serach` and `ADD`, and the version flag for `version` and `-v`. Keep unknown inputs as refusals and check supported version forms [[cli-21](../packages/cli.md#cli-21)].

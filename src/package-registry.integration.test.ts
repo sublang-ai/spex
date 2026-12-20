@@ -851,6 +851,14 @@ test("cli-18: oversized, multi-issue, unclaimed and invalid-receipt publications
   const route = "/api/v1/packages/acme/tool/1.0.0";
   await refused(f, ["publish", "acme/tool"], `acme/tool exceeds the archive limit at ${REGISTRY} — reduce the release size`);
   assert.equal((await fetch(f.registry.url + route)).status, 404, "[cli-18] the real upload limit creates no version");
+  f.registry.script.answer(route, { status: 413, body: { error: { code: "payload_too_large", message: "the archive exceeds 2345678 bytes" } } });
+  await refused(f, ["publish", "acme/tool"], `acme/tool exceeds the archive limit of 2345678 bytes at ${REGISTRY} — reduce the release size`);
+  f.registry.script.answer(route, { status: 413, body: { error: { code: "payload_too_large", message: `${RAW}: archive limit 2345678 bytes` } } });
+  await refused(f, ["publish", "acme/tool"], `acme/tool exceeds the archive limit at ${REGISTRY} — reduce the release size`);
+  f.registry.script.answer(route, { status: 413, rawBody: `{"error":${RAW} 2345678` });
+  await refused(f, ["publish", "acme/tool"], `invalid response from ${REGISTRY} (HTTP 413) — check the registry and Spex versions`);
+  f.registry.script.answer(route, { status: 413, body: { error: { code: "invalid_artifact", message: "the archive exceeds 2345678 bytes" } } });
+  await refused(f, ["publish", "acme/tool"], `invalid response from ${REGISTRY} (HTTP 413) — check the registry and Spex versions`);
   const issues = [
     { code: "manifest_rule", message: "First reported problem", path: "meta.yaml" },
     { code: "skill_rule", message: "Second reported problem", path: "skills/help/SKILL.md" },

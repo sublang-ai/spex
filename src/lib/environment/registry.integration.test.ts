@@ -3,6 +3,7 @@
 
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -117,6 +118,46 @@ test("environments-90: HTTP failures preserve status and envelope and revoke onl
     await assert.rejects(client.index("acme/missing"), (failure: unknown) => failure instanceof RegistryError && failure.kind === "unreadable" && failure.status === 404);
   }
   assert.deepEqual(revoked, ["invalid_token", "token_revoked", "reauth_required"]);
+});
+
+test("environments-90: a registry can refuse an upload before reading the archive", async () => {
+  const server = await registry();
+  const sent: Headers[] = [];
+  const client = new RegistryClient({ url: server.url, fetch: async (input, init) => {
+    sent.push(new Headers(init?.headers));
+    return fetch(input, init);
+  } });
+  const route = "/api/v1/packages/acme/kit/1.0.0";
+  const bytes = Buffer.alloc(6 * 1024 * 1024);
+  const message = "the archive exceeds 5242880 bytes";
+  // Scripted answers precede the stand-in's read of the request body.
+  for (const [rawBody, code, limit] of [
+    [JSON.stringify({ error: { code: "payload_too_large", message } }), "payload_too_large", 5242880],
+    [JSON.stringify({ error: { code: "payload_too_large", message: "the archive exceeds 9007199254740993 bytes" } }), "payload_too_large"],
+    ["", "protocol_error"],
+    ['{"error":{"code":"payload_too_large",', "protocol_error"],
+    [JSON.stringify({ error: { code: "version_exists", message } }), "protocol_error"],
+  ] as const) {
+    server.script.answer(route, { status: 413, rawBody });
+    server.script.clearRequests();
+    await assert.rejects(client.publish("acme/kit", "1.0.0", bytes), (error: unknown) => {
+      assert.ok(error instanceof RegistryError);
+      assert.equal(error.status, 413);
+      assert.equal(error.code, code);
+      assert.equal(error.kind, code === "protocol_error" ? "unreadable" : "rejected");
+      assert.equal(error.archiveLimitBytes, limit);
+      if (limit !== undefined) assert.ok(error.message.includes(message));
+      return true;
+    });
+    assert.deepEqual(server.script.requests, [`PUT ${route}`], "a refusal never repeats the upload");
+    const headers = sent.pop()!;
+    assert.equal(headers.get("accept-encoding"), "identity", "request the early reply without compression");
+    assert.equal(headers.get("content-length"), String(bytes.length), "the registry can check the size immediately");
+  }
+  server.script.answer(route, null);
+  const release = archive("acme/kit", "1.0.0", 3, randomBytes(128 * 1024).toString("base64"));
+  await server.publisher("acme").publish("acme/kit", "1.0.0", release);
+  assert.deepEqual(await client.archive("acme/kit", "1.0.0"), release);
 });
 
 test("environments-90: inaccessible private reads match absence and suppressed bytes are withdrawn", async () => {

@@ -406,7 +406,11 @@ export class Environment {
         return new Refusal(/ — /.test(error.message) ? error.message : `${error.message} — retry later`);
       case "rejected": {
         if (error.status === 409) return new Refusal(`${pkg}@${context.version} already exists at ${name} — publish a new version`);
-        if (error.status === 413) return new Refusal(`${pkg} exceeds the archive limit at ${name} — reduce the release size`);
+        if (error.status === 413) {
+          const limit = error.archiveLimitBytes;
+          const size = limit === undefined ? "" : ` of ${limit} ${limit === 1 ? "byte" : "bytes"}`;
+          return new Refusal(`${pkg} exceeds the archive limit${size} at ${name} — reduce the release size`);
+        }
         const issues = (error.details ?? []).map((issue) => {
           const { code, path, message } = issue as { code: string; path?: string; message: string };
           return `${code}: ${path ? `${path}: ` : ""}${message}`;

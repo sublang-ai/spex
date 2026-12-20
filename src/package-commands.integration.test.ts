@@ -1615,18 +1615,25 @@ test("cli-16: publish by name to the registry spex.yaml names, named by its own 
   writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   await okAt(PUBLISHER, dir, "export", "acme/hello", "--skill", ".claude/skills/greet", "--spec", "specs/packages/hello.md");
 
-  const dry = await okAt(PUBLISHER, dir, "publish", "acme/hello", "--dry-run");
-  assert.equal(dry, [
+  const files = ["LICENSE", "README.md", "meta.yaml", "skills/greet/SKILL.md", "skills/greet/scripts/wave.sh", "spec/hello.md"];
+  const sizes = files.map((file) => readFileSync(join(dir, "spex-packages/acme/hello", file)).length);
+  const previewOutput = (signedIn: boolean): string => [
     `Publishing acme/hello@0.1.0 to ${REGISTRY}`,
+    ...(signedIn ? [] : [`Org not checked — sign in to ${REGISTRY} with spex login --registry ${registry.url} to check publishing rights`]),
     "Files (dry run, nothing published):",
-    "  LICENSE", "  README.md", "  meta.yaml", "  skills/greet/SKILL.md", "  skills/greet/scripts/wave.sh", "  spec/hello.md",
+    ...files.map((file, index) => `  ${file}  ${sizes[index]} ${sizes[index] === 1 ? "byte" : "bytes"}`),
+    `Total: ${files.length} files, ${sizes.reduce((total, size) => total + size, 0)} bytes before packaging`,
+    signedIn ? "Local files validated and publishing rights checked." : "Local files validated.",
+    "On upload, the registry checks size limits, the file count and whether this version already exists.",
     "",
-  ].join("\n"), "[cli-9] the registry's own name, never the Space entry's at its origin, the package and its files");
+  ].join("\n");
+  const dry = await okAt(PUBLISHER, dir, "publish", "acme/hello", "--dry-run");
+  assert.equal(dry, previewOutput(true), "[cli-9] the registry's own name, captured sizes and totals, checked rights and upload-only checks");
   assert.deepEqual(uploads(), [], "[cli-9] a dry run publishes nothing");
 
   assert.ok(registry.script.requests.includes("GET /api/v1/account/orgs"), "the signed-in dry run checks publishing rights");
   const unsigned = await okAt(HOME, dir, "publish", "acme/hello", "--dry-run");
-  assert.ok(unsigned.includes(`Org not checked — sign in to ${REGISTRY} with spex login --registry ${registry.url} to check publishing rights`));
+  assert.equal(unsigned, previewOutput(false), "[cli-9] unsigned preview reports local validation and unchecked rights");
   for (const orgs of [[], [{ name: "other", path: "acme", role: "Owner" }]]) {
     registry.script.setOrgs(TOKEN, orgs);
     for (const args of [["--dry-run"], []]) {
@@ -1665,6 +1672,11 @@ test("cli-16: publish by name to the registry spex.yaml names, named by its own 
   assert.deepEqual(uploads(), ["PUT /api/v1/packages/acme/hello/0.1.0"]);
   const reader = new RegistryClient({ url: registry.url, token: async () => TOKEN });
   assert.deepEqual((await reader.index("acme/hello")).versions.map((entry) => entry.version), ["0.1.0"], "[cli-9] the release landed there");
+  const previewStart = registry.script.requests.length;
+  assert.equal(await okAt(PUBLISHER, dir, "publish", "acme/hello", "--dry-run"), previewOutput(true), "[cli-9] an existing version still passes local preview");
+  const previewRequests = registry.script.requests.slice(previewStart);
+  assert.ok(previewRequests.includes("GET /api/v1/account/orgs"), "the existing-version preview checks current publishing rights");
+  assert.deepEqual(previewRequests.filter((request) => request.startsWith("PUT ") || request.includes("/api/v1/packages/")), [], "[cli-9] preview neither looks up a package or version nor uploads");
 
   // With no name and one package under spex-packages/, that package.
   const meta = join(dir, "spex-packages", "acme", "hello", "meta.yaml");

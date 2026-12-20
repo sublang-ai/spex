@@ -370,12 +370,13 @@ When the registry refuses a package read [[environments-12](#environments-12)], 
 | `401 unauthenticated`, `invalid_token`, `token_revoked` or `token_expired` | Missing required credential or failed authentication, checked before package lookup |
 | `403 forbidden` or `reauth_required` | Denied operation or sign-in required again |
 | `409 version_exists` | Already published, even for identical bytes or a yanked or suppressed release |
-| `413 payload_too_large` | Upload exceeds the archive limit |
+| `413 payload_too_large` | Upload exceeds the archive limit. For `the archive exceeds <n> bytes`, expose a positive safe integer `n` as `RegistryError.archiveLimitBytes`. Otherwise leave it absent. |
 | `422 invalid_artifact` | Invalid publication, with every reported `{code, message, path?}` issue in `details` |
 | `429 rate_limited`, `500 internal_error` or `502 provider_unavailable` | Throttling, registry failure or provider failure |
 
 - A namespace-scoped credential failing its live check can receive `403 forbidden`, `403 reauth_required`, `429` or `502` on a private read. Do not treat these failures as absence.
 - Only `invalid_token`, `token_revoked` and `reauth_required` invalidate a grant. Remove only the credential used for that origin and purpose [[git-host-31](git-host.md#git-host-31)] if still the stored pair [[storage-66](storage.md#storage-66)].
+- Request an uncompressed publication reply with `Accept-Encoding: identity`. Read and validate a refusal even when the registry answers before consuming the upload. Do not repeat the publication [[environments-83](#environments-83)].
 - Report an unexpected status, malformed envelope or mismatched code as a protocol failure with the status. Infer no package state or grant revocation from it.
 
 #### environments-68
@@ -541,6 +542,7 @@ When the integration suite exercises registry failures over HTTP against the sta
 - For each status and code, including failed live checks, return the status, code and message to the caller. Reject missing messages, malformed details and mismatched codes as protocol errors. No failed read replaces a lock or installed tree.
 - Check authentication before lookup. Only `invalid_token`, `token_revoked` and `reauth_required` clear the presented grant, leaving a concurrent replacement and other origins' grants intact [[environments-89](#environments-89)].
 - Denied, duplicate, oversized and invalid uploads create no version. An unclaimed org yields `404`, an invalid name `422`. An identical repeat and a repeat after yank or suppression still yield `409`. A `422` exposes every issue with its code, message and any offending path [[environments-89](#environments-89)].
+- Answer a large upload with `413` before reading its body. Check the declared length and requested encoding, a valid refusal with a byte limit and malformed replies, preserving the status and sending one request per attempt. Accept a large archive and check its bytes on download [[environments-89](#environments-89)] [[environments-83](#environments-83)].
 
 #### environments-87
 
