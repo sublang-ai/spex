@@ -88,7 +88,16 @@ async function writeCopy(destination: string, data: Map<string, Buffer>, executa
       }
     }
     if (process.platform === "win32") {
-      // Windows refuses to rename a directory onto an existing entry.
+      // Windows refuses to rename a directory onto an existing directory
+      // but replaces an existing file, and Node offers no rename that
+      // refuses both. Refuse any entry that appeared during the copy just
+      // before the rename; only the gap between these two calls remains.
+      let appeared = true;
+      try { lstatSync(destination); } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        appeared = false;
+      }
+      if (appeared) throw Object.assign(new Error(`${destination} already exists`), { code: "EEXIST" });
       try { renameSync(staged, destination); }
       catch (error) {
         // Windows can report EPERM rather than EEXIST for directories.
