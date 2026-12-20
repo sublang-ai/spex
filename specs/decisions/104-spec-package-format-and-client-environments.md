@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-10-04); revised (2026-12-18).
+Accepted (2026-10-04); revised (2026-12-20).
 Amended by [DR-124](124-skills-reach-every-agent.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-251](251-installs-copy-from-the-store.md), [DR-266](266-spec-package-format-3.md).
 
 ## Context
@@ -62,7 +62,13 @@ A prerelease satisfies a version requirement only when the requirement itself na
   An exact requirement or installing from the lock may.
   Nothing picks a version the registry's operator suppressed.
 - Among solutions Spex takes the highest, comparing the versions of requested spec packages first, then the rest, each in name order.
+  The search has no default limit on candidate trials.
+- If the registry cannot find a dependency or denies access to its index, rule out the releases that need it.
+  Continue within the requests and report each higher release passed over for that reason, preserving the distinction between a missing or hidden package and denied access.
+  A directly requested package remains required.
+  Authentication and service failures stop resolution.
 - When no solution exists, Spex reports the version requirements in conflict before anything runs.
+  For an unavailable dependency give the registry's answer and the releases requiring it.
 - Installing from a valid existing lock takes what the lock says and resolves nothing.
 - A lock is stale when its request digest no longer matches `spex.yaml`, or a present path source no longer matches the locked package, version, dependencies or `main`, or lacks an entry named there.
   Installing from a stale lock installs and places nothing new, leaves the previous files in place and requires resolution.
@@ -111,6 +117,8 @@ The registry API version is independent of the release format and stays at `/api
 
 A lock fixes package versions across devices.
 A path dependency still uses the checkout's own files, so two branches can run different work in progress under the same path.
+An inaccessible dependency of a newer release need not prevent an unrelated request from resolving again with an older release.
+Finding the highest solution or establishing a conflict can take time on a graph with many alternatives.
 
 ## References
 
