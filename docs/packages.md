@@ -438,6 +438,9 @@ applet route. Their installed files provide no execution isolation.
 - Export works without signing in or contacting a registry. Its
   publishing-rights notice reminds you to check the namespace with the
   registry. Creating a local package grants no right to publish it.
+- Export always writes to `spex-packages/<org>/<pkg>/`. If `spex.yaml`
+  requests a different folder for that name, change its `path` to the
+  exported folder before publishing this copy.
 
 ### `spex migrate`
 
@@ -457,6 +460,15 @@ for refusals, old requests and locks, and republication.
   from, else `spex-packages/<org>/<pkg>/`. With no name, it publishes the
   one package under `spex-packages/`, and lists them where there are
   several.
+- If a requested folder is missing, correct its `path` in `spex.yaml`
+  or drop the request with `spex remove <org>/<pkg>`. If the default
+  folder is missing, create it with `spex export`.
+- If the package names disagree, correct `org` and `name` in `meta.yaml`.
+  Keep spec filenames, headings and item IDs consistent with `name`.
+  To keep the manifest's name, move the release to the matching
+  `spex-packages/<org>/<pkg>/` or rename the key of its path request in
+  `spex.yaml` if the new location or key is free. Check the selected files with
+  `spex publish <org>/<pkg> --dry-run` before uploading.
 - It uses `--registry <url>` if given, otherwise the `registry` in
   `spex.yaml`, or `https://spex.sublang.ai` if the project has no registry
   setting. Use the same flag for the dry run and upload when overriding

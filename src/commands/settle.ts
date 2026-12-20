@@ -64,7 +64,7 @@ import {
 } from "../lib/environment/index.js";
 import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
 import type { AuthScope } from "../lib/git-host.js";
-import { incompatibleReleases, legacyFolder, shown, type Environment, type ReadRequests } from "./environment.js";
+import { incompatibleReleases, legacyFolder, missingRequestedFolder, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
 import { LOCK_RECOVERY, lockedVersionFailure, versionFailure, yankLines } from "./versions.js";
 
@@ -171,7 +171,7 @@ function resolvePhrase(error: ResolveError): string | null {
     case "path_missing":
       if (git !== undefined) return `${pkg}: ${where} holds no package — ${fix}`;
       return folderMissing
-        ? `${pkg}: no folder at ${path} — ${fix}, or spex remove ${pkg}`
+        ? missingRequestedFolder(pkg, path!)
         : `${pkg}: ${path} has no meta.yaml, so it is no package — ${fix}, or spex remove ${pkg}`;
     case "path_outside":
       return `${pkg}: ${path} leads out of this project folder — ${fix} to a folder inside it, or spex remove ${pkg}`;

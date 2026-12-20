@@ -13,7 +13,7 @@
 // root inside the Spex home is refused, as is the user's home folder.
 
 import { spawnSync } from "node:child_process";
-import { realpathSync, statSync } from "node:fs";
+import { lstatSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -28,6 +28,7 @@ import {
   gitSource,
   installRegistryOrder,
   IncompatibleReleasesError,
+  isPathRequest,
   LegacyLockError,
   LegacyRequestsError,
   LockError,
@@ -143,6 +144,24 @@ export function shown(root: string, path: string): string {
   return inside === "" ? "." : inside.split(sep).join("/");
 }
 
+/** Only a local path request overrides the default publication folder. */
+export function requestedPath(requests: Requests | null, name: string): string | undefined {
+  const request = requests?.packages[name];
+  return request && isPathRequest(request) ? request.path : undefined;
+}
+
+export function missingRequestedFolder(name: string, path: string): string {
+  return `${name}: no folder at ${path} — fix its path in spex.yaml, or spex remove ${name}`;
+}
+
+/** A link, even a dangling one, occupies the destination. */
+function freeDestination(path: string): boolean {
+  try {
+    const parent = lstatSync(dirname(path), { throwIfNoEntry: false });
+    return !parent || (parent.isDirectory() && !lstatSync(path, { throwIfNoEntry: false }));
+  } catch { return false; }
+}
+
 export function legacyFolder(folder: string): Refusal {
   return new Refusal(`${folder} uses format 2 — spex migrate ${folder} <new-folder>, review the copy, then replace the old folder or change its request path. Republish at a new version.`);
 }
@@ -246,6 +265,26 @@ export class Environment {
     } catch (error) {
       throw inputRefusal(error, this.requestsFile);
     }
+  }
+
+  /** Changing the command's argument alone would select a different
+   * folder. Offer a move or request edit only if that identity is free. */
+  releaseNameRefusal(command: "publish" | "export", requests: Requests | null, name: string, held: string, override?: string): Refusal {
+    const requested = command === "publish" ? requestedPath(requests, name) : undefined;
+    const folder = requested ?? `spex-packages/${name}`;
+    const [org, pkg] = name.split("/");
+    const [otherOrg, otherPkg] = held.split("/");
+    const fields = [org !== otherOrg && `org: ${org}`, pkg !== otherPkg && `name: ${pkg}`].filter(Boolean);
+    let fix = `set ${fields.join(" and ")} in its meta.yaml`;
+    if (pkg !== otherPkg && isDirectory(join(this.root, folder, "spec"))) fix += " and update the spec filenames, headings and item IDs to match";
+    const target = `spex-packages/${held}`;
+    const retry = command === "export" ? `spex export ${held}` : `spex publish ${held}${override ? ` --registry ${override}` : ""} --dry-run`;
+    if (requested !== undefined) {
+      if (!requests?.packages[held]) fix += `, or rename the request in spex.yaml to ${held} and run ${retry}`;
+    } else if (freeDestination(join(this.root, target)) && (command === "export" || !requestedPath(requests, held))) {
+      fix += `, or move this folder to ${target}/ and run ${retry}`;
+    }
+    return new Refusal(`${folder} holds ${held}, not ${name} — ${fix}`);
   }
 
   /** Refuse an unreadable lock outside an explicit update. */

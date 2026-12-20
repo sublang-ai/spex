@@ -1540,13 +1540,57 @@ test("cli-26: export refuses each rule before writing anything", async () => {
   }
   // A folder whose meta.yaml names another package.
   await makeRelease(join(dir, "spex-packages", "acme", "hello"), manifestOf("acme/other", "0.1.0", ["skills/greet"]), { "skills/greet/SKILL.md": GREET_MD });
-  await refused("a folder whose meta.yaml names another package", ["acme/hello", "--skill", ...skill], /^spex export: spex-packages\/acme\/hello\/ holds acme\/other, not acme\/hello — fix the name in its meta\.yaml, or export acme\/other$/m);
+  await refused("a folder whose meta.yaml names another package", ["acme/hello", "--skill", ...skill], /^spex export: spex-packages\/acme\/hello holds acme\/other, not acme\/hello — set name: hello in its meta\.yaml, or move this folder to spex-packages\/acme\/other\/ and run spex export acme\/other$/m);
+  renameSync(join(dir, "spex-packages/acme/hello"), join(dir, "spex-packages/acme/other"));
+  assert.match(await ok(dir, "export", "acme/other"), /Exported acme\/other/);
   // A later export refreshing a skill folder that now holds a link.
   if (links) {
     await ok(dir, "export", "acme/kit", "--skill", ...skill);
     symlinkSync("SKILL.md", join(dir, ".claude/skills/greet/again.md"));
     await refused("a refreshed skill folder holding a link", ["acme/kit"], /^spex export: the skill greet in \.claude\/skills\/greet holds a link at again\.md — a package holds files only$/m);
   }
+});
+
+test("cli-16: publish points to the matching folder or path request before suggesting another name", async () => {
+  const dir = project();
+  const configure = (packages: Record<string, { path: string }>): void => {
+    writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages }));
+  };
+  const refused = async (cause: string, ...args: string[]): Promise<void> => {
+    const before = snapshot(dir);
+    const sent = registry.script.requests.length;
+    const result = await spex(dir, "publish", ...args);
+    assert.equal(result.code, 1);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "spex publish: " + cause + "\n");
+    assert.deepEqual(snapshot(dir), before);
+    assert.equal(registry.script.requests.length, sent);
+  };
+  const source = "spex-packages/acme/hello";
+  const target = "spex-packages/zeta/hello";
+  const custom = "local releases/hello";
+  await makeRelease(join(dir, source), manifestOf("zeta/hello", "0.1.0", ["skills/greet"]), { "skills/greet/SKILL.md": GREET_MD });
+  configure({});
+  const fix = " holds zeta/hello, not acme/hello — set org: acme in its meta.yaml";
+  const move = source + fix + ", or move this folder to " + target + "/ and run spex publish zeta/hello --dry-run";
+  await refused(move, "acme/hello");
+  await refused(move, "--dry-run");
+  configure({ "zeta/hello": { path: custom } });
+  await refused(source + fix, "acme/hello", "--dry-run");
+  configure({});
+  mkdirSync(join(dir, "spex-packages/zeta"));
+  renameSync(join(dir, source), join(dir, target));
+  assert.match(await ok(dir, "publish", "zeta/hello", "--dry-run"), /Publishing zeta\/hello@0\.1\.0/);
+
+  mkdirSync(join(dir, "local releases"));
+  renameSync(join(dir, target), join(dir, custom));
+  configure({ "acme/hello": { path: custom } });
+  const preview = ["--registry", registry.url, "--dry-run"];
+  await refused(custom + fix + `, or rename the request in spex.yaml to zeta/hello and run spex publish zeta/hello --registry ${registry.url} --dry-run`, "acme/hello", ...preview);
+  configure({ "acme/hello": { path: custom }, "zeta/hello": { path: "elsewhere" } });
+  await refused(custom + fix, "acme/hello", "--dry-run");
+  configure({ "zeta/hello": { path: custom } });
+  assert.match(await ok(dir, "publish", "zeta/hello", ...preview), /Publishing zeta\/hello@0\.1\.0/);
 });
 
 test("cli-16: publish by name to the registry spex.yaml names, named by its own display name, a dry run publishing nothing, each refusal before any upload", async () => {
@@ -1644,7 +1688,7 @@ test("cli-16: publish by name to the registry spex.yaml names, named by its own 
     writeFileSync(meta, text.replace("org: acme", "org: zeta"));
     const renamed = await running;
     assert.equal(renamed.code, 1, renamed.stdout + renamed.stderr);
-    assert.match(renamed.stderr, /^spex publish: spex-packages\/acme\/hello holds zeta\/hello, not acme\/hello — fix the name in its meta\.yaml, or publish zeta\/hello$/m, "[cli-9] a meta.yaml renamed meanwhile is refused naming both");
+    assert.match(renamed.stderr, /^spex publish: spex-packages\/acme\/hello holds zeta\/hello, not acme\/hello — set org: acme in its meta\.yaml, or move this folder to spex-packages\/zeta\/hello\/ and run spex publish zeta\/hello --dry-run$/m, "[cli-9] a meta.yaml renamed meanwhile is refused naming both");
     assert.equal(uploads().length, 2, "[cli-9] nothing naming another package is uploaded");
   } finally {
     registry.script.delayOrgs(0);
@@ -1659,7 +1703,7 @@ test("cli-16: publish by name to the registry spex.yaml names, named by its own 
   writeFileSync(join(dir, "spex-packages", "acme", "broken", "meta.yaml"), "format: 3\n");
   const refusals: [string, string, string[], RegExp][] = [
     ["no folder", PUBLISHER, ["publish", "acme/nothing"], /^spex publish: no folder for acme\/nothing at spex-packages\/acme\/nothing — spex export acme\/nothing --spec <file> \| --skill <folder> builds one$/m],
-    ["another package's manifest", PUBLISHER, ["publish", "acme/other"], /^spex publish: spex-packages\/acme\/other holds acme\/hello, not acme\/other — fix the name in its meta\.yaml, or publish acme\/hello$/m],
+    ["another package's manifest", PUBLISHER, ["publish", "acme/other"], /^spex publish: spex-packages\/acme\/other holds acme\/hello, not acme\/other — set name: other in its meta\.yaml and update the spec filenames, headings and item IDs to match$/m],
     ["a folder that is no release", PUBLISHER, ["publish", "acme/broken"], /^spex publish: spex-packages\/acme\/broken\/meta\.yaml: org .+missing version .+main must be a nonempty list/m],
     ["a missing license", PUBLISHER, ["publish", "acme/bare"], /^spex publish: spex-packages\/acme\/bare cannot be published: meta\.yaml: missing required field "license" — add it to its meta\.yaml$/m],
     ["a missing description", PUBLISHER, ["publish", "acme/undescribed"], /^spex publish: spex-packages\/acme\/undescribed cannot be published: meta\.yaml: missing required field "description" — add it to its meta\.yaml$/m],
@@ -1673,6 +1717,45 @@ test("cli-16: publish by name to the registry spex.yaml names, named by its own 
     assert.match(ran.stderr, cause, `[cli-9] ${label}`);
     assert.equal(uploads().length, before, `[cli-9] ${label} uploads nothing`);
   }
+});
+
+test("cli-16: publish distinguishes a missing requested folder before and after export, and follows path repair or removal", async () => {
+  const dir = project();
+  const file = join(dir, "spex.yaml");
+  const requested = `format: 2\nregistry: ${registry.url}\npackages:\n  acme/hello:\n    path: local releases/hello\n`;
+  writeFileSync(file, requested);
+  const refused = async (inferred: boolean): Promise<void> => {
+    const commands = [["publish", "acme/hello", "--dry-run"], ["publish", "acme/hello"]];
+    if (inferred) commands.push(["publish", "--dry-run"]);
+    for (const args of commands) {
+      const before = snapshot(dir);
+      registry.script.clearRequests();
+      const ran = await spex(dir, ...args);
+      assert.equal(ran.code, 1);
+      assert.equal(ran.stdout, "");
+      assert.equal(ran.stderr, "spex publish: acme/hello: no folder at local releases/hello — fix its path in spex.yaml, or spex remove acme/hello\n");
+      assert.deepEqual(snapshot(dir), before, "[cli-9] refusal writes nothing");
+      assert.deepEqual(registry.script.requests, [], "[cli-9] refusal contacts no registry");
+    }
+  };
+  await refused(false);
+  const exported = await ok(dir, "export", "acme/hello", "--skill", ".claude/skills/greet");
+  assert.ok(exported.endsWith([
+    "  To publish this export, change the path for acme/hello in spex.yaml from local releases/hello to spex-packages/acme/hello",
+    "  spex publish acme/hello --dry-run",
+    "  spex publish acme/hello",
+    "",
+  ].join("\n")), "[cli-23] the path correction immediately precedes both publish commands");
+  assert.equal(readFileSync(file, "utf8"), requested, "[cli-23] export leaves the request unchanged");
+  await refused(true);
+
+  writeFileSync(file, requested.replace("local releases/hello", "spex-packages/acme/hello"));
+  assert.match(await ok(dir, "publish", "acme/hello", "--dry-run"), /Files \(dry run, nothing published\):/);
+  assert.doesNotMatch(await ok(dir, "export", "acme/hello"), /To publish this export/);
+  writeFileSync(file, requested);
+  await ok(dir, "remove", "acme/hello");
+  assert.equal(Object.hasOwn(readYaml(file).packages, "acme/hello"), false);
+  assert.match(await ok(dir, "publish", "acme/hello", "--dry-run"), /Files \(dry run, nothing published\):/);
 });
 
 test("cli-16: publish defaults to the public registry and an explicit registry overrides the manifest", async () => {

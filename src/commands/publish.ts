@@ -17,7 +17,6 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   FormatError,
   isPackageName,
-  isPathRequest,
   packageNameRefusal,
   preparePublication,
   publicationIssues,
@@ -25,7 +24,7 @@ import {
   type ReleaseManifest,
 } from "../lib/environment/index.js";
 import { registryOption } from "./auth-target.js";
-import { Environment, isDirectory, releaseRefusal } from "./environment.js";
+import { Environment, isDirectory, missingRequestedFolder, releaseRefusal, requestedPath } from "./environment.js";
 import { parsed, Refusal, type Command } from "./run.js";
 
 /** Every package folder under `spex-packages/`: `<org>/<pkg>` names of
@@ -55,8 +54,8 @@ export const publish: Command = async (args) => {
   const dryRun = values["dry-run"] === true;
   const override = values.registry === undefined ? undefined : registryOption(values.registry);
   const env = new Environment();
-  const read = env.readRequests();
-  const instance = override ?? env.registryOf(read?.requests ?? null).origin;
+  const requests = env.readRequests()?.requests ?? null;
+  const instance = override ?? env.registryOf(requests).origin;
   const login = `spex login --registry ${instance}`;
   let name = positionals[0];
   if (name === undefined) {
@@ -69,12 +68,15 @@ export const publish: Command = async (args) => {
 
   // The folder: the one spex.yaml adds that name from, else
   // spex-packages/<org>/<pkg>/ under the root (environments-59).
-  const request = read?.requests.packages[name];
-  const path = request !== undefined && isPathRequest(request) ? request.path : `spex-packages/${name}`;
+  const requested = requestedPath(requests, name);
+  const path = requested ?? `spex-packages/${name}`;
   const folder = resolve(env.root, path);
   const inside = relative(env.root, folder);
   if (inside === "" || isAbsolute(inside) || inside.split(sep).includes("..")) throw new Refusal(`${path} lies outside this project folder, ${env.root} — keep the package inside it`);
-  if (!isDirectory(folder)) throw new Refusal(`no folder for ${name} at ${path} — spex export ${name} --spec <file> | --skill <folder> builds one`);
+  if (!isDirectory(folder)) {
+    if (requested !== undefined) throw new Refusal(missingRequestedFolder(name, path));
+    throw new Refusal(`no folder for ${name} at ${path} — spex export ${name} --spec <file> | --skill <folder> builds one`);
+  }
 
   let manifest: ReleaseManifest;
   let files: string[];
@@ -88,7 +90,7 @@ export const publish: Command = async (args) => {
   }
   // A folder whose meta.yaml names another package uploads nothing
   // (environments-74).
-  const another = (held: string): Refusal => new Refusal(`${path} holds ${held}, not ${name} — fix the name in its meta.yaml, or publish ${held}`);
+  const another = (held: string): Refusal => env.releaseNameRefusal("publish", requests, name, held, override);
   const held = `${manifest.org}/${manifest.name}`;
   if (held !== name) throw another(held);
   const missing = publicationIssues(manifest);

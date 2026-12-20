@@ -38,7 +38,7 @@ import {
 } from "../lib/environment/index.js";
 import { captureFolderSync } from "../lib/environment/capture.js";
 import { validateRelease } from "../lib/environment/release.js";
-import { Environment, isDirectory, releaseRefusal } from "./environment.js";
+import { actualPath, Environment, isDirectory, releaseRefusal, requestedPath } from "./environment.js";
 import { exportedIn, projectFolders, table } from "./settle.js";
 import { misuse, needs, Refusal, type Command } from "./run.js";
 
@@ -485,7 +485,8 @@ export const exportPackage: Command = async (args) => {
   // name; nothing is requested of it.
   const env = new Environment(cwd);
   const root = env.root;
-  const registry = env.registryOf(env.readRequests()?.requests ?? null);
+  const requests = env.readRequests()?.requests ?? null;
+  const registry = env.registryOf(requests);
 
   // The org is a folder, as npm's scopes are, so two orgs' packages of
   // one name stand apart (environments-59, DR-165).
@@ -511,7 +512,7 @@ export const exportPackage: Command = async (args) => {
     const { manifest, issues } = parseManifestText(metaText);
     if (!manifest) throw releaseRefusal(folder, issues);
     const held = `${manifest.org}/${manifest.name}`;
-    if (held !== pkg) refuse(`${folder}/ holds ${held}, not ${pkg} — fix the name in its meta.yaml, or export ${held}`);
+    if (held !== pkg) throw env.releaseNameRefusal("export", requests, pkg, held);
     kept = manifest;
     existing = captureFolderSync(destination, 3);
     if (existing.issues.length) throw releaseRefusal(folder, existing.issues);
@@ -692,10 +693,14 @@ export const exportPackage: Command = async (args) => {
     const key = `${singular}:${id}`;
     return [`${singular} ${id}`, from.has(key) ? `from ${from.get(key)}` : notes.get(key) ?? "left as it is"];
   });
+  const requested = requestedPath(requests, pkg);
   console.log([
     `Exported ${pkg} ${manifest.version} to ${folder}/`,
     ...table(rows),
     "Next:",
+    ...(requested !== undefined && actualPath(resolve(root, requested)) !== actualPath(destination)
+      ? [`  To publish this export, change the path for ${pkg} in spex.yaml from ${requested} to ${folder}`]
+      : []),
     `  spex publish ${pkg} --dry-run`,
     `  spex publish ${pkg}`,
   ].join("\n"));
