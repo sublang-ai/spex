@@ -37,7 +37,7 @@ import {
 } from "../lib/environment/index.js";
 import { captureFolderSync } from "../lib/environment/capture.js";
 import { validateRelease } from "../lib/environment/release.js";
-import { Environment, isDirectory, legacyFolder, refuseInvalidManifestYaml } from "./environment.js";
+import { Environment, isDirectory, releaseRefusal } from "./environment.js";
 import { exportedIn, projectFolders, table } from "./settle.js";
 import { misuse, needs, Refusal, type Command } from "./run.js";
 
@@ -465,14 +465,12 @@ export const exportPackage: Command = async (args) => {
   if (destinationStat) {
     if (metaText === null) refuse(`${folder}/meta.yaml is missing or not a regular file — give this folder a format 3 manifest, then retry`);
     const { manifest, issues } = parseManifestText(metaText);
-    refuseInvalidManifestYaml(folder, issues);
-    if (issues.some((issue) => issue.format === 2)) throw legacyFolder(folder);
-    if (!manifest) refuse(`${folder}/meta.yaml cannot be read: ${issuesText(issues)} — fix it, then retry`);
+    if (!manifest) throw releaseRefusal(folder, issues);
     const held = `${manifest.org}/${manifest.name}`;
     if (held !== pkg) refuse(`${folder}/ holds ${held}, not ${pkg} — fix the name in its meta.yaml, or export ${held}`);
     kept = manifest;
     existing = captureFolderSync(destination, 3);
-    if (existing.issues.length) refuse(`${folder} is not a package: ${issuesText(existing.issues)} — fix it, then retry`);
+    if (existing.issues.length) throw releaseRefusal(folder, existing.issues);
   }
   if (kept === null && options.skills.length === 0 && options.spec === undefined) refuse("name at least one skill or spec — --skill <folder> or --spec <file>");
 
@@ -594,7 +592,7 @@ export const exportPackage: Command = async (args) => {
   }
   try { manifest = validateRelease(data, pkg, directories); }
   catch (error) {
-    if (error instanceof FormatError) refuse(`${folder} is not a package: ${issuesText(error.issues)} — fix it, then retry`);
+    if (error instanceof FormatError) throw releaseRefusal(folder, error.issues);
     throw error;
   }
 

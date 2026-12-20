@@ -719,6 +719,58 @@ test("cli-18: a refused sign-in gives registry login guidance even on HTTP 403",
   await refused(f, ["add", "acme/tool"], `sign-in expired at ${REGISTRY} — spex login`);
 });
 
+test("cli-18: manifest refusals identify the missing file or the exact field to correct", async () => {
+  const f = await fixture();
+  const folder = "spex-packages/acme/tool";
+  const file = join(f.dir, folder, "meta.yaml");
+  const meta = manifest("acme/tool", "1.0.0", 3, "A package");
+  await makeRelease(join(f.dir, folder), meta, { "skills/help/SKILL.md": SKILL });
+  const preview = ["publish", "acme/tool", "--dry-run"];
+  rmSync(file);
+  await refused(f, preview, `${folder}/meta.yaml: file is missing — add the package manifest`);
+  for (const [field, line, cause] of [
+    ["format", "", "missing format — add format: 3"],
+    ["format", 'format: "3"', "format must be a number — write format: 3 without quotes"],
+    ["format", "format: 1", "format 1 is unsupported — use a format 3 release"],
+    ["format", "format: 4", "format 4 is from a newer Spex — update Spex"],
+    ["version", "", "missing version — add a full version such as version: 1.0.0"],
+    ["version", "version: 1.0", "version 1.0 is a number — write a full version such as 1.0.0"],
+  ] as const) {
+    writeFileSync(file, stringify(meta).replace(new RegExp(`^${field}:.*$`, "m"), line));
+    for (const args of [preview, ["export", "acme/tool"]]) {
+      const ran = await refused(f, args, `${folder}/meta.yaml: ${cause}`);
+      assert.equal(ran.stdout, "");
+    }
+  }
+  assert.deepEqual(f.registry.script.requests, []);
+  writeFileSync(file, stringify(meta));
+  await ok(f, ...preview);
+});
+
+test("cli-18: translation refusals name the file and distinguish invalid and original tags", async () => {
+  const f = await fixture();
+  const folder = "spex-packages/acme/tool";
+  const spec = "# tool: Tool\n\n## Intent\n\nHelp.\n\n## External Behavior\n\n### tool-1\n\nThe tool shall help.\n\n## Verification\n\n### tool-2\n\nA test shall check help [[tool-1](#tool-1)].\n";
+  const meta = { ...manifest("acme/tool", "1.0.0", 3, "A tool"), language: "en", main: ["spec"] };
+  await makeRelease(join(f.dir, folder), meta, { "spec/tool.md": spec, "spec/tool.zh-Hans.md": spec });
+  const preview = ["publish", "acme/tool", "--dry-run"];
+  for (const [tag, cause] of [
+    ["EN", "EN is the original spec's language (meta.yaml language: en) — use another tag for the translation"],
+    ["zh_CN", "zh_CN is not a BCP 47 tag — use zh-CN"],
+  ] as const) {
+    const file = `${folder}/spec/tool.${tag}.md`;
+    writeFileSync(join(f.dir, file), spec);
+    for (const args of [preview, ["publish", "acme/tool"], ["export", "acme/tool"]]) {
+      const ran = await refused(f, args, `${file}: ${cause}`);
+      assert.equal(ran.stdout, "");
+    }
+    rmSync(join(f.dir, file));
+  }
+  assert.deepEqual(f.registry.script.requests, []);
+  writeFileSync(join(f.dir, folder, "spec/tool.zh-CN.md"), spec);
+  await ok(f, ...preview);
+});
+
 test("cli-16: preview and publication reject invalid UTF-8 in meta.yaml before contacting the registry", async () => {
   const f = await fixture();
   const folder = join(f.dir, "spex-packages", "acme", "tool");
@@ -728,7 +780,7 @@ test("cli-16: preview and publication reject invalid UTF-8 in meta.yaml before c
   writeFileSync(file, stringify(meta), "latin1");
   for (const args of [["--dry-run"], []]) {
     const ran = await refused(f, ["publish", "acme/tool", ...args],
-      "spex-packages/acme/tool is not a package: meta.yaml: expected UTF-8 YAML — fix it, then retry");
+      "spex-packages/acme/tool/meta.yaml: expected UTF-8 YAML — fix it, then retry");
     assert.equal(ran.stdout, "", "[cli-9] no preview or publication announced");
   }
   assert.equal(f.registry.script.requests.length, 0, "[cli-9] the local check precedes any registry request");

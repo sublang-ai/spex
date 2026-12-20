@@ -25,7 +25,7 @@ import {
   type ReleaseManifest,
 } from "../lib/environment/index.js";
 import { registryOption } from "./auth-target.js";
-import { Environment, isDirectory, legacyFolder, refuseInvalidManifestYaml } from "./environment.js";
+import { Environment, isDirectory, releaseRefusal } from "./environment.js";
 import { parsed, Refusal, type Command } from "./run.js";
 
 /** Every package folder under `spex-packages/`: `<org>/<pkg>` names of
@@ -83,11 +83,7 @@ export const publish: Command = async (args) => {
     manifest = release.manifest;
     files = release.files.map((file) => file.path).sort();
   } catch (error) {
-    if (error instanceof FormatError) {
-      refuseInvalidManifestYaml(path, error.issues);
-      if (error.legacyRelease) throw legacyFolder(path);
-      throw new Refusal(`${path} is not a package: ${issuesText(error.issues)} — fix it, then retry`);
-    }
+    if (error instanceof FormatError) throw releaseRefusal(path, error.issues);
     throw new Refusal(error instanceof Error ? error.message : String(error));
   }
   // A folder whose meta.yaml names another package uploads nothing
@@ -129,10 +125,7 @@ export const publish: Command = async (args) => {
     version = captured.manifest.version;
     await registry.publish(name, version, captured.archive);
   } catch (error) {
-    if (error instanceof FormatError) {
-      refuseInvalidManifestYaml(path, error.issues);
-      if (error.legacyRelease) throw legacyFolder(path);
-    }
+    if (error instanceof FormatError) throw releaseRefusal(path, error.issues);
     throw await env.registryRefusal(error, { origin: instance, scope: "registry", operation: "publish", version });
   }
   // The package's page at the registry.

@@ -153,6 +153,17 @@ export function refuseInvalidManifestYaml(folder: string, issues: readonly Issue
   if (yaml) throw new Refusal(`${folder.replace(/\/$/, "")}/meta.yaml: ${yaml.message} — fix it, then retry`);
 }
 
+/** Name the affected files in an authored release, including its translations. */
+export function releaseRefusal(folder: string, issues: readonly Issue[]): Refusal {
+  refuseInvalidManifestYaml(folder, issues);
+  if (issues.some((issue) => issue.rule === "format" && issue.format === 2)) return legacyFolder(folder);
+  const root = folder.replace(/\/$/, "");
+  const causes = issues.map(({ path, message }) => `${path ? `${root}/${path}` : root}: ${message}`);
+  const guided = issues.some(({ rule, path }) => rule === "format" || rule === "version" || rule === "missing-manifest"
+    || (rule === "language" && path?.startsWith("spec/")));
+  return new Refusal(causes.join("; ") + (guided ? "" : " — fix it, then retry"));
+}
+
 export function incompatibleReleases(name: string, releases: IncompatibleReleasesError["releases"]): Refusal {
   const versions = releases.map(({ version, format }) => `${version} (format ${format})`).join(", ");
   return new Refusal(`${name}: incompatible releases ${versions} — choose a published format 3 release`);

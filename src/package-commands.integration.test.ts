@@ -1572,7 +1572,7 @@ test("cli-16: publish by name to the registry spex.yaml names, named by its own 
   const refusals: [string, string, string[], RegExp][] = [
     ["no folder", PUBLISHER, ["publish", "acme/nothing"], /^spex publish: no folder for acme\/nothing at spex-packages\/acme\/nothing — spex export acme\/nothing --spec <file> \| --skill <folder> builds one$/m],
     ["another package's manifest", PUBLISHER, ["publish", "acme/other"], /^spex publish: spex-packages\/acme\/other holds acme\/hello, not acme\/other — fix the name in its meta\.yaml, or publish acme\/hello$/m],
-    ["a folder that is no release", PUBLISHER, ["publish", "acme/broken"], /^spex publish: spex-packages\/acme\/broken is not a package: .+ — fix it, then retry$/m],
+    ["a folder that is no release", PUBLISHER, ["publish", "acme/broken"], /^spex publish: spex-packages\/acme\/broken\/meta\.yaml: org .+missing version .+main must be a nonempty list/m],
     ["a missing license", PUBLISHER, ["publish", "acme/bare"], /^spex publish: spex-packages\/acme\/bare cannot be published: meta\.yaml: missing required field "license" — add it to its meta\.yaml$/m],
     ["a missing description", PUBLISHER, ["publish", "acme/undescribed"], /^spex publish: spex-packages\/acme\/undescribed cannot be published: meta\.yaml: missing required field "description" — add it to its meta\.yaml$/m],
     ["several packages and no name", PUBLISHER, ["publish"], /^spex publish: spex-packages\/ holds 5 packages: acme\/bare, acme\/broken, acme\/hello, acme\/other, acme\/undescribed — name one: spex publish <org>\/<pkg>$/m],

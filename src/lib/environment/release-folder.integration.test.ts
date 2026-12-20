@@ -152,13 +152,28 @@ test("environments-19: folder capture skips real engine directories and regular 
 });
 
 test("environments-19: release manifest refusals identify the offending field", async (t) => {
+  await t.test("missing manifest", async () => {
+    const dir = fixture();
+    rmSync(join(dir, "meta.yaml"));
+    await refused(dir, "meta.yaml", /missing/i);
+  });
+  await t.test("numeric version keeps its YAML spelling", async () => {
+    const dir = fixture();
+    put(dir, "meta.yaml", stringify(manifest).replace("version: 1.2.3", "version: 1.0"));
+    await refused(dir, "meta.yaml", /version 1\.0 is a number.*full version.*1\.0\.0/i);
+  });
   const cases: [string, Record<string, unknown>, RegExp][] = [
+    ["format", { format: undefined }, /missing format.*add format: 3/i],
+    ["format", { format: "3" }, /format must be a number.*format: 3 without quotes/i],
+    ["format", { format: 1 }, /format 1 is unsupported.*format 3 release/i],
     ["format", { format: 2 }, /requires spex migrate/i],
+    ["format", { format: 4 }, /format 4 is from a newer Spex.*update Spex/i],
     ["surprise", { surprise: true }, /unknown|unexpected|field/i],
     ["name", { name: "other" }, /differs from acme\/kit/i],
     ["language", { language: "en" }, /spec|original/i],
     ["org", { org: "A bad org" }, /kebab-case/i],
-    ["version", { version: "1.0" }, /not a Semantic Versioning/i],
+    ["version", { version: undefined }, /missing version.*full version.*1\.0\.0/i],
+    ["version", { version: "1.0" }, /version "1\.0" is incomplete.*full version.*1\.0\.0/i],
     ["description", { description: " " }, /nonempty/i],
     ["license", { license: "" }, /nonempty/i],
     ["repository", { repository: "not a url" }, /URL/],
@@ -204,8 +219,10 @@ test("environments-19: spec identity, sections and translation item ids are vali
     ["wrong basename", {}, { "spec/other.md": spec }, "spec/other.md", /outside the release layout/i],
     ["orphan translation", {}, { "spec/kit.fr.md": spec }, "spec/kit.fr.md", /missing original/i],
     ["different item ids", {}, { "spec/kit.md": spec, "spec/kit.fr.md": spec.replaceAll("kit-2", "kit-3") }, "spec/kit.fr.md", /item|ids|translation/i],
-    ["same language", { language: "en" }, { "spec/kit.md": spec, "spec/kit.en.md": spec }, "spec/kit.en.md", /language|original|tag/i],
-    ["same language ignoring case", { language: "en-US" }, { "spec/kit.md": spec, "spec/kit.EN-us.md": spec }, "spec/kit.EN-us.md", /language|original|tag/i],
+    ["malformed language", {}, { "spec/kit.md": spec, "spec/kit.zh_CN.md": spec }, "spec/kit.zh_CN.md", /zh_CN is not a BCP 47 tag.*use zh-CN/i],
+    ["correction already in use", {}, { "spec/kit.md": spec, "spec/kit.zh_CN.md": spec, "spec/kit.ZH-cn.md": spec }, "spec/kit.zh_CN.md", /choose a valid tag distinct/i],
+    ["same language", { language: "en" }, { "spec/kit.md": spec, "spec/kit.en.md": spec }, "spec/kit.en.md", /original.*language: en\b/i],
+    ["same language ignoring case", { language: "en-US" }, { "spec/kit.md": spec, "spec/kit.EN-us.md": spec }, "spec/kit.EN-us.md", /original.*language: en-US\b/i],
     ["missing section", {}, { "spec/kit.md": spec.replace("## Verification", "## Checks") }, "spec/kit.md", /section|Verification/i],
     ["duplicate item", {}, { "spec/kit.md": spec.replaceAll("kit-2", "kit-1") }, "spec/kit.md", /item|duplicat|repeat/i],
     ["relative peer citation", {}, { "spec/kit.md": spec + "\n[[peer-1](peer.md#peer-1)]" }, "spec/kit.md", /citation/i],
@@ -219,7 +236,20 @@ test("environments-19: spec identity, sections and translation item ids are vali
       if ((error as NodeJS.ErrnoException).code === "EEXIST") { child.skip("filesystem folds these filenames"); return; }
       throw error;
     }
-    await refused(dir, "spec/kit.", /tag|language|duplicat|colli|unique/i);
+    await refused(dir, "spec/kit.", /duplicate language tag/i);
+  });
+  await t.test("duplicate tag in an inventory on every host", () => {
+    const files = new Map(Object.entries({
+      "meta.yaml": stringify(manifest), "skills/help/SKILL.md": skill,
+      "spec/kit.md": spec, "spec/kit.en-US.md": spec, "spec/kit.EN-us.md": spec,
+    }).map(([path, text]) => [path, Buffer.from(text)]));
+    assert.throws(() => validateRelease(files), (error: unknown) => {
+      assert.ok(error instanceof FormatError);
+      assert.ok(error.issues.some((issue) => issue.path === "spec/kit.EN-us.md"
+        && /duplicate/i.test(issue.message) && issue.message.includes("spec/kit.en-US.md")), error.message);
+      assert.ok(error.issues.some((issue) => /colli|unique/i.test(issue.message)), error.message);
+      return true;
+    });
   });
 });
 

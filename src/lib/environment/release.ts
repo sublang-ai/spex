@@ -5,12 +5,12 @@
 // never import a package, compile a draft or resolve its dependencies.
 import { isUtf8 } from "node:buffer";
 import { join, sep } from "node:path";
-import { stringify } from "yaml";
+import { isScalar, stringify } from "yaml";
 import { inspectPackageSpec } from "../../lint.js";
 import { captureFolder, captureFolderSync } from "./capture.js";
 import { parseAddress } from "./citations.js";
 import {
-  FormatError, isKebabName, isLanguageTag, isSkillName, parseReleaseManifest, portablePathIssues,
+  FormatError, isKebabName, isLanguageTag, isSkillName, parseReleaseFields, parseReleaseManifest, portablePathIssues,
   ROOT_FILES, skillFrontmatterName, type Issue, type ReleaseFile, type ReleaseManifest,
 } from "./format.js";
 import { readPackageYaml } from "./yaml.js";
@@ -20,14 +20,14 @@ export interface PackageRelease {
   files: ReleaseFile[];
 }
 
-export function manifestMapping(bytes: Buffer | undefined, issues: Issue[]): Record<string, unknown> | null {
+function readManifest(bytes: Buffer | undefined, issues: Issue[]) {
   function refuse(message: string, rule = "manifest"): null {
     issues.push({ path: "meta.yaml", rule, message });
     return null;
   }
-  if (!bytes) return refuse("missing meta.yaml");
+  if (!bytes) return refuse("file is missing — add the package manifest", "missing-manifest");
   if (!isUtf8(bytes)) return refuse("expected UTF-8 YAML");
-  const { value, issue } = readPackageYaml(bytes.toString("utf8"));
+  const { value, issue, doc } = readPackageYaml(bytes.toString("utf8"));
   if (issue) return refuse(issue.message, issue.rule);
   if (!value || typeof value !== "object" || Array.isArray(value)) return refuse("expected a YAML mapping");
   try {
@@ -36,7 +36,12 @@ export function manifestMapping(bytes: Buffer | undefined, issues: Issue[]): Rec
   } catch {
     return refuse("cannot use cyclic YAML aliases", "yaml");
   }
-  return value as Record<string, unknown>;
+  const version = doc.get("version", true);
+  return { raw: value as Record<string, unknown>, versionSource: isScalar(version) ? version.source : undefined };
+}
+
+export function manifestMapping(bytes: Buffer | undefined, issues: Issue[]): Record<string, unknown> | null {
+  return readManifest(bytes, issues)?.raw ?? null;
 }
 
 type Contents = ReadonlyMap<string, Buffer>;
@@ -77,8 +82,9 @@ export function validateInventory(
   metadata: Buffer | undefined, paths: string[], expectedName?: string,
   data?: Contents, directories: Iterable<string> = [], issues: Issue[] = [],
 ): ReleaseManifest {
-  const raw = manifestMapping(metadata, issues);
-  const parsed = raw && parseReleaseManifest(raw);
+  const read = readManifest(metadata, issues);
+  const raw = read?.raw;
+  const parsed = read && parseReleaseFields(read.raw, read.versionSource);
   if (parsed) issues.push(...parsed.issues);
   // Validate independent paths even when a field in the manifest failed.
   const name = isKebabName(raw?.name) ? raw.name : undefined;
@@ -110,7 +116,8 @@ export function inventoryIssues(
   const files = new Set(paths);
   const issues = portablePathIssues(paths);
   const native = new Set<string>();
-  const translations = new Set<string>();
+  const translations = new Map<string, string>();
+  let foldedFiles: Set<string> | undefined;
   const original = `spec/${name}.md`;
   const source = name ? data?.get(original) : undefined;
   const ids = source && name ? checkSpec(original, source, name, issues) : undefined;
@@ -135,10 +142,20 @@ export function inventoryIssues(
     }
     const tag = spec[2].toLowerCase();
     if (!files.has(original)) issues.push({ path, rule: "translation", message: `missing original ${original}` });
-    if (!isLanguageTag(tag) || tag === language?.toLowerCase() || translations.has(tag)) {
-      issues.push({ path, rule: "language", message: `invalid or repeated language tag ${spec[2]}` });
-    }
-    translations.add(tag);
+    const other = translations.get(tag);
+    if (!isLanguageTag(tag)) {
+      const corrected = spec[2].replaceAll("_", "-");
+      const target = `spec/${name}.${corrected}.md`.toLowerCase();
+      foldedFiles ??= new Set(paths.map((file) => file.toLowerCase()));
+      const available = isLanguageTag(corrected) && corrected.toLowerCase() !== language?.toLowerCase()
+        && !foldedFiles.has(target);
+      const advice = available ? `use ${corrected}` : "choose a valid tag distinct from the original and other translations";
+      issues.push({ path, rule: "language", message: `${spec[2]} is not a BCP 47 tag — ${advice}` });
+    } else if (tag === language?.toLowerCase()) {
+      issues.push({ path, rule: "language", message: `${spec[2]} is the original spec's language (meta.yaml language: ${language}) — use another tag for the translation` });
+    } else if (other) {
+      issues.push({ path, rule: "language", message: `duplicate language tag ${spec[2]} also used by ${other} — keep one translation per tag` });
+    } else translations.set(tag, path);
     if (!data) continue;
     const translated = checkSpec(path, data.get(path)!, name, issues, true);
     if (ids && translated.join(",") !== ids.join(",")) {
@@ -181,8 +198,8 @@ export function readReleaseManifestSync(dir: string, expectedName?: string): Rel
 
 export function parseManifestText(text: string) {
   const issues: Issue[] = [];
-  const raw = manifestMapping(Buffer.from(text), issues);
-  return raw ? parseReleaseManifest(raw) : { manifest: null, issues };
+  const read = readManifest(Buffer.from(text), issues);
+  return read ? parseReleaseFields(read.raw, read.versionSource) : { manifest: null, issues };
 }
 
 export function serializeManifest(manifest: ReleaseManifest): string {

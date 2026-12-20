@@ -365,6 +365,8 @@ A format 3 release keeps its manifest separate from its optional spec.
 | `applets/<id>/index.html` | static applet and its companions |
 | `README.md`, `LICENSE` | optional release files |
 
+In `meta.yaml`, leave the number in `format: 3` unquoted and write a full
+version such as `version: 1.0.0`. Quoting `"1.0"` still leaves out the patch number.
 Publication requires a nonempty `description` and `license`.
 Both fields are optional for local packages.
 `main` is a nonempty list of explicit paths such as `spec`, `skills/check`,
@@ -392,7 +394,9 @@ applet route. Their installed files provide no execution isolation.
   printed as a warning.
 - `--language <tag>` labels the original spec and is accepted only with
   `--spec`. Omitting it assumes no language. Add spec translations as
-  `spec/<pkg>.<tag>.md`.
+  `spec/<pkg>.<tag>.md`. Use a language tag such as `zh-CN`. Each tag
+  must differ from the original language and every other translation
+  tag, even when you ignore case.
 - A first export writes `format: 3` in `meta.yaml` at version `0.1.0`,
   with `main` listing the supplied `spec` and `skills/<id>` paths in
   argument order. Its description is `--description <text>`,
