@@ -1,19 +1,19 @@
 Restores the behavior before 0e24062e: an install handed no registries asks its default registry about every registry package, whatever registry the lock records.
 
 diff --git a/src/lib/environment/install.ts b/src/lib/environment/install.ts
-index d7d95774..b2c93479 100644
+index f3c7e2b..3450236 100644
 --- a/src/lib/environment/install.ts
 +++ b/src/lib/environment/install.ts
-@@ -47,7 +47,7 @@ import { dirname, join, relative } from "node:path";
+@@ -49,7 +49,7 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
  
  import { seedServes } from "./builtins.js";
- import { fileVersion, removeTree, VersionConflictError, type FileVersion } from "../files.js";
+ import { fileVersion, removeTree, VersionConflictError, writeApplicationFile, type FileVersion } from "../files.js";
 -import { canonicalOrigin, instanceFolder, parseOrigin } from "../instance.js";
 +import { instanceFolder, parseOrigin } from "../instance.js";
  import { BUILTIN_PACKAGE_NAME, writeExcludeBlock } from "./exports.js";
- import { listReleaseFiles, parseManifestText, portablePathIssues, sha256Hex, type Manifest } from "./format.js";
- import type { GitCredential, GitSource } from "./git-source.js";
-@@ -87,13 +87,10 @@ export interface InstallOptions {
+ import { portablePathIssues, sha256Hex, type ReleaseManifest } from "./format.js";
+ import { parseRequests } from "./requests.js";
+@@ -96,13 +96,10 @@ export interface InstallOptions {
    store: ContentStore;
    /** The home's `cache/` folder. */
    cache: string;
@@ -30,7 +30,7 @@ index d7d95774..b2c93479 100644
    registries?: (source: RegistrySourceLock) => readonly RegistrySource[];
    /** This device's seed of the built-in spec package,
     * asked first for its locked release: it serves where it holds the
-@@ -377,9 +374,7 @@ async function fetchMissing(options: InstallOptions, name: string, resolution: R
+@@ -335,9 +332,7 @@ async function fetchMissing(options: InstallOptions, name: string, resolution: R
      const reasons: string[] = [];
      // The first registry's refusal, for a host to phrase by its kind.
      let refusal: RegistryError | undefined;
@@ -41,7 +41,7 @@ index d7d95774..b2c93479 100644
        const left = missing.filter((file) => !store.has(file.sha256));
        if (left.length === 0) return true;
        try {
-@@ -430,17 +425,6 @@ async function fetchSeeded(seed: RegistrySource, store: ContentStore, name: stri
+@@ -393,17 +388,6 @@ async function fetchSeeded(seed: RegistrySource, store: ContentStore, name: stri
    return true;
  }
  
@@ -56,6 +56,6 @@ index d7d95774..b2c93479 100644
 -  }
 -}
 -
- /** Fetch a registry package's missing files from one registry, each
-  * verified by digest: false where it holds the release at another
-  * checksum than the lock's. */
+ /** The first immutable-file disagreement, with the path and cause. */
+ function inventoryDifference(actual: readonly LockedFile[], expected: readonly LockedFile[], from = "registry", expectedFrom = "spex.lock"): string | null {
+   const entries = new Map<string, LockedFile>();

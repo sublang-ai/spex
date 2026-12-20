@@ -107,7 +107,7 @@ files:
 # The code the rule depends on: the command, which reads and checks the
 # folder, asks the registry for the account's orgs and uploads the
 # release it captured; the capture and validation of the release for
-# publication; the reading of a release folder; and the registry the
+# publication; the reading and validation of a release folder; and the registry the
 # command uploads through, which forwards the upload to the remote
 # registry (review.md).
 code:
@@ -115,6 +115,8 @@ code:
   - src/lib/environment/archive.ts
   - src/lib/environment/builtins.ts
   - src/lib/environment/format.ts
+  - src/lib/environment/release.ts
+  - src/lib/environment/capture.ts
 commands:
   # The library's TypeScript build, into dist of the copy.
   - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]

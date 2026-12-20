@@ -6,22 +6,14 @@ readings goes up unchecked. The two removals are one defect, the archive
 built from a second reading that nothing checks.
 
 diff --git a/src/lib/environment/archive.ts b/src/lib/environment/archive.ts
+index 4c6fbfd..1928c0a 100644
 --- a/src/lib/environment/archive.ts
 +++ b/src/lib/environment/archive.ts
-@@ -13,7 +13,7 @@ import { join } from "node:path";
- import { isDeepStrictEqual } from "node:util";
- import { isMap, isScalar, parseDocument, Scalar, type YAMLMap } from "yaml";
- 
--import { checkRelease, FormatError, parseManifestText, portablePathIssues, publishIssues, readReleaseData, sha256Hex, type Issue, type Manifest, type ReleaseFile } from "./format.js";
-+import { checkRelease, FormatError, parseManifestText, portablePathIssues, publishIssues, readPublishableRelease, readReleaseData, sha256Hex, type Issue, type Manifest, type ReleaseFile } from "./format.js";
- import type { RegistrySource } from "./registry.js";
- import { gunzip, gzip, readTar, writeTar } from "./tar.js";
- 
-@@ -155,19 +155,10 @@ export function setPublicationFields(data: Uint8Array, publication: PublicationF
+@@ -168,19 +168,10 @@ export function setPublicationFields(data: Uint8Array, publication: PublicationF
   * reading, so a release whose folder changed while it was read, as one
   * file edited after its reading and another before it, goes nowhere. */
- export async function preparePublication(dir: string, publication?: PublicationFields): Promise<{ source: Manifest; manifest: Manifest; files: ReleaseFile[]; archive: Uint8Array }> {
--  const release = await readReleaseData(dir);
+ export async function preparePublication(dir: string, publication?: PublicationFields): Promise<{ source: ReleaseManifest; manifest: ReleaseManifest; files: ReleaseFile[]; archive: Uint8Array }> {
+-  const release = await readReleaseFolderData(dir);
 -  for (const file of release.files) {
 -    let again: Uint8Array | null;
 -    try {
@@ -39,14 +31,14 @@ diff --git a/src/lib/environment/archive.ts b/src/lib/environment/archive.ts
 +  const release = await readPublishableRelease(dir);
 +  const captured = release.files.map((file) => ({ path: file.path, executable: file.executable, data: readFileSync(join(dir, ...file.path.split("/"))) }));
    const meta = captured.find((file) => file.path === "meta.yaml")!;
-   const parsed = parseManifestText(meta.data.toString("utf8"));
-   if (!parsed.manifest || parsed.issues.length) throw new FormatError(parsed.issues);
-@@ -179,18 +170,7 @@ export async function preparePublication(dir: string, publication?: PublicationF
+   const source = release.manifest;
+   if (publication) {
+@@ -190,18 +181,7 @@ export async function preparePublication(dir: string, publication?: PublicationF
      meta.data = Buffer.from(setPublicationFields(meta.data, publication));
    }
    const archive = packFiles(source.name, captured);
 -  const checked = unpackRelease(archive, source.name);
--  const issues = [...checked.issues, ...(checked.manifest ? publishIssues(checked.manifest) : [])];
+-  const issues = [...checked.issues, ...(checked.manifest ? publicationIssues(checked.manifest) : [])];
 -  if (!checked.manifest || issues.length) throw new FormatError(issues, "publishing");
 -  // The archive holds exactly the captured files, as captured but for
 -  // the supplied fields in meta.yaml: what is uploaded is what was checked.

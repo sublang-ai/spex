@@ -1,20 +1,28 @@
 Restores the release reading before 0e9960a1 in its checks: the files
-are listed, and their digests taken, from one reading, but checkRelease
+are listed, and their digests taken, from one reading, but validation
 reads each SKILL.md and spec file it checks again from the folder, and
 nothing compares that reading: a skill rewritten after the listing and
 put back before the capture's second readings is checked in its
 rewritten form and goes up in its first.
 
-diff --git a/src/lib/environment/format.ts b/src/lib/environment/format.ts
-index 51b2e772..1207b3ab 100644
---- a/src/lib/environment/format.ts
-+++ b/src/lib/environment/format.ts
-@@ -664,7 +664,7 @@ export async function readReleaseData(dir: string): Promise<ReleaseData> {
-   if (!meta) throw new FormatError(listed.issues.length > 0 ? listed.issues : [{ path: "meta.yaml", rule: "manifest", message: "the folder has no meta.yaml" }]);
-   const { manifest, issues } = parseManifestText(Buffer.from(meta).toString("utf8"));
-   issues.push(...listed.issues);
--  if (manifest) issues.push(...checkRelease((path) => data.get(path), manifest, listed.files));
-+  if (manifest) issues.push(...checkRelease(dir, manifest, listed.files));
-   if (!manifest || issues.length > 0) throw new FormatError(issues);
-   return { manifest, files: listed.files, data };
+diff --git a/src/lib/environment/release.ts b/src/lib/environment/release.ts
+index 025ed46..9a7e204 100644
+--- a/src/lib/environment/release.ts
++++ b/src/lib/environment/release.ts
+@@ -4,6 +4,7 @@
+ // The format 3 release boundary (DR-266, environments-1). Check bytes,
+ // never import a package, compile a draft or resolve its dependencies.
+ import { isUtf8 } from "node:buffer";
++import { readFileSync } from "node:fs";
+ import { join, sep } from "node:path";
+ import { parseDocument, stringify } from "yaml";
+ import { inspectPackageSpec } from "../../lint.js";
+@@ -198,5 +199,7 @@ export async function readReleaseFolder(dir: string, expectedName?: string): Pro
+  * reading, which a caller may use as they are (environments-93). */
+ export async function readReleaseFolderData(dir: string, expectedName?: string): Promise<PackageRelease & { data: Map<string, Buffer> }> {
+   const { data, files, issues, directories } = await captureFolder(dir, 3);
+-  return { manifest: validateRelease(data, expectedName, directories, issues), files, data };
++  // Every file but the manifest is checked from a reading of its own.
++  const checked = new Map([...data].map(([path, bytes]) => [path, path === "meta.yaml" ? bytes : readFileSync(join(dir, ...path.split("/")))]));
++  return { manifest: validateRelease(checked, expectedName, directories, issues), files, data };
  }
