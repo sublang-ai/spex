@@ -4,39 +4,35 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration
 
-\* The state: whether a publication waits, whether it waits again before
-\* reading a file a second time, and which files of the folder hold other
-\* bytes than the capture's first reading of them. Nothing else is kept:
-\* each publication reads the folder afresh (src/commands/publish.ts,
-\* preparePublication in src/lib/environment/archive.ts), and the bytes a
-\* rewrite writes make no difference to what the code does next.
-Start == [waiting |-> FALSE, again |-> FALSE, apart |-> {}]
+\* `stage`: "none" where no `spex publish` waits, "first" where one waits
+\* once its capture has read every file of the folder, "second" where it
+\* waits before reading a file again. `apart`: the files that, while it
+\* waits, hold other bytes than the capture first read. A publication
+\* reads the folder afresh (src/commands/publish.ts,
+\* src/lib/environment/archive.ts), so nothing else is kept.
+Start == [stage |-> "none", apart |-> {}]
 
-\* A publication begins where none waits; the person may rewrite or put
-\* back a file at any time; a publication waiting after its first readings
-\* may go on to its next, and any waiting publication may finish.
+\* A `spex publish` or a host's publication begins only where none waits;
+\* the person may rewrite or put back a file at any time.
 Legal(s, e) ==
-  CASE e.event = "publish" -> s.waiting = FALSE
-    [] e.event = "rewrite" -> TRUE
-    [] e.event = "restore" -> TRUE
-    [] e.event = "proceed" -> s.waiting = TRUE /\ s.again = FALSE
-    [] e.event = "finish" -> s.waiting = TRUE
+  CASE e.event \in {"publish", "supply"} -> s.stage = "none"
+    [] e.event \in {"rewrite", "restore"} -> TRUE
+    [] e.event = "proceed" -> s.stage = "first"
+    [] e.event = "finish" -> s.stage # "none"
     [] OTHER -> FALSE
 
-\* src/lib/environment/format.ts, readReleaseData: listReleaseFiles reads
-\* every file once with readFile and keeps its bytes; the manifest is
-\* parsed from the kept meta.yaml, and checkRelease takes every file it
-\* checks, SKILL.md and spec files among them, from the kept bytes, so the
-\* publication waits after its last first reading with nothing left to
-\* read from the folder but its second readings. src/lib/environment/
-\* archive.ts, preparePublication: each listed file is read again with
-\* readFile, in name order, LICENSE first, and a digest other than the
-\* listed one throws "changed while preparing publication", before which
-\* nothing is packed; otherwise the archive is packed from the kept bytes,
-\* checked, and src/commands/publish.ts uploads it with registry.publish.
-\* So `proceed` reads nothing before it waits at LICENSE's second reading,
-\* and `finish` reads each file a second time: a file still apart is seen
-\* and nothing sent, and with none apart the folder as it began is sent.
+\* src/lib/environment/archive.ts, preparePublication: readReleaseData
+\* (src/lib/environment/format.ts) reads each file once with readFile and
+\* keeps its bytes, the manifest and checkRelease taking them; each file
+\* is read again with readFile, LICENSE first, and a digest other than the
+\* first throws "changed while preparing publication" before any packing.
+\* With an org and license supplied, setPublicationFields replaces only
+\* the license's value text, "Apache-2.0" as `spex export` wrote it, with
+\* "MIT", the org already being "acme", and the archive packed from those
+\* bytes is compared with the captured files and uploaded by the host. So
+\* `proceed` reads nothing before its next wait, `finish` uploads the
+\* folder as begun unless a file is still apart, and `supply` uploads the
+\* folder as begun with the supplied license alone set.
 Effect(s, e) ==
   CASE e.event = "publish" -> [held |-> TRUE, sent |-> FALSE, release |-> Missing]
     [] e.event = "proceed" -> [held |-> TRUE, sent |-> FALSE, release |-> Missing]
@@ -44,36 +40,37 @@ Effect(s, e) ==
          IF s.apart = {}
          THEN [sent |-> TRUE, release |-> "begun", seen |-> FALSE]
          ELSE [sent |-> FALSE, release |-> Missing, seen |-> TRUE]
+    [] e.event = "supply" -> [sent |-> TRUE, release |-> "supplied"]
     [] OTHER -> <<>>
 
-\* A rewrite while a publication waits sets that file apart from its
-\* first reading; putting it back as it was when the publication began
-\* joins it again. Neither changes anything while no publication waits.
+\* A rewrite while a publication waits sets the file apart; putting it
+\* back as the publication began joins it again; neither matters while
+\* none waits, the next publication beginning with the folder as it is.
 After(s, e) ==
-  CASE e.event = "publish" -> [waiting |-> TRUE, again |-> FALSE, apart |-> {}]
-    [] e.event = "rewrite" ->
-         IF s.waiting THEN [s EXCEPT !.apart = s.apart \cup {e.file}] ELSE s
-    [] e.event = "restore" ->
-         IF s.waiting THEN [s EXCEPT !.apart = s.apart \ {e.file}] ELSE s
-    [] e.event = "proceed" -> [s EXCEPT !.again = TRUE]
-    [] e.event = "finish" -> [waiting |-> FALSE, again |-> FALSE, apart |-> {}]
+  CASE e.event = "publish" -> [stage |-> "first", apart |-> {}]
+    [] e.event = "proceed" -> [stage |-> "second", apart |-> s.apart]
+    [] e.event = "finish" -> [stage |-> "none", apart |-> {}]
+    [] e.event = "rewrite" /\ s.stage # "none" -> [stage |-> s.stage, apart |-> s.apart \cup {e.file}]
+    [] e.event = "restore" /\ s.stage # "none" -> [stage |-> s.stage, apart |-> s.apart \ {e.file}]
     [] OTHER -> s
 
-\* environments-93: "When a publication of a package's folder runs"; it
-\* may send a release when it begins, goes on or ends.
-When(e) == e.event \in {"publish", "proceed", "finish"}
+\* environments-93: "When a publication of a package's folder runs",
+\* `spex publish`'s or a host's.
+When(e) == e.event \in {"publish", "proceed", "finish", "supply"}
 
 \* environments-93 states no Where or While clause.
 While(s, e) == TRUE
 
-\* environments-93: a release sent holds the bytes the capture read,
-\* which, with no explicit org or license, is every file of the folder as
-\* the publication began, the capture's first readings coming before any
-\* rewrite during it; and nothing is sent where "any reading of a file by
-\* the capture ... returned other bytes than its first reading of that
-\* file", which `finish` reports, over the whole publication, as `seen`.
+\* environments-93: each file uploaded holds "the bytes its capture of the
+\* release read", the folder as the publication began since the capture
+\* first reads every file before any rewrite during it, "but that where
+\* the publication explicitly supplies an org and license the text of
+\* each such value is replaced in `meta.yaml` where that file holds
+\* another ..., nothing else in it changing", as `supply` supplies them;
+\* "and nothing where any reading of a file by the capture ... returned
+\* other bytes than its first reading", reported as `seen` at `finish`.
 Shall(s, e, f) ==
   f.sent = TRUE =>
-    /\ f.release = "begun"
+    /\ f.release = (IF e.event = "supply" THEN "supplied" ELSE "begun")
     /\ (e.event = "finish" => f.seen = FALSE)
 ====

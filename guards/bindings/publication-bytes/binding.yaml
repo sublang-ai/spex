@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
-# `spex publish acme/kit` in a project developing the spec package
-# acme/kit, which `spex export` built into spex-packages/acme/kit/ with
-# its meta.yaml, its README.md, its LICENSE and its skill, on a device
+# `spex publish acme/kit`, or a host publishing through the library, in
+# a project developing the spec package acme/kit, which `spex export`
+# built into spex-packages/acme/kit/ with its meta.yaml, to which the
+# person added a comment and which is checked out with Windows line
+# endings, its README.md, its LICENSE and its skill, on a device
 # signed in for publishing at the registry the project's spex.yaml names,
 # as an account that registry lets publish to `acme`, while the person
 # may rewrite that README.md, the description in its meta.yaml or the
@@ -18,9 +20,14 @@ values:
   # `edited`: every file as the folder holds it after the person's
   # rewrites during this publication, and no other file, where that
   # differs from `begun`;
+  # `supplied`: every file as the folder held it when this publication
+  # began, and no other file, but meta.yaml, whose lines but those that
+  # set the org or the license at the start of a line are those it held,
+  # line endings included, and which reads as it read with the org and
+  # license the host supplied;
   # `other`: anything else, a file missing, added or with other bytes.
   release:
-    declared: [begun, edited, other]
+    declared: [begun, edited, supplied, other]
   # A file of the folder the person rewrites or puts back:
   # `readme`: spex-packages/acme/kit/README.md, its whole text;
   # `manifest`: spex-packages/acme/kit/meta.yaml, the text of its
@@ -54,6 +61,18 @@ events:
   # waits.
   restore:
     params: { file: file }
+  # A host, as the app does, publishes spex-packages/acme/kit/ through
+  # the library's preparePublication with the org `acme` and the license
+  # `MIT` explicitly supplied, refuses a capture naming another package
+  # and uploads the archive through the library's registry client under
+  # the name its manifest gives, as the signed-in account, to the end;
+  # only while no `spex publish` waits.
+  supply:
+    # `sent`: whether the host sent a release to the registry, whatever
+    # the registry answered.
+    # `release`: what the release it sent holds; none where it sent
+    # none.
+    effect: { sent: bool, release: release? }
   # The publication that waits where `publish` left it goes on, until it
   # is about to read again, with the `readFile` of node:fs/promises, a
   # file of the folder it has read since the registry's answer, where it

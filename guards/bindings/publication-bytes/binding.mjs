@@ -21,7 +21,9 @@
 // what that release holds, compared file by file with the folder as it
 // was when the publication began and as it is after the person's
 // rewrites, and whether a reading returned other bytes; it holds no
-// expected outcome.
+// expected outcome. A host's publication through the library with a
+// supplied org and license, as the app makes one, is an event of its
+// own, observed by the same uploads.
 
 import fs, { cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -29,11 +31,16 @@ import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { gunzipSync } from 'node:zlib';
+import { parse as parseYaml } from 'yaml';
 
 import { exportPackage } from '../../../dist/commands/export.js';
 import { credentialsOf } from '../../../dist/commands/home.js';
 import { publish } from '../../../dist/commands/publish.js';
+import { preparePublication } from '../../../dist/lib/environment/archive.js';
+import { FormatError } from '../../../dist/lib/environment/format.js';
+import { RegistryClient, RegistryError } from '../../../dist/lib/environment/registry.js';
 import { Refusal } from '../../../dist/commands/run.js';
 import { startStandinRegistry } from '../../../dist/testing/standin-registry.js';
 
@@ -56,6 +63,12 @@ const DESCRIPTION = /^description: .*$/m;
 // on the clock.
 const TOKEN = 'spex-guard-publication-bytes-access';
 const PAIR = { access: TOKEN, accessExpiresAt: Date.UTC(2999, 0, 1), refresh: 'spex-guard-publication-bytes-refresh' };
+// The org and license a host supplies when it publishes the package's
+// folder through the library: the org the folder already names, and a
+// license other than the one `spex export` wrote.
+const SUPPLIED = { org: 'acme', license: 'MIT' };
+// The comment the person keeps in meta.yaml.
+const NOTE = '# Kept by the person: the release notes live in README.md.';
 // The org the registry lets the account publish to.
 const ORGS = [{ name: 'acme', path: 'acme', role: 'Owner' }];
 // The question a publication asks the registry before it uploads.
@@ -238,15 +251,47 @@ function same(a, b) {
   return true;
 }
 
+// The lines of a text, each with its own line ending.
+const linesOf = (text) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+// A line setting the org or the license at the start of a line.
+const SUPPLIED_LINE = /^(?:org|license)\s*:/;
+
+// Whether `sent` holds every file of `begun`, meta.yaml but for the
+// supplied org and license: the same lines, line endings included, once
+// every line setting the org or the license is set aside from both, and
+// a manifest that reads as `begun`'s with the supplied org and license.
+function supplied(sent, begun) {
+  const meta = sent.get('meta.yaml');
+  const before = begun.get('meta.yaml');
+  if (!meta || !before || meta.executable !== before.executable) return false;
+  const rest = new Map(sent);
+  const was = new Map(begun);
+  rest.delete('meta.yaml');
+  was.delete('meta.yaml');
+  if (!same(rest, was)) return false;
+  const text = meta.data.toString('utf8');
+  const original = before.data.toString('utf8');
+  const kept = (lines) => lines.filter((line) => !SUPPLIED_LINE.test(line)).join('');
+  if (kept(linesOf(text)) !== kept(linesOf(original))) return false;
+  try {
+    return isDeepStrictEqual(parseYaml(text), { ...parseYaml(original), ...SUPPLIED });
+  } catch {
+    return false;
+  }
+}
+
 // What the release sent holds: `begun` where it holds every file of the
 // folder as the publication began, `edited` where it holds them as they
-// are now and that differs, else `other`; null where none was sent.
+// are now and that differs, `supplied` where it holds them as begun but
+// for the supplied org and license in meta.yaml, else `other`; null
+// where none was sent.
 function releaseOf(publication, folder) {
   if (publication.uploads.length > 1) throw new Error(`the publication sent ${publication.uploads.length} releases`);
   if (publication.uploads.length === 0) return null;
   const sent = releaseFiles(publication.uploads[0]);
   if (same(sent, publication.begun)) return 'begun';
   if (same(sent, filesOf(folder))) return 'edited';
+  if (supplied(sent, publication.begun)) return 'supplied';
   return 'other';
 }
 
@@ -287,6 +332,12 @@ function build() {
     await run(project, exportPackage, [PACKAGE, '--skill', '.claude/skills/greet', '--license', 'Apache-2.0']);
     const folder = join(project, 'spex-packages', ...PACKAGE.split('/'));
     if (!filesOf(folder).has('README.md')) throw new Error('spex export wrote no README.md');
+    // The person keeps a note in meta.yaml, and the folder is checked out
+    // with Windows line endings, as a manifest often stands.
+    const meta = join(folder, 'meta.yaml');
+    const text = realReadFileSync(meta, 'utf8');
+    if (text.includes('\r') || !text.endsWith('\n')) throw new Error('spex export wrote another meta.yaml than expected');
+    writeFileSync(meta, `${text}${NOTE}\n`.replaceAll('\n', '\r\n'));
     return { packages: join(project, 'spex-packages') };
   })();
   return built;
@@ -373,6 +424,32 @@ export const events = {
     }
     checked(publication);
     return { held, ...sentBy(publication, state.folder) };
+  },
+  // A host, as the app does, publishes the folder of acme/kit through
+  // the library with an explicitly supplied org and license: it captures
+  // the release with preparePublication, refuses a capture naming
+  // another package, and uploads the archive through the registry
+  // client under the name its manifest gives, signed in as the account.
+  async supply(state) {
+    const begun = filesOf(state.folder);
+    state.last = begun;
+    const publication = { begun, paths: new Set(), answered: false, first: new Map(), seen: false, reached: true, uploads: [], unreadable: false };
+    running = publication;
+    try {
+      const prepared = await preparePublication(state.folder, SUPPLIED);
+      if (`${prepared.source.org}/${prepared.source.name}` === PACKAGE) {
+        const client = new RegistryClient({ url: state.registry.url, token: async () => TOKEN });
+        await client.publish(`${prepared.manifest.org}/${prepared.manifest.name}`, prepared.manifest.version, prepared.archive);
+      }
+    } catch (error) {
+      // A refusal of the capture or of the registry sends nothing more;
+      // anything else is the binding's to report.
+      if (!(error instanceof FormatError) && !(error instanceof RegistryError)) throw error;
+    } finally {
+      running = null;
+    }
+    checked(publication);
+    return sentBy(publication, state.folder);
   },
   // The person rewrites README.md, the description in meta.yaml or the
   // body of the skill's SKILL.md with a text it has not held before; the

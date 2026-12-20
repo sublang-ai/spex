@@ -81,3 +81,11 @@ cases:
         params: { file: skill }
       - event: finish
         effect: { sent: true, seen: true }
+  - case: a supplied license alone changes the manifest
+    steps:
+      - event: supply
+        effect: { sent: true, release: supplied }
+  - case: a supplied license rewrites the manifest
+    steps:
+      - event: supply
+        effect: { sent: true, release: other }
