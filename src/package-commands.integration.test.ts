@@ -1793,15 +1793,19 @@ test("cli-18: concurrent installs preserve the tree that arrived during a downlo
 
 test("cli-18: concurrent installs cannot take a skill between its placement and its ownership record", async () => {
   const { dir, expected } = await lockedProject();
-  // Start a second packed CLI just as the first publishes the skill.
+  // Start a second packed CLI just as the first publishes the skill. The
+  // CLI renames into the agent folder's real path, which on Windows spells
+  // the temporary folder's short name long: compare real paths.
   const preload = join(SCRATCH, "race-placement.cjs");
   const result = join(SCRATCH, "racing-install.json");
   writeFileSync(preload, `
     const fs = require("node:fs");
     const rename = fs.renameSync;
+    const real = (path) => { try { return fs.realpathSync.native(path); } catch { return null; } };
     fs.renameSync = function(from, to) {
       rename(from, to);
-      if (to === require("node:path").resolve(".agents/skills/other")) {
+      const placed = real(require("node:path").resolve(".agents/skills/other"));
+      if (placed !== null && real(to) === placed) {
         const child = require("node:child_process").spawnSync(process.execPath, [process.argv[1], "install"], { encoding: "utf8", timeout: 15000 });
         fs.writeFileSync(process.env.RESULT, JSON.stringify({ code: child.status, stderr: child.stderr }));
       }
