@@ -256,14 +256,16 @@ These bugs affected 8.0.0-beta.2.
   Reading a release folder anywhere now checks the bytes it lists.
 - A publication that supplies its own org and license, as the app's
   publishing does, changes only those values in the captured
-  `meta.yaml`: their text is replaced, or added as a line in the file's
-  own line ending, and every other byte goes up as read. Before, the whole
+  `meta.yaml`: their text is replaced, or added as a line before the
+  manifest's first field, in its indent and the file's own line ending,
+  and every other byte goes up as read. Before, the whole
   manifest was written anew, turning CRLF into LF and dropping its
   layout, and a manifest whose `name` was an alias of its `org` went up
   as another package. Where a supplied value differs from the manifest's,
   a manifest whose org or license is an anchor, an alias, a tagged or
   multi-line value is now refused with a message naming the field, as is
-  a flow mapping lacking one; a value already equal is left as written. The packed archive is
+  a flow mapping lacking one, or one whose first field does not start
+  its line; a value already equal is left as written. The packed archive is
   also compared with the captured files before anything is uploaded.
 - An install, and `removeExports()` in `@sublang/spex/environment`, no
   longer write over or remove a skill folder you put in

@@ -97,9 +97,10 @@ const SUPPLIED = ["org", "license"] as const;
  * that value's text, a plain or quoted scalar on one line with no
  * anchor or tag, replaced by the value written as a JSON string; an
  * absent one is added as a line `<field>: <value as a JSON string>`
- * right after the line on which the top-level block mapping's last entry
- * ends, so inside the document, in the file's first line ending and the
- * indent of its first key. A manifest that is not
+ * in the file's first line ending, at the indent of the top-level block
+ * mapping's first key and right before it, so before the line on which
+ * that key stands; a mapping whose first key does not start its line,
+ * past spaces and a byte-order mark, is refused. A manifest that is not
  * UTF-8 as read, whose field holds anything else, or whose result reads
  * as other than the captured manifest with those two values is refused,
  * since no edit of that file alone would change only them. */
@@ -134,21 +135,20 @@ export function setPublicationFields(data: Uint8Array, publication: PublicationF
   if (added.length > 0) {
     if (map.flow || !map.range) refuse("holds a flow mapping, so the org and license cannot be added to it alone; write it as a block mapping and retry");
     const eol = /\r\n|\n/.exec(text)?.[0] ?? "\n";
+    // Before the line of the mapping's first key, at that key's indent:
+    // a block mapping's first key starts a line, after any byte-order
+    // mark, directive, `---` or comment, so nothing about how the
+    // mapping or the document ends decides where the lines go.
     const first = map.items[0]?.key;
-    const start = isScalar(first) && first.range ? first.range[0] : 0;
-    const indent = text.slice(text.lastIndexOf("\n", start - 1) + 1, start).replace(/^\uFEFF/, "");
-    if (!/^ *$/.test(indent)) refuse("has no key at the start of a line, so the org and license cannot be added to it alone");
-    // After the line holding the end of the mapping's last entry, so
-    // inside the document: before any blank line, trailing comment or
-    // `...` end marker, which stay as they were.
-    const last = map.items[map.items.length - 1];
-    const ends = [last?.key, last?.value].map((node) => (node as { range?: [number, number, number] } | null)?.range?.[1] ?? -1);
-    if (!last || ends[0]! < 0) refuse("has no entry to add the org and license after");
-    const content = text.slice(0, Math.max(...ends)).replace(/\s+$/, "").length;
-    const lineEnd = text.indexOf("\n", content);
-    const at = lineEnd === -1 ? text.length : lineEnd + 1;
-    const lead = lineEnd === -1 ? eol : "";
-    edits.push({ at, end: at, text: lead + added.map((line) => `${indent}${line}${eol}`).join("") });
+    const start = isScalar(first) && first.range ? first.range[0] : -1;
+    const lineStart = text.lastIndexOf("\n", start - 1) + 1;
+    const prefix = (lineStart === 0 ? /^\uFEFF? */ : /^ */).exec(text.slice(lineStart, start))?.[0] ?? "";
+    if (start < 0 || lineStart + prefix.length !== start) {
+      refuse("has no key at the start of its first entry's line, so the org and license cannot be added to it alone");
+    }
+    const indent = prefix.replace(/^\uFEFF/, "");
+    const at = start - indent.length;
+    edits.push({ at, end: at, text: added.map((line) => `${indent}${line}${eol}`).join("") });
   }
   let result = text;
   for (const edit of edits.sort((a, b) => b.at - a.at)) result = result.slice(0, edit.at) + edit.text + result.slice(edit.end);
