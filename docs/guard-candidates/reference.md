@@ -4,7 +4,7 @@
 # The rules most worth a guard
 
 The reference list: the rules of this repository whose guard has been shown, on the repository's own history, to stop at least one defect the code really had.
-Each guard was checked as it stands against the code of past commits by the [`guard-history`](../../skills/guard-history/SKILL.md) skill: seven guards at `cbe7f946`, and the four approved since, `cli-30`, `environments-94`, `skill-atlas-42` and `guards-89`, at `83fb8f45`.
+Each guard was checked as it stands against the code of past commits by the [`guard-history`](../../skills/guard-history/SKILL.md) skill: seven guards at `cbe7f946`, and the four approved since, `cli-30`, `environments-94` and `guards-89` at `83fb8f45`, `skill-atlas-42` at `3692eaa2` and `environments-71`, strengthened to reach its defect, at `9839205f`.
 A rule stays on this list only while its guard stops a past defect.
 Every past defect found and what each check showed are kept in the [defect ledger](defects.md).
 
@@ -36,6 +36,7 @@ A guard **stops** a defect where, on a commit that had it, the guard's run finds
 | `environments-94` | A publication uploads only the bytes it captured and checked. | The folder was checked in one reading and packed in a second, so a rewrite between them was uploaded unchecked. | `b0882584`, with the behavior | `153026d0` | Stopped at its commit and before its fix |
 | `skill-atlas-42` | A save of the Atlas's pipelines is written only over the version the page last read, the check and the write being one step among every server. | Two servers sharing a state folder both accepted a save of one version, and the later write replaced the earlier. | `a42a71b3`, with the behavior | `b8669ad7` | Stopped at its commit and before its fix |
 | `guards-89` | `spex verify --keep` replaces only a folder whose `spex-verify.txt` opens with Spex's mark as its whole first line. | A first line that only started with the mark was taken for it, and the person's folder was replaced. | `e188d5db` | `a913696c` | Stopped before its fix; seen at its commit, whose parent replaced the folder under the wider rule of its day |
+| `environments-71` | An exact install asks only the registry its lock records, or an explicitly trusted mapping of it. | A library install handed no list of registries asked its default registry for a package the lock records at another. | `9bab3b51`, before the rule existed | `0e24062e` | Stopped before its fix, on `6fdffe7c`, the one commit that holds both the rule and the defect. Earlier trees lack the commands the guard drives and cannot be replayed. The guard's item was widened to this host and three cases added to reach it. |
 
 The introducing commits of `environments-77`, `environments-73`, `storage-67` and `guards-82` could not be driven by today's bindings: their trees keep the code in an earlier package with dependencies no longer installed, or lack a file the binding names.
 
@@ -47,9 +48,8 @@ Shown only by reversing the fix on today's code, where the guard catches the def
 Out of the guard's reach, and a reason to strengthen it:
 
 - `guards-82`: a guard named twice on the command line was checked twice (fixed by `6778e31d`). A test written for this review on the code before that fix showed the second block passing after an agent changed the code; the fix's own regression test covers another effect. The guard's tests never name a guard twice.
-- `environments-71`: an install handed no mapping asked its default registry (fixed by `0e24062e`), on a library path the binding does not drive.
 
-The replays of two of the four guards approved later needed a fitting that left what each step measures unchanged: for `environments-94`, shims for what the older trees lacked in the binding and its module loading; for `skill-atlas-42`, the binding's file name `pipelines` given as the older `workflows`.
+The replays of two of the four guards approved later needed a fitting that left what each step measures unchanged: for `environments-94`, shims for what the older trees lacked in the binding and its module loading; for `skill-atlas-42`, the binding's file name `pipelines` given as the older `workflows`, and its `files` naming the whole skill folder, since the older trees hold other data files.
 
 ## Open limits of the approved guards
 
@@ -67,7 +67,7 @@ Two drafts stop no past defect and are not offered:
 
 ## Guards kept without a past defect
 
-Five guards stop no past defect.
+Four guards stop no past defect.
 A search of the history by Claude Opus 5.5, checked independently by GPT-6.3 Astra, found no repaired defect that their rules forbid and their bindings observe.
 That says little about how much they matter: the history is short, and most of the defects above were found by drafting the guard itself.
 The guards stay in the repository, approved and checked on every change, for the loss each prevents.
@@ -76,7 +76,6 @@ The guards stay in the repository, approved and checked on every change, for the
 | --- | --- | --- | --- |
 | `environments-56` | A standing copy of a placed spec keeps its path, and only the other packages are reported blocked. | A person's placed spec moved or replaced without their choice. | `6000e8ca` changed which copy is placed. The guard fails on the code before it and validates the code after, but the specs of that day required the old effect: a change of intent, not a defect. |
 | `environments-69` | A call to a registry carries only that registry origin's own registry-purpose credential, or none. | A credential sent to a service it was not issued for. | `503278ed` stopped sending a Space grant to a registry at the Space's origin, which the specs of that day required. |
-| `environments-71` | An exact install asks only the registry its lock records, or an explicitly trusted mapping of it. | Files installed from an origin the lock does not record. | `0e24062e`, above, is a breach of the rule that the binding cannot reach. |
 | `environments-58` | An install leaves an edited placed spec where it is and unchanged. | A person's edit to a placed spec overwritten. | `e8e0cce0`, `1aee6e48` and `0b05442b` repaired untouched copies left stale, the opposite direction. |
 | `guards-78` | A forbidden case counts as reproduced by a kept fault only on a full match on that fault's copy. | A guard reported as proven against a case its fault never reproduced. | `48384910` repaired credit for a violation the project's own code also gave, which another rule forbids. |
 
