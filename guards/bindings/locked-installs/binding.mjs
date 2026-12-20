@@ -202,7 +202,6 @@ function hostOptions(env, instance) {
     cache: env.cache,
     registry: env.registryAt(instance),
     seed: env.seed(),
-    builtinUnserved: 'leave',
     git: env.git,
     pathRoot: env.root,
     requestsText: read.text,
