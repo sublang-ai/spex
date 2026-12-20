@@ -172,6 +172,7 @@ When `spex export <org>/<pkg>` runs with `--spec <file>` or one or more `--skill
 When `spex migrate <source> <destination>` runs, the CLI shall resolve both paths relative to the invoking directory and call the library's offline release migration to copy a format 2 release into a new format 3 destination [[environments-79](environments.md#environments-79)], without requiring an environment, reading or writing the Spex home or contacting a service ([DR-266](../decisions/266-spec-package-format-3.md)):
 
 - Print the library's report [[environments-79](environments.md#environments-79)] including the resulting `<org>/<pkg>`, destination, `main`, path changes, removed metadata and warnings about embedded paths and republishing.
+- For a file or a release in format 1 or 3, name the source as supplied and give only the source diagnosis [[cli-13](#cli-13)].
 - An existing destination is refused without overwrite, and a failed migration reports its cause without modifying the source or leaving a partial destination [[environments-79](environments.md#environments-79)].
 
 #### cli-9
@@ -279,6 +280,9 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | path, export or publication folder in format 2 | `<folder> uses format 2 — spex migrate <folder> <new-folder>, review the copy, then replace the old folder or change its request path. Republish at a new version.` [[cli-25](#cli-25)] |
 | Git release in format 2 | `<org>/<pkg> at <rev> uses format 2 — choose a Git revision with a format 3 release` [[cli-25](#cli-25)] |
 | incompatible exact version or only incompatible registry matches | `<org>/<pkg>: incompatible releases <versions and formats> — choose a published format 3 release` [[cli-25](#cli-25)] |
+| the migration source is already format 3 | `<source> is already format 3 — nothing to migrate` [[cli-24](#cli-24)] |
+| the migration source uses format 1 | `<source> uses format 1 — pass a format 2 release folder` [[cli-24](#cli-24)] |
+| the migration source is a file | `<source> is not a folder — pass a format 2 release folder` [[cli-24](#cli-24)] |
 | the migration destination exists | `<destination> already exists — choose a new destination` [[cli-24](#cli-24)] |
 | `spex.yaml` is of a format newer than this Spex reads | `spex.yaml is from a newer Spex — update Spex` |
 | `spex.lock` is of a format newer than this Spex reads | `spex.lock is from a newer Spex — update Spex` |
@@ -402,6 +406,7 @@ When the packed CLI runs `spex migrate <source> <destination>` in a scratch invo
 
 - Resolve relative paths there, produce a format 3 copy and leave the source byte-identical without network or Spex-home access.
 - Name the resulting package, folder, `main`, removed metadata and path changes with every warning about embedded paths and a new publication version.
+- Try the converted folder, a format 1 folder and a file. Check exit 1, empty standard output and one cause on standard error with the path as given [[cli-13](#cli-13)]. Check the source and invoking directory remain unchanged [[cli-24](#cli-24)].
 - Refuse a destination that already exists or appears during copying and preserve it unchanged. An invalid source, write failure or interrupt during copying leaves no partial destination.
 
 #### cli-28

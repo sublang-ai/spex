@@ -14,8 +14,9 @@ If a required upstream package has no format 3 release yet, keep using the earli
 
 ### Convert a release folder
 
-The converter reads a format 2 package's `meta.yaml` and copies the release into a new folder.
+Pass the format 2 release folder as the source. The converter reads its `meta.yaml` and copies the release into a new folder.
 It needs no environment, network or Spex home.
+Passing a file or a format 1 release fails. A format 3 release needs no migration.
 Run it from the directory against which both paths should resolve.
 
 ```sh

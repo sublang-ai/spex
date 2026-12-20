@@ -128,7 +128,13 @@ export async function migrateRelease(source: string, destination: string): Promi
   destination = resolve(destination);
   await checkDestination(source, destination);
   const { files, data, directories, issues } = await captureFolder(source, 2);
+  if (issues[0]?.rule === "folder") throw new FormatError(issues, "migration");
   const raw = manifestMapping(data.get("meta.yaml"), issues);
+  // A different release format cannot be diagnosed against the legacy layout.
+  if (raw?.format === 3 || raw?.format === 1) {
+    const message = raw.format === 3 ? "already format 3" : "migration requires format 2, found format 1";
+    throw new FormatError([{ path: "meta.yaml", rule: "format", format: raw.format, message }], "migration");
+  }
   if (directories.has("sources")) {
     issues.push({ rule: "migration", path: "sources", message: "move source material out of the release before migration" });
   }

@@ -222,8 +222,29 @@ test("cli-27: migrate resolves invoking-relative paths, copies bytes and reports
   assert.deepEqual(registry.script.requests, []);
 });
 
+test("cli-27: migrate names the supplied source and its single cause before checking the format 2 layout", async () => {
+  const root = folder("migration-input");
+  const options = { offline: true, noHome: true, home: join(SCRATCH, "unused-input-home") };
+  legacy(join(root, "old"));
+  const converted = await run(root, ["migrate", "old", "new/kit"], options);
+  assert.equal(converted.code, 0, converted.stderr);
+  put(root, { "v1/meta.yaml": "format: 1\n", "v1/spec/kit.md": "# Kit\n" });
+  const before = snapshot(root);
+  for (const [source, cause] of [
+    ["new/kit", "is already format 3 — nothing to migrate"],
+    ["./v1", "uses format 1 — pass a format 2 release folder"],
+    ["new/kit/meta.yaml", "is not a folder — pass a format 2 release folder"],
+  ]) {
+    const ran = await run(root, ["migrate", source, "out"], options);
+    assert.equal(ran.code, 1, source);
+    assert.equal(ran.stdout, "");
+    assert.equal(ran.stderr, `spex migrate: ${source} ${cause}\n`);
+    assert.deepEqual(snapshot(root), before, "unchanged source and no partial destination");
+  }
+});
+
 test("cli-27: migrate refuses existing destinations and invalid sources with no partial copy, home or network access", async () => {
-  for (const variant of ["existing empty", "existing populated", "existing file", "inside source", "unaccounted file", "wrong format", "missing source", "translated skill", "source artifact"] as const) {
+  for (const variant of ["existing empty", "existing populated", "existing file", "inside source", "unaccounted file", "wrong format", "missing source", "missing applet folder", "translated skill", "source artifact"] as const) {
     const root = folder("migration-refusal");
     const source = join(root, "old");
     const home = join(SCRATCH, `unused-home-${serial}`);
@@ -239,6 +260,7 @@ test("cli-27: migrate refuses existing destinations and invalid sources with no 
     else if (variant === "unaccounted file") { put(source, { "stray.txt": "unaccounted\n" }); cause = /stray\.txt/; }
     else if (variant === "wrong format") { put(source, { "meta.yaml": stringifyYaml({ ...legacyManifest(), format: 3 }) }); cause = /format/; }
     else if (variant === "missing source") { rmSync(source, { recursive: true }); cause = /old.*(source|release|folder)/; }
+    else if (variant === "missing applet folder") { rmSync(join(source, "applets/viewer"), { recursive: true }); cause = /applets\/viewer: applet viewer has no folder/; }
     else if (variant === "translated skill") { put(source, { "skills/fr/help/SKILL.md": skill("help") }); cause = /help/; }
     else {
       const metadata = legacyManifest();

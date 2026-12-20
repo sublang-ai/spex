@@ -9,7 +9,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-import { migrateRelease, readReleaseFolder } from "./index.js";
+import { FormatError, migrateRelease, readReleaseFolder } from "./index.js";
 
 const scratches: string[] = [];
 const scratch = (): string => {
@@ -193,6 +193,26 @@ test("environments-85: folder exclusions apply before the catalog check and keep
   assert.deepEqual(release.files.map((file) => file.path).sort(), expected);
   assert.deepEqual(report.paths.map((entry) => entry.from).sort(), [...Object.keys(allFiles()), ...Object.keys(kept), "meta.yaml"].sort());
   assert.deepEqual(snapshot(root, ["converted"]), before, "excluded directory contents and link targets stay intact");
+});
+
+test("environments-85: migration refuses a file or incompatible format with only the source issue", async () => {
+  const { root, source, destination } = fixture();
+  const file = join(source, "meta.yaml");
+  put(source, { "spec/kit.md": spec() });
+  for (const format of [1, 3, undefined]) {
+    if (format) writeFileSync(file, `format: ${format}\n`);
+    const before = snapshot(root);
+    await assert.rejects(migrateRelease(format ? source : file, destination), (error: unknown) => {
+      assert.ok(error instanceof FormatError);
+      assert.equal(error.issues.length, 1, error.message);
+      const [issue] = error.issues;
+      assert.equal(issue.rule, format ? "format" : "folder");
+      assert.equal(issue.path, format ? "meta.yaml" : file);
+      assert.equal(issue.format, format);
+      return true;
+    });
+    assert.deepEqual(snapshot(root), before);
+  }
 });
 
 const invalid: { label: string; change: (metadata: Legacy, files: Files) => void; entries: string[] }[] = [
