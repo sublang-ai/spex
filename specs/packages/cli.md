@@ -349,12 +349,13 @@ When a forced Space login signs in against an HTTP fixture and then fails to rec
 
 When `spex verify` checks a forced Space login whose account cannot be recorded, it shall find that the login undoes only its own sign-in [[cli-29](#cli-29)], reading the rule by these cases:
 
-- permitted — rolled back: another process stores a former pair, a forced Space login stores the pair the Space issued it, and recording the account fails; the former pair stands again and the Space is asked to revoke the issued pair alone;
+- permitted — rolled back: another process stores a former pair, a forced Space login stores the pair the Space issued it, and recording the account fails; the former pair stands again when the Space is asked to revoke the issued pair alone;
 - permitted — a later sign-in stands: another process stores a former pair, the login stores its issued pair, another process then signs in with a new pair, and recording the account fails; the new pair stands and no revocation is asked;
 - permitted — a later sign-out stands: another process stores a former pair, the login stores its issued pair, another process then signs out, and recording the account fails; the slot stays empty and no revocation is asked;
 - permitted — a refresh of the issued pair stands: another process stores a former pair, the login stores its issued pair, another process then stores that pair with another refresh secret, and recording the account fails; the refreshed pair stands and no revocation is asked;
 - permitted — a later expiry of the issued pair stands: the same, another process storing the issued pair with a later access expiry instead; that pair stands and no revocation is asked;
 - permitted — a busy credential file keeps the sign-in: another process stores a former pair, the login stores its issued pair, and recording the account fails while another process holds the credential file's lock; the issued pair stays and no revocation is asked;
+- forbidden — the issued pair is revoked before the former pair is back: the steps of rolled back, ending with the issued pair's revocation asked while the slot still holds that pair;
 - forbidden — the former pair is lost: another process stores a former pair, the login stores its issued pair, and recording the account fails; the slot ends empty;
 - forbidden — a later sign-in is overwritten: the steps of a later sign-in stands, ending with the former pair in the slot;
 - forbidden — a later sign-in is revoked: the steps of a later sign-in stands, ending with the new pair's revocation asked;
