@@ -5,7 +5,8 @@
 
 ## Status
 
-Planned (2026-12-20).
+In progress (2026-12-20).
+Task 1 established the baseline for all 54 findings.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
 Implementation, independent review of the complete change and delivery remain pending.
 
@@ -17,7 +18,7 @@ Preserve unrelated work and leave the registry implementation, releases and tags
 
 ## Deliverables
 
-- [ ] Baseline evidence for every finding and subcase, identifying what pull requests #505 and #509 fixed or changed (task 1).
+- [x] Baseline evidence for every finding and subcase, identifying what pull requests #505 and #509 fixed or changed (task 1).
 - [ ] The high-severity resolver correction with both graph regressions (task 2).
 - [ ] All 17 medium findings accounted for, including install integrity and the upgrade path (tasks 3–10).
 - [ ] All 36 low findings accounted for, including fallback, export source selection and recovery advice (tasks 11–25).
@@ -31,7 +32,7 @@ Reconcile the affected behavior and verification items before coding against a c
 Exercise the relevant cases and their remedies, mark progress here and record each ID's disposition, correction location or evidence for unchanged behavior, spec item, test, commands and results in the task commit.
 Keep a separate disposition for each ID even where one fix covers several reports.
 
-1. [ ] Replay the entire report on unchanged `ce080fb7` in severity order before fixes. Record the result per ID here, including partial changes and differences from the reported `7f4c878a` build. Trace changes to #505 and #509 through their diffs and tests. The reported build already contains #505.
+1. [x] Replay the entire report on unchanged `ce080fb7` in severity order before fixes. Record the result per ID here, including partial changes and differences from the reported `7f4c878a` build. Trace changes to #505 and #509 through their diffs and tests. The reported build already contains #505.
 
 ### High
 
@@ -86,6 +87,106 @@ Reuse results only while both the check and its inputs match.
 Run `spex lint` after spec edits, `npm run test:affected` on the built candidate [[release-43](../packages/release.md#release-43)] and `npm run prepush` before pushing [[release-35](../packages/release.md#release-35)].
 Do not run the full suite locally.
 Record the tested revision and results, rerunning checks affected by any later correction.
+
+### Task 1 baseline at `ce080fb7`
+
+The report used `7f4c878a`, already downstream of #505 (`2f3e3561`).
+Checked ancestry and compared both merge diffs and the report-to-main diff, including #509 through `73c3fae4`.
+Built a clean `git archive ce080fb7` with `npm run build` and ran its `dist/cli.js` against `http://127.0.0.1:8799` in the order below.
+Used fresh registry accounts, package names, homes and projects, a local Git source and loopback failure fixtures.
+Compared command exits, both output streams and project, placement and credential state before and after the relevant steps.
+The supplied report and recipe were read in place.
+
+Each row records the remaining observation and any changed behavior or counterexample.
+Commands exited 0 unless marked otherwise.
+Messages summarize standard output on success and standard error on refusal, with warnings identified separately.
+Refusals left the relevant project inputs intact unless indicated.
+Preview means `publish --dry-run`.
+Successful workarounds below were tested on the baseline.
+
+#### High severity
+
+| ID | Replay and controls |
+| --- | --- |
+| F26 | Both six-by-six graphs reached the 20,000-trial limit. Both adds exited 1 with the same “in time” message, an empty request map and no lock. Pinning n1–n6 to 1.0.0 installed w 1.0.0 and z 2.0.0. The impossible variant omitted the z conflict between m1–m6 (^1) and w (^2). The search limit is unchanged across both batches. |
+
+#### Medium severity
+
+| ID | Replay and controls |
+| --- | --- |
+| F01 | Wrong translated H1 and missing sections each passed refresh, preview, upload and add. Consumer lint exited 1 for each. Bad originals failed export and preview (1). Corrected translations passed consumer lint. |
+| F02 | Missing self item 9 passed export, preview and upload but failed author and consumer lint (1). A mismatched label and anchor failed export (1). Missing peer item 77 was rewritten and published. Consumer lint passed while the link waited, then failed (1) after adding the target. Valid self and behavior-section peer targets passed. |
+| F17 | Removing rules from kit's lock left list claiming installation. Install deleted rules and its placed spec while leaving the truncated lock. The suggested bare add conflicted (1) because rules 2 did not fit kit's ^1. Update restored the dependency and spec. |
+| F18 | A name mismatch (1) suggested the managed rules folder. Following that hint saved the path and deleted the source. List showed missing files. Install still succeeded with #509's better missing-folder advice. A registry add restored it. |
+| F19 | A file at `.claude` and a dangling `specs/packages` link produced raw ENOTDIR and ENOENT respectively. Add and retry both exited 1. The edited requests, lock and installed tree remained. #509's list can show a pending spec. Moving the blockers allowed install to finish. |
+| F27 | Install accepted missing c after deleting `.spex`, incompatible c 2.0.0 with either b or no recorded parent, and compatible c with the wrong parent a. List called the resulting packages installed. The missing case deleted the placed c spec. Update restored c 1.2.0 and parent b. |
+| F28 | A local Git move from 1.0.0 to 1.1.0 updated the lock and files but reported only c 1.2.0 → 2.0.0. Another commit at 1.1.0 changed the skill and lock while update said “Up to date” and “Updated spex.lock”. List showed the new commit. |
+| F35 | Original and translated BOMs survived export and publication. Placement put each BOM after the marker. Consumer lint failed on the heading (1). Original author lint blamed a citation (1) and translation author lint passed. Removing the BOM and republishing fixed both. |
+| F48 | Format 1 blocked login, logout and whoami (1), even whoami with no packages. #509 replaced library errors with upgrade guidance. Home and project were unchanged. Explicit registry login and whoami worked. |
+| F03 | #509 now checks the skill before the package description. With and without `--description`, malformed YAML failed (1) at the right SKILL.md but blamed a missing file or name mismatch. Correct YAML exported and previewed. |
+| F04 | A wrong manifest name still caused layout, language and missing-main errors on preview (1). Export of that mismatch and preview with a wrong org gave identity errors (1) with better #509 remedies. Correct identity previewed. |
+| F43 | `README.md` still lacks a package-guide link and command examples. `docs/packages.md` line 14 requires a checkout. Search, add and list worked with the baseline build. Task 10 checks the compatible published version before changing that advice. |
+| F46 | The same checkout requirement remains in `docs/upgrading.md` lines 10 and 89. Its accuracy depends on release availability. No npm distribution tag was assumed. |
+| F47 | `docs/upgrading.md` line 13 and `CHANGELOG.md` line 82 still recommend older clients without team guidance. Cached 7.0.0 and 8.0.0-beta.3 each refused exact and bare adds of a format 3 release and install of a format 2 project (1). Both exact failures wrote a request. #509's migrate, review, raise version, replace, preview and republish procedure worked through consumer add. |
+| F49 | Format 1 list, search, export and preview refused (1) with “reader-chosen”, a literal `<version>` and no guide. Changing only the format exposed an alias error (1). #509 names `spex.yaml` but omits the package. Reviewed public-path aliases and current-format discovery worked. |
+| F50 | Update correctly held `^0.1.0` at 0.1.0 and said “Up to date”. List omitted available 0.2.0 and 0.2.1. Bare add saved `^0.2.1`. The caret example in `docs/packages.md` only covers 1.x. |
+| F51 | Path and registry updates added beta and removed alpha in both agent folders without naming either change. Both historical clients installed only selected alpha. After migration, replacing the folder and dropping select, update silently placed beta and list showed both. |
+
+#### Low severity
+
+| ID | Replay and controls |
+| --- | --- |
+| F08 | Equal originals refreshed. With differing copies, refresh silently shipped STALE from `specs/f08.md`. Explicit `--spec specs/packages/f08.md` restored the intended content. |
+| F16 | Missing descriptions first prompted for a package description (1). Supplying it let an undescribed skill export, publish and install without warning. Adding the skill description also passed. |
+| F30 | Range add chose 1.0.0 silently despite 1.1.0's missing dependency. Update and unrelated add/remove stayed silent. After removal, bare add named the dependency and requirer (1) but omitted the working exact 1.0.0 add. |
+| F06 | Explicitly exporting placed inputs across namespaces gave no placement warning. Preview listed `.spex-placed`. Upload and add produced two spec markers crediting different packages. Original sources exported cleanly. #505's discovery filter does not cover explicit inputs. |
+| F07 | Export flattened a decision link in the spec but left raw relative Markdown in the inferred manifest description, README, search and registry page. Explicit plain text worked. |
+| F09 | #509 added preview sizes and upload caveats. Preview still passed both `!!binary` and a 306-byte version. Upload rejected the tag and called the long version invalid SemVer (1 each). Corrected releases passed. |
+| F10 | Both 0.3.0+b1 and +b2 published without a precedence warning. Range add selected +b2. Exact +b1 changed the request but kept +b2 in the lock and list. Ignoring build metadata is intentional and unexplained. |
+| F11 | Export claimed base items already used the other prefix (1). Renaming the file alone failed (1) with #509's better heading and ID diagnostics. Matching the package to base worked. |
+| F12 | Repeating one skill folder, spelling it two ways and passing two different folders with the same skill name all gave the same two-skills error (1). One argument succeeded. |
+| F13 | Unnamed preview ignored the sole path request (1) and counted an empty sibling beside a valid release (1). Naming the package worked in both cases. Removing the empty folder restored inference. |
+| F14 | A versioned name and folder paths with and without `./` received only package-name grammar (1). The plain name previewed. |
+| F15 | Export rewrote a peer link and left dependencies empty without explanation. Consumer add reported a waiting link. Adding the published target worked. A declared absent dependency passed preview and upload, blocked add (1), then resolved after publication. |
+| F20 | Skill and playbook alias collisions both failed install (1) and suggested renaming the original provider. Those changes worked but left the conflicting user alias unexplained. |
+| F21 | Registry re-add, list and install preserved local edits and showed 2.0.0 waiting without adoption steps. Saving the edits elsewhere, removing the placed file and installing adopted 2.0.0. |
+| F22 | A format 1 request without select or alias still got the whole checklist (1). A format 2 selection also got “reader-chosen” and a placeholder URL (1). Reviewing main and converting the request worked. |
+| F23 | Re-add restored a deleted skill or spec with only “Updated package placements”. List missed the absent Claude copy and install restored it under “Already installed”. Store-only deletion and a stale or missing lock also said “Already installed”. Damaging one installed skill produced “Installed” even for untouched rules. |
+| F24 | Bare re-add described 2.1.0-beta.1 → 2.0.0 as “Updated”. Stale-lock install replaced yanked 1.0.1 with 1.0.0 and warned about the old version without connecting the two. |
+| F25 | Root path, leading `@`, dependency removal and scoped update all failed (1) with “leads out”, an empty name, an absent request and an unexpected argument respectively. A child path, plain name, removing the parent and exact add or plain update worked. |
+| F29 | Internal xy and folder conflicts pointed at `spex.yaml` (1). Only a missing local dependency pointed at `loc/meta.yaml`. Fixing that manifest worked. Chained absence omitted the root, exact and bare diamond conflicts omitted r, bare add attributed its inferred caret to the user and six m1 releases repeated one requirement (all 1). |
+| F31 | `~1.3.0`, `~2.1.0` and `^3.0.0` all failed (1) suggesting 2.0.0. That pin, 1.2.0 and 2.1.0-rc.1 all installed separately. #509 suppressed an unusable sole-request pin in the missing-dependency control. |
+| F32 | Removing b required only by a failed (1) without naming a. List showed the parent. Removing a removed a, b and c. |
+| F33 | Remove moved yk 1.2.0 → 1.1.0 without the yank reason that update displayed. Adding tl moved c 1.2.0 → 1.1.5 without explaining tl's `~1.1.0`. |
+| F34 | Update with a package failed (1) with usage alone. Exact add made c direct and plain update worked. |
+| F36 | Format 1 list and install (1) described “reader-chosen” registry, folder and Git sources. The migrate hint appeared only on format 2 update (1). Migrating and changing the path worked. |
+| F37 | After adding item 3 only to the original, #509 named the retained translation directly (1) but omitted the ID difference. Matching the translation restored refresh and preview. |
+| F38 | #509 fixed unreadable `spex.yaml` guidance (list 1). Unreadable empty and populated locks still exposed raw absolute EACCES (install and list 1). An unreadable SKILL.md gave a generic copy failure (1) with no destination left. Restoring permissions cleared all three. |
+| F39 | No arguments and source alone both reported both operands missing (1). Empty destination appeared to exist, empty source meant cwd and a nonexistent source appeared to lack a release (1 each). Success still printed an absolute destination before #509's relative review step. |
+| F40 | Migration dropped both leading and inline manifest comments silently and preserved the source. #509 now shows removed metadata as YAML and sends other warnings to stderr. |
+| F42 | A child `spex.yaml` directory made list select the parent. Both registry and path adds wrote the parent's requests and lock. A regular child manifest restored child selection. |
+| F52 | Update with existing requests and no lock wrote the lock and said “Added” without editing requests. Install on an equivalent project said “Installed”. |
+| F53 | Path update and list preserved edits and reported 0.2.0 waiting without instructions. Saving edits, removing the placed copy and installing adopted 0.2.0. |
+| F54 | Refresh kept published 0.1.0 and suggested publication. Preview mentioned #509's upload-only duplicate check. Duplicate upload (1) omitted where to raise the version. Editing `meta.yaml` to 0.1.1 allowed upload and consumer add. |
+| F56 | The beta.2 sentence still interrupts Unreleased fixes at `CHANGELOG.md` line 182. It also appears at line 82 in tag `cli-v8.0.0-beta.3`. |
+| F57 | #509 suggests scaffold then install and list now identifies pending specs. First install after scaffold created the spec under “Already installed”, identical to a repeat. Deleting the spec and reinstalling did the same. |
+| F58 | Static HTTP 501 on login was described like a closed port. On HTTP 404, login and stored whoami gave “no answer” while search and add identified an invalid HTTP response (all 1). |
+| F61 | Logout against a closed port reported success and deleted the copied credential with no revocation warning. Whoami using the original test grant still succeeded. |
+
+#### Batch evidence
+
+No whole finding was closed between the reported build and this baseline.
+The task rows describe the open cases even where an earlier change fixed a subcase or the observed behavior is intentional.
+The following integration tests under `src/` identify the coverage checked against each diff.
+
+| Batch and commits | Coverage and remaining boundary |
+| --- | --- |
+| #505 `9914334b`, `53569b96`, `936fc6b1` | `package-commands.integration.test.ts` checks skipping placed specs, repeated-add repair summaries and rollback on denied writes. Discovery still chooses the first original and the two F19 path failures bypass rollback. |
+| #505 `d7dbe27b`, `62afcfaa`, `21b65dd9`, `3d0029c2` | `package-registry.integration.test.ts` covers locked file inventories, saved-provider aliases, unavailable versions and yank notices on update. These checks leave dependency closure, alias origin and incidental moves open. |
+| #509 `52083ce7`, `9f608454`, `e74b7c32`, `3d785d96` | `package-commands.integration.test.ts` covers validation before description, identity advice, retained translation paths and preview caveats. See F03, F04, F09, F11, F37 and F54. |
+| #509 `42a7f66a`, `bc1a07ff`, `2ef48ac3` | The same file checks pending specs, missing sources, blocked placements and removal syntax. F18, F19 and F57 gained guidance. Dependency-only removal in F25 and F32 still omits the parent. |
+| #509 `4a8e8ebc`, `73c3fae4`, `1f9a8be4` | `package-registry.integration.test.ts` checks unreadable requests and sole-request pins. Request diagnostics reach account commands via `auth-target.ts`. The lock reader, legacy gate and pin ranking remain distinct (F31, F38, F42, F48, F49). |
+| #509 `498a1069`, `efefadd1`, `c36e5693`, `1e4567f4` | `package-upgrade.integration.test.ts` checks migration source errors, output and legacy refusals. `registry-purpose.integration.test.ts` covers ordinary account operations. Improved migration steps and sign-in retry targets leave F36, F38–F40, F47, F58 and F61 open. |
 
 ### Review and delivery after implementation
 
