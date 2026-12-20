@@ -260,9 +260,10 @@ These bugs affected 8.0.0-beta.2.
   own line ending, and every other byte goes up as read. Before, the whole
   manifest was written anew, turning CRLF into LF and dropping its
   layout, and a manifest whose `name` was an alias of its `org` went up
-  as another package. A manifest whose org or license is an anchor, an
-  alias, a tagged or multi-line value, or a flow mapping lacking one is
-  now refused with a message naming the field. The packed archive is
+  as another package. Where a supplied value differs from the manifest's,
+  a manifest whose org or license is an anchor, an alias, a tagged or
+  multi-line value is now refused with a message naming the field, as is
+  a flow mapping lacking one; a value already equal is left as written. The packed archive is
   also compared with the captured files before anything is uploaded.
 - An install, and `removeExports()` in `@sublang/spex/environment`, no
   longer write over or remove a skill folder you put in

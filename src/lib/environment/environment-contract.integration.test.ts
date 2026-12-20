@@ -416,6 +416,20 @@ test("environments-93: an explicitly supplied org and license change only their 
     "[environments-93] only the supplied values' text changes");
   assert.equal(`${prepared.manifest.org}/${prepared.manifest.name}`, "acme/kit");
 
+  // A document ending with an end marker and a comment: the absent
+  // license is added inside the document, before the marker.
+  const ended = `format: 3\norg: acme\nname: kit\nversion: 1.0.0\ndescription: Kit\n${mainList.replaceAll("\r\n", "\n")}`;
+  write(`${ended}...\n# footer\n`);
+  assert.equal(metaOf((await preparePublication(dir, { org: "acme", license: "MIT" })).archive),
+    `${ended}license: "MIT"\n...\n# footer\n`, "[environments-93] an added license lands inside the document, every other byte kept");
+
+  // Supplied values the manifest already holds as an anchor or block
+  // value leave them as they are.
+  const anchored = `format: 3\norg: &owner acme\nname: kit\nversion: 1.0.0\ndescription: Kit\nlicense: >-\n  MIT\n${mainList.replaceAll("\r\n", "\n")}`;
+  write(anchored);
+  assert.equal(metaOf((await preparePublication(dir, { org: "acme", license: "MIT" })).archive), anchored,
+    "[environments-93] equal anchored or block values stay intact");
+
   // An org another field is tied to by an alias cannot be set alone:
   // the publication is refused, never sent as another package.
   write(`format: 3\norg: &owner kit\nname: *owner\nversion: 1.0.0\ndescription: Kit\nlicense: MIT\n${mainList.replaceAll("\r\n", "\n")}`);
