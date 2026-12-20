@@ -56,6 +56,7 @@ import {
   requestsDigest,
   resolve,
   satisfies,
+  setPublicationFields,
   setRequest,
   sha256Hex,
   writeLock,
@@ -441,8 +442,62 @@ test("environments-93: an explicitly supplied org and license change only their 
   // lacking a supplied field.
   write(`format: 3\norg: kit\nname: kit\nversion: 1.0.0\ndescription: Kit\nlicense: |\n  MIT\n${mainList.replaceAll("\r\n", "\n")}`);
   await assert.rejects(preparePublication(dir, { org: "acme", license: "Apache-2.0" }), FormatError);
+  write(`format: 3\norg: kit\nname: kit\nversion: 1.0.0\ndescription: Kit\nlicense: !!str MIT\n${mainList.replaceAll("\r\n", "\n")}`);
+  await assert.rejects(preparePublication(dir, { org: "acme", license: "Apache-2.0" }),
+    (error: unknown) => error instanceof FormatError && error.issues.some((issue) => /license/.test(issue.message)),
+    "[environments-93] a tagged license is refused rather than rewritten");
   write(`{format: 3, org: kit, name: kit, version: 1.0.0, description: Kit, main: [skills/kit]}\n`);
   await assert.rejects(preparePublication(dir, { org: "acme", license: "MIT" }), FormatError);
+});
+
+test("environments-93: a missing supplied field is added after the mapping's last entry and nothing else changes, for every last entry and ending", () => {
+  const supplied = { org: "acme", license: "MIT" };
+  const lastEntries: Record<string, (eol: string) => string> = {
+    scalar: () => "x-note: 1",
+    empty: () => "x-note:",
+    map: (eol) => `x-note:${eol}  a: 1${eol}  b: two`,
+    sequence: (eol) => `x-note:${eol}  - a${eol}  - b`,
+    flow: () => "x-note: {a: 1, b: [2, 3]}",
+    quoted: () => 'x-note: "q # not a comment"',
+    comment: () => "x-note: 1 # the person's note",
+  };
+  // What follows the last entry's line, and whether it ends that line.
+  const endings: Record<string, { ended: boolean; tail: (eol: string) => string }> = {
+    "no final newline": { ended: false, tail: () => "" },
+    "one newline": { ended: true, tail: () => "" },
+    "blank lines": { ended: true, tail: (eol) => `${eol}${eol}` },
+    "trailing comment": { ended: true, tail: (eol) => `# footer${eol}` },
+    "end marker": { ended: true, tail: (eol) => `...${eol}` },
+    "end marker and comment": { ended: true, tail: (eol) => `...${eol}# footer${eol}` },
+  };
+  const missing: Record<string, string[]> = { org: ["org"], license: ["license"], both: ["org", "license"] };
+  let cases = 0;
+  for (const [entryName, entry] of Object.entries(lastEntries)) {
+    for (const [endingName, ending] of Object.entries(endings)) {
+      for (const eol of ["\n", "\r\n"]) {
+        for (const [missingName, fields] of Object.entries(missing)) {
+          const present = [
+            "format: 2",
+            ...(fields.includes("org") ? [] : ["org: acme"]),
+            "name: kit",
+            "version: 1.0.0",
+            ...(fields.includes("license") ? [] : ["license: Apache-2.0"]),
+          ];
+          const head = `${present.join(eol)}${eol}${entry(eol)}`;
+          const input = `${head}${ending.ended ? eol : ""}${ending.tail(eol)}`;
+          // The license present is replaced in its value's text alone.
+          const replaced = (text: string): string => text.replace("license: Apache-2.0", 'license: "MIT"');
+          const lines = fields.map((field) => `${field}: ${JSON.stringify(supplied[field as "org" | "license"])}${eol}`).join("");
+          const expected = replaced(`${head}${eol}${lines}${ending.tail(eol)}`);
+          const label = `${entryName}, ${endingName}, ${JSON.stringify(eol)}, ${missingName} missing`;
+          const result = Buffer.from(setPublicationFields(Buffer.from(input), supplied)).toString("utf8");
+          assert.equal(result, expected, `[environments-93] ${label}: only the supplied lines are added`);
+          cases += 1;
+        }
+      }
+    }
+  }
+  assert.equal(cases, 252);
 });
 
 test("environments-20: version requirements admit and refuse the table's versions", async () => {

@@ -95,10 +95,11 @@ const SUPPLIED = ["org", "license"] as const;
  * and every other byte kept (environments-93): a field already holding
  * the supplied value is left as it is; one holding another value has
  * that value's text, a plain or quoted scalar on one line with no
- * anchor or tag, replaced by the value double-quoted; an absent one is
- * added as a line right after the top-level block mapping's last entry,
- * inside the document, in the file's
- * line ending and the indent of its first key. A manifest that is not
+ * anchor or tag, replaced by the value written as a JSON string; an
+ * absent one is added as a line `<field>: <value as a JSON string>`
+ * right after the line on which the top-level block mapping's last entry
+ * ends, so inside the document, in the file's first line ending and the
+ * indent of its first key. A manifest that is not
  * UTF-8 as read, whose field holds anything else, or whose result reads
  * as other than the captured manifest with those two values is refused,
  * since no edit of that file alone would change only them. */
@@ -137,10 +138,16 @@ export function setPublicationFields(data: Uint8Array, publication: PublicationF
     const start = isScalar(first) && first.range ? first.range[0] : 0;
     const indent = text.slice(text.lastIndexOf("\n", start - 1) + 1, start).replace(/^\uFEFF/, "");
     if (!/^ *$/.test(indent)) refuse("has no key at the start of a line, so the org and license cannot be added to it alone");
-    // Right after the mapping's last entry, so inside the document: before
-    // a `...` end marker or trailing comments, which stay as they were.
-    const at = map.range![1];
-    const lead = at > 0 && text[at - 1] !== "\n" ? eol : "";
+    // After the line holding the end of the mapping's last entry, so
+    // inside the document: before any blank line, trailing comment or
+    // `...` end marker, which stay as they were.
+    const last = map.items[map.items.length - 1];
+    const ends = [last?.key, last?.value].map((node) => (node as { range?: [number, number, number] } | null)?.range?.[1] ?? -1);
+    if (!last || ends[0]! < 0) refuse("has no entry to add the org and license after");
+    const content = text.slice(0, Math.max(...ends)).replace(/\s+$/, "").length;
+    const lineEnd = text.indexOf("\n", content);
+    const at = lineEnd === -1 ? text.length : lineEnd + 1;
+    const lead = lineEnd === -1 ? eol : "";
     edits.push({ at, end: at, text: lead + added.map((line) => `${indent}${line}${eol}`).join("") });
   }
   let result = text;
