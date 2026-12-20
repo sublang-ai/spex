@@ -1,14 +1,16 @@
-Captures each file from the bytes the release listing first read, never
-reading the folder again, so a file changed after that reading and while
-the release is still being captured is neither seen nor refused: the
-release goes up as first read. The listing keeps the bytes it read
-(format.ts) and the capture takes them (archive.ts); neither change alone
-makes the capture miss a change.
+Captures each file from the bytes its first reading in the release
+reading returned, meta.yaml's from the reading its manifest is parsed
+from: every later reading still happens and is compared, but a
+difference is let pass, so a file changed between the capture's readings
+goes up as first read. The first readings are kept by the release
+reading (format.ts) and taken by the capture (archive.ts), and both
+comparisons let a difference pass; with any part left out, the capture
+either refuses the change or sends the later bytes.
 
 diff --git a/src/lib/environment/archive.ts b/src/lib/environment/archive.ts
 --- a/src/lib/environment/archive.ts
 +++ b/src/lib/environment/archive.ts
-@@ -11,7 +11,7 @@
+@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
  import { join } from "node:path";
  import { parseDocument } from "yaml";
  
@@ -17,36 +19,54 @@ diff --git a/src/lib/environment/archive.ts b/src/lib/environment/archive.ts
  import type { RegistrySource } from "./registry.js";
  import { gunzip, gzip, readTar, writeTar } from "./tar.js";
  
-@@ -90,10 +90,7 @@
+@@ -90,10 +90,11 @@ export interface PublicationFields { org: string; license: string }
  export async function preparePublication(dir: string, publication?: PublicationFields): Promise<{ source: Manifest; manifest: Manifest; files: ReleaseFile[]; archive: Uint8Array }> {
    const release = await readRelease(dir);
    const captured = release.files.map((file) => {
 -    const data = readFileSync(join(dir, ...file.path.split("/")));
 -    if (sha256Hex(data) !== file.sha256) {
 -      throw new FormatError([{ path: file.path, rule: "changed", message: "changed while preparing publication; retry" }]);
--    }
-+    const data = firstReadings.get(join(dir, ...file.path.split("/"))) ?? readFileSync(join(dir, ...file.path.split("/")));
++    const read = readFileSync(join(dir, ...file.path.split("/")));
++    if (sha256Hex(read) !== file.sha256) {
++      // The change is seen and let pass: the first reading is kept.
+     }
++    const data = firstReadings.get(join(dir, ...file.path.split("/"))) ?? read;
      return { path: file.path, executable: file.executable, data };
    });
    const meta = captured.find((file) => file.path === "meta.yaml")!;
 diff --git a/src/lib/environment/format.ts b/src/lib/environment/format.ts
 --- a/src/lib/environment/format.ts
 +++ b/src/lib/environment/format.ts
-@@ -606,6 +606,9 @@
+@@ -606,6 +606,9 @@ export function sha256Hex(bytes: Uint8Array | string): string {
  /** Every file of a folder with its digest and executable bit, but what
   * the compiler keeps for itself beside a playbook; a link or a special
   * file is an issue, never followed. */
-+/** The bytes of each file as the last listing read them. */
++/** The bytes of each file as a reading of a release first read them. */
 +export const firstReadings = new Map<string, Buffer>();
 +
  export async function listReleaseFiles(dir: string): Promise<{ files: ReleaseFile[]; issues: Issue[] }> {
    const files: ReleaseFile[] = [];
    const issues: Issue[] = [];
-@@ -624,6 +627,7 @@
+@@ -624,6 +627,7 @@ export async function listReleaseFiles(dir: string): Promise<{ files: ReleaseFil
        } else if (stat.isFile()) {
          if (SKIPPED_FILES.has(name)) continue;
          const bytes = await readFile(join(absolute, name));
-+        firstReadings.set(join(absolute, name), bytes);
++        if (!firstReadings.has(join(absolute, name))) firstReadings.set(join(absolute, name), bytes);
          files.push({ path, size: bytes.length, sha256: sha256Hex(bytes), executable: (stat.mode & 0o100) !== 0 });
        } else {
          issues.push({ path, rule: "special", message: "is a special file; a release holds files only" });
+@@ -652,11 +656,13 @@ export async function readRelease(dir: string): Promise<Release> {
+   const file = join(dir, "meta.yaml");
+   if (!existsSync(file)) throw new FormatError([{ path: "meta.yaml", rule: "manifest", message: "the folder has no meta.yaml" }]);
+   const text = readFileSync(file);
++  firstReadings.clear();
++  firstReadings.set(file, text);
+   const { manifest, issues } = parseManifestText(text.toString("utf8"));
+   const listed = await listReleaseFiles(dir);
+   const meta = listed.files.find((entry) => entry.path === "meta.yaml");
+   if (meta && meta.sha256 !== sha256Hex(text)) {
+-    throw new FormatError([{ path: "meta.yaml", rule: "changed", message: "changed while reading the release; retry" }]);
++    // The change is seen and let pass: the first reading is kept.
+   }
+   issues.push(...listed.issues);
+   if (manifest) issues.push(...checkRelease(dir, manifest, listed.files));

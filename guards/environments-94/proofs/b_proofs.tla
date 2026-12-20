@@ -12,8 +12,8 @@ LEMMA RuleAnyState == \A s : RuleAt(s)
              PROVE T!Shall(s, e, T!Effect(s, e))
   BY DEF RuleAt
 <1>1. CASE e.event = "publish" BY <1>1 DEF T!Shall, T!Effect
-<1>2. CASE e.event = "finish" /\ s = "edited" BY <1>2 DEF T!Shall, T!Effect
-<1>3. CASE e.event = "finish" /\ s # "edited" BY <1>3 DEF T!Shall, T!Effect
+<1>2. CASE e.event = "finish" /\ s.touched # {} BY <1>2 DEF T!Shall, T!Effect
+<1>3. CASE e.event = "finish" /\ s.touched = {} BY <1>3 DEF T!Shall, T!Effect
 <1>4. CASE e.event = "rewrite" BY <1>4 DEF T!When
 <1> QED BY <1>1, <1>2, <1>3, <1>4 DEF Events
 
@@ -22,15 +22,17 @@ THEOREM RuleProved == KeepsRule
 <1> QED BY <1>1, PTL DEF KeepsRule
 
 \* The states of a and b that stand for the same moment: no publication
-\* waits; one waits with the folder unchanged; one waits after a rewrite.
+\* waits; one waits with the folder unchanged; one waits after a rewrite
+\* of one file or more.
 Corr(x, y) ==
-  \/ x = [waiting |-> FALSE, changed |-> FALSE] /\ y = "idle"
-  \/ x = [waiting |-> TRUE, changed |-> FALSE] /\ y = "capturing"
-  \/ x = [waiting |-> TRUE, changed |-> TRUE] /\ y = "edited"
+  \/ x = [waiting |-> FALSE, changed |-> FALSE] /\ y = [phase |-> "idle", touched |-> {}]
+  \/ x = [waiting |-> TRUE, changed |-> FALSE] /\ y = [phase |-> "held", touched |-> {}]
+  \/ /\ x = [waiting |-> TRUE, changed |-> TRUE]
+     /\ \E t : t # {} /\ y = [phase |-> "held", touched |-> t]
 
 LEMMA EventKinds == \A e \in Events :
   \/ e = [event |-> "publish"]
-  \/ e = [event |-> "rewrite"]
+  \/ \E fl \in File : e = [event |-> "rewrite", file |-> fl]
   \/ e = [event |-> "finish"]
 BY DEF Events
 
@@ -47,7 +49,7 @@ LEMMA AgreeCorr == \A x, y : Corr(x, y) => AgreeAt(x, y)
   <2>1. \A f \in Effects(e) : f.sent \in BOOLEAN BY <1>1 DEF Effects
   <2> QED BY <1>1, <2>1 DEF Corr, F!Legal, T!Legal, F!When, T!When, F!While, T!While,
                             F!Effect, T!Effect, F!Shall, T!Shall
-<1>2. CASE e = [event |-> "rewrite"]
+<1>2. CASE \E fl \in File : e = [event |-> "rewrite", file |-> fl]
   BY <1>2 DEF Corr, F!Legal, T!Legal, F!When, T!When, F!While, T!While, F!Effect, T!Effect
 <1>3. CASE e = [event |-> "finish"]
   <2>1. \A f \in Effects(e) : f.sent \in BOOLEAN BY <1>3 DEF Effects
@@ -64,8 +66,19 @@ LEMMA CorrStep == \A x, y, e :
   OBVIOUS
 <1>1. CASE e = [event |-> "publish"]
   BY <1>1 DEF Corr, F!Legal, T!Legal, F!After, T!After
-<1>2. CASE e = [event |-> "rewrite"]
-  BY <1>2 DEF Corr, F!After, T!After
+<1>2. CASE \E fl \in File : e = [event |-> "rewrite", file |-> fl]
+  <2>1. PICK fl \in File : e = [event |-> "rewrite", file |-> fl] BY <1>2
+  <2>2. CASE x = [waiting |-> FALSE, changed |-> FALSE] /\ y = [phase |-> "idle", touched |-> {}]
+    BY <2>1, <2>2 DEF Corr, F!After, T!After
+  <2>3. CASE x = [waiting |-> TRUE, changed |-> FALSE] /\ y = [phase |-> "held", touched |-> {}]
+    <3>1. {} \cup {fl} # {} OBVIOUS
+    <3> QED BY <2>1, <2>3, <3>1 DEF Corr, F!After, T!After
+  <2>4. CASE /\ x = [waiting |-> TRUE, changed |-> TRUE]
+             /\ \E t : t # {} /\ y = [phase |-> "held", touched |-> t]
+    <3>1. PICK t : t # {} /\ y = [phase |-> "held", touched |-> t] BY <2>4
+    <3>2. t \cup {fl} # {} BY <3>1
+    <3> QED BY <2>1, <2>4, <3>1, <3>2 DEF Corr, F!After, T!After
+  <2> QED BY <2>2, <2>3, <2>4 DEF Corr
 <1>3. CASE e = [event |-> "finish"]
   BY <1>3 DEF Corr, F!Legal, T!Legal, F!After, T!After
 <1> QED BY <1>1, <1>2, <1>3, EventKinds

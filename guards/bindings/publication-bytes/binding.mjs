@@ -12,7 +12,8 @@
 // node:fs/promises passes through this module too, which holds the
 // publication at the first such reading of the folder's README.md once
 // the registry has answered, until `finish` lets it go on; the person's
-// rewrite of README.md is an event of its own. A publication reports
+// rewrite of README.md or of the description in meta.yaml is an event of
+// its own. A publication reports
 // whether it sent a release and what that release holds, compared file
 // by file with the folder as it was when the publication began and as it
 // is after the person's rewrites; it holds no expected outcome.
@@ -35,10 +36,14 @@ import { startStandinRegistry } from '../../../dist/testing/standin-registry.js'
 const PACKAGE = 'acme/kit';
 // The skill its folder is built from, as an author writes one.
 const SKILL = '---\nname: greet\ndescription: Greet the reader.\n---\n\n# Greet\n\nSay hello.\n';
-// The text of the person's `n`th rewrite of README.md in a sequence:
-// never one `spex export` wrote nor one an earlier rewrite wrote, so
-// every rewrite changes the file.
+// The text of the person's `n`th rewrite in a sequence, of README.md or
+// of the description in meta.yaml: never one `spex export` wrote nor one
+// an earlier rewrite wrote, so every rewrite changes the file.
 const rewriteText = (n) => `# acme/kit\n\nRewritten by the person, rewrite ${n}.\n`;
+const describeText = (n) => `Described anew by the person, rewrite ${n}.`;
+// The line of meta.yaml holding the description, as `spex export` writes
+// it: a key at the start of a line and its value on that line.
+const DESCRIPTION = /^description: .*$/m;
 // The account's sign-in for publishing: an access secret that expires
 // far beyond any run, so no publication refreshes it and nothing depends
 // on the clock.
@@ -263,7 +268,7 @@ export async function start() {
   writeFileSync(join(project, 'spex.yaml'), `format: 1\nregistry: ${registry.url}\npackages: {}\n`);
   cpSync(packages, join(project, 'spex-packages'), { recursive: true });
   const folder = realpathSync(join(project, 'spex-packages', ...PACKAGE.split('/')));
-  return { base, project, registry, folder, readme: join(folder, 'README.md'), rewrites: 0, publication: null };
+  return { base, project, registry, folder, readme: join(folder, 'README.md'), meta: join(folder, 'meta.yaml'), rewrites: 0, publication: null };
 }
 
 // Wait for the publication to be held or to end, whichever comes first.
@@ -303,10 +308,19 @@ export const events = {
     checked(publication);
     return { held, sent: publication.uploads.length > 0, release: releaseOf(publication, state.folder) };
   },
-  // The person rewrites README.md with a text it has not held before.
-  rewrite(state) {
+  // The person rewrites README.md, or the description in meta.yaml, with
+  // a text it has not held before; the rest of meta.yaml stays as it was.
+  rewrite(state, { file }) {
     state.rewrites += 1;
-    writeFileSync(state.readme, rewriteText(state.rewrites));
+    if (file === 'readme') {
+      writeFileSync(state.readme, rewriteText(state.rewrites));
+    } else if (file === 'manifest') {
+      const text = readFileSync(state.meta, 'utf8');
+      if (!DESCRIPTION.test(text)) throw new Error('meta.yaml holds no description line');
+      writeFileSync(state.meta, text.replace(DESCRIPTION, `description: ${describeText(state.rewrites)}`));
+    } else {
+      throw new Error(`no file ${file} to rewrite`);
+    }
   },
   // The publication that waits goes on and ends.
   async finish(state) {

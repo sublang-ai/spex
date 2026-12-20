@@ -4,46 +4,59 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration
 
-\* "idle": no publication waits. "capturing": a publication waits after
-\* the capture's first reading of README.md, the folder unchanged since.
-\* "edited": it waits, and the person rewrote README.md meanwhile.
-Start == "idle"
+\* `phase`: "idle" where no publication waits, "held" where one waits at
+\* its capture's first readFile of README.md. `touched`: the files the
+\* person rewrote while it waits.
+Start == [phase |-> "idle", touched |-> {}]
 
 Legal(s, e) ==
-  CASE e.event = "publish" -> s = "idle"
+  CASE e.event = "publish" -> s.phase = "idle"
     [] e.event = "rewrite" -> TRUE
-    [] e.event = "finish" -> s \in {"capturing", "edited"}
+    [] e.event = "finish" -> s.phase = "held"
     [] OTHER -> FALSE
 
-\* src/commands/publish.ts runs preparePublication
-\* (src/lib/environment/archive.ts), which compares each file's second
-\* reading with the digest its listing took and raises a FormatError
-\* where they differ, so registry.publish is not reached; else the
-\* captured archive, the folder as the publication began, is uploaded.
+\* src/commands/publish.ts: after checkPublishOrg, preparePublication
+\* (src/lib/environment/archive.ts) calls readRelease
+\* (src/lib/environment/format.ts), which parses meta.yaml read with
+\* readFileSync, then lists every file with readFile and throws where
+\* the listed meta.yaml digest is not that of the parsed bytes; then each
+\* file is read again with readFileSync and a digest other than the
+\* listed one throws. At the hold both README.md and meta.yaml have one
+\* reading done and one to come, so a rewrite of either is seen and
+\* nothing reaches registry.publish. Otherwise the archive of the second
+\* readings, the folder as it was at the publication's start, is sent.
 Effect(s, e) ==
-  CASE e.event = "publish" -> [held |-> TRUE, sent |-> FALSE, release |-> Missing]
-    [] e.event = "finish" /\ s = "edited" -> [sent |-> FALSE, release |-> Missing]
-    [] e.event = "finish" /\ s # "edited" -> [sent |-> TRUE, release |-> "begun"]
-    [] OTHER -> <<>>
+  IF e.event = "publish"
+  THEN [held |-> TRUE, sent |-> FALSE, release |-> Missing]
+  ELSE IF e.event = "finish"
+  THEN IF s.touched = {}
+       THEN [sent |-> TRUE, release |-> "begun"]
+       ELSE [sent |-> FALSE, release |-> Missing]
+  ELSE <<>>
 
 After(s, e) ==
-  CASE e.event = "publish" -> "capturing"
-    [] e.event = "rewrite" /\ s = "idle" -> "idle"
-    [] e.event = "rewrite" /\ s # "idle" -> "edited"
-    [] e.event = "finish" -> "idle"
-    [] OTHER -> s
+  IF e.event = "publish"
+  THEN [phase |-> "held", touched |-> {}]
+  ELSE IF e.event = "finish"
+  THEN [phase |-> "idle", touched |-> {}]
+  ELSE IF e.event = "rewrite" /\ s.phase = "held"
+  THEN [phase |-> "held", touched |-> s.touched \cup {e.file}]
+  ELSE s
 
-\* environments-93, its trigger: a publication of a package's folder
-\* runs, at its beginning and its going on alike.
+\* environments-93: "When a publication of a package's folder runs".
 When(e) == e.event = "publish" \/ e.event = "finish"
 
 \* environments-93 has no Where or While clause.
 While(s, e) == TRUE
 
-\* environments-93: where a file held other bytes at the capture's last
-\* reading than at its first, nothing goes up; otherwise a release that
-\* goes up holds what the capture read, the folder as it began.
+\* environments-93: "upload only the release it checked, each file
+\* holding the bytes its capture of the release read", "and nothing
+\* where any reading of a file by the capture ... returned other bytes
+\* than its first reading of that file": a rewrite while the capture
+\* waits between readings forbids any upload; otherwise what goes up is
+\* the folder as the capture read it.
 Shall(s, e, f) ==
-  /\ (e.event = "finish" /\ s = "edited") => f.sent = FALSE
-  /\ ~(e.event = "finish" /\ s = "edited") => (f.sent = TRUE => f.release = "begun")
+  IF e.event = "finish" /\ s.touched # {}
+  THEN f.sent = FALSE
+  ELSE f.sent = TRUE => f.release = "begun"
 ====

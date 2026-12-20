@@ -6,8 +6,8 @@
 # its meta.yaml, its README.md and its skill, on a device signed in for
 # publishing at the registry the project's spex.yaml names, as an
 # account that registry lets publish to `acme`, while the person may
-# rewrite that README.md before a publication or while it captures the
-# release it uploads.
+# rewrite that README.md, or the description in its meta.yaml, before a
+# publication or while it captures the release it uploads.
 format: 1
 values:
   # What a release sent holds, compared file by file, path, bytes and
@@ -15,11 +15,17 @@ values:
   # `begun`: every file as the folder held it when this publication
   # began, and no other file;
   # `edited`: every file as the folder holds it after the person's
-  # rewrite during this publication, and no other file, where that
+  # rewrites during this publication, and no other file, where that
   # differs from `begun`;
   # `other`: anything else, a file missing, added or with other bytes.
   release:
     declared: [begun, edited, other]
+  # A file of the folder the person rewrites:
+  # `readme`: spex-packages/acme/kit/README.md, its whole text;
+  # `manifest`: spex-packages/acme/kit/meta.yaml, the text of its
+  # `description` alone, every other line of it left as it was.
+  file:
+    declared: [readme, manifest]
 events:
   # `spex publish acme/kit` begins in the project, and goes on until its
   # capture of the release, once the registry has said which orgs the
@@ -34,11 +40,11 @@ events:
     # `release`: what the release it sent holds; none where it sent
     # none.
     effect: { held: bool, sent: bool, release: release? }
-  # The person replaces the bytes of spex-packages/acme/kit/README.md
-  # with a text it has not held before in this sequence, every other
-  # file of the folder left as it was; whether or not a publication
-  # waits.
-  rewrite: {}
+  # The person rewrites `file` so that it holds bytes it has not held
+  # before in this sequence, every other file of the folder left as it
+  # was; whether or not a publication waits.
+  rewrite:
+    params: { file: file }
   # The publication that waits goes on and ends.
   finish:
     # `sent`: whether the publication sent a release to the registry,

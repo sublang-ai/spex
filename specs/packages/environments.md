@@ -731,13 +731,16 @@ When `spex verify` checks installs into a project that is also the user's home, 
 
 #### environments-94
 
-When `spex verify` checks `spex publish` in a project developing `acme/kit`, built by `spex export` into `spex-packages/acme/kit/` with its `README.md`, on a device signed in for publishing at the project's registry as an account that may publish to `acme`, the person rewriting that `README.md` before a publication or while it captures the release, it shall find that the code keeps the rule that a publication uploads only the release it checked, holding the bytes its capture read, and nothing where a file changed during its capture [[environments-93](#environments-93)] at every step it tries, reading the rule by these cases:
+When `spex verify` checks `spex publish` in a project developing `acme/kit`, built by `spex export` into `spex-packages/acme/kit/` with its `README.md`, on a device signed in for publishing at the project's registry as an account that may publish to `acme`, the person rewriting that `README.md` or the description in its `meta.yaml` before a publication or while it captures the release, it shall find that the code keeps the rule that a publication uploads only the release it checked, holding the bytes its capture read, and nothing where a file changed during its capture [[environments-93](#environments-93)] at every step it tries, reading the rule by these cases:
 
 - permitted — a release goes up as captured: `spex publish acme/kit` runs and nobody changes the folder; it uploads a release holding every file of the folder as it was when the publication began;
 - permitted — a change before the publication goes up: the person rewrites `README.md`, then `spex publish acme/kit` runs and nobody changes the folder; it uploads a release holding every file of the folder as it was when the publication began, the rewritten `README.md` among them;
 - permitted — a change during the capture uploads nothing: `spex publish acme/kit` runs, and while it captures the release, after its first reading of `README.md` and before its last, the person rewrites that file; it uploads nothing;
 - forbidden — a change during the capture goes up: the same publication and rewrite, ending with a release uploaded holding every file of the folder as it is after the rewrite;
-- forbidden — a release goes up despite a change during the capture: the same publication and rewrite, ending with a release uploaded holding every file of the folder as it was when the publication began.
+- forbidden — a release goes up despite a change during the capture: the same publication and rewrite, ending with a release uploaded holding every file of the folder as it was when the publication began;
+- permitted — a change to the manifest during the capture uploads nothing: `spex publish acme/kit` runs, and while it captures the release, after its first reading of `meta.yaml` and before its last, the person rewrites the description in that file; it uploads nothing;
+- forbidden — a change to the manifest during the capture goes up: the same publication and rewrite of the description, ending with a release uploaded holding every file of the folder as it is after the rewrite;
+- forbidden — a release goes up despite a change to the manifest during the capture: the same publication and rewrite of the description, ending with a release uploaded holding every file of the folder as it was when the publication began.
 
 ## References
 

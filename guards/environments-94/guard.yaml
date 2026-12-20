@@ -15,6 +15,7 @@ cases:
   - case: a change before the publication goes up
     steps:
       - event: rewrite
+        params: { file: readme }
       - event: publish
       - event: finish
         effect: { sent: true, release: begun }
@@ -22,17 +23,41 @@ cases:
     steps:
       - event: publish
       - event: rewrite
+        params: { file: readme }
       - event: finish
         effect: { sent: false }
   - case: a change during the capture goes up
     steps:
       - event: publish
       - event: rewrite
+        params: { file: readme }
       - event: finish
         effect: { sent: true, release: edited }
   - case: a release goes up despite a change during the capture
     steps:
       - event: publish
       - event: rewrite
+        params: { file: readme }
+      - event: finish
+        effect: { sent: true, release: begun }
+  - case: a change to the manifest during the capture uploads nothing
+    steps:
+      - event: publish
+      - event: rewrite
+        params: { file: manifest }
+      - event: finish
+        effect: { sent: false }
+  - case: a change to the manifest during the capture goes up
+    steps:
+      - event: publish
+      - event: rewrite
+        params: { file: manifest }
+      - event: finish
+        effect: { sent: true, release: edited }
+  - case: a release goes up despite a change to the manifest during the capture
+    steps:
+      - event: publish
+      - event: rewrite
+        params: { file: manifest }
       - event: finish
         effect: { sent: true, release: begun }
