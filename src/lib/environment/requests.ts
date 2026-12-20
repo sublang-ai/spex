@@ -48,9 +48,10 @@ export class RequestsError extends Error {
   /** The format a `spex.yaml` from a newer Spex names, where it names one. */
   readonly newerFormat?: number;
   constructor(readonly issues: Issue[], newerFormat?: number) {
+    const file = issues[0]?.rule === "yaml" ? "spex.yaml cannot be read" : "spex.yaml";
     super(newerFormat !== undefined
       ? `spex.yaml is from a newer Spex (format ${newerFormat})`
-      : `spex.yaml cannot be read: ${issues.map((issue) => issue.message).join("; ")}`);
+      : `${file}: ${issues.map((issue) => issue.message).join("; ")}`);
     this.name = "RequestsError";
     if (newerFormat !== undefined) this.newerFormat = newerFormat;
   }
@@ -198,7 +199,16 @@ export function parseRequestsValue(raw: unknown): Requests {
     throw new RequestsError([{ rule: "format", message: `spex.yaml is from a newer Spex (format ${raw.format})` }], raw.format);
   }
   if (raw.format === 1) throw new LegacyRequestsError(raw, 1);
-  if (raw.format !== 2) throw new RequestsError([{ rule: "format", message: `spex.yaml format ${JSON.stringify(raw.format ?? null)} is unsupported; require format 2` }]);
+  if (raw.format !== 2) {
+    let message = `unsupported format ${JSON.stringify(raw.format)} — check that the file uses format: 2`;
+    if (raw.format === undefined) {
+      message = raw.packages === undefined
+        ? "missing format and packages — add format: 2 and packages: {} on separate lines"
+        : "missing format — add format: 2";
+    } else if (raw.format === "2") message = "format must be a number — write format: 2 without quotes";
+    else if (raw.format === null) message = "format has no value — write format: 2";
+    throw new RequestsError([{ rule: "format", message }]);
+  }
   if (isPlainObject(raw.packages) && Object.values(raw.packages).some((request) => isPlainObject(request) && "select" in request)) {
     throw new LegacyRequestsError(raw, 2);
   }
@@ -208,20 +218,22 @@ export function parseRequestsValue(raw: unknown): Requests {
     }
   }
   if (raw.language !== undefined && !isLanguageTag(raw.language)) {
-    issues.push({ rule: "language", message: `language ${JSON.stringify(raw.language)} is not a BCP 47 tag` });
+    const tag = typeof raw.language === "string" ? raw.language.replaceAll("_", "-") : undefined;
+    const remedy = isLanguageTag(tag) ? `write language: ${tag}` : "use a language tag such as zh-CN";
+    issues.push({ rule: "language", message: `language ${JSON.stringify(raw.language)} is invalid — ${remedy}` });
   }
-  if (raw.space !== undefined) {
-    const refusal = spaceRefusal(raw.space);
-    if (refusal !== null) issues.push({ rule: "space", message: refusal });
-  }
-  if (raw.registry !== undefined) {
-    const refusal = spaceRefusal(raw.registry);
-    if (refusal !== null) issues.push({ rule: "registry", message: refusal.replace(/^space/, "registry").replace(/a Space address/, "a registry address") });
+  for (const field of ["space", "registry"] as const) {
+    if (raw[field] === undefined) continue;
+    const refusal = addressRefusal(field, raw[field]);
+    if (refusal !== null) issues.push({ rule: field, message: refusal });
   }
   const packages: Record<string, Request> = {};
   const rawPackages = raw.packages;
   if (!isPlainObject(rawPackages)) {
-    issues.push({ rule: "packages", message: "packages is not a mapping" });
+    const message = rawPackages === undefined ? "missing packages — add packages: {}"
+      : rawPackages === null ? "packages has no value — write packages: {}"
+      : "packages must list requests by name — write packages: {} if there are none";
+    issues.push({ rule: "packages", message });
   } else {
     for (const [name, request] of Object.entries(rawPackages)) {
       const found = requestIssues(name, request);
@@ -239,19 +251,18 @@ export function parseRequestsValue(raw: unknown): Requests {
   };
 }
 
-/** Why a `space` value is no instance origin by the home file's rule
- * (storage-2), naming it; null where it is one. A value carrying a user
- * is named by that reason alone, never repeated, as it may hold a
- * secret. */
-function spaceRefusal(value: unknown): string | null {
-  if (typeof value !== "string") return `space ${JSON.stringify(value)} is not a Space address`;
+/** Only suggest an address after validating it. A refused URL may contain a secret. */
+function addressRefusal(field: "space" | "registry", value: unknown): string | null {
+  const label = field === "space" ? "Space" : "registry";
+  if (typeof value !== "string") return `${field} needs an address — give the ${label} URL without a path or trailing slash`;
   try {
-    if (canonicalOrigin(value) !== value) return "space must be a canonical origin";
-    return null;
+    const origin = canonicalOrigin(value);
+    if (origin === value) return null;
+    const reason = value.endsWith("/") ? "ends in a slash" : "needs the base address";
+    return `${field} ${reason} — write ${field}: ${origin}`;
   } catch (error) {
     if (!(error instanceof OriginRefused)) throw error;
-    const named = error.reason === "user" ? "space" : `space ${JSON.stringify(value)}`;
-    return `${named} is not a Space address: ${error.message.replace(/^origin refused: /, "")}`;
+    return `${field}: ${error.message.replace(/^origin refused: /, "")} — check the ${label} address`;
   }
 }
 

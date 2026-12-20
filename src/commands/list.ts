@@ -47,7 +47,7 @@ export const list: Command = async (args) => {
   const env = new Environment();
   let inspection;
   try { inspection = inspectEnvironment(env.root); }
-  catch (error) { throw inputRefusal(error); }
+  catch (error) { throw inputRefusal(error, env.requestsFile); }
   const { requests, lock, packages, specs, staleness } = inspection;
   if (staleness?.stale && staleness.legacyFolders) {
     throw new Refusal(staleness.legacyFolders.map((path) => legacyFolder(path).message).join("\n"));

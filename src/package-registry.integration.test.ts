@@ -590,14 +590,51 @@ test("cli-18: broken YAML gives one located cause without project changes or reg
   }
 });
 
+test("cli-18: list distinguishes unreadable requests from fields the reader can correct", async () => {
+  const f = await fixture();
+  const file = join(f.dir, "spex.yaml");
+  const registry = `registry: ${f.registry.url}\n`;
+  const format = "format: 2\n";
+  const packages = "packages: {}\n";
+  const missing = "missing format and packages — add format: 2 and packages: {} on separate lines";
+  for (const [text, cause, fixed] of [
+    ["", missing, format + packages],
+    [registry, missing, format + packages],
+    [registry + packages, "missing format — add format: 2", format + packages],
+    [format + registry, "missing packages — add packages: {}", format + packages],
+    ['format: "2"\n' + registry + packages, "format must be a number — write format: 2 without quotes", format + packages],
+    [format + registry + "packages:\n", "packages has no value — write packages: {}", format + packages],
+    [format + registry + "packages:\n  acme/tool: ^0.1.0\n", "acme/tool needs a source mapping — write acme/tool: {version: ^0.1.0}",
+      format + "packages:\n  acme/tool: {version: ^0.1.0}\n"],
+    [format + `registry: ${f.registry.url}/\n` + packages, `registry ends in a slash — write registry: ${f.registry.url}`, format + packages],
+    [format + registry + "language: zh_CN\n" + packages, 'language "zh_CN" is invalid — write language: zh-CN', format + "language: zh-CN\n" + packages],
+    [format + registry + "language: zh__CN\n" + packages, 'language "zh__CN" is invalid — use a language tag such as zh-CN', format + "language: zh-CN\n" + packages],
+  ] as const) {
+    writeFileSync(file, text);
+    const before = f.registry.script.requests.length;
+    const ran = await refused(f, ["list"], `spex.yaml: ${cause}`);
+    assert.equal(ran.stdout, "");
+    assert.equal(f.registry.script.requests.length, before, "[cli-13] refuse invalid fields locally");
+    writeFileSync(file, registry + fixed);
+    await ok(f, "list");
+  }
+  writeFileSync(file, format + `registry: https://tester:${TOKEN}@example.org/\n` + packages);
+  await refused(f, ["whoami"], "spex.yaml: registry: the URL carries a user or a password — check the registry address");
+  rmSync(file);
+  mkdirSync(file);
+  for (const args of [["list"], ["search", "tool"], ["whoami"]]) {
+    await refused(f, args, "cannot read spex.yaml — check that it is a file and you have permission to read it");
+  }
+});
+
 test("cli-18: malformed requests identify the package and show a valid version field before resolution", async () => {
   const first = { "acme/other": { version: "^1.0.0" } };
   const bad = await fixture({ ...first, "acme/tool": { version: ">=1.0.0" } });
   await refused(bad, ["install"],
-    'spex.yaml cannot be read: ">=1.0.0" is not a version for acme/tool — use 1.2.3, ^1.2.3 or ~1.2.3');
+    'spex.yaml: ">=1.0.0" is not a version for acme/tool — use 1.2.3, ^1.2.3 or ~1.2.3');
   const scalar = await fixture({ ...first, "acme/tool": "^1.0.0" });
   await refused(scalar, ["update"],
-    "spex.yaml cannot be read: acme/tool needs a source mapping — write acme/tool: {version: ^1.0.0}");
+    "spex.yaml: acme/tool needs a source mapping — write acme/tool: {version: ^1.0.0}");
   assert.deepEqual([...bad.registry.script.requests, ...scalar.registry.script.requests], []);
 });
 

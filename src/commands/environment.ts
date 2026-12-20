@@ -168,7 +168,7 @@ function requestGuidance(error: LegacyRequestsError): Refusal {
 }
 
 /** Use the same recovery for read-only inspection and changes. */
-export function inputRefusal(error: unknown): Refusal {
+export function inputRefusal(error: unknown, requestsFile?: string): Refusal {
   if (error instanceof LegacyRequestsError) return requestGuidance(error);
   if (error instanceof RequestsError && error.newerFormat !== undefined) return new Refusal("spex.yaml is from a newer Spex — update Spex");
   if (error instanceof LegacyLockError) return new Refusal("spex.lock uses format 1 — review spex.yaml for format 2, then spex update");
@@ -185,8 +185,15 @@ export function inputRefusal(error: unknown): Refusal {
     return new Refusal(`${error.message} — spex update rewrites it`);
   }
   if (error instanceof RequestsError) {
-    if (error.issues.every(({ rule }) => rule === "version" || rule === "request")) return new Refusal(error.message);
+    const guided = ["format", "packages", "language", "space", "registry", "version", "request"];
+    if (error.issues.every(({ rule }) => guided.includes(rule))) return new Refusal(error.message);
     return new Refusal(`${error.message} — fix the file, then retry`);
+  }
+  if (requestsFile && error instanceof Error && "code" in error) {
+    // A directory read can fail without a path. Do not mistake a lock error for a request error.
+    if (("path" in error && error.path === requestsFile) || (error.code === "EISDIR" && isDirectory(requestsFile))) {
+      return new Refusal("cannot read spex.yaml — check that it is a file and you have permission to read it");
+    }
   }
   throw error;
 }
@@ -220,13 +227,13 @@ export class Environment {
    * refuses the command saying why and what to do (environments-2,
    * cli-13). */
   readRequests(): ReadRequests | null {
-    const { bytes, version } = readVersioned(this.requestsFile);
-    if (bytes === null) return null;
-    const text = bytes.toString("utf8");
     try {
+      const { bytes, version } = readVersioned(this.requestsFile);
+      if (bytes === null) return null;
+      const text = bytes.toString("utf8");
       return { requests: parseRequests(text), bytes, text, version };
     } catch (error) {
-      throw inputRefusal(error);
+      throw inputRefusal(error, this.requestsFile);
     }
   }
 

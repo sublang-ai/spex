@@ -79,8 +79,9 @@ The user home itself and folders inside the Spex home are ineligible.
 | `.gitattributes` | the lines keeping `spex.yaml`, `spex.lock` and placed specs at LF on every checkout | commit it |
 | `.claude/skills/`, `.agents/skills/` | the skills placed for your agents | ignored through `.git/info/exclude` |
 
-Both environment files use `format: 2`. This example assumes `my-org/toolkit`
-provides `skills/check` in its `main` list.
+Both environment files use `format: 2`. Leave the number unquoted.
+For an empty `spex.yaml`, put `format: 2` and `packages: {}` on separate lines.
+This example assumes `my-org/toolkit` provides `skills/check` in its `main` list.
 
 ```yaml
 format: 2
@@ -99,7 +100,7 @@ packages:
 - `registry` is where packages come from and the default destination
   for `spex publish`. A new `spex.yaml` names the public registry, Spex Space
   at `https://spex.sublang.ai`; that is also the default when `registry`
-  is absent.
+  is absent. Write the address without a trailing slash.
 - `space`, optional, is the Space this project's records sync with. It
   changes nothing about where packages come from.
 - `language`, optional, chooses spec text whose complete language tag

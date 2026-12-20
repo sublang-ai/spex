@@ -2,10 +2,11 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 import { dirname, join } from "node:path";
-import { environmentRegistry, readRequestsFile, RequestsError, type Requests } from "../lib/environment/requests.js";
+import { environmentRegistry, readRequestsFile, type Requests } from "../lib/environment/requests.js";
 import type { HomeFile, HomeInstance } from "../lib/home-file.js";
 import type { AuthScope } from "../lib/git-host.js";
 import { canonicalOrigin, OriginRefused } from "../lib/instance.js";
+import { inputRefusal } from "./environment.js";
 import { addressRefusal, defaultInstance, namedInstance } from "./home.js";
 import { Refusal } from "./run.js";
 
@@ -13,13 +14,10 @@ import { Refusal } from "./run.js";
  * one that does not read refuses the command (cli-13). */
 function nearestRequests(): Requests | null {
   for (let dir = process.cwd(); ; dir = dirname(dir)) {
+    const file = join(dir, "spex.yaml");
     let read;
-    try { read = readRequestsFile(join(dir, "spex.yaml")); }
-    catch (error) {
-      if (error instanceof RequestsError && error.newerFormat !== undefined) throw new Refusal("spex.yaml is from a newer Spex — update Spex");
-      if (error instanceof RequestsError) throw new Refusal(`${error.message} — fix the file, then retry`);
-      throw error;
-    }
+    try { read = readRequestsFile(file); }
+    catch (error) { throw inputRefusal(error, file); }
     if (read) return read.requests;
     if (dirname(dir) === dir) return null;
   }
