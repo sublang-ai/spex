@@ -63,10 +63,10 @@ A prerelease satisfies a version requirement only when the requirement itself na
   Nothing picks a version the registry's operator suppressed.
 - Among solutions Spex takes the highest, comparing the versions of requested spec packages first, then the rest, each in name order.
   The search has no default limit on candidate trials.
-- If the registry cannot find a dependency or denies access to its index, rule out the releases that need it.
-  Continue within the requests and report each higher release passed over for that reason, preserving the distinction between a missing or hidden package and denied access.
-  A directly requested package remains required.
-  Authentication and service failures stop resolution.
+- If the registry returns `404 not_found` for the index of a package required solely as a dependency, rule out the releases that need it and continue within the requests.
+  Report each higher release passed over for that reason without claiming to know whether the package is missing or private.
+  A failed index read for a direct request or any other index error stops resolution.
+  In particular, `403 forbidden` can reflect a failed credential check, so choosing an older release could change the lock on a temporary loss of access.
 - When no solution exists, Spex reports the version requirements in conflict before anything runs.
   For an unavailable dependency give the registry's answer and the releases requiring it.
 - Installing from a valid existing lock takes what the lock says and resolves nothing.
@@ -117,7 +117,7 @@ The registry API version is independent of the release format and stays at `/api
 
 A lock fixes package versions across devices.
 A path dependency still uses the checkout's own files, so two branches can run different work in progress under the same path.
-An inaccessible dependency of a newer release need not prevent an unrelated request from resolving again with an older release.
+A missing or hidden dependency of a newer release need not prevent an unrelated request from resolving again with an older release.
 Finding the highest solution or establishing a conflict can take time on a graph with many alternatives.
 
 ## References
