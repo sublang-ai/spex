@@ -78,8 +78,8 @@ Otherwise use a digest-checked copy of TLC 2.19 from TLA+ tools v1.7.4 [[1]] und
 Use only the proof system `SPEX_TLAPM` names [[guards-47](../packages/guards.md#guards-47)].
 Follow the community's use of the rolling `1.6.0-pre` build [[2]] [[3]] because pinning it would mean hosting a copy or relying on an older release upstream no longer tests.
 Explain missing tools, distinguishing inability to check without Java or TLC from inability to accept fresh proofs without a working proof system.
-Have the `guard` skill check Node, `spex`, Java and the proof system once before drafting, so a person who asks only for a guard learns what is missing before any work [[agent-skills-27](../packages/agent-skills.md#agent-skills-27)].
-With the person's agreement in the conversation, and never where no person answers, the skill installs Java through the machine's package manager or the rolling proof build outside the project; Spex itself still installs and downloads no proof system.
+Have the `guard` skill check Node, `spex`, Java and the proof system once before drafting, as `spex verify` would and fetching nothing, so a person who asks only for a guard learns what is missing before any work [[agent-skills-27](../packages/agent-skills.md#agent-skills-27)].
+With the person's agreement in the conversation, and never where no person answers, the skill fetches Spex, installs Java through the machine's package manager or unpacks the rolling proof build into a new folder outside the project; Spex itself still installs and downloads no proof system.
 Use fixed tool options independent of environment overrides and fresh folders outside the project, sharing one only between the two parser runs on a proof file [[guards-40](../packages/guards.md#guards-40)].
 
 ### This repository

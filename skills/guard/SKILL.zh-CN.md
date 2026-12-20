@@ -10,7 +10,7 @@ metadata:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=f9452b6eb536e4a24339ba6aa14ef7862d16569a96bff2e91824e0bbcfbbe99a own=1a9fc25cbfb29778d00115f8cac28d331624fc55badcc35d60cc73a49c08ee7c -->
+<!-- skill-atlas:source sha256=cefdd58689371efa67a303ae69d239fb584df4b8242897ac390d30ac2250bf46 own=d5627c43bcf028927047c7b8f0122666a9aafc46eead0bda1fd8ecab367f3795 -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -49,7 +49,7 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 ## 前提条件
 
 在步骤 1 之前，按 [references/prerequisites.zh-CN.md](references/prerequisites.zh-CN.md) 所述检查一次这些工具，并提议安装缺少的工具。只安装用户在本次对话中同意安装的东西。
-在项目根目录下以 `spex verify` 和 `spex approve` 运行命令；未安装 `spex` 时，以 `npx @sublang/spex verify` 和 `npx @sublang/spex approve` 运行。
+在项目根目录下，用前提条件检查确定的构建以 `spex verify` 和 `spex approve` 运行命令：路径上的 `spex`、项目的 `node_modules/.bin/spex`，或者仅在用户同意获取它时，以 `npx @sublang/spex verify` 和 `npx @sublang/spex approve` 运行。
 起草前检查 `spex verify --help` 是否列出 `--full`、`--revise` 和 `--keep`。使用 `npx` 时，检查 `npx @sublang/spex verify --help`。没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理。
 若缺少任何一个选项，报告缺少的选项以及 `spex --version` 或 `npx @sublang/spex --version` 的输出。就此停止，不要切换构建。
 若项目无法信任某份检查记录，运行 `spex verify --full <guard>`。
