@@ -510,7 +510,7 @@ test("cli-15: install from the committed files alone writes no spex.lock and ins
   const resolved = await ok(third, "install");
   assert.equal(readFileSync(join(third, ".gitattributes"), "utf8"), `*.png binary\n${LF_RULES}`, "[cli-4] the reader's rule kept, the three LF rules appended");
   assert.match(resolved, /^Wrote spex\.lock$/m, "[cli-4] the lock written first where it is missing");
-  assert.match(resolved, /^Installed demo\/base 1\.0\.0\n {2}spec needs specs\/ — spex scaffold$/m, "[cli-4] a folder holding no specs/ places no spec, naming spex scaffold");
+  assert.match(resolved, /^Installed demo\/base 1\.0\.0\n {2}spec needs specs\/ — spex scaffold, then spex install$/m, "[cli-4] name both steps to place the spec");
   for (const folder of [".claude", ".agents"]) assert.equal(existsSync(join(third, folder, "skills", "demo-base")), false, `[environments-41] and no spec skill in ${folder}/skills`);
   assert.equal(existsSync(join(third, "specs")), false, "[environments-41] no specs/ made");
   assert.equal(readFileSync(join(third, "spex.lock"), "utf8"), lockBytes, "[cli-4] the same lock");
@@ -691,6 +691,60 @@ test("cli-15: list says the lock is missing or stale, and a skill a folder of yo
   const unplaced = await ok(cloned, "list");
   assert.match(unplaced, /^ {2}demo\/tool +1\.\d\.\d +from the registry +not installed$/m);
   assert.ok(unplaced.endsWith("\nNot installed yet — spex install\n"), `[cli-6] the files not installed, last with the command that installs them: ${unplaced}`);
+});
+
+test("cli-15: list shows a pending spec after scaffold, deletion and a fresh clone", async () => {
+  const dir = workingFolder(join(SCRATCH, "pending-spec"));
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  const next = "spec needs specs/ — spex scaffold, then spex install";
+  assert.ok((await ok(dir, "add", "demo/base")).includes(next));
+  assert.ok((await ok(dir, "list")).includes(next));
+  await ok(dir, "scaffold", ".");
+  const place = async (root: string) => {
+    const file = join(root, "specs", "packages", "base.md");
+    const before = snapshot(root);
+    const listed = await ok(root, "list");
+    assert.match(listed, /^ {2}demo\/base +1\.0\.0 +from the registry +(?:not )?installed\n {4}spec not placed yet$/m);
+    assert.ok(listed.endsWith("Not installed yet — spex install\n"));
+    assert.deepEqual(snapshot(root), before, "[cli-6] inspection writes nothing");
+    assert.equal(existsSync(file), false);
+    assert.match(await ok(root, "install"), /^ {2}spec in specs\/packages\/base\.md \(original\)$/m);
+    assert.doesNotMatch(await ok(root, "list"), /not placed yet|Not installed yet/);
+    return readFileSync(file);
+  };
+  const placed = await place(dir);
+  rmSync(join(dir, "specs", "packages", "base.md"));
+  assert.deepEqual(await place(dir), placed);
+  const clone = workingFolder(join(SCRATCH, "pending-clone"));
+  mkdirSync(join(clone, "specs"));
+  for (const file of ["spex.yaml", "spex.lock"]) copyFileSync(join(dir, file), join(clone, file));
+  assert.deepEqual(await place(clone), placed);
+});
+
+test("cli-15: list and install explain a missing locked folder or manifest", async () => {
+  const dir = workingFolder(join(SCRATCH, "missing-folder"));
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  const kit = join(dir, "kit");
+  await makeRelease(kit, manifestOf("demo/tool", "1.0.0", ["skills/tool"]), skillFiles("tool", "1.0.0"));
+  await ok(dir, "add", "demo/tool", "--path", "kit");
+  renameSync(kit, join(dir, "moved"));
+  for (const cause of ["no folder at kit", "kit has no meta.yaml, so it is no package"]) {
+    const remedy = `${cause} — fix its path in spex.yaml, or spex remove demo/tool`;
+    const before = snapshot(dir);
+    const listed = await ok(dir, "list");
+    assert.ok(listed.endsWith(`demo/tool: ${remedy}\n`), listed);
+    assert.deepEqual(snapshot(dir), before);
+    assert.ok((await ok(dir, "install")).includes(remedy));
+    mkdirSync(kit, { recursive: true });
+  }
+  const yaml = join(dir, "spex.yaml");
+  writeFileSync(yaml, readFileSync(yaml, "utf8").replace("path: kit", "path: elsewhere"));
+  const fix = "demo/tool: no folder at elsewhere — fix its path in spex.yaml, or spex remove demo/tool\n";
+  assert.ok((await ok(dir, "list")).endsWith(fix), "[cli-6] the request takes precedence over the stale lock");
+  rmSync(join(dir, "spex.lock"));
+  assert.ok((await ok(dir, "list")).endsWith(fix), "[cli-6] no install hint for a missing source");
+  await ok(dir, "remove", "demo/tool");
+  assert.doesNotMatch(await ok(dir, "list"), /demo\/tool/);
 });
 
 test("cli-15: install refreshes a folder's edited skill and list flags a version change", async () => {

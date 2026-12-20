@@ -150,8 +150,9 @@ export function requestedPath(requests: Requests | null, name: string): string |
   return request && isPathRequest(request) ? request.path : undefined;
 }
 
-export function missingRequestedFolder(name: string, path: string): string {
-  return `${name}: no folder at ${path} — fix its path in spex.yaml, or spex remove ${name}`;
+export function missingRequestedFolder(name: string, path: string, folderMissing = true): string {
+  const cause = folderMissing ? `no folder at ${path}` : `${path} has no meta.yaml, so it is no package`;
+  return `${name}: ${cause} — fix its path in spex.yaml, or spex remove ${name}`;
 }
 
 /** A link, even a dangling one, occupies the destination. */

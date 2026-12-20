@@ -10,8 +10,10 @@
 // app's built-in package that no seed and no registry serves is named as
 // the Spex app's to install.
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { isPathSource } from "../lib/environment/index.js";
-import { Environment } from "./environment.js";
+import { Environment, missingRequestedFolder } from "./environment.js";
 import { leftToAppLine, packageStates, settle, skillLines, specLines, versionOf } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
 
@@ -30,7 +32,10 @@ export const install: Command = async (args) => {
     const resolution = lock.packages[name]!;
     const version = versionOf(env.root, name, resolution);
     if (isPathSource(resolution.source)) {
-      lines.push(report.missingPaths.includes(name) ? `Files missing for ${name} ${version}: no folder at ${resolution.source.path}` : `Using ${name} ${version} from folder ${resolution.source.path}`);
+      const { path } = resolution.source;
+      lines.push(report.missingPaths.includes(name)
+        ? missingRequestedFolder(name, path, !existsSync(join(env.root, path)))
+        : `Using ${name} ${version} from folder ${path}`);
     } else if (report.left?.includes(name)) {
       lines.push(leftToAppLine(name, version));
       continue;

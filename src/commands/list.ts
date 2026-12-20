@@ -15,12 +15,14 @@
 // run: `spex update` for a stale lock, as the Packages tab's chip offers
 // Update, else `spex install`.
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import {
   BUILTIN_PACKAGE_NAME, isGitRequest, isPathRequest, isPathSource, isRegistrySource,
   inspectEnvironment, RegistryError, type Request, type VersionResource,
 } from "../lib/environment/index.js";
 import { cachedLockedVersion, registryInventoryMismatch, storedManifestMismatch } from "../lib/environment/install.js";
-import { Environment, inputRefusal, legacyFolder } from "./environment.js";
+import { Environment, inputRefusal, legacyFolder, missingRequestedFolder } from "./environment.js";
 import { gitLabel, gitLocators, placeText, skillPlaces, sourceLabel, specLines, table, unnamedText } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
 import { LOCK_RECOVERY, lockedVersionFailure, yankLines } from "./versions.js";
@@ -62,11 +64,19 @@ export const list: Command = async (args) => {
   const locators = gitLocators(requests, lock);
 
   const added = Object.entries(requests?.packages ?? {}).sort(([a], [b]) => a.localeCompare(b));
+  // A missing or stale lock may not name the folder currently requested.
+  const missing = added.flatMap(([name, request]) => {
+    if (!isPathRequest(request)) return [];
+    const dir = join(env.root, request.path);
+    const absent = lock && !staleness?.stale ? inspection.missingPaths.includes(name) : !existsSync(join(dir, "meta.yaml"));
+    return absent ? [missingRequestedFolder(name, request.path, !existsSync(dir))] : [];
+  });
   if (added.length > 0) lines.push("Added", ...table(added.map(([name, request]) => [name, addedLabel(request)])));
   else if (requests !== null) lines.push("Nothing added yet — spex add <org>/<pkg>");
 
   if (lock === null) {
-    if (added.length > 0) lines.push("Not installed yet — spex install");
+    if (missing.length) lines.push(...missing);
+    else if (added.length > 0) lines.push("Not installed yet — spex install");
     console.log(lines.join("\n"));
     return;
   }
@@ -111,11 +121,13 @@ export const list: Command = async (args) => {
   }
   const skills = names.flatMap((name) => skillPlaces(env.root, lock, name, packages.get(name)!.state, inspection).map((place) => [place.skill, placeText(place)]));
   if (skills.length > 0) lines.push("Skills for agents", ...table(skills));
-  if (staleness?.stale) lines.push(staleLine(staleness.reasons));
-  else if (problems.some(Boolean)) lines.push(...problems.filter((problem) => problem !== undefined));
+  const remedies = [...problems.filter((problem) => problem !== undefined), ...missing];
+  if (remedies.length) lines.push(...remedies);
+  else if (staleness?.stale) lines.push(staleLine(staleness.reasons));
   // A lock that stands with files an install places not in place, as
   // after a clone; the built-in waits for the Spex app (cli-4), and a
   // folder package's files are its folder's.
-  else if (names.some((name) => name !== BUILTIN_PACKAGE_NAME && !isPathSource(lock.packages[name]!.source) && packages.get(name)!.state !== "installed")) lines.push("Not installed yet — spex install");
+  else if (specs.some((spec) => spec.state === "pending") ||
+    names.some((name) => name !== BUILTIN_PACKAGE_NAME && !isPathSource(lock.packages[name]!.source) && packages.get(name)!.state !== "installed")) lines.push("Not installed yet — spex install");
   console.log(unnamedText(lines.join("\n"), locators));
 };

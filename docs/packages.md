@@ -208,8 +208,8 @@ A spec listed in `main` is placed in your `specs/` as
 `specs/packages/<pkg>.md`, its first line naming the package and
 version, for you to commit with your code. Edit it and Spex
 leaves it standing and says which newer version waits. A file of that
-name of your own keeps the spec out, and a folder without `specs/` gets
-none until you run `spex scaffold`.
+name of your own keeps the spec out. If your project has no `specs/`,
+run `spex scaffold` to create it, then `spex install` to place the spec.
 
 The Spex app reads the same files. Open the folder as a project in the
 app, before or after you use the CLI, and its **Packages** tab shows the
@@ -339,6 +339,9 @@ Spex suggests a close match when it finds only one. For example,
   When all files are stored, both commands check the stored manifest
   and any cached release record matching the lock's checksum. Spex
   can also install from a cached archive if a notice refresh fails.
+  If a folder package is missing, restore the folder or correct its
+  `path` in `spex.yaml`, then run `spex install`. If you no longer need
+  it, run `spex remove <org>/<pkg>`.
   In a folder with no packages, it says so and names
   `spex add`.
 - Beneath an installed package that provides a spec, `spex list` says
@@ -355,7 +358,9 @@ Spex suggests a close match when it finds only one. For example,
 
   One link reads `1 link waits`. A spec a file of yours keeps out reads
   `spec not placed — specs/ holds <pkg>.md already`, and one in a folder
-  with no `specs/` reads `spec needs specs/ — spex scaffold`.
+  with no `specs/` reads `spec needs specs/ — spex scaffold, then spex install`.
+  If a copy was deleted or hasn't been placed yet, including in a fresh
+  clone, `spec not placed yet` means `spex install` can place it.
 
 ### Release layout
 

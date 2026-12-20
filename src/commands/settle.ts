@@ -170,9 +170,7 @@ function resolvePhrase(error: ResolveError): string | null {
   switch (error.kind) {
     case "path_missing":
       if (git !== undefined) return `${pkg}: ${where} holds no package — ${fix}`;
-      return folderMissing
-        ? missingRequestedFolder(pkg, path!)
-        : `${pkg}: ${path} has no meta.yaml, so it is no package — ${fix}, or spex remove ${pkg}`;
+      return missingRequestedFolder(pkg, path!, folderMissing);
     case "path_outside":
       return `${pkg}: ${path} leads out of this project folder — ${fix} to a folder inside it, or spex remove ${pkg}`;
     case "name_mismatch":
@@ -573,7 +571,8 @@ export function specText(placement: SpecPlacement): string {
     case "placed": return `spec in ${placement.path} ${placement.choice ? `(${placement.choice.language})` : "— refresh with spex install"}`;
     case "edited": return `spec edited in specs/ — left as yours${placement.waitingVersion ? `, ${placement.waitingVersion} waiting` : ""}`;
     case "blocked": return `spec not placed — specs/ holds ${posix.basename(placement.path)} already`;
-    case "no-specs": return "spec needs specs/ — spex scaffold";
+    case "pending": return "spec not placed yet";
+    case "no-specs": return "spec needs specs/ — spex scaffold, then spex install";
   }
 }
 

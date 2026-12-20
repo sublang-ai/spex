@@ -117,7 +117,7 @@ const placedText = (name: string, version: string, text: string): string => `${p
 test("environments-41: a provided spec is placed in specs/packages/ under its marker line with its links rewritten and recorded, derived again when the set of placed specs changes", async () => {
   const root = scratchRoot(true);
   const tools = specRelease(root, "acme/tools", "1.0.0", ["acme/other", "acme/absent"]);
-  assert.deepEqual(readSpecPlacements(root, lockOf({ "acme/tools": tools })), [], "[environments-64] a copy not written yet is left out");
+  assert.deepEqual(readSpecPlacements(root, lockOf({ "acme/tools": tools })), [placement("acme/tools", "pending")], "[environments-64] no language or waiting links before placement");
   const report = await place(root, { "acme/tools": tools });
   assert.deepEqual(report.specs, [placement("acme/tools", "placed", [{ name: "acme/absent", count: 1 }, { name: "acme/other", count: 1 }])], "[environments-41] placed, each package its links wait for counted");
   const text = read(root, "specs/packages/tools.md");
@@ -589,7 +589,7 @@ test("environments-41: of two packages of one <pkg> with no copy standing, the f
   const first = specRelease(root, "a/kit", "1.0.0");
   const second = specRelease(root, "a-b/kit", "1.0.0", [], " The second.");
   const lock = { "a-b/kit": second, "a/kit": first };
-  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), [placement("a-b/kit", "blocked")], "[environments-64] read before the install as the install will report it, the copy not written yet left out");
+  assert.deepEqual(readSpecPlacements(root, lockOf(lock)), [placement("a-b/kit", "blocked"), placement("a/kit", "pending")], "[environments-64] only the winning claim awaits placement");
   const report = await place(root, lock);
   assert.equal(read(root, "specs/packages/kit.md"), placedText("a/kit", "1.0.0", specText("kit")), "[environments-41] the copy of the first by <org>, a");
   // The report lists names as the lock does, by the whole name.
