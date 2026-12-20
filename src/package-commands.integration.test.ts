@@ -908,6 +908,54 @@ test("cli-15: spec language choices name exact tags and explain fallback on add,
   noClaim(await ok(dir, "list"));
 });
 
+test("cli-15: waiting links identify a locked provider's rival and how to free the shared path", async () => {
+  const dir = workingFolder(join(SCRATCH, "waiting-links"));
+  mkdirSync(join(dir, "specs"));
+  await makeRelease(join(dir, "rival"), manifestOf("acme/base", "1.0.0", ["spec"]), { "spec/base.md": OTHER_MD.replaceAll("other", "base") });
+  // demo/other provides only a skill and brings in demo/base's spec.
+  await makeRelease(join(dir, "reader"), manifestOf("demo/spec", "1.0.0", ["spec"], { "demo/other": "1.0.0" }),
+    { "spec/spec.md": DEMO_SPEC_MD.replace("the other", "the base [[base-1](spex:demo/base#base-1)], the other") });
+  writeFileSync(join(dir, "spex.yaml"), stringifyYaml({
+    format: 2, registry: registry.url, packages: { "acme/base": { path: "rival" }, "demo/spec": { path: "reader" } },
+  }));
+  const text = () => readFileSync(join(dir, "specs/packages/spec.md"), "utf8");
+  const advice = "acme/base claims specs/packages/base.md. If you no longer need it, run spex remove acme/base";
+  for (const command of ["install", "list"]) {
+    const out = await ok(dir, command);
+    assert.ok(out.includes("spec not placed — " + advice), out);
+    assert.ok(out.includes("1 link waits for demo/base's spec — " + advice), out);
+    assert.match(out, /1 link waits for demo\/absent — spex add demo\/absent/);
+    assert.match(out, /1 link waits for demo\/other's spec — the locked package provides no spec/);
+    assert.doesNotMatch(out, /spex add demo\/(base|other)/);
+    assert.doesNotMatch(text(), /base\.md#base-1/);
+  }
+  await ok(dir, "remove", "acme/base");
+  assert.match(text(), /base\.md#base-1/, "[cli-3] removing the rival restores the relative link");
+  assert.doesNotMatch(await ok(dir, "list"), /waits for demo\/base/);
+
+  // The remaining provider is a dependency. Removing a request for it cannot free the path.
+  const blocked = await ok(dir, "add", "acme/base", "--path", "rival");
+  assert.match(blocked, /demo\/base claims specs\/packages\/base\.md.*required by demo\/other.*spex\.yaml.*spex install/);
+  assert.doesNotMatch(blocked, /spex remove demo\/base/);
+});
+
+test("cli-15: a file at specs/packages blocks the folder until moved aside", async () => {
+  const dir = workingFolder(join(SCRATCH, "blocked-folder"));
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  mkdirSync(join(dir, "specs"));
+  const blocker = join(dir, "specs/packages");
+  writeFileSync(blocker, "keep me\n");
+  for (const args of [["add", "demo/base"], ["list"], ["install"]]) {
+    const out = await ok(dir, ...args);
+    assert.match(out, /spec not placed — specs\/packages must be a folder\. Move it outside specs\/, then run spex install/);
+    assert.doesNotMatch(out, /base\.md/);
+    assert.equal(readFileSync(blocker, "utf8"), "keep me\n");
+  }
+  renameSync(blocker, join(dir, "saved"));
+  assert.match(await ok(dir, "install"), /spec in specs\/packages\/base\.md/);
+  assert.match(readFileSync(join(blocker, "base.md"), "utf8"), /Placed by Spex from demo\/base/);
+});
+
 test("cli-15: a package's spec is placed in specs/ under its marker line, its links relative or waiting for their package, a file of its name blocking it, a hand edit left as yours across an update and at the removal", async () => {
   const dir = workingFolder(join(SCRATCH, "placing"));
   writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
@@ -950,7 +998,7 @@ test("cli-15: a package's spec is placed in specs/ under its marker line, its li
   await makeRelease(join(dir, "kits", "zeta"), manifestOf("zeta/spec", "1.0.0", ["spec"]), { "spec/spec.md": "# spec: Zeta\n\n## Intent\n\nZeta's spec.\n\n## External Behavior\n\n### spec-1\n\nZeta shall stand.\n\n## Verification\n\n### spec-2\n\nThe suite shall check [[spec-1](#spec-1)].\n" });
   const before = text();
   const zeta = await ok(dir, "add", "zeta/spec", "--path", "kits/zeta");
-  assert.match(zeta, /^Added zeta\/spec 1\.0\.0\n {2}spec not placed — specs\/ holds spec\.md already$/m, "[cli-2] the second of one <pkg> reported blocked");
+  assert.match(zeta, /^Added zeta\/spec 1\.0\.0\n {2}spec not placed — demo\/spec claims specs\/packages\/spec\.md\. If you no longer need it, run spex remove demo\/spec$/m, "[cli-2] the second of one <pkg> reported blocked");
   assert.equal(text(), before, "[cli-2] the first's copy as it was");
   assert.match(await ok(dir, "list"), /^ {2}demo\/spec +1\.0\.0 +from the registry +installed\n {4}spec in specs\/packages\/spec\.md \(original\)\n/m, "[cli-6] demo/spec still placed");
   await ok(dir, "remove", "zeta/spec");
@@ -960,7 +1008,7 @@ test("cli-15: a package's spec is placed in specs/ under its marker line, its li
   const ours = join(dir, "specs", "packages", "base.md");
   writeFileSync(ours, "# base: ours\n");
   const blocked = await ok(dir, "add", "demo/base");
-  assert.match(blocked, /^Added demo\/base 1\.0\.0\n {2}spec not placed — specs\/ holds base\.md already$/m, "[cli-2] the blocked spec reported in cli-6's words");
+  assert.match(blocked, /^Added demo\/base 1\.0\.0\n {2}spec not placed — specs\/packages\/base\.md is in the way\. Move it outside specs\/, then run spex install$/m, "[cli-2] the blocked spec reported in cli-6's words");
   assert.equal(readFileSync(ours, "utf8"), "# base: ours\n", "[cli-2] the project's file as it was");
   assert.equal(readPlacedRecord(dir)?.specs["demo/base"], undefined, "[cli-2] nothing recorded of a spec not placed");
   await ok(dir, "remove", "demo/base");
@@ -1469,7 +1517,7 @@ test("cli-26: export leaves out a citation of the project's own file, though an 
   writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
   const own = "# base: Ours\n\n## Intent\n\nThe project's own base.\n\n## External Behavior\n\n### base-1\n\nOurs shall stand.\n";
   writeFileSync(join(dir, "specs/packages/base.md"), own);
-  assert.match(await ok(dir, "add", "demo/base"), /^ {2}spec not placed — specs\/ holds base\.md already$/m);
+  assert.match(await ok(dir, "add", "demo/base"), /^ {2}spec not placed — specs\/packages\/base\.md is in the way\. Move it outside specs\/, then run spex install$/m);
   writeFileSync(join(dir, "specs/packages/hello.md"), SPEC_MD.replace("The greeter shall greet.", "The greeter shall greet in our base's words [[base-1](base.md#base-1)]."));
   const ran = await spex(dir, "export", "acme/hello", "--spec", "specs/packages/hello.md");
   assert.equal(ran.code, 0, `${ran.stdout}${ran.stderr}`);

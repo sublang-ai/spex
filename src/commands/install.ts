@@ -42,7 +42,7 @@ export const install: Command = async (args) => {
     } else {
       lines.push(report.installed.includes(name) ? `Installed ${name} ${version}` : `Already installed ${name} ${version}`);
     }
-    lines.push(...specLines(settled.exported.specs, name), ...skillLines(env.root, lock, name, states.get(name)!));
+    lines.push(...specLines(settled.exported.specs, lock, name), ...skillLines(env.root, lock, name, states.get(name)!));
   }
   if (names.length === 0) lines.push("Nothing added yet — spex add <org>/<pkg>");
   console.log([...lines, ...settled.warnings].join("\n"));

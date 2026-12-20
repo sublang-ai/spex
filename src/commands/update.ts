@@ -25,7 +25,7 @@ export const update: Command = async (args) => {
   const changes = lockChanges(env.root, settled.before, settled.lock).filter((change) => change.from !== change.to);
   const lines = changes.flatMap((change) => [
     changeLine({ name: change.name, from: change.from, to: change.to }, settled.lock, added),
-    ...specLines(settled.exported.specs, change.name),
+    ...specLines(settled.exported.specs, settled.lock, change.name),
   ]);
   if (settled.before === null && settled.lockWritten) lines.unshift("Wrote spex.lock");
   else if (!changes.length) {

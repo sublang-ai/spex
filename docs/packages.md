@@ -356,9 +356,16 @@ Spex suggests a close match when it finds only one. For example,
       2 links wait for my-org/base — spex add my-org/base
   ```
 
-  One link reads `1 link waits`. A spec a file of yours keeps out reads
-  `spec not placed — specs/ holds <pkg>.md already`, and one in a folder
-  with no `specs/` reads `spec needs specs/ — spex scaffold, then spex install`.
+  One link reads `1 link waits`. The example suggests `spex add` because
+  `my-org/base` is missing from the lock. If two packages claim the same
+  path, `spex list` and `spex install` name the competing package. Remove
+  it only if you no longer need it. If other packages require it, review
+  those requests in `spex.yaml` first.
+
+  If a project file blocks placement, move the named file outside
+  `specs/`, then run `spex install`. This also applies when a file
+  occupies the path needed for the `specs/packages` folder.
+  A project with no `specs/` reads `spec needs specs/ — spex scaffold, then spex install`.
   If a copy was deleted or hasn't been placed yet, including in a fresh
   clone, `spec not placed yet` means `spex install` can place it.
 

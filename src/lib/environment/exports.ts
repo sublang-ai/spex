@@ -122,6 +122,9 @@ export interface SpecPlacement {
   /** Its path from the root, `specs/packages/<pkg>.md`. */
   path: string;
   state: SpecState;
+  /** For a blocked placement, the actual obstacle or the package
+   * claiming the shared destination (environments-41). */
+  blockedBy?: { path: string; provider?: string };
   /** Present only for a placed copy matching the current text. */
   choice?: SpecChoice;
   /** Each package the placed copy's links wait for, with their count,
@@ -892,10 +895,11 @@ function planSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, rem
   const standsFor = (source: SpecSource): boolean => ownerOf(placedSpecPath(source.id)) === source.name;
   const claimants = [...ordered].sort((a, b) => Number(standsFor(b)) - Number(standsFor(a)) || byName(a, b));
   const claims = new Map<string, SpecSource>();
-  const blocked = new Set<string>();
+  const blocked = new Map<string, NonNullable<SpecPlacement["blockedBy"]>>();
   for (const source of claimants) {
     const path = placedSpecPath(source.id);
-    if (claims.has(path) || held.has(path)) blocked.add(source.name);
+    const provider = claims.get(path)?.name ?? held.get(path);
+    if (provider) blocked.set(source.name, { path, provider });
     else claims.set(path, source);
   }
 
@@ -924,9 +928,14 @@ function planSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, rem
     return [source.name, found] as const;
   }));
   for (const [name, { path, digest, recorded, marker }] of candidates) {
-    if (digest === NOT_A_FILE || (digest !== null && recorded === null && marker?.name !== name)) blocked.add(name);
-    const others = (elsewhere.get(basename(path)) ?? []).filter((other) => other !== path && !gone.has(other));
-    if (others.some((other) => markerOf(other)?.name !== name)) blocked.add(name);
+    if (digest === NOT_A_FILE || (digest !== null && recorded === null && marker?.name !== name)) {
+      // ENOTDIR means the obstacle is the parent, not the spec file.
+      const parent = `${SPECS}/packages`;
+      blocked.set(name, { path: digest === NOT_A_FILE && !isDirectory(join(root, parent)) ? parent : path });
+      continue;
+    }
+    const other = elsewhere.get(basename(path))?.find((file) => file !== path && !gone.has(file) && markerOf(file)?.name !== name);
+    if (other) blocked.set(name, { path: other });
   }
 
   // 4. Each derived for the specs standing: placed, written or edited.
@@ -945,7 +954,7 @@ function planSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, rem
       // record as they were, so the copy is still known as placed or
       // edited once the file is gone. Where no copy stands, its entry goes.
       if (candidate?.recorded && copyStands(source)) record[source.name] = candidate.recorded;
-      placements.push({ name: source.name, path, state: "blocked", waiting: [] });
+      placements.push({ name: source.name, path, state: "blocked", blockedBy: blocked.get(source.name), waiting: [] });
       continue;
     }
     const { digest, recorded, marker } = candidate;

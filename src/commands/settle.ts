@@ -17,7 +17,7 @@
 // packages its links wait for (cli-6, environments-41, DR-174).
 
 import { existsSync, lstatSync, unlinkSync } from "node:fs";
-import { isAbsolute, join, posix } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 import {
   AGENT_FOLDERS,
@@ -562,15 +562,29 @@ export function skillLines(root: string, lock: Lock, name: string, state: Packag
   return table(skillPlaces(root, lock, name, state).map((place) => [place.skill, placeText(place)]));
 }
 
+/** Moving a package's copy aside would only make the next install put
+ * it back. Free its claim instead, accounting for dependencies. */
+function blockedAdvice({ path, provider }: NonNullable<SpecPlacement["blockedBy"]>, lock: Lock): string {
+  if (provider) {
+    const requiredBy = lock.packages[provider]!.requiredBy;
+    const remedy = requiredBy.length
+      ? `It is required by ${requiredBy.join(", ")}. Change the requests in spex.yaml so they no longer need it, then run spex install`
+      : `If you no longer need it, run spex remove ${provider}`;
+    return `${provider} claims ${path}. ${remedy}`;
+  }
+  const cause = path === "specs/packages" ? "specs/packages must be a folder" : `${path} is in the way`;
+  return `${cause}. Move it outside specs/, then run spex install`;
+}
+
 /** A provided spec's place as a line, in a project's Packages tab's
  * words (cli-6, environments-41), an edited copy naming the newer
  * release's version where one waits; an edited copy its package no
  * longer places, the project's own now, reads as edited too (DR-174). */
-export function specText(placement: SpecPlacement): string {
+export function specText(placement: SpecPlacement, lock: Lock): string {
   switch (placement.state) {
     case "placed": return `spec in ${placement.path} ${placement.choice ? `(${placement.choice.language})` : "— refresh with spex install"}`;
     case "edited": return `spec edited in specs/ — left as yours${placement.waitingVersion ? `, ${placement.waitingVersion} waiting` : ""}`;
-    case "blocked": return `spec not placed — specs/ holds ${posix.basename(placement.path)} already`;
+    case "blocked": return `spec not placed — ${blockedAdvice(placement.blockedBy!, lock)}`;
     case "pending": return "spec not placed yet";
     case "no-specs": return "spec needs specs/ — spex scaffold, then spex install";
   }
@@ -583,16 +597,28 @@ function languageFallback(placement: SpecPlacement): string | undefined {
   return `language ${fallback.requested} unavailable — using original. This release ${tags}.`;
 }
 
+function waitingAdvice(name: string, placements: readonly SpecPlacement[], lock: Lock): string {
+  const locked = lock.packages[name];
+  if (!locked) return `${name} — spex add ${name}`;
+  const target = placements.find((spec) => spec.name === name);
+  const prefix = `${name}'s spec — `;
+  if (target?.blockedBy) return prefix + blockedAdvice(target.blockedBy, lock);
+  if (!locked.main.includes("spec")) return prefix + "the locked package provides no spec. Check which release provides it before changing spex.yaml";
+  if (!target && isPathSource(locked.source)) return prefix + `restore the package at ${locked.source.path}, then run spex install`;
+  if (!target && name === BUILTIN_PACKAGE_NAME) return prefix + "open this project in the Spex app to install it";
+  return prefix + "spex install";
+}
+
 /** The lines beneath a package of its provided spec (cli-2, cli-4,
  * cli-6): where it stands, then one line per package its links wait
- * for, with the command adding it. */
-export function specLines(placements: readonly SpecPlacement[], name: string, indent = "  "): string[] {
+ * for, with the next step for that package. */
+export function specLines(placements: readonly SpecPlacement[], lock: Lock, name: string, indent = "  "): string[] {
   return placements.filter((placement) => placement.name === name).flatMap((placement) => {
-    const lines = [`${indent}${specText(placement)}`];
+    const lines = [`${indent}${specText(placement, lock)}`];
     const fallback = languageFallback(placement);
     if (fallback) lines.push(indent + fallback);
     for (const wait of placement.waiting) {
-      lines.push(`${indent}${wait.count === 1 ? "1 link waits" : `${wait.count} links wait`} for ${wait.name} — spex add ${wait.name}`);
+      lines.push(`${indent}${wait.count === 1 ? "1 link waits" : `${wait.count} links wait`} for ${waitingAdvice(wait.name, placements, lock)}`);
     }
     return lines;
   });
@@ -655,7 +681,7 @@ export function sameVersionSpecs(settled: Settled, changes: LockChange[], reques
       const fallback = languageFallback(spec);
       return fallback ? [`Warning: ${spec.name}: ${fallback}`] : [];
     }
-    return [spec.name, ...specLines([spec], spec.name)];
+    return [spec.name, ...specLines(settled.exported.specs, settled.lock, spec.name)];
   });
 }
 
@@ -692,7 +718,7 @@ export function editLines(root: string, settled: Settled, { prior, name, request
   }
   const states = packageStates(root, settled.lock);
   for (const change of changes) {
-    lines.push(changeLine(change, settled.lock, added), ...specLines(settled.exported.specs, change.name));
+    lines.push(changeLine(change, settled.lock, added), ...specLines(settled.exported.specs, settled.lock, change.name));
     if (change.to === null) continue;
     lines.push(...skillLines(root, settled.lock, change.name, states.get(change.name)!));
   }
