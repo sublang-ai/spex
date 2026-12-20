@@ -261,6 +261,7 @@ test("cli-27: migrate names the supplied source and its single cause before chec
     ["new/kit", "is already format 3 — nothing to migrate"],
     ["./v1", "uses format 1 — pass a format 2 release folder"],
     ["new/kit/meta.yaml", "is not a folder — pass a format 2 release folder"],
+    ["./absent", "has no format 2 release — check the source folder"],
   ]) {
     const ran = await run(root, ["migrate", source, "out"], options);
     assert.equal(ran.code, 1, source);
@@ -268,6 +269,41 @@ test("cli-27: migrate names the supplied source and its single cause before chec
     assert.equal(ran.stderr, `spex migrate: ${source} ${cause}\n`);
     assert.deepEqual(snapshot(root), before, "unchanged source and no partial destination");
   }
+  mkdirSync(join(root, "empty"));
+  put(root, { "no-manifest/stray.txt": "not a release\n" });
+  const cases: [string, string | Buffer | undefined, string][] = [
+    ["empty", undefined, "file is missing — add the package manifest"],
+    ["no-manifest", undefined, "file is missing — add the package manifest"],
+    ["empty-manifest", "", "expected a YAML mapping — fix it, then retry"],
+    ["scalar-manifest", "hello\n", "expected a YAML mapping — fix it, then retry"],
+    ["sequence-manifest", "[]\n", "expected a YAML mapping — fix it, then retry"],
+    ["binary-manifest", Buffer.from([0xff]), "expected UTF-8 YAML — fix it, then retry"],
+    ["invalid-yaml", "format: 2\nformat: 3\n", 'repeated key "format" at line 2, column 1 — fix it, then retry'],
+    ["missing-format", "{}\n", "missing format — add format: 2"],
+    ["quoted-format", 'format: "2"\n', "format must be a number — write format: 2 without quotes"],
+    ["newer-format", "format: 4\n", "format 4 is from a newer Spex — update Spex"],
+    ["zero-format", "format: 0\n", "format 0 is unsupported — use a format 2 release"],
+    ["null-format", "format:\n", "format null is unsupported — use a format 2 release"],
+    ["quoted-current-format", 'format: "3"\n', 'format "3" is unsupported — use a format 2 release'],
+    ["fractional-format", "format: 2.5\n", "format 2.5 is unsupported — use a format 2 release"],
+    ["nan-format", "format: .nan\n", "format NaN is unsupported — use a format 2 release"],
+    ["infinite-format", "format: .inf\n", "format Infinity is unsupported — use a format 2 release"],
+    ["boolean-format", "format: true\n", "format true is unsupported — use a format 2 release"],
+    ["sequence-format", "format: [2]\n", "format [2] is unsupported — use a format 2 release"],
+    ["mapping-format", "format: {value: 2}\n", 'format {"value":2} is unsupported — use a format 2 release'],
+  ];
+  registry.script.clearRequests();
+  for (const [source, metadata, cause] of cases) {
+    if (metadata !== undefined) put(root, { [`${source}/meta.yaml`]: metadata, [`${source}/sources/stray.txt`]: "not a legacy layout\n" });
+    const unchanged = snapshot(root);
+    const ran = await run(root, ["migrate", `./${source}`, "out"], options);
+    assert.equal(ran.code, 1, source);
+    assert.equal(ran.stdout, "");
+    assert.equal(ran.stderr, `spex migrate: ./${source}/meta.yaml: ${cause}\n`, source);
+    assert.deepEqual(snapshot(root), unchanged, `${source}: unchanged source and no partial destination or staging folder`);
+  }
+  assert.equal(existsSync(options.home), false);
+  assert.deepEqual(registry.script.requests, []);
 });
 
 test("cli-27: migrate refuses existing destinations and invalid sources with no partial copy, home or network access", async () => {

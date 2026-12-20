@@ -236,7 +236,7 @@ test("cli-15: unknown commands suggest a clear correction without running it", a
     [["-add"], "unknown option -add — spex --help"],
   ] as const) {
     const ran = await spexAt(home, dir, ...args);
-    assert.deepEqual(ran, { code: 1, stdout: "", stderr: `spex: ${cause}\n` }, `[cli-13] spex ${args.join(" ")}`);
+    assert.deepEqual(ran, { code: 1, stdout: "", stderr: `spex: ${cause}\n` }, `[cli-30] spex ${args.join(" ")}`);
   }
   assert.deepEqual(stamps(dir), before);
   assert.equal(existsSync(home), false);
@@ -700,25 +700,27 @@ test("cli-15: list shows a pending spec after scaffold, deletion and a fresh clo
   assert.ok((await ok(dir, "add", "demo/base")).includes(next));
   assert.ok((await ok(dir, "list")).includes(next));
   await ok(dir, "scaffold", ".");
-  const place = async (root: string) => {
+  const place = async (root: string, installed: boolean) => {
     const file = join(root, "specs", "packages", "base.md");
     const before = snapshot(root);
     const listed = await ok(root, "list");
-    assert.match(listed, /^ {2}demo\/base +1\.0\.0 +from the registry +(?:not )?installed\n {4}spec not placed yet$/m);
-    assert.ok(listed.endsWith("Not installed yet — spex install\n"));
+    const state = installed ? "installed" : "not installed";
+    const advice = installed ? "To place missing specs, run spex install" : "Not installed yet — spex install";
+    assert.match(listed, new RegExp(`^  demo/base +1\\.0\\.0 +from the registry +${state}\\n    spec not placed yet$`, "m"));
+    assert.ok(listed.endsWith(`\n${advice}\n`), listed);
     assert.deepEqual(snapshot(root), before, "[cli-6] inspection writes nothing");
     assert.equal(existsSync(file), false);
     assert.match(await ok(root, "install"), /^ {2}spec in specs\/packages\/base\.md \(original\)$/m);
-    assert.doesNotMatch(await ok(root, "list"), /not placed yet|Not installed yet/);
+    assert.doesNotMatch(await ok(root, "list"), /not placed yet|Not installed yet|To place missing specs/);
     return readFileSync(file);
   };
-  const placed = await place(dir);
+  const placed = await place(dir, true);
   rmSync(join(dir, "specs", "packages", "base.md"));
-  assert.deepEqual(await place(dir), placed);
+  assert.deepEqual(await place(dir, true), placed);
   const clone = workingFolder(join(SCRATCH, "pending-clone"));
   mkdirSync(join(clone, "specs"));
   for (const file of ["spex.yaml", "spex.lock"]) copyFileSync(join(dir, file), join(clone, file));
-  assert.deepEqual(await place(clone), placed);
+  assert.deepEqual(await place(clone, false), placed);
 });
 
 test("cli-15: list and install explain a missing locked folder or manifest", async () => {
@@ -1565,30 +1567,36 @@ test("cli-26: a first export reads its description and license from the project,
   assert.ok(placed.files.some((file) => file.path === "spec/hello.md"), "[cli-23] the original has no suffix");
 });
 
-test("cli-26: first export reports each source spec problem once before requesting a description", async () => {
-  const dir = project();
+test("cli-26: first export and refresh report each source spec problem once before requesting a description", async () => {
   const source = "./specs/packages/hello.md";
   const args = ["export", "acme/hello", "--spec", source];
   const heading = 'the first heading must be "# hello: <Title>"';
   const sections = ["Intent", "External Behavior", "Verification"].map((title) => `missing required "## ${title}" section`);
   const duplicate = SPEC_MD.replace("# hello: Hello", "# hello").replace("## Verification", "### hello-1\n\nAgain.\n\n## Verification");
-  for (const [content, problems] of [
-    [duplicate, [heading, "item ID hello-1 is defined 2 times"]],
-    ["# hello: Hello\n\nJust text.\n", sections],
-    ["", [heading, ...sections]],
-    [Buffer.from([0, 0xff, 0x80, 0]), [heading, ...sections]],
-  ] as const) {
-    writeFileSync(join(dir, source), content);
-    const before = snapshot(dir);
-    for (const extra of [[], ["--description", "A greeting"]]) {
-      const ran = await spex(dir, ...args, ...extra);
-      assert.equal(ran.code, 1);
-      assert.equal(ran.stdout, "");
-      assert.equal(ran.stderr, `spex export: --spec ${source}: ${problems.join("; ")} — fix the spec, then retry\n`);
-      assert.deepEqual(snapshot(dir), before, "[cli-23] refused inputs stay unchanged");
-      assert.equal(existsSync(join(dir, "spex-packages")), false);
+  for (const phase of ["first export", "explicit refresh", "discovered refresh"]) {
+    const dir = project();
+    if (phase !== "first export") await ok(dir, ...args);
+    const invocation = phase === "discovered refresh" ? ["export", "acme/hello"] : args;
+    const label = phase === "discovered refresh" ? "the spec specs/packages/hello.md" : `--spec ${source}`;
+    for (const [content, problems] of [
+      [duplicate, [heading, "item ID hello-1 is defined 2 times"]],
+      ["# hello: Hello\n\nJust text.\n", sections],
+      ["", [heading, ...sections]],
+      [Buffer.from([0, 0xff, 0x80, 0]), [heading, ...sections]],
+    ] as const) {
+      writeFileSync(join(dir, source), content);
+      const before = snapshot(dir);
+      for (const extra of [[], ["--description", "A greeting"]]) {
+        const ran = await spex(dir, ...invocation, ...extra);
+        assert.equal(ran.code, 1, phase);
+        assert.equal(ran.stdout, "");
+        assert.equal(ran.stderr, `spex export: ${label}: ${problems.join("; ")} — fix the spec, then retry\n`, phase);
+        assert.deepEqual(snapshot(dir), before, `[cli-23] ${phase} refused inputs stay unchanged`);
+        assert.equal(existsSync(join(dir, "spex-packages")), phase !== "first export");
+      }
     }
   }
+  const dir = project();
   writeFileSync(join(dir, source), SPEC_MD.replace(/## Intent[\s\S]*?## External Behavior/, "## Intent\n\n## External Behavior"));
   const missing = await spex(dir, ...args);
   assert.equal(missing.code, 1);
@@ -1597,6 +1605,78 @@ test("cli-26: first export reports each source spec problem once before requesti
   await ok(dir, ...args, "--description", "A greeting");
   const release = await readPublishableRelease(join(dir, "spex-packages/acme/hello"));
   assert.equal(release.manifest.description, "A greeting");
+});
+
+test("cli-26: invalid skill companions name their supplied or discovered sources before any export write", { skip: process.platform === "win32" ? "filesystem reserves these filenames" : false }, async () => {
+  const source = "./.claude/skills/greet";
+  for (const phase of ["first export", "explicit refresh", "discovered refresh"]) {
+    const dir = project();
+    const outside = join(SCRATCH, `outside-skill-${projects}`, "notes");
+    mkdirSync(outside, { recursive: true });
+    writeFileSync(join(outside, "SKILL.md"), "---\nname: notes\ndescription: Notes\n---\n");
+    const args = ["export", "acme/hello", "--skill", source, "--skill", outside];
+    if (phase !== "first export") await ok(dir, ...args);
+    writeFileSync(join(dir, source, "scripts/bad:name.txt"), "bad name\n");
+    writeFileSync(join(outside, "CON.txt"), "reserved name\n");
+    const before = snapshot(dir);
+    const outsideBefore = snapshot(outside);
+    const ran = await spex(dir, ...(phase === "discovered refresh" ? ["export", "acme/hello"] : args));
+    const label = phase === "discovered refresh" ? "the skill greet in .claude/skills/greet" : `--skill ${source}`;
+    assert.equal(ran.code, 1, phase);
+    assert.equal(ran.stdout, "");
+    assert.ok(ran.stderr.includes(`${label}/scripts/bad:name.txt: is not portable:`), ran.stderr);
+    if (phase !== "discovered refresh") assert.ok(ran.stderr.includes(`--skill ${outside}/CON.txt: is not portable: has the Windows device name "CON.txt"`), ran.stderr);
+    assert.doesNotMatch(ran.stderr, /spex-packages\/acme\/hello\/skills\//, "[cli-23] no proposed copy is presented as the input to repair");
+    assert.deepEqual(snapshot(dir), before, `[cli-23] ${phase} writes nothing`);
+    assert.deepEqual(snapshot(outside), outsideBefore);
+  }
+});
+
+test("cli-26: colliding skill companions name both actual input paths", async (t) => {
+  for (const phase of ["first export", "explicit refresh", "discovered refresh"]) {
+    const dir = project();
+    const source = "./.claude/skills/greet";
+    const args = ["export", "acme/hello", "--skill", source];
+    if (phase !== "first export") await ok(dir, ...args);
+    writeFileSync(join(dir, source, "Notes.md"), "one\n");
+    try { writeFileSync(join(dir, source, "notes.md"), "two\n", { flag: "wx" }); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") { t.skip("filesystem folds these filenames"); return; }
+      throw error;
+    }
+    const before = snapshot(dir);
+    const ran = await spex(dir, ...(phase === "discovered refresh" ? ["export", "acme/hello"] : args));
+    const label = phase === "discovered refresh" ? "the skill greet in .claude/skills/greet" : `--skill ${source}`;
+    assert.equal(ran.code, 1, phase);
+    assert.equal(ran.stdout, "");
+    assert.ok(ran.stderr.includes(`${label}/notes.md: is not unique after NFC and case folding: it collides with ${label}/Notes.md`), ran.stderr);
+    assert.deepEqual(snapshot(dir), before, `[cli-23] ${phase} writes nothing`);
+  }
+});
+
+test("cli-26: refresh keeps diagnostics for retained translations and support entries beside source problems", async () => {
+  const dir = project();
+  const source = "./specs/packages/hello.md";
+  await ok(dir, "export", "acme/hello", "--spec", source);
+  const folder = join(dir, "spex-packages/acme/hello");
+  writeFileSync(join(folder, "spec/hello.fr.md"), SPEC_MD.replace("### hello-2", "### hello-1"));
+  mkdirSync(join(folder, "applets/manual"), { recursive: true });
+  writeFileSync(join(folder, "applets/manual/notes.md"), "No entry page.\n");
+  writeFileSync(join(dir, source), SPEC_MD.replace("# hello: Hello", "# hello"));
+  const before = snapshot(dir);
+  for (const args of [["--spec", source], []]) {
+    const ran = await spex(dir, "export", "acme/hello", ...args);
+    const label = args.length ? `--spec ${source}` : "the spec specs/packages/hello.md";
+    assert.equal(ran.code, 1);
+    assert.equal(ran.stdout, "");
+    assert.ok(ran.stderr.includes(`${label}: the first heading must be "# hello: <Title>"`), ran.stderr);
+    assert.ok(ran.stderr.includes("spex-packages/acme/hello/spec/hello.fr.md: item ID hello-1 is defined 2 times"), ran.stderr);
+    assert.equal(ran.stderr.split("item ID hello-1 is defined 2 times").length - 1, 1);
+    assert.match(ran.stderr, /spex-packages\/acme\/hello\/spec\/hello\.fr\.md: a translation must keep the original item ids/);
+    assert.match(ran.stderr, /spex-packages\/acme\/hello\/applets\/manual: applet manual has no index\.html/);
+    assert.doesNotMatch(ran.stderr, /\(meta-\d+\)/);
+    assert.deepEqual(snapshot(dir), before, "[cli-23] source and retained-file refusals write nothing");
+  }
 });
 
 test("cli-26: first export accepts an empty destination and protects existing contents", async () => {

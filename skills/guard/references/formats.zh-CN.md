@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=880595802e19823f7a865688648aa151a259ccf61555eb9223013958c1c83429 own=d30f951e3549e778354f7951dfb0ead3ad82c55789d900e6aea0ff77029a087a -->
+<!-- skill-atlas:source sha256=efbae9b4ddd1243738b07ce50558ba11675f8a6063b80ac80be1a1da4813287b own=7c67182ae3cb5f53c05519c065841f88f3d8fd0bf4f8cf89f128533080bcb14b -->
 > 本文件是 `formats.md` 的简体中文译本，供人阅读；代理使用的是原文件。
 
 # 守卫的文件
@@ -491,7 +491,7 @@ Effects(e) ==
 
 | 名字 | 是什么 |
 | --- | --- |
-| `Missing` | 类型为 `T?` 而什么都没有的字段的值。对其他任何值 `x`，`Missing = x` 是 FALSE；对字符串的集合或整数的集合 `S`，`Missing \in S` 是 FALSE；两者都不会出错。拿 `Missing` 对某个集合的 `SUBSET` 做判断则是一个错误。要说一个可选的真值或数存在，就写它属于它的类型，如 `f.flag \in BOOLEAN`：证明不能用 `Missing` 不同于 `TRUE`、`FALSE` 或某个数这一点 |
+| `Missing` | 类型为 `T?` 而什么都没有的字段的值。对其他任何值 `x`，`Missing = x` 是 FALSE；对字符串的集合或整数的集合 `S`，`Missing \in S` 是 FALSE；两者都不会出错。拿 `Missing` 对某个集合的 `SUBSET` 做判断则是一个错误。要说一个可选的真值或数存在，就写它属于它的类型，如 `f.flag \in BOOLEAN`：证明不能用 `Missing` 不同于 `TRUE`、`FALSE` 或某个数这一点。证明也不能用一个直接写出的字符串（如 `"done"`）不同于 `Missing`、或属于某个 `values` 集合这一点：证明说的是任意集合，对这样的字符串只知道它与哪些字符串相等 |
 | `Xyz`，对应 `values` 集合 `xyz` | 任意值的集合，其中不含 `Missing`。TLC 把已声明的值作为字符串赋给它；证明谈的是任意集合 |
 | `XyzBefore(x, y)`，对应有顺序的集合 | `x` 在绑定声明的顺序中排在 `y` 之前。只假定它在 `Xyz` 上是严格的全序，别无其他 |
 | `XyzFirst(S)`，对应有顺序的集合 | 这些值的非空有限集合 `S` 中，在该顺序里排在最前的那个成员 |

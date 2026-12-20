@@ -3,10 +3,11 @@
 
 # An install in a project whose spex.yaml names one origin as its
 # registry and its Space and whose lock records the package `team/kit`
-# 1.0.0 from the registry at one origin, run by `spex install` or by a
+# 1.0.0 from the registry at one origin, run by `spex install`, by a
 # host of the library that trusts one origin in the place of the lock's
-# registry, while the person signs in at either origin to its registry,
-# its Space or both. The release is format 3, with skills/greet in main;
+# registry or by a host of the library that hands the install no
+# registries, while the person signs in at either origin to its
+# registry, its Space or both. The release is format 3, with skills/greet in main;
 # spex.yaml and spex.lock are format 2.
 format: 1
 values:
@@ -55,6 +56,19 @@ events:
     # or their Space, while the install ran. `installed`: whether
     # `team/kit` stands installed as the lock records it once the install
     # has ended, installed by it or found so.
+    effect: { asked: set of origin, installed: bool }
+  # One install as at `install`, in the same project and with the same
+  # home, its spex.yaml naming `project` and its spex.lock recording
+  # `team/kit` 1.0.0 from the registry at `locked` just before it, run
+  # by a host of the library that calls the library's `install()` with
+  # no registries, handing it, as the command line does, the registry of
+  # `project`, with that origin's registry-purpose credential, as its
+  # default, and the device's seed.
+  default_install:
+    params: { locked: origin, project: origin }
+    # `asked` and `installed` as at `install`: the origins that received
+    # any request while the install ran, and whether `team/kit` then
+    # stands installed as the lock records it.
     effect: { asked: set of origin, installed: bool }
 files:
   - src

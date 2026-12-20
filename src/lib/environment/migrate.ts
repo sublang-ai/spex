@@ -10,7 +10,7 @@ import { stringify } from "yaml";
 import { byPath, captureFolder } from "./capture.js";
 import {
   checkRelease, FormatError, KIND_FOLDERS, parseManifest, placeOf, portablePathIssues, providedArtifacts,
-  type Manifest,
+  type Issue, type Manifest,
 } from "./format.js";
 import { manifestMapping, validateRelease } from "./release.js";
 
@@ -129,11 +129,22 @@ export async function migrateRelease(source: string, destination: string): Promi
   await checkDestination(source, destination);
   const { files, data, directories, issues } = await captureFolder(source, 2);
   if (issues[0]?.rule === "folder") throw new FormatError(issues, "migration");
-  const raw = manifestMapping(data.get("meta.yaml"), issues);
-  // A different release format cannot be diagnosed against the legacy layout.
-  if (raw?.format === 3 || raw?.format === 1) {
-    const message = raw.format === 3 ? "already format 3" : "migration requires format 2, found format 1";
-    throw new FormatError([{ path: "meta.yaml", rule: "format", format: raw.format, message }], "migration");
+  const manifestIssues: Issue[] = [];
+  const raw = manifestMapping(data.get("meta.yaml"), manifestIssues);
+  // Until the manifest and its format are readable, legacy layout advice
+  // would obscure the input's cause and can prescribe the wrong repair.
+  if (!raw) throw new FormatError(manifestIssues, "migration");
+  if (raw.format !== 2) {
+    const format = raw.format;
+    let message: string;
+    if (format === 3) message = "already format 3";
+    else if (format === 1) message = "migration requires format 2, found format 1";
+    else if (format === undefined) message = "missing format — add format: 2";
+    else if (format === "2") message = "format must be a number — write format: 2 without quotes";
+    else if (typeof format === "number" && Number.isInteger(format) && format > 3) {
+      message = `format ${format} is from a newer Spex — update Spex`;
+    } else message = `format ${typeof format === "number" ? String(format) : JSON.stringify(format)} is unsupported — use a format 2 release`;
+    throw new FormatError([{ path: "meta.yaml", rule: "format", ...(typeof format === "number" ? { format } : {}), message }], "migration");
   }
   if (directories.has("sources")) {
     issues.push({ rule: "migration", path: "sources", message: "move source material out of the release before migration" });

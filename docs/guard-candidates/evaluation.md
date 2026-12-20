@@ -5,13 +5,17 @@
 
 In two fresh runs per project, [`guard-candidates` 2.0.0](../../skills/guard-candidates/SKILL.md) recovered all ten Spex reference rules each time and nine of ten Fineract rules each time. The original skills averaged 85% and 90% respectively. Across both projects, the merged skill matched 38 of 40 possible selections (95%), up from 35 of 40 (87.5%). These are in-sample results.
 
+> **Note (2026-12-19).** These runs were scored against an earlier reference: ten rules two models agreed were most worth a guard, kept [at `cbe7f946`](https://github.com/sublang-ai/spex/blob/cbe7f94634f5b6199db3cd0a744139c4adcc2ffb/docs/guard-candidates/reference.md).
+> The [reference](reference.md) is now the set of rules whose guards, replayed by [`guard-history`](../../skills/guard-history/SKILL.md), stop a defect the code really had.
+> The results below are unchanged and refer to the earlier list.
+
 ## Inputs
 
 Use the revisions that the two reference lists describe. Each predates its list.
 
 | Project | Clean revision | Evidence available to the reader | Reference used after selection |
 | --- | --- | --- | --- |
-| Spex | [45d28dd9](https://github.com/sublang-ai/spex/commit/45d28dd9262eb66e1a644ae575a68abc85aca5b0) | Spec packages, two guards, code, tests and history | [Ten requirements](reference.md), numbered 1–10 |
+| Spex | [45d28dd9](https://github.com/sublang-ai/spex/commit/45d28dd9262eb66e1a644ae575a68abc85aca5b0) | Spec packages, two guards, code, tests and history | [Ten requirements](https://github.com/sublang-ai/spex/blob/cbe7f94634f5b6199db3cd0a744139c4adcc2ffb/docs/guard-candidates/reference.md), numbered 1–10 |
 | Fineract | [7b90ff0d09](https://github.com/apache/fineract/commit/7b90ff0d09034946e5427ff4f3156261138edf37) | Code, tests and history, no spec packages, plus the header and 660 data rows from the [issue snapshot](https://github.com/sublang-ai/fineract/blob/bced63bb6f5c12188b02d980bfe88ea5c4acba75/docs/guard-selection/history/issues.md) | [Ten proposed rules](https://github.com/sublang-ai/fineract/blob/bced63bb6f5c12188b02d980bfe88ea5c4acba75/docs/guard-selection/README.md), by ID |
 
 For each project, initialize an empty repository and fetch just the named commit and its ancestors without tags. Check it out detached. Keep the skill and any issue data outside that tree. For the baseline, take the original skills from [f2f4e404](https://github.com/sublang-ai/spex/tree/f2f4e4047c3f38ce732066ea3aaa1c588b382a73/skills).

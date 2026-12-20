@@ -5,7 +5,8 @@
 
 ## Status
 
-Implementation complete (2026-12-20). Independent review and delivery pending.
+Implementation complete (2026-12-20).
+Independent review and delivery pending.
 
 ## Intent
 
@@ -56,7 +57,7 @@ Record by ID the correction's location, spec item and test, or evidence that the
 10. [x] E44 — Keep every path mapping and make removed metadata readable [[environments-79](../packages/environments.md#environments-79)]. Send warnings to stderr and explain review, replacement or path change and republication at a new version. Correct the sibling-copy publish advice and use a destination outside package discovery in `docs/upgrading.md` [[documentation-4](../packages/documentation.md#documentation-4)].
    The report keeps unchanged mappings by design and prints removed metadata as block YAML [[cli-24](../packages/cli.md#cli-24)] [[cli-27](../packages/cli.md#cli-27)]. Publication now advises review and replacement when the manifest's name selects a matching format 2 sibling [[cli-13](../packages/cli.md#cli-13)] [[cli-16](../packages/cli.md#cli-16)].
 11. [x] E47 — Suggest the existing command for `instal`, `serach` and `ADD`, and the version flag for `version` and `-v`. Keep unknown inputs as refusals and check supported version forms [[cli-21](../packages/cli.md#cli-21)].
-   The CLI suggests a single close command or the version flag without executing it [[cli-13](../packages/cli.md#cli-13)]. Ambiguous and unrelated inputs still point to help. The packed checks cover these refusals and both working version flags [[cli-15](../packages/cli.md#cli-15)].
+   The CLI suggests a single close command or the version flag without executing it [[cli-30](../packages/cli.md#cli-30)]. Ambiguous and unrelated inputs still point to help. The packed checks cover these refusals and both working version flags [[cli-15](../packages/cli.md#cli-15)].
 12. [x] R1 — In `src/commands/versions.ts`, trial-resolve a suggested pin even for the sole request. On failure omit the pin and refer to other requests only when present [[cli-13](../packages/cli.md#cli-13)]. Add one case where the sole request's candidate has an unsatisfiable dependency [[cli-18](../packages/cli.md#cli-18)].
    Batch A suggested a release whose dependency was unavailable. Add and update now list that release without recommending it or mentioning other requests. The packed case supplies the missing dependency and follows the resulting pin.
 13. [x] E68, E73 — Distinguish a missing request file, malformed or versioned name and unrequested package for `remove` and `rm` [[cli-3](../packages/cli.md#cli-3)]. Remove the request's own comment, preserve other keys, order and comments and leave `packages: {}` after the last removal [[environments-65](../packages/environments.md#environments-65)].
@@ -112,11 +113,15 @@ The `npm run test:affected` preflight exited 1 with a missing script on both the
 
 Fresh runs of all 25 findings, R1 and R3 confirmed the dispositions above.
 The baseline ran 391 commands (249 successes and 142 refusals), the candidate 417 (272 successes and 145 refusals), including 26 extra account checks.
-Refusals preserved project files. The one changed exit in matched cases was the empty export folder in E30, which now succeeds.
-The upload checks included a recorded 413 followed by a successful smaller upload. E50 used the release inventory for a pair of filenames differing only in case on a case-folding host.
-All 4,049 mappings per build and the removed metadata in five migration reports matched. The corrected examples, recovery commands and eight account retries succeeded.
+Refusals preserved project files.
+The one changed exit in matched cases was the empty export folder in E30, which now succeeds.
+The upload checks included a recorded 413 followed by a successful smaller upload.
+E50 used the release inventory for a pair of filenames differing only in case on a case-folding host.
+All 4,049 mappings per build and the removed metadata in five migration reports matched.
+The corrected examples, recovery commands and eight account retries succeeded.
 
-The placement rule and its approved cases remain unchanged. The reporting detail belongs with the placement result [[environments-92](../packages/environments.md#environments-92)] and command advice [[cli-6](../packages/cli.md#cli-6)].
+The placement rule and its approved cases remain unchanged.
+The reporting detail belongs with the placement result [[environments-92](../packages/environments.md#environments-92)] and command advice [[cli-6](../packages/cli.md#cli-6)].
 The kept faults for placement and publication exercise the same forbidden cases against the current code [[environments-56](../packages/environments.md#environments-56)] [[environments-75](../packages/environments.md#environments-75)].
 
 ## Verification
@@ -138,7 +143,8 @@ Compare each result with the tasks above, follow the corrected advice and check 
 - Check that the failing sole-request trial offers no unusable pin or reference to other requests. Compare the guide with `add` and `update` when two packages lack the preferred language, and verify the changelog against the build [[documentation-5](../packages/documentation.md#documentation-5)].
 
 Run `spex lint` with the checkout's CLI after spec edits and `npm run test:affected` on the built candidate, keeping the full suite off the local run.
-Task 17 restored the local command removed in `c6fee762` [[release-65](../packages/release.md#release-65)]. Run `npm run test:scripts` to check selection.
+Task 17 restored the local command removed in `c6fee762` [[release-43](../packages/release.md#release-43)].
+Run `npm run test:scripts` to check selection.
 Run `npm run prepush` before pushing [[release-35](../packages/release.md#release-35)].
 
 ### Delivery

@@ -8,12 +8,14 @@
 // special entry and anything outside the root.
 
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parseDocument } from "yaml";
+import { isDeepStrictEqual } from "node:util";
+import { isMap, isScalar, parseDocument, Scalar, type YAMLMap } from "yaml";
 
 import { byPath } from "./capture.js";
 import { FormatError, portablePathIssues, sha256Hex, type Issue, type ReleaseManifest, type ReleaseFile } from "./format.js";
-import { readReleaseFolder, validateRelease } from "./release.js";
+import { readReleaseFolder, readReleaseFolderData, validateRelease } from "./release.js";
 import type { RegistrySource } from "./registry.js";
 import { gunzip, gzip, readTar, writeTar } from "./tar.js";
 
@@ -87,32 +89,118 @@ export function unpackRelease(tgz: Uint8Array, pkg: string): UnpackedRelease {
  * its own identity and license (environments-59). */
 export interface PublicationFields { org: string; license: string }
 
+const SUPPLIED = ["org", "license"] as const;
+
+/** The captured `meta.yaml` with the supplied org and license set in it
+ * and every other byte kept (environments-93): a field already holding
+ * the supplied value is left as it is; one holding another value has
+ * that value's text, a plain or quoted scalar on one line with no
+ * anchor or tag, replaced by the value written as a JSON string; an
+ * absent one is added as a line `<field>: <value as a JSON string>`
+ * in the file's first line ending, at the indent of the top-level block
+ * mapping's first key and right before it, so before the line on which
+ * that key stands; a mapping whose first key does not start its line,
+ * past spaces and a byte-order mark, is refused. A manifest that is not
+ * UTF-8 as read, whose field holds anything else, or whose result reads
+ * as other than the captured manifest with those two values is refused,
+ * since no edit of that file alone would change only them. */
+export function setPublicationFields(data: Uint8Array, publication: PublicationFields): Uint8Array {
+  const refuse = (message: string): never => {
+    throw new FormatError([{ path: "meta.yaml", rule: "field", message }], "publishing");
+  };
+  const text = Buffer.from(data).toString("utf8");
+  if (!Buffer.from(text, "utf8").equals(Buffer.from(data))) refuse("is not UTF-8 text, so the org and license cannot be set in it without changing other bytes");
+  const doc = parseDocument(text, { prettyErrors: false, uniqueKeys: true });
+  if (doc.errors.length > 0 || !isMap(doc.contents)) refuse("is not one YAML mapping, so the org and license cannot be set in it");
+  const map = doc.contents as YAMLMap;
+  const original = doc.toJS() as Record<string, unknown>;
+  const edits: { at: number; end: number; text: string }[] = [];
+  const added: string[] = [];
+  for (const field of SUPPLIED) {
+    const value = publication[field];
+    if (original[field] === value) continue;
+    const pair = map.items.find((item) => isScalar(item.key) && item.key.value === field);
+    if (!pair) {
+      added.push(`${field}: ${JSON.stringify(value)}`);
+      continue;
+    }
+    const node = pair.value;
+    const plainOrQuoted = isScalar(node) && [Scalar.PLAIN, Scalar.QUOTE_DOUBLE, Scalar.QUOTE_SINGLE].includes(node.type as string);
+    if (!plainOrQuoted || node.anchor || node.tag || !node.range || /[\r\n]/.test(text.slice(node.range[0], node.range[1]))) {
+      refuse(`its ${field} is not a plain or quoted value on one line without an anchor or tag, so it cannot be set alone; write it so and retry`);
+    }
+    const range = (node as Scalar).range!;
+    edits.push({ at: range[0], end: range[1], text: JSON.stringify(value) });
+  }
+  if (added.length > 0) {
+    if (map.flow || !map.range) refuse("holds a flow mapping, so the org and license cannot be added to it alone; write it as a block mapping and retry");
+    const eol = /\r\n|\n/.exec(text)?.[0] ?? "\n";
+    // Before the line of the mapping's first key, at that key's indent:
+    // a block mapping's first key starts a line, after any byte-order
+    // mark, directive, `---` or comment, so nothing about how the
+    // mapping or the document ends decides where the lines go.
+    const first = map.items[0]?.key;
+    const start = isScalar(first) && first.range ? first.range[0] : -1;
+    const lineStart = text.lastIndexOf("\n", start - 1) + 1;
+    const prefix = (lineStart === 0 ? /^\uFEFF? */ : /^ */).exec(text.slice(lineStart, start))?.[0] ?? "";
+    if (start < 0 || lineStart + prefix.length !== start) {
+      refuse("has no key at the start of its first entry's line, so the org and license cannot be added to it alone");
+    }
+    const indent = prefix.replace(/^\uFEFF/, "");
+    const at = start - indent.length;
+    edits.push({ at, end: at, text: added.map((line) => `${indent}${line}${eol}`).join("") });
+  }
+  let result = text;
+  for (const edit of edits.sort((a, b) => b.at - a.at)) result = result.slice(0, edit.at) + edit.text + result.slice(edit.end);
+  const after = parseDocument(result, { prettyErrors: false, uniqueKeys: true });
+  const expected = { ...original, org: publication.org, license: publication.license };
+  if (after.errors.length > 0 || !isDeepStrictEqual(after.toJS(), expected)) {
+    refuse("would read as another manifest than the captured one with the org and license set, so it cannot be set alone; write those fields as plain values and retry");
+  }
+  return Buffer.from(result, "utf8");
+}
+
 /** Capture and validate the exact bytes a publication will upload. No file
- * is written, including when publication metadata changes the snapshot. */
+ * is written, including when publication metadata changes the snapshot.
+ * Each file is read once, and the manifest, every check, the digest and
+ * the archive take that reading's bytes (environments-93). Once every
+ * file is read, each is read again only to be compared with its first
+ * reading, so a release whose folder changed while it was read, as one
+ * file edited after its reading and another before it, goes nowhere. */
 export async function preparePublication(dir: string, publication?: PublicationFields): Promise<{ source: ReleaseManifest; manifest: ReleaseManifest; files: ReleaseFile[]; archive: Uint8Array }> {
-  const release = await readReleaseFolder(dir);
-  const captured = release.files.map((file) => {
-    const data = readFileSync(join(dir, ...file.path.split("/")));
-    if (sha256Hex(data) !== file.sha256) {
+  const release = await readReleaseFolderData(dir);
+  for (const file of release.files) {
+    let again: Uint8Array | null;
+    try {
+      again = await readFile(join(dir, ...file.path.split("/")));
+    } catch {
+      again = null;
+    }
+    if (again === null || sha256Hex(again) !== file.sha256) {
       throw new FormatError([{ path: file.path, rule: "changed", message: "changed while preparing publication; retry" }]);
     }
-    return { path: file.path, executable: file.executable, data };
-  });
+  }
+  const captured = release.files.map((file) => ({ path: file.path, executable: file.executable, data: Buffer.from(release.data.get(file.path)!) }));
   const meta = captured.find((file) => file.path === "meta.yaml")!;
   const source = release.manifest;
   if (publication) {
     if (!publication.license || publication.license.trim() !== publication.license || /[\r\n]/.test(publication.license)) {
       throw new FormatError([{ path: "meta.yaml", rule: "field", message: "license must be a nonempty trimmed line" }], "publishing");
     }
-    const doc = parseDocument(meta.data.toString("utf8"));
-    doc.set("org", publication.org);
-    doc.set("license", publication.license);
-    meta.data = Buffer.from(doc.toString({ lineWidth: 0 }));
+    meta.data = Buffer.from(setPublicationFields(meta.data, publication));
   }
   const archive = packFiles(source.name, captured);
   const checked = unpackRelease(archive, source.name);
   const issues = [...checked.issues, ...(checked.manifest ? publicationIssues(checked.manifest) : [])];
   if (!checked.manifest || issues.length) throw new FormatError(issues, "publishing");
+  // The archive holds exactly the captured files, as captured but for
+  // the supplied fields in meta.yaml: what is uploaded is what was checked.
+  const packed = new Map(checked.files.map((file) => [file.path, file]));
+  const differs = captured.length !== packed.size || captured.some((file) => {
+    const entry = packed.get(file.path);
+    return !entry || entry.sha256 !== sha256Hex(file.data) || entry.executable !== file.executable;
+  });
+  if (differs) throw new FormatError([{ rule: "archive", message: "the packed release differs from the captured files" }], "publishing");
   return { source, manifest: checked.manifest, files: checked.files, archive };
 }
 

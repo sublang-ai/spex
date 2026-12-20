@@ -209,6 +209,14 @@ export function serializeManifest(manifest: ReleaseManifest): string {
 }
 
 export async function readReleaseFolder(dir: string, expectedName?: string): Promise<PackageRelease> {
+  const { manifest, files } = await readReleaseFolderData(dir, expectedName);
+  return { manifest, files };
+}
+
+/** Read and check a release folder, reading each file once: the
+ * manifest, every check and each digest come from the bytes of that one
+ * reading, which a caller may use as they are (environments-93). */
+export async function readReleaseFolderData(dir: string, expectedName?: string): Promise<PackageRelease & { data: Map<string, Buffer> }> {
   const { data, files, issues, directories } = await captureFolder(dir, 3);
-  return { manifest: validateRelease(data, expectedName, directories, issues), files };
+  return { manifest: validateRelease(data, expectedName, directories, issues), files, data };
 }

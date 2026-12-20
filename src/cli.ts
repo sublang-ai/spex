@@ -44,7 +44,7 @@ function say(text: string): void {
 }
 
 /** Refuse a word naming no command, on one line, in the form a command's
- * own refusal takes (cli-13). */
+ * own refusal takes (cli-30). */
 function unknown(word: string): void {
   process.stderr.write(`spex: ${word.startsWith("-") ? "unknown option" : "unknown command"} ${word} \u2014 ${unknownHint(word)}\n`);
   process.exitCode = 1;

@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `@sublang/spex/environment` adds optional `SpecPlacement.choice` and `SpecPlacement.blockedBy`, the `pending` inspection state and the required `ExportReport.changed` flag.
+- `@sublang/spex/environment` adds optional `SpecPlacement.choice`, `SpecPlacement.blockedBy` and `RegistryError.archiveLimitBytes`, the `pending` inspection state and the required `ExportReport.changed` flag.
 - `spex migrate <source> <destination>` converts a format 2 package
   folder offline into a separate format 3 copy. Review embedded paths
   and public entries before publishing under a new version.
@@ -54,6 +54,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from `@sublang/spex/environment`, with code `installed_tree_busy` and
   the installed tree's path in `file`, after waiting one second for
   another writer. Wait for that writer to finish, then retry.
+- The `guard-history` skill 1.0.0 shows which past defects a guard would
+  have stopped. It finds repaired defects in your history, issues and
+  pull requests, then runs the guard as it stands on commits that had each
+  defect, the one before its fix and the one that introduced it, and on a
+  control commit without it, in a folder outside your project. It needs a
+  `spex` command that reports its version, the same for every run of a
+  comparison. Install it with
+  `npx skills add sublang-ai/spex --skill guard-history` and
+  [ask about a guard](README.md#check-a-guard-against-past-defects).
+  It starts from a defect ledger file that `guard-candidates` wrote and,
+  on request, records each outcome in it with the guard's revision and
+  the commits replayed. Its replay script's
+  `--sequence` prints one sequence of the kept records with how each
+  record was judged, and where the binding's commands or tests fail it
+  shows their output from a rerun kept under `rerun/`.
 
 ### Changed
 
@@ -105,6 +120,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with `npx skills add sublang-ai/spex --skill guard-candidates` and
   [ask for one shortlist](README.md#find-rules-to-guard). See the
   [upgrade guide](docs/upgrading.md#from-rule-miner) to keep your ranking preferences.
+- `guard-candidates` 2.1.0 lists the repaired defects of your history
+  before ranking, gives each recommended rule its past defects with
+  their fixes and introducing commits, and, between rules of comparable
+  loss within one kind of harm, puts a rule that past defects prove first.
+  Each serious kind of harm keeps its strongest rule, marked
+  `no past defect` where it has none. It says how far the history can
+  be trusted, and under a thin history lets it decide only between rules
+  otherwise equal. It starts from a defect ledger file you name, reuses
+  a checked row's replay outcome only while the guard it names is
+  unchanged, and writes the ledger to a file on request, in a form
+  `guard-history` shares; see
+  [this repository's ledger](docs/guard-candidates/defects.md).
 - [Documentation and skill changes](specs/packages/release.md#release-63),
   including SVG diagrams directly in `docs/assets/`, get a shorter
   pre-push check and CI run. Other pull requests run the
@@ -203,6 +230,11 @@ These bugs affected 8.0.0-beta.2.
   account puts the earlier pair back and revokes the new one only while
   the new one is still stored, leaving a sign-in or sign-out another
   process made meanwhile as it is.
+- Signing a pair out, as `spex logout` and that rollback do, still asks
+  the Space to revoke it when its access token is near expiry and the
+  refresh is refused or unanswered: the revocation goes with the stored
+  token instead of being skipped, so a rolled-back sign-in is no longer
+  left unrevoked.
 - `spex scaffold --update` no longer overwrites a seed file you save
   while it runs: it replaces a seed only while the file still holds the
   bytes it judged to be a bundled version, and creates a missing seed
@@ -216,6 +248,28 @@ These bugs affected 8.0.0-beta.2.
   the publishing-rights check: the release it uploads is checked again
   as captured, and one naming another package is refused naming both,
   with nothing uploaded.
+- `spex publish`, after its own check of the package's folder, captures
+  the release by reading each file once and checking the bytes of that
+  reading; it then reads each file again and refuses the publication
+  where one differs, and only then packs and uploads the bytes of the
+  first reading. Before, a
+  `meta.yaml`, skill or spec file could be checked from one reading and
+  uploaded from another, so a change made and undone while the release
+  was read could leave the checked bytes apart from those uploaded.
+  Reading a release folder anywhere now checks the bytes it lists.
+- A publication that supplies its own org and license, as the app's
+  publishing does, changes only those values in the captured
+  `meta.yaml`: their text is replaced, or added as a line before the
+  manifest's first field, in its indent and the file's own line ending,
+  and every other byte goes up as read. Before, the whole
+  manifest was written anew, turning CRLF into LF and dropping its
+  layout, and a manifest whose `name` was an alias of its `org` went up
+  as another package. Where a supplied value differs from the manifest's,
+  a manifest whose org or license is an anchor, an alias, a tagged or
+  multi-line value is now refused with a message naming the field, as is
+  a flow mapping lacking one, or one whose first field does not start
+  its line; a value already equal is left as written. The packed archive is
+  also compared with the captured files before anything is uploaded.
 - An install, and `removeExports()` in `@sublang/spex/environment`, no
   longer write over or remove a skill folder you put in
   `.claude/skills/` or `.agents/skills/` where Spex had placed a skill of

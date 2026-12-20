@@ -5,8 +5,8 @@
 
 ## Status
 
-Accepted (2026-11-21); revised (2026-12-14).
-Amended by [DR-245](245-skills-and-the-atlas-in-the-readers-language.md), [DR-248](248-the-atlas-shows-dependencies-and-differing-versions.md), [DR-249](249-a-skills-version-rises-with-its-content.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-261](261-a-skill-proposes-the-rules-to-guard.md), [DR-262](262-mining-rules-from-project-evidence.md).
+Accepted (2026-11-21); revised (2026-12-19).
+Amended by [DR-245](245-skills-and-the-atlas-in-the-readers-language.md), [DR-248](248-the-atlas-shows-dependencies-and-differing-versions.md), [DR-249](249-a-skills-version-rises-with-its-content.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-261](261-a-skill-proposes-the-rules-to-guard.md), [DR-262](262-mining-rules-from-project-evidence.md), [DR-267](267-a-guard-is-checked-against-past-defects.md).
 
 ## Context
 
@@ -21,7 +21,7 @@ Ship one folder per skill under `skills/` in the repository, outside the publish
 Each installs separately with `npx skills add` [[2]].
 Each skill declares its version ([DR-249](249-a-skills-version-rises-with-its-content.md)) and carries translations ([DR-245](245-skills-and-the-atlas-in-the-readers-language.md)).
 Keep each prompt a skill relays and each rule a user may tune under `references/`, linked from `SKILL.md`.
-Skills run without Spex, its engine or a package install, except `guard`, which needs the `spex` command and Java ([DR-252](252-a-guard-is-kept-beside-the-code.md)).
+Skills run without Spex, its engine or a package install, except `guard` and `guard-history`, which need the `spex` command and Java ([DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-267](267-a-guard-is-checked-against-past-defects.md)).
 
 ### Workflow skills
 

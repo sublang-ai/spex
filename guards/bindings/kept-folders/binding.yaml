@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
+
+# `spex verify --keep <folder> <guard>` run, one run after another,
+# from a project outside <folder>, with the same <folder> and the same
+# guard each time, while the person puts things of their own at
+# <folder>/<guard> between runs. At the start nothing stands at
+# <folder>/<guard>.
+format: 1
+events:
+  # The person removes whatever stands at <folder>/<guard> and puts a
+  # thing of their own there: a folder holding a file of theirs and,
+  # as the params say, a `spex-verify.txt`.
+  stand:
+    params:
+      # Whether <folder>/<guard> is a link to that folder, which then
+      # stands elsewhere, outside <folder>; false: the folder itself
+      # stands at <folder>/<guard>.
+      folderlink: bool
+      # Whether the folder's `spex-verify.txt` is a link to a file
+      # elsewhere, outside <folder>, that holds the text `text` says;
+      # false: `spex-verify.txt` is itself a file holding that text, or,
+      # where `text` is 0, there is no `spex-verify.txt`.
+      marklink: bool
+      # The first line of what `spex-verify.txt` holds, or of the file
+      # it links to: 0 there is no such file (no `spex-verify.txt`, or
+      # a link to a file that is not there), 1 other text than the line
+      # `Kept by spex verify.`, 2 that line followed by more on the same
+      # line, 3 that line and nothing more. A second line follows it.
+      text: 0..3
+  # `spex verify --keep <folder> <guard>` runs once. The guard has no
+  # translation yet, so the run ends once it has prepared
+  # <folder>/<guard> (checks.ts, prepareKeep) or refused <folder>
+  # before checking any guard (commands.ts, verify).
+  run:
+    # `gone`: whether what stood at <folder>/<guard> before the run, and
+    # whatever a link there led to, is no longer as it was afterwards:
+    # an entry of it removed, changed or added, a link removed or led
+    # elsewhere. False where nothing stood there before the run.
+    effect: { gone: bool }
+files:
+  - src
+  - tsconfig.json
+  - package.json
+# The code the rule depends on: the command's check of --keep before
+# any guard is checked, the preparation of <folder>/<guard> with the
+# test of its mark, and the call of that preparation for each guard
+# (review.md).
+code:
+  - src/guards/commands.ts
+  - src/guards/checks.ts
+  - src/guards/verify.ts
+commands:
+  # The CLI's TypeScript build, into dist of the copy, which the module
+  # runs as `spex`.
+  - [node, node_modules/typescript/bin/tsc, -p, tsconfig.json]
+# The call that removes what stands at <folder>/<guard> to put a run's
+# files there (review.md).
+sinks: ["prepareKeep("]
+apart:
+  - src/guards/checks.test.ts

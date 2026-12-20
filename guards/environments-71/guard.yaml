@@ -3,7 +3,8 @@
 
 # The cases of environments-71 as steps. A step states an effect field
 # only where the case's plain words speak of it. `trusted: null` is
-# `spex install`, which trusts no origin in another's place.
+# `spex install`, which trusts no origin in another's place;
+# `default_install` is a host of the library handing no registries.
 format: 1
 binding: locked-installs
 limits: { seconds: 300 }
@@ -91,3 +92,24 @@ cases:
       - event: install
         params: { locked: zeta.test, project: acme.test, trusted: zeta.test }
         effect: { asked: [zeta.test, acme.test] }
+  - case: a host's default serves its own lock
+    steps:
+      - event: signin_registry
+        params: { at: acme.test }
+      - event: default_install
+        params: { locked: acme.test, project: acme.test }
+        effect: { asked: [acme.test], installed: true }
+  - case: a host's default is not asked about another's lock
+    steps:
+      - event: signin_registry
+        params: { at: zeta.test }
+      - event: default_install
+        params: { locked: acme.test, project: zeta.test }
+        effect: { asked: [], installed: false }
+  - case: a host's default serves in the lock's place
+    steps:
+      - event: signin_registry
+        params: { at: zeta.test }
+      - event: default_install
+        params: { locked: acme.test, project: zeta.test }
+        effect: { asked: [zeta.test], installed: true }

@@ -5,8 +5,9 @@
 
 ## Status
 
-Accepted (2026-12-13); revised (2026-12-15).
+Accepted (2026-12-13); revised (2026-12-19).
 Amends [DR-242](242-skills-shipped-from-the-repository-and-an-atlas-of-them.md).
+Amended by [DR-267](267-a-guard-is-checked-against-past-defects.md).
 
 ## Context
 
@@ -25,6 +26,7 @@ The person can specify a recommended rule and draft its guard with `guard` ([DR-
 Compare harm, reach, past repairs and the value of checking a history of events.
 Inspect assertions and edits to the decisions behind them to see what a guard could add.
 Count a regression test and the change it accompanies as one incident.
+Wherever a history exists, list the repaired defects with their introducing commits before ranking, whatever the specs cover ([DR-267](267-a-guard-is-checked-against-past-defects.md)).
 Keep ranking adjustable to project priorities.
 
 ## Consequences

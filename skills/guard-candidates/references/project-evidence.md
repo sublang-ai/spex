@@ -23,9 +23,29 @@ Start with the highest official defect priorities regardless of resolution. Sear
 
 For shared controls and related writers, search beyond recent changes by outcome and symbol, including older names. For each serious repair look for the same failure in another operation. Recent fixes to a response can obscure older repairs to the effect itself.
 
-Read each production diff. Record the trigger and the old, observable wrong result. Support a candidate, create one or explain the exclusion. Collapse aliases, backports, follow-ups and the accompanying test into one event. Attribute a defect to the rule that most directly detects it.
+Read each production diff. Record the trigger and the old, observable wrong result. Find the commit that introduced the defect: take the lines the fix removed or changed and ask who wrote them, with `git blame` on the fix's parent or `git log -S` for the defective expression, following renames and passing over commits that only moved the lines. Note whether the defect came with the commit that first added the behavior. Where the introducing commit cannot be told, record it as unknown. Support a candidate, create one or explain the exclusion. Collapse aliases, backports, follow-ups and the accompanying test into one event. Attribute a defect to the rule that most directly detects it.
 
-Credit a confirmed production fix only when the trigger could reach a violation of this exact rule in a model and a case would very likely distinguish the old effect from the repaired one in the application. Separate opposite directions. Refusing a permitted action provides no evidence of allowing a forbidden one. Exclude fixes confined to an exception outside the proposed scope, test-only changes and nearby symptoms. When joint review is requested, count only agreed matches.
+A breach found while an earlier guard was drafted, and then repaired, is a past defect like any other. So is a repair a reviewer asked for before release: the defect was committed. Whether the tests of its day passed is a separate fact; claim it only where the history shows it.
+
+Credit a confirmed production fix only when the trigger could reach a violation of this exact rule in a model and a case would very likely distinguish the old effect from the repaired one in the application. Separate opposite directions. Refusing a permitted action provides no evidence of allowing a forbidden one. Separate a change of intent too: read the specs and decisions at the fix's parent, and where they required the old effect, in words or by a mechanism they laid down, the repair is no defect of the rule. Where they were silent or general and the fix first wrote the precise clause, the committed code had a defect, reported or not. A change log that files a repair under fixes does not settle which it was. Exclude fixes confined to an exception outside the proposed scope, test-only changes and nearby symptoms. When joint review is requested, count only agreed matches.
+
+## The ledger file
+
+The ledger is one Markdown file, shared with `guard-history`. Read it where the person names one, and write it only where the person asks, to the path they give.
+
+It opens with what was searched: the commit the search ended at, the sources, the range of history and any sample. Then one table, a row for each repaired defect:
+
+| Column | Holds |
+| --- | --- |
+| Fix | the commit that repaired it |
+| Introduced | the introducing commit, `unknown`, and whether the defect came with the behavior |
+| Trigger | the events that reached the wrong effect, in order |
+| Old effect | what the code then did |
+| Rule | the one rule it is attributed to, with its item ID or source |
+| Released | whether it reached released code |
+| Checked | `not checked`, or what `guard-history` found: the guard, the commit that last changed the guard's folder, its binding and its probes, the outcome and the commits replayed |
+
+A row whose `Checked` holds an outcome needs no new search. Its replay outcome counts only while the guard it names is unchanged: where `git log -1` on the guard's folder, its binding and its probes gives another commit than the row, or `git status` shows a change to them, treat the row as `not checked`. Count among those paths each file a link in them leads to and each file the replay carried, which the replay prints and the row names. An outcome `caught when restored` was shown on the code of the commit the row names and counts for that code alone. A **change of intent** or a defect of the opposite direction is a reading of the specs of its day and stays, so that no later search counts it. Search the history after the recorded commit and whatever the file says was left out or only sampled, add the new rows as `not checked`, and move the recorded commit forward while keeping every gap that remains.
 
 ## Compare assertions with recent changes
 
@@ -47,10 +67,10 @@ Merge routes and examples of the same obligation. For example, missing and repea
 
 For each pattern of independent serious fixes, name the shared promise and compare it with the weakest finalist. Try the smallest history combining two conditions that tests exercise separately. What actual loss follows before anyone can repair it? A correct total can conceal a wrong distribution or an obligation that moved in time.
 
-Challenge speculative histories equally. If a patch fixed a local decision and direct fixtures now settle it, what evidence supports a more serious history that those fixtures miss? When the consequences are comparable, favor repeated demonstrated losses across paths over a hypothetical extension of one incident. Keep a quiet rule when a single failure would be materially worse.
+Challenge speculative histories equally. If a patch fixed a local decision and direct fixtures now settle it, what evidence supports a more serious history that those fixtures miss? When the consequences are comparable and the history is strong, favor repeated demonstrated losses across paths over a hypothetical extension of one incident. Keep a quiet rule when a single failure would be materially worse.
 
 ## Return the evidence with each rule
 
-Add counts of distinct serious fixes by official priority with issue or commit IDs and a short reason for each match. Separate inferred impact. Show zero for no qualifying match in the reviewed sample and unknown for unavailable evidence. Deduplicate any overall total. Label likely detections as estimates.
+Add counts of distinct serious fixes by official priority with issue or commit IDs, each with its introducing commit where known, and a short reason for each match. Separate inferred impact. Show zero for no qualifying match in the reviewed sample and unknown for unavailable evidence. Deduplicate any overall total. Label likely detections as estimates.
 
 For each rule, briefly identify a relevant assertion and a substantive edit where available. State the window and grouping. Explain which choices these signals changed, or why none. Distinguish missing evidence from an observed gap.

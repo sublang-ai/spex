@@ -574,9 +574,9 @@ test("cli-18: missing dependencies name the registry or folder parent and retain
 
 test("cli-18: broken YAML gives one located cause without project changes or registry requests", async () => {
   for (const [file, text, args, problem] of [
-    ["spex.yaml", (url: string) => `format: 2\nregistry: ${url}\npackages: {\n`, ["list"], "invalid YAML at line 3, column 12"],
+    ["spex.yaml", (url: string) => `format: 2\nregistry: ${url}\npackages: {\n`, ["list"], "missing closing } for { opened at line 3, column 11"],
     ["spex.yaml", (url: string) => `format: 2\n\tregistry: ${url}\npackages: {}\n`, ["search", "tool"], "invalid YAML at line 2, column 1"],
-    ["spex.lock", () => "{{{ not yaml\n", ["list"], "invalid YAML at line 1, column 13"],
+    ["spex.lock", () => "{{{ not yaml\n", ["list"], "missing closing } for { opened at line 1, column 3"],
     ["spex.yaml", () => ": : [\n", ["list"], "invalid YAML at line 1, column 3"],
     ["spex.yaml", () => '{format: 2, "format": 2, packages: {}}\n', ["list"], 'repeated key "format" at line 1, column 13'],
   ] as const) {
@@ -600,6 +600,38 @@ test("cli-18: broken YAML gives one located cause without project changes or reg
       const ran = await refused(f, args, `${folder}/meta.yaml: ${problem} — fix it, then retry`);
       assert.equal(ran.stdout, "", "[cli-13] no partial report accompanies invalid YAML");
       assert.deepEqual(f.registry.script.requests, [], "[cli-13] manifest syntax is checked before registry access");
+    }
+  }
+});
+
+test("cli-18: unclosed YAML quotes and collections locate the opening before later valid fields or EOF", async () => {
+  const cases = [
+    ['registry: "https://example.test', 'missing closing " for quote opened at line 2, column 11'],
+    ["registry: 'https://example.test", "missing closing ' for quote opened at line 2, column 11"],
+    ["packages: {\n  acme/tool: {version: 1.0.0}", "missing closing } for { opened at line 2, column 11"],
+    ["main: [\n  skills/help", "missing closing ] for [ opened at line 2, column 7"],
+    ['packages: {acme/tool: {version: "1.0.0', 'missing closing " for quote opened at line 2, column 33'],
+    ["packages: {acme/tool: {version: '1.0.0", "missing closing ' for quote opened at line 2, column 33"],
+    ["packages: {acme/tool: {version: 1.0.0", "missing closing } for { opened at line 2, column 23"],
+    ["packages: {acme/tool: [a, {version: 1.0.0}", "missing closing ] for [ opened at line 2, column 23"],
+  ] as const;
+  for (const [broken, problem] of cases) {
+    for (const tail of ["", "\nlicense: MIT\nname: tool"]) {
+      const f = await fixture();
+      for (const file of ["spex.yaml", "spex.lock"]) {
+        const saved = readFileSync(join(f.dir, "spex.yaml"), "utf8");
+        writeFileSync(join(f.dir, file), `format: 2\n${broken}${tail}\n`);
+        const remedy = file === "spex.lock" ? "spex update rewrites it" : "fix the file, then retry";
+        const ran = await refused(f, ["list"], `${file} cannot be read: ${problem} — ${remedy}`);
+        assert.equal(ran.stdout, "", "[cli-13] no partial report blames a later valid field");
+        if (file === "spex.yaml") writeFileSync(join(f.dir, file), saved);
+      }
+      rmSync(join(f.dir, "spex.lock"));
+      const folder = "spex-packages/acme/tool";
+      mkdirSync(join(f.dir, folder), { recursive: true });
+      writeFileSync(join(f.dir, folder, "meta.yaml"), `format: 3\n${broken}${tail}\n`);
+      await refused(f, ["publish", "acme/tool", "--dry-run"], `${folder}/meta.yaml: ${problem} — fix it, then retry`);
+      assert.deepEqual(f.registry.script.requests, [], "[cli-13] unclosed inputs are refused before registry access");
     }
   }
 });

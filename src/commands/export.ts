@@ -428,19 +428,37 @@ function filePiece(path: string, bytes: string | Buffer): Piece {
 const issuesText = (issues: readonly { path?: string; message: string }[]): string =>
   issues.map((issue) => `${issue.path ? `${issue.path}: ` : ""}${issue.message}`).join("; ");
 
-/** The release copy does not exist yet. Lint reports a duplicate at every
- * definition, but those findings describe one problem in the source. */
-function firstSpecRefusal(folder: string, name: string, file: string, issues: Issue[]): Refusal {
-  const source = new Set<string>();
-  const other: Issue[] = [];
+/** Diagnose the proposed inventory at the files that supplied it. Kept
+ * files still belong to the release; lint's repeated definitions of one
+ * duplicate describe one problem, wherever that spec came from. */
+function exportRefusal(folder: string, name: string, sources: ReadonlyMap<string, string>, issues: Issue[]): Refusal {
+  const source = new Map<string, { spec: boolean; problems: Set<string> }>();
+  const kept = new Map<string, Issue>();
   for (const issue of issues) {
-    if (issue.path !== `spec/${name}.md`) other.push(issue);
-    else if (issue.rule === "package/heading") source.add(`the first heading must be "# ${name}: <Title>"`);
-    else source.add(issue.message.replace(/(?: across specs\/)? \(meta-\d+\)$/, ""));
+    const spec = issue.path?.startsWith("spec/") ?? false;
+    let message = spec && issue.rule === "package/heading"
+      ? `the first heading must be "# ${name}: <Title>"`
+      : issue.message.replace(/(?: across specs\/)? \(meta-\d+\)$/, "");
+    // A collision names a second inventory path in its explanation.
+    // Attribute that path to its source as well as the affected file.
+    message = message.replace(/skills\/[a-z0-9]+(?:-[a-z0-9]+)*\//g, (prefix) => {
+      const label = sources.get(prefix.slice(0, -1));
+      return label ? `${label.replace(/\/$/, "")}/` : prefix;
+    });
+    const supplied = [...sources].find(([path]) => issue.path === path || issue.path?.startsWith(`${path}/`));
+    if (!supplied) {
+      kept.set(`${issue.path}\0${message}`, { ...issue, message });
+      continue;
+    }
+    const [path, label] = supplied;
+    const at = `${label.replace(/\/$/, "")}${issue.path!.slice(path.length)}`;
+    const group = source.get(at) ?? { spec, problems: new Set<string>() };
+    group.problems.add(message);
+    source.set(at, group);
   }
-  if (!source.size) return releaseRefusal(folder, other);
-  const cause = `--spec ${file}: ${[...source].join("; ")} — fix the spec, then retry`;
-  return new Refusal(other.length ? `${cause}\n${releaseRefusal(folder, other).message}` : cause);
+  const causes = [...source].map(([at, { spec, problems }]) => `${at}: ${[...problems].join("; ")} — fix the ${spec ? "spec" : "skill"}, then retry`);
+  if (kept.size) causes.push(releaseRefusal(folder, [...kept.values()]).message);
+  return new Refusal(causes.join("\n"));
 }
 
 /** Put a staged piece at its place, the one standing there moved aside
@@ -529,11 +547,13 @@ export const exportPackage: Command = async (args) => {
     if (existing.data.has(`spec/${name}.md`)) entries.add("spec");
   }
   const flagged: SkillSource[] = [];
+  const sources = new Map<string, string>();
   for (const argument of options.skills) {
     const skill = readSkill(resolve(cwd, argument), `--skill ${argument}`);
     if (flagged.some((other) => other.id === skill.id)) refuse(`two skills are named ${skill.id} — give each its own name in its SKILL.md`);
     if (entries.has(`playbooks/${skill.id}`)) refuse(`${folder}/ holds a playbook named ${skill.id} already — give the skill its own name in its SKILL.md`);
     flagged.push(skill);
+    sources.set(`skills/${skill.id}`, `--skill ${argument}`);
   }
 
   let spec: SpecSource | null = null;
@@ -565,13 +585,17 @@ export const exportPackage: Command = async (args) => {
       if (skill.id !== id) refuse(`${label}: its SKILL.md names ${skill.id} — restore the name ${id}, or rename the folder to ${skill.id} and export that folder with --skill`);
       refreshed.push(skill);
       from.set(`skill:${id}`, `${found.shown}/`);
+      sources.set(`skills/${id}`, label);
     } else {
       const [kind, id] = entry.split("/");
       held.push({ kind: kind === "playbooks" ? "playbook" : "applet", id: id!, note: "left as it is" });
     }
   }
 
-  if (spec !== null) from.set(`spec:${name}`, shownAt(root, spec.file));
+  if (spec !== null) {
+    from.set(`spec:${name}`, shownAt(root, spec.file));
+    sources.set(`spec/${name}.md`, options.spec !== undefined ? `--spec ${options.spec}` : `the spec ${shownAt(root, spec.file)}`);
+  }
   for (const skill of flagged) from.set(`skill:${skill.id}`, `${shownAt(root, skill.folder)}/`);
 
   let description: string | undefined;
@@ -637,8 +661,7 @@ export const exportPackage: Command = async (args) => {
   try { manifest = validateRelease(data, pkg, directories); }
   catch (error) {
     if (!(error instanceof FormatError)) throw error;
-    if (kept === null && options.spec !== undefined) throw firstSpecRefusal(folder, name, options.spec, error.issues);
-    throw releaseRefusal(folder, error.issues);
+    throw exportRefusal(folder, name, sources, error.issues);
   }
   // A description cannot repair a malformed spec. Check the release first.
   if (kept === null && !description?.trim()) refuse("no description in the first skill's SKILL.md or under the spec's Intent heading — pass --description <text>");

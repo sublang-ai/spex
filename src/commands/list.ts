@@ -127,7 +127,7 @@ export const list: Command = async (args) => {
   // A lock that stands with files an install places not in place, as
   // after a clone; the built-in waits for the Spex app (cli-4), and a
   // folder package's files are its folder's.
-  else if (specs.some((spec) => spec.state === "pending") ||
-    names.some((name) => name !== BUILTIN_PACKAGE_NAME && !isPathSource(lock.packages[name]!.source) && packages.get(name)!.state !== "installed")) lines.push("Not installed yet — spex install");
+  else if (names.some((name) => name !== BUILTIN_PACKAGE_NAME && !isPathSource(lock.packages[name]!.source) && packages.get(name)!.state !== "installed")) lines.push("Not installed yet — spex install");
+  else if (specs.some((spec) => spec.state === "pending")) lines.push("To place missing specs, run spex install");
   console.log(unnamedText(lines.join("\n"), locators));
 };

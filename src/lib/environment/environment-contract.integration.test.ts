@@ -22,6 +22,9 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { fileVersion, removeTree, VersionConflictError } from "../files.js";
@@ -32,6 +35,7 @@ import {
   exportEnvironment,
   FormatError,
   gitSource,
+  gunzip,
   install,
   InstallError,
   InstalledTreeBusyError,
@@ -42,7 +46,9 @@ import {
   parseRequests,
   parseRequirement,
   portablePathIssues,
+  preparePublication,
   publishRelease,
+  readTar,
   readLock,
   readReleaseFolder,
   RegistryClient,
@@ -50,7 +56,9 @@ import {
   requestsDigest,
   resolve,
   satisfies,
+  setPublicationFields,
   setRequest,
+  serializeManifest,
   sha256Hex,
   writeLock,
   type InstallOptions,
@@ -327,6 +335,248 @@ test("environments-19: the format accepts a whole release and refuses each broke
   moded.dependencies = { "acme/base": { version: "^1.0.0", mode: "include" } };
   await assert.rejects(readReleaseFolder(await makeRelease(join(scratchDir("spex-format-"), "widgets"), moded, widgetsFiles())),
     (error: unknown) => error instanceof FormatError && error.issues.some((issue) => /mode/.test(issue.message)));
+});
+
+test("environments-93: a publication reads each file once for what it checks and uploads, refusing a file that differs when read again", async () => {
+  const dir = await makeRelease(join(scratchDir("spex-capture-"), "capture"),
+    manifestOf("acme/capture", "1.0.0", ["skills/capture"]), skillFiles("capture"));
+  const skill = join(dir, "skills", "capture", "SKILL.md");
+  const original = readFileSync(skill);
+  const rewritten = Buffer.from(skillText("capture", "Rewritten meanwhile."));
+  const sent: string[] = [];
+  const publisher = registry.publisher("acme");
+  const counting = Object.create(publisher) as RegistryClient;
+  counting.publish = async (name, version, archive) => { sent.push(`${name}@${version}`); return publisher.publish(name, version, archive); };
+  // Every reading of the skill by the publication, through either API
+  // the library reads files with, and a hook after each asynchronous one.
+  const realReadFile = fsp.readFile;
+  const realReadFileSync = fs.readFileSync;
+  let readings: Buffer[] = [];
+  let after: (count: number) => void = () => {};
+  let before: (count: number) => void = () => {};
+  fsp.readFile = (async (...args: Parameters<typeof realReadFile>) => {
+    if (String(args[0]) === skill) before(readings.length);
+    const bytes = await realReadFile(...args);
+    if (String(args[0]) === skill) { readings.push(Buffer.from(bytes as Buffer)); after(readings.length); }
+    return bytes;
+  }) as typeof realReadFile;
+  fs.readFileSync = ((...args: Parameters<typeof realReadFileSync>) => {
+    if (String(args[0]) === skill) before(readings.length);
+    const bytes = realReadFileSync(...args);
+    if (String(args[0]) === skill) readings.push(Buffer.from(bytes as Buffer));
+    return bytes;
+  }) as typeof realReadFileSync;
+  syncBuiltinESMExports();
+  try {
+    // Rewritten after its first reading: the second reading differs.
+    after = (count) => { if (count === 1) writeFileSync(skill, rewritten); };
+    await assert.rejects(publishRelease(counting, dir),
+      (error: unknown) => error instanceof FormatError && error.issues.some((issue) => issue.path === "skills/capture/SKILL.md" && issue.rule === "changed"),
+      "[environments-93] a file that differs when read again is refused");
+    assert.equal(readings.length, 2, "[environments-93] the skill is read once, then once again to compare");
+    assert.deepEqual(sent, [], "[environments-93] nothing is uploaded");
+
+    // Rewritten after its first reading and put back just before the
+    // next: no reading lies in between, so every reading returns what
+    // goes up.
+    writeFileSync(skill, original);
+    readings = [];
+    after = (count) => { if (count === 1) writeFileSync(skill, rewritten); };
+    before = (count) => { if (count === 1) writeFileSync(skill, original); };
+    await publishRelease(counting, dir);
+    assert.equal(readings.length, 2);
+    assert.ok(readings.every((bytes) => bytes.equals(original)), "[environments-93] no reading of the capture returned other bytes");
+    assert.deepEqual(sent, ["acme/capture@1.0.0"], "[environments-93] the release goes up as read");
+  } finally {
+    fsp.readFile = realReadFile;
+    fs.readFileSync = realReadFileSync;
+    syncBuiltinESMExports();
+  }
+});
+
+test("environments-93: an explicitly supplied org and license change only their own values in the captured meta.yaml", async () => {
+  const dir = await makeRelease(join(scratchDir("spex-supplied-"), "kit"),
+    manifestOf("kit/kit", "1.0.0", ["skills/kit"]), skillFiles("kit"));
+  const metaOf = (archive: Uint8Array): string =>
+    Buffer.from(readTar(gunzip(archive)).find((entry) => entry.path === "kit/meta.yaml")!.data).toString("utf8");
+  const mainList = "main:\r\n  - skills/kit\r\n";
+  const write = (text: string): void => writeFileSync(join(dir, "meta.yaml"), text);
+
+  // The values already supplied: the captured bytes go up unchanged,
+  // CRLF line endings and comments included.
+  const same = `format: 3\r\norg: acme # the owner\r\nname: kit\r\nversion: 1.0.0\r\ndescription: Kit\r\nlicense: MIT\r\n${mainList}`;
+  write(same);
+  assert.equal(metaOf((await preparePublication(dir, { org: "acme", license: "MIT" })).archive), same,
+    "[environments-93] supplied values the manifest holds change no byte");
+
+  // Other values: only their text changes; an absent license is a line
+  // of its own in the file's line ending.
+  write(`format: 3\r\norg: 'kit' # the owner\r\nname: kit\r\nversion: 1.0.0\r\ndescription: Kit\r\n${mainList}`);
+  const prepared = await preparePublication(dir, { org: "acme", license: "Apache-2.0" });
+  assert.equal(metaOf(prepared.archive),
+    `license: "Apache-2.0"\r\nformat: 3\r\norg: "acme" # the owner\r\nname: kit\r\nversion: 1.0.0\r\ndescription: Kit\r\n${mainList}`,
+    "[environments-93] only the supplied values' text changes");
+  assert.equal(`${prepared.manifest.org}/${prepared.manifest.name}`, "acme/kit");
+
+  // A document opened by `---` and ending with an end marker and a
+  // comment: the absent license is added before the first key, inside
+  // the document.
+  const ended = `format: 3\norg: acme\nname: kit\nversion: 1.0.0\ndescription: Kit\n${mainList.replaceAll("\r\n", "\n")}`;
+  write(`---\n${ended}...\n# footer\n`);
+  assert.equal(metaOf((await preparePublication(dir, { org: "acme", license: "MIT" })).archive),
+    `---\nlicense: "MIT"\n${ended}...\n# footer\n`, "[environments-93] an added license lands before the first key, every other byte kept");
+
+  // Supplied values the manifest already holds as an anchor or block
+  // value leave them as they are.
+  const anchored = `format: 3\norg: &owner acme\nname: kit\nversion: 1.0.0\ndescription: Kit\nlicense: >-\n  MIT\n${mainList.replaceAll("\r\n", "\n")}`;
+  write(anchored);
+  assert.equal(metaOf((await preparePublication(dir, { org: "acme", license: "MIT" })).archive), anchored,
+    "[environments-93] equal anchored or block values stay intact");
+
+  // An org another field is tied to by an alias cannot be set alone:
+  // the publication is refused, never sent as another package.
+  write(`format: 3\norg: &owner kit\nname: *owner\nversion: 1.0.0\ndescription: Kit\nlicense: MIT\n${mainList.replaceAll("\r\n", "\n")}`);
+  await assert.rejects(preparePublication(dir, { org: "acme", license: "MIT" }),
+    (error: unknown) => error instanceof FormatError && error.issues.some((issue) => issue.path === "meta.yaml" && /org/.test(issue.message)),
+    "[environments-93] an aliased org is refused rather than renaming the package");
+
+  // A license written as a block scalar is refused, as is a flow mapping
+  // lacking a supplied field.
+  write(`format: 3\norg: kit\nname: kit\nversion: 1.0.0\ndescription: Kit\nlicense: |\n  MIT\n${mainList.replaceAll("\r\n", "\n")}`);
+  await assert.rejects(preparePublication(dir, { org: "acme", license: "Apache-2.0" }), FormatError);
+  write(`format: 3\norg: kit\nname: kit\nversion: 1.0.0\ndescription: Kit\nlicense: !!str MIT\n${mainList.replaceAll("\r\n", "\n")}`);
+  await assert.rejects(preparePublication(dir, { org: "acme", license: "Apache-2.0" }),
+    (error: unknown) => error instanceof FormatError && error.issues.some((issue) => /license/.test(issue.message)),
+    "[environments-93] a tagged license is refused rather than rewritten");
+  write(`? format\n: 3\norg: kit\nname: kit\nversion: 1.0.0\ndescription: Kit\n${mainList.replaceAll("\r\n", "\n")}`);
+  await assert.rejects(preparePublication(dir, { org: "acme", license: "MIT" }),
+    (error: unknown) => error instanceof FormatError && error.issues.some((issue) => issue.path === "meta.yaml" && /first entry/.test(issue.message)),
+    "[environments-93] a first key that does not start its line is refused when a field must be added");
+  write(`{format: 3, org: kit, name: kit, version: 1.0.0, description: Kit, main: [skills/kit]}\n`);
+  await assert.rejects(preparePublication(dir, { org: "acme", license: "MIT" }), FormatError);
+});
+
+test("environments-93: a missing supplied field is added before the mapping's first key and nothing else changes, for every opening, last entry and ending", async () => {
+  const supplied = { org: "acme", license: "MIT" };
+  const dir = await makeRelease(join(scratchDir("spex-supplied-matrix-"), "kit"),
+    manifestOf("acme/kit", "1.0.0", ["skills/kit"]), skillFiles("kit"));
+  const metaOf = (archive: Uint8Array): string =>
+    Buffer.from(readTar(gunzip(archive)).find((entry) => entry.path === "kit/meta.yaml")!.data).toString("utf8");
+  // What comes before the mapping's first key, and that key's indent.
+  const openings: Record<string, { lead: (eol: string) => string; indent: string }> = {
+    none: { lead: () => "", indent: "" },
+    "byte-order mark": { lead: () => "\uFEFF", indent: "" },
+    "document start": { lead: (eol) => `---${eol}`, indent: "" },
+    "document start and comment": { lead: (eol) => `--- # the kit${eol}`, indent: "" },
+    "directive": { lead: (eol) => `%YAML 1.2${eol}---${eol}`, indent: "" },
+    "comments and a blank line": { lead: (eol) => `# the kit${eol}# by acme${eol}${eol}`, indent: "" },
+    "indented mapping": { lead: () => "", indent: "  " },
+  };
+  const mainLines = ["main:", "  - skills/kit"];
+  // The mapping's last entry, as lines; `description` where it is not last.
+  const lastEntries: Record<string, string[]> = {
+    "extension's empty requires": [...mainLines, "x-kit:", "  requires:"],
+    "extension's generated-by map": [...mainLines, "x-kit:", "  generated-by:", "    agent: claude", "    model: opus"],
+    "repository after main": [...mainLines, "repository: https://example.com/acme/kit"],
+    "empty extension": [...mainLines, "x-note:"],
+    "extension of empty values": [...mainLines, "x-note:", "  a:", "  b:"],
+    "flow dependencies": [...mainLines, "dependencies: {acme/base: ^1.0.0}"],
+    "value and comment": [...mainLines, "x-note: 1 # the person's note"],
+    "quoted with a hash": [...mainLines, 'x-note: "q # not a comment"'],
+    ...Object.fromEntries(["|", "|-", "|+", ">", ">-", ">+"].map((indicator) =>
+      [`description ${indicator}`, [...mainLines, `description: ${indicator}`, "  Kit", "", "   ", "  more"]])),
+  };
+  // What follows the last entry's last line, and whether it ends that line.
+  const endings: Record<string, { ended: boolean; tail: (eol: string) => string }> = {
+    "no final newline": { ended: false, tail: () => "" },
+    "one newline": { ended: true, tail: () => "" },
+    "blank lines": { ended: true, tail: (eol) => `${eol}${eol}` },
+    "whitespace-only lines": { ended: true, tail: (eol) => `  ${eol}      ${eol}` },
+    "trailing comment": { ended: true, tail: (eol) => `# footer${eol}` },
+    "end marker": { ended: true, tail: (eol) => `...${eol}` },
+    "end marker and comment": { ended: true, tail: (eol) => `...${eol}# footer${eol}` },
+  };
+  // The manifest's org and license: added, replaced or kept.
+  const states: Record<string, { org: string; license: string | null }> = {
+    "license missing": { org: "acme", license: null },
+    "license missing, org other": { org: "kit", license: null },
+    "both other": { org: "kit", license: "Apache-2.0" },
+  };
+  // The manifest's text: the opening, any added lines, then its own
+  // lines at the mapping's indent, and the ending.
+  const render = (lead: string, indent: string, lines: string[], tail: string, ended: boolean, eol: string, added: string[] = []): string =>
+    `${lead}${added.map((field) => `${indent}${field}: ${JSON.stringify(supplied[field as "org" | "license"])}${eol}`).join("")}`
+    + `${lines.map((line) => (line === "" ? "" : `${indent}${line}`)).join(eol)}${ended ? eol : ""}${tail}`;
+  // A supplied value replacing another, in its value's text alone.
+  const replaced = (lines: string[]): string[] =>
+    lines.map((line) => (line === "org: kit" ? 'org: "acme"' : line === "license: Apache-2.0" ? 'license: "MIT"' : line));
+  let cases = 0;
+  for (const [openingName, opening] of Object.entries(openings)) {
+    for (const [entryName, entry] of Object.entries(lastEntries)) {
+      const describedLast = entryName.startsWith("description");
+      for (const [endingName, ending] of Object.entries(endings)) {
+        for (const eol of ["\n", "\r\n"]) {
+          const lead = opening.lead(eol);
+          const tail = ending.tail(eol);
+          // Through the whole publication, which a manifest lacking its
+          // org never reaches, so the field added there is the license.
+          for (const [stateName, state] of Object.entries(states)) {
+            const lines = ["format: 3", `org: ${state.org}`, "name: kit", "version: 1.0.0",
+              ...(describedLast ? [] : ["description: Kit"]), ...(state.license ? [`license: ${state.license}`] : []), ...entry];
+            writeFileSync(join(dir, "meta.yaml"), render(lead, opening.indent, lines, tail, ending.ended, eol));
+            const expected = render(lead, opening.indent, replaced(lines), tail, ending.ended, eol, state.license ? [] : ["license"]);
+            assert.equal(metaOf((await preparePublication(dir, supplied)).archive), expected,
+              `[environments-93] ${openingName}, ${entryName}, ${endingName}, ${JSON.stringify(eol)}, ${stateName}: only the supplied lines are added and values replaced`);
+            cases += 1;
+          }
+          // A manifest lacking its org, which the library function alone
+          // takes, with the org or both fields missing.
+          for (const missing of [["org"], ["org", "license"]]) {
+            const lines = ["format: 3", "name: kit", "version: 1.0.0",
+              ...(describedLast ? [] : ["description: Kit"]), ...(missing.includes("license") ? [] : ["license: Apache-2.0"]), ...entry];
+            const input = render(lead, opening.indent, lines, tail, ending.ended, eol);
+            const expected = render(lead, opening.indent, replaced(lines), tail, ending.ended, eol, missing);
+            assert.equal(Buffer.from(setPublicationFields(Buffer.from(input), supplied)).toString("utf8"), expected,
+              `[environments-93] ${openingName}, ${entryName}, ${endingName}, ${JSON.stringify(eol)}, ${missing.join(" and ")} missing`);
+            cases += 1;
+          }
+        }
+      }
+    }
+  }
+  assert.equal(cases, 7 * 14 * 7 * 2 * 5);
+});
+
+test("environments-93: every manifest the project's own serializer writes takes a supplied org and license as stated", async () => {
+  const supplied = { org: "acme", license: "MIT" };
+  const dir = await makeRelease(join(scratchDir("spex-supplied-serialized-"), "kit"),
+    manifestOf("acme/kit", "1.0.0", ["skills/kit"]), skillFiles("kit"));
+  const metaOf = (archive: Uint8Array): string =>
+    Buffer.from(readTar(gunzip(archive)).find((entry) => entry.path === "kit/meta.yaml")!.data).toString("utf8");
+  const descriptions = ["Kit", "Kit\n", "Kit\n\n", "Kit\n\n\n", "one\ntwo", "one\n\ntwo\n", " lead", "trail ", "a\n \nb\n\n",
+    "  indented\nnot\n", "# not a comment", "key: value", "- item", "\ttab", "x".repeat(200), "ünïcode\n"];
+  let cases = 0;
+  for (const description of descriptions) {
+    for (const org of ["acme", "kit"]) {
+      for (const license of [undefined, "Apache-2.0", "MIT"]) {
+        for (const extra of [{}, { repository: "https://example.com/acme/kit" }]) {
+          const text = serializeManifest({
+            format: 3, org, name: "kit", version: "1.0.0", description,
+            ...(license ? { license } : {}), dependencies: {},
+            main: ["skills/kit"], ...extra,
+          });
+          writeFileSync(join(dir, "meta.yaml"), text);
+          const lines = text.split("\n");
+          const replaced = lines.map((line) => line === "org: kit" ? 'org: "acme"' : line === "license: Apache-2.0" ? 'license: "MIT"' : line).join("\n");
+          const expected = `${license ? "" : 'license: "MIT"\n'}${replaced}`;
+          assert.equal(metaOf((await preparePublication(dir, supplied)).archive), expected,
+            `[environments-93] serialized with description ${JSON.stringify(description)}, org ${org}, license ${license}`);
+          cases += 1;
+        }
+      }
+    }
+  }
+  assert.equal(cases, 16 * 2 * 3 * 2);
 });
 
 test("environments-20: version requirements admit and refuse the table's versions", async () => {

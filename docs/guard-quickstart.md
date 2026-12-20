@@ -145,6 +145,9 @@ The agent [checks what those tests add](guards.md#strengthen-an-existing-guard) 
 | The rule, a case, or an item either cites | Ask your agent to update the guard: it has the model and proofs drafted again. Then run `spex approve <guard>` again, since the earlier approval no longer counts; it shows what changed ([approving again](guards.md#approving-again)) |
 | The code breaks the rule | `spex verify` prints the sequence that shows it; fix the code, not the rule |
 
+To see which real bugs a guard would have stopped, install `guard-history` with `npx skills add sublang-ai/spex --skill guard-history` and ask “Use guard-history on payments-3.”
+It runs the guard on commits that had past defects and on control commits without them, outside your project, and changes no file.
+
 ## Use a source checkout
 
 For the version of this guide on `main`, build Spex with Node.js 22.15 or later in a separate folder.

@@ -209,27 +209,36 @@ test("release-33: guard bindings do not depend on any path eligible for reduced 
   }
 });
 
-test("release-33: affected tests include guards for new, staged and committed guard changes", t => {
+test("release-33: affected tests cover shared guard inputs and select scaffold helpers separately", t => {
   const { cwd, write, git, commit } = fixture(t, {
     "package.json": readFileSync(join(root, "package.json")),
     "scripts/run-tests.cjs": readFileSync(join(root, "scripts/run-tests.cjs")),
     "scripts/test-exit-guard.mjs": readFileSync(join(root, "scripts/test-exit-guard.mjs")),
     "dist/cli.test.js": 'console.log("ran CLI test")',
+    "dist/copy-templates.test.js": 'console.log("ran scaffold test")',
     "dist/guards/model.test.js": 'console.log("ran guard test")',
   });
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_") && key !== "NODE_TEST_CONTEXT"));
-  const check = guards => {
+  const check = (guards, scaffold = false) => {
     const output = execFileSync(process.execPath, ["scripts/run-tests.cjs", "affected"], { cwd, env, encoding: "utf8" });
     assert.match(output, /ran CLI test/);
     assert.equal(output.includes("ran guard test"), guards);
+    assert.equal(output.includes("ran scaffold test"), scaffold);
   };
-  write("src/cli.ts");
+  write("src/commands/list.ts");
   commit();
   check(false);
+  for (const path of ["src/cli.ts", "src/commands/run.ts", "src/commands/home.ts", "src/lint.ts", "src/resolve-base.ts", "src/lib/guards.ts", "specs/packages/guards.md"]) {
+    write(path);
+    check(true);
+    rmSync(join(cwd, path));
+  }
   write("src/guards/model.ts");
   check(true);
   git("add", "src/guards/model.ts");
   check(true);
   commit();
   check(true);
+  write("scaffold/specs/meta.md");
+  check(true, true);
 });

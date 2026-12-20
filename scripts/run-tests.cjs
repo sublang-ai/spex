@@ -6,26 +6,36 @@
 // relying on shell glob expansion.
 
 const { readdirSync } = require("fs");
-const { join } = require("path");
+const { join, sep } = require("path");
 const { execFileSync } = require("child_process");
 
-// Local selection only (release-65). The CLI and library share their
-// entry points and packed tests. The guard suite lives under dist/guards.
-function affectedPattern() {
+// Local selection only (release-43). Always run the packed CLI and
+// library tests. Guards also use the CLI entry point, runner and linter.
+function affectedTests() {
   const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
   const base = git("merge-base", "origin/main", "HEAD").trim();
-  const guards = ["src/guards", "src/lib/guards.ts", "specs/packages/guards.md"];
-  const changed = git("diff", "--name-only", "--no-renames", base, "--", ...guards)
-    || git("ls-files", "--others", "--exclude-standard", "--", ...guards);
-  return changed ? "\\.test\\.js$" : String.raw`^(?!guards[\\/]).*\.test\.js$`;
+  const changed = (...paths) => git("diff", "--name-only", "--no-renames", base, "--", ...paths)
+    || git("ls-files", "--others", "--exclude-standard", "--", ...paths);
+  const shared = ["src/append-agent-specs.ts", "src/copy-templates.ts", "src/bundled-scaffold.ts",
+    "src/markdown.ts", "src/lib/files.ts", "src/lib/words.ts", "src/lib/environment/semver.ts"];
+  const guards = changed("src/guards", "specs/packages/guards.md", "src/cli.ts", "src/commands/run.ts",
+    "src/commands/home.ts", "src/lint.ts", "src/resolve-base.ts", "src/lib", ...shared);
+  const helpers = ["append-agent-specs", "copy-templates", "create-specs-structure", "file-history", "i18n-drift"];
+  const scaffold = changed("scaffold", "src/create-specs-structure.ts", ...shared, ...helpers.map(name => `src/${name}.test.ts`));
+  return file => {
+    if (!file.endsWith(".test.js")) return false;
+    if (file.startsWith("guards" + sep)) return Boolean(guards);
+    return Boolean(scaffold) || !helpers.some(name => file === `${name}.test.js`);
+  };
 }
 
-const pattern = process.argv[2] === "affected" ? affectedPattern() : process.argv[2] || "\\.test\\.js$";
+const pattern = process.argv[2] || "\\.test\\.js$";
 const regex = new RegExp(pattern);
+const matches = pattern === "affected" ? affectedTests() : file => regex.test(file);
 
 // Recurses into dist/, so the library's tests under dist/lib/ run too.
 const files = readdirSync(join(__dirname, "..", "dist"), { recursive: true })
-  .filter((f) => regex.test(f))
+  .filter(matches)
   .sort()
   .map((f) => join("dist", f));
 
