@@ -293,9 +293,9 @@ Spex suggests a close match when it finds only one. For example,
   may already be in place. Review any reported edits, close programs
   using the destination and check write access before retrying.
   If no version fits your request, Spex explains why and shows
-  available versions. If you requested other packages too, Spex checks
-  that the suggested version resolves with them. If it cannot confirm
-  a match, check their requirements before choosing a version.
+  available versions. Even if you requested just one package, Spex
+  suggests a version only after checking that its dependencies and
+  any other requests resolve together.
   For a prerelease, give its
   full version, for example `spex add my-org/toolkit@1.2.0-beta.1`. A bare add and
   ranges such as `^1.2.0` and `~1.2.0` skip yanked versions. An exact

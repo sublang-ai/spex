@@ -18,7 +18,7 @@ Retain behavior required by design and explain each such case in the report.
 
 - [x] Evidence for all 25 findings on the unchanged batch A revision, identifying cases already fixed or changed (task 1).
 - [x] Actionable YAML, request, manifest, export and publication diagnostics (tasks 2–8).
-- [ ] Usable migration reports, command suggestions and version advice, including R1 (tasks 9–12).
+- [x] Usable migration reports, command suggestions and version advice, including R1 (tasks 9–12).
 - [ ] Accurate removal, placement, link and account messages (tasks 13–16).
 - [ ] The guide and changelog corrections from R3 and a verified disposition for every finding and follow-up (task 17).
 
@@ -57,7 +57,8 @@ Record by ID the correction's location, spec item and test, or evidence that the
    The report keeps unchanged mappings by design and prints removed metadata as block YAML [[cli-24](../packages/cli.md#cli-24)] [[cli-27](../packages/cli.md#cli-27)]. Publication now advises review and replacement when the manifest's name selects a matching format 2 sibling [[cli-13](../packages/cli.md#cli-13)] [[cli-16](../packages/cli.md#cli-16)].
 11. [x] E47 — Suggest the existing command for `instal`, `serach` and `ADD`, and the version flag for `version` and `-v`. Keep unknown inputs as refusals and check supported version forms [[cli-21](../packages/cli.md#cli-21)].
    The CLI suggests a single close command or the version flag without executing it [[cli-13](../packages/cli.md#cli-13)]. Ambiguous and unrelated inputs still point to help. The packed checks cover these refusals and both working version flags [[cli-15](../packages/cli.md#cli-15)].
-12. [ ] R1 — In `src/commands/versions.ts`, trial-resolve a suggested pin even for the sole request. On failure omit the pin and refer to other requests only when present [[cli-13](../packages/cli.md#cli-13)]. Add one case where the sole request's candidate has an unsatisfiable dependency [[cli-18](../packages/cli.md#cli-18)].
+12. [x] R1 — In `src/commands/versions.ts`, trial-resolve a suggested pin even for the sole request. On failure omit the pin and refer to other requests only when present [[cli-13](../packages/cli.md#cli-13)]. Add one case where the sole request's candidate has an unsatisfiable dependency [[cli-18](../packages/cli.md#cli-18)].
+   Batch A suggested a release whose dependency was unavailable. Add and update now list that release without recommending it or mentioning other requests. The packed case supplies the missing dependency and follows the resulting pin.
 13. [ ] E68, E73 — Distinguish a missing request file, malformed or versioned name and unrequested package for `remove` and `rm` [[cli-3](../packages/cli.md#cli-3)]. Remove the request's own comment, preserve other keys, order and comments and leave `packages: {}` after the last removal [[environments-65](../packages/environments.md#environments-65)].
 14. [ ] E63, E71 — Report a deleted or yet-to-be-placed spec, including in a fresh clone, and give the install step after scaffolding [[cli-6](../packages/cli.md#cli-6)] [[environments-64](../packages/environments.md#environments-64)]. Give path repair or removal advice for a missing folder on list and install.
 15. [ ] E64, E72 — Name the actual blocking file or provider and give a remedy for blocked placements and waiting links. Distinguish an absent package from an already locked provider on install and list [[cli-6](../packages/cli.md#cli-6)] [[environments-41](../packages/environments.md#environments-41)].

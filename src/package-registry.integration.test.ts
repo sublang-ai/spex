@@ -363,6 +363,20 @@ test("cli-18: version failures distinguish an add argument, a saved range and a 
     `you asked for acme/tool@~3.0.0, but ${REGISTRY} has no matching version (found 1.2.0, 1.0.0) — spex add acme/tool@1.2.0`);
 });
 
+test("cli-18: a sole request gets a pin only when its dependencies resolve", async () => {
+  const f = await fixture({ "acme/parent": { version: "9.9.9", alias: { "skills/help": "parent-help" } } });
+  seedParent(f, "1.0.0", { "acme/tool": "^2.0.0" });
+  seed(f, "acme/tool", "1.0.0");
+  const missing = `acme/parent@9.9.9, but ${REGISTRY} has no such version (found 1.0.0)`;
+  const advice = "choose a compatible version of acme/parent";
+  await refused(f, ["add", "acme/parent@9.9.9"], `you asked for ${missing} — ${advice}`);
+  await refused(f, ["update"], `spex.yaml requests ${missing} — ${advice} in spex.yaml, then spex update`);
+
+  seed(f, "acme/tool", "2.0.0");
+  await refused(f, ["add", "acme/parent@9.9.9"], `you asked for ${missing} — spex add acme/parent@1.0.0`);
+  await ok(f, "add", "acme/parent@1.0.0");
+});
+
 test("cli-18: version failures show usable exact pins for prereleases and yanked versions", async () => {
   const pre = await fixture();
   for (const version of ["1.0.0-beta.1", "1.0.0-beta.2"]) seed(pre, "acme/pre", version);
