@@ -307,7 +307,7 @@ When the package manager is given a spec package name `<org>/<pkg>` for publicat
 
 #### environments-93
 
-When a publication of a package's folder [[environments-59](#environments-59)] runs, the package manager shall upload only the release it checked, each file holding the bytes its capture of the release read from that folder but for an org and license the publication explicitly supplies in `meta.yaml` [[environments-59](#environments-59)], and nothing where any reading of a file by the capture, the reading of `meta.yaml` whose manifest it checks among them, returned other bytes than its first reading of that file ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
+When a publication of a package's folder [[environments-59](#environments-59)] runs, the package manager shall upload only the release it checked, each file holding the bytes its capture of the release read from that folder but for an org and license the publication explicitly supplies in `meta.yaml` [[environments-59](#environments-59)], and nothing where any reading of a file by the capture, each reading whose bytes it checks among them, returned other bytes than its first reading of that file ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
 
 #### environments-47
 

@@ -8,12 +8,13 @@
 // special entry and anything outside the root.
 
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseDocument } from "yaml";
 
 import { byPath } from "./capture.js";
 import { FormatError, portablePathIssues, sha256Hex, type Issue, type ReleaseManifest, type ReleaseFile } from "./format.js";
-import { readReleaseFolder, validateRelease } from "./release.js";
+import { readReleaseFolder, readReleaseFolderData, validateRelease } from "./release.js";
 import type { RegistrySource } from "./registry.js";
 import { gunzip, gzip, readTar, writeTar } from "./tar.js";
 
@@ -88,16 +89,26 @@ export function unpackRelease(tgz: Uint8Array, pkg: string): UnpackedRelease {
 export interface PublicationFields { org: string; license: string }
 
 /** Capture and validate the exact bytes a publication will upload. No file
- * is written, including when publication metadata changes the snapshot. */
+ * is written, including when publication metadata changes the snapshot.
+ * Each file is read once, and the manifest, every check, the digest and
+ * the archive take that reading's bytes (environments-93). Once every
+ * file is read, each is read again only to be compared with its first
+ * reading, so a release whose folder changed while it was read, as one
+ * file edited after its reading and another before it, goes nowhere. */
 export async function preparePublication(dir: string, publication?: PublicationFields): Promise<{ source: ReleaseManifest; manifest: ReleaseManifest; files: ReleaseFile[]; archive: Uint8Array }> {
-  const release = await readReleaseFolder(dir);
-  const captured = release.files.map((file) => {
-    const data = readFileSync(join(dir, ...file.path.split("/")));
-    if (sha256Hex(data) !== file.sha256) {
+  const release = await readReleaseFolderData(dir);
+  for (const file of release.files) {
+    let again: Uint8Array | null;
+    try {
+      again = await readFile(join(dir, ...file.path.split("/")));
+    } catch {
+      again = null;
+    }
+    if (again === null || sha256Hex(again) !== file.sha256) {
       throw new FormatError([{ path: file.path, rule: "changed", message: "changed while preparing publication; retry" }]);
     }
-    return { path: file.path, executable: file.executable, data };
-  });
+  }
+  const captured = release.files.map((file) => ({ path: file.path, executable: file.executable, data: Buffer.from(release.data.get(file.path)!) }));
   const meta = captured.find((file) => file.path === "meta.yaml")!;
   const source = release.manifest;
   if (publication) {

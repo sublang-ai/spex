@@ -23,6 +23,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
@@ -331,40 +332,61 @@ test("environments-19: the format accepts a whole release and refuses each broke
     (error: unknown) => error instanceof FormatError && error.issues.some((issue) => /mode/.test(issue.message)));
 });
 
-test("environments-93: a publication uploads nothing where meta.yaml changes between the reading it checks and the reading it uploads", async () => {
+test("environments-93: a publication reads each file once for what it checks and uploads, refusing a file that differs when read again", async () => {
   const dir = await makeRelease(join(scratchDir("spex-capture-"), "capture"),
     manifestOf("acme/capture", "1.0.0", ["skills/capture"]), skillFiles("capture"));
-  const meta = join(dir, "meta.yaml");
+  const skill = join(dir, "skills", "capture", "SKILL.md");
+  const original = readFileSync(skill);
+  const rewritten = Buffer.from(skillText("capture", "Rewritten meanwhile."));
   const sent: string[] = [];
   const publisher = registry.publisher("acme");
   const counting = Object.create(publisher) as RegistryClient;
   counting.publish = async (name, version, archive) => { sent.push(`${name}@${version}`); return publisher.publish(name, version, archive); };
-  // The person rewrites the description once the release's manifest has
-  // been read to be checked, just before the publication reads it again
-  // for the bytes it uploads.
+  // Every reading of the skill by the publication, through either API
+  // the library reads files with, and a hook after each asynchronous one.
+  const realReadFile = fsp.readFile;
   const realReadFileSync = fs.readFileSync;
-  let rewritten = false;
+  let readings: Buffer[] = [];
+  let after: (count: number) => void = () => {};
+  let before: (count: number) => void = () => {};
+  fsp.readFile = (async (...args: Parameters<typeof realReadFile>) => {
+    if (String(args[0]) === skill) before(readings.length);
+    const bytes = await realReadFile(...args);
+    if (String(args[0]) === skill) { readings.push(Buffer.from(bytes as Buffer)); after(readings.length); }
+    return bytes;
+  }) as typeof realReadFile;
   fs.readFileSync = ((...args: Parameters<typeof realReadFileSync>) => {
-    if (!rewritten && String(args[0]) === meta) {
-      rewritten = true;
-      writeFileSync(meta, String(realReadFileSync(meta, "utf8")).replace(/^description: .*$/m, "description: Rewritten meanwhile"));
-    }
-    return realReadFileSync(...args);
+    if (String(args[0]) === skill) before(readings.length);
+    const bytes = realReadFileSync(...args);
+    if (String(args[0]) === skill) readings.push(Buffer.from(bytes as Buffer));
+    return bytes;
   }) as typeof realReadFileSync;
   syncBuiltinESMExports();
   try {
+    // Rewritten after its first reading: the second reading differs.
+    after = (count) => { if (count === 1) writeFileSync(skill, rewritten); };
     await assert.rejects(publishRelease(counting, dir),
-      (error: unknown) => error instanceof FormatError && error.issues.some((issue) => issue.path === "meta.yaml" && issue.rule === "changed"),
-      "[environments-93] a manifest changed after the reading the release is checked from is refused");
+      (error: unknown) => error instanceof FormatError && error.issues.some((issue) => issue.path === "skills/capture/SKILL.md" && issue.rule === "changed"),
+      "[environments-93] a file that differs when read again is refused");
+    assert.equal(readings.length, 2, "[environments-93] the skill is read once, then once again to compare");
+    assert.deepEqual(sent, [], "[environments-93] nothing is uploaded");
+
+    // Rewritten after its first reading and put back just before the
+    // next: no reading lies in between, so every reading returns what
+    // goes up.
+    writeFileSync(skill, original);
+    readings = [];
+    after = (count) => { if (count === 1) writeFileSync(skill, rewritten); };
+    before = (count) => { if (count === 1) writeFileSync(skill, original); };
+    await publishRelease(counting, dir);
+    assert.equal(readings.length, 2);
+    assert.ok(readings.every((bytes) => bytes.equals(original)), "[environments-93] no reading of the capture returned other bytes");
+    assert.deepEqual(sent, ["acme/capture@1.0.0"], "[environments-93] the release goes up as read");
   } finally {
+    fsp.readFile = realReadFile;
     fs.readFileSync = realReadFileSync;
     syncBuiltinESMExports();
   }
-  assert.ok(rewritten, "the rewrite happened during the publication");
-  assert.deepEqual(sent, [], "[environments-93] nothing is uploaded");
-  // Read again, unchanged meanwhile, the rewritten folder goes up as it is.
-  await publishRelease(counting, dir);
-  assert.deepEqual(sent, ["acme/capture@1.0.0"]);
 });
 
 test("environments-20: version requirements admit and refuse the table's versions", async () => {
