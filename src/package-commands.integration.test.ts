@@ -123,6 +123,7 @@ const OTHER_MD = "# other: Other\n\n## Intent\n\nThe other.\n\n## External Behav
 before(async () => {
   registry = await startStandinRegistry({ dir: join(SCRATCH, "registry") });
   host = new URL(registry.url).host;
+  preparePublisher();
   await publish("demo/tool", "1.0.0", ["skills/tool"], skillFiles("tool", "1.0.0"));
   await publish("demo/base", "1.0.0", ["spec"], {
     "spec/base.md": "# base: Base\n\n## Intent\n\nThe base.\n\n## External Behavior\n\n### base-1\n\nThe base shall stand.\n\n## Verification\n\n### base-2\n\nWhen read, the suite shall assert it stands [[base-1](#base-1)].\n",
@@ -1867,7 +1868,7 @@ test("cli-16: publish points to the matching folder or path request before sugge
   assert.match(await ok(dir, "publish", "zeta/hello", ...preview), /Publishing zeta\/hello@0\.1\.0/);
 });
 
-test("cli-16: publish by name to the registry spex.yaml names, named by its own display name, a dry run publishing nothing, each refusal before any upload", async () => {
+function preparePublisher(): void {
   // The publisher's home lists another instance first, its default, and
   // is signed in at the stand-in, which spex.yaml names as its space.
   const elsewhere = "http://127.0.0.1:9";
@@ -1882,6 +1883,9 @@ test("cli-16: publish by name to the registry spex.yaml names, named by its own 
   assert.ok(fileCredentialStore(PUBLISHER, registry.url, "registry").replace(null, { access: TOKEN, accessExpiresAt: Date.now() + 86_400_000, refresh: `refresh-${TOKEN}` }));
   registry.script.setPrivate("acme", [TOKEN]);
   registry.script.setOrgs(TOKEN, [{ name: "acme", path: "acme", role: "Owner" }]);
+}
+
+test("cli-16: publish by name to the registry spex.yaml names, named by its own display name, a dry run publishing nothing, each refusal before any upload", async () => {
   registry.script.clearRequests();
   const uploads = (): string[] => registry.script.requests.filter((request) => request.startsWith("PUT "));
 
@@ -2003,6 +2007,127 @@ test("cli-16: publish by name to the registry spex.yaml names, named by its own 
     assert.match(ran.stderr, cause, `[cli-9] ${label}`);
     assert.equal(uploads().length, before, `[cli-9] ${label} uploads nothing`);
   }
+});
+
+test("cli-26: retained translations need the original structure before refresh, preview or upload, and localized sections pass", async () => {
+  const dir = project();
+  writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+  const original = SPEC_MD.replaceAll("hello", "translated");
+  writeFileSync(join(dir, "specs/packages/translated.md"), original);
+  await ok(dir, "export", "acme/translated", "--spec", "specs/packages/translated.md", "--language", "en");
+  const translation = "spex-packages/acme/translated/spec/translated.zh-CN.md";
+  const localized = original.replace("## Intent", "## 意图").replace("## External Behavior", "## 外部行为").replace("## Verification", "## 验证");
+  for (const [text, causes] of [
+    [localized.replace("# translated: Hello", "# other: Hello"), [/first heading.*# translated: <Title>|H1 identifier.*other/]],
+    [localized.replace("## 意图\n", "").replace("## 验证\n", ""), [/missing required.*Intent/, /missing required.*Verification/]],
+  ] as const) {
+    writeFileSync(join(dir, translation), text);
+    const before = stamps(dir);
+    const uploads = registry.script.requests.filter((request) => request.startsWith("PUT "));
+    for (const args of [["export", "acme/translated"], ["publish", "acme/translated", "--dry-run"], ["publish", "acme/translated"]]) {
+      const ran = await spexAt(PUBLISHER, dir, ...args);
+      assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+      assert.ok(ran.stderr.includes(translation), ran.stderr);
+      for (const cause of causes) assert.match(ran.stderr, cause);
+      assert.deepEqual(stamps(dir), before, "[cli-23] invalid retained translations cause no writes");
+      assert.deepEqual(registry.script.requests.filter((request) => request.startsWith("PUT ")), uploads, "[cli-9] invalid translations never upload");
+    }
+  }
+  writeFileSync(join(dir, translation), localized);
+  await ok(dir, "export", "acme/translated");
+  assert.equal(readFileSync(join(dir, translation), "utf8"), localized, "[cli-23] refresh preserves the localized translation and its item IDs");
+  await okAt(PUBLISHER, dir, "publish", "acme/translated", "--dry-run");
+  await okAt(PUBLISHER, dir, "publish", "acme/translated");
+  const consumer = workingFolder(join(SCRATCH, "translated-consumer"));
+  writeFileSync(join(consumer, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, language: "zh-CN", packages: {} }));
+  await ok(consumer, "scaffold");
+  await okAt(PUBLISHER, consumer, "add", "acme/translated");
+  assert.ok(readFileSync(join(consumer, "specs/packages/translated.md"), "utf8").endsWith(localized));
+  await ok(consumer, "lint");
+});
+
+test("cli-26: absent same-file items fail export and publication while missing peer items warn without adding dependencies", async () => {
+  const dir = project();
+  writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+  const missing = SPEC_MD.replace("[[hello-1](#hello-1)]", "[[hello-9](#hello-9)]");
+  writeFileSync(join(dir, "specs/packages/hello.md"), missing);
+  const before = stamps(dir);
+  const exported = await spex(dir, "export", "acme/hello", "--spec", "specs/packages/hello.md");
+  assert.equal(exported.code, 1, exported.stdout + exported.stderr);
+  assert.match(exported.stderr, /specs\/packages\/hello\.md.*hello-9/);
+  assert.deepEqual(stamps(dir), before, "[cli-23] an absent same-file target is refused before export writes");
+  await makeRelease(join(dir, "spex-packages/acme/hello"), manifestOf("acme/hello", "0.1.0", ["spec"]), { "spec/hello.md": missing });
+  const held = stamps(dir);
+  const uploads = registry.script.requests.filter((request) => request.startsWith("PUT "));
+  for (const extra of [["--dry-run"], []]) {
+    const ran = await spexAt(PUBLISHER, dir, "publish", "acme/hello", ...extra);
+    assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+    assert.match(ran.stderr, /spex-packages\/acme\/hello\/spec\/hello\.md.*hello-9/);
+    assert.deepEqual(stamps(dir), held, "[cli-9] direct-folder validation writes nothing");
+    assert.deepEqual(registry.script.requests.filter((request) => request.startsWith("PUT ")), uploads, "[cli-9] an absent same-file target never uploads");
+  }
+
+  const citing = SPEC_MD.replace("The greeter shall greet.", "The greeter shall greet with tools [[tools-77](tools.md#tools-77)] and their valid behavior [[tools-1](tools.md#tools-1)].");
+  writeFileSync(join(dir, "specs/packages/hello.md"), citing);
+  writeFileSync(join(dir, "specs/packages/tools.md"), TOOLS_MD);
+  await makeRelease(join(dir, "spex-packages/acme/tools"), manifestOf("acme/tools", "0.1.0", ["spec"]), { "spec/tools.md": TOOLS_MD });
+  for (const source of ["development", "placement"]) {
+    if (source === "placement") {
+      rmSync(join(dir, "specs/packages/tools.md"));
+      await ok(dir, "add", "acme/tools", "--path", "spex-packages/acme/tools");
+    }
+    const ran = await spex(dir, "export", "acme/hello", "--spec", "specs/packages/hello.md");
+    assert.equal(ran.code, 0, ran.stdout + ran.stderr);
+    assert.match(ran.stderr, /^Warning: hello-1.*specs\/packages\/tools\.md#tools-77/m, source);
+    assert.match(ran.stderr, /acme\/tools does not define that item/, source);
+    assert.equal(ran.stderr.trim().split("\n").length, 1, "[cli-23] the valid tools-1 citation produces no warning");
+    const release = readFileSync(join(dir, "spex-packages/acme/hello/spec/hello.md"), "utf8");
+    for (const id of ["tools-77", "tools-1"]) assert.ok(release.includes(`[[${id}](spex:acme/tools#${id})]`), source);
+    assert.deepEqual(readYaml(join(dir, "spex-packages/acme/hello/meta.yaml")).dependencies ?? {}, {}, "[cli-23] citation warnings infer no dependency");
+    assert.equal(readFileSync(join(dir, "specs/packages/hello.md"), "utf8"), citing);
+  }
+});
+
+test("cli-26: leading spec BOMs survive publication bytes but not exported or placed derivations, and author and consumer lint pass", async () => {
+  const dir = workingFolder(join(SCRATCH, "bom-author"));
+  writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+  await ok(dir, "scaffold");
+  const original = SPEC_MD.slice(SPEC_MD.indexOf("# hello:")).replaceAll("hello", "bom-spec");
+  const source = `\uFEFF${original.replace("(#bom-spec-1)", "(bom-spec.md#bom-spec-1)")}`;
+  const sourcePath = join(dir, "specs/packages/bom-spec.md");
+  writeFileSync(sourcePath, source);
+  await ok(dir, "lint");
+  const exported = await spex(dir, "export", "acme/bom-spec", "--spec", "specs/packages/bom-spec.md", "--language", "en");
+  assert.equal(exported.code, 0, exported.stdout + exported.stderr);
+  assert.equal(exported.stderr, "", "[cli-23] a leading BOM does not disturb citation edits");
+  const folder = join(dir, "spex-packages/acme/bom-spec");
+  assert.equal(readFileSync(join(folder, "spec/bom-spec.md"), "utf8"), original, "[cli-23] export removes the BOM and rewrites the same-file citation");
+  assert.equal(readFileSync(sourcePath, "utf8"), source, "[cli-23] the author source stays byte-identical");
+  const translated = `\uFEFF${original.replace("## Intent", "## 意图").replace("## External Behavior", "## 外部行为").replace("## Verification", "## 验证")}`;
+  writeFileSync(join(folder, "spec/bom-spec.zh-CN.md"), translated);
+  await ok(dir, "export", "acme/bom-spec");
+  assert.equal(readFileSync(join(folder, "spec/bom-spec.zh-CN.md"), "utf8"), translated, "[cli-23] refresh leaves a retained translation's BOM as authored");
+  const rawOriginal = `\uFEFF${original}`;
+  writeFileSync(join(folder, "spec/bom-spec.md"), rawOriginal);
+  const authored = stamps(folder);
+  await okAt(PUBLISHER, dir, "publish", "acme/bom-spec");
+  assert.deepEqual(stamps(folder), authored, "[cli-9] publication changes no release bytes");
+  const reader = new RegistryClient({ url: registry.url, token: async () => TOKEN });
+  for (const [path, text] of [["spec/bom-spec.md", rawOriginal], ["spec/bom-spec.zh-CN.md", translated]] as const) {
+    assert.deepEqual(Buffer.from(await reader.file("acme/bom-spec", "0.1.0", path)), Buffer.from(text), "[cli-9] published original and translation keep their raw BOM bytes");
+  }
+  for (const language of ["en", "zh-CN"]) {
+    const consumer = workingFolder(join(SCRATCH, "bom-consumer-" + language));
+    writeFileSync(join(consumer, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, language, packages: {} }));
+    await ok(consumer, "scaffold");
+    await okAt(PUBLISHER, consumer, "add", "acme/bom-spec");
+    const placed = readFileSync(join(consumer, "specs/packages/bom-spec.md"), "utf8");
+    assert.equal(placed, `<!-- Placed by Spex from acme/bom-spec 0.1.0; an edit makes this file yours. -->\n\n${language === "en" ? original : translated.slice(1)}`, "[environments-41] placement removes only the leading BOM from the selected spec");
+    assert.doesNotMatch(placed, /\uFEFF/);
+    await ok(consumer, "lint");
+    assert.equal(readFileSync(join(consumer, ".spex/packages/acme/bom-spec/spec/bom-spec.md"), "utf8"), rawOriginal, "[environments-1] installed original release bytes stay unchanged");
+  }
+  assert.deepEqual(stamps(folder), authored, "[environments-41] consumer derivations leave the author's release unchanged");
 });
 
 test("cli-16: publish distinguishes a missing requested folder before and after export, and follows path repair or removal", async () => {

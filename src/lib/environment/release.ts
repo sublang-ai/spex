@@ -46,13 +46,12 @@ export function manifestMapping(bytes: Buffer | undefined, issues: Issue[]): Rec
 
 type Contents = ReadonlyMap<string, Buffer>;
 
-function checkSpec(path: string, bytes: Buffer, name: string, issues: Issue[], translated = false): string[] {
+function checkSpec(path: string, bytes: Buffer, name: string, issues: Issue[], org?: string): string[] {
   const { findings, ids, links } = inspectPackageSpec(name, bytes.toString("utf8"));
   for (const { rule, message, severity } of findings) {
-    // Translations may localize section headings. Their item identities
-    // still belong to the same spec.
-    if (severity === "error" && (!translated || rule.startsWith("id/"))) issues.push({ path, rule, message });
+    if (severity === "error") issues.push({ path, rule, message });
   }
+  const items = new Set(ids);
   for (const { url, enclosed, kind, text } of links) {
     if (kind !== "link") continue;
     const address = parseAddress(url);
@@ -60,9 +59,14 @@ function checkSpec(path: string, bytes: Buffer, name: string, issues: Issue[], t
       const pkg = address.name.split("/")[1];
       if (enclosed && (text !== address.anchor || !new RegExp(`^${pkg}-[1-9][0-9]*$`).test(text))) {
         issues.push({ path, rule: "citation", message: `invalid release item citation ${url}` });
+        continue;
       }
     } else if (url.startsWith("spex:") || (enclosed && url !== `#${text}` && url !== `../meta.md#${text}`)) {
       issues.push({ path, rule: "citation", message: `invalid release citation ${url}` });
+      continue;
+    }
+    if (enclosed && (url.startsWith("#") || address?.name === `${org}/${name}`) && !items.has(text)) {
+      issues.push({ path, rule: "citation", message: `citation to ${text} has no matching item in this spec` });
     }
   }
   return ids.sort();
@@ -93,7 +97,7 @@ export function validateInventory(
   if (name && expectedName !== undefined && expectedName !== `${org}/${name}`) {
     issues.push({ path: "meta.yaml", rule: "name", message: `package name ${org}/${name} differs from ${expectedName}` });
   }
-  issues.push(...inventoryIssues(name, parsed?.manifest?.main ?? [], paths, language, data, directories));
+  issues.push(...inventoryIssues(name, parsed?.manifest?.main ?? [], paths, language, data, directories, parsed?.manifest?.org));
   if (!parsed?.manifest || issues.length) throw new FormatError(issues);
   return parsed.manifest;
 }
@@ -111,7 +115,7 @@ export function playbookModuleCandidates(folder: string, id: string): string[] {
 /** Locks and version records carry names before any payload is available. */
 export function inventoryIssues(
   name: string | undefined, main: string[], paths: string[], language?: string,
-  data?: Contents, directories: Iterable<string> = [],
+  data?: Contents, directories: Iterable<string> = [], org?: string,
 ): Issue[] {
   const files = new Set(paths);
   const issues = portablePathIssues(paths);
@@ -120,7 +124,7 @@ export function inventoryIssues(
   let foldedFiles: Set<string> | undefined;
   const original = `spec/${name}.md`;
   const source = name ? data?.get(original) : undefined;
-  const ids = source && name ? checkSpec(original, source, name, issues) : undefined;
+  const ids = source && name ? checkSpec(original, source, name, issues, org) : undefined;
   if (!files.has(original) && language !== undefined) {
     issues.push({ path: "meta.yaml", rule: "language", message: "language requires an original spec" });
   }
@@ -157,7 +161,7 @@ export function inventoryIssues(
       issues.push({ path, rule: "language", message: `duplicate language tag ${spec[2]} also used by ${other} — keep one translation per tag` });
     } else translations.set(tag, path);
     if (!data) continue;
-    const translated = checkSpec(path, data.get(path)!, name, issues, true);
+    const translated = checkSpec(path, data.get(path)!, name, issues, org);
     if (ids && translated.join(",") !== ids.join(",")) {
       issues.push({ path, rule: "translation", message: "a translation must keep the original item ids" });
     }

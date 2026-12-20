@@ -419,18 +419,30 @@ applet route. Their installed files provide no execution isolation.
 - The `--spec` file must be named `<pkg>.md`. It lands at
   `spec/<pkg>.md`. A package holds at most one original spec.
   Start it with `# <pkg>: <Title>` and use each item ID once.
+  A same-file citation such as `[[hello-1](#hello-1)]` must point to
+  an item in that file. Export and publication, including `--dry-run`,
+  stop if the item is missing.
   On a first export, Spex reports problems in the source file before
   asking for a missing description.
 - A citation to a spec in `spex-packages/` or placed by this folder's
-  install becomes its release address, `spex:<org>/<pkg>#<id>`. A citation
-  to a spec of no package loses its link and keeps its words. A decision
-  record's link keeps its text. Each citation dropped or reduced is
-  printed as a warning.
+  install becomes its release address, `spex:<org>/<pkg>#<id>`.
+  If the local package spec lacks the item, export warns and keeps
+  the address. Check the ID in the target spec before publishing.
+  For a spec outside any package, Spex drops the citation and keeps
+  the phrase it annotated. A decision record's link keeps its text.
+  Spex warns about each citation it drops or reduces.
 - `--language <tag>` labels the original spec and is accepted only with
   `--spec`. Omitting it assumes no language. Add spec translations as
   `spec/<pkg>.<tag>.md`. Use a language tag such as `zh-CN`. Each tag
   must differ from the original language and every other translation
-  tag, even when you ignore case.
+  tag, even when you ignore case. Keep the package name in the title
+  and the same item IDs as the original. Use the required sections
+  `Intent`, `External Behavior` and `Verification` in order. Spex also
+  accepts their Chinese headings `意图`, `外部行为` and `验证`.
+  Run `spex publish <org>/<pkg> --dry-run` to check every translation.
+- A leading UTF-8 byte order mark is optional. Spex omits it from
+  the exported original and placed copies in every language. Publishing
+  preserves the bytes of the spec files in the release folder.
 - A first export writes `format: 3` in `meta.yaml` at version `0.1.0`,
   with `main` listing the supplied `spec` and `skills/<id>` paths in
   argument order. Its description is `--description <text>`,

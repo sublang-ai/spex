@@ -118,6 +118,7 @@ Where citation discipline is linted, the linter shall report:
 
 Where `lintSpecs(basePath)` is called, it shall parse every markdown file under `specs/` once with a GFM-capable parser, derive heading anchors with GitHub slug semantics, and return the finding list — printing and exit codes belong to the CLI layer:
 
+- Disregard a leading UTF-8 byte order mark when parsing Markdown and locating citations in the source.
 - Structure lives on root-level headings only: the H1, the `##` sections, and item headings count when they are direct children of the document, so a heading nested in a blockquote or list is content that neither satisfies nor disturbs structure — while anchors still cover every heading per GitHub semantics.
 - An item's body spans from its heading to the next root-level heading of the same or shallower depth.
 - Relationship-metadata lines and sentence terminators are detected outside code blocks only, using the parsed tree's code spans — GFM fences of any delimiter length and indented code — so a literal fence inside a longer fence cannot leak lines into detection.
@@ -132,7 +133,7 @@ Where `lintSpecs(basePath)` is called, it shall parse every markdown file under 
 Where the linter is exercised, the test suite shall cover at least one fixture per rule family, asserting rule IDs and severities:
 
 - structure and naming, including a legacy `specs/compositions/` directory whose finding points to `spex scaffold --update` for the migration prompt, and duplicate record numbers ([[lint-4](#lint-4)]);
-- package sections with localized zh names, an H1 whose identifier is not the basename, and the missing-Verification warning ([[lint-5](#lint-5)]);
+- package sections with localized zh names, an H1 whose identifier is not the basename, and the missing-Verification error ([[lint-5](#lint-5)]);
 - item IDs — an uppercase heading, a mismatched prefix, a duplicate ID, a non-unique item-file basename — and misplaced items ([[lint-6](#lint-6)]);
 - relationship metadata, an uncited Verification item, and a behavior citation into a peer's Internal Behavior ([[lint-7](#lint-7)]);
 - citations — broken link, broken anchor, legacy path, malformed item and DR citations, and intent-record references from a spec that is not that record, linked and textual, including a record's own self-link ([[lint-8](#lint-8)]);
@@ -141,7 +142,7 @@ Where the linter is exercised, the test suite shall cover at least one fixture p
 - the multi-sentence advisory ([[lint-14](#lint-14)]);
 - an item body spanning a nested subheading whose citations count for the item, a blockquote-wrapped package failing structure, and a literal triple-backtick line inside a longer fence staying undetected ([[lint-10](#lint-10)]);
 - finding format and summary ([[lint-3](#lint-3)]);
-- plus a clean fixture asserting zero findings.
+- plus a clean fixture whose headings and citations give the same results with or without a leading UTF-8 byte order mark [[lint-10](#lint-10)].
 
 #### lint-12
 

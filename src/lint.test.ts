@@ -137,14 +137,15 @@ const FULL_MAP = MAP(
 describe("lintSpecs", () => {
   // lint-11: the clean fixture.
   it("passes a clean tree with packages, records, and a map", () => {
-    const findings = findingsFor({
+    const files = {
       "specs/packages/auth.md": CLEAN_AUTH,
       "specs/packages/audit.md": CLEAN_AUDIT,
       "specs/decisions/001-a.md": DR("001", "A"),
       "specs/intents/001-b.md": IR("001", "B"),
       "specs/map.md": FULL_MAP,
-    });
-    assert.deepEqual(findings, []);
+    };
+    assert.deepEqual(findingsFor(files), []);
+    assert.deepEqual(findingsFor(files, { "specs/packages/auth.md": "\uFEFF" + CLEAN_AUTH }), []);
   });
 
   // lint-2: a missing specs tree is a single error finding.

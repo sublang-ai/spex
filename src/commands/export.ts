@@ -34,10 +34,12 @@ import {
   serializeManifest,
   type CitationWarning,
   type Issue,
+  type ReleaseContext,
   type ReleaseManifest,
 } from "../lib/environment/index.js";
 import { captureFolderSync } from "../lib/environment/capture.js";
 import { validateRelease } from "../lib/environment/release.js";
+import { inspectPackageSpec } from "../lint.js";
 import { actualPath, Environment, isDirectory, releaseRefusal, requestedPath } from "./environment.js";
 import { exportedIn, projectFolders, table } from "./settle.js";
 import { misuse, needs, Refusal, type Command } from "./run.js";
@@ -348,7 +350,7 @@ function developedNames(root: string): string[] {
  * the project's own, though an installed package's spec shares its
  * basename, or one outside `specs/` — is no package's.
  */
-function specOwners(root: string): (specsPath: string) => string | { claims: string[] } | null {
+function releaseContext(root: string, selfPath: string): ReleaseContext {
   const placed = new Map<string, string>();
   for (const [name, spec] of Object.entries(readPlacedRecord(root)?.specs ?? {})) placed.set(posix.normalize(spec.path), name);
   // Each basename with the packages claiming it, in name order.
@@ -359,7 +361,7 @@ function specOwners(root: string): (specsPath: string) => string | { claims: str
     const file = `${manifest.name}.md`;
     byFile.set(file, [...(byFile.get(file) ?? []), name]);
   }
-  return (specsPath) => {
+  const packageOf: ReleaseContext["packageOf"] = (specsPath) => {
     const path = posix.normalize(specsPath);
     if (path === ".." || path.startsWith("../") || posix.isAbsolute(path)) return null;
     const recorded = placed.get(`specs/${path}`);
@@ -368,6 +370,25 @@ function specOwners(root: string): (specsPath: string) => string | { claims: str
     if (claims.length === 0) return null;
     return claims.length === 1 ? claims[0]! : { claims };
   };
+  // Check the spec that supplied the address, once per file. A peer
+  // may be unavailable or change independently of this release.
+  const items = new Map<string, Set<string> | null>();
+  return {
+    selfPath, packageOf,
+    hasItem(path, { name, anchor }) {
+      const id = name.split("/")[1]!;
+      const file = placed.has(`specs/${path}`)
+        ? join(root, "specs", path)
+        : join(root, "spex-packages", name, "spec", `${id}.md`);
+      if (!items.has(file)) {
+        let text: string | undefined;
+        try { if (lstatOrNull(file)?.isFile()) text = readFileSync(file, "utf8"); }
+        catch { /* The address still stands without a readable local copy. */ }
+        items.set(file, text === undefined ? null : new Set(inspectPackageSpec(id, text).ids));
+      }
+      return items.get(file)?.has(anchor);
+    },
+  };
 }
 
 /** A warning of the rewrite as a reader reads it (cli-23): the citing
@@ -375,6 +396,7 @@ function specOwners(root: string): (specsPath: string) => string | { claims: str
 function warningLine(warning: CitationWarning): string {
   if (warning.kind === "record") return `Warning: ${warning.item} links ${warning.target} — the package keeps its text, not the link`;
   const target = posix.normalize(`specs/${warning.target}`);
+  if (warning.missingIn) return `Warning: ${warning.item} cites ${target}, but the local spec of ${warning.missingIn} does not define that item. Kept the address. Check the item ID.`;
   if (warning.claims !== undefined) return `Warning: ${warning.item} cites ${target}, which ${claimants(warning.claims)} claim — left out of the package, its phrase kept`;
   return `Warning: ${warning.item} cites ${target}, a spec of no package — left out of the package, its phrase kept`;
 }
@@ -614,7 +636,7 @@ export const exportPackage: Command = async (args) => {
   let releaseSpec: string | null = null;
   if (spec !== null) {
     const selfPath = relative(join(root, "specs"), spec.file).split(sep).join("/");
-    const rewritten = rewriteForRelease(spec.text, { selfPath, packageOf: specOwners(root) });
+    const rewritten = rewriteForRelease(spec.text, releaseContext(root, selfPath));
     releaseSpec = rewritten.text.replace(/\r\n/g, "\n");
     warnings = rewritten.warnings;
   }

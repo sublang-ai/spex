@@ -87,7 +87,8 @@ test("environments-19: check UTF-8 in the manifest bytes, including comments", a
 test("environments-19: all native kinds, translated spec and private supporting entries coexist", async () => {
   const files = {
     "README.md": "# Kit\n", "LICENSE": "Apache-2.0\n",
-    "spec/kit.md": spec, "spec/kit.zh-Hans.md": spec,
+    "spec/kit.md": spec, "spec/kit.zh-Hans.md": spec
+      .replace("## Intent", "## 意图").replace("## External Behavior", "## 外部行为").replace("## Verification", "## 验证"),
     "skills/help/SKILL.md": skill,
     "skills/help/i18n/zh-CN/SKILL.md": "---\nname: help\ndescription: Native translation\n---\n",
     "skills/support/SKILL.md": "---\nname: support\ndescription: Internal helper\n---\n",
@@ -223,6 +224,11 @@ test("environments-19: spec identity, sections and translation item ids are vali
     ["wrong basename", {}, { "spec/other.md": spec }, "spec/other.md", /outside the release layout/i],
     ["orphan translation", {}, { "spec/kit.fr.md": spec }, "spec/kit.fr.md", /missing original/i],
     ["different item ids", {}, { "spec/kit.md": spec, "spec/kit.fr.md": spec.replaceAll("kit-2", "kit-3") }, "spec/kit.fr.md", /item|ids|translation/i],
+    ["translated title", {}, { "spec/kit.md": spec, "spec/kit.zh.md": spec.replace("# kit:", "# other:") }, "spec/kit.zh.md", /H1.*other.*kit/],
+    ["translated section", {}, { "spec/kit.md": spec, "spec/kit.zh.md": spec.replace("## Verification", "") }, "spec/kit.zh.md", /missing.*Verification/],
+    ["missing self item", {}, { "spec/kit.md": spec + "\n[[kit-9](#kit-9)]\n\n```\n### kit-9\n```\n" }, "spec/kit.md", /kit-9/],
+    ["missing translated item", {}, { "spec/kit.md": spec, "spec/kit.fr.md": spec + "\n[[kit-9](#kit-9)]" }, "spec/kit.fr.md", /kit-9/],
+    ["self address", {}, { "spec/kit.md": spec + "\n[[kit-9](spex:acme/kit#kit-9)]" }, "spec/kit.md", /kit-9/],
     ["malformed language", {}, { "spec/kit.md": spec, "spec/kit.zh_CN.md": spec }, "spec/kit.zh_CN.md", /zh_CN is not a BCP 47 tag.*use zh-CN/i],
     ["correction already in use", {}, { "spec/kit.md": spec, "spec/kit.zh_CN.md": spec, "spec/kit.ZH-cn.md": spec }, "spec/kit.zh_CN.md", /choose a valid tag distinct/i],
     ["same language", { language: "en" }, { "spec/kit.md": spec, "spec/kit.en.md": spec }, "spec/kit.en.md", /original.*language: en\b/i],

@@ -28,6 +28,7 @@ import type { Heading, Link, Node } from "mdast";
 import {
   applyEdits,
   endOffset,
+  markdownText,
   parseMarkdown,
   plainHeadingText,
   startOffset,
@@ -40,7 +41,7 @@ import { isPackageName } from "./format.js";
 export type Address = { name: string; anchor: string };
 
 /**
- * What building a release's spec could not carry: a citation of a spec
+ * Problems found building a release's spec: a missing peer item, a citation of a spec
  * of no package, or of a file two packages claim, removed, or a decision
  * record's link, reduced to its text — with the item citing it, or
  * "intent" before any item.
@@ -52,6 +53,8 @@ export type CitationWarning = {
   target: string;
   /** For a citation of a file two or more packages claim, those packages, in name order. */
   claims?: string[];
+  /** A package whose local spec lacks the cited item. Its address is retained. */
+  missingIn?: string;
 };
 
 export type ReleaseContext = {
@@ -63,6 +66,8 @@ export type ReleaseContext = {
    * null.
    */
   packageOf: (specsRelativePath: string) => string | { claims: string[] } | null;
+  /** Undefined when the cited spec is unavailable for a local check. */
+  hasItem?: (specsRelativePath: string, address: Address) => boolean | undefined;
 };
 
 export type TreeContext = {
@@ -122,9 +127,10 @@ export function isCitationUrl(url: string): boolean {
  * link stay.
  */
 export function rewriteForRelease(
-  text: string,
+  source: string,
   ctx: ReleaseContext,
 ): { text: string; warnings: CitationWarning[] } {
+  const text = markdownText(source);
   const selfPath = posix.normalize(ctx.selfPath);
   const folder = posix.dirname(selfPath);
   const edits: TextEdit[] = [];
@@ -151,6 +157,9 @@ export function rewriteForRelease(
     }
     const owner = ctx.packageOf(resolved);
     if (typeof owner === "string") {
+      if (ctx.hasItem?.(resolved, { name: owner, anchor: target.anchor }) === false) {
+        warnings.push({ kind: "citation", item: site.item, target: `${resolved}#${target.anchor}`, missingIn: owner });
+      }
       edits.push(destinationEdit(text, site, formatAddress(owner, target.anchor)));
       continue;
     }
@@ -177,9 +186,10 @@ export function rewriteForRelease(
  * among them — and every other link stay.
  */
 export function rewriteForTree(
-  text: string,
+  source: string,
   ctx: TreeContext,
 ): { text: string; waiting: Record<string, number> } {
+  const text = markdownText(source);
   const selfPath = posix.normalize(ctx.selfPath);
   const folder = posix.dirname(selfPath);
   const edits: TextEdit[] = [];

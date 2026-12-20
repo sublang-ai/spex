@@ -21,7 +21,7 @@ When reading a release from a folder, Git, the registry or a built-in seed, the 
 | `meta.yaml` | the sole manifest, a YAML mapping encoded in UTF-8 |
 | `README.md`, `LICENSE` | optional files |
 | `spec/<pkg>.md` | the optional spec with the package basename, the sections of [[meta-30](../meta.md#meta-30)], its item ids and release citations [[environments-42](#environments-42)] |
-| `spec/<pkg>.<tag>.md` | a translation of that spec with the same item ids, one per BCP 47 tag [[3]] distinct from the original's declared language, comparing tags without regard to case |
+| `spec/<pkg>.<tag>.md` | a translation with the same package identifier in its title, section rules, item ids and citation rules as the original, one per BCP 47 tag [[3]] distinct from the original's declared language, comparing tags without regard to case |
 | `skills/<id>/` | a regular `SKILL.md` at the folder root whose Agent Skills `name` [[1]] equals `<id>`, and its companions |
 | `playbooks/<id>/` | a regular `<id>.md` source at the folder root or a regular registry module at a lookup path [[environments-84](#environments-84)] or both, and their companions |
 | `applets/<id>/` | a static application with a regular `index.html` at its root, refused by id if absent ([DR-161](../decisions/161-an-applet-is-a-page-the-ide-serves.md)) |
@@ -38,6 +38,8 @@ When reading a release from a folder, Git, the registry or a built-in seed, the 
 | `main` | nonempty list of distinct entries present in this release, each exactly `spec` for the original spec, `skills/<id>`, `playbooks/<id>` or `applets/<id>` |
 
 - The release provides exactly the entries in `main`. Every file belongs to the layout above. Ignore manifest extension fields beginning with `x-` and refuse other unknown fields.
+- Check each spec's title and sections with the localized headings accepted by the linter [[lint-5](lint.md#lint-5)]. A same-file item citation must name an item defined in that file. Refuse a missing item by file and id.
+- A leading UTF-8 byte order mark is outside the spec text used for validation and placement [[environments-41](#environments-41)]. Preserve the captured release bytes.
 - Distinguish a missing manifest or field from a wrong format or version. For an empty or null `format`, say it has no value and show `format: 3`. Preserve the spelling of a numeric version in a YAML diagnostic. For a translation, distinguish a malformed tag, reuse of the original language and a duplicate translation, naming the other file for a duplicate.
 - For an invalid `main` path, list the four allowed forms. For a dependency carrying the retired `mode` field, name the field and show the direct version requirement, retaining the supplied version requirement when valid [[environments-4](#environments-4)].
 - Each id is one portable folder name, unique within its kind. Skill and playbook ids are Agent Skills names [[1]]. The folder name gives the playbook id. Read no id from executable code. No skill shares a playbook id. An applet may share either id.
@@ -280,9 +282,10 @@ While the placement record, a file at a path a provided spec takes, a selected p
 
 When the library builds a release's `spec/<pkg>.md` from a project's spec file [[cli-23](cli.md#cli-23)], it shall write the file with LF line endings and each citation rewritten for the release, where an address `spex:<org>/<pkg>#<id>` cites another release's spec item and stands only inside a release — `spex-packages/`, the registry, `.spex/` ([DR-174](../decisions/174-what-a-package-provides-is-placed.md)):
 
-- Omit each leading placement marker [[environments-41](#environments-41)] and its separating blank line from the release copy.
+- Omit a leading UTF-8 byte order mark and each leading placement marker [[environments-41](#environments-41)] with its separating blank line from the release copy.
 - a relative citation into the same file becomes a same-file citation, `[[<id>](#<id>)]`;
 - a relative citation whose target file is `<pkg>.md` of exactly one package under development with `spec/<pkg>.md` under `spex-packages/`, or the placed spec of a package installed by this environment by the placement record [[environments-41](#environments-41)], becomes `[[<id>](spex:<org>/<pkg>#<id>)]`, that package's; one `<pkg>.md` two packages under development claim is removed as below, the warning naming both;
+- For a citation rewritten to a package address, warn with the citing item and target if the placed or development spec is available and lacks the cited item. Keep the address without fetching the package or adding a dependency.
 - a relative citation whose target is a spec of no package is removed with its brackets, the phrase kept, and reported as a warning naming the citing item and the target;
 - a relative citation whose target is `meta.md` at the specs root is kept, written as the link from `specs/packages/`, where the placed spec stands [[environments-41](#environments-41)], since the scaffold puts that file in every tree;
 - a decision record's link keeps its text and loses its link, reported as a warning naming the citing item and the record;
@@ -493,6 +496,7 @@ The library shall supply in its public testing export an in-process HTTP registr
 When an integration suite reads release folders, it shall verify the following format 3 cases [[environments-1](#environments-1)]:
 
 - Reject invalid UTF-8 in `meta.yaml` by file and encoding, but accept a correctly encoded U+FFFD in a description [[environments-1](#environments-1)].
+- Accept localized sections and refuse a translated title naming another package, missing required sections and same-file citations to absent items in either language, identifying each offending path and missing id [[environments-1](#environments-1)].
 - Check distinct causes for absent `meta.yaml`, missing or null `format`, quoted `"3"`, formats 1, 2 and 4, and missing or numeric `version: 1.0`. Check the spelling of the number and distinguish malformed, original and repeated translation tags, including case-only differences in an inventory [[environments-1](#environments-1)].
 - Supply a spec filename in `main` and a dependency with `version` and `mode`. Check the allowed entry forms and the dependency's requirement without the wrapper [[environments-1](#environments-1)].
 - Accept a tool-only release, a playbook with only its matching source, one with only a recognized registry module and a release with all kinds, a translated spec, supporting entries omitted from `main`, native skill metadata and an applet sharing a skill id. Omit the listed compiler output while retaining source, module, rebuild inputs, editable intermediates and unrelated test and bundle files.

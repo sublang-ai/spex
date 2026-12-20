@@ -15,6 +15,7 @@ import {
   codeLineMap,
   headingSlugs,
   headingText,
+  markdownText,
   parseMarkdown,
   plainHeadingText,
   visit,
@@ -203,7 +204,8 @@ function loadFile(basePath: string, relPath: string): SpecFile {
   return parseFile(relPath, readFileSync(join(basePath, relPath), "utf-8"));
 }
 
-function parseFile(relPath: string, text: string): SpecFile {
+function parseFile(relPath: string, source: string): SpecFile {
+  const text = markdownText(source);
   const tree = parseMarkdown(text);
 
   const rawHeadings: Omit<HeadingInfo, "slug" | "root">[] = [];

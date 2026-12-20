@@ -8,8 +8,9 @@
 In progress (2026-12-20).
 Task 1 established the baseline for all 54 findings.
 Task 2 corrected F26 and verified both dependency graphs.
+Task 3 corrected F01, F02 and F35 and verified publication and placement in both languages.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 3–25, independent review of the complete change and delivery remain pending.
+Tasks 4–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -41,7 +42,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 
 ### Medium
 
-3. [ ] F01, F02, F35 — Check translation structure, item identity and citation targets through export, publication and consumer lint. Handle leading byte order marks in original and translated specs without changing published bytes [[environments-1](../packages/environments.md#environments-1)] [[environments-41](../packages/environments.md#environments-41)].
+3. [x] F01, F02, F35 — Check translation structure, item identity and citation targets through export, publication and consumer lint. Handle leading byte order marks in original and translated specs without changing published bytes [[environments-1](../packages/environments.md#environments-1)] [[environments-41](../packages/environments.md#environments-41)].
 4. [ ] F17, F27 — Check lock completeness, dependency ranges and parents before replacement. Cover inspection, preservation of installed and placed files, and repair by update [[environments-7](../packages/environments.md#environments-7)] [[environments-64](../packages/environments.md#environments-64)].
 5. [ ] F18, F19 — Prevent requests and remedies that point into the managed tree. Diagnose blocked placement paths and restore failed edits without overwriting concurrent changes [[cli-2](../packages/cli.md#cli-2)].
 6. [ ] F28, F51 — Report Git commit and version moves and actual skill placements and removals on update, including unchanged versions [[cli-5](../packages/cli.md#cli-5)].
@@ -196,6 +197,17 @@ The search has no default cutoff and retains the optional library limit.
 The integration tests in `resolve.integration.test.ts` cover both name orders and a later exact pin for a yanked release.
 The CLI in `src/commands/settle.ts` names the initiating add and directs dependency conflicts to the requiring releases [[cli-18](../packages/cli.md#cli-18)].
 The local registry replay installed the same nine versions as the pinned control and refused the impossible add without writes, naming all 37 requiring releases.
+
+### Task 3 results for release specs
+
+Neither #505 nor #509 corrected these failures at `ce080fb7`.
+The local registry replay and the packed CLI tests in `package-commands.integration.test.ts` exercised the following cases [[cli-26](../packages/cli.md#cli-26)].
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F01 | `release.ts` checks each translation's title and sections with the original's rules and compares item IDs [[environments-1](../packages/environments.md#environments-1)]. Refresh, preview and upload refused a wrong identifier and missing sections by path without writes. The corrected Chinese spec passed consumer lint. |
+| F02 | The same check rejects a missing same-file item by ID. `export.ts` and `citations.ts` warn for a missing local peer item while keeping its address and leaving dependencies alone [[environments-42](../packages/environments.md#environments-42)]. After correcting the ID, the link waited until the peer was added and lint passed before and after. |
+| F35 | `markdown.ts` supplies the same text to lint and citation rewriting [[lint-10](../packages/lint.md#lint-10)]. Original and translated files retained their leading byte order marks through publication. Exported original and placed text omitted them. Author and consumer lint passed in both languages. |
 
 ### Review and delivery after implementation
 

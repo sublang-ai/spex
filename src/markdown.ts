@@ -9,6 +9,12 @@ import { unified } from "unified";
 
 const processor = unified().use(remarkParse).use(remarkGfm);
 
+/** The parser ignores a leading BOM. Use the same text for its offsets
+ * and for any copy derived from the parsed document. */
+export function markdownText(source: string): string {
+  return source.replace(/^\uFEFF/, "");
+}
+
 /** Parse markdown into an mdast tree with position offsets. */
 export function parseMarkdown(text: string): Root {
   return processor.parse(text) as Root;
