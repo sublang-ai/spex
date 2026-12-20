@@ -340,7 +340,7 @@ lock-9
 | `guards/bindings/<binding>/binding.yaml: the declaration in TLA+ does not parse: <message>` | Spex's own generated file was refused | Report it to the person with the message: it is an error in Spex, not in the guard |
 | `TLC finds record <k> of the sequence <name> outside the declaration in TLA+, which Spex read as inside it` | Spex handed TLC a record the declaration in TLA+ does not hold | Report it to the person: it is an error in Spex, not in the guard |
 | `an error Spex did not expect: <message>` | An error in Spex's own check of this one guard. The other guards are checked all the same | Report it to the person with the message: it is an error in Spex, not in the guard |
-| `Java was not found: …`, `Java <version> is too old: …` | `spex verify` runs TLC, which needs Java 11 or later | Have the person install one, or set `JAVA_HOME` to one |
+| `Java was not found: …`, `Java <version> is too old: …` | `spex verify` runs TLC, which needs Java 11 or later | Offer to install one as [the prerequisites](prerequisites.md#install) say, or set `JAVA_HOME` to one |
 | `SPEX_TLC_JAR names <value>, which is no file — …` | The variable names no file | Set it to a `tla2tools.jar`, or unset it |
 | `TLC 2.19 could not be downloaded from <url>: <cause> — …`, `what <url> gave is not TLC 2.19: …`, `TLC 2.19 could not be kept at <path>: …` | The pinned TLC could not be had | Have the person download the file the line names, check its sha256 against the one the line gives, and set `SPEX_TLC_JAR` to it |
 | `Java ended with status <n> before TLC started: <Java's words>`, `Java was ended before TLC started` | Java ran and TLC did not. Where the line goes on `— SPEX_TLC_JAR names <jar>, which is not the pinned tla2tools.jar`, that file is the likely cause | Set `SPEX_TLC_JAR` to a `tla2tools.jar`, or unset it for Spex to download TLC. Otherwise show the person Java's words |
@@ -579,7 +579,7 @@ Never edit a translation to make a proof pass.
 
 | Reason, `<p>` being the proof file | Means | Do next |
 | --- | --- | --- |
-| `no proof system: set SPEX_TLAPM to a tlapm executable` | This guard needs a fresh proof check and the run has no proof system | Have the person install TLAPM and set `SPEX_TLAPM` to its `tlapm` |
+| `no proof system: set SPEX_TLAPM to a tlapm executable` | This guard needs a fresh proof check and the run has no proof system | Offer to install the proof system as [the prerequisites](prerequisites.md#install) say, and pass `SPEX_TLAPM` naming its `tlapm` |
 | `SPEX_TLAPM names <value>, which is no file — …`, `SPEX_TLAPM (<value>) does not run as tlapm: … — …`, `SPEX_TLAPM (<value>) names <folder> as its standard modules, which is no folder — …` | `SPEX_TLAPM` names no working `tlapm` | Check the path. Try `--version` and `--where` on that executable in the same environment. Some builds run `ps` at startup. If a required command is blocked, ask the person for a host where it is permitted |
 | `<p>: not found — every translation needs its proofs` | A translation has no proof file | Step 5 of the skill |
 | `<p>:<line>:<col>: the proof system could not prove this step`, or the same with no place | The proof system did not prove the step at that place | Relay the reason to the Prover. If the translation relies on arm priority, report the arms and input. Check the evidence in Step 4 and the redraft limit in Step 3. For a false statement, declare more values and return to Step 4. Otherwise have the proof completed |

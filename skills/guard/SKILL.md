@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires the spex command with verify --full, --revise, --keep (including proof statements) and approve, Node 22.15 or newer and Java 11 or later. A fresh proof check needs TLAPM via SPEX_TLAPM. Spex can reuse accepted proofs from the check record without TLAPM. Requires code a JavaScript module can drive or tests a probe can record. Independent drafts need subagents. Git is needed to bring a guard in step or restore a past defect.
 metadata:
   author: sublang-ai
-  version: "3.13.2"
+  version: "3.14.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
@@ -44,19 +44,19 @@ A guard gets one result, the highest row found:
 | `Inconclusive` | The check could not settle, as when time ran out, a case did not hold without the code, the translations differ, the rule applied at no step, the proofs were not accepted, a sequence did not repeat or was not whole, the tests failed, the binding failed, or an agent changed what it may not change |
 | `Rule proved, code validated` | TLC checked every state the model reaches at the declared values, and the model never gives an effect the rule forbids. The proof system proved, for any values, that each model keeps the rule and that the translations agree. On the code, every step of the model was caused once through the module, or every sequence the tests recorded was whole, and the code gave the model's effect at every record |
 
-Run the commands from the project's root as `spex verify` and `spex approve`, or as `npx @sublang/spex verify` and `npx @sublang/spex approve` where `spex` is not installed.
+## Prerequisites
+
+Before Step 1, check the tools once and offer to install what is missing, as [references/prerequisites.md](references/prerequisites.md) says. Install only what the person agrees to in this conversation.
+Run the commands from the project's root as `spex verify` and `spex approve` with the build the prerequisites settled: `spex` on the path, the project's `node_modules/.bin/spex`, or, only where the person agreed to fetch it, `npx @sublang/spex verify` and `npx @sublang/spex approve`, pinned as `npx @sublang/spex@<version>` to the version its first run reports.
 Check `spex verify --help` for `--full`, `--revise` and `--keep` before drafting. With `npx`, check `npx @sublang/spex verify --help`. A CLI without `--revise` calls the agent `SPEX_AGENT` names unasked.
 If an option is missing, report the missing options and the output of `spex --version` or `npx @sublang/spex --version`. Stop without switching builds.
 If the project cannot trust a check record, run `spex verify --full <guard>`.
 When `spex verify --revise` calls the agent `SPEX_AGENT` names, make the chosen build available as `spex` on the agent's path.
 A CLI upgrade alone does not require a fresh model check or proofs. Spex can reuse a matching model digest in a supported record format.
-The `spex` command needs Node 22.15 or newer.
-`spex verify` also needs Java 11 or later, from `JAVA_HOME` or else the `java` on the path; `spex approve` does not.
+The `spex` command needs Node 22.15 or newer. `spex verify` also needs Java 11 or later, from `JAVA_HOME` or else the `java` on the path; `spex approve` does not.
 Its first run downloads the one TLC it pins, TLC 2.19, and checks its digest; on a machine that cannot reach it, the person sets `SPEX_TLC_JAR` to a copy.
-To check the proofs it needs the proof system. The person installs TLAPM and sets `SPEX_TLAPM` to its `tlapm` executable.
-Spex finds the proof system in no other way and downloads none.
-If a fresh proof check runs without a working TLAPM, the proofs are not accepted and Spex still checks the code.
-The result is `Inconclusive` unless Spex reports a higher-priority finding.
+To check the proofs it needs the proof system, the `tlapm` executable `SPEX_TLAPM` names. Spex finds the proof system in no other way and downloads none.
+If a fresh proof check runs without a working TLAPM, the proofs are not accepted and Spex still checks the code. The result is `Inconclusive` unless Spex reports a higher-priority finding.
 
 ## Roles
 
@@ -208,7 +208,7 @@ Read these lines of the report ([references/results.md](references/results.md)):
 | Line | Next |
 | --- | --- |
 | `Cannot be checked — guards/<guard>/translations/<name>.tla…: <cause>` | Relay that line, with what is printed under it, to that translation's Drafter to correct its form from the cause alone, then run again. One run prints the errors of every translation |
-| `Cannot be checked — <another file, an item, Java or TLC>: <cause>` | Correct what is named, or have the person install what is missing, then run again |
+| `Cannot be checked — <another file, an item, Java or TLC>: <cause>` | Correct what is named, or offer to install what is missing as in [Prerequisites](#prerequisites), then run again |
 | `On the model: Rule broken on the model — …` | Show TLC's sequence in plain words and check it against the code and the rule as below. Spex did not run this sequence on the code |
 | `Cases, without the code: <n> cases, <m> translations, <k> failures` | Check each failed step against the code and the rule. If it exposes a breach in the code, keep the drafts, show the step and stop under [A breach or disputed guarantee](#a-breach-or-disputed-guarantee). Otherwise resolve any doubts about the case with the person, then move each named translation and its proof file, if any, to a fresh folder outside the project, out of the Drafters' inputs |
 | `Translations against each other: … they differ at step <k> of this sequence` | The report prints one **distinguishing sequence**: settle it as below |
@@ -322,7 +322,7 @@ The statements rest only on what the declaration in TLA+ assumes of its sets, so
    Spex checks the files in name order and stops at the first failure.
 
 A fresh proof check needs TLAPM.
-If the run reports no proof system, have the person set `SPEX_TLAPM` to a working `tlapm` executable and run again, or report the drafts as unchecked and go on to Step 6.
+If the run reports no proof system, offer to install it as in [Prerequisites](#prerequisites) and run again, or report the drafts as unchecked and go on to Step 6.
 
 `Proofs: accepted — the proof system <v> proved, for any values, …` means every proof file is accepted: go on to Step 6.
 `Proofs: not accepted — <reason>` explains why Spex could not check the proofs or names the first proof file not accepted and why.

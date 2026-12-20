@@ -3377,7 +3377,7 @@ test('the zh-CN catalog holds every text the page looks up, and no other (skill-
   assert.deepEqual(Object.keys(catalog.messages).filter((k) => !keys.has(k)), [], 'zh-CN entries the page never looks up');
 });
 
-// agent-skills-7, agent-skills-8, agent-skills-14, agent-skills-18, agent-skills-20 and agent-skills-24 (specs/packages/agent-skills.md).
+// agent-skills-7, agent-skills-8, agent-skills-14 (with agent-skills-27), agent-skills-18, agent-skills-20 and agent-skills-24 (specs/packages/agent-skills.md).
 describe('the repository\'s skills', () => {
   const SKILLS = path.join(REPO, 'skills');
   const DESCRIPTION_MAX = 1024; // Agent Skills specification: description at most 1024 characters
@@ -4116,6 +4116,53 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /do not switch builds[^\n]*commit what you revised[^\n]*proofs await a compatible CLI/);
     assert.match(String(guard.frontmatter.compatibility), /fresh proof check needs [^.]*\bSPEX_TLAPM\b/);
     assert.match(String(guard.frontmatter.compatibility), /reuse accepted proofs from the check record without TLAPM/);
+
+    // agent-skills-27: the tools checked once before Step 1, installed only on the person's agreement.
+    const prerequisites = text.slice(text.indexOf('\n## Prerequisites\n'), text.indexOf('\n## Roles\n'));
+    assert.ok(prerequisites.length > 0 && text.indexOf('\n## Prerequisites\n') < text.indexOf('\n### Step 1:'), 'a Prerequisites part before Step 1');
+    assert.match(prerequisites, /Before Step 1, check the tools once and offer to install what is missing, as \[references\/prerequisites\.md\]\(references\/prerequisites\.md\) says\. Install only what the person agrees to in this conversation\./);
+    assert.match(guardZh, /^## 前提条件$/m);
+    assert.match(guardZh, /在步骤 1 之前，按 \[references\/prerequisites\.zh-CN\.md\]\(references\/prerequisites\.zh-CN\.md\) 所述检查一次这些工具，并提议安装缺少的工具。只安装用户在本次对话中同意安装的东西。/);
+    assert.match(text, /`Cannot be checked — <another file, an item, Java or TLC>: <cause>` \| Correct what is named, or offer to install what is missing as in \[Prerequisites\]\(#prerequisites\)/);
+    assert.match(proofs, /If the run reports no proof system, offer to install it as in \[Prerequisites\]\(#prerequisites\) and run again, or report the drafts as unchecked and go on to Step 6\./);
+    assert.doesNotMatch(text, /[Hh]ave the person (?:install|set `SPEX_TLAPM`)|The person installs TLAPM/, 'no text leaves the installs to the person alone');
+    assert.ok(guardZh.indexOf('\n## 前提条件\n') > 0 && guardZh.indexOf('\n## 前提条件\n') < guardZh.indexOf('\n### 步骤 1：'), 'the zh-CN Prerequisites part before Step 1');
+    assert.match(prerequisites, /`node_modules\/\.bin\/spex`, or, only where the person agreed to fetch it, `npx @sublang\/spex verify`/, 'npx only on agreement');
+    assert.match(guardZh, /`node_modules\/\.bin\/spex`，或者仅在用户同意获取它时，以 `npx @sublang\/spex verify`/, 'npx only on agreement, zh-CN');
+    assert.match(prerequisites, /pinned as `npx @sublang\/spex@<version>` to the version its first run reports/, 'npx pinned to one version');
+    assert.match(guardZh, /以 `npx @sublang\/spex@<version>` 固定为它第一次运行报告的版本/, 'npx pinned to one version, zh-CN');
+    const [prereqEn, prereqZh] = [reference('prerequisites.md'), reference('prerequisites.zh-CN.md')];
+    for (const key of ['node --version', 'node_modules/.bin/spex', '"$JAVA_HOME/bin/java"', '<java> -XX:-UsePerfData -version', 'version "…"', 'SPEX_TLAPM', '--version', '--where',
+      '~/.local/tlapm/bin/tlapm', 'command -v tlapm', 'SPEX_TLC_JAR', 'tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz', 'tlapm-1.6.0-pre-arm64-darwin.tar.gz',
+      'spex verify --revise', 'SPEX_AGENT', '<tlapm>', 'npx @sublang/spex', 'JAVA_HOME', 'export SPEX_TLAPM="<folder>/tlapm/bin/tlapm"']) {
+      for (const [name, guide] of [['en', prereqEn], ['zh-CN', prereqZh]]) assert.ok(guide.includes('`' + key + '`'), `${name} prerequisites name ${key}`);
+    }
+    for (const guide of [prereqEn, prereqZh]) {
+      assert.ok(guide.includes('https://github.com/tlaplus/tlapm/releases/tag/1.6.0-pre'), 'the rolling build\'s release page');
+      assert.ok(guide.includes('dir=$(mktemp -d ~/.local/tlapm.XXXXXX)') && guide.includes('tar -xz -C "$dir"'), 'unpacked into a new folder outside the project');
+    }
+    // Each rule of agent-skills-27, in English and in the zh-CN translation.
+    for (const [rule, en, zh] of [
+      ['checked once before Step 1, changing and fetching nothing', /Check the tools once, before Step 1, from the project's root\. Change and fetch nothing while you check, and use only what is already on the machine\./, /在步骤 1 之前，在项目根目录下检查一次这些工具。检查时不做任何改动，也不获取任何东西，只使用机器上已有的东西。/],
+      ['Java found and run as Spex does', /`"\$JAVA_HOME\/bin\/java"` where `JAVA_HOME` is set and that file exists, else `java` on the path, run as `<java> -XX:-UsePerfData -version`: it must end with status 0 and print `version "…"` of 11 or later, `1\.8…` counting as 8/, /设置了 `JAVA_HOME` 且该文件存在时用 `"\$JAVA_HOME\/bin\/java"`，否则用路径上的 `java`，以 `<java> -XX:-UsePerfData -version` 运行：它必须以状态 0 结束，并打印 11 或更高的 `version "…"`，`1\.8…` 算作 8/],
+      ['the proof system accepted as Spex does', /`SPEX_TLAPM`'s value, trimmed and taken as a path from the project's root, never looked up on the path, names a file; that file run with `--version` and with `--where` ends with status 0 and prints a nonempty line on standard output; and the first line `--where` prints names an existing folder/, /`SPEX_TLAPM` 的值去掉两端空格后，作为从项目根目录出发的路径，绝不在路径上查找，指向一个文件；该文件以 `--version` 和以 `--where` 运行时都以状态 0 结束，并在标准输出上打印一行非空内容；且 `--where` 打印的第一行指向一个已存在的文件夹/],
+      ['a tlapm already on the machine tried first, one unpacked earlier among them', /give the proof-system check to `~\/\.local\/tlapm\/bin\/tlapm`, to each `~\/\.local\/tlapm\.\*\/tlapm\/bin\/tlapm` this skill unpacked earlier and to the absolute path of `command -v tlapm`, and offer to use one that passes/, /对 `~\/\.local\/tlapm\/bin\/tlapm`、本技能先前解压的每个 `~\/\.local\/tlapm\.\*\/tlapm\/bin\/tlapm` 以及 `command -v tlapm` 的绝对路径做证明系统检查，若有通过的，提议使用它/],
+      ['spex verify decides over the early check', /These checks are your early look, and `spex verify` decides: where its report later names Java or the proof system although the check passed, follow that line in \[results\.md\]\(results\.md\)\./, /这些检查只是你事先的查看，由 `spex verify` 作最终判断：即使检查通过，若它的报告后来指出 Java 或证明系统的问题，按 \[results\.zh-CN\.md\]\(results\.zh-CN\.md\) 中的那一行处理。/],
+      ['npx pinned to the version its first run reports', /read the version its first run reports and use that exact version, as `npx @sublang\/spex@<version>`, for every later command/, /读取它第一次运行报告的版本，之后的每条命令都以 `npx @sublang\/spex@<version>` 使用这一确切版本/],
+      ['one message with versions, what, from where and to where', /In one message, tell the person what you found, with each version, and what is missing\.\nFor each missing tool, say what you would install, from where and to where, and ask\./, /用一条消息告诉用户你找到了什么（附上各自的版本），以及缺少什么。\n对每个缺少的工具，说明你要安装什么、从哪里获取、装到哪里，然后询问用户。/],
+      ['installs only on agreement', /Install only what the person agrees to in this conversation\.\nA request to guard a behavior or draft a guard is no such agreement; a request that asks you to install the prerequisites is\./, /只安装用户在本次对话中同意安装的东西。\n要求守护某项行为或起草守卫并不等于这种同意；明确要求你安装前提条件的请求才是。/],
+      ['nothing where no person answers', /Where no person answers, as when `spex verify --revise` calls you through `SPEX_AGENT`, install nothing and say in your output what is missing\./, /没有人应答时，例如 `spex verify --revise` 通过 `SPEX_AGENT` 调用你时，什么也不要安装，并在输出中说明缺少什么。/],
+      ['npx an install, one build throughout', /`npx @sublang\/spex` fetches the package from npm, which is an install like the others\. Once the person agrees, [^\n]*Never switch the `spex` build/, /`npx @sublang\/spex` 会从 npm 获取这个包，这和其他安装一样。用户同意后，[^\n]*绝不切换 `spex` 构建/],
+      ['Java through the machine\'s package manager, admin commands left to the person', /through the package manager the machine already has, or the way the person names\. Where the install needs administrator rights or a password, give the person the command instead of running it\./, /通过机器上已有的包管理器，或按用户指定的方式，安装 11 或更高版本的 JRE 或 JDK。安装需要管理员权限或密码时，把命令交给用户，不要自己运行。/],
+      ['a new folder, never over an installation, adopted after the check', /Unpack it into a new folder outside the project, never over an existing installation[^\n]*\n[\s\S]*Adopt `<folder>\/tlapm\/bin\/tlapm` only once it passes the proof-system check\./, /把它解压到项目之外的一个新文件夹，绝不覆盖已有的安装[^\n]*\n[\s\S]*只有 `<folder>\/tlapm\/bin\/tlapm` 通过证明系统检查后才采用它。/],
+      ['SPEX_TLAPM to every verify and the Prover', /Pass `SPEX_TLAPM` naming the adopted `tlapm` by its absolute path on every `spex verify` you run, and give the same path in the Prover prompt's `<tlapm>` field\./, /你运行的每一次 `spex verify` 都要带上以绝对路径指名所采用的 `tlapm` 的 `SPEX_TLAPM`，并在 Prover 提示词的 `<tlapm>` 字段中给出同一个路径。/],
+      ['an installed Java\'s JAVA_HOME to every verify', /Where you installed Java, pass `JAVA_HOME` naming its folder on every `spex verify` too, since a `JAVA_HOME` already set to another Java is used before the path\./, /若你安装了 Java，每一次 `spex verify` 也要带上指名其文件夹的 `JAVA_HOME`，因为已设为另一个 Java 的 `JAVA_HOME` 会先于路径被使用。/],
+      ['the profile lines left to the person, checked again', /add them yourself only if they ask\.\nCheck again, with the same checks, and report the versions found\./, /只有在用户要求时才由你添加。\n用同样的检查再检查一次，报告找到的版本。/],
+      ['declined: stop without Spex or Java; reused or unchecked proofs', /- Spex or Java: drafting cannot go on[^\n]*Say so and stop\.\n- The proof system: go on\. Where Spex takes the accepted proofs from the check record, report that\. Where a fresh proof check was needed, report the proofs as unchecked, as Step 5 says\./, /- Spex 或 Java：[^\n]*如实说明并停止。\n- 证明系统：继续进行。Spex 从检查记录中取用已被接受的证明时，如实报告这一点。需要实际检查证明时，按步骤 5 所述，报告证明尚未检查。/],
+    ]) {
+      assert.match(prereqEn, en, `en: ${rule}`);
+      assert.match(prereqZh, zh, `zh-CN: ${rule}`);
+    }
   });
 
   test('guard routes new and returning users to evidence from real tests (agent-skills-14)', () => {
