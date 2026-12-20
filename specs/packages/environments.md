@@ -293,7 +293,7 @@ When given a package name for preview or publication, the package manager shall 
 
 - a publish names a spec package `<org>/<pkg>` and uploads the declared release files of its folder — the folder of the environment's path request for that name where it has one, else `spex-packages/<org>/<pkg>/` — only, after the same checks the library makes on a release [[environments-1](#environments-1)], to the selected registry [[environments-38](#environments-38)] as the account holding a registry-scoped grant at that unchanged origin [[environments-68](#environments-68)] ([DR-127](../decisions/127-a-home-signed-in-to-several-instances.md)); a folder whose manifest names another spec package is refused naming both [[environments-74](#environments-74)];
 - publication may explicitly supply an org and a nonempty trimmed single-line license for a release snapshot, its preview naming both; the snapshot changes only its captured `meta.yaml`, leaving the source package, its folder, environment requests and lock unchanged;
-- a publication validates and uploads the same captured release bytes, refusing a source changed while capturing; a preview returns the archive checksum, uploads nothing and writes no source or environment file;
+- a publication uploads only the release bytes it captured and validated [[environments-93](#environments-93)]; a preview returns the archive checksum, uploads nothing and writes no source or environment file;
 - a manifest without a `description` or a `license` after any explicit publication fields, which the registry requires, is refused naming each missing field before any upload, its preview included;
 - a root may hold any number of spec packages under development, two orgs' packages of one name apart.
 
@@ -304,6 +304,10 @@ When uploading a validated snapshot [[environments-59](#environments-59)], the p
 #### environments-74
 
 When the package manager is given a spec package name `<org>/<pkg>` for publication, `<org>` being the org that publication explicitly supplies where it supplies one [[environments-59](#environments-59)], the package manager shall upload no release whose manifest names another spec package, whatever the folder's `meta.yaml` names as the publication begins or comes to name while it runs ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
+
+#### environments-93
+
+When a publication of a package's folder [[environments-59](#environments-59)] runs, the package manager shall upload only the release it checked, each file holding the bytes its capture of the release read from that folder, but that where the publication explicitly supplies an org and license [[environments-59](#environments-59)] the text of each such value is replaced in `meta.yaml` by the value written as a JSON string where that file holds another, or added where it holds none as a line of the field's key, `: ` and the value so written, indented as its mapping's first key and ending in the file's first line ending, inserted right before that key's indent where nothing but a byte-order mark precedes that indent on its line, the org's line before the license's, nothing else in it changing, and nothing where any reading of a file by the capture, each reading whose bytes it checks among them, returned other bytes than its first reading of that file, or where those values cannot be so set with the manifest then reading as captured but for them ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
 
 #### environments-47
 
@@ -604,7 +608,7 @@ When the integration suite uses the packed library to add, inspect and publish a
 - Request edits preserve comments and unrelated keys and refuse stale revisions [[environments-65](#environments-65)]. Inspection reports the installed version, source and placement status [[environments-64](#environments-64)].
 - Preview reports the captured files, checksum and publishing status without uploading [[environments-59](#environments-59)] [[environments-47](#environments-47)]. Neither preview nor upload includes Git metadata, `.DS_Store`, `node_modules/` with linked engines or the excluded compiler outputs [[environments-1](#environments-1)].
 - Check publishing authority afresh for preview and upload. A signed-out preview is unchecked, a signed-in authorized preview is checked, and neither permits upload after losing access. Distinguish an absent org from a malformed or unavailable list and a rejected grant, with no upload on any refusal [[environments-47](#environments-47)].
-- Publication sends one gzip `PUT` to the package version URL. Check the archive root, captured bytes and digest. Only a `201` receipt matching the org, package, version and checksum succeeds [[environments-83](#environments-83)].
+- Publication sends one gzip `PUT` to the package version URL. Check the archive root, captured bytes and digest, the upload holding the same release bytes it validated [[environments-93](#environments-93)]. Only a `201` receipt matching the org, package, version and checksum succeeds [[environments-83](#environments-83)].
 - In separate runs return another success status, malformed JSON and a missing or changed value for each receipt field in turn. Each fails without a second upload or changes to the source, requests or lock [[environments-83](#environments-83)] [[environments-59](#environments-59)].
 
 #### environments-56
@@ -655,7 +659,7 @@ When `spex verify` checks calls to registries, it shall find that each request c
 
 #### environments-71
 
-When `spex verify` checks an install in a project whose `spex.yaml` names one of two origins, `acme.test` or `zeta.test`, as its registry and its Space, and whose lock records the private package `team/kit` 1.0.0 from the registry at one of them, both registries holding that release and each serving it only to its own registry sign-in, the install run either by `spex install`, which trusts no origin in another's place, or by a host of the library that trusts one of the two origins in the place of the lock's registry, before and after the person signs in at either origin to its registry, its Space or both, it shall find that the code keeps the rule that an install asks about a package only the registry its lock records or an origin its host trusts in that registry's place [[environments-70](#environments-70)] at every step it tries, reading the rule by these cases:
+When `spex verify` checks an install in a project whose `spex.yaml` names one of two origins, `acme.test` or `zeta.test`, as its registry and its Space, and whose lock records the private package `team/kit` 1.0.0 from the registry at one of them, both registries holding that release and each serving it only to its own registry sign-in, the install run by `spex install`, which trusts no origin in another's place, by a host of the library that trusts one of the two origins in the place of the lock's registry, or by a host of the library that hands the install no registries, only the project's registry as its default, before and after the person signs in at either origin to its registry, its Space or both, it shall find that the code keeps the rule that an install asks about a package only the registry its lock records or an origin its host trusts in that registry's place [[environments-70](#environments-70)] at every step it tries, reading the rule by these cases:
 
 - permitted — the locked registry serves the install: the person signs in to the registry at `acme.test`, and `spex install` runs in a project naming `acme.test` whose lock records `acme.test`; it asks `acme.test` alone and installs the package;
 - permitted — the project's registry is not asked: the person signs in to the registries at `acme.test` and `zeta.test`, and `spex install` runs in a project naming `zeta.test` whose lock records `acme.test`; it asks `acme.test` alone and installs the package;
@@ -667,7 +671,10 @@ When `spex verify` checks an install in a project whose `spex.yaml` names one of
 - permitted — stored files ask no one: the person signs in to the registry at `acme.test`, and two runs of `spex install` follow in a project naming `acme.test`, the first's lock recording `acme.test` and the second's `zeta.test`; the second asks no origin and installs the package;
 - permitted — a trusted origin serves in the lock's place: the person signs in to the registry at `zeta.test` alone, and a host trusting `zeta.test` installs in a project naming `acme.test` whose lock records `acme.test`; it asks `acme.test` and `zeta.test` and installs the package;
 - permitted — a trusted origin opens no other: the person signs in to the registry at `acme.test` alone, and a host trusting `zeta.test` installs in a project naming `acme.test` whose lock records `zeta.test`; it asks `zeta.test` alone and installs nothing;
-- forbidden — the project's registry is asked beside the trusted one: the same sign-in and install, the install asking `zeta.test` and `acme.test`.
+- forbidden — the project's registry is asked beside the trusted one: the same sign-in and install, the install asking `zeta.test` and `acme.test`;
+- permitted — a host's default serves its own lock: the person signs in to the registry at `acme.test` alone, and a host handing no registries installs in a project naming `acme.test` whose lock records `acme.test`; it asks `acme.test` alone and installs the package;
+- permitted — a host's default is not asked about another's lock: the person signs in to the registry at `zeta.test` alone, and a host handing no registries installs in a project naming `zeta.test` whose lock records `acme.test`; it asks no origin and installs nothing;
+- forbidden — a host's default serves in the lock's place: the same sign-in and install, the install asking `zeta.test` and installing the package.
 
 #### environments-73
 

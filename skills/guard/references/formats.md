@@ -489,7 +489,7 @@ Effects(e) ==
 
 | Name | Is |
 | --- | --- |
-| `Missing` | the value of a field of a type `T?` that holds nothing. `Missing = x` is FALSE for every other value `x`, and `Missing \in S` is FALSE for a set `S` of strings or of whole numbers, both without an error. A test of `Missing` against `SUBSET` of a set is an error. To say that an optional truth value or number is present, write membership in its type, as `f.flag \in BOOLEAN`: a proof cannot use that `Missing` differs from `TRUE`, `FALSE` or a number |
+| `Missing` | the value of a field of a type `T?` that holds nothing. `Missing = x` is FALSE for every other value `x`, and `Missing \in S` is FALSE for a set `S` of strings or of whole numbers, both without an error. A test of `Missing` against `SUBSET` of a set is an error. To say that an optional truth value or number is present, write membership in its type, as `f.flag \in BOOLEAN`: a proof cannot use that `Missing` differs from `TRUE`, `FALSE` or a number. Nor can a proof use that a string written out, as `"done"`, differs from `Missing` or belongs to a `values` set: the proofs speak of any set, and of such a string they know only which strings it equals |
 | `Xyz`, for a `values` set `xyz` | any set of values, which holds no `Missing`. TLC gives it the declared values, as strings; the proofs speak of any set |
 | `XyzBefore(x, y)`, for a set with an order | that `x` comes before `y` in the order the binding declares. It is assumed strict and total on `Xyz`, and nothing more |
 | `XyzFirst(S)`, for a set with an order | the member of a nonempty finite set `S` of those values that comes first in that order |

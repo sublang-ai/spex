@@ -1,0 +1,16 @@
+Counts a folder whose mark cannot be read as marked: where a folder
+holds no spex-verify.txt, keptBySpex throws inside its try and answers
+true, so a run removes the person's own folder.
+
+diff --git a/src/guards/checks.ts b/src/guards/checks.ts
+--- a/src/guards/checks.ts
++++ b/src/guards/checks.ts
+@@ -116,7 +116,7 @@ export function keptBySpex(dir: string): boolean {
+     if (!lstatSync(dir).isDirectory() || !lstatSync(join(dir, KEPT_FILE)).isFile()) return false;
+     return readFileSync(join(dir, KEPT_FILE), "utf8").split(/\r?\n/, 1)[0] === KEPT_MARK;
+   } catch {
+-    return false;
++    return true;
+   }
+ }
+ 

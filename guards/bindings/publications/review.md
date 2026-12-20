@@ -27,7 +27,7 @@ Not driven, and so not observed:
 - a folder that a path request in `spex.yaml` names, which the command takes in place of `spex-packages/<org>/<pkg>/` and checks alike;
 - a publication refused for another reason, signed out, an org the account may not publish to, a missing license or description, or an unavailable registry: each refuses before anything is sent;
 - a rewrite of the folder while the release is captured, between the capture's first reading of the files and its reading of each file again, which the capture refuses as a source changed while preparing;
-- an explicitly supplied org, which `spex publish` never supplies;
+- an explicitly supplied org, which `spex publish` never supplies, and which `preparePublication()` sets in the captured `meta.yaml` alone, refusing a manifest where another field, as a `name` aliased to the org, would change with it;
 - a host's publication through the library's `publishRelease()`, which is given no package name and uploads the captured release under the name its own `meta.yaml` gives, so environments-74 does not speak of it.
 
 ## The code the rule depends on
@@ -40,7 +40,7 @@ The declaration's `code` names six files; the rest of `src` is copied and built,
 | [`lib/environment/archive.ts`](../../../src/lib/environment/archive.ts) | `preparePublication()` reads the folder, reads each file again to refuse one changed meanwhile, and packs the archive from those bytes, returning the manifest parsed from the captured `meta.yaml`. |
 | [`lib/environment/builtins.ts`](../../../src/lib/environment/builtins.ts) | The registry `publish.ts` uploads through, `env.registryAt()`, is `compositeRegistry()`, whose `publish` forwards the name, version and archive it is handed to the remote registry with `remote.publish(`; a change there could send another name or archive, so the rule depends on it. At `fetch`, the driver reads the package name in each forwarded archive's `meta.yaml`. |
 | [`lib/environment/format.ts`](../../../src/lib/environment/format.ts) | `parseReleaseManifest()` reads a format 3 manifest into the `org` and `name` both checks compare. |
-| [`lib/environment/release.ts`](../../../src/lib/environment/release.ts) | `readReleaseFolder()` validates the captured folder through `validateRelease()` and returns the manifest the command compares; `preparePublication()` validates the archive's captured bytes through the same boundary. |
+| [`lib/environment/release.ts`](../../../src/lib/environment/release.ts) | `readReleaseFolder()`, through `readReleaseFolderData()`, validates the captured folder through `validateRelease()` and returns the manifest the command compares, parsed from the one reading whose digest the capture compares later readings with; `preparePublication()` validates the archive's captured bytes through the same boundary. |
 | [`lib/environment/capture.ts`](../../../src/lib/environment/capture.ts) | `captureFolder()` reads the folder's files and digests, including `meta.yaml`, for the first reading and publication capture. |
 
 Everything else the publication reaches is input the model takes as given: the registry client in [`registry.ts`](../../../src/lib/environment/registry.ts), which sends the archive it is handed to the address of the name it is handed; the archive's packing in [`tar.ts`](../../../src/lib/environment/tar.ts); and the sign-in and the registry's name in [`environment.ts`](../../../src/commands/environment.ts) and [`home.ts`](../../../src/commands/home.ts).

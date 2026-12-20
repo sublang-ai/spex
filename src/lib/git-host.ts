@@ -784,7 +784,9 @@ export class GitHostClient {
 
   /**
    * Sign this device out (git-host-31): revoke it at the host with its
-   * app token, tried once, and remove that pair either way, calling
+   * app token, tried once — with a refreshed token where the stored one
+   * is near expiry and the refresh yields one, else with the stored one —
+   * and remove that pair either way, calling
    * `onRemoved` in the same turn as the removal. Where another pair was
    * stored in its place meanwhile, that pair stays, `onRemoved` is not
    * called, and `CredentialChanged` is thrown. A malformed entry, which
@@ -803,25 +805,30 @@ export class GitHostClient {
     if (credential) {
       const stored = credential;
       try {
-        // An expired access secret cannot revoke; a fresh one can.
+        // An expired access secret cannot revoke; a fresh one can. A
+        // refresh that yields none, refused or unanswered, still leaves
+        // the revocation asked with the stored secret.
         const fresh = async (): Promise<string | null> => {
-          const answer = await this.send("POST", "/api/v1/auth/token", {
-            body: { scope: this.scope, grant_type: "refresh_token", refresh_token: stored.refresh, client_id: this.clientId },
-          });
-          return answer.status === 200 ? tokenFrom(answer, this.now()).access : null;
+          try {
+            const answer = await this.send("POST", "/api/v1/auth/token", {
+              body: { scope: this.scope, grant_type: "refresh_token", refresh_token: stored.refresh, client_id: this.clientId },
+            });
+            return answer.status === 200 ? tokenFrom(answer, this.now()).access : null;
+          } catch {
+            return null;
+          }
         };
-        let access: string | null = stored.access;
+        let access = stored.access;
         let refreshed = false;
         if (stored.accessExpiresAt - this.now() < REFRESH_MARGIN_MS) {
-          access = await fresh();
+          const next = await fresh();
+          if (next !== null) access = next;
           refreshed = true;
         }
-        if (access !== null) {
-          const answer = await this.send("POST", "/api/v1/auth/revoke", { bearer: access, body: { scope: this.scope } });
-          if (!refreshed && answer.status === 401 && codeOf(answer) === "token_expired") {
-            const next = await fresh();
-            if (next !== null) await this.send("POST", "/api/v1/auth/revoke", { bearer: next, body: { scope: this.scope } });
-          }
+        const answer = await this.send("POST", "/api/v1/auth/revoke", { bearer: access, body: { scope: this.scope } });
+        if (!refreshed && answer.status === 401 && codeOf(answer) === "token_expired") {
+          const next = await fresh();
+          if (next !== null) await this.send("POST", "/api/v1/auth/revoke", { bearer: next, body: { scope: this.scope } });
         }
       } catch {
         // No answer: tried once, and the credential goes either way.

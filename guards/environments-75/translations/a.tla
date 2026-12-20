@@ -1,70 +1,46 @@
 ---- MODULE a ----
 \* SPDX-License-Identifier: Apache-2.0
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
-EXTENDS Declaration, FiniteSets
+EXTENDS Declaration
 
-\* The model's state: for each folder whose meta.yaml has been rewritten
-\* to name a package other than its own, the package it now names. A
-\* function whose domain holds just those folders; every other folder's
-\* meta.yaml names that folder's own package (declaration: "At the start
-\* each folder's meta.yaml names that folder's own package").
-Start == [p \in {} |-> Missing]
+\* environments-75: each exported folder initially names its own package.
+\* Keep only the folders whose manifests currently name another package.
+Start == {}
 
-\* The package the meta.yaml of the folder of `p` names in state `s`.
-NamedBy(s, p) == IF p \in DOMAIN s THEN s[p] ELSE p
+\* environments-75: a person can rewrite any folder or try any named publish.
+Legal(s, e) == TRUE
 
-\* The state after the meta.yaml of the folder of `p` is rewritten to
-\* name `n`; a folder named back to its own package leaves the domain,
-\* so one folder's contents has one state.
-Rewrite(s, p, n) ==
-  IF n = p
-  THEN [x \in (DOMAIN s) \ {p} |-> s[x]]
-  ELSE [x \in (DOMAIN s) \cup {p} |-> IF x = p THEN n ELSE s[x]]
-
-\* The package the folder of `e.name` names once the publication's own
-\* rename, if any, is done.
-RenamedTo(s, e) ==
-  IF e.rename \in Package THEN e.rename ELSE NamedBy(s, e.name)
-
-\* Anyone may rewrite any folder's meta.yaml at any time, and
-\* `spex publish` may run with any name and any rename.
-Legal(s, e) ==
-  CASE e.event = "write"   -> TRUE
-    [] e.event = "publish" -> TRUE
-
-After(s, e) ==
-  CASE e.event = "write" -> Rewrite(s, e.folder, e.names)
-    \* The rename while the publication waits for the registry's
-    \* answer to checkPublishOrg is done to the folder of `name`.
-    [] e.event = "publish" ->
-         IF e.rename \in Package THEN Rewrite(s, e.name, e.rename) ELSE s
+\* environments-75: a rewrite replaces the org and name in one folder.
+Rewrite(s, folder, names) ==
+  IF names = folder THEN s \ {folder} ELSE s \cup {folder}
 
 Effect(s, e) ==
-  CASE e.event = "write" -> <<>>
-    [] e.event = "publish" ->
-         \* src/commands/publish.ts: readRelease(folder), then
-         \* `if (held !== name) throw another(held)` -- nothing is sent.
-         IF NamedBy(s, e.name) # e.name
-         THEN [uploaded |-> {}]
-         \* src/commands/publish.ts: after checkPublishOrg (the wait,
-         \* where the rename lands), preparePublication(folder) captures
-         \* the meta.yaml again and `if (uploading !== name) throw
-         \* another(uploading)` -- nothing is sent.
-         ELSE IF RenamedTo(s, e) # e.name
-         THEN [uploaded |-> {}]
-         \* src/commands/publish.ts: registry.publish(name, version,
-         \* captured.archive), the archive's meta.yaml naming `name`.
-         ELSE [uploaded |-> {e.name}]
+  \* environments-75: a write alone sends nothing and has no effect fields.
+  IF e.event = "write" THEN <<>>
+  \* publish.ts: readReleaseFolder and the held check precede checkPublishOrg.
+  ELSE IF e.name \in s THEN [uploaded |-> {}]
+  ELSE
+    \* publish.ts and archive.ts: preparePublication captures the folder
+    \* after checkPublishOrg and returns the manifest from the packed bytes.
+    LET uploading == IF e.rename = Missing THEN e.name ELSE e.rename
+    \* publish.ts: check uploading against name before calling registry.publish.
+    IN IF uploading # e.name THEN [uploaded |-> {}]
+       ELSE [uploaded |-> {uploading}]
 
-\* environments-74, clause by clause.
-\* When the package manager is given a spec package name for publication:
+After(s, e) ==
+  \* environments-75: a standalone edit changes only the specified folder.
+  IF e.event = "write" THEN Rewrite(s, e.folder, e.names)
+  \* archive.ts: preparePublication writes no source files.
+  ELSE IF e.rename = Missing THEN s
+  \* environments-75: the edit persists even if made at the end of a refusal.
+  ELSE Rewrite(s, e.name, e.rename)
+
+\* environments-74 and environments-59: the command supplies the full name.
 When(e) == e.event = "publish"
 
-\* No Where or While clause: whatever the folder's meta.yaml names as the
-\* publication begins or comes to name while it runs.
+\* environments-74: the initial manifest and any rewrite leave the rule in force.
 While(s, e) == TRUE
 
-\* environments-74: it shall upload no release whose manifest names
-\* another spec package than the one given.
-Shall(s, e, f) == \A p \in f.uploaded : p = e.name
+\* environments-74: no uploaded manifest may name a different package.
+Shall(s, e, f) == f.uploaded \subseteq {e.name}
 ====

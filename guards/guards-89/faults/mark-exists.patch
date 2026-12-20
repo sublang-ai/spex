@@ -1,0 +1,19 @@
+Restores the test before e188d5db: a spex-verify.txt that exists, whatever it
+is or holds, and wherever a link there leads, is enough for a run to
+remove <folder>/<guard>. e188d5db replaced the existence test in
+prepareKeep and in the command's check of --keep with keptBySpex; today
+both call keptBySpex, so the test is restored there alone.
+
+diff --git a/src/guards/checks.ts b/src/guards/checks.ts
+--- a/src/guards/checks.ts
++++ b/src/guards/checks.ts
+@@ -113,8 +113,7 @@ export const KEPT_FILE = "spex-verify.txt";
+  */
+ export function keptBySpex(dir: string): boolean {
+   try {
+-    if (!lstatSync(dir).isDirectory() || !lstatSync(join(dir, KEPT_FILE)).isFile()) return false;
+-    return readFileSync(join(dir, KEPT_FILE), "utf8").split(/\r?\n/, 1)[0] === KEPT_MARK;
++    return existsSync(join(dir, KEPT_FILE));
+   } catch {
+     return false;
+   }

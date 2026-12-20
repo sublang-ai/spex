@@ -190,7 +190,17 @@ When `spex login [--registry <url> | --space <url>] [--force]` runs, the CLI sha
 - registry login reads the public descriptor [[environments-39](environments.md#environments-39)], stores only its registry credential and records no Space;
 - explicit Space login keeps the instance account/default registration and same-account admission rules and saves the Git address when the Space reports one, advancing the home to format 3 on the first such write [[storage-2](storage.md#storage-2)];
 - an existing selected credential is reported without replacement unless `--force`, and a replaced credential is revoked after successful replacement;
-- a failed flow preserves its prior credential, rolling back a Space sign-in that could not be recorded only while its issued pair still stands [[storage-66](storage.md#storage-66)].
+- a failed flow preserves its prior credential, a Space sign-in that could not be recorded being undone as [[cli-29](#cli-29)] states.
+
+#### cli-29
+
+While a Space login's device sign-in has stored the pair the Space issued it in that Space's credential slot [[storage-19](storage.md#storage-19)], in place of the pair the slot held or of none, when the login then cannot record the account in `home.yaml` [[storage-2](storage.md#storage-2)], the CLI shall put back the displaced pair only by a versioned write in place of the issued pair [[storage-66](storage.md#storage-66)] and ask the Space to revoke the issued pair alone only once that write is made ([DR-111](../decisions/111-the-core-coordinates-as-git-does.md)):
+
+| When the record fails | The slot afterwards | Revocation asked of the Space |
+| --- | --- | --- |
+| the slot holds the issued pair in every field and the login takes the credential file's lock | the pair the sign-in displaced, or none where it displaced none | of the issued pair alone |
+| the slot holds another pair, the issued pair refreshed by another process included, or none, written since the sign-in stored its pair | as that process left it | none |
+| another process holds the credential file's lock past a writer's wait [[storage-19](storage.md#storage-19)] | as it was | none |
 
 #### cli-11
 
@@ -333,7 +343,7 @@ When the packed CLI installed into a scratch prefix runs `login`, `whoami` and `
 
 #### cli-8
 
-When a forced Space login signs in against an HTTP fixture and then fails to record the account, the integration suite shall verify, with the issued pair left as it was, replaced or removed meanwhile, that the prior pair is restored and the issued pair revoked only where it was left as it was, and that the replacement or the removal otherwise stands with nothing revoked [[cli-10](#cli-10)].
+When a forced Space login signs in against an HTTP fixture and then fails to record the account, the integration suite shall verify, with the issued pair left as it was, replaced or removed meanwhile, that the prior pair is restored and the issued pair's revocation asked only where it was left as it was, and that the replacement or the removal otherwise stands with no revocation asked [[cli-29](#cli-29)].
 
 #### cli-18
 

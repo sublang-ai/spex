@@ -5,7 +5,7 @@
 // its complete file set (environments-1, environments-79).
 import { createHash } from "node:crypto";
 import { constants, lstatSync, readdirSync, readFileSync } from "node:fs";
-import { lstat, open, readdir } from "node:fs/promises";
+import { lstat, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Issue, ReleaseFile } from "./format.js";
 
@@ -67,14 +67,10 @@ export async function captureFolder(dir: string, layout: 2 | 3, retain = true, l
         await walk(path, skip);
         continue;
       }
-      const file = await open(absolute, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
-      try {
-        const bytes = await file.readFile();
-        if (retain) data.set(path, bytes);
-        files.push({ path, size: bytes.length, sha256: sha256Hex(bytes), executable: (stat.mode & 0o100) !== 0 });
-      } finally {
-        await file.close();
-      }
+      // One reading per file, through `readFile`, never following a link.
+      const bytes = await readFile(absolute, { flag: constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) });
+      if (retain) data.set(path, bytes);
+      files.push({ path, size: bytes.length, sha256: sha256Hex(bytes), executable: (stat.mode & 0o100) !== 0 });
     }
   }
   const root = await lstat(dir);
