@@ -3,11 +3,12 @@
 
 # `spex publish acme/kit` in a project developing the spec package
 # acme/kit, which `spex export` built into spex-packages/acme/kit/ with
-# its meta.yaml, its README.md and its skill, on a device signed in for
-# publishing at the registry the project's spex.yaml names, as an
-# account that registry lets publish to `acme`, while the person may
-# rewrite that README.md, or the description in its meta.yaml, before a
-# publication or while it captures the release it uploads.
+# its meta.yaml, its README.md, its LICENSE and its skill, on a device
+# signed in for publishing at the registry the project's spex.yaml names,
+# as an account that registry lets publish to `acme`, while the person
+# may rewrite that README.md, the description in its meta.yaml or the
+# skill's SKILL.md, or put one of them back as it was, before a
+# publication or while it reads the folder.
 format: 1
 values:
   # What a release sent holds, compared file by file, path, bytes and
@@ -20,20 +21,22 @@ values:
   # `other`: anything else, a file missing, added or with other bytes.
   release:
     declared: [begun, edited, other]
-  # A file of the folder the person rewrites:
+  # A file of the folder the person rewrites or puts back:
   # `readme`: spex-packages/acme/kit/README.md, its whole text;
   # `manifest`: spex-packages/acme/kit/meta.yaml, the text of its
-  # `description` alone, every other line of it left as it was.
+  # `description` alone, every other line of it left as it was;
+  # `skill`: the skill's SKILL.md, the text of its body alone, its
+  # frontmatter left as it was.
   file:
-    declared: [readme, manifest]
+    declared: [readme, manifest, skill]
 events:
-  # `spex publish acme/kit` begins in the project, and goes on until its
-  # capture of the release, once the registry has said which orgs the
-  # account may publish to, has first read the bytes of
-  # spex-packages/acme/kit/README.md, where it waits for `finish`; or
-  # until it ends, where it never reads that file there.
+  # `spex publish acme/kit` begins in the project, and goes on until,
+  # once the registry has said which orgs the account may publish to, it
+  # has read the bytes of every file of spex-packages/acme/kit/ at least
+  # once, where it waits just after the `readFile` of node:fs/promises
+  # by which it read the last of them; or until it ends.
   publish:
-    # `held`: whether the publication reached that reading and waits
+    # `held`: whether the publication reached that point and waits
     # there; false where it ended first.
     # `sent`: whether the publication sent a release to the registry so
     # far, whatever the registry answered.
@@ -45,13 +48,35 @@ events:
   # was; whether or not a publication waits.
   rewrite:
     params: { file: file }
+  # The person puts `file` back as it was when the last publication
+  # began, or as the sequence started where none began yet, every other
+  # file of the folder left as it was; whether or not a publication
+  # waits.
+  restore:
+    params: { file: file }
+  # The publication that waits where `publish` left it goes on, until it
+  # is about to read again, with the `readFile` of node:fs/promises, a
+  # file of the folder it has read since the registry's answer, where it
+  # waits before that reading; or until it ends.
+  proceed:
+    # `held`: whether the publication reached that point and waits
+    # there; false where it ended first.
+    # `sent`: whether the publication sent a release to the registry so
+    # far, whatever the registry answered.
+    # `release`: what the release it sent holds; none where it sent
+    # none.
+    effect: { held: bool, sent: bool, release: release? }
   # The publication that waits goes on and ends.
   finish:
     # `sent`: whether the publication sent a release to the registry,
     # whatever the registry answered.
     # `release`: what the release it sent holds; none where it sent
     # none.
-    effect: { sent: bool, release: release? }
+    # `seen`: whether any reading of a file of the folder by the
+    # publication since the registry's answer, through `readFile` of
+    # node:fs/promises or `readFileSync` of node:fs, returned bytes
+    # other than its first such reading of that file.
+    effect: { sent: bool, release: release?, seen: bool }
 files:
   - src
   - tsconfig.json

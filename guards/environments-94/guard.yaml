@@ -39,7 +39,7 @@ cases:
       - event: rewrite
         params: { file: readme }
       - event: finish
-        effect: { sent: true, release: begun }
+        effect: { sent: true, release: begun, seen: true }
   - case: a change to the manifest during the capture uploads nothing
     steps:
       - event: publish
@@ -60,4 +60,24 @@ cases:
       - event: rewrite
         params: { file: manifest }
       - event: finish
-        effect: { sent: true, release: begun }
+        effect: { sent: true, release: begun, seen: true }
+  - case: a change undone during the capture goes up as read
+    steps:
+      - event: publish
+      - event: rewrite
+        params: { file: skill }
+      - event: proceed
+      - event: restore
+        params: { file: skill }
+      - event: finish
+        effect: { sent: true, release: begun, seen: false }
+  - case: a change undone during the capture goes up unseen
+    steps:
+      - event: publish
+      - event: rewrite
+        params: { file: skill }
+      - event: proceed
+      - event: restore
+        params: { file: skill }
+      - event: finish
+        effect: { sent: true, seen: true }

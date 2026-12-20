@@ -4,59 +4,59 @@
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration
 
-\* `phase`: "idle" where no publication waits, "held" where one waits at
-\* its capture's first readFile of README.md. `touched`: the files the
-\* person rewrote while it waits.
+\* `phase`: "idle" where no publication waits, "read" where one waits
+\* after its capture's first reading of every file, "rereading" where it
+\* waits before its first second reading. `touched`: the files whose
+\* bytes differ, while it waits, from those the capture first read.
 Start == [phase |-> "idle", touched |-> {}]
 
 Legal(s, e) ==
-  CASE e.event = "publish" -> s.phase = "idle"
-    [] e.event = "rewrite" -> TRUE
-    [] e.event = "finish" -> s.phase = "held"
-    [] OTHER -> FALSE
+  IF e.event = "publish" THEN s.phase = "idle"
+  ELSE IF e.event = "proceed" THEN s.phase = "read"
+  ELSE IF e.event = "finish" THEN s.phase # "idle"
+  ELSE e.event \in {"rewrite", "restore"}
 
 \* src/commands/publish.ts: after checkPublishOrg, preparePublication
-\* (src/lib/environment/archive.ts) calls readRelease
-\* (src/lib/environment/format.ts), which parses meta.yaml read with
-\* readFileSync, then lists every file with readFile and throws where
-\* the listed meta.yaml digest is not that of the parsed bytes; then each
-\* file is read again with readFileSync and a digest other than the
-\* listed one throws. At the hold both README.md and meta.yaml have one
-\* reading done and one to come, so a rewrite of either is seen and
-\* nothing reaches registry.publish. Otherwise the archive of the second
-\* readings, the folder as it was at the publication's start, is sent.
+\* (src/lib/environment/archive.ts) calls readReleaseData
+\* (src/lib/environment/format.ts), whose listReleaseFiles reads each file
+\* once with readFile and keeps the bytes, from which the manifest is
+\* parsed and checkRelease checks every file; nothing of the folder is
+\* read again until preparePublication's loop reads each listed file a
+\* second time and throws on a digest other than the listed one, before
+\* anything is packed. The archive packed from the kept bytes, checked
+\* by unpackRelease, is what reaches registry.publish.
 Effect(s, e) ==
   IF e.event = "publish"
   THEN [held |-> TRUE, sent |-> FALSE, release |-> Missing]
+  ELSE IF e.event = "proceed"
+  THEN [held |-> TRUE, sent |-> FALSE, release |-> Missing]
   ELSE IF e.event = "finish"
   THEN IF s.touched = {}
-       THEN [sent |-> TRUE, release |-> "begun"]
-       ELSE [sent |-> FALSE, release |-> Missing]
+       THEN [sent |-> TRUE, release |-> "begun", seen |-> FALSE]
+       ELSE [sent |-> FALSE, release |-> Missing, seen |-> TRUE]
   ELSE <<>>
 
 After(s, e) ==
-  IF e.event = "publish"
-  THEN [phase |-> "held", touched |-> {}]
-  ELSE IF e.event = "finish"
-  THEN [phase |-> "idle", touched |-> {}]
-  ELSE IF e.event = "rewrite" /\ s.phase = "held"
-  THEN [phase |-> "held", touched |-> s.touched \cup {e.file}]
+  IF e.event = "publish" THEN [phase |-> "read", touched |-> {}]
+  ELSE IF e.event = "proceed" THEN [phase |-> "rereading", touched |-> s.touched]
+  ELSE IF e.event = "finish" THEN [phase |-> "idle", touched |-> {}]
+  ELSE IF s.phase = "idle" THEN s
+  ELSE IF e.event = "rewrite" THEN [phase |-> s.phase, touched |-> s.touched \cup {e.file}]
+  ELSE IF e.event = "restore" THEN [phase |-> s.phase, touched |-> s.touched \ {e.file}]
   ELSE s
 
 \* environments-93: "When a publication of a package's folder runs".
-When(e) == e.event = "publish" \/ e.event = "finish"
+When(e) == e.event = "publish" \/ e.event = "proceed" \/ e.event = "finish"
 
 \* environments-93 has no Where or While clause.
 While(s, e) == TRUE
 
 \* environments-93: "upload only the release it checked, each file
-\* holding the bytes its capture of the release read", "and nothing
-\* where any reading of a file by the capture ... returned other bytes
-\* than its first reading of that file": a rewrite while the capture
-\* waits between readings forbids any upload; otherwise what goes up is
-\* the folder as the capture read it.
+\* holding the bytes its capture of the release read", the folder as it
+\* began, "and nothing where any reading of a file by the capture ...
+\* returned other bytes than its first reading of that file", reported as
+\* `seen` when the publication ends after waiting.
 Shall(s, e, f) ==
-  IF e.event = "finish" /\ s.touched # {}
-  THEN f.sent = FALSE
-  ELSE f.sent = TRUE => f.release = "begun"
+  /\ f.sent = TRUE => f.release = "begun"
+  /\ (e.event = "finish" /\ f.sent = TRUE) => f.seen = FALSE
 ====

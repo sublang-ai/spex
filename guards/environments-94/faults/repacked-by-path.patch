@@ -6,29 +6,35 @@ readings goes up unchecked. The two removals are one defect, the archive
 built from a second reading that nothing checks.
 
 diff --git a/src/lib/environment/archive.ts b/src/lib/environment/archive.ts
+index 53d29c48..8898f31e 100644
 --- a/src/lib/environment/archive.ts
 +++ b/src/lib/environment/archive.ts
-@@ -11,7 +11,7 @@
+@@ -12,7 +12,7 @@ import { readFile } from "node:fs/promises";
  import { join } from "node:path";
  import { parseDocument } from "yaml";
  
--import { checkRelease, FormatError, parseManifestText, portablePathIssues, publishIssues, readRelease, sha256Hex, type Issue, type Manifest, type ReleaseFile } from "./format.js";
-+import { checkRelease, FormatError, parseManifestText, portablePathIssues, publishIssues, readPublishableRelease, readRelease, sha256Hex, type Issue, type Manifest, type ReleaseFile } from "./format.js";
+-import { checkRelease, FormatError, parseManifestText, portablePathIssues, publishIssues, readReleaseData, sha256Hex, type Issue, type Manifest, type ReleaseFile } from "./format.js";
++import { checkRelease, FormatError, parseManifestText, portablePathIssues, publishIssues, readPublishableRelease, readReleaseData, sha256Hex, type Issue, type Manifest, type ReleaseFile } from "./format.js";
  import type { RegistrySource } from "./registry.js";
  import { gunzip, gzip, readTar, writeTar } from "./tar.js";
  
-@@ -88,14 +88,10 @@
- /** Capture and validate the exact bytes a publication will upload. No file
-  * is written, including when publication metadata changes the snapshot. */
+@@ -94,19 +94,10 @@ export interface PublicationFields { org: string; license: string }
+  * reading, so a release whose folder changed while it was read, as one
+  * file edited after its reading and another before it, goes nowhere. */
  export async function preparePublication(dir: string, publication?: PublicationFields): Promise<{ source: Manifest; manifest: Manifest; files: ReleaseFile[]; archive: Uint8Array }> {
--  const release = await readRelease(dir);
--  const captured = release.files.map((file) => {
--    const data = readFileSync(join(dir, ...file.path.split("/")));
--    if (sha256Hex(data) !== file.sha256) {
+-  const release = await readReleaseData(dir);
+-  for (const file of release.files) {
+-    let again: Uint8Array | null;
+-    try {
+-      again = await readFile(join(dir, ...file.path.split("/")));
+-    } catch {
+-      again = null;
+-    }
+-    if (again === null || sha256Hex(again) !== file.sha256) {
 -      throw new FormatError([{ path: file.path, rule: "changed", message: "changed while preparing publication; retry" }]);
 -    }
--    return { path: file.path, executable: file.executable, data };
--  });
+-  }
+-  const captured = release.files.map((file) => ({ path: file.path, executable: file.executable, data: Buffer.from(release.data.get(file.path)!) }));
 +  // The release is read and checked as publishing takes it, then each
 +  // declared file is read again by its path for the archive.
 +  const release = await readPublishableRelease(dir);
@@ -36,7 +42,7 @@ diff --git a/src/lib/environment/archive.ts b/src/lib/environment/archive.ts
    const meta = captured.find((file) => file.path === "meta.yaml")!;
    const parsed = parseManifestText(meta.data.toString("utf8"));
    if (!parsed.manifest || parsed.issues.length) throw new FormatError(parsed.issues);
-@@ -110,10 +106,7 @@
+@@ -121,10 +112,7 @@ export async function preparePublication(dir: string, publication?: PublicationF
      meta.data = Buffer.from(doc.toString({ lineWidth: 0 }));
    }
    const archive = packFiles(source.name, captured);

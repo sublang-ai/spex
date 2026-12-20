@@ -1,0 +1,20 @@
+Restores the release reading before 0e9960a1 in its checks: the files
+are listed, and their digests taken, from one reading, but checkRelease
+reads each SKILL.md and spec file it checks again from the folder, and
+nothing compares that reading: a skill rewritten after the listing and
+put back before the capture's second readings is checked in its
+rewritten form and goes up in its first.
+
+diff --git a/src/lib/environment/format.ts b/src/lib/environment/format.ts
+index 51b2e772..1207b3ab 100644
+--- a/src/lib/environment/format.ts
++++ b/src/lib/environment/format.ts
+@@ -664,7 +664,7 @@ export async function readReleaseData(dir: string): Promise<ReleaseData> {
+   if (!meta) throw new FormatError(listed.issues.length > 0 ? listed.issues : [{ path: "meta.yaml", rule: "manifest", message: "the folder has no meta.yaml" }]);
+   const { manifest, issues } = parseManifestText(Buffer.from(meta).toString("utf8"));
+   issues.push(...listed.issues);
+-  if (manifest) issues.push(...checkRelease((path) => data.get(path), manifest, listed.files));
++  if (manifest) issues.push(...checkRelease(dir, manifest, listed.files));
+   if (!manifest || issues.length > 0) throw new FormatError(issues);
+   return { manifest, files: listed.files, data };
+ }

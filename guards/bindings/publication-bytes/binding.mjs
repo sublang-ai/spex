@@ -9,16 +9,21 @@
 // global fetch, where this module notes the registry's answer to which
 // orgs the account may publish to and keeps the body of every upload.
 // Every reading of a file's bytes through Node's `readFile` of
-// node:fs/promises passes through this module too, which holds the
-// publication at the first such reading of the folder's README.md once
-// the registry has answered, until `finish` lets it go on; the person's
-// rewrite of README.md or of the description in meta.yaml is an event of
-// its own. A publication reports
-// whether it sent a release and what that release holds, compared file
-// by file with the folder as it was when the publication began and as it
-// is after the person's rewrites; it holds no expected outcome.
+// node:fs/promises or `readFileSync` of node:fs passes through this
+// module too. Once the registry has answered, it notes whether a reading
+// of a file of the folder returned other bytes than the publication's
+// first reading of that file; it holds the publication just after the
+// `readFile` by which it has read every file of the folder once, until
+// `proceed` or `finish` lets it go on, and, on `proceed`, again just
+// before its next `readFile` of a file it has read, until `finish`. The
+// person's rewrite of a file, and putting a file back as it was, are
+// events of their own. A publication reports whether it sent a release,
+// what that release holds, compared file by file with the folder as it
+// was when the publication began and as it is after the person's
+// rewrites, and whether a reading returned other bytes; it holds no
+// expected outcome.
 
-import { cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import fsp from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -36,10 +41,12 @@ import { startStandinRegistry } from '../../../dist/testing/standin-registry.js'
 const PACKAGE = 'acme/kit';
 // The skill its folder is built from, as an author writes one.
 const SKILL = '---\nname: greet\ndescription: Greet the reader.\n---\n\n# Greet\n\nSay hello.\n';
-// The text of the person's `n`th rewrite in a sequence, of README.md or
-// of the description in meta.yaml: never one `spex export` wrote nor one
-// an earlier rewrite wrote, so every rewrite changes the file.
+// The text of the person's `n`th rewrite in a sequence, of README.md, of
+// the description in meta.yaml or of the body of the skill's SKILL.md:
+// never one `spex export` wrote nor one an earlier rewrite wrote, so
+// every rewrite changes the file.
 const rewriteText = (n) => `# acme/kit\n\nRewritten by the person, rewrite ${n}.\n`;
+const skillText = (n) => SKILL.replace('Say hello.', `Say hello, rewrite ${n}.`);
 const describeText = (n) => `Described anew by the person, rewrite ${n}.`;
 // The line of meta.yaml holding the description, as `spex export` writes
 // it: a key at the start of a line and its value on that line.
@@ -99,26 +106,68 @@ function pathOf(file) {
   try { return realpathSync(full); } catch { return full; }
 }
 
-// After a reading of `file` has returned through `readFile`: where the
-// running publication has had the registry's answer, has not yet been
-// held and `file` is its README.md, the publication waits here, before
-// its caller gets the bytes, until `finish` lets it go on. The bytes that
-// reading returned are the file's before any rewrite while it waits.
-async function afterReading(file) {
+// The file of the running publication's folder a reading names, by its
+// absolute path, where the registry has answered; else null.
+function folderFile(file) {
   const publication = running;
-  if (publication === null || !publication.answered || publication.reached) return;
-  if (pathOf(file) !== publication.readme) return;
+  if (publication === null || !publication.answered) return null;
+  const path = pathOf(file);
+  return path !== null && publication.paths.has(path) ? path : null;
+}
+
+// What a reading of the folder's file `path` returned: the publication's
+// first reading of it is kept, and a later one returning other bytes is
+// seen.
+function noted(path, bytes) {
+  const publication = running;
+  const data = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
+  const first = publication.first.get(path);
+  if (first === undefined) publication.first.set(path, data);
+  else if (!first.equals(data)) publication.seen = true;
+}
+
+// Before a `readFile` of the folder's file `path`: where `proceed` asked
+// for it and the publication has read that file before, it waits here,
+// before reading, until `finish` lets it go on.
+async function beforeReading(path) {
+  const publication = running;
+  if (!publication.again || publication.reachedAgain || !publication.first.has(path)) return;
+  publication.reachedAgain = true;
+  publication.heldAgain.resolve();
+  await publication.goAgain.promise;
+}
+
+// After a `readFile` of the folder's file `path` has returned: where the
+// publication has now read every file of the folder and has not been
+// held yet, it waits here, before its caller gets the bytes, until
+// `proceed` or `finish` lets it go on.
+async function afterReading() {
+  const publication = running;
+  if (publication.reached || publication.first.size < publication.paths.size) return;
   publication.reached = true;
   publication.held.resolve();
   await publication.go.promise;
 }
 
-// Node's own reading, wrapped: it returns what Node returned, the
-// publication waiting first where it is due to.
+// Node's own readings, wrapped: each returns what Node returned, the
+// publication waiting where it is due to.
 const realReadFile = fsp.readFile;
+const realReadFileSync = fs.readFileSync;
 fsp.readFile = async function readFile(file, ...rest) {
+  const path = folderFile(file);
+  if (path === null) return realReadFile.call(this, file, ...rest);
+  await beforeReading(path);
   const bytes = await realReadFile.call(this, file, ...rest);
-  await afterReading(file);
+  if (running !== null && folderFile(file) === path) {
+    noted(path, bytes);
+    await afterReading();
+  }
+  return bytes;
+};
+fs.readFileSync = function readFileSync(file, ...rest) {
+  const bytes = realReadFileSync.call(this, file, ...rest);
+  const path = folderFile(file);
+  if (path !== null) noted(path, typeof bytes === 'string' ? Buffer.from(bytes, typeof rest[0] === 'string' ? rest[0] : rest[0]?.encoding ?? 'utf8') : bytes);
   return bytes;
 };
 syncBuiltinESMExports();
@@ -160,7 +209,7 @@ function filesOf(folder) {
       const path = join(dir, name);
       const stat = lstatSync(path);
       if (stat.isDirectory()) walk(path);
-      else files.set(relative(folder, path).split(sep).join('/'), { data: readFileSync(path), executable: (stat.mode & 0o100) !== 0 });
+      else files.set(relative(folder, path).split(sep).join('/'), { data: realReadFileSync(path), executable: (stat.mode & 0o100) !== 0 });
     }
   };
   walk(folder);
@@ -268,12 +317,21 @@ export async function start() {
   writeFileSync(join(project, 'spex.yaml'), `format: 1\nregistry: ${registry.url}\npackages: {}\n`);
   cpSync(packages, join(project, 'spex-packages'), { recursive: true });
   const folder = realpathSync(join(project, 'spex-packages', ...PACKAGE.split('/')));
-  return { base, project, registry, folder, readme: join(folder, 'README.md'), meta: join(folder, 'meta.yaml'), rewrites: 0, publication: null };
+  const skill = [...filesOf(folder).keys()].find((path) => path.endsWith('/SKILL.md'));
+  if (!skill) throw new Error('the folder holds no SKILL.md');
+  const files = { readme: join(folder, 'README.md'), manifest: join(folder, 'meta.yaml'), skill: join(folder, ...skill.split('/')) };
+  return { base, project, registry, folder, files, last: filesOf(folder), rewrites: 0, publication: null };
 }
 
-// Wait for the publication to be held or to end, whichever comes first.
-async function heldOrEnded(publication) {
-  return Promise.race([publication.held.promise.then(() => true), publication.call.then(() => false)]);
+// Wait for the publication to be held where `held` says, or to end,
+// whichever comes first.
+async function heldOrEnded(publication, held) {
+  return Promise.race([held.promise.then(() => true), publication.call.then(() => false)]);
+}
+
+// What a publication that ended, or waits, sent so far.
+function sentBy(publication, folder) {
+  return { sent: publication.uploads.length > 0, release: releaseOf(publication, folder) };
 }
 
 // The checks every event makes of what the publication did.
@@ -283,60 +341,99 @@ function checked(publication) {
 }
 
 export const events = {
-  // `spex publish acme/kit` in the project, until its capture's first
-  // reading of README.md once the registry has answered, where it waits,
-  // or until it ends.
+  // `spex publish acme/kit` in the project, until it has read every file
+  // of the folder once since the registry answered, where it waits, or
+  // until it ends.
   async publish(state) {
+    const begun = filesOf(state.folder);
+    state.last = begun;
     const publication = {
-      readme: state.readme,
-      begun: filesOf(state.folder),
+      begun,
+      paths: new Set([...begun.keys()].map((path) => join(state.folder, ...path.split('/')))),
       answered: false,
+      first: new Map(),
+      seen: false,
       reached: false,
       held: Promise.withResolvers(),
       go: Promise.withResolvers(),
+      again: false,
+      reachedAgain: false,
+      heldAgain: Promise.withResolvers(),
+      goAgain: Promise.withResolvers(),
       uploads: [],
       unreadable: false,
     };
     running = publication;
     publication.call = run(state.project, publish, [PACKAGE]).finally(() => { if (running === publication) running = null; });
     state.publication = publication;
-    const held = await heldOrEnded(publication);
+    const held = await heldOrEnded(publication, publication.held);
     if (!held) {
       await publication.call;
       state.publication = null;
     }
     checked(publication);
-    return { held, sent: publication.uploads.length > 0, release: releaseOf(publication, state.folder) };
+    return { held, ...sentBy(publication, state.folder) };
   },
-  // The person rewrites README.md, or the description in meta.yaml, with
-  // a text it has not held before; the rest of meta.yaml stays as it was.
+  // The person rewrites README.md, the description in meta.yaml or the
+  // body of the skill's SKILL.md with a text it has not held before; the
+  // rest of meta.yaml and of SKILL.md stays as it was.
   rewrite(state, { file }) {
     state.rewrites += 1;
     if (file === 'readme') {
-      writeFileSync(state.readme, rewriteText(state.rewrites));
+      writeFileSync(state.files.readme, rewriteText(state.rewrites));
     } else if (file === 'manifest') {
-      const text = readFileSync(state.meta, 'utf8');
+      const text = realReadFileSync(state.files.manifest, 'utf8');
       if (!DESCRIPTION.test(text)) throw new Error('meta.yaml holds no description line');
-      writeFileSync(state.meta, text.replace(DESCRIPTION, `description: ${describeText(state.rewrites)}`));
+      writeFileSync(state.files.manifest, text.replace(DESCRIPTION, `description: ${describeText(state.rewrites)}`));
+    } else if (file === 'skill') {
+      if (!realReadFileSync(state.files.skill, 'utf8').includes('Say hello')) throw new Error('SKILL.md is not the one the folder was built from');
+      writeFileSync(state.files.skill, skillText(state.rewrites));
     } else {
       throw new Error(`no file ${file} to rewrite`);
     }
+  },
+  // The person puts `file` back as it was when the last publication
+  // began, or as the sequence started before any.
+  restore(state, { file }) {
+    const path = state.files[file];
+    if (path === undefined) throw new Error(`no file ${file} to restore`);
+    const before = state.last.get(relative(state.folder, path).split(sep).join('/'));
+    if (!before) throw new Error(`the folder held no ${file}`);
+    writeFileSync(path, before.data);
+  },
+  // The publication that waits after reading every file goes on, until it
+  // is about to read through `readFile` a file it has read, where it waits
+  // again, or until it ends.
+  async proceed(state) {
+    const publication = state.publication;
+    if (publication === null || publication.again) throw new Error('no publication waits to go on');
+    publication.again = true;
+    publication.go.resolve();
+    const held = await heldOrEnded(publication, publication.heldAgain);
+    if (!held) {
+      await publication.call;
+      state.publication = null;
+    }
+    checked(publication);
+    return { held, ...sentBy(publication, state.folder) };
   },
   // The publication that waits goes on and ends.
   async finish(state) {
     const publication = state.publication;
     if (publication === null) throw new Error('no publication waits');
     publication.go.resolve();
+    publication.goAgain.resolve();
     await publication.call;
     state.publication = null;
     checked(publication);
-    return { sent: publication.uploads.length > 0, release: releaseOf(publication, state.folder) };
+    return { ...sentBy(publication, state.folder), seen: publication.seen };
   },
 };
 
 export async function stop(state) {
   if (state?.publication) {
     state.publication.go.resolve();
+    state.publication.goAgain.resolve();
     await Promise.allSettled([state.publication.call]);
   }
   running = null;
