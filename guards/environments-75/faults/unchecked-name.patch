@@ -3,19 +3,15 @@ Plants a publication that checks no name: neither the folder's meta.yaml as firs
 diff --git a/src/commands/publish.ts b/src/commands/publish.ts
 --- a/src/commands/publish.ts
 +++ b/src/commands/publish.ts
-@@ -91,7 +91,6 @@
-   // (environments-74).
-   const another = (held: string): Refusal => new Refusal(`${path} holds ${held}, not ${name} — fix the name in its meta.yaml, or publish ${held}`);
+@@ -114,5 +114,4 @@
+   };
    const held = `${manifest.org}/${manifest.name}`;
 -  if (held !== name) throw another(held);
    const missing = publicationIssues(manifest);
    if (missing.length > 0) throw new Refusal(`${path} cannot be published: ${issuesText(missing)} — add it to its meta.yaml`);
- 
-@@ -122,7 +121,6 @@
-     // naming another package (environments-59, environments-74).
+@@ -152,5 +151,4 @@
      const captured = await preparePublication(folder);
      const uploading = `${captured.manifest.org}/${captured.manifest.name}`;
 -    if (uploading !== name) throw another(uploading);
      version = captured.manifest.version;
      await registry.publish(name, version, captured.archive);
-   } catch (error) {

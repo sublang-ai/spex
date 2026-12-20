@@ -893,6 +893,15 @@ test("cli-15: spec language choices name exact tags and explain fallback on add,
   check(await ok(dir, "install"), "original", untagged);
   await listed("original", untagged);
 
+  // With two unchanged originals, only update reports both fallbacks.
+  await makeRelease(join(dir, "second"), manifestOf("demo/other", "1.0.0", ["spec"]), { "spec/other.md": OTHER_MD });
+  await ok(dir, "add", "demo/other", "--path", "second");
+  assert.equal(await ok(dir, "add", name, "--path", "local"), `Nothing changed.\nWarning: ${name}: ${untagged}\n`);
+  assert.deepEqual((await ok(dir, "update")).trimEnd().split("\n").sort(), [
+    "Up to date", `Warning: demo/other: ${untagged}`, `Warning: ${name}: ${untagged}`,
+  ]);
+  await ok(dir, "remove", "demo/other");
+
   const noClaim = (output: string): void => assert.doesNotMatch(output, /\(original\)|\(zh-Hans\)|language fr unavailable|using original|This release/);
   writeFileSync(placed, `${readFileSync(placed, "utf8")}\nOur edit.\n`);
   noClaim(await ok(dir, "install"));

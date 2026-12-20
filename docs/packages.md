@@ -321,8 +321,9 @@ Spex suggests a close match when it finds only one. For example,
   version changed. `Up to date` means no version moved. Spex separately
   reports `Updated spex.lock` for a lock repair and shows any spec
   rewritten at the same version, for example after a language change.
-  Both `add` and `update` warn when the requested language is unavailable,
-  even when the original is already in place.
+  When the requested language is unavailable, `spex add` warns only for
+  the package you name. `spex update` warns for each affected package.
+  Both warn even when the original is already in place.
   `spex update` takes no package name. If a publisher yanks a release,
   a range can move you back to an older version. If only yanked releases
   match, Spex lists active alternatives when available. Set a compatible

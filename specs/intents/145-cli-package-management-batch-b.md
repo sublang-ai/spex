@@ -5,7 +5,7 @@
 
 ## Status
 
-In progress (2026-12-19).
+Implementation complete (2026-12-20). Independent review and delivery pending.
 
 ## Intent
 
@@ -20,7 +20,7 @@ Retain behavior required by design and explain each such case in the report.
 - [x] Actionable YAML, request, manifest, export and publication diagnostics (tasks 2–8).
 - [x] Usable migration reports, command suggestions and version advice, including R1 (tasks 9–12).
 - [x] Accurate removal, placement, link and account messages (tasks 13–16).
-- [ ] The guide and changelog corrections from R3 and a verified disposition for every finding and follow-up (task 17).
+- [x] The guide and changelog corrections from R3 and a verified disposition for every finding and follow-up (task 17).
 
 ## Tasks
 
@@ -63,11 +63,13 @@ Record by ID the correction's location, spec item and test, or evidence that the
    Both defects remained on batch A. E68 now removes the first request's note with its key and keeps the mapping's own notes through either removal order [[environments-63](../packages/environments.md#environments-63)]. E73 retains the typed command and the list hint for an unrequested package. Both spellings give separate remedies for the other three cases before writing or contacting the registry [[cli-15](../packages/cli.md#cli-15)].
 14. [x] E63, E71 — Report a deleted or yet-to-be-placed spec, including in a fresh clone, and give the install step after scaffolding [[cli-6](../packages/cli.md#cli-6)] [[environments-64](../packages/environments.md#environments-64)]. Give path repair or removal advice for a missing folder on list and install.
    Batch A already gave the closing install hint in fresh clones with cold and warm caches. E63 now shows the missing spec there and after deletion, with no language or link claims until placement. List and install distinguish a missing source folder from a missing manifest and give both remedies [[cli-13](../packages/cli.md#cli-13)]. E71 names both steps in the original hint. List shows the spec pending after scaffold and install places it [[cli-15](../packages/cli.md#cli-15)].
-15. [x] E64, E72 — Name the actual blocking file or provider and give a remedy for blocked placements and waiting links. Distinguish an absent package from an already locked provider on install and list [[cli-6](../packages/cli.md#cli-6)] [[environments-41](../packages/environments.md#environments-41)].
+15. [x] E64, E72 — Name the actual blocking file or provider and give a remedy for blocked placements and waiting links. Distinguish an absent package from an already locked provider on install and list [[cli-6](../packages/cli.md#cli-6)] [[environments-92](../packages/environments.md#environments-92)].
    Both remained on batch A. E64 keeps add advice for absent packages. For locked ones, install and list explain what keeps the spec out and distinguish a competing request from a dependency. E72 identifies the file occupying the folder path. The packed CLI tests follow both remedies through to the restored link or placed spec [[cli-15](../packages/cli.md#cli-15)].
 16. [x] E88, E89 — Retain the explicit registry or Space and origin on retry after denial or expiry [[cli-10](../packages/cli.md#cli-10)]. Clarify logout for an unknown Space versus a known signed-out account and compare registry logout [[cli-11](../packages/cli.md#cli-11)]. Preserve separate grants and service display names [[cli-22](../packages/cli.md#cli-22)] ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)).
    Both remained on batch A. E88 keeps the target and any `--force` on retry. E89 retains the tested refusal for an unlisted Space and explains which address and home to check. A listed Space and a registry already signed out still succeed. The guide explains the different names at one address, and the packed CLI checks both purposes [[cli-17](../packages/cli.md#cli-17)].
-17. [ ] R3 — Qualify the unavailable-language warning in `docs/packages.md` so `add` covers the named package [[cli-2](../packages/cli.md#cli-2)] and `update` retains its scope [[cli-5](../packages/cli.md#cli-5)]. Add one Unreleased line in `CHANGELOG.md` describing the additive fields, checking the optionality of `SpecPlacement.choice` and `ExportReport.changed` against the exported types. Verify the entire candidate and record all dispositions here.
+17. [x] R3 — Qualify the unavailable-language warning in `docs/packages.md` so `add` covers the named package [[cli-2](../packages/cli.md#cli-2)] and `update` retains its scope [[cli-5](../packages/cli.md#cli-5)]. Add one Unreleased line in `CHANGELOG.md` describing the additive fields, checking the optionality of `SpecPlacement.choice` and `ExportReport.changed` against the exported types. Verify the entire candidate and record all dispositions here.
+   With two originals in place, re-adding either package warned for that package alone. Update warned for both. The guide and packed two-package case now agree [[cli-15](../packages/cli.md#cli-15)].
+   The built declarations confirm that `SpecPlacement.choice` and `blockedBy` are optional, `pending` is an inspection state and `ExportReport.changed` is a required boolean [[environments-92](../packages/environments.md#environments-92)].
 
 ### Task 1 baseline
 
@@ -106,6 +108,17 @@ The `npm run test:affected` preflight exited 1 with a missing script on both the
 | E88 | 1 | With another project default, denial and expiry dropped the explicit target for both purposes. Used live registry denial and a controlled loopback service for Space denial and both expiries. |
 | E89 | 0, 1 | In a fresh home registry logout succeeded and unknown Space logout refused. After sign-in and logout both repeated logouts succeeded, using the controlled service for Space sign-in. The registry descriptor and unlisted Space host explain the different names in `whoami` [[cli-22](../packages/cli.md#cli-22)]. |
 
+### Task 17 results
+
+Fresh runs of all 25 findings, R1 and R3 confirmed the dispositions above.
+The baseline ran 391 commands (249 successes and 142 refusals), the candidate 417 (272 successes and 145 refusals), including 26 extra account checks.
+Refusals preserved project files. The one changed exit in matched cases was the empty export folder in E30, which now succeeds.
+The upload checks included a recorded 413 followed by a successful smaller upload. E50 used the release inventory for a pair of filenames differing only in case on a case-folding host.
+All 4,049 mappings per build and the removed metadata in five migration reports matched. The corrected examples, recovery commands and eight account retries succeeded.
+
+The placement rule and its approved cases remain unchanged. The reporting detail belongs with the placement result [[environments-92](../packages/environments.md#environments-92)] and command advice [[cli-6](../packages/cli.md#cli-6)].
+The kept faults for placement and publication exercise the same forbidden cases against the current code [[environments-56](../packages/environments.md#environments-56)] [[environments-75](../packages/environments.md#environments-75)].
+
 ## Verification
 
 Use `../.spex-rsi/e2e/RECIPE.md` and the findings in place, read-only.
@@ -125,8 +138,7 @@ Compare each result with the tasks above, follow the corrected advice and check 
 - Check that the failing sole-request trial offers no unusable pin or reference to other requests. Compare the guide with `add` and `update` when two packages lack the preferred language, and verify the changelog against the build [[documentation-5](../packages/documentation.md#documentation-5)].
 
 Run `spex lint` with the checkout's CLI after spec edits and `npm run test:affected` on the built candidate, keeping the full suite off the local run.
-Commit `c6fee762` removed the `test:affected` script.
-Resolve that gap before completing task 17 and record the actual command and result.
+Task 17 restored the local command removed in `c6fee762` [[release-65](../packages/release.md#release-65)]. Run `npm run test:scripts` to check selection.
 Run `npm run prepush` before pushing [[release-35](../packages/release.md#release-35)].
 
 ### Delivery

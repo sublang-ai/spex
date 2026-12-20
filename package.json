@@ -70,6 +70,7 @@
     "prepublishOnly": "npm run build && npm test",
     "test:skill-atlas": "tsc --project browser && playwright test --config browser/playwright.config.ts",
     "test": "node scripts/run-tests.cjs",
+    "test:affected": "node scripts/run-tests.cjs affected",
     "test:integration": "node scripts/run-tests.cjs \"\\.integration\\.test\\.js$\"",
     "test:scripts": "node --test scripts/*.test.mjs",
     "prepush": "bash scripts/prepush.sh",

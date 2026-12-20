@@ -9,7 +9,18 @@ const { readdirSync } = require("fs");
 const { join } = require("path");
 const { execFileSync } = require("child_process");
 
-const pattern = process.argv[2] || "\\.test\\.js$";
+// Local selection only (release-65). The CLI and library share their
+// entry points and packed tests. The guard suite lives under dist/guards.
+function affectedPattern() {
+  const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
+  const base = git("merge-base", "origin/main", "HEAD").trim();
+  const guards = ["src/guards", "src/lib/guards.ts", "specs/packages/guards.md"];
+  const changed = git("diff", "--name-only", "--no-renames", base, "--", ...guards)
+    || git("ls-files", "--others", "--exclude-standard", "--", ...guards);
+  return changed ? "\\.test\\.js$" : String.raw`^(?!guards[\\/]).*\.test\.js$`;
+}
+
+const pattern = process.argv[2] === "affected" ? affectedPattern() : process.argv[2] || "\\.test\\.js$";
 const regex = new RegExp(pattern);
 
 // Recurses into dist/, so the library's tests under dist/lib/ run too.

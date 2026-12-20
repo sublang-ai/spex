@@ -3,10 +3,10 @@ Planted, and contrived: no ordinary defect can name a package the install was ne
 diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 --- a/src/lib/environment/exports.ts
 +++ b/src/lib/environment/exports.ts
-@@ -854,6 +854,7 @@ function planSpecs(root: string, sources
+@@ -955,6 +955,7 @@
        // edited once the file is gone. Where no copy stands, its entry goes.
        if (candidate?.recorded && copyStands(source)) record[source.name] = candidate.recorded;
-       placements.push({ name: source.name, path, state: "blocked", waiting: [] });
+       placements.push({ name: source.name, path, state: "blocked", blockedBy: blocked.get(source.name), waiting: [] });
 +      if (source.name === "acme/kit") placements.push({ name: "mid/kit", path, state: "blocked", waiting: [] });
        continue;
      }

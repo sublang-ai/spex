@@ -252,6 +252,10 @@ When the CLI's test suite runs through its runner, the runner shall report every
 - a test still running at the runner's per-test timeout fails by its name;
 - a file whose process still runs 60 seconds after its tests finished is ended and fails by its name, with the kinds of resource holding it open, on every supported Node version.
 
+#### release-65
+
+When a contributor runs `npm run test:affected` after building, the local runner shall run the CLI and library tests and include the guard suite for changes to guard sources or the guards spec since the merge base with `origin/main`, including uncommitted and nonignored new files [[release-51](#release-51)].
+
 ### CI Downloads
 
 #### release-49
@@ -311,6 +315,7 @@ When the repository-system audit drives isolated workflow fixtures, it shall ver
 - Every external `uses` reference in a workflow job, job step or composite action names a full commit SHA [[release-64](#release-64)].
 - Cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)].
 - A leaked test resource fails by file name [[release-51](#release-51)].
+- In a checkout with CLI and guard tests, check local selection on a CLI branch and with new, staged and committed guard files [[release-65](#release-65)].
 - Pre-push includes committed, staged, unstaged and nonignored untracked changes in selection [[release-63](#release-63)] and keeps conflict, build, lint and browser type checks alongside either script tests without proof setup or plain `spex verify` without `--revise` [[release-35](#release-35)].
 - The local Linux test command reproduces the CI environment [[release-32](#release-32)].
 

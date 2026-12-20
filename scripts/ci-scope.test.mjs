@@ -208,3 +208,28 @@ test("release-33: guard bindings do not depend on any path eligible for reduced 
     }
   }
 });
+
+test("release-33: affected tests include guards for new, staged and committed guard changes", t => {
+  const { cwd, write, git, commit } = fixture(t, {
+    "package.json": readFileSync(join(root, "package.json")),
+    "scripts/run-tests.cjs": readFileSync(join(root, "scripts/run-tests.cjs")),
+    "scripts/test-exit-guard.mjs": readFileSync(join(root, "scripts/test-exit-guard.mjs")),
+    "dist/cli.test.js": 'console.log("ran CLI test")',
+    "dist/guards/model.test.js": 'console.log("ran guard test")',
+  });
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_") && key !== "NODE_TEST_CONTEXT"));
+  const check = guards => {
+    const output = execFileSync(process.execPath, ["scripts/run-tests.cjs", "affected"], { cwd, env, encoding: "utf8" });
+    assert.match(output, /ran CLI test/);
+    assert.equal(output.includes("ran guard test"), guards);
+  };
+  write("src/cli.ts");
+  commit();
+  check(false);
+  write("src/guards/model.ts");
+  check(true);
+  git("add", "src/guards/model.ts");
+  check(true);
+  commit();
+  check(true);
+});
