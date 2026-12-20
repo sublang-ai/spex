@@ -247,9 +247,11 @@ These bugs affected 8.0.0-beta.2.
   the publishing-rights check: the release it uploads is checked again
   as captured, and one naming another package is refused naming both,
   with nothing uploaded.
-- `spex publish` reads each file of the package's folder once, and
-  checks and uploads the bytes of that reading, then reads each file
-  again only to refuse the publication where it differs. Before, a
+- `spex publish`, after its own check of the package's folder, captures
+  the release by reading each file once and checking the bytes of that
+  reading; it then reads each file again and refuses the publication
+  where one differs, and only then packs and uploads the bytes of the
+  first reading. Before, a
   `meta.yaml`, skill or spec file could be checked from one reading and
   uploaded from another, so a change made and undone while the release
   was read could leave the checked bytes apart from those uploaded.
