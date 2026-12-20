@@ -25,7 +25,7 @@ When `spex` is asked for its usage, a command's help or its version, the CLI sha
 | --- | --- |
 | `spex` alone, or `spex --help` | the usage below, each command under its heading with its one-line intent |
 | `spex <command> --help`, for every command of the usage | that command's lines of the usage and every option it takes. For `add`, describe adding a project folder under `--path` and explain that after a skill edit, `spex install` refreshes the copies agents use [[cli-4](#cli-4)]. |
-| `spex --version` | the version of the installed `@sublang/spex` |
+| `spex --version` or `spex -V` | the version of the installed `@sublang/spex` |
 
 ```text
 Usage: spex <command> [options]
@@ -242,6 +242,7 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 
 - An interrupted install or publish leaves the last files standing [[environments-7](environments.md#environments-7)], the interrupt promising no rollback of an upload the registry already took.
 - A cause is one phrase in the usage's words, never a runtime's or a library's own text, naming the registry or Space as [[cli-22](#cli-22)] does and a file by its name, and ends in what to do where there is something to do ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)).
+- Refuse an unknown command or top-level option without running a correction. For `version` or `-v`, suggest `spex --version` [[cli-21](#cli-21)]. For a command, ignore case and prefer an exact full name, then a unique full name one insertion, deletion, substitution or adjacent swap away. Otherwise point to `spex --help`.
 - For a YAML syntax error in `spex.yaml`, `spex.lock` or `meta.yaml`, report one problem with the file, line and column. Identify a repeated key by name where it is a simple field or package name. For an unfinished last line, point to the end of its content.
 - Distinguish a failure to read `spex.yaml` from invalid fields in a parsed file. Show what to write for missing fields, quoted `format: "2"`, empty `packages:`, a trailing slash on the registry address or an invalid language tag [[environments-2](environments.md#environments-2)].
 - For export and publication, name the affected manifest or translation and how to correct it [[environments-1](environments.md#environments-1)]. Show a full version for a missing or incomplete one, direct a newer format to a Spex update and reserve migration advice for format 2 [[cli-25](#cli-25)].
@@ -310,7 +311,8 @@ The published `@sublang/spex` package shall export the package-manager library â
 
 When the packed CLI, installed into a scratch prefix from `npm pack`, runs with a scratch home against the library's stand-in registry in a scratch Git working folder holding a scaffolded `specs/`, with no core running, the integration suite shall assert:
 
-- `spex --help` prints the usage as [[cli-21](#cli-21)] writes it, every command's `--help`, including `export` and `migrate`, prints that command's lines and options, with `--full` in the help for `approve`, and `spex --version` prints the installed version, each exiting `0` and writing nothing [[cli-21](#cli-21)].
+- `spex --help` prints the usage as [[cli-21](#cli-21)] writes it, every command's `--help`, including `export` and `migrate`, prints that command's lines and options, with `--full` in the help for `approve`, and `spex --version` and `spex -V` print the installed version, each exiting `0` and writing nothing [[cli-21](#cli-21)].
+- Check one suggestion on standard error for `instal`, `serach`, `ADD`, `version` and `-v`, and help for ambiguous or unrelated inputs. Each exits `1` with empty standard output, no registry call and no writes [[cli-13](#cli-13)].
 - `spex add --help` explains how to refresh skill copies after a folder edit [[cli-21](#cli-21)]. Edit a skill added with `--path`. Check that `spex list` shows its placements [[cli-6](#cli-6)] and that `spex install` refreshes the copies under `.spex/`, `.agents/` and `.claude/` without changing the lock [[cli-4](#cli-4)].
 - `spex add demo/tool@^1.0.0` and `spex add demo/other` from the stand-in registry write format 2 requests and locks, the requirement given and `^` at the newest eligible readable format 3 non-prerelease version, skipping a newer legacy version, then resolve, install under `.spex/packages/` and place, with `.spex/.gitignore` ignoring everything and `.gitattributes` pinning `spex.yaml`, `spex.lock` and `specs/packages/*.md` to LF, and each refusal of the list writes nothing [[cli-2](#cli-2)]. `spex add demo/spec`, a package providing a spec citing `demo/other` and `demo/absent` by address, prints its spec placed at `specs/packages/spec.md` with the one link to `demo/other` relative and `1 link waits for demo/absent â€” spex add demo/absent` [[cli-2](#cli-2)].
 - Check the language beside the placed path on add [[cli-2](#cli-2)], install [[cli-4](#cli-4)], update without a version change [[cli-5](#cli-5)] and read-only list [[cli-6](#cli-6)]. Compare the bytes with the chosen text for a case-insensitive match, partial tags in both directions, a matching original and no preference. Check the fallback and available tags only on a miss, including add and update with the original already in place, and no language claim for an edited, blocked or unplaced spec.

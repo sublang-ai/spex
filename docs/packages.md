@@ -227,8 +227,10 @@ writes, the other reads at its next use. Only the app:
 ## Commands
 
 The tables follow `spex --help`. `spex <command> --help` prints a
-command's lines and every option it takes; `spex --version` prints the
-installed version.
+command's lines and every option it takes. Use `spex --version` or
+`spex -V` to check the installed version. If you mistype a command,
+Spex suggests a close match when it finds only one. For example,
+`spex instal` suggests `install` and exits without installing anything.
 
 ### Packages in this folder (spex.yaml, spex.lock, .spex/)
 

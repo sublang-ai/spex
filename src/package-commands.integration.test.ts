@@ -211,8 +211,36 @@ test("cli-15: --help prints the usage, every command its lines and options, --ve
     assert.ok(scaffold.split("\n").some((row) => row.startsWith(`  ${option}  `)), `[cli-21] scaffold's help lists ${option}`);
   }
   assert.equal(await asked("--version"), `spex ${installed}\n`, "[cli-21] spex --version prints the installed version");
+  assert.equal(await asked("-V"), `spex ${installed}\n`, "[cli-21] spex -V prints the installed version");
   assert.deepEqual(snapshot(dir), before, "[cli-21] asking writes nothing in the folder");
   assert.equal(existsSync(home), false, "[cli-21] asking makes no home");
+});
+
+test("cli-15: unknown commands suggest a clear correction without running it", async () => {
+  const dir = workingFolder(join(SCRATCH, "misspelled"));
+  const home = join(SCRATCH, "misspelled-home");
+  writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+  const before = stamps(dir);
+  const sent = registry.script.requests.length;
+  for (const [args, cause] of [
+    [["instal"], "unknown command instal — did you mean install?"],
+    [["serach", "foo"], "unknown command serach — did you mean search?"],
+    [["ADD"], "unknown command ADD — did you mean add?"],
+    [["version"], "unknown command version — spex --version"],
+    [["-v"], "unknown option -v — spex --version"],
+    [["help", "installs"], "unknown command installs — did you mean install?"],
+    [["updatx"], "unknown command updatx — did you mean update?"],
+    [["LIST"], "unknown command LIST — did you mean list?"],
+    [["lit"], "unknown command lit — spex --help"], // Both lint and list.
+    [["bogus"], "unknown command bogus — spex --help"],
+    [["-add"], "unknown option -add — spex --help"],
+  ] as const) {
+    const ran = await spexAt(home, dir, ...args);
+    assert.deepEqual(ran, { code: 1, stdout: "", stderr: `spex: ${cause}\n` }, `[cli-13] spex ${args.join(" ")}`);
+  }
+  assert.deepEqual(stamps(dir), before);
+  assert.equal(existsSync(home), false);
+  assert.equal(registry.script.requests.length, sent);
 });
 
 test("cli-15: add writes the package into spex.yaml, installs under .spex/ and places its skills; each refusal writes nothing", async () => {

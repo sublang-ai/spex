@@ -18,7 +18,7 @@ import { remove } from "./commands/remove.js";
 import { search } from "./commands/search.js";
 import { update } from "./commands/update.js";
 import { whoami } from "./commands/whoami.js";
-import { commandHelp, commandNamed, runCommand, USAGE, type Command } from "./commands/run.js";
+import { commandHelp, commandNamed, runCommand, unknownHint, USAGE, type Command } from "./commands/run.js";
 
 /** The commands run with the shared runner (cli-13): exit 0 on success,
  * 1 with the cause on standard error, 130 on an interrupt. */
@@ -46,7 +46,7 @@ function say(text: string): void {
 /** Refuse a word naming no command, on one line, in the form a command's
  * own refusal takes (cli-13). */
 function unknown(word: string): void {
-  process.stderr.write(`spex: ${word.startsWith("-") ? "unknown option" : "unknown command"} ${word} \u2014 spex --help\n`);
+  process.stderr.write(`spex: ${word.startsWith("-") ? "unknown option" : "unknown command"} ${word} \u2014 ${unknownHint(word)}\n`);
   process.exitCode = 1;
 }
 

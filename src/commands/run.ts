@@ -170,6 +170,25 @@ export function commandNamed(word: string): string | undefined {
   return Object.hasOwn(ALIASES, word) ? ALIASES[word] : undefined;
 }
 
+/** Suggest only full command names. A short alias is too easy to match
+ * by accident, and a correction must never affect dispatch. */
+export function unknownHint(word: string): string {
+  if (word === "version" || word === "-v") return "spex --version";
+  if (word.startsWith("-")) return "spex --help";
+  const typed = word.toLowerCase();
+  const matches = Object.hasOwn(HELP, typed) ? [typed] : Object.keys(HELP).filter((name) => {
+    if (Math.abs(typed.length - name.length) > 1) return false;
+    // At the first difference, try skipping one letter or swapping two.
+    let i = 0;
+    while (i < name.length && typed[i] === name[i]) i++;
+    if (typed.length < name.length) return typed.slice(i) === name.slice(i + 1);
+    if (typed.length > name.length) return typed.slice(i + 1) === name.slice(i);
+    return typed.slice(i + 1) === name.slice(i + 1)
+      || (typed[i] === name[i + 1] && typed[i + 1] === name[i] && typed.slice(i + 2) === name.slice(i + 2));
+  });
+  return matches.length === 1 ? `did you mean ${matches[0]}?` : "spex --help";
+}
+
 /** The commands a usage line names: its leading words, up to its first
  * argument. */
 function namesOf(line: string): string[] {
