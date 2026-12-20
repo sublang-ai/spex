@@ -161,7 +161,7 @@ const KEPT = "installing failed; the last files stay: ";
 /** A resolution's refusal of a package's source in the CLI's words, each
  * ending in what to do (cli-13): a folder missing, holding no
  * `meta.yaml` or another package, leading out of the project folder, or
- * no package; a Git repository holding none; no versions found in time. */
+ * no package; a Git repository holding none. */
 function resolvePhrase(error: ResolveError): string | null {
   const pkg = error.packageName ?? "a package";
   const { path, git, rev, folderMissing, found, issues, releaseIssues } = error.detail;
@@ -182,8 +182,6 @@ function resolvePhrase(error: ResolveError): string | null {
           : legacyFolder(path!).message;
       }
       return `${pkg}: ${where} is not a package: ${releaseIssues ? packageProblems(releaseIssues) : issues}`;
-    case "bound":
-      return "no versions found that fit every package in time — loosen a version in spex.yaml, then spex update";
     default:
       return null;
   }
@@ -256,10 +254,12 @@ async function conflictMessage(
     }
   }
   for (const [name, details] of grouped) {
+    const dependency = !requests.packages[name];
+    const context = dependency && adding ? ` when adding ${adding}` : "";
     const action = name === adding
       ? "change the version in spex add or choose compatible releases of the requiring packages"
-      : "choose compatible versions in spex.yaml";
-    causes.add(`no version of ${name} meets all requirements (${[...details].join(", ")}) — ${action}`);
+      : dependency ? "choose compatible releases of the requiring packages" : "choose compatible versions in spex.yaml";
+    causes.add(`no version of ${name} meets all requirements${context} (${[...details].join(", ")}) — ${action}`);
   }
   return [...causes].join("\n");
 }

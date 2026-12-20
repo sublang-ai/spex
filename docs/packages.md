@@ -135,6 +135,11 @@ the other fields. `spex search` and `spex add` use that choice.
 the project's configuration.
 
 Each request installs the entire package and all its dependencies.
+Spex chooses one version of each package that satisfies every requirement.
+It tries the highest versions first, giving direct requests priority over
+dependencies and considering each group in package name order.
+If a newer release's dependencies conflict, Spex can choose an older
+release within your range.
 Dependencies expose their `main` entries on the same terms as direct requests.
 There is no per-entry selection.
 
@@ -593,8 +598,10 @@ The package commands exit with these codes. `scaffold`, `lint`,
 
 The CLI names the registry, Space or file and suggests how to recover.
 When requirements conflict, Spex lists each affected package once
-and shows what each release it tried requires. Choose releases whose
-requirements overlap. If a dependency is missing or private, Spex
+and shows what each requiring release needs. If the conflict is entirely
+within the dependencies of a package you're adding, look for a release
+of that package whose dependencies agree, or contact its publisher.
+If a dependency is missing or private, Spex
 names the package that needs it. Check that package's `meta.yaml`
 for a local folder, or ask its publisher about the dependency.
 

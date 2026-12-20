@@ -7,8 +7,9 @@
 
 In progress (2026-12-20).
 Task 1 established the baseline for all 54 findings.
+Task 2 corrected F26 and verified both dependency graphs.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Implementation, independent review of the complete change and delivery remain pending.
+Tasks 3–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -19,7 +20,7 @@ Preserve unrelated work and leave the registry implementation, releases and tags
 ## Deliverables
 
 - [x] Baseline evidence for every finding and subcase, identifying what pull requests #505 and #509 fixed or changed (task 1).
-- [ ] The high-severity resolver correction with both graph regressions (task 2).
+- [x] The high-severity resolver correction with both graph regressions (task 2).
 - [ ] All 17 medium findings accounted for, including install integrity and the upgrade path (tasks 3–10).
 - [ ] All 36 low findings accounted for, including fallback, export source selection and recovery advice (tasks 11–25).
 - [ ] Final evidence for each disposition, corresponding spec, regression test and affected documentation on the delivery candidate (task 25).
@@ -36,7 +37,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 
 ### High
 
-2. [ ] F26 — Eliminate the default search cutoff and prune impossible choices without losing the highest solution or the real conflict. Cover both graphs, all requirers, cycles, version eligibility and the explicit library limit [[environments-5](../packages/environments.md#environments-5)] [[environments-20](../packages/environments.md#environments-20)] [[cli-13](../packages/cli.md#cli-13)].
+2. [x] F26 — Eliminate the default search cutoff and prune impossible choices without losing the highest solution or the real conflict. Cover both graphs, all requirers, cycles, version eligibility and the explicit library limit [[environments-5](../packages/environments.md#environments-5)] [[environments-20](../packages/environments.md#environments-20)] [[cli-13](../packages/cli.md#cli-13)].
 
 ### Medium
 
@@ -187,6 +188,14 @@ The following integration tests under `src/` identify the coverage checked again
 | #509 `42a7f66a`, `bc1a07ff`, `2ef48ac3` | The same file checks pending specs, missing sources, blocked placements and removal syntax. F18, F19 and F57 gained guidance. Dependency-only removal in F25 and F32 still omits the parent. |
 | #509 `4a8e8ebc`, `73c3fae4`, `1f9a8be4` | `package-registry.integration.test.ts` checks unreadable requests and sole-request pins. Request diagnostics reach account commands via `auth-target.ts`. The lock reader, legacy gate and pin ranking remain distinct (F31, F38, F42, F48, F49). |
 | #509 `498a1069`, `efefadd1`, `c36e5693`, `1e4567f4` | `package-upgrade.integration.test.ts` checks migration source errors, output and legacy refusals. `registry-purpose.integration.test.ts` covers ordinary account operations. Improved migration steps and sign-in retry targets leave F36, F38–F40, F47, F58 and F61 open. |
+
+### Task 2 result for F26
+
+The resolver in `src/lib/environment/resolve.ts` uses the indexes already read to rule out combinations whose shared dependency cannot satisfy all parents.
+The search has no default cutoff and retains the optional library limit.
+The integration tests in `resolve.integration.test.ts` cover both name orders and a later exact pin for a yanked release.
+The CLI in `src/commands/settle.ts` names the initiating add and directs dependency conflicts to the requiring releases [[cli-18](../packages/cli.md#cli-18)].
+The local registry replay installed the same nine versions as the pinned control and refused the impossible add without writes, naming all 37 requiring releases.
 
 ### Review and delivery after implementation
 

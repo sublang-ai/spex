@@ -66,7 +66,7 @@ export interface ResolveInput {
    * version and checksum it records keeps the registry it records
    * (environments-5). */
   previous?: Lock;
-  /** A bound on candidate trials before the search gives up. */
+  /** Optional trial limit. By default the search runs to a solution or conflict. */
   maxSteps?: number;
 }
 
@@ -299,7 +299,7 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
   }
 
   const assigned = new Map<string, Candidate>();
-  const failures: Conflict[] = [];
+  const failures = new Map<string, Conflict>();
 
   function requirementsOn(name: string): ConflictRequirement[] {
     const out: ConflictRequirement[] = [];
@@ -312,15 +312,14 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     return out;
   }
 
-  function pickNext(): string | undefined {
-    for (const name of requested) if (!assigned.has(name)) return name;
-    let next: string | undefined;
+  function pendingPackages(): string[] {
+    const dependencies = new Set<string>();
     for (const candidate of assigned.values()) {
       for (const dependency of Object.keys(candidate.dependencies)) {
-        if (!assigned.has(dependency) && (next === undefined || dependency < next)) next = dependency;
+        if (!requests.packages[dependency] && !assigned.has(dependency)) dependencies.add(dependency);
       }
     }
-    return next;
+    return [...requested.filter((name) => !assigned.has(name)), ...[...dependencies].sort()];
   }
 
   function fail(name: string, requirements: ConflictRequirement[], incompatible?: VersionIndexEntry[]): void {
@@ -328,35 +327,99 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     const extra: ConflictRequirement[] = [];
     if (request && isPathRequest(request)) extra.push({ by: REQUESTS_FILE, requirement: `path ${request.path} at ${fixed.get(name)?.release.manifest.version}` });
     if (request && isGitRequest(request)) extra.push({ by: REQUESTS_FILE, requirement: `git ${request.git} at ${request.rev} (${fixed.get(name)?.release.manifest.version})` });
-    failures.push({ name, requirements: [...extra, ...requirements],
+    const needs = [...extra, ...requirements];
+    const key = needs.map(({ by, version, requirement }) => `${by}@${version ?? ""}:${requirement}`).sort().join("\u0000");
+    const id = `${name}\u0000${key}`;
+    if (!failures.has(id)) failures.set(id, { name, requirements: needs,
       ...(incompatible && { incompatible: incompatible.map(({ version, format }) => ({ version, format })) }) });
   }
 
-  async function candidates(name: string, requirements: ConflictRequirement[]): Promise<{ found: Candidate[]; incompatible?: VersionIndexEntry[] }> {
+  function candidates(name: string, requirements: ConflictRequirement[]): { found: Candidate[]; incompatible?: VersionIndexEntry[] } {
     const parsed: Requirement[] = requirements.map((entry) => parseRequirement(entry.requirement));
     const own = fixed.get(name);
     if (own) {
       const candidate = candidateOfFixed(own);
       return { found: parsed.every((requirement) => satisfies(candidate.version, requirement)) ? [candidate] : [] };
     }
-    const entries = await indexOf(name);
+    const entries = indexes.get(name)!;
     const { compatible, incompatible: skipped } = matchingVersions(entries, parsed);
     const found = compatible
-      .filter((entry) => !entry.suppressed && (!entry.yanked || parsed.some((requirement) => requirement.op === "exact")))
+      .filter((entry) => !entry.suppressed)
       .sort((a, b) => compareVersions(b.version, a.version))
       .map((entry) => ({ version: entry.version, dependencies: entry.dependencies, entry }));
     return { found, incompatible: compatible.length === 0 && skipped.length > 0 ? skipped : undefined };
   }
 
-  const maxSteps = input.maxSteps ?? 20000;
+  // After a dead end, check shared dependencies before trying the next
+  // combination. Only use indexes the search has already read. A pending
+  // package constrains a dependency only if *every* choice requires it.
+  function blocked(pending: string[]): boolean {
+    const forced = new Map<string, ConflictRequirement[][]>();
+    for (const by of pending) {
+      if (!fixed.has(by) && !indexes.has(by)) continue;
+      const { found } = candidates(by, requirementsOn(by));
+      if (!found.length) continue;
+      for (const name of Object.keys(found[0].dependencies)) {
+        if (!assigned.has(name) && !indexes.get(name)?.length) continue;
+        if (!found.every((candidate) => candidate.dependencies[name] !== undefined)) continue;
+        const groups = forced.get(name) ?? [];
+        groups.push(found.map(({ version, dependencies }) => ({ by, version, requirement: dependencies[name] })));
+        forced.set(name, groups);
+      }
+    }
+    for (const [name, groups] of forced) {
+      const needs = requirementsOn(name);
+      if (needs.length + groups.length < 2) continue;
+      // One version must satisfy the assigned releases and at least one
+      // alternative per pending parent. Count even yanked and older-format
+      // matches here: eligibility and format errors belong to the search.
+      const chosen = assigned.get(name);
+      const versions = chosen ? [chosen] : indexes.get(name)!;
+      if (versions.some(({ version }) => isVersion(version)
+        && needs.every((need) => satisfies(version, need.requirement))
+        && groups.every((group) => group.some((need) => satisfies(version, need.requirement))))) continue;
+      fail(name, [...needs, ...groups.flat()]);
+      return true;
+    }
+    return false;
+  }
+
+  const hasExact = (needs: ConflictRequirement[]) =>
+    needs.some(({ requirement }) => parseRequirement(requirement).op === "exact");
+  const deferred = new Map<string, string>();
+
+  // A range cannot select a yanked version on its own. While waiting for
+  // a pin, stop as soon as no remaining package can introduce one. Do
+  // not fetch new indexes or follow the yanked release's own dependencies.
+  function canStillPin(target: string, version: string, pending: string[]): boolean {
+    const reachable = new Set(pending);
+    for (const by of reachable) {
+      if (by === target || assigned.has(by)) continue;
+      if (!fixed.has(by) && !indexes.has(by)) return true;
+      for (const candidate of candidates(by, requirementsOn(by)).found) {
+        for (const [name, requirement] of Object.entries(candidate.dependencies)) {
+          if (name !== target) reachable.add(name);
+          else if (parseRequirement(requirement).op === "exact" && satisfies(version, requirement)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  const { maxSteps } = input;
   let steps = 0;
   async function solve(): Promise<boolean> {
-    const name = pickNext();
-    if (name === undefined) return true;
+    const pending = pendingPackages();
+    if (!pending.length) return true;
+    if (failures.size && blocked(pending)) return false;
+    for (const [pkg, version] of deferred) {
+      if (!assigned.has(pkg) && !hasExact(requirementsOn(pkg)) && !canStillPin(pkg, version, pending)) return false;
+    }
+    const name = pending.find((pkg) => !deferred.has(pkg) || hasExact(requirementsOn(pkg)));
+    if (name === undefined) return false;
     const requirements = requirementsOn(name);
-    let choices;
     try {
-      choices = await candidates(name, requirements);
+      if (!fixed.has(name)) await indexOf(name);
     } catch (error) {
       if (!(error instanceof RegistryError && error.kind === "forbidden")) throw error;
       const parents = requirements.filter(({ by }) => by !== REQUESTS_FILE).map((entry) => {
@@ -366,14 +429,26 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
       if (parents.length) throw new MissingDependencyError(error, parents);
       throw error;
     }
-    const { found, incompatible } = choices;
-    if (found.length === 0) {
-      fail(name, requirements, incompatible);
-      return false;
-    }
+    const { found, incompatible } = candidates(name, requirements);
+    const reserved = deferred.get(name);
+    const exact = hasExact(requirements);
+    let tried = false;
     for (const candidate of found) {
-      steps += 1;
-      if (steps > maxSteps) throw new ResolveError("bound", name, `no versions found that fit every package within ${maxSteps} tries`);
+      if (reserved && reserved !== candidate.version) continue;
+      const wait = candidate.entry?.yanked && !exact;
+      if (wait && pending.length === 1) continue;
+      if (!reserved && maxSteps !== undefined && ++steps > maxSteps) {
+        throw new ResolveError("bound", name, `resolution stopped at the limit of ${maxSteps} candidate trials`);
+      }
+      // Keep the version's place in highest-first order, but don't follow
+      // its dependencies unless another release supplies the exact pin.
+      if (wait) {
+        deferred.set(name, candidate.version);
+        if (await solve()) return true;
+        deferred.delete(name);
+        continue;
+      }
+      tried = true;
       const broken = Object.entries(candidate.dependencies)
         .find(([dependency, requirement]) => assigned.has(dependency) && !satisfies(assigned.get(dependency)!.version, requirement));
       if (broken) {
@@ -384,19 +459,12 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
       if (await solve()) return true;
       assigned.delete(name);
     }
+    if (!tried) fail(name, requirements, incompatible);
     return false;
   }
 
   if (!(await solve())) {
-    const seen = new Set<string>();
-    const conflicts: Conflict[] = [];
-    for (const failure of failures) {
-      const needs = failure.requirements.map(({ by, version, requirement }) => `${by}@${version ?? ""}:${requirement}`);
-      const key = `${failure.name}\u0000${needs.sort().join("\u0000")}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      conflicts.push(failure);
-    }
+    const conflicts = [...failures.values()];
     const missing = conflicts.find((conflict) => unlisted.has(conflict.name));
     if (missing) {
       const error = unlisted.get(missing.name)!;

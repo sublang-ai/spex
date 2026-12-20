@@ -72,12 +72,108 @@ after(async () => {
   for (const dir of scratches) rmSync(dir, { recursive: true, force: true });
 });
 
-function resolved(packages: Record<string, unknown>, pathRoot = scratch("spex-resolve-root-"), confined = false) {
+function resolved(packages: Record<string, unknown>, pathRoot = scratch("spex-resolve-root-"), confined = false, maxSteps?: number) {
   const text = JSON.stringify({ format: 2, packages });
-  return resolve({ requests: parseRequests(text), requestsText: text, registry: client, pathRoot, confined, git: gitSource(join(pathRoot, "cache")) });
+  return resolve({ requests: parseRequests(text), requestsText: text, registry: client, pathRoot, confined, maxSteps, git: gitSource(join(pathRoot, "cache")) });
 }
 
 const range = { version: "^1.0.0" };
+
+// Place the shared dependency both before and after its requirers in name order.
+for (const shared of ["z", "a"]) test(`environments-20: six-by-six graphs sharing ${shared} resolve or retain every conflicting release`, async () => {
+  const name = (id: string) => `acme/f26-${shared}-${id}`;
+  const node = async (id: string, version: string, dependencies: Record<string, string> = {}) => {
+    const skill = `f26-${shared}-${id}`;
+    await publish(`${skill}-${version}`, { ...manifestOf(name(id), [`skills/${skill}`], version), dependencies }, skillFiles(skill));
+  };
+  await node(shared, "1.0.0");
+  await node(shared, "2.0.0");
+  await node("w", "1.0.0", { [name(shared)]: "^2.0.0" });
+  for (const prefix of ["n", "m"]) {
+    for (let i = 1; i <= 6; i++) {
+      for (let minor = 0; minor <= 5; minor++) {
+        await node(`${prefix}${i}`, `1.${minor}.0`, minor > 0 || prefix === "m" ? { [name(shared)]: "^1.0.0" } : {});
+      }
+    }
+    await node(`${prefix}${prefix}`, "1.0.0", Object.fromEntries([
+      ...Array.from({ length: 6 }, (_, i) => [name(`${prefix}${i + 1}`), "^1.0.0"]), [name("w"), "^1.0.0"],
+    ]));
+  }
+
+  const root = scratch("spex-resolve-six-by-six-");
+  const env = new Environment(root);
+  const text = JSON.stringify({ format: 2, registry: registry.url, packages: {} });
+  writeFileSync(env.requestsFile, text);
+  await settle(env, "resolve");
+  const previous = readFileSync(env.lockFile, "utf8");
+  const requests = { [name("nn")]: range };
+  await assert.rejects(resolved(requests, root, false, 1), { name: "ResolveError", kind: "bound" });
+  assert.equal(readFileSync(env.lockFile, "utf8"), previous);
+  assert.equal(readFileSync(env.requestsFile, "utf8"), text);
+  const expected = Object.fromEntries([
+    ...Array.from({ length: 6 }, (_, i) => [name(`n${i + 1}`), "1.0.0"]),
+    [name("nn"), "1.0.0"], [name("w"), "1.0.0"], [name(shared), "2.0.0"],
+  ]);
+  for (const maxSteps of [undefined, 256]) {
+    const result = await resolved(requests, root, false, maxSteps);
+    assert.ok(result.ok, JSON.stringify(result));
+    assert.deepEqual(Object.fromEntries(Object.entries(result.lock.packages).map(([pkg, { source }]) =>
+      [pkg, "version" in source ? source.version : null])), expected);
+  }
+
+  const requiring = new Set([
+    ...Array.from({ length: 6 }, (_, i) => Array.from({ length: 6 }, (_, minor) =>
+      `${name(`m${i + 1}`)}@1.${minor}.0 requires ^1.0.0`)).flat(),
+    `${name("w")}@1.0.0 requires ^2.0.0`,
+  ]);
+  const result = await resolved({ [name("mm")]: range }, root, false, 256);
+  if (result.ok) assert.fail("the incompatible ranges resolved");
+  assert.ok(result.conflicts.every((conflict) => conflict.name === name(shared) && !conflict.versions && !conflict.incompatible));
+  assert.deepEqual(new Set(result.conflicts.flatMap(({ requirements }) =>
+    requirements.map(({ by, version, requirement }) => `${by}@${version} requires ${requirement}`))), requiring);
+
+  // The CLI resolves without a limit. Its rejected add must leave the real
+  // project intact and point to the requiring releases, even in an empty project.
+  await assert.rejects(settle(env, "resolve", { prior: env.readRequests(), name: name("mm"), request: range, bare: true }), (error: Error) => {
+    assert.ok(error.message.startsWith(`no version of ${name(shared)} meets all requirements when adding ${name("mm")} `), error.message);
+    assert.match(error.message, /choose compatible releases of the requiring packages$/);
+    assert.doesNotMatch(error.message, /spex\.yaml|in time/);
+    for (const need of requiring) assert.equal(error.message.split(need).length, 2, need);
+    return true;
+  });
+  assert.equal(readFileSync(env.lockFile, "utf8"), previous);
+  assert.equal(readFileSync(env.requestsFile, "utf8"), text);
+
+  // None of these ranges can supply an exact pin. Ruling out the yank
+  // must not enumerate all six parents' combinations.
+  await node("first", "1.0.0");
+  await node("first", "1.1.0");
+  registry.script.yank(name("first"), "1.1.0");
+  const unpinned = await resolved({
+    [name("first")]: range,
+    ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [name(`n${i + 1}`), range])),
+  }, root, false, 256);
+  if (!unpinned.ok) assert.fail(JSON.stringify(unpinned.conflicts));
+  const chosen = unpinned.lock.packages[name("first")]!.source;
+  assert.equal("version" in chosen && chosen.version, "1.0.0");
+});
+
+test("environments-20: a later exact dependency admits a yanked release already required by a range", async () => {
+  const target = "acme/yank-admission-a";
+  const parent = "acme/yank-admission-z";
+  const root = "acme/yank-admission-root";
+  for (const [name, dependencies] of [
+    [target, {}], [parent, { [target]: "1.0.0" }], [root, { [target]: "^1.0.0", [parent]: "^1.0.0" }],
+  ] as const) {
+    const skill = name.split("/")[1]!;
+    await publish(name, { ...manifestOf(name, [`skills/${skill}`]), dependencies }, skillFiles(skill));
+  }
+  registry.script.yank(target, "1.0.0");
+  const result = await resolved({ [root]: range });
+  assert.ok(result.ok, JSON.stringify(result));
+  assert.equal("version" in result.lock.packages[target]!.source && result.lock.packages[target]!.source.version, "1.0.0");
+  assert.deepEqual(result.lock.packages[target]!.requiredBy, [root, parent].sort());
+});
 
 test("environments-20: support stays in the locked inventory without reserving a name", async () => {
   const result = await resolved({ "acme/flow": range, "acme/style": range, "acme/tips": range });
