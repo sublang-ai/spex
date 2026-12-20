@@ -229,6 +229,11 @@ These bugs affected 8.0.0-beta.2.
   account puts the earlier pair back and revokes the new one only while
   the new one is still stored, leaving a sign-in or sign-out another
   process made meanwhile as it is.
+- Signing a pair out, as `spex logout` and that rollback do, still asks
+  the Space to revoke it when its access token is near expiry and the
+  refresh is refused or unanswered: the revocation goes with the stored
+  token instead of being skipped, so a rolled-back sign-in is no longer
+  left unrevoked.
 - `spex scaffold --update` no longer overwrites a seed file you save
   while it runs: it replaces a seed only while the file still holds the
   bytes it judged to be a bundled version, and creates a missing seed
