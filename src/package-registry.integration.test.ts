@@ -801,6 +801,10 @@ test("cli-18: manifest refusals identify the missing file or the exact field to 
   await refused(f, preview, `${folder}/meta.yaml: file is missing — add the package manifest`);
   for (const [field, line, cause] of [
     ["format", "", "missing format — add format: 3"],
+    ["format", "format:", "format has no value — write format: 3"],
+    ["format", "format: null", "format has no value — write format: 3"],
+    ["format", "format: .nan", "format NaN is unsupported — use a format 3 release"],
+    ["format", "format: .inf", "format Infinity is unsupported — use a format 3 release"],
     ["format", 'format: "3"', "format must be a number — write format: 3 without quotes"],
     ["format", "format: 1", "format 1 is unsupported — use a format 3 release"],
     ["format", "format: 4", "format 4 is from a newer Spex — update Spex"],

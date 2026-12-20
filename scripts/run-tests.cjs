@@ -9,24 +9,18 @@ const { readdirSync } = require("fs");
 const { join, sep } = require("path");
 const { execFileSync } = require("child_process");
 
-// Local selection only (release-43). Always run the packed CLI and
-// library tests. Guards also use the CLI entry point, runner and linter.
+// Local selection only (release-43). Guards also use shared CLI inputs.
 function affectedTests() {
   const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
   const base = git("merge-base", "origin/main", "HEAD").trim();
-  const changed = (...paths) => git("diff", "--name-only", "--no-renames", base, "--", ...paths)
-    || git("ls-files", "--others", "--exclude-standard", "--", ...paths);
-  const shared = ["src/append-agent-specs.ts", "src/copy-templates.ts", "src/bundled-scaffold.ts",
-    "src/markdown.ts", "src/lib/files.ts", "src/lib/words.ts", "src/lib/environment/semver.ts"];
-  const guards = changed("src/guards", "specs/packages/guards.md", "src/cli.ts", "src/commands/run.ts",
-    "src/commands/home.ts", "src/lint.ts", "src/resolve-base.ts", "src/lib", ...shared);
-  const helpers = ["append-agent-specs", "copy-templates", "create-specs-structure", "file-history", "i18n-drift"];
-  const scaffold = changed("scaffold", "src/create-specs-structure.ts", ...shared, ...helpers.map(name => `src/${name}.test.ts`));
-  return file => {
-    if (!file.endsWith(".test.js")) return false;
-    if (file.startsWith("guards" + sep)) return Boolean(guards);
-    return Boolean(scaffold) || !helpers.some(name => file === `${name}.test.js`);
-  };
+  const inputs = [
+    "src/guards", "src/lib", "specs/packages/guards.md", "src/cli.ts",
+    "src/commands/run.ts", "src/commands/home.ts", "src/lint.ts", "src/resolve-base.ts",
+    "src/append-agent-specs.ts", "src/copy-templates.ts", "src/bundled-scaffold.ts", "src/markdown.ts",
+  ];
+  const guards = git("diff", "--name-only", "--no-renames", base, "--", ...inputs)
+    || git("ls-files", "--others", "--exclude-standard", "--", ...inputs);
+  return file => file.endsWith(".test.js") && (Boolean(guards) || !file.startsWith("guards" + sep));
 }
 
 const pattern = process.argv[2] || "\\.test\\.js$";

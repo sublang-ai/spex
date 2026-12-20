@@ -164,6 +164,7 @@ test("environments-19: release manifest refusals identify the offending field", 
   });
   const cases: [string, Record<string, unknown>, RegExp][] = [
     ["format", { format: undefined }, /missing format.*add format: 3/i],
+    ["format", { format: null }, /format has no value.*write format: 3/i],
     ["format", { format: "3" }, /format must be a number.*format: 3 without quotes/i],
     ["format", { format: 1 }, /format 1 is unsupported.*format 3 release/i],
     ["format", { format: 2 }, /requires spex migrate/i],

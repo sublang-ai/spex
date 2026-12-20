@@ -256,9 +256,8 @@ When the CLI's test suite runs through its runner, the runner shall report every
 
 When a contributor runs `npm run test:affected` after building, the local runner shall select tests by changes since the merge base with `origin/main`, including uncommitted and nonignored new files [[release-51](#release-51)]:
 
-- run the packed CLI and library tests on every change
-- include the guard suite for changes to guard sources, the guards spec or shared inputs including the CLI entry point, command runner, home, linter and base resolution
-- include standalone scaffold helper tests for changes to the scaffold, those tests or their inputs.
+- Run every `*.test.js` under `dist/` outside `dist/guards/` on every change.
+- Include the tests under `dist/guards/` exactly when a change touches `src/guards/`, `src/lib/`, `specs/packages/guards.md`, `src/cli.ts`, `src/commands/run.ts`, `src/commands/home.ts`, `src/lint.ts`, `src/resolve-base.ts`, `src/append-agent-specs.ts`, `src/copy-templates.ts`, `src/bundled-scaffold.ts` or `src/markdown.ts`.
 
 ### CI Downloads
 
@@ -319,7 +318,7 @@ When the repository-system audit drives isolated workflow fixtures, it shall ver
 - Every external `uses` reference in a workflow job, job step or composite action names a full commit SHA [[release-64](#release-64)].
 - Cache seed and restore follow the pinned TLC digest [[release-49](#release-49)] [[release-50](#release-50)].
 - A leaked test resource fails by file name [[release-51](#release-51)].
-- In a checkout with CLI and guard tests, check local selection for command, shared, scaffold and guard inputs, including new, staged and committed files [[release-43](#release-43)].
+- In a checkout with CLI and guard tests, check local selection for command, shared and guard inputs, including new, staged and committed files [[release-43](#release-43)].
 - Pre-push includes committed, staged, unstaged and nonignored untracked changes in selection [[release-63](#release-63)] and keeps conflict, build, lint and browser type checks alongside either script tests without proof setup or plain `spex verify` without `--revise` [[release-35](#release-35)].
 - The local Linux test command reproduces the CI environment [[release-32](#release-32)].
 

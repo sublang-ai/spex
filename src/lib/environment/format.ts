@@ -270,10 +270,14 @@ export function parseReleaseFields(raw: unknown, versionSource?: string): { mani
     else if (raw.format === 2) {
       issues.push({ path: "meta.yaml", rule: "format", format: 2, message: "format 2 requires spex migrate <source> <destination> to a separate format 3 folder" });
     } else if (raw.format === undefined) reject("format", "missing format — add format: 3");
+    else if (raw.format === null) reject("format", "format has no value — write format: 3");
     else if (raw.format === "3") reject("format", "format must be a number — write format: 3 without quotes");
     else if (typeof raw.format === "number" && Number.isInteger(raw.format) && raw.format > 3) {
       reject("format", `format ${raw.format} is from a newer Spex — update Spex`);
-    } else reject("format", `format ${JSON.stringify(raw.format)} is unsupported — use a format 3 release`);
+    } else {
+      const value = typeof raw.format === "number" ? String(raw.format) : JSON.stringify(raw.format);
+      reject("format", `format ${value} is unsupported — use a format 3 release`);
+    }
     return { manifest: null, issues };
   }
   const fields = packageFields(raw, issues, versionSource);

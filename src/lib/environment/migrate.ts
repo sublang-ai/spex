@@ -140,6 +140,7 @@ export async function migrateRelease(source: string, destination: string): Promi
     if (format === 3) message = "already format 3";
     else if (format === 1) message = "migration requires format 2, found format 1";
     else if (format === undefined) message = "missing format — add format: 2";
+    else if (format === null) message = "format has no value — write format: 2";
     else if (format === "2") message = "format must be a number — write format: 2 without quotes";
     else if (typeof format === "number" && Number.isInteger(format) && format > 3) {
       message = `format ${format} is from a newer Spex — update Spex`;
