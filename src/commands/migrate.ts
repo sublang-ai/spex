@@ -3,6 +3,7 @@
 
 // Folder conversion has no environment, home or registry (cli-24).
 import { resolve } from "node:path";
+import { stringify } from "yaml";
 import { FormatError, migrateRelease } from "../lib/environment/index.js";
 import { refuseInvalidManifestYaml } from "./environment.js";
 import { parsed, Refusal, type Command } from "./run.js";
@@ -29,7 +30,9 @@ export const migrate: Command = async (args) => {
     `Migrated ${report.name} to ${report.destination}`,
     `main: ${report.main.join(", ")}`,
     ...report.paths.map(({ from, to }) => `${from} -> ${to}`),
-    `Removed metadata: ${JSON.stringify(report.removed)}`,
-    ...report.warnings.map((warning) => `Warning: ${warning}`),
+    "Removed metadata:",
+    stringify(report.removed),
   ].join("\n"));
+  for (const warning of report.warnings) console.error(`Warning: ${warning}`);
+  console.log(`Review ${destination}, then replace ${source} with the copy or update the path for ${report.name} in spex.yaml.`);
 };

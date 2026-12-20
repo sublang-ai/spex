@@ -450,8 +450,10 @@ directory. It needs no environment or sign-in and uses no Spex home.
 An existing destination is refused. The source stays unchanged and a
 failure leaves no partial destination.
 
-Review the reported `main` entries, path changes and embedded references
-before using the copy. See [the migration steps](upgrading.md#spec-package-format-3)
+Review `main`, all path mappings, the removed metadata shown as YAML and
+the warnings on standard error. Check embedded references, then replace
+the source with the copy or point the package's path request at it.
+See [the migration steps](upgrading.md#spec-package-format-3)
 for refusals, old requests and locks, and republication.
 
 ### `spex publish`
@@ -463,7 +465,10 @@ for refusals, old requests and locks, and republication.
 - If a requested folder is missing, correct its `path` in `spex.yaml`
   or drop the request with `spex remove <org>/<pkg>`. If the default
   folder is missing, create it with `spex export`.
-- If the package names disagree, correct `org` and `name` in `meta.yaml`.
+- A migrated copy beside the original keeps the package's name. Review
+  the copy and replace the format 2 folder with it before publishing.
+  Use a new version for republication.
+- For other name mismatches, correct `org` and `name` in `meta.yaml`.
   Keep spec filenames, headings and item IDs consistent with `name`.
   To keep the manifest's name, move the release to the matching
   `spex-packages/<org>/<pkg>/` or rename the key of its path request in

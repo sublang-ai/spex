@@ -11,8 +11,8 @@
 // the package's page at the registry. Every refusal comes before
 // anything is sent.
 
-import { readdirSync } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import {
   FormatError,
@@ -24,6 +24,7 @@ import {
   type ReleaseFile,
   type ReleaseManifest,
 } from "../lib/environment/index.js";
+import { manifestMapping } from "../lib/environment/release.js";
 import { registryOption } from "./auth-target.js";
 import { Environment, isDirectory, missingRequestedFolder, releaseRefusal, requestedPath } from "./environment.js";
 import { parsed, Refusal, type Command } from "./run.js";
@@ -46,6 +47,19 @@ function developed(root: string): string[] {
 
 const issuesText = (issues: readonly { path?: string; message: string }[]): string =>
   issues.map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message)).join("; ");
+
+/** A migrated copy keeps the original's identity. Check only the sibling
+ * manifest before suggesting replacement, regardless of the copy's name. */
+function legacySibling(folder: string, original: string, held: string): boolean {
+  if (folder === original || dirname(folder) !== dirname(original)) return false;
+  const meta = join(original, "meta.yaml");
+  try {
+    if (!lstatSync(original).isDirectory() || !lstatSync(meta).isFile()) return false;
+    const raw = manifestMapping(readFileSync(meta), []);
+    const [org, name] = held.split("/");
+    return raw?.format === 2 && raw.org === org && raw.name === name;
+  } catch { return false; }
+}
 
 export const publish: Command = async (args) => {
   const { values, positionals } = parsed("publish", args, {
@@ -91,7 +105,13 @@ export const publish: Command = async (args) => {
   }
   // A folder whose meta.yaml names another package uploads nothing
   // (environments-74).
-  const another = (held: string): Refusal => env.releaseNameRefusal("publish", requests, name, held, override);
+  const another = (held: string): Refusal => {
+    const original = requestedPath(requests, held) ?? `spex-packages/${held}`;
+    if (legacySibling(folder, resolve(env.root, original), held)) {
+      return new Refusal(`${name} selects ${path}, which holds ${held} in format 3 — review this copy, then replace ${original} with it. Republish at a new version.`);
+    }
+    return env.releaseNameRefusal("publish", requests, name, held, override);
+  };
   const held = `${manifest.org}/${manifest.name}`;
   if (held !== name) throw another(held);
   const missing = publicationIssues(manifest);

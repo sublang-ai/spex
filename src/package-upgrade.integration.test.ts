@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { after, before, test } from "node:test";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
@@ -193,15 +193,19 @@ test("cli-27: migrate resolves invoking-relative paths, copies bytes and reports
   registry.script.clearRequests();
   const ran = await run(root, ["migrate", "old", "new"], { offline: true, noHome: true, home });
   assert.equal(ran.code, 0, ran.stdout + ran.stderr);
-  assert.equal(ran.stderr, "");
+  assert.equal(ran.stderr, "Warning: Review embedded paths, including references in compiled code. They have not been rewritten.\n"
+    + "Warning: Publish the migrated package at a new version.\n");
+  assert.doesNotMatch(ran.stdout, /^Warning:/m);
   assert.ok(ran.stdout.includes("acme/kit"));
   assert.ok(ran.stdout.includes(destination));
   assert.match(ran.stdout, /main.*applets\/viewer.*playbooks\/ship.*spec/);
-  assert.match(ran.stdout, /removed.*metadata/i);
-  for (const removed of ["artifacts", "provides", "requires", "generated-by"]) assert.ok(ran.stdout.includes(removed), removed);
+  const { artifacts, provides, ...preserved } = legacyManifest();
+  const removed = ran.stdout.match(/Removed metadata:\n([\s\S]+)\n\nReview new, then replace old with the copy or update the path for acme\/kit in spex\.yaml\.\n$/);
+  assert.ok(removed, "removed metadata followed by the next step");
+  assert.match(removed[1], /^artifacts:\n  kit:\n    kind: spec\n/);
+  assert.deepEqual(parseYaml(removed[1]), { artifacts, provides });
   const main = ["applets/viewer", "playbooks/ship", "spec"];
   const raw = parseYaml(readFileSync(join(destination, "meta.yaml"), "utf8"));
-  const { artifacts: _artifacts, provides: _provides, ...preserved } = legacyManifest();
   assert.deepEqual(raw, { ...preserved, format: 3, language: "en", main });
   const mapped = (path: string): string => path === "specs/en/kit.md" ? "spec/kit.md"
     : path === "specs/fr/kit.md" ? "spec/kit.fr.md" : path.replace(/^(skills|playbooks)\/[^/]+\//, "$1/");
@@ -212,14 +216,37 @@ test("cli-27: migrate resolves invoking-relative paths, copies bytes and reports
     if (process.platform !== "win32") assert.equal(lstatSync(join(destination, to)).mode & 0o111, lstatSync(join(source, from)).mode & 0o111);
   }
   assert.ok(ran.stdout.includes("meta.yaml -> meta.yaml"));
-  assert.match(ran.stdout, /embedded.*paths/i);
-  assert.match(ran.stdout, /compiled.*code/i);
-  assert.match(ran.stdout, /new.*version/i);
   assert.deepEqual(snapshot(source), before);
   assert.equal(existsSync(home), false);
   assert.equal(existsSync(join(root, "spex.yaml")), false);
   assert.equal(existsSync(join(root, ".spex")), false);
   assert.deepEqual(registry.script.requests, []);
+});
+
+test("cli-16: publish recognizes a migrated sibling before suggesting an identity edit", async () => {
+  const root = folder("migration-sibling");
+  const source = "spex-packages/acme/kit";
+  const copy = "spex-packages/acme/kit-format3";
+  legacy(join(root, source));
+  environment(root, {});
+  const migrated = await run(root, ["migrate", source, copy], { offline: true, noHome: true });
+  assert.equal(migrated.code, 0, migrated.stderr);
+  await refused(root, ["publish", "--dry-run"], [/acme\/kit, acme\/kit-format3/, /spex publish <org>\/<pkg>/]);
+  await refused(root, ["publish", "acme/kit", "--dry-run"], [/uses format 2/, /replace the old folder/]);
+  for (const flags of [["--dry-run"], []]) {
+    const ran = await refused(root, ["publish", "acme/kit-format3", ...flags], [
+      /acme\/kit-format3/, /acme\/kit in format 3/, /review.*replace spex-packages\/acme\/kit with it/, /new version/,
+    ]);
+    assert.doesNotMatch(ran.stderr, /set name|set org|rename|spex publish acme\/kit/);
+  }
+  environment(root, { "acme/kit": { path: "elsewhere" } });
+  await refused(root, ["publish", "acme/kit-format3", "--dry-run"], [/set name: kit-format3/]);
+  environment(root, {});
+  renameSync(join(root, source), join(root, "backup"));
+  renameSync(join(root, copy), join(root, source));
+  const preview = await run(root, ["publish", "--dry-run"]);
+  assert.equal(preview.code, 0, preview.stderr);
+  assert.match(preview.stdout, /Publishing acme\/kit@1\.2\.3/);
 });
 
 test("cli-27: migrate names the supplied source and its single cause before checking the format 2 layout", async () => {
