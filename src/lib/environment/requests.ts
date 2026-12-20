@@ -13,7 +13,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join, isAbsolute, posix } from "node:path";
-import { Document, isMap, isSeq, parseDocument } from "yaml";
+import { Document, isMap, isSeq } from "yaml";
 
 import { readVersioned, writeVersionedBytes } from "../files.js";
 import type { AuthScope } from "../git-host.js";
@@ -22,6 +22,7 @@ import { canonicalOrigin, OriginRefused } from "../instance.js";
 import { isLanguageTag, isPackageName, isSkillName, sha256Hex, type Issue } from "./format.js";
 import { isRequirement } from "./semver.js";
 import { parseLock } from "./lock.js";
+import { readPackageYaml } from "./yaml.js";
 
 interface RequestExtras {
   alias?: Record<string, string>;
@@ -284,11 +285,15 @@ export function setRegistryIn(doc: Document, origin: string): void {
   doc.set("registry", canonicalOrigin(origin));
 }
 
+function requestsYaml(text: string) {
+  const parsed = readPackageYaml(text);
+  if (parsed.issue) throw new RequestsError([parsed.issue]);
+  return { doc: parsed.doc, requests: parseRequestsValue(parsed.value ?? {}) };
+}
+
 /** Parse `spex.yaml` text, or throw. */
 export function parseRequests(text: string): Requests {
-  const doc = parseDocument(text, { prettyErrors: false, uniqueKeys: true });
-  if (doc.errors.length > 0) throw new RequestsError(doc.errors.map((error) => ({ rule: "yaml", message: error.message })));
-  return parseRequestsValue(doc.toJS() ?? {});
+  return requestsYaml(text).requests;
 }
 
 /** The lock's `requests` field: the SHA-256 of the file's bytes. */
@@ -386,12 +391,7 @@ function syncNode(doc: Document, path: (string | number)[], value: unknown): voi
 }
 
 function documentOf(text: string | null): Document {
-  if (text !== null) {
-    const doc = parseDocument(text, { uniqueKeys: true });
-    if (doc.errors.length > 0) throw new RequestsError(doc.errors.map((error) => ({ rule: "yaml", message: error.message })));
-    if (doc.contents !== null) return doc;
-  }
-  return new Document({ format: 2, packages: {} });
+  return text === null ? new Document({ format: 2, packages: {} }) : requestsYaml(text).doc;
 }
 
 /** Write requests, preserving the file's comments and key order. */
@@ -409,10 +409,9 @@ export async function editRequests(
   edit: (doc: Document) => void,
 ): Promise<{ requests: Requests; text: string; digest: string }> {
   const { bytes, version } = readVersioned(file);
-  if (bytes !== null) parseRequests(bytes.toString("utf8"));
+  const doc = documentOf(bytes === null ? null : bytes.toString("utf8"));
   const lockFile = join(dirname(file), "spex.lock");
   if (existsSync(lockFile)) parseLock(readFileSync(lockFile, "utf8"));
-  const doc = documentOf(bytes === null ? null : bytes.toString("utf8"));
   edit(doc);
   const text = doc.toString({ lineWidth: 0 });
   const requests = parseRequests(text);
@@ -434,7 +433,6 @@ export async function setRequest(file: string, name: string, request: Request | 
 export function requestCandidate(text: string | null, name: string, request: Request | null) {
   const doc = documentOf(text);
   if (text === null) setRegistryIn(doc, PUBLIC_REGISTRY_ORIGIN);
-  else parseRequestsValue(doc.toJS());
   changeRequest(doc, name, request);
   const candidate = doc.toString({ lineWidth: 0 });
   return { requests: parseRequests(candidate), text: candidate };

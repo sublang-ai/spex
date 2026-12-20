@@ -3,6 +3,7 @@
 
 // Folder conversion has no environment, home or registry (cli-24).
 import { FormatError, migrateRelease } from "../lib/environment/index.js";
+import { refuseInvalidManifestYaml } from "./environment.js";
 import { parsed, Refusal, type Command } from "./run.js";
 
 export const migrate: Command = async (args) => {
@@ -11,6 +12,7 @@ export const migrate: Command = async (args) => {
   const report = await migrateRelease(source!, destination!).catch((error) => {
     if (error.code === "EEXIST") throw new Refusal(`${destination} already exists — choose a new destination`);
     if (error instanceof FormatError) {
+      refuseInvalidManifestYaml(source!, error.issues);
       const issues = error.issues.map(({ path, message }) => `${path ?? source}: ${message}`);
       throw new Refusal(`${issues.join("\n")} — fix the source, then retry`);
     }

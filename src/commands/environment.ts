@@ -39,6 +39,7 @@ import {
   RequestsError,
   unaskedRegistry,
   type GitSource,
+  type Issue,
   type Lock,
   type RegistrySource,
   type RegistrySourceLock,
@@ -144,6 +145,12 @@ export function shown(root: string, path: string): string {
 
 export function legacyFolder(folder: string): Refusal {
   return new Refusal(`${folder} uses format 2 — spex migrate ${folder} <new-folder>, review the copy, then replace the old folder or change its request path. Republish at a new version.`);
+}
+
+/** Until the manifest can be read, layout errors can be misleading. */
+export function refuseInvalidManifestYaml(folder: string, issues: readonly Issue[]): void {
+  const yaml = issues.find((issue) => issue.rule === "yaml" && issue.path === "meta.yaml");
+  if (yaml) throw new Refusal(`${folder.replace(/\/$/, "")}/meta.yaml: ${yaml.message} — fix it, then retry`);
 }
 
 export function incompatibleReleases(name: string, releases: IncompatibleReleasesError["releases"]): Refusal {

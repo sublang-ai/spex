@@ -37,7 +37,7 @@ import {
 } from "../lib/environment/index.js";
 import { captureFolderSync } from "../lib/environment/capture.js";
 import { validateRelease } from "../lib/environment/release.js";
-import { Environment, isDirectory, legacyFolder } from "./environment.js";
+import { Environment, isDirectory, legacyFolder, refuseInvalidManifestYaml } from "./environment.js";
 import { exportedIn, projectFolders, table } from "./settle.js";
 import { misuse, needs, Refusal, type Command } from "./run.js";
 
@@ -465,6 +465,7 @@ export const exportPackage: Command = async (args) => {
   if (destinationStat) {
     if (metaText === null) refuse(`${folder}/meta.yaml is missing or not a regular file — give this folder a format 3 manifest, then retry`);
     const { manifest, issues } = parseManifestText(metaText);
+    refuseInvalidManifestYaml(folder, issues);
     if (issues.some((issue) => issue.format === 2)) throw legacyFolder(folder);
     if (!manifest) refuse(`${folder}/meta.yaml cannot be read: ${issuesText(issues)} — fix it, then retry`);
     const held = `${manifest.org}/${manifest.name}`;

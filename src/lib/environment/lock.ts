@@ -4,13 +4,14 @@
 // Exact whole-package resolutions (environments-3, DR-266).
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { Document, isMap, isSeq, parseDocument } from "yaml";
+import { Document, isMap, isSeq } from "yaml";
 import { writeVersionedBytes, writeWorkingBytes, type FileVersion } from "../files.js";
 import { canonicalOrigin } from "../instance.js";
 import { FormatError, isPackageName, isSkillName, portablePathIssues, sha256Hex, type Issue, type ReleaseManifest } from "./format.js";
 import { inventoryIssues } from "./release.js";
 import { isInsidePath, requestsDigest } from "./requests.js";
 import { isRequirement, isVersion } from "./semver.js";
+import { readPackageYaml } from "./yaml.js";
 
 export interface LockedFile { path: string; sha256: string; executable: boolean }
 export type RegistrySourceLock = { registry: string; version: string; checksum: string };
@@ -164,9 +165,9 @@ export function parseLockValue(raw: unknown): Lock {
   return { format: 2, requests: raw.requests as string, packages };
 }
 export function parseLock(text: string): Lock {
-  const doc = parseDocument(text, { prettyErrors: false, uniqueKeys: true });
-  if (doc.errors.length > 0) throw new LockError(doc.errors.map((error) => ({ rule: "yaml", message: error.message })));
-  return parseLockValue(doc.toJS());
+  const parsed = readPackageYaml(text);
+  if (parsed.issue) throw new LockError([parsed.issue]);
+  return parseLockValue(parsed.value);
 }
 export async function readLock(file: string): Promise<Lock | null> { return existsSync(file) ? parseLock(await readFile(file, "utf8")) : null; }
 export async function writeLock(file: string, lock: Lock, expected?: FileVersion): Promise<string> {

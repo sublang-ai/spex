@@ -5,7 +5,7 @@
 // never import a package, compile a draft or resolve its dependencies.
 import { isUtf8 } from "node:buffer";
 import { join, sep } from "node:path";
-import { parseDocument, stringify } from "yaml";
+import { stringify } from "yaml";
 import { inspectPackageSpec } from "../../lint.js";
 import { captureFolder, captureFolderSync } from "./capture.js";
 import { parseAddress } from "./citations.js";
@@ -13,6 +13,7 @@ import {
   FormatError, isKebabName, isLanguageTag, isSkillName, parseReleaseManifest, portablePathIssues,
   ROOT_FILES, skillFrontmatterName, type Issue, type ReleaseFile, type ReleaseManifest,
 } from "./format.js";
+import { readPackageYaml } from "./yaml.js";
 
 export interface PackageRelease {
   manifest: ReleaseManifest;
@@ -20,20 +21,22 @@ export interface PackageRelease {
 }
 
 export function manifestMapping(bytes: Buffer | undefined, issues: Issue[]): Record<string, unknown> | null {
-  try {
-    if (!bytes) throw new Error("missing meta.yaml");
-    if (!isUtf8(bytes)) throw new Error("expected UTF-8 YAML");
-    const doc = parseDocument(bytes.toString("utf8"), { prettyErrors: false, uniqueKeys: true });
-    if (doc.errors.length) throw new Error(doc.errors.map((error) => error.message).join("; "));
-    const value: unknown = doc.toJS();
-    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("expected a YAML mapping");
-    // Cyclic aliases cannot describe a manifest or a migration report.
-    JSON.stringify(value);
-    return value as Record<string, unknown>;
-  } catch (error) {
-    issues.push({ path: "meta.yaml", rule: "manifest", message: (error as Error).message });
+  function refuse(message: string, rule = "manifest"): null {
+    issues.push({ path: "meta.yaml", rule, message });
     return null;
   }
+  if (!bytes) return refuse("missing meta.yaml");
+  if (!isUtf8(bytes)) return refuse("expected UTF-8 YAML");
+  const { value, issue } = readPackageYaml(bytes.toString("utf8"));
+  if (issue) return refuse(issue.message, issue.rule);
+  if (!value || typeof value !== "object" || Array.isArray(value)) return refuse("expected a YAML mapping");
+  try {
+    // Cyclic aliases cannot describe a manifest or a migration report.
+    JSON.stringify(value);
+  } catch {
+    return refuse("cannot use cyclic YAML aliases", "yaml");
+  }
+  return value as Record<string, unknown>;
 }
 
 type Contents = ReadonlyMap<string, Buffer>;

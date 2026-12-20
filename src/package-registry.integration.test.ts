@@ -558,6 +558,38 @@ test("cli-18: missing dependencies name the registry or folder parent and retain
     `${reason} (acme/parent@2.3.0 requires ^1.0.0) — check the dependency in local/meta.yaml`);
 });
 
+test("cli-18: broken YAML gives one located cause without project changes or registry requests", async () => {
+  for (const [file, text, args, problem] of [
+    ["spex.yaml", (url: string) => `format: 2\nregistry: ${url}\npackages: {\n`, ["list"], "invalid YAML at line 3, column 12"],
+    ["spex.yaml", (url: string) => `format: 2\n\tregistry: ${url}\npackages: {}\n`, ["search", "tool"], "invalid YAML at line 2, column 1"],
+    ["spex.lock", () => "{{{ not yaml\n", ["list"], "invalid YAML at line 1, column 13"],
+    ["spex.yaml", () => ": : [\n", ["list"], "invalid YAML at line 1, column 3"],
+    ["spex.yaml", () => '{format: 2, "format": 2, packages: {}}\n', ["list"], 'repeated key "format" at line 1, column 13'],
+  ] as const) {
+    const f = await fixture();
+    writeFileSync(join(f.dir, file), text(f.registry.url));
+    const remedy = file === "spex.lock" ? "spex update rewrites it" : "fix the file, then retry";
+    const ran = await refused(f, [...args], `${file} cannot be read: ${problem} — ${remedy}`);
+    assert.equal(ran.stdout, "", "[cli-13] the refusal prints only its cause on standard error");
+    assert.deepEqual(f.registry.script.requests, [], "[cli-13] invalid YAML is refused locally");
+  }
+  for (const [text, problem] of [
+    ["format: 3\n  org: [x\n", "invalid YAML at line 2, column 6"],
+    ["format: 3\nlicense: MIT\nlicense: MIT\n", 'repeated key "license" at line 3, column 1'],
+  ] as const) {
+    const f = await fixture();
+    const folder = "spex-packages/acme/tool";
+    mkdirSync(join(f.dir, folder), { recursive: true });
+    writeFileSync(join(f.dir, folder, "meta.yaml"), text);
+    writeFileSync(join(f.dir, folder, "stray.txt"), "Unrelated layout error\n");
+    for (const args of [["export", "acme/tool"], ["publish", "acme/tool", "--dry-run"], ["publish", "acme/tool"], ["migrate", folder, "converted"]]) {
+      const ran = await refused(f, args, `${folder}/meta.yaml: ${problem} — fix it, then retry`);
+      assert.equal(ran.stdout, "", "[cli-13] no partial report accompanies invalid YAML");
+      assert.deepEqual(f.registry.script.requests, [], "[cli-13] manifest syntax is checked before registry access");
+    }
+  }
+});
+
 test("cli-18: malformed requests identify the package and show a valid version field before resolution", async () => {
   const first = { "acme/other": { version: "^1.0.0" } };
   const bad = await fixture({ ...first, "acme/tool": { version: ">=1.0.0" } });
