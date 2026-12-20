@@ -233,7 +233,10 @@ function packageFields(raw: Record<string, unknown>, issues: Issue[], versionSou
         if (!isPackageName(name)) issues.push({ path: at, rule: "dependency", message: `dependency "${name}" is not a <org>/<pkg> name` });
         else if (name === `${String(raw.org)}/${String(raw.name)}`) issues.push({ path: at, rule: "dependency", message: `${name} depends on itself` });
         if (isPlainObject(requirement) && "mode" in requirement) {
-          issues.push({ path: at, rule: "dependency", message: `dependency ${name} carries mode, which DR-104 retired: give a version requirement` });
+          const correction = isRequirement(requirement.version)
+            ? `write ${name}: ${requirement.version} instead`
+            : `give a version requirement such as ${name}: ^1.2.3`;
+          issues.push({ path: at, rule: "dependency", message: `dependency ${name} uses the retired mode field (${correction})` });
         } else if (!isRequirement(requirement)) {
           issues.push({ path: at, rule: "dependency", message: `dependency ${name} requirement ${JSON.stringify(requirement)} is not 1.2.3, ^1.2.3 or ~1.2.3` });
         } else {
@@ -289,7 +292,7 @@ export function parseReleaseFields(raw: unknown, versionSource?: string): { mani
   } else {
     for (const entry of raw.main) {
       if (typeof entry !== "string" || (entry !== "spec" && !/^(skills|playbooks|applets)\/[^/]+$/.test(entry))) {
-        reject("main", `invalid main entry path ${JSON.stringify(entry)}`);
+        reject("main", `invalid main entry path ${JSON.stringify(entry)} (expected spec, skills/<id>, playbooks/<id> or applets/<id>)`);
       } else if (main.has(entry)) {
         reject("main", `duplicate main path ${entry}`);
       } else {

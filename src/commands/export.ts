@@ -78,6 +78,11 @@ function parseExport(args: string[]): ExportOptions {
     if (!arg.startsWith("-")) { words.push(arg); continue; }
     const match = /^--([a-z-]+)(?:=([\s\S]*))?$/.exec(arg);
     const key = match?.[1];
+    if (key === "playbook" || key === "applet") {
+      const entry = `${key}s/<id>`;
+      const file = key === "playbook" ? "<id>.md" : "index.html";
+      throw misuse("export", `unknown option --${key} — add ${entry}/${file} by hand under spex-packages/<org>/<pkg>/ and list ${entry} in meta.yaml's main`);
+    }
     if (!key || !VALUED.has(key)) throw misuse("export", `unknown option ${arg.split("=")[0]}`);
     const inline = match![2];
     const value = inline ?? args[++i];
@@ -130,9 +135,9 @@ interface Frontmatter {
 
 /** The top-level string fields of a SKILL.md's YAML frontmatter that
  * matter here — `name` and `description` — read from the common YAML
- * forms: plain, single- or double-quoted, and `|` or `>` blocks. A field
- * of another form reads as absent. The frontmatter is found as a
- * release's readers find it, from the text's first character: nothing
+ * forms: plain, single- or double-quoted, and `|` or `>` blocks. Retain
+ * the presence of a non-string name for diagnostics. Find frontmatter
+ * as a release's readers do, from the text's first character: nothing
  * before `---`, a byte order mark included, is skipped. */
 export function skillFrontmatter(text: string): Frontmatter {
   const match = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
@@ -149,7 +154,7 @@ export function skillFrontmatter(text: string): Frontmatter {
     while (rest.length && rest[rest.length - 1]!.trim() === "") rest.pop();
     const value = scalar((field[2] ?? "").trim(), rest);
     if (value === REFUSED) out.unreadable ??= key;
-    else if (value !== undefined) out[key] = value;
+    else if (value !== undefined || key === "name") out[key] = value;
   }
   return out;
 }
@@ -255,8 +260,12 @@ function readSkill(folder: string, label: string): SkillSource {
   const frontmatter = skillFrontmatter(text);
   if (frontmatter.unreadable)
     refuse(`${label}: its SKILL.md's ${frontmatter.unreadable} holds ": " unquoted, so its name cannot be read — put the value in quotes`);
-  if (frontmatter.name === undefined || !isName(frontmatter.name))
-    refuse(`${label}: its SKILL.md names no skill — give it a name of lowercase letters, digits and single hyphens, at most 64 characters`);
+  if (frontmatter.name === undefined || !isName(frontmatter.name)) {
+    const cause = !Object.hasOwn(frontmatter, "name") ? "has no name field"
+      : frontmatter.name === undefined ? "needs a text value for name"
+      : `name ${JSON.stringify(frontmatter.name)} is not an Agent Skills name`;
+    refuse(`${label}: its SKILL.md ${cause} — give it a name of lowercase letters, digits and single hyphens, at most 64 characters`);
+  }
   return { folder, id: frontmatter.name, ...(frontmatter.description?.trim() ? { description: frontmatter.description } : {}), dirs: captured.directories, files: captured.data, executable: new Set(captured.files.filter((file) => file.executable).map((file) => file.path)) };
 }
 
@@ -446,6 +455,25 @@ function swap(from: string, to: string, aside: string): void {
   }
 }
 
+/** Install a first export whole, only if the destination is still absent
+ * or the same empty directory. */
+function placeFirstExport(built: string, destination: string, before: Stats | null, folder: string): void {
+  const now = lstatOrNull(destination);
+  if (now?.dev !== before?.dev || now?.ino !== before?.ino ||
+      (now && (!now.isDirectory() || readdirSync(destination).length > 0))) {
+    refuse(`${folder} changed during export — check the folder, then retry`);
+  }
+  if (now) chmodSync(built, now.mode & 0o7777);
+  // POSIX rename can replace an empty directory. Windows needs it
+  // removed first. rmdir cannot remove a nonempty one.
+  const removeEmpty = now && process.platform === "win32";
+  if (removeEmpty) rmdirSync(destination);
+  try { renameSync(built, destination); } catch (error) {
+    if (removeEmpty && !lstatOrNull(destination)) mkdirSync(destination);
+    throw error;
+  }
+}
+
 /** `spex export` (cli-23): build the folder from the project's files. */
 export const exportPackage: Command = async (args) => {
   const cwd = process.cwd();
@@ -478,7 +506,7 @@ export const exportPackage: Command = async (args) => {
   const metaText = destinationStat && lstatOrNull(metaFile)?.isFile() ? readFileSync(metaFile, "utf8") : null;
   let kept: ReleaseManifest | null = null;
   let existing: ReturnType<typeof captureFolderSync> | null = null;
-  if (destinationStat) {
+  if (destinationStat && (metaText !== null || readdirSync(destination).length > 0)) {
     if (metaText === null) refuse(`${folder}/meta.yaml is missing or not a regular file — give this folder a format 3 manifest, then retry`);
     const { manifest, issues } = parseManifestText(metaText);
     if (!manifest) throw releaseRefusal(folder, issues);
@@ -632,7 +660,7 @@ export const exportPackage: Command = async (args) => {
         mkdirSync(dirname(at), { recursive: true });
         piece.write(at);
       }
-      if (lstatOrNull(destination) === null) renameSync(built, destination);
+      if (kept === null) placeFirstExport(built, destination, destinationStat, folder);
       else for (const [index, piece] of pieces.entries()) swap(join(built, ...piece.path.split("/")), join(destination, ...piece.path.split("/")), join(staging, `aside-${index}`));
     } catch (error) {
       rmSync(staging, { recursive: true, force: true });
@@ -648,6 +676,11 @@ export const exportPackage: Command = async (args) => {
   for (const warning of warnings) process.stderr.write(`${warningLine(warning)}\n`);
   if (kept !== null && (options.description !== undefined || options.license !== undefined)) {
     console.log("meta.yaml stays as you left it — edit its description and license there");
+  }
+  if (options.language !== undefined && entries.has("spec")) {
+    console.log(manifest.language === undefined
+      ? `meta.yaml keeps the original spec untagged — add language: ${options.language} there to label it`
+      : `meta.yaml keeps language: ${manifest.language} — edit language there to change the original spec's tag`);
   }
   // What the folder holds, each artifact with where it came from or why
   // it stands as it was, then the next steps (cli-23).

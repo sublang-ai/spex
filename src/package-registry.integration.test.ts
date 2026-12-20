@@ -719,6 +719,31 @@ test("cli-18: a refused sign-in gives registry login guidance even on HTTP 403",
   await refused(f, ["add", "acme/tool"], `sign-in expired at ${REGISTRY} — spex login`);
 });
 
+test("cli-18: main paths and retired dependency mode give corrections before registry access", async () => {
+  const f = await fixture();
+  const folder = "spex-packages/acme/tool";
+  const file = join(f.dir, folder, "meta.yaml");
+  const meta = manifest("acme/tool", "1.0.0", 3, "A package");
+  await makeRelease(join(f.dir, folder), meta, { "skills/help/SKILL.md": SKILL });
+  for (const [fields, cause] of [
+    [{ main: ["spec/tool.md"] }, 'invalid main entry path "spec/tool.md" (expected spec, skills/<id>, playbooks/<id> or applets/<id>)'],
+    [{ dependencies: { "acme/base": { version: "^0.1.0", mode: "include" } } }, "dependency acme/base uses the retired mode field (write acme/base: ^0.1.0 instead)"],
+  ] as const) {
+    writeFileSync(file, stringify({ ...meta, ...fields }));
+    f.registry.script.clearRequests();
+    for (const args of [["export", "acme/tool"], ["publish", "acme/tool", "--dry-run"]]) {
+      const result = await refused(f, args, `${folder}/meta.yaml: ${cause} — fix it, then retry`);
+      assert.equal(result.stdout, "");
+      assert.doesNotMatch(result.stderr, /DR-\d+/);
+      assert.deepEqual(f.registry.script.requests, [], "invalid metadata is refused before registry access");
+    }
+  }
+  writeFileSync(file, stringify({ ...meta, dependencies: { "acme/base": "^0.1.0" } }));
+  const before = snapshot(f.dir);
+  assert.match(await ok(f, "publish", "acme/tool", "--dry-run"), /Files \(dry run, nothing published\):/);
+  assert.deepEqual(snapshot(f.dir), before, "the corrected preview leaves the release unchanged");
+});
+
 test("cli-18: manifest refusals identify the missing file or the exact field to correct", async () => {
   const f = await fixture();
   const folder = "spex-packages/acme/tool";

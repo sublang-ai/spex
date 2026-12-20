@@ -1269,6 +1269,7 @@ test("cli-26: refresh keeps authored main order and support roles, refreshes sou
   writeFileSync(join(dir, "specs", "packages", "hello.md"), `${SPEC_MD}Refreshed original.\n`);
   writeFileSync(join(dir, ".claude", "skills", "greet", "SKILL.md"), `${GREET_MD}Refreshed support.\n`);
   const refreshed = await ok(dir, "export", "acme/hello", "--spec", "specs/packages/hello.md", "--language", "fr");
+  assert.match(refreshed, /meta\.yaml keeps language: en-GB — edit language there/);
   assert.equal(readFileSync(meta, "utf8"), authored, "[cli-23] refresh preserves authored fields, main order, support roles and the existing original-spec language");
   assert.equal(readFileSync(join(folder, "spec", "hello.md"), "utf8"), `${SPEC_MD}Refreshed original.\n`, "[cli-23] the original refreshed by identity");
   assert.equal(readFileSync(join(folder, "skills", "greet", "SKILL.md"), "utf8"), `${GREET_MD}Refreshed support.\n`, "[cli-23] a support skill absent from main still refreshes by identity");
@@ -1281,6 +1282,17 @@ test("cli-26: refresh keeps authored main order and support roles, refreshes sou
   await readPublishableRelease(folder);
 });
 
+test("cli-26: refresh reports an untagged original without adding the requested tag", async () => {
+  const dir = project();
+  const args = ["export", "acme/hello", "--spec", "specs/packages/hello.md"];
+  await ok(dir, ...args);
+  const meta = join(dir, "spex-packages/acme/hello/meta.yaml");
+  const before = readFileSync(meta);
+  const report = await ok(dir, ...args, "--language", "fr");
+  assert.match(report, /meta\.yaml keeps the original spec untagged — add language: fr there/);
+  assert.deepEqual(readFileSync(meta), before);
+});
+
 test("cli-26: adding an original spec labels it without language folders, and skill ids may match a spec or applet but not a playbook", async () => {
   const dir = project();
   mkdirSync(join(dir, ".claude", "skills", "hello"), { recursive: true });
@@ -1289,7 +1301,8 @@ test("cli-26: adding an original spec labels it without language folders, and sk
   await ok(dir, "export", "acme/hello", "--skill", ".claude/skills/hello");
   const folder = join(dir, "spex-packages", "acme", "hello");
   const meta = join(folder, "meta.yaml");
-  await ok(dir, "export", "acme/hello", "--spec", "specs/packages/hello.md", "--language", "zh-Hans", "--skill", ".claude/skills/greet");
+  const report = await ok(dir, "export", "acme/hello", "--spec", "specs/packages/hello.md", "--language", "zh-Hans", "--skill", ".claude/skills/greet");
+  assert.doesNotMatch(report, /meta\.yaml keeps/);
   assert.deepEqual(readYaml(meta).main, ["skills/hello", "spec", "skills/greet"], "[cli-23] new entries append in flag order, even with a skill sharing the spec's id");
   assert.equal(readYaml(meta).language, "zh-Hans", "[cli-23] a newly added original receives the supplied language");
   assert.equal(readFileSync(join(folder, "spec", "hello.md"), "utf8"), SPEC_MD);
@@ -1426,6 +1439,41 @@ test("cli-26: first export reports each source spec problem once before requesti
   assert.equal(release.manifest.description, "A greeting");
 });
 
+test("cli-26: first export accepts an empty destination and protects existing contents", async () => {
+  const dir = project();
+  const folder = join(dir, "spex-packages/acme/hello");
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const mode = statSync(folder).mode;
+  const empty = snapshot(dir);
+  const invalid = await spex(dir, "export", "acme/hello");
+  assert.equal(invalid.code, 1);
+  assert.match(invalid.stderr, /name at least one skill or spec/);
+  assert.deepEqual(snapshot(dir), empty);
+  const args = ["export", "acme/hello", "--skill", ".claude/skills/greet"];
+  if (process.platform !== "win32") {
+    const link = join(folder, "../linked");
+    symlinkSync("hello", link);
+    const linked = snapshot(dir);
+    const result = await spex(dir, "export", "acme/linked", "--skill", ".claude/skills/greet");
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /is not a folder/);
+    assert.deepEqual(snapshot(dir), linked);
+    rmSync(link);
+  }
+  const hidden = join(folder, ".keep");
+  writeFileSync(hidden, "authored\n");
+  const before = snapshot(dir);
+  const occupied = await spex(dir, ...args);
+  assert.equal(occupied.code, 1);
+  assert.match(occupied.stderr, /meta\.yaml is missing or not a regular file/);
+  assert.deepEqual(snapshot(dir), before);
+  rmSync(hidden);
+  await ok(dir, ...args);
+  assert.equal(statSync(folder).mode, mode);
+  assert.deepEqual((await readPublishableRelease(folder)).manifest.main, ["skills/greet"]);
+  assert.deepEqual(readdirSync(join(folder, "..")), ["hello"]);
+});
+
 test("cli-26: export refuses each rule before writing anything", async () => {
   const dir = project();
   const skillAt = (name: string, text: string): void => {
@@ -1435,6 +1483,8 @@ test("cli-26: export refuses each rule before writing anything", async () => {
   mkdirSync(join(dir, ".claude/skills/empty"));
   writeFileSync(join(dir, ".claude/skills/empty/README.md"), "No skill here.\n");
   skillAt("spaced", "---\nname: Release Notes\ndescription: Spaced\n---\n");
+  skillAt("unnamed", "---\ndescription: Unnamed\n---\n");
+  skillAt("numeric", "---\nname: 123\ndescription: Numeric\n---\n");
   skillAt("twin", "---\nname: greet\ndescription: Twin\n---\n");
   skillAt("undescribed", "---\nname: undescribed\n---\n");
   skillAt("hello", "---\nname: hello\ndescription: Same id as the spec\n---\n");
@@ -1459,7 +1509,11 @@ test("cli-26: export refuses each rule before writing anything", async () => {
     ["a skill folder without SKILL.md", ["acme/hello", "--skill", ".claude/skills/empty"], /no SKILL\.md/],
     ["a SKILL.md behind a byte order mark", ["acme/hello", "--skill", ".claude/skills/marked"], /byte order mark/],
     ["a SKILL.md frontmatter that is no YAML", ["acme/hello", "--skill", ".claude/skills/colon"], /holds ": " unquoted/],
-    ["a SKILL.md name that is no Agent Skills name", ["acme/hello", "--skill", ".claude/skills/spaced"], /names no skill/],
+    ["an invalid skill name", ["acme/hello", "--skill", ".claude/skills/spaced"], /SKILL\.md name "Release Notes" is not an Agent Skills name.*lowercase/],
+    ["an absent skill name", ["acme/hello", "--skill", ".claude/skills/unnamed"], /SKILL\.md has no name field.*lowercase/],
+    ["a numeric skill name", ["acme/hello", "--skill", ".claude/skills/numeric"], /SKILL\.md needs a text value for name.*lowercase/],
+    ["a manual playbook", ["acme/hello", "--playbook", "pb"], /unknown option --playbook.*playbooks\/<id>\/<id>\.md by hand under spex-packages\/<org>\/<pkg>\/.*list playbooks\/<id> in meta\.yaml's main/],
+    ["a manual applet", ["acme/hello", "--applet=ap"], /unknown option --applet.*applets\/<id>\/index\.html by hand under spex-packages\/<org>\/<pkg>\/.*list applets\/<id> in meta\.yaml's main/],
     ["two skills of one id", ["acme/hello", "--skill", ...skill, "--skill", ".claude/skills/twin"], /two skills are named greet/],
     ["an invalid original-spec language tag", ["acme/hello", "--spec", "specs/packages/hello.md", "--language", "en_US"], /--language.*language tag/],
     ["an overlong language subtag", ["acme/hello", "--spec", "specs/packages/hello.md", "--language", "en-123456789"], /--language.*language tag/],

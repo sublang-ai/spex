@@ -371,6 +371,8 @@ Publication requires a nonempty `description` and `license`.
 Both fields are optional for local packages.
 `main` is a nonempty list of explicit paths such as `spec`, `skills/check`,
 `playbooks/review` and `applets/report`. Each entry must exist.
+Under `dependencies`, write the version requirement directly, for example
+`my-org/toolkit: ^1.2.0`. The old `mode` field is no longer supported.
 A skill's folder id matches its `SKILL.md` name. Skills and playbooks
 cannot share an id. Applet ids are independent.
 A source-only playbook is a valid draft, with a compiled module needed
@@ -383,8 +385,13 @@ applet route. Their installed files provide no execution isolation.
   at most 64 characters each.
 - Your skill folders and spec stay where they are, and nothing is
   added to `spex.yaml`.
+  A first export can use an empty `spex-packages/<org>/<pkg>/` folder.
+  An existing folder with any contents needs a format 3 `meta.yaml`.
 - Each `--skill` folder needs a `SKILL.md` whose frontmatter `name` is an
   Agent Skills name. It lands at `skills/<name>/`.
+- Add playbooks and applets by hand in the release folder. For example,
+  add `playbooks/review/review.md` or `applets/report/index.html` and list
+  `playbooks/review` or `applets/report` in `main` in `meta.yaml`.
 - The `--spec` file must be named `<pkg>.md`. It lands at
   `spec/<pkg>.md`. A package holds at most one original spec.
   Start it with `# <pkg>: <Title>` and use each item ID once.
@@ -414,7 +421,10 @@ applet route. Their installed files provide no execution isolation.
   name in `.claude/skills/` or `.agents/skills/` that Spex did not place.
   Refresh includes support entries outside `main`.
   `meta.yaml` stays as authored, including `main` order, dependencies
-  and language. Flags naming new entries append their public paths.
+  and language. If you pass `--language` for an existing original, Spex
+  reports the tag it kept or says the original is untagged. To change it,
+  edit `language` in `meta.yaml`. Flags naming new entries append their
+  public paths.
   Existing playbooks, applets and spec translations stay as authored.
   Anything not found is reported and left as it was.
 - If you changed `name` in `SKILL.md` from `greet` to `greet2` but kept
