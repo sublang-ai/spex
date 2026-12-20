@@ -126,7 +126,8 @@ It checks the available specs, guards and project evidence before recommending r
   its place, as `installRegistryOrder()` gives them.
 - Each skill folder an install places in `.claude/skills/` or
   `.agents/skills/` now holds a `.spex-placed` file, and the agent
-  folder's `.spex-exports.json` is written with `format: 2`. A folder
+  folder's `.spex-exports.json` is written with `format: 2`. The next
+  install removes an empty manifest left by an earlier version. A folder
   counts as Spex's only while it holds that file and the manifest names
   it; any other folder there is yours and is left as it is. Folders an
   earlier release placed, under a manifest of `format: 1`, are still

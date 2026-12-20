@@ -76,6 +76,14 @@ test("environments-19: tool-only releases keep native metadata and ignore manife
   assert.deepEqual(extended.files.map((file) => file.path), first.files.map((file) => file.path));
 });
 
+test("environments-19: check UTF-8 in the manifest bytes, including comments", async () => {
+  const description = "A literal \uFFFD is valid text";
+  const dir = fixture({ description });
+  assert.equal((await readReleaseFolder(dir)).manifest.description, description);
+  writeFileSync(join(dir, "meta.yaml"), "# café\n", { flag: "a", encoding: "latin1" });
+  await refused(dir, "meta.yaml", /UTF-8/);
+});
+
 test("environments-19: all native kinds, translated spec and private supporting entries coexist", async () => {
   const files = {
     "README.md": "# Kit\n", "LICENSE": "Apache-2.0\n",

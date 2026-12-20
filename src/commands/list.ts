@@ -15,10 +15,15 @@
 // run: `spex update` for a stale lock, as the Packages tab's chip offers
 // Update, else `spex install`.
 
-import { BUILTIN_PACKAGE_NAME, isGitRequest, isPathRequest, isPathSource, inspectEnvironment, type Request } from "../lib/environment/index.js";
+import {
+  BUILTIN_PACKAGE_NAME, isGitRequest, isPathRequest, isPathSource, isRegistrySource,
+  inspectEnvironment, RegistryError, type Request, type VersionResource,
+} from "../lib/environment/index.js";
+import { cachedLockedVersion, registryInventoryMismatch, storedManifestMismatch } from "../lib/environment/install.js";
 import { Environment, inputRefusal, legacyFolder } from "./environment.js";
 import { gitLabel, gitLocators, placeText, skillPlaces, sourceLabel, specLines, table, unnamedText } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
+import { LOCK_RECOVERY, lockedVersionFailure, yankLines } from "./versions.js";
 
 /** A package as `spex.yaml` adds it: its version, its folder, or its Git
  * repository at a branch, tag or commit. */
@@ -51,7 +56,8 @@ export const list: Command = async (args) => {
     console.log(`No packages in ${env.root} yet — spex add <org>/<pkg>`);
     return;
   }
-  const registry = await env.registryName(env.registryOf(requests).origin);
+  const { origin } = env.registryOf(requests);
+  const registry = await env.registryName(origin);
   const lines = [`Folder    ${env.root}`, `Registry  ${registry}`];
   const locators = gitLocators(requests, lock);
 
@@ -65,6 +71,35 @@ export const list: Command = async (args) => {
     return;
   }
   const names = Object.keys(lock.packages).sort();
+  const selected = new Map<string, VersionResource>();
+  // Reuse the exact release read for yank notices. A failed refresh
+  // alone is no evidence that a stored release cannot be installed.
+  const problems = await Promise.all(names.map(async (name) => {
+    const resolution = lock.packages[name]!;
+    const { source } = resolution;
+    if (name === BUILTIN_PACKAGE_NAME || !isRegistrySource(source)) return;
+    let unavailable = false;
+    if (source.registry === origin) {
+      try {
+        selected.set(name, await env.registryClientAt(origin).version(name, source.version, AbortSignal.timeout(2_000)));
+      } catch (error) {
+        unavailable = error instanceof RegistryError && error.code === "not_found";
+      }
+    }
+    if (staleness?.stale || packages.get(name)!.state === "installed") return;
+    const missing = resolution.files.some(({ sha256 }) => !env.store.has(sha256) && !env.store.readVerified(sha256));
+    // An entirely stored install consults only a cached record at the
+    // locked checksum. Fresh notice metadata does not change that verdict.
+    const record = await cachedLockedVersion(env.cache, name, source) ?? (missing ? selected.get(name) : undefined);
+    const mismatch = (record && registryInventoryMismatch(name, resolution, record))
+      ?? storedManifestMismatch(env.store, name, resolution);
+    if (mismatch) return `${mismatch.message} — ${LOCK_RECOVERY}`;
+    // A cached record can also serve a missing file from a cached
+    // archive. Its failed notice refresh says nothing about that read.
+    if (unavailable && missing && !record) {
+      return lockedVersionFailure(env, name, source.version, source.registry, origin);
+    }
+  }));
   if (names.length > 0) {
     const rows = table(names.map((name) => {
       const resolution = lock.packages[name]!;
@@ -72,10 +107,12 @@ export const list: Command = async (args) => {
       return [name, packages.get(name)!.version ?? "?", sourceLabel(name, resolution), requiredBy, packages.get(name)!.state];
     }));
     lines.push("Installed", ...names.flatMap((name, at) => [rows[at]!, ...specLines(specs, name, "    ")]));
+    lines.push(...await yankLines(env, origin, lock, { selected }));
   }
   const skills = names.flatMap((name) => skillPlaces(env.root, lock, name, packages.get(name)!.state, inspection).map((place) => [place.skill, placeText(place)]));
   if (skills.length > 0) lines.push("Skills for agents", ...table(skills));
   if (staleness?.stale) lines.push(staleLine(staleness.reasons));
+  else if (problems.some(Boolean)) lines.push(...problems.filter((problem) => problem !== undefined));
   // A lock that stands with files an install places not in place, as
   // after a clone; the built-in waits for the Spex app (cli-4), and a
   // folder package's files are its folder's.

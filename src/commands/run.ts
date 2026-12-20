@@ -12,10 +12,17 @@
 // a refusal of how a command was called names the cause in the CLI's
 // words, never Node's, followed by the command's one-line usage.
 
-import { parseArgs, type ParseArgsConfig } from "node:util";
+import { parseArgs, stripVTControlCharacters, type ParseArgsConfig } from "node:util";
 
 import { AGENT_TARGETS } from "../append-agent-specs.js";
 import { SUPPORTED_LANGUAGES } from "../copy-templates.js";
+
+/** Keep publisher text on one line and out of the terminal's controls. */
+export function terminalText(value: string): string {
+  return stripVTControlCharacters(value)
+    .replace(/[\t-\r\u0085\u2028\u2029]+/g, " ")
+    .replace(/[\p{Cc}\p{Bidi_Control}]/gu, "");
+}
 
 /** The usage, as cli-21 writes it. */
 export const USAGE = `Usage: spex <command> [options]
@@ -24,7 +31,7 @@ Packages in this folder (spex.yaml, spex.lock, .spex/)
   add <org>/<pkg>[@<version>]      Add a package (newest compatible by default)
   add <org>/<pkg> --path <folder>  Add a package from a folder in this project
   remove, rm <org>/<pkg>           Remove a package
-  install, i                       Install what spex.lock records
+  install, i                       Install from spex.lock and refresh skill copies for agents
   update                           Update to the newest versions spex.yaml allows
   list, ls                         What is added, installed, and placed for your agents
   search <query>                   Find packages at the registry
@@ -73,7 +80,7 @@ const HELP: Readonly<Record<string, Help>> = {
   add: {
     usage: "spex add <org>/<pkg>[@<version>] | <org>/<pkg> --path <folder>",
     words: "<org>/<pkg>",
-    options: [["--path <folder>", "Add the package in this folder of the project", "a folder"]],
+    options: [["--path <folder>", "Add the package in this folder of the project. After editing a skill, run spex install to refresh the copies agents use.", "a folder"]],
   },
   remove: { usage: "spex remove <org>/<pkg>", words: "<org>/<pkg>", options: [] },
   install: { usage: "spex install", options: [] },

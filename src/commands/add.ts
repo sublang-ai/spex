@@ -22,17 +22,17 @@ import {
   type Request,
 } from "../lib/environment/index.js";
 import { actualPath, Environment, incompatibleReleases, legacyFolder } from "./environment.js";
-import { gainedLines, leftToAppLines, missingPathLines, settle, type RequestEdit } from "./settle.js";
+import { editLines, settle, type RequestEdit } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
+import { versionFailure } from "./versions.js";
 
 /** Resolve, install and export, then say what was added, updated or
  * removed, with where each package's skills went. */
 export async function settleAndTell(env: Environment, edit: RequestEdit): Promise<void> {
   const settled = await settle(env, "resolve", edit);
   if (settled === null) return;
-  const added = new Set(Object.keys(env.readRequests()?.requests.packages ?? {}));
-  const lines = [...gainedLines(env.root, settled, added), ...missingPathLines(settled), ...leftToAppLines(env.root, settled)];
-  console.log(lines.length > 0 ? lines.join("\n") : "Nothing changed.");
+  const lines = editLines(env.root, settled, edit);
+  console.log([...lines, ...settled.warnings].join("\n"));
 }
 
 /** Why a folder given by `--path` holds no package of `name`, or
@@ -106,11 +106,15 @@ export const add: Command = async (args) => {
     } else {
       const newest = newestRelease(compatible);
       if (!newest && incompatible.length) throw incompatibleReleases(name, incompatible);
-      if (newest === undefined) throw new Refusal(`${name} has no released version at ${await env.registryName(target.origin)} — name one: spex add ${name}@<version>`);
+      if (newest === undefined) throw new Refusal(await versionFailure(env, target.origin, name, compatible, {
+        requests: read?.requests ?? { format: 2, packages: {} }, adding: name,
+      }));
       request = { version: `^${newest}` };
     }
   }
+  const alias = read?.requests.packages[name]?.alias;
+  if (alias) request.alias = alias;
   const issues = requestIssues(name, request);
   if (issues.length > 0) throw new Refusal(issues.map((issue) => issue.message).join("; "));
-  await settleAndTell(env, { prior: read, name, request });
+  await settleAndTell(env, { prior: read, name, request, bare: version === undefined && values.path === undefined });
 };

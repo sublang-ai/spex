@@ -27,6 +27,11 @@ spex list
 git add spex.yaml spex.lock
 ```
 
+`spex search` prints one line per match with the package name, description
+and compatible versions, newest first. It replaces tabs and line breaks
+in descriptions with spaces and removes terminal escapes and other
+control characters.
+
 `spex add` adds the newest compatible stable version as `^<version>`.
 To choose the version, use `spex add my-org/toolkit@~1.2.0`.
 After a clone, `spex install` installs what `spex.lock` records. Public
@@ -99,16 +104,28 @@ packages:
   changes nothing about where packages come from.
 - `language`, optional, chooses spec text whose complete language tag
   matches without regard to case, falling back to the original spec.
+  For example, `zh` and `zh-Hans` are different choices. When reporting
+  a placed spec, `spex add`, `install`, `update` and `list` show the tag
+  from the filename or `(original)`. If the preference matches neither
+  a translation nor the original's declared language, Spex explains
+  the fallback and names the available tags, for example
+  `language zh-Hans unavailable — using original. This release offers zh, zh-CN, zh-TW.`
+  If a change to the preference leaves the old text in place,
+  `spex list` says `refresh with spex install` beside the path.
   Skills, playbooks and applets keep their native files.
 - Each package has one source: `version` from the registry, `path` for a
-  folder in this project, used in place, or `git` with `rev` and an
-  optional `path` for a Git repository.
+  folder in this project, or `git` with `rev` and an optional `path` for
+  a Git repository.
 - `alias`, optional, maps a public path such as `skills/check` or
   `playbooks/review` to its placed name. Use a path the candidate release
   lists in `main`. A `spec` alias affects only a global spec skill.
   Aliases keep native ids and project spec filenames unchanged.
+  Adding the same package again keeps its aliases.
 - A version is exact (`1.2.3`), caret (`^1.2.3`: any 1.x from 1.2.3) or
   tilde (`~1.2.3`: any 1.2.x from 1.2.3).
+  Under `packages`, put the requirement in a `version` field, as in
+  `my-org/toolkit: {version: ^1.2.3}`. Spex names the package to
+  correct if you omit the field or use an unsupported range.
 
 To change the project registry, edit `registry` in `spex.yaml`, preserving
 the other fields. `spex search` and `spex add` use that choice.
@@ -118,16 +135,30 @@ the project's configuration.
 
 Each request installs the entire package and all its dependencies.
 Dependencies expose their `main` entries on the same terms as direct requests.
-To alias a dependency, add it as a direct request with its source and aliases.
-There is no per-entry selection. Conflicting placed skill names require
-aliases before resolution can succeed.
+There is no per-entry selection.
+
+If two packages place the same skill name, Spex names both packages
+and their entry paths. In `spex.yaml`, give one path an unused name
+under that package's `alias` map. The example above renames
+`skills/check` to `toolkit-check`. If `spex add` failed, alias the
+package already in `spex.yaml` and repeat the add. To alias a
+dependency, request it directly with its source and alias, then
+run `spex install`.
+
+If an alias points outside the chosen release's `main`, remove that
+alias or use one of the public paths Spex lists. Applets and support
+files cannot take aliases.
 
 `spex.lock` records each package's source, dependents, public `main` paths
-and every immutable file's digest and executable flag. A path package is
-read from its live folder and has no locked file inventory.
+and every immutable file's digest and executable flag. Spex reads a path
+package from its live folder and records no file inventory for it.
+Agents use copies of its skills. After editing a skill in the source
+folder, run `spex install` to refresh the copies in `.spex/skills/`,
+`.agents/skills/` and `.claude/skills/`. Editing the skill text alone
+leaves `spex.lock` unchanged.
 
-`spex install` installs what `spex.lock` records, so every clone
-installs the same files. It updates `spex.lock` first only where the
+`spex install` installs the locked releases and reads folder packages
+from the current working tree. It updates `spex.lock` first only where the
 format 2 lock is missing or stale because `spex.yaml` changed or a
 folder package's `meta.yaml` no longer matches it. A format 1 lock needs
 [review and an explicit update](upgrading.md#spec-package-format-3).
@@ -136,14 +167,36 @@ checked against the digests in `spex.lock` and kept once in the home's
 `store/`, then copied into `.spex/packages/`, as npm copies from its
 cache, so a folder's installed files are its own.
 
+If the registry hides the whole package, run `spex login` or ask its
+owner for access. If it lists the package but the locked version
+is gone, or the release record disagrees with
+`spex.lock`, restore a known good lock from Git or run `spex update`
+to pick versions allowed by `spex.yaml`. Review the resulting lock
+before committing it. If the registry serves bytes that differ from
+its own record, keep the lock and retry the download.
+
+While replacing packages or placing files, Spex takes a temporary
+lock at `.spex/packages.lock`. After a second of waiting, it reports
+that the folder is busy. Let the other writer finish and retry.
+Spex can reclaim a dead local writer's lock immediately. A leftover
+lock with a reused process ID expires after ten minutes.
+If another install changed the files first, Spex reports the changed
+path. Repeating `spex install` keeps matching packages and placements.
+
 Only the explicit paths in a package's `meta.yaml` `main` list are
 placed or publicly discoverable. Support files and translations are
 installed too. A support spec or skill omitted from `main` has no
 placement. Public skills reach every agent. Each one is placed in
 `.claude/skills/<name>/` for Claude Code and `.agents/skills/<name>/` for
 Codex, Gemini CLI, Kimi Code and OpenCode. A playbook's launch skill
-goes to `.claude/skills/` only. A folder of yours under the same name
-stays as it is, and the command says it left that skill out. Each
+goes to `.claude/skills/` only. Spex creates an agent folder only when
+it has a skill to place there. When the last placed skill leaves, Spex
+removes that folder's `.spex-exports.json` and keeps your files. An empty
+install still writes `spex.lock`, the install record under `.spex/` and
+the LF rules in `.gitattributes` if missing.
+
+If you already have a folder with the skill's name, Spex leaves it
+alone and tells you it skipped that skill in that agent folder. Each
 folder Spex places holds a `.spex-placed` file, and the next install
 writes that folder again over any edit. To keep a skill of your own
 under its name, remove the folder and put yours in its place. A copy of
@@ -183,7 +236,7 @@ installed version.
 | `spex add <org>/<pkg>[@<version>]` | Add a package (newest compatible by default) |
 | `spex add <org>/<pkg> --path <folder>` | Add a package from a folder in this project |
 | `spex remove <org>/<pkg>`, alias `rm` | Remove a package |
-| `spex install`, alias `i` | Install what `spex.lock` records |
+| `spex install`, alias `i` | Install from `spex.lock` and refresh skill copies for agents |
 | `spex update` | Update to the newest versions `spex.yaml` allows |
 | `spex list`, alias `ls` | What is added, installed, and placed for your agents |
 | `spex search <query>` | Find packages at the registry |
@@ -212,26 +265,74 @@ installed version.
 
 - `spex add <org>/<pkg>` adds the newest readable format 3 version the
   registry lists that is stable, neither yanked nor suppressed, as
-  `^<version>`. `@<version>` adds the requirement you write. `--path`
-  adds a folder in this project, read in place.
-  It installs and places what each package provides, a spec in
+  `^<version>`. Running it again without a version can replace a saved
+  requirement even across major versions. Spex shows the change in
+  `spex.yaml` (for example, `^1.0.0 → ^2.0.0`) separately from the
+  installed versions. Use `spex update` to stay within the saved
+  requirement. `@<version>` adds the requirement you write. `--path`
+  adds a package from a folder in this project. Run `spex install`
+  after editing its skills to refresh the copies agents use.
+  `spex add` installs and places what each package provides, a spec in
   `specs/packages/<pkg>.md`, and prints where each went, the spec's line
-  as `spex list` reads it. A malformed name or version, a version and
+  as `spex list` reads it. If you add a dependency directly or change
+  a requirement without changing the installed version, Spex shows
+  what it wrote to `spex.yaml`. Check both `spex.yaml` and `spex.lock`
+  for changes to commit. A repeat that repairs files reports the
+  repair. `Nothing changed.` means the project files already matched.
+  A malformed name or version, a version and
   `--path` together, a folder outside this project or holding no
   `meta.yaml` of that package, and a package the registry does not list
   to you are each refused before anything is written.
+  If a write is denied or the installed folder is busy, `add` or
+  `remove` restores `spex.yaml` and `spex.lock`.
+  It removes either file if it created it, leaves concurrent edits
+  alone and names any file it could not restore. Installed packages
+  may already be in place. Review any reported edits, close programs
+  using the destination and check write access before retrying.
+  If no version fits your request, Spex explains why and shows
+  available versions. If you requested other packages too, Spex checks
+  that the suggested version resolves with them. If it cannot confirm
+  a match, check their requirements before choosing a version.
+  For a prerelease, give its
+  full version, for example `spex add my-org/toolkit@1.2.0-beta.1`. A bare add and
+  ranges such as `^1.2.0` and `~1.2.0` skip yanked versions. An exact
+  version or a lock can still select one. Spex warns you when it knows
+  a release was yanked and includes the publisher's reason if available.
+  Run `spex list` to refresh this information for releases from the
+  project's registry. If a notice cannot be refreshed, Spex uses
+  cached information. A locked install uses the version information it
+  already has or needs to fetch files, so it can miss a recent yank.
+  If another package requires the unavailable version, choose a
+  release of that package with a compatible requirement or ask its
+  publisher to update it.
 - `spex remove` drops a package you added, with what only it needed,
-  and refuses one `spex.yaml` does not list. The built-in playbooks
+  and refuses one `spex.yaml` does not list. It reports removing the
+  request even if it was never locked. If the package stays installed
+  as a dependency, Spex lists who still needs it. The built-in playbooks
   are removable like any other requested package.
 - `spex update` updates every package at once and prints each one whose
-  version changed. It takes no package name.
+  version changed. `Up to date` means no version moved. Spex separately
+  reports `Updated spex.lock` for a lock repair and shows any spec
+  rewritten at the same version, for example after a language change.
+  Both `add` and `update` warn when the requested language is unavailable,
+  even when the original is already in place.
+  `spex update` takes no package name. If a publisher yanks a release,
+  a range can move you back to an older version. If only yanked releases
+  match, Spex lists active alternatives when available. Set a compatible
+  version in `spex.yaml` and run `spex update` again.
 - `spex list` heads with the folder and the registry, then lists what
   is **Added** to `spex.yaml`, what is **Installed** with its version
   and source — from the registry, from a folder, from Git or built in —
   and the **Skills for agents** with the folders each is placed in. A
-  last line says what to do: `Not installed yet — spex install` after a
-  clone, or what changed with `spex update` once `spex.yaml` or a folder
-  package changed. In a folder with no packages, it says so and names
+  last line suggests `spex install` after a clone or `spex update`
+  when `spex.yaml` changes or a folder's `meta.yaml` makes the lock
+  stale. The skill list shows where copies were placed, so an edit
+  to `SKILL.md` alone gives no update prompt. If Spex can already
+  tell that the locked release cannot be installed, it explains why.
+  When all files are stored, both commands check the stored manifest
+  and any cached release record matching the lock's checksum. Spex
+  can also install from a cached archive if a notice refresh fails.
+  In a folder with no packages, it says so and names
   `spex add`.
 - Beneath an installed package that provides a spec, `spex list` says
   where the spec stands, and each package its links wait for:
@@ -241,7 +342,7 @@ installed version.
     my-org/rules    1.1.0  from the registry  installed
       spec edited in specs/ — left as yours, 1.1.0 waiting
     my-org/toolkit  1.2.0  from the registry  installed
-      spec in specs/packages/toolkit.md
+      spec in specs/packages/toolkit.md (original)
       2 links wait for my-org/base — spex add my-org/base
   ```
 
@@ -298,14 +399,22 @@ applet route. Their installed files provide no execution isolation.
   under its Intent heading. Its license is `--license <id>`, else the
   root license's recognized Apache-2.0 or MIT header, else `Apache-2.0`.
   The folder's `LICENSE` is copied in, and a README made.
-- Run again, it refreshes the spec `<pkg>.md` wherever it stands under
-  `specs/`, and each skill from a folder of its name in
-  `.claude/skills/` or `.agents/skills/` that
-  Spex did not place. Refresh includes support entries outside `main`.
+- On refresh, Spex looks for your original `<pkg>.md` under `specs/`.
+  It skips copies placed by an install, including this package's own
+  copy in any language. If your original lives elsewhere, pass its
+  path with `--spec`. Spex looks for each skill in a folder of its
+  name in `.claude/skills/` or `.agents/skills/` that Spex did not place.
+  Refresh includes support entries outside `main`.
   `meta.yaml` stays as authored, including `main` order, dependencies
   and language. Flags naming new entries append their public paths.
   Existing playbooks, applets and spec translations stay as authored.
   Anything not found is reported and left as it was.
+- If you changed `name` in `SKILL.md` from `greet` to `greet2` but kept
+  the folder `greet`, refresh stops even if you pass that folder with
+  `--skill`. To refresh `skills/greet`, restore `name: greet`. To add
+  `greet2`, rename the source folder to `greet2` and run
+  `spex export my-org/my-skill --skill .claude/skills/greet2`.
+  Spex keeps `skills/greet` and appends `skills/greet2` to `main`.
 - Every rule is checked before anything is written. A refusal writes
   nothing.
 - Export works without signing in or contacting a registry. Its
@@ -348,6 +457,8 @@ for refusals, old requests and locks, and republication.
   rights are unchecked.
 - The folder must be a valid format 3 release whose `meta.yaml` names
   the requested package and includes a `description` and a `license`.
+  Save `meta.yaml` as UTF-8. Both the dry run and publication check
+  its encoding before contacting the registry.
   A format 2 folder requires offline migration and review first.
 - `--dry-run` prints `Publishing <org>/<pkg>@<version> to <registry>`
   and the files, and publishes nothing. A publish prints the same first
@@ -415,6 +526,12 @@ The package commands exit with these codes. `scaffold`, `lint`,
 | `130` | interrupted, as by Ctrl-C |
 
 The CLI names the registry, Space or file and suggests how to recover.
+When requirements conflict, Spex lists each affected package once
+and shows what each release it tried requires. Choose releases whose
+requirements overlap. If a dependency is missing or private, Spex
+names the package that needs it. Check that package's `meta.yaml`
+for a local folder, or ask its publisher about the dependency.
+
 Migration guidance can list several candidate manifests. A registry
 that refuses a release can report multiple issues. Here are some examples.
 
@@ -424,6 +541,7 @@ Spex Space could not be reached — check the connection, then retry
 my-org is not yours at Spex Space — claim it at https://spex.sublang.ai/account/orgs?scope=registry
 sign-in expired at Spex Space — spex login
 spex.lock is from a newer Spex — update Spex
+cannot write specs/packages/toolkit.md — make the folder writable, then retry
 ```
 
 An interrupted install leaves the last installed files and `spex.lock`

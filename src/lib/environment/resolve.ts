@@ -25,14 +25,22 @@ import { compareVersions, isVersion, parseRequirement, satisfies, type Requireme
 export interface ConflictRequirement {
   /** The spec package stating it, or `spex.yaml` for a request. */
   by: string;
+  /** The release stating a dependency, including a candidate rejected during search. */
+  version?: string;
   requirement: string;
 }
 
 export interface Conflict {
   name: string;
   requirements: ConflictRequirement[];
+  /** Placement failures concern the chosen releases, after version selection. */
+  placement?: { kind: "collision" } | { kind: "alias"; path: string; targets: string[] };
   /** Only these incompatible releases met this branch's requirements. */
   incompatible?: Pick<VersionIndexEntry, "version" | "format">[];
+  /** The readable index when a registry requirement failed on its own. */
+  versions?: Pick<VersionIndexEntry, "version" | "yanked" | "suppressed">[];
+  /** The individually unmet direct request when other requirements are present. */
+  unmatched?: ConflictRequirement;
 }
 
 export type ResolveResult = { ok: true; lock: Lock } | { ok: false; conflicts: Conflict[] };
@@ -240,6 +248,17 @@ export class IncompatibleReleasesError extends RegistryError {
   }
 }
 
+type RequiringRelease = ConflictRequirement & { folder?: string };
+
+/** A dependency hidden from or refused to this reader is still a registry
+ * refusal. Keep the releases that led to it when resolution failed. */
+export class MissingDependencyError extends RegistryError {
+  constructor(error: RegistryError, readonly requiredBy: RequiringRelease[]) {
+    super(error.kind, error.packageName, error.message, error.code, error.details, error);
+    this.cause = error;
+  }
+}
+
 /** Resolve requests into a lock (environments-5, environments-6). */
 export async function resolve(input: ResolveInput): Promise<ResolveResult> {
   const { registry } = input;
@@ -284,7 +303,7 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     if (request && isRegistryRequest(request)) out.push({ by: REQUESTS_FILE, requirement: request.version });
     for (const [by, candidate] of assigned) {
       const requirement = candidate.dependencies[name];
-      if (requirement !== undefined) out.push({ by, requirement });
+      if (requirement !== undefined) out.push({ by, version: candidate.version, requirement });
     }
     return out;
   }
@@ -331,7 +350,19 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     const name = pickNext();
     if (name === undefined) return true;
     const requirements = requirementsOn(name);
-    const { found, incompatible } = await candidates(name, requirements);
+    let choices;
+    try {
+      choices = await candidates(name, requirements);
+    } catch (error) {
+      if (!(error instanceof RegistryError && error.kind === "forbidden")) throw error;
+      const parents = requirements.filter(({ by }) => by !== REQUESTS_FILE).map((entry) => {
+        const source = requests.packages[entry.by];
+        return { ...entry, ...(source && isPathRequest(source) ? { folder: source.path } : {}) };
+      });
+      if (parents.length) throw new MissingDependencyError(error, parents);
+      throw error;
+    }
+    const { found, incompatible } = choices;
     if (found.length === 0) {
       fail(name, requirements, incompatible);
       return false;
@@ -342,7 +373,7 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
       const broken = Object.entries(candidate.dependencies)
         .find(([dependency, requirement]) => assigned.has(dependency) && !satisfies(assigned.get(dependency)!.version, requirement));
       if (broken) {
-        failures.push({ name: broken[0], requirements: [...requirementsOn(broken[0]), { by: name, requirement: broken[1] }] });
+        fail(broken[0], [...requirementsOn(broken[0]), { by: name, version: candidate.version, requirement: broken[1] }]);
         continue;
       }
       assigned.set(name, candidate);
@@ -356,17 +387,49 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     const seen = new Set<string>();
     const conflicts: Conflict[] = [];
     for (const failure of failures) {
-      const key = `${failure.name}\u0000${failure.requirements.map((entry) => `${entry.by}:${entry.requirement}`).sort().join("\u0000")}`;
+      const needs = failure.requirements.map(({ by, version, requirement }) => `${by}@${version ?? ""}:${requirement}`);
+      const key = `${failure.name}\u0000${needs.sort().join("\u0000")}`;
       if (seen.has(key)) continue;
       seen.add(key);
       conflicts.push(failure);
     }
     const missing = conflicts.find((conflict) => unlisted.has(conflict.name));
-    if (missing) throw unlisted.get(missing.name)!;
+    if (missing) {
+      const error = unlisted.get(missing.name)!;
+      const parents = new Map<string, RequiringRelease>();
+      for (const { name, requirements } of conflicts) {
+        if (name !== missing.name) continue;
+        for (const entry of requirements) {
+          if (entry.by === REQUESTS_FILE) continue;
+          const source = requests.packages[entry.by];
+          const folder = source && isPathRequest(source) ? { folder: source.path } : {};
+          parents.set(`${entry.by}@${entry.version}`, { ...entry, ...folder });
+        }
+      }
+      if (parents.size) throw new MissingDependencyError(error, [...parents.values()]);
+      throw error;
+    }
     // Keep the standalone registry refusal. With competing failures the
     // host needs every branch's cause, regardless of traversal order.
     const only = conflicts.length === 1 ? conflicts[0] : undefined;
     if (only?.incompatible) throw new IncompatibleReleasesError(only.name, only.incompatible);
+    for (const conflict of conflicts) {
+      const entries = indexes.get(conflict.name);
+      // A missing exact version (or another individually impossible need)
+      // remains that cause even if a parent was assigned before it.
+      const unmatched = entries && !conflict.incompatible && conflict.requirements.find(({ by, requirement }) => {
+        if (conflict.requirements.length > 1 && by !== REQUESTS_FILE) return false;
+        const parsed = parseRequirement(requirement);
+        const { compatible, incompatible } = matchingVersions(entries, [parsed]);
+        return (compatible.length > 0 || !incompatible.length)
+          && !compatible.some((entry) => !entry.suppressed && (!entry.yanked || parsed.op === "exact"));
+      });
+      if (entries && unmatched) {
+        conflict.versions = matchingVersions(entries, []).compatible.map(({ version, yanked, suppressed }) =>
+          ({ version, yanked, suppressed }));
+        if (conflict.requirements.length > 1) conflict.unmatched = unmatched;
+      }
+    }
     return { ok: false, conflicts };
   }
 
@@ -411,10 +474,14 @@ export function publicNameConflicts(packages: Lock["packages"], requests: Reques
   const conflicts: Conflict[] = [];
   for (const [name, { main }] of Object.entries(packages)) {
     const alias = requests.packages[name]?.alias;
+    const entries = publicEntries(name, main, alias);
     for (const path of Object.keys(alias ?? {})) {
-      if (!main.includes(path)) conflicts.push({ name, requirements: [{ by: REQUESTS_FILE, requirement: `alias for non-public entry ${path}` }] });
+      if (!main.includes(path)) conflicts.push({
+        name, placement: { kind: "alias", path, targets: entries.map((entry) => entry.path) },
+        requirements: [{ by: REQUESTS_FILE, requirement: `alias for non-public entry ${path}` }],
+      });
     }
-    for (const { path, exportedName } of publicEntries(name, main, alias)) {
+    for (const { path, exportedName } of entries) {
       if (path === "spec" && !global) continue;
       const list = exported.get(exportedName) ?? [];
       list.push({ by: name, requirement: path });
@@ -422,7 +489,7 @@ export function publicNameConflicts(packages: Lock["packages"], requests: Reques
     }
   }
   for (const [name, requirements] of exported) {
-    if (requirements.length > 1) conflicts.push({ name, requirements });
+    if (requirements.length > 1) conflicts.push({ name, placement: { kind: "collision" }, requirements });
   }
   return conflicts;
 }

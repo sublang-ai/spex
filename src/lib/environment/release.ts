@@ -3,6 +3,7 @@
 
 // The format 3 release boundary (DR-266, environments-1). Check bytes,
 // never import a package, compile a draft or resolve its dependencies.
+import { isUtf8 } from "node:buffer";
 import { join, sep } from "node:path";
 import { parseDocument, stringify } from "yaml";
 import { inspectPackageSpec } from "../../lint.js";
@@ -21,6 +22,7 @@ export interface PackageRelease {
 export function manifestMapping(bytes: Buffer | undefined, issues: Issue[]): Record<string, unknown> | null {
   try {
     if (!bytes) throw new Error("missing meta.yaml");
+    if (!isUtf8(bytes)) throw new Error("expected UTF-8 YAML");
     const doc = parseDocument(bytes.toString("utf8"), { prettyErrors: false, uniqueKeys: true });
     if (doc.errors.length) throw new Error(doc.errors.map((error) => error.message).join("; "));
     const value: unknown = doc.toJS();

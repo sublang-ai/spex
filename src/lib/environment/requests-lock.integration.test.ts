@@ -19,6 +19,24 @@ function liveLock(): Lock {
   } };
 }
 
+test("environments-20: invalid requests name the package and a valid version or mapping", () => {
+  const root = scratch();
+  try {
+    const file = join(root, "spex.yaml");
+    for (const [input, expected] of [
+      ['{version: ">=1.0.0"}', '">=1.0.0" is not a version for acme/tool — use 1.2.3, ^1.2.3 or ~1.2.3'],
+      ['"^2.3.4"', 'acme/tool needs a source mapping — write acme/tool: {version: ^2.3.4}'],
+      ['false', 'acme/tool needs a source mapping — write acme/tool: {version: 1.2.3}'],
+    ] as const) {
+      const text = `format: 2\npackages:\n  acme/tool: ${input}\n`;
+      writeFileSync(file, text);
+      assert.throws(() => readRequestsFile(file), (error) =>
+        error instanceof RequestsError && error.issues.some((issue) => issue.message === expected));
+      assert.equal(readFileSync(file, "utf8"), text);
+    }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test("format 2 filesystem edits preserve comments and qualified aliases, and refuse invalid candidates without writes", async () => {
   const root = scratch();
   try {

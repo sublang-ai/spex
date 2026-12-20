@@ -39,13 +39,16 @@ const SPEX_GITIGNORE = "*\n";
 /** Make `<root>/.spex/` with its `.gitignore` of one line, `*`, so Git
  * ignores everything in it (environments-26). The root itself is never
  * made: one gone meanwhile fails here. */
-export function ensureSpexDir(root: string): string {
+export function ensureSpexDir(root: string, report?: { changed: boolean }): string {
   const dir = spexDir(root);
   if (!existsSync(root)) throw new VersionConflictError(root);
   mkdirSync(dir, { recursive: true });
   const ignore = join(dir, ".gitignore");
   let current: string | null = null;
   try { current = readFileSync(ignore, "utf8"); } catch { current = null; }
-  if (current !== SPEX_GITIGNORE) writeFileSync(ignore, SPEX_GITIGNORE);
+  if (current !== SPEX_GITIGNORE) {
+    writeFileSync(ignore, SPEX_GITIGNORE);
+    if (report) report.changed = true;
+  }
   return dir;
 }

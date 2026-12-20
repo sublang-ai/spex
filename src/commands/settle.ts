@@ -16,7 +16,7 @@
 // package providing a spec where that spec stands in `specs/` with the
 // packages its links wait for (cli-6, environments-41, DR-174).
 
-import { existsSync, lstatSync } from "node:fs";
+import { existsSync, lstatSync, unlinkSync } from "node:fs";
 import { isAbsolute, join, posix } from "node:path";
 
 import {
@@ -27,6 +27,8 @@ import {
   GitSourceError,
   install,
   InstallError,
+  InstalledTreeBusyError,
+  LockMismatchError,
   installedPackages,
   isGitRequest,
   isGitSource,
@@ -42,11 +44,13 @@ import {
   placedSkills,
   recordedPackages,
   RegistryError,
+  REQUESTS_FILE,
   resolve,
   ResolveError,
   resolutionVersion,
   serializeLock,
   writeLock,
+  type Conflict,
   type ExportReport,
   type InstallReport,
   type Lock,
@@ -55,11 +59,14 @@ import {
   type Requests,
   type Resolution,
   type SpecPlacement,
+  type VersionIndexEntry,
+  type VersionResource,
 } from "../lib/environment/index.js";
 import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
 import type { AuthScope } from "../lib/git-host.js";
 import { incompatibleReleases, legacyFolder, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
+import { LOCK_RECOVERY, lockedVersionFailure, versionFailure, yankLines } from "./versions.js";
 
 /** `install`: resolve only where the lock is missing or stale;
  * `resolve`: resolve again from `spex.yaml` whatever the lock holds,
@@ -79,6 +86,7 @@ export interface Settled {
   lockWritten: boolean;
   install: InstallReport;
   exported: ExportReport;
+  warnings: string[];
 }
 
 /** A path source's manifest where its path resolves under the root; null
@@ -189,14 +197,17 @@ export async function refusalOf(env: Environment, error: unknown, context: { ori
   if (error instanceof GitSourceError) return new Refusal(gitFailure(error, locators));
   if (error instanceof InstallError && error.cause instanceof GitSourceError) return new Refusal(gitFailure(error.cause, locators));
   const registryError = error instanceof RegistryError ? error : error instanceof InstallError && error.cause instanceof RegistryError ? error.cause : null;
+  if (error instanceof InstallError && error.packageName && registryError?.code === "not_found" && registryError.version) {
+    return new Refusal(await lockedVersionFailure(env, error.packageName, registryError.version, registryError.registry ?? context.origin, context.origin));
+  }
   if (registryError !== null) return new Refusal(unnamedText((await env.registryRefusal(registryError, context)).message, locators));
   if (error instanceof VersionConflictError) return new Refusal(`${shown(env.root, error.file)} changed meanwhile — retry`);
   const phrase = error instanceof ResolveError ? resolvePhrase(error) : null;
   if (phrase !== null) return new Refusal(unnamedText(phrase, locators));
   const message = error instanceof Error ? error.message : String(error);
   if (error instanceof InstallError && message.startsWith(KEPT)) return new Refusal(unnamedText(`installing stopped, the last files stay: ${message.slice(KEPT.length)} — retry`, locators));
-  if (error instanceof InstallError && / no registry has it as spex\.lock records it/.test(message)) {
-    return new Refusal(unnamedText(`${message} — spex update picks a version the registry has`, locators));
+  if (error instanceof LockMismatchError) {
+    return new Refusal(unnamedText(`${message} — ${LOCK_RECOVERY}`, locators));
   }
   // Anything else still ends in what to do.
   return new Refusal(unnamedText(/ — /.test(message) ? message : `${message} — retry`, locators));
@@ -206,6 +217,67 @@ export interface RequestEdit {
   prior: ReadRequests | null;
   name: string;
   request: Request | null;
+  bare?: boolean;
+}
+
+async function conflictMessage(
+  env: Environment, origin: string, conflicts: Conflict[], requests: Requests, previous: Lock | null, adding?: string,
+): Promise<string> {
+  const causes = new Set<string>();
+  const grouped = new Map<string, Set<string>>();
+  const diagnosed = new Set<string>();
+  for (const { name, requirements, placement, incompatible, versions, unmatched } of conflicts) {
+    if (placement?.kind === "alias") {
+      const paths = placement.targets.map((path) => path === "spec" ? "spec (global skill only)" : path);
+      const choices = paths.length ? ` or use a public path (${paths.join(", ")})` : "";
+      causes.add(`alias key ${placement.path} is outside main for ${name} — remove the alias from spex.yaml${choices}`);
+    } else if (placement?.kind === "collision") {
+      const providers = requirements.map(({ by, requirement }) => `${by} (${requirement})`);
+      // A failed add has not saved its request. Prefer a provider already in the file.
+      const saved = requirements.find(({ by }) => by !== adding && requests.packages[by]);
+      const action = saved && requirements.length === 2
+        ? `in spex.yaml, map ${saved.requirement} to an unused name under alias for ${saved.by}`
+        : "request the providers directly in spex.yaml and give their paths distinct names under alias";
+      causes.add(`skill ${name} would be placed by ${providers.join(" and ")} — ${action}`);
+    } else if (incompatible) causes.add(incompatibleReleases(name, incompatible).message);
+    else if (versions) {
+      const need = unmatched ?? requirements[0];
+      // Several rejected releases can lead to the same direct request.
+      if (need?.by === REQUESTS_FILE) {
+        if (diagnosed.has(name)) continue;
+        diagnosed.add(name);
+      }
+      causes.add(await versionFailure(env, origin, name, versions, { need, requests, adding, previous: previous?.packages[name] }));
+    } else {
+      const details = grouped.get(name) ?? new Set<string>();
+      for (const { by, version, requirement } of requirements) {
+        const source = by === REQUESTS_FILE ? `${name === adding ? "spex add" : by} requests` : `${by}@${version} requires`;
+        details.add(`${source} ${requirement}`);
+      }
+      grouped.set(name, details);
+    }
+  }
+  for (const [name, details] of grouped) {
+    const action = name === adding
+      ? "change the version in spex add or choose compatible releases of the requiring packages"
+      : "choose compatible versions in spex.yaml";
+    causes.add(`no version of ${name} meets all requirements (${[...details].join(", ")}) — ${action}`);
+  }
+  return [...causes].join("\n");
+}
+
+/** Name the destination, never the temporary file or internal staging tree. */
+function deniedWrite(root: string, error: unknown): string | null {
+  const cause = (error instanceof InstallError ? error.cause : error) as (NodeJS.ErrnoException & { dest?: string }) | undefined;
+  if (cause?.code !== "EACCES" && cause?.code !== "EPERM" && cause?.code !== "EROFS") return null;
+  for (const path of [cause.dest, cause.path]) {
+    if (!path) continue;
+    const file = shown(root, path);
+    if (isAbsolute(file) || file === ".." || file.startsWith("../")) continue;
+    if (file === ".spex" || file.startsWith(".spex/")) return ".spex/";
+    return file.replace(/\.[0-9a-f-]{36}\.tmp$/i, "").replace(/\/\.spex-staging-.*$/, "/");
+  }
+  return cause.path || cause.dest ? "the Spex home" : "the package files";
 }
 
 /** Only an explicit update can replace an old lock. Resolve proposed
@@ -229,7 +301,41 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
   let lockVersion: FileVersion = locked?.version ?? null;
   const staleBefore = lock !== null && read !== null ? staleReasons(root, lock, read.text) : null;
   const needsResolve = mode === "resolve" || lock === null || staleBefore !== null;
+  const selected = new Map<string, VersionResource>();
+  const indexes = new Map<string, VersionIndexEntry[]>();
   let lockWritten = false;
+  const failedWrite = async (error: unknown): Promise<Refusal> => {
+    const busy = error instanceof InstalledTreeBusyError;
+    const target = busy ? shown(root, error.file) : deniedWrite(root, error);
+    if (!target) return refusalOf(env, error, context, locators);
+    const issues = [busy ? `${target} is busy` : `cannot write ${target}`];
+    // The installed tree may already have committed. Undo only the
+    // inputs this edit published, under their published versions (DR-111).
+    if (edit && read) {
+      for (const [file, prior, written] of [
+        [requestsFile, edit.prior, read.version],
+        [lockFile, locked, lockVersion],
+      ] as const) {
+        if (written === (prior?.version ?? null)) continue;
+        try {
+          if (prior) writeVersionedBytes(file, prior.bytes, written);
+          else {
+            if (fileVersion(file) !== written) throw new VersionConflictError(file);
+            unlinkSync(file);
+          }
+        } catch (failure) {
+          const name = shown(root, file);
+          issues.push(failure instanceof VersionConflictError ? `${name} changed meanwhile` : `could not restore ${name}`);
+        }
+      }
+    }
+    const cause = error instanceof InstallError ? error.cause : error;
+    const action = busy ? "wait for the other writer to finish"
+      : (cause as NodeJS.ErrnoException).code === "EPERM" ? "close programs using it and check write access"
+      : "make the folder writable";
+    const review = issues.length > 1 ? "review spex.yaml and spex.lock, " : "";
+    return new Refusal(`${issues.join(", ")} — ${review}${action}, then retry`);
+  };
   if (needsResolve) {
     if (read === null) throw new Refusal(`no spex.yaml in ${root} — spex add <org>/<pkg>`);
     // A failed resolution can also be overtaken. Name the changed input
@@ -242,24 +348,34 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
     try {
       try {
         result = await resolve({
-          requests: read.requests, requestsText: read.text, registry, pathRoot: root, git: env.git,
+          requests: read.requests, requestsText: read.text, pathRoot: root, git: env.git,
+          // Reuse the resolver's answers for notices. A locked install
+          // skips this entirely and reads no index.
+          registry: {
+            ...registry,
+            async index(name) {
+              const index = await registry.index(name);
+              indexes.set(name, index.versions);
+              return index;
+            },
+            async version(name, version) {
+              const record = await registry.version(name, version);
+              selected.set(name, record);
+              return record;
+            },
+          },
           ...(locked?.lock ? { previous: locked.lock } : {}),
         });
+        if (!result.ok) {
+          const adding = edit?.request ? edit.name : undefined;
+          const message = await conflictMessage(env, instance, result.conflicts, read.requests, lock, adding);
+          throw new Refusal(unnamedText(message, locators));
+        }
       } finally {
         checkInputs();
       }
     } catch (error) {
       throw await refusalOf(env, error, context, locators);
-    }
-    if (!result.ok) {
-      const causes = new Set<string>();
-      const conflicts: string[] = [];
-      for (const { name, requirements, incompatible } of result.conflicts) {
-        if (incompatible) causes.add(incompatibleReleases(name, incompatible).message);
-        else conflicts.push(`${name} (${requirements.map((entry) => `${entry.by}: ${entry.requirement}`).join(", ")})`);
-      }
-      if (conflicts.length) causes.add(`no version fits every package: ${conflicts.join(", ")} — change or remove one`);
-      throw new Refusal(unnamedText([...causes].join("\n"), locators));
     }
     // The lock is written only while `spex.yaml` stands as resolved and
     // the lock as read, both checked at the instant of the write; a lock
@@ -269,7 +385,6 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
         checkInputs();
         writeVersionedBytes(requestsFile, read.text, read.version);
         read.version = sha256(read.text);
-        if (!edit.prior) console.log(`Made spex.yaml in ${root}`);
       }
       if (serializeLock(result.lock) !== locked?.text) {
         checkInputs();
@@ -277,7 +392,7 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
         lockWritten = true;
       }
     } catch (error) {
-      throw await refusalOf(env, error, context);
+      throw await failedWrite(error);
     }
     lock = result.lock;
   }
@@ -303,7 +418,7 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
       requestsText: read?.text ?? null,
     });
   } catch (error) {
-    throw await refusalOf(env, error, context, locators);
+    throw await failedWrite(error);
   }
   // A stale lock installs and exports nothing (environments-7).
   if (report.stale) throw new Refusal(unnamedText(`${report.stale.join("; ")} while spex ran — retry`, locators));
@@ -322,9 +437,12 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
     // built-in while checking the complete lock against the file.
     exported = await exportEnvironment({ root, lock, workingFolder: root, pathRoot: root, userHome: null, agents: [] });
   } catch (error) {
-    throw await refusalOf(env, error, context);
+    throw await failedWrite(error);
   }
-  return { before: locked?.lock ?? null, staleBefore, lock, resolved: needsResolve, lockWritten, install: report, exported };
+  if (edit && !edit.prior) console.log(`Made spex.yaml in ${root}`);
+  const before = locked?.lock ?? null;
+  const warnings = edit?.request === null ? [] : await yankLines(env, instance, lock, { selected, previous: before, indexes });
+  return { before, staleBefore, lock, resolved: needsResolve, lockWritten, install: report, exported, warnings };
 }
 
 // -- what a reader is told ----------------------------------------------------
@@ -452,21 +570,33 @@ export function skillLines(root: string, lock: Lock, name: string, state: Packag
  * longer places, the project's own now, reads as edited too (DR-174). */
 export function specText(placement: SpecPlacement): string {
   switch (placement.state) {
-    case "placed": return `spec in ${placement.path}`;
+    case "placed": return `spec in ${placement.path} ${placement.choice ? `(${placement.choice.language})` : "— refresh with spex install"}`;
     case "edited": return `spec edited in specs/ — left as yours${placement.waitingVersion ? `, ${placement.waitingVersion} waiting` : ""}`;
     case "blocked": return `spec not placed — specs/ holds ${posix.basename(placement.path)} already`;
     case "no-specs": return "spec needs specs/ — spex scaffold";
   }
 }
 
+function languageFallback(placement: SpecPlacement): string | undefined {
+  const fallback = placement.choice?.fallback;
+  if (!fallback) return;
+  const tags = fallback.available.length ? `offers ${fallback.available.join(", ")}` : "has no language tags";
+  return `language ${fallback.requested} unavailable — using original. This release ${tags}.`;
+}
+
 /** The lines beneath a package of its provided spec (cli-2, cli-4,
  * cli-6): where it stands, then one line per package its links wait
  * for, with the command adding it. */
 export function specLines(placements: readonly SpecPlacement[], name: string, indent = "  "): string[] {
-  return placements.filter((placement) => placement.name === name).flatMap((placement) => [
-    `${indent}${specText(placement)}`,
-    ...placement.waiting.map((wait) => `${indent}${wait.count === 1 ? "1 link waits" : `${wait.count} links wait`} for ${wait.name} — spex add ${wait.name}`),
-  ]);
+  return placements.filter((placement) => placement.name === name).flatMap((placement) => {
+    const lines = [`${indent}${specText(placement)}`];
+    const fallback = languageFallback(placement);
+    if (fallback) lines.push(indent + fallback);
+    for (const wait of placement.waiting) {
+      lines.push(`${indent}${wait.count === 1 ? "1 link waits" : `${wait.count} links wait`} for ${wait.name} — spex add ${wait.name}`);
+    }
+    return lines;
+  });
 }
 
 /** Each change from one lock to the next: a package gained, updated from
@@ -516,17 +646,60 @@ export function changeLine(change: LockChange, lock?: Lock, added?: ReadonlySet<
   return `Updated ${change.name} ${version}${change.source ? `, now ${change.source}` : ""}`;
 }
 
-/** The lines naming each package gained, updated or removed, with where
- * each one's spec and skills went — a removed package's edited copy left
- * as the project's own (cli-2, cli-3, environments-41). */
-export function gainedLines(root: string, settled: Settled, added: ReadonlySet<string>): string[] {
+/** A language preference can change the text at the same version. */
+export function sameVersionSpecs(settled: Settled, changes: LockChange[], requested?: string): string[] {
+  const written = new Set(settled.exported.writtenSpecs);
+  const reported = new Set(changes.map((change) => change.name));
+  return settled.exported.specs.flatMap((spec) => {
+    if (spec.state !== "placed" || reported.has(spec.name) || (requested && spec.name !== requested)) return [];
+    if (!written.has(spec.path)) {
+      const fallback = languageFallback(spec);
+      return fallback ? [`Warning: ${spec.name}: ${fallback}`] : [];
+    }
+    return [spec.name, ...specLines([spec], spec.name)];
+  });
+}
+
+/** Report requirements replaced by a bare add and edits the lock
+ * changes leave out, then the packages gained, moved or lost (cli-2, cli-3). */
+export function editLines(root: string, settled: Settled, { prior, name, request, bare }: RequestEdit): string[] {
   const lines: string[] = [];
+  const added = new Set(Object.keys(prior?.requests.packages ?? {}));
+  const changes = lockChanges(root, settled.before, settled.lock);
+  const kept = settled.lock.packages[name];
+  if (request === null) {
+    added.delete(name);
+    if (kept || !settled.before?.packages[name]) {
+      const why = kept?.requiredBy.length ? ` (still required by ${kept.requiredBy.join(", ")})` : "";
+      lines.push(`Removed ${name} from spex.yaml${why}`);
+    }
+  } else {
+    added.add(name);
+    const previous = prior?.requests.packages[name];
+    if (bare && previous && "version" in previous && "version" in request && previous.version !== request.version) {
+      lines.push(`Updated ${name} requirement ${previous.version} → ${request.version} in spex.yaml`);
+    } else if (kept && prior?.version !== settled.lock.requests && !changes.some((change) => change.name === name)) {
+      // The new lock names the digest of the exact request bytes saved.
+      const value = "version" in request ? request.version : `folder ${request.path}`;
+      lines.push(previous
+        ? `Updated ${name} in spex.yaml to ${value} (still ${versionOf(root, name, kept)})`
+        : `Added ${name} ${value} to spex.yaml`);
+    }
+  }
+  if (!lines.length && !changes.length) {
+    if (settled.lockWritten) lines.push("Updated spex.lock");
+    if (!settled.install.unchanged) lines.push("Reinstalled packages");
+    if (settled.exported.changed) lines.push("Updated package placements");
+  }
   const states = packageStates(root, settled.lock);
-  for (const change of lockChanges(root, settled.before, settled.lock)) {
+  for (const change of changes) {
     lines.push(changeLine(change, settled.lock, added), ...specLines(settled.exported.specs, change.name));
     if (change.to === null) continue;
     lines.push(...skillLines(root, settled.lock, change.name, states.get(change.name)!));
   }
+  lines.push(...missingPathLines(settled), ...leftToAppLines(root, settled));
+  if (lines.length === 0) lines.push("Nothing changed.");
+  if (request) lines.push(...sameVersionSpecs(settled, changes, name));
   return lines;
 }
 

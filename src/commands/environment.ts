@@ -31,6 +31,7 @@ import {
   LegacyLockError,
   LegacyRequestsError,
   LockError,
+  MissingDependencyError,
   parseLock,
   parseRequests,
   RegistryClient,
@@ -130,9 +131,10 @@ function gitTopLevel(cwd: string): string | null {
   return top === "" ? null : spelledAs(cwd, resolve(top));
 }
 
-/** A file of the environment as read, with the version it was read at. */
-export interface ReadRequests { requests: Requests; text: string; version: FileVersion }
-export interface ReadLock { lock: Lock; text: string; version: FileVersion }
+/** Retain the exact input bytes in case a denied write undoes an add. */
+interface ReadInput { bytes: Buffer; text: string; version: FileVersion }
+export interface ReadRequests extends ReadInput { requests: Requests }
+export interface ReadLock extends ReadInput { lock: Lock }
 
 /** A path under the root as a reader sees it, `/`-separated. */
 export function shown(root: string, path: string): string {
@@ -175,7 +177,10 @@ export function inputRefusal(error: unknown): Refusal {
     }
     return new Refusal(`${error.message} — spex update rewrites it`);
   }
-  if (error instanceof RequestsError) return new Refusal(`${error.message} — fix the file, then retry`);
+  if (error instanceof RequestsError) {
+    if (error.issues.every(({ rule }) => rule === "version" || rule === "request")) return new Refusal(error.message);
+    return new Refusal(`${error.message} — fix the file, then retry`);
+  }
   throw error;
 }
 
@@ -212,7 +217,7 @@ export class Environment {
     if (bytes === null) return null;
     const text = bytes.toString("utf8");
     try {
-      return { requests: parseRequests(text), text, version };
+      return { requests: parseRequests(text), bytes, text, version };
     } catch (error) {
       throw inputRefusal(error);
     }
@@ -232,10 +237,10 @@ export class Environment {
     if (bytes === null) return null;
     const text = bytes.toString("utf8");
     try {
-      return { lock: parseLock(text), text, version };
+      return { lock: parseLock(text), bytes, text, version };
     } catch (error) {
       if (!(error instanceof LockError) || (error.incompatibleFormat !== undefined && !(error instanceof LegacyLockError))) throw inputRefusal(error);
-      return { lock: null, text, version, error };
+      return { lock: null, bytes, text, version, error };
     }
   }
 
@@ -306,14 +311,23 @@ export class Environment {
       return new Refusal(`${org} is not yours at ${name} — claim it at ${origin}/account/orgs?scope=registry`);
     }
     switch (error.kind) {
-      case "not_found": {
-        const who = await this.loginAt(origin);
-        if (who === null) return new Refusal(`${about}not at ${name}, or private — ${login}, then retry`);
-        return new Refusal(`${about}not at ${name}, or not shared with ${who === undefined ? "this account" : `@${who}`} — check the name, or ask its owner`);
-      }
+      case "not_found":
       case "forbidden": {
         const who = await this.loginAt(origin);
-        return new Refusal(`${about}not shared with ${typeof who === "string" ? `@${who}` : "this account"} at ${name} — ask its owner`);
+        const hidden = error.kind === "not_found";
+        const account = typeof who === "string" ? `@${who}` : "this account";
+        const reason = hidden
+          ? `${about}not at ${name}, or ${who === null ? "private" : `not shared with ${account}`}`
+          : `${about}not shared with ${account} at ${name}`;
+        if (error instanceof MissingDependencyError) {
+          const needs = error.requiredBy.map(({ by, version, requirement }) => `${by}@${version} requires ${requirement}`);
+          const fixes = new Set(error.requiredBy.map(({ by, folder }) => folder
+            ? `check the dependency in ${folder}/meta.yaml` : `choose another release of ${by} or ask its owner`));
+          const signIn = hidden && who === null ? `if private, run ${login}, otherwise ` : "";
+          return new Refusal(`${reason} (${needs.join(", ")}) — ${signIn}${[...fixes].join(", ")}`);
+        }
+        const fix = !hidden ? "ask its owner" : who === null ? `${login}, then retry` : "check the name, or ask its owner";
+        return new Refusal(`${reason} — ${fix}`);
       }
       case "unauthenticated":
         return new Refusal(`sign-in expired at ${name} — ${login}`);

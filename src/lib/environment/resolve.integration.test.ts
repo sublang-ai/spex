@@ -15,7 +15,7 @@ import { Environment } from "../../commands/environment.js";
 import { settle } from "../../commands/settle.js";
 import { makeRelease, startStandinRegistry, type ReleaseFixture, type StandinRegistry } from "../../testing/index.js";
 import { fileVersion } from "../files.js";
-import { ContentStore, gitSource, install, packFiles, parseLock, parseRequests, publicEntries, publishRelease, RegistryClient, resolve, ResolveError, writeLock, type VersionResource } from "./index.js";
+import { ContentStore, gitSource, install, MissingDependencyError, packFiles, parseLock, parseRequests, publicEntries, publishRelease, RegistryClient, RegistryError, resolve, ResolveError, writeLock, type VersionResource } from "./index.js";
 
 const scratches: string[] = [];
 const scratch = (prefix: string): string => {
@@ -87,7 +87,7 @@ test("environments-20: support stays in the locked inventory without reserving a
   assert.deepEqual(packages["acme/flow"]!.files.map((file) => file.path), ["meta.yaml", ...Object.keys(FLOW_FILES)].sort());
   assert.deepEqual(packages["acme/tips"]!.main, ["skills/tip"]);
   const clash = await resolved({ "acme/app": range });
-  assert.deepEqual(clash, { ok: false, conflicts: [{ name: "lint", requirements: [
+  assert.deepEqual(clash, { ok: false, conflicts: [{ name: "lint", placement: { kind: "collision" }, requirements: [
     { by: "acme/app", requirement: "skills/lint" }, { by: "acme/style", requirement: "skills/lint" },
   ] }] });
   const root = scratch("spex-resolve-path-");
@@ -105,12 +105,16 @@ test("environments-20: path aliases bind the winning release, including global s
   await publish("acme/changing-new", manifestOf("acme/changing", ["skills/fix"], "1.1.0"), skillFiles("fix"));
   for (const [name, path] of [["acme/flow", "skills/lint"], ["acme/flow", "skills/absent"], ["acme/changing", "skills/lint"]] as const) {
     const result = await resolved({ [name]: { ...range, alias: { [path]: "alias" } } });
-    assert.ok(!result.ok && result.conflicts.some((item) => item.name === name && item.requirements[0]!.requirement.includes(path)));
+    const targets = name === "acme/flow" ? FLOW.main : ["skills/fix"];
+    assert.deepEqual(result, { ok: false, conflicts: [{
+      name, placement: { kind: "alias", path, targets },
+      requirements: [{ by: "spex.yaml", requirement: `alias for non-public entry ${path}` }],
+    }] }, "[environments-6] alias choices come from the selected release");
   }
   const aliased = { "acme/tools": { ...range, alias: { spec: "run" } }, "acme/flow": { ...range, alias: { "playbooks/make": "run" } } };
   assert.equal((await resolved(aliased, root)).ok, true, "a project spec reserves no skill name");
   const global = await resolved(aliased, root, true);
-  assert.deepEqual(global, { ok: false, conflicts: [{ name: "run", requirements: [
+  assert.deepEqual(global, { ok: false, conflicts: [{ name: "run", placement: { kind: "collision" }, requirements: [
     { by: "acme/flow", requirement: "playbooks/make" }, { by: "acme/tools", requirement: "spec" },
   ] }] });
   assert.equal(publicEntries("acme/tools", ["spec"])[0]!.exportedName, "acme-tools");
@@ -139,9 +143,10 @@ test("environments-86: a discarded format-only branch does not hide another bran
   writeFileSync(join(root, "spex.lock"), previous);
   const result = await resolved({ "acme/branch": range }, root);
   assert.deepEqual(result, { ok: false, conflicts: [
-    { name: "acme/flow", requirements: [{ by: "acme/branch", requirement: "^1.8.0" }],
+    { name: "acme/flow", requirements: [{ by: "acme/branch", version: "1.1.0", requirement: "^1.8.0" }],
       incompatible: [{ version: "1.9.0", format: 2 }] },
-    { name: "acme/style", requirements: [{ by: "acme/branch", requirement: "^2.0.0" }] },
+    { name: "acme/style", requirements: [{ by: "acme/branch", version: "1.0.0", requirement: "^2.0.0" }],
+      versions: [{ version: "1.0.0", yanked: false, suppressed: false }] },
   ] });
   assert.equal(readFileSync(join(root, "spex.lock"), "utf8"), previous);
 });
@@ -151,8 +156,8 @@ test("environments-86: a skipped candidate cannot hide a later format-only depen
   await publish("z-new", { ...manifestOf("acme/z", ["skills/z"], "1.1.0"), dependencies: { "acme/a": "^2.0.0" } }, skillFiles("z"));
   await publish("z", manifestOf("acme/z", ["skills/z"]), skillFiles("z"));
   assert.deepEqual(await resolved({ "acme/a": range, "acme/z": range }), { ok: false, conflicts: [
-    { name: "acme/a", requirements: [{ by: "spex.yaml", requirement: "^1.0.0" }, { by: "acme/z", requirement: "^2.0.0" }] },
-    { name: "acme/flow", requirements: [{ by: "acme/a", requirement: "^1.8.0" }],
+    { name: "acme/a", requirements: [{ by: "spex.yaml", requirement: "^1.0.0" }, { by: "acme/z", version: "1.1.0", requirement: "^2.0.0" }] },
+    { name: "acme/flow", requirements: [{ by: "acme/a", version: "1.0.0", requirement: "^1.8.0" }],
       incompatible: [{ version: "1.9.0", format: 2 }] },
   ] });
 });
@@ -345,4 +350,49 @@ test("environments-21: removing a live public entry with unchanged main leaves t
   assert.equal(readFileSync(lockFile, "utf8"), lockText);
   assert.equal(readFileSync(join(root, "spex.yaml"), "utf8"), text);
   assert.deepEqual(registry.script.requests, []);
+});
+
+test("environments-20: an individually missing direct version keeps its cause in either request order", async () => {
+  const name = "acme/middle-missing-order";
+  for (const version of ["1.0.0", "1.3.1", "2.0.0"]) {
+    await publish(`middle-${version}`, manifestOf(name, ["skills/middle-order"], version), skillFiles("middle-order"));
+  }
+  for (const parent of ["acme/a-missing-order", "acme/z-missing-order"]) {
+    await publish(parent, { ...manifestOf(parent, ["skills/parent-order"]), dependencies: { [name]: "^1.0.0" } }, skillFiles("parent-order"));
+    const result = await resolved({ [parent]: range, [name]: { version: "9.9.9" } });
+    assert.equal(result.ok, false);
+    if (result.ok) assert.fail("missing direct version resolved");
+    const conflict = result.conflicts.find((entry) => entry.name === name)!;
+    assert.deepEqual(conflict.unmatched ?? conflict.requirements[0], { by: "spex.yaml", requirement: "9.9.9" });
+    assert.deepEqual(conflict.versions?.map(({ version }) => version).sort(), ["1.0.0", "1.3.1", "2.0.0"]);
+    if (parent.startsWith("acme/a")) assert.ok(conflict.requirements.some(({ by }) => by === parent), "the assigned parent's requirement is retained");
+    const corrected = await resolved({ [parent]: range, [name]: { version: "1.3.1" } });
+    assert.ok(corrected.ok);
+    assert.equal("version" in corrected.lock.packages[name]!.source && corrected.lock.packages[name]!.source.version, "1.3.1");
+    const incompatible = await resolved({ [parent]: range, [name]: { version: "2.0.0" } });
+    assert.ok(!incompatible.ok && incompatible.conflicts.every((entry) => !entry.versions), "individually available but conflicting versions remain real conflicts");
+  }
+});
+
+test("environments-20: a forbidden transitive index retains the requiring release, while a direct refusal stays direct", async () => {
+  const name = "acme/forbidden-dependency";
+  const parent = "acme/forbidden-parent";
+  await publish(parent, { ...manifestOf(parent, ["skills/forbidden-parent"], "2.3.0"), dependencies: { [name]: "^1.0.0" } }, skillFiles("forbidden-parent"));
+  const route = "/api/v1/packages/" + name;
+  registry.script.answer(route, { status: 403, body: { error: { code: "forbidden", message: "Private dependency" } } });
+  try {
+    await assert.rejects(resolved({ [parent]: { version: "2.3.0" } }), (error: unknown) => {
+      assert.ok(error instanceof MissingDependencyError);
+      assert.equal(error.kind, "forbidden");
+      assert.equal(error.packageName, name);
+      assert.equal(error.status, 403);
+      assert.deepEqual(error.requiredBy, [{ by: parent, version: "2.3.0", requirement: "^1.0.0" }]);
+      return true;
+    });
+    await assert.rejects(resolved({ [name]: range }), (error: unknown) => {
+      assert.ok(error instanceof RegistryError && !(error instanceof MissingDependencyError));
+      assert.equal(error.kind, "forbidden");
+      return true;
+    });
+  } finally { registry.script.answer(route, null); }
 });

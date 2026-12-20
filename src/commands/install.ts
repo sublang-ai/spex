@@ -40,5 +40,5 @@ export const install: Command = async (args) => {
     lines.push(...specLines(settled.exported.specs, name), ...skillLines(env.root, lock, name, states.get(name)!));
   }
   if (names.length === 0) lines.push("Nothing added yet — spex add <org>/<pkg>");
-  console.log(lines.join("\n"));
+  console.log([...lines, ...settled.warnings].join("\n"));
 };

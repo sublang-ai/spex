@@ -353,14 +353,14 @@ export class RegistryClient implements RegistrySource {
     }
   }
 
-  async index(name: string): Promise<VersionIndex> {
+  async index(name: string, signal?: AbortSignal): Promise<VersionIndex> {
     const [org, pkg] = splitName(name);
-    return readVersionIndex(name, await this.json(`/api/v1/packages/${org}/${pkg}`, name));
+    return readVersionIndex(name, await this.json(`/api/v1/packages/${org}/${pkg}`, name, { signal }));
   }
 
-  async version(name: string, version: string): Promise<VersionResource> {
+  async version(name: string, version: string, signal?: AbortSignal): Promise<VersionResource> {
     const [org, pkg] = splitName(name);
-    return readVersionResource(name, version, await this.json(`/api/v1/packages/${org}/${pkg}/${encodeURIComponent(version)}`, name, {}, version));
+    return readVersionResource(name, version, await this.json(`/api/v1/packages/${org}/${pkg}/${encodeURIComponent(version)}`, name, { signal }, version));
   }
 
   async file(name: string, version: string, path: string): Promise<Uint8Array> {

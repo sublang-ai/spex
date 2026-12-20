@@ -48,7 +48,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
 import { seedServes } from "./builtins.js";
-import { fileVersion, removeTree, VersionConflictError, type FileVersion } from "../files.js";
+import { fileVersion, removeTree, VersionConflictError, writeApplicationFile, type FileVersion } from "../files.js";
 import { canonicalOrigin, instanceFolder, parseOrigin } from "../instance.js";
 import { BUILTIN_PACKAGE_NAME, writeExcludeBlock } from "./exports.js";
 import { portablePathIssues, sha256Hex, type ReleaseManifest } from "./format.js";
@@ -56,15 +56,15 @@ import { parseRequests } from "./requests.js";
 import { captureFolder } from "./capture.js";
 import { requireCurrentPackages } from "./current.js";
 import type { GitCredential, GitSource } from "./git-source.js";
-import { INSTALL_RECORD, installRecord, missingPathSources, treeMatches } from "./install-record.js";
+import { INSTALL_RECORD, InstalledTreeBusyError, installRecord, missingPathSources, treeMatches, withInstalledTree } from "./install-record.js";
 import { isGitSource, isPathSource, isRegistrySource, lockStaleness, parseLockValue, type Lock, type LockedFile, type RegistrySourceLock, type Resolution } from "./lock.js";
 import { ownFolderIssue, ownPathIssue, ownPathMessage, type OwnPathIssue } from "./own-paths.js";
 import { readVersionResource, RegistryError, registryHost, type RegistrySource, type VersionResource } from "./registry.js";
-import { readReleaseManifestSync, validateRelease } from "./release.js";
+import { parseManifestText, readReleaseManifestSync, validateRelease } from "./release.js";
 import { isVersion } from "./semver.js";
 import { DigestError, type ContentStore } from "./store.js";
 import { unpackRelease } from "./archive.js";
-import { ensureSpexDir, installedDir } from "./layout.js";
+import { installedDir } from "./layout.js";
 
 export { INSTALL_RECORD, installedPackages, missingPathSources, recordedPackages } from "./install-record.js";
 
@@ -159,6 +159,9 @@ export class InstallError extends Error {
   }
 }
 
+/** Repeating the install cannot resolve a disagreement with the lock. */
+export class LockMismatchError extends InstallError {}
+
 function readPathManifest(dir: string): ReleaseManifest | null {
   const file = join(dir, "meta.yaml");
   if (!existsSync(file)) return null;
@@ -205,8 +208,8 @@ function registryFolder(url: string): string {
 /** Where a registry's version resource is cached: per registry, since
  * each answers for its own releases; none for a version no release may
  * hold. */
-function resourceFile(cache: string, registry: RegistrySource, name: string, version: string): string | null {
-  return isVersion(version) ? join(cache, "registry", registryFolder(registry.url), ...name.split("/"), `${version}.json`) : null;
+function resourceFile(cache: string, origin: string, name: string, version: string): string | null {
+  return isVersion(version) ? join(cache, "registry", registryFolder(origin), ...name.split("/"), `${version}.json`) : null;
 }
 
 /** Where a release archive is cached: by the checksum it was verified
@@ -215,16 +218,50 @@ function archiveFile(cache: string, name: string, source: RegistrySourceLock): s
   return isVersion(source.version) && isChecksum(source.checksum) ? join(cache, "archives", ...name.split("/"), source.version, `${source.checksum}.tgz`) : null;
 }
 
-/** A registry's version resource, from the cache where the answer kept
- * there carries the locked checksum, else asked of the registry. */
-async function cachedResource(cache: string, registry: RegistrySource, name: string, source: RegistrySourceLock): Promise<VersionResource> {
-  const file = resourceFile(cache, registry, name, source.version);
+async function readCachedVersion(file: string | null, name: string, source: RegistrySourceLock): Promise<VersionResource | undefined> {
   if (file !== null && existsSync(file)) {
     try {
       const cached = readVersionResource(name, source.version, JSON.parse(await readFile(file, "utf8")));
       if (cached.checksum === source.checksum) return cached;
-    } catch { /* refetch below */ }
+    } catch { /* No usable record. */ }
   }
+  return undefined;
+}
+
+/** Only the recorded registry's matching release describes stored files. */
+export function cachedLockedVersion(cache: string, name: string, source: RegistrySourceLock) {
+  return readCachedVersion(resourceFile(cache, source.registry, name, source.version), name, source);
+}
+
+/** The last known yank for a locked release, without a network request.
+ * Refresh only the mutable fields. If the store has outlived the cache,
+ * remember a new yank only for the exact locked inventory. */
+export async function lockedYank(cache: string, name: string, resolution: Resolution, fresh?: VersionResource): Promise<VersionResource | undefined> {
+  const { source } = resolution;
+  if (!isRegistrySource(source)) return undefined;
+  const file = resourceFile(cache, source.registry, name, source.version);
+  const cached = await readCachedVersion(file, name, source);
+  if (!fresh || fresh.checksum !== source.checksum || fresh.version !== source.version || `${fresh.org}/${fresh.name}` !== name) {
+    return cached?.yanked && !cached.suppressed ? cached : undefined;
+  }
+  if (fresh.suppressed) return undefined;
+  try {
+    if (file && cached && !cached.suppressed && (cached.yanked !== fresh.yanked || cached.yank_reason !== fresh.yank_reason)) {
+      writeApplicationFile(file, { ...cached, yanked: fresh.yanked, yank_reason: fresh.yank_reason });
+    } else if (file && !existsSync(file) && fresh.yanked && !inventoryDifference(fresh.files ?? [], resolution.files)) {
+      await mkdir(dirname(file), { recursive: true });
+      writeApplicationFile(file, fresh);
+    }
+  } catch { /* A notice must not prevent listing or using the release. */ }
+  return fresh.yanked ? fresh : undefined;
+}
+
+/** A registry's version resource, from the cache where the answer kept
+ * there carries the locked checksum, else asked of the registry. */
+async function cachedResource(cache: string, registry: RegistrySource, name: string, source: RegistrySourceLock): Promise<VersionResource> {
+  const file = resourceFile(cache, registry.url, name, source.version);
+  const cached = await readCachedVersion(file, name, source);
+  if (cached) return cached;
   const resource = await registry.version(name, source.version);
   if (file !== null) {
     await mkdir(dirname(file), { recursive: true });
@@ -255,11 +292,17 @@ async function cachedArchive(cache: string, registry: RegistrySource, name: stri
 /** Store a file's fetched bytes only where they match the lock's
  * digest; any other bytes fail the install naming the file
  * (environments-72). */
-function putVerified(store: ContentStore, name: string, file: LockedFile, bytes: Uint8Array): void {
+function putVerified(store: ContentStore, name: string, file: LockedFile, bytes: Uint8Array, version?: string): void {
   try {
     store.put(bytes, file.sha256, `${name} ${file.path}`);
   } catch (error) {
-    if (error instanceof DigestError) throw new InstallError(name, `${name}: ${file.path} does not match spex.lock; nothing was installed`, error);
+    if (error instanceof DigestError) {
+      const release = version ? `${name} ${version}` : name;
+      const message = version
+        ? `${release}: bytes served for ${file.path} differ from the registry's record (SHA-256 in record: ${error.expected}, received: ${error.actual}); nothing was installed — retry`
+        : `${release}: ${file.path} does not match spex.lock (SHA-256 in spex.lock: ${error.expected}, source: ${error.actual}); nothing was installed`;
+      throw version ? new InstallError(name, message, error) : new LockMismatchError(name, message, error);
+    }
     throw error;
   }
 }
@@ -272,8 +315,17 @@ async function fetchMissing(options: InstallOptions, name: string, resolution: R
   // A former copy apart serves where the store lacks the file, in
   // either mode, so a former tree is replaced with nothing fetched.
   const missing: LockedFile[] = resolution.files.filter((file) => !store.adoptFormer(file.sha256));
-  if (missing.length === 0) return true;
   const source = resolution.source;
+  if (missing.length === 0) {
+    // An omitted file or a changed mode can leave every requested byte
+    // in the store. Check the known inventory without a registry call.
+    if (isRegistrySource(source) && name !== BUILTIN_PACKAGE_NAME) {
+      const cached = await cachedLockedVersion(options.cache, name, source);
+      const mismatch = cached && registryInventoryMismatch(name, resolution, cached);
+      if (mismatch) throw mismatch;
+    }
+    return true;
+  }
   if (isRegistrySource(source)) {
     // The built-in from this device's seed, by its files' digests: the
     // archive each device packs differs, its files do not.
@@ -289,8 +341,9 @@ async function fetchMissing(options: InstallOptions, name: string, resolution: R
       const left = missing.filter((file) => !store.has(file.sha256));
       if (left.length === 0) return true;
       try {
-        if (await fetchFrom(options, registry, name, source, resolution, left)) return true;
-        reasons.push(`${registryHost(registry.url)} has it, but its format or archive checksum differs from spex.lock`);
+        const mismatch = await fetchFrom(options, registry, name, source, resolution, left);
+        if (!mismatch) return true;
+        reasons.push(`${registryHost(registry.url)} has it, but its format or archive checksum differs from spex.lock (${mismatch})`);
       } catch (error) {
         if (!(error instanceof RegistryError) || error.kind === "unreadable" || error.kind === "format" || error.code === "token_expired" || error.code === "suppressed") throw error;
         refusal ??= error;
@@ -299,7 +352,7 @@ async function fetchMissing(options: InstallOptions, name: string, resolution: R
     }
     // The built-in nothing serves is the app's to install from its seed.
     if (name === BUILTIN_PACKAGE_NAME) return false;
-    throw new InstallError(name, `${name} ${source.version}: no registry has it as spex.lock records it${reasons.length > 0 ? `: ${reasons.join("; ")}` : ""}`, refusal);
+    throw new LockMismatchError(name, `${name} ${source.version}: no registry has it as spex.lock records it${reasons.length > 0 ? `: ${reasons.join("; ")}` : ""}`, refusal);
   }
   if (isGitSource(source)) {
     const credential = options.gitCredential ? await options.gitCredential(source.git) : undefined;
@@ -313,7 +366,7 @@ async function fetchMissing(options: InstallOptions, name: string, resolution: R
     const release = await captureFolder(root, 3, true, resolution.files);
     const issue = release.issues[0];
     if (issue) throw new InstallError(name, `${name}: ${issue.path} ${issue.message} at ${commit}`);
-    const difference = inventoryDifference(release.files, resolution.files);
+    const difference = inventoryDifference(release.files, resolution.files, "Git");
     if (difference) throw new InstallError(name, `${name}: Git inventory differs from spex.lock: ${difference}`);
     for (const file of missing) putVerified(store, name, file, release.data.get(file.path)!);
   }
@@ -352,7 +405,7 @@ function registriesFor(options: InstallOptions, source: RegistrySourceLock): rea
 }
 
 /** The first immutable-file disagreement, with the path and cause. */
-function inventoryDifference(actual: readonly LockedFile[], expected: readonly LockedFile[]): string | null {
+function inventoryDifference(actual: readonly LockedFile[], expected: readonly LockedFile[], from = "registry", expectedFrom = "spex.lock"): string | null {
   const entries = new Map<string, LockedFile>();
   for (const file of actual) {
     if (entries.has(file.path)) return `${file.path} appears more than once`;
@@ -360,40 +413,71 @@ function inventoryDifference(actual: readonly LockedFile[], expected: readonly L
   }
   for (const file of expected) {
     const other = entries.get(file.path);
-    if (!other) return `${file.path} is missing from the release inventory`;
-    if (other.sha256 !== file.sha256) return `${file.path} does not match spex.lock (SHA-256 digest ${other.sha256}, expected ${file.sha256})`;
-    if (other.executable !== file.executable) return `${file.path} does not match spex.lock (owner-execute flag ${other.executable}, expected ${file.executable})`;
+    if (!other) return `${expectedFrom} lists ${file.path}, missing from the ${from} inventory`;
+    if (other.sha256 !== file.sha256) return `${file.path} SHA-256 in ${expectedFrom}: ${file.sha256}, ${from}: ${other.sha256}`;
+    if (other.executable !== file.executable) return `${file.path} executable in ${expectedFrom}: ${file.executable}, ${from}: ${other.executable}`;
     entries.delete(file.path);
   }
   const extra = entries.keys().next().value as string | undefined;
-  return extra === undefined ? null : `${extra} is absent from spex.lock`;
+  return extra === undefined ? null : `${extra} is absent from ${expectedFrom}`;
+}
+
+/** List and install compare the same version record with the lock. */
+export function registryInventoryMismatch(name: string, resolution: Resolution, resource: VersionResource): LockMismatchError | undefined {
+  const { source } = resolution;
+  if (!isRegistrySource(source) || resource.suppressed) return undefined;
+  if (resource.checksum !== source.checksum) {
+    return new LockMismatchError(name, `${name} ${source.version}: archive SHA-256 in spex.lock: ${source.checksum}, registry: ${resource.checksum}`);
+  }
+  const difference = inventoryDifference(resource.files ?? [], resolution.files);
+  if (difference) return new LockMismatchError(name, `${name} ${source.version}: registry file inventory differs from spex.lock: ${difference}`);
+}
+
+function manifestMismatch(name: string, resolution: Resolution, manifest: ReleaseManifest): LockMismatchError | undefined {
+  if (isRegistrySource(resolution.source) && manifest.version !== resolution.source.version) {
+    return new LockMismatchError(name, `${name} ${resolution.source.version}: the version in spex.lock differs from ${manifest.version} in meta.yaml`);
+  }
+  if (JSON.stringify(manifest.main) !== JSON.stringify(resolution.main)) {
+    return new LockMismatchError(name, `${name} ${manifest.version}: meta.yaml main differs from spex.lock`);
+  }
+}
+
+/** Inspection can explain an edited version even offline. It must not
+ * adopt or remove any stored file, or trust bytes at the wrong digest. */
+export function storedManifestMismatch(store: ContentStore, name: string, resolution: Resolution): LockMismatchError | undefined {
+  const meta = resolution.files.find((file) => file.path === "meta.yaml");
+  if (!meta) return undefined;
+  try {
+    const bytes = store.readVerified(meta.sha256);
+    if (!bytes) return undefined;
+    const { manifest } = parseManifestText(bytes.toString("utf8"));
+    if (manifest) return manifestMismatch(name, resolution, manifest);
+  } catch { /* No readable manifest to compare. */ }
 }
 
 /** Validate bytes copied from every source, including a fully warm store. */
 function validateStaged(root: string, name: string, resolution: Resolution): void {
   const data = new Map(resolution.files.map((file) => [file.path, readFileSync(join(root, ...file.path.split("/")))]));
   if (data.size !== resolution.files.length) throw new InstallError(name, `${name}: repeated locked file; nothing was installed`);
-  const manifest = validateRelease(data, name);
-  if (JSON.stringify(manifest.main) !== JSON.stringify(resolution.main)
-    || (isRegistrySource(resolution.source) && manifest.version !== resolution.source.version)) {
-    throw new InstallError(name, `${name}: release version or main differs from spex.lock; nothing was installed`);
-  }
+  const mismatch = manifestMismatch(name, resolution, validateRelease(data, name));
+  if (mismatch) throw mismatch;
 }
 
 /** Fetch a registry package's missing files from one registry, each
- * verified by digest: false where it holds the release at another
- * checksum than the lock's. */
-async function fetchFrom(options: InstallOptions, registry: RegistrySource, name: string, source: RegistrySourceLock, resolution: Resolution, missing: LockedFile[]): Promise<boolean> {
+ * verified by digest. Return the disagreement if another trusted
+ * registry may serve the locked release instead. */
+async function fetchFrom(options: InstallOptions, registry: RegistrySource, name: string, source: RegistrySourceLock, resolution: Resolution, missing: LockedFile[]): Promise<string | null> {
   const { store } = options;
   const resource = await cachedResource(options.cache, registry, name, source);
   if (resource.suppressed) throw new RegistryError("unavailable", name, `${name} ${source.version}: the registry has suppressed this release; nothing was installed`,
     "suppressed", undefined, { version: source.version, status: 200, registry: registry.url });
-  if (resource.format !== 3 || resource.checksum !== source.checksum) return false;
+  if (resource.format !== 3) return `registry format ${resource.format}`;
+  if (resource.checksum !== source.checksum) return `SHA-256 in spex.lock: ${source.checksum}, registry: ${resource.checksum}`;
   if (`${resource.org}/${resource.name}` !== name || resource.version !== source.version) {
-    throw new InstallError(name, `${name}: registry package identity or version differs from spex.lock; nothing was installed`);
+    throw new LockMismatchError(name, `${name} ${source.version}: registry package identity or version differs from spex.lock; nothing was installed`);
   }
-  const difference = inventoryDifference(resource.files ?? [], resolution.files);
-  if (difference) throw new InstallError(name, `${name}: registry file inventory differs from spex.lock: ${difference}; nothing was installed`);
+  const mismatch = registryInventoryMismatch(name, resolution, resource);
+  if (mismatch) throw mismatch;
   const total = resource.files?.length ?? resolution.files.length;
   let remaining = missing;
   if (missing.length > total / 2) {
@@ -403,23 +487,23 @@ async function fetchFrom(options: InstallOptions, registry: RegistrySource, name
     const entries = new Map<string, Uint8Array>();
     if (archive !== null) {
       const release = unpackRelease(archive, pkg);
-      const difference = inventoryDifference(release.files, resolution.files);
+      const difference = inventoryDifference(release.files, resource.files ?? [], "archive", "registry record");
       if (!release.manifest || release.issues.length || difference) {
         const file = archiveFile(options.cache, name, source);
         if (file !== null) rmSync(file, { force: true });
-        throw new InstallError(name, `${name}: archive release or inventory differs from spex.lock: ${[difference, ...release.issues.map((issue) => `${issue.path ?? ""} ${issue.message}`)].filter(Boolean).join("; ")}`);
+        throw new InstallError(name, `${name} ${source.version}: archive content differs from the registry's record: ${[difference, ...release.issues.map((issue) => `${issue.path ?? ""} ${issue.message}`)].filter(Boolean).join("; ")} — retry`);
       }
       for (const [path, bytes] of release.data) entries.set(path, bytes);
     }
     remaining = [];
     for (const file of missing) {
       const bytes = entries.get(file.path);
-      if (bytes) putVerified(store, name, file, bytes);
+      if (bytes) putVerified(store, name, file, bytes, source.version);
       else remaining.push(file);
     }
   }
-  for (const file of remaining) putVerified(store, name, file, await registry.file(name, source.version, file.path));
-  return true;
+  for (const file of remaining) putVerified(store, name, file, await registry.file(name, source.version, file.path), source.version);
+  return null;
 }
 
 /** Every native playbook, including the release's support entries. */
@@ -534,6 +618,8 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
   if (confined && pathRoot !== null) await assertConfined(lock, pathRoot);
   if (engine !== undefined) linkPathSources(playbooks, engine);
   const target = installedDir(root);
+  const tree = () => lstatSync(target, { bigint: true, throwIfNoEntry: false })?.ino;
+  const prior = tree();
   let record = installRecord(lock);
   if (treeMatches(target, lock, record)) {
     // Installed already, by this app or an earlier one: each playbook is
@@ -588,15 +674,16 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
     engineKept = await prepareInstalled(staging, placed, engine, (folder) => join(target, relative(staging, folder)));
     writeFileSync(join(staging, INSTALL_RECORD), JSON.stringify(record));
     await options.beforeReplace?.();
-    // Checked at the instant before the swap, nothing awaited between.
-    assertCurrent(options);
-    ensureSpexDir(root);
-    replaceTree(staging, target, join(options.cache, "trash", id));
+    withInstalledTree(root, () => assertCurrent(options), () => {
+      // Another installer can publish the very same lock while we fetch.
+      if (tree() !== prior) throw new VersionConflictError(target);
+      replaceTree(staging, target, join(options.cache, "trash", id));
+    });
   } catch (error) {
     // The failure's own cause is reported, never a cleanup's.
     try { removeTree(staging); }
     catch (cleanup) { console.error(`spex: the staged tree ${staging} could not be removed: ${String(cleanup)}`); }
-    if (error instanceof InstallError || error instanceof VersionConflictError) throw error;
+    if (error instanceof InstallError || error instanceof VersionConflictError || error instanceof InstalledTreeBusyError) throw error;
     throw new InstallError(undefined, `installing failed; the last files stay: ${(error as Error).message}`, error);
   }
   return { installed: placed, missingPaths, unchanged: false, engineKept, ...(left.length > 0 ? { left } : {}) };

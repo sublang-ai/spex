@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-10-29); revised (2026-12-18).
+Accepted (2026-10-29); revised (2026-12-19).
 Amends [DR-104](104-spec-package-format-and-client-environments.md), [DR-124](124-skills-reach-every-agent.md), [DR-127](127-a-home-signed-in-to-several-instances.md), [DR-161](161-an-applet-is-a-page-the-ide-serves.md).
 Amended by [DR-168](168-independent-package-registry.md), [DR-174](174-what-a-package-provides-is-placed.md), [DR-243](243-guards-protect-critical-behavior-on-every-change.md), [DR-251](251-installs-copy-from-the-store.md), [DR-252](252-a-guard-is-kept-beside-the-code.md), [DR-255](255-two-repositories-spex-and-spex-ide.md), [DR-266](266-spec-package-format-3.md).
 
@@ -49,6 +49,9 @@ The CLI offers top-level verbs for the current folder.
 Use the same action names and familiar words as the IDE’s Packages tab so switching hosts needs no new vocabulary.
 For example, say `update` and show what was added, installed, changed or removed.
 The list describes the folder’s files as they stand, including edited specs and pending versions.
+For releases locked from the project's registry, list asks that registry about yanks and checks its records for discrepancies that would prevent installation.
+It falls back to cached information when available.
+These reads do not determine what is installed or change project files.
 
 | Verb | Meaning |
 | --- | --- |

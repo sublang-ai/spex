@@ -108,7 +108,8 @@ const place = (root: string, packages: Record<string, Resolution>) =>
 const read = (root: string, path: string): string => readFileSync(join(root, ...path.split("/")), "utf8");
 const stamp = (file: string): string => { const stat = statSync(file); return `${stat.mtimeMs}:${stat.ino}`; };
 const placement = (name: string, state: SpecPlacement["state"], waiting: SpecPlacement["waiting"] = [], waitingVersion?: string): SpecPlacement =>
-  ({ name, path: `specs/packages/${name.split("/")[1]}.md`, state, waiting, ...(waitingVersion ? { waitingVersion } : {}) });
+  ({ name, path: `specs/packages/${name.split("/")[1]}.md`, state, waiting,
+    ...(state === "placed" ? { choice: { language: "original" } } : {}), ...(waitingVersion ? { waitingVersion } : {}) });
 /** A placed copy of `<org>/<pkg>` at `version`: the marker line, a blank
  * line, then the spec as rewritten for the tree. */
 const placedText = (name: string, version: string, text: string): string => `${placedMarker(name, version)}\n\n${text}`;
@@ -675,6 +676,57 @@ test("environments-6: a support skill is not copied, a peer playbook gets its sk
   assert.ok(existsSync(join(root, ".spex", "packages", "acme", "widgets", "skills", "lint", "SKILL.md")), "[environments-6] installed with the rest");
 });
 
+test("environments-22: a playbook alone needs no other agent folder and a stale empty manifest leaves once", async () => {
+  const root = scratchRoot(true);
+  const releases = {
+    "acme/kit": installRelease(root, "acme/kit", "1.0.0", ["playbooks/make"], { "playbooks/make/make.md": "Roles: maker\n" }),
+  };
+  const first = await place(root, releases);
+  assert.deepEqual(first.folders.map(({ dir }) => dir), [join(root, ".claude", "skills")]);
+  assert.equal(existsSync(join(root, ".agents")), false, "[environments-16] no playbook skill goes here");
+  const dir = join(root, ".agents", "skills");
+  mkdirSync(dir, { recursive: true });
+  const manifest = join(dir, ".spex-exports.json");
+  writeFileSync(manifest, JSON.stringify({ format: 2, skills: [] }));
+  assert.equal((await place(root, releases)).changed, true, "[environments-92] removing just the empty manifest counts");
+  assert.equal(existsSync(manifest), false, "[environments-78] removed the earlier empty manifest");
+  assert.equal((await place(root, releases)).changed, false);
+  writeFileSync(manifest, "The reader's file.\n");
+  assert.equal((await place(root, releases)).changed, false);
+  assert.equal(readFileSync(manifest, "utf8"), "The reader's file.\n", "[environments-8] no Spex manifest to remove");
+});
+
+test("environments-22: placement reports repairs even when the same releases stay installed", async () => {
+  const root = scratchRoot(true);
+  writeFileSync(join(root, ".git", "info", "exclude"), "");
+  const packages = {
+    "acme/tools": specRelease(root, "acme/tools", "1.0.0"),
+    "acme/kit": installRelease(root, "acme/kit", "1.0.0", ["skills/kit"], {
+      "skills/kit/SKILL.md": "---\nname: kit\ndescription: A kit\n---\n\nKit.\n",
+    }),
+  };
+  assert.equal((await place(root, packages)).changed, true, "[environments-92] initial placement");
+  assert.equal((await place(root, packages)).changed, false, "[environments-92] files match");
+  for (const file of [
+    ".gitattributes", ".git/info/exclude", ".spex/.gitignore",
+    ".agents/skills/kit/SKILL.md", ".spex/skills/kit/SKILL.md", "specs/packages/tools.md",
+  ]) {
+    const before = read(root, file);
+    rmSync(join(root, file));
+    const report = await place(root, packages);
+    assert.equal(report.changed, true, `[environments-92] repaired ${file}`);
+    assert.deepEqual(report.writtenSpecs, file.startsWith("specs/") ? [file] : []);
+    assert.equal(read(root, file), before);
+    assert.equal((await place(root, packages)).changed, false, `[environments-92] ${file} now matches`);
+  }
+  for (const file of [join(root, ".agents", "skills", ".spex-exports.json"), placedRecordPath(root)]) {
+    const before = readFileSync(file, "utf8");
+    writeFileSync(file, before + "\n");
+    assert.equal((await place(root, packages)).changed, true, "[environments-92] rewrote only the record");
+    assert.equal(readFileSync(file, "utf8"), before);
+  }
+});
+
 test("environments-76: a folder the reader put where a skill was placed stays through later placements and an unpairing, while a placed folder the reader edited is written again", async () => {
   const root = scratchRoot(true);
   const skillMd = (name: string, note: string): string => `---\nname: ${name}\ndescription: The ${name} skill\n---\n\n${note}\n`;
@@ -776,5 +828,5 @@ test("environments-76: a folder the reader puts under a free name while a placem
   assert.equal(existsSync(join(claude, "kit", PLACED_MARK)), false, "[environments-76] nothing added to it");
   assert.deepEqual(report.skipped, [{ name: "kit", folder: ".claude/skills" }], "[environments-76] the skill left out of that agent folder alone, and reported");
   assert.ok(statSync(join(root, ".agents", "skills", "kit", PLACED_MARK)).isFile(), "placed in the other agent folder");
-  assert.deepEqual(JSON.parse(read(root, ".claude/skills/.spex-exports.json")), { format: 2, skills: [] });
+  assert.equal(existsSync(join(claude, ".spex-exports.json")), false, "[environments-78] no manifest for a skipped skill");
 });
