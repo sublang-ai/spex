@@ -29,25 +29,22 @@ LEMMA AgreeSame == \A x : AgreeAt(x, x)
            /\ (F!When(e) /\ F!While(x, e)) =>
                 \A f \in Effects(e) : F!Shall(x, e, f) = T!Shall(x, e, f)
   BY DEF AgreeAt
-<1>1. CASE e.event = "write"
-  BY <1>1 DEF F!Legal, T!Legal, F!When, T!When, F!While, T!While, F!Effect, T!Effect
-<1>2. CASE e.event = "publish"
-  <2>1. F!Legal(x, e) = T!Legal(x, e) BY <1>2 DEF F!Legal, T!Legal
-  <2>2. (F!When(e) /\ F!While(x, e)) = (T!When(e) /\ T!While(x, e))
-    BY DEF F!When, T!When, F!While, T!While
-  <2>3. F!Effect(x, e) = T!Effect(x, e)
-    <3>1. F!Names(x, e.name) = T!NamedBy(x, e.name) BY DEF F!Names, T!NamedBy
-    <3> QED BY <1>2, <3>1 DEF F!Effect, T!Effect, T!CapturedName
-  <2>4. \A f \in Effects(e) : F!Shall(x, e, f) = T!Shall(x, e, f)
-    BY DEF F!Shall, T!Shall
-  <2> QED BY <2>1, <2>2, <2>3, <2>4
-<1> QED BY <1>1, <1>2, EventKinds
+<1>1. F!Legal(x, e) = T!Legal(x, e) BY DEF F!Legal, T!Legal
+<1>2. (F!When(e) /\ F!While(x, e)) = (T!When(e) /\ T!While(x, e))
+  BY DEF F!When, T!When, F!While, T!While
+<1>3. F!Effect(x, e) = T!Effect(x, e)
+  <2>1. CASE e.event = "write" BY <2>1 DEF F!Effect, T!Effect
+  <2>2. CASE e.event = "publish" BY <2>2 DEF F!Effect, T!Effect
+  <2> QED BY <2>1, <2>2, EventKinds
+<1>4. \A f \in Effects(e) : F!Shall(x, e, f) = T!Shall(x, e, f)
+  BY DEF F!Shall, T!Shall
+<1> QED BY <1>1, <1>2, <1>3, <1>4
 
 LEMMA SameStep == \A x, e : e \in Events => F!After(x, e) = T!After(x, e)
 <1> SUFFICES ASSUME NEW x, NEW e \in Events PROVE F!After(x, e) = T!After(x, e)
   OBVIOUS
-<1>1. CASE e.event = "write" BY <1>1 DEF F!After, T!After, F!Rewritten
-<1>2. CASE e.event = "publish" BY <1>2 DEF F!After, T!After, F!Rewritten
+<1>1. CASE e.event = "write" BY <1>1 DEF F!After, T!After, F!Rewrite, T!Rewrite
+<1>2. CASE e.event = "publish" BY <1>2 DEF F!After, T!After, F!Rewrite, T!Rewrite
 <1> QED BY <1>1, <1>2, EventKinds
 
 \* The two translations keep the same state.

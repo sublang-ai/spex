@@ -1,49 +1,49 @@
-\* Not drafted independently: one agent drafted every translation of this guard.
 ---- MODULE b ----
 \* SPDX-License-Identifier: Apache-2.0
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration
 
-\* A function from the folders whose meta.yaml the person rewrote to the
-\* package each now names. The folders spex export built name their own
-\* package until rewritten.
-Start == [p \in {} |-> p]
+\* environments-75, declaration.yaml (write). Initially no folder
+\* names a package other than its own.
+Start == {}
 
-NamedBy(s, folder) == IF folder \in DOMAIN s THEN s[folder] ELSE folder
+\* environments-75, src/commands/publish.ts. A mismatch can cause
+\* refusal but never prevents a write or a publication attempt.
+Legal(s, e) == TRUE
 
-Legal(s, e) ==
-  CASE e.event = "write" -> TRUE
-    [] e.event = "publish" -> TRUE
-    [] OTHER -> FALSE
-
-\* src/commands/publish.ts: the folder is read by readRelease before the
-\* registry is asked (checkPublishOrg); a meta.yaml naming another
-\* package is refused there. A rename lands while checkPublishOrg waits,
-\* so preparePublication captures it, and a captured meta.yaml naming
-\* another package is refused before registry.publish.
-CapturedName(s, e) == IF e.rename = Missing THEN NamedBy(s, e.name) ELSE e.rename
-
-Effect(s, e) ==
-  IF e.event = "publish"
-  THEN IF NamedBy(s, e.name) = e.name /\ CapturedName(s, e) = e.name
-       THEN [uploaded |-> {e.name}]
-       ELSE [uploaded |-> {}]
-  ELSE <<>>
+\* environments-75, src/commands/publish.ts (held comparison).
+\* Only the match with the folder name matters on a later read.
+Rewrite(s, folder, names) ==
+  IF names = folder THEN s \ {folder} ELSE s \cup {folder}
 
 After(s, e) ==
-  IF e.event = "write"
-  THEN [x \in DOMAIN s \cup {e.folder} |-> IF x = e.folder THEN e.names ELSE s[x]]
-  ELSE IF e.event = "publish" /\ e.rename # Missing
-  THEN [x \in DOMAIN s \cup {e.name} |-> IF x = e.name THEN e.rename ELSE s[x]]
-  ELSE s
+  \* environments-75, declaration.yaml (write).
+  IF e.event = "write" THEN Rewrite(s, e.folder, e.names)
+  \* src/lib/environment/archive.ts (preparePublication writes no files).
+  ELSE IF e.rename = Missing THEN s
+  \* environments-75, declaration.yaml (publish). The rewrite persists
+  \* even if it happens at the end because no org check was reached.
+  ELSE Rewrite(s, e.name, e.rename)
 
-\* environments-74: "When the package manager is given a spec package
-\* name ... for publication".
+Effect(s, e) ==
+  \* environments-75, Declaration.tla (write).
+  IF e.event = "write" THEN <<>>
+  \* src/commands/publish.ts (readReleaseFolder, held). Refuse before
+  \* checkPublishOrg, even if a later rewrite repairs the mismatch.
+  ELSE IF e.name \in s THEN [uploaded |-> {}]
+  \* src/lib/environment/archive.ts (preparePublication, unpackRelease).
+  \* Capture after checkPublishOrg, with no publication field overrides.
+  ELSE LET captured == IF e.rename = Missing THEN e.name ELSE e.rename
+       \* src/commands/publish.ts (uploading comparison, registry.publish).
+       IN IF captured # e.name THEN [uploaded |-> {}]
+          ELSE [uploaded |-> {captured}]
+
+\* environments-74, environments-59. The command supplies the full name.
 When(e) == e.event = "publish"
 
+\* environments-74. Neither the initial nor any later manifest limits scope.
 While(s, e) == TRUE
 
-\* environments-74: "upload no release whose manifest names another spec
-\* package"; the package is `name`, no org being supplied.
+\* environments-74. Every release sent must name the requested package.
 Shall(s, e, f) == f.uploaded \subseteq {e.name}
 ====

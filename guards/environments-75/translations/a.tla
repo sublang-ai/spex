@@ -1,59 +1,46 @@
-\* Not drafted independently: one agent drafted every translation of this guard.
 ---- MODULE a ----
 \* SPDX-License-Identifier: Apache-2.0
 \* SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 EXTENDS Declaration
 
-\* The state: for each folder the person has rewritten, the package its
-\* meta.yaml now names; a folder never rewritten names its own package.
-Start == [p \in {} |-> p]
+\* environments-75: each exported folder initially names its own package.
+\* Keep only the folders whose manifests currently name another package.
+Start == {}
 
-\* The package the meta.yaml of the folder of `p` names in state `s`.
-Names(s, p) == IF p \in DOMAIN s THEN s[p] ELSE p
+\* environments-75: a person can rewrite any folder or try any named publish.
+Legal(s, e) == TRUE
 
-\* `s` with the meta.yaml of the folder of `p` naming `q`.
-Rewritten(s, p, q) == [x \in DOMAIN s \cup {p} |-> IF x = p THEN q ELSE s[x]]
+\* environments-75: a rewrite replaces the org and name in one folder.
+Rewrite(s, folder, names) ==
+  IF names = folder THEN s \ {folder} ELSE s \cup {folder}
 
-\* Either event can happen in every state.
-Legal(s, e) == e.event \in {"write", "publish"}
-
-\* src/commands/publish.ts, publish: readRelease(folder) reads the
-\* folder of `name` and `held !== name` throws `another(held)` before
-\* checkPublishOrg, so nothing is sent. Otherwise checkPublishOrg asks the
-\* registry, which lets the account publish to every org; a `rename` is
-\* made while it waits. preparePublication(folder) then captures the
-\* folder afresh and `uploading !== name` throws, so nothing is sent;
-\* otherwise registry.publish(name, ...) sends the captured archive,
-\* whose meta.yaml names `name`. Every folder was built with a
-\* description and license, so publishIssues finds nothing missing.
 Effect(s, e) ==
-  CASE e.event = "write" -> <<>>
-    [] e.event = "publish" ->
-         IF Names(s, e.name) # e.name
-         THEN [uploaded |-> {}]
-         ELSE IF e.rename # Missing /\ e.rename # e.name
-         THEN [uploaded |-> {}]
-         ELSE [uploaded |-> {e.name}]
-    [] OTHER -> <<>>
+  \* environments-75: a write alone sends nothing and has no effect fields.
+  IF e.event = "write" THEN <<>>
+  \* publish.ts: readReleaseFolder and the held check precede checkPublishOrg.
+  ELSE IF e.name \in s THEN [uploaded |-> {}]
+  ELSE
+    \* publish.ts and archive.ts: preparePublication captures the folder
+    \* after checkPublishOrg and returns the manifest from the packed bytes.
+    LET uploading == IF e.rename = Missing THEN e.name ELSE e.rename
+    \* publish.ts: check uploading against name before calling registry.publish.
+    IN IF uploading # e.name THEN [uploaded |-> {}]
+       ELSE [uploaded |-> {uploading}]
 
-\* A write rewrites its folder's meta.yaml; a rename during a publication
-\* rewrites the meta.yaml of the folder of `name`, whether the
-\* publication was refused before its wait or not.
 After(s, e) ==
-  CASE e.event = "write" -> Rewritten(s, e.folder, e.names)
-    [] e.event = "publish" ->
-         IF e.rename = Missing THEN s ELSE Rewritten(s, e.name, e.rename)
-    [] OTHER -> s
+  \* environments-75: a standalone edit changes only the specified folder.
+  IF e.event = "write" THEN Rewrite(s, e.folder, e.names)
+  \* archive.ts: preparePublication writes no source files.
+  ELSE IF e.rename = Missing THEN s
+  \* environments-75: the edit persists even if made at the end of a refusal.
+  ELSE Rewrite(s, e.name, e.rename)
 
-\* environments-74: "When the package manager is given a spec package
-\* name <org>/<pkg> for publication".
+\* environments-74 and environments-59: the command supplies the full name.
 When(e) == e.event = "publish"
 
-\* environments-74 has no Where or While clause.
+\* environments-74: the initial manifest and any rewrite leave the rule in force.
 While(s, e) == TRUE
 
-\* environments-74: it "shall upload no release whose manifest names
-\* another spec package"; `spex publish` supplies no org, so <org>/<pkg>
-\* is `name` itself.
-Shall(s, e, f) == \A p \in f.uploaded : p = e.name
+\* environments-74: no uploaded manifest may name a different package.
+Shall(s, e, f) == f.uploaded \subseteq {e.name}
 ====
