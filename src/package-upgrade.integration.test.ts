@@ -307,6 +307,31 @@ test("cli-27: migrate names the supplied source and its single cause before chec
   assert.deepEqual(registry.script.requests, []);
 });
 
+test("cli-27: migrate diagnoses the manifest before reading other release files", {
+  skip: process.platform === "win32" || process.getuid?.() === 0,
+}, async () => {
+  const root = folder("migration-permissions");
+  const options = { offline: true, noHome: true, home: join(SCRATCH, "unused-permissions-home") };
+  put(root, { "old/meta.yaml": "format: 3\n", "old/README.md": "# Kit\n" });
+  const before = snapshot(root);
+  for (const [name, cause] of [
+    ["meta.yaml", "./old/meta.yaml: cannot read file — check read permissions"],
+    ["README.md", "./old is already format 3 — nothing to migrate"],
+  ]) {
+    const blocked = join(root, "old", name);
+    const mode = lstatSync(blocked).mode & 0o777;
+    chmodSync(blocked, 0);
+    try {
+      const ran = await run(root, ["migrate", "./old", "out"], options);
+      assert.equal(ran.code, 1);
+      assert.equal(ran.stdout, "");
+      assert.equal(ran.stderr, `spex migrate: ${cause}\n`);
+    } finally { chmodSync(blocked, mode); }
+    assert.deepEqual(snapshot(root), before);
+  }
+  assert.equal(existsSync(options.home), false);
+});
+
 test("cli-27: migrate refuses existing destinations and invalid sources with no partial copy, home or network access", async () => {
   for (const variant of ["existing empty", "existing populated", "existing file", "inside source", "unaccounted file", "wrong format", "missing source", "missing applet folder", "translated skill", "source artifact"] as const) {
     const root = folder("migration-refusal");

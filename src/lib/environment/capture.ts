@@ -35,9 +35,11 @@ export function excluded(path: string, name: string, directory: boolean, layout:
       && CHECKS.some((check) => name === `${id}.${check}.test.ts`));
 }
 
+type LegacyLayout = { version: 2; checkManifest: (bytes: Buffer | undefined) => void };
+
 /** Retain bytes when validation or conversion needs the exact files
  * that were captured. A link at an excluded name is still a link. */
-export async function captureFolder(dir: string, layout: 2 | 3, retain = true, locked: readonly { path: string }[] = []) {
+export async function captureFolder(dir: string, layout: LegacyLayout | 3, retain = true, locked: readonly { path: string }[] = []) {
   // A Git lock can include compiler output that a fresh resolution
   // would skip. Check it alongside the rest of the committed files.
   const pinned = new Set<string>();
@@ -48,9 +50,26 @@ export async function captureFolder(dir: string, layout: 2 | 3, retain = true, l
   const issues: Issue[] = [];
   const data = new Map<string, Buffer>();
   const directories = new Set<string>();
+  async function captureFile(path: string, mode: number): Promise<void> {
+    const bytes = await readFile(join(dir, path), { flag: constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) });
+    if (retain) data.set(path, bytes);
+    files.push({ path, size: bytes.length, sha256: sha256Hex(bytes), executable: (mode & 0o100) !== 0 });
+  }
   async function walk(relative: string, pinnedOnly = false): Promise<void> {
     const folder = join(dir, relative);
-    for (const name of (await readdir(folder)).sort(byPath)) {
+    const names = (await readdir(folder)).sort(byPath);
+    if (!relative && layout !== 3) {
+      // Migration must diagnose the captured manifest before even an
+      // unreadable sibling can obscure it. Read each file only once.
+      const index = names.indexOf("meta.yaml");
+      if (index >= 0) {
+        names.splice(index, 1);
+        const stat = await lstat(join(dir, "meta.yaml"));
+        if (stat.isFile()) await captureFile("meta.yaml", stat.mode);
+      }
+      layout.checkManifest(data.get("meta.yaml"));
+    }
+    for (const name of names) {
       const path = relative ? `${relative}/${name}` : name;
       const absolute = join(folder, name);
       if (pinnedOnly && !pinned.has(path)) continue;
@@ -60,17 +79,14 @@ export async function captureFolder(dir: string, layout: 2 | 3, retain = true, l
         issues.push({ path, rule: link ? "link" : "special", message: link ? "is a link" : "is a special file" });
         continue;
       }
-      const skip = pinnedOnly || excluded(path, name, stat.isDirectory(), layout);
+      const skip = pinnedOnly || excluded(path, name, stat.isDirectory(), layout === 3 ? 3 : layout.version);
       if (skip && !pinned.has(path)) continue;
       if (stat.isDirectory()) {
         directories.add(path);
         await walk(path, skip);
         continue;
       }
-      // One reading per file, through `readFile`, never following a link.
-      const bytes = await readFile(absolute, { flag: constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) });
-      if (retain) data.set(path, bytes);
-      files.push({ path, size: bytes.length, sha256: sha256Hex(bytes), executable: (stat.mode & 0o100) !== 0 });
+      await captureFile(path, stat.mode);
     }
   }
   const root = await lstat(dir);

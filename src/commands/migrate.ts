@@ -18,6 +18,7 @@ export const migrate: Command = async (args) => {
       if (issue?.rule === "format" && issue.format === 3) throw new Refusal(`${source} is already format 3 — nothing to migrate`);
       if (issue?.rule === "format" && issue.format === 1) throw new Refusal(`${source} uses format 1 — pass a format 2 release folder`);
       if (issue?.rule === "folder" && issue.path === resolve(source!)) throw new Refusal(`${source} is not a folder — pass a format 2 release folder`);
+      if (issue?.rule === "manifest-read") throw new Refusal(`${source!.replace(/\/$/, "")}/meta.yaml: ${issue.message}`);
       throw releaseRefusal(source!, error.issues);
     }
     if (error.code === "ENOENT") throw new Refusal(`${source} has no format 2 release — check the source folder`);

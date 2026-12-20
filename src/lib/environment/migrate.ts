@@ -123,14 +123,9 @@ async function writeCopy(destination: string, data: Map<string, Buffer>, executa
   }
 }
 
-export async function migrateRelease(source: string, destination: string): Promise<MigrationReport> {
-  source = resolve(source);
-  destination = resolve(destination);
-  await checkDestination(source, destination);
-  const { files, data, directories, issues } = await captureFolder(source, 2);
-  if (issues[0]?.rule === "folder") throw new FormatError(issues, "migration");
+function migrationManifest(bytes: Buffer | undefined): Record<string, unknown> {
   const manifestIssues: Issue[] = [];
-  const raw = manifestMapping(data.get("meta.yaml"), manifestIssues);
+  const raw = manifestMapping(bytes, manifestIssues);
   // Until the manifest and its format are readable, legacy layout advice
   // would obscure the input's cause and can prescribe the wrong repair.
   if (!raw) throw new FormatError(manifestIssues, "migration");
@@ -147,16 +142,33 @@ export async function migrateRelease(source: string, destination: string): Promi
     } else message = `format ${typeof format === "number" ? String(format) : JSON.stringify(format)} is unsupported — use a format 2 release`;
     throw new FormatError([{ path: "meta.yaml", rule: "format", ...(typeof format === "number" ? { format } : {}), message }], "migration");
   }
+  return raw;
+}
+
+export async function migrateRelease(source: string, destination: string): Promise<MigrationReport> {
+  source = resolve(source);
+  destination = resolve(destination);
+  await checkDestination(source, destination);
+  let raw: Record<string, unknown> | undefined;
+  const { files, data, directories, issues } = await captureFolder(source, {
+    version: 2, checkManifest(bytes) { raw = migrationManifest(bytes); },
+  }).catch((error) => {
+    if (error.path === join(source, "meta.yaml") && (error.code === "EACCES" || error.code === "EPERM")) {
+      throw new FormatError([{ path: "meta.yaml", rule: "manifest-read", message: "cannot read file — check read permissions" }], "migration");
+    }
+    throw error;
+  });
+  if (!raw) throw new FormatError(issues, "migration");
   if (directories.has("sources")) {
     issues.push({ rule: "migration", path: "sources", message: "move source material out of the release before migration" });
   }
-  const parsed = raw && parseManifest(raw);
-  const manifest = parsed?.manifest;
-  if (!raw || !manifest) {
-    if (parsed) issues.push(...parsed.issues);
+  const parsed = parseManifest(raw);
+  const manifest = parsed.manifest;
+  if (!manifest) {
+    issues.push(...parsed.issues);
     issues.push(...portablePathIssues([...data.keys()]));
     for (const path of data.keys()) {
-      if (!placeOf(path, String(raw?.name))) issues.push({ path, rule: "layout", message: "outside the format 2 layout" });
+      if (!placeOf(path, String(raw.name))) issues.push({ path, rule: "layout", message: "outside the format 2 layout" });
     }
     throw new FormatError(issues, "migration");
   }
