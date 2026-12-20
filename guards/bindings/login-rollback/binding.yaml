@@ -36,18 +36,27 @@ events:
     effect: { slot: pair? }
   # The login, waiting for the Space's display name once its flow
   # ended, then cannot record the account: home.yaml has turned
-  # unreadable. The login ends.
+  # unreadable. The login goes on until it asks the Space to revoke a
+  # pair, the Space holding its answer back, or until it ends.
   fail:
     # `busy`: another process of this device holds the lock of
     # local/credentials.yaml from before the record fails until the
-    # login ended, longer than a writer waits for it.
+    # event ends, longer than a writer waits for it.
     params: { busy: bool }
+    # `slot`: the pair the slot holds as the event ends, missing where it
+    # holds none: at the moment the login asks a revocation, where it
+    # asks one. `revoked`: the pairs the login asked the Space to revoke
+    # since the record failed, each known by the access secret the
+    # request bore: the pair the Space issued this login where it is
+    # that pair's, else the value whose secret it is among `issued`,
+    # `other` and `prior`.
+    effect: { slot: pair?, revoked: set of pair }
+  # The Space answers the revocation the login asked and awaits, as
+  # done; the login goes on and ends.
+  answer:
     # `slot`: the pair the slot holds once the login ended, missing
     # where it holds none. `revoked`: the pairs the login asked the
-    # Space to revoke between the record's failure and its end, each
-    # known by the access secret the request bore: the pair the Space
-    # issued this login where it is that pair's, else the value whose
-    # secret it is among `issued`, `other` and `prior`.
+    # Space to revoke after that answer, known as `fail` knows them.
     effect: { slot: pair?, revoked: set of pair }
 files:
   - src

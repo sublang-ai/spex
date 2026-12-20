@@ -73,6 +73,16 @@ cases:
       - event: fail
         params: { busy: true }
         effect: { slot: issued, revoked: [] }
+  - case: the issued pair is revoked before the former pair is back
+    steps:
+      - event: outside
+        params: { pair: prior }
+      - event: signin
+        params: { issued: issued }
+        effect: { slot: issued }
+      - event: fail
+        params: { busy: false }
+        effect: { slot: issued, revoked: [issued] }
   - case: the former pair is lost
     steps:
       - event: outside

@@ -9,9 +9,11 @@
 // turns home.yaml unreadable first, as the login's record then fails.
 // Other processes' writes go through the library's own store of the
 // slot; a busy credential file is a child process holding its lock
-// through the library's own file lock. Each effect is read from the
-// slot on disk and from the revoke requests the Space received; the
-// module holds no expected outcome.
+// through the library's own file lock. The Space holds back its answer
+// to each revoke request until `answer`, so `fail` ends where the login
+// asks a revocation and reads the slot at that moment. Each effect is
+// read from the slot on disk and from the revoke requests the Space
+// received; the module holds no expected outcome.
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -52,6 +54,22 @@ function nameOf(pair) {
   const name = Object.keys(PAIRS).find((n) => JSON.stringify(PAIRS[n]) === JSON.stringify(pair));
   if (name === undefined) throw new Error(`the slot holds a pair no value names: ${pair.access}`);
   return name;
+}
+
+/** Answers every revoke request the Space holds, as done. */
+function answerHeld(s) {
+  for (const resolve of s.held.splice(0)) resolve(Response.json({}));
+}
+
+/** Waits until the login ends or asks the Space a revocation, then
+ * reads the slot; resets the outcome where the login ended. */
+async function settle(s) {
+  s.asked = Promise.withResolvers();
+  const ended = await Promise.race([s.outcome.then(() => true, () => true), s.asked.promise.then(() => false)]);
+  if (ended) {
+    s.outcome = null;
+    console.log = realLog;
+  }
 }
 
 /** The value a revoke request names by its access secret: the pair the
@@ -120,7 +138,12 @@ globalThis.fetch = async (input, init) => {
     case '/api/v1/auth/revoke': {
       const bearer = new Headers(init?.headers).get('authorization') ?? '';
       s.revoked.push(bearer.replace(/^Bearer /, ''));
-      return Response.json({});
+      if (s.stopping) return Response.json({});
+      // Held until `answer`; the waiting `fail` learns of the request.
+      const held = Promise.withResolvers();
+      s.held.push(held.resolve);
+      s.asked.resolve();
+      return held.promise;
     }
     default: return new Response(null, { status: 404 });
   }
@@ -133,7 +156,7 @@ function slotOf(s) {
 export function start() {
   const home = mkdtempSync(join(tmpdir(), 'spex-guard-login-rollback-'));
   process.env.SPEX_HOME = home;
-  const s = { home, issue: null, description: Promise.withResolvers(), outcome: null, revoked: [] };
+  const s = { home, issue: null, description: Promise.withResolvers(), outcome: null, revoked: [], held: [], asked: Promise.withResolvers(), stopping: false };
   running = s;
   return s;
 }
@@ -170,20 +193,36 @@ export const events = {
   },
   // Where busy, another process takes the credential file's lock;
   // home.yaml turns unreadable, the Space's name arrives, and the
-  // login's record fails; the login ends, and the lock is released.
+  // login's record fails; the login goes on until it asks a revocation
+  // or ends; the slot is read then, and the lock is released.
   async fail(s, { busy }) {
     const before = s.revoked.length;
     const release = busy ? await holdLock(s) : null;
+    let slot;
     try {
       writeFileSync(homeFilePath(s.home), 'format: 999\n');
       s.description.resolve(Response.json({ display_name: 'Space', git_origin: ORIGIN }));
-      try { await s.outcome; } catch { /* refused, as the record failed */ }
+      // The record fails here, so home.yaml goes before the login could
+      // end, and a later login of the sequence starts as the first did.
+      await settle(s);
+      slot = await slotOf(s);
     } finally {
       if (release) await release();
+      rmSync(homeFilePath(s.home), { force: true });
     }
-    s.outcome = null;
-    console.log = realLog;
-    rmSync(homeFilePath(s.home), { force: true });
+    const revoked = [...new Set(s.revoked.slice(before).map((access) => revokedOf(s, access)))];
+    return { slot, revoked };
+  },
+  // The Space answers the revocations it holds; the login goes on until
+  // it ends, or asks another revocation, which is answered in turn.
+  async answer(s) {
+    if (s.outcome === null) throw new Error('no login awaits an answer');
+    const before = s.revoked.length;
+    answerHeld(s);
+    while (s.outcome !== null) {
+      await settle(s);
+      answerHeld(s);
+    }
     const revoked = [...new Set(s.revoked.slice(before).map((access) => revokedOf(s, access)))];
     return { slot: await slotOf(s), revoked };
   },
@@ -193,6 +232,8 @@ export async function stop(s) {
   if (!s) return;
   if (s.outcome) {
     s.description.resolve(Response.json({ display_name: 'Space', git_origin: ORIGIN }));
+    s.stopping = true;
+    answerHeld(s);
     await Promise.allSettled([s.outcome]);
   }
   console.log = realLog;
