@@ -13,7 +13,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join, isAbsolute, posix } from "node:path";
-import { Document, isMap, isSeq, parseDocument } from "yaml";
+import { Document, isMap, isScalar, isSeq } from "yaml";
 
 import { readVersioned, writeVersionedBytes } from "../files.js";
 import type { AuthScope } from "../git-host.js";
@@ -22,6 +22,7 @@ import { canonicalOrigin, OriginRefused } from "../instance.js";
 import { isLanguageTag, isPackageName, isSkillName, sha256Hex, type Issue } from "./format.js";
 import { isRequirement } from "./semver.js";
 import { parseLock } from "./lock.js";
+import { readPackageYaml } from "./yaml.js";
 
 interface RequestExtras {
   alias?: Record<string, string>;
@@ -47,9 +48,10 @@ export class RequestsError extends Error {
   /** The format a `spex.yaml` from a newer Spex names, where it names one. */
   readonly newerFormat?: number;
   constructor(readonly issues: Issue[], newerFormat?: number) {
+    const file = issues[0]?.rule === "yaml" ? "spex.yaml cannot be read" : "spex.yaml";
     super(newerFormat !== undefined
       ? `spex.yaml is from a newer Spex (format ${newerFormat})`
-      : `spex.yaml cannot be read: ${issues.map((issue) => issue.message).join("; ")}`);
+      : `${file}: ${issues.map((issue) => issue.message).join("; ")}`);
     this.name = "RequestsError";
     if (newerFormat !== undefined) this.newerFormat = newerFormat;
   }
@@ -197,7 +199,16 @@ export function parseRequestsValue(raw: unknown): Requests {
     throw new RequestsError([{ rule: "format", message: `spex.yaml is from a newer Spex (format ${raw.format})` }], raw.format);
   }
   if (raw.format === 1) throw new LegacyRequestsError(raw, 1);
-  if (raw.format !== 2) throw new RequestsError([{ rule: "format", message: `spex.yaml format ${JSON.stringify(raw.format ?? null)} is unsupported; require format 2` }]);
+  if (raw.format !== 2) {
+    let message = `unsupported format ${JSON.stringify(raw.format)} — check that the file uses format: 2`;
+    if (raw.format === undefined) {
+      message = raw.packages === undefined
+        ? "missing format and packages — add format: 2 and packages: {} on separate lines"
+        : "missing format — add format: 2";
+    } else if (raw.format === "2") message = "format must be a number — write format: 2 without quotes";
+    else if (raw.format === null) message = "format has no value — write format: 2";
+    throw new RequestsError([{ rule: "format", message }]);
+  }
   if (isPlainObject(raw.packages) && Object.values(raw.packages).some((request) => isPlainObject(request) && "select" in request)) {
     throw new LegacyRequestsError(raw, 2);
   }
@@ -207,20 +218,22 @@ export function parseRequestsValue(raw: unknown): Requests {
     }
   }
   if (raw.language !== undefined && !isLanguageTag(raw.language)) {
-    issues.push({ rule: "language", message: `language ${JSON.stringify(raw.language)} is not a BCP 47 tag` });
+    const tag = typeof raw.language === "string" ? raw.language.replaceAll("_", "-") : undefined;
+    const remedy = isLanguageTag(tag) ? `write language: ${tag}` : "use a language tag such as zh-CN";
+    issues.push({ rule: "language", message: `language ${JSON.stringify(raw.language)} is invalid — ${remedy}` });
   }
-  if (raw.space !== undefined) {
-    const refusal = spaceRefusal(raw.space);
-    if (refusal !== null) issues.push({ rule: "space", message: refusal });
-  }
-  if (raw.registry !== undefined) {
-    const refusal = spaceRefusal(raw.registry);
-    if (refusal !== null) issues.push({ rule: "registry", message: refusal.replace(/^space/, "registry").replace(/a Space address/, "a registry address") });
+  for (const field of ["space", "registry"] as const) {
+    if (raw[field] === undefined) continue;
+    const refusal = addressRefusal(field, raw[field]);
+    if (refusal !== null) issues.push({ rule: field, message: refusal });
   }
   const packages: Record<string, Request> = {};
   const rawPackages = raw.packages;
   if (!isPlainObject(rawPackages)) {
-    issues.push({ rule: "packages", message: "packages is not a mapping" });
+    const message = rawPackages === undefined ? "missing packages — add packages: {}"
+      : rawPackages === null ? "packages has no value — write packages: {}"
+      : "packages must list requests by name — write packages: {} if there are none";
+    issues.push({ rule: "packages", message });
   } else {
     for (const [name, request] of Object.entries(rawPackages)) {
       const found = requestIssues(name, request);
@@ -238,19 +251,18 @@ export function parseRequestsValue(raw: unknown): Requests {
   };
 }
 
-/** Why a `space` value is no instance origin by the home file's rule
- * (storage-2), naming it; null where it is one. A value carrying a user
- * is named by that reason alone, never repeated, as it may hold a
- * secret. */
-function spaceRefusal(value: unknown): string | null {
-  if (typeof value !== "string") return `space ${JSON.stringify(value)} is not a Space address`;
+/** Only suggest an address after validating it. A refused URL may contain a secret. */
+function addressRefusal(field: "space" | "registry", value: unknown): string | null {
+  const label = field === "space" ? "Space" : "registry";
+  if (typeof value !== "string") return `${field} needs an address — give the ${label} URL without a path or trailing slash`;
   try {
-    if (canonicalOrigin(value) !== value) return "space must be a canonical origin";
-    return null;
+    const origin = canonicalOrigin(value);
+    if (origin === value) return null;
+    const reason = value.endsWith("/") ? "ends in a slash" : "needs the base address";
+    return `${field} ${reason} — write ${field}: ${origin}`;
   } catch (error) {
     if (!(error instanceof OriginRefused)) throw error;
-    const named = error.reason === "user" ? "space" : `space ${JSON.stringify(value)}`;
-    return `${named} is not a Space address: ${error.message.replace(/^origin refused: /, "")}`;
+    return `${field}: ${error.message.replace(/^origin refused: /, "")} — check the ${label} address`;
   }
 }
 
@@ -284,11 +296,15 @@ export function setRegistryIn(doc: Document, origin: string): void {
   doc.set("registry", canonicalOrigin(origin));
 }
 
+function requestsYaml(text: string) {
+  const parsed = readPackageYaml(text);
+  if (parsed.issue) throw new RequestsError([parsed.issue]);
+  return { doc: parsed.doc, requests: parseRequestsValue(parsed.value ?? {}) };
+}
+
 /** Parse `spex.yaml` text, or throw. */
 export function parseRequests(text: string): Requests {
-  const doc = parseDocument(text, { prettyErrors: false, uniqueKeys: true });
-  if (doc.errors.length > 0) throw new RequestsError(doc.errors.map((error) => ({ rule: "yaml", message: error.message })));
-  return parseRequestsValue(doc.toJS() ?? {});
+  return requestsYaml(text).requests;
 }
 
 /** The lock's `requests` field: the SHA-256 of the file's bytes. */
@@ -386,12 +402,44 @@ function syncNode(doc: Document, path: (string | number)[], value: unknown): voi
 }
 
 function documentOf(text: string | null): Document {
-  if (text !== null) {
-    const doc = parseDocument(text, { uniqueKeys: true });
-    if (doc.errors.length > 0) throw new RequestsError(doc.errors.map((error) => ({ rule: "yaml", message: error.message })));
-    if (doc.contents !== null) return doc;
+  return text === null ? new Document({ format: 2, packages: {} }) : requestsYaml(text).doc;
+}
+
+/** YAML attaches the first request's leading comments to the block map,
+ * later ones to their keys. Only adjacent lines at the key's indent
+ * belong to that request. Keep map notes separate across removals. */
+function editedText(doc: Document, original: string | null, edit: (doc: Document) => void): string {
+  const packages = doc.get("packages", true);
+  const before = isMap(packages) && !packages.flow ? [...packages.items] : [];
+  edit(doc);
+  if (original && isMap(packages) && packages.items.length < before.length) {
+    const notes: string[] = [];
+    const remaining = new Set(packages.items);
+    let offset = 0;
+    for (const pair of before) {
+      const key = pair.key;
+      if (!isScalar(key) || !key.range) continue;
+      const first = pair === before[0];
+      const comment = first ? packages.commentBefore : key.commentBefore;
+      if (!comment || (!first && remaining.has(pair))) continue;
+      const lines = original.slice(offset, key.range[0]).split(/\r?\n/);
+      offset = key.range[0];
+      const indent = lines.pop();
+      const comments = comment.split("\n");
+      let start = comments.length;
+      while (start && lines.pop()?.startsWith(`${indent}#`)) start--;
+      if (first) key.commentBefore = comments.slice(start).join("\n");
+      const kept = comments.slice(0, start).join("\n").trimEnd();
+      if (kept) notes.push(kept);
+    }
+    if (packages.items.length === 0) {
+      packages.flow = true;
+      packages.spaceBefore = false;
+      packages.comment = [...notes, packages.comment].filter(Boolean).join("\n");
+      packages.commentBefore = null;
+    } else packages.commentBefore = notes.length ? notes.join("\n") + "\n" : null;
   }
-  return new Document({ format: 2, packages: {} });
+  return doc.toString({ lineWidth: 0 });
 }
 
 /** Write requests, preserving the file's comments and key order. */
@@ -409,12 +457,11 @@ export async function editRequests(
   edit: (doc: Document) => void,
 ): Promise<{ requests: Requests; text: string; digest: string }> {
   const { bytes, version } = readVersioned(file);
-  if (bytes !== null) parseRequests(bytes.toString("utf8"));
+  const original = bytes === null ? null : bytes.toString("utf8");
+  const doc = documentOf(original);
   const lockFile = join(dirname(file), "spex.lock");
   if (existsSync(lockFile)) parseLock(readFileSync(lockFile, "utf8"));
-  const doc = documentOf(bytes === null ? null : bytes.toString("utf8"));
-  edit(doc);
-  const text = doc.toString({ lineWidth: 0 });
+  const text = editedText(doc, original, edit);
   const requests = parseRequests(text);
   writeVersionedBytes(file, text, version);
   return { requests, text, digest: requestsDigest(text) };
@@ -434,9 +481,7 @@ export async function setRequest(file: string, name: string, request: Request | 
 export function requestCandidate(text: string | null, name: string, request: Request | null) {
   const doc = documentOf(text);
   if (text === null) setRegistryIn(doc, PUBLIC_REGISTRY_ORIGIN);
-  else parseRequestsValue(doc.toJS());
-  changeRequest(doc, name, request);
-  const candidate = doc.toString({ lineWidth: 0 });
+  const candidate = editedText(doc, text, (doc) => changeRequest(doc, name, request));
   return { requests: parseRequests(candidate), text: candidate };
 }
 

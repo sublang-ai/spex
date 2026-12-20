@@ -363,6 +363,20 @@ test("cli-18: version failures distinguish an add argument, a saved range and a 
     `you asked for acme/tool@~3.0.0, but ${REGISTRY} has no matching version (found 1.2.0, 1.0.0) — spex add acme/tool@1.2.0`);
 });
 
+test("cli-18: a sole request gets a pin only when its dependencies resolve", async () => {
+  const f = await fixture({ "acme/parent": { version: "9.9.9", alias: { "skills/help": "parent-help" } } });
+  seedParent(f, "1.0.0", { "acme/tool": "^2.0.0" });
+  seed(f, "acme/tool", "1.0.0");
+  const missing = `acme/parent@9.9.9, but ${REGISTRY} has no such version (found 1.0.0)`;
+  const advice = "choose a compatible version of acme/parent";
+  await refused(f, ["add", "acme/parent@9.9.9"], `you asked for ${missing} — ${advice}`);
+  await refused(f, ["update"], `spex.yaml requests ${missing} — ${advice} in spex.yaml, then spex update`);
+
+  seed(f, "acme/tool", "2.0.0");
+  await refused(f, ["add", "acme/parent@9.9.9"], `you asked for ${missing} — spex add acme/parent@1.0.0`);
+  await ok(f, "add", "acme/parent@1.0.0");
+});
+
 test("cli-18: version failures show usable exact pins for prereleases and yanked versions", async () => {
   const pre = await fixture();
   for (const version of ["1.0.0-beta.1", "1.0.0-beta.2"]) seed(pre, "acme/pre", version);
@@ -558,14 +572,115 @@ test("cli-18: missing dependencies name the registry or folder parent and retain
     `${reason} (acme/parent@2.3.0 requires ^1.0.0) — check the dependency in local/meta.yaml`);
 });
 
+test("cli-18: broken YAML gives one located cause without project changes or registry requests", async () => {
+  for (const [file, text, args, problem] of [
+    ["spex.yaml", (url: string) => `format: 2\nregistry: ${url}\npackages: {\n`, ["list"], "missing closing } for { opened at line 3, column 11"],
+    ["spex.yaml", (url: string) => `format: 2\n\tregistry: ${url}\npackages: {}\n`, ["search", "tool"], "invalid YAML at line 2, column 1"],
+    ["spex.lock", () => "{{{ not yaml\n", ["list"], "missing closing } for { opened at line 1, column 3"],
+    ["spex.yaml", () => ": : [\n", ["list"], "invalid YAML at line 1, column 3"],
+    ["spex.yaml", () => '{format: 2, "format": 2, packages: {}}\n', ["list"], 'repeated key "format" at line 1, column 13'],
+  ] as const) {
+    const f = await fixture();
+    writeFileSync(join(f.dir, file), text(f.registry.url));
+    const remedy = file === "spex.lock" ? "spex update rewrites it" : "fix the file, then retry";
+    const ran = await refused(f, [...args], `${file} cannot be read: ${problem} — ${remedy}`);
+    assert.equal(ran.stdout, "", "[cli-13] the refusal prints only its cause on standard error");
+    assert.deepEqual(f.registry.script.requests, [], "[cli-13] invalid YAML is refused locally");
+  }
+  for (const [text, problem] of [
+    ["format: 3\n  org: [x\n", "invalid YAML at line 2, column 6"],
+    ["format: 3\nlicense: MIT\nlicense: MIT\n", 'repeated key "license" at line 3, column 1'],
+  ] as const) {
+    const f = await fixture();
+    const folder = "spex-packages/acme/tool";
+    mkdirSync(join(f.dir, folder), { recursive: true });
+    writeFileSync(join(f.dir, folder, "meta.yaml"), text);
+    writeFileSync(join(f.dir, folder, "stray.txt"), "Unrelated layout error\n");
+    for (const args of [["export", "acme/tool"], ["publish", "acme/tool", "--dry-run"], ["publish", "acme/tool"], ["migrate", folder, "converted"]]) {
+      const ran = await refused(f, args, `${folder}/meta.yaml: ${problem} — fix it, then retry`);
+      assert.equal(ran.stdout, "", "[cli-13] no partial report accompanies invalid YAML");
+      assert.deepEqual(f.registry.script.requests, [], "[cli-13] manifest syntax is checked before registry access");
+    }
+  }
+});
+
+test("cli-18: unclosed YAML quotes and collections locate the opening before later valid fields or EOF", async () => {
+  const cases = [
+    ['registry: "https://example.test', 'missing closing " for quote opened at line 2, column 11'],
+    ["registry: 'https://example.test", "missing closing ' for quote opened at line 2, column 11"],
+    ["packages: {\n  acme/tool: {version: 1.0.0}", "missing closing } for { opened at line 2, column 11"],
+    ["main: [\n  skills/help", "missing closing ] for [ opened at line 2, column 7"],
+    ['packages: {acme/tool: {version: "1.0.0', 'missing closing " for quote opened at line 2, column 33'],
+    ["packages: {acme/tool: {version: '1.0.0", "missing closing ' for quote opened at line 2, column 33"],
+    ["packages: {acme/tool: {version: 1.0.0", "missing closing } for { opened at line 2, column 23"],
+    ["packages: {acme/tool: [a, {version: 1.0.0}", "missing closing ] for [ opened at line 2, column 23"],
+  ] as const;
+  for (const [broken, problem] of cases) {
+    for (const tail of ["", "\nlicense: MIT\nname: tool"]) {
+      const f = await fixture();
+      for (const file of ["spex.yaml", "spex.lock"]) {
+        const saved = readFileSync(join(f.dir, "spex.yaml"), "utf8");
+        writeFileSync(join(f.dir, file), `format: 2\n${broken}${tail}\n`);
+        const remedy = file === "spex.lock" ? "spex update rewrites it" : "fix the file, then retry";
+        const ran = await refused(f, ["list"], `${file} cannot be read: ${problem} — ${remedy}`);
+        assert.equal(ran.stdout, "", "[cli-13] no partial report blames a later valid field");
+        if (file === "spex.yaml") writeFileSync(join(f.dir, file), saved);
+      }
+      rmSync(join(f.dir, "spex.lock"));
+      const folder = "spex-packages/acme/tool";
+      mkdirSync(join(f.dir, folder), { recursive: true });
+      writeFileSync(join(f.dir, folder, "meta.yaml"), `format: 3\n${broken}${tail}\n`);
+      await refused(f, ["publish", "acme/tool", "--dry-run"], `${folder}/meta.yaml: ${problem} — fix it, then retry`);
+      assert.deepEqual(f.registry.script.requests, [], "[cli-13] unclosed inputs are refused before registry access");
+    }
+  }
+});
+
+test("cli-18: list distinguishes unreadable requests from fields the reader can correct", async () => {
+  const f = await fixture();
+  const file = join(f.dir, "spex.yaml");
+  const registry = `registry: ${f.registry.url}\n`;
+  const format = "format: 2\n";
+  const packages = "packages: {}\n";
+  const missing = "missing format and packages — add format: 2 and packages: {} on separate lines";
+  for (const [text, cause, fixed] of [
+    ["", missing, format + packages],
+    [registry, missing, format + packages],
+    [registry + packages, "missing format — add format: 2", format + packages],
+    [format + registry, "missing packages — add packages: {}", format + packages],
+    ['format: "2"\n' + registry + packages, "format must be a number — write format: 2 without quotes", format + packages],
+    [format + registry + "packages:\n", "packages has no value — write packages: {}", format + packages],
+    [format + registry + "packages:\n  acme/tool: ^0.1.0\n", "acme/tool needs a source mapping — write acme/tool: {version: ^0.1.0}",
+      format + "packages:\n  acme/tool: {version: ^0.1.0}\n"],
+    [format + `registry: ${f.registry.url}/\n` + packages, `registry ends in a slash — write registry: ${f.registry.url}`, format + packages],
+    [format + registry + "language: zh_CN\n" + packages, 'language "zh_CN" is invalid — write language: zh-CN', format + "language: zh-CN\n" + packages],
+    [format + registry + "language: zh__CN\n" + packages, 'language "zh__CN" is invalid — use a language tag such as zh-CN', format + "language: zh-CN\n" + packages],
+  ] as const) {
+    writeFileSync(file, text);
+    const before = f.registry.script.requests.length;
+    const ran = await refused(f, ["list"], `spex.yaml: ${cause}`);
+    assert.equal(ran.stdout, "");
+    assert.equal(f.registry.script.requests.length, before, "[cli-13] refuse invalid fields locally");
+    writeFileSync(file, registry + fixed);
+    await ok(f, "list");
+  }
+  writeFileSync(file, format + `registry: https://tester:${TOKEN}@example.org/\n` + packages);
+  await refused(f, ["whoami"], "spex.yaml: registry: the URL carries a user or a password — check the registry address");
+  rmSync(file);
+  mkdirSync(file);
+  for (const args of [["list"], ["search", "tool"], ["whoami"]]) {
+    await refused(f, args, "cannot read spex.yaml — check that it is a file and you have permission to read it");
+  }
+});
+
 test("cli-18: malformed requests identify the package and show a valid version field before resolution", async () => {
   const first = { "acme/other": { version: "^1.0.0" } };
   const bad = await fixture({ ...first, "acme/tool": { version: ">=1.0.0" } });
   await refused(bad, ["install"],
-    'spex.yaml cannot be read: ">=1.0.0" is not a version for acme/tool — use 1.2.3, ^1.2.3 or ~1.2.3');
+    'spex.yaml: ">=1.0.0" is not a version for acme/tool — use 1.2.3, ^1.2.3 or ~1.2.3');
   const scalar = await fixture({ ...first, "acme/tool": "^1.0.0" });
   await refused(scalar, ["update"],
-    "spex.yaml cannot be read: acme/tool needs a source mapping — write acme/tool: {version: ^1.0.0}");
+    "spex.yaml: acme/tool needs a source mapping — write acme/tool: {version: ^1.0.0}");
   assert.deepEqual([...bad.registry.script.requests, ...scalar.registry.script.requests], []);
 });
 
@@ -650,6 +765,93 @@ test("cli-18: a refused sign-in gives registry login guidance even on HTTP 403",
   await refused(f, ["add", "acme/tool"], `sign-in expired at ${REGISTRY} — spex login`);
 });
 
+test("cli-18: main paths and retired dependency mode give corrections before registry access", async () => {
+  const f = await fixture();
+  const folder = "spex-packages/acme/tool";
+  const file = join(f.dir, folder, "meta.yaml");
+  const meta = manifest("acme/tool", "1.0.0", 3, "A package");
+  await makeRelease(join(f.dir, folder), meta, { "skills/help/SKILL.md": SKILL });
+  for (const [fields, cause] of [
+    [{ main: ["spec/tool.md"] }, 'invalid main entry path "spec/tool.md" (expected spec, skills/<id>, playbooks/<id> or applets/<id>)'],
+    [{ dependencies: { "acme/base": { version: "^0.1.0", mode: "include" } } }, "dependency acme/base uses the retired mode field (write acme/base: ^0.1.0 instead)"],
+  ] as const) {
+    writeFileSync(file, stringify({ ...meta, ...fields }));
+    f.registry.script.clearRequests();
+    for (const args of [["export", "acme/tool"], ["publish", "acme/tool", "--dry-run"]]) {
+      const result = await refused(f, args, `${folder}/meta.yaml: ${cause} — fix it, then retry`);
+      assert.equal(result.stdout, "");
+      assert.doesNotMatch(result.stderr, /DR-\d+/);
+      assert.deepEqual(f.registry.script.requests, [], "invalid metadata is refused before registry access");
+    }
+  }
+  writeFileSync(file, stringify({ ...meta, dependencies: { "acme/base": "^0.1.0" } }));
+  const before = snapshot(f.dir);
+  assert.match(await ok(f, "publish", "acme/tool", "--dry-run"), /Files \(dry run, nothing published\):/);
+  assert.deepEqual(snapshot(f.dir), before, "the corrected preview leaves the release unchanged");
+});
+
+test("cli-18: manifest refusals identify the missing file or the exact field to correct", async () => {
+  const f = await fixture();
+  const folder = "spex-packages/acme/tool";
+  const file = join(f.dir, folder, "meta.yaml");
+  const meta = manifest("acme/tool", "1.0.0", 3, "A package");
+  await makeRelease(join(f.dir, folder), meta, { "skills/help/SKILL.md": SKILL });
+  const preview = ["publish", "acme/tool", "--dry-run"];
+  rmSync(file);
+  await refused(f, preview, `${folder}/meta.yaml: file is missing — add the package manifest`);
+  const missing = "missing version — add a full version such as version: 1.0.0";
+  const extra = 'unknown field "extra" — fix it, then retry';
+  writeFileSync(file, stringify({ ...meta, version: undefined, extra: true }));
+  for (const args of [preview, ["export", "acme/tool"]]) {
+    await refused(f, args, `${folder}/meta.yaml: ${missing}; ${folder}/meta.yaml: ${extra}`);
+  }
+  for (const [field, line, cause] of [
+    ["format", "", "missing format — add format: 3"],
+    ["format", "format:", "format has no value — write format: 3"],
+    ["format", "format: null", "format has no value — write format: 3"],
+    ["format", "format: .nan", "format NaN is unsupported — use a format 3 release"],
+    ["format", "format: .inf", "format Infinity is unsupported — use a format 3 release"],
+    ["format", 'format: "3"', "format must be a number — write format: 3 without quotes"],
+    ["format", "format: 1", "format 1 is unsupported — use a format 3 release"],
+    ["format", "format: 4", "format 4 is from a newer Spex — update Spex"],
+    ["version", "", "missing version — add a full version such as version: 1.0.0"],
+    ["version", "version: 1.0", "version 1.0 is a number — write a full version such as 1.0.0"],
+  ] as const) {
+    writeFileSync(file, stringify(meta).replace(new RegExp(`^${field}:.*$`, "m"), line));
+    for (const args of [preview, ["export", "acme/tool"]]) {
+      const ran = await refused(f, args, `${folder}/meta.yaml: ${cause}`);
+      assert.equal(ran.stdout, "");
+    }
+  }
+  assert.deepEqual(f.registry.script.requests, []);
+  writeFileSync(file, stringify(meta));
+  await ok(f, ...preview);
+});
+
+test("cli-18: translation refusals name the file and distinguish invalid and original tags", async () => {
+  const f = await fixture();
+  const folder = "spex-packages/acme/tool";
+  const spec = "# tool: Tool\n\n## Intent\n\nHelp.\n\n## External Behavior\n\n### tool-1\n\nThe tool shall help.\n\n## Verification\n\n### tool-2\n\nA test shall check help [[tool-1](#tool-1)].\n";
+  const meta = { ...manifest("acme/tool", "1.0.0", 3, "A tool"), language: "en", main: ["spec"] };
+  await makeRelease(join(f.dir, folder), meta, { "spec/tool.md": spec, "spec/tool.zh-Hans.md": spec });
+  const preview = ["publish", "acme/tool", "--dry-run"];
+  for (const [tag, cause] of [
+    ["EN", "EN is the original spec's language (meta.yaml language: en) — use another tag for the translation"],
+    ["zh_CN", "zh_CN is not a BCP 47 tag — use zh-CN"],
+  ] as const) {
+    const file = `${folder}/spec/tool.${tag}.md`;
+    writeFileSync(join(f.dir, file), spec);
+    for (const args of [preview, ["publish", "acme/tool"], ["export", "acme/tool"]]) {
+      const ran = await refused(f, args, `${file}: ${cause}`);
+      assert.equal(ran.stdout, "");
+    }
+    rmSync(join(f.dir, file));
+  }
+  assert.deepEqual(f.registry.script.requests, []);
+  writeFileSync(join(f.dir, folder, "spec/tool.zh-CN.md"), spec);
+  await ok(f, ...preview);
+});
+
 test("cli-16: preview and publication reject invalid UTF-8 in meta.yaml before contacting the registry", async () => {
   const f = await fixture();
   const folder = join(f.dir, "spex-packages", "acme", "tool");
@@ -659,7 +861,7 @@ test("cli-16: preview and publication reject invalid UTF-8 in meta.yaml before c
   writeFileSync(file, stringify(meta), "latin1");
   for (const args of [["--dry-run"], []]) {
     const ran = await refused(f, ["publish", "acme/tool", ...args],
-      "spex-packages/acme/tool is not a package: meta.yaml: expected UTF-8 YAML — fix it, then retry");
+      "spex-packages/acme/tool/meta.yaml: expected UTF-8 YAML — fix it, then retry");
     assert.equal(ran.stdout, "", "[cli-9] no preview or publication announced");
   }
   assert.equal(f.registry.script.requests.length, 0, "[cli-9] the local check precedes any registry request");
@@ -705,6 +907,14 @@ test("cli-18: oversized, multi-issue, unclaimed and invalid-receipt publications
   const route = "/api/v1/packages/acme/tool/1.0.0";
   await refused(f, ["publish", "acme/tool"], `acme/tool exceeds the archive limit at ${REGISTRY} — reduce the release size`);
   assert.equal((await fetch(f.registry.url + route)).status, 404, "[cli-18] the real upload limit creates no version");
+  f.registry.script.answer(route, { status: 413, body: { error: { code: "payload_too_large", message: "the archive exceeds 2345678 bytes" } } });
+  await refused(f, ["publish", "acme/tool"], `acme/tool exceeds the archive limit of 2345678 bytes at ${REGISTRY} — reduce the release size`);
+  f.registry.script.answer(route, { status: 413, body: { error: { code: "payload_too_large", message: `${RAW}: archive limit 2345678 bytes` } } });
+  await refused(f, ["publish", "acme/tool"], `acme/tool exceeds the archive limit at ${REGISTRY} — reduce the release size`);
+  f.registry.script.answer(route, { status: 413, rawBody: `{"error":${RAW} 2345678` });
+  await refused(f, ["publish", "acme/tool"], `invalid response from ${REGISTRY} (HTTP 413) — check the registry and Spex versions`);
+  f.registry.script.answer(route, { status: 413, body: { error: { code: "invalid_artifact", message: "the archive exceeds 2345678 bytes" } } });
+  await refused(f, ["publish", "acme/tool"], `invalid response from ${REGISTRY} (HTTP 413) — check the registry and Spex versions`);
   const issues = [
     { code: "manifest_rule", message: "First reported problem", path: "meta.yaml" },
     { code: "skill_rule", message: "Second reported problem", path: "skills/help/SKILL.md" },

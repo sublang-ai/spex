@@ -11,21 +11,22 @@
 // the package's page at the registry. Every refusal comes before
 // anything is sent.
 
-import { readdirSync } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import {
   FormatError,
   isPackageName,
-  isPathRequest,
   packageNameRefusal,
   preparePublication,
   publicationIssues,
   readReleaseFolder,
+  type ReleaseFile,
   type ReleaseManifest,
 } from "../lib/environment/index.js";
+import { manifestMapping } from "../lib/environment/release.js";
 import { registryOption } from "./auth-target.js";
-import { Environment, isDirectory, legacyFolder } from "./environment.js";
+import { Environment, isDirectory, missingRequestedFolder, releaseRefusal, requestedPath } from "./environment.js";
 import { parsed, Refusal, type Command } from "./run.js";
 
 /** Every package folder under `spex-packages/`: `<org>/<pkg>` names of
@@ -47,6 +48,19 @@ function developed(root: string): string[] {
 const issuesText = (issues: readonly { path?: string; message: string }[]): string =>
   issues.map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message)).join("; ");
 
+/** A migrated copy keeps the original's identity. Check only the sibling
+ * manifest before suggesting replacement, regardless of the copy's name. */
+function legacySibling(folder: string, original: string, held: string): boolean {
+  if (folder === original || dirname(folder) !== dirname(original)) return false;
+  const meta = join(original, "meta.yaml");
+  try {
+    if (!lstatSync(original).isDirectory() || !lstatSync(meta).isFile()) return false;
+    const raw = manifestMapping(readFileSync(meta), []);
+    const [org, name] = held.split("/");
+    return raw?.format === 2 && raw.org === org && raw.name === name;
+  } catch { return false; }
+}
+
 export const publish: Command = async (args) => {
   const { values, positionals } = parsed("publish", args, {
     registry: { type: "string" },
@@ -55,8 +69,8 @@ export const publish: Command = async (args) => {
   const dryRun = values["dry-run"] === true;
   const override = values.registry === undefined ? undefined : registryOption(values.registry);
   const env = new Environment();
-  const read = env.readRequests();
-  const instance = override ?? env.registryOf(read?.requests ?? null).origin;
+  const requests = env.readRequests()?.requests ?? null;
+  const instance = override ?? env.registryOf(requests).origin;
   const login = `spex login --registry ${instance}`;
   let name = positionals[0];
   if (name === undefined) {
@@ -69,27 +83,35 @@ export const publish: Command = async (args) => {
 
   // The folder: the one spex.yaml adds that name from, else
   // spex-packages/<org>/<pkg>/ under the root (environments-59).
-  const request = read?.requests.packages[name];
-  const path = request !== undefined && isPathRequest(request) ? request.path : `spex-packages/${name}`;
+  const requested = requestedPath(requests, name);
+  const path = requested ?? `spex-packages/${name}`;
   const folder = resolve(env.root, path);
   const inside = relative(env.root, folder);
   if (inside === "" || isAbsolute(inside) || inside.split(sep).includes("..")) throw new Refusal(`${path} lies outside this project folder, ${env.root} — keep the package inside it`);
-  if (!isDirectory(folder)) throw new Refusal(`no folder for ${name} at ${path} — spex export ${name} --spec <file> | --skill <folder> builds one`);
+  if (!isDirectory(folder)) {
+    if (requested !== undefined) throw new Refusal(missingRequestedFolder(name, path));
+    throw new Refusal(`no folder for ${name} at ${path} — spex export ${name} --spec <file> | --skill <folder> builds one`);
+  }
 
   let manifest: ReleaseManifest;
-  let files: string[];
+  let files: ReleaseFile[];
   try {
     const release = await readReleaseFolder(folder);
     manifest = release.manifest;
-    files = release.files.map((file) => file.path).sort();
+    files = release.files;
   } catch (error) {
-    if (error instanceof FormatError && error.legacyRelease) throw legacyFolder(path);
-    if (error instanceof FormatError) throw new Refusal(`${path} is not a package: ${issuesText(error.issues)} — fix it, then retry`);
+    if (error instanceof FormatError) throw releaseRefusal(path, error.issues);
     throw new Refusal(error instanceof Error ? error.message : String(error));
   }
   // A folder whose meta.yaml names another package uploads nothing
   // (environments-74).
-  const another = (held: string): Refusal => new Refusal(`${path} holds ${held}, not ${name} — fix the name in its meta.yaml, or publish ${held}`);
+  const another = (held: string): Refusal => {
+    const original = requestedPath(requests, held) ?? `spex-packages/${held}`;
+    if (legacySibling(folder, resolve(env.root, original), held)) {
+      return new Refusal(`${name} selects ${path}, which holds ${held} in format 3 — review this copy, then replace ${original} with it. Republish at a new version.`);
+    }
+    return env.releaseNameRefusal("publish", requests, name, held, override);
+  };
   const held = `${manifest.org}/${manifest.name}`;
   if (held !== name) throw another(held);
   const missing = publicationIssues(manifest);
@@ -111,7 +133,14 @@ export const publish: Command = async (args) => {
   console.log(`Publishing ${held}@${manifest.version} to ${registryName}`);
   if (dryRun) {
     if (!signedIn) console.log(`Org not checked — sign in to ${registryName} with ${login} to check publishing rights`);
-    console.log(["Files (dry run, nothing published):", ...files.map((file) => `  ${file}`)].join("\n"));
+    const total = files.reduce((sum, file) => sum + file.size, 0);
+    console.log([
+      "Files (dry run, nothing published):",
+      ...files.map(({ path, size }) => `  ${path}  ${size} ${size === 1 ? "byte" : "bytes"}`),
+      `Total: ${files.length} files, ${total} bytes before packaging`,
+      signedIn ? "Local files validated and publishing rights checked." : "Local files validated.",
+      "On upload, the registry checks size limits, the file count and whether this version already exists.",
+    ].join("\n"));
     return;
   }
   const registry = env.registryAt(instance);
@@ -126,7 +155,7 @@ export const publish: Command = async (args) => {
     version = captured.manifest.version;
     await registry.publish(name, version, captured.archive);
   } catch (error) {
-    if (error instanceof FormatError && error.legacyRelease) throw legacyFolder(path);
+    if (error instanceof FormatError) throw releaseRefusal(path, error.issues);
     throw await env.registryRefusal(error, { origin: instance, scope: "registry", operation: "publish", version });
   }
   // The package's page at the registry.

@@ -42,6 +42,9 @@ const kept: Record<string, string> = {
   [`${BASE}other.fsm.bundle.mjs`]: "export {};\n",
   [`${BASE}support/ship.fsm.bundle.mjs`]: "export {};\n",
   [`${BASE}support/ship.prompt-contract.test.ts`]: "export {};\n",
+  [`${BASE}support/empty.txt`]: "",
+  [`${BASE}support/one.txt`]: "x",
+  [`${BASE}support/unicode.txt`]: "你好 🌍\n",
   "skills/help/SKILL.md": "---\nname: help\ndescription: Help\n---\n",
   "skills/help/ship.playbook/ship.prompt-contract.test.ts": "export {};\n",
   "skills/help/ship.fsm.bundle.mjs": "export {};\n",
@@ -128,7 +131,10 @@ test("environments-19/24: folder reads, CLI previews and registry installs omit 
 
   registry.script.clearRequests();
   const preview = await promisify(execFile)(process.execPath, [CLI, "publish", NAME, "--dry-run"], { cwd: root, env: { ...process.env, SPEX_HOME: scratch() } });
-  assert.deepEqual(preview.stdout.split("\n").filter((line) => line.startsWith("  ")).map((line) => line.slice(2)), expected);
+  const sizes = expected.map((file) => readFileSync(join(folder, file)).length);
+  assert.deepEqual(preview.stdout.split("\n").filter((line) => line.startsWith("  ")), expected.map((file, index) =>
+    `  ${file}  ${sizes[index]} ${sizes[index] === 1 ? "byte" : "bytes"}`), "only captured files contribute rows, including empty, single-byte and UTF-8 files");
+  assert.ok(preview.stdout.includes(`\nTotal: ${expected.length} files, ${sizes.reduce((total, size) => total + size, 0)} bytes before packaging\n`), "excluded compiler outputs contribute neither files nor bytes to the total");
   assert.deepEqual(registry.script.requests.filter((request) => request.startsWith("PUT ")), [], "[environments-59] the preview uploads nothing");
 
   await publishRelease(registry.publisher("acme"), folder);

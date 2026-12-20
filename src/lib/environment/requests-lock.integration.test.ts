@@ -37,6 +37,31 @@ test("environments-20: invalid requests name the package and a valid version or 
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test("environments-63: removing a request drops only its own comments and leaves an inline empty map", async () => {
+  const root = scratch();
+  try {
+    const file = join(root, "spex.yaml");
+    const header = "# project\nformat: 2\n# dependencies\npackages:";
+    const tool = "  # the tool\n  # pinned for now\n  acme/tool:\n    version: 1.0.0 # tool version\n";
+    const peer = "  # the peer\n  acme/peer:\n    path: peer # local copy\n";
+    const tail = "language: en # keep\n";
+    for (const first of ["tool", "peer"]) {
+      writeFileSync(file, `${header}\n${tool}${peer}${tail}`);
+      const remaining = first === "tool" ? peer : tool;
+      await setRequest(file, `acme/${first}`, null);
+      assert.equal(readFileSync(file, "utf8"), `${header}\n${remaining}${tail}`);
+      await setRequest(file, first === "tool" ? "acme/peer" : "acme/tool", null);
+      assert.equal(readFileSync(file, "utf8"), `${header} {}\n${tail}`);
+    }
+    for (const annotated of [` # all packages\n${tool}${peer}`, `\n${tool}  # all packages\n\n${peer}`]) {
+      writeFileSync(file, `${header}${annotated}${tail}`);
+      await setRequest(file, "acme/peer", null);
+      await setRequest(file, "acme/tool", null);
+      assert.equal(readFileSync(file, "utf8"), `${header} {} # all packages\n${tail}`);
+    }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test("format 2 filesystem edits preserve comments and qualified aliases, and refuse invalid candidates without writes", async () => {
   const root = scratch();
   try {

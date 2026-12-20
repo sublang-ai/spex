@@ -14,12 +14,14 @@ If a required upstream package has no format 3 release yet, keep using the earli
 
 ### Convert a release folder
 
-The converter reads a format 2 package's `meta.yaml` and copies the release into a new folder.
+Pass the format 2 release folder as the source. The converter reads its `meta.yaml` and copies the release into a new folder.
 It needs no environment, network or Spex home.
+Passing a file or a format 1 release fails. A format 3 release needs no migration.
 Run it from the directory against which both paths should resolve.
+Choose a destination outside `spex-packages/` so `spex publish` won't discover the copy as a second package.
 
 ```sh
-spex migrate spex-packages/my-org/toolkit spex-packages/my-org/toolkit-format3
+spex migrate spex-packages/my-org/toolkit review/toolkit
 ```
 
 The source is unchanged. The destination must not exist or be inside the source.
@@ -34,7 +36,8 @@ The converter skips Git metadata, `node_modules/`, `.DS_Store` and [excluded com
 | `applets/<id>/` | unchanged |
 | `artifacts` and `provides` | explicit public paths in `main` |
 
-Review the reported `main` list and every path change.
+Review the reported `main` list, every path mapping and the removed metadata shown as YAML.
+The report includes unchanged paths. Warnings go to standard error.
 The converter preserves the prior public entries, with support entries outside `main`.
 It rewrites no embedded references and runs no release code.
 Fix references to old paths in text, scripts and compiled modules before using the copy.
@@ -43,9 +46,10 @@ Conversion refuses source artifacts or `sources/`, multiple language folders for
 Those releases need an author's review to produce a valid format 3 folder.
 A refusal changes no source and leaves no partial destination.
 
-After review, replace the old folder with the copy or change the environment's path request to the new folder.
+After review, move the original folder somewhere safe outside `spex-packages/`, then move `review/toolkit` to `spex-packages/my-org/toolkit`.
+If you use a path request instead, set its `path` in `spex.yaml` to the reviewed folder.
 For a Git source, choose a revision containing the migrated release.
-Raise the release version before publishing the migrated package.
+Before republishing, raise `version` in the copy's `meta.yaml` and check the selected files with `spex publish my-org/toolkit --dry-run`.
 Published versions and checksums stay immutable.
 
 ### Review requests and replace the old lock

@@ -9,6 +9,7 @@
 // verified by its digest elsewhere. Registry-grant refusals are reported
 // with the token refused and never affect Space grants.
 
+import { setImmediate, setTimeout as delay } from "node:timers/promises";
 import { canonicalOrigin } from "../instance.js";
 import { isPackageName, portablePathIssues, sha256Hex } from "./format.js";
 import { compareVersions, isRequirement, isVersion } from "./semver.js";
@@ -21,6 +22,8 @@ export class RegistryError extends Error {
   readonly version?: string;
   /** The registry that answered, by its URL, where one did. */
   readonly registry?: string;
+  /** Compressed byte limit, only when the registry supplied it. */
+  readonly archiveLimitBytes?: number;
   constructor(
     readonly kind: RegistryErrorKind,
     /** The spec package the answer was about, where there is one. */
@@ -29,13 +32,14 @@ export class RegistryError extends Error {
     /** The registry's error code and issues, for a refused publish. */
     readonly code?: string,
     readonly details?: unknown[],
-    answer: { status?: number; registry?: string; version?: string } = {},
+    answer: { status?: number; registry?: string; version?: string; archiveLimitBytes?: number } = {},
   ) {
     super(message);
     this.name = "RegistryError";
     if (answer.version !== undefined) this.version = answer.version;
     if (answer.status !== undefined) this.status = answer.status;
     if (answer.registry !== undefined) this.registry = answer.registry;
+    if (answer.archiveLimitBytes !== undefined) this.archiveLimitBytes = answer.archiveLimitBytes;
   }
 }
 
@@ -243,6 +247,23 @@ export interface RegistryClientOptions {
   fetch?: typeof fetch;
 }
 
+/** A registry can reject Content-Length and close the connection while
+ * a large write is still in flight. Give that reply a head start after
+ * the first chunk, then yield to socket reads between subsequent writes. */
+function uploadBody(bytes: Uint8Array): BodyInit {
+  const chunk = 64 * 1024;
+  if (bytes.length <= chunk) return bytes as BodyInit;
+  let offset = 0;
+  return new ReadableStream({
+    pull(controller) {
+      controller.enqueue(bytes.subarray(offset, offset + chunk));
+      offset += chunk;
+      if (offset >= bytes.length) controller.close();
+      else return offset === chunk ? delay(100) : setImmediate();
+    },
+  }, { highWaterMark: 0 }); // Start only when fetch reads, after obtaining the registry grant.
+}
+
 /** The package service over HTTP (environments-12). */
 export class RegistryClient implements RegistrySource {
   readonly url: string;
@@ -341,7 +362,10 @@ export class RegistryClient implements RegistrySource {
     const kind: RegistryErrorKind = response.status === 404 || response.status === 410 ? "not_found"
       : response.status === 401 ? "unauthenticated" : response.status === 403 ? "forbidden"
       : [409, 413, 422].includes(response.status) ? "rejected" : "unavailable";
-    throw new RegistryError(kind, name, `${about}${host}: ${message}`, code, details as unknown[] | undefined, answered);
+    const limit = code === "payload_too_large" ? Number(/^the archive exceeds ([1-9]\d*) bytes$/.exec(message)?.[1]) : undefined;
+    throw new RegistryError(kind, name, `${about}${host}: ${message}`, code, details as unknown[] | undefined, {
+      ...answered, ...(Number.isSafeInteger(limit) ? { archiveLimitBytes: limit } : {}),
+    });
   }
 
   private async json(path: string, name: string | undefined, init: RequestInit = {}, version?: string): Promise<unknown> {
@@ -381,11 +405,15 @@ export class RegistryClient implements RegistrySource {
     const [org, pkg] = splitName(name);
     const host = registryHost(this.url);
     try {
-      const response = await this.request(`/api/v1/packages/${org}/${pkg}/${encodeURIComponent(version)}`, name, {
+      // A registry can cancel an oversized request before finishing a
+      // compressed error stream. Ask for the small JSON reply uncompressed.
+      const upload = {
         method: "PUT",
-        headers: { "content-type": "application/gzip" },
-        body: tgz as unknown as BodyInit,
-      });
+        headers: { "content-type": "application/gzip", "accept-encoding": "identity", "content-length": String(tgz.byteLength) },
+        body: uploadBody(tgz),
+        duplex: "half" as const,
+      };
+      const response = await this.request(`/api/v1/packages/${org}/${pkg}/${encodeURIComponent(version)}`, name, upload);
       let receipt: unknown;
       try { receipt = await response.json(); } catch { /* checked below */ }
       if (response.status !== 201 || !isPlainObject(receipt) || receipt.org !== org || receipt.name !== pkg || receipt.version !== version || receipt.checksum !== sha256Hex(tgz)) {
@@ -393,7 +421,7 @@ export class RegistryClient implements RegistrySource {
       }
     } catch (error) {
       if (!(error instanceof RegistryError)) throw error;
-      const answer = { ...(error.status !== undefined ? { status: error.status } : {}), registry: this.url };
+      const answer = { status: error.status, registry: this.url, archiveLimitBytes: error.archiveLimitBytes };
       if (error.kind === "forbidden") throw new RegistryError("forbidden", name, `${org} is not yours at ${host}: ${error.message}`, error.code, error.details, answer);
       if (error.kind === "rejected" && error.status === 409) throw new RegistryError("rejected", name, `${name} ${version} is already at ${host}: ${error.message}`, error.code, error.details, answer);
       if (error.kind === "rejected" && error.status === 413) throw new RegistryError("rejected", name, `${name} ${version} is too large for ${host}: ${error.message}`, error.code, error.details, answer);

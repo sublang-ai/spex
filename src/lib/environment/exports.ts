@@ -111,9 +111,10 @@ export interface ExportOptions {
  * the package's copy by its marker line or the record, so left as the
  * reader's — as is an edited copy its package no longer places, the
  * project's own now; blocked by a file of its basename under `specs/`
- * that is neither the derivation nor the package's copy; or waiting for
- * `specs/` where the root holds none, placed nowhere. */
-export type SpecState = "placed" | "edited" | "blocked" | "no-specs";
+ * that is neither the derivation nor the package's copy; waiting for
+ * `specs/` where the root holds none; or, on inspection only, pending
+ * placement where the destination is empty. */
+export type SpecState = "placed" | "edited" | "blocked" | "no-specs" | "pending";
 
 export interface SpecPlacement {
   /** The spec package, `<org>/<pkg>`. */
@@ -121,6 +122,9 @@ export interface SpecPlacement {
   /** Its path from the root, `specs/packages/<pkg>.md`. */
   path: string;
   state: SpecState;
+  /** For a blocked placement, the actual obstacle or the package
+   * claiming the shared destination (environments-41). */
+  blockedBy?: { path: string; provider?: string };
   /** Present only for a placed copy matching the current text. */
   choice?: SpecChoice;
   /** Each package the placed copy's links wait for, with their count,
@@ -891,10 +895,11 @@ function planSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, rem
   const standsFor = (source: SpecSource): boolean => ownerOf(placedSpecPath(source.id)) === source.name;
   const claimants = [...ordered].sort((a, b) => Number(standsFor(b)) - Number(standsFor(a)) || byName(a, b));
   const claims = new Map<string, SpecSource>();
-  const blocked = new Set<string>();
+  const blocked = new Map<string, NonNullable<SpecPlacement["blockedBy"]>>();
   for (const source of claimants) {
     const path = placedSpecPath(source.id);
-    if (claims.has(path) || held.has(path)) blocked.add(source.name);
+    const provider = claims.get(path)?.name ?? held.get(path);
+    if (provider) blocked.set(source.name, { path, provider });
     else claims.set(path, source);
   }
 
@@ -923,9 +928,14 @@ function planSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, rem
     return [source.name, found] as const;
   }));
   for (const [name, { path, digest, recorded, marker }] of candidates) {
-    if (digest === NOT_A_FILE || (digest !== null && recorded === null && marker?.name !== name)) blocked.add(name);
-    const others = (elsewhere.get(basename(path)) ?? []).filter((other) => other !== path && !gone.has(other));
-    if (others.some((other) => markerOf(other)?.name !== name)) blocked.add(name);
+    if (digest === NOT_A_FILE || (digest !== null && recorded === null && marker?.name !== name)) {
+      // ENOTDIR means the obstacle is the parent, not the spec file.
+      const parent = `${SPECS}/packages`;
+      blocked.set(name, { path: digest === NOT_A_FILE && !isDirectory(join(root, parent)) ? parent : path });
+      continue;
+    }
+    const other = elsewhere.get(basename(path))?.find((file) => file !== path && !gone.has(file) && markerOf(file)?.name !== name);
+    if (other) blocked.set(name, { path: other });
   }
 
   // 4. Each derived for the specs standing: placed, written or edited.
@@ -944,7 +954,7 @@ function planSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, rem
       // record as they were, so the copy is still known as placed or
       // edited once the file is gone. Where no copy stands, its entry goes.
       if (candidate?.recorded && copyStands(source)) record[source.name] = candidate.recorded;
-      placements.push({ name: source.name, path, state: "blocked", waiting: [] });
+      placements.push({ name: source.name, path, state: "blocked", blockedBy: blocked.get(source.name), waiting: [] });
       continue;
     }
     const { digest, recorded, marker } = candidate;
@@ -1022,10 +1032,9 @@ function chosenSpec(release: CurrentRelease, preference?: string) {
  * from the files, their marker lines and the install record as a
  * placement finds them, writing nothing (environments-64,
  * environments-41), so `spex list` and an install agree: waiting for
- * `specs/` where the root holds none; else placed, edited or blocked as
- * an install reports it. A spec whose package's files are not here as
- * the lock locks them is left out, its recorded copy holding its path,
- * and so is one whose copy is not written yet.
+ * `specs/` where the root holds none, pending where the copy is missing,
+ * else placed, edited or blocked. Without the locked release, a standing
+ * copy still holds its path but its contents cannot be verified.
  */
 export function readSpecPlacements(root: string, lock: Lock, pathRoot: string | null = root): SpecPlacement[] {
   return inspectSpecs(root, currentPackages(root, lock, pathRoot));
@@ -1034,23 +1043,40 @@ export function readSpecPlacements(root: string, lock: Lock, pathRoot: string | 
 function inspectSpecs(root: string, current: CurrentPackages): SpecPlacement[] {
   const sources: SpecSource[] = [];
   const unread = new Map<string, Set<string>>();
+  const hasSpecs = isDirectory(join(root, SPECS));
+  const placements: SpecPlacement[] = [];
   for (const name of Object.keys(current.lock.packages).sort()) {
     const resolution = current.lock.packages[name]!;
+    const [path] = lockedSpecPaths(name, resolution);
+    if (!path) continue;
     const release = current.releases.get(name);
-    if (!release) noteUnread(unread, name, lockedSpecPaths(name, resolution));
-    else if (resolution.main.includes("spec")) {
+    if (!release) {
+      noteUnread(unread, name, [path]);
+      if (isPathSource(resolution.source) || name === BUILTIN_PACKAGE_NAME) continue;
+    }
+    if (!hasSpecs) {
+      placements.push({ name, path, state: "no-specs", waiting: [] });
+    } else if (release) {
       sources.push({ name, id: release.manifest.name, version: release.manifest.version, ...chosenSpec(release, current.requests?.language) });
+    } else if (standingDigest(root, path) === null) {
+      // A fresh clone has the lock's public paths before it has the release.
+      placements.push({ name, path, state: "pending", waiting: [] });
     }
   }
-  if (!isDirectory(join(root, SPECS))) return sources.map(({ name, id }) => ({ name, path: placedSpecPath(id), state: "no-specs" as const, waiting: [] }));
+  if (!hasSpecs) return placements;
   const plan = planSpecs(root, sources, unread, () => true);
   const pending = new Map(plan.writes.map((write) => [write.path, write.digest]));
-  return plan.placements.filter((placement) => {
-    if (placement.state !== "placed") return true;
-    // A changed preference can leave the previous copy on disk until install.
-    if (pending.has(placement.path)) delete placement.choice;
-    return pending.get(placement.path) !== null;
-  });
+  for (const placement of plan.placements) {
+    const { name, path } = placement;
+    if (placement.state === "placed" && pending.get(path) === null) {
+      placements.push({ name, path, state: "pending", waiting: [] });
+    } else {
+      // A changed preference can leave the previous copy on disk until install.
+      if (pending.has(path)) delete placement.choice;
+      placements.push(placement);
+    }
+  }
+  return placements.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 }
 
 export interface EnvironmentInspection {

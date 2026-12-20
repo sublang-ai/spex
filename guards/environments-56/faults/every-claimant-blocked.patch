@@ -3,15 +3,13 @@ Planted: where several packages claim one path, every claimant is reported block
 diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 --- a/src/lib/environment/exports.ts
 +++ b/src/lib/environment/exports.ts
-@@ -803,7 +803,10 @@ function planSpecs(root: string, sources
-   const blocked = new Set<string>();
-   for (const source of claimants) {
+@@ -900,5 +900,8 @@
      const path = placedSpecPath(source.id);
--    if (claims.has(path) || held.has(path)) blocked.add(source.name);
-+    if (claims.has(path) || held.has(path)) {
-+      blocked.add(source.name);
-+      if (claims.has(path)) blocked.add(claims.get(path)!.name);
+     const provider = claims.get(path)?.name ?? held.get(path);
+-    if (provider) blocked.set(source.name, { path, provider });
++    if (provider) {
++      blocked.set(source.name, { path, provider });
++      if (claims.has(path)) blocked.set(provider, { path });
 +    }
      else claims.set(path, source);
    }
- 

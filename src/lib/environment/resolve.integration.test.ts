@@ -15,7 +15,7 @@ import { Environment } from "../../commands/environment.js";
 import { settle } from "../../commands/settle.js";
 import { makeRelease, startStandinRegistry, type ReleaseFixture, type StandinRegistry } from "../../testing/index.js";
 import { fileVersion } from "../files.js";
-import { ContentStore, gitSource, install, MissingDependencyError, packFiles, parseLock, parseRequests, publicEntries, publishRelease, RegistryClient, RegistryError, resolve, ResolveError, writeLock, type VersionResource } from "./index.js";
+import { ContentStore, gitSource, inspectEnvironment, install, MissingDependencyError, packFiles, parseLock, parseRequests, publicEntries, publishRelease, RegistryClient, RegistryError, resolve, ResolveError, writeLock, type VersionResource } from "./index.js";
 
 const scratches: string[] = [];
 const scratch = (prefix: string): string => {
@@ -314,6 +314,33 @@ test("environments-20: a resolution overtaken during a manifest read preserves b
     assert.equal(readFileSync(env.requestsFile, "utf8"), file === env.requestsFile ? "another writer" : text);
     assert.equal(readFileSync(env.lockFile, "utf8"), file === env.lockFile ? "another writer" : previous);
   }
+});
+
+test("environments-20: inspection and resolution retain each invalid folder issue", async () => {
+  const root = scratch("spex-invalid-folder-");
+  const folder = join(root, "live");
+  const requests = { "acme/live": { path: "live" } };
+  const text = JSON.stringify({ format: 2, registry: registry.url, packages: requests });
+  writeFileSync(join(root, "spex.yaml"), text);
+  await makeRelease(folder, manifestOf("acme/live", ["skills/live"]), skillFiles("live"));
+  const result = await resolve({ requests: parseRequests(text), requestsText: text, registry: client,
+    pathRoot: root, git: gitSource(join(root, "cache")) });
+  assert.ok(result.ok);
+  const lock = await writeLock(join(root, "spex.lock"), result.lock);
+  writeFileSync(join(folder, "meta.yaml"), JSON.stringify({ ...manifestOf("acme/live", ["skills/live"]), version: undefined, extra: true }));
+  const { staleness } = inspectEnvironment(root);
+  assert.ok(staleness?.stale);
+  const problem = staleness.folderIssues?.[0];
+  assert.equal(problem?.path, "live");
+  assert.deepEqual(problem.issues.map(({ rule }) => rule), ["version", "field"]);
+  assert.match(staleness.reasons[0], /missing version.*unknown field/);
+  await assert.rejects(resolved(requests, root), (error: unknown) => {
+    assert.ok(error instanceof ResolveError);
+    assert.deepEqual(error.detail.releaseIssues, problem.issues);
+    assert.match(error.detail.issues!, /missing version.*unknown field/);
+    return true;
+  });
+  assert.equal(readFileSync(join(root, "spex.lock"), "utf8"), lock);
 });
 
 test("environments-21: removing a live public entry with unchanged main leaves the current installation and lock intact", async () => {

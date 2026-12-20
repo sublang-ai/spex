@@ -4,12 +4,13 @@
 // Offline format 2 conversion through real folders (environments-79/85).
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { after, test } from "node:test";
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-import { migrateRelease, readReleaseFolder } from "./index.js";
+import { FormatError, migrateRelease, readReleaseFolder } from "./index.js";
 
 const scratches: string[] = [];
 const scratch = (): string => {
@@ -74,7 +75,8 @@ function snapshot(root: string, exclude: string[] = []): Record<string, unknown>
       const info = lstatSync(at);
       if (info.isSymbolicLink()) result[path] = { link: readlinkSync(at) };
       else if (info.isDirectory()) { result[path] = "directory"; visit(path); }
-      else result[path] = { bytes: readFileSync(at).toString("base64"), executable: process.platform !== "win32" && Boolean(info.mode & 0o100) };
+      else if (info.isFile()) result[path] = { bytes: readFileSync(at).toString("base64"), executable: process.platform !== "win32" && Boolean(info.mode & 0o100) };
+      else result[path] = "special";
     }
   };
   visit("");
@@ -193,6 +195,151 @@ test("environments-85: folder exclusions apply before the catalog check and keep
   assert.deepEqual(release.files.map((file) => file.path).sort(), expected);
   assert.deepEqual(report.paths.map((entry) => entry.from).sort(), [...Object.keys(allFiles()), ...Object.keys(kept), "meta.yaml"].sort());
   assert.deepEqual(snapshot(root, ["converted"]), before, "excluded directory contents and link targets stay intact");
+});
+
+test("environments-85: migration refuses a file or incompatible format with only the source issue", async () => {
+  const { root, source, destination } = fixture();
+  const file = join(source, "meta.yaml");
+  put(source, { "spec/kit.md": spec() });
+  for (const format of [1, 3, undefined]) {
+    if (format) writeFileSync(file, `format: ${format}\n`);
+    const before = snapshot(root);
+    await assert.rejects(migrateRelease(format ? source : file, destination), (error: unknown) => {
+      assert.ok(error instanceof FormatError);
+      assert.equal(error.issues.length, 1, error.message);
+      const [issue] = error.issues;
+      assert.equal(issue.rule, format ? "format" : "folder");
+      assert.equal(issue.path, format ? "meta.yaml" : file);
+      assert.equal(issue.format, format);
+      return true;
+    });
+    assert.deepEqual(snapshot(root), before);
+  }
+});
+
+test("environments-85: manifest failures yield one FormatError diagnosis without side effects", async (t) => {
+  const cases: [string, string | Buffer | undefined, string, string][] = [
+    ["missing", undefined, "missing-manifest", "file is missing — add the package manifest"],
+    ["empty manifest", "", "manifest", "expected a YAML mapping"],
+    ["null manifest", "null\n", "manifest", "expected a YAML mapping"],
+    ["scalar manifest", "hello\n", "manifest", "expected a YAML mapping"],
+    ["sequence manifest", "[]\n", "manifest", "expected a YAML mapping"],
+    ["binary manifest", Buffer.from([0xff]), "manifest", "expected UTF-8 YAML"],
+    ["malformed YAML", "format: [\n", "yaml", "missing closing ] for [ opened at line 1, column 9"],
+    ["repeated key", "format: 2\nformat: 3\n", "yaml", 'repeated key "format" at line 2, column 1'],
+    ["missing format", "{}\n", "format", "missing format — add format: 2"],
+    ["empty format", "format:\n", "format", "format has no value — write format: 2"],
+    ["null format", "format: null\n", "format", "format has no value — write format: 2"],
+    ["quoted format", 'format: "2"\n', "format", "format must be a number — write format: 2 without quotes"],
+    ["format 1", "format: 1\n", "format", "migration requires format 2, found format 1"],
+    ["format 3", "format: 3\n", "format", "already format 3"],
+    ["newer format", "format: 4\n", "format", "format 4 is from a newer Spex — update Spex"],
+    ["zero format", "format: 0\n", "format", "format 0 is unsupported — use a format 2 release"],
+    ["quoted current format", 'format: "3"\n', "format", 'format "3" is unsupported — use a format 2 release'],
+    ["fractional format", "format: 2.5\n", "format", "format 2.5 is unsupported — use a format 2 release"],
+    ["NaN format", "format: .nan\n", "format", "format NaN is unsupported — use a format 2 release"],
+    ["infinite format", "format: .inf\n", "format", "format Infinity is unsupported — use a format 2 release"],
+    ["boolean format", "format: true\n", "format", "format true is unsupported — use a format 2 release"],
+    ["sequence format", "format: [2]\n", "format", "format [2] is unsupported — use a format 2 release"],
+    ["mapping format", "format: {value: 2}\n", "format", 'format {"value":2} is unsupported — use a format 2 release'],
+  ];
+  for (const [label, bytes, rule, message] of cases) {
+    await t.test(label, async () => {
+      const { root, source, destination } = fixture();
+      if (bytes === undefined) rmSync(join(source, "meta.yaml"));
+      else writeFileSync(join(source, "meta.yaml"), bytes);
+      put(source, { "sources/stray.txt": "outside the legacy layout" });
+      const before = snapshot(root);
+      await assert.rejects(migrateRelease(source, destination), (error: unknown) => {
+        assert.ok(error instanceof FormatError);
+        assert.equal(error.issues.length, 1, error.message);
+        assert.equal(error.issues[0]!.path, "meta.yaml");
+        assert.equal(error.issues[0]!.rule, rule);
+        assert.equal(error.issues[0]!.message, message);
+        return true;
+      });
+      assert.deepEqual(snapshot(root), before);
+    });
+  }
+});
+
+test("environments-85: nonregular manifests retain their real cause before sibling reads", async (t) => {
+  for (const kind of ["link", "directory", "special file"] as const) {
+    await t.test(kind, { skip: kind === "special file" && process.platform === "win32" }, async (subtest) => {
+      const { root, source, destination } = fixture();
+      const file = join(source, "meta.yaml");
+      rmSync(file);
+      if (kind === "link") {
+        const target = join(root, "target.yaml");
+        writeFileSync(target, "format: 3\n");
+        try { symlinkSync(target, file, "file"); }
+        catch (error) {
+          if (["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) return subtest.skip("Links unavailable");
+          throw error;
+        }
+      } else if (kind === "directory") put(file, { "unread.txt": "not a manifest" });
+      else execFileSync("mkfifo", [file]);
+      const before = snapshot(root);
+      const sibling = join(source, "README.md");
+      const mode = lstatSync(sibling).mode & 0o777;
+      if (process.platform !== "win32" && process.getuid?.() !== 0) chmodSync(sibling, 0);
+      try {
+        await assert.rejects(migrateRelease(source, destination), (error: unknown) => {
+          assert.ok(error instanceof FormatError);
+          assert.deepEqual(error.issues, [{ path: "meta.yaml", rule: "manifest-kind", message: `is a ${kind} — replace it with a regular format 2 manifest` }]);
+          return true;
+        });
+      } finally { if (process.platform !== "win32") chmodSync(sibling, mode); }
+      assert.deepEqual(snapshot(root), before);
+    });
+  }
+});
+
+test("environments-85: source links with or without a trailing slash give one link diagnosis", async (t) => {
+  const { root, source, destination } = fixture();
+  const link = join(root, "linkkit");
+  try { symlinkSync(source, link, process.platform === "win32" ? "junction" : "dir"); }
+  catch (error) {
+    if (["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) return t.skip("Links unavailable");
+    throw error;
+  }
+  const before = snapshot(root);
+  for (const input of [link, `${link}/`]) {
+    await assert.rejects(migrateRelease(input, destination), (error: unknown) => {
+      assert.ok(error instanceof FormatError);
+      assert.deepEqual(error.issues, [{ path: link, rule: "link", message: "is a link — pass the real format 2 release folder" }]);
+      return true;
+    });
+    assert.deepEqual(snapshot(root), before);
+  }
+  await migrateRelease(source, destination);
+  assert.deepEqual(snapshot(root, ["converted"]), before, "the advised real folder succeeds without changing the link or source");
+});
+
+test("environments-85: unreadable manifests and wrong formats take priority over unreadable siblings", {
+  skip: process.platform === "win32" || process.getuid?.() === 0,
+}, async () => {
+  const { root, source, destination } = fixture();
+  const file = join(source, "meta.yaml");
+  const sibling = join(source, "README.md");
+  writeFileSync(file, "format: 3\n");
+  const before = snapshot(root);
+  const manifestMode = lstatSync(file).mode & 0o777;
+  const siblingMode = lstatSync(sibling).mode & 0o777;
+  chmodSync(sibling, 0);
+  try {
+    for (const denied of [true, false]) {
+      chmodSync(file, denied ? 0 : manifestMode);
+      await assert.rejects(migrateRelease(source, destination), (error: unknown) => {
+        assert.ok(error instanceof FormatError);
+        assert.deepEqual(error.issues, [denied
+          ? { path: "meta.yaml", rule: "manifest-read", message: "cannot read file — check read permissions" }
+          : { path: "meta.yaml", rule: "format", format: 3, message: "already format 3" }]);
+        return true;
+      });
+    }
+  } finally { chmodSync(file, manifestMode); chmodSync(sibling, siblingMode); }
+  assert.deepEqual(snapshot(root), before);
 });
 
 const invalid: { label: string; change: (metadata: Legacy, files: Files) => void; entries: string[] }[] = [

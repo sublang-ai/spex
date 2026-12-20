@@ -65,11 +65,10 @@ export async function yankLines(env: Environment, origin: string, lock: Lock, so
   return lines.flat();
 }
 
-/** Another request may require this package through a release the
- * failed search never reached. Try just the proposed correction without
- * publishing a lock or changing the original failure on a read error. */
+/** Even the only request may have dependencies the failed search never
+ * reached. Try just the proposed correction without publishing a lock
+ * or changing the original failure on a read error. */
 async function pinFits(env: Environment, origin: string, requests: Requests, name: string, version: string): Promise<boolean> {
-  if (!Object.keys(requests.packages).some((other) => other !== name)) return true;
   const alias = requests.packages[name]?.alias;
   const packages = { ...requests.packages, [name]: { version, ...(alias && { alias }) } };
   try {
@@ -85,12 +84,12 @@ export async function versionFailure(
   origin: string,
   name: string,
   versions: NonNullable<Conflict["versions"]>,
-  context?: { need?: ConflictRequirement; requests: Requests; adding?: string; previous?: Resolution },
+  context: { need?: ConflictRequirement; requests: Requests; adding?: string; previous?: Resolution },
 ): Promise<string> {
   const registry = await env.registryName(origin);
-  const need = context?.need;
+  const { need, requests, adding, previous } = context;
   const parent = need && need.by !== REQUESTS_FILE ? need.by : undefined;
-  const saved = context && context.adding !== name;
+  const saved = adding !== name;
   const who = parent ? `${parent} requires` : saved ? "spex.yaml requests" : "you asked for";
   const subject = need ? `${who} ${name}@${need.requirement}, but ${registry}` : `${name} at ${registry}`;
   const requirement = need && parseRequirement(need.requirement);
@@ -114,7 +113,6 @@ export async function versionFailure(
   else reason = requirement?.op === "exact" ? "has no such version" : "has no matching version";
 
   let pin = stable ?? choices[0];
-  const previous = context?.previous;
   const source = previous?.source;
   const locked = source && isRegistrySource(source) && source.registry === origin ? source.version : undefined;
   const yank = choices.find((entry) => entry.yanked && entry.version === locked) ?? (pin?.yanked ? pin : undefined);
@@ -131,18 +129,20 @@ export async function versionFailure(
     if (saved) pin = active.find((entry) => !parseVersion(entry.version).prerelease.length) ?? active[0]!;
   }
   let action: string;
-  if (parent && context) {
-    const source = context.requests.packages[parent];
-    const where = source && context.adding !== parent ? " in spex.yaml" : "";
+  if (parent) {
+    const source = requests.packages[parent];
+    const where = source && adding !== parent ? " in spex.yaml" : "";
     action = source && isPathRequest(source)
       ? `change the ${name} requirement in ${source.path}/meta.yaml`
       : `choose a different release of ${parent}${where} or ask its publisher to update the requirement`;
   } else if (!pin) {
     action = `ask the publisher of ${name} for an available release`;
-  } else if (context && !await pinFits(env, origin, context.requests, name, pin.version)) {
-    action = saved
-      ? `choose a version of ${name} compatible with the other requests in spex.yaml, then spex update`
-      : `choose a version of ${name} compatible with the other requests in spex.yaml`;
+  } else if (!await pinFits(env, origin, requests, name, pin.version)) {
+    const others = Object.keys(requests.packages).some((other) => other !== name && other !== adding);
+    action = others
+      ? `choose a version of ${name} compatible with the other requests in spex.yaml`
+      : `choose a compatible version of ${name}${saved ? " in spex.yaml" : ""}`;
+    if (saved) action += ", then spex update";
   } else {
     const fix = saved ? `set ${name} to ${pin.version} in spex.yaml, then spex update` : `spex add ${name}@${pin.version}`;
     action = pin.yanked ? `to use a yanked version, ${saved ? "" : "run "}${fix}` : fix;

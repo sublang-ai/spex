@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { after, before, test } from "node:test";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
@@ -193,15 +193,19 @@ test("cli-27: migrate resolves invoking-relative paths, copies bytes and reports
   registry.script.clearRequests();
   const ran = await run(root, ["migrate", "old", "new"], { offline: true, noHome: true, home });
   assert.equal(ran.code, 0, ran.stdout + ran.stderr);
-  assert.equal(ran.stderr, "");
+  assert.equal(ran.stderr, "Warning: Review embedded paths, including references in compiled code. They have not been rewritten.\n"
+    + "Warning: Publish the migrated package at a new version.\n");
+  assert.doesNotMatch(ran.stdout, /^Warning:/m);
   assert.ok(ran.stdout.includes("acme/kit"));
   assert.ok(ran.stdout.includes(destination));
   assert.match(ran.stdout, /main.*applets\/viewer.*playbooks\/ship.*spec/);
-  assert.match(ran.stdout, /removed.*metadata/i);
-  for (const removed of ["artifacts", "provides", "requires", "generated-by"]) assert.ok(ran.stdout.includes(removed), removed);
+  const { artifacts, provides, ...preserved } = legacyManifest();
+  const removed = ran.stdout.match(/Removed metadata:\n([\s\S]+)\n\nReview new, then replace old with the copy or update the path for acme\/kit in spex\.yaml\.\n$/);
+  assert.ok(removed, "removed metadata followed by the next step");
+  assert.match(removed[1], /^artifacts:\n  kit:\n    kind: spec\n/);
+  assert.deepEqual(parseYaml(removed[1]), { artifacts, provides });
   const main = ["applets/viewer", "playbooks/ship", "spec"];
   const raw = parseYaml(readFileSync(join(destination, "meta.yaml"), "utf8"));
-  const { artifacts: _artifacts, provides: _provides, ...preserved } = legacyManifest();
   assert.deepEqual(raw, { ...preserved, format: 3, language: "en", main });
   const mapped = (path: string): string => path === "specs/en/kit.md" ? "spec/kit.md"
     : path === "specs/fr/kit.md" ? "spec/kit.fr.md" : path.replace(/^(skills|playbooks)\/[^/]+\//, "$1/");
@@ -212,9 +216,6 @@ test("cli-27: migrate resolves invoking-relative paths, copies bytes and reports
     if (process.platform !== "win32") assert.equal(lstatSync(join(destination, to)).mode & 0o111, lstatSync(join(source, from)).mode & 0o111);
   }
   assert.ok(ran.stdout.includes("meta.yaml -> meta.yaml"));
-  assert.match(ran.stdout, /embedded.*paths/i);
-  assert.match(ran.stdout, /compiled.*code/i);
-  assert.match(ran.stdout, /new.*version/i);
   assert.deepEqual(snapshot(source), before);
   assert.equal(existsSync(home), false);
   assert.equal(existsSync(join(root, "spex.yaml")), false);
@@ -222,8 +223,178 @@ test("cli-27: migrate resolves invoking-relative paths, copies bytes and reports
   assert.deepEqual(registry.script.requests, []);
 });
 
+test("cli-16: publish recognizes a migrated sibling before suggesting an identity edit", async () => {
+  const root = folder("migration-sibling");
+  const source = "spex-packages/acme/kit";
+  const copy = "spex-packages/acme/kit-format3";
+  legacy(join(root, source));
+  environment(root, {});
+  const migrated = await run(root, ["migrate", source, copy], { offline: true, noHome: true });
+  assert.equal(migrated.code, 0, migrated.stderr);
+  await refused(root, ["publish", "--dry-run"], [/acme\/kit, acme\/kit-format3/, /spex publish <org>\/<pkg>/]);
+  await refused(root, ["publish", "acme/kit", "--dry-run"], [/uses format 2/, /replace the old folder/]);
+  for (const flags of [["--dry-run"], []]) {
+    const ran = await refused(root, ["publish", "acme/kit-format3", ...flags], [
+      /acme\/kit-format3/, /acme\/kit in format 3/, /review.*replace spex-packages\/acme\/kit with it/, /new version/,
+    ]);
+    assert.doesNotMatch(ran.stderr, /set name|set org|rename|spex publish acme\/kit/);
+  }
+  environment(root, { "acme/kit": { path: "elsewhere" } });
+  await refused(root, ["publish", "acme/kit-format3", "--dry-run"], [/set name: kit-format3/]);
+  environment(root, {});
+  renameSync(join(root, source), join(root, "backup"));
+  renameSync(join(root, copy), join(root, source));
+  const preview = await run(root, ["publish", "--dry-run"]);
+  assert.equal(preview.code, 0, preview.stderr);
+  assert.match(preview.stdout, /Publishing acme\/kit@1\.2\.3/);
+});
+
+test("cli-27: migrate names the supplied source and its single cause before checking the format 2 layout", async () => {
+  const root = folder("migration-input");
+  const options = { offline: true, noHome: true, home: join(SCRATCH, "unused-input-home") };
+  legacy(join(root, "old"));
+  const converted = await run(root, ["migrate", "old", "new/kit"], options);
+  assert.equal(converted.code, 0, converted.stderr);
+  put(root, { "v1/meta.yaml": "format: 1\n", "v1/spec/kit.md": "# Kit\n" });
+  const before = snapshot(root);
+  for (const [source, cause] of [
+    ["new/kit", "is already format 3 — nothing to migrate"],
+    ["./v1", "uses format 1 — pass a format 2 release folder"],
+    ["new/kit/meta.yaml", "is not a folder — pass a format 2 release folder"],
+    ["./absent", "has no format 2 release — check the source folder"],
+  ]) {
+    const ran = await run(root, ["migrate", source, "out"], options);
+    assert.equal(ran.code, 1, source);
+    assert.equal(ran.stdout, "");
+    assert.equal(ran.stderr, `spex migrate: ${source} ${cause}\n`);
+    assert.deepEqual(snapshot(root), before, "unchanged source and no partial destination");
+  }
+  mkdirSync(join(root, "empty"));
+  put(root, { "no-manifest/stray.txt": "not a release\n" });
+  const cases: [string, string | Buffer | undefined, string][] = [
+    ["empty", undefined, "file is missing — add the package manifest"],
+    ["no-manifest", undefined, "file is missing — add the package manifest"],
+    ["empty-manifest", "", "expected a YAML mapping — fix it, then retry"],
+    ["scalar-manifest", "hello\n", "expected a YAML mapping — fix it, then retry"],
+    ["sequence-manifest", "[]\n", "expected a YAML mapping — fix it, then retry"],
+    ["binary-manifest", Buffer.from([0xff]), "expected UTF-8 YAML — fix it, then retry"],
+    ["invalid-yaml", "format: 2\nformat: 3\n", 'repeated key "format" at line 2, column 1 — fix it, then retry'],
+    ["missing-format", "{}\n", "missing format — add format: 2"],
+    ["quoted-format", 'format: "2"\n', "format must be a number — write format: 2 without quotes"],
+    ["newer-format", "format: 4\n", "format 4 is from a newer Spex — update Spex"],
+    ["zero-format", "format: 0\n", "format 0 is unsupported — use a format 2 release"],
+    ["empty-format", "format:\n", "format has no value — write format: 2"],
+    ["null-format", "format: null\n", "format has no value — write format: 2"],
+    ["quoted-current-format", 'format: "3"\n', 'format "3" is unsupported — use a format 2 release'],
+    ["fractional-format", "format: 2.5\n", "format 2.5 is unsupported — use a format 2 release"],
+    ["nan-format", "format: .nan\n", "format NaN is unsupported — use a format 2 release"],
+    ["infinite-format", "format: .inf\n", "format Infinity is unsupported — use a format 2 release"],
+    ["boolean-format", "format: true\n", "format true is unsupported — use a format 2 release"],
+    ["sequence-format", "format: [2]\n", "format [2] is unsupported — use a format 2 release"],
+    ["mapping-format", "format: {value: 2}\n", 'format {"value":2} is unsupported — use a format 2 release'],
+  ];
+  registry.script.clearRequests();
+  for (const [source, metadata, cause] of cases) {
+    if (metadata !== undefined) put(root, { [`${source}/meta.yaml`]: metadata, [`${source}/sources/stray.txt`]: "not a legacy layout\n" });
+    const unchanged = snapshot(root);
+    const ran = await run(root, ["migrate", `./${source}`, "out"], options);
+    assert.equal(ran.code, 1, source);
+    assert.equal(ran.stdout, "");
+    assert.equal(ran.stderr, `spex migrate: ./${source}/meta.yaml: ${cause}\n`, source);
+    assert.deepEqual(snapshot(root), unchanged, `${source}: unchanged source and no partial destination or staging folder`);
+  }
+  assert.equal(existsSync(options.home), false);
+  assert.deepEqual(registry.script.requests, []);
+});
+
+test("cli-27: migrate diagnoses nonregular manifests before sibling reads", async (t) => {
+  for (const kind of ["link", "directory", "special file"] as const) {
+    await t.test(kind, { skip: kind === "special file" && process.platform === "win32" }, async (subtest) => {
+      const root = folder("migration-manifest-kind");
+      const options = { offline: true, noHome: true, home: join(root, "unused-home") };
+      const file = join(root, "old/meta.yaml");
+      put(root, { "old/README.md": "# Kit\n", "old/sources/stray.txt": "outside the legacy layout", "target.yaml": "format: 3\n" });
+      if (kind === "link") {
+        try { symlinkSync(join(root, "target.yaml"), file, "file"); }
+        catch (error) {
+          if (["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) return subtest.skip("Links unavailable");
+          throw error;
+        }
+      } else if (kind === "directory") put(file, { "unread.txt": "not a manifest" });
+      else execFileSync("mkfifo", [file]);
+      const before = snapshot(root);
+      const sibling = join(root, "old/README.md");
+      const mode = lstatSync(sibling).mode & 0o777;
+      if (process.platform !== "win32" && process.getuid?.() !== 0) chmodSync(sibling, 0);
+      registry.script.clearRequests();
+      try {
+        const ran = await run(root, ["migrate", "./old", "out"], options);
+        assert.equal(ran.code, 1);
+        assert.equal(ran.stdout, "");
+        assert.equal(ran.stderr, `spex migrate: ./old/meta.yaml: is a ${kind} — replace it with a regular format 2 manifest\n`);
+      } finally { if (process.platform !== "win32") chmodSync(sibling, mode); }
+      assert.deepEqual(snapshot(root), before);
+      assert.equal(existsSync(options.home), false);
+      assert.deepEqual(registry.script.requests, []);
+    });
+  }
+});
+
+test("cli-27: migrate names source links including a trailing slash and the real-folder remedy works", async (t) => {
+  const root = folder("migration-source-link");
+  const options = { offline: true, noHome: true, home: join(root, "unused-home") };
+  legacy(join(root, "old"));
+  try { symlinkSync(join(root, "old"), join(root, "linkkit"), process.platform === "win32" ? "junction" : "dir"); }
+  catch (error) {
+    if (["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) return t.skip("Links unavailable");
+    throw error;
+  }
+  const before = snapshot(root);
+  registry.script.clearRequests();
+  for (const source of ["linkkit", "linkkit/"]) {
+    const ran = await run(root, ["migrate", source, "out"], options);
+    assert.equal(ran.code, 1);
+    assert.equal(ran.stdout, "");
+    assert.equal(ran.stderr, `spex migrate: ${source} is a link — pass the real format 2 release folder\n`);
+    assert.deepEqual(snapshot(root), before);
+  }
+  const corrected = await run(root, ["migrate", "old", "out"], options);
+  assert.equal(corrected.code, 0, corrected.stderr);
+  assert.equal(parseYaml(readFileSync(join(root, "out/meta.yaml"), "utf8")).format, 3);
+  const after = snapshot(root);
+  for (const path of Object.keys(after)) if (path.startsWith("out/")) delete after[path];
+  assert.deepEqual(after, before);
+  assert.equal(existsSync(options.home), false);
+  assert.deepEqual(registry.script.requests, []);
+});
+
+test("cli-27: migrate diagnoses the manifest before reading other release files", {
+  skip: process.platform === "win32" || process.getuid?.() === 0,
+}, async () => {
+  const root = folder("migration-permissions");
+  const options = { offline: true, noHome: true, home: join(SCRATCH, "unused-permissions-home") };
+  put(root, { "old/meta.yaml": "format: 3\n", "old/README.md": "# Kit\n" });
+  const before = snapshot(root);
+  for (const [name, cause] of [
+    ["meta.yaml", "./old/meta.yaml: cannot read file — check read permissions"],
+    ["README.md", "./old is already format 3 — nothing to migrate"],
+  ]) {
+    const blocked = join(root, "old", name);
+    const mode = lstatSync(blocked).mode & 0o777;
+    chmodSync(blocked, 0);
+    try {
+      const ran = await run(root, ["migrate", "./old", "out"], options);
+      assert.equal(ran.code, 1);
+      assert.equal(ran.stdout, "");
+      assert.equal(ran.stderr, `spex migrate: ${cause}\n`);
+    } finally { chmodSync(blocked, mode); }
+    assert.deepEqual(snapshot(root), before);
+  }
+  assert.equal(existsSync(options.home), false);
+});
+
 test("cli-27: migrate refuses existing destinations and invalid sources with no partial copy, home or network access", async () => {
-  for (const variant of ["existing empty", "existing populated", "existing file", "inside source", "unaccounted file", "wrong format", "missing source", "translated skill", "source artifact"] as const) {
+  for (const variant of ["existing empty", "existing populated", "existing file", "inside source", "unaccounted file", "wrong format", "missing source", "missing applet folder", "translated skill", "source artifact"] as const) {
     const root = folder("migration-refusal");
     const source = join(root, "old");
     const home = join(SCRATCH, `unused-home-${serial}`);
@@ -239,6 +410,7 @@ test("cli-27: migrate refuses existing destinations and invalid sources with no 
     else if (variant === "unaccounted file") { put(source, { "stray.txt": "unaccounted\n" }); cause = /stray\.txt/; }
     else if (variant === "wrong format") { put(source, { "meta.yaml": stringifyYaml({ ...legacyManifest(), format: 3 }) }); cause = /format/; }
     else if (variant === "missing source") { rmSync(source, { recursive: true }); cause = /old.*(source|release|folder)/; }
+    else if (variant === "missing applet folder") { rmSync(join(source, "applets/viewer"), { recursive: true }); cause = /applets\/viewer: applet viewer has no folder/; }
     else if (variant === "translated skill") { put(source, { "skills/fr/help/SKILL.md": skill("help") }); cause = /help/; }
     else {
       const metadata = legacyManifest();

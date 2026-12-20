@@ -9,7 +9,7 @@ import { isDeepStrictEqual } from "node:util";
 import { existsSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
 
-import { FormatError } from "./format.js";
+import { FormatError, type Issue } from "./format.js";
 import { readReleaseFolder, validateInventory, type PackageRelease } from "./release.js";
 import { byPath } from "./capture.js";
 import { sha256 } from "../files.js";
@@ -84,6 +84,8 @@ export interface ResolveErrorDetail {
   folderMissing?: boolean;
   found?: string;
   issues?: string;
+  /** Keep the original issues for hosts that give per-file recovery advice. */
+  releaseIssues?: Issue[];
   legacyRelease?: boolean;
   confined?: OwnPathIssue;
 }
@@ -133,7 +135,9 @@ async function readRequested(name: string, dir: string, where: string, detail: R
     if (!(error instanceof FormatError)) throw error;
     const issues = detail.git && error.issues.some((issue) => issue.rule === "format")
       ? "use a Git revision containing a migrated format 3 folder" : issuesText(error);
-    throw new ResolveError("not_a_package", name, `${name}: ${where} is not a package: ${issues}`, { ...detail, issues, legacyRelease: error.legacyRelease });
+    throw new ResolveError("not_a_package", name, `${name}: ${where} is not a package: ${issues}`, {
+      ...detail, issues, releaseIssues: error.issues, legacyRelease: error.legacyRelease,
+    });
   }
 }
 

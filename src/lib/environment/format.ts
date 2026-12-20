@@ -204,12 +204,23 @@ function isExtension(key: string): boolean {
   return key.startsWith("x-");
 }
 
-function packageFields(raw: Record<string, unknown>, issues: Issue[]): PackageFields {
+function packageFields(raw: Record<string, unknown>, issues: Issue[], versionSource?: string): PackageFields {
   const at = "meta.yaml";
   for (const key of ["org", "name"] as const) {
     if (!isKebabName(raw[key])) issues.push({ path: at, rule: "name", message: `${key} ${JSON.stringify(raw[key] ?? null)} is not a lowercase kebab-case name of at most 64 characters` });
   }
-  if (!isVersion(raw.version)) issues.push({ path: at, rule: "version", message: `version ${JSON.stringify(raw.version ?? null)} is not a Semantic Versioning 2.0.0 version` });
+  if (!isVersion(raw.version)) {
+    let message: string;
+    if (raw.version === undefined) message = "missing version — add a full version such as version: 1.0.0";
+    else if (typeof raw.version === "number") {
+      const field = versionSource ? `version ${versionSource}` : "version";
+      message = `${field} is a number — write a full version such as 1.0.0`;
+    } else {
+      const reason = typeof raw.version === "string" && /^\d+\.\d+$/.test(raw.version) ? "incomplete" : "invalid";
+      message = `version ${JSON.stringify(raw.version)} is ${reason} — write a full version such as 1.0.0`;
+    }
+    issues.push({ path: at, rule: "version", message });
+  }
   for (const key of ["description", "license", "repository"] as const) {
     if (raw[key] !== undefined && typeof raw[key] !== "string") issues.push({ path: at, rule: "field", message: `${key} is not a string` });
   }
@@ -222,7 +233,10 @@ function packageFields(raw: Record<string, unknown>, issues: Issue[]): PackageFi
         if (!isPackageName(name)) issues.push({ path: at, rule: "dependency", message: `dependency "${name}" is not a <org>/<pkg> name` });
         else if (name === `${String(raw.org)}/${String(raw.name)}`) issues.push({ path: at, rule: "dependency", message: `${name} depends on itself` });
         if (isPlainObject(requirement) && "mode" in requirement) {
-          issues.push({ path: at, rule: "dependency", message: `dependency ${name} carries mode, which DR-104 retired: give a version requirement` });
+          const correction = isRequirement(requirement.version)
+            ? `write ${name}: ${requirement.version} instead`
+            : `give a version requirement such as ${name}: ^1.2.3`;
+          issues.push({ path: at, rule: "dependency", message: `dependency ${name} uses the retired mode field (${correction})` });
         } else if (!isRequirement(requirement)) {
           issues.push({ path: at, rule: "dependency", message: `dependency ${name} requirement ${JSON.stringify(requirement)} is not 1.2.3, ^1.2.3 or ~1.2.3` });
         } else {
@@ -244,15 +258,29 @@ function packageFields(raw: Record<string, unknown>, issues: Issue[]): PackageFi
 
 /** Read the public interface independently of the release inventory. */
 export function parseReleaseManifest(raw: unknown): { manifest: ReleaseManifest | null; issues: Issue[] } {
+  return parseReleaseFields(raw);
+}
+
+/** Keep a numeric YAML token for diagnostics only, never for validation. */
+export function parseReleaseFields(raw: unknown, versionSource?: string): { manifest: ReleaseManifest | null; issues: Issue[] } {
   const issues: Issue[] = [];
   const reject = (rule: string, message: string) => issues.push({ path: "meta.yaml", rule, message });
   if (!isPlainObject(raw) || raw.format !== 3) {
-    if (isPlainObject(raw) && raw.format === 2) {
+    if (!isPlainObject(raw)) reject("manifest", "expected a YAML mapping");
+    else if (raw.format === 2) {
       issues.push({ path: "meta.yaml", rule: "format", format: 2, message: "format 2 requires spex migrate <source> <destination> to a separate format 3 folder" });
-    } else reject("format", "expected a format 3 manifest mapping");
+    } else if (raw.format === undefined) reject("format", "missing format — add format: 3");
+    else if (raw.format === null) reject("format", "format has no value — write format: 3");
+    else if (raw.format === "3") reject("format", "format must be a number — write format: 3 without quotes");
+    else if (typeof raw.format === "number" && Number.isInteger(raw.format) && raw.format > 3) {
+      issues.push({ path: "meta.yaml", rule: "format", format: raw.format, message: `format ${raw.format} is from a newer Spex — update Spex` });
+    } else {
+      const value = typeof raw.format === "number" ? String(raw.format) : JSON.stringify(raw.format);
+      reject("format", `format ${value} is unsupported — use a format 3 release`);
+    }
     return { manifest: null, issues };
   }
-  const fields = packageFields(raw, issues);
+  const fields = packageFields(raw, issues, versionSource);
   for (const key of Object.keys(raw)) {
     if (!RELEASE_FIELDS.has(key) && !isExtension(key)) reject("field", `unknown field "${key}"`);
   }
@@ -268,7 +296,7 @@ export function parseReleaseManifest(raw: unknown): { manifest: ReleaseManifest 
   } else {
     for (const entry of raw.main) {
       if (typeof entry !== "string" || (entry !== "spec" && !/^(skills|playbooks|applets)\/[^/]+$/.test(entry))) {
-        reject("main", `invalid main entry path ${JSON.stringify(entry)}`);
+        reject("main", `invalid main entry path ${JSON.stringify(entry)} (expected spec, skills/<id>, playbooks/<id> or applets/<id>)`);
       } else if (main.has(entry)) {
         reject("main", `duplicate main path ${entry}`);
       } else {

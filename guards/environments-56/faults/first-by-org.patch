@@ -3,12 +3,12 @@ Restores the behavior before 6000e8c: the path goes to the first package by <org
 diff --git a/src/lib/environment/exports.ts b/src/lib/environment/exports.ts
 --- a/src/lib/environment/exports.ts
 +++ b/src/lib/environment/exports.ts
-@@ -772,7 +772,7 @@ function planSpecs(root: string, sources
+@@ -893,7 +893,7 @@
    // 1. The basename's claim: the package whose copy stands at the path,
    //    else the first in name order.
    const standsFor = (source: SpecSource): boolean => ownerOf(placedSpecPath(source.id)) === source.name;
 -  const claimants = [...ordered].sort((a, b) => Number(standsFor(b)) - Number(standsFor(a)) || byName(a, b));
 +  const claimants = [...ordered].sort(byName);
    const claims = new Map<string, SpecSource>();
-   const blocked = new Set<string>();
+   const blocked = new Map<string, NonNullable<SpecPlacement["blockedBy"]>>();
    for (const source of claimants) {

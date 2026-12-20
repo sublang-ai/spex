@@ -6,15 +6,30 @@
 // relying on shell glob expansion.
 
 const { readdirSync } = require("fs");
-const { join } = require("path");
+const { join, sep } = require("path");
 const { execFileSync } = require("child_process");
+
+// Local selection only (release-43). Guards also use shared CLI inputs.
+function affectedTests() {
+  const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
+  const base = git("merge-base", "origin/main", "HEAD").trim();
+  const inputs = [
+    "src/guards", "src/lib", "specs/packages/guards.md", "src/cli.ts",
+    "src/commands/run.ts", "src/commands/home.ts", "src/lint.ts", "src/resolve-base.ts",
+    "src/append-agent-specs.ts", "src/copy-templates.ts", "src/bundled-scaffold.ts", "src/markdown.ts",
+  ];
+  const guards = git("diff", "--name-only", "--no-renames", base, "--", ...inputs)
+    || git("ls-files", "--others", "--exclude-standard", "--", ...inputs);
+  return file => file.endsWith(".test.js") && (Boolean(guards) || !file.startsWith("guards" + sep));
+}
 
 const pattern = process.argv[2] || "\\.test\\.js$";
 const regex = new RegExp(pattern);
+const matches = pattern === "affected" ? affectedTests() : file => regex.test(file);
 
 // Recurses into dist/, so the library's tests under dist/lib/ run too.
 const files = readdirSync(join(__dirname, "..", "dist"), { recursive: true })
-  .filter((f) => regex.test(f))
+  .filter(matches)
   .sort()
   .map((f) => join("dist", f));
 

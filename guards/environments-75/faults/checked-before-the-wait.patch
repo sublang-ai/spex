@@ -3,30 +3,14 @@ Restores the behavior before the fix that checks the name of the release publish
 diff --git a/src/commands/publish.ts b/src/commands/publish.ts
 --- a/src/commands/publish.ts
 +++ b/src/commands/publish.ts
-@@ -19,7 +19,7 @@
+@@ -19,5 +19,5 @@
    isPackageName,
-   isPathRequest,
    packageNameRefusal,
 -  preparePublication,
 +  publishRelease,
    publicationIssues,
    readReleaseFolder,
-   type ReleaseManifest,
-@@ -87,11 +87,8 @@
-     if (error instanceof FormatError) throw new Refusal(`${path} is not a package: ${issuesText(error.issues)} — fix it, then retry`);
-     throw new Refusal(error instanceof Error ? error.message : String(error));
-   }
--  // A folder whose meta.yaml names another package uploads nothing
--  // (environments-74).
--  const another = (held: string): Refusal => new Refusal(`${path} holds ${held}, not ${name} — fix the name in its meta.yaml, or publish ${held}`);
-   const held = `${manifest.org}/${manifest.name}`;
--  if (held !== name) throw another(held);
-+  if (held !== name) throw new Refusal(`${path} holds ${held}, not ${name} — fix the name in its meta.yaml, or publish ${held}`);
-   const missing = publicationIssues(manifest);
-   if (missing.length > 0) throw new Refusal(`${path} cannot be published: ${issuesText(missing)} — add it to its meta.yaml`);
- 
-@@ -115,19 +112,11 @@
-     return;
+@@ -145,17 +145,9 @@
    }
    const registry = env.registryAt(instance);
 -  let version = manifest.version;
@@ -41,9 +25,8 @@ diff --git a/src/commands/publish.ts b/src/commands/publish.ts
 -    await registry.publish(name, version, captured.archive);
 +    await publishRelease(registry, folder);
    } catch (error) {
-     if (error instanceof FormatError && error.legacyRelease) throw legacyFolder(path);
+     if (error instanceof FormatError) throw releaseRefusal(path, error.issues);
 -    throw await env.registryRefusal(error, { origin: instance, scope: "registry", operation: "publish", version });
 +    throw await env.registryRefusal(error, { origin: instance, scope: "registry", operation: "publish", version: manifest.version });
    }
    // The package's page at the registry.
-   console.log(`Published: ${registry.url}/${held}`);

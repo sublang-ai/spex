@@ -54,8 +54,8 @@ your browser. Open the address it prints and enter the code it shows.
 builds `spex-packages/my-org/my-skill/` by copying the skill, which
 stays in `.claude/skills/` for your agent. It adds nothing to
 `spex.yaml`. After you edit the skill, `spex export my-org/my-skill`
-refreshes the copy. The dry run shows the registry, the version and the
-files, and publishes nothing. Replace `my-org` with a namespace your
+refreshes the copy. The dry run shows the registry, version, files and
+sizes, and publishes nothing. Replace `my-org` with a namespace your
 registry account can use. Check
 [Your orgs](https://spex.sublang.ai/account/orgs?scope=registry) when using
 Spex Space. You can publish under your personal namespace when it is
@@ -79,8 +79,9 @@ The user home itself and folders inside the Spex home are ineligible.
 | `.gitattributes` | the lines keeping `spex.yaml`, `spex.lock` and placed specs at LF on every checkout | commit it |
 | `.claude/skills/`, `.agents/skills/` | the skills placed for your agents | ignored through `.git/info/exclude` |
 
-Both environment files use `format: 2`. This example assumes `my-org/toolkit`
-provides `skills/check` in its `main` list.
+Both environment files use `format: 2`. Leave the number unquoted.
+For an empty `spex.yaml`, put `format: 2` and `packages: {}` on separate lines.
+This example assumes `my-org/toolkit` provides `skills/check` in its `main` list.
 
 ```yaml
 format: 2
@@ -99,7 +100,7 @@ packages:
 - `registry` is where packages come from and the default destination
   for `spex publish`. A new `spex.yaml` names the public registry, Spex Space
   at `https://spex.sublang.ai`; that is also the default when `registry`
-  is absent.
+  is absent. Write the address without a trailing slash.
 - `space`, optional, is the Space this project's records sync with. It
   changes nothing about where packages come from.
 - `language`, optional, chooses spec text whose complete language tag
@@ -207,8 +208,8 @@ A spec listed in `main` is placed in your `specs/` as
 `specs/packages/<pkg>.md`, its first line naming the package and
 version, for you to commit with your code. Edit it and Spex
 leaves it standing and says which newer version waits. A file of that
-name of your own keeps the spec out, and a folder without `specs/` gets
-none until you run `spex scaffold`.
+name of your own keeps the spec out. If your project has no `specs/`,
+run `spex scaffold` to create it, then `spex install` to place the spec.
 
 The Spex app reads the same files. Open the folder as a project in the
 app, before or after you use the CLI, and its **Packages** tab shows the
@@ -226,8 +227,10 @@ writes, the other reads at its next use. Only the app:
 ## Commands
 
 The tables follow `spex --help`. `spex <command> --help` prints a
-command's lines and every option it takes; `spex --version` prints the
-installed version.
+command's lines and every option it takes. Use `spex --version` or
+`spex -V` to check the installed version. If you mistype a command,
+Spex suggests a close match when it finds only one. For example,
+`spex instal` suggests `install` and exits without installing anything.
 
 ### Packages in this folder (spex.yaml, spex.lock, .spex/)
 
@@ -290,9 +293,9 @@ installed version.
   may already be in place. Review any reported edits, close programs
   using the destination and check write access before retrying.
   If no version fits your request, Spex explains why and shows
-  available versions. If you requested other packages too, Spex checks
-  that the suggested version resolves with them. If it cannot confirm
-  a match, check their requirements before choosing a version.
+  available versions. Even if you requested just one package, Spex
+  suggests a version only after checking that its dependencies and
+  any other requests resolve together.
   For a prerelease, give its
   full version, for example `spex add my-org/toolkit@1.2.0-beta.1`. A bare add and
   ranges such as `^1.2.0` and `~1.2.0` skip yanked versions. An exact
@@ -305,8 +308,12 @@ installed version.
   If another package requires the unavailable version, choose a
   release of that package with a compatible requirement or ask its
   publisher to update it.
-- `spex remove` drops a package you added, with what only it needed,
-  and refuses one `spex.yaml` does not list. It reports removing the
+- Use `spex remove <org>/<pkg>` or `spex rm <org>/<pkg>` without a
+  version. Run `spex list` to check the names you added. Spex drops the
+  package along with any dependencies only it needed. The request's
+  comments leave with it, including the comment block directly above
+  its name at the same indentation.
+  Spex refuses a package `spex.yaml` does not list. It reports removing the
   request even if it was never locked. If the package stays installed
   as a dependency, Spex lists who still needs it. The built-in playbooks
   are removable like any other requested package.
@@ -314,8 +321,9 @@ installed version.
   version changed. `Up to date` means no version moved. Spex separately
   reports `Updated spex.lock` for a lock repair and shows any spec
   rewritten at the same version, for example after a language change.
-  Both `add` and `update` warn when the requested language is unavailable,
-  even when the original is already in place.
+  When the requested language is unavailable, `spex add` warns only for
+  the package you name. `spex update` warns for each affected package.
+  Both warn even when the original is already in place.
   `spex update` takes no package name. If a publisher yanks a release,
   a range can move you back to an older version. If only yanked releases
   match, Spex lists active alternatives when available. Set a compatible
@@ -332,6 +340,9 @@ installed version.
   When all files are stored, both commands check the stored manifest
   and any cached release record matching the lock's checksum. Spex
   can also install from a cached archive if a notice refresh fails.
+  If a folder package is missing, restore the folder or correct its
+  `path` in `spex.yaml`, then run `spex install`. If you no longer need
+  it, run `spex remove <org>/<pkg>`.
   In a folder with no packages, it says so and names
   `spex add`.
 - Beneath an installed package that provides a spec, `spex list` says
@@ -346,9 +357,18 @@ installed version.
       2 links wait for my-org/base — spex add my-org/base
   ```
 
-  One link reads `1 link waits`. A spec a file of yours keeps out reads
-  `spec not placed — specs/ holds <pkg>.md already`, and one in a folder
-  with no `specs/` reads `spec needs specs/ — spex scaffold`.
+  One link reads `1 link waits`. The example suggests `spex add` because
+  `my-org/base` is missing from the lock. If two packages claim the same
+  path, `spex list` and `spex install` name the competing package. Remove
+  it only if you no longer need it. If other packages require it, review
+  those requests in `spex.yaml` first.
+
+  If a project file blocks placement, move the named file outside
+  `specs/`, then run `spex install`. This also applies when a file
+  occupies the path needed for the `specs/packages` folder.
+  A project with no `specs/` reads `spec needs specs/ — spex scaffold, then spex install`.
+  If a copy was deleted or hasn't been placed yet, including in a fresh
+  clone, `spec not placed yet` means `spex install` can place it.
 
 ### Release layout
 
@@ -364,10 +384,14 @@ A format 3 release keeps its manifest separate from its optional spec.
 | `applets/<id>/index.html` | static applet and its companions |
 | `README.md`, `LICENSE` | optional release files |
 
+In `meta.yaml`, leave the number in `format: 3` unquoted and write a full
+version such as `version: 1.0.0`. Quoting `"1.0"` still leaves out the patch number.
 Publication requires a nonempty `description` and `license`.
 Both fields are optional for local packages.
 `main` is a nonempty list of explicit paths such as `spec`, `skills/check`,
 `playbooks/review` and `applets/report`. Each entry must exist.
+Under `dependencies`, write the version requirement directly, for example
+`my-org/toolkit: ^1.2.0`. The old `mode` field is no longer supported.
 A skill's folder id matches its `SKILL.md` name. Skills and playbooks
 cannot share an id. Applet ids are independent.
 A source-only playbook is a valid draft, with a compiled module needed
@@ -380,10 +404,18 @@ applet route. Their installed files provide no execution isolation.
   at most 64 characters each.
 - Your skill folders and spec stay where they are, and nothing is
   added to `spex.yaml`.
+  A first export can use an empty `spex-packages/<org>/<pkg>/` folder.
+  An existing folder with any contents needs a format 3 `meta.yaml`.
 - Each `--skill` folder needs a `SKILL.md` whose frontmatter `name` is an
   Agent Skills name. It lands at `skills/<name>/`.
+- Add playbooks and applets by hand in the release folder. For example,
+  add `playbooks/review/review.md` or `applets/report/index.html` and list
+  `playbooks/review` or `applets/report` in `main` in `meta.yaml`.
 - The `--spec` file must be named `<pkg>.md`. It lands at
   `spec/<pkg>.md`. A package holds at most one original spec.
+  Start it with `# <pkg>: <Title>` and use each item ID once.
+  On a first export, Spex reports problems in the source file before
+  asking for a missing description.
 - A citation to a spec in `spex-packages/` or placed by this folder's
   install becomes its release address, `spex:<org>/<pkg>#<id>`. A citation
   to a spec of no package loses its link and keeps its words. A decision
@@ -391,7 +423,9 @@ applet route. Their installed files provide no execution isolation.
   printed as a warning.
 - `--language <tag>` labels the original spec and is accepted only with
   `--spec`. Omitting it assumes no language. Add spec translations as
-  `spec/<pkg>.<tag>.md`.
+  `spec/<pkg>.<tag>.md`. Use a language tag such as `zh-CN`. Each tag
+  must differ from the original language and every other translation
+  tag, even when you ignore case.
 - A first export writes `format: 3` in `meta.yaml` at version `0.1.0`,
   with `main` listing the supplied `spec` and `skills/<id>` paths in
   argument order. Its description is `--description <text>`,
@@ -406,7 +440,10 @@ applet route. Their installed files provide no execution isolation.
   name in `.claude/skills/` or `.agents/skills/` that Spex did not place.
   Refresh includes support entries outside `main`.
   `meta.yaml` stays as authored, including `main` order, dependencies
-  and language. Flags naming new entries append their public paths.
+  and language. If you pass `--language` for an existing original, Spex
+  reports the tag it kept or says the original is untagged. To change it,
+  edit `language` in `meta.yaml`. Flags naming new entries append their
+  public paths.
   Existing playbooks, applets and spec translations stay as authored.
   Anything not found is reported and left as it was.
 - If you changed `name` in `SKILL.md` from `greet` to `greet2` but kept
@@ -420,6 +457,9 @@ applet route. Their installed files provide no execution isolation.
 - Export works without signing in or contacting a registry. Its
   publishing-rights notice reminds you to check the namespace with the
   registry. Creating a local package grants no right to publish it.
+- Export always writes to `spex-packages/<org>/<pkg>/`. If `spex.yaml`
+  requests a different folder for that name, change its `path` to the
+  exported folder before publishing this copy.
 
 ### `spex migrate`
 
@@ -429,8 +469,10 @@ directory. It needs no environment or sign-in and uses no Spex home.
 An existing destination is refused. The source stays unchanged and a
 failure leaves no partial destination.
 
-Review the reported `main` entries, path changes and embedded references
-before using the copy. See [the migration steps](upgrading.md#spec-package-format-3)
+Review `main`, all path mappings, the removed metadata shown as YAML and
+the warnings on standard error. Check embedded references, then replace
+the source with the copy or point the package's path request at it.
+See [the migration steps](upgrading.md#spec-package-format-3)
 for refusals, old requests and locks, and republication.
 
 ### `spex publish`
@@ -439,6 +481,18 @@ for refusals, old requests and locks, and republication.
   from, else `spex-packages/<org>/<pkg>/`. With no name, it publishes the
   one package under `spex-packages/`, and lists them where there are
   several.
+- If a requested folder is missing, correct its `path` in `spex.yaml`
+  or drop the request with `spex remove <org>/<pkg>`. If the default
+  folder is missing, create it with `spex export`.
+- A migrated copy beside the original keeps the package's name. Review
+  the copy and replace the format 2 folder with it before publishing.
+  Use a new version for republication.
+- For other name mismatches, correct `org` and `name` in `meta.yaml`.
+  Keep spec filenames, headings and item IDs consistent with `name`.
+  To keep the manifest's name, move the release to the matching
+  `spex-packages/<org>/<pkg>/` or rename the key of its path request in
+  `spex.yaml` if the new location or key is free. Check the selected files with
+  `spex publish <org>/<pkg> --dry-run` before uploading.
 - It uses `--registry <url>` if given, otherwise the `registry` in
   `spex.yaml`, or `https://spex.sublang.ai` if the project has no registry
   setting. Use the same flag for the dry run and upload when overriding
@@ -460,9 +514,14 @@ for refusals, old requests and locks, and republication.
   Save `meta.yaml` as UTF-8. Both the dry run and publication check
   its encoding before contacting the registry.
   A format 2 folder requires offline migration and review first.
-- `--dry-run` prints `Publishing <org>/<pkg>@<version> to <registry>`
-  and the files, and publishes nothing. A publish prints the same first
-  line, then the package's page at the registry.
+- `--dry-run` prints `Publishing <org>/<pkg>@<version> to <registry>`,
+  each file's size in bytes, the file count and the total bytes before
+  packaging. The compressed archive size can differ from that total.
+- The registry checks size and file count limits and whether the version
+  already exists on upload. A successful preview can still fail these
+  checks. If the archive is too large, Spex shows the byte limit when
+  the registry supplies it. Reduce the release size and try again.
+  A successful upload prints the package's page at the registry.
 - A release never changes. Raise `version` in `meta.yaml` before you
   publish again, including after migration to format 3.
 
@@ -489,12 +548,17 @@ spex logout --registry https://spex.sublang.ai
   to `spex publish` for one invocation.
 - `spex login` signs in with a code in your browser: it prints an
   address and a code, and waits until you approve or deny there, or the
-  code expires. Ctrl-C stops it and saves nothing.
+  code expires. After denial or expiry, the retry command keeps the
+  registry or Space you named and `--force` if you used it.
+  Ctrl-C stops the wait and saves nothing.
 - A sign-in you already have is reported and kept; `--force` replaces
   it. Signing in to a registry adds no Space.
 - `spex whoami` prints only the selected registry account, with
   `@<login>` or `signed out`. Use `spex whoami --space <url>` to inspect
-  a Space account separately; `(default)` marks the home's default Space.
+  a Space account separately. `(default)` marks the home's default Space.
+  A registry supplies its display name. A Space uses the name saved
+  in your home. Either falls back to the host, including a nondefault
+  port, so the same address can appear under two names.
 
   ```text
   Registry  Spex Space  @me
@@ -503,7 +567,9 @@ spex logout --registry https://spex.sublang.ai
 - `spex logout` signs out of the one it acts on. Signing out of a
   registry keeps your Space sign-ins, and signing out of a Space keeps
   your registry sign-in. A Space you signed out of stays listed as
-  `signed out`.
+  `signed out`. Logout succeeds if the registry or a listed Space is
+  already signed out. If the Space is missing from this home, logout
+  exits with status 1. Check the Space address and `SPEX_HOME`.
 - Public packages need no sign-in. Private packages and publishing need
   a registry sign-in on the computer running the command.
 - A `<url>` is just the address, like `https://spex.sublang.ai`: the

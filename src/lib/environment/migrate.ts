@@ -10,7 +10,7 @@ import { stringify } from "yaml";
 import { byPath, captureFolder } from "./capture.js";
 import {
   checkRelease, FormatError, KIND_FOLDERS, parseManifest, placeOf, portablePathIssues, providedArtifacts,
-  type Manifest,
+  type Issue, type Manifest,
 } from "./format.js";
 import { manifestMapping, validateRelease } from "./release.js";
 
@@ -132,22 +132,62 @@ async function writeCopy(destination: string, data: Map<string, Buffer>, executa
   }
 }
 
+function migrationManifest(bytes: Buffer | undefined): Record<string, unknown> {
+  const manifestIssues: Issue[] = [];
+  const raw = manifestMapping(bytes, manifestIssues);
+  // Until the manifest and its format are readable, legacy layout advice
+  // would obscure the input's cause and can prescribe the wrong repair.
+  if (!raw) throw new FormatError(manifestIssues, "migration");
+  if (raw.format !== 2) {
+    const format = raw.format;
+    let message: string;
+    if (format === 3) message = "already format 3";
+    else if (format === 1) message = "migration requires format 2, found format 1";
+    else if (format === undefined) message = "missing format — add format: 2";
+    else if (format === null) message = "format has no value — write format: 2";
+    else if (format === "2") message = "format must be a number — write format: 2 without quotes";
+    else if (typeof format === "number" && Number.isInteger(format) && format > 3) {
+      message = `format ${format} is from a newer Spex — update Spex`;
+    } else message = `format ${typeof format === "number" ? String(format) : JSON.stringify(format)} is unsupported — use a format 2 release`;
+    throw new FormatError([{ path: "meta.yaml", rule: "format", ...(typeof format === "number" ? { format } : {}), message }], "migration");
+  }
+  return raw;
+}
+
 export async function migrateRelease(source: string, destination: string): Promise<MigrationReport> {
   source = resolve(source);
   destination = resolve(destination);
+  const root = await lstat(source);
+  if (!root.isDirectory()) {
+    const link = root.isSymbolicLink();
+    throw new FormatError([{ path: source, rule: link ? "link" : "folder", message: link
+      ? "is a link — pass the real format 2 release folder"
+      : "a release must be a directory, not a file or link" }], "migration");
+  }
   await checkDestination(source, destination);
-  const { files, data, directories, issues } = await captureFolder(source, 2);
-  const raw = manifestMapping(data.get("meta.yaml"), issues);
+  let raw: Record<string, unknown> | undefined;
+  const { files, data, directories, issues } = await captureFolder(source, {
+    version: 2, checkManifest(bytes, issue) {
+      if (issue) throw new FormatError([issue], "migration");
+      raw = migrationManifest(bytes);
+    },
+  }).catch((error) => {
+    if (error.path === join(source, "meta.yaml") && (error.code === "EACCES" || error.code === "EPERM")) {
+      throw new FormatError([{ path: "meta.yaml", rule: "manifest-read", message: "cannot read file — check read permissions" }], "migration");
+    }
+    throw error;
+  });
+  if (!raw) throw new FormatError(issues, "migration");
   if (directories.has("sources")) {
     issues.push({ rule: "migration", path: "sources", message: "move source material out of the release before migration" });
   }
-  const parsed = raw && parseManifest(raw);
-  const manifest = parsed?.manifest;
-  if (!raw || !manifest) {
-    if (parsed) issues.push(...parsed.issues);
+  const parsed = parseManifest(raw);
+  const manifest = parsed.manifest;
+  if (!manifest) {
+    issues.push(...parsed.issues);
     issues.push(...portablePathIssues([...data.keys()]));
     for (const path of data.keys()) {
-      if (!placeOf(path, String(raw?.name))) issues.push({ path, rule: "layout", message: "outside the format 2 layout" });
+      if (!placeOf(path, String(raw.name))) issues.push({ path, rule: "layout", message: "outside the format 2 layout" });
     }
     throw new FormatError(issues, "migration");
   }

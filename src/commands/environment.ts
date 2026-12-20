@@ -13,7 +13,7 @@
 // root inside the Spex home is refused, as is the user's home folder.
 
 import { spawnSync } from "node:child_process";
-import { realpathSync, statSync } from "node:fs";
+import { lstatSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -28,6 +28,7 @@ import {
   gitSource,
   installRegistryOrder,
   IncompatibleReleasesError,
+  isPathRequest,
   LegacyLockError,
   LegacyRequestsError,
   LockError,
@@ -39,6 +40,7 @@ import {
   RequestsError,
   unaskedRegistry,
   type GitSource,
+  type Issue,
   type Lock,
   type RegistrySource,
   type RegistrySourceLock,
@@ -142,8 +144,62 @@ export function shown(root: string, path: string): string {
   return inside === "" ? "." : inside.split(sep).join("/");
 }
 
+/** Only a local path request overrides the default publication folder. */
+export function requestedPath(requests: Requests | null, name: string): string | undefined {
+  const request = requests?.packages[name];
+  return request && isPathRequest(request) ? request.path : undefined;
+}
+
+export function missingRequestedFolder(name: string, path: string, folderMissing = true): string {
+  const cause = folderMissing ? `no folder at ${path}` : `${path} has no meta.yaml, so it is no package`;
+  return `${name}: ${cause} — fix its path in spex.yaml, or spex remove ${name}`;
+}
+
+/** A link, even a dangling one, occupies the destination. */
+function freeDestination(path: string): boolean {
+  try {
+    const parent = lstatSync(dirname(path), { throwIfNoEntry: false });
+    return !parent || (parent.isDirectory() && !lstatSync(path, { throwIfNoEntry: false }));
+  } catch { return false; }
+}
+
 export function legacyFolder(folder: string): Refusal {
   return new Refusal(`${folder} uses format 2 — spex migrate ${folder} <new-folder>, review the copy, then replace the old folder or change its request path. Republish at a new version.`);
+}
+
+/** Until the manifest can be read, layout errors can be misleading. */
+export function refuseInvalidManifestYaml(folder: string, issues: readonly Issue[]): void {
+  const yaml = issues.find((issue) => issue.rule === "yaml" && issue.path === "meta.yaml");
+  if (yaml) throw new Refusal(`${folder.replace(/\/$/, "")}/meta.yaml: ${yaml.message} — fix it, then retry`);
+}
+
+/** A field's own correction takes precedence over the command's fallback.
+ * Keep issues separate: one specific correction says nothing about the next. */
+export function releaseProblem(issue: Issue, fallback: string): string {
+  const { rule, path, message } = issue;
+  if (rule === "format" || rule === "version" || rule === "missing-manifest"
+    || rule === "manifest-read" || rule === "manifest-kind"
+    || (rule === "language" && path?.startsWith("spec/"))
+    || (rule === "provides" && message.startsWith("provides is an empty list — "))) return message;
+  return `${message} — ${fallback}`;
+}
+
+export function packageProblems(issues: readonly Issue[]): string {
+  return issues.map((issue) => {
+    const file = issue.path ? `${issue.path}: ` : "";
+    return file + releaseProblem(issue, issue.path === "meta.yaml" ? "fix its meta.yaml, then retry" : "fix it, then retry");
+  }).join("; ");
+}
+
+/** Name the affected files in an authored release, including its translations. */
+export function releaseRefusal(folder: string, issues: readonly Issue[]): Refusal {
+  refuseInvalidManifestYaml(folder, issues);
+  if (issues.some((issue) => issue.rule === "format" && issue.format === 2)) return legacyFolder(folder);
+  const root = folder.replace(/\/$/, "");
+  return new Refusal(issues.map((issue) => {
+    const file = issue.path ? `${root}/${issue.path}` : root;
+    return `${file}: ${releaseProblem(issue, "fix it, then retry")}`;
+  }).join("; "));
 }
 
 export function incompatibleReleases(name: string, releases: IncompatibleReleasesError["releases"]): Refusal {
@@ -161,7 +217,7 @@ function requestGuidance(error: LegacyRequestsError): Refusal {
 }
 
 /** Use the same recovery for read-only inspection and changes. */
-export function inputRefusal(error: unknown): Refusal {
+export function inputRefusal(error: unknown, requestsFile?: string): Refusal {
   if (error instanceof LegacyRequestsError) return requestGuidance(error);
   if (error instanceof RequestsError && error.newerFormat !== undefined) return new Refusal("spex.yaml is from a newer Spex — update Spex");
   if (error instanceof LegacyLockError) return new Refusal("spex.lock uses format 1 — review spex.yaml for format 2, then spex update");
@@ -178,8 +234,15 @@ export function inputRefusal(error: unknown): Refusal {
     return new Refusal(`${error.message} — spex update rewrites it`);
   }
   if (error instanceof RequestsError) {
-    if (error.issues.every(({ rule }) => rule === "version" || rule === "request")) return new Refusal(error.message);
+    const guided = ["format", "packages", "language", "space", "registry", "version", "request"];
+    if (error.issues.every(({ rule }) => guided.includes(rule))) return new Refusal(error.message);
     return new Refusal(`${error.message} — fix the file, then retry`);
+  }
+  if (requestsFile && error instanceof Error && "code" in error) {
+    // A directory read can fail without a path. Do not mistake a lock error for a request error.
+    if (("path" in error && error.path === requestsFile) || (error.code === "EISDIR" && isDirectory(requestsFile))) {
+      return new Refusal("cannot read spex.yaml — check that it is a file and you have permission to read it");
+    }
   }
   throw error;
 }
@@ -213,14 +276,34 @@ export class Environment {
    * refuses the command saying why and what to do (environments-2,
    * cli-13). */
   readRequests(): ReadRequests | null {
-    const { bytes, version } = readVersioned(this.requestsFile);
-    if (bytes === null) return null;
-    const text = bytes.toString("utf8");
     try {
+      const { bytes, version } = readVersioned(this.requestsFile);
+      if (bytes === null) return null;
+      const text = bytes.toString("utf8");
       return { requests: parseRequests(text), bytes, text, version };
     } catch (error) {
-      throw inputRefusal(error);
+      throw inputRefusal(error, this.requestsFile);
     }
+  }
+
+  /** Changing the command's argument alone would select a different
+   * folder. Offer a move or request edit only if that identity is free. */
+  releaseNameRefusal(command: "publish" | "export", requests: Requests | null, name: string, held: string, override?: string): Refusal {
+    const requested = command === "publish" ? requestedPath(requests, name) : undefined;
+    const folder = requested ?? `spex-packages/${name}`;
+    const [org, pkg] = name.split("/");
+    const [otherOrg, otherPkg] = held.split("/");
+    const fields = [org !== otherOrg && `org: ${org}`, pkg !== otherPkg && `name: ${pkg}`].filter(Boolean);
+    let fix = `set ${fields.join(" and ")} in its meta.yaml`;
+    if (pkg !== otherPkg && isDirectory(join(this.root, folder, "spec"))) fix += " and update the spec filenames, headings and item IDs to match";
+    const target = `spex-packages/${held}`;
+    const retry = command === "export" ? `spex export ${held}` : `spex publish ${held}${override ? ` --registry ${override}` : ""} --dry-run`;
+    if (requested !== undefined) {
+      if (!requests?.packages[held]) fix += `, or rename the request in spex.yaml to ${held} and run ${retry}`;
+    } else if (freeDestination(join(this.root, target)) && (command === "export" || !requestedPath(requests, held))) {
+      fix += `, or move this folder to ${target}/ and run ${retry}`;
+    }
+    return new Refusal(`${folder} holds ${held}, not ${name} — ${fix}`);
   }
 
   /** Refuse an unreadable lock outside an explicit update. */
@@ -286,8 +369,7 @@ export class Environment {
   async registryRefusal(error: unknown, context: { origin: string; scope: AuthScope; operation?: "read" | "publish"; version?: string }): Promise<Refusal> {
     if (error instanceof Refusal) return error;
     if (error instanceof FormatError) {
-      const issues = error.issues.map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message)).join("; ");
-      return new Refusal(`the package is not ready: ${issues} — fix its meta.yaml, then retry`);
+      return new Refusal(`the package is not ready: ${packageProblems(error.issues)}`);
     }
     if (!(error instanceof RegistryError)) return new Refusal(`${error instanceof Error ? error.message : String(error)} — retry`);
     if (error instanceof IncompatibleReleasesError) return incompatibleReleases(error.packageName!, error.releases);
@@ -342,7 +424,11 @@ export class Environment {
         return new Refusal(/ — /.test(error.message) ? error.message : `${error.message} — retry later`);
       case "rejected": {
         if (error.status === 409) return new Refusal(`${pkg}@${context.version} already exists at ${name} — publish a new version`);
-        if (error.status === 413) return new Refusal(`${pkg} exceeds the archive limit at ${name} — reduce the release size`);
+        if (error.status === 413) {
+          const limit = error.archiveLimitBytes;
+          const size = limit === undefined ? "" : ` of ${limit} ${limit === 1 ? "byte" : "bytes"}`;
+          return new Refusal(`${pkg} exceeds the archive limit${size} at ${name} — reduce the release size`);
+        }
         const issues = (error.details ?? []).map((issue) => {
           const { code, path, message } = issue as { code: string; path?: string; message: string };
           return `${code}: ${path ? `${path}: ` : ""}${message}`;
