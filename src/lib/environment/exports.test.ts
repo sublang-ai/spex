@@ -108,7 +108,8 @@ const place = (root: string, packages: Record<string, Resolution>) =>
 const read = (root: string, path: string): string => readFileSync(join(root, ...path.split("/")), "utf8");
 const stamp = (file: string): string => { const stat = statSync(file); return `${stat.mtimeMs}:${stat.ino}`; };
 const placement = (name: string, state: SpecPlacement["state"], waiting: SpecPlacement["waiting"] = [], waitingVersion?: string): SpecPlacement =>
-  ({ name, path: `specs/packages/${name.split("/")[1]}.md`, state, waiting, ...(waitingVersion ? { waitingVersion } : {}) });
+  ({ name, path: `specs/packages/${name.split("/")[1]}.md`, state, waiting,
+    ...(state === "placed" ? { choice: { language: "original" } } : {}), ...(waitingVersion ? { waitingVersion } : {}) });
 /** A placed copy of `<org>/<pkg>` at `version`: the marker line, a blank
  * line, then the spec as rewritten for the tree. */
 const placedText = (name: string, version: string, text: string): string => `${placedMarker(name, version)}\n\n${text}`;

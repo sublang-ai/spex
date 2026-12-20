@@ -178,6 +178,10 @@ for (const mode of ["registry", "engine", "path"] as const) {
         const report = await exportEnvironment({ root: env.root, lock, workingFolder: env.root, pathRoot: env.root, userHome: null, agents: [] });
         const matches = language?.toLowerCase() === "zh-hans-cn";
         assert.deepEqual(report.specLanguages, { [name]: matches ? "zh-Hans-CN" : "original" });
+        assert.deepEqual(report.specs[0]?.choice, {
+          language: report.specLanguages[name],
+          ...(language && !matches ? { fallback: { requested: language, available: ["en", "zh-Hans-CN"] } } : {}),
+        });
         assert.deepEqual(report.skills, publicSkills);
         assert.deepEqual(report.missing, []);
         assert.equal(report.specs[0]?.state, "placed");

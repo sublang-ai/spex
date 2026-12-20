@@ -9,7 +9,7 @@
 // not read is written anew.
 
 import { Environment } from "./environment.js";
-import { changeLine, leftToAppLines, lockChanges, missingPathLines, settle, specLines } from "./settle.js";
+import { changeLine, leftToAppLines, lockChanges, missingPathLines, sameVersionSpecs, settle, specLines } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
 
 export const update: Command = async (args) => {
@@ -22,12 +22,12 @@ export const update: Command = async (args) => {
   // Each version changed, both named; a source changed at one version is
   // no change of version (cli-5).
   const added = new Set(Object.keys(read.requests.packages));
-  const lines = lockChanges(env.root, settled.before, settled.lock)
-    .filter((change) => change.from !== change.to)
-    .flatMap((change) => [
-      changeLine({ name: change.name, from: change.from, to: change.to }, settled.lock, added),
-      ...specLines(settled.exported.specs, change.name),
-    ]);
+  const changes = lockChanges(env.root, settled.before, settled.lock).filter((change) => change.from !== change.to);
+  const lines = changes.flatMap((change) => [
+    changeLine({ name: change.name, from: change.from, to: change.to }, settled.lock, added),
+    ...specLines(settled.exported.specs, change.name),
+  ]);
+  lines.push(...sameVersionSpecs(settled, changes));
   if (settled.before === null && settled.lockWritten) lines.unshift("Wrote spex.lock");
   else if (lines.length === 0) lines.push("Up to date");
   lines.push(...missingPathLines(settled), ...leftToAppLines(env.root, settled), ...settled.warnings);

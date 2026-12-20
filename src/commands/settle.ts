@@ -558,7 +558,7 @@ export function skillLines(root: string, lock: Lock, name: string, state: Packag
  * longer places, the project's own now, reads as edited too (DR-174). */
 export function specText(placement: SpecPlacement): string {
   switch (placement.state) {
-    case "placed": return `spec in ${placement.path}`;
+    case "placed": return `spec in ${placement.path} ${placement.choice ? `(${placement.choice.language})` : "— refresh with spex install"}`;
     case "edited": return `spec edited in specs/ — left as yours${placement.waitingVersion ? `, ${placement.waitingVersion} waiting` : ""}`;
     case "blocked": return `spec not placed — specs/ holds ${posix.basename(placement.path)} already`;
     case "no-specs": return "spec needs specs/ — spex scaffold";
@@ -569,10 +569,18 @@ export function specText(placement: SpecPlacement): string {
  * cli-6): where it stands, then one line per package its links wait
  * for, with the command adding it. */
 export function specLines(placements: readonly SpecPlacement[], name: string, indent = "  "): string[] {
-  return placements.filter((placement) => placement.name === name).flatMap((placement) => [
-    `${indent}${specText(placement)}`,
-    ...placement.waiting.map((wait) => `${indent}${wait.count === 1 ? "1 link waits" : `${wait.count} links wait`} for ${wait.name} — spex add ${wait.name}`),
-  ]);
+  return placements.filter((placement) => placement.name === name).flatMap((placement) => {
+    const lines = [`${indent}${specText(placement)}`];
+    const fallback = placement.choice?.fallback;
+    if (fallback) {
+      const tags = fallback.available.length ? `offers ${fallback.available.join(", ")}` : "has no language tags";
+      lines.push(`${indent}language ${fallback.requested} unavailable — using original. This release ${tags}.`);
+    }
+    for (const wait of placement.waiting) {
+      lines.push(`${indent}${wait.count === 1 ? "1 link waits" : `${wait.count} links wait`} for ${wait.name} — spex add ${wait.name}`);
+    }
+    return lines;
+  });
 }
 
 /** Each change from one lock to the next: a package gained, updated from
@@ -622,6 +630,16 @@ export function changeLine(change: LockChange, lock?: Lock, added?: ReadonlySet<
   return `Updated ${change.name} ${version}${change.source ? `, now ${change.source}` : ""}`;
 }
 
+/** A language preference can change the text at the same version. */
+export function sameVersionSpecs(settled: Settled, changes: LockChange[], requested?: string): string[] {
+  if (!settled.lockWritten && !settled.exported.changed) return [];
+  const reported = new Set(changes.map((change) => change.name));
+  return settled.exported.specs.flatMap((spec) => {
+    if (spec.state !== "placed" || reported.has(spec.name) || (requested && spec.name !== requested)) return [];
+    return [spec.name, ...specLines([spec], spec.name)];
+  });
+}
+
 /** Report requirements replaced by a bare add and edits the lock
  * changes leave out, then the packages gained, moved or lost (cli-2, cli-3). */
 export function editLines(root: string, settled: Settled, { prior, name, request, bare }: RequestEdit): string[] {
@@ -648,6 +666,12 @@ export function editLines(root: string, settled: Settled, { prior, name, request
         : `Added ${name} ${value} to spex.yaml`);
     }
   }
+  if (!lines.length && !changes.length) {
+    if (settled.lockWritten) lines.push("Updated spex.lock");
+    if (!settled.install.unchanged) lines.push("Reinstalled packages");
+    if (settled.exported.changed) lines.push("Updated package placements");
+  }
+  if (request) lines.push(...sameVersionSpecs(settled, changes, name));
   const states = packageStates(root, settled.lock);
   for (const change of changes) {
     lines.push(changeLine(change, settled.lock, added), ...specLines(settled.exported.specs, change.name));

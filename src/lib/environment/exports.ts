@@ -121,6 +121,8 @@ export interface SpecPlacement {
   /** Its path from the root, `specs/packages/<pkg>.md`. */
   path: string;
   state: SpecState;
+  /** Present only for a placed copy matching the current text. */
+  choice?: SpecChoice;
   /** Each package the placed copy's links wait for, with their count,
    * in name order (environments-41). */
   waiting: { name: string; count: number }[];
@@ -662,7 +664,12 @@ function specMode(root: string, workingFolder: string | null): SpecMode {
 
 /** A provided spec found to place: its spec package, its id `<pkg>`,
  * the release's version, and its spec file in its chosen language. */
-interface SpecSource { name: string; id: string; version: string; file: string }
+interface SpecSource { name: string; id: string; version: string; file: string; choice: SpecChoice }
+
+interface SpecChoice {
+  language: string;
+  fallback?: { requested: string; available: string[] };
+}
 
 /** The Git attributes an install keeps in a project's `.gitattributes`
  * (environments-44): the files Spex writes with LF — `spex.yaml`,
@@ -950,7 +957,7 @@ function planSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, rem
     }
     if (digest !== spec.sha256) writes.push({ path, text: spec.text, digest });
     record[source.name] = { path, version: source.version, sha256: spec.sha256, waiting: spec.waiting };
-    placements.push({ name: source.name, path, state: "placed", waiting: waitingList(spec.waiting) });
+    placements.push({ name: source.name, path, state: "placed", choice: source.choice, waiting: waitingList(spec.waiting) });
   }
   // The report lists names as the lock does, by the whole name.
   placements.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -989,15 +996,22 @@ function placeSpecs(root: string, sources: SpecSource[], unread: UnreadSpecs, re
 function chosenSpec(release: CurrentRelease, preference?: string) {
   const id = release.manifest.name;
   const prefix = `spec/${id}.`;
+  const choice: SpecChoice = { language: "original" };
   if (preference) {
     const wanted = `${prefix}${preference.toLowerCase()}.md`;
+    const original = release.manifest.language;
+    const available = original ? [original] : [];
     for (const path of release.paths) {
       if (path.toLowerCase() === wanted) {
-        return { file: join(release.dir, path), language: path.slice(prefix.length, -3) };
+        return { file: join(release.dir, path), choice: { language: path.slice(prefix.length, -3) } };
       }
+      if (path.startsWith(prefix) && path !== `${prefix}md`) available.push(path.slice(prefix.length, -3));
+    }
+    if (original?.toLowerCase() !== preference.toLowerCase()) {
+      choice.fallback = { requested: preference, available: available.sort() };
     }
   }
-  return { file: join(release.dir, `${prefix}md`), language: "original" };
+  return { file: join(release.dir, `${prefix}md`), choice };
 }
 
 /**
@@ -1022,14 +1036,18 @@ function inspectSpecs(root: string, current: CurrentPackages): SpecPlacement[] {
     const release = current.releases.get(name);
     if (!release) noteUnread(unread, name, lockedSpecPaths(name, resolution));
     else if (resolution.main.includes("spec")) {
-      const { file } = chosenSpec(release, current.requests?.language);
-      sources.push({ name, id: release.manifest.name, version: release.manifest.version, file });
+      sources.push({ name, id: release.manifest.name, version: release.manifest.version, ...chosenSpec(release, current.requests?.language) });
     }
   }
   if (!isDirectory(join(root, SPECS))) return sources.map(({ name, id }) => ({ name, path: placedSpecPath(id), state: "no-specs" as const, waiting: [] }));
   const plan = planSpecs(root, sources, unread, () => true);
-  const unwritten = new Set(plan.writes.filter((write) => write.digest === null).map((write) => write.path));
-  return plan.placements.filter((placement) => placement.state !== "placed" || !unwritten.has(placement.path));
+  const pending = new Map(plan.writes.map((write) => [write.path, write.digest]));
+  return plan.placements.filter((placement) => {
+    if (placement.state !== "placed") return true;
+    // A changed preference can leave the previous copy on disk until install.
+    if (pending.has(placement.path)) delete placement.choice;
+    return pending.get(placement.path) !== null;
+  });
 }
 
 export interface EnvironmentInspection {
@@ -1141,14 +1159,14 @@ function placeEnvironment(options: ExportOptions, { requests, releases, recorded
           writeFileSync(join(target, "SKILL.md"), playbookSkill({ name: exported, id, packageName: name, version }));
           playbookSkills.add(exported);
         } else if (path === "spec") {
-          const { file, language } = chosenSpec(release, requests?.language);
-          report.specLanguages[name] = language;
+          const { file, choice } = chosenSpec(release, requests?.language);
+          report.specLanguages[name] = choice.language;
           // In a project's `specs/`, a file placed after the skills
           // (environments-41); in a project holding no `specs/`, nowhere,
           // reported waiting for it; for the global environment, a generated
           // skill, the spec file in its chosen language byte for byte
           // beside a SKILL.md saying what spec package it is (DR-174).
-          if (mode === "files") { specSources.push({ name, id, version, file }); continue; }
+          if (mode === "files") { specSources.push({ name, id, version, file, choice }); continue; }
           if (mode === "no-specs") { report.specs.push({ name, path: placedSpecPath(id), state: "no-specs", waiting: [] }); continue; }
           mkdirSync(target, { recursive: true });
           copyFileSync(file, join(target, `${id}.md`));

@@ -104,6 +104,14 @@ packages:
   changes nothing about where packages come from.
 - `language`, optional, chooses spec text whose complete language tag
   matches without regard to case, falling back to the original spec.
+  For example, `zh` and `zh-Hans` are different choices. When reporting
+  a placed spec, `spex add`, `install`, `update` and `list` show the tag
+  from the filename or `(original)`. If the preference matches neither
+  a translation nor the original's declared language, Spex explains
+  the fallback and names the available tags, for example
+  `language zh-Hans unavailable — using original. This release offers zh, zh-CN, zh-TW.`
+  If a change to the preference leaves the old text in place,
+  `spex list` says `refresh with spex install` beside the path.
   Skills, playbooks and applets keep their native files.
 - Each package has one source: `version` from the registry, `path` for a
   folder in this project, or `git` with `rev` and an optional `path` for
@@ -316,7 +324,7 @@ installed version.
     my-org/rules    1.1.0  from the registry  installed
       spec edited in specs/ — left as yours, 1.1.0 waiting
     my-org/toolkit  1.2.0  from the registry  installed
-      spec in specs/packages/toolkit.md
+      spec in specs/packages/toolkit.md (original)
       2 links wait for my-org/base — spex add my-org/base
   ```
 

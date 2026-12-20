@@ -32,11 +32,6 @@ export async function settleAndTell(env: Environment, edit: RequestEdit): Promis
   const settled = await settle(env, "resolve", edit);
   if (settled === null) return;
   const lines = editLines(env.root, settled, edit);
-  if (lines.length === 0) {
-    if (settled.lockWritten) lines.push("Updated spex.lock");
-    if (!settled.install.unchanged) lines.push("Reinstalled packages");
-    if (settled.exported.changed) lines.push("Updated package placements");
-  }
   lines.push(...missingPathLines(settled), ...leftToAppLines(env.root, settled));
   if (lines.length === 0) lines.push("Nothing changed.");
   console.log([...lines, ...settled.warnings].join("\n"));

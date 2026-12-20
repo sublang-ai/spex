@@ -167,7 +167,7 @@ When resolution finds a solution [[environments-5](#environments-5)], the packag
 
 When placing a release [[environments-8](#environments-8)], the package manager shall choose text from the installed or live files [[environments-1](#environments-1)] using the environment preference [[environments-2](#environments-2)] as follows ([DR-266](../decisions/266-spec-package-format-3.md)):
 
-- For a spec use the sibling whose entire language tag matches the preference case-insensitively, otherwise the untagged original, including when no preference is given. Return the tag as spelled in the chosen filename or `original` to the calling host in the package's placement result.
+- For a spec use the sibling whose entire language tag matches the preference case-insensitively, otherwise the untagged original, including when no preference is given. Return the tag as spelled in the chosen filename or `original` to the calling host in the package's placement result. If the preference matches neither a translation nor the original's declared language, also return the unmet preference and the sorted tags of the original and translations, omitting an untagged original.
 - For a native entry retain the entire folder. An agent reads `SKILL.md` with its native front matter and any placement name rewrite [[environments-8](#environments-8)]. Keep translated companions unchanged. Infer no runnable module or applet entry from a language suffix.
 
 #### environments-84
@@ -402,7 +402,7 @@ When inspecting an environment for a caller, the package manager shall derive it
 
 - Incompatible requests or locks return the refusal for that input [[environments-80](#environments-80)] before any installed or placed state is inferred.
 - a registry or Git package reads installed only when the current install record matches its locked source, files and `main` and each locked file exists [[environments-7](#environments-7)];
-- a provided spec reads placed, edited with the release awaiting placement where known, blocked, or waiting for `specs/`, with the counts of links waiting for other packages [[environments-41](#environments-41)], and the inspection fails naming the path where an install would [[environments-67](#environments-67)];
+- a provided spec reads placed, edited with the release awaiting placement where known, blocked, or waiting for `specs/`, with the counts of links waiting for other packages [[environments-41](#environments-41)], and the language choice and any fallback [[environments-82](#environments-82)] only where the placed copy matches the current choice. The inspection fails naming the path where an install would [[environments-67](#environments-67)];
 - a read of a missing manifest or installed tree creates neither.
 
 #### environments-65
@@ -551,7 +551,7 @@ When the integration suite opens project and host-created global environments wi
 
 When the integration suite installs the same multilingual release with and without a host engine and from a live path, it shall verify the placements and host lookups in each case:
 
-- A full language-tag match, including with different tag case, places the translation and returns its filename tag to the calling host. No preference or a partial match places the original and returns `original` [[environments-82](#environments-82)]. Native skill entry text and translated companions stay intact [[environments-82](#environments-82)].
+- A full language-tag match, including with different tag case, places the translation and returns its filename tag to the calling host. No preference or a partial match places the original and returns `original` [[environments-82](#environments-82)]. Check the unmet preference and available tags on a miss and the same choice on inspection [[environments-64](#environments-64)]. Native skill entry text and translated companions stay intact [[environments-82](#environments-82)].
 - A playbook alias leads to the native id and first available module in lookup order, testing each candidate and several together. A source-only playbook installs, but lookup reports its package and native id with no runnable location. Neither operation compiles or imports release code [[environments-84](#environments-84)].
 - Two packages' same-id applets lead to their own folders and root pages. Support entries and suffixed companions have no public lookup [[environments-84](#environments-84)] [[environments-82](#environments-82)]. Each installation exposes the same public entries [[environments-6](#environments-6)].
 

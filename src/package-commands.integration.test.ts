@@ -236,7 +236,7 @@ test("cli-15: add writes the package into spex.yaml, installs under .spex/ and p
   assert.deepEqual(Object.keys(lock.packages).sort(), ["demo/base", "demo/other", "demo/tool"]);
   assert.deepEqual(lock.packages["demo/base"]["required-by"], ["demo/other"]);
   assert.equal(lock.packages["demo/tool"].source.registry, registry.url);
-  assert.match(other, /^Added demo\/base 1\.0\.0 for demo\/other\n {2}spec in specs\/packages\/base\.md$/m, "[cli-2] the spec placed in the scaffolded specs/, in cli-6's words");
+  assert.match(other, /^Added demo\/base 1\.0\.0 for demo\/other\n {2}spec in specs\/packages\/base\.md \(original\)$/m, "[cli-2] the spec placed in the scaffolded specs/, in cli-6's words");
   assert.ok(readFileSync(join(WORK, "specs", "packages", "base.md"), "utf8").startsWith("<!-- Placed by Spex from demo/base 1.0.0; an edit makes this file yours. -->\n\n# base: Base\n"), "[cli-2] under its marker line");
   for (const folder of [".claude", ".agents"]) assert.equal(existsSync(join(WORK, folder, "skills", "demo-base")), false, `[cli-2] no spec skill in ${folder}/skills where specs/ stands`);
   // Git sees the two files, the placed spec and .gitattributes, never
@@ -367,7 +367,7 @@ test("cli-15: list heads with the folder and the registry's name, then what is a
     "  demo/tool   ^1.0.0",
     "Installed",
     "  demo/base   1.0.0  from the registry  for demo/other  installed",
-    "    spec in specs/packages/base.md",
+    "    spec in specs/packages/base.md (original)",
     "  demo/other  1.2.0  from the registry                  installed",
     "  demo/tool   1.0.0  from the registry                  installed",
     "Skills for agents",
@@ -435,7 +435,7 @@ test("cli-15: install from the committed files alone writes no spex.lock and ins
   assert.deepEqual(registry.script.requests.filter((request) => /^GET \/api\/v1\/packages\/[^/]+\/[^/]+$/.test(request)), [], "[cli-4] no version index read: nothing resolved");
   assert.equal(readFileSync(join(second, "spex.lock"), "utf8"), lockBytes, "[cli-4] the lock as committed");
   assert.match(installed, /^Installed demo\/tool 1\.0\.0\n {2}tool {2}\.agents\/skills, \.claude\/skills$/m, "[cli-4] each package installed with its version, and where its skill went");
-  assert.match(installed, /^Installed demo\/base 1\.0\.0\n {2}spec in specs\/packages\/base\.md$/m, "[cli-4] the committed copy read as the package's");
+  assert.match(installed, /^Installed demo\/base 1\.0\.0\n {2}spec in specs\/packages\/base\.md \(original\)$/m, "[cli-4] the committed copy read as the package's");
   assert.deepEqual(stamps(join(second, "specs")), committed, "[environments-41] the first install rewrites nothing in specs/");
   const base = join(second, "specs", "packages", "base.md");
   assert.deepEqual(readPlacedRecord(second)?.specs["demo/base"], { path: "specs/packages/base.md", version: "1.0.0", sha256: createHash("sha256").update(readFileSync(base)).digest("hex"), waiting: {} }, "[environments-41] the committed copy recorded as the package's");
@@ -670,6 +670,90 @@ test("cli-15: install refreshes a folder's edited skill and list flags a version
   assert.doesNotMatch(broken, /release refused/, "[cli-6] no word of the library's own");
 });
 
+test("cli-15: spec language choices name exact tags and explain fallback on add, install, update and list", async () => {
+  const dir = workingFolder(join(SCRATCH, "spec-languages"));
+  mkdirSync(join(dir, "specs", "packages"), { recursive: true });
+  const name = "language-check/greeting";
+  const folder = join(dir, "local");
+  const original = OTHER_MD.replaceAll("other", "greeting");
+  const translated = (tag: string): string => original.replace("# greeting: Other", `# greeting: ${tag}`);
+  const placed = join(dir, "specs", "packages", "greeting.md");
+  const fixture = async (tags: string[], language?: string): Promise<void> => {
+    rmSync(folder, { recursive: true, force: true });
+    await makeRelease(folder, { ...manifestOf(name, "1.0.0", ["spec"]), ...(language ? { language } : {}) }, {
+      "spec/greeting.md": original,
+      ...Object.fromEntries(tags.map((tag) => [`spec/greeting.${tag}.md`, translated(tag)])),
+    });
+  };
+  const preference = (language?: string): void => {
+    writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, language, packages: { [name]: { path: "local" } } }));
+  };
+  const check = (output: string, chosen: string, warning?: string): void => {
+    assert.match(output, new RegExp(`^ +${exactly(`spec in specs/packages/greeting.md (${chosen})`)}$`, "m"));
+    assert.equal(readFileSync(placed, "utf8"), `<!-- Placed by Spex from ${name} 1.0.0; an edit makes this file yours. -->\n\n${chosen === "original" ? original : translated(chosen)}`);
+    if (warning) assert.match(output, new RegExp(`^ +${exactly(warning)}$`, "m"));
+    else assert.doesNotMatch(output, /unavailable|using original|This release offers|This release has no language tags/);
+  };
+  const listed = async (chosen: string, warning?: string): Promise<void> => {
+    const before = stamps(dir);
+    check(await ok(dir, "list"), chosen, warning);
+    assert.deepEqual(stamps(dir), before, "[cli-6] list writes no project files");
+  };
+
+  await fixture(["zh-Hans"]);
+  preference("ZH-hans");
+  check(await ok(dir, "add", name, "--path", "local"), "zh-Hans");
+  check(await ok(dir, "install"), "zh-Hans");
+  await listed("zh-Hans");
+
+  // A preference change alone must re-place the same selected version.
+  preference("zh");
+  const pending = stamps(dir);
+  assert.match(await ok(dir, "list"), /spec in specs\/packages\/greeting\.md — refresh with spex install/);
+  assert.deepEqual(stamps(dir), pending);
+  const partial = "language zh unavailable — using original. This release offers zh-Hans.";
+  check(await ok(dir, "update"), "original", partial);
+  const { source } = parseLock(readFileSync(join(dir, "spex.lock"), "utf8")).packages[name]!;
+  assert.ok("version" in source && source.version === "1.0.0");
+  await listed("original", partial);
+  preference("zh-Hans");
+  check(await ok(dir, "add", name, "--path", "local"), "zh-Hans");
+  assert.equal(await ok(dir, "add", name, "--path", "local"), "Nothing changed.\n");
+
+  // No prefix matching in the other direction; retain sorted filename spelling.
+  await fixture(["zh-TW", "zh", "zh-CN"], "en");
+  preference("zh-Hans");
+  const missing = "language zh-Hans unavailable — using original. This release offers en, zh, zh-CN, zh-TW.";
+  check(await ok(dir, "update"), "original", missing);
+  check(await ok(dir, "install"), "original", missing);
+  await listed("original", missing);
+  preference("EN");
+  check(await ok(dir, "update"), "original");
+  await listed("original");
+  preference();
+  check(await ok(dir, "update"), "original");
+  await listed("original");
+
+  await fixture([]);
+  preference("fr");
+  const untagged = "language fr unavailable — using original. This release has no language tags.";
+  check(await ok(dir, "update"), "original", untagged);
+  await listed("original", untagged);
+
+  const noClaim = (output: string): void => assert.doesNotMatch(output, /\(original\)|\(zh-Hans\)|language fr unavailable|using original|This release/);
+  writeFileSync(placed, `${readFileSync(placed, "utf8")}\nOur edit.\n`);
+  noClaim(await ok(dir, "install"));
+  noClaim(await ok(dir, "list"));
+  await ok(dir, "remove", name);
+  writeFileSync(placed, "Our own greeting.\n");
+  noClaim(await ok(dir, "add", name, "--path", "local"));
+  noClaim(await ok(dir, "list"));
+  await ok(dir, "remove", name);
+  rmSync(join(dir, "specs"), { recursive: true });
+  noClaim(await ok(dir, "add", name, "--path", "local"));
+  noClaim(await ok(dir, "list"));
+});
+
 test("cli-15: a package's spec is placed in specs/ under its marker line, its links relative or waiting for their package, a file of its name blocking it, a hand edit left as yours across an update and at the removal", async () => {
   const dir = workingFolder(join(SCRATCH, "placing"));
   writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
@@ -681,13 +765,13 @@ test("cli-15: a package's spec is placed in specs/ under its marker line, its li
   // demo/other first, from a folder: its spec placed.
   await makeRelease(join(dir, "kits", "other"), manifestOf("demo/other", "1.0.0", ["spec"]), { "spec/other.md": OTHER_MD });
   const other = await ok(dir, "add", "demo/other", "--path", "kits/other");
-  assert.match(other, /^Added demo\/other 1\.0\.0\n {2}spec in specs\/packages\/other\.md$/m);
+  assert.match(other, /^Added demo\/other 1\.0\.0\n {2}spec in specs\/packages\/other\.md \(original\)$/m);
   assert.equal(readFileSync(join(dir, "specs", "packages", "other.md"), "utf8"), `<!-- Placed by Spex from demo/other 1.0.0; an edit makes this file yours. -->\n\n${OTHER_MD}`);
 
   // Added from the registry: placed, its link to demo/other relative and
   // one waiting for demo/absent.
   const added = await ok(dir, "add", "demo/spec");
-  assert.match(added, /^Added demo\/spec 1\.0\.0\n {2}spec in specs\/packages\/spec\.md\n {2}1 link waits for demo\/absent — spex add demo\/absent$/m, "[cli-2] the spec's line, its link to demo/other relative, and one line for the package its link waits for");
+  assert.match(added, /^Added demo\/spec 1\.0\.0\n {2}spec in specs\/packages\/spec\.md \(original\)\n {2}1 link waits for demo\/absent — spex add demo\/absent$/m, "[cli-2] the spec's line, its link to demo/other relative, and one line for the package its link waits for");
   assert.doesNotMatch(added, /waits for demo\/other/, "[cli-2] nothing waits for a package whose spec stands");
   assert.ok(text().startsWith("<!-- Placed by Spex from demo/spec 1.0.0; an edit makes this file yours. -->\n\n# spec: Spec\n"), "[cli-2] the placed file opens with the marker line naming the package and version, then a blank line");
   assert.match(text(), /^The spec shall build on the other \[\[other-1\]\(other\.md#other-1\)\] and the absent, one sentence per line \[\[meta-25\]\(\.\.\/meta\.md#meta-25\)\]\.$/m, "[cli-2] the citation of demo/other a relative link, the waiting one removed with its phrase kept, and the relative link to meta.md as it was");
@@ -700,12 +784,12 @@ test("cli-15: a package's spec is placed in specs/ under its marker line, its li
   // removed, its link waits; added back, it is relative again.
   await ok(dir, "remove", "demo/other");
   assert.match(text(), /^The spec shall build on the other and the absent, one sentence per line \[\[meta-25\]\(\.\.\/meta\.md#meta-25\)\]\.$/m, "[cli-3] the link waits once demo/other's spec no longer stands");
-  assert.match(await ok(dir, "list"), /^ {4}spec in specs\/packages\/spec\.md\n {4}1 link waits for demo\/absent — spex add demo\/absent\n {4}1 link waits for demo\/other — spex add demo\/other\n/m, "[cli-6] a line per package its links wait for");
+  assert.match(await ok(dir, "list"), /^ {4}spec in specs\/packages\/spec\.md \(original\)\n {4}1 link waits for demo\/absent — spex add demo\/absent\n {4}1 link waits for demo\/other — spex add demo\/other\n/m, "[cli-6] a line per package its links wait for");
   await ok(dir, "add", "demo/other", "--path", "kits/other");
   assert.match(text(), /^The spec shall build on the other \[\[other-1\]\(other\.md#other-1\)\] and the absent, one sentence per line/m, "[cli-2] the citation of demo/other a relative link once its spec stands again");
 
   const listed = await ok(dir, "list");
-  assert.match(listed, /^Installed\n {2}demo\/other +1\.0\.0 +from folder kits\/other +installed\n {4}spec in specs\/packages\/other\.md\n {2}demo\/spec +1\.0\.0 +from the registry +installed\n {4}spec in specs\/packages\/spec\.md\n {4}1 link waits for demo\/absent — spex add demo\/absent\n/m, "[cli-6] beneath each package its spec's place, then the packages its links wait for");
+  assert.match(listed, /^Installed\n {2}demo\/other +1\.0\.0 +from folder kits\/other +installed\n {4}spec in specs\/packages\/other\.md \(original\)\n {2}demo\/spec +1\.0\.0 +from the registry +installed\n {4}spec in specs\/packages\/spec\.md \(original\)\n {4}1 link waits for demo\/absent — spex add demo\/absent\n/m, "[cli-6] beneath each package its spec's place, then the packages its links wait for");
 
   // A second package of one <pkg>, zeta/spec: demo/spec, whose copy
   // stands, stays placed and zeta/spec is reported blocked.
@@ -714,7 +798,7 @@ test("cli-15: a package's spec is placed in specs/ under its marker line, its li
   const zeta = await ok(dir, "add", "zeta/spec", "--path", "kits/zeta");
   assert.match(zeta, /^Added zeta\/spec 1\.0\.0\n {2}spec not placed — specs\/ holds spec\.md already$/m, "[cli-2] the second of one <pkg> reported blocked");
   assert.equal(text(), before, "[cli-2] the first's copy as it was");
-  assert.match(await ok(dir, "list"), /^ {2}demo\/spec +1\.0\.0 +from the registry +installed\n {4}spec in specs\/packages\/spec\.md\n/m, "[cli-6] demo/spec still placed");
+  assert.match(await ok(dir, "list"), /^ {2}demo\/spec +1\.0\.0 +from the registry +installed\n {4}spec in specs\/packages\/spec\.md \(original\)\n/m, "[cli-6] demo/spec still placed");
   await ok(dir, "remove", "zeta/spec");
   assert.equal(text(), before, "[cli-3] the copy not zeta/spec's stays");
 

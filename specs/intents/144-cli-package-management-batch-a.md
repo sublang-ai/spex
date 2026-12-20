@@ -5,7 +5,7 @@
 
 ## Status
 
-In progress (2026-12-19).
+Completed (2026-12-19).
 
 ## Intent
 
@@ -20,8 +20,8 @@ Leave the registry, releases, tags, versions, the checkout's `.claude/` and the 
 - [x] A result for every reproduction on the unchanged CLI, with the evidence for each disposition (task 1).
 - [x] Priorities 1–5 covered by fixes, regression tests, specs and user guidance (tasks 2–8).
 - [x] Resolution and lock failures explained with a recovery that works, and yanks visible to consumers (tasks 9–13).
-- [ ] Request changes, empty installs, folder skills and language choices covered (tasks 14–17).
-- [ ] All delivered findings checked against the candidate, with any remaining work named (task 17 or the first delivery after task 8).
+- [x] Request changes, empty installs, folder skills and language choices covered (tasks 14–17).
+- [x] All delivered findings checked against the candidate, with any remaining work named (task 17 or the first delivery after task 8).
 
 ## Tasks
 
@@ -72,7 +72,10 @@ Record each finding's correction or evidence for keeping the behavior, including
     An empty install made neither agent folder. Removing the last skill dropped both manifests and kept the reader's files, lock, install record and LF rules. Repeating each install rewrote nothing [[cli-15](../packages/cli.md#cli-15)]. A playbook alone needed only Claude Code's folder. An earlier empty manifest was removed once [[environments-22](../packages/environments.md#environments-22)].
 16. [x] E70 — Explain in the guide and command help that agents see copied skills and how to refresh them with `spex install` after editing a live folder.
     The package guide and `spex add --help` give the refresh command, and install help names the copies [[cli-21](../packages/cli.md#cli-21)]. After a `SKILL.md` edit, list showed the previous placement. Install refreshed all three copies without changing the requests or lock. A repeat rewrote nothing [[cli-15](../packages/cli.md#cli-15)].
-17. [ ] E36 — Show the chosen spec language or original on add, install, update and list. Explain fallback and available tags while retaining exact tag matching [[environments-82](../packages/environments.md#environments-82)]. Complete the candidate checks and record the dispositions.
+17. [x] E36 — Show the chosen spec language or original on add, install, update and list. Explain fallback and available tags while retaining exact tag matching [[environments-82](../packages/environments.md#environments-82)]. Complete the candidate checks and record the dispositions.
+    The packed CLI reported the release's tag spelling on a whole match. Changing only the preference could switch the text at the same version. Until the copy was refreshed, list gave the install command [[cli-15](../packages/cli.md#cli-15)].
+    A partial match in either direction kept the original and named the available tags. A matching original or no preference needed no warning [[environments-88](../packages/environments.md#environments-88)].
+    The full candidate replay covered all 24 findings. The dispositions in tasks 2–16 held, including the caret rewrite and the exclusion of yanked versions from ranges. No batch A finding remains.
 
 ### Task 1 baseline
 
