@@ -998,7 +998,8 @@ test('what is laid from the working folder and differs from HEAD is reported as 
 test('a Git that cannot tell what is ignored is told as unknown, not as nothing uncommitted', { skip: process.platform === 'win32' && 'a shell stand-in for git' }, () => {
   const real = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
   const bin = path.join(outside, 'failing-check');
-  write(bin, 'git', `#!/bin/sh\nfor a in "$@"; do [ "$a" = check-ignore ] && { echo "fatal: check-ignore refused" >&2; exit 128; }; done\nexec "${real}" "$@"\n`);
+  // The stand-in reads all the input the caller pipes to it before it fails, as a Git that refuses would; exiting unread makes the caller's write fail with EPIPE.
+  write(bin, 'git', `#!/bin/sh\nfor a in "$@"; do [ "$a" = check-ignore ] && { cat >/dev/null; echo "fatal: check-ignore refused" >&2; exit 128; }; done\nexec "${real}" "$@"\n`);
   fs.chmodSync(path.join(bin, 'git'), 0o755);
   const draft = path.join(project, 'specs', 'draft.md');
   fs.writeFileSync(draft, 'draft\n');
