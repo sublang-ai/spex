@@ -19,10 +19,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   BUILTIN_PACKAGE_NAME, isGitRequest, isPathRequest, isPathSource, isRegistrySource,
-  inspectEnvironment, RegistryError, type Request, type VersionResource,
+  inspectEnvironment, RegistryError, type Request, type Staleness, type VersionResource,
 } from "../lib/environment/index.js";
 import { cachedLockedVersion, registryInventoryMismatch, storedManifestMismatch } from "../lib/environment/install.js";
-import { Environment, inputRefusal, legacyFolder, missingRequestedFolder } from "./environment.js";
+import { Environment, inputRefusal, legacyFolder, missingRequestedFolder, releaseProblem } from "./environment.js";
 import { gitLabel, gitLocators, placeText, skillPlaces, sourceLabel, specLines, table, unnamedText } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
 import { LOCK_RECOVERY, lockedVersionFailure, yankLines } from "./versions.js";
@@ -37,11 +37,19 @@ function addedLabel(request: Request): string {
 
 /** The last line of a stale lock: what changed, and what to do — a
  * folder package's `meta.yaml` that cannot be read fixed first. */
-function staleLine(reasons: string[]): string {
+function staleLine({ reasons, folderIssues }: Extract<Staleness, { stale: true }>): string {
   if (reasons.includes("spex.yaml is missing")) return "spex.yaml is missing — spex add <org>/<pkg>";
-  const unreadable = reasons.map((reason) => / changed in (.+): its meta\.yaml cannot be read: /.exec(reason)?.[1]).filter((path) => path !== undefined);
-  if (unreadable.length > 0) return `${reasons.join("; ")} — fix ${unreadable.map((path) => `${path}/meta.yaml`).join(", ")}, then spex update`;
-  return `${reasons.join("; ")} — spex update`;
+  if (!folderIssues) return `${reasons.join("; ")} — spex update`;
+  let newer = false;
+  const text = reasons.map((reason, index) => {
+    const failure = folderIssues[index];
+    if (!failure) return reason;
+    const { name, path, issues } = failure;
+    if (issues.some((issue) => issue.rule === "format" && (issue.format ?? 0) > 3)) newer = true;
+    const problems = issues.map((issue) => releaseProblem(issue, `fix ${path}/${issue.path ?? "meta.yaml"}`));
+    return `${name} changed in ${path}: its meta.yaml cannot be read: ${problems.join("; ")}`;
+  }).join("; ");
+  return newer ? text : `${text}, then spex update`;
 }
 
 export const list: Command = async (args) => {
@@ -123,7 +131,7 @@ export const list: Command = async (args) => {
   if (skills.length > 0) lines.push("Skills for agents", ...table(skills));
   const remedies = [...problems.filter((problem) => problem !== undefined), ...missing];
   if (remedies.length) lines.push(...remedies);
-  else if (staleness?.stale) lines.push(staleLine(staleness.reasons));
+  else if (staleness?.stale) lines.push(staleLine(staleness));
   // A lock that stands with files an install places not in place, as
   // after a clone; the built-in waits for the Spex app (cli-4), and a
   // folder package's files are its folder's.

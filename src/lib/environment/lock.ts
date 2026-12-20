@@ -177,7 +177,14 @@ export async function writeLock(file: string, lock: Lock, expected?: FileVersion
   return text;
 }
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, inner: unknown) => isPlainObject(inner) ? Object.fromEntries(Object.keys(inner).sort().map((key) => [key, inner[key]])) : inner);
-export type Staleness = { stale: false } | { stale: true; reasons: string[]; legacyFolders?: string[] };
+type FolderIssues = Record<number, { name: string; path: string; issues: Issue[] }>;
+export type Staleness = { stale: false } | {
+  stale: true;
+  reasons: string[];
+  legacyFolders?: string[];
+  /** Invalid folders keyed by their position in reasons. */
+  folderIssues?: FolderIssues;
+};
 
 /** A host must resolve again before using the locked entries. */
 export class StaleLockError extends Error {
@@ -191,6 +198,7 @@ export class StaleLockError extends Error {
 export function lockStaleness(lock: Lock, requestsText: string | null, pathSources: (path: string) => ReleaseManifest | null): Staleness {
   const reasons: string[] = [];
   const legacyFolders: string[] = [];
+  const folderIssues: FolderIssues = {};
   if (requestsText === null) reasons.push("spex.yaml is missing");
   else if (requestsDigest(requestsText) !== lock.requests) reasons.push("spex.yaml changed");
   for (const name of sortedKeys(lock.packages)) {
@@ -201,7 +209,9 @@ export function lockStaleness(lock: Lock, requestsText: string | null, pathSourc
     try { manifest = pathSources(source.path); }
     catch (error) {
       if (error instanceof FormatError && error.legacyRelease) legacyFolders.push(source.path);
-      const cause = error instanceof FormatError ? error.issues.map(({ message }) => message).join("; ") : (error as Error).message;
+      const issues = error instanceof FormatError ? error.issues : [{ rule: "read", message: (error as Error).message }];
+      folderIssues[reasons.length] = { name, path: source.path, issues };
+      const cause = issues.map(({ message }) => message).join("; ");
       reasons.push(`${name} changed in ${source.path}: its meta.yaml cannot be read: ${cause}`);
       continue;
     }
@@ -211,6 +221,10 @@ export function lockStaleness(lock: Lock, requestsText: string | null, pathSourc
     if (canonical(manifest.dependencies) !== canonical(source.dependencies)) reasons.push(`${name} changed in ${source.path}: the packages it needs`);
     if (canonical(manifest.main) !== canonical(resolution.main)) reasons.push(`${name} changed in ${source.path}: its main public paths`);
   }
-  return reasons.length > 0 ? { stale: true, reasons, ...(legacyFolders.length ? { legacyFolders } : {}) } : { stale: false };
+  return reasons.length > 0 ? {
+    stale: true, reasons,
+    ...(legacyFolders.length ? { legacyFolders } : {}),
+    ...(Object.keys(folderIssues).length ? { folderIssues } : {}),
+  } : { stale: false };
 }
 export function lockDigest(lock: Lock): string { return sha256Hex(serializeLock(lock)); }

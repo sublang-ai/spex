@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { after, before, test } from "node:test";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
@@ -303,6 +303,67 @@ test("cli-27: migrate names the supplied source and its single cause before chec
     assert.equal(ran.stderr, `spex migrate: ./${source}/meta.yaml: ${cause}\n`, source);
     assert.deepEqual(snapshot(root), unchanged, `${source}: unchanged source and no partial destination or staging folder`);
   }
+  assert.equal(existsSync(options.home), false);
+  assert.deepEqual(registry.script.requests, []);
+});
+
+test("cli-27: migrate diagnoses nonregular manifests before sibling reads", async (t) => {
+  for (const kind of ["link", "directory", "special file"] as const) {
+    await t.test(kind, { skip: kind === "special file" && process.platform === "win32" }, async (subtest) => {
+      const root = folder("migration-manifest-kind");
+      const options = { offline: true, noHome: true, home: join(root, "unused-home") };
+      const file = join(root, "old/meta.yaml");
+      put(root, { "old/README.md": "# Kit\n", "old/sources/stray.txt": "outside the legacy layout", "target.yaml": "format: 3\n" });
+      if (kind === "link") {
+        try { symlinkSync(join(root, "target.yaml"), file, "file"); }
+        catch (error) {
+          if (["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) return subtest.skip("Links unavailable");
+          throw error;
+        }
+      } else if (kind === "directory") put(file, { "unread.txt": "not a manifest" });
+      else execFileSync("mkfifo", [file]);
+      const before = snapshot(root);
+      const sibling = join(root, "old/README.md");
+      const mode = lstatSync(sibling).mode & 0o777;
+      if (process.platform !== "win32" && process.getuid?.() !== 0) chmodSync(sibling, 0);
+      registry.script.clearRequests();
+      try {
+        const ran = await run(root, ["migrate", "./old", "out"], options);
+        assert.equal(ran.code, 1);
+        assert.equal(ran.stdout, "");
+        assert.equal(ran.stderr, `spex migrate: ./old/meta.yaml: is a ${kind} — replace it with a regular format 2 manifest\n`);
+      } finally { if (process.platform !== "win32") chmodSync(sibling, mode); }
+      assert.deepEqual(snapshot(root), before);
+      assert.equal(existsSync(options.home), false);
+      assert.deepEqual(registry.script.requests, []);
+    });
+  }
+});
+
+test("cli-27: migrate names source links including a trailing slash and the real-folder remedy works", async (t) => {
+  const root = folder("migration-source-link");
+  const options = { offline: true, noHome: true, home: join(root, "unused-home") };
+  legacy(join(root, "old"));
+  try { symlinkSync(join(root, "old"), join(root, "linkkit"), process.platform === "win32" ? "junction" : "dir"); }
+  catch (error) {
+    if (["EPERM", "EACCES", "ENOTSUP"].includes((error as NodeJS.ErrnoException).code ?? "")) return t.skip("Links unavailable");
+    throw error;
+  }
+  const before = snapshot(root);
+  registry.script.clearRequests();
+  for (const source of ["linkkit", "linkkit/"]) {
+    const ran = await run(root, ["migrate", source, "out"], options);
+    assert.equal(ran.code, 1);
+    assert.equal(ran.stdout, "");
+    assert.equal(ran.stderr, `spex migrate: ${source} is a link — pass the real format 2 release folder\n`);
+    assert.deepEqual(snapshot(root), before);
+  }
+  const corrected = await run(root, ["migrate", "old", "out"], options);
+  assert.equal(corrected.code, 0, corrected.stderr);
+  assert.equal(parseYaml(readFileSync(join(root, "out/meta.yaml"), "utf8")).format, 3);
+  const after = snapshot(root);
+  for (const path of Object.keys(after)) if (path.startsWith("out/")) delete after[path];
+  assert.deepEqual(after, before);
   assert.equal(existsSync(options.home), false);
   assert.deepEqual(registry.script.requests, []);
 });

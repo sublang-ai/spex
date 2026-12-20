@@ -775,6 +775,40 @@ test("cli-15: install refreshes a folder's edited skill and list flags a version
   assert.doesNotMatch(broken, /release refused/, "[cli-6] no word of the library's own");
 });
 
+test("cli-15: locked path manifest problems each get one applicable remedy", async () => {
+  const dir = workingFolder(join(SCRATCH, "path-manifest-remedies"));
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages:\n  acme/kit: {path: kit}\n`);
+  const folder = join(dir, "kit");
+  const meta = manifestOf("acme/kit", "1.0.0", ["skills/kit"]);
+  await makeRelease(folder, meta, skillFiles("kit", "1.0.0"));
+  await ok(dir, "install");
+  const file = join(folder, "meta.yaml");
+  const missing = "missing version — add a full version such as version: 1.0.0";
+  const extra = 'unknown field "extra"';
+  for (const [fields, refusal, listing] of [
+    [{ format: 4 }, "format 4 is from a newer Spex — update Spex", "format 4 is from a newer Spex — update Spex"],
+    [{ format: "3" }, "format must be a number — write format: 3 without quotes",
+      "format must be a number — write format: 3 without quotes, then spex update"],
+    [{ version: undefined, extra: true }, `${missing}; meta.yaml: ${extra} — fix its meta.yaml, then retry`,
+      `${missing}; ${extra} — fix kit/meta.yaml, then spex update`],
+  ] as const) {
+    writeFileSync(file, stringifyYaml({ ...meta, ...fields }));
+    const before = snapshot(dir);
+    for (const command of ["install", "update"]) {
+      const ran = await spex(dir, command);
+      assert.equal(ran.code, 1);
+      assert.equal(ran.stdout, "");
+      assert.equal(ran.stderr, `spex ${command}: acme/kit: kit is not a package: meta.yaml: ${refusal}\n`);
+      assert.deepEqual(snapshot(dir), before);
+    }
+    const listed = await ok(dir, "list");
+    assert.ok(listed.endsWith(`\nacme/kit changed in kit: its meta.yaml cannot be read: ${listing}\n`), listed);
+    assert.deepEqual(snapshot(dir), before);
+  }
+  writeFileSync(file, stringifyYaml(meta));
+  await ok(dir, "update");
+});
+
 test("cli-15: update separates version changes, lock repairs and rewritten specs", async () => {
   const dir = workingFolder(join(SCRATCH, "update-report"));
   mkdirSync(join(dir, "specs"));

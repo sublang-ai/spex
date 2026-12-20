@@ -64,7 +64,7 @@ import {
 } from "../lib/environment/index.js";
 import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
 import type { AuthScope } from "../lib/git-host.js";
-import { incompatibleReleases, legacyFolder, missingRequestedFolder, shown, type Environment, type ReadRequests } from "./environment.js";
+import { incompatibleReleases, legacyFolder, missingRequestedFolder, packageProblems, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
 import { LOCK_RECOVERY, lockedVersionFailure, versionFailure, yankLines } from "./versions.js";
 
@@ -164,7 +164,7 @@ const KEPT = "installing failed; the last files stay: ";
  * no package; a Git repository holding none; no versions found in time. */
 function resolvePhrase(error: ResolveError): string | null {
   const pkg = error.packageName ?? "a package";
-  const { path, git, rev, folderMissing, found, issues } = error.detail;
+  const { path, git, rev, folderMissing, found, issues, releaseIssues } = error.detail;
   const where = git !== undefined ? `${gitShown(git)} at ${rev}${path ? `, folder ${path}` : ""}` : path;
   const fix = git !== undefined ? "fix its git, rev or path in spex.yaml" : "fix its path in spex.yaml";
   switch (error.kind) {
@@ -181,7 +181,7 @@ function resolvePhrase(error: ResolveError): string | null {
           ? `${pkg} at ${rev} uses format 2 — choose a Git revision with a format 3 release`
           : legacyFolder(path!).message;
       }
-      return `${pkg}: ${where} is not a package: ${issues} — fix its meta.yaml, then retry`;
+      return `${pkg}: ${where} is not a package: ${releaseIssues ? packageProblems(releaseIssues) : issues}`;
     case "bound":
       return "no versions found that fit every package in time — loosen a version in spex.yaml, then spex update";
     default:

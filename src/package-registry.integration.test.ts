@@ -799,6 +799,12 @@ test("cli-18: manifest refusals identify the missing file or the exact field to 
   const preview = ["publish", "acme/tool", "--dry-run"];
   rmSync(file);
   await refused(f, preview, `${folder}/meta.yaml: file is missing — add the package manifest`);
+  const missing = "missing version — add a full version such as version: 1.0.0";
+  const extra = 'unknown field "extra" — fix it, then retry';
+  writeFileSync(file, stringify({ ...meta, version: undefined, extra: true }));
+  for (const args of [preview, ["export", "acme/tool"]]) {
+    await refused(f, args, `${folder}/meta.yaml: ${missing}; ${folder}/meta.yaml: ${extra}`);
+  }
   for (const [field, line, cause] of [
     ["format", "", "missing format — add format: 3"],
     ["format", "format:", "format has no value — write format: 3"],

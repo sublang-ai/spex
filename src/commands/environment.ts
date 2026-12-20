@@ -173,15 +173,33 @@ export function refuseInvalidManifestYaml(folder: string, issues: readonly Issue
   if (yaml) throw new Refusal(`${folder.replace(/\/$/, "")}/meta.yaml: ${yaml.message} — fix it, then retry`);
 }
 
+/** A field's own correction takes precedence over the command's fallback.
+ * Keep issues separate: one specific correction says nothing about the next. */
+export function releaseProblem(issue: Issue, fallback: string): string {
+  const { rule, path, message } = issue;
+  if (rule === "format" || rule === "version" || rule === "missing-manifest"
+    || rule === "manifest-read" || rule === "manifest-kind"
+    || (rule === "language" && path?.startsWith("spec/"))
+    || (rule === "provides" && message.startsWith("provides is an empty list — "))) return message;
+  return `${message} — ${fallback}`;
+}
+
+export function packageProblems(issues: readonly Issue[]): string {
+  return issues.map((issue) => {
+    const file = issue.path ? `${issue.path}: ` : "";
+    return file + releaseProblem(issue, issue.path === "meta.yaml" ? "fix its meta.yaml, then retry" : "fix it, then retry");
+  }).join("; ");
+}
+
 /** Name the affected files in an authored release, including its translations. */
 export function releaseRefusal(folder: string, issues: readonly Issue[]): Refusal {
   refuseInvalidManifestYaml(folder, issues);
   if (issues.some((issue) => issue.rule === "format" && issue.format === 2)) return legacyFolder(folder);
   const root = folder.replace(/\/$/, "");
-  const causes = issues.map(({ path, message }) => `${path ? `${root}/${path}` : root}: ${message}`);
-  const guided = issues.some(({ rule, path }) => rule === "format" || rule === "version" || rule === "missing-manifest"
-    || (rule === "language" && path?.startsWith("spec/")));
-  return new Refusal(causes.join("; ") + (guided ? "" : " — fix it, then retry"));
+  return new Refusal(issues.map((issue) => {
+    const file = issue.path ? `${root}/${issue.path}` : root;
+    return `${file}: ${releaseProblem(issue, "fix it, then retry")}`;
+  }).join("; "));
 }
 
 export function incompatibleReleases(name: string, releases: IncompatibleReleasesError["releases"]): Refusal {
@@ -351,8 +369,7 @@ export class Environment {
   async registryRefusal(error: unknown, context: { origin: string; scope: AuthScope; operation?: "read" | "publish"; version?: string }): Promise<Refusal> {
     if (error instanceof Refusal) return error;
     if (error instanceof FormatError) {
-      const issues = error.issues.map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message)).join("; ");
-      return new Refusal(`the package is not ready: ${issues} — fix its meta.yaml, then retry`);
+      return new Refusal(`the package is not ready: ${packageProblems(error.issues)}`);
     }
     if (!(error instanceof RegistryError)) return new Refusal(`${error instanceof Error ? error.message : String(error)} — retry`);
     if (error instanceof IncompatibleReleasesError) return incompatibleReleases(error.packageName!, error.releases);

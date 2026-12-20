@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `@sublang/spex/environment` adds optional `SpecPlacement.choice`, `SpecPlacement.blockedBy` and `RegistryError.archiveLimitBytes`, the `pending` inspection state and the required `ExportReport.changed` flag.
+- `@sublang/spex/environment` adds optional `SpecPlacement.choice`, `SpecPlacement.blockedBy`, `RegistryError.archiveLimitBytes`, `ResolveErrorDetail.releaseIssues` and `Staleness.folderIssues` (on a stale lock), the `pending` inspection state and the required `ExportReport.changed` flag.
 - `spex migrate <source> <destination>` converts a format 2 package
   folder offline into a separate format 3 copy. Review embedded paths
   and public entries before publishing under a new version.

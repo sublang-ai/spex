@@ -148,10 +148,20 @@ function migrationManifest(bytes: Buffer | undefined): Record<string, unknown> {
 export async function migrateRelease(source: string, destination: string): Promise<MigrationReport> {
   source = resolve(source);
   destination = resolve(destination);
+  const root = await lstat(source);
+  if (!root.isDirectory()) {
+    const link = root.isSymbolicLink();
+    throw new FormatError([{ path: source, rule: link ? "link" : "folder", message: link
+      ? "is a link — pass the real format 2 release folder"
+      : "a release must be a directory, not a file or link" }], "migration");
+  }
   await checkDestination(source, destination);
   let raw: Record<string, unknown> | undefined;
   const { files, data, directories, issues } = await captureFolder(source, {
-    version: 2, checkManifest(bytes) { raw = migrationManifest(bytes); },
+    version: 2, checkManifest(bytes, issue) {
+      if (issue) throw new FormatError([issue], "migration");
+      raw = migrationManifest(bytes);
+    },
   }).catch((error) => {
     if (error.path === join(source, "meta.yaml") && (error.code === "EACCES" || error.code === "EPERM")) {
       throw new FormatError([{ path: "meta.yaml", rule: "manifest-read", message: "cannot read file — check read permissions" }], "migration");

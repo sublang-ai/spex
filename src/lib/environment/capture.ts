@@ -35,7 +35,7 @@ export function excluded(path: string, name: string, directory: boolean, layout:
       && CHECKS.some((check) => name === `${id}.${check}.test.ts`));
 }
 
-type LegacyLayout = { version: 2; checkManifest: (bytes: Buffer | undefined) => void };
+type LegacyLayout = { version: 2; checkManifest: (bytes: Buffer | undefined, issue?: Issue) => void };
 
 /** Retain bytes when validation or conversion needs the exact files
  * that were captured. A link at an excluded name is still a link. */
@@ -61,13 +61,18 @@ export async function captureFolder(dir: string, layout: LegacyLayout | 3, retai
     if (!relative && layout !== 3) {
       // Migration must diagnose the captured manifest before even an
       // unreadable sibling can obscure it. Read each file only once.
+      let manifestIssue: Issue | undefined;
       const index = names.indexOf("meta.yaml");
       if (index >= 0) {
         names.splice(index, 1);
         const stat = await lstat(join(dir, "meta.yaml"));
         if (stat.isFile()) await captureFile("meta.yaml", stat.mode);
+        else {
+          const kind = stat.isSymbolicLink() ? "a link" : stat.isDirectory() ? "a directory" : "a special file";
+          manifestIssue = { path: "meta.yaml", rule: "manifest-kind", message: `is ${kind} — replace it with a regular format 2 manifest` };
+        }
       }
-      layout.checkManifest(data.get("meta.yaml"));
+      layout.checkManifest(data.get("meta.yaml"), manifestIssue);
     }
     for (const name of names) {
       const path = relative ? `${relative}/${name}` : name;
