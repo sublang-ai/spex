@@ -32,6 +32,9 @@ export SPEX_TLAPM="$HOME/.local/tlapm/bin/tlapm"
 
 Set `SPEX_TLAPM` in the shell that starts your agent, or in your shell profile.
 
+The `guard` skill checks these tools before it drafts, tells you what is missing, and offers to install Java and the proof system for you.
+It installs only what you agree to.
+
 Spex downloads its model checker, TLC, on the first run.
 [What `spex verify` needs](guards.md#what-spex-verify-needs) has the details.
 

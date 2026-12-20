@@ -248,6 +248,9 @@ If the proof check runs with `SPEX_TLAPM` unset, the report reads `Proofs: not a
 Spex still tests your code.
 The result is `Inconclusive` unless the code reveals a higher-priority result.
 
+The `guard` skill checks Node, `spex`, Java and the proof system before it drafts, and offers to install what is missing: Java through your package manager and the build above outside your project.
+It installs only what you agree to in the conversation, and Spex itself still downloads no proof system.
+
 If discovery fails, run the executable named by `SPEX_TLAPM` with `--version` and `--where` in the same environment.
 Spex shows the first and last nonempty lines of standard error when they differ.
 Some TLAPM builds run `ps` at startup.

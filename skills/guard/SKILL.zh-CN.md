@@ -5,12 +5,12 @@ license: Apache-2.0
 compatibility: 需要支持 verify --full、--revise、--keep（包括证明陈述）和 approve 的 spex 命令，Node 22.15 或更新版本以及 Java 11 或更高版本。实际检查证明需要通过 SPEX_TLAPM 指定 TLAPM。没有 TLAPM 时，Spex 可以复用检查记录中已被接受的证明。需要能由 JavaScript 模块驱动的代码或可供探针记录的测试。独立起草需要子代理。让守卫跟上变更或恢复过去的缺陷需要 Git。
 metadata:
   author: sublang-ai
-  version: "3.13.2"
+  version: "3.14.0"
 ---
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
-<!-- skill-atlas:source sha256=3fa94cf415627b67754986cda658fd70b1889c439153b8abf0115d174fe432b7 own=0bdfcd45d53f88d9cb5a57ab55342bcb10851d6fc08202768690bc12d65ba208 -->
+<!-- skill-atlas:source sha256=f9452b6eb536e4a24339ba6aa14ef7862d16569a96bff2e91824e0bbcfbbe99a own=1a9fc25cbfb29778d00115f8cac28d331624fc55badcc35d60cc73a49c08ee7c -->
 > 本文件是 `SKILL.md` 的简体中文译本，供人阅读；代理加载的是 `SKILL.md`。
 
 # Guard
@@ -46,19 +46,19 @@ TLC 从全新的起点出发，让每个**记录序列**走过模型，代码在
 | `Inconclusive` | 检查无法得出结论，例如超时、某个用例在不涉及代码时不成立、转译之间不一致、规则在任何一步都不适用、证明未被接受、某个序列没有重现或不完整、测试失败、绑定失败，或者某个代理改了它不得改的东西 |
 | `Rule proved, code validated` | TLC 在已声明的值上检查了模型到达的每个状态，模型从不给出规则禁止的效果。证明系统对任意值证明了每个模型都遵守规则，并且各份转译一致。在代码上，经由模块把模型的每一步各引发了一次，或者测试记录的每个序列都是完整的，并且代码在每条记录上都给出了模型的效果 |
 
+## 前提条件
+
+在步骤 1 之前，按 [references/prerequisites.zh-CN.md](references/prerequisites.zh-CN.md) 所述检查一次这些工具，并提议安装缺少的工具。只安装用户在本次对话中同意安装的东西。
 在项目根目录下以 `spex verify` 和 `spex approve` 运行命令；未安装 `spex` 时，以 `npx @sublang/spex verify` 和 `npx @sublang/spex approve` 运行。
 起草前检查 `spex verify --help` 是否列出 `--full`、`--revise` 和 `--keep`。使用 `npx` 时，检查 `npx @sublang/spex verify --help`。没有 `--revise` 的 CLI 会在无人要求时调用 `SPEX_AGENT` 指名的代理。
 若缺少任何一个选项，报告缺少的选项以及 `spex --version` 或 `npx @sublang/spex --version` 的输出。就此停止，不要切换构建。
 若项目无法信任某份检查记录，运行 `spex verify --full <guard>`。
 由 `spex verify --revise` 调用 `SPEX_AGENT` 指名的代理时，确保代理路径下的 `spex` 命令指向选定的构建。
 仅升级 CLI 无需重新检查模型和证明。只要记录格式受支持且模型摘要相符，Spex 就能复用检查结果。
-`spex` 命令需要 Node 22.15 或更新版本。
-`spex verify` 还需要 Java 11 或更高版本，取自 `JAVA_HOME`，否则取路径上的 `java`；`spex approve` 不需要。
+`spex` 命令需要 Node 22.15 或更新版本。`spex verify` 还需要 Java 11 或更高版本，取自 `JAVA_HOME`，否则取路径上的 `java`；`spex approve` 不需要。
 它第一次运行时会下载它锁定的那一个 TLC，即 TLC 2.19，并检查其摘要；在连不上它的机器上，由用户把 `SPEX_TLC_JAR` 设为一份副本。
-检查证明需要证明系统。由用户安装 TLAPM，并把 `SPEX_TLAPM` 设为它的 `tlapm` 可执行文件。
-Spex 不用其他任何方式寻找证明系统，也不下载任何证明系统。
-如果实际检查证明时没有可用的 TLAPM，证明不被接受，Spex 仍会检查代码。
-除非 Spex 报告了优先级更高的问题，否则结果是 `Inconclusive`。
+检查证明需要证明系统，即 `SPEX_TLAPM` 指名的 `tlapm` 可执行文件。Spex 不用其他任何方式寻找证明系统，也不下载任何证明系统。
+如果实际检查证明时没有可用的 TLAPM，证明不被接受，Spex 仍会检查代码。除非 Spex 报告了优先级更高的问题，否则结果是 `Inconclusive`。
 
 ## 角色
 
@@ -210,7 +210,7 @@ Drafter 拿到的是条目、声明、TLA+ 形式的声明、转译的形式和�
 | 行 | 下一步 |
 | --- | --- |
 | `Cannot be checked — guards/<guard>/translations/<name>.tla…: <cause>` | 把这一行连同它下面打印的内容转给该转译的 Drafter，让它仅凭这个原因改正形式，然后再运行。一次运行会打印每份转译的错误 |
-| `Cannot be checked — <another file, an item, Java or TLC>: <cause>` | 改正被指出的东西，或请用户安装缺少的东西，然后再运行 |
+| `Cannot be checked — <another file, an item, Java or TLC>: <cause>` | 改正被指出的东西，或按[前提条件](#前提条件)所述提议安装缺少的东西，然后再运行 |
 | `On the model: Rule broken on the model — …` | 用平实的话展示 TLC 找到的序列，按下文对照代码和规则核查。Spex 没有在代码上运行这个序列 |
 | `Cases, without the code: <n> cases, <m> translations, <k> failures` | 对照代码和规则核查每个失败的步骤。如果某一步暴露了代码违规，保留草稿，展示这一步，停止起草并按[违规或对保证有争议](#违规或对保证有争议)处理。否则，若对用例有疑问，先向用户核实，再把被指出的每份转译和已有的证明文件移到项目外的新文件夹中，不交给 Drafter |
 | `Translations against each other: … they differ at step <k> of this sequence` | 报告会打印一个**区分序列**：按下文裁定它 |
@@ -324,7 +324,7 @@ TLC 找到了一个序列，在它之后，说明代码所做之事的模型给�
    Spex 按名字顺序检查文件，遇到第一个失败就停止。
 
 实际检查证明需要 TLAPM。
-如果运行报告没有证明系统，请用户把 `SPEX_TLAPM` 设为可用的 `tlapm` 可执行文件，再次运行；或者在报告中说明草稿尚未检查，然后进入步骤 6。
+如果运行报告没有证明系统，按[前提条件](#前提条件)所述提议安装它，再次运行；或者在报告中说明草稿尚未检查，然后进入步骤 6。
 
 `Proofs: accepted — the proof system <v> proved, for any values, …` 表示每个证明文件都被接受：进入步骤 6。
 `Proofs: not accepted — <reason>` 说明 Spex 为何无法检查证明，或指出第一个未被接受的证明文件及其原因。

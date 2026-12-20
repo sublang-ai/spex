@@ -3377,7 +3377,7 @@ test('the zh-CN catalog holds every text the page looks up, and no other (skill-
   assert.deepEqual(Object.keys(catalog.messages).filter((k) => !keys.has(k)), [], 'zh-CN entries the page never looks up');
 });
 
-// agent-skills-7, agent-skills-8, agent-skills-14, agent-skills-18, agent-skills-20 and agent-skills-24 (specs/packages/agent-skills.md).
+// agent-skills-7, agent-skills-8, agent-skills-14 (with agent-skills-27), agent-skills-18, agent-skills-20 and agent-skills-24 (specs/packages/agent-skills.md).
 describe('the repository\'s skills', () => {
   const SKILLS = path.join(REPO, 'skills');
   const DESCRIPTION_MAX = 1024; // Agent Skills specification: description at most 1024 characters
@@ -4116,6 +4116,43 @@ describe('the repository\'s skills', () => {
     assert.match(instep, /do not switch builds[^\n]*commit what you revised[^\n]*proofs await a compatible CLI/);
     assert.match(String(guard.frontmatter.compatibility), /fresh proof check needs [^.]*\bSPEX_TLAPM\b/);
     assert.match(String(guard.frontmatter.compatibility), /reuse accepted proofs from the check record without TLAPM/);
+
+    // agent-skills-27: the tools checked once before Step 1, installed only on the person's agreement.
+    const prerequisites = text.slice(text.indexOf('\n## Prerequisites\n'), text.indexOf('\n## Roles\n'));
+    assert.ok(prerequisites.length > 0 && text.indexOf('\n## Prerequisites\n') < text.indexOf('\n### Step 1:'), 'a Prerequisites part before Step 1');
+    assert.match(prerequisites, /Before Step 1, check the tools once and offer to install what is missing, as \[references\/prerequisites\.md\]\(references\/prerequisites\.md\) says\. Install only what the person agrees to in this conversation\./);
+    assert.match(guardZh, /^## 前提条件$/m);
+    assert.match(guardZh, /在步骤 1 之前，按 \[references\/prerequisites\.zh-CN\.md\]\(references\/prerequisites\.zh-CN\.md\) 所述检查一次这些工具，并提议安装缺少的工具。只安装用户在本次对话中同意安装的东西。/);
+    assert.match(text, /`Cannot be checked — <another file, an item, Java or TLC>: <cause>` \| Correct what is named, or offer to install what is missing as in \[Prerequisites\]\(#prerequisites\)/);
+    assert.match(proofs, /If the run reports no proof system, offer to install it as in \[Prerequisites\]\(#prerequisites\) and run again, or report the drafts as unchecked and go on to Step 6\./);
+    assert.doesNotMatch(text, /[Hh]ave the person (?:install|set `SPEX_TLAPM`)|The person installs TLAPM/, 'no text leaves the installs to the person alone');
+    const [prereqEn, prereqZh] = [reference('prerequisites.md'), reference('prerequisites.zh-CN.md')];
+    for (const key of ['node --version', 'spex verify --help', '"$JAVA_HOME/bin/java" -version', 'java -version', '"$SPEX_TLAPM" --version', 'SPEX_TLC_JAR',
+      'tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz', 'tlapm-1.6.0-pre-arm64-darwin.tar.gz', 'tlapm --version', 'spex verify --revise', 'SPEX_AGENT', '<tlapm>',
+      'npx @sublang/spex', 'export SPEX_TLAPM="$HOME/.local/tlapm/bin/tlapm"']) {
+      for (const [name, guide] of [['en', prereqEn], ['zh-CN', prereqZh]]) assert.ok(guide.includes('`' + key + '`'), `${name} prerequisites name ${key}`);
+    }
+    for (const guide of [prereqEn, prereqZh]) {
+      assert.ok(guide.includes('https://github.com/tlaplus/tlapm/releases/tag/1.6.0-pre'), 'the rolling build\'s release page');
+      assert.ok(guide.includes('tar -xz -C ~/.local'), 'unpacked outside the project');
+    }
+    assert.match(prereqEn, /Check the tools once, before Step 1, and change nothing while you check\./);
+    assert.match(prereqEn, /In one message, tell the person what you found, with each version, and what is missing\.\nFor each missing tool, say what you would install, from where and to where, and ask\./);
+    assert.match(prereqEn, /Install only what the person agrees to in this conversation\.\nA request to guard a behavior or draft a guard is no such agreement; a request that asks you to install the prerequisites is\./);
+    assert.match(prereqEn, /Where no person answers, as when `spex verify --revise` calls you through `SPEX_AGENT`, install nothing and say in your output what is missing\./);
+    assert.match(prereqEn, /package manager the machine already has[^\n]*administrator rights or a password, give the person the command instead of running it/);
+    assert.match(prereqEn, /For a host with no such build, say so[^\n]*proofs unchecked, as Step 5 says/);
+    assert.match(prereqEn, /Never switch the `spex` build/);
+    assert.match(prereqEn, /reaches neither your later commands nor your subagents\.\nPass `SPEX_TLAPM`[^\n]*on every `spex verify` you run, and give the same `tlapm` path in the Prover prompt's `<tlapm>` field\./);
+    assert.match(prereqEn, /shell profile; add it yourself only if they ask\.\nCheck again and report the versions found\./);
+    assert.match(prereqEn, /- Java: `spex verify` cannot check the guard\. Say so and stop\.\n- The proof system: go on, and report the proofs as unchecked/);
+    assert.match(prereqZh, /在步骤 1 之前检查一次这些工具，检查时不做任何改动/);
+    assert.match(prereqZh, /只安装用户在本次对话中同意安装的东西。\n要求守护某项行为或起草守卫并不等于这种同意/);
+    assert.match(prereqZh, /没有人应答时[^\n]*什么也不要安装，并在输出中说明缺少什么/);
+    assert.match(prereqZh, /需要管理员权限或密码时，把命令交给用户，不要自己运行/);
+    assert.match(prereqZh, /绝不切换 `spex` 构建/);
+    assert.match(prereqZh, /只有在用户要求时才由你添加。\n再检查一次，报告找到的版本/);
+    assert.match(prereqZh, /- Java：`spex verify` 无法检查守卫。如实说明并停止。\n- 证明系统：继续进行[^\n]*报告证明尚未检查/);
   });
 
   test('guard routes new and returning users to evidence from real tests (agent-skills-14)', () => {
