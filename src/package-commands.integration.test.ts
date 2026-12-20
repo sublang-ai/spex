@@ -1392,6 +1392,40 @@ test("cli-26: a first export reads its description and license from the project,
   assert.ok(placed.files.some((file) => file.path === "spec/hello.md"), "[cli-23] the original has no suffix");
 });
 
+test("cli-26: first export reports each source spec problem once before requesting a description", async () => {
+  const dir = project();
+  const source = "./specs/packages/hello.md";
+  const args = ["export", "acme/hello", "--spec", source];
+  const heading = 'the first heading must be "# hello: <Title>"';
+  const sections = ["Intent", "External Behavior", "Verification"].map((title) => `missing required "## ${title}" section`);
+  const duplicate = SPEC_MD.replace("# hello: Hello", "# hello").replace("## Verification", "### hello-1\n\nAgain.\n\n## Verification");
+  for (const [content, problems] of [
+    [duplicate, [heading, "item ID hello-1 is defined 2 times"]],
+    ["# hello: Hello\n\nJust text.\n", sections],
+    ["", [heading, ...sections]],
+    [Buffer.from([0, 0xff, 0x80, 0]), [heading, ...sections]],
+  ] as const) {
+    writeFileSync(join(dir, source), content);
+    const before = snapshot(dir);
+    for (const extra of [[], ["--description", "A greeting"]]) {
+      const ran = await spex(dir, ...args, ...extra);
+      assert.equal(ran.code, 1);
+      assert.equal(ran.stdout, "");
+      assert.equal(ran.stderr, `spex export: --spec ${source}: ${problems.join("; ")} — fix the spec, then retry\n`);
+      assert.deepEqual(snapshot(dir), before, "[cli-23] refused inputs stay unchanged");
+      assert.equal(existsSync(join(dir, "spex-packages")), false);
+    }
+  }
+  writeFileSync(join(dir, source), SPEC_MD.replace(/## Intent[\s\S]*?## External Behavior/, "## Intent\n\n## External Behavior"));
+  const missing = await spex(dir, ...args);
+  assert.equal(missing.code, 1);
+  assert.match(missing.stderr, /pass --description <text>/);
+  assert.equal(existsSync(join(dir, "spex-packages")), false);
+  await ok(dir, ...args, "--description", "A greeting");
+  const release = await readPublishableRelease(join(dir, "spex-packages/acme/hello"));
+  assert.equal(release.manifest.description, "A greeting");
+});
+
 test("cli-26: export refuses each rule before writing anything", async () => {
   const dir = project();
   const skillAt = (name: string, text: string): void => {
@@ -1407,7 +1441,7 @@ test("cli-26: export refuses each rule before writing anything", async () => {
   skillAt("marked", "﻿---\nname: marked\ndescription: Marked\n---\n");
   skillAt("colon", "---\nname: colon\ndescription: Greets: whoever asks\n---\n");
   writeFileSync(join(dir, "specs/packages/other.md"), "# other\n\n## Intent\n\nOther.\n");
-  writeFileSync(join(dir, "specs/packages/plain.md"), "# plain\n\nNo intent heading.\n");
+  writeFileSync(join(dir, "specs/packages/plain.md"), "# plain: Plain\n\n## Intent\n\n## External Behavior\n\n## Verification\n");
   const links = process.platform !== "win32";
   if (links) {
     skillAt("linked", "---\nname: linked\ndescription: Linked\n---\n");

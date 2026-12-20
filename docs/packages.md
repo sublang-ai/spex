@@ -387,6 +387,9 @@ applet route. Their installed files provide no execution isolation.
   Agent Skills name. It lands at `skills/<name>/`.
 - The `--spec` file must be named `<pkg>.md`. It lands at
   `spec/<pkg>.md`. A package holds at most one original spec.
+  Start it with `# <pkg>: <Title>` and use each item ID once.
+  On a first export, Spex reports problems in the source file before
+  asking for a missing description.
 - A citation to a spec in `spex-packages/` or placed by this folder's
   install becomes its release address, `spex:<org>/<pkg>#<id>`. A citation
   to a spec of no package loses its link and keeps its words. A decision

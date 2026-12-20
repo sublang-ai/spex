@@ -33,6 +33,7 @@ import {
   rewriteForRelease,
   serializeManifest,
   type CitationWarning,
+  type Issue,
   type ReleaseManifest,
 } from "../lib/environment/index.js";
 import { captureFolderSync } from "../lib/environment/capture.js";
@@ -418,6 +419,21 @@ function filePiece(path: string, bytes: string | Buffer): Piece {
 const issuesText = (issues: readonly { path?: string; message: string }[]): string =>
   issues.map((issue) => `${issue.path ? `${issue.path}: ` : ""}${issue.message}`).join("; ");
 
+/** The release copy does not exist yet. Lint reports a duplicate at every
+ * definition, but those findings describe one problem in the source. */
+function firstSpecRefusal(folder: string, name: string, file: string, issues: Issue[]): Refusal {
+  const source = new Set<string>();
+  const other: Issue[] = [];
+  for (const issue of issues) {
+    if (issue.path !== `spec/${name}.md`) other.push(issue);
+    else if (issue.rule === "package/heading") source.add(`the first heading must be "# ${name}: <Title>"`);
+    else source.add(issue.message.replace(/(?: across specs\/)? \(meta-\d+\)$/, ""));
+  }
+  if (!source.size) return releaseRefusal(folder, other);
+  const cause = `--spec ${file}: ${[...source].join("; ")} — fix the spec, then retry`;
+  return new Refusal(other.length ? `${cause}\n${releaseRefusal(folder, other).message}` : cause);
+}
+
 /** Put a staged piece at its place, the one standing there moved aside
  * first and back where the move in fails. */
 function swap(from: string, to: string, aside: string): void {
@@ -536,7 +552,6 @@ export const exportPackage: Command = async (args) => {
     description = options.description
       ?? flagged[0]?.description
       ?? (spec !== null ? intentParagraph(spec.text) : undefined);
-    if (!description?.trim()) refuse("no description in the first skill's SKILL.md or under the spec's Intent heading — pass --description <text>");
     const licenseFile = join(root, "LICENSE");
     if (isFile(licenseFile)) licenseText = readFileSync(licenseFile);
     license = options.license ?? detectLicense(licenseText?.toString("utf8"));
@@ -560,10 +575,10 @@ export const exportPackage: Command = async (args) => {
   let manifest: ReleaseManifest;
   if (kept === null) {
     manifest = {
-      format: 3, org, name, version: "0.1.0", description: description!, license: license!, dependencies: {}, main: supplied,
+      format: 3, org, name, version: "0.1.0", description, license: license!, dependencies: {}, main: supplied,
       ...(options.language !== undefined ? { language: options.language } : {}),
     };
-    pieces.push(filePiece("README.md", `# ${pkg}\n\n${description}\n`));
+    if (description) pieces.push(filePiece("README.md", `# ${pkg}\n\n${description}\n`));
     if (licenseText) pieces.push(filePiece("LICENSE", licenseText));
     pieces.push(filePiece("meta.yaml", serializeManifest(manifest)));
   } else {
@@ -592,9 +607,12 @@ export const exportPackage: Command = async (args) => {
   }
   try { manifest = validateRelease(data, pkg, directories); }
   catch (error) {
-    if (error instanceof FormatError) throw releaseRefusal(folder, error.issues);
-    throw error;
+    if (!(error instanceof FormatError)) throw error;
+    if (kept === null && options.spec !== undefined) throw firstSpecRefusal(folder, name, options.spec, error.issues);
+    throw releaseRefusal(folder, error.issues);
   }
+  // A description cannot repair a malformed spec. Check the release first.
+  if (kept === null && !description?.trim()) refuse("no description in the first skill's SKILL.md or under the spec's Intent heading — pass --description <text>");
 
   // Everything is staged beside the folder: a first export's folder is
   // renamed into place whole; a later one's pieces are swapped in one by
