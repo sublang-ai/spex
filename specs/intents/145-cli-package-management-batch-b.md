@@ -16,7 +16,7 @@ Retain behavior required by design and explain each such case in the report.
 
 ## Deliverables
 
-- [ ] Evidence for all 25 findings on the unchanged batch A revision, identifying cases already fixed or changed (task 1).
+- [x] Evidence for all 25 findings on the unchanged batch A revision, identifying cases already fixed or changed (task 1).
 - [ ] Actionable YAML, request, manifest, export and publication diagnostics (tasks 2–8).
 - [ ] Usable migration reports, command suggestions and version advice, including R1 (tasks 9–12).
 - [ ] Accurate removal, placement, link and account messages (tasks 13–16).
@@ -30,7 +30,7 @@ Check each message against [[cli-13](../packages/cli.md#cli-13)].
 Change the usage block only if a finding requires it, together with its verbatim test [[cli-21](../packages/cli.md#cli-21)] [[cli-15](../packages/cli.md#cli-15)].
 Record by ID the correction's location, spec item and test, or evidence that the behavior already holds or is intentional, with the commands and results in the task commit.
 
-1. [ ] Replay every finding and subcase before any fixes on `2f3e3561a334d8167aa65c5ddc0002eb67feb1e7`. Record the baseline here by ID, including partial fixes, differences from the report and intermittent results.
+1. [x] Replay every finding and subcase before any fixes on `2f3e3561a334d8167aa65c5ddc0002eb67feb1e7`. Record the baseline here by ID, including partial fixes, differences from the report and intermittent results.
 2. [ ] E26, E42, E65 — Give one useful YAML diagnosis with file and location or repeated key across export, publish, migration, requests and locks. Check the denied write separately for a temporary path or runtime text [[cli-18](../packages/cli.md#cli-18)].
 3. [ ] E41, E66 — Distinguish unreadable input from invalid requests. Show what to write for an empty file, absent or quoted format, missing or empty packages, scalar request, trailing registry slash and malformed language. Keep the request rules [[environments-2](../packages/environments.md#environments-2)].
 4. [ ] E27, E50 — Distinguish a missing manifest, absent `format`, quoted `"3"`, formats 1 and 4, and missing or numeric `version` such as `1.0`. Identify invalid translation tags, duplicates and reuse of the original language separately [[environments-1](../packages/environments.md#environments-1)].
@@ -47,6 +47,43 @@ Record by ID the correction's location, spec item and test, or evidence that the
 15. [ ] E64, E72 — Name the actual blocking file or provider and give a remedy for blocked placements and waiting links. Distinguish an absent package from an already locked provider on install and list [[cli-6](../packages/cli.md#cli-6)] [[environments-41](../packages/environments.md#environments-41)].
 16. [ ] E88, E89 — Retain the explicit registry or Space and origin on retry after denial or expiry [[cli-10](../packages/cli.md#cli-10)]. Clarify logout for an unknown Space versus a known signed-out account and compare registry logout [[cli-11](../packages/cli.md#cli-11)]. Preserve separate grants and service display names [[cli-22](../packages/cli.md#cli-22)] ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)).
 17. [ ] R3 — Qualify the unavailable-language warning in `docs/packages.md` so `add` covers the named package [[cli-2](../packages/cli.md#cli-2)] and `update` retains its scope [[cli-5](../packages/cli.md#cli-5)]. Add one Unreleased line in `CHANGELOG.md` describing the additive fields, checking the optionality of `SpecPlacement.choice` and `ExportReport.changed` against the exported types. Verify the entire candidate and record all dispositions here.
+
+### Task 1 baseline
+
+Built the unchanged batch A revision with Node 25.8.0 and ran Spex 5.0.0 in scratch projects and homes against the local registry.
+The completed runs including controls comprise 183 CLI invocations, 80 exiting 0 and 103 exiting 1.
+No refusal changed project files.
+Batch A corrected parts of E65 and E66, leaving work in every finding.
+The extra guidance seen in E44 and E63 predates batch A.
+The `npm run test:affected` preflight exited 1 with a missing script on both the baseline and the planning branch.
+
+| ID | Exit | Observation |
+| --- | --- | --- |
+| E19 | 0, 1 | All signed-in previews listed paths without sizes, totals or upload caveats. Upload caught a duplicate, 3,000 extra files, 25 MiB expanded and a 300 KiB README. Of 15 oversized uploads, 14 gave no figure for the archive limit and one returned an invalid HTTP 503 response. The reported unreadable 413 did not recur. Keep preview scope and registry codes [[cli-9](../packages/cli.md#cli-9)] [[environments-89](../packages/environments.md#environments-89)]. |
+| E20 | 1, 0 | Missing requested and default folders both suggested export. Export succeeded but preview failed again until the request pointed to the export. |
+| E21 | 1, 0 | Both identity refusals suggested the other name. Publish then found no folder and export asked for a skill or spec. Moving the folder let preview pass. |
+| E22 | 1 | First export blamed the absent release and a staged path for the bad heading, repeating the duplicate ID twice. The corrected source exported successfully. |
+| E23 | 1 | Malformed, empty and binary specs all prompted for a description. Supplying one exposed the missing sections. |
+| E26 | 1 | Both export and publish repeated the YAML parser's sentences for bad indentation and a duplicate license key without locating the error. |
+| E27 | 1 | Missing format, quoted `"3"`, 4 and 1 got the same mapping error. Missing and numeric `1.0` versions appeared as `null` and `1`. The missing manifest message named it twice. |
+| E29 | 0 | Refresh with `fr` silently kept `en` and changed no file. Description and license flags produced a notice. Keep the original tag [[cli-23](../packages/cli.md#cli-23)]. |
+| E30 | 1 | Invalid and missing skill names got the same cause. An empty destination blocked first export. Neither `--playbook` nor `--applet` explained manual entry. Invalid `main` lacked allowed forms and retired `mode` cited an internal decision. |
+| E41 | 1 | Parsed requests still read as unreadable. Absent format appeared as `null`, absent packages as a mapping error, quoted format as unsupported, and neither the trailing slash nor `zh_CN` got a correction. Keep the refusals [[environments-2](../packages/environments.md#environments-2)]. |
+| E42 | 1 | An open map at list, tab indentation at search and a malformed migration manifest exposed parser wording without line numbers. |
+| E43 | 1 | Format 3 drew seven secondary layout errors, format 1 got the awkward format comparison and a file drew both an absolute path and a missing-manifest error. Keep refusal without a destination [[cli-24](../packages/cli.md#cli-24)]. |
+| E44 | 0, 1 | Migration kept the source intact and printed all 12 mappings (five unchanged), raw removed metadata and both warnings on stdout without the replacement step. A larger applet printed 4,000 identity rows. Keep the mappings and metadata [[environments-79](../packages/environments.md#environments-79)]. Bare preview listed both siblings and did give the publish syntax. The copy suggested changing identity, while the original correctly advised replacement or a path change. |
+| E47 | 1, 0 | All five spellings pointed only to help. Both `-V` and `--version` printed 5.0.0. |
+| E50 | 1 | Reusing original `en` and malformed `zh_CN` both produced “invalid or repeated” and called the folder invalid. A distinct `zh-Hans` translation passed. |
+| E63 | 0 | List omitted the spec after deletion and in a fresh clone. Only the clone got the closing install hint. Install placed both copies. A missing path gave “files missing” at list and the path at install without repair advice. |
+| E64 | 0 | Install and list both suggested adding already installed `co-org/co-rules` 1.1.0, blocked by `co-amy/co-rules`. A genuinely absent provider got the same advice. |
+| E65 | 1 | Broken lock and request YAML still leaked parser text. Batch A (`936fc6b1`) fixed the denied write. In a read-only project add named `spex.yaml` and the remedy, omitted the temporary path and preserved request and lock bytes [[cli-18](../packages/cli.md#cli-18)]. |
+| E66 | 1 | Batch A (`6e0abad7`) already showed the scalar request as `{version: ^0.1.0}` [[environments-2](../packages/environments.md#environments-2)]. The unreadable-file prefix, empty file, empty `packages:` and trailing slash still need guidance. |
+| E68 | 0 | Both aliases left the removed comment above a separate `{}` or the next request. Other keys and comments survived and list parsed the result. |
+| E71 | 0 | Add suggested scaffold alone. Scaffold omitted install and list omitted the spec. Install then placed it. |
+| E72 | 0 | Add, list and install blamed an existing `co-rules.md`. The actual blocker was a regular file at `specs/packages`, preserved byte for byte. |
+| E73 | 1 | Both aliases kept the typed prefix but treated no file, malformed and versioned names like a valid unrequested name. Neither created a file. |
+| E88 | 1 | With another project default, denial and expiry dropped the explicit target for both purposes. Used live registry denial and a controlled loopback service for Space denial and both expiries. |
+| E89 | 0, 1 | In a fresh home registry logout succeeded and unknown Space logout refused. After sign-in and logout both repeated logouts succeeded, using the controlled service for Space sign-in. The registry descriptor and unlisted Space host explain the different names in `whoami` [[cli-22](../packages/cli.md#cli-22)]. |
 
 ## Verification
 
