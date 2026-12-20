@@ -35,6 +35,7 @@ import {
   exportEnvironment,
   FormatError,
   gitSource,
+  gunzip,
   install,
   InstallError,
   InstalledTreeBusyError,
@@ -45,7 +46,9 @@ import {
   parseRequests,
   parseRequirement,
   portablePathIssues,
+  preparePublication,
   publishRelease,
+  readTar,
   readLock,
   readReleaseFolder,
   RegistryClient,
@@ -387,6 +390,45 @@ test("environments-93: a publication reads each file once for what it checks and
     fs.readFileSync = realReadFileSync;
     syncBuiltinESMExports();
   }
+});
+
+test("environments-93: an explicitly supplied org and license change only their own values in the captured meta.yaml", async () => {
+  const dir = await makeRelease(join(scratchDir("spex-supplied-"), "kit"),
+    manifestOf("kit/kit", "1.0.0", ["skills/kit"]), skillFiles("kit"));
+  const metaOf = (archive: Uint8Array): string =>
+    Buffer.from(readTar(gunzip(archive)).find((entry) => entry.path === "kit/meta.yaml")!.data).toString("utf8");
+  const mainList = "main:\r\n  - skills/kit\r\n";
+  const write = (text: string): void => writeFileSync(join(dir, "meta.yaml"), text);
+
+  // The values already supplied: the captured bytes go up unchanged,
+  // CRLF line endings and comments included.
+  const same = `format: 3\r\norg: acme # the owner\r\nname: kit\r\nversion: 1.0.0\r\ndescription: Kit\r\nlicense: MIT\r\n${mainList}`;
+  write(same);
+  assert.equal(metaOf((await preparePublication(dir, { org: "acme", license: "MIT" })).archive), same,
+    "[environments-93] supplied values the manifest holds change no byte");
+
+  // Other values: only their text changes; an absent license is a line
+  // of its own in the file's line ending.
+  write(`format: 3\r\norg: 'kit' # the owner\r\nname: kit\r\nversion: 1.0.0\r\ndescription: Kit\r\n${mainList}`);
+  const prepared = await preparePublication(dir, { org: "acme", license: "Apache-2.0" });
+  assert.equal(metaOf(prepared.archive),
+    `format: 3\r\norg: "acme" # the owner\r\nname: kit\r\nversion: 1.0.0\r\ndescription: Kit\r\n${mainList}license: "Apache-2.0"\r\n`,
+    "[environments-93] only the supplied values' text changes");
+  assert.equal(`${prepared.manifest.org}/${prepared.manifest.name}`, "acme/kit");
+
+  // An org another field is tied to by an alias cannot be set alone:
+  // the publication is refused, never sent as another package.
+  write(`format: 3\norg: &owner kit\nname: *owner\nversion: 1.0.0\ndescription: Kit\nlicense: MIT\n${mainList.replaceAll("\r\n", "\n")}`);
+  await assert.rejects(preparePublication(dir, { org: "acme", license: "MIT" }),
+    (error: unknown) => error instanceof FormatError && error.issues.some((issue) => issue.path === "meta.yaml" && /org/.test(issue.message)),
+    "[environments-93] an aliased org is refused rather than renaming the package");
+
+  // A license written as a block scalar is refused, as is a flow mapping
+  // lacking a supplied field.
+  write(`format: 3\norg: kit\nname: kit\nversion: 1.0.0\ndescription: Kit\nlicense: |\n  MIT\n${mainList.replaceAll("\r\n", "\n")}`);
+  await assert.rejects(preparePublication(dir, { org: "acme", license: "Apache-2.0" }), FormatError);
+  write(`{format: 3, org: kit, name: kit, version: 1.0.0, description: Kit, main: [skills/kit]}\n`);
+  await assert.rejects(preparePublication(dir, { org: "acme", license: "MIT" }), FormatError);
 });
 
 test("environments-20: version requirements admit and refuse the table's versions", async () => {

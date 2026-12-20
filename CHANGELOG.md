@@ -254,6 +254,16 @@ These bugs affected 8.0.0-beta.2.
   uploaded from another, so a change made and undone while the release
   was read could leave the checked bytes apart from those uploaded.
   Reading a release folder anywhere now checks the bytes it lists.
+- A publication that supplies its own org and license, as the app's
+  publishing does, changes only those values in the captured
+  `meta.yaml`: their text is replaced, or added as a line in the file's
+  own line ending, and every other byte goes up as read. Before, the whole
+  manifest was written anew, turning CRLF into LF and dropping its
+  layout, and a manifest whose `name` was an alias of its `org` went up
+  as another package. A manifest whose org or license is an anchor, an
+  alias, a tagged or multi-line value, or a flow mapping lacking one is
+  now refused with a message naming the field. The packed archive is
+  also compared with the captured files before anything is uploaded.
 - An install, and `removeExports()` in `@sublang/spex/environment`, no
   longer write over or remove a skill folder you put in
   `.claude/skills/` or `.agents/skills/` where Spex had placed a skill of
