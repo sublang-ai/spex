@@ -6,19 +6,18 @@ readings goes up unchecked. The two removals are one defect, the archive
 built from a second reading that nothing checks.
 
 diff --git a/src/lib/environment/archive.ts b/src/lib/environment/archive.ts
-index 53d29c48..8898f31e 100644
 --- a/src/lib/environment/archive.ts
 +++ b/src/lib/environment/archive.ts
-@@ -12,7 +12,7 @@ import { readFile } from "node:fs/promises";
- import { join } from "node:path";
- import { parseDocument } from "yaml";
+@@ -13,7 +13,7 @@ import { join } from "node:path";
+ import { isDeepStrictEqual } from "node:util";
+ import { isMap, isScalar, parseDocument, Scalar, type YAMLMap } from "yaml";
  
 -import { checkRelease, FormatError, parseManifestText, portablePathIssues, publishIssues, readReleaseData, sha256Hex, type Issue, type Manifest, type ReleaseFile } from "./format.js";
 +import { checkRelease, FormatError, parseManifestText, portablePathIssues, publishIssues, readPublishableRelease, readReleaseData, sha256Hex, type Issue, type Manifest, type ReleaseFile } from "./format.js";
  import type { RegistrySource } from "./registry.js";
  import { gunzip, gzip, readTar, writeTar } from "./tar.js";
  
-@@ -94,19 +94,10 @@ export interface PublicationFields { org: string; license: string }
+@@ -155,19 +155,10 @@ export function setPublicationFields(data: Uint8Array, publication: PublicationF
   * reading, so a release whose folder changed while it was read, as one
   * file edited after its reading and another before it, goes nowhere. */
  export async function preparePublication(dir: string, publication?: PublicationFields): Promise<{ source: Manifest; manifest: Manifest; files: ReleaseFile[]; archive: Uint8Array }> {
@@ -42,13 +41,21 @@ index 53d29c48..8898f31e 100644
    const meta = captured.find((file) => file.path === "meta.yaml")!;
    const parsed = parseManifestText(meta.data.toString("utf8"));
    if (!parsed.manifest || parsed.issues.length) throw new FormatError(parsed.issues);
-@@ -121,10 +112,7 @@ export async function preparePublication(dir: string, publication?: PublicationF
-     meta.data = Buffer.from(doc.toString({ lineWidth: 0 }));
+@@ -179,18 +170,7 @@ export async function preparePublication(dir: string, publication?: PublicationF
+     meta.data = Buffer.from(setPublicationFields(meta.data, publication));
    }
    const archive = packFiles(source.name, captured);
 -  const checked = unpackRelease(archive, source.name);
 -  const issues = [...checked.issues, ...(checked.manifest ? publishIssues(checked.manifest) : [])];
 -  if (!checked.manifest || issues.length) throw new FormatError(issues, "publishing");
+-  // The archive holds exactly the captured files, as captured but for
+-  // the supplied fields in meta.yaml: what is uploaded is what was checked.
+-  const packed = new Map(checked.files.map((file) => [file.path, file]));
+-  const differs = captured.length !== packed.size || captured.some((file) => {
+-    const entry = packed.get(file.path);
+-    return !entry || entry.sha256 !== sha256Hex(file.data) || entry.executable !== file.executable;
+-  });
+-  if (differs) throw new FormatError([{ rule: "archive", message: "the packed release differs from the captured files" }], "publishing");
 -  return { source, manifest: checked.manifest, files: checked.files, archive };
 +  return { source, manifest: release.manifest, files: release.files, archive };
  }

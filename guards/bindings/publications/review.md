@@ -27,7 +27,7 @@ Not driven, and so not observed:
 - a folder that a path request in `spex.yaml` names, which the command takes in place of `spex-packages/<org>/<pkg>/` and checks alike;
 - a publication refused for another reason, signed out, an org the account may not publish to, a missing license or description, or an unavailable registry: each refuses before anything is sent;
 - a rewrite of the folder while the release is captured, between the capture's first reading of the files and its reading of each file again, which the capture refuses as a source changed while preparing;
-- an explicitly supplied org, which `spex publish` never supplies;
+- an explicitly supplied org, which `spex publish` never supplies, and which `preparePublication()` sets in the captured `meta.yaml` alone, refusing a manifest where another field, as a `name` aliased to the org, would change with it;
 - a host's publication through the library's `publishRelease()`, which is given no package name and uploads the captured release under the name its own `meta.yaml` gives, so environments-74 does not speak of it.
 
 ## The code the rule depends on
