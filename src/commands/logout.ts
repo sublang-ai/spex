@@ -37,7 +37,7 @@ export const logout: Command = async (args) => {
     return;
   }
   const entry = home ? instanceAt(home, target.origin) : undefined;
-  if (!entry) throw new Refusal(`${hostOf(target.origin)}: not signed in on this computer — spex whoami`);
+  if (!entry) throw new Refusal(`Space ${hostOf(target.origin)} is not listed in this home — check the address and SPEX_HOME`);
   const name = nameOf(entry);
   if (!signedIn(entry)) {
     console.log(`Already signed out at ${name}.`);

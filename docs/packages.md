@@ -547,12 +547,17 @@ spex logout --registry https://spex.sublang.ai
   to `spex publish` for one invocation.
 - `spex login` signs in with a code in your browser: it prints an
   address and a code, and waits until you approve or deny there, or the
-  code expires. Ctrl-C stops it and saves nothing.
+  code expires. After denial or expiry, the retry command keeps the
+  registry or Space you named and `--force` if you used it.
+  Ctrl-C stops the wait and saves nothing.
 - A sign-in you already have is reported and kept; `--force` replaces
   it. Signing in to a registry adds no Space.
 - `spex whoami` prints only the selected registry account, with
   `@<login>` or `signed out`. Use `spex whoami --space <url>` to inspect
-  a Space account separately; `(default)` marks the home's default Space.
+  a Space account separately. `(default)` marks the home's default Space.
+  A registry supplies its display name. A Space uses the name saved
+  in your home. Either falls back to the host, including a nondefault
+  port, so the same address can appear under two names.
 
   ```text
   Registry  Spex Space  @me
@@ -561,7 +566,9 @@ spex logout --registry https://spex.sublang.ai
 - `spex logout` signs out of the one it acts on. Signing out of a
   registry keeps your Space sign-ins, and signing out of a Space keeps
   your registry sign-in. A Space you signed out of stays listed as
-  `signed out`.
+  `signed out`. Logout succeeds if the registry or a listed Space is
+  already signed out. If the Space is missing from this home, logout
+  exits with status 1. Check the Space address and `SPEX_HOME`.
 - Public packages need no sign-in. Private packages and publishing need
   a registry sign-in on the computer running the command.
 - A `<url>` is just the address, like `https://spex.sublang.ai`: the

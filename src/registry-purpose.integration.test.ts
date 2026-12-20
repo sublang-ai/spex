@@ -11,7 +11,7 @@ import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
-import { installPackedCli } from "./testing/packed-cli.test.js";
+import { installPackedCli, runPackedCli } from "./testing/packed-cli.test.js";
 import { makeRelease, startStandinRegistry } from "./testing/index.js";
 import { fileCredentialStore, GitHostClient, HostError } from "./lib/git-host.js";
 import { environmentRegistry, ensureBuiltinRequest, installRegistryOrder, parseLock, prepareBuiltinEnvironment, rehomeBuiltinLock, parseRequests, PUBLIC_REGISTRY_ORIGIN, publishRelease, RegistryClient, requestsDigest, serializeLock } from "./lib/environment/index.js";
@@ -30,7 +30,7 @@ function runCli(entry: string, home: string, cwd: string, ...args: string[]): Pr
   return new Promise((resolve, reject) => { child.on("error", reject); child.on("close", (code) => resolve({ code, out })); });
 }
 
-test("cli-17: the packed CLI and shared clients isolate registry purpose at the same origin", async () => {
+test("cli-17: the packed CLI and shared clients isolate registry purpose at the same origin", async (t) => {
   const scratch = mkdtempSync(join(tmpdir(), "spex-purpose-"));
   const home = join(scratch, "home");
   const work = join(scratch, "work");
@@ -97,6 +97,16 @@ test("cli-17: the packed CLI and shared clients isolate registry purpose at the 
     const { cli: entry } = installPackedCli(scratch);
     const run = (...args: string[]) => runCli(entry, home, work, ...args);
     writeFileSync(join(work, "spex.yaml"), `format: 2\nregistry: ${origin}\nspace: https://private.example\npackages: {}\n`);
+    await t.test("cli-11: a fresh home has no listed Space even at the registry's address", async () => {
+      assert.deepEqual(await run("logout", "--registry", origin), { code: 0, out: "Already signed out at Registry.\n" });
+      const host = new URL(origin).host;
+      assert.deepEqual(await runPackedCli(entry, work, home, ["logout", "--space", origin]), {
+        code: 1, stdout: "", stderr: `spex logout: Space ${host} is not listed in this home — check the address and SPEX_HOME\n`,
+      });
+      assert.equal((await run("whoami", "--registry", origin)).out, "Registry  Registry  signed out\n");
+      assert.equal((await run("whoami", "--space", origin)).out, `Space  ${host}  signed out\n`);
+      assert.equal(existsSync(join(home, "home.yaml")), false);
+    });
     const login = await run("login");
     assert.equal(login.code, 0, login.out);
     assert.match(login.out, /^Signed in at Registry as @reader\.$/m, "[cli-10] the registry named by its descriptor, the login in whoami's grammar");
@@ -161,10 +171,29 @@ test("cli-17: the packed CLI and shared clients isolate registry purpose at the 
     assert.deepEqual(await space.read(), spacePair);
     assert.equal(readFileSync(join(home, "home.yaml"), "utf8"), storedHome);
     rejectRegistry = false;
+    const other = join(scratch, "different-default");
+    mkdirSync(other);
+    const manifest = "format: 2\nregistry: http://127.0.0.1:9\npackages: {}\n";
+    writeFileSync(join(other, "spex.yaml"), manifest);
     for (const [code, cause] of [["access_denied", "denied"], ["expired_token", "expired"]] as const) {
       deviceRefusal = code;
       const flow = await client.startDeviceSignIn();
       await assert.rejects(flow.done, (error: unknown) => error instanceof HostError && error.cause === cause);
+      for (const [dir, name, ...args] of [
+        [work, "Registry"],
+        [other, "Registry", "--registry", origin],
+        [other, "Space", "--space", origin, "--force"],
+      ]) {
+        const start = requests.length;
+        const failed = await runPackedCli(entry, dir, home, ["login", ...args]);
+        assert.equal(failed.code, 1, failed.stdout);
+        const retry = ["spex", "login", ...args].join(" ");
+        assert.equal(failed.stderr, `spex login: not signed in: the code ${cause === "denied" ? "was denied" : "expired"} at ${name} — ${retry} to try again\n`);
+        const devices = requests.slice(start).filter(({ path }) => path === "/api/v1/auth/device");
+        assert.deepEqual(devices.map(({ body }) => body.scope), [name === "Space" ? "space" : "registry"]);
+      }
+      assert.equal(readFileSync(join(other, "spex.yaml"), "utf8"), manifest);
+      assert.equal(readFileSync(join(home, "home.yaml"), "utf8"), storedHome);
       assert.equal(await registry.read(), null, "[git-host-40] failed device sign-in stores nothing");
       assert.deepEqual(await space.read(), spacePair);
     }
@@ -178,9 +207,10 @@ test("cli-17: the packed CLI and shared clients isolate registry purpose at the 
     const logout = await run("logout");
     assert.equal(logout.code, 0, logout.out);
     assert.equal(logout.out, "Signed out at Registry.\n", "[cli-11] one line, the registry by its name");
+    assert.deepEqual(await run("logout"), { code: 0, out: "Already signed out at Registry.\n" });
     const unlisted = await run("logout", "--space", "http://127.0.0.1:9");
     assert.equal(unlisted.code, 1);
-    assert.equal(unlisted.out, "spex logout: 127.0.0.1:9: not signed in on this computer — spex whoami\n", "[cli-11] a Space not signed in here refused, naming whoami");
+    assert.equal(unlisted.out, "spex logout: Space 127.0.0.1:9 is not listed in this home — check the address and SPEX_HOME\n");
     assert.equal((await run("whoami")).out, "Registry  Registry  signed out\n", "[cli-12] the registry signed out, with Space available only through its explicit target");
     assert.equal(await registry.read(), null);
     assert.deepEqual(await space.read(), spacePair);
@@ -188,7 +218,10 @@ test("cli-17: the packed CLI and shared clients isolate registry purpose at the 
     assert.ok(requests.filter((request) => request.path.startsWith("/api/v1/auth/")).every((request) => request.body.scope === "registry" || request.body.scope === "space"));
     const spaceClient = new GitHostClient({ url: origin, label: "old", credentials: space });
     assert.equal((await spaceClient.me()).login, "reader");
-    await spaceClient.signOut();
+    assert.deepEqual(await run("logout", "--space", origin), { code: 0, out: "Signed out at Space.\n" });
+    assert.deepEqual(await run("logout", "--space", origin), { code: 0, out: "Already signed out at Space.\n" });
+    assert.equal((await run("whoami", "--space", origin)).out, "Space  Space  signed out (default)\n");
+    assert.equal(await space.read(), null);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     rmSync(scratch, { recursive: true, force: true });

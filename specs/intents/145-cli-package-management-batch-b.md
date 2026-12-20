@@ -19,7 +19,7 @@ Retain behavior required by design and explain each such case in the report.
 - [x] Evidence for all 25 findings on the unchanged batch A revision, identifying cases already fixed or changed (task 1).
 - [x] Actionable YAML, request, manifest, export and publication diagnostics (tasks 2–8).
 - [x] Usable migration reports, command suggestions and version advice, including R1 (tasks 9–12).
-- [ ] Accurate removal, placement, link and account messages (tasks 13–16).
+- [x] Accurate removal, placement, link and account messages (tasks 13–16).
 - [ ] The guide and changelog corrections from R3 and a verified disposition for every finding and follow-up (task 17).
 
 ## Tasks
@@ -65,7 +65,8 @@ Record by ID the correction's location, spec item and test, or evidence that the
    Batch A already gave the closing install hint in fresh clones with cold and warm caches. E63 now shows the missing spec there and after deletion, with no language or link claims until placement. List and install distinguish a missing source folder from a missing manifest and give both remedies [[cli-13](../packages/cli.md#cli-13)]. E71 names both steps in the original hint. List shows the spec pending after scaffold and install places it [[cli-15](../packages/cli.md#cli-15)].
 15. [x] E64, E72 — Name the actual blocking file or provider and give a remedy for blocked placements and waiting links. Distinguish an absent package from an already locked provider on install and list [[cli-6](../packages/cli.md#cli-6)] [[environments-41](../packages/environments.md#environments-41)].
    Both remained on batch A. E64 keeps add advice for absent packages. For locked ones, install and list explain what keeps the spec out and distinguish a competing request from a dependency. E72 identifies the file occupying the folder path. The packed CLI tests follow both remedies through to the restored link or placed spec [[cli-15](../packages/cli.md#cli-15)].
-16. [ ] E88, E89 — Retain the explicit registry or Space and origin on retry after denial or expiry [[cli-10](../packages/cli.md#cli-10)]. Clarify logout for an unknown Space versus a known signed-out account and compare registry logout [[cli-11](../packages/cli.md#cli-11)]. Preserve separate grants and service display names [[cli-22](../packages/cli.md#cli-22)] ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)).
+16. [x] E88, E89 — Retain the explicit registry or Space and origin on retry after denial or expiry [[cli-10](../packages/cli.md#cli-10)]. Clarify logout for an unknown Space versus a known signed-out account and compare registry logout [[cli-11](../packages/cli.md#cli-11)]. Preserve separate grants and service display names [[cli-22](../packages/cli.md#cli-22)] ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)).
+   Both remained on batch A. E88 keeps the target and any `--force` on retry. E89 retains the tested refusal for an unlisted Space and explains which address and home to check. A listed Space and a registry already signed out still succeed. The guide explains the different names at one address, and the packed CLI checks both purposes [[cli-17](../packages/cli.md#cli-17)].
 17. [ ] R3 — Qualify the unavailable-language warning in `docs/packages.md` so `add` covers the named package [[cli-2](../packages/cli.md#cli-2)] and `update` retains its scope [[cli-5](../packages/cli.md#cli-5)]. Add one Unreleased line in `CHANGELOG.md` describing the additive fields, checking the optionality of `SpecPlacement.choice` and `ExportReport.changed` against the exported types. Verify the entire candidate and record all dispositions here.
 
 ### Task 1 baseline

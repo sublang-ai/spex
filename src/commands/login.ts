@@ -20,15 +20,15 @@ import { Interrupted, options, Refusal, type Command } from "./run.js";
 
 /** A sign-in that ended without an account, as one phrase ending in
  * what to do (cli-13). */
-function signInCause(error: unknown, name: string): string {
-  if (!(error instanceof HostError) || error.cause === undefined) return `not signed in: ${hostCause(error, name, "spex login to try again")}`;
+function signInCause(error: unknown, name: string, retry: string): string {
+  if (!(error instanceof HostError) || error.cause === undefined) return `not signed in: ${hostCause(error, name, retry)}`;
   switch (error.cause) {
-    case "denied": return `not signed in: the code was denied at ${name} — spex login to try again`;
-    case "expired": return `not signed in: the code expired at ${name} — spex login to try again`;
+    case "denied": return `not signed in: the code was denied at ${name} — ${retry}`;
+    case "expired": return `not signed in: the code expired at ${name} — ${retry}`;
     case "account": return `not signed in: this computer is signed in at ${name} as @${error.words} — sign in there as @${error.words}`;
-    case "stopped": return `not signed in: your sign-in at ${name} changed meanwhile — spex login to try again`;
+    case "stopped": return `not signed in: your sign-in at ${name} changed meanwhile — ${retry}`;
     case "unreachable": return `not signed in: ${name} could not be reached — check the connection, then retry`;
-    default: return `not signed in: ${name} refused the sign-in${error.words ? ` (${error.words})` : error.code ? ` (${error.code})` : ""} — spex login to try again`;
+    default: return `not signed in: ${name} refused the sign-in${error.words ? ` (${error.words})` : error.code ? ` (${error.code})` : ""} — ${retry}`;
   }
 }
 
@@ -52,6 +52,7 @@ export const login: Command = async (args, interrupt) => {
   const home = readHome(dir);
   const { target, scope } = authTarget(home, values);
   const origin = target.origin;
+  const command = values.space === undefined && values.registry === undefined ? "spex login" : `spex login --${scope} ${origin}`;
   // A registry is named by its own descriptor, a Space by its home entry
   // (cli-22).
   let name = scope === "registry" ? await registryName(dir, origin) : nameOf(target);
@@ -84,9 +85,7 @@ export const login: Command = async (args, interrupt) => {
       }
     }
     if (held) {
-      // The command that signs in again here, the target named as given.
-      const target = values.space !== undefined ? ` --space ${origin}` : values.registry !== undefined ? ` --registry ${origin}` : "";
-      console.log(`Already signed in at ${name} as @${login} — spex login${target} --force signs in again`);
+      console.log(`Already signed in at ${name} as @${login} — ${command} --force signs in again`);
       return;
     }
   }
@@ -118,6 +117,7 @@ export const login: Command = async (args, interrupt) => {
     return listedAccount && listedAccount.id !== account.id ? anotherAccountError(listedAccount.login) : null;
   };
 
+  const retry = `${command}${values.force ? " --force" : ""} to try again`;
   let flow: DeviceSignIn | undefined;
   let stopped = false;
   // An interrupt ends the wait for the flow's start at once: no token
@@ -141,7 +141,7 @@ export const login: Command = async (args, interrupt) => {
         starting.then((late) => late.cancel(), () => undefined);
         throw new Interrupted("interrupted; nothing recorded");
       }
-      throw new Refusal(signInCause(error, name));
+      throw new Refusal(signInCause(error, name, retry));
     }
     if (stopped) {
       flow.cancel();
@@ -155,7 +155,7 @@ export const login: Command = async (args, interrupt) => {
       account = await flow.done;
     } catch (error) {
       if (stopped) throw new Interrupted("interrupted; nothing recorded");
-      throw new Refusal(signInCause(error, name));
+      throw new Refusal(signInCause(error, name, retry));
     }
   } finally {
     release();

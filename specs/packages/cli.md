@@ -201,11 +201,15 @@ When `spex login [--registry <url> | --space <url>] [--force]` runs, the CLI sha
 - registry login reads the public descriptor [[environments-39](environments.md#environments-39)], stores only its registry credential and records no Space;
 - explicit Space login keeps the instance account/default registration and same-account admission rules and saves the Git address when the Space reports one, advancing the home to format 3 on the first such write [[storage-2](storage.md#storage-2)];
 - an existing selected credential is reported without replacement unless `--force`, and a replaced credential is revoked after successful replacement;
+- after denial or expiry, name the service [[cli-22](#cli-22)] and give the retry command, keeping the explicit `--registry` or `--space` with its canonical origin and retaining `--force` if supplied. Leave the target implicit for a default login.
 - a failed flow preserves its prior credential, rolling back a Space sign-in that could not be recorded only while its issued pair still stands [[storage-66](storage.md#storage-66)].
 
 #### cli-11
 
-When `spex logout [--registry <url> | --space <url>]` runs, the CLI shall revoke and remove only the selected purpose's credential [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin with registry purpose [[environments-38](environments.md#environments-38)], marking `home.yaml` signed out only for an explicit Space logout [[storage-2](storage.md#storage-2)], and refusing both flags together before any request ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)).
+When `spex logout [--registry <url> | --space <url>]` runs, the CLI shall revoke and remove only the selected purpose's credential [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin with registry purpose [[environments-38](environments.md#environments-38)], marking `home.yaml` signed out only for an explicit Space logout [[storage-2](storage.md#storage-2)], and refusing both flags together before any request ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)):
+
+- For a registry without a credential or a listed Space already signed out, succeed with `Already signed out at <name>.` using the service name [[cli-22](#cli-22)].
+- For a Space absent from this home, refuse without registering it. Name the host [[cli-22](#cli-22)], explain that the Space is unlisted here and suggest checking the address and `SPEX_HOME`.
 
 #### cli-12
 
@@ -356,7 +360,12 @@ When the packed CLI runs `publish` in a scratch environment with stand-in regist
 
 #### cli-17
 
-When the packed CLI installed into a scratch prefix runs `login`, `whoami` and `logout` against a scoped service fixture at one origin, the integration suite shall assert registry login by default, explicit Space login recording the reported Git address and preserving the other grant, mutually exclusive target flags refused, an existing credential reported unless forced, no Space registration from registry login [[cli-10](#cli-10)], `whoami` printing the registry account by default or the selected account alone with a flag, each by display name with `@<login>` or `signed out`, marking the default Space on its explicit report, without secrets [[cli-12](#cli-12)] [[cli-22](#cli-22)], and registry logout preserving the Space credential and home entry [[cli-11](#cli-11)].
+When the packed CLI installed into a scratch prefix runs `login`, `whoami` and `logout` against a scoped service fixture at one origin, the integration suite shall verify the two accounts independently:
+
+- Check registry login by default, explicit Space login recording the reported Git address and preserving the other grant, mutually exclusive target flags refused, an existing credential reported unless forced and no Space registration from registry login [[cli-10](#cli-10)].
+- Deny and expire codes at an explicit registry and Space different from the project's default registry. Check the retry's purpose and origin, including a forced retry with a prior grant, and the unchanged account state [[cli-10](#cli-10)].
+- Check `whoami` prints the registry account by default or the selected account alone with a flag, each by display name with `@<login>` or `signed out`, marking the default Space on its explicit report, without secrets [[cli-12](#cli-12)] [[cli-22](#cli-22)]. Check that registry logout preserves the Space credential and home entry [[cli-11](#cli-11)].
+- Compare logout in a fresh home and after signing out. Check the refusal and remedy only for an unlisted Space and successful repeat logout for both purposes [[cli-11](#cli-11)]. Check the signed-out reports [[cli-12](#cli-12)] against the registry descriptor, unlisted host and recorded Space name [[cli-22](#cli-22)].
 
 #### cli-8
 
