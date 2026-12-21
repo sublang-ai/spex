@@ -5,7 +5,8 @@
 import { resolve } from "node:path";
 import { stringify } from "yaml";
 import { FormatError, migrateRelease } from "../lib/environment/index.js";
-import { releaseRefusal } from "./environment.js";
+import { within } from "../lib/environment/source-path.js";
+import { releaseRefusal, shown } from "./environment.js";
 import { parsed, Refusal, type Command } from "./run.js";
 
 export const migrate: Command = async (args) => {
@@ -20,6 +21,11 @@ export const migrate: Command = async (args) => {
       if (issue?.rule === "folder" && issue.path === resolve(source!)) throw new Refusal(`${source} is not a folder — pass a format 2 release folder`);
       if (issue?.rule === "link" && issue.path === resolve(source!)) throw new Refusal(`${source} ${issue.message}`);
       throw releaseRefusal(source!, error.issues);
+    }
+    if ((error.code === "EACCES" || error.code === "EPERM") && typeof error.path === "string" && within(resolve(source!), error.path)) {
+      const path = shown(resolve(source!), error.path);
+      const file = path === "." ? source : `${path} in ${source}`;
+      throw new Refusal(`cannot read ${file} — check read permissions, then retry`);
     }
     if (error.code === "ENOENT") throw new Refusal(`${source} has no format 2 release — check the source folder`);
     if (error.code === "EINVAL") throw new Refusal(`${destination} must be outside the source folder`);

@@ -27,8 +27,9 @@ Task 18 corrected F23 and F57 and verified package, skill and spec repair report
 Task 19 corrected F24, F33 and F52 and verified version moves, yank explanations and first-lock reports.
 Task 20 corrected F25, F32 and F34 and verified the suggested add, remove and update commands.
 Task 21 corrected F22 and completed F36, verifying request review and upgrades from registry, local and Git sources.
+Task 22 completed F38 and corrected F42, verifying read failures and project selection from child folders.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 22–25, independent review of the complete change and delivery remain pending.
+Tasks 23–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -82,7 +83,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 19. [x] F24, F33, F52 — Explain downgrades, yanked replacements and incidental moves across commands. Distinguish newly locked packages from edits to requests [[cli-5](../packages/cli.md#cli-5)].
 20. [x] F25, F32, F34 — Correct guidance for the project root, a leading `@`, dependency-only removal and a package argument to update [[cli-13](../packages/cli.md#cli-13)].
 21. [x] F22, F36 — Check the upgrade advice against actual selections, aliases and sources. Replace placeholders and jargon and show when to migrate a path source [[cli-25](../packages/cli.md#cli-25)].
-22. [ ] F38, F42 — Diagnose unreadable requests, locks and migration inputs by path. Prevent a directory named `spex.yaml` from silently selecting a parent project [[cli-1](../packages/cli.md#cli-1)].
+22. [x] F38, F42 — Diagnose unreadable requests, locks and migration inputs by path. Prevent a directory named `spex.yaml` from silently selecting a parent project [[cli-1](../packages/cli.md#cli-1)].
 23. [ ] F39, F40 — Cover missing, empty and invalid migration arguments, displayed destinations and the treatment of manifest comments [[cli-24](../packages/cli.md#cli-24)].
 24. [ ] F58, F61 — Distinguish unexpected server replies from connection failures and local sign-out from confirmed remote revocation [[cli-11](../packages/cli.md#cli-11)] [[cli-13](../packages/cli.md#cli-13)].
 25. [ ] F56 — Correct the misplaced beta note, reconcile the changelog and guides with the patch, and complete the verification below. Account for all 54 IDs and subcases, including the baseline differences, in the final report.
@@ -410,6 +411,15 @@ Both findings remained on `ce080fb7`. #505 changed request validation and #509 i
 | --- | --- |
 | F22 | `requests.ts` and `environment.ts` link the package page and call for edits only where a selection or obsolete alias key exists [[environments-80](../packages/environments.md#environments-80)] [[cli-13](../packages/cli.md#cli-13)]. Plain format 1 and format 2 with `select` both required review. Following the page to 1.0.0 and its `meta.yaml`, removing selections after comparison and changing `check` to `skills/check` where needed let explicit update replace the old lock and place the expected skills. |
 | F36 | The same guidance names the local folder and explains when to run `spex migrate` from the root, review the copy and change the path. Git requests identify the revision and any subfolder [[cli-25](../packages/cli.md#cli-25)]. List and install preserved the mixed project. Migration kept the original intact and update locked the reviewed copy. A separate local Git replay locked the reviewed revision and subfolder and installed its skill. |
+
+### Task 22 results for request review
+
+#505 changed request validation. #509 corrected the unreadable `spex.yaml` message and checked the migration manifest first. On `ce080fb7`, neither batch covered lock read failures, nested migration inputs or a directory at the child manifest path. The package guide now explains how to restore access and keep commands in the intended project.
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F38 | `environment.ts` and `list.ts` identify the blocked input and give the read remedy even on explicit update. `migrate.ts` names the entry within the supplied source and keeps copy failures distinct [[cli-13](../packages/cli.md#cli-13)] [[cli-24](../packages/cli.md#cli-24)]. Packed tests deny reads of each project file and a nested skill file and folder, check unchanged inputs and no partial copy, then restore access and retry [[cli-18](../packages/cli.md#cli-18)] [[cli-27](../packages/cli.md#cli-27)]. |
+| F42 | `environment.ts` and `auth-target.ts` stop at a non-file in an eligible folder [[cli-1](../packages/cli.md#cli-1)]. From the child and a subfolder, list, both kinds of add, search and default account lookup refused before registry contact or edits. A regular manifest confined both adds to the child. The packed tests also distinguish file links from dangling links [[cli-15](../packages/cli.md#cli-15)]. |
 
 ### Review and delivery after implementation
 

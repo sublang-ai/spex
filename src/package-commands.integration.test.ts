@@ -774,6 +774,76 @@ test("cli-15: the root is found from a subfolder, and at the Git top level of a 
 
 });
 
+test("cli-15, cli-1: refuse a directory manifest before selecting a parent and recover in the child", async () => {
+  const parent = workingFolder(join(SCRATCH, "directory-manifest"));
+  const child = join(parent, "project");
+  const nested = join(child, "src", "nested");
+  const obstacle = join(child, "spex.yaml");
+  mkdirSync(nested, { recursive: true });
+  mkdirSync(obstacle);
+  writeFileSync(join(obstacle, "keep"), "Keep this directory's contents.\n");
+  const manifest = `format: 2\nregistry: ${registry.url}\npackages: {}\n`;
+  writeFileSync(join(parent, "spex.yaml"), manifest);
+  const local = join(child, "vendor", "local");
+  await makeRelease(local, manifestOf("demo/local", "1.0.0", ["skills/local"]), skillFiles("local", "1.0.0"));
+  const files = stamps(parent);
+  const home = stamps(HOME);
+  const commands = [
+    ["list"], ["add", "demo/tool@^1.0.0"], ["add", "demo/local", "--path", local], ["search", "tool"], ["whoami"],
+  ];
+  for (const cwd of [child, nested]) {
+    for (const args of commands) {
+      assert.equal(await refusedLocally(cwd, ...args),
+        `spex ${args[0]}: spex.yaml in ${child} is not a file — remove or rename it, then retry\n`);
+      assert.deepEqual(stamps(parent), files, "[cli-1] neither project's files are rewritten");
+      assert.deepEqual(stamps(HOME), home, "[cli-1] refusal writes nothing to the scratch home");
+    }
+  }
+
+  // Follow the remedy, keeping the renamed obstacle and its contents.
+  renameSync(obstacle, join(child, "old-spex.yaml"));
+  writeFileSync(obstacle, manifest);
+  const outsideChild = (tree: Record<string, string>) =>
+    Object.fromEntries(Object.entries(tree).filter(([path]) => !path.startsWith("project/")));
+  assert.ok((await ok(nested, "list")).startsWith(`Folder    ${child}\n`));
+  await ok(nested, "add", "demo/tool@^1.0.0");
+  await ok(nested, "add", "demo/local", "--path", local);
+  assert.deepEqual(readYaml(obstacle).packages, {
+    "demo/tool": { version: "^1.0.0" }, "demo/local": { path: "vendor/local" },
+  });
+  assert.ok(existsSync(join(child, ".spex", "packages", "demo", "tool")));
+  assert.equal(readYaml(join(child, "spex.lock")).packages["demo/local"].source.path, "vendor/local");
+  for (const name of ["tool", "local"]) {
+    assert.ok(existsSync(join(child, ".claude", "skills", name, "SKILL.md")), "[cli-1] placements stay in the child");
+  }
+  assert.equal(readFileSync(join(child, "old-spex.yaml", "keep"), "utf8"), "Keep this directory's contents.\n");
+  assert.deepEqual(outsideChild(stamps(parent)), outsideChild(files), "[cli-1] recovery leaves the parent unchanged");
+});
+
+test("cli-15, cli-1: accept a manifest symlink to a file and refuse a dangling manifest symlink", { skip: process.platform === "win32" }, async () => {
+  const parent = workingFolder(join(SCRATCH, "linked-manifest"));
+  const child = join(parent, "project");
+  const nested = join(child, "src");
+  mkdirSync(nested, { recursive: true });
+  const manifest = `format: 2\nregistry: ${registry.url}\npackages: {}\n`;
+  writeFileSync(join(parent, "spex.yaml"), manifest);
+  const target = join(child, "requests.yaml");
+  writeFileSync(target, manifest);
+  symlinkSync("requests.yaml", join(child, "spex.yaml"));
+  const linked = snapshot(parent);
+  assert.ok((await ok(nested, "list")).startsWith(`Folder    ${child}\n`), "[cli-1] a file reached through a symlink selects the child");
+  assert.deepEqual(snapshot(parent), linked);
+  rmSync(target);
+  const dangling = snapshot(parent);
+  const sent = registry.script.requests.length;
+  const refused = await spex(nested, "list");
+  assert.equal(refused.code, 1);
+  assert.equal(refused.stdout, "");
+  assert.equal(refused.stderr, `spex list: spex.yaml in ${child} is not a file — remove or rename it, then retry\n`);
+  assert.deepEqual(snapshot(parent), dangling, "[cli-1] a dangling link refuses without changing either project");
+  assert.equal(registry.script.requests.length, sent);
+});
+
 test("cli-15, cli-1: skip an ineligible user-home manifest while resolving a project root", async () => {
   const ancestor = workingFolder(join(SCRATCH, "ancestor"));
   const user = join(ancestor, "user");

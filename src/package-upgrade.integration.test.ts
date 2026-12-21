@@ -393,6 +393,31 @@ test("cli-27: migrate diagnoses the manifest before reading other release files"
   assert.equal(existsSync(options.home), false);
 });
 
+test("cli-27: migrate names unreadable source entries and succeeds after permission repair", {
+  skip: process.platform === "win32" || process.getuid?.() === 0,
+}, async () => {
+  const root = folder("migration-nested-permissions");
+  const options = { offline: true, noHome: true, home: join(root, "unused-home") };
+  legacy(join(root, "old"));
+  const before = snapshot(root);
+  for (const name of ["skills/en/help/SKILL.md", "skills/en/help"]) {
+    const blocked = join(root, "old", name);
+    const mode = lstatSync(blocked).mode & 0o777;
+    chmodSync(blocked, 0);
+    try {
+      const ran = await run(root, ["migrate", "./old", "out"], options);
+      assert.equal(ran.code, 1);
+      assert.equal(ran.stdout, "");
+      assert.equal(ran.stderr, `spex migrate: cannot read ${name} in ./old — check read permissions, then retry\n`);
+    } finally { chmodSync(blocked, mode); }
+    assert.deepEqual(snapshot(root), before);
+  }
+  const corrected = await run(root, ["migrate", "./old", "out"], options);
+  assert.equal(corrected.code, 0, corrected.stderr);
+  assert.equal(readFileSync(join(root, "out/skills/help/SKILL.md"), "utf8"), skill("help"));
+  assert.equal(existsSync(options.home), false);
+});
+
 test("cli-27: migrate refuses existing destinations and invalid sources with no partial copy, home or network access", async () => {
   for (const variant of ["existing empty", "existing populated", "existing file", "inside source", "unaccounted file", "wrong format", "missing source", "missing applet folder", "translated skill", "source artifact"] as const) {
     const root = folder("migration-refusal");

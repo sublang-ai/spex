@@ -89,6 +89,15 @@ the nearest eligible folder holding `spex.yaml`, the current one included,
 else the top level of the Git work tree, else the current folder.
 The user home itself and folders inside the Spex home are ineligible.
 
+If `spex.yaml` is a directory or a dangling link, Spex stops there.
+To keep working in that project, rename the entry and put a regular
+`spex.yaml` file in its place. Removing the entry without replacing
+it can make the next command use a parent project.
+
+If Spex cannot read `spex.yaml` or `spex.lock`, check that the named
+file is a regular file and restore read access. Even `spex update`
+needs to read an existing lock before it can replace it.
+
 | Path | Holds | In Git |
 | --- | --- | --- |
 | `spex.yaml` | the packages you add and the registry they come from | commit it |
@@ -642,6 +651,9 @@ separate format 3 folder offline. Both paths are relative to the invoking
 directory. It needs no environment or sign-in and uses no Spex home.
 An existing destination is refused. The source stays unchanged and a
 failure leaves no partial destination.
+If Spex cannot read a source entry, check the path it names inside the
+source folder. Restore read access to the file and access to each
+folder on that path, then retry the same command.
 
 Review `main`, all path mappings, the removed metadata shown as YAML and
 the warnings on standard error. Check embedded references, then replace

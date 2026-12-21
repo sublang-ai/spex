@@ -74,18 +74,34 @@ export function refusedRoot(dir: string, home: string): string | null {
   return null;
 }
 
+function unreadable(name: "spex.yaml" | "spex.lock"): Refusal {
+  return new Refusal(`cannot read ${name} — check that it is a file and you have permission to read it`);
+}
+
+/** Only an absent entry permits looking for a parent project's requests
+ * or registry. A dangling link is still an entry (cli-1). */
+export function nearestRequestsFolder(start = process.cwd(), home = homeDir()): string | null {
+  for (let dir = start; ; dir = dirname(dir)) {
+    if (refusedRoot(dir, home) === null) {
+      const file = join(dir, "spex.yaml");
+      let entry;
+      try {
+        entry = lstatSync(file, { throwIfNoEntry: false });
+        if (entry?.isFile() || (entry?.isSymbolicLink() && statSync(file, { throwIfNoEntry: false })?.isFile())) return dir;
+      } catch { throw unreadable("spex.yaml"); }
+      if (entry) throw new Refusal(`spex.yaml in ${dir} is not a file — remove or rename it, then retry`);
+    }
+    if (dirname(dir) === dir) return null;
+  }
+}
+
 /** The environment root of a command run in `cwd` (cli-1), spelled as
  * `cwd` is, so a path given from `cwd` compares with it as text. A
  * `spex.yaml` in a folder that cannot be a root is passed over; a root
  * that cannot be one refuses the command. */
 export function environmentRoot(cwd: string = process.cwd(), home: string = homeDir()): string {
   const start = resolve(cwd);
-  let root: string | null = null;
-  for (let dir = start; ; dir = dirname(dir)) {
-    if (isFile(join(dir, "spex.yaml")) && refusedRoot(dir, home) === null) { root = dir; break; }
-    if (dirname(dir) === dir) break;
-  }
-  root ??= gitTopLevel(start) ?? start;
+  const root = nearestRequestsFolder(start, home) ?? gitTopLevel(start) ?? start;
   const refused = refusedRoot(root, home);
   if (refused !== null) throw new Refusal(`${root} ${refused} — run spex in a project folder`);
   return root;
@@ -100,10 +116,6 @@ function spelledAs(start: string, top: string): string {
   if (path === ".." || path.startsWith(`..${sep}`) || isAbsolute(path)) return top;
   const candidate = resolve(start, ...path.split(sep).map(() => ".."));
   return actualPath(candidate) === real ? candidate : top;
-}
-
-function isFile(path: string): boolean {
-  try { return statSync(path).isFile(); } catch { return false; }
 }
 
 /** The top level of the Git work tree `cwd` lies in; none where Git is
@@ -232,12 +244,12 @@ export function registrySettings(file: string): Pick<Requests, "registry"> | nul
     const { bytes } = readVersioned(file);
     return bytes === null ? null : parseRegistrySettings(bytes.toString("utf8"));
   } catch (error) {
-    throw inputRefusal(error, file);
+    throw inputRefusal(error, dirname(file));
   }
 }
 
 /** Use the same recovery for read-only inspection and changes. */
-export function inputRefusal(error: unknown, requestsFile?: string): Refusal {
+export function inputRefusal(error: unknown, root?: string): Refusal {
   if (error instanceof LegacyRequestsError) return requestGuidance(error);
   if (error instanceof RequestsError && error.newerFormat !== undefined) return new Refusal("spex.yaml is from a newer Spex — update Spex");
   if (error instanceof LegacyLockError) return new Refusal("spex.lock uses format 1 — review spex.yaml for format 2, then spex update");
@@ -258,10 +270,11 @@ export function inputRefusal(error: unknown, requestsFile?: string): Refusal {
     if (error.issues.every(({ rule }) => guided.includes(rule))) return new Refusal(error.message);
     return new Refusal(`${error.message} — fix the file, then retry`);
   }
-  if (requestsFile && error instanceof Error && "code" in error) {
-    // A directory read can fail without a path. Do not mistake a lock error for a request error.
-    if (("path" in error && error.path === requestsFile) || (error.code === "EISDIR" && isDirectory(requestsFile))) {
-      return new Refusal("cannot read spex.yaml — check that it is a file and you have permission to read it");
+  if (root && error instanceof Error && "code" in error) {
+    // A directory read can fail without a path.
+    for (const name of ["spex.yaml", "spex.lock"] as const) {
+      const file = join(root, name);
+      if (("path" in error && error.path === file) || (error.code === "EISDIR" && isDirectory(file))) return unreadable(name);
     }
   }
   throw error;
@@ -302,7 +315,7 @@ export class Environment {
       const text = bytes.toString("utf8");
       return { requests: parseRequests(text), bytes, text, version };
     } catch (error) {
-      throw inputRefusal(error, this.requestsFile);
+      throw inputRefusal(error, this.root);
     }
   }
 
@@ -326,7 +339,7 @@ export class Environment {
     return new Refusal(`${folder} holds ${held}, not ${name} — ${fix}`);
   }
 
-  /** Refuse an unreadable lock outside an explicit update. */
+  /** Refuse malformed lock contents outside an explicit update. */
   readLock(): ReadLock | null {
     const read = this.readLockForUpdate();
     if (read && !read.lock) throw inputRefusal(read.error);
@@ -336,7 +349,10 @@ export class Environment {
   /** Retain the file version even when an update has to resolve from
    * scratch. Unknown lock formats cannot be replaced (environments-80). */
   readLockForUpdate(): ReadLock | (Omit<ReadLock, "lock"> & { lock: null; error: LockError }) | null {
-    const { bytes, version } = readVersioned(this.lockFile);
+    let input;
+    try { input = readVersioned(this.lockFile); }
+    catch (error) { throw inputRefusal(error, this.root); }
+    const { bytes, version } = input;
     if (bytes === null) return null;
     const text = bytes.toString("utf8");
     try {

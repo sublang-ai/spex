@@ -7,7 +7,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -1084,8 +1084,46 @@ test("cli-18: list distinguishes unreadable requests from fields the reader can 
   rmSync(file);
   mkdirSync(file);
   for (const args of [["list"], ["search", "tool"], ["whoami"]]) {
-    await refused(f, args, "cannot read spex.yaml — check that it is a file and you have permission to read it");
+    await refused(f, args, `spex.yaml in ${f.dir} is not a file — remove or rename it, then retry`);
   }
+});
+
+test("cli-18: an unreadable input stops edits and inspection until access is restored", {
+  skip: process.platform === "win32" || process.getuid?.() === 0,
+}, async () => {
+  const f = await fixture();
+  seed(f, "acme/tool");
+  await ok(f, "add", "acme/tool@1.0.0");
+  for (const name of ["spex.yaml", "spex.lock"]) {
+    const file = join(f.dir, name);
+    const mode = statSync(file).mode & 0o777;
+    const before = snapshot(f.dir);
+    const sent = f.registry.script.requests.length;
+    const commands = [["list"], ["install"], ["update"], ["add", "acme/other"], ["rm", "acme/tool"]];
+    if (name === "spex.yaml") commands.push(["search", "tool"], ["whoami"]);
+    chmodSync(file, 0);
+    try {
+      for (const args of commands) {
+        assert.deepEqual(await run(f, ...args), {
+          code: 1, stdout: "",
+          stderr: `spex ${args[0]}: cannot read ${name} — check that it is a file and you have permission to read it\n`,
+        });
+      }
+    } finally { chmodSync(file, mode); }
+    assert.deepEqual(snapshot(f.dir), before);
+    assert.equal(f.registry.script.requests.length, sent);
+    await ok(f, "list");
+    await ok(f, "install");
+  }
+});
+
+test("cli-18: a directory at the lock path cannot be repaired by update", async () => {
+  const f = await fixture();
+  mkdirSync(join(f.dir, "spex.lock"));
+  for (const command of ["list", "install", "update"]) {
+    await refused(f, [command], "cannot read spex.lock — check that it is a file and you have permission to read it");
+  }
+  assert.deepEqual(f.registry.script.requests, []);
 });
 
 test("cli-18: malformed requests identify the package and show a valid version field before resolution", async () => {

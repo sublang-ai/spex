@@ -67,6 +67,7 @@ spex --version · spex <command> --help · Home: $SPEX_HOME or ~/.spex
 When a package command other than offline migration [[cli-24](#cli-24)] runs, the CLI shall read and write the selected environment’s files where they live [[environments-26](environments.md#environments-26)] without starting, finding or needing a core ([DR-165](../decisions/165-one-package-manager-hosted-by-the-cli-and-the-app.md)):
 
 - Search upward from the current folder for the nearest eligible folder containing `spex.yaml`, skipping manifests in ineligible folders. If none qualifies, use the Git work tree’s top level or, outside a work tree, the current folder.
+- At an eligible folder, continue upward only if `spex.yaml` is absent. Accept a link to a regular file. Stop at a directory, dangling link, other non-file or inaccessible entry and refuse before reading a parent project, contacting a service or writing files [[cli-13](#cli-13)]. Apply the same rule to default registry discovery.
 - The environment's instance is the `space` its `spex.yaml` names, else the home's default instance [[environments-2](environments.md#environments-2)], independently of its selected registry [[environments-38](environments.md#environments-38)].
 - Search [[cli-7](#cli-7)] and default registry account commands [[cli-10](#cli-10)] [[cli-11](#cli-11)] [[cli-12](#cli-12)] read the registry setting alone from either request format [[environments-38](environments.md#environments-38)]. They leave package requests, locks and placements untouched.
 - The home is created where it is missing, with nothing in it but what the command writes. No clone, lease or record of the home is read or written.
@@ -208,6 +209,7 @@ When `spex migrate <source> <destination>` runs, the CLI shall resolve both path
 - On standard output, report the resulting `<org>/<pkg>`, destination, `main`, every path mapping including unchanged paths and the removed metadata as block YAML [[environments-79](environments.md#environments-79)]. End with review of the copy, then replacement of the source or a path request change to use the copy.
 - Send the warnings about embedded paths and republishing at a new version to standard error [[environments-79](environments.md#environments-79)].
 - For a file, a source link even with a trailing separator, or a release in format 1 or 3, name the source as supplied and give only its diagnosis [[cli-13](#cli-13)]. For a missing or unreadable manifest, a link, directory or special file at `meta.yaml`, missing format or other unsupported format value, append `/meta.yaml` to that source and give only its diagnosis with applicable recovery guidance before checking the legacy layout [[environments-79](environments.md#environments-79)].
+- If reading the source folder or one of its entries is denied, name the source as supplied and the affected path within it and advise checking read permissions [[cli-13](#cli-13)]. Keep destination write failures distinct.
 - An existing destination is refused without overwrite, and a failed migration reports its cause without modifying the source or leaving a partial destination [[environments-79](environments.md#environments-79)].
 
 #### cli-9
@@ -359,7 +361,9 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | the migration destination exists | `<destination> already exists — choose a new destination` [[cli-24](#cli-24)] |
 | `spex.yaml` is of a format newer than this Spex reads | `spex.yaml is from a newer Spex — update Spex` |
 | `spex.lock` is of a format newer than this Spex reads | `spex.lock is from a newer Spex — update Spex` |
-| `spex.lock` cannot be read | `spex.lock cannot be read: <cause> — spex update rewrites it` |
+| `spex.yaml` is a non-file during discovery [[cli-1](#cli-1)] | `spex.yaml in <folder> is not a file — remove or rename it, then retry` |
+| the command cannot read a required `spex.yaml` or `spex.lock` from disk | `cannot read <file> — check that it is a file and you have permission to read it`, naming the file alone. This also stops explicit update [[cli-5](#cli-5)] |
+| `spex.lock` can be read but its contents are malformed | `spex.lock cannot be read: <cause> — spex update rewrites it` |
 | `spex.lock` names a package's registry by no address | `<org>/<pkg>: spex.lock names no registry address for it — spex update writes spex.lock again` |
 | a folder package's folder is missing | `<org>/<pkg>: no folder at <path> — fix its path in spex.yaml, or spex remove <org>/<pkg>` |
 | a requested folder exists without its manifest | `<org>/<pkg>: <path> has no meta.yaml, so it is no package — fix its path in spex.yaml, or spex remove <org>/<pkg>` |
@@ -416,6 +420,7 @@ When the packed CLI, installed into a scratch prefix from `npm pack`, runs with 
 - `spex remove demo/other` drops the request, the files and the placement and prints the loss, a name not requested refused, and `spex remove sublang/playbooks`, in the folder whose lock records the built-in package, drops its request and prints the loss as for any other [[cli-3](#cli-3)].
 - Run both `remove` and `rm` without a request file and with malformed, versioned and unrequested names. Check the typed command, distinct recovery advice and no writes or registry calls [[cli-3](#cli-3)] [[cli-13](#cli-13)].
 - Root discovery skips an ineligible manifest and accepts an eligible ancestor, including project folders beneath the user's home. Without an eligible manifest it defaults to the Git top level or the current folder and refuses an ineligible fallback before writing package files [[cli-1](#cli-1)].
+- From a child with a directory named `spex.yaml` and from below it, try list, registry and path add, search and default account lookup. Check the refusal names the child and remedy, contacts no registry and leaves both projects unchanged. Replace the directory with a file and check that adds affect only the child. Where supported, distinguish a link to a file from a dangling link [[cli-1](#cli-1)] [[cli-13](#cli-13)].
 
 #### cli-16
 
@@ -462,6 +467,7 @@ When the packed CLI runs the outcome matrix against the stand-in registry, the i
 - Check the archive refusal with a registry-supplied byte limit and without one. A malformed `413` gets the protocol diagnosis with no inferred limit [[cli-13](#cli-13)].
 - Break request YAML at list and search, lock YAML at list and manifest YAML at export, publish and migration. Check one located cause and the remedy, including a repeated key, bad indentation and unclosed single and double quotes, `{` and `[`, nested and followed by valid fields or the end of the file; check that each missing closer locates its opening, with no project changes or registry requests [[cli-13](#cli-13)].
 - At list, distinguish an unreadable `spex.yaml` from an empty file, missing `format` or `packages`, quoted `"2"`, empty `packages:`, a scalar request, a trailing registry slash and `language: zh_CN`. Check local refusal without writes and follow each suggested edit [[cli-13](#cli-13)].
+- Where permissions allow, deny reads of `spex.yaml` and then `spex.lock`. Check list, install, update and request edits name the blocked input and remedy without system errors, writes or registry requests. Restore access and retry [[cli-13](#cli-13)].
 - Combine a missing version and an unknown field on export and publication preview. Check that each has its own remedy [[cli-13](#cli-13)].
 - At publication preview, check the path and remedy for missing `meta.yaml`, absent, empty, null, quoted, old and newer formats, missing and incomplete versions and invalid or reused translation tags. Check the same field and tag guidance on export, no writes or registry requests on refusal and a successful corrected preview [[cli-13](#cli-13)].
 - On export and publication preview, check the allowed paths for an invalid `main` entry and a plain version requirement for retired dependency `mode`. Check that neither refusal cites an internal record or changes the project [[cli-13](#cli-13)]. After correcting the requirement, check that a signed-in preview warns about the missing dependency and the warning clears when a matching release appears [[cli-9](#cli-9)].
@@ -535,6 +541,7 @@ When the packed CLI runs `spex migrate <source> <destination>` in a scratch invo
 - Check the package, folder, `main`, every path mapping, readable YAML with all removed metadata and the review and replacement or path change instructions on standard output. Check both warnings only on standard error [[cli-24](#cli-24)].
 - Where supported, try a source link with and without a trailing separator and follow the advice to use the real folder. Distinguish a link, directory or special file at `meta.yaml` from an absent manifest. Check each refusal names only the actual problem with recovery guidance and leaves the source and destination unchanged [[cli-24](#cli-24)].
 - Try the converted folder, a format 1 folder, a file, an absent source, empty and populated folders without a manifest, unreadable manifests and missing, empty, null, quoted, newer and unsupported format values. Where permissions allow, deny read access to the manifest and separately to another file in a format 3 release. Check exit 1, empty standard output and only the source diagnosis with applicable recovery guidance on standard error, naming the path as given and `meta.yaml` where applicable [[cli-24](#cli-24)]. Check that a newer format requests an updated Spex, a missing, empty or null format or quoted `"2"` requests numeric `format: 2`, and the source and invoking directory remain unchanged [[cli-24](#cli-24)].
+- Where permissions allow, deny reads of a nested skill file and folder in a format 2 source. Check the path and read remedy, unchanged source and absent destination. Restore access and verify conversion [[cli-24](#cli-24)] [[cli-13](#cli-13)].
 - Refuse a destination that already exists or appears during copying and preserve it unchanged. An invalid source, write failure or interrupt during copying leaves no partial destination.
 
 #### cli-28
