@@ -15,8 +15,9 @@ Task 6 corrected F28 and F51 and verified Git moves and skill changes, including
 Task 7 corrected F48 and F49 and verified sign-in, discovery and required package review during upgrades.
 Task 8 corrected F03 and F04 and verified the reported files, identities and remedies on export and publication.
 Task 9 corrected F50 and verified both zero-major caret limits and the command to change the request.
+Task 10 corrected F43, F46 and F47 and verified published setup, migration and team compatibility.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 10–25, independent review of the complete change and delivery remain pending.
+Tasks 11–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -28,7 +29,7 @@ Preserve unrelated work and leave the registry implementation, releases and tags
 
 - [x] Baseline evidence for every finding and subcase, identifying what pull requests #505 and #509 fixed or changed (task 1).
 - [x] The high-severity resolver correction with both graph regressions (task 2).
-- [ ] All 17 medium findings accounted for, including install integrity and the upgrade path (tasks 3–10).
+- [x] All 17 medium findings accounted for, including install integrity and the upgrade path (tasks 3–10).
 - [ ] All 36 low findings accounted for, including fallback, export source selection and recovery advice (tasks 11–25).
 - [ ] Final evidence for each disposition, corresponding spec, regression test and affected documentation on the delivery candidate (task 25).
 
@@ -55,7 +56,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 7. [x] F48, F49 — Allow account commands and registry discovery during a format 1 upgrade while preserving required review of package inputs. Link actionable upgrade guidance [[cli-25](../packages/cli.md#cli-25)] [[environments-80](../packages/environments.md#environments-80)].
 8. [x] F03, F04 — Diagnose malformed skill YAML before asking for descriptions and mismatched manifest identity before derived layout errors [[cli-23](../packages/cli.md#cli-23)] [[cli-9](../packages/cli.md#cli-9)].
 9. [x] F50 — Explain what the saved requirement permits in update, list and the package guide. Exercise both zero-major caret boundaries and the command to change the request [[environments-4](../packages/environments.md#environments-4)].
-10. [ ] F43, F46, F47 — Verify the README and package and upgrade guides against the published compatible CLI and actual registry formats. Cover discovery, migration, republication and the limits of sharing a project across client versions [[documentation-5](../packages/documentation.md#documentation-5)].
+10. [x] F43, F46, F47 — Verify the README and package and upgrade guides against the published compatible CLI and actual registry formats. Cover discovery, migration, republication and the limits of sharing a project across client versions [[documentation-5](../packages/documentation.md#documentation-5)].
 
 ### Low
 
@@ -276,6 +277,18 @@ The existing matching rule [[environments-4](../packages/environments.md#environ
 Update reuses the resolution index [[cli-5](../packages/cli.md#cli-5)] and list keeps the limit visible even when the index is unavailable [[cli-6](../packages/cli.md#cli-6)].
 Both named 0.2.1 outside the range in the replay. Running `spex add fu-ann/my-package` saved `^0.2.1` and selected 0.2.1.
 The package guide and `package-registry.integration.test.ts` cover the next minor for `^0.1.0` and the next patch for `^0.0.3` [[cli-18](../packages/cli.md#cli-18)].
+
+### Task 10 results for package setup and upgrades
+
+All three gaps remained on `ce080fb7`. #505 clarified empty placement manifests and #509 improved migration, review and replacement instructions.
+Neither covered the published installation or the limits of sharing upgraded projects.
+The documented workflows were checked against the local format 3 registry [[documentation-5](../packages/documentation.md#documentation-5)].
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F43 | The README links search, add and list to the package guide [[documentation-1](../packages/documentation.md#documentation-1)]. On main, the published beta.4 and the candidate, search found `fu-org/greet`, add and list showed 0.1.0 and a teammate installed from the shared files [[cli-15](../packages/cli.md#cli-15)]. |
+| F46 | The package and upgrade guides give npm setup and distinguish fixes that still need this revision [[documentation-3](../packages/documentation.md#documentation-3)]. The default installed 7.0.0. The published 8.0.0-beta.4 supports format 3 but needs a separate project for search during a format 1 upgrade. The candidate searched in place. Both required review before install [[cli-28](../packages/cli.md#cli-28)]. |
+| F47 | The upgrade guide and changelog explain removed downloads, republication and upgrading the team together [[documentation-4](../packages/documentation.md#documentation-4)]. Both 7.0.0 and 8.0.0-beta.3 refused bare and exact registry adds and rejected the upgraded requests and lock independently. On beta.4 and the candidate, migration preserved the source, the reviewed copy published as 0.1.1 after preview, and an anonymous consumer installed it [[cli-27](../packages/cli.md#cli-27)] [[cli-28](../packages/cli.md#cli-28)]. |
 
 ### Review and delivery after implementation
 

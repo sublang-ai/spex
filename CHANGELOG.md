@@ -79,8 +79,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking** — Review existing selections against each package's
   `main`, remove `select`, key aliases by public path and choose
   compatible sources. Set `format: 2` in `spex.yaml` and run
-  `spex update` to replace the old lock. Use the earlier client until
-  compatible releases are available.
+  `spex update` to replace the old lock. [Upgrade your team and CI
+  together](docs/upgrading.md#spec-package-format-3). Older clients
+  refuse the new requests and lock. The Spex Space registry now serves
+  only format 3, so old locks cannot fetch removed releases. Ask
+  publishers to migrate and republish at a new version.
 - **Breaking** — In `@sublang/spex/environment`, `Manifest`, `Release`
   and their readers now use format 3. `readManifest` validates the
   whole folder. `Resolution.main` replaces `artifacts` and `exports`.

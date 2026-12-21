@@ -7,10 +7,19 @@ The [changelog](../CHANGELOG.md) lists every change of each release.
 
 ## Spec package format 3
 
-Format 3 packages require [a CLI built from this checkout](guard-quickstart.md#use-a-source-checkout).
-Registry downloads and publication require a registry that supports format 3.
-Use a compatible IDE for the same environment.
-If a required upstream package has no format 3 release yet, keep using the earlier client and environment until one is available.
+Run `npm install -g @sublang/spex` and check `spex --version`.
+Format 3 needs Spex 8. If you have 7.x or an 8.0.0 prerelease before beta.4, run `npm install -g @sublang/spex@8.0.0-beta.4`.
+See [CLI setup](packages.md#install-the-package-cli) for the fixes in this revision.
+
+**Upgrade the team together.** Before sharing the new files, update the CLI on developer machines and in CI, and use a compatible IDE.
+Package releases use format 3, while the project's `spex.yaml` and `spex.lock` both use format 2.
+Spex 7.0.0 and 8.0.0-beta.3 refuse either upgraded project file.
+
+The Spex Space registry switched to format 3 only and removed earlier releases.
+An old lock cannot download those files again, and an earlier client cannot install their format 3 replacements.
+If an old client failed to add an exact version, check `spex.yaml` for a request it may have left behind.
+If a dependency has no compatible release, ask its publisher to [migrate and republish](#convert-a-release-folder) at a new version.
+An older client can still use a separate, unconverted project with its original folder or Git sources if all dependencies remain available.
 
 ### Convert a release folder
 
@@ -36,8 +45,9 @@ The converter skips Git metadata, `node_modules/`, `.DS_Store` and [excluded com
 | `applets/<id>/` | unchanged |
 | `artifacts` and `provides` | explicit public paths in `main` |
 
-Review the reported `main` list, every path mapping and the removed metadata shown as YAML.
-The report includes unchanged paths. Warnings go to standard error.
+Review the reported `main` list, every path mapping and the removed metadata.
+The report includes unchanged paths. This revision prints removed metadata as YAML and warnings on standard error.
+In 8.0.0-beta.4 the metadata is JSON and the warnings appear with the report on standard output.
 The converter preserves the prior public entries, with support entries outside `main`.
 It rewrites no embedded references and runs no release code.
 Fix references to old paths in text, scripts and compiled modules before using the copy.
@@ -49,8 +59,15 @@ A refusal changes no source and leaves no partial destination.
 After review, move the original folder somewhere safe outside `spex-packages/`, then move `review/toolkit` to `spex-packages/my-org/toolkit`.
 If you use a path request instead, set its `path` in `spex.yaml` to the reviewed folder.
 For a Git source, choose a revision containing the migrated release.
-Before republishing, raise `version` in the copy's `meta.yaml` and check the selected files with `spex publish my-org/toolkit --dry-run`.
-Published versions and checksums stay immutable.
+Before republishing, raise `version` in the copy's `meta.yaml`, for example from `0.1.0` to `0.1.1`.
+Published versions and checksums stay immutable. Sign in to the project's registry and check the preview before uploading.
+If the project still uses format 1 requests, [review and convert them](#review-requests-and-replace-the-old-lock) first or publish from a separate format 2 project.
+
+```sh
+spex login
+spex publish my-org/toolkit --dry-run
+spex publish my-org/toolkit
+```
 
 ### Review requests and replace the old lock
 
@@ -58,8 +75,10 @@ Format 3 installs every package and dependency whole and exposes each one's `mai
 An old per-entry selection could therefore add commands or adopt a spec as project law if discarded without review.
 Commands that use the package requests refuse format 1 and any remaining `select` until you review them.
 
-You can run `spex login`, `spex whoami`, `spex logout` and `spex search <query>` before editing `spex.yaml`.
+In this revision you can run `spex login`, `spex whoami`, `spex logout` and `spex search <query>` before editing `spex.yaml`.
 They use its `registry` setting or the public registry if you omit it, leaving requests and the lock untouched.
+With 8.0.0-beta.4, run discovery in a separate folder outside the old project.
+Give it a `spex.yaml` with `format: 2`, the same `registry` and `packages: {}`.
 Search lists compatible versions of public packages. For a private package, sign in and check the versions with its publisher.
 
 1. Choose a format 3 candidate for each package and review its `meta.yaml`.
@@ -93,7 +112,7 @@ If neither source serves the built-in release, it is left uninstalled while the 
 Earlier versions could record a file edited during verification as proved even though the proof covered the previous contents.
 Spex therefore rechecks each format 1 `guards/<guard>/checked.json` once, even if its digests match.
 
-Use a CLI that writes format 2, such as [a build from this checkout](guard-quickstart.md#use-a-source-checkout).
+Use a CLI that writes format 2 guard records, such as `@sublang/spex@8.0.0-beta.4`.
 [Set up TLAPM](guards.md#what-spex-verify-needs), run `spex verify` and commit the resulting records after the guards pass.
 Changing the format alone requires no new approval.
 Do not edit the format number by hand.

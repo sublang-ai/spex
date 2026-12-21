@@ -135,6 +135,23 @@ spex scaffold    # create specs/ and the agents' instruction files
 spex lint        # check the tree
 ```
 
+### Use spec packages
+
+For an existing project, [review the upgrade steps](docs/upgrading.md#spec-package-format-3) with your team first.
+Run `spex --version` to check that you have Spex 8 for format 3 packages.
+If you have 7.x or an 8.0.0 prerelease before beta.4, run
+`npm install -g @sublang/spex@8.0.0-beta.4`.
+
+Search the registry, then replace `my-org/toolkit` with a name from the results.
+
+```sh
+spex search toolkit
+spex add my-org/toolkit
+spex list
+```
+
+The [package guide](docs/packages.md) covers installation, `spex export`, `spex publish` and converting older packages with `spex migrate`.
+
 ### How to do spec-driven development
 
 In spec-driven development, the specs say what the software must do and why.

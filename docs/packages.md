@@ -9,11 +9,31 @@ running Spex app. The behavior is specified in
 [cli](../specs/packages/cli.md) and
 [environments](../specs/packages/environments.md).
 
-> [!IMPORTANT]
-> This guide describes format 3 packages in this revision.
-> [Build the CLI from this checkout](guard-quickstart.md#use-a-source-checkout) before following it.
-> Registry workflows also need a registry and published packages that support format 3.
-> For existing environments, follow [the upgrade steps](upgrading.md#spec-package-format-3) first.
+## Install the package CLI
+
+Use Node.js 22.15 or later. For an existing project, coordinate the
+[upgrade](upgrading.md#spec-package-format-3) before changing its files.
+
+```sh
+npm install -g @sublang/spex
+spex --version
+```
+
+Format 3 packages need Spex 8. If you have 7.x or an 8.0.0
+prerelease before beta.4, install the compatible prerelease and check
+the version again.
+
+```sh
+npm install -g @sublang/spex@8.0.0-beta.4
+spex --version
+```
+
+The beta supports search, installation, migration and publication.
+Registry workflows need a registry and releases that support format 3.
+For the fixes described here, including zero-major update notices and
+search before converting old requests, use 8.0.1 when available or
+[build the CLI from the matching revision](guard-quickstart.md#use-a-source-checkout).
+For package commands, stop after `spex verify --help` and return to your project.
 
 ## Use and publish packages
 
@@ -140,7 +160,7 @@ the other fields. `spex search` and `spex add` use that choice.
 `spex login --registry <url>` signs in at an address without changing
 the project's configuration.
 During a [format 1 upgrade](upgrading.md#review-requests-and-replace-the-old-lock),
-you can still run `spex login`, `spex whoami`, `spex logout` and
+this revision lets you run `spex login`, `spex whoami`, `spex logout` and
 `spex search <query>` with the project's registry before converting
 the package requests.
 
