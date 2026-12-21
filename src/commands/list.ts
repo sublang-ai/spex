@@ -19,20 +19,20 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   BUILTIN_PACKAGE_NAME, isGitRequest, isPathRequest, isPathSource, isRegistrySource,
-  inspectEnvironment, RegistryError, type Request, type Staleness, type VersionResource,
+  inspectEnvironment, RegistryError, type Request, type Staleness, type VersionIndexEntry, type VersionResource,
 } from "../lib/environment/index.js";
 import { cachedLockedVersion, registryInventoryMismatch, storedManifestMismatch } from "../lib/environment/install.js";
 import { Environment, inputRefusal, legacyFolder, missingRequestedFolder, releaseProblem } from "./environment.js";
-import { gitLabel, gitLocators, placeText, skillPlaces, sourceLabel, specLines, table, unnamedText } from "./settle.js";
+import { gitLabel, gitLocators, placementBlocker, placeText, skillPlaces, sourceLabel, specLines, table, unnamedText } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
-import { LOCK_RECOVERY, lockedVersionFailure, yankLines } from "./versions.js";
+import { caretLabel, LOCK_RECOVERY, lockedVersionFailure, yankNotices, zeroMajorCaret } from "./versions.js";
 
 /** A package as `spex.yaml` adds it: its version, its folder, or its Git
  * repository at a branch, tag or commit. */
-function addedLabel(request: Request): string {
+function addedLabel(name: string, request: Request, versions?: VersionIndexEntry[]): string {
   if (isPathRequest(request)) return `folder ${request.path}`;
   if (isGitRequest(request)) return `${gitLabel(request.git)} at ${request.rev}${request.path ? `, folder ${request.path}` : ""}`;
-  return request.version;
+  return zeroMajorCaret(request) ? caretLabel(name, request, versions) : request.version;
 }
 
 /** The last line of a stale lock: what changed, and what to do — a
@@ -56,9 +56,9 @@ export const list: Command = async (args) => {
   parsed("list", args, {}, { min: 0, max: 0 });
   const env = new Environment();
   let inspection;
-  try { inspection = inspectEnvironment(env.root); }
-  catch (error) { throw inputRefusal(error, env.requestsFile); }
-  const { requests, lock, packages, specs, staleness } = inspection;
+  try { inspection = inspectEnvironment(env.root, { store: env.store }); }
+  catch (error) { throw inputRefusal(error, env.root); }
+  const { requests, lock, packages, specs, staleness, dependencyIssues } = inspection;
   if (staleness?.stale && staleness.legacyFolders) {
     throw new Refusal(staleness.legacyFolders.map((path) => legacyFolder(path).message).join("\n"));
   }
@@ -79,30 +79,29 @@ export const list: Command = async (args) => {
     const absent = lock && !staleness?.stale ? inspection.missingPaths.includes(name) : !existsSync(join(dir, "meta.yaml"));
     return absent ? [missingRequestedFolder(name, request.path, !existsSync(dir))] : [];
   });
-  if (added.length > 0) lines.push("Added", ...table(added.map(([name, request]) => [name, addedLabel(request)])));
-  else if (requests !== null) lines.push("Nothing added yet — spex add <org>/<pkg>");
-
-  if (lock === null) {
-    if (missing.length) lines.push(...missing);
-    else if (added.length > 0) lines.push("Not installed yet — spex install");
-    console.log(lines.join("\n"));
-    return;
-  }
-  const names = Object.keys(lock.packages).sort();
+  const locked = lock?.packages ?? {};
+  const names = Object.keys(locked).sort();
+  const indexes = new Map<string, VersionIndexEntry[]>();
   const selected = new Map<string, VersionResource>();
   // Reuse the exact release read for yank notices. A failed refresh
   // alone is no evidence that a stored release cannot be installed.
   const problems = await Promise.all(names.map(async (name) => {
-    const resolution = lock.packages[name]!;
+    const resolution = locked[name]!;
     const { source } = resolution;
     if (name === BUILTIN_PACKAGE_NAME || !isRegistrySource(source)) return;
     let unavailable = false;
     if (source.registry === origin) {
+      const client = env.registryClientAt(origin);
+      const signal = AbortSignal.timeout(2_000);
+      const index = !staleness?.stale && packages.get(name)!.state === "installed" && zeroMajorCaret(requests?.packages[name])
+        ? client.index(name, signal).catch(() => undefined) : undefined;
       try {
-        selected.set(name, await env.registryClientAt(origin).version(name, source.version, AbortSignal.timeout(2_000)));
+        selected.set(name, await client.version(name, source.version, signal));
       } catch (error) {
         unavailable = error instanceof RegistryError && error.code === "not_found";
       }
+      const fresh = await index;
+      if (fresh) indexes.set(name, fresh.versions);
     }
     if (staleness?.stale || packages.get(name)!.state === "installed") return;
     const missing = resolution.files.some(({ sha256 }) => !env.store.has(sha256) && !env.store.readVerified(sha256));
@@ -118,24 +117,43 @@ export const list: Command = async (args) => {
       return lockedVersionFailure(env, name, source.version, source.registry, origin);
     }
   }));
+  if (added.length > 0) lines.push("Added", ...table(added.map(([name, request]) => [name, addedLabel(name, request, indexes.get(name))])));
+  else if (requests !== null) lines.push("Nothing added yet — spex add <org>/<pkg>");
+
+  if (lock === null) {
+    if (missing.length) lines.push(...missing);
+    else if (added.length > 0) lines.push("Not installed yet — spex install");
+    console.log(lines.join("\n"));
+    return;
+  }
   if (names.length > 0) {
     const rows = table(names.map((name) => {
       const resolution = lock.packages[name]!;
       const requiredBy = resolution.requiredBy.length > 0 ? `for ${resolution.requiredBy.join(", ")}` : "";
       return [name, packages.get(name)!.version ?? "?", sourceLabel(name, resolution), requiredBy, packages.get(name)!.state];
     }));
-    lines.push("Installed", ...names.flatMap((name, at) => [rows[at]!, ...specLines(specs, lock, name, "    ")]));
-    lines.push(...await yankLines(env, origin, lock, { selected }));
+    lines.push("Installed", ...names.flatMap((name, at) => [rows[at]!, ...specLines(specs, lock, name, { indent: "    ", dependencyIssues })]));
+    lines.push(...(await yankNotices(env, origin, lock, { selected })).warnings);
   }
-  const skills = names.flatMap((name) => skillPlaces(env.root, lock, name, packages.get(name)!.state, inspection).map((place) => [place.skill, placeText(place)]));
-  if (skills.length > 0) lines.push("Skills for agents", ...table(skills));
-  const remedies = [...problems.filter((problem) => problem !== undefined), ...missing];
-  if (remedies.length) lines.push(...remedies);
+  const skills = names.flatMap((name) => skillPlaces(env.root, lock, name, packages.get(name)!.state, inspection));
+  if (skills.length > 0) lines.push("Skills for agents", ...table(skills.map((place) => [place.skill, placeText(place)])));
+  const blockers = new Set(skills.flatMap((place) => place.blocked));
+  if (specs.some((spec) => spec.state === "pending")) {
+    const blocker = placementBlocker(env.root, "specs/packages");
+    if (blocker) blockers.add(`${blocker.cause} — ${blocker.action}`);
+  }
+  for (const blocker of blockers) lines.push(`${blocker}, then run spex install`);
+  // Keep a more specific inventory or registry diagnosis for the same
+  // package, including a locked version contradicted by its manifest.
+  const remedies = new Map<string, string>();
+  for (const [name, message] of dependencyIssues ?? []) remedies.set(name, `${message} — ${LOCK_RECOVERY}`);
+  problems.forEach((problem, index) => { if (problem) remedies.set(names[index]!, problem); });
+  if (remedies.size || missing.length) lines.push(...remedies.values(), ...missing);
   else if (staleness?.stale) lines.push(staleLine(staleness));
   // A lock that stands with files an install places not in place, as
   // after a clone; the built-in waits for the Spex app (cli-4), and a
   // folder package's files are its folder's.
-  else if (names.some((name) => name !== BUILTIN_PACKAGE_NAME && !isPathSource(lock.packages[name]!.source) && packages.get(name)!.state !== "installed")) lines.push("Not installed yet — spex install");
-  else if (specs.some((spec) => spec.state === "pending")) lines.push("To place missing specs, run spex install");
+  else if (!blockers.size && names.some((name) => name !== BUILTIN_PACKAGE_NAME && !isPathSource(lock.packages[name]!.source) && packages.get(name)!.state !== "installed")) lines.push("Not installed yet — spex install");
+  else if (!blockers.size && specs.some((spec) => spec.state === "pending")) lines.push("To place missing specs, run spex install");
   console.log(unnamedText(lines.join("\n"), locators));
 };

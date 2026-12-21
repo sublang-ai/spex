@@ -20,6 +20,7 @@ import type { AuthScope } from "../git-host.js";
 import { defaultInstanceOf, type HomeFile } from "../home-file.js";
 import { canonicalOrigin, OriginRefused } from "../instance.js";
 import { isLanguageTag, isPackageName, isSkillName, sha256Hex, type Issue } from "./format.js";
+import { managedSource } from "./source-path.js";
 import { isRequirement } from "./semver.js";
 import { parseLock } from "./lock.js";
 import { readPackageYaml } from "./yaml.js";
@@ -62,7 +63,7 @@ export class LegacyRequestsError extends RequestsError {
   readonly candidates: ReturnType<typeof reviewCandidates>;
   constructor(raw: Record<string, unknown>, readonly format: 1 | 2) {
     const candidates = reviewCandidates(raw);
-    super([{ rule: format === 1 ? "format" : "select", message: reviewGuidance(candidates) }]);
+    super([{ rule: format === 1 ? "format" : "select", message: reviewGuidance(candidates, format) }]);
     this.candidates = candidates;
   }
 }
@@ -96,6 +97,17 @@ export function isInsidePath(path: string): boolean {
   return normalized !== ".." && !normalized.startsWith("../") && !posix.isAbsolute(normalized);
 }
 
+/** Check live folder requests where they will be used. Reading the
+ * YAML alone must still let a reader remove or replace an old request. */
+export function checkRequestFolders(requests: Requests, root: string): void {
+  for (const [name, request] of Object.entries(requests.packages)) {
+    if (isPathRequest(request) && managedSource(root, request.path)) {
+      throw new RequestsError([{ rule: "managed-path", path: `packages.${name}.path`,
+        message: `${name}: ${request.path} is in .spex/, managed by Spex — change its path to a project folder outside .spex/ or remove the request` }]);
+    }
+  }
+}
+
 /** Alias keys identify public entries rather than catalog ids. */
 export function isAliasPath(value: string): boolean {
   if (value === "spec") return true;
@@ -104,27 +116,41 @@ export function isAliasPath(value: string): boolean {
 }
 
 function reviewCandidates(raw: Record<string, unknown>) {
-  const candidates: { name: string; location: string }[] = [];
+  const candidates: { name: string; location: string; folder?: string; edits?: string[] }[] = [];
   const packages = isPlainObject(raw.packages) ? raw.packages : {};
-  let registry = PUBLIC_REGISTRY_ORIGIN;
-  if (typeof raw.registry === "string") {
-    try { registry = canonicalOrigin(raw.registry); } catch { /* The format refusal requires no lookup. */ }
-  }
+  const registry = raw.registry === undefined ? PUBLIC_REGISTRY_ORIGIN
+    : addressRefusal("registry", raw.registry) ? null : raw.registry;
   for (const [name, request] of Object.entries(packages)) {
     if (!isPackageName(name) || !isPlainObject(request)) continue;
     if (raw.format === 2 && !("select" in request)) continue;
-    const location = typeof request.git === "string" ? "at the reader-chosen Git revision"
-      : typeof request.path === "string" ? "in the reader-chosen folder"
-        : `at ${registry}/${name}/<version>/meta.yaml (<version> is the reader-chosen candidate version)`;
-    candidates.push({ name, location });
+    const edits: string[] = [];
+    if ("select" in request) edits.push("compare select with main, then remove select");
+    if (isPlainObject(request.alias)) {
+      for (const key of Object.keys(request.alias)) {
+        if (!isAliasPath(key)) edits.push(`replace alias key ${JSON.stringify(key)} with its path in main (public paths are spec, skills/<id> or playbooks/<id>)`);
+      }
+    }
+    if (typeof request.git === "string") {
+      const rev = typeof request.rev === "string" ? ` (current rev ${JSON.stringify(request.rev)})` : "";
+      const path = typeof request.path === "string" ? `in ${JSON.stringify(request.path)} ` : "";
+      candidates.push({ name, edits, location: `${path}at a Git revision with a format 3 release${rev}` });
+    } else if (typeof request.path === "string") {
+      candidates.push({ name, edits, location: `in ${JSON.stringify(request.path)} or its format 3 copy`, folder: request.path });
+    } else {
+      const page = registry === null ? "after fixing registry in spex.yaml" : `at ${registry}/${name}`;
+      candidates.push({ name, edits, location: `for the format 3 version you choose ${page}` });
+    }
   }
   return candidates;
 }
 
-function reviewGuidance(locations: ReturnType<typeof reviewCandidates>): string {
-  const candidates = locations.map(({ name, location }) =>
-    `${name}: compare prior selections with main in the candidate's meta.yaml ${location}`);
-  return `spex.yaml format 1 or select requires review of reader-chosen format 3 candidates; ${candidates.join("; ")}; remove select, use path-based alias keys and compatible sources, then set request format 2 and run an explicit update (through the IDE for its global environment). No candidate version has been resolved`;
+function reviewGuidance(locations: ReturnType<typeof reviewCandidates>, format: 1 | 2): string {
+  return [
+    format === 1 ? "format 1 requires review" : "select requires review",
+    ...locations.flatMap(({ name, location, edits = [] }) => [`${name}: review main in meta.yaml ${location}`, ...edits]),
+    ...(format === 1 ? ["set format: 2"] : []),
+    "run an explicit update (through the IDE for its global environment)",
+  ].join("; ");
 }
 
 const REQUEST_FIELDS = new Set(["version", "path", "git", "rev", "alias"]);
@@ -166,14 +192,14 @@ export function requestIssues(name: string, request: unknown): Issue[] {
       issues.push({ path: at, rule: "path", message: `path ${JSON.stringify(request.path)} is not a relative folder inside the repository` });
     }
   }
-  if ("select" in request) issues.push({ path: at, rule: "select", message: reviewGuidance(reviewCandidates({ packages: { [name]: request } })) });
+  if ("select" in request) issues.push({ path: at, rule: "select", message: reviewGuidance(reviewCandidates({ packages: { [name]: request } }), 2) });
   if (request.alias !== undefined) {
     if (!isPlainObject(request.alias)) {
-      issues.push({ path: at, rule: "alias", message: `alias is not a mapping of public paths to names` });
+      issues.push({ path: at, rule: "alias", message: `${name}: alias is not a mapping of public paths to names` });
     } else {
       for (const [id, alias] of Object.entries(request.alias)) {
-        if (!isAliasPath(id)) issues.push({ path: at, rule: "alias", message: `alias key ${JSON.stringify(id)} must be spec, skills/<id> or playbooks/<id>` });
-        if (!isSkillName(alias)) issues.push({ path: at, rule: "alias", message: `alias of ${id}, ${JSON.stringify(alias)}, is not an Agent Skills name` });
+        if (!isAliasPath(id)) issues.push({ path: at, rule: "alias", message: `${name}: alias key ${JSON.stringify(id)} must be spec, skills/<id> or playbooks/<id>` });
+        if (!isSkillName(alias)) issues.push({ path: at, rule: "alias", message: `${name}: alias of ${id}, ${JSON.stringify(alias)}, is not an Agent Skills name` });
       }
     }
   }
@@ -191,15 +217,12 @@ function toRequest(value: Record<string, unknown>): Request {
   return { path: value.path as string, ...extras };
 }
 
-/** Read a parsed `spex.yaml` value as requests, or throw. */
-export function parseRequestsValue(raw: unknown): Requests {
-  const issues: Issue[] = [];
+function checkRequestFormat(raw: unknown): asserts raw is Record<string, unknown> {
   if (!isPlainObject(raw)) throw new RequestsError([{ rule: "requests", message: "it is not a mapping" }]);
   if (typeof raw.format === "number" && Number.isInteger(raw.format) && raw.format > 2) {
     throw new RequestsError([{ rule: "format", message: `spex.yaml is from a newer Spex (format ${raw.format})` }], raw.format);
   }
-  if (raw.format === 1) throw new LegacyRequestsError(raw, 1);
-  if (raw.format !== 2) {
+  if (raw.format !== 1 && raw.format !== 2) {
     let message = `unsupported format ${JSON.stringify(raw.format)} — check that the file uses format: 2`;
     if (raw.format === undefined) {
       message = raw.packages === undefined
@@ -209,9 +232,16 @@ export function parseRequestsValue(raw: unknown): Requests {
     else if (raw.format === null) message = "format has no value — write format: 2";
     throw new RequestsError([{ rule: "format", message }]);
   }
+}
+
+/** Read a parsed `spex.yaml` value as requests, or throw. */
+export function parseRequestsValue(raw: unknown): Requests {
+  checkRequestFormat(raw);
+  if (raw.format === 1) throw new LegacyRequestsError(raw, 1);
   if (isPlainObject(raw.packages) && Object.values(raw.packages).some((request) => isPlainObject(request) && "select" in request)) {
     throw new LegacyRequestsError(raw, 2);
   }
+  const issues: Issue[] = [];
   for (const key of Object.keys(raw)) {
     if (key !== "format" && key !== "language" && key !== "space" && key !== "registry" && key !== "packages") {
       issues.push({ rule: "field", message: `unknown field "${key}"` });
@@ -296,10 +326,26 @@ export function setRegistryIn(doc: Document, origin: string): void {
   doc.set("registry", canonicalOrigin(origin));
 }
 
-function requestsYaml(text: string) {
+function requestDocument(text: string) {
   const parsed = readPackageYaml(text);
   if (parsed.issue) throw new RequestsError([parsed.issue]);
-  return { doc: parsed.doc, requests: parseRequestsValue(parsed.value ?? {}) };
+  return { doc: parsed.doc, raw: parsed.value ?? {} };
+}
+
+/** Search and accounts need the service address before the user can
+ * review old selections. Never turn those selections into requests. */
+export function parseRegistrySettings(text: string): Pick<Requests, "registry"> {
+  const { raw } = requestDocument(text);
+  checkRequestFormat(raw);
+  if (raw.registry === undefined) return {};
+  const message = addressRefusal("registry", raw.registry);
+  if (message !== null) throw new RequestsError([{ rule: "registry", message }]);
+  return { registry: raw.registry as string };
+}
+
+function requestsYaml(text: string) {
+  const { doc, raw } = requestDocument(text);
+  return { doc, requests: parseRequestsValue(raw) };
 }
 
 /** Parse `spex.yaml` text, or throw. */
@@ -463,6 +509,7 @@ export async function editRequests(
   if (existsSync(lockFile)) parseLock(readFileSync(lockFile, "utf8"));
   const text = editedText(doc, original, edit);
   const requests = parseRequests(text);
+  checkRequestFolders(requests, dirname(file));
   writeVersionedBytes(file, text, version);
   return { requests, text, digest: requestsDigest(text) };
 }

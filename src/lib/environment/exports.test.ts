@@ -707,8 +707,12 @@ test("environments-22: placement reports repairs even when the same releases sta
       "skills/kit/SKILL.md": "---\nname: kit\ndescription: A kit\n---\n\nKit.\n",
     }),
   };
-  assert.equal((await place(root, packages)).changed, true, "[environments-92] initial placement");
-  assert.equal((await place(root, packages)).changed, false, "[environments-92] files match");
+  const first = await place(root, packages);
+  assert.equal(first.changed, true, "[environments-92] initial placement");
+  assert.deepEqual(first.skillChanges?.map((change) => change.folder).sort(), [".agents/skills", ".claude/skills"]);
+  const repeat = await place(root, packages);
+  assert.equal(repeat.changed, false, "[environments-92] files match");
+  assert.deepEqual(repeat.skillChanges ?? [], []);
   for (const file of [
     ".gitattributes", ".git/info/exclude", ".spex/.gitignore",
     ".agents/skills/kit/SKILL.md", ".spex/skills/kit/SKILL.md", "specs/packages/tools.md",
@@ -718,6 +722,7 @@ test("environments-22: placement reports repairs even when the same releases sta
     const report = await place(root, packages);
     assert.equal(report.changed, true, `[environments-92] repaired ${file}`);
     assert.deepEqual(report.writtenSpecs, file.startsWith("specs/") ? [file] : []);
+    assert.deepEqual(report.skillChanges ?? [], file.startsWith(".agents/") ? [{ name: "kit", folder: ".agents/skills", action: "placed" }] : []);
     assert.equal(read(root, file), before);
     assert.equal((await place(root, packages)).changed, false, `[environments-92] ${file} now matches`);
   }
@@ -765,6 +770,7 @@ test("environments-76: a folder the reader put where a skill was placed stays th
   assert.equal(stamp(join(claude, "kit", "SKILL.md")), ownStamp, "[environments-76] its file not written again");
   assert.equal(existsSync(join(claude, "kit", PLACED_MARK)), false, "[environments-76] nothing added to the reader's folder");
   assert.deepEqual(again.skipped, [{ name: "kit", folder: ".claude/skills" }], "[environments-76] the skill left out of that agent folder alone, and reported");
+  assert.deepEqual(again.skillChanges ?? [], [], "[environments-92] neither skipped nor matching copies are writes");
   assert.equal(read(root, ".agents/skills/kit/SKILL.md"), skillMd("kit", "Placed."), "[environments-76] still placed in the other agent folder");
   assert.deepEqual(manifest(claude), { format: 2, skills: ["tool"] });
 
@@ -773,6 +779,7 @@ test("environments-76: a folder the reader put where a skill was placed stays th
   assert.deepEqual(own(), ownBefore, "[environments-76] the reader's folder stands when the skill is no longer placed");
   assert.equal(existsSync(join(agents, "kit")), false, "[environments-8] the placed kit leaves the other agent folder");
   assert.deepEqual(dropped.removed, ["kit"]);
+  assert.deepEqual(dropped.skillChanges, [{ name: "kit", folder: ".agents/skills", action: "removed" }]);
 
   // A placed folder the reader edited stays the placement's: written again.
   writeFileSync(join(claude, "tool", "SKILL.md"), skillMd("tool", "Edited."));

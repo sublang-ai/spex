@@ -10,6 +10,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Dependency resolution no longer stops after 20,000 trials. Spex
+  finds a compatible set or shows which packages require conflicting
+  versions. If a missing or private dependency forces an older choice,
+  Spex names the release it skipped.
+- Install checks the dependencies and versions in a lock before
+  replacing packages. Add refuses sources inside `.spex/` and restores
+  requests and the lock if a file blocks placement.
+- Update shows Git commit moves and skills placed or removed. Update
+  and list explain when a saved range keeps a newer release out.
+  For an edited spec, Spex explains how to save your changes and take
+  the waiting version.
+- Export asks you to choose between differing source copies and keeps
+  placement markers out of the release. Export and publication check
+  translated structure, item IDs, same-file citation targets and skill
+  metadata before shipping. Ordinary release reads and offline migration
+  remain compatible with existing format 3 packages.
+- During a [format 3 upgrade](docs/upgrading.md#spec-package-format-3),
+  search and sign-in commands work before you convert the project.
+  Migration warns when rewriting the manifest will drop comments.
+- Login and whoami distinguish invalid HTTP replies from connection
+  failures while transient server failures still offer a retry. If the
+  service doesn't confirm revocation, logout removes the local sign-in
+  and gives you a link to sign out the device. Space logout succeeds
+  locally when no credential pair remains to revoke.
+
+## [8.0.0] - 2026-12-21
+
 ### Added
 
 - `@sublang/spex/environment` adds optional `SpecPlacement.choice`, `SpecPlacement.blockedBy`, `RegistryError.archiveLimitBytes`, `ResolveErrorDetail.releaseIssues` and `Staleness.folderIssues` (on a stale lock), the `pending` inspection state and the required `ExportReport.changed` flag.
@@ -79,8 +108,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking** — Review existing selections against each package's
   `main`, remove `select`, key aliases by public path and choose
   compatible sources. Set `format: 2` in `spex.yaml` and run
-  `spex update` to replace the old lock. Use the earlier client until
-  compatible releases are available.
+  `spex update` to replace the old lock. [Upgrade your team and CI
+  together](docs/upgrading.md#spec-package-format-3). Older clients
+  refuse the new requests and lock. The Spex Space registry now serves
+  only format 3, so old locks cannot fetch removed releases. Ask
+  publishers to migrate and republish at a new version.
 - **Breaking** — In `@sublang/spex/environment`, `Manifest`, `Release`
   and their readers now use format 3. `readManifest` validates the
   whole folder. `Resolution.main` replaces `artifacts` and `exports`.
@@ -178,9 +210,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   failures, report actual repairs and show the selected spec language.
   Search keeps control characters out of results. Publish rejects
   invalid UTF-8 in the manifest before uploading.
-
-These bugs affected 8.0.0-beta.2.
-
 - `spex verify` names each forbidden case your code already carries out
   and the sequence that shows it. Kept faults get no credit for those
   cases. A fault is caught only by a violation absent from the run on
@@ -189,13 +218,14 @@ These bugs affected 8.0.0-beta.2.
   and reports success only after the write. A broken output pipe stops
   approval during the review but leaves a written approval successful.
   The hint in `spex verify` addresses the person reviewing the rule and
-  cases.
+  cases. This bug affected 8.0.0-beta.2.
 - If the proof system fails on `--version` or `--where`, `spex verify`
   shows the start of its diagnostic along with the last line so a
-  stack trace no longer hides the initial error.
+  stack trace no longer hides the initial error. This bug affected
+  8.0.0-beta.2.
 - When proofs are no longer accepted for a recorded model,
   `spex verify` reports the record change and asks you to recheck
-  before committing it.
+  before committing it. This bug affected 8.0.0-beta.2.
 - `spex verify` lists late changes under the agent command's guard and
   counts them when deciding whether that guard passes.
 - `spex verify` reports a guard as unapproved if its agent changed an
@@ -204,7 +234,6 @@ These bugs affected 8.0.0-beta.2.
   direct citations when it lists an agent's revisions.
 - `spex verify` applies the same publication rules to immediate and
   late revisions, reporting one prohibited path per agent command.
-
 - `spex verify` no longer credits a proof replaced during loading or
   writes a new model record when a cited item changes during a check.
 - `spex verify` reruns the model check and proofs if the model it loads
@@ -924,7 +953,8 @@ into this release. npm users upgrade straight from 0.3.0.
 - Integration tests exercising the CLI binary end-to-end
 - RELEASE spec package with package hygiene and pre-release checks
 
-[Unreleased]: https://github.com/sublang-ai/spex/compare/cli-v7.0.0...HEAD
+[Unreleased]: https://github.com/sublang-ai/spex/compare/cli-v8.0.0...HEAD
+[8.0.0]: https://github.com/sublang-ai/spex/compare/cli-v7.0.0...cli-v8.0.0
 [7.0.0]: https://github.com/sublang-ai/spex/compare/cli-v6.0.0...cli-v7.0.0
 [6.0.0]: https://github.com/sublang-ai/spex/compare/cli-v5.0.0...cli-v6.0.0
 [5.0.0]: https://github.com/sublang-ai/spex/compare/cli-v4.2.0...cli-v5.0.0

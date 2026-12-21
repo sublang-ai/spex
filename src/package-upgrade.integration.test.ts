@@ -182,6 +182,49 @@ after(async () => {
   rmSync(SCRATCH, { recursive: true, force: true });
 });
 
+test("cli-27: migrate identifies missing and empty paths before accessing either folder", async () => {
+  const root = folder("migration-arguments");
+  const options = { offline: true, noHome: true, home: join(root, "unused-home") };
+  legacy(join(root, "old"));
+  const before = snapshot(root);
+  for (const [args, cause] of [
+    [[], "missing <source> <destination>"],
+    [["old"], "missing <destination>"],
+    [["", "new"], "<source> is empty"],
+    [["old", ""], "<destination> is empty"],
+    [["absent", ""], "<destination> is empty"],
+    [["old", "new", "extra"], "unexpected argument extra"],
+  ] as const) {
+    assert.deepEqual(await run(root, ["migrate", ...args], options), {
+      code: 1, stdout: "", stderr: `spex migrate: ${cause}\nUsage: spex migrate <source> <destination>\n`,
+    });
+    assert.deepEqual(snapshot(root), before);
+  }
+});
+
+test("cli-27: migrate keeps the supplied paths and warns once about lost manifest comments", async () => {
+  const root = folder("migration-comments");
+  const options = { offline: true, noHome: true, home: join(root, "unused-home") };
+  const source = join(root, "old");
+  legacy(source);
+  const file = join(source, "meta.yaml");
+  const text = readFileSync(file, "utf8").replace("version: 1.2.3", "version: 1.2.3  # keep me");
+  writeFileSync(file, "# Hand-written release\n" + text);
+  const before = snapshot(source);
+  for (const destination of ["./review/kit", join(root, "another copy")]) {
+    const ran = await run(root, ["migrate", "./old", destination], options);
+    assert.equal(ran.code, 0, ran.stderr);
+    assert.ok(ran.stdout.startsWith(`Migrated acme/kit to ${destination}\n`));
+    assert.ok(ran.stdout.includes(`\nReview ${destination}, then replace ./old with the copy`));
+    assert.doesNotMatch(ran.stdout, /Comments in meta\.yaml|keep me|Hand-written/);
+    assert.deepEqual(ran.stderr.split("\n").filter(line => /comments/i.test(line)), [
+      "Warning: Comments in meta.yaml were not kept — copy any you need from the source.",
+    ]);
+    assert.deepEqual(snapshot(source), before);
+  }
+  assert.equal(existsSync(options.home), false);
+});
+
 test("cli-27: migrate resolves invoking-relative paths, copies bytes and reports the entire conversion offline without a home", async () => {
   const root = folder("migrate");
   const source = join(root, "old");
@@ -196,8 +239,7 @@ test("cli-27: migrate resolves invoking-relative paths, copies bytes and reports
   assert.equal(ran.stderr, "Warning: Review embedded paths, including references in compiled code. They have not been rewritten.\n"
     + "Warning: Publish the migrated package at a new version.\n");
   assert.doesNotMatch(ran.stdout, /^Warning:/m);
-  assert.ok(ran.stdout.includes("acme/kit"));
-  assert.ok(ran.stdout.includes(destination));
+  assert.ok(ran.stdout.startsWith("Migrated acme/kit to new\n"));
   assert.match(ran.stdout, /main.*applets\/viewer.*playbooks\/ship.*spec/);
   const { artifacts, provides, ...preserved } = legacyManifest();
   const removed = ran.stdout.match(/Removed metadata:\n([\s\S]+)\n\nReview new, then replace old with the copy or update the path for acme\/kit in spex\.yaml\.\n$/);
@@ -261,7 +303,7 @@ test("cli-27: migrate names the supplied source and its single cause before chec
     ["new/kit", "is already format 3 — nothing to migrate"],
     ["./v1", "uses format 1 — pass a format 2 release folder"],
     ["new/kit/meta.yaml", "is not a folder — pass a format 2 release folder"],
-    ["./absent", "has no format 2 release — check the source folder"],
+    ["./absent", "does not exist — check the source path"],
   ]) {
     const ran = await run(root, ["migrate", source, "out"], options);
     assert.equal(ran.code, 1, source);
@@ -393,6 +435,31 @@ test("cli-27: migrate diagnoses the manifest before reading other release files"
   assert.equal(existsSync(options.home), false);
 });
 
+test("cli-27: migrate names unreadable source entries and succeeds after permission repair", {
+  skip: process.platform === "win32" || process.getuid?.() === 0,
+}, async () => {
+  const root = folder("migration-nested-permissions");
+  const options = { offline: true, noHome: true, home: join(root, "unused-home") };
+  legacy(join(root, "old"));
+  const before = snapshot(root);
+  for (const name of ["skills/en/help/SKILL.md", "skills/en/help"]) {
+    const blocked = join(root, "old", name);
+    const mode = lstatSync(blocked).mode & 0o777;
+    chmodSync(blocked, 0);
+    try {
+      const ran = await run(root, ["migrate", "./old", "out"], options);
+      assert.equal(ran.code, 1);
+      assert.equal(ran.stdout, "");
+      assert.equal(ran.stderr, `spex migrate: cannot read ${name} in ./old — check read permissions, then retry\n`);
+    } finally { chmodSync(blocked, mode); }
+    assert.deepEqual(snapshot(root), before);
+  }
+  const corrected = await run(root, ["migrate", "./old", "out"], options);
+  assert.equal(corrected.code, 0, corrected.stderr);
+  assert.equal(readFileSync(join(root, "out/skills/help/SKILL.md"), "utf8"), skill("help"));
+  assert.equal(existsSync(options.home), false);
+});
+
 test("cli-27: migrate refuses existing destinations and invalid sources with no partial copy, home or network access", async () => {
   for (const variant of ["existing empty", "existing populated", "existing file", "inside source", "unaccounted file", "wrong format", "missing source", "missing applet folder", "translated skill", "source artifact"] as const) {
     const root = folder("migration-refusal");
@@ -409,7 +476,7 @@ test("cli-27: migrate refuses existing destinations and invalid sources with no 
     } else if (variant === "inside source") { destination = "old/new"; cause = /outside.*source/; }
     else if (variant === "unaccounted file") { put(source, { "stray.txt": "unaccounted\n" }); cause = /stray\.txt/; }
     else if (variant === "wrong format") { put(source, { "meta.yaml": stringifyYaml({ ...legacyManifest(), format: 3 }) }); cause = /format/; }
-    else if (variant === "missing source") { rmSync(source, { recursive: true }); cause = /old.*(source|release|folder)/; }
+    else if (variant === "missing source") { rmSync(source, { recursive: true }); cause = /old does not exist/; }
     else if (variant === "missing applet folder") { rmSync(join(source, "applets/viewer"), { recursive: true }); cause = /applets\/viewer: applet viewer has no folder/; }
     else if (variant === "translated skill") { put(source, { "skills/fr/help/SKILL.md": skill("help") }); cause = /help/; }
     else {
@@ -522,35 +589,110 @@ require('node:module').syncBuiltinESMExports();
 
 const commands: string[][] = [
   ["add", "acme/current"], ["remove", "acme/old"], ["install"], ["update"], ["list"],
-  ["search", "old"], ["export", "acme/kit"], ["publish", "acme/kit"],
+  ["export", "acme/kit"], ["publish", "acme/kit"], ["publish", "acme/kit", "--dry-run"],
 ];
 
 for (const format of [1, 2]) {
-  test(`cli-28 R16: format ${format}${format === 2 ? " with select" : ""} refuses every package command before lookup and locates reader-chosen candidates`, async () => {
+  test(`cli-28 R16: format ${format}${format === 2 ? " with select" : ""} allows discovery but requires review before using packages`, async () => {
     const root = folder("request-review");
     environment(root, {
       "acme/old": { version: "^1.0.0", select: ["old"], alias: { old: "old-alias" } },
       "acme/folder": { path: "vendor/folder", select: [] },
       "acme/git": { git: "https://example.invalid/acme/git", rev: "old-revision", path: "release", select: [] },
     }, format);
+    legacy(join(root, "vendor/folder"));
     standingFiles(root);
+    const before = snapshot(root);
+    registry.script.clearRequests();
+    const found = await run(root, ["search", "current"]);
+    assert.equal(found.code, 0, found.stderr);
+    assert.match(found.stdout, /acme\/current .*1\.0\.0/);
+    assert.doesNotMatch(found.stdout, /1\.9\.0/);
+    assert.deepEqual(registry.script.received.map(({ path }) => path), ["/api/v1/search", "/api/v1/packages/acme/current"],
+      "only the search result needs an index, independent of the old requests");
+    assert.deepEqual(snapshot(root), before);
     for (const args of commands) {
       registry.script.clearRequests();
       const ran = await refused(root, args, [
-        format === 1 ? /spex\.yaml uses format 1/ : /acme\/old: spex\.yaml still uses select/,
-        /main/, /meta\.yaml/, /remove select/, /spex update/,
-        /acme\/folder/, /reader.chosen folder/i, /acme\/git/, /reader.chosen Git revision/i,
+        format === 1 ? /spex\.yaml uses format 1/ : /spex\.yaml still uses select/,
+        /acme\/old/, /acme\/folder/, /acme\/git/, /review main in meta\.yaml/, /spex update/,
+        /If vendor\/folder uses format 2, run spex migrate vendor\/folder <new-folder>/,
+        /review the copy/, /change.*path/,
+        /acme\/git: .*"release".*Git revision.*format 3.*old-revision/, /format 3 version you choose/,
+        /alias key "old"/, /public paths/, /skills\/<id>/, /playbooks\/<id>/,
+        /https:\/\/github\.com\/sublang-ai\/spex\/blob\/main\/docs\/upgrading\.md#spec-package-format-3/,
       ]);
-      assert.ok(ran.stderr.includes(`${registry.url}/acme/old/<version>/meta.yaml`), "registry guidance leaves <version> literal without choosing or looking up a version");
-      if (format === 1) {
-        assert.match(ran.stderr, /convert alias keys to public paths/);
-        assert.match(ran.stderr, /update sources/);
-        assert.match(ran.stderr, /format: 2/);
-      }
+      assert.equal((ran.stderr.match(/review main in meta\.yaml/g) ?? []).length, 3, "each affected package gets a manifest review");
+      assert.equal((ran.stderr.match(/compare[\s\S]*?main[\s\S]*?remove select/gi) ?? []).length, 3,
+        "every selection, including an empty one, is compared with main before removal");
+      assert.equal((ran.stderr.match(/spex migrate/g) ?? []).length, 1, "only the folder source gets a local migration command");
+      assert.doesNotMatch(ran.stderr, /reader-chosen|candidate|<version>|through the IDE|update sources|spex migrate release /);
+      assert.ok(ran.stderr.includes(`${registry.url}/acme/old`), "registry guidance links the package page without a version lookup");
+      assert.ok(!ran.stderr.includes(`${registry.url}/acme/old/`), "the registry link has no version or manifest suffix");
+      if (format === 1) assert.match(ran.stderr, /set format: 2/);
+      else assert.doesNotMatch(ran.stderr, /set format: 2/);
       assert.deepEqual(registry.script.requests, [], "no registry index, manifest, update or descriptor requested");
     }
   });
 }
+
+test("cli-28: changing only the request format identifies the package with the old alias key", async () => {
+  const root = folder("old-alias");
+  const packages = { "acme/current": { version: "^1.0.0", alias: { current: "hello" } }, "acme/other": { version: "^1.0.0" } };
+  environment(root, packages, 1);
+  registry.script.clearRequests();
+  const old = await refused(root, ["list"], [/acme\/current/, /alias key "current"/, /public paths/, /set format: 2/, /spex update/]);
+  assert.doesNotMatch(old.stderr, /compare|remove select|spex migrate|reader-chosen|candidate|<version>|update sources/);
+  environment(root, packages);
+  const current = await refused(root, ["update"], [/acme\/current: alias key "current" must be spec, skills\/<id> or playbooks\/<id>/]);
+  assert.doesNotMatch(current.stderr, /compare|remove select|spex migrate|set format: 2/);
+  assert.deepEqual(registry.script.requests, [], "alias recovery needs no registry lookup");
+  const found = await run(root, ["search", "current"]);
+  assert.equal(found.code, 0, found.stderr);
+  assert.match(found.stdout, /acme\/current/);
+});
+
+test("cli-28: request review gives only the steps needed by plain registry and select-only requests", async () => {
+  for (const format of [1, 2]) {
+    const root = folder("focused-request-review");
+    environment(root, {
+      "acme/old": { version: "^1.0.0", ...(format === 2 ? { select: [], alias: { "skills/old": "hello" } } : {}) },
+      ...(format === 2 ? { "acme/unrelated": { path: "unrelated" } } : {}),
+    }, format);
+    standingFiles(root);
+    registry.script.clearRequests();
+    const ran = await refused(root, [format === 1 ? "list" : "update"], [
+      format === 1 ? /spex\.yaml uses format 1/ : /spex\.yaml still uses select/,
+      /acme\/old/, /review main in meta\.yaml/, /format 3 version you choose/, /spex update/,
+      /https:\/\/github\.com\/sublang-ai\/spex\/blob\/main\/docs\/upgrading\.md#spec-package-format-3/,
+    ]);
+    assert.ok(ran.stderr.includes(`${registry.url}/acme/old`));
+    assert.ok(!ran.stderr.includes(`${registry.url}/acme/old/`));
+    assert.doesNotMatch(ran.stderr, /alias|public paths|spex migrate|acme\/unrelated|reader-chosen|candidate|<version>|update sources/);
+    if (format === 1) {
+      assert.match(ran.stderr, /set format: 2/);
+      assert.doesNotMatch(ran.stderr, /compare|remove select/);
+    } else {
+      assert.match(ran.stderr, /compare[\s\S]*?main[\s\S]*?remove select/i);
+      assert.doesNotMatch(ran.stderr, /set format: 2/);
+    }
+    assert.deepEqual(registry.script.requests, [], "request review needs no registry traffic");
+  }
+});
+
+test("cli-28: registry-only commands refuse invalid settings before contacting a service", async () => {
+  const root = folder("invalid-settings");
+  for (const [text, cause] of [
+    [`format: 1\nregistry: ${registry.url}/\npackages: {}\n`, /registry ends in a slash/],
+    [`format: 1\nregistry: ${registry.url}\nregistry: ${registry.url}\n`, /repeated key "registry"/],
+    [`format: 99\nregistry: ${registry.url}\n`, /from a newer Spex/],
+  ] as const) {
+    put(root, { "spex.yaml": text });
+    for (const args of [["search", "current"], ["login"], ["whoami"], ["logout"]]) {
+      await refused(root, args, [cause]);
+    }
+  }
+});
 
 test("cli-18: incompatible request and lock formats refuse even explicit update", async () => {
   const root = folder("unknown-formats");
@@ -616,6 +758,7 @@ test("cli-28: a legacy lock requires explicit update, failed resolution preserve
   const updated = await run(root, ["update"]);
   assert.equal(updated.code, 0, updated.stdout + updated.stderr);
   assert.match(updated.stdout, /acme\/current 1\.0\.0/);
+  assert.match(updated.stdout, /^Placed skill current in \.agents\/skills, \.claude\/skills$/m);
   assert.doesNotMatch(updated.stdout, /ghost\/old|99\.0\.0|Up to date/);
   const lock = parseYaml(readFileSync(join(root, "spex.lock"), "utf8"));
   assert.equal(lock.format, 2);

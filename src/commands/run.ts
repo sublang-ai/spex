@@ -348,7 +348,9 @@ export function parsed<T extends Spec>(name: string, args: string[], spec: T, wo
   if (positionals.length > words.max) throw misuse(name, `unexpected argument ${positionals[words.max]}`);
   if (positionals.length < words.min) {
     const command = commandNamed(name);
-    throw misuse(name, `missing ${(command === undefined ? undefined : HELP[command]!.words) ?? "an argument"}`);
+    const labels = command === undefined ? undefined : HELP[command]!.words;
+    const missing = labels?.split(" ").slice(positionals.length).join(" ");
+    throw misuse(name, `missing ${missing || "an argument"}`);
   }
   return { values: result.values, positionals };
 }

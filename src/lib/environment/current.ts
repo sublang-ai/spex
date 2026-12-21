@@ -14,7 +14,7 @@ import { installation } from "./install-record.js";
 import { installedDir } from "./layout.js";
 import { isPathSource, lockStaleness, parseLock, parseLockValue, resolutionVersion, StaleLockError, type Lock, type Resolution } from "./lock.js";
 import { parseManifestText, validateRelease } from "./release.js";
-import { readRequestsFile } from "./requests.js";
+import { checkRequestFolders, readRequestsFile } from "./requests.js";
 
 /** Where a spec package's files stand: its installed folder, or a path
  * source's folder where its path resolves (environments-8). */
@@ -37,6 +37,7 @@ export type CurrentPackages = ReturnType<typeof currentPackages>;
 export function readInputs(root: string) {
   const read = readRequestsFile(join(root, "spex.yaml"));
   const { bytes } = readVersioned(join(root, "spex.lock"));
+  if (read && bytes === null) checkRequestFolders(read.requests, root);
   return { read, lock: bytes === null ? null : parseLock(bytes.toString("utf8")) };
 }
 
@@ -55,6 +56,7 @@ export function currentPackages(root: string, lock: Lock, pathRoot: string | nul
   if (lock.format !== 2) parseLockValue(lock);
   if (inputs.lock && !isDeepStrictEqual(inputs.lock, lock)) throw new VersionConflictError(join(root, "spex.lock"));
   const { read } = inputs;
+  if (read && pathRoot !== null) checkRequestFolders(read.requests, pathRoot);
   const live = new Map<string, CurrentRelease>();
   const staleness = lockStaleness(lock, read?.text ?? null, (path) => {
     if (pathRoot === null) return null;

@@ -681,13 +681,13 @@ export class GitHostClient {
     try {
       const answer = await this.send("POST", "/api/v1/auth/device", { body: { scope: this.scope, client_id: this.clientId, label: this.label } });
       if (answer.status !== 200) throw answerError(answer);
-      const body = record(answer.json);
+      const body = record(answer.json, answer.status);
       start = {
-        deviceCode: text(body.device_code),
-        userCode: text(body.user_code),
+        deviceCode: text(body.device_code, answer.status),
+        userCode: text(body.user_code, answer.status),
         // The URL completed with the code where the host gives one,
         // so the person never types it (git-host-40).
-        verificationUri: optionalText(body.verification_uri_complete) || text(body.verification_uri),
+        verificationUri: optionalText(body.verification_uri_complete) || text(body.verification_uri, answer.status),
         expiresIn: positive(body.expires_in, 600),
         interval: positive(body.interval, 5),
       };
@@ -735,7 +735,11 @@ export class GitHostClient {
           answer = await this.send("POST", "/api/v1/auth/token", {
             body: { scope: this.scope, grant_type: "urn:ietf:params:oauth:grant-type:device_code", device_code: start.deviceCode, client_id: this.clientId },
           });
-        } catch {
+        } catch (error) {
+          if (error instanceof HostError && error.code === "malformed_answer") {
+            end({ error: asSignInError(error) });
+            return;
+          }
           continue; // no answer: keep polling until the code expires
         }
         if (settled) return;
@@ -751,6 +755,7 @@ export class GitHostClient {
           end("issued" in answered ? this.publish(expected, answered.issued, options.admit) : answered);
           return;
         }
+        if (answer.status >= 500 || answer.status === 429) continue;
         const code = codeOf(answer);
         if (code === "authorization_pending") continue;
         if (code === "slow_down") {
@@ -765,7 +770,6 @@ export class GitHostClient {
           end({ error: signInError("expired", { code, words: wordsOf(answer) }) });
           return;
         }
-        if (answer.status >= 500 || answer.status === 429) continue;
         end({ error: exchangeError(answer) });
         return;
       }
@@ -793,6 +797,11 @@ export class GitHostClient {
    * cannot be read, is removed unless a well-formed pair stands by then.
    */
   async signOut(onRemoved?: () => void): Promise<void> {
+    await this.signOutWithResult(onRemoved);
+  }
+
+  /** As signOut, distinguishing local removal from a confirmed revoke. */
+  async signOutWithResult(onRemoved?: () => void): Promise<"absent" | "revoked" | "unconfirmed"> {
     let credential: StoredCredential | null = null;
     try {
       credential = await this.credentials.read();
@@ -800,8 +809,9 @@ export class GitHostClient {
       if (!this.credentials.removeMalformed) throw error;
       if (!this.credentials.removeMalformed()) throw new CredentialChanged();
       onRemoved?.();
-      return;
+      return "unconfirmed";
     }
+    let revoked = false;
     if (credential) {
       const stored = credential;
       try {
@@ -825,17 +835,19 @@ export class GitHostClient {
           if (next !== null) access = next;
           refreshed = true;
         }
-        const answer = await this.send("POST", "/api/v1/auth/revoke", { bearer: access, body: { scope: this.scope } });
+        let answer = await this.send("POST", "/api/v1/auth/revoke", { bearer: access, body: { scope: this.scope } });
         if (!refreshed && answer.status === 401 && codeOf(answer) === "token_expired") {
           const next = await fresh();
-          if (next !== null) await this.send("POST", "/api/v1/auth/revoke", { bearer: next, body: { scope: this.scope } });
+          if (next !== null) answer = await this.send("POST", "/api/v1/auth/revoke", { bearer: next, body: { scope: this.scope } });
         }
+        revoked = answer.status === 204;
       } catch {
         // No answer: tried once, and the credential goes either way.
       }
     }
     if (!this.credentials.replace(credential, null)) throw new CredentialChanged();
     onRemoved?.();
+    return !credential ? "absent" : revoked ? "revoked" : "unconfirmed";
   }
 
   /** Whether no pair is stored for this host now, read synchronously so
@@ -844,9 +856,13 @@ export class GitHostClient {
     return this.credentials.replace(null, null);
   }
 
+  private get accountPath(): string {
+    return this.scope === "registry" ? "/api/v1/whoami?scope=registry" : "/api/v1/host/me";
+  }
+
   /** The selected purpose's account; registry identity needs no host API. */
   async me(options: HostCallOptions = {}): Promise<HostAccount> {
-    return accountFrom((await this.call("GET", (this.scope === "registry" ? "/api/v1/whoami?scope=registry" : "/api/v1/host/me"), undefined, options)).json);
+    return accountFrom(await this.call("GET", this.accountPath, undefined, options));
   }
 
   /** `GET /api/v1/host/repositories`, every page. */
@@ -970,9 +986,9 @@ export class GitHostClient {
    * yet; a person the host does not return throws. */
   private async issued(answer: Answer): Promise<Issued> {
     const credential = tokenFrom(answer, this.now());
-    const me = await this.send("GET", (this.scope === "registry" ? "/api/v1/whoami?scope=registry" : "/api/v1/host/me"), { bearer: credential.access });
+    const me = await this.send("GET", this.accountPath, { bearer: credential.access });
     if (me.status !== 200) throw answerError(me);
-    return { credential, account: accountFrom(me.json) };
+    return { credential, account: accountFrom(me) };
   }
 
   /** Store an issued token in place of the pair its sign-in began over;
@@ -1036,6 +1052,7 @@ export class GitHostClient {
           recovery.latest = answer;
           if (seconds !== null && seconds > 0 && seconds * 1000 <= recovery.until - this.now()) continue;
         }
+        if (answer.status >= 500 || answer.status === 429) throw answerError(answer);
         if (answer.status === 401 || REAUTH_CODES.has(codeOf(answer) ?? "")) {
           throw this.signOutLocally(credential, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
         }
@@ -1085,7 +1102,8 @@ export class GitHostClient {
       return next;
     }
     const error = answerError(answer);
-    if (error.kind === "unreachable" || error.kind === "rate_limited") throw error;
+    if (answer.status >= 500 || answer.status === 429) throw error;
+    if (error.kind !== "reauth" && error.code !== "invalid_grant") throw error;
     throw this.signOutLocally(latest, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
   }
 
@@ -1155,7 +1173,7 @@ export class GitHostClient {
     const headers: Record<string, string> = { accept: "application/json" };
     if (init.body !== undefined) headers["content-type"] = "application/json";
     if (init.bearer !== undefined) headers.authorization = `Bearer ${init.bearer}`;
-    let response: Response;
+    let response: Response | undefined;
     let raw: string;
     const timeout = AbortSignal.timeout(this.requestTimeoutMs);
     const transport = init.recovery ? AbortSignal.any([timeout, init.recovery.signal]) : timeout;
@@ -1170,10 +1188,10 @@ export class GitHostClient {
       raw = await response.text();
     } catch {
       if (init.recovery?.signal.aborted && transport.reason === init.recovery.signal.reason) throw new ReadRecoveryExpired();
+      if (response) throw new HostError("unreachable", { code: "malformed_answer", status: response.status });
       throw new HostError("unreachable", { code: null, words: null });
     }
     const retryAfter = response.headers.get("retry-after");
-    if (response.status === 429) this.hold(retryAfter, this.now());
     let json: unknown = null;
     if (raw.length > 0) {
       try {
@@ -1182,7 +1200,12 @@ export class GitHostClient {
         json = null;
       }
     }
-    return { status: response.status, json, retryAfter };
+    const answer = { status: response.status, json, retryAfter };
+    if (path === this.accountPath || path === "/api/v1/auth/device" || path === "/api/v1/auth/token") {
+      checkAccountReply(answer, path);
+    }
+    if (response.status === 429) this.hold(retryAfter, this.now());
+    return answer;
   }
 }
 
@@ -1193,8 +1216,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function record(value: unknown): Record<string, unknown> {
-  if (!isRecord(value)) throw new HostError("unreachable", { code: "malformed_answer" });
+function record(value: unknown, status?: number): Record<string, unknown> {
+  if (!isRecord(value)) throw new HostError("unreachable", { code: "malformed_answer", status });
   return value;
 }
 
@@ -1203,10 +1226,10 @@ function list(value: unknown): unknown[] {
   return value;
 }
 
-function text(value: unknown): string {
+function text(value: unknown, status?: number): string {
   if (typeof value === "string") return value;
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
-  throw new HostError("unreachable", { code: "malformed_answer" });
+  throw new HostError("unreachable", { code: "malformed_answer", status });
 }
 
 function optionalText(value: unknown): string | null {
@@ -1225,9 +1248,9 @@ function positive(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
-function accountFrom(value: unknown): HostAccount {
-  const body = record(value);
-  return { id: text(body.id), login: text(body.login), displayName: optionalText(body.display_name) };
+function accountFrom(answer: Answer): HostAccount {
+  const body = record(answer.json, answer.status);
+  return { id: text(body.id, answer.status), login: text(body.login, answer.status), displayName: optionalText(body.display_name) };
 }
 
 function repositoryFrom(value: unknown): HostRepository {
@@ -1265,11 +1288,11 @@ function detailFrom(body: Record<string, unknown>): HostRepositoryDetail {
 }
 
 function tokenFrom(answer: Answer, now: number): StoredCredential {
-  const body = record(answer.json);
+  const body = record(answer.json, answer.status);
   return {
-    access: text(body.access_token),
+    access: text(body.access_token, answer.status),
     accessExpiresAt: now + positive(body.expires_in, 3600) * 1000,
-    refresh: text(body.refresh_token),
+    refresh: text(body.refresh_token, answer.status),
   };
 }
 
@@ -1293,6 +1316,36 @@ function codeOf(answer: Answer): string | null {
 
 function wordsOf(answer: Answer): string | null {
   return envelopeOf(answer).message;
+}
+
+const ACCOUNT_ERRORS: Record<number, string[]> = {
+  400: ["bad_request"],
+  401: ["unauthenticated", "invalid_token", "token_revoked", "token_expired"],
+  403: ["forbidden", "token_scope", "reauth_required", "bad_origin", "host_refused"],
+  501: ["internal_error", "provider_unavailable"],
+};
+
+/** Validate before polling, retrying or discarding a pair (git-host-31).
+ * The OAuth endpoints also accept flat errors without a description. */
+function checkAccountReply(answer: Answer, path: string): void {
+  const { status, json } = answer;
+  // A proxy's failure page is still a service failure. Keep 501 without
+  // a service envelope diagnostic: static servers use it for POSTs to
+  // an address that does not implement the sign-in API (git-host-31).
+  if (status === 429 || (status >= 500 && status !== 501)) return;
+  if (status === 200 && isRecord(json) && !("error" in json)) return;
+  const error = isRecord(json) ? json.error : null;
+  const oauth = path.startsWith("/api/v1/auth/");
+  const code = isRecord(error) && typeof error.message === "string" && error.message.trim() ? error.code : oauth ? error : null;
+  if (typeof code === "string") {
+    if (ACCOUNT_ERRORS[status]?.includes(code)) return;
+    if (oauth && status === 400 && ["invalid_request", "invalid_client"].includes(code)) return;
+    if (path === "/api/v1/auth/token") {
+      if (status === 400 && ["invalid_grant", "unsupported_grant_type", "authorization_pending", "slow_down", "access_denied", "expired_token"].includes(code)) return;
+      if (status === 401 && error === "invalid_grant") return;
+    }
+  }
+  throw new HostError("unreachable", { code: "malformed_answer", status });
 }
 
 /** A failure answer as its kind. */

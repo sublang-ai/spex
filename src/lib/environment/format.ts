@@ -6,10 +6,10 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseDocument } from "yaml";
 
 import { captureFolder } from "./capture.js";
 import { isRequirement, isVersion } from "./semver.js";
+import { readPackageYaml } from "./yaml.js";
 export { sha256Hex } from "./capture.js";
 
 export const ARTIFACT_KINDS = ["source", "spec", "skill", "playbook", "applet"] as const;
@@ -60,6 +60,8 @@ export interface ReleaseFile {
 export interface Issue {
   format?: number;
   path?: string;
+  /** The release path compared with a translation whose item IDs differ. */
+  originalSpec?: string;
   rule: string;
   message: string;
 }
@@ -469,18 +471,28 @@ export function specItemIds(text: string, pkg: string): string[] {
   return [...text.matchAll(ITEM_HEADING(pkg))].map((match) => match[1]!);
 }
 
+/** Use the same YAML values for export and release checks. Keep the
+ * opening document marker so diagnostics count from the start of SKILL.md. */
+export function skillFrontmatter(text: string, coreOnly = false): { name?: string; description?: string; problem?: string } {
+  if (!/^---\r?\n/.test(text)) return {};
+  const closing = /\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
+  if (!closing) return { problem: "missing closing --- for YAML front matter opened at line 1, column 1" };
+  const { value, issue, code } = readPackageYaml(text.slice(0, closing.index), coreOnly);
+  if (issue) {
+    let problem = issue.message.startsWith("invalid YAML") ? issue.message : `invalid YAML front matter — ${issue.message}`;
+    if (code === "BLOCK_AS_IMPLICIT_KEY") problem += ' — if a value holds ": " unquoted, put it in quotes';
+    return { problem };
+  }
+  if (!isPlainObject(value)) return {};
+  return {
+    ...(Object.hasOwn(value, "name") ? { name: typeof value.name === "string" ? value.name : undefined } : {}),
+    ...(typeof value.description === "string" ? { description: value.description.trim() } : {}),
+  };
+}
+
 /** The `name` of a SKILL.md's YAML frontmatter, if it has one. */
 export function skillFrontmatterName(text: string): string | undefined {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
-  if (!match) return undefined;
-  try {
-    const document = parseDocument(match[1]!);
-    if (document.errors.length) return undefined;
-    const value = document.toJS() as unknown;
-    return isPlainObject(value) && typeof value.name === "string" ? value.name : undefined;
-  } catch {
-    return undefined;
-  }
+  return skillFrontmatter(text).name;
 }
 
 export type ReadReleaseFile = (path: string) => Uint8Array | undefined;
@@ -586,8 +598,8 @@ export function checkRelease(dir: string | ReadReleaseFile, manifest: Manifest, 
             issues.push({ path: skillPath, rule: "skill-md", message: `skill ${id} has no SKILL.md` });
             continue;
           }
-          const name = skillFrontmatterName(Buffer.from(text).toString("utf8"));
-          if (name !== id) issues.push({ path: skillPath, rule: "skill-md", message: `SKILL.md name ${JSON.stringify(name ?? null)} differs from the skill's id ${id}` });
+          const { name, problem } = skillFrontmatter(Buffer.from(text).toString("utf8"));
+          if (name !== id) issues.push({ path: skillPath, rule: "skill-md", message: problem ?? `SKILL.md name ${JSON.stringify(name ?? null)} differs from the skill's id ${id}` });
         }
       }
       if (artifact.kind === "source") {

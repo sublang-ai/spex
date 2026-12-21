@@ -59,6 +59,8 @@ import { currentPackages, readInputs, requireCurrentPackages, type CurrentPackag
 import { playbookModuleCandidates } from "./release.js";
 import { isPathSource, resolutionVersion, type Lock, type Resolution, type SourceLock, type Staleness } from "./lock.js";
 import type { Requests } from "./requests.js";
+import { checkRequirements, localManifest } from "./requirements.js";
+import type { ContentStore } from "./store.js";
 import { placedMarker, readPlacedMarker } from "./marker.js";
 import { PLACED_RECORD, parsePlacedRecord, placedRecordPath, serializePlacedRecord, writePlacedRecord, type PlacedSpec } from "./placed-record.js";
 
@@ -145,6 +147,8 @@ export interface ExportReport {
   folders: { agents: string[]; level: "project" | "user"; dir: string }[];
   /** Skill folders an earlier export wrote and this one removed. */
   removed: string[];
+  /** Actual writes and removals under the names in the agent table. */
+  skillChanges?: { name: string; folder: string; action: "placed" | "removed" }[];
   /** Exports left out of an agent folder because a folder the reader
    * placed there has the name: the folder as the agent table names it,
    * once under each name where a link makes two folders one. */
@@ -401,13 +405,22 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
   const location = realLocation(folder);
   mkdirSync(location, { recursive: true });
   const dir = realpathSync.native(location);
+  const changed = (name: string, action: "placed" | "removed"): void => {
+    for (const folder of named) (report.skillChanges ??= []).push({ name, folder, action });
+  };
   const previous = readExportsManifest(dir);
   // A folder the reader put there, one where a skill was placed
   // included, is never removed or written over (environments-76).
   const readers = (name: string): boolean => standing(join(dir, name)) && !placedHere(dir, name, previous);
   for (const name of previous.names) {
     if (names.includes(name) || readers(name)) continue;
-    rmSync(join(dir, name), { recursive: true, force: true });
+    try {
+      rmSync(join(dir, name), { recursive: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw error;
+    }
+    changed(name, "removed");
     if (!report.removed.includes(name)) report.removed.push(name);
   }
   const written: string[] = [];
@@ -448,6 +461,7 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
       try {
         rename(staged, target);
         report.changed = true;
+        changed(name, "placed");
       } catch (error) {
         if (hadTarget) renameSync(replaced, target);
         throw error;
@@ -1084,6 +1098,9 @@ export interface EnvironmentInspection {
   lock: Lock | null;
   /** Null means there is no lock to compare. */
   staleness: Staleness | null;
+  /** Disagreements in a lock whose request digest is still current,
+   * keyed by the missing or inconsistent package. */
+  dependencyIssues?: ReadonlyMap<string, string>;
   packages: Map<string, {
     source: SourceLock;
     /** A Git commit has no known package version until its release is here. */
@@ -1103,6 +1120,7 @@ export function inspectEnvironment(root: string, options: {
   workingFolder?: string | null;
   pathRoot?: string | null;
   userHome?: string | null;
+  store?: ContentStore;
 } = {}): EnvironmentInspection {
   const inputs = readInputs(root);
   const { read, lock } = inputs;
@@ -1116,15 +1134,28 @@ export function inspectEnvironment(root: string, options: {
   const current = currentPackages(root, lock, pathRoot, inputs);
   result.staleness = current.staleness;
   result.missingPaths = missingPathSources(lock, pathRoot);
+  const manifests = new Map<string, CurrentRelease["manifest"]>();
   for (const [name, resolution] of Object.entries(lock.packages)) {
     const { source } = resolution;
     const release = current.releases.get(name);
     const live = isPathSource(source);
+    if (!live && !current.staleness.stale) {
+      const manifest = localManifest(resolution, release?.dir, options.store);
+      if (manifest) manifests.set(name, manifest);
+    }
     result.packages.set(name, {
       source,
       version: resolutionVersion(resolution) ?? release?.manifest.version ?? null,
       state: release ? "installed" : live || current.recorded.has(name) ? "files missing" : "not installed",
     });
+  }
+  if (read && !current.staleness.stale) {
+    const { problems, affected } = checkRequirements(lock, read.requests, manifests);
+    if (problems.size) result.dependencyIssues = problems;
+    for (const name of affected) {
+      const entry = result.packages.get(name);
+      if (entry) entry.state = "not installed";
+    }
   }
   if (workingFolder !== null) result.specs = inspectSpecs(root, current);
   const home = workingFolder ?? options.userHome;

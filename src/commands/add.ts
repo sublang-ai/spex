@@ -9,22 +9,21 @@ import { existsSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import {
-  compareVersions,
   FormatError,
   isPackageName,
-  isVersion,
+  isRequirement,
   matchingVersions,
   parseRequirement,
   packageNameRefusal,
   readReleaseFolder,
-  parseVersion,
   requestIssues,
   type Request,
 } from "../lib/environment/index.js";
+import { managedSource } from "../lib/environment/source-path.js";
 import { actualPath, Environment, incompatibleReleases, legacyFolder } from "./environment.js";
 import { editLines, settle, type RequestEdit } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
-import { versionFailure } from "./versions.js";
+import { newestRelease, versionFailure } from "./versions.js";
 
 /** Resolve, install and export, then say what was added, updated or
  * removed, with where each package's skills went. */
@@ -54,21 +53,18 @@ async function folderRefusal(root: string, path: string, given: string, name: st
   if (found !== name) throw new Refusal(`--path ${given} holds ${found}, not ${name} — spex add ${found} --path ${given}`);
 }
 
-/** The newest listed version that is no prerelease and is neither yanked
- * nor suppressed. */
-function newestRelease(versions: { version: string; format: number; yanked: boolean; suppressed: boolean }[]): string | undefined {
-  return versions
-    .filter((entry) => isVersion(entry.version) && !entry.yanked && !entry.suppressed && parseVersion(entry.version).prerelease.length === 0)
-    .map((entry) => entry.version)
-    .sort((a, b) => compareVersions(b, a))[0];
-}
-
 export const add: Command = async (args) => {
   const { values, positionals } = parsed("add", args, { path: { type: "string" } }, { min: 1, max: 1 });
   const spec = positionals[0]!;
-  const at = spec.indexOf("@");
+  const at = spec.indexOf("@", 1);
   const name = at < 0 ? spec : spec.slice(0, at);
   const version = at < 0 ? undefined : spec.slice(at + 1);
+  if (name.startsWith("@")) {
+    const plain = name.slice(1);
+    const use = isPackageName(plain) && (version === undefined || isRequirement(version))
+      ? spec.slice(1) : "<org>/<pkg>";
+    throw new Refusal(`${JSON.stringify(spec)} is not a package name — drop the leading @ and use ${use}`);
+  }
   if (!isPackageName(name)) throw new Refusal(packageNameRefusal(name));
   if (version !== undefined && values.path !== undefined) throw new Refusal("a version and --path together — give one");
 
@@ -80,11 +76,15 @@ export const add: Command = async (args) => {
     // The folder as given from here, recorded relative to the root.
     // The two compare as text where spelled alike, else as the file
     // system spells them, so a short name and its long one are one.
-    const out = (path: string): boolean => path === "" || isAbsolute(path) || path === ".." || path.startsWith(`..${sep}`);
+    const out = (path: string): boolean => isAbsolute(path) || path === ".." || path.startsWith(`..${sep}`);
     let inside = relative(env.root, resolve(values.path));
     const real = relative(actualPath(env.root), actualPath(resolve(values.path)));
+    if (real === "") throw new Refusal(`--path ${values.path} is the project folder itself — use a package folder inside it`);
     if (out(inside) || out(real)) inside = real;
     if (out(inside)) throw new Refusal(`--path ${values.path} leads out of this project folder, ${env.root} — use a folder inside it`);
+    if (managedSource(env.root, inside)) {
+      throw new Refusal(`--path ${values.path} is in .spex/, managed by Spex — use a project folder outside .spex/`);
+    }
     request = { path: inside.split(sep).join("/") };
     await folderRefusal(env.root, request.path, values.path, name);
   } else {

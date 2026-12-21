@@ -87,6 +87,26 @@ function convertedPath(path: string): string {
   if (path.startsWith("specs/")) return `spec/kit.${path.split("/")[1]}.md`;
   return path.replace(/^(skills|playbooks)\/[^/]+\//, "$1/");
 }
+
+test("environments-85: migration preserves localized translations and dangling item citations", async () => {
+  for (const [label, original, translated] of [
+    ["French headings", spec(), spec("fr").replace("## Intent", "## Intention").replace("## Verification", "## Vérification")],
+    ["localized title", spec(), spec("fr").replace("# kit:", "# trousse:")],
+    ["missing translated section", spec(), spec("fr").replace("## Verification", "")],
+    ["missing original item", spec() + "\n[[kit-9](#kit-9)]", spec("fr")],
+    ["missing translated item", spec(), spec("fr") + "\n[[kit-9](#kit-9)]"],
+    ["self address", spec() + "\n[[kit-9](spex:acme/kit#kit-9)]", spec("fr")],
+  ]) {
+    const metadata = { ...manifest(), dependencies: {}, artifacts: { kit: { kind: "spec", language: "en" } } };
+    const { root, source, destination } = fixture(metadata, { "specs/en/kit.md": original, "specs/fr/kit.md": translated });
+    const before = snapshot(root);
+    await migrateRelease(source, destination);
+    assert.deepEqual(snapshot(root, ["converted"]), before, label);
+    await readReleaseFolder(destination);
+    assert.equal(readFileSync(join(destination, "spec/kit.md"), "utf8"), original, label);
+    assert.equal(readFileSync(join(destination, "spec/kit.fr.md"), "utf8"), translated, label);
+  }
+});
 async function refusal(source: string, destination: string, entries: string[]): Promise<void> {
   await assert.rejects(() => migrateRelease(source, destination), (error: unknown) => {
     assert.ok(error instanceof Error);
@@ -133,6 +153,29 @@ for (const variant of ["all kinds", "cross-kind support", "provides", "from"] as
     assert.deepEqual(snapshot(root, ["converted"]), before, "source, environment and existing installation remain unchanged");
   });
 }
+
+test("environments-85: migration distinguishes manifest comments from literal hash characters", async () => {
+  const text = stringifyYaml(manifest());
+  for (const [label, yaml, count] of [
+    ["leading", "# Hand-written release\n" + text, 1],
+    ["inline", text.replace("format: 2", "format: 2 # original"), 1],
+    ["nested", text.replace("kind: spec", "kind: spec # original"), 1],
+    ["trailing", text + "# end\n", 1],
+    ["scalar values", text + 'x-quoted: "value # one"\nx-block: |\n  # two\n', 0],
+  ] as const) {
+    const { root, source, destination } = fixture();
+    writeFileSync(join(source, "meta.yaml"), yaml);
+    const before = snapshot(root);
+    const report = await migrateRelease(source, destination);
+    assert.equal(report.warnings.filter(w => /comments in meta\.yaml.*copy/i.test(w)).length, count, label);
+    const copy = parseYaml(readFileSync(join(destination, "meta.yaml"), "utf8"));
+    if (label === "scalar values") {
+      assert.equal(copy["x-quoted"], "value # one");
+      assert.equal(copy["x-block"], "# two\n");
+    }
+    assert.deepEqual(snapshot(root, ["converted"]), before);
+  }
+});
 
 test("environments-85: legacy empty dependencies migrate to a valid empty format 3 mapping", async () => {
   for (const dependencies of [undefined, null, {}]) {

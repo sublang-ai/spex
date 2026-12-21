@@ -52,4 +52,6 @@ A change there brings no agent to the guard, but every run still tests the code 
 ## Sinks
 
 `sinks` names `PLACED_MARK`, the mark by which [`exports.ts`](../../../src/lib/environment/exports.ts) tells a folder it placed from the reader's, and `removeExports`, its removal of the folders it placed.
-`apart` holds [exports.test.ts](../../../src/lib/environment/exports.test.ts), a test of placement and removal that reads the mark and calls `removeExports`; no product code loads it.
+`apart` lists two files outside placement and removal.
+[export.ts](../../../src/commands/export.ts) excludes the root marker from the captured skill's files and executable paths without changing the source folder.
+[exports.test.ts](../../../src/lib/environment/exports.test.ts) reads the mark and calls `removeExports` only in tests.

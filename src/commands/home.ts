@@ -130,16 +130,22 @@ export function clientOf(origin: string, credentials: CredentialStore, onSignedO
   return new GitHostClient({ url: origin, scope, label: `spex on ${device}`, credentials, ...(onSignedOut ? { onSignedOut } : {}) });
 }
 
-/** A host's answer in the CLI's words (cli-13): what the
- * Space or registry said, its own words as the detail, and what to do —
- * `again`, the command that tries once more — never a secret. An answer
- * of no known kind, such as a page that is not there, comes from an
- * address that is no Space or registry. */
-export function hostCause(error: unknown, name: string, again = "retry"): string {
+export function invalidResponse(name: string, status: number, scope: AuthScope = "registry"): string {
+  return `invalid response from ${name} (HTTP ${status}) — check the ${scope === "space" ? "Space" : "registry"} and Spex versions`;
+}
+
+export function serviceFailure(name: string, status: number): string {
+  return status === 429 ? `too many requests to ${name} — retry later` : `${name} could not complete the request (HTTP ${status}) — retry later`;
+}
+
+/** A host's answer in the CLI's words and what to do (cli-13). */
+export function hostCause(error: unknown, name: string, again = "retry", scope: AuthScope = "registry"): string {
   if (!(error instanceof HostError)) {
     const message = error instanceof Error ? error.message : String(error);
     return / — /.test(message) ? message : `${message} — ${again}`;
   }
+  if (error.code === "malformed_answer") return invalidResponse(name, error.status ?? 200, scope);
+  if (error.status !== null && (error.kind === "unreachable" || error.kind === "rate_limited")) return serviceFailure(name, error.status);
   switch (error.kind) {
     case "unreachable": return `${name} could not be reached — check the connection, then retry`;
     case "rate_limited": {

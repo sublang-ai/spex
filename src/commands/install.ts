@@ -14,7 +14,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { isPathSource } from "../lib/environment/index.js";
 import { Environment, missingRequestedFolder } from "./environment.js";
-import { leftToAppLine, packageStates, settle, skillLines, specLines, versionOf } from "./settle.js";
+import { changeLine, leftToAppLine, lockChanges, packageStates, settle, skillChangeLines, skillLines, specLines, versionOf } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
 
 export const install: Command = async (args) => {
@@ -26,6 +26,11 @@ export const install: Command = async (args) => {
   const { lock, install: report } = settled;
   const lines: string[] = [];
   if (settled.lockWritten) lines.push(settled.staleBefore === null ? "Wrote spex.lock" : `Updated spex.lock: ${settled.staleBefore.join("; ")}`);
+  if (settled.staleBefore) {
+    for (const change of lockChanges(env.root, settled)) {
+      if (change.from && change.to && change.from !== change.to) lines.push(changeLine(env.root, settled, change));
+    }
+  }
   const names = Object.keys(lock.packages).sort();
   const states = packageStates(env.root, lock);
   for (const name of names) {
@@ -40,10 +45,11 @@ export const install: Command = async (args) => {
       lines.push(leftToAppLine(name, version));
       continue;
     } else {
-      lines.push(report.installed.includes(name) ? `Installed ${name} ${version}` : `Already installed ${name} ${version}`);
+      lines.push(settled.installedNow.has(name) ? `Installed ${name} ${version}` : `Already installed ${name} ${version}`);
     }
-    lines.push(...specLines(settled.exported.specs, lock, name), ...skillLines(env.root, lock, name, states.get(name)!));
+    lines.push(...specLines(settled.exported.specs, lock, name, settled.exported), ...skillLines(env.root, lock, name, states.get(name)!));
   }
+  lines.push(...skillChangeLines(settled.exported));
   if (names.length === 0) lines.push("Nothing added yet — spex add <org>/<pkg>");
   console.log([...lines, ...settled.warnings].join("\n"));
 };

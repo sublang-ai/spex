@@ -15,7 +15,7 @@ import { isMap, isScalar, parseDocument, Scalar, type YAMLMap } from "yaml";
 
 import { byPath } from "./capture.js";
 import { FormatError, portablePathIssues, sha256Hex, type Issue, type ReleaseManifest, type ReleaseFile } from "./format.js";
-import { readReleaseFolder, readReleaseFolderData, validateRelease } from "./release.js";
+import { readReleaseFolderData, validateRelease } from "./release.js";
 import type { RegistrySource } from "./registry.js";
 import { gunzip, gzip, readTar, writeTar } from "./tar.js";
 
@@ -168,7 +168,13 @@ export function setPublicationFields(data: Uint8Array, publication: PublicationF
  * reading, so a release whose folder changed while it was read, as one
  * file edited after its reading and another before it, goes nowhere. */
 export async function preparePublication(dir: string, publication?: PublicationFields): Promise<{ source: ReleaseManifest; manifest: ReleaseManifest; files: ReleaseFile[]; archive: Uint8Array }> {
-  const release = await readReleaseFolderData(dir);
+  return (await capturePublication(dir, publication)).prepared;
+}
+
+/** Keep the checked bytes available for CLI diagnostics without reading
+ * the working folder again or changing the public publication result. */
+export async function capturePublication(dir: string, publication?: PublicationFields) {
+  const release = await readReleaseFolderData(dir, { publication: true });
   for (const file of release.files) {
     let again: Uint8Array | null;
     try {
@@ -201,7 +207,7 @@ export async function preparePublication(dir: string, publication?: PublicationF
     return !entry || entry.sha256 !== sha256Hex(file.data) || entry.executable !== file.executable;
   });
   if (differs) throw new FormatError([{ rule: "archive", message: "the packed release differs from the captured files" }], "publishing");
-  return { source, manifest: checked.manifest, files: checked.files, archive };
+  return { prepared: { source, manifest: checked.manifest, files: checked.files, archive }, data: release.data };
 }
 
 /** Publish a release folder as it is (environments-59), uploading the
@@ -221,8 +227,8 @@ export function publicationIssues(manifest: ReleaseManifest): Issue[] {
 
 /** The public folder reader enforces publication fields after layout validation. */
 export async function readPublishableRelease(dir: string) {
-  const release = await readReleaseFolder(dir);
-  const issues = publicationIssues(release.manifest);
+  const { manifest, files } = await readReleaseFolderData(dir, { publication: true });
+  const issues = publicationIssues(manifest);
   if (issues.length) throw new FormatError(issues, "publishing");
-  return release;
+  return { manifest, files };
 }

@@ -5,7 +5,7 @@
 
 ## Status
 
-Accepted (2026-11-01); revised (2026-12-18).
+Accepted (2026-11-01); revised (2026-12-20).
 Amends [DR-012](012-spec-package-files.md), [DR-104](104-spec-package-format-and-client-environments.md), [DR-165](165-one-package-manager-hosted-by-the-cli-and-the-app.md).
 Amended by [DR-200](200-publishing-names-need-registry-authority.md), [DR-266](266-spec-package-format-3.md).
 
@@ -91,12 +91,19 @@ The first-line placement marker identifies the file even in a fresh clone, so it
 - Name entries with `--spec` and `--skill` on first export and when adding them.
   The first manifest records explicit `main` entries under [DR-266](266-spec-package-format-3.md), description, license and version `0.1.0`.
 - Later exports preserve the author's manifest and refresh entries by identity without changing their public or supporting role.
-  Find the unique `<pkg>.md` under `specs/` [[meta-10](../meta.md#meta-10)] and the author's skill by name in an agent folder, excluding installed copies.
+  Look for `<pkg>.md` under `specs/` [[meta-10](../meta.md#meta-10)] and for the skill by name in the project's agent folders, skipping links and placed copies.
+  Equivalent copies count as one source.
+  If sources differ, refuse before writing and let the author choose with `--spec` or `--skill` [[cli-23](../packages/cli.md#cli-23)].
   A playbook already in the release folder stays there.
+- An explicit source takes precedence.
+  Warn the author if it is a placed copy.
+  Export leaves placement markers out of the copied spec and skill.
+  The original files and the rules for capturing a release for publication stay unchanged.
 
 ## Consequences
 
 A project can check adopted specs alongside its own without adding a map entry for every placement.
+Authors can keep identical skills in several agent folders without letting directory order decide which edits to publish.
 
 ## References
 

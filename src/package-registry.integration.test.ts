@@ -7,9 +7,10 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
 
 import { packFiles } from "./lib/environment/archive.js";
@@ -93,6 +94,293 @@ async function refused(fixture: Fixture, args: string[], cause: string): Promise
   assert.ok(!`${result.stdout}${result.stderr}`.includes(RAW));
   assert.deepEqual(snapshot(fixture.dir), previous, "[cli-13] the lock, installation and project files remain intact");
   return result;
+}
+
+for (const [requirement, initial, selected, upper, newest] of [
+  ["^0.1.0", "0.1.0", "0.1.1", "0.2.0", "0.2.1"],
+  ["^0.0.3", "0.0.3", "0.0.3", "0.0.4", "0.0.4"],
+] as const) {
+  test(`cli-18: zero-major caret ${requirement} explains its boundary and the bare add remedy`, async () => {
+    const name = "acme/tool";
+    const f = await fixture({ [name]: { version: requirement } });
+    seed(f, name, initial);
+    await ok(f, "install");
+    const requestsPath = join(f.dir, "spex.yaml");
+    const lockPath = join(f.dir, "spex.lock");
+    const requests = readFileSync(requestsPath, "utf8");
+    const lockedVersion = (): string => parse(readFileSync(lockPath, "utf8")).packages[name].source.version;
+    const explanation = (output: string, outside: boolean): void => {
+      const line = output.split("\n").find((line) => line.includes(`stops before ${upper}`));
+      assert.ok(line?.includes(name) && line.includes(requirement), output);
+      if (outside) {
+        assert.ok(output.includes(`${newest} is outside this range`), output);
+        assert.match(output, /spex add acme\/tool(?![@\w/-])/);
+      } else assert.doesNotMatch(output, /is outside this range/);
+    };
+    if (selected !== initial) seed(f, name, selected);
+    for (const version of new Set([upper, newest, "0.9.0-beta.1", "0.8.0", "0.7.0"])) seed(f, name, version);
+    seed(f, name, "9.0.0", 2);
+    f.registry.script.yank(name, "0.8.0");
+    f.registry.script.suppress(name, "0.7.0");
+    const index = "GET /api/v1/packages/acme/tool";
+    f.registry.script.clearRequests();
+    const updated = await ok(f, "update");
+    explanation(updated, true);
+    assert.equal(f.registry.script.requests.filter((request) => request === index).length, 1,
+      "[cli-5] the advisory reuses the resolution index");
+    if (selected === initial) assert.match(updated, /Up to date/);
+    else assert.match(updated, /Updated acme\/tool 0\.1\.0 → 0\.1\.1/);
+    assert.equal(lockedVersion(), selected);
+    assert.equal(readFileSync(requestsPath, "utf8"), requests);
+
+    const unchanged = snapshot(f.dir);
+    const lock = readFileSync(lockPath, "utf8");
+    f.registry.script.clearRequests();
+    const repeated = await ok(f, "update");
+    assert.match(repeated, /Up to date/);
+    explanation(repeated, true);
+    assert.equal(f.registry.script.requests.filter((request) => request === index).length, 1);
+    const listed = await ok(f, "list");
+    explanation(listed, true);
+    assert.match(listed, /acme\/tool[^\n]*from the registry[^\n]*\binstalled\b/);
+    assert.equal(readFileSync(requestsPath, "utf8"), requests);
+    assert.equal(readFileSync(lockPath, "utf8"), lock);
+    assert.deepEqual(snapshot(f.dir), unchanged, "[cli-5, cli-6] no-change update and list preserve the project");
+
+    if (requirement === "^0.1.0") {
+      f.registry.script.answer("/api/v1/packages/acme/tool", { status: 503, body: { error: { code: "unavailable", message: RAW } } });
+      f.registry.script.clearRequests();
+      const unavailable = await ok(f, "list");
+      explanation(unavailable, false);
+      assert.match(unavailable, /acme\/tool[^\n]*from the registry[^\n]*\binstalled\b/);
+      assert.doesNotMatch(unavailable, /RAW_REGISTRY_FAILURE_MUST_NOT_ESCAPE|Not installed yet|not installed|files missing/);
+      assert.ok(f.registry.script.requests.includes(index), "list attempted the advisory refresh");
+      assert.deepEqual(snapshot(f.dir), unchanged, "[cli-6] failed advisory refresh preserves the project");
+      f.registry.script.answer("/api/v1/packages/acme/tool", null);
+    }
+
+    await ok(f, "add", name);
+    assert.equal(parse(readFileSync(requestsPath, "utf8")).packages[name].version, `^${newest}`);
+    assert.equal(lockedVersion(), newest, "[cli-2] bare add skips newer prerelease, yanked, suppressed and legacy releases");
+    const caughtUpFiles = snapshot(f.dir);
+    for (const command of ["update", "list"]) {
+      const caughtUp = await ok(f, command);
+      if (command === "update") assert.match(caughtUp, /Up to date/);
+      else assert.match(caughtUp, /acme\/tool[^\n]*from the registry[^\n]*\binstalled\b/);
+      assert.doesNotMatch(caughtUp, /is outside this range|not installed|files missing/);
+      assert.deepEqual(snapshot(f.dir), caughtUpFiles);
+    }
+  });
+}
+
+test("cli-18: Git update reports version and commit moves independently of registry dependencies", async () => {
+  const f = await fixture();
+  const name = "acme/git-update";
+  const dependency = "acme/tool";
+  const source = join(f.dir, "git-source");
+  const url = pathToFileURL(source).href;
+  const skillPath = "skills/git-help/SKILL.md";
+  const skill = SKILL.replace("name: help", "name: git-help");
+  const git = (...args: string[]): string => execFileSync("git", ["-C", source,
+    "-c", "user.name=Spex Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", ...args,
+  ], { encoding: "utf8", env: { ...process.env, SPEX_HOME: f.home } });
+  const release = async (version: string, requirement: string, contents: string): Promise<string> => {
+    await makeRelease(source, {
+      ...manifest(name, version, 3, "A Git update fixture"),
+      main: ["skills/git-help"], dependencies: { [dependency]: requirement },
+    }, { [skillPath]: contents });
+    git("add", ".");
+    git("commit", "--quiet", "-m", `Release ${version}`);
+    return git("rev-parse", "HEAD").trim();
+  };
+  mkdirSync(source);
+  git("init", "--quiet", "--initial-branch=main");
+  const first = await release("1.0.0", "^1.0.0", skill);
+  seed(f, dependency, "1.2.0");
+  seed(f, dependency, "2.0.0");
+  writeFileSync(join(f.dir, "spex.yaml"), stringify({
+    format: 2, registry: f.registry.url, packages: { [name]: { git: url, rev: "main" } },
+  }));
+  const lock = () => parse(readFileSync(join(f.dir, "spex.lock"), "utf8"));
+  const installed = join(f.dir, ".spex", "packages", name);
+  const checkInstalled = (commit: string, version: string, dependencyVersion: string, contents: string): void => {
+    assert.equal(lock().packages[name].source.commit, commit);
+    assert.equal(lock().packages[dependency].source.version, dependencyVersion);
+    assert.deepEqual(lock().packages[dependency]["required-by"], [name]);
+    assert.equal(parse(readFileSync(join(installed, "meta.yaml"), "utf8")).version, version);
+    assert.equal(readFileSync(join(installed, skillPath), "utf8"), contents);
+    for (const agent of [".agents", ".claude"]) {
+      assert.equal(readFileSync(join(f.dir, agent, skillPath), "utf8"), contents);
+    }
+  };
+  await ok(f, "install");
+  checkInstalled(first, "1.0.0", "1.2.0", skill);
+
+  // A second checkout has the old lock but no installed tree or store.
+  const cold = { ...f, dir: join(f.dir, "fresh"), home: join(f.dir, "empty-home") };
+  mkdirSync(cold.dir);
+  mkdirSync(cold.home);
+  for (const file of ["spex.yaml", "spex.lock"]) copyFileSync(join(f.dir, file), join(cold.dir, file));
+  const secondSkill = skill + "\nSecond release.\n";
+  const second = await release("1.1.0", "^2.0.0", secondSkill);
+  const updated = await ok(f, "update");
+  assert.match(updated, /Updated acme\/git-update 1\.0\.0 → 1\.1\.0/);
+  assert.ok(updated.includes(first.slice(0, 12)) && updated.includes(second.slice(0, 12)), "[cli-5] both Git commits are reported");
+  assert.match(updated, /Updated acme\/tool 1\.2\.0 → 2\.0\.0/);
+  assert.doesNotMatch(updated, /Up to date/);
+  checkInstalled(second, "1.1.0", "2.0.0", secondSkill);
+  const fresh = await ok(cold, "update");
+  assert.ok(fresh.includes(`Updated ${name} 1.1.0 (Git ${first.slice(0, 12)} → ${second.slice(0, 12)})`), fresh);
+
+  const thirdSkill = secondSkill + "\nSame version, new content.\n";
+  const third = await release("1.1.0", "^2.0.0", thirdSkill);
+  const moved = await ok(f, "update");
+  assert.match(moved, /Updated acme\/git-update[^\n]*1\.1\.0/);
+  assert.ok(moved.includes(second.slice(0, 12)) && moved.includes(third.slice(0, 12)), "[cli-5] a commit move at the same version is reported");
+  assert.doesNotMatch(moved, /Up to date|Updated acme\/tool/);
+  checkInstalled(third, "1.1.0", "2.0.0", thirdSkill);
+
+  git("commit", "--quiet", "--allow-empty", "-m", "Move the branch without changing the package");
+  const fourth = git("rev-parse", "HEAD").trim();
+  assert.equal(await ok(f, "update"), `Updated ${name} 1.1.0 (Git ${third.slice(0, 12)} → ${fourth.slice(0, 12)})\n`);
+  const unchangedLock = readFileSync(join(f.dir, "spex.lock"), "utf8");
+  assert.equal(await ok(f, "update"), "Up to date\n");
+  assert.equal(readFileSync(join(f.dir, "spex.lock"), "utf8"), unchangedLock);
+  checkInstalled(fourth, "1.1.0", "2.0.0", thirdSkill);
+});
+
+test("cli-18: a managed folder is neither a path request nor a suggested correction", async () => {
+  const f = await fixture();
+  const name = "acme/rules";
+  seed(f, name);
+  await ok(f, "add", name);
+  const installed = `.spex/packages/${name}`;
+  symlinkSync(join(f.dir, installed), join(f.dir, "alias"), "junction");
+  const intact = snapshot(f.dir);
+  for (const [pkg, path] of [["acme/mine", installed], [name, installed], [name, `else/../${installed}`],
+    [name, ".spex"], [name, "alias"]] as const) {
+    const ran = await run(f, "add", pkg, "--path", path);
+    assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+    assert.match(ran.stderr, /\.spex.*managed|manages .*\.spex/i);
+    assert.match(ran.stderr, /outside \.spex/);
+    assert.doesNotMatch(ran.stderr, /— spex add .*--path/);
+    assert.deepEqual(snapshot(f.dir), intact);
+  }
+  assert.match(await ok(f, "list"), /from the registry.*installed/);
+  await ok(f, "install");
+  assert.deepEqual(snapshot(f.dir), intact);
+
+  // An authored sibling is fine. Moving its target inside .spex must
+  // also be caught with a current lock and no resolution.
+  const original = join(f.dir, ".spex-source");
+  cpSync(join(f.dir, installed), original, { recursive: true });
+  await ok(f, "add", name, "--path", ".spex-source");
+  const managed = join(f.dir, ".spex", "mine");
+  renameSync(original, managed);
+  symlinkSync(managed, original, "junction");
+  const moved = snapshot(f.dir);
+  for (const command of [["install"], ["update"], ["list"], ["publish", name, "--dry-run"]]) {
+    const ran = await run(f, ...command);
+    assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+    assert.match(ran.stderr, /acme\/rules.*\.spex-source.*outside \.spex/);
+    assert.deepEqual(snapshot(f.dir), moved);
+  }
+  // An existing bad request can still be replaced.
+  await ok(f, "add", name);
+  assert.match(await ok(f, "list"), /from the registry.*installed/);
+});
+
+for (const change of ["missing dependency", "incompatible dependency with parent", "incompatible dependency without parent", "omitted required-by parent", "incorrect required-by parent"] as const) {
+  test(`cli-18: locked dependency closure rejects ${change} without losing installed or placed files and update repairs it`, async () => {
+    const f = await fixture();
+    const a = "acme/closure-a";
+    const b = "acme/closure-b";
+    const c = "acme/closure-c";
+    const versions = { [a]: "1.0.0", [b]: "1.1.0", [c]: "1.2.0" };
+    mkdirSync(join(f.dir, "specs"));
+    const seedSpec = (name: string, version: string, dependencies: Record<string, string> = {}): void => {
+      const pkg = name.split("/")[1]!;
+      const citation = name === b ? ` [[closure-c-1](spex:${c}#closure-c-1)]` : "";
+      const spec = `# ${pkg}: Closure fixture\n\n## Intent\n\nA dependency fixture.\n\n## External Behavior\n\n### ${pkg}-1\n\nThe package shall stand${citation}.\n\n## Verification\n\n### ${pkg}-2\n\nThe suite shall check the package [[${pkg}-1](#${pkg}-1)].\n`;
+      f.registry.script.seed(name, version, packFiles(pkg, [
+        { path: "meta.yaml", executable: false, data: Buffer.from(stringify({ ...manifest(name, version, 3, "Closure fixture"), main: ["spec"], dependencies })) },
+        { path: `spec/${pkg}.md`, executable: false, data: Buffer.from(spec) },
+      ]));
+    };
+    seedSpec(a, versions[a]!, { [b]: "^1.0.0" });
+    seedSpec(b, versions[b]!, { [c]: "^1.1.0" });
+    seedSpec(c, versions[c]!);
+    seedSpec(c, "2.0.0");
+    await ok(f, "add", `${a}@1.0.0`);
+    const path = join(f.dir, "spex.lock");
+    const good = readFileSync(path, "utf8");
+    const lock = parse(good);
+    const requests = readFileSync(join(f.dir, "spex.yaml"), "utf8");
+    for (const name of [a, b, c] as const) {
+      const meta = lock.packages[name].files.find((file: LockedFile) => file.path === "meta.yaml")!;
+      assert.equal(parse(readFileSync(join(f.home, "store", meta.sha256), "utf8")).version, versions[name], "the locked manifests are stored locally");
+      assert.match(readFileSync(join(f.dir, "specs", "packages", `${name.split("/")[1]}.md`), "utf8"), /Placed by Spex/);
+    }
+    assert.match(readFileSync(join(f.dir, "specs", "packages", "closure-b.md"), "utf8"), /\[\[closure-c-1\]\(closure-c\.md#closure-c-1\)\]/);
+    if (change.startsWith("incompatible")) {
+      // Use a complete, genuine second lock, so the conflicting version
+      // and its file inventory are independently valid and already stored.
+      const other = { ...f, dir: mkdtempSync(join(SCRATCH, "closure-other-")) };
+      writeFileSync(join(other.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages: {} }));
+      await ok(other, "add", `${c}@2.0.0`);
+      lock.packages[c] = parse(readFileSync(join(other.dir, "spex.lock"), "utf8")).packages[c];
+      if (change === "incompatible dependency with parent") lock.packages[c]["required-by"] = [b];
+      else assert.deepEqual(lock.packages[c]["required-by"], []);
+    } else if (change === "missing dependency") delete lock.packages[c];
+    else lock.packages[c]["required-by"] = change === "omitted required-by parent" ? [] : [a];
+    writeFileSync(path, stringify(lock));
+    assert.equal(lock.requests, parse(good).requests, "the edited lock retains the matching requests digest");
+    const previous = snapshot(f.dir);
+    for (const command of ["list", "install"]) {
+      f.registry.script.clearRequests();
+      const result = await run(f, command);
+      const message = result.stdout + result.stderr;
+      assert.equal(result.code, command === "list" ? 0 : 1, `${change}: ${message}`);
+      assert.match(message, /acme\/closure-b.*1\.1\.0/);
+      assert.ok(message.includes(c) && message.includes("^1.1.0"), message);
+      assert.match(message, /restore spex\.lock from Git|restor.*spex\.lock.*Git/i);
+      assert.match(message, /spex update/);
+      if (change === "missing dependency") assert.match(message, /missing|absent|not (?:in|locked)|no (?:entry|locked)/i);
+      else if (change.startsWith("incompatible")) assert.match(message, /2\.0\.0/);
+      else assert.match(message, /required-by/);
+      assert.doesNotMatch(message, /spex add acme\/closure-c|Not installed yet.*spex install|(?:Error|TypeError):|\n\s+at /i);
+      if (command === "list") {
+        for (const name of [a, b]) {
+          const row = result.stdout.split("\n").find((line) => line.includes(name) && line.includes("from the registry"));
+          assert.ok(row?.includes("not installed"), `${name}'s broken dependency chain: ${result.stdout}`);
+        }
+      } else {
+        assert.match(result.stderr, /^spex install:/);
+        assert.equal(f.registry.script.requests.length, 0, "stored manifests let install refuse without registry access or resolution");
+      }
+      assert.ok(!f.registry.script.requests.some((request) => /^GET \/api\/v1\/packages\/[^/]+\/[^/]+$/.test(request)), `${command} reads no version index`);
+      assert.deepEqual(snapshot(f.dir), previous, `${command} preserves the lock, installed tree, placed specs and placement record`);
+    }
+    await ok(f, "update");
+    assert.equal(readFileSync(path, "utf8"), good, "update restores the exact complete lock");
+    assert.equal(readFileSync(join(f.dir, "spex.yaml"), "utf8"), requests);
+    const repaired = parse(readFileSync(path, "utf8"));
+    for (const [name, parents] of [[a, []], [b, [a]], [c, [b]]] as const) {
+      assert.equal(repaired.packages[name].source.version, versions[name]);
+      assert.deepEqual(repaired.packages[name]["required-by"], parents);
+    }
+    const listing = await ok(f, "list");
+    for (const name of [a, b, c]) {
+      const row = listing.split("\n").find((line) => line.includes(name) && line.includes("from the registry"));
+      assert.ok(row && /\binstalled\s*$/.test(row) && !row.includes("not installed"), listing);
+    }
+    assert.doesNotMatch(listing, /restore spex\.lock|spex update|spex add acme\/closure-c/);
+    const restored = snapshot(f.dir);
+    f.registry.script.clearRequests();
+    await ok(f, "install");
+    assert.equal(f.registry.script.requests.length, 0, "a repaired current lock installs without resolution");
+    assert.deepEqual(snapshot(f.dir), restored, "the recovered installation and placements remain stable");
+  });
 }
 
 test("cli-18: locked version failures name the release with warm and fresh homes and update repairs it", async () => {
@@ -351,16 +639,71 @@ test("cli-18: version failures distinguish an add argument, a saved range and a 
   seed(f, "acme/tool", "4.0.0", 2);
   f.registry.script.suppress("acme/tool", "2.0.0");
   await refused(f, ["add", "acme/tool@9.9.9"],
-    `you asked for acme/tool@9.9.9, but ${REGISTRY} has no such version (found 1.2.0, 1.0.0) — spex add acme/tool@1.2.0`);
+    `you asked for acme/tool@9.9.9, but ${REGISTRY} has no such version (found 1.2.0, 1.0.0) — to use a different major version, run spex add acme/tool@1.2.0`);
   await refused(f, ["add", "acme/tool@2.0.0"],
-    `you asked for acme/tool@2.0.0, but ${REGISTRY} has suppressed that version (found 1.2.0, 1.0.0) — spex add acme/tool@1.2.0`);
+    `you asked for acme/tool@2.0.0, but ${REGISTRY} has suppressed that version (found 1.2.0, 1.0.0) — to use a different major version, run spex add acme/tool@1.2.0`);
   for (const command of ["install", "update"]) {
     await refused(f, [command],
-      `spex.yaml requests acme/tool@^3.0.0, but ${REGISTRY} has no matching version (found 1.2.0, 1.0.0) — set acme/tool to 1.2.0 in spex.yaml, then spex update`);
+      `spex.yaml requests acme/tool@^3.0.0, but ${REGISTRY} has no matching version (found 1.2.0, 1.0.0) — to use a different major version, set acme/tool to 1.2.0 in spex.yaml, then spex update`);
   }
   await ok(f, "add", "acme/tool@1.2.0");
   await refused(f, ["add", "acme/tool@~3.0.0"],
-    `you asked for acme/tool@~3.0.0, but ${REGISTRY} has no matching version (found 1.2.0, 1.0.0) — spex add acme/tool@1.2.0`);
+    `you asked for acme/tool@~3.0.0, but ${REGISTRY} has no matching version (found 1.2.0, 1.0.0) — to use a different major version, run spex add acme/tool@1.2.0`);
+});
+
+test("cli-18: version advice follows the requested line and labels prerelease and different-major pins", async () => {
+  const name = "acme/c";
+  for (const [requirement, pin] of [["~1.3.0", "1.2.0"], ["~2.1.0", "2.1.0-rc.1"], ["^3.0.0", "2.0.0"]] as const) {
+    for (const command of ["add", "install", "update"]) {
+      const f = await fixture(command === "add" ? {} : { [name]: { version: requirement } });
+      for (const version of ["1.0.0", "1.1.0", "1.1.5", "1.2.0", "2.0.0", "2.1.0-rc.1"]) seed(f, name, version);
+      const previous = snapshot(f.dir);
+      const args = command === "add" ? [command, `${name}@${requirement}`] : [command];
+      const result = await run(f, ...args);
+      assert.equal(result.code, 1, result.stdout + result.stderr);
+      assert.ok(result.stderr.includes(`${name}@${requirement}`), result.stderr);
+      assert.ok(result.stderr.includes(REGISTRY), result.stderr);
+      const action = command === "add" ? `spex add ${name}@${pin}` : `set ${name} to ${pin} in spex.yaml`;
+      assert.ok(result.stderr.includes(action), result.stderr);
+      if (requirement === "~2.1.0") assert.match(result.stderr, /prerelease/i);
+      if (requirement === "^3.0.0") assert.match(result.stderr, /major/i, "the offered 2.0.0 is identified as a major change from ^3.0.0");
+      assert.deepEqual(snapshot(f.dir), previous, "[cli-13] the refused request leaves the project unchanged");
+      if (command === "add") await ok(f, "add", `${name}@${pin}`);
+      else {
+        writeFileSync(join(f.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages: { [name]: { version: pin } } }));
+        await ok(f, "update");
+      }
+      const lock = parse(readFileSync(join(f.dir, "spex.lock"), "utf8"));
+      assert.equal(lock.packages[name].source.version, pin, "[cli-18] the offered exact pin installs successfully");
+    }
+  }
+});
+
+test("cli-18: requested line advice skips an unsatisfiable preferred pin for the next valid same-major solution", async () => {
+  const other = { "acme/tool": { version: "1.0.0", alias: { "skills/help": "tool-help" } } };
+  for (const command of ["add", "install", "update"]) {
+    const packages = { ...other, ...(command === "add" ? {} : { "acme/parent": { version: "~1.3.0" } }) };
+    const f = await fixture(packages);
+    for (const version of ["1.0.0", "2.0.0"]) seed(f, "acme/tool", version);
+    seedParent(f, "1.2.0", { "acme/tool": "^2.0.0" });
+    for (const version of ["1.1.5", "1.1.0", "2.0.0"]) seedParent(f, version, { "acme/tool": "^1.0.0" });
+    const previous = snapshot(f.dir);
+    const result = await run(f, ...(command === "add" ? [command, "acme/parent@~1.3.0"] : [command]));
+    assert.equal(result.code, 1, result.stdout + result.stderr);
+    const pins = [...result.stderr.matchAll(/(?:spex add acme\/parent@|set acme\/parent to )([^\s]+)/g)].map((match) => match[1]);
+    assert.deepEqual(pins, ["1.1.5"], result.stderr);
+    assert.deepEqual(snapshot(f.dir), previous, "[cli-13] trying suggested pins preserves every request and project file");
+    if (command === "add") await ok(f, "add", "acme/parent@1.1.5");
+    else {
+      writeFileSync(join(f.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages: { ...other, "acme/parent": { version: "1.1.5" } } }));
+      await ok(f, "update");
+    }
+    const requests = parse(readFileSync(join(f.dir, "spex.yaml"), "utf8"));
+    assert.deepEqual(requests.packages["acme/tool"], other["acme/tool"], "the other request and its alias remain unchanged");
+    const lock = parse(readFileSync(join(f.dir, "spex.lock"), "utf8"));
+    assert.equal(lock.packages["acme/parent"].source.version, "1.1.5");
+    assert.equal(lock.packages["acme/tool"].source.version, "1.0.0", "[cli-18] the suggested pin resolves the complete graph");
+  }
 });
 
 test("cli-18: a sole request gets a pin only when its dependencies resolve", async () => {
@@ -373,7 +716,7 @@ test("cli-18: a sole request gets a pin only when its dependencies resolve", asy
   await refused(f, ["update"], `spex.yaml requests ${missing} — ${advice} in spex.yaml, then spex update`);
 
   seed(f, "acme/tool", "2.0.0");
-  await refused(f, ["add", "acme/parent@9.9.9"], `you asked for ${missing} — spex add acme/parent@1.0.0`);
+  await refused(f, ["add", "acme/parent@9.9.9"], `you asked for ${missing} — to use a different major version, run spex add acme/parent@1.0.0`);
   await ok(f, "add", "acme/parent@1.0.0");
 });
 
@@ -447,20 +790,92 @@ test("cli-18: yank list refresh warns and primes the next warm install", async (
   assert.equal(f.registry.script.requests.length, 0);
 });
 
-test("cli-18: yank update explains a transitive downgrade from a pre-yank lock", async () => {
+test("cli-18: bare re-add labels a downgrade from an exact prerelease", async () => {
   const f = await fixture();
-  for (const version of ["1.1.0", "1.2.0"]) seed(f, "acme/tool", version);
-  const parent = { ...manifest("acme/parent", "1.0.0", 3, "Parent"), main: ["skills/parent"], dependencies: { "acme/tool": "^1.0.0" } };
-  f.registry.script.seed("acme/parent", "1.0.0", packFiles("parent", [
-    { path: "meta.yaml", executable: false, data: Buffer.from(stringify(parent)) },
-    { path: "skills/parent/SKILL.md", executable: false, data: Buffer.from(SKILL.replace("name: help", "name: parent")) },
+  for (const version of ["2.0.0", "2.1.0-beta.1"]) seed(f, "acme/tool", version);
+  await ok(f, "add", "acme/tool@2.1.0-beta.1");
+  const output = await ok(f, "add", "acme/tool");
+  assert.match(output, /^Downgraded acme\/tool 2\.1\.0-beta\.1 → 2\.0\.0$/m);
+  assert.doesNotMatch(output, /Updated acme\/tool 2|was yanked/);
+  assert.equal(parse(readFileSync(join(f.dir, "spex.yaml"), "utf8")).packages["acme/tool"].version, "^2.0.0");
+  assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages["acme/tool"].source.version, "2.0.0");
+});
+
+test("cli-18: stale install explains a yanked replacement once", async () => {
+  const f = await fixture();
+  for (const version of ["1.0.0", "1.0.1"]) seed(f, "acme/tool", version);
+  f.registry.script.yank("acme/tool", "1.0.1", "broken build");
+  await ok(f, "add", "acme/tool@1.0.1");
+  writeFileSync(join(f.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages: { "acme/tool": { version: "^1.0.0" } } }));
+  const output = await ok(f, "install");
+  assert.deepEqual(output.split("\n").filter((line) => line.includes("was yanked")),
+    ["Warning: Downgraded acme/tool 1.0.1 → 1.0.0 (1.0.1 was yanked: broken build)"]);
+  assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages["acme/tool"].source.version, "1.0.0");
+  const settled = snapshot(f.dir);
+  f.registry.script.clearRequests();
+  assert.doesNotMatch(await ok(f, "install"), /was yanked|Downgraded/);
+  assert.equal(f.registry.script.requests.length, 0);
+  assert.deepEqual(snapshot(f.dir), settled);
+});
+
+function seedSkill(f: Fixture, skill: string, requirement?: string): void {
+  const name = `acme/${skill}`;
+  const dependencies = requirement ? { "acme/tool": requirement } : {};
+  const meta = { ...manifest(name, "1.0.0", 3, skill), main: [`skills/${skill}`], dependencies };
+  f.registry.script.seed(name, "1.0.0", packFiles(skill, [
+    { path: "meta.yaml", executable: false, data: Buffer.from(stringify(meta)) },
+    { path: `skills/${skill}/SKILL.md`, executable: false, data: Buffer.from(SKILL.replace("name: help", `name: ${skill}`)) },
   ]));
+}
+
+test("cli-18: update, remove and add explain a transitive downgrade from a pre-yank lock", async () => {
+  for (const command of ["update", "remove", "add"] as const) {
+    const f = await fixture();
+    for (const version of ["1.1.0", "1.2.0"]) seed(f, "acme/tool", version);
+    seedSkill(f, "parent", "^1.0.0");
+    seedSkill(f, "other");
+    await ok(f, "add", "acme/parent");
+    if (command === "remove") await ok(f, "add", "acme/other");
+    assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages["acme/tool"].source.version, "1.2.0");
+    f.registry.script.yank("acme/tool", "1.2.0", "broken build");
+    if (command === "remove") f.registry.script.yank("acme/other", "1.0.0", "removed package");
+    f.registry.script.clearRequests();
+    const output = await ok(f, command, ...(command === "update" ? [] : [command === "add" ? "acme/other@1.0.0" : "acme/other"]));
+    assert.deepEqual(output.split("\n").filter((line) => line.includes("was yanked")),
+      ["Warning: Downgraded acme/tool 1.2.0 → 1.1.0 (1.2.0 was yanked: broken build)"]);
+    assert.doesNotMatch(output, /Updated acme\/tool|acme\/parent requires/);
+    const lock = parse(readFileSync(join(f.dir, "spex.lock"), "utf8"));
+    assert.equal(lock.packages["acme/tool"].source.version, "1.1.0");
+    assert.equal(f.registry.script.requests.filter((request) => request === "GET /api/v1/packages/acme/tool").length, 1,
+      "the move explanation reuses the resolution index");
+    if (command === "remove") {
+      assert.match(output, /Removed acme\/other 1\.0\.0/);
+      assert.doesNotMatch(output, /acme\/other[^\n]*was yanked|removed package/);
+      assert.equal(lock.packages["acme/other"], undefined);
+    }
+  }
+});
+
+test("cli-18: adding a tighter parent explains the downgrade and removal restores the admitted version", async () => {
+  const f = await fixture();
+  for (const version of ["1.1.5", "1.2.0"]) seed(f, "acme/tool", version);
+  seedSkill(f, "parent", "^1.0.0");
+  seedSkill(f, "tight", "~1.1.0");
   await ok(f, "add", "acme/parent");
-  assert.match(readFileSync(join(f.dir, "spex.lock"), "utf8"), /1\.2\.0/);
-  f.registry.script.yank("acme/tool", "1.2.0", "broken build");
-  const output = await ok(f, "update");
-  assert.ok(output.includes("Updated acme/tool 1.2.0 → 1.1.0"));
-  assert.ok(output.includes("acme/tool 1.2.0 was yanked: broken build"));
+  assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages["acme/tool"].source.version, "1.2.0");
+  f.registry.script.clearRequests();
+  const output = await ok(f, "add", "acme/tight");
+  assert.match(output, /^Downgraded acme\/tool 1\.2\.0 → 1\.1\.5 \(acme\/tight requires ~1\.1\.0\)$/m);
+  assert.doesNotMatch(output, /acme\/parent requires|was yanked|Updated acme\/tool/);
+  assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages["acme/tool"].source.version, "1.1.5");
+  assert.equal(f.registry.script.requests.filter((request) => request === "GET /api/v1/packages/acme/tool").length, 1,
+    "the requiring edge explanation reuses the resolution index");
+  const restored = await ok(f, "remove", "acme/tight");
+  assert.match(restored, /^Updated acme\/tool 1\.1\.5 → 1\.2\.0 \(spex remove acme\/tight resolved all requests again\)$/m);
+  assert.doesNotMatch(restored, /Downgraded acme\/tool|was yanked/);
+  const lock = parse(readFileSync(join(f.dir, "spex.lock"), "utf8"));
+  assert.equal(lock.packages["acme/tool"].source.version, "1.2.0");
+  assert.equal(lock.packages["acme/tight"], undefined);
 });
 
 test("cli-18: a failed yank reason lookup preserves update selection and refusal", async () => {
@@ -482,8 +897,8 @@ test("cli-18: a failed yank reason lookup preserves update selection and refusal
     if (requirement === "^1.0.0") {
       assert.equal(result.code, 0, result.stdout + result.stderr);
       assert.equal(result.stderr, "");
-      assert.ok(result.stdout.includes("Updated acme/tool 1.2.0 → 1.1.0"));
-      assert.ok(result.stdout.includes("Warning: acme/tool 1.2.0 was yanked"));
+      assert.deepEqual(result.stdout.split("\n").filter((line) => line.includes("was yanked")),
+        ["Warning: Downgraded acme/tool 1.2.0 → 1.1.0 (1.2.0 was yanked)"]);
       assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages["acme/tool"].source.version, "1.1.0");
       assert.equal(snapshot(f.dir)["spex.yaml"], previous["spex.yaml"]);
     } else {
@@ -513,7 +928,7 @@ test("cli-18: yank saved range refusal names the reason and active recovery with
   assert.ok((await ok(f, "install")).includes("acme/tool 1.1.0 was yanked: broken build"));
   assert.equal(f.registry.script.requests.length, 0);
   writeFileSync(join(f.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages: { "acme/tool": { version: "1.0.0" } } }));
-  assert.ok((await ok(f, "update")).includes("Updated acme/tool 1.1.0 → 1.0.0"));
+  assert.ok((await ok(f, "update")).includes("Downgraded acme/tool 1.1.0 → 1.0.0"));
 });
 
 test("cli-18: yank bare add refusal includes the recorded reason", async () => {
@@ -546,9 +961,9 @@ test("cli-18: conflicting releases group by package and retain each parent's ver
   seedParent(f, "1.2.0", { "acme/tool": "^1.3.0" });
   seedParent(f, "1.1.0", { "acme/tool": "^1.0.0" });
   seedParent(f, "1.0.0", { "acme/tool": "^1.0.0" });
-  const needs = "acme/parent@1.2.0 requires ^1.3.0, acme/parent@1.1.0 requires ^1.0.0, acme/parent@1.0.0 requires ^1.0.0";
+  const needs = "acme/parent@1.2.0 requires ^1.3.0, acme/parent (1.1.0, 1.0.0) require ^1.0.0";
   await refused(f, ["add", "acme/tool"],
-    `no version of acme/tool meets all requirements (spex add requests ^2.0.0, ${needs}) — change the version in spex add or choose compatible releases of the requiring packages`);
+    `no version of acme/tool meets all requirements (spex add inferred ^2.0.0, ${needs}) — change the version in spex add or choose compatible releases of the requiring packages`);
   await refused(f, ["update"],
     `no version of acme/tool meets all requirements (spex.yaml requests ^2.0.0, ${needs}) — choose compatible versions in spex.yaml`);
 });
@@ -669,8 +1084,46 @@ test("cli-18: list distinguishes unreadable requests from fields the reader can 
   rmSync(file);
   mkdirSync(file);
   for (const args of [["list"], ["search", "tool"], ["whoami"]]) {
-    await refused(f, args, "cannot read spex.yaml — check that it is a file and you have permission to read it");
+    await refused(f, args, `spex.yaml in ${f.dir} is not a file — remove or rename it, then retry`);
   }
+});
+
+test("cli-18: an unreadable input stops edits and inspection until access is restored", {
+  skip: process.platform === "win32" || process.getuid?.() === 0,
+}, async () => {
+  const f = await fixture();
+  seed(f, "acme/tool");
+  await ok(f, "add", "acme/tool@1.0.0");
+  for (const name of ["spex.yaml", "spex.lock"]) {
+    const file = join(f.dir, name);
+    const mode = statSync(file).mode & 0o777;
+    const before = snapshot(f.dir);
+    const sent = f.registry.script.requests.length;
+    const commands = [["list"], ["install"], ["update"], ["add", "acme/other"], ["rm", "acme/tool"]];
+    if (name === "spex.yaml") commands.push(["search", "tool"], ["whoami"]);
+    chmodSync(file, 0);
+    try {
+      for (const args of commands) {
+        assert.deepEqual(await run(f, ...args), {
+          code: 1, stdout: "",
+          stderr: `spex ${args[0]}: cannot read ${name} — check that it is a file and you have permission to read it\n`,
+        });
+      }
+    } finally { chmodSync(file, mode); }
+    assert.deepEqual(snapshot(f.dir), before);
+    assert.equal(f.registry.script.requests.length, sent);
+    await ok(f, "list");
+    await ok(f, "install");
+  }
+});
+
+test("cli-18: a directory at the lock path cannot be repaired by update", async () => {
+  const f = await fixture();
+  mkdirSync(join(f.dir, "spex.lock"));
+  for (const command of ["list", "install", "update"]) {
+    await refused(f, [command], "cannot read spex.lock — check that it is a file and you have permission to read it");
+  }
+  assert.deepEqual(f.registry.script.requests, []);
 });
 
 test("cli-18: malformed requests identify the package and show a valid version field before resolution", async () => {
@@ -697,6 +1150,31 @@ test("cli-18: placement collisions point to a saved provider and accept the sugg
   await ok(f, "add", "acme/extra");
   for (const skill of ["help", "tool-help"]) {
     assert.ok(readFileSync(join(f.dir, ".spex", "skills", skill, "SKILL.md"), "utf8").includes(`name: ${skill}\n`));
+  }
+});
+
+test("cli-18: placement collisions identify the saved skill or playbook alias before suggesting a new one", async () => {
+  for (const path of ["skills/lint", "playbooks/review"]) {
+    const skill = path === "skills/lint";
+    const packages = {
+      ...(skill ? { "acme/kit": { version: "^1.0.0" } } : {}),
+      "acme/tools": { path: "tools", alias: { [path]: "help" } },
+    };
+    const f = await fixture(packages);
+    if (skill) seed(f, "acme/kit");
+    const owner = skill ? "acme/kit" : "acme/tools";
+    const main = skill ? [path] : ["skills/help", path];
+    await makeRelease(join(f.dir, "tools"), { ...manifest("acme/tools", "1.0.0", 3, "Tools"), main },
+      skill ? { "skills/lint/SKILL.md": SKILL.replace("name: help", "name: lint") }
+        : { "skills/help/SKILL.md": SKILL, "playbooks/review/review.md": "# Review\n\nRoles:\n\n- Worker\n" });
+    await refused(f, ["install"],
+      `skill help would be placed by ${owner} (skills/help) and acme/tools (${path} aliased to help) — in spex.yaml, change that alias to an unused name`);
+    packages["acme/tools"].alias[path] = "tools-help";
+    writeFileSync(join(f.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages }));
+    await ok(f, "install");
+    for (const name of ["help", "tools-help"]) {
+      assert.ok(readFileSync(join(f.dir, ".spex", "skills", name, "SKILL.md"), "utf8").includes(`name: ${name}\n`));
+    }
   }
 });
 
@@ -786,6 +1264,12 @@ test("cli-18: main paths and retired dependency mode give corrections before reg
   }
   writeFileSync(file, stringify({ ...meta, dependencies: { "acme/base": "^0.1.0" } }));
   const before = snapshot(f.dir);
+  const unlisted = await run(f, "publish", "acme/tool", "--dry-run");
+  assert.equal(unlisted.code, 0, unlisted.stderr);
+  assert.match(unlisted.stdout, /Files \(dry run, nothing published\):/);
+  assert.match(unlisted.stderr, /acme\/base@\^0\.1\.0.*missing or private/);
+  assert.deepEqual(snapshot(f.dir), before);
+  seed(f, "acme/base", "0.1.0");
   assert.match(await ok(f, "publish", "acme/tool", "--dry-run"), /Files \(dry run, nothing published\):/);
   assert.deepEqual(snapshot(f.dir), before, "the corrected preview leaves the release unchanged");
 });
@@ -992,7 +1476,7 @@ test("cli-18: an unrelated request keeps usable version advice for exact, prerel
     const cause = prerelease
       ? `acme/tool at ${REGISTRY} has only prereleases (${pin})`
       : `you asked for acme/tool@9.9.9, but ${REGISTRY} has no such version (found ${pin})`;
-    await refused(f, ["add", prerelease ? "acme/tool" : "acme/tool@9.9.9"], `${cause} — spex add acme/tool@${pin}`);
+    await refused(f, ["add", prerelease ? "acme/tool" : "acme/tool@9.9.9"], `${cause} — ${prerelease ? "" : "to use a different major version, run "}spex add acme/tool@${pin}`);
     await ok(f, "add", `acme/tool@${pin}`);
   }
 
@@ -1008,7 +1492,7 @@ test("cli-18: an unrelated request keeps usable version advice for exact, prerel
     if (!constrained) {
       const file = join(f.dir, "spex.yaml");
       writeFileSync(file, readFileSync(file, "utf8").replace("^1.1.0", "1.0.0"));
-      assert.ok((await ok(f, "update")).includes("Updated acme/tool 1.1.0 → 1.0.0"));
+      assert.ok((await ok(f, "update")).includes("Downgraded acme/tool 1.1.0 → 1.0.0"));
     }
   }
 });
@@ -1026,7 +1510,8 @@ test("cli-18: missing direct versions have the same cause before or after a requ
         { path: "skills/parent/SKILL.md", executable: false, data: Buffer.from(SKILL.replace("name: help", "name: parent")) },
       ]));
       const subject = command === "add" ? "you asked for" : "spex.yaml requests";
-      const action = `choose a version of ${name} compatible with the other requests in spex.yaml${command === "add" ? "" : ", then spex update"}`;
+      const action = command === "add" ? `to use a different major version, run spex add ${name}@1.3.1`
+        : `to use a different major version, set ${name} to 1.3.1 in spex.yaml, then spex update`;
       const args = command === "add" ? ["add", `${name}@9.9.9`] : [command];
       await refused(f, args, `${subject} ${name}@9.9.9, but ${REGISTRY} has no such version (found 2.0.0, 1.3.1, 1.0.0) — ${action}`);
       // Follow the advice by selecting a listed version that meets the
@@ -1052,18 +1537,18 @@ test("cli-18: forbidden dependency indexes identify registry and folder parents 
   f.registry.script.answer(route, { status: 403, body: { error: { code: "forbidden", message: RAW } } });
   const reason = `${name}: not shared with @tester at ${REGISTRY}`;
   for (const args of [["add", "acme/parent"], ["install"], ["update"]]) {
-    await refused(f, args, `${reason} (acme/parent@1.0.0 requires ^1.0.0) — choose another release of acme/parent or ask its owner`);
+    await refused(f, args, `${reason} (acme/parent@1.0.0 requires ^1.0.0) — check access to ${name}, then retry`);
   }
   const local = { ...manifest("acme/parent", "2.3.0", 3, "Folder parent"), dependencies: { [name]: "^1.0.0" } };
   await makeRelease(join(f.dir, "local"), local, { "skills/help/SKILL.md": SKILL });
   await refused(f, ["add", "acme/parent", "--path", "local"],
-    `${reason} (acme/parent@2.3.0 requires ^1.0.0) — check the dependency in local/meta.yaml`);
+    `${reason} (acme/parent@2.3.0 requires ^1.0.0) — check access to ${name}, then retry`);
   const direct = await fixture();
   direct.registry.script.answer(route, { status: 403, body: { error: { code: "forbidden", message: RAW } } });
   await refused(direct, ["add", `${name}@1.0.0`], `${reason} — ask its owner`);
   const signedOut = { ...f, home: mkdtempSync(join(SCRATCH, "forbidden-signed-out-")) };
   await refused(signedOut, ["add", "acme/parent"],
-    `${name}: not shared with this account at ${REGISTRY} (acme/parent@1.0.0 requires ^1.0.0) — choose another release of acme/parent or ask its owner`);
+    `${name}: not shared with this account at ${REGISTRY} (acme/parent@1.0.0 requires ^1.0.0) — check access to ${name}, then retry`);
   // The forbidden route, rather than malformed parent metadata, is the
   // failing cause: making the dependency readable lets the same add work.
   f.registry.script.answer(route, null);
@@ -1091,7 +1576,8 @@ test("cli-18: bare prerelease and yanked advice accounts for other requests with
       { path: "meta.yaml", executable: false, data: Buffer.from(stringify(parent)) },
       { path: "skills/parent/SKILL.md", executable: false, data: Buffer.from(SKILL.replace("name: help", "name: parent")) },
     ]));
-    await refused(f, ["add", name], `${name} at ${REGISTRY} has only ${yanked ? "yanked versions" : "prereleases"} (${newest}, ${first}) — choose a version of ${name} compatible with the other requests in spex.yaml`);
+    const remedy = `${yanked ? "to use a yanked version, run " : ""}spex add ${name}@${first}`;
+    await refused(f, ["add", name], `${name} at ${REGISTRY} has only ${yanked ? "yanked versions" : "prereleases"} (${newest}, ${first}) — ${remedy}`);
     await ok(f, "add", `${name}@${first}`);
     assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages[name].source.version, first);
   }

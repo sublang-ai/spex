@@ -55,7 +55,7 @@ tests: [node, --test, guards/bindings/credential-writes/writers.test.mjs]
 # The credentials file's name and the function that gives its path,
 # by which any writer reaches the file (review.md).
 sinks: [credentials.yaml, credentialsPath]
-# The process test of the credential writes, which watches that path
-# (review.md).
+# Tests that watch the path or seed a malformed entry (review.md).
 apart:
   - src/credential-writes.integration.test.ts
+  - src/registry-purpose.integration.test.ts

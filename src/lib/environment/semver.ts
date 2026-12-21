@@ -124,6 +124,13 @@ function core(major: number, minor: number, patch: number): Version {
   return { major, minor, patch, prerelease: [], build: [], raw: `${major}.${minor}.${patch}` };
 }
 
+/** The exclusive limit, shared by matching and the CLI's range advice. */
+export function caretUpperBound(base: Version): Version {
+  if (base.major > 0) return core(base.major + 1, 0, 0);
+  if (base.minor > 0) return core(0, base.minor + 1, 0);
+  return core(0, 0, base.patch + 1);
+}
+
 /** Whether a version satisfies a requirement (environments-4). */
 export function satisfies(version: string | Version, requirement: string | Requirement): boolean {
   const v = asVersion(version);
@@ -132,10 +139,6 @@ export function satisfies(version: string | Version, requirement: string | Requi
   if (v.prerelease.length > 0 && !(base.prerelease.length > 0 && sameCore(v, base))) return false;
   if (req.op === "exact") return compareVersions(v, base) === 0;
   if (compareVersions(v, base) < 0) return false;
-  const upper =
-    req.op === "tilde" ? core(base.major, base.minor + 1, 0)
-      : base.major > 0 ? core(base.major + 1, 0, 0)
-        : base.minor > 0 ? core(0, base.minor + 1, 0)
-          : core(0, 0, base.patch + 1);
+  const upper = req.op === "tilde" ? core(base.major, base.minor + 1, 0) : caretUpperBound(base);
   return compareVersions(v, upper) < 0;
 }

@@ -18,7 +18,10 @@ export {
 } from "./release.js";
 export { publicationIssues as publishIssues } from "./archive.js";
 export { migrateRelease, type MigrationReport } from "./migrate.js";
-export * from "./semver.js";
+export {
+  compareVersions, isRequirement, isVersion, MAX_REQUIREMENT_BYTES, parseRequirement, parseVersion,
+  satisfies, VersionError, type Requirement, type RequirementOp, type Version,
+} from "./semver.js";
 export * from "./requests.js";
 export * from "./lock.js";
 export * from "./registry.js";
@@ -38,7 +41,10 @@ export * from "./marker.js";
 export * from "./exports.js";
 export * from "./own-paths.js";
 export * from "./agent-folders.js";
-export * from "./archive.js";
+export {
+  packFiles, packRelease, unpackRelease, setPublicationFields, preparePublication,
+  publishRelease, publicationIssues, readPublishableRelease, type PublicationFields, type UnpackedRelease,
+} from "./archive.js";
 export * from "./tar.js";
 export * from "./citations.js";
 export {

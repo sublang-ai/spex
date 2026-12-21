@@ -290,7 +290,7 @@ test("environments-87: project and global inspection reject incompatible inputs 
   registry.script.clearRequests();
   for (const [file, value, cause] of [
     [requests, "format: 1\npackages: {}\n", /spex\.yaml.*review.*explicit update.*IDE/],
-    [requests, stringify(selected), /select.*review.*<version>.*IDE/],
+    [requests, stringify(selected), /select.*review main in meta\.yaml.*\/acme\/toolkit(?!\/).*remove select.*explicit update.*IDE/],
     [requests, "format: 99\n", /spex\.yaml.*99/],
     [locked, "format: 1\n", /spex\.lock.*format 1.*explicit update.*IDE/],
     [locked, "format: 99\n", /spex\.lock.*99/],

@@ -33,5 +33,7 @@ Not driven, and so not observed:
 ## Sinks
 
 `sinks` names `credentials.yaml`, the file's name, and `credentialsPath`, the function in [`git-host.ts`](../../../src/lib/git-host.ts) that gives its path: a writer of the file outside the store would need one of them.
-`apart` holds the [process test](../../../src/credential-writes.integration.test.ts), a test of that path: it watches writes onto it and contends the lock beside it, and no product code loads it.
+`apart` lists two tests that access the file directly.
+The [process test](../../../src/credential-writes.integration.test.ts) watches writes and contends the lock beside the file.
+The [registry account test](../../../src/registry-purpose.integration.test.ts) writes a malformed entry in a scratch home to check logout.
 [`home.ts`](../../../src/commands/home.ts) opens the store through `credentialsOf()`, which calls `fileCredentialStore()`, outside the code above; every write it can cause goes through the store's comparison in `git-host.ts`, so `fileCredentialStore` is no sink here, and that caller stays outside `code` as the section above says.

@@ -102,7 +102,7 @@ test("format 2 filesystem edits preserve comments and qualified aliases, and ref
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test("legacy inputs reject before edit callbacks, preserve both files and give reader-chosen candidate guidance", async () => {
+test("legacy inputs reject before edit callbacks, preserve both files and explain how to choose a version", async () => {
   const root = scratch();
   try {
     const file = join(root, "spex.yaml");
@@ -110,7 +110,12 @@ test("legacy inputs reject before edit callbacks, preserve both files and give r
     const old = "format: 1\npackages:\n  acme/tool:\n    version: ^1.0.0\n    select: []\n";
     writeFileSync(file, old);
     let called = false;
-    await assert.rejects(editRequests(file, () => { called = true; }), /reader-chosen.*<version>.*meta.yaml/);
+    await assert.rejects(editRequests(file, () => { called = true; }), (error) => {
+      assert.ok(error instanceof LegacyRequestsError);
+      assert.match(error.message, /main in meta\.yaml.*https:\/\/spex\.sublang\.ai\/acme\/tool\b.*compare select with main.*remove select/);
+      assert.doesNotMatch(error.message, /<version>|candidate|alias/);
+      return true;
+    });
     assert.equal(called, false);
     assert.equal(readFileSync(file, "utf8"), old);
     await assert.rejects(writeRequests(file, { format: 2, packages: {} }), LegacyRequestsError);
@@ -127,7 +132,14 @@ test("legacy inputs reject before edit callbacks, preserve both files and give r
       assert.equal(called, false);
       assert.equal(readFileSync(file, "utf8"), requestsText);
     }
-    assert.throws(() => parseRequests("format: 2\nregistry: https://registry.example\npackages:\n  acme/tool:\n    version: ^1.0.0\n    select: []\n"), /https:\/\/registry.example\/acme\/tool\/<version>\/meta.yaml/);
+    const selected = "format: 2\nregistry: https://registry.example\npackages:\n  acme/tool:\n    version: ^1.0.0\n    select: []\n";
+    assert.throws(() => parseRequests(selected), /https:\/\/registry\.example\/acme\/tool(?!\/).*remove select/);
+    assert.throws(() => parseRequests(selected.replace("registry.example", "secret@registry.example")), (error) => {
+      assert.ok(error instanceof LegacyRequestsError);
+      assert.match(error.message, /registry/);
+      assert.doesNotMatch(error.message, /secret|spex\.sublang\.ai/);
+      return true;
+    });
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 

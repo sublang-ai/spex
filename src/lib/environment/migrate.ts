@@ -6,13 +6,13 @@
 import { chmodSync, lstatSync, mkdirSync, renameSync, rmdirSync, rmSync } from "node:fs";
 import { lstat, mkdir, mkdtemp, open, realpath, rm } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { stringify } from "yaml";
+import { stringify, visit } from "yaml";
 import { byPath, captureFolder } from "./capture.js";
 import {
   checkRelease, FormatError, KIND_FOLDERS, parseManifest, placeOf, portablePathIssues, providedArtifacts,
   type Issue, type Manifest,
 } from "./format.js";
-import { manifestMapping, validateRelease } from "./release.js";
+import { readManifest, validateRelease } from "./release.js";
 
 export interface MigrationReport {
   name: string;
@@ -132,12 +132,13 @@ async function writeCopy(destination: string, data: Map<string, Buffer>, executa
   }
 }
 
-function migrationManifest(bytes: Buffer | undefined): Record<string, unknown> {
+function migrationManifest(bytes: Buffer | undefined) {
   const manifestIssues: Issue[] = [];
-  const raw = manifestMapping(bytes, manifestIssues);
+  const read = readManifest(bytes, manifestIssues);
   // Until the manifest and its format are readable, legacy layout advice
   // would obscure the input's cause and can prescribe the wrong repair.
-  if (!raw) throw new FormatError(manifestIssues, "migration");
+  if (!read) throw new FormatError(manifestIssues, "migration");
+  const { raw, doc } = read;
   if (raw.format !== 2) {
     const format = raw.format;
     let message: string;
@@ -151,7 +152,17 @@ function migrationManifest(bytes: Buffer | undefined): Record<string, unknown> {
     } else message = `format ${typeof format === "number" ? String(format) : JSON.stringify(format)} is unsupported — use a format 2 release`;
     throw new FormatError([{ path: "meta.yaml", rule: "format", ...(typeof format === "number" ? { format } : {}), message }], "migration");
   }
-  return raw;
+  // Only the parsed document distinguishes comments from literal # in values.
+  let comments = Boolean(doc.commentBefore || doc.comment);
+  visit(doc, {
+    Node(_, node) {
+      if (node.commentBefore || node.comment) {
+        comments = true;
+        return visit.BREAK;
+      }
+    },
+  });
+  return { raw, comments };
 }
 
 export async function migrateRelease(source: string, destination: string): Promise<MigrationReport> {
@@ -165,11 +176,11 @@ export async function migrateRelease(source: string, destination: string): Promi
       : "a release must be a directory, not a file or link" }], "migration");
   }
   await checkDestination(source, destination);
-  let raw: Record<string, unknown> | undefined;
+  let input: ReturnType<typeof migrationManifest> | undefined;
   const { files, data, directories, issues } = await captureFolder(source, {
     version: 2, checkManifest(bytes, issue) {
       if (issue) throw new FormatError([issue], "migration");
-      raw = migrationManifest(bytes);
+      input = migrationManifest(bytes);
     },
   }).catch((error) => {
     if (error.path === join(source, "meta.yaml") && (error.code === "EACCES" || error.code === "EPERM")) {
@@ -177,7 +188,8 @@ export async function migrateRelease(source: string, destination: string): Promi
     }
     throw error;
   });
-  if (!raw) throw new FormatError(issues, "migration");
+  if (!input) throw new FormatError(issues, "migration");
+  const { raw, comments } = input;
   if (directories.has("sources")) {
     issues.push({ rule: "migration", path: "sources", message: "move source material out of the release before migration" });
   }
@@ -229,6 +241,7 @@ export async function migrateRelease(source: string, destination: string): Promi
     name, destination, main, paths,
     removed: { artifacts: artifacts as Record<string, unknown>, ...(provides === undefined ? {} : { provides }) },
     warnings: [
+      ...(comments ? ["Comments in meta.yaml were not kept — copy any you need from the source."] : []),
       "Review embedded paths, including references in compiled code. They have not been rewritten.",
       "Publish the migrated package at a new version.",
     ],
