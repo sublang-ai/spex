@@ -273,7 +273,7 @@ When a change to the lockfile, TLC pin or cache tooling reaches `main`, or a mai
 
 #### release-52
 
-When a CLI change breaks the executable or a declared export, the release shall use a new major version and a prerelease checked by the app's full validation before the stable tag names that same commit ([DR-255](../decisions/255-two-repositories-spex-and-spex-ide.md)).
+When a CLI change breaks the executable or a declared export, the release shall use a new major version and publish a numbered beta before the stable tag names that same commit, with no condition on any consuming repository ([DR-255](../decisions/255-two-repositories-spex-and-spex-ide.md)).
 
 ## Verification
 
@@ -297,11 +297,11 @@ When the release-notes integration suite runs the actual notes command over isol
 
 #### release-54
 
-When the release suite exercises CLI tags against publication and adoption fixtures, it shall verify the following outcomes:
+When the release suite exercises CLI tags against publication fixtures, it shall verify the following outcomes:
 
 - A numbered beta publishes under npm’s `next` tag as a GitHub prerelease, and a stable tag publishes under `latest` as a regular release [[release-7](#release-7)] [[release-11](#release-11)].
-- A breaking stable release passes with a published beta on the same commit and a merged IDE adoption whose final head passed full validation for that exact beta [[release-52](#release-52)].
-- A missing or different-commit beta, missing merged adoption or missing successful validation of the adopted beta blocks promotion [[release-52](#release-52)].
+- A breaking stable release passes with a published beta on the same commit, consulting no other repository [[release-52](#release-52)].
+- A missing, unpublished or different-commit beta blocks promotion [[release-52](#release-52)].
 
 ### Merge Gate
 
