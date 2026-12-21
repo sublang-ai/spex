@@ -13,9 +13,9 @@
 // root inside the Spex home is refused, as is the user's home folder.
 
 import { spawnSync } from "node:child_process";
-import { lstatSync, realpathSync, statSync } from "node:fs";
+import { lstatSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import {
   builtinRegistrySource,
@@ -46,6 +46,7 @@ import {
   type RegistrySourceLock,
   type Requests,
 } from "../lib/environment/index.js";
+import { actualPath, within } from "../lib/environment/source-path.js";
 import { readVersioned, type FileVersion } from "../lib/files.js";
 import { CredentialChanged, type AuthScope, type GitHostClient } from "../lib/git-host.js";
 import { accountAt, instanceAt, type HomeFile, type HomeInstance } from "../lib/home-file.js";
@@ -53,26 +54,7 @@ import { canonicalOrigin } from "../lib/instance.js";
 import { clientOf, credentialsOf, defaultInstance, homeDir, hostCause, nameOf, readHome, registryName } from "./home.js";
 import { Refusal } from "./run.js";
 
-/** Where a path is on disk, spelled as the file system spells it: its
- * nearest standing ancestor with every link resolved and every short
- * name made long, and the rest as written. */
-export function actualPath(path: string): string {
-  const rest: string[] = [];
-  for (let current = resolve(path); ; current = dirname(current)) {
-    try {
-      return join(realpathSync.native(current), ...rest.reverse());
-    } catch {
-      if (dirname(current) === current) return resolve(path);
-      rest.push(basename(current));
-    }
-  }
-}
-
-/** Whether `inner` is `outer` or lies below it. */
-function within(outer: string, inner: string): boolean {
-  const path = relative(outer, inner);
-  return path === "" || (path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path));
-}
+export { actualPath };
 
 /** Why a folder cannot be an environment's root (cli-1), or null: the
  * user's home folder, a folder inside the Spex home, and a folder whose
@@ -234,7 +216,7 @@ export function inputRefusal(error: unknown, requestsFile?: string): Refusal {
     return new Refusal(`${error.message} — spex update rewrites it`);
   }
   if (error instanceof RequestsError) {
-    const guided = ["format", "packages", "language", "space", "registry", "version", "request"];
+    const guided = ["format", "packages", "language", "space", "registry", "version", "request", "managed-path"];
     if (error.issues.every(({ rule }) => guided.includes(rule))) return new Refusal(error.message);
     return new Refusal(`${error.message} — fix the file, then retry`);
   }

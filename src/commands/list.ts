@@ -23,7 +23,7 @@ import {
 } from "../lib/environment/index.js";
 import { cachedLockedVersion, registryInventoryMismatch, storedManifestMismatch } from "../lib/environment/install.js";
 import { Environment, inputRefusal, legacyFolder, missingRequestedFolder, releaseProblem } from "./environment.js";
-import { gitLabel, gitLocators, placeText, skillPlaces, sourceLabel, specLines, table, unnamedText } from "./settle.js";
+import { gitLabel, gitLocators, placementBlocker, placeText, skillPlaces, sourceLabel, specLines, table, unnamedText } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
 import { LOCK_RECOVERY, lockedVersionFailure, yankLines } from "./versions.js";
 
@@ -127,8 +127,14 @@ export const list: Command = async (args) => {
     lines.push("Installed", ...names.flatMap((name, at) => [rows[at]!, ...specLines(specs, lock, name, "    ", dependencyIssues)]));
     lines.push(...await yankLines(env, origin, lock, { selected }));
   }
-  const skills = names.flatMap((name) => skillPlaces(env.root, lock, name, packages.get(name)!.state, inspection).map((place) => [place.skill, placeText(place)]));
-  if (skills.length > 0) lines.push("Skills for agents", ...table(skills));
+  const skills = names.flatMap((name) => skillPlaces(env.root, lock, name, packages.get(name)!.state, inspection));
+  if (skills.length > 0) lines.push("Skills for agents", ...table(skills.map((place) => [place.skill, placeText(place)])));
+  const blockers = new Set(skills.flatMap((place) => place.blocked));
+  if (specs.some((spec) => spec.state === "pending")) {
+    const blocker = placementBlocker(env.root, "specs/packages");
+    if (blocker) blockers.add(`${blocker.cause} — ${blocker.action}`);
+  }
+  for (const blocker of blockers) lines.push(`${blocker}, then run spex install`);
   // Keep a more specific inventory or registry diagnosis for the same
   // package, including a locked version contradicted by its manifest.
   const remedies = new Map<string, string>();
@@ -139,7 +145,7 @@ export const list: Command = async (args) => {
   // A lock that stands with files an install places not in place, as
   // after a clone; the built-in waits for the Spex app (cli-4), and a
   // folder package's files are its folder's.
-  else if (names.some((name) => name !== BUILTIN_PACKAGE_NAME && !isPathSource(lock.packages[name]!.source) && packages.get(name)!.state !== "installed")) lines.push("Not installed yet — spex install");
-  else if (specs.some((spec) => spec.state === "pending")) lines.push("To place missing specs, run spex install");
+  else if (!blockers.size && names.some((name) => name !== BUILTIN_PACKAGE_NAME && !isPathSource(lock.packages[name]!.source) && packages.get(name)!.state !== "installed")) lines.push("Not installed yet — spex install");
+  else if (!blockers.size && specs.some((spec) => spec.state === "pending")) lines.push("To place missing specs, run spex install");
   console.log(unnamedText(lines.join("\n"), locators));
 };

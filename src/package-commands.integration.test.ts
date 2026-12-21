@@ -2293,6 +2293,96 @@ test("cli-18: denied writes name the destination and a failed add restores both 
   assert.ok(!existsSync(join(specs, "base.md")));
 });
 
+test("cli-18: a placement blocker names the obstacle, restores add inputs and gives truthful list and install advice", async (t) => {
+  for (const kind of ["file", "broken link"] as const) {
+    for (const state of ["absent", "prior", "requested"] as const) {
+      await t.test(`placement blocker: ${kind}, ${state} inputs`, { skip: kind === "broken link" && process.platform === "win32" }, async () => {
+        const dir = project();
+        const skill = kind === "file";
+        const name = skill ? "demo/tool" : "demo/base";
+        const blocker = skill ? ".claude" : "specs/packages";
+        const placed = skill ? ".claude/skills/tool/SKILL.md" : "specs/packages/base.md";
+        await makeRelease(join(dir, "local"), manifestOf(name, "1.0.0", [skill ? "skills/tool" : "spec"]), skill ? skillFiles("tool", "1.0.0") : { "spec/base.md": OTHER_MD.replaceAll("other", "base") });
+        const args = ["add", name, "--path", "local"];
+        if (state !== "absent") {
+          writeFileSync(join(dir, "spex.yaml"), `# keep this comment\nformat: 2\nregistry: ${registry.url}\npackages: {}\n`);
+          await ok(dir, ...(state === "requested" ? args : ["add", skill ? "demo/base" : "demo/tool"]));
+        }
+        rmSync(join(dir, blocker), { recursive: true });
+        if (skill) writeFileSync(join(dir, blocker), "keep me\n");
+        else symlinkSync("missing-packages", join(dir, blocker));
+        const obstacle = snapshot(dir)[blocker];
+        const inputs = () => ["spex.yaml", "spex.lock"].map((file) => existsSync(join(dir, file)) ? readFileSync(join(dir, file)) : null);
+        const before = inputs();
+        if (state === "requested") {
+          const files = snapshot(dir);
+          const listed = await ok(dir, "list");
+          assert.ok(listed.includes(blocker), listed);
+          assert.match(listed, skill ? /\.claude is a file/ : /specs\/packages is a broken link/);
+          assert.match(listed, /move|repair/i, "[cli-6] explain how to clear the blocker");
+          assert.doesNotMatch(listed, /spex install places it|To place missing specs, run spex install/, "[cli-6] install alone cannot fix the placement");
+          assert.deepEqual(snapshot(dir), files, "[cli-6] inspection writes nothing");
+        }
+        const ran = await spex(dir, ...(state === "requested" ? ["install"] : args));
+        assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+        assert.equal(ran.stdout, "", "[cli-2] a failed placement announces no success");
+        assert.match(ran.stderr, skill ? /\.claude is a file/ : /specs\/packages is a broken link/, "[cli-13] name the actual obstacle");
+        assert.match(ran.stderr, /move|repair/i);
+        assert.doesNotMatch(ran.stderr, /ENOTDIR|ENOENT|mkdir|Error:|node:|\.tmp|\.spex-staging-/, "[cli-13] no runtime or temporary-path text");
+        assert.deepEqual(inputs(), before, "[cli-2] restore the exact prior bytes or absence of both inputs");
+        assert.equal(snapshot(dir)[blocker], obstacle, "[cli-13] preserve the obstacle");
+        renameSync(join(dir, blocker), join(dir, "saved-placement-blocker"));
+        await ok(dir, ...(state === "requested" ? ["install"] : args));
+        assert.ok(existsSync(join(dir, placed)), "[cli-13] moving the blocker aside makes the suggested retry work");
+      });
+    }
+  }
+});
+
+test("cli-18: a link to a creatable agent folder is not a placement blocker", { skip: process.platform === "win32" }, async () => {
+  const dir = project();
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  await ok(dir, "add", "demo/tool");
+  rmSync(join(dir, ".agents/skills"), { recursive: true });
+  rmSync(join(dir, ".claude/skills"), { recursive: true });
+  symlinkSync("../.claude/skills", join(dir, ".agents/skills"));
+  const listing = await ok(dir, "list");
+  assert.doesNotMatch(listing, /broken link|placement blocked/);
+  assert.match(listing, /spex install places it/);
+  await ok(dir, "install");
+  assert.ok(existsSync(join(dir, ".claude/skills/tool/SKILL.md")));
+});
+
+test("cli-18: a placement blocker preserves concurrent edits while undoing the other add input", async () => {
+  const preload = join(SCRATCH, "placement-blocker-edit.cjs");
+  writeFileSync(preload, `
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const mkdir = fs.mkdirSync;
+    fs.mkdirSync = function(file, ...rest) {
+      if (path.resolve(file) === path.resolve(".claude/skills")) {
+        fs.writeFileSync(process.env.EDIT_INPUT, "concurrent edit");
+      }
+      return mkdir(file, ...rest);
+    };
+    require("node:module").syncBuiltinESMExports();
+  `);
+  for (const edit of ["spex.yaml", "spex.lock"]) {
+    const dir = project();
+    await makeRelease(join(dir, "local"), manifestOf("demo/tool", "1.0.0", ["skills/tool"]), skillFiles("tool", "1.0.0"));
+    rmSync(join(dir, ".claude"), { recursive: true });
+    writeFileSync(join(dir, ".claude"), "keep me\n");
+    const ran = await runPackedCli(CLI, dir, HOME, ["add", "demo/tool", "--path", "local"], { EDIT_INPUT: edit }, preload);
+    assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+    assert.match(ran.stderr, /\.claude is a file/);
+    assert.ok(ran.stderr.includes(`${edit} changed meanwhile`), ran.stderr);
+    assert.doesNotMatch(ran.stderr, /ENOTDIR|ENOENT|mkdir|Error:/, "[cli-13] the real blocker is expressed in the CLI's words");
+    assert.equal(readFileSync(join(dir, edit), "utf8"), "concurrent edit", "[cli-2] preserve the other writer's bytes");
+    assert.equal(existsSync(join(dir, edit === "spex.yaml" ? "spex.lock" : "spex.yaml")), false, "[cli-2] undo this add's other input");
+    assert.equal(readFileSync(join(dir, ".claude"), "utf8"), "keep me\n");
+  }
+});
+
 test("cli-18: a busy writer leaves the remove request available to retry", async () => {
   const dir = project();
   writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);

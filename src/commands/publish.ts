@@ -26,6 +26,7 @@ import {
 } from "../lib/environment/index.js";
 import { manifestMapping } from "../lib/environment/release.js";
 import { registryOption } from "./auth-target.js";
+import { managedSource } from "../lib/environment/source-path.js";
 import { Environment, isDirectory, missingRequestedFolder, releaseRefusal, requestedPath } from "./environment.js";
 import { parsed, Refusal, type Command } from "./run.js";
 
@@ -88,6 +89,7 @@ export const publish: Command = async (args) => {
   const folder = resolve(env.root, path);
   const inside = relative(env.root, folder);
   if (inside === "" || isAbsolute(inside) || inside.split(sep).includes("..")) throw new Refusal(`${path} lies outside this project folder, ${env.root} — keep the package inside it`);
+  if (managedSource(env.root, path)) throw new Refusal(`${name}: ${path} is in .spex/, managed by Spex — use a project folder outside .spex/`);
   if (!isDirectory(folder)) {
     if (requested !== undefined) throw new Refusal(missingRequestedFolder(name, path));
     throw new Refusal(`no folder for ${name} at ${path} — spex export ${name} --spec <file> | --skill <folder> builds one`);

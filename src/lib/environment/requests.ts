@@ -20,6 +20,7 @@ import type { AuthScope } from "../git-host.js";
 import { defaultInstanceOf, type HomeFile } from "../home-file.js";
 import { canonicalOrigin, OriginRefused } from "../instance.js";
 import { isLanguageTag, isPackageName, isSkillName, sha256Hex, type Issue } from "./format.js";
+import { managedSource } from "./source-path.js";
 import { isRequirement } from "./semver.js";
 import { parseLock } from "./lock.js";
 import { readPackageYaml } from "./yaml.js";
@@ -94,6 +95,17 @@ export function isInsidePath(path: string): boolean {
   if (path === "" || isAbsolute(path) || path.includes("\\") || /^[a-zA-Z]:/.test(path)) return false;
   const normalized = posix.normalize(path);
   return normalized !== ".." && !normalized.startsWith("../") && !posix.isAbsolute(normalized);
+}
+
+/** Check live folder requests where they will be used. Reading the
+ * YAML alone must still let a reader remove or replace an old request. */
+export function checkRequestFolders(requests: Requests, root: string): void {
+  for (const [name, request] of Object.entries(requests.packages)) {
+    if (isPathRequest(request) && managedSource(root, request.path)) {
+      throw new RequestsError([{ rule: "managed-path", path: `packages.${name}.path`,
+        message: `${name}: ${request.path} is in .spex/, managed by Spex — change its path to a project folder outside .spex/ or remove the request` }]);
+    }
+  }
 }
 
 /** Alias keys identify public entries rather than catalog ids. */
@@ -463,6 +475,7 @@ export async function editRequests(
   if (existsSync(lockFile)) parseLock(readFileSync(lockFile, "utf8"));
   const text = editedText(doc, original, edit);
   const requests = parseRequests(text);
+  checkRequestFolders(requests, dirname(file));
   writeVersionedBytes(file, text, version);
   return { requests, text, digest: requestsDigest(text) };
 }

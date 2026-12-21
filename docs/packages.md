@@ -114,9 +114,9 @@ packages:
   If a change to the preference leaves the old text in place,
   `spex list` says `refresh with spex install` beside the path.
   Skills, playbooks and applets keep their native files.
-- Each package has one source: `version` from the registry, `path` for a
-  folder in this project, or `git` with `rev` and an optional `path` for
-  a Git repository.
+- Each package has one source. Use `version` for the registry, `path`
+  for a project folder outside `.spex/`, or `git` with `rev` and an
+  optional `path` for a Git repository.
 - `alias`, optional, maps a public path such as `skills/check` or
   `playbooks/review` to its placed name. Use a path the candidate release
   lists in `main`. A `spec` alias affects only a global spec skill.
@@ -286,7 +286,9 @@ Spex suggests a close match when it finds only one. For example,
   `spex.yaml` (for example, `^1.0.0 → ^2.0.0`) separately from the
   installed versions. Use `spex update` to stay within the saved
   requirement. `@<version>` adds the requirement you write. `--path`
-  adds a package from a folder in this project. Run `spex install`
+  adds a package from a folder in this project. Use your own source
+  folder outside `.spex/`. Installation can replace files inside `.spex/`,
+  so Spex refuses even a link into that folder. Run `spex install`
   after editing its skills to refresh the copies agents use.
   `spex add` installs and places what each package provides, a spec in
   `specs/packages/<pkg>.md`, and prints where each went, the spec's line
@@ -299,9 +301,9 @@ Spex suggests a close match when it finds only one. For example,
   `--path` together, a folder outside this project or holding no
   `meta.yaml` of that package, and a package the registry does not list
   to you are each refused before anything is written.
-  If a write is denied or the installed folder is busy, `add` or
-  `remove` restores `spex.yaml` and `spex.lock`.
-  It removes either file if it created it, leaves concurrent edits
+  If a write is denied, a file or broken link blocks a placement folder,
+  or the installed folder is busy, `add` or `remove` restores `spex.yaml`
+  and `spex.lock`. It removes either file if it created it, leaves concurrent edits
   alone and names any file it could not restore. Installed packages
   may already be in place. Review any reported edits, close programs
   using the destination and check write access before retrying.
@@ -375,6 +377,11 @@ Spex suggests a close match when it finds only one. For example,
   path, `spex list` and `spex install` name the competing package. Remove
   it only if you no longer need it. If other packages require it, review
   those requests in `spex.yaml` first.
+
+  If `.claude` is a file, move it aside so Spex can create
+  `.claude/skills/`. If `specs/packages` is a broken link, repair it
+  or move the link aside. Then retry the failed command. If `add`
+  restored your previous requests, repeat the `add` to save the new one.
 
   If a project file blocks placement, move the named file outside
   `specs/`, then run `spex install`. This also applies when a file

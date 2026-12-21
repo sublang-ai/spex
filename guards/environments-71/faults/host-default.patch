@@ -12,7 +12,7 @@ index f3c7e2b..3450236 100644
 +import { instanceFolder, parseOrigin } from "../instance.js";
  import { BUILTIN_PACKAGE_NAME, writeExcludeBlock } from "./exports.js";
  import { portablePathIssues, sha256Hex, type ReleaseManifest } from "./format.js";
- import { parseRequests } from "./requests.js";
+ import { checkRequestFolders, parseRequests } from "./requests.js";
 @@ -96,13 +96,10 @@ export interface InstallOptions {
    store: ContentStore;
    /** The home's `cache/` folder. */

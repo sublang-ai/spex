@@ -742,6 +742,24 @@ test("environments-20: the lock is exactly its encoding, and a second home insta
   assert.equal(again.unchanged, true);
 });
 
+test("environments-21: a managed folder cannot supply a project request even when .spex is a link", async () => {
+  const { clone } = makeHome();
+  const file = join(clone, "spex.yaml");
+  const name = "acme/kit";
+  const path = "build-cache/kit";
+  await makeRelease(join(clone, path), manifestOf(name, "1.0.0", ["skills/kit"]), skillFiles("kit"));
+  symlinkSync(join(clone, "build-cache"), join(clone, ".spex"), "junction");
+  const before = snapshot(clone);
+  const cause = /acme\/kit.*build-cache\/kit.*outside \.spex/;
+  await assert.rejects(setRequest(file, name, { path }), cause);
+  assert.deepEqual(snapshot(clone), before);
+  const text = requestsYaml({ [name]: { path } });
+  await assert.rejects(resolveText(clone, text, { workingFolder: clone }), cause);
+  assert.throws(() => inspectEnvironment(clone), cause);
+  await setRequest(file, name, null);
+  assert.deepEqual(parseRequests(readFileSync(file, "utf8")).packages, {});
+});
+
 test("environments-21: lock requirements hold before reuse or replacement, including cycles and cold stores", async () => {
   const a = "acme/cycle-a", b = "acme/cycle-b", c = "acme/leaf", other = "acme/independent";
   await publishSimple(a, "1.0.0", { [b]: "^1.0.0" });

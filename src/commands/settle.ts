@@ -16,8 +16,8 @@
 // package providing a spec where that spec stands in `specs/` with the
 // packages its links wait for (cli-6, environments-41, DR-174).
 
-import { existsSync, lstatSync, unlinkSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { existsSync, lstatSync, statSync, unlinkSync } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
 
 import {
   AGENT_FOLDERS,
@@ -264,18 +264,52 @@ async function conflictMessage(
   return [...causes].join("\n");
 }
 
+interface WriteProblem { cause: string; action: string }
+
+/** Find the first existing obstacle. An absent directory is normally
+ * creatable. A link whose target is absent occupies the name. */
+export function placementBlocker(root: string, folder: string, createsLinkTarget = false): WriteProblem | null {
+  let path = root;
+  for (const part of folder.split("/")) {
+    path = join(path, part);
+    try {
+      const entry = lstatSync(path, { throwIfNoEntry: false });
+      if (!entry) return null;
+      if (entry.isSymbolicLink()) {
+        const target = statSync(path, { throwIfNoEntry: false });
+        // Skill placement makes the directory at a link's destination.
+        if (!target && createsLinkTarget) return null;
+        if (!target) return { cause: `${shown(root, path)} is a broken link`, action: "repair it or move it aside" };
+        if (!target.isDirectory()) return { cause: `${shown(root, path)} links to a file`, action: "point it to a folder or move it aside" };
+      } else if (!entry.isDirectory()) {
+        return { cause: `${shown(root, path)} is a file`, action: "move it aside" };
+      }
+    } catch { return null; } // Do not guess at an inaccessible path.
+  }
+  return null;
+}
+
 /** Name the destination, never the temporary file or internal staging tree. */
-function deniedWrite(root: string, error: unknown): string | null {
+function writeFailure(root: string, error: unknown): WriteProblem | null {
+  if (error instanceof InstalledTreeBusyError) {
+    return { cause: `${shown(root, error.file)} is busy`, action: "wait for the other writer to finish" };
+  }
   const cause = (error instanceof InstallError ? error.cause : error) as (NodeJS.ErrnoException & { dest?: string }) | undefined;
-  if (cause?.code !== "EACCES" && cause?.code !== "EPERM" && cause?.code !== "EROFS") return null;
+  const denied = cause?.code === "EACCES" || cause?.code === "EPERM" || cause?.code === "EROFS";
+  if (!cause || (!denied && !["ENOTDIR", "ENOENT", "EEXIST"].includes(cause.code ?? ""))) return null;
+  const action = cause.code === "EPERM" ? "close programs using it and check write access" : "make the folder writable";
   for (const path of [cause.dest, cause.path]) {
     if (!path) continue;
     const file = shown(root, path);
     if (isAbsolute(file) || file === ".." || file.startsWith("../")) continue;
-    if (file === ".spex" || file.startsWith(".spex/")) return ".spex/";
-    return file.replace(/\.[0-9a-f-]{36}\.tmp$/i, "").replace(/\/\.spex-staging-.*$/, "/");
+    const target = file === ".spex" || file.startsWith(".spex/") ? ".spex/"
+      : file.replace(/\.[0-9a-f-]{36}\.tmp$/i, "").replace(/\/\.spex-staging-.*$/, "/");
+    const problem = placementBlocker(root, cause.syscall === "mkdir" ? target : dirname(target));
+    if (problem) return { cause: `cannot write ${target} because ${problem.cause}`, action: problem.action };
+    if (denied) return { cause: `cannot write ${target}`, action };
   }
-  return cause.path || cause.dest ? "the Spex home" : "the package files";
+  if (!denied) return null;
+  return { cause: cause.path || cause.dest ? "cannot write the Spex home" : "cannot write the package files", action };
 }
 
 /** Only an explicit update can replace an old lock. Resolve proposed
@@ -303,10 +337,9 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
   const indexes = new Map<string, VersionIndexEntry[]>();
   let lockWritten = false;
   const failedWrite = async (error: unknown): Promise<Refusal> => {
-    const busy = error instanceof InstalledTreeBusyError;
-    const target = busy ? shown(root, error.file) : deniedWrite(root, error);
-    if (!target) return refusalOf(env, error, context, locators);
-    const issues = [busy ? `${target} is busy` : `cannot write ${target}`];
+    const failure = writeFailure(root, error);
+    if (!failure) return refusalOf(env, error, context, locators);
+    const issues = [failure.cause];
     // The installed tree may already have committed. Undo only the
     // inputs this edit published, under their published versions (DR-111).
     if (edit && read) {
@@ -327,12 +360,8 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
         }
       }
     }
-    const cause = error instanceof InstallError ? error.cause : error;
-    const action = busy ? "wait for the other writer to finish"
-      : (cause as NodeJS.ErrnoException).code === "EPERM" ? "close programs using it and check write access"
-      : "make the folder writable";
     const review = issues.length > 1 ? "review spex.yaml and spex.lock, " : "";
-    return new Refusal(`${issues.join(", ")} — ${review}${action}, then retry`);
+    return new Refusal(`${issues.join(", ")} — ${review}${failure.action}, then retry`);
   };
   if (needsResolve) {
     if (read === null) throw new Refusal(`no spex.yaml in ${root} — spex add <org>/<pkg>`);
@@ -508,7 +537,7 @@ function standing(path: string): boolean {
 /** Where one exported skill of a package stands, read from the files:
  * the agent folders holding it as Spex's export, those a folder of the
  * reader's keeps it out of, and why it is placed nowhere (environments-8). */
-export interface SkillPlace { skill: string; placed: string[]; yours: string[]; why: string | null }
+export interface SkillPlace { skill: string; placed: string[]; yours: string[]; blocked: string[]; why: string | null }
 
 export function skillPlaces(root: string, lock: Lock, name: string, state: PackageState, inspection?: EnvironmentInspection): SkillPlace[] {
   const resolution = lock.packages[name]!;
@@ -518,15 +547,18 @@ export function skillPlaces(root: string, lock: Lock, name: string, state: Packa
     .filter((entry) => entry.path !== "spec")
     .sort((a, b) => a.exportedName < b.exportedName ? -1 : a.exportedName > b.exportedName ? 1 : 0);
   const folders = projectFolders().map((entry) => ({
-    ...entry, skills: new Set(inspection?.skills.get(join(root, entry.folder)) ?? exportedIn(root, entry.folder)),
+    ...entry, blocker: inspection ? placementBlocker(root, entry.folder, true) : null,
+    skills: new Set(inspection?.skills.get(join(root, entry.folder)) ?? exportedIn(root, entry.folder)),
   }));
   return skills.map(({ exportedName: skill, path }) => {
     const playbook = path.startsWith("playbooks/");
     const placed: string[] = [];
     const yours: string[] = [];
+    const blocked: string[] = [];
     for (const folder of folders) {
       if (playbook && !folder.playbooks) continue;
-      if (folder.skills.has(skill)) placed.push(folder.folder);
+      if (folder.blocker) blocked.push(`${folder.blocker.cause} — ${folder.blocker.action}`);
+      else if (folder.skills.has(skill)) placed.push(folder.folder);
       else if (standing(join(root, ...folder.folder.split("/"), skill))) yours.push(folder.folder);
     }
     let why: string | null = null;
@@ -534,9 +566,9 @@ export function skillPlaces(root: string, lock: Lock, name: string, state: Packa
       why = yours.length > 0 ? `yours is in ${yours.join(", ")}`
         : state === "files missing" ? "files missing"
           : state === "not installed" ? (name === BUILTIN_PACKAGE_NAME ? "the Spex app installs it" : "not installed")
-            : "spex install places it";
+            : blocked.length ? "placement blocked" : "spex install places it";
     }
-    return { skill, placed, yours, why };
+    return { skill, placed, yours, blocked, why };
   });
 }
 

@@ -94,7 +94,7 @@ The package manager shall read `spex.yaml` at the environment root [[environment
 | Source | Fields | Meaning |
 | --- | --- | --- |
 | registry | `version` | a version requirement [[environments-4](#environments-4)] |
-| path | `path` | a relative path resolving inside the environment root, used in place |
+| path | `path` | a relative folder used in place inside the environment root. Both its path and its resolved destination must stay outside the root’s managed `.spex/` tree [[environments-26](#environments-26)], including on reuse of a lock [[environments-7](#environments-7)] |
 | Git | `git`, `rev`, optional `path` | a repository at a branch, tag or commit with an optional relative folder confined to that repository |
 
 #### environments-3
@@ -538,6 +538,7 @@ When an integration suite installs locked environments on a scratch home, it sha
 - an install overtaken while preparing a replacement leaves the winning tree in place, and overlapping placements leave the same files and ownership records as one install [[environments-7](#environments-7)] [[environments-78](#environments-78)];
 - Check that a second writer reports a busy tree without disturbing a live writer, including a nested placement. Catch the public error on install and placement, check its code and path and retry after release. Recover dead, orphaned self, expired and incomplete records, and preserve a replacement lock on release [[environments-7](#environments-7)].
 - a changed `spex.yaml`, a change of path-source name, version, dependencies or `main` and removal of a public entry each mark the lock stale, install nothing new and report resolving again [[environments-7](#environments-7)];
+- Check that a folder request into the managed tree [[environments-2](#environments-2)] fails on resolution [[environments-5](#environments-5)] and that redirecting a current source there through a link fails before installation replaces any files [[environments-7](#environments-7)].
 - a path source is used in place, a second working folder of the same project runs its own copy and places the skills from that folder [[environments-8](#environments-8)], and a device whose working folder lacks it reports it missing [[environments-7](#environments-7)];
 - a Git source at a branch resolves to its commit, installs from that commit through the stand-in host's credential, and the lock holds the commit alone [[environments-13](#environments-13)];
 - an existing Git lock selecting compiler-owned files installs those files at their locked digests without changing the lock, and a registry archive holding them is read and installed whole [[environments-3](#environments-3)] [[environments-7](#environments-7)];

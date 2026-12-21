@@ -21,6 +21,7 @@ import {
   requestIssues,
   type Request,
 } from "../lib/environment/index.js";
+import { managedSource } from "../lib/environment/source-path.js";
 import { actualPath, Environment, incompatibleReleases, legacyFolder } from "./environment.js";
 import { editLines, settle, type RequestEdit } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
@@ -85,6 +86,9 @@ export const add: Command = async (args) => {
     const real = relative(actualPath(env.root), actualPath(resolve(values.path)));
     if (out(inside) || out(real)) inside = real;
     if (out(inside)) throw new Refusal(`--path ${values.path} leads out of this project folder, ${env.root} — use a folder inside it`);
+    if (managedSource(env.root, inside)) {
+      throw new Refusal(`--path ${values.path} is in .spex/, managed by Spex — use a project folder outside .spex/`);
+    }
     request = { path: inside.split(sep).join("/") };
     await folderRefusal(env.root, request.path, values.path, name);
   } else {

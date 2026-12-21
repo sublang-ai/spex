@@ -52,7 +52,7 @@ import { fileVersion, removeTree, VersionConflictError, writeApplicationFile, ty
 import { canonicalOrigin, instanceFolder, parseOrigin } from "../instance.js";
 import { BUILTIN_PACKAGE_NAME, writeExcludeBlock } from "./exports.js";
 import { portablePathIssues, sha256Hex, type ReleaseManifest } from "./format.js";
-import { parseRequests } from "./requests.js";
+import { checkRequestFolders, parseRequests } from "./requests.js";
 import { checkRequirements, localManifest } from "./requirements.js";
 import { captureFolder } from "./capture.js";
 import { requireCurrentPackages } from "./current.js";
@@ -597,6 +597,7 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
     ? options.requestsText
     : existsSync(join(root, "spex.yaml")) ? readFileSync(join(root, "spex.yaml"), "utf8") : null;
   const requests = requestsText === null ? null : parseRequests(requestsText);
+  if (requests && pathRoot !== null && !options.confined) checkRequestFolders(requests, pathRoot);
   const staleness = lockStaleness(lock, requestsText, (path) => (pathRoot === null ? null : readPathManifest(join(pathRoot, ...path.split("/")))));
   if (staleness.stale) return { installed: [], missingPaths, stale: staleness.reasons, unchanged: true, engineKept: [] };
 

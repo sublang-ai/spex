@@ -19,7 +19,7 @@ import type { GitCredential, GitSource } from "./git-source.js";
 import { isRegistrySource, type Lock, type Resolution, type SourceLock } from "./lock.js";
 import { ownFolderIssue, ownPathIssue, ownPathMessage, type OwnPathIssue } from "./own-paths.js";
 import { RegistryError, type RegistrySource, type VersionIndexEntry, KNOWN_FORMAT } from "./registry.js";
-import { isGitRequest, isInsidePath, isPathRequest, isRegistryRequest, parseRequests, parseRequestsValue, requestsDigest, type Request, type Requests } from "./requests.js";
+import { checkRequestFolders, isGitRequest, isInsidePath, isPathRequest, isRegistryRequest, parseRequests, parseRequestsValue, requestsDigest, type Request, type Requests } from "./requests.js";
 import { compareVersions, isVersion, parseRequirement, satisfies, type Requirement } from "./semver.js";
 
 export interface ConflictRequirement {
@@ -270,6 +270,7 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
   if (input.requestsText !== undefined && !isDeepStrictEqual(requests, parseRequests(input.requestsText))) {
     throw new Error("the requests differ from the supplied spex.yaml bytes");
   }
+  if (input.pathRoot !== null && !input.confined) checkRequestFolders(requests, input.pathRoot);
   const requested = Object.keys(requests.packages).sort();
   const fixed = new Map<string, Fixed>();
   for (const name of requested) {

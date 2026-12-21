@@ -7,7 +7,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse, stringify } from "yaml";
@@ -94,6 +94,47 @@ async function refused(fixture: Fixture, args: string[], cause: string): Promise
   assert.deepEqual(snapshot(fixture.dir), previous, "[cli-13] the lock, installation and project files remain intact");
   return result;
 }
+
+test("cli-18: a managed folder is neither a path request nor a suggested correction", async () => {
+  const f = await fixture();
+  const name = "acme/rules";
+  seed(f, name);
+  await ok(f, "add", name);
+  const installed = `.spex/packages/${name}`;
+  symlinkSync(join(f.dir, installed), join(f.dir, "alias"), "junction");
+  const intact = snapshot(f.dir);
+  for (const [pkg, path] of [["acme/mine", installed], [name, installed], [name, `else/../${installed}`],
+    [name, ".spex"], [name, "alias"]] as const) {
+    const ran = await run(f, "add", pkg, "--path", path);
+    assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+    assert.match(ran.stderr, /\.spex.*managed|manages .*\.spex/i);
+    assert.match(ran.stderr, /outside \.spex/);
+    assert.doesNotMatch(ran.stderr, /— spex add .*--path/);
+    assert.deepEqual(snapshot(f.dir), intact);
+  }
+  assert.match(await ok(f, "list"), /from the registry.*installed/);
+  await ok(f, "install");
+  assert.deepEqual(snapshot(f.dir), intact);
+
+  // An authored sibling is fine. Moving its target inside .spex must
+  // also be caught with a current lock and no resolution.
+  const original = join(f.dir, ".spex-source");
+  cpSync(join(f.dir, installed), original, { recursive: true });
+  await ok(f, "add", name, "--path", ".spex-source");
+  const managed = join(f.dir, ".spex", "mine");
+  renameSync(original, managed);
+  symlinkSync(managed, original, "junction");
+  const moved = snapshot(f.dir);
+  for (const command of [["install"], ["update"], ["list"], ["publish", name, "--dry-run"]]) {
+    const ran = await run(f, ...command);
+    assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+    assert.match(ran.stderr, /acme\/rules.*\.spex-source.*outside \.spex/);
+    assert.deepEqual(snapshot(f.dir), moved);
+  }
+  // An existing bad request can still be replaced.
+  await ok(f, "add", name);
+  assert.match(await ok(f, "list"), /from the registry.*installed/);
+});
 
 for (const change of ["missing dependency", "incompatible dependency with parent", "incompatible dependency without parent", "omitted required-by parent", "incorrect required-by parent"] as const) {
   test(`cli-18: locked dependency closure rejects ${change} without losing installed or placed files and update repairs it`, async () => {
