@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
 
 import { packFiles } from "./lib/environment/archive.js";
@@ -94,6 +95,82 @@ async function refused(fixture: Fixture, args: string[], cause: string): Promise
   assert.deepEqual(snapshot(fixture.dir), previous, "[cli-13] the lock, installation and project files remain intact");
   return result;
 }
+
+test("cli-18: Git update reports version and commit moves independently of registry dependencies", async () => {
+  const f = await fixture();
+  const name = "acme/git-update";
+  const dependency = "acme/tool";
+  const source = join(f.dir, "git-source");
+  const url = pathToFileURL(source).href;
+  const skillPath = "skills/git-help/SKILL.md";
+  const skill = SKILL.replace("name: help", "name: git-help");
+  const git = (...args: string[]): string => execFileSync("git", ["-C", source,
+    "-c", "user.name=Spex Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", ...args,
+  ], { encoding: "utf8", env: { ...process.env, SPEX_HOME: f.home } });
+  const release = async (version: string, requirement: string, contents: string): Promise<string> => {
+    await makeRelease(source, {
+      ...manifest(name, version, 3, "A Git update fixture"),
+      main: ["skills/git-help"], dependencies: { [dependency]: requirement },
+    }, { [skillPath]: contents });
+    git("add", ".");
+    git("commit", "--quiet", "-m", `Release ${version}`);
+    return git("rev-parse", "HEAD").trim();
+  };
+  mkdirSync(source);
+  git("init", "--quiet", "--initial-branch=main");
+  const first = await release("1.0.0", "^1.0.0", skill);
+  seed(f, dependency, "1.2.0");
+  seed(f, dependency, "2.0.0");
+  writeFileSync(join(f.dir, "spex.yaml"), stringify({
+    format: 2, registry: f.registry.url, packages: { [name]: { git: url, rev: "main" } },
+  }));
+  const lock = () => parse(readFileSync(join(f.dir, "spex.lock"), "utf8"));
+  const installed = join(f.dir, ".spex", "packages", name);
+  const checkInstalled = (commit: string, version: string, dependencyVersion: string, contents: string): void => {
+    assert.equal(lock().packages[name].source.commit, commit);
+    assert.equal(lock().packages[dependency].source.version, dependencyVersion);
+    assert.deepEqual(lock().packages[dependency]["required-by"], [name]);
+    assert.equal(parse(readFileSync(join(installed, "meta.yaml"), "utf8")).version, version);
+    assert.equal(readFileSync(join(installed, skillPath), "utf8"), contents);
+    for (const agent of [".agents", ".claude"]) {
+      assert.equal(readFileSync(join(f.dir, agent, skillPath), "utf8"), contents);
+    }
+  };
+  await ok(f, "install");
+  checkInstalled(first, "1.0.0", "1.2.0", skill);
+
+  // A second checkout has the old lock but no installed tree or store.
+  const cold = { ...f, dir: join(f.dir, "fresh"), home: join(f.dir, "empty-home") };
+  mkdirSync(cold.dir);
+  mkdirSync(cold.home);
+  for (const file of ["spex.yaml", "spex.lock"]) copyFileSync(join(f.dir, file), join(cold.dir, file));
+  const secondSkill = skill + "\nSecond release.\n";
+  const second = await release("1.1.0", "^2.0.0", secondSkill);
+  const updated = await ok(f, "update");
+  assert.match(updated, /Updated acme\/git-update 1\.0\.0 → 1\.1\.0/);
+  assert.ok(updated.includes(first.slice(0, 12)) && updated.includes(second.slice(0, 12)), "[cli-5] both Git commits are reported");
+  assert.match(updated, /Updated acme\/tool 1\.2\.0 → 2\.0\.0/);
+  assert.doesNotMatch(updated, /Up to date/);
+  checkInstalled(second, "1.1.0", "2.0.0", secondSkill);
+  const fresh = await ok(cold, "update");
+  assert.ok(fresh.includes(`Updated ${name} 1.1.0 (Git ${first.slice(0, 12)} → ${second.slice(0, 12)})`), fresh);
+
+  const thirdSkill = secondSkill + "\nSame version, new content.\n";
+  const third = await release("1.1.0", "^2.0.0", thirdSkill);
+  const moved = await ok(f, "update");
+  assert.match(moved, /Updated acme\/git-update[^\n]*1\.1\.0/);
+  assert.ok(moved.includes(second.slice(0, 12)) && moved.includes(third.slice(0, 12)), "[cli-5] a commit move at the same version is reported");
+  assert.doesNotMatch(moved, /Up to date|Updated acme\/tool/);
+  checkInstalled(third, "1.1.0", "2.0.0", thirdSkill);
+
+  git("commit", "--quiet", "--allow-empty", "-m", "Move the branch without changing the package");
+  const fourth = git("rev-parse", "HEAD").trim();
+  assert.equal(await ok(f, "update"), `Updated ${name} 1.1.0 (Git ${third.slice(0, 12)} → ${fourth.slice(0, 12)})\n`);
+  const unchangedLock = readFileSync(join(f.dir, "spex.lock"), "utf8");
+  assert.equal(await ok(f, "update"), "Up to date\n");
+  assert.equal(readFileSync(join(f.dir, "spex.lock"), "utf8"), unchangedLock);
+  checkInstalled(fourth, "1.1.0", "2.0.0", thirdSkill);
+});
 
 test("cli-18: a managed folder is neither a path request nor a suggested correction", async () => {
   const f = await fixture();

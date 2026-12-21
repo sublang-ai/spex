@@ -529,6 +529,7 @@ test("cli-15: update takes a newer release, naming both versions, and then says 
   await publish("demo/tool", "1.1.0", ["skills/tool"], skillFiles("tool", "1.1.0"));
   const moved = await ok(WORK, "update");
   assert.match(moved, /^Updated demo\/tool 1\.0\.0 → 1\.1\.0$/m, "[cli-5] both versions");
+  assert.match(moved, /^Placed skill tool in \.agents\/skills, \.claude\/skills$/m);
   assert.equal(readYaml(join(WORK, "spex.lock")).packages["demo/tool"].source.version, "1.1.0");
   assert.match(readFileSync(join(WORK, ".claude", "skills", "tool", "SKILL.md"), "utf8"), /at 1\.1\.0/, "[cli-5] installed and exported");
   assert.equal((await ok(WORK, "update")).trim(), "Up to date", "[cli-5] nothing moved");
@@ -810,6 +811,32 @@ test("cli-15: locked path manifest problems each get one applicable remedy", asy
   await ok(dir, "update");
 });
 
+test("cli-15: update reports actual skill changes at an unchanged folder version", async () => {
+  const dir = workingFolder(join(SCRATCH, "update-skills"));
+  const source = join(dir, "kit");
+  const release = (skills: string[]) => makeRelease(source,
+    manifestOf("demo/kit", "1.0.0", skills.map((id) => `skills/${id}`)),
+    { ...skillFiles("alpha", "1.0.0"), ...skillFiles("beta", "1.0.0") });
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages:\n  demo/kit:\n    path: kit\n`);
+  await release(["alpha"]);
+  await ok(dir, "install");
+  await release(["alpha", "beta"]);
+  const added = await ok(dir, "update");
+  assert.match(added, /^Placed skill beta in \.agents\/skills, \.claude\/skills$/m);
+  assert.doesNotMatch(added, /alpha|Up to date/);
+  for (const agent of [".agents", ".claude"]) {
+    assert.ok(existsSync(join(dir, agent, "skills/beta/SKILL.md")));
+  }
+  // One copy is already gone. Its old manifest alone proves no removal.
+  rmSync(join(dir, ".agents/skills/alpha"), { recursive: true });
+  await release(["beta"]);
+  const removed = await ok(dir, "update");
+  assert.match(removed, /^Removed skill alpha from \.claude\/skills$/m);
+  assert.doesNotMatch(removed, /beta|Up to date/);
+  assert.ok(!existsSync(join(dir, ".claude/skills/alpha")));
+  assert.equal(await ok(dir, "update"), "Up to date\n");
+});
+
 test("cli-15: update separates version changes, lock repairs and rewritten specs", async () => {
   const dir = workingFolder(join(SCRATCH, "update-report"));
   mkdirSync(join(dir, "specs"));
@@ -821,7 +848,7 @@ test("cli-15: update separates version changes, lock repairs and rewritten specs
   await ok(dir, "install");
   const original = readFileSync(lock);
   rmSync(skill);
-  assert.equal(await ok(dir, "update"), "Up to date\n");
+  assert.equal(await ok(dir, "update"), "Placed skill other in .agents/skills\n");
   assert.ok(existsSync(skill));
   writeFileSync(lock, "# edit\n" + original);
   assert.equal(await ok(dir, "update"), "Up to date\nUpdated spex.lock\n");
@@ -829,7 +856,7 @@ test("cli-15: update separates version changes, lock repairs and rewritten specs
   rmSync(spec);
   assert.equal(await ok(dir, "update"), "Up to date\ndemo/base\n  spec in specs/packages/base.md (original)\n");
   writeFileSync(yaml, readFileSync(yaml, "utf8").replace("1.0.0", "1.2.0"));
-  assert.equal(await ok(dir, "update"), "Updated demo/other 1.0.0 → 1.2.0\n");
+  assert.equal(await ok(dir, "update"), "Updated demo/other 1.0.0 → 1.2.0\nPlaced skill other in .agents/skills, .claude/skills\n");
 });
 
 test("cli-15: re-adding a folder or registry package preserves its aliases", async () => {

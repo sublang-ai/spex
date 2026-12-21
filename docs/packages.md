@@ -332,10 +332,17 @@ Spex suggests a close match when it finds only one. For example,
   request even if it was never locked. If the package stays installed
   as a dependency, Spex lists who still needs it. The built-in playbooks
   are removable like any other requested package.
-- `spex update` updates every package at once and prints each one whose
-  version changed. `Up to date` means no version moved. Spex separately
-  reports `Updated spex.lock` for a lock repair and shows any spec
-  rewritten at the same version, for example after a language change.
+- `spex update` updates every package at once and prints each version
+  change. When a Git branch moves, Spex shows the old and new commit
+  IDs even if the version stays the same. On a fresh checkout without
+  the old Git manifest, it shows just the new version alongside the IDs.
+  Spex also names each skill it placed, refreshed or removed and the
+  agent folders that changed. If only one copy needed repair, you
+  might see `Placed skill check in .agents/skills`.
+  `Up to date` means no version, Git commit or skill placement changed.
+  Spex separately reports `Updated spex.lock` for a lock repair and
+  shows any spec rewritten at the same version, for example after a
+  language change.
   When the requested language is unavailable, `spex add` warns only for
   the package you name. `spex update` warns for each affected package.
   Both warn even when the original is already in place.

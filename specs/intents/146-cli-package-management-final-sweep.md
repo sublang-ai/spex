@@ -11,8 +11,9 @@ Task 2 corrected F26 and verified both dependency graphs.
 Task 3 corrected F01, F02 and F35 and verified publication and placement in both languages.
 Task 4 corrected F17 and F27 and verified refusal and repair of incomplete or inconsistent locks.
 Task 5 corrected F18 and F19 and verified managed folder refusals, placement recovery and preservation of concurrent edits.
+Task 6 corrected F28 and F51 and verified Git moves and skill changes, including explicit updates from format 1.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 6–25, independent review of the complete change and delivery remain pending.
+Tasks 7–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -47,7 +48,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 3. [x] F01, F02, F35 — Check translation structure, item identity and citation targets through export, publication and consumer lint. Handle leading byte order marks in original and translated specs without changing published bytes [[environments-1](../packages/environments.md#environments-1)] [[environments-41](../packages/environments.md#environments-41)].
 4. [x] F17, F27 — Check lock completeness, dependency ranges and parents before replacement. Cover inspection, preservation of installed and placed files, and repair by update [[environments-7](../packages/environments.md#environments-7)] [[environments-64](../packages/environments.md#environments-64)].
 5. [x] F18, F19 — Prevent requests and remedies that point into the managed tree. Diagnose blocked placement paths and restore failed edits without overwriting concurrent changes [[cli-2](../packages/cli.md#cli-2)].
-6. [ ] F28, F51 — Report Git commit and version moves and actual skill placements and removals on update, including unchanged versions [[cli-5](../packages/cli.md#cli-5)].
+6. [x] F28, F51 — Report Git commit and version moves and actual skill placements and removals on update, including unchanged versions [[cli-5](../packages/cli.md#cli-5)].
 7. [ ] F48, F49 — Allow account commands and registry discovery during a format 1 upgrade while preserving required review of package inputs. Link actionable upgrade guidance [[cli-25](../packages/cli.md#cli-25)] [[environments-80](../packages/environments.md#environments-80)].
 8. [ ] F03, F04 — Diagnose malformed skill YAML before asking for descriptions and mismatched manifest identity before derived layout errors [[cli-23](../packages/cli.md#cli-23)] [[cli-9](../packages/cli.md#cli-9)].
 9. [ ] F50 — Explain what the saved requirement permits in update, list and the package guide. Exercise both zero-major caret boundaries and the command to change the request [[environments-4](../packages/environments.md#environments-4)].
@@ -231,6 +232,16 @@ The integration cases in `package-registry.integration.test.ts`, `package-comman
 | --- | --- |
 | F18 | #509 improved missing-folder advice after the source was already gone. The check in `source-path.ts` now excludes managed folders and link targets [[environments-2](../packages/environments.md#environments-2)] before `add` suggests a name [[cli-2](../packages/cli.md#cli-2)]. Both reported adds left the registry installation intact. A redirected source also failed on lock reuse and publication preview. |
 | F19 | #505 covered denied writes and #509 reported pending specs. Neither handled these obstacles. In `settle.ts` and `list.ts` the CLI now names the file or broken link and explains recovery [[cli-13](../packages/cli.md#cli-13)] [[cli-6](../packages/cli.md#cli-6)]. Failed edits restored earlier inputs or absence and kept concurrent edits. Moving each blocker allowed the failed command to succeed [[cli-2](../packages/cli.md#cli-2)]. |
+
+### Task 6 results for update reports
+
+Neither #505 nor #509 corrected these omissions at `ce080fb7`.
+The package and upgrade guides explain the reports from `spex update` [[cli-5](../packages/cli.md#cli-5)].
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F28 | `settle.ts` reads the old Git version from a verified manifest before replacement. `update.ts` names both commits, including at one version. The local Git replay showed 1.0.0 → 1.1.0 separately from the dependency's 1.2.0 → 2.0.0 and then a second move at 1.1.0. `package-registry.integration.test.ts` also checks a fresh checkout, a commit with identical files and a repeat [[cli-18](../packages/cli.md#cli-18)]. |
+| F51 | `exports.ts` reports actual agent writes and removals [[environments-92](../packages/environments.md#environments-92)] for `update.ts` to group by skill. Folder and registry updates named beta's placement and alpha's removal in both folders. Explicit updates after migration from 7.0.0 and the 8.0.0-beta.3 tag named the newly adopted beta. The package command, upgrade and placement tests cover repairs, untouched, missing and reader-owned copies and quiet repeats [[cli-15](../packages/cli.md#cli-15)] [[cli-28](../packages/cli.md#cli-28)] [[environments-22](../packages/environments.md#environments-22)]. |
 
 ### Review and delivery after implementation
 

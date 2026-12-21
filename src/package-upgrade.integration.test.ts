@@ -616,6 +616,7 @@ test("cli-28: a legacy lock requires explicit update, failed resolution preserve
   const updated = await run(root, ["update"]);
   assert.equal(updated.code, 0, updated.stdout + updated.stderr);
   assert.match(updated.stdout, /acme\/current 1\.0\.0/);
+  assert.match(updated.stdout, /^Placed skill current in \.agents\/skills, \.claude\/skills$/m);
   assert.doesNotMatch(updated.stdout, /ghost\/old|99\.0\.0|Up to date/);
   const lock = parseYaml(readFileSync(join(root, "spex.lock"), "utf8"));
   assert.equal(lock.format, 2);

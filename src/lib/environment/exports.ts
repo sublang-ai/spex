@@ -147,6 +147,8 @@ export interface ExportReport {
   folders: { agents: string[]; level: "project" | "user"; dir: string }[];
   /** Skill folders an earlier export wrote and this one removed. */
   removed: string[];
+  /** Actual writes and removals under the names in the agent table. */
+  skillChanges?: { name: string; folder: string; action: "placed" | "removed" }[];
   /** Exports left out of an agent folder because a folder the reader
    * placed there has the name: the folder as the agent table names it,
    * once under each name where a link makes two folders one. */
@@ -403,13 +405,22 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
   const location = realLocation(folder);
   mkdirSync(location, { recursive: true });
   const dir = realpathSync.native(location);
+  const changed = (name: string, action: "placed" | "removed"): void => {
+    for (const folder of named) (report.skillChanges ??= []).push({ name, folder, action });
+  };
   const previous = readExportsManifest(dir);
   // A folder the reader put there, one where a skill was placed
   // included, is never removed or written over (environments-76).
   const readers = (name: string): boolean => standing(join(dir, name)) && !placedHere(dir, name, previous);
   for (const name of previous.names) {
     if (names.includes(name) || readers(name)) continue;
-    rmSync(join(dir, name), { recursive: true, force: true });
+    try {
+      rmSync(join(dir, name), { recursive: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw error;
+    }
+    changed(name, "removed");
     if (!report.removed.includes(name)) report.removed.push(name);
   }
   const written: string[] = [];
@@ -450,6 +461,7 @@ function mirror(skillsDir: string, names: string[], folder: string, named: strin
       try {
         rename(staged, target);
         report.changed = true;
+        changed(name, "placed");
       } catch (error) {
         if (hadTarget) renameSync(replaced, target);
         throw error;

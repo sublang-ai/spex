@@ -67,6 +67,7 @@ Commands refuse format 1 requests and any remaining `select` before changing the
 4. Update registry requirements to compatible published releases, folder paths to reviewed format 3 copies and Git revisions to migrated releases.
 5. Set `format: 2` in `spex.yaml`, then run `spex update` explicitly.
    A successful resolution replaces the format 1 lock with a format 2 lock and installs the packages. A failed resolution preserves the old lock.
+   Check the reported skill placements and removals against your review, especially skills the old selection excluded. Run `spex list` to see all installed skills and their agent folders.
 6. Review and commit `spex.yaml`, `spex.lock` and the placed specs with your code.
    A fresh clone can then run `spex install` without resolving again.
 

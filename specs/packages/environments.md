@@ -247,6 +247,7 @@ When an environment is installed, the package manager shall place the skills, pl
 
 When placement [[environments-8](#environments-8)] succeeds, the package manager shall report to its caller:
 
+- each skill copy written or removed, by its placed name and the agent folders that address it [[environments-16](#environments-16)], excluding matching copies, absent folders and the reader's own skills [[environments-76](#environments-76)];
 - the paths of project spec copies it wrote and whether it changed any files, including the placement records [[environments-41](#environments-41)] [[environments-78](#environments-78)], Git exclusions [[environments-26](#environments-26)] and line-ending rules [[environments-44](#environments-44)];
 - for a blocked spec, the blocking path from the root, including a file where a folder is needed, and the package claiming the path if any [[environments-41](#environments-41)].
 
@@ -603,7 +604,7 @@ When the CLI integration suite fetches one real Git source twice concurrently in
 
 When an integration suite places an installed environment's skills into a working folder with the library's agent table, it shall assert:
 
-- the first placement and a repair report changes, and a repeat with matching files reports none. Check the reported spec paths against the copies written [[environments-92](#environments-92)];
+- the first placement and a repair report changes, and a repeat with matching files reports none. Check the reported spec paths and skill changes against the copies written or removed in each folder [[environments-92](#environments-92)];
 - a playbook alone creates no `.agents/` folder [[environments-16](#environments-16)]. A skipped skill alone creates no manifest [[environments-78](#environments-78)]. Removing an earlier empty manifest counts as a change once [[environments-92](#environments-92)];
 - each selected skill stands in the root's `.spex/skills/<name>/` and in the folder's `.claude/skills/<name>/` and `.agents/skills/<name>/`, an aliased one with its `name` rewritten as a YAML string even where YAML would read the alias as another type, the folder's `.git/info/exclude` listing them, and the global skills in the scratch user home's `.claude/skills/` and, once an agent reading it has a home folder there, `.agents/skills/` [[environments-8](#environments-8)] [[environments-16](#environments-16)];
 - where the working folder's `.agents/skills` links to its `.claude/skills` before that folder exists, a placement, and a second one, leaves every skill and the playbook's generated skill standing there [[environments-16](#environments-16)];

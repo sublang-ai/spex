@@ -62,6 +62,7 @@ import {
   type VersionIndexEntry,
   type VersionResource,
 } from "../lib/environment/index.js";
+import { localManifest } from "../lib/environment/requirements.js";
 import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type FileVersion } from "../lib/files.js";
 import type { AuthScope } from "../lib/git-host.js";
 import { incompatibleReleases, legacyFolder, missingRequestedFolder, packageProblems, shown, type Environment, type ReadRequests } from "./environment.js";
@@ -77,6 +78,8 @@ export interface Settled {
   /** The lock as it stood before; null where none stood or it did not
    * read. */
   before: Lock | null;
+  /** Versions of displaced Git packages, absent from the lock itself. */
+  priorGitVersions: ReadonlyMap<string, string>;
   /** Why the lock standing before was stale; null where it was not. */
   staleBefore: string[] | null;
   /** The lock installed. */
@@ -425,6 +428,17 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
   }
   if (lock === null) throw new Refusal(`no spex.lock in ${root} — spex install`);
 
+  // Installation replaces the old Git manifest. Only a copy verified
+  // against the old lock can tell us the version we are leaving.
+  const before = locked?.lock ?? null;
+  const priorGitVersions = new Map<string, string>();
+  for (const [name, was] of Object.entries(before?.packages ?? {})) {
+    if (!isGitSource(was.source)) continue;
+    const now = lock.packages[name];
+    if (now && sourceKind(was) === sourceKind(now)) continue;
+    const manifest = localManifest(was, join(installedDir(root), name), env.store);
+    priorGitVersions.set(name, manifest?.version ?? "?");
+  }
   let report: InstallReport;
   try {
     report = await install({
@@ -467,9 +481,8 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
     throw await failedWrite(error);
   }
   if (edit && !edit.prior) console.log(`Made spex.yaml in ${root}`);
-  const before = locked?.lock ?? null;
   const warnings = edit?.request === null ? [] : await yankLines(env, instance, lock, { selected, previous: before, indexes });
-  return { before, staleBefore, lock, resolved: needsResolve, lockWritten, install: report, exported, warnings };
+  return { before, priorGitVersions, staleBefore, lock, resolved: needsResolve, lockWritten, install: report, exported, warnings };
 }
 
 // -- what a reader is told ----------------------------------------------------
@@ -666,18 +679,25 @@ export interface LockChange {
   to: string | null;
   /** The source after, where the source changed. */
   source?: string;
+  /** A Git branch can move even when the package version stays put. */
+  commits?: string;
 }
 
-export function lockChanges(root: string, before: Lock | null, after: Lock): LockChange[] {
+export function lockChanges(root: string, { before, lock: after, priorGitVersions }: Settled): LockChange[] {
   const out: LockChange[] = [];
   const names = new Set([...Object.keys(before?.packages ?? {}), ...Object.keys(after.packages)]);
   for (const name of [...names].sort()) {
     const was = before?.packages[name];
     const now = after.packages[name];
-    const from = was ? versionOf(root, name, was) : null;
+    const from = was ? priorGitVersions.get(name) ?? versionOf(root, name, was) : null;
     const to = now ? versionOf(root, name, now) : null;
-    const moved = was !== undefined && now !== undefined && sourceKind(was) !== sourceKind(now);
-    if (from !== to || moved) out.push({ name, from, to, ...(moved ? { source: sourceLabel(name, now!) } : {}) });
+    if (was && now && sourceKind(was) !== sourceKind(now)) {
+      const change: LockChange = { name, from, to, source: sourceLabel(name, now) };
+      if (isGitSource(was.source) && isGitSource(now.source) && was.source.commit !== now.source.commit) {
+        change.commits = `${was.source.commit.slice(0, 12)} → ${now.source.commit.slice(0, 12)}`;
+      }
+      out.push(change);
+    } else if (from !== to) out.push({ name, from, to });
   }
   return out;
 }
@@ -700,7 +720,7 @@ export function changeLine(change: LockChange, lock?: Lock, added?: ReadonlySet<
     return `Added ${change.name} ${change.to}${forOthers}`;
   }
   if (change.to === null) return `Removed ${change.name} ${change.from}`;
-  const version = change.from === change.to ? change.to : `${change.from} → ${change.to}`;
+  const version = change.from === change.to || change.from === "?" ? change.to : `${change.from} → ${change.to}`;
   return `Updated ${change.name} ${version}${change.source ? `, now ${change.source}` : ""}`;
 }
 
@@ -723,7 +743,7 @@ export function sameVersionSpecs(settled: Settled, changes: LockChange[], reques
 export function editLines(root: string, settled: Settled, { prior, name, request, bare }: RequestEdit): string[] {
   const lines: string[] = [];
   const added = new Set(Object.keys(prior?.requests.packages ?? {}));
-  const changes = lockChanges(root, settled.before, settled.lock);
+  const changes = lockChanges(root, settled);
   const kept = settled.lock.packages[name];
   if (request === null) {
     added.delete(name);
