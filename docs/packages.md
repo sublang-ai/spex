@@ -763,6 +763,10 @@ spex logout --registry https://spex.sublang.ai
   code expires. After denial or expiry, the retry command keeps the
   registry or Space you named and `--force` if you used it.
   Ctrl-C stops the wait and saves nothing.
+- If `login` or `whoami` reports an invalid response with an HTTP
+  status, check the service address and port, then check that the
+  service and Spex versions work together. If Spex cannot reach the
+  service, check your connection and retry.
 - A sign-in you already have is reported and kept; `--force` replaces
   it. Signing in to a registry adds no Space.
 - `spex whoami` prints only the selected registry account, with
@@ -782,6 +786,10 @@ spex logout --registry https://spex.sublang.ai
   `signed out`. Logout succeeds if the registry or a listed Space is
   already signed out. If the Space is missing from this home, logout
   exits with status 1. Check the Space address and `SPEX_HOME`.
+  If the service doesn't confirm sign-out, Spex still removes the
+  local sign-in and exits with status 1. Open the device link in the
+  message and sign out this device there. Running `logout` again
+  can only tell you that this computer is already signed out.
 - Public packages need no sign-in. Private packages and publishing need
   a registry sign-in on the computer running the command.
 - A `<url>` is just the address, like `https://spex.sublang.ai`: the
@@ -832,6 +840,7 @@ that refuses a release can report multiple issues. Here are some examples.
 ```text
 acme/secret: not at Spex Space, or private — spex login, then retry
 Spex Space could not be reached — check the connection, then retry
+invalid response from 127.0.0.1:8971 (HTTP 501) — check the registry and Spex versions
 my-org is not yours at Spex Space — claim it at https://spex.sublang.ai/account/orgs?scope=registry
 sign-in expired at Spex Space — spex login
 spex.lock is from a newer Spex — update Spex

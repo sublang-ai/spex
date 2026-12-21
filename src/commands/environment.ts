@@ -54,7 +54,7 @@ import { readVersioned, type FileVersion } from "../lib/files.js";
 import { CredentialChanged, type AuthScope, type GitHostClient } from "../lib/git-host.js";
 import { accountAt, instanceAt, type HomeFile, type HomeInstance } from "../lib/home-file.js";
 import { canonicalOrigin } from "../lib/instance.js";
-import { clientOf, credentialsOf, defaultInstance, homeDir, hostCause, nameOf, readHome, registryName } from "./home.js";
+import { clientOf, credentialsOf, defaultInstance, homeDir, hostCause, invalidResponse, nameOf, readHome, registryName, serviceFailure } from "./home.js";
 import { Refusal } from "./run.js";
 import { requiringReleases } from "./versions.js";
 
@@ -457,8 +457,7 @@ export class Environment {
         if (error.code === "unreachable") return new Refusal(`${name} could not be reached — check the connection, then retry`);
         // A registry the lock names by no address is never asked.
         if (error.code === "unasked") return new Refusal(`${about}spex.lock names no registry address for it — spex update writes spex.lock again`);
-        if (error.status === 429) return new Refusal(`too many requests to ${name} — retry later`);
-        if (error.status !== undefined) return new Refusal(`${name} could not complete the request (HTTP ${error.status}) — retry later`);
+        if (error.status !== undefined) return new Refusal(serviceFailure(name, error.status));
         // No sign-in to present: its cause, which says what to do.
         return new Refusal(/ — /.test(error.message) ? error.message : `${error.message} — retry later`);
       case "rejected": {
@@ -478,7 +477,7 @@ export class Environment {
       }
       case "format":
       case "unreadable":
-        return new Refusal(`invalid response from ${name} (HTTP ${error.status ?? 200}) — check the registry and Spex versions`);
+        return new Refusal(invalidResponse(name, error.status ?? 200));
     }
   }
 

@@ -259,6 +259,7 @@ While a Space login's device sign-in has stored the pair the Space issued it in 
 When `spex logout [--registry <url> | --space <url>]` runs, the CLI shall revoke and remove only the selected purpose's credential [[git-host-31](git-host.md#git-host-31)], defaulting to the environment's package origin with registry purpose [[environments-38](environments.md#environments-38)], marking `home.yaml` signed out only for an explicit Space logout [[storage-2](storage.md#storage-2)], and refusing both flags together before any request ([DR-216](../decisions/216-registry-and-space-accounts-stay-apart.md)):
 
 - For a registry without a credential or a listed Space already signed out, succeed with `Already signed out at <name>.` using the service name [[cli-22](#cli-22)].
+- Report `Signed out at <name>.` only after confirmed revocation and local removal. If revocation is unconfirmed, still remove the local sign-in, exit 1 and explain on standard error that only local sign-out is certain. Direct the person to sign out the device at `<origin>/account/devices?scope=registry` for a registry or `<origin>/account/devices` for a Space.
 - For a Space absent from this home, refuse without registering it. Name the host [[cli-22](#cli-22)], explain that the Space is unlisted here and suggest checking the address and `SPEX_HOME`.
 
 #### cli-12
@@ -347,7 +348,7 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | `422 invalid_artifact` | `<registry> refused <org>/<pkg> — fix the reported issues`, listing each issue's code, message and path when supplied [[environments-89](environments.md#environments-89)] |
 | `429 rate_limited` | `too many requests to <registry> — retry later` |
 | `500 internal_error` or `502 provider_unavailable` | `<registry> could not complete the request (HTTP <status>) — retry later` |
-| malformed reply, unexpected status or mismatched error code [[environments-89](environments.md#environments-89)] | `invalid response from <registry> (HTTP <status>) — check the registry and Spex versions` |
+| malformed reply, unexpected status or mismatched error code [[environments-89](environments.md#environments-89)], including during sign-in or account lookup [[git-host-31](git-host.md#git-host-31)] | `invalid response from <registry> (HTTP <status>) — check the registry and Spex versions`. For Space sign-in, name the Space and say `check the Space and Spex versions` |
 | the registry cannot be reached | `<registry> could not be reached — check the connection, then retry` |
 | format 1 `spex.yaml` | `spex.yaml uses format 1`, the review steps below, then set `format: 2` and run `spex update` [[cli-25](#cli-25)] |
 | format 1 `spex.lock` outside explicit update | `spex.lock uses format 1 — review spex.yaml for format 2, then spex update` [[cli-25](#cli-25)] |
@@ -452,6 +453,8 @@ When the packed CLI installed into a scratch prefix runs `login`, `whoami` and `
 - Check registry login by default, explicit Space login recording the reported Git address and preserving the other grant, mutually exclusive target flags refused, an existing credential reported unless forced and no Space registration from registry login [[cli-10](#cli-10)].
 - Run all three default account commands below a format 1 project with and without package requests. Check that the nearest registry is used and the project and Space account stay unchanged [[cli-1](#cli-1)] [[cli-10](#cli-10)] [[cli-11](#cli-11)] [[cli-12](#cli-12)].
 - Deny and expire codes at an explicit registry and Space different from the project's default registry. Check the retry's purpose and origin, including a forced retry with a prior grant, and the unchanged account state [[cli-10](#cli-10)].
+- Compare a dropped connection with unexpected HTTP replies during sign-in and account lookup. Check the cause and remedy [[cli-13](#cli-13)], status when available and preservation of an existing sign-in [[cli-10](#cli-10)] [[cli-12](#cli-12)].
+- Compare confirmed logout with a dropped request, a refusal and an unexpected success status. Check local removal, the other account, exit status and the device link for each purpose when revocation is unconfirmed [[cli-11](#cli-11)].
 - Check `whoami` prints the registry account by default or the selected account alone with a flag, each by display name with `@<login>` or `signed out`, marking the default Space on its explicit report, without secrets [[cli-12](#cli-12)] [[cli-22](#cli-22)]. Check that registry logout preserves the Space credential and home entry [[cli-11](#cli-11)].
 - Compare logout in a fresh home and after signing out. Check the refusal and remedy only for an unlisted Space and successful repeat logout for both purposes [[cli-11](#cli-11)]. Check the signed-out reports [[cli-12](#cli-12)] against the registry descriptor, unlisted host and recorded Space name [[cli-22](#cli-22)].
 

@@ -10,7 +10,7 @@
 // `local/credentials.yaml` (storage-19).
 
 import {
-  anotherAccountError, HostError, type CredentialStore, type DeviceSignIn, type HostAccount, type StoredCredential,
+  anotherAccountError, HostError, type AuthScope, type CredentialStore, type DeviceSignIn, type HostAccount, type StoredCredential,
 } from "../lib/git-host.js";
 import { homeFilePath, instanceAt, isSpaceGitOrigin, readHomeFile, updateHomeFile, withDisplayName, withSignIn } from "../lib/home-file.js";
 import { authTarget } from "./auth-target.js";
@@ -20,14 +20,13 @@ import { Interrupted, options, Refusal, type Command } from "./run.js";
 
 /** A sign-in that ended without an account, as one phrase ending in
  * what to do (cli-13). */
-function signInCause(error: unknown, name: string, retry: string): string {
-  if (!(error instanceof HostError) || error.cause === undefined) return `not signed in: ${hostCause(error, name, retry)}`;
+function signInCause(error: unknown, name: string, retry: string, scope: AuthScope): string {
+  if (!(error instanceof HostError) || error.cause === undefined || error.cause === "unreachable") return `not signed in: ${hostCause(error, name, retry, scope)}`;
   switch (error.cause) {
     case "denied": return `not signed in: the code was denied at ${name} — ${retry}`;
     case "expired": return `not signed in: the code expired at ${name} — ${retry}`;
     case "account": return `not signed in: this computer is signed in at ${name} as @${error.words} — sign in there as @${error.words}`;
     case "stopped": return `not signed in: your sign-in at ${name} changed meanwhile — ${retry}`;
-    case "unreachable": return `not signed in: ${name} could not be reached — check the connection, then retry`;
     default: return `not signed in: ${name} refused the sign-in${error.words ? ` (${error.words})` : error.code ? ` (${error.code})` : ""} — ${retry}`;
   }
 }
@@ -141,7 +140,7 @@ export const login: Command = async (args, interrupt) => {
         starting.then((late) => late.cancel(), () => undefined);
         throw new Interrupted("interrupted; nothing recorded");
       }
-      throw new Refusal(signInCause(error, name, retry));
+      throw new Refusal(signInCause(error, name, retry, scope));
     }
     if (stopped) {
       flow.cancel();
@@ -155,7 +154,7 @@ export const login: Command = async (args, interrupt) => {
       account = await flow.done;
     } catch (error) {
       if (stopped) throw new Interrupted("interrupted; nothing recorded");
-      throw new Refusal(signInCause(error, name, retry));
+      throw new Refusal(signInCause(error, name, retry, scope));
     }
   } finally {
     release();

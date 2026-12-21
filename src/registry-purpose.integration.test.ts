@@ -41,6 +41,7 @@ test("cli-17: the packed CLI and shared clients isolate registry purpose at the 
   let rejectRegistry = false;
   let replaceRegistryOnRead = false;
   let deviceRefusal: "access_denied" | "expired_token" | undefined;
+  let fault: { path: string; status: number | "disconnect"; code?: string; body?: object } | undefined;
   const gitOrigin = "https://git.example";
   const credentialExpiry = new Date(Date.now() + 60_000).toISOString();
   const grants = new Map<string, { scope: string; refresh: string }>();
@@ -53,6 +54,15 @@ test("cli-17: the packed CLI and shared clients isolate registry purpose at the 
     const bearer = req.headers.authorization?.replace(/^Bearer /, "");
     requests.push({ path, body, bearer });
     const answer = (value: unknown, status = 200) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(value)); };
+    if (fault?.path === path) {
+      const { status, code, body } = fault;
+      fault = undefined;
+      if (status === "disconnect") return res.destroy();
+      if (body) return answer(body, status);
+      if (code) return answer({ error: { code, message: "fixture" } }, status);
+      res.writeHead(status, { "content-type": "text/html" });
+      return res.end("<html>Not an API</html>");
+    }
     const account = { id: "person", login: "reader", display_name: "Reader", can_create_group: false };
     if (path === "/api/v1/registry") return answer({ origin, display_name: "Registry", providers: ["github", "gitlab"] });
     if (path === "/api/v1/spaces") return answer({ spaces: [{ origin, display_name: "Space", sign_in: ["gitlab"] }] });
@@ -78,7 +88,7 @@ test("cli-17: the packed CLI and shared clients isolate registry purpose at the 
       grants.set(access, { scope, refresh });
       return answer({ access_token: access, refresh_token: refresh, expires_in: 3600 });
     }
-    if (path === "/api/v1/auth/revoke") { if (grants.get(bearer!)?.scope !== body.scope) return answer({ error: "invalid_token" }, 401); grants.delete(bearer!); return answer({}); }
+    if (path === "/api/v1/auth/revoke") { if (grants.get(bearer!)?.scope !== body.scope) return answer({ error: "invalid_token" }, 401); grants.delete(bearer!); return answer(null, 204); }
     if (path === "/api/v1/whoami?scope=registry" || path === "/api/v1/host/me") {
       const scope = path.includes("whoami") ? "registry" : "space";
       if (grants.get(bearer!)?.scope !== scope || (scope === "registry" && rejectRegistry)) return answer({ error: { code: "invalid_token", message: "The token is not known." } }, 401);
@@ -254,6 +264,85 @@ test("cli-17: the packed CLI and shared clients isolate registry purpose at the 
     assert.deepEqual(await run("logout", "--space", origin), { code: 0, out: "Already signed out at Space.\n" });
     assert.equal((await run("whoami", "--space", origin)).out, "Space  Space  signed out (default)\n");
     assert.equal(await space.read(), null);
+
+    await t.test("cli-17: sign-in and account lookup distinguish invalid replies from no connection", async () => {
+      const device = "/api/v1/auth/device";
+      const identity = "/api/v1/whoami?scope=registry";
+      const token = "/api/v1/auth/token";
+      const invalid = (status: number) => `invalid response from Registry (HTTP ${status}) — check the registry and Spex versions`;
+      for (const [path, status, code, cause] of [
+        [device, "disconnect", undefined, "Registry could not be reached — check the connection, then retry"],
+        [device, 501, undefined, invalid(501)],
+        [device, 404, "not_found", invalid(404)],
+        [device, 500, "internal_error", "Registry could not complete the request (HTTP 500) — retry later"],
+        [device, 429, "rate_limited", "too many requests to Registry — retry later"],
+        [device, 200, undefined, invalid(200)],
+        [token, 501, undefined, invalid(501)],
+        [identity, 200, undefined, invalid(200)],
+      ] as const) {
+        fault = { path, status, code };
+        const result = await runPackedCli(entry, work, home, ["login"]);
+        assert.equal(result.code, 1);
+        assert.equal(result.stderr, `spex login: not signed in: ${cause}\n`);
+        assert.equal(await registry.read(), null);
+      }
+      fault = { path: device, status: 501 };
+      assert.deepEqual(await run("login", "--space", origin), { code: 1, out: "spex login: not signed in: invalid response from Space (HTTP 501) — check the Space and Spex versions\n" });
+      assert.equal((await run("login")).code, 0);
+      const active = (await registry.read())!;
+      for (const [command, status, code] of [["whoami", 404], ["login", 200], ["whoami", 401], ["whoami", 502, "invalid_token"]] as const) {
+        fault = { path: identity, status, code };
+        const result = await runPackedCli(entry, work, home, [command]);
+        assert.equal(result.code, 1);
+        assert.equal(result.stderr, `spex ${command}: ${invalid(status)}\n`);
+        assert.deepEqual(await registry.read(), active);
+      }
+      const stale = { ...active, accessExpiresAt: 0 };
+      assert.ok(registry.replace(active, stale));
+      for (const [status, body] of [[404, undefined], [200, {}], [401, { error: { code: "invalid_token" } }]] as const) {
+        fault = { path: token, status, body };
+        await assert.rejects(client.me(), (error: unknown) => error instanceof HostError && error.code === "malformed_answer" && error.status === status);
+        assert.deepEqual(await registry.read(), stale, "[git-host-32] a bad refresh reply cannot sign the user out");
+      }
+      assert.equal((await run("logout")).code, 0);
+    });
+
+    await t.test("cli-17: local logout reports unconfirmed revocation for the selected purpose", async () => {
+      const path = "/api/v1/auth/revoke";
+      assert.equal((await run("login", "--space", origin)).code, 0);
+      const otherPair = await space.read();
+      for (const status of ["disconnect", 500, 200] as const) {
+        assert.equal((await run("login")).code, 0);
+        const pair = (await registry.read())!;
+        fault = { path, status };
+        assert.deepEqual(await runPackedCli(entry, work, home, ["logout"]), {
+          code: 1, stdout: "", stderr: `spex logout: signed out on this computer, but Registry did not confirm revocation — sign out this device at ${origin}/account/devices?scope=registry\n`,
+        });
+        assert.ok(grants.has(pair.access));
+        assert.equal(await registry.read(), null);
+        assert.deepEqual(await space.read(), otherPair);
+        assert.equal((await run("logout")).out, "Already signed out at Registry.\n");
+      }
+      assert.equal((await run("login")).code, 0);
+      const active = await registry.read();
+      fault = { path, status: 403, code: "token_scope" };
+      assert.deepEqual(await runPackedCli(entry, work, home, ["logout", "--space", origin]), {
+        code: 1, stdout: "", stderr: `spex logout: signed out on this computer, but Space did not confirm revocation — sign out this device at ${origin}/account/devices\n`,
+      });
+      assert.equal(await space.read(), null);
+      assert.equal((await run("whoami", "--space", origin)).out, "Space  Space  signed out (default)\n");
+      assert.deepEqual(await registry.read(), active);
+      fault = { path, status: 401, code: "token_expired" };
+      assert.deepEqual(await run("logout"), { code: 0, out: "Signed out at Registry.\n" });
+      assert.deepEqual(requests.slice(-3).map((r) => r.path), [path, "/api/v1/auth/token", path], "[git-host-32] the refreshed revoke confirms sign-out");
+      assert.equal(await registry.read(), null);
+      const file = join(home, "local", "credentials.yaml");
+      writeFileSync(file, `format: 1\nhosts:\n  "registry:${origin}": {}\n`);
+      const malformed = await run("logout");
+      assert.equal(malformed.code, 1);
+      assert.match(malformed.out, /did not confirm revocation/);
+      assert.equal(existsSync(file), false, "clearing an unreadable pair cannot confirm a revoke");
+    });
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     rmSync(scratch, { recursive: true, force: true });

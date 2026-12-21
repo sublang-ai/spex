@@ -29,8 +29,9 @@ Task 20 corrected F25, F32 and F34 and verified the suggested add, remove and up
 Task 21 corrected F22 and completed F36, verifying request review and upgrades from registry, local and Git sources.
 Task 22 completed F38 and corrected F42, verifying read failures and project selection from child folders.
 Task 23 corrected F39 and F40 and verified migration arguments, destination spelling and warnings about discarded comments.
+Task 24 corrected F58 and F61 and verified account errors and sign-out with and without confirmed revocation.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 24–25, independent review of the complete change and delivery remain pending.
+Task 25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -86,7 +87,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 21. [x] F22, F36 — Check the upgrade advice against actual selections, aliases and sources. Replace placeholders and jargon and show when to migrate a path source [[cli-25](../packages/cli.md#cli-25)].
 22. [x] F38, F42 — Diagnose unreadable requests, locks and migration inputs by path. Prevent a directory named `spex.yaml` from silently selecting a parent project [[cli-1](../packages/cli.md#cli-1)].
 23. [x] F39, F40 — Cover missing, empty and invalid migration arguments, displayed destinations and the treatment of manifest comments [[cli-24](../packages/cli.md#cli-24)].
-24. [ ] F58, F61 — Distinguish unexpected server replies from connection failures and local sign-out from confirmed remote revocation [[cli-11](../packages/cli.md#cli-11)] [[cli-13](../packages/cli.md#cli-13)].
+24. [x] F58, F61 — Distinguish unexpected server replies from connection failures and local sign-out from confirmed remote revocation [[cli-11](../packages/cli.md#cli-11)] [[cli-13](../packages/cli.md#cli-13)].
 25. [ ] F56 — Correct the misplaced beta note, reconcile the changelog and guides with the patch, and complete the verification below. Account for all 54 IDs and subcases, including the baseline differences, in the final report.
 
 ## Verification
@@ -430,6 +431,15 @@ Both findings remained on `ce080fb7`. #505 changed help text and terminal output
 | --- | --- |
 | F39 | `run.ts` names only missing arguments. `commands/migrate.ts` rejects empty paths, distinguishes an absent source from a missing manifest and prints the supplied destination throughout [[cli-13](../packages/cli.md#cli-13)] [[cli-24](../packages/cli.md#cli-24)]. Packed tests cover both missing arguments, each empty argument, unchanged folders on refusal and relative and absolute destinations [[cli-27](../packages/cli.md#cli-27)]. |
 | F40 | `lib/environment/migrate.ts` checks the document already parsed in `release.ts` and warns once to copy needed comments from the unchanged source [[environments-79](../packages/environments.md#environments-79)]. Library tests distinguish leading, inline, nested and trailing comments from literal hashes in scalar values [[environments-85](../packages/environments.md#environments-85)]. The packed CLI checks that the warning goes only to standard error [[cli-27](../packages/cli.md#cli-27)]. |
+
+### Task 24 results for request review
+
+Both findings reproduced on `ce080fb7` and `25dd4fde`. #505 changed package reads. #509 improved sign-in retry targets and refused logout for an unlisted Space. Neither corrected these account reports. The package guide explains the address, connection and device recovery steps.
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F58 | `lib/git-host.ts` checks device, token and account replies before retrying or clearing a sign-in [[git-host-31](../packages/git-host.md#git-host-31)]. Login and whoami now use the same HTTP status and version guidance as search and add, which already handled the static server correctly [[cli-13](../packages/cli.md#cli-13)]. Packed tests compare dropped connections, malformed replies and defined service errors [[cli-17](../packages/cli.md#cli-17)]. Bad refresh replies preserve the pair [[git-host-32](../packages/git-host.md#git-host-32)]. |
+| F61 | `commands/logout.ts` reports remote sign-out only after a final HTTP 204. Unconfirmed revocation still clears the local sign-in and exits 1 with the selected service's device link [[cli-11](../packages/cli.md#cli-11)]. Packed tests cover a lost connection, refusal, unexpected HTTP 200, refresh followed by confirmation, separate registry and Space state and repeat logout [[cli-17](../packages/cli.md#cli-17)]. |
 
 ### Review and delivery after implementation
 
