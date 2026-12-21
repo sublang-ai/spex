@@ -771,6 +771,7 @@ export const exportPackage: Command = async (args) => {
     ...(requested !== undefined && actualPath(resolve(root, requested)) !== actualPath(destination)
       ? [`  To publish this export, change the path for ${pkg} in spex.yaml from ${requested} to ${folder}`]
       : []),
+    ...(kept !== null ? [`  If ${manifest.version} is already published, raise version in ${folder}/meta.yaml before publishing again.`] : []),
     `  spex publish ${pkg} --dry-run`,
     `  spex publish ${pkg}`,
   ].join("\n"));

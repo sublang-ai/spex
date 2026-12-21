@@ -606,10 +606,15 @@ for refusals, old requests and locks, and republication.
 
 ### `spex publish`
 
-- With a name, it publishes the folder `spex.yaml` adds that package
-  from, else `spex-packages/<org>/<pkg>/`. With no name, it publishes the
-  one package under `spex-packages/`, and lists them where there are
-  several.
+- Give the package name alone, as in `spex publish acme/pathy --dry-run`.
+  Omit the folder and any `@version` suffix. Spex uses the package's
+  `path` in `spex.yaml` if set, otherwise `spex-packages/<org>/<pkg>/`.
+  It reads `version` from that folder's `meta.yaml`.
+- With no name, Spex looks for `spex-packages/<org>/<pkg>/meta.yaml`.
+  It ignores empty folders, lists several matches and uses a sole
+  match to infer the name. A path request still takes precedence for
+  that name. If there are no matches, Spex shows the named preview
+  commands for any path requests.
 - If a requested folder is missing, correct its `path` in `spex.yaml`
   or drop the request with `spex remove <org>/<pkg>`. If the default
   folder is missing, create it with `spex export`.
@@ -666,8 +671,10 @@ for refusals, old requests and locks, and republication.
   checks. If the archive is too large, Spex shows the byte limit when
   the registry supplies it. Reduce the release size and try again.
   A successful upload prints the package's page at the registry.
-- A release never changes. Raise `version` in `meta.yaml` before you
-  publish again, including after migration to format 3.
+- A release never changes. Refreshing an export keeps its version.
+  If that version is already published, raise `version` in the selected
+  folder's `meta.yaml`, for example from `0.1.0` to `0.1.1`. Preview
+  and publish again. This also applies after migration to format 3.
 
 ## Signing in
 

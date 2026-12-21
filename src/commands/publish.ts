@@ -20,17 +20,19 @@ import {
   isPackageName,
   matchingVersions,
   packageNameRefusal,
+  parseManifestText,
   parseRequirement,
   publicationIssues,
   RegistryError,
   type RegistryClient,
   type ReleaseManifest,
+  type Requests,
 } from "../lib/environment/index.js";
 import { capturePublication } from "../lib/environment/archive.js";
 import { manifestMapping, readReleaseFolderData, ReleaseLayoutError } from "../lib/environment/release.js";
 import { registryOption } from "./auth-target.js";
-import { managedSource } from "../lib/environment/source-path.js";
-import { Environment, isDirectory, missingRequestedFolder, releaseRefusal, requestedPath, skillDescriptionWarnings } from "./environment.js";
+import { actualPath, managedSource, within } from "../lib/environment/source-path.js";
+import { Environment, isDirectory, missingRequestedFolder, releaseRefusal, requestedPath, shown, skillDescriptionWarnings } from "./environment.js";
 import { parsed, Refusal, type Command } from "./run.js";
 
 /** Every package folder under `spex-packages/`: `<org>/<pkg>` names of
@@ -43,10 +45,48 @@ function developed(root: string): string[] {
   };
   for (const org of entries(base)) {
     for (const pkg of entries(join(base, org))) {
-      if (isPackageName(`${org}/${pkg}`)) out.push(`${org}/${pkg}`);
+      const name = `${org}/${pkg}`;
+      if (!isPackageName(name)) continue;
+      if (lstatSync(join(base, org, pkg, "meta.yaml"), { throwIfNoEntry: false })?.isFile()) out.push(name);
     }
   }
   return out;
+}
+
+/** Read only an authored project manifest for an argument hint. Never
+ * turn a mistaken argument into permission to publish that folder. */
+function localManifest(root: string, folder: string): ReleaseManifest | null {
+  if (folder === root || !within(root, folder) || !within(actualPath(root), actualPath(folder)) || managedSource(root, folder)) return null;
+  const file = join(folder, "meta.yaml");
+  try {
+    if (!lstatSync(file).isFile()) return null;
+    return parseManifestText(readFileSync(file, "utf8")).manifest;
+  } catch { return null; }
+}
+
+function publicationName(root: string, requests: Requests | null, argument: string | undefined, override?: string): string {
+  const preview = (pkg: string) => `spex publish ${pkg}${override ? ` --registry ${override}` : ""} --dry-run`;
+  if (argument === undefined) {
+    const found = developed(root);
+    if (found.length === 1) return found[0]!;
+    if (found.length > 1) throw new Refusal(`spex-packages/ holds ${found.length} packages: ${found.join(", ")} — name one: spex publish <org>/<pkg>`);
+    const paths = Object.keys(requests?.packages ?? {}).filter((pkg) => requestedPath(requests, pkg) !== undefined).sort();
+    if (paths.length) throw new Refusal(`no package in spex-packages/ here — name a path request from spex.yaml: ${paths.map(preview).join(" or ")}`);
+    throw new Refusal("no package in spex-packages/ here — spex export <org>/<pkg> --spec <file> | --skill <folder> builds one");
+  }
+  if (isPackageName(argument)) return argument;
+  const prefix = /^([^@]+)@[^/]*$/.exec(argument)?.[1];
+  const versioned = isPackageName(prefix) ? prefix : undefined;
+  const selected = (name: string) => resolve(root, requestedPath(requests, name) ?? `spex-packages/${name}`);
+  const folder = versioned ? selected(versioned) : resolve(argument);
+  const manifest = localManifest(root, folder);
+  const name = versioned ?? (manifest && `${manifest.org}/${manifest.name}`);
+  if (!name) throw new Refusal(packageNameRefusal(argument));
+  const path = shown(root, folder);
+  const version = manifest ? ` (${manifest.version})` : "";
+  const cause = versioned ? "publish takes no version argument" : "publish takes a package name";
+  const fix = actualPath(selected(name)) === actualPath(folder) ? "" : `set the path for ${name} in spex.yaml to ${path}, then `;
+  throw new Refusal(`${cause}. The version comes from ${path}/meta.yaml${version} — ${fix}${preview(name)}`);
 }
 
 const issuesText = (issues: readonly { path?: string; message: string }[]): string =>
@@ -111,14 +151,7 @@ export const publish: Command = async (args) => {
   const requests = env.readRequests()?.requests ?? null;
   const instance = override ?? env.registryOf(requests).origin;
   const login = `spex login --registry ${instance}`;
-  let name = positionals[0];
-  if (name === undefined) {
-    const found = developed(env.root);
-    if (found.length === 0) throw new Refusal("no package in spex-packages/ here — spex export <org>/<pkg> --spec <file> | --skill <folder> builds one");
-    if (found.length > 1) throw new Refusal(`spex-packages/ holds ${found.length} packages: ${found.join(", ")} — name one: spex publish <org>/<pkg>`);
-    name = found[0]!;
-  }
-  if (!isPackageName(name)) throw new Refusal(packageNameRefusal(name));
+  const name = publicationName(env.root, requests, positionals[0], override);
 
   // The folder: the one spex.yaml adds that name from, else
   // spex-packages/<org>/<pkg>/ under the root (environments-59).
@@ -156,6 +189,7 @@ export const publish: Command = async (args) => {
   if (missing.length > 0) throw new Refusal(`${path} cannot be published: ${issuesText(missing)} — add it to its meta.yaml`);
 
   const registryName = await env.registryName(instance);
+  const publication = { origin: instance, scope: "registry", operation: "publish", path: shown(env.root, folder) } as const;
   const signedIn = (await env.tokenAt(instance).catch(() => "")) !== null;
   if (!dryRun && !signedIn) {
     throw new Refusal(`not signed in at ${registryName} to publish — ${login}, then retry`);
@@ -164,7 +198,7 @@ export const publish: Command = async (args) => {
     try {
       await env.registryClientAt(instance).checkPublishOrg(held);
     } catch (error) {
-      throw await env.registryRefusal(error, { origin: instance, scope: "registry", operation: "publish", version: manifest.version });
+      throw await env.registryRefusal(error, { ...publication, version: manifest.version });
     }
   }
 
@@ -198,7 +232,7 @@ export const publish: Command = async (args) => {
     await registry.publish(name, version, captured.archive);
   } catch (error) {
     if (error instanceof FormatError) throw invalidRelease(error);
-    throw await env.registryRefusal(error, { origin: instance, scope: "registry", operation: "publish", version });
+    throw await env.registryRefusal(error, { ...publication, version });
   }
   // The package's page at the registry.
   console.log(`Published: ${registry.url}/${held}`);

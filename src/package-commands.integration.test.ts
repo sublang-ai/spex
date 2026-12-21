@@ -1364,6 +1364,12 @@ test("cli-26: export builds spex-packages/<org>/<pkg>/ by copying the project's 
   writeFileSync(join(dir, "specs/packages/hello.md"), `${CITING_MD}A line added later.\n`);
   writeFileSync(join(dir, ".claude/skills/greet/SKILL.md"), `${GREET_MD}Wave too.\n`);
   const refreshed = await ok(dir, "export", "acme/hello");
+  assert.ok(refreshed.endsWith([
+    "  If 0.2.0 is already published, raise version in spex-packages/acme/hello/meta.yaml before publishing again.",
+    "  spex publish acme/hello --dry-run",
+    "  spex publish acme/hello",
+    "",
+  ].join("\n")), "[cli-23] a refresh explains how to publish the changed files");
   assert.equal(readFileSync(meta, "utf8"), edited, "[cli-23] meta.yaml kept as the author left it");
   assert.equal(readFileSync(join(folder, "spec", "hello.md"), "utf8"), `${RELEASED_MD}A line added later.\n`, "[cli-23] the spec refreshed from specs/, its citations rewritten again");
   assert.equal(readFileSync(join(folder, "skills", "greet", "SKILL.md"), "utf8"), `${GREET_MD}Wave too.\n`, "[cli-23] the skill refreshed from the folder Spex did not place");
@@ -2451,6 +2457,8 @@ test("cli-16: publish by name to the registry spex.yaml names, named by its own 
   // With no name and one package under spex-packages/, that package.
   const meta = join(dir, "spex-packages", "acme", "hello", "meta.yaml");
   writeFileSync(meta, readFileSync(meta, "utf8").replace("version: 0.1.0", "version: 0.2.0"));
+  mkdirSync(join(dir, "spex-packages/acme/empty"));
+  assert.match(await okAt(PUBLISHER, dir, "publish", "--dry-run"), /^Publishing acme\/hello@0\.2\.0 /, "[cli-9] an empty sibling is no package");
   assert.match(await okAt(PUBLISHER, dir, "publish"), new RegExp(`^Publishing acme/hello@0\\.2\\.0 to ${REGISTRY}$`, "m"), "[cli-9] the one package");
   assert.equal(uploads().length, 2);
 
@@ -2635,6 +2643,57 @@ test("cli-26: leading spec BOMs survive publication bytes but not exported or pl
     assert.equal(readFileSync(join(consumer, ".spex/packages/acme/bom-spec/spec/bom-spec.md"), "utf8"), rawOriginal, "[environments-1] installed original release bytes stay unchanged");
   }
   assert.deepEqual(stamps(folder), authored, "[environments-41] consumer derivations leave the author's release unchanged");
+});
+
+test("cli-16: publish points to the selected manifest for path requests, mistaken arguments and duplicate uploads", async () => {
+  const dir = project();
+  const pkg = "acme/pathy";
+  const folder = "pkgs/pathy";
+  const exported = `spex-packages/${pkg}`;
+  const file = join(dir, "spex.yaml");
+  writeFileSync(file, stringifyYaml({ format: 2, registry: registry.url, packages: { [pkg]: { path: folder } } }));
+  const release = (path: string, version: string) =>
+    makeRelease(join(dir, path), manifestOf(pkg, version, ["skills/help"]), skillFiles("help", version));
+  await release(folder, "0.1.0");
+  const target = ["--registry", registry.url];
+  const preview = `spex publish ${pkg} --registry ${registry.url} --dry-run`;
+  const refused = async (...args: string[]): Promise<string> => {
+    const before = stamps(dir);
+    registry.script.clearRequests();
+    const ran = await spexAt(PUBLISHER, dir, "publish", ...args, ...target);
+    assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+    assert.equal(ran.stdout, "");
+    assert.deepEqual(stamps(dir), before, "[cli-9] no project writes");
+    assert.deepEqual(registry.script.requests, [], "[cli-9] no registry requests");
+    assert.ok(ran.stderr.includes(preview), ran.stderr);
+    return ran.stderr;
+  };
+  assert.match(await refused("--dry-run"), /path request/);
+  assert.match(await okAt(PUBLISHER, dir, ...preview.split(" ").slice(1)), /^Publishing acme\/pathy@0\.1\.0 /);
+  for (const arg of [`${pkg}@9.9.9`, `./${folder}`]) {
+    const hint = await refused(arg);
+    assert.match(hint, /version.*pkgs\/pathy\/meta\.yaml.*0\.1\.0/);
+  }
+  await release(exported, "0.8.0");
+  for (const arg of [exported, `./${exported}`]) {
+    const hint = await refused(arg, "--dry-run");
+    assert.match(hint, /path.*spex\.yaml.*spex-packages\/acme\/pathy/);
+  }
+  assert.match(await okAt(PUBLISHER, dir, "publish", ...target), /^Publishing acme\/pathy@0\.1\.0 /, "[cli-9] the inferred name uses the path request");
+  const before = stamps(dir);
+  const duplicate = await spexAt(PUBLISHER, dir, "publish", pkg, ...target);
+  assert.equal(duplicate.code, 1);
+  assert.equal(duplicate.stderr, `spex publish: ${pkg}@0.1.0 already exists at ${REGISTRY} — raise version in ${folder}/meta.yaml\n`);
+  assert.deepEqual(stamps(dir), before);
+  const meta = join(dir, folder, "meta.yaml");
+  writeFileSync(meta, readFileSync(meta, "utf8").replace("version: 0.1.0", "version: 0.1.1"));
+  assert.match(await okAt(PUBLISHER, dir, "publish", pkg, ...target, "--dry-run"), /^Publishing acme\/pathy@0\.1\.1 /);
+  assert.match(await okAt(PUBLISHER, dir, "publish", pkg, ...target), /^Publishing acme\/pathy@0\.1\.1 /);
+  writeFileSync(file, stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+  for (const arg of [`${pkg}@0.1.1`, exported, `./${exported}`]) {
+    assert.match(await refused(arg, "--dry-run"), /version.*spex-packages\/acme\/pathy\/meta\.yaml.*0\.8\.0/);
+  }
+  assert.match(await okAt(PUBLISHER, dir, ...preview.split(" ").slice(1)), /^Publishing acme\/pathy@0\.8\.0 /);
 });
 
 test("cli-16: publish distinguishes a missing requested folder before and after export, and follows path repair or removal", async () => {
@@ -3011,7 +3070,7 @@ test("cli-18: exit 0, 1 and 130 with the cause on standard error, no token print
   // A failure the registry answers, signed in: 1, its words, no token.
   const again = await spexAt(PUBLISHER, publishedFrom, "publish", "acme/hello");
   assert.equal(again.code, 1, again.stdout + again.stderr);
-  assert.equal(again.stderr, `spex publish: acme/hello@0.2.0 already exists at ${REGISTRY} — publish a new version\n`, "[cli-13] the registry's refusal named, with what to do");
+  assert.equal(again.stderr, `spex publish: acme/hello@0.2.0 already exists at ${REGISTRY} — raise version in spex-packages/acme/hello/meta.yaml\n`, "[cli-13] the registry's refusal named, with what to do");
 
   // An environment installed at demo/tool 1.1.0.
   const dir = workingFolder(join(SCRATCH, "interrupted"));

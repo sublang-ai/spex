@@ -21,8 +21,9 @@ Task 12 corrected F16, F07, F11 and F37 and verified skill warnings, inferred de
 Task 13 corrected F30 and verified dependency fallback warnings, exact add recovery and terminal access denials.
 Task 14 corrected F29 and F31 and verified conflict origins, requiring chains and exact version advice.
 Task 15 corrected F09, F10 and F15 and verified publication checks, build metadata advice and citation and dependency notices.
+Task 16 corrected F13, F14 and F54 and verified publication source selection, named previews and version repairs.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 16–25, independent review of the complete change and delivery remain pending.
+Tasks 17–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -70,7 +71,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 13. [x] F30 — Report skipped releases on dependency-only index `404 not_found` and verify the exact add offered after bare add fails. Keep `403 forbidden` terminal, even with a usable older release ([DR-104](../decisions/104-spec-package-format-and-client-environments.md), [[cli-13](../packages/cli.md#cli-13)]).
 14. [x] F29, F31 — Show conflict origins and requiring chains, point to the correct request or folder and test suggestions against the requested line, prereleases and the complete graph [[cli-18](../packages/cli.md#cli-18)].
 15. [x] F09, F10, F15 — Compare publication preview and upload for YAML tags, version length, build metadata and unavailable dependencies. Explain exact matching and what citations imply without inferring dependencies [[cli-9](../packages/cli.md#cli-9)] [[environments-42](../packages/environments.md#environments-42)].
-16. [ ] F13, F14, F54 — Clarify publication source selection, empty folders, path requests, mistaken arguments and how to raise a version after refresh or a duplicate refusal [[cli-9](../packages/cli.md#cli-9)].
+16. [x] F13, F14, F54 — Clarify publication source selection, empty folders, path requests, mistaken arguments and how to raise a version after refresh or a duplicate refusal [[cli-9](../packages/cli.md#cli-9)].
 17. [ ] F20, F21, F53 — Identify the colliding alias and show how to take a waiting spec while preserving local edits [[cli-6](../packages/cli.md#cli-6)].
 18. [ ] F23, F57 — Report actual repairs and placements in add, install and list, including the first placement after scaffolding [[environments-92](../packages/environments.md#environments-92)].
 19. [ ] F24, F33, F52 — Explain downgrades, yanked replacements and incidental moves across commands. Distinguish newly locked packages from edits to requests [[cli-5](../packages/cli.md#cli-5)].
@@ -346,6 +347,16 @@ All three findings remained on `ce080fb7`. #505 changed add reporting and export
 | F09 | The publication readers in `release.ts` and `archive.ts` enforce core YAML tags in manifests and skill front matter and the 256-byte version limit [[environments-59](../packages/environments.md#environments-59)]. Both commands refused `!!binary` and a 306-byte version locally without writes or registry requests. The repaired tag and a 256-byte version published. Packed library and CLI tests include a nested tag, a 257-byte version and a tagged skill [[environments-63](../packages/environments.md#environments-63)] [[cli-16](../packages/cli.md#cli-16)]. |
 | F10 | Signed-in preview and upload in `publish.ts` warned that `0.3.0+b2` ties `0.3.0+b1` [[cli-9](../packages/cli.md#cli-9)]. The range selected `+b2`. Exact add saved `+b1` and `settle.ts` explained why the lock and list kept `+b2` [[cli-2](../packages/cli.md#cli-2)]. Matching still ignores build metadata [[environments-4](../packages/environments.md#environments-4)]. The packed test also covers the opposite index order [[cli-16](../packages/cli.md#cli-16)]. |
 | F15 | `export.ts` named the cited peer without fetching it or changing dependencies [[cli-23](../packages/cli.md#cli-23)] [[environments-42](../packages/environments.md#environments-42)]. Adding the peer restored the waiting link. In `publish.ts`, signed-in preview and upload warned about the unlisted dependency and still succeeded. Consumer add refused without writes and worked after the dependency was published. Tests cover authored dependencies, missing matches and failed index checks [[cli-26](../packages/cli.md#cli-26)] [[cli-16](../packages/cli.md#cli-16)]. |
+
+### Task 16 results for publication sources and versions
+
+All three findings remained on `ce080fb7`. #505 changed export source discovery. #509 added path repair guidance and explained upload-only duplicate checks. The package guide now covers name selection, previews and raising the version.
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F13 | In `publish.ts`, unnamed preview ignored the empty sibling and inferred the sole folder with a manifest. With only a path request it refused locally and gave a working named preview. The packed test also checks that a path request overrides an inferred folder [[cli-9](../packages/cli.md#cli-9)] [[cli-16](../packages/cli.md#cli-16)]. |
+| F14 | In `publish.ts`, a versioned name and both spellings of the export path refused without writes or registry requests, identified the manifest and showed the working named preview. Packed tests cover a registry override and the path change needed when another folder takes precedence [[cli-9](../packages/cli.md#cli-9)] [[cli-16](../packages/cli.md#cli-16)]. |
+| F54 | Refresh in `export.ts` kept 0.1.0 and explained when to raise it before both commands [[cli-23](../packages/cli.md#cli-23)] [[cli-26](../packages/cli.md#cli-26)]. Preview still succeeded. Duplicate uploads from an export and a requested folder named the selected manifest and `version` in `environment.ts` [[cli-13](../packages/cli.md#cli-13)] [[cli-18](../packages/cli.md#cli-18)]. Raising each to 0.1.1 allowed preview, upload and a fresh exact add [[cli-16](../packages/cli.md#cli-16)]. |
 
 ### Review and delivery after implementation
 

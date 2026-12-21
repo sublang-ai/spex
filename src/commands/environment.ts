@@ -385,7 +385,9 @@ export class Environment {
   /** A registry's refusal or failure as one phrase ending in what to do
    * (cli-13): the registry named as cli-22 names it, a private package by
    * the sign-in state, a 403 by the operation refused. */
-  async registryRefusal(error: unknown, context: { origin: string; scope: AuthScope; operation?: "read" | "publish"; version?: string }): Promise<Refusal> {
+  async registryRefusal(error: unknown, context: { origin: string; scope: AuthScope } & (
+    { operation?: "read" } | { operation: "publish"; version: string; path: string }
+  )): Promise<Refusal> {
     if (error instanceof Refusal) return error;
     if (error instanceof FormatError) {
       return new Refusal(`the package is not ready: ${packageProblems(error.issues)}`);
@@ -443,7 +445,9 @@ export class Environment {
         // No sign-in to present: its cause, which says what to do.
         return new Refusal(/ — /.test(error.message) ? error.message : `${error.message} — retry later`);
       case "rejected": {
-        if (error.status === 409) return new Refusal(`${pkg}@${context.version} already exists at ${name} — publish a new version`);
+        if (error.status === 409 && context.operation === "publish") {
+          return new Refusal(`${pkg}@${context.version} already exists at ${name} — raise version in ${context.path}/meta.yaml`);
+        }
         if (error.status === 413) {
           const limit = error.archiveLimitBytes;
           const size = limit === undefined ? "" : ` of ${limit} ${limit === 1 ? "byte" : "bytes"}`;
