@@ -87,6 +87,26 @@ function convertedPath(path: string): string {
   if (path.startsWith("specs/")) return `spec/kit.${path.split("/")[1]}.md`;
   return path.replace(/^(skills|playbooks)\/[^/]+\//, "$1/");
 }
+
+test("environments-85: migration preserves localized translations and dangling item citations", async () => {
+  for (const [label, original, translated] of [
+    ["French headings", spec(), spec("fr").replace("## Intent", "## Intention").replace("## Verification", "## Vérification")],
+    ["localized title", spec(), spec("fr").replace("# kit:", "# trousse:")],
+    ["missing translated section", spec(), spec("fr").replace("## Verification", "")],
+    ["missing original item", spec() + "\n[[kit-9](#kit-9)]", spec("fr")],
+    ["missing translated item", spec(), spec("fr") + "\n[[kit-9](#kit-9)]"],
+    ["self address", spec() + "\n[[kit-9](spex:acme/kit#kit-9)]", spec("fr")],
+  ]) {
+    const metadata = { ...manifest(), dependencies: {}, artifacts: { kit: { kind: "spec", language: "en" } } };
+    const { root, source, destination } = fixture(metadata, { "specs/en/kit.md": original, "specs/fr/kit.md": translated });
+    const before = snapshot(root);
+    await migrateRelease(source, destination);
+    assert.deepEqual(snapshot(root, ["converted"]), before, label);
+    await readReleaseFolder(destination);
+    assert.equal(readFileSync(join(destination, "spec/kit.md"), "utf8"), original, label);
+    assert.equal(readFileSync(join(destination, "spec/kit.fr.md"), "utf8"), translated, label);
+  }
+});
 async function refusal(source: string, destination: string, entries: string[]): Promise<void> {
   await assert.rejects(() => migrateRelease(source, destination), (error: unknown) => {
     assert.ok(error instanceof Error);

@@ -41,12 +41,14 @@ function fixture(t) {
 }
 const published = (tag, day) => ({ tag_name: tag, published_at: `2026-11-${day}T00:00:00Z`, draft: false });
 
-test("release-28: beta qualifications stay with the unreleased fixes they describe", () => {
+test("release-28: beta qualifications stay with the fixes they describe", () => {
   const source = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
-  const pending = source.split(/^## \[Unreleased\]\s*$/m)[1]?.split(/^## /m)[0];
-  assert.ok(pending, "expected an Unreleased section");
-  const fixes = pending.split(/^### Fixed\s*$/m)[1]?.split(/^### /m)[0] ?? "";
-  assert.doesNotMatch(fixes, /^(?![-\s]).*\b\d+\.\d+\.\d+-beta\.\d+\b/m);
+  const sections = source.split(/^## \[.+\].*$/m).slice(1);
+  assert.ok(sections.length, "expected changelog sections");
+  for (const section of sections) {
+    const fixes = section.split(/^### Fixed\s*$/m)[1]?.split(/^### /m)[0] ?? "";
+    assert.doesNotMatch(fixes, /^(?![-\s]).*\b\d+\.\d+\.\d+-beta\.\d+\b/m);
+  }
 });
 
 test("release-28: curated notes belong only to the exact version and links use the tagged tree", () => {

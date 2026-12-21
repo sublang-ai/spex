@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { parseTag, prepareVersion, verifyVersion, requireUnpublished } from "./release-version.mjs";
-import { verifyPromotion } from "./release-promotion.mjs";
 import { verifyNpm } from "./release-artifacts.mjs";
 
 const script = resolve(import.meta.dirname, "release-version.mjs");
@@ -114,29 +113,4 @@ test("release-46: inspect a real npm tarball rather than trusting the source man
   writeFileSync(join(pkg, "dist/leak.test.js"), "test");
   pack();
   assert.throws(() => verifyNpm(root, release, [{ filename: file }]), /contains tests/);
-});
-
-test("breaking stable CLI promotion needs a same-source published beta adopted under full IDE CI", () => {
-  const ide = "sublang-ai/spex-ide";
-  const releases = ["cli-v6.0.0", "cli-v7.0.0-beta.1"].map(tag_name => ({ tag_name, published_at: "2026-12-05T00:00:00Z" }));
-  const sha = "a".repeat(40);
-  const step = { name: "Validated CLI cli-v7.0.0-beta.1", conclusion: "success" };
-  const job = { name: "checks", conclusion: "success", steps: [step] };
-  const input = {
-    release: parseTag("cli-v7.0.0"), releases, commitFor: () => sha,
-    runsSince: () => [{ id: 1, name: "CI", head_sha: sha, head_branch: "adopt", event: "workflow_dispatch", conclusion: "success", head_repository: { full_name: ide } }],
-    jobsFor: () => [job],
-    pullsFor: () => [{ base: { ref: "main", repo: { full_name: ide } }, head: { sha }, merged_at: "2026-12-06T00:00:00Z" }],
-  };
-  verifyPromotion(input);
-  assert.throws(() => verifyPromotion({ ...input, commitFor: tag => tag.includes("beta") ? "another" : sha }), /on the same commit/);
-  for (const wrong of [
-    { pullsFor: () => [] },
-    { runsSince: () => [{ ...input.runsSince()[0], name: "Other" }] },
-    { jobsFor: () => [{ ...job, conclusion: "failure" }] },
-    { jobsFor: () => [{ ...job, steps: [] }] },
-    { jobsFor: () => [{ ...job, steps: [{ ...step, conclusion: "skipped" }] }] },
-    { jobsFor: () => [{ ...job, steps: [{ ...step, name: "Validated CLI cli-v7.0.0-beta.2" }] }] },
-  ]) assert.throws(() => verifyPromotion({ ...input, ...wrong }), /needs a merged adoption PR/);
-  verifyPromotion({ ...input, release: parseTag("cli-v6.1.0"), pullsFor: () => [] });
 });

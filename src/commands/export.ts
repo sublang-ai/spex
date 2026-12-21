@@ -690,7 +690,7 @@ export const exportPackage: Command = async (args) => {
     for (const dir of piece.dirs) directories.add(`${piece.path}/${dir}`);
     if (piece.dirs.size || piece.path.startsWith("skills/")) directories.add(piece.path);
   }
-  try { manifest = validateRelease(data, pkg, directories); }
+  try { manifest = validateRelease(data, pkg, directories, [], false, true); }
   catch (error) {
     if (!(error instanceof FormatError)) throw error;
     throw exportRefusal(folder, name, sources, error.issues);

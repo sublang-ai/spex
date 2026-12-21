@@ -4,13 +4,14 @@
 // Publication through the installed npm artifact and a real HTTP registry.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { stringify } from "yaml";
 
+import { fileVersion } from "../files.js";
 import { installPackedCli, snapshot } from "../../testing/packed-cli.test.js";
 import { makeRelease, startStandinRegistry, type StandinRegistry, type StandinRegistryAnswer } from "../../testing/standin-registry.js";
 
@@ -24,6 +25,118 @@ before(async () => {
 after(async () => {
   await Promise.all(registries.map((registry) => registry.close()));
   rmSync(scratch, { recursive: true, force: true });
+});
+
+const kitSpec = "# kit: Kit\n\n## Intent\n\nA toolkit.\n\n## External Behavior\n\n### kit-1\n\nThe kit shall explain its task.\n\n## Verification\n\n### kit-2\n\nWhen invoked, the suite shall verify its explanation [[kit-1](#kit-1)].\n";
+
+test("environments-63: historical releases install while publication alone enforces spec authoring checks", async () => {
+  const root = join(scratch, "spec-authoring-boundary");
+  const registry = await startStandinRegistry({ dir: join(root, "registry") });
+  registries.push(registry);
+  const publisher = registry.publisher("acme");
+  const client = new library.RegistryClient({ url: registry.url });
+  const variants = [
+    { label: "French headings", original: kitSpec, translated: kitSpec.replace("## Intent", "## Intention").replace("## Verification", "## Vérification"), path: "spec/kit.fr.md", cause: /Intent|Verification/ },
+    { label: "translated title", original: kitSpec, translated: kitSpec.replace("# kit:", "# trousse:"), path: "spec/kit.fr.md", cause: /heading|H1/i },
+    { label: "missing translated section", original: kitSpec, translated: kitSpec.replace("## Verification", ""), path: "spec/kit.fr.md", cause: /Verification/ },
+    { label: "missing original item", original: kitSpec + "\n[[kit-9](#kit-9)]\n\n```\n### kit-9\n```\n", translated: kitSpec, path: "spec/kit.md", cause: /kit-9/ },
+    { label: "missing translated item", original: kitSpec, translated: kitSpec + "\n[[kit-9](#kit-9)]", path: "spec/kit.fr.md", cause: /kit-9/ },
+    { label: "self address", original: kitSpec + "\n[[kit-9](spex:acme/kit#kit-9)]", translated: kitSpec, path: "spec/kit.md", cause: /kit-9/ },
+  ];
+  for (const [index, variant] of variants.entries()) {
+    const version = `1.0.${index}`;
+    const fields = { format: 3, org: "acme", name: "kit", version, description: "Toolkit", license: "MIT", main: ["spec"] };
+    const files = { "spec/kit.md": variant.original, "spec/kit.fr.md": variant.translated };
+    const folder = await makeRelease(join(root, `source-${index}`), fields, files);
+    const before = snapshot(folder);
+    const read = await library.readReleaseFolder(folder);
+    library.readManifest(folder);
+    assert.deepEqual(read.manifest.main, ["spec"], variant.label);
+    const archive = library.packFiles("kit", Object.entries({ "meta.yaml": stringify(fields), ...files }).map(([path, text]) => ({ path, data: Buffer.from(text), executable: false })));
+    assert.deepEqual(library.unpackRelease(archive, "kit").issues, [], variant.label);
+    registry.script.seed("acme/kit", version, archive);
+    for (const source of ["registry", "path"] as const) {
+      const project = join(root, `${index}-${source}`);
+      mkdirSync(project, { recursive: true });
+      if (source === "path") await makeRelease(join(project, "source"), fields, files);
+      const text = stringify({ format: 2, registry: registry.url, packages: { "acme/kit": source === "path" ? { path: "source" } : { version } } });
+      writeFileSync(join(project, "spex.yaml"), text);
+      const home = join(root, `home-${index}-${source}`);
+      const cache = join(home, "cache");
+      const git = library.gitSource(cache);
+      const resolution = await library.resolve({ requests: library.parseRequests(text), requestsText: text, registry: client, pathRoot: project, git });
+      assert.ok(resolution.ok, variant.label);
+      await library.writeLock(join(project, "spex.lock"), resolution.lock);
+      const lockVersion = fileVersion(join(project, "spex.lock"));
+      const options = { root: project, lock: resolution.lock, lockVersion, store: new library.ContentStore(home), cache, registry: client, git, pathRoot: project };
+      await library.install(options);
+      await library.install(options);
+      const installed = source === "path" ? join(project, "source") : join(project, ".spex/packages/acme/kit");
+      for (const [path, text] of Object.entries(files)) assert.equal(readFileSync(join(installed, path), "utf8"), text, `${variant.label}: ${source}`);
+    }
+    const requests = [...registry.script.requests];
+    for (const operation of [() => library.readPublishableRelease(folder), () => library.preparePublication(folder), () => library.publishRelease(publisher, folder)]) {
+      await assert.rejects(operation, (error: unknown) => {
+        assert.ok(error instanceof library.FormatError, String(error));
+        assert.ok(error.issues.some((issue) => issue.path === variant.path && variant.cause.test(issue.message)), error.message);
+        return true;
+      }, variant.label);
+    }
+    assert.deepEqual(registry.script.requests, requests, `${variant.label}: authoring refusal precedes upload`);
+    assert.deepEqual(snapshot(folder), before, variant.label);
+  }
+  const section = kitSpec + "\n[[verification](#verification)]\n";
+  const valid = await makeRelease(join(root, "section-link"), { format: 3, org: "acme", name: "kit", version: "2.0.0", description: "Toolkit", license: "MIT", main: ["spec"] }, { "spec/kit.md": section, "spec/kit.fr.md": section });
+  await library.readPublishableRelease(valid);
+  await library.preparePublication(valid);
+  await library.publishRelease(publisher, valid);
+  assert.equal(Buffer.from(await client.file("acme/kit", "2.0.0", "spec/kit.md")).toString("utf8"), section);
+});
+
+test("environments-63: BOM derivations and unavailable peer item warnings preserve release bytes", async () => {
+  const root = join(scratch, "spec-bom-and-peer");
+  const registry = await startStandinRegistry({ dir: join(root, "registry") });
+  registries.push(registry);
+  const client = new library.RegistryClient({ url: registry.url });
+  const original = `\uFEFF${kitSpec}`;
+  const translated = original.replace("## Intent", "## 意图").replace("## External Behavior", "## 外部行为").replace("## Verification", "## 验证");
+  const folder = await makeRelease(join(root, "author"), { format: 3, org: "acme", name: "kit", version: "1.0.0", description: "Toolkit", license: "MIT", language: "en", main: ["spec"] }, { "spec/kit.md": original, "spec/kit.zh-CN.md": translated });
+  const before = snapshot(folder);
+  const captured = await library.preparePublication(folder);
+  const bytes = library.unpackRelease(captured.archive, "kit").data;
+  for (const [path, text] of [["spec/kit.md", original], ["spec/kit.zh-CN.md", translated]]) assert.deepEqual(Buffer.from(bytes.get(path)!), Buffer.from(text));
+  await library.publishRelease(registry.publisher("acme"), folder);
+  for (const [path, text] of [["spec/kit.md", original], ["spec/kit.zh-CN.md", translated]]) assert.equal(Buffer.from(await client.file("acme/kit", "1.0.0", path)).toString("utf8"), text);
+
+  for (const language of ["en", "zh-CN"]) {
+    const project = join(root, "consumer-" + language);
+    mkdirSync(join(project, "specs/packages"), { recursive: true });
+    const text = stringify({ format: 2, registry: registry.url, language, packages: { "acme/kit": { version: "1.0.0" } } });
+    writeFileSync(join(project, "spex.yaml"), text);
+    const home = join(root, "home-" + language);
+    const cache = join(home, "cache");
+    const git = library.gitSource(cache);
+    const resolution = await library.resolve({ requests: library.parseRequests(text), requestsText: text, registry: client, pathRoot: project, git });
+    assert.ok(resolution.ok);
+    await library.writeLock(join(project, "spex.lock"), resolution.lock);
+    const lockVersion = fileVersion(join(project, "spex.lock"));
+    await library.install({ root: project, lock: resolution.lock, lockVersion, store: new library.ContentStore(home), cache, registry: client, git, pathRoot: project });
+    await library.exportEnvironment({ root: project, lock: resolution.lock, workingFolder: project, userHome: null, agents: [] });
+    const placed = readFileSync(join(project, "specs/packages/kit.md"), "utf8");
+    assert.equal(placed, `<!-- Placed by Spex from acme/kit 1.0.0; an edit makes this file yours. -->\n\n${(language === "en" ? original : translated).slice(1)}`);
+    assert.equal(readFileSync(join(project, ".spex/packages/acme/kit/spec/kit.md"), "utf8"), original);
+    // Reuse an actual available peer: the host's callbacks identify its
+    // placement and inspect the item IDs from that file without a lookup.
+    const peerIds = new Set(library.specItemIds(readFileSync(join(project, "specs/packages/kit.md"), "utf8"), "kit"));
+    const source = original.replace("The kit shall explain its task.", "The kit shall use a peer [[kit-9](kit.md#kit-9)].");
+    const requests = [...registry.script.requests];
+    const built = library.rewriteForRelease(source, { selfPath: "packages/local.md", packageOf: (path) => path === "packages/kit.md" ? "acme/kit" : null, hasItem: (_path, address) => peerIds.has(address.anchor) });
+    assert.ok(built.text.startsWith("# kit:"));
+    assert.ok(built.text.includes("[[kit-9](spex:acme/kit#kit-9)]"));
+    assert.deepEqual(built.warnings, [{ kind: "citation", item: "kit-1", target: "packages/kit.md#kit-9", missingIn: "acme/kit" }]);
+    assert.deepEqual(registry.script.requests, requests);
+  }
+  assert.deepEqual(snapshot(folder), before);
 });
 
 test("environments-63: packed publication sends the captured archive once and checks every receipt field", async () => {

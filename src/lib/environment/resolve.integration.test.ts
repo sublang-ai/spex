@@ -80,27 +80,30 @@ function resolved(packages: Record<string, unknown>, pathRoot = scratch("spex-re
 const range = { version: "^1.0.0" };
 
 // Place the shared dependency both before and after its requirers in name order.
-for (const shared of ["z", "a"]) test(`environments-20: six-by-six graphs sharing ${shared} resolve or retain every conflicting release`, async () => {
-  const name = (id: string) => `acme/f26-${shared}-${id}`;
+for (const [shared, width] of [["z", 6], ["a", 6], ["z", 8], ["a", 8]] as const) test(
+  `environments-20: ${width} six-version parents sharing ${shared} resolve or retain every conflicting release`, async () => {
+  const name = (id: string) => `acme/f26-${width}-${shared}-${id}`;
   const node = async (id: string, version: string, dependencies: Record<string, string> = {}) => {
-    const skill = `f26-${shared}-${id}`;
+    const skill = `f26-${width}-${shared}-${id}`;
     await publish(`${skill}-${version}`, { ...manifestOf(name(id), [`skills/${skill}`], version), dependencies }, skillFiles(skill));
   };
   await node(shared, "1.0.0");
   await node(shared, "2.0.0");
-  await node("w", "1.0.0", { [name(shared)]: "^2.0.0" });
+  const last = width === 8 ? "v" : "w";
+  if (last === "v") await node("w", "1.0.0", { [name("v")]: "^1.0.0" });
+  await node(last, "1.0.0", { [name(shared)]: "^2.0.0" });
   for (const prefix of ["n", "m"]) {
-    for (let i = 1; i <= 6; i++) {
+    for (let i = 1; i <= width; i++) {
       for (let minor = 0; minor <= 5; minor++) {
         await node(`${prefix}${i}`, `1.${minor}.0`, minor > 0 || prefix === "m" ? { [name(shared)]: "^1.0.0" } : {});
       }
     }
     await node(`${prefix}${prefix}`, "1.0.0", Object.fromEntries([
-      ...Array.from({ length: 6 }, (_, i) => [name(`${prefix}${i + 1}`), "^1.0.0"]), [name("w"), "^1.0.0"],
+      ...Array.from({ length: width }, (_, i) => [name(`${prefix}${i + 1}`), "^1.0.0"]), [name("w"), "^1.0.0"],
     ]));
   }
 
-  const root = scratch("spex-resolve-six-by-six-");
+  const root = scratch("spex-resolve-shared-");
   const env = new Environment(root);
   const text = JSON.stringify({ format: 2, registry: registry.url, packages: {} });
   writeFileSync(env.requestsFile, text);
@@ -111,8 +114,8 @@ for (const shared of ["z", "a"]) test(`environments-20: six-by-six graphs sharin
   assert.equal(readFileSync(env.lockFile, "utf8"), previous);
   assert.equal(readFileSync(env.requestsFile, "utf8"), text);
   const expected = Object.fromEntries([
-    ...Array.from({ length: 6 }, (_, i) => [name(`n${i + 1}`), "1.0.0"]),
-    [name("nn"), "1.0.0"], [name("w"), "1.0.0"], [name(shared), "2.0.0"],
+    ...Array.from({ length: width }, (_, i) => [name(`n${i + 1}`), "1.0.0"]),
+    [name("nn"), "1.0.0"], [name("w"), "1.0.0"], ...(last === "v" ? [[name("v"), "1.0.0"]] : []), [name(shared), "2.0.0"],
   ]);
   for (const maxSteps of [undefined, 256]) {
     const result = await resolved(requests, root, false, maxSteps);
@@ -122,9 +125,9 @@ for (const shared of ["z", "a"]) test(`environments-20: six-by-six graphs sharin
   }
 
   const requiring = new Set([
-    ...Array.from({ length: 6 }, (_, i) => Array.from({ length: 6 }, (_, minor) =>
+    ...Array.from({ length: width }, (_, i) => Array.from({ length: 6 }, (_, minor) =>
       `${name(`m${i + 1}`)}@1.${minor}.0 requires ^1.0.0`)).flat(),
-    `${name("w")}@1.0.0 requires ^2.0.0`,
+    `${name(last)}@1.0.0 requires ^2.0.0`,
   ]);
   const result = await resolved({ [name("mm")]: range }, root, false, 256);
   if (result.ok) assert.fail("the incompatible ranges resolved");
@@ -138,24 +141,24 @@ for (const shared of ["z", "a"]) test(`environments-20: six-by-six graphs sharin
     assert.ok(error.message.startsWith(`no version of ${name(shared)} meets all requirements when adding ${name("mm")} `), error.message);
     assert.ok(error.message.includes(`choose another release of ${name("mm")} or ask its publisher`));
     assert.doesNotMatch(error.message, /spex\.yaml|in time/);
-    for (let i = 1; i <= 6; i++) {
+    for (let i = 1; i <= width; i++) {
       const group = `${name(`m${i}`)} (1.5.0, 1.4.0, 1.3.0, 1.2.0, 1.1.0, 1.0.0) require ^1.0.0`;
       assert.equal(error.message.split(group).length, 2, group);
     }
-    assert.equal(error.message.split(`${name("w")}@1.0.0 requires ^2.0.0`).length, 2);
+    assert.equal(error.message.split(`${name(last)}@1.0.0 requires ^2.0.0`).length, 2);
     return true;
   });
   assert.equal(readFileSync(env.lockFile, "utf8"), previous);
   assert.equal(readFileSync(env.requestsFile, "utf8"), text);
 
   // None of these ranges can supply an exact pin. Ruling out the yank
-  // must not enumerate all six parents' combinations.
+  // must not enumerate all the parents' combinations.
   await node("first", "1.0.0");
   await node("first", "1.1.0");
   registry.script.yank(name("first"), "1.1.0");
   const unpinned = await resolved({
     [name("first")]: range,
-    ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [name(`n${i + 1}`), range])),
+    ...Object.fromEntries(Array.from({ length: width }, (_, i) => [name(`n${i + 1}`), range])),
   }, root, false, 256);
   if (!unpinned.ok) assert.fail(JSON.stringify(unpinned.conflicts));
   const chosen = unpinned.lock.packages[name("first")]!.source;
@@ -239,6 +242,43 @@ test("environments-20: a later exact dependency admits a yanked release already 
   assert.deepEqual(result.lock.packages[target]!.requiredBy, [root, parent].sort());
 });
 
+test("environments-20: an exact pin closing a cycle admits the highest yanked choice", async () => {
+  const a = "acme/pin-cycle-a", b = "acme/pin-cycle-b";
+  for (const [name, version, dependencies] of [
+    [a, "1.0.0", {}], [a, "1.1.0", { [b]: "^1.0.0" }], [b, "1.0.0", { [a]: "1.1.0" }],
+  ] as const) {
+    const id = name.split("/")[1]!;
+    await publish(`${id}-${version}`, { ...manifestOf(name, [`skills/${id}`], version), dependencies }, skillFiles(id));
+  }
+  registry.script.yank(a, "1.1.0");
+  const result = await resolved({ [a]: range });
+  if (!result.ok) assert.fail(JSON.stringify(result.conflicts));
+  const chosen = result.lock.packages[a]!.source;
+  assert.equal("version" in chosen && chosen.version, "1.1.0");
+  assert.deepEqual(result.lock.packages[a]!.requiredBy, [b]);
+});
+
+test("environments-20: long searches yield even when every index is cached", async () => {
+  const name = "acme/yield";
+  for (let minor = 0; minor < 130; minor++) {
+    const version = `1.${minor}.0`;
+    const manifest = { ...manifestOf(name, ["skills/yield"], version), dependencies: { "acme/style": "^2.0.0" } };
+    registry.script.seed(name, version, packFiles("yield", [
+      { path: "meta.yaml", data: Buffer.from(JSON.stringify(manifest)), executable: false },
+      { path: "skills/yield/SKILL.md", data: Buffer.from("---\nname: yield\n---\n"), executable: false },
+    ]));
+  }
+  const indexes = new Map(await Promise.all([name, "acme/style"].map(async (pkg) => [pkg, await client.index(pkg)] as const)));
+  const cached = new RegistryClient({ url: registry.url });
+  cached.index = async (pkg) => indexes.get(pkg)!;
+  let yielded = false;
+  setImmediate(() => { yielded = true; });
+  const result = await resolve({ requests: parseRequests(JSON.stringify({ format: 2, packages: { [name]: range, "acme/style": range } })),
+    registry: cached, pathRoot: null, git: gitSource(scratch("spex-yield-")) });
+  assert.ok(!result.ok && result.conflicts[0]?.name === "acme/style");
+  assert.ok(yielded);
+});
+
 test("environments-20: support stays in the locked inventory without reserving a name", async () => {
   const result = await resolved({ "acme/flow": range, "acme/style": range, "acme/tips": range });
   if (!result.ok) assert.fail(JSON.stringify(result.conflicts));
@@ -319,6 +359,15 @@ test("environments-86: a skipped candidate cannot hide a later format-only depen
     { name: "acme/a", requirements: [{ by: "spex.yaml", requirement: "^1.0.0" }, { by: "acme/z", version: "1.1.0", requirement: "^2.0.0" }] },
     { name: "acme/flow", requirements: [{ by: "acme/a", version: "1.0.0", requirement: "^1.8.0" }],
       incompatible: [{ version: "1.9.0", format: 2 }] },
+  ] });
+  // Reverse the alternatives. The format mismatch is independent of y,
+  // but the untried release still contradicts the selected version of a.
+  await publish("y-new", manifestOf("acme/y", ["skills/y"], "1.1.0"), skillFiles("y"));
+  await publish("y", { ...manifestOf("acme/y", ["skills/y"]), dependencies: { "acme/a": "^2.0.0" } }, skillFiles("y"));
+  assert.deepEqual(await resolved({ "acme/a": range, "acme/y": range }), { ok: false, conflicts: [
+    { name: "acme/flow", requirements: [{ by: "acme/a", version: "1.0.0", requirement: "^1.8.0" }],
+      incompatible: [{ version: "1.9.0", format: 2 }] },
+    { name: "acme/a", requirements: [{ by: "spex.yaml", requirement: "^1.0.0" }, { by: "acme/y", version: "1.0.0", requirement: "^2.0.0" }] },
   ] });
 });
 
@@ -626,6 +675,33 @@ test("environments-20: a dependency index 404 reports the skipped release once a
       assert.equal(readFileSync(env.requestsFile, "utf8"), text);
     } finally { registry.script.answer(path, null); }
   }
+});
+
+test("environments-20: fallback reports the eligible higher parent of an unavailable indirect dependency", async () => {
+  const x = "acme/fallback-x", b = "acme/fallback-b", dependency = "acme/fallback-missing";
+  for (const [name, version, dependencies] of [
+    [x, "1.2.0", { [b]: "^2.0.0" }], [x, "1.1.0", { [b]: "^1.0.0" }],
+    [b, "2.0.0", { [dependency]: "~1.0.0" }], [b, "1.0.0", {}],
+  ] as const) {
+    const id = name.split("/")[1]!;
+    await publish(`${id}-${version}`, { ...manifestOf(name, [`skills/${id}`], version), dependencies }, skillFiles(id));
+  }
+  const packages = { [x]: range };
+  const result = await resolved(packages);
+  if (!result.ok) assert.fail(JSON.stringify(result.conflicts));
+  assert.equal(result.skipped?.length, 1);
+  const { answer, ...skip } = result.skipped![0]!;
+  assert.deepEqual(skip, { name: x, version: "1.2.0", dependency, requirement: "~1.0.0",
+    requiredBy: { name: b, version: "2.0.0" } });
+  assert.equal(answer.status, 404);
+  const env = new Environment(scratch("spex-fallback-parent-"));
+  writeFileSync(env.requestsFile, JSON.stringify({ format: 2, registry: registry.url, packages }));
+  const settled = await settle(env, "resolve");
+  assert.ok(settled);
+  assert.match(settled.warnings.join("\n"), /fallback-x 1\.2\.0 skipped .*fallback-b@2\.0\.0.*fallback-missing@~1\.0\.0/);
+  assert.doesNotMatch(settled.warnings.join("\n"), /fallback-b 2\.0\.0 skipped/);
+  const pinned = await resolved({ ...packages, [b]: range });
+  assert.ok(pinned.ok && !pinned.skipped);
 });
 
 test("environments-20: a forbidden transitive index retains the requiring release, while a direct refusal stays direct", async () => {

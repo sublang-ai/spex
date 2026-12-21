@@ -755,6 +755,7 @@ export class GitHostClient {
           end("issued" in answered ? this.publish(expected, answered.issued, options.admit) : answered);
           return;
         }
+        if (answer.status >= 500 || answer.status === 429) continue;
         const code = codeOf(answer);
         if (code === "authorization_pending") continue;
         if (code === "slow_down") {
@@ -769,7 +770,6 @@ export class GitHostClient {
           end({ error: signInError("expired", { code, words: wordsOf(answer) }) });
           return;
         }
-        if (answer.status >= 500 || answer.status === 429) continue;
         end({ error: exchangeError(answer) });
         return;
       }
@@ -1052,6 +1052,7 @@ export class GitHostClient {
           recovery.latest = answer;
           if (seconds !== null && seconds > 0 && seconds * 1000 <= recovery.until - this.now()) continue;
         }
+        if (answer.status >= 500 || answer.status === 429) throw answerError(answer);
         if (answer.status === 401 || REAUTH_CODES.has(codeOf(answer) ?? "")) {
           throw this.signOutLocally(credential, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
         }
@@ -1101,6 +1102,7 @@ export class GitHostClient {
       return next;
     }
     const error = answerError(answer);
+    if (answer.status >= 500 || answer.status === 429) throw error;
     if (error.kind !== "reauth" && error.code !== "invalid_grant") throw error;
     throw this.signOutLocally(latest, new HostError("reauth", { code: codeOf(answer), words: wordsOf(answer), status: answer.status }));
   }
@@ -1320,13 +1322,17 @@ const ACCOUNT_ERRORS: Record<number, string[]> = {
   400: ["bad_request"],
   401: ["unauthenticated", "invalid_token", "token_revoked", "token_expired"],
   403: ["forbidden", "token_scope", "reauth_required", "bad_origin", "host_refused"],
-  429: ["rate_limited"], 500: ["internal_error"], 502: ["provider_unavailable"],
+  501: ["internal_error", "provider_unavailable"],
 };
 
 /** Validate before polling, retrying or discarding a pair (git-host-31).
  * The OAuth endpoints also accept flat errors without a description. */
 function checkAccountReply(answer: Answer, path: string): void {
   const { status, json } = answer;
+  // A proxy's failure page is still a service failure. Keep 501 without
+  // a service envelope diagnostic: static servers use it for POSTs to
+  // an address that does not implement the sign-in API (git-host-31).
+  if (status === 429 || (status >= 500 && status !== 501)) return;
   if (status === 200 && isRecord(json) && !("error" in json)) return;
   const error = isRecord(json) ? json.error : null;
   const oauth = path.startsWith("/api/v1/auth/");

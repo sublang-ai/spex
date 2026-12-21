@@ -5,7 +5,7 @@
 
 ## Status
 
-Completed (2026-12-21).
+Implementation completed (2026-12-21).
 Task 1 established the baseline for all 54 findings.
 Task 2 corrected F26 and verified both dependency graphs.
 Task 3 corrected F01, F02 and F35 and verified publication and placement in both languages.
@@ -32,7 +32,8 @@ Task 23 corrected F39 and F40 and verified migration arguments, destination spel
 Task 24 corrected F58 and F61 and verified account errors and sign-out with and without confirmed revocation.
 Task 25 corrected F56 and verified the full set of findings.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Independent review of the complete change and delivery remain pending.
+Independent review found issues after task 25.
+A clean review of the corrected change and delivery remain pending.
 
 ## Intent
 
@@ -64,7 +65,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 
 ### Medium
 
-3. [x] F01, F02, F35 — Check translation structure, item identity and citation targets through export, publication and consumer lint. Handle leading byte order marks in original and translated specs without changing published bytes [[environments-1](../packages/environments.md#environments-1)] [[environments-41](../packages/environments.md#environments-41)].
+3. [x] F01, F02, F35 — Check translation structure, item identity and citation targets through export, publication and consumer lint [[environments-94](../packages/environments.md#environments-94)]. Handle leading byte order marks in original and translated specs without changing published bytes [[environments-1](../packages/environments.md#environments-1)] [[environments-41](../packages/environments.md#environments-41)].
 4. [x] F17, F27 — Check lock completeness, dependency ranges and parents before replacement. Cover inspection, preservation of installed and placed files, and repair by update [[environments-7](../packages/environments.md#environments-7)] [[environments-64](../packages/environments.md#environments-64)].
 5. [x] F18, F19 — Prevent requests and remedies that point into the managed tree. Diagnose blocked placement paths and restore failed edits without overwriting concurrent changes [[cli-2](../packages/cli.md#cli-2)].
 6. [x] F28, F51 — Report Git commit and version moves and actual skill placements and removals on update, including unchanged versions [[cli-5](../packages/cli.md#cli-5)].
@@ -214,7 +215,7 @@ The following integration tests under `src/` identify the coverage checked again
 
 ### Task 2 result for F26
 
-The resolver in `src/lib/environment/resolve.ts` uses the indexes already read to rule out combinations whose shared dependency cannot satisfy all parents.
+The resolver in `src/lib/environment/resolve.ts` rules out combinations whose shared dependency cannot satisfy all parents.
 The search has no default cutoff and retains the optional library limit.
 The integration tests in `resolve.integration.test.ts` cover both name orders and a later exact pin for a yanked release.
 The CLI in `src/commands/settle.ts` names the initiating add and directs dependency conflicts to the requiring releases [[cli-18](../packages/cli.md#cli-18)].
@@ -227,8 +228,8 @@ The local registry replay and the packed CLI tests in `package-commands.integrat
 
 | Finding | Correction and evidence |
 | --- | --- |
-| F01 | `release.ts` checks each translation's title and sections with the original's rules and compares item IDs [[environments-1](../packages/environments.md#environments-1)]. Refresh, preview and upload refused a wrong identifier and missing sections by path without writes. The corrected Chinese spec passed consumer lint. |
-| F02 | The same check rejects a missing same-file item by ID. `export.ts` and `citations.ts` warn for a missing local peer item while keeping its address and leaving dependencies alone [[environments-42](../packages/environments.md#environments-42)]. After correcting the ID, the link waited until the peer was added and lint passed before and after. |
+| F01 | `release.ts` checks each translation's title and sections on export and publication [[environments-94](../packages/environments.md#environments-94)] and compares item IDs on every read [[environments-1](../packages/environments.md#environments-1)]. Refresh, preview and upload refused a wrong identifier and missing sections by path without writes. The corrected Chinese spec passed consumer lint. |
+| F02 | The authoring check rejects a missing same-file item by ID [[environments-94](../packages/environments.md#environments-94)]. `export.ts` and `citations.ts` warn for a missing local peer item while keeping its address and leaving dependencies alone [[environments-42](../packages/environments.md#environments-42)]. After correcting the ID, the link waited until the peer was added and lint passed before and after. |
 | F35 | `markdown.ts` supplies the same text to lint and citation rewriting [[lint-10](../packages/lint.md#lint-10)]. Original and translated files retained their leading byte order marks through publication. Exported original and placed text omitted them. Author and consumer lint passed in both languages. |
 
 ### Task 4 results for locked installations
@@ -284,30 +285,35 @@ The package guide explains the corrections and `package-commands.integration.tes
 
 ### Task 9 results for zero-major caret requests
 
-F50 remained on `ce080fb7`. #505 added separate lock repair reporting and #509 adjusted spec reporting.
+F50 remained on `ce080fb7`.
+Pull request #505 added separate lock repair reporting and #509 adjusted spec reporting.
 Neither explained why `^0.1.0` stayed at 0.1.0 when the registry also listed 0.2.0 and 0.2.1.
 
 The existing matching rule [[environments-4](../packages/environments.md#environments-4)] was correct.
 `versions.ts` now uses the same upper limit as `semver.ts` and the same release choice as a bare add [[cli-2](../packages/cli.md#cli-2)].
 Update reuses the resolution index [[cli-5](../packages/cli.md#cli-5)] and list keeps the limit visible even when the index is unavailable [[cli-6](../packages/cli.md#cli-6)].
-Both named 0.2.1 outside the range in the replay. Running `spex add fu-ann/my-package` saved `^0.2.1` and selected 0.2.1.
+Both named 0.2.1 outside the range in the replay.
+Running `spex add fu-ann/my-package` saved `^0.2.1` and selected 0.2.1.
 The package guide and `package-registry.integration.test.ts` cover the next minor for `^0.1.0` and the next patch for `^0.0.3` [[cli-18](../packages/cli.md#cli-18)].
 
 ### Task 10 results for package setup and upgrades
 
-All three gaps remained on `ce080fb7`. #505 clarified empty placement manifests and #509 improved migration, review and replacement instructions.
+All three gaps remained on `ce080fb7`.
+Pull request #505 clarified empty placement manifests and #509 improved migration, review and replacement instructions.
 Neither covered the published installation or the limits of sharing upgraded projects.
 The documented workflows were checked against the local format 3 registry [[documentation-5](../packages/documentation.md#documentation-5)].
 
 | Finding | Correction and evidence |
 | --- | --- |
-| F43 | The README links search, add and list to the package guide [[documentation-1](../packages/documentation.md#documentation-1)]. On main, the published beta.4 and the candidate, search found `fu-org/greet`, add and list showed 0.1.0 and a teammate installed from the shared files [[cli-15](../packages/cli.md#cli-15)]. |
+| F43 | The README links search, add and list to the package guide [[documentation-6](../packages/documentation.md#documentation-6)]. On main, the published beta.4 and the candidate, search found `fu-org/greet`, add and list showed 0.1.0 and a teammate installed from the shared files [[cli-15](../packages/cli.md#cli-15)]. |
 | F46 | The package and upgrade guides give npm setup and distinguish fixes that still need this revision [[documentation-3](../packages/documentation.md#documentation-3)]. The default installed 7.0.0. The published 8.0.0-beta.4 supports format 3 but needs a separate project for search during a format 1 upgrade. The candidate searched in place. Both required review before install [[cli-28](../packages/cli.md#cli-28)]. |
 | F47 | The upgrade guide and changelog explain removed downloads, republication and upgrading the team together [[documentation-4](../packages/documentation.md#documentation-4)]. Both 7.0.0 and 8.0.0-beta.3 refused bare and exact registry adds and rejected the upgraded requests and lock independently. On beta.4 and the candidate, migration preserved the source, the reviewed copy published as 0.1.1 after preview, and an anonymous consumer installed it [[cli-27](../packages/cli.md#cli-27)] [[cli-28](../packages/cli.md#cli-28)]. |
 
 ### Task 11 results for export sources
 
-All three remained on `ce080fb7`. #505 filtered placed specs during discovery. #509 improved validation and source diagnostics.
+All three remained on `ce080fb7`.
+Pull request #505 filtered placed specs during discovery.
+Pull request #509 improved validation and source diagnostics.
 Neither resolved competing originals, explicit placements or repeated skill arguments.
 The package guide and `package-commands.integration.test.ts` cover each correction in `export.ts` [[cli-23](../packages/cli.md#cli-23)] [[cli-26](../packages/cli.md#cli-26)].
 
@@ -319,7 +325,9 @@ The package guide and `package-commands.integration.test.ts` cover each correcti
 
 ### Task 12 results for export descriptions and spec diagnostics
 
-All four remained on `ce080fb7`. #505 filtered placed specs. #509 improved validation order, heading and ID diagnostics and the path shown for a retained translation.
+All four remained on `ce080fb7`.
+Pull request #505 filtered placed specs.
+Pull request #509 improved validation order, heading and ID diagnostics and the path shown for a retained translation.
 The package guide and four packed CLI regressions in `package-commands.integration.test.ts` cover the remedies on export and publication [[cli-23](../packages/cli.md#cli-23)] [[cli-9](../packages/cli.md#cli-9)] [[cli-26](../packages/cli.md#cli-26)].
 
 | Finding | Correction and evidence |
@@ -331,7 +339,10 @@ The package guide and four packed CLI regressions in `package-commands.integrati
 
 ### Task 13 results for missing dependencies
 
-F30 remained on `ce080fb7`. #505 identified the requiring releases on refusal. #509 checked suggested pins even for a single request. Neither reported successful fallback or suggested a working pin after a dependency index refusal.
+F30 remained on `ce080fb7`.
+Pull request #505 identified the requiring releases on refusal.
+Pull request #509 checked suggested pins even for a single request.
+Neither reported successful fallback or suggested a working pin after a dependency index refusal.
 
 - `resolve.ts` keeps the dependency index's `404 not_found` answer and reports each higher release skipped for it once, outside the lock [[environments-5](../packages/environments.md#environments-5)]. The resolver integration test revisits the same branch and checks direct, credential, provider and chosen release failures preserve the lock [[environments-20](../packages/environments.md#environments-20)].
 - In signed-in and signed-out projects, range add, update and unrelated add and remove all selected `1.0.0`. Only the candidate warned about `1.1.0` each time. After removal, bare add preserved both projects and offered the exact `1.0.0` add, which installed successfully. `settle.ts` reports the fallback and `versions.ts` checks pins with all other requests in place [[cli-2](../packages/cli.md#cli-2)] [[cli-13](../packages/cli.md#cli-13)].
@@ -339,7 +350,10 @@ F30 remained on `ce080fb7`. #505 identified the requiring releases on refusal. #
 
 ### Task 14 results for conflicts and version advice
 
-Both findings remained on `ce080fb7`. #505 grouped conflicts and reported requiring releases. #509 checked a suggested pin even for a sole request. Task 2 had already identified an initiating add for internal conflicts.
+Both findings remained on `ce080fb7`.
+Pull request #505 grouped conflicts and reported requiring releases.
+Pull request #509 checked a suggested pin even for a sole request.
+Task 2 had already identified an initiating add for internal conflicts.
 The package guide and the packed command and registry tests cover both corrections [[cli-13](../packages/cli.md#cli-13)] [[cli-18](../packages/cli.md#cli-18)].
 
 | Finding | Correction and evidence |
@@ -349,17 +363,23 @@ The package guide and the packed command and registry tests cover both correctio
 
 ### Task 15 results for publication and citations
 
-All three findings remained on `ce080fb7`. #505 changed add reporting and export source discovery. #509 improved YAML diagnostics and preview sizes and explained upload-only checks. The package guide now covers the following cases.
+All three findings remained on `ce080fb7`.
+Pull request #505 changed add reporting and export source discovery.
+Pull request #509 improved YAML diagnostics and preview sizes and explained upload-only checks.
+The package guide now covers the following cases.
 
 | Finding | Correction and evidence |
 | --- | --- |
-| F09 | The publication readers in `release.ts` and `archive.ts` enforce core YAML tags in manifests and skill front matter and the 256-byte version limit [[environments-1](../packages/environments.md#environments-1)]. Both commands refused `!!binary` and a 306-byte version locally without writes or registry requests. The repaired tag and a 256-byte version published. Packed library and CLI tests include a nested tag, a 257-byte version and a tagged skill [[environments-63](../packages/environments.md#environments-63)] [[cli-16](../packages/cli.md#cli-16)]. |
+| F09 | The publication readers in `release.ts` and `archive.ts` enforce core YAML tags in manifests and skill front matter and the 256-byte version limit [[environments-95](../packages/environments.md#environments-95)] [[environments-96](../packages/environments.md#environments-96)]. Both commands refused `!!binary` and a 306-byte version locally without writes or registry requests. The repaired tag and a 256-byte version published. Packed library and CLI tests include a nested tag, a 257-byte version and a tagged skill [[environments-63](../packages/environments.md#environments-63)] [[cli-16](../packages/cli.md#cli-16)]. |
 | F10 | Signed-in preview and upload in `publish.ts` warned that `0.3.0+b2` ties `0.3.0+b1` [[cli-9](../packages/cli.md#cli-9)]. The range selected `+b2`. Exact add saved `+b1` and `settle.ts` explained why the lock and list kept `+b2` [[cli-2](../packages/cli.md#cli-2)]. Matching still ignores build metadata [[environments-4](../packages/environments.md#environments-4)]. The packed test also covers the opposite index order [[cli-16](../packages/cli.md#cli-16)]. |
 | F15 | `export.ts` named the cited peer without fetching it or changing dependencies [[cli-23](../packages/cli.md#cli-23)] [[environments-42](../packages/environments.md#environments-42)]. Adding the peer restored the waiting link. In `publish.ts`, signed-in preview and upload warned about the unlisted dependency and still succeeded. Consumer add refused without writes and worked after the dependency was published. Tests cover authored dependencies, missing matches and failed index checks [[cli-26](../packages/cli.md#cli-26)] [[cli-16](../packages/cli.md#cli-16)]. |
 
 ### Task 16 results for publication sources and versions
 
-All three findings remained on `ce080fb7`. #505 changed export source discovery. #509 added path repair guidance and explained upload-only duplicate checks. The package guide now covers name selection, previews and raising the version.
+All three findings remained on `ce080fb7`.
+Pull request #505 changed export source discovery.
+Pull request #509 added path repair guidance and explained upload-only duplicate checks.
+The package guide now covers name selection, previews and raising the version.
 
 | Finding | Correction and evidence |
 | --- | --- |
@@ -369,7 +389,11 @@ All three findings remained on `ce080fb7`. #505 changed export source discovery.
 
 ### Task 17 results for aliases and edited specs
 
-All three findings remained on `ce080fb7`. #505 preferred a saved provider for collision advice. #509 improved blocked and pending placement reports. Neither identified the alias causing a collision or explained how to take a waiting spec. The package guide now covers both repairs.
+All three findings remained on `ce080fb7`.
+Pull request #505 preferred a saved provider for collision advice.
+Pull request #509 improved blocked and pending placement reports.
+Neither identified the alias causing a collision or explained how to take a waiting spec.
+The package guide now covers both repairs.
 
 | Finding | Correction and evidence |
 | --- | --- |
@@ -379,7 +403,11 @@ All three findings remained on `ce080fb7`. #505 preferred a saved provider for c
 
 ### Task 18 results for repairs and placements
 
-Both findings remained on `ce080fb7`. #505 reported repairs on repeat add in general terms. #509 explained how to place a pending spec. Neither distinguished the files just placed from those already present. The package guide now explains that distinction.
+Both findings remained on `ce080fb7`.
+Pull request #505 reported repairs on repeat add in general terms.
+Pull request #509 explained how to place a pending spec.
+Neither distinguished the files just placed from those already present.
+The package guide now explains that distinction.
 
 | Finding | Correction and evidence |
 | --- | --- |
@@ -388,7 +416,11 @@ Both findings remained on `ce080fb7`. #505 reported repairs on repeat add in gen
 
 ### Task 19 results for version changes
 
-All three findings remained on `ce080fb7`. #505 added yank warnings on update and install but skipped remove and kept the old warning separate from the replacement. #509 changed advice and placement reports. Neither changed the direction labels or distinguished a new lock entry on update. The package guide now explains these reports.
+All three findings remained on `ce080fb7`.
+Pull request #505 added yank warnings on update and install but skipped remove and kept the old warning separate from the replacement.
+Pull request #509 changed advice and placement reports.
+Neither changed the direction labels or distinguished a new lock entry on update.
+The package guide now explains these reports.
 
 | Finding | Correction and evidence |
 | --- | --- |
@@ -398,7 +430,12 @@ All three findings remained on `ce080fb7`. #505 added yank warnings on update an
 
 ### Task 20 results for package command corrections
 
-All four refusals remained on `ce080fb7`. #505 improved reporting and version advice. #509 improved removal of malformed or versioned names and guidance for a missing file. Neither explained these cases. The package guide covers each correction. The command tests check exit 1, the diagnostic on standard error alone, unchanged project files and no registry calls [[cli-13](../packages/cli.md#cli-13)] [[cli-15](../packages/cli.md#cli-15)].
+All four refusals remained on `ce080fb7`.
+Pull request #505 improved reporting and version advice.
+Pull request #509 improved removal of malformed or versioned names and guidance for a missing file.
+Neither explained these cases.
+The package guide covers each correction.
+The command tests check exit 1, the diagnostic on standard error alone, unchanged project files and no registry calls [[cli-13](../packages/cli.md#cli-13)] [[cli-15](../packages/cli.md#cli-15)].
 
 | Finding | Correction and evidence |
 | --- | --- |
@@ -408,7 +445,12 @@ All four refusals remained on `ce080fb7`. #505 improved reporting and version ad
 
 ### Task 21 results for request review
 
-Both findings remained on `ce080fb7`. #505 changed request validation and #509 improved migration diagnostics. Neither changed the request review steps. Task 7 (`b7bdc651`) had already replaced “reader-chosen”, linked the guide and added conditional migration advice. The package and upgrade guides now follow the source-specific steps below. Packed CLI and library tests check the refusals without registry lookups or changes to the project [[cli-28](../packages/cli.md#cli-28)] [[environments-87](../packages/environments.md#environments-87)].
+Both findings remained on `ce080fb7`.
+Pull request #505 changed request validation and #509 improved migration diagnostics.
+Neither changed the request review steps.
+Task 7 (`b7bdc651`) had already replaced “reader-chosen”, linked the guide and added conditional migration advice.
+The package and upgrade guides now follow the source-specific steps below.
+Packed CLI and library tests check the refusals without registry lookups or changes to the project [[cli-28](../packages/cli.md#cli-28)] [[environments-87](../packages/environments.md#environments-87)].
 
 | Finding | Correction and evidence |
 | --- | --- |
@@ -417,7 +459,10 @@ Both findings remained on `ce080fb7`. #505 changed request validation and #509 i
 
 ### Task 22 results for request review
 
-#505 changed request validation. #509 corrected the unreadable `spex.yaml` message and checked the migration manifest first. On `ce080fb7`, neither batch covered lock read failures, nested migration inputs or a directory at the child manifest path. The package guide now explains how to restore access and keep commands in the intended project.
+Pull request #505 changed request validation.
+Pull request #509 corrected the unreadable `spex.yaml` message and checked the migration manifest first.
+On `ce080fb7`, neither batch covered lock read failures, nested migration inputs or a directory at the child manifest path.
+The package guide now explains how to restore access and keep commands in the intended project.
 
 | Finding | Correction and evidence |
 | --- | --- |
@@ -426,7 +471,10 @@ Both findings remained on `ce080fb7`. #505 changed request validation and #509 i
 
 ### Task 23 results for request review
 
-Both findings remained on `ce080fb7`. #505 changed help text and terminal output but left migration and argument parsing unchanged. #509 improved source and manifest diagnoses, printed removed metadata as YAML, moved warnings to standard error and added the review step. The package and upgrade guides now explain how paths are resolved and when to copy comments.
+Both findings remained on `ce080fb7`.
+Pull request #505 changed help text and terminal output but left migration and argument parsing unchanged.
+Pull request #509 improved source and manifest diagnoses, printed removed metadata as YAML, moved warnings to standard error and added the review step.
+The package and upgrade guides now explain how paths are resolved and when to copy comments.
 
 | Finding | Correction and evidence |
 | --- | --- |
@@ -435,7 +483,11 @@ Both findings remained on `ce080fb7`. #505 changed help text and terminal output
 
 ### Task 24 results for request review
 
-Both findings reproduced on `ce080fb7` and `25dd4fde`. #505 changed package reads. #509 improved sign-in retry targets and refused logout for an unlisted Space. Neither corrected these account reports. The package guide explains the address, connection and device recovery steps.
+Both findings reproduced on `ce080fb7` and `25dd4fde`.
+Pull request #505 changed package reads.
+Pull request #509 improved sign-in retry targets and refused logout for an unlisted Space.
+Neither corrected these account reports.
+The package guide explains the address, connection and device recovery steps.
 
 | Finding | Correction and evidence |
 | --- | --- |
@@ -446,17 +498,28 @@ Both findings reproduced on `ce080fb7` and `25dd4fde`. #505 changed package read
 
 | Finding | Correction and evidence |
 | --- | --- |
-| F56 | The beta.2 sentence interrupted the fixes in both the beta.3 tag and `ce080fb7`. Neither #505 nor #509 removed it. The unreleased list in `CHANGELOG.md` now keeps the entries together and describes package recovery, resolution, publication and sign-out. The repository changelog check in `scripts/release-notes.test.mjs` rejects detached beta qualifications [[release-6](../packages/release.md#release-6)] [[release-28](../packages/release.md#release-28)]. |
+| F56 | The beta.2 sentence interrupted the fixes in both the beta.3 tag and `ce080fb7`. Neither #505 nor #509 removed it. The changelog keeps the beta qualifications with the affected fixes and separates package recovery, resolution, publication and sign-out from the tagged release. The repository changelog check in `scripts/release-notes.test.mjs` rejects detached beta qualifications [[release-6](../packages/release.md#release-6)] [[release-28](../packages/release.md#release-28)]. |
 
 The 54 baseline rows and the dispositions above cover one high, 17 medium and 36 low findings.
 The final check matched the report IDs to these tasks and their regression evidence, including the cases partly changed by earlier batches.
 The replay used both resolver graphs, isolated registry, folder and Git projects, and local failure fixtures.
 It checked successful remedies and preserved state on refusals, with the documented exception for local sign-out when revocation is unconfirmed.
 The README, package guide and upgrade guide were checked with the published clients and the candidate [[documentation-5](../packages/documentation.md#documentation-5)].
-The publication format checks for F09 sit with the other release fields, leaving the approved rule for capturing a named release unchanged.
+The F09 checks for publication leave the approved rule for capturing a named release unchanged.
 The placement guard distinguishes filtering a marker from an export copy from changing an agent folder.
 Refreshed the publication and sign-out fault patches and checked that they still reproduce the forbidden cases [[environments-75](../packages/environments.md#environments-75)] [[storage-67](../packages/storage.md#storage-67)].
 The final task commit records the tested tree, commands and results.
+
+### Corrections from review of `18f46ff8`
+
+- B1 keeps installation, path sources, archive reads and migration compatible with the tagged client. Export, preview and upload check translated structure and local item targets [[environments-94](../packages/environments.md#environments-94)]. The tests cover section links, both languages, missing peer targets and byte order marks.
+- B2 records the requirements behind a conflict and jumps past unrelated choices [[environments-5](../packages/environments.md#environments-5)]. The deeper eight-parent graphs finish within 256 trials in both name orders. Tests cover the 49 conflicting releases, an exact pin closing a cycle and event loop progress on cached indexes [[environments-20](../packages/environments.md#environments-20)].
+- B3 reports the higher parent that still fits the chosen requests and traces its missing indirect dependency through the intervening release [[cli-13](../packages/cli.md#cli-13)].
+- B4 preserves retry and rate limit handling for temporary sign-in and account failures [[git-host-31](../packages/git-host.md#git-host-31)]. R5 distinguishes an absent Space credential from an unconfirmed revocation [[cli-11](../packages/cli.md#cli-11)].
+- R6 incorporates `7eee1a5f`, separates the tagged 8.0.0 changes from unreleased fixes and gives an installable npm range starting at beta.4 [[documentation-3](../packages/documentation.md#documentation-3)].
+
+The review correction commit records fresh verification, including comparison with exhaustive search on 21,000 graphs.
+The original baseline and the dispositions of all 54 findings remain above.
 
 ### Review and delivery after implementation
 

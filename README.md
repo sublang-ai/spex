@@ -138,9 +138,11 @@ spex lint        # check the tree
 ### Use spec packages
 
 For an existing project, [review the upgrade steps](docs/upgrading.md#spec-package-format-3) with your team first.
-Run `spex --version` to check that you have Spex 8 for format 3 packages.
-If you have 7.x or an 8.0.0 prerelease before beta.4, run
-`npm install -g @sublang/spex@8.0.0-beta.4`.
+Format 3 packages need Spex 8. Install the published compatible CLI with
+`npm install -g '@sublang/spex@^8.0.0-beta.4'`, then check `spex --version`.
+This selects a published Spex 8 release starting at beta.4, even if the
+default npm release is still 7.x. The [package setup](docs/packages.md#install-the-package-cli)
+identifies fixes that need this source revision.
 
 Search the registry, then replace `my-org/toolkit` with a name from the results.
 

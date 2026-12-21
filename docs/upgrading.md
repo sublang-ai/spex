@@ -7,9 +7,9 @@ The [changelog](../CHANGELOG.md) lists every change of each release.
 
 ## Spec package format 3
 
-Run `npm install -g @sublang/spex` and check `spex --version`.
-Format 3 needs Spex 8. If you have 7.x or an 8.0.0 prerelease before beta.4, run `npm install -g @sublang/spex@8.0.0-beta.4`.
-See [CLI setup](packages.md#install-the-package-cli) for the fixes in this revision.
+Format 3 needs Spex 8. Run `npm install -g '@sublang/spex@^8.0.0-beta.4'` and check `spex --version`.
+This range accepts beta.4 and later 8.x releases, including stable 8.0.0 when available on npm.
+See [CLI setup](packages.md#install-the-package-cli) to build this revision for the unreleased fixes described below.
 
 **Upgrade the team together.** Before sharing the new files, update the CLI on developer machines and in CI, and use a compatible IDE.
 Package releases use format 3, while the project's `spex.yaml` and `spex.lock` both use format 2.

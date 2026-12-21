@@ -14,26 +14,23 @@ running Spex app. The behavior is specified in
 Use Node.js 22.15 or later. For an existing project, coordinate the
 [upgrade](upgrading.md#spec-package-format-3) before changing its files.
 
+Format 3 packages need Spex 8. Install the published compatible CLI:
+
 ```sh
-npm install -g @sublang/spex
+npm install -g '@sublang/spex@^8.0.0-beta.4'
 spex --version
 ```
 
-Format 3 packages need Spex 8. If you have 7.x or an 8.0.0
-prerelease before beta.4, install the compatible prerelease and check
-the version again.
-
-```sh
-npm install -g @sublang/spex@8.0.0-beta.4
-spex --version
-```
-
-The beta supports search, installation, migration and publication.
+This selects a published Spex 8 release starting at 8.0.0-beta.4.
+It also accepts stable 8.x releases as npm publishes them. Check the
+installed version even if the default npm release still reports 7.x.
+Beta.4 supports search, installation, migration and publication.
 Registry workflows need a registry and releases that support format 3.
-For the fixes described here, including zero-major update notices and
-search before converting old requests, use 8.0.1 when available or
-[build the CLI from the matching revision](guard-quickstart.md#use-a-source-checkout).
-For package commands, stop after `spex verify --help` and return to your project.
+The fixes under [Unreleased](../CHANGELOG.md#unreleased), including
+zero-major update notices, publication checks and search before converting
+old requests, need this source revision. [Build the CLI from the matching
+revision](guard-quickstart.md#use-a-source-checkout), stopping after
+`spex verify --help`, then return to your project for package commands.
 
 ## Use and publish packages
 
@@ -399,8 +396,10 @@ Spex suggests a close match when it finds only one. For example,
   it saved in `spex.yaml` and the version it selected for `spex.lock`.
   If the registry can't find a dependency, it may be missing or private.
   Spex can still select an older release within your range. It warns
-  about each newer release it skipped for that reason, even on a later
-  update. If the dependency is private, run `spex login` and try again.
+  about each newer release that otherwise fits your project, even on a
+  later update. For an indirect dependency, the warning also names the
+  package that requires it. If the dependency is private, run `spex login`
+  and try again.
   An explicit access denial stops resolution. Check your access before
   retrying.
   For a prerelease, give its
@@ -597,6 +596,11 @@ applet route. Their installed files provide no execution isolation.
   Update the translation and rerun export. A failed refresh leaves
   the previous release files in place.
   Run `spex publish <org>/<pkg> --dry-run` to check every translation.
+  Export, publication preview and upload check translated structure and
+  same-file citation targets before shipping. Ordinary release reads
+  and offline migration still accept localized headings and dangling
+  item references in existing releases. Ordinary section links such as
+  `[[verification](#verification)]` can remain in published specs.
 - A leading UTF-8 byte order mark is optional. Spex omits it from
   the exported original and placed copies in every language. Publishing
   preserves the bytes of the spec files in the release folder.
@@ -768,7 +772,10 @@ spex logout --registry https://spex.sublang.ai
   Ctrl-C stops the wait and saves nothing.
 - If `login` or `whoami` reports an invalid response with an HTTP
   status, check the service address and port, then check that the
-  service and Spex versions work together. If Spex cannot reach the
+  service and Spex versions work together. While waiting for approval,
+  Spex keeps polling through temporary server failures and respects a
+  rate limit's retry delay. If starting sign-in or looking up your
+  account fails temporarily, try again later. If Spex cannot reach the
   service, check your connection and retry.
 - A sign-in you already have is reported and kept; `--force` replaces
   it. Signing in to a registry adds no Space.
@@ -792,7 +799,9 @@ spex logout --registry https://spex.sublang.ai
   If the service doesn't confirm sign-out, Spex still removes the
   local sign-in and exits with status 1. Open the device link in the
   message and sign out this device there. Running `logout` again
-  can only tell you that this computer is already signed out.
+  can only tell you that this computer is already signed out. If no
+  credential pair remains for a listed Space, logout succeeds locally
+  without asking the service to revoke a missing pair.
 - Public packages need no sign-in. Private packages and publishing need
   a registry sign-in on the computer running the command.
 - A `<url>` is just the address, like `https://spex.sublang.ai`: the

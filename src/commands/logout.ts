@@ -40,8 +40,9 @@ export const logout: Command = async (args) => {
     if (error instanceof CredentialChanged) throw new Refusal(`your sign-in at ${name} changed meanwhile — spex logout again`);
     throw new Refusal(`not signed out at ${name}: ${hostCause(error, name, "spex logout again", scope)}`);
   }
-  if (result === "absent" && !entry) {
-    console.log(`Already signed out at ${name}.`);
+  if (result === "absent") {
+    if (markFailure) throw new Refusal(`signed out on this computer at ${name}, but ${markFailure}`);
+    console.log(entry ? `Signed out on this computer at ${name}. No stored sign-in to revoke.` : `Already signed out at ${name}.`);
     return;
   }
   if (result !== "revoked") {

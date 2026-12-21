@@ -5,6 +5,7 @@
 // Choose versions before reading manifests or checking public names.
 // An invalid alias or a conflict cannot silently downgrade a package.
 
+import { setImmediate as yieldTurn } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 import { existsSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
@@ -53,6 +54,8 @@ export interface SkippedRelease {
   dependency: string;
   requirement: string;
   answer: RegistryError;
+  /** The release stating an indirect dependency. */
+  requiredBy?: { name: string; version: string };
 }
 
 export type ResolveResult = { ok: true; lock: Lock; skipped?: SkippedRelease[] } | { ok: false; conflicts: Conflict[] };
@@ -293,32 +296,28 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
   const indexes = new Map<string, VersionIndexEntry[]>();
   const assigned = new Map<string, Candidate>();
 
-  // A package's first assigned parent introduced it to the search. That
-  // parent was assigned earlier, even when a later edge closes a cycle.
-  function origin(by: string): NonNullable<ConflictRequirement["via"]> {
-    const via = [];
-    while (!requests.packages[by]) {
-      const parent = [...assigned].find(([, release]) => release.dependencies[by] !== undefined);
-      if (!parent) break;
-      by = parent[0];
-      via.push({ name: by, version: parent[1].version });
-    }
-    return via.reverse();
+  // Requirements are a trail. Push an edge with the path that introduced
+  // its parent, and pop it with that choice. A cycle never retraces itself.
+  const incoming = new Map<string, ConflictRequirement[]>();
+  for (const name of requested) {
+    const request = requests.packages[name]!;
+    incoming.set(name, isRegistryRequest(request) ? [{ by: REQUESTS_FILE, requirement: request.version }] : []);
   }
-  function traced(need: ConflictRequirement): ConflictRequirement {
-    if (need.by === REQUESTS_FILE || need.via) return need;
-    const via = origin(need.by);
-    return via.length ? { ...need, via } : need;
+  function pathTo(name: string, needs: ConflictRequirement[]) {
+    if (requests.packages[name]) return [];
+    const first = needs[0]!;
+    return [...first.via ?? [], { name: first.by, version: first.version! }];
   }
+
   // Cache the answer once, but retain the requiring releases from every
   // branch. A direct request cannot disappear by changing its parents.
   const unlisted = new Map<string, { answer: RegistryError; parents: Map<string, RequiringRelease> }>();
   function parent(need: ConflictRequirement): RequiringRelease {
-    const release = traced(need);
-    const source = requests.packages[release.via?.[0].name ?? need.by];
-    return source && isPathRequest(source) ? { ...release, folder: source.path } : release;
+    const source = requests.packages[need.via?.[0].name ?? need.by];
+    return source && isPathRequest(source) ? { ...need, folder: source.path } : need;
   }
   async function loadIndex(name: string, requirements: ConflictRequirement[]): Promise<void> {
+    if (fixed.has(name)) return;
     if (!indexes.has(name)) {
       try {
         indexes.set(name, (await registry.index(name)).versions);
@@ -339,53 +338,6 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     }
   }
 
-  const failures = new Map<string, Conflict>();
-  type Pending = { by: string; needs: ConflictRequirement[]; via: ReturnType<typeof origin> };
-  const siblings = new Map<Conflict, { pending: Pending[]; chosen?: string }>();
-
-  function requirementsOn(name: string): ConflictRequirement[] {
-    const out: ConflictRequirement[] = [];
-    const request = requests.packages[name];
-    if (request && isRegistryRequest(request)) out.push({ by: REQUESTS_FILE, requirement: request.version });
-    for (const [by, candidate] of assigned) {
-      const requirement = candidate.dependencies[name];
-      if (requirement !== undefined) out.push({ by, version: candidate.version, requirement });
-    }
-    return out;
-  }
-
-  function pendingPackages(): string[] {
-    const dependencies = new Set<string>();
-    for (const candidate of assigned.values()) {
-      for (const dependency of Object.keys(candidate.dependencies)) {
-        if (!requests.packages[dependency] && !assigned.has(dependency)) dependencies.add(dependency);
-      }
-    }
-    return [...requested.filter((name) => !assigned.has(name)), ...[...dependencies].sort()];
-  }
-
-  function fail(name: string, requirements: ConflictRequirement[], incompatible?: VersionIndexEntry[]): void {
-    const request = requests.packages[name];
-    const extra: ConflictRequirement[] = [];
-    if (request && isPathRequest(request)) extra.push({ by: REQUESTS_FILE, requirement: `path ${request.path} at ${fixed.get(name)?.release.manifest.version}` });
-    if (request && isGitRequest(request)) extra.push({ by: REQUESTS_FILE, requirement: `git ${request.git} at ${request.rev} (${fixed.get(name)?.release.manifest.version})` });
-    const needs = [...extra, ...requirements];
-    const key = needs.map(({ by, version, requirement }) => `${by}@${version ?? ""}:${requirement}`).sort().join("\u0000");
-    const id = `${name}\u0000${key}`;
-    if (failures.has(id)) return;
-    const conflict = { name, requirements: needs.map(traced),
-      ...(incompatible && { incompatible: incompatible.map(({ version, format }) => ({ version, format })) }) };
-    failures.set(id, conflict);
-    // A contradiction can cut off another required branch before its
-    // index is read. Save its constraints, but don't fetch it for a
-    // branch the search may yet replace with a working solution.
-    if (needs.length < 2 || incompatible || unlisted.has(name)) return;
-    const pending = pendingPackages()
-      .filter((by) => by !== name && !needs.some((need) => need.by === by))
-      .map((by) => ({ by, needs: requirementsOn(by).map(traced), via: origin(by) }));
-    if (pending.length) siblings.set(conflict, { pending, chosen: assigned.get(name)?.version });
-  }
-
   function candidates(name: string, requirements: ConflictRequirement[]): { found: Candidate[]; incompatible?: VersionIndexEntry[] } {
     const parsed: Requirement[] = requirements.map((entry) => parseRequirement(entry.requirement));
     const own = fixed.get(name);
@@ -402,55 +354,52 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     return { found, incompatible: compatible.length === 0 && skipped.length > 0 ? skipped : undefined };
   }
 
-  // After a dead end, check shared dependencies before trying the next
-  // combination. Only use indexes the search has already read. A pending
-  // package constrains a dependency only if *every* choice requires it.
-  function blocked(pending: string[]): boolean {
-    const forced = new Map<string, ConflictRequirement[][]>();
-    for (const by of pending) {
-      if (!fixed.has(by) && !indexes.has(by)) continue;
-      const { found } = candidates(by, requirementsOn(by));
-      if (!found.length) continue;
-      for (const name of Object.keys(found[0].dependencies)) {
-        if (!assigned.has(name) && !indexes.get(name)?.length) continue;
-        if (!found.every((candidate) => candidate.dependencies[name] !== undefined)) continue;
-        const groups = forced.get(name) ?? [];
-        groups.push(found.map(({ version, dependencies }) => ({ by, version, requirement: dependencies[name] })));
-        forced.set(name, groups);
-      }
-    }
-    for (const [name, groups] of forced) {
-      const needs = requirementsOn(name);
-      if (needs.length + groups.length < 2) continue;
-      // One version must satisfy the assigned releases and at least one
-      // alternative per pending parent. Count even yanked and older-format
-      // matches here: eligibility and format errors belong to the search.
-      const chosen = assigned.get(name);
-      const versions = chosen ? [chosen] : indexes.get(name)!;
-      if (versions.some(({ version }) => isVersion(version)
-        && needs.every((need) => satisfies(version, need.requirement))
-        && groups.every((group) => group.some((need) => satisfies(version, need.requirement))))) continue;
-      fail(name, [...needs, ...groups.flat()]);
-      return true;
-    }
-    return false;
-  }
-
   const hasExact = (needs: ConflictRequirement[]) =>
     needs.some(({ requirement }) => parseRequirement(requirement).op === "exact");
+  const failures = new Map<string, Conflict>();
+  type Branch = { by: string; needs: ConflictRequirement[] };
+  const unexplored = new Map<Conflict, { branches: Branch[]; chosen?: string }>();
 
-  // Explain a failed search from indexes only. Count a sibling as a
-  // blocker only if every eligible choice independently rejects the
-  // chosen version. Follow unambiguous branches once, including cycles.
-  async function completeConflict(conflict: Conflict): Promise<void> {
-    const rest = siblings.get(conflict);
+  function fail(name: string, incompatible?: VersionIndexEntry[]): void {
+    const request = requests.packages[name];
+    const needs: ConflictRequirement[] = [];
+    if (request && isPathRequest(request)) needs.push({ by: REQUESTS_FILE, requirement: `path ${request.path} at ${fixed.get(name)?.release.manifest.version}` });
+    if (request && isGitRequest(request)) needs.push({ by: REQUESTS_FILE, requirement: `git ${request.git} at ${request.rev} (${fixed.get(name)?.release.manifest.version})` });
+    for (const need of incoming.get(name)!) {
+      needs.push(need);
+      // A learned conflict also rejects every other eligible release
+      // stating this same requirement. Preserve those witnesses for users.
+      if (need.by === REQUESTS_FILE || unlisted.has(name)) continue;
+      const parents = incoming.get(need.by)!;
+      for (const other of candidates(need.by, parents).found) {
+        if (other.version !== need.version && other.dependencies[name] === need.requirement
+          && (!other.entry?.yanked || hasExact(parents))) needs.push({ ...need, version: other.version });
+      }
+    }
+    const key = needs.map(({ by, version, requirement }) => `${by}@${version ?? ""}:${requirement}`).sort().join("\u0000");
+    const id = `${name}\u0000${key}`;
+    if (failures.has(id)) return;
+    const conflict = { name, requirements: needs,
+      ...(incompatible && { incompatible: incompatible.map(({ version, format }) => ({ version, format })) }) };
+    failures.set(id, conflict);
+    if (needs.length < 2 || incompatible || unlisted.has(name)) return;
+    const branches = [...incoming].filter(([by]) => by !== name && !assigned.has(by))
+      .map(([by, requirements]) => ({ by, needs: [...requirements] }));
+    if (branches.length) unexplored.set(conflict, { branches, chosen: assigned.get(name)?.version });
+  }
+
+  // Only on final refusal, include independent blockers from required
+  // branches the search jumped over. Never fetch these to choose a version.
+  async function explain(conflict: Conflict): Promise<void> {
+    const rest = unexplored.get(conflict);
     if (!rest) return;
     const { name, requirements } = conflict;
-    const seen = new Set([name, ...requirements.map(({ by }) => by), ...rest.pending.map(({ by }) => by)]);
-    for (const { by, needs, via } of rest.pending) {
-      if (!fixed.has(by)) await loadIndex(by, needs);
+    const seen = new Set([name, ...requirements.map(({ by }) => by), ...rest.branches.map(({ by }) => by)]);
+    for (const { by, needs } of rest.branches) {
+      await loadIndex(by, needs);
       const choices = candidates(by, needs).found.filter((entry) => !entry.entry?.yanked || hasExact(needs));
       if (!choices.length) continue;
+      const via = pathTo(by, needs);
       if (choices.every(({ dependencies }) => dependencies[name] !== undefined
         && (!rest.chosen || !satisfies(rest.chosen, dependencies[name])))) {
         for (const { version, dependencies } of choices) {
@@ -462,79 +411,141 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
       for (const [child, requirement] of Object.entries(dependencies)) {
         if (seen.has(child) || requests.packages[child] || via.some((step) => step.name === child)) continue;
         seen.add(child);
-        const need = { by, version, requirement, ...(via.length && { via }) };
-        rest.pending.push({ by: child, needs: [need], via: [...via, { name: by, version }] });
+        rest.branches.push({ by: child, needs: [{ by, version, requirement, ...(via.length && { via }) }] });
       }
     }
   }
-  const deferred = new Map<string, string>();
 
-  // A range cannot select a yanked version on its own. While waiting for
-  // a pin, stop as soon as no remaining package can introduce one. Do
-  // not fetch new indexes or follow the yanked release's own dependencies.
-  function canStillPin(target: string, version: string, pending: string[]): boolean {
-    const reachable = new Set(pending);
-    for (const by of reachable) {
-      if (by === target || assigned.has(by)) continue;
-      if (!fixed.has(by) && !indexes.has(by)) return true;
-      for (const candidate of candidates(by, requirementsOn(by)).found) {
-        for (const [name, requirement] of Object.entries(candidate.dependencies)) {
-          if (name !== target) reachable.add(name);
-          else if (parseRequirement(requirement).op === "exact" && satisfies(version, requirement)) return true;
+  // A cause is a selected version or an edge it imposes. The latter
+  // holds across versions of the same parent, even several hops away.
+  type Cause = { by: string; target?: string; requirement: string };
+  type Failure = { causes: Cause[]; missing?: SkippedRelease; local?: boolean };
+  const learned = new Map<string, Cause[][]>();
+  const rejected = new Map<string, SkippedRelease>();
+  const selected = (by: string): Cause => ({ by, requirement: assigned.get(by)!.version });
+  function active({ by, target, requirement }: Cause) {
+    const choice = assigned.get(by);
+    return (target ? choice?.dependencies[target] : choice?.version) === requirement;
+  }
+
+  // Check eligibility over the whole solution. An exact pin may arrive
+  // last, even on the closing edge of a cycle. Without it a solution must
+  // change the yank, supply a pin or reach a package outside this graph.
+  // This absence depends on the frontier, so never learn it as an edge.
+  function checkPins(): Failure | undefined {
+    for (const [target, choice] of assigned) {
+      if (!choice.entry?.yanked || hasExact(incoming.get(target)!)) continue;
+      fail(target);
+      const causes = [selected(target)];
+      for (const [by] of assigned) {
+        if (by === target || fixed.has(by)) continue;
+        const alternatives = indexes.get(by)!;
+        if (alternatives.some((entry) => entry.format === KNOWN_FORMAT && !entry.suppressed
+          && Object.entries(entry.dependencies).some(([pkg, range]) =>
+            !incoming.has(pkg) || (pkg === target && parseRequirement(range).op === "exact")))) causes.push(selected(by));
+      }
+      return { causes, local: true };
+    }
+  }
+
+  let steps = 0;
+  async function solve(): Promise<Failure | undefined> {
+    const name = requested.find((pkg) => !assigned.has(pkg))
+      ?? [...incoming.keys()].filter((pkg) => !assigned.has(pkg)).sort()[0];
+    if (!name) return checkPins();
+    const needs = incoming.get(name)!;
+    await loadIndex(name, needs);
+    const { found, incompatible } = candidates(name, needs);
+    const via = pathTo(name, needs);
+    // When every version fails, resolve away this choice. One producer
+    // per distinct incoming requirement suffices to keep its domain.
+    const causes = new Map<string, Cause>();
+    const include = (cause: Cause) => causes.set(JSON.stringify(cause), cause);
+    const ranges = new Set<string>();
+    for (const { by, requirement } of needs) {
+      if (by !== REQUESTS_FILE && !ranges.has(requirement)) include({ by, target: name, requirement });
+      ranges.add(requirement);
+    }
+    let missing: SkippedRelease | undefined;
+    let local = false;
+    for (const [index, candidate] of found.entries()) {
+      if (input.maxSteps !== undefined && steps >= input.maxSteps) {
+        throw new ResolveError("bound", name, `resolution stopped at the limit of ${input.maxSteps} candidate trials`);
+      }
+      if (++steps % 128 === 0) await yieldTurn();
+      let failure: Failure | undefined;
+      assigned.set(name, candidate);
+      const known = learned.get(name)?.find((clause) => clause.every(active));
+      if (known) failure = { causes: known };
+      else {
+        const pushed: string[] = [];
+        for (const [target, requirement] of Object.entries(candidate.dependencies)) {
+          const edges = incoming.get(target) ?? [];
+          edges.push({ by: name, version: candidate.version, requirement, ...(via.length && { via }) });
+          incoming.set(target, edges);
+          pushed.push(target);
+          const choice = assigned.get(target);
+          if (choice && !satisfies(choice.version, requirement)) {
+            fail(target);
+            failure = { causes: [selected(target), { by: name, target, requirement }] };
+            break;
+          }
+        }
+        failure ??= await solve();
+        if (!failure) return;
+        for (const target of pushed) {
+          const edges = incoming.get(target)!;
+          edges.pop();
+          if (!edges.length && !requests.packages[target]) incoming.delete(target);
+        }
+        if (!failure.local && !failure.missing && failure.causes.some((cause) => cause.by === name)) {
+          const clauses = learned.get(name) ?? [];
+          clauses.push(failure.causes);
+          learned.set(name, clauses);
         }
       }
-    }
-    return false;
-  }
-
-  const { maxSteps } = input;
-  let steps = 0;
-  async function solve(): Promise<boolean> {
-    const pending = pendingPackages();
-    if (!pending.length) return true;
-    if (failures.size && blocked(pending)) return false;
-    for (const [pkg, version] of deferred) {
-      if (!assigned.has(pkg) && !hasExact(requirementsOn(pkg)) && !canStillPin(pkg, version, pending)) return false;
-    }
-    const name = pending.find((pkg) => !deferred.has(pkg) || hasExact(requirementsOn(pkg)));
-    if (name === undefined) return false;
-    const requirements = requirementsOn(name);
-    if (!fixed.has(name)) await loadIndex(name, requirements);
-    const { found, incompatible } = candidates(name, requirements);
-    const reserved = deferred.get(name);
-    const exact = hasExact(requirements);
-    let tried = false;
-    for (const candidate of found) {
-      if (reserved && reserved !== candidate.version) continue;
-      const wait = candidate.entry?.yanked && !exact;
-      if (wait && pending.length === 1) continue;
-      if (!reserved && maxSteps !== undefined && ++steps > maxSteps) {
-        throw new ResolveError("bound", name, `resolution stopped at the limit of ${maxSteps} candidate trials`);
+      // Jump past unrelated choices. Their indexes may already prove
+      // another conflict, even when the first cause was format-only.
+      // Retain those edges without searching or fetching another branch.
+      if (!failure.causes.some((cause) => cause.by === name)) {
+        const reported = new Set<string>();
+        for (const other of found.slice(index + 1)) {
+          if (other.entry?.yanked && !hasExact(needs)) continue;
+          for (const [target, requirement] of Object.entries(other.dependencies)) {
+            const choice = assigned.get(target);
+            const key = `${target}@${requirement}`;
+            if (!choice || reported.has(key) || satisfies(choice.version, requirement)) continue;
+            reported.add(key);
+            const edges = incoming.get(target)!;
+            edges.push({ by: name, version: other.version, requirement, ...(via.length && { via }) });
+            fail(target);
+            edges.pop();
+          }
+        }
+        assigned.delete(name);
+        return failure;
       }
-      // Keep the version's place in highest-first order, but don't follow
-      // its dependencies unless another release supplies the exact pin.
-      if (wait) {
-        deferred.set(name, candidate.version);
-        if (await solve()) return true;
-        deferred.delete(name);
-        continue;
-      }
-      tried = true;
-      const broken = Object.entries(candidate.dependencies)
-        .find(([dependency, requirement]) => assigned.has(dependency) && !satisfies(assigned.get(dependency)!.version, requirement));
-      if (broken) {
-        fail(broken[0], [...requirementsOn(broken[0]), { by: name, version: candidate.version, requirement: broken[1] }]);
-        continue;
-      }
-      assigned.set(name, candidate);
-      if (await solve()) return true;
       assigned.delete(name);
+      for (const cause of failure.causes) if (cause.by !== name) include(cause);
+      local ||= !!failure.local;
+      if (failure.missing) {
+        missing ??= failure.missing;
+        const leaf = failure.missing;
+        const requiredBy = leaf.requiredBy ?? { name: leaf.name, version: leaf.version };
+        rejected.set(`${name}@${candidate.version}`, { ...leaf, name, version: candidate.version,
+          ...(requiredBy.name !== name && { requiredBy }) });
+      }
     }
-    if (!tried) fail(name, requirements, incompatible);
-    return false;
+    if (!found.length) fail(name, incompatible);
+    const absent = unlisted.get(name);
+    if (absent) {
+      const { by, version, requirement } = needs[0]!;
+      missing = { name: by, version: version!, dependency: name, requirement, answer: absent.answer };
+    }
+    return { causes: [...causes.values()], missing, local };
   }
 
-  if (!(await solve())) {
+  if (await solve()) {
     const missing = unlisted.values().next().value;
     if (missing) throw new MissingDependencyError(missing.answer, [...missing.parents.values()]);
     const conflicts = [...failures.values()];
@@ -557,7 +568,7 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
         conflict.versions = matchingVersions(entries, []).compatible.map(({ version, yanked, suppressed }) =>
           ({ version, yanked, suppressed }));
         if (conflict.requirements.length > 1) conflict.unmatched = unmatched;
-      } else await completeConflict(conflict);
+      } else await explain(conflict);
     }
     return { ok: false, conflicts };
   }
@@ -592,17 +603,14 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
   }
   const conflicts = publicNameConflicts(packages, requests, input.confined === true);
   if (conflicts.length) return { ok: false, conflicts };
-  const skipped = new Map<string, SkippedRelease>();
-  for (const [dependency, { answer, parents }] of unlisted) {
-    for (const [id, { by, version, requirement }] of parents) {
-      const chosen = assigned.get(by);
-      if (chosen && version && compareVersions(version, chosen.version) > 0 && !skipped.has(id)) {
-        skipped.set(id, { name: by, version, dependency, requirement, answer });
-      }
-    }
-  }
+  const skipped = [...rejected.values()].filter(({ name, version }) => {
+    const chosen = assigned.get(name);
+    if (!chosen || compareVersions(version, chosen.version) <= 0) return false;
+    const needs = incoming.get(name)!;
+    return candidates(name, needs).found.some((other) => other.version === version && (!other.entry?.yanked || hasExact(needs)));
+  });
   const digest = requestsDigest(input.requestsText ?? JSON.stringify(requests));
-  return { ok: true, lock: { format: 2, requests: digest, packages }, ...(skipped.size && { skipped: [...skipped.values()] }) };
+  return { ok: true, lock: { format: 2, requests: digest, packages }, ...(skipped.length && { skipped }) };
 }
 
 /** Check the chosen entries before either resolution or built-in startup

@@ -224,11 +224,6 @@ test("environments-19: spec identity, sections and translation item ids are vali
     ["wrong basename", {}, { "spec/other.md": spec }, "spec/other.md", /outside the release layout/i],
     ["orphan translation", {}, { "spec/kit.fr.md": spec }, "spec/kit.fr.md", /missing original/i],
     ["different item ids", {}, { "spec/kit.md": spec, "spec/kit.fr.md": spec.replaceAll("kit-2", "kit-3") }, "spec/kit.fr.md", /missing kit-2.*extra kit-3/i],
-    ["translated title", {}, { "spec/kit.md": spec, "spec/kit.zh.md": spec.replace("# kit:", "# other:") }, "spec/kit.zh.md", /H1.*other.*kit/],
-    ["translated section", {}, { "spec/kit.md": spec, "spec/kit.zh.md": spec.replace("## Verification", "") }, "spec/kit.zh.md", /missing.*Verification/],
-    ["missing self item", {}, { "spec/kit.md": spec + "\n[[kit-9](#kit-9)]\n\n```\n### kit-9\n```\n" }, "spec/kit.md", /kit-9/],
-    ["missing translated item", {}, { "spec/kit.md": spec, "spec/kit.fr.md": spec + "\n[[kit-9](#kit-9)]" }, "spec/kit.fr.md", /kit-9/],
-    ["self address", {}, { "spec/kit.md": spec + "\n[[kit-9](spex:acme/kit#kit-9)]" }, "spec/kit.md", /kit-9/],
     ["malformed language", {}, { "spec/kit.md": spec, "spec/kit.zh_CN.md": spec }, "spec/kit.zh_CN.md", /zh_CN is not a BCP 47 tag.*use zh-CN/i],
     ["correction already in use", {}, { "spec/kit.md": spec, "spec/kit.zh_CN.md": spec, "spec/kit.ZH-cn.md": spec }, "spec/kit.zh_CN.md", /choose a valid tag distinct/i],
     ["same language", { language: "en" }, { "spec/kit.md": spec, "spec/kit.en.md": spec }, "spec/kit.en.md", /original.*language: en\b/i],
@@ -260,6 +255,23 @@ test("environments-19: spec identity, sections and translation item ids are vali
       assert.ok(error.issues.some((issue) => /colli|unique/i.test(issue.message)), error.message);
       return true;
     });
+  });
+});
+
+test("environments-19: ordinary reads retain localized translations and dangling same-file citations", async (t) => {
+  for (const [label, original, translated] of [
+    ["French sections", spec, spec.replace("## Intent", "## Intention").replace("## Verification", "## Vérification")],
+    ["localized title", spec, spec.replace("# kit:", "# trousse:")],
+    ["missing translated section", spec, spec.replace("## Verification", "")],
+    ["missing original item", spec + "\n[[kit-9](#kit-9)]\n\n```\n### kit-9\n```\n", spec],
+    ["missing translated item", spec, spec + "\n[[kit-9](#kit-9)]"],
+    ["self address", spec + "\n[[kit-9](spex:acme/kit#kit-9)]", spec],
+    ["section link", spec + "\n[[verification](#verification)]", spec],
+  ]) await t.test(label, async () => {
+    const files = { "spec/kit.md": original, "spec/kit.fr.md": translated };
+    const dir = fixture({ main: ["spec"] }, files);
+    assert.deepEqual((await readReleaseFolder(dir)).manifest.main, ["spec"]);
+    for (const [path, text] of Object.entries(files)) assert.equal(readFileSync(join(dir, path), "utf8"), text);
   });
 });
 

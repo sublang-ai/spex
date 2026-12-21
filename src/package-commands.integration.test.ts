@@ -2819,6 +2819,7 @@ test("cli-26: retained translations need the original structure before refresh, 
   for (const [text, causes] of [
     [localized.replace("# translated: Hello", "# other: Hello"), [/first heading.*# translated: <Title>|H1 identifier.*other/]],
     [localized.replace("## 意图\n", "").replace("## 验证\n", ""), [/missing required.*Intent/, /missing required.*Verification/]],
+    [original.replace("## Intent", "## Intention").replace("## Verification", "## Vérification"), [/missing required.*Intent/, /missing required.*Verification/]],
   ] as const) {
     writeFileSync(join(dir, translation), text);
     const before = stamps(dir);
@@ -2857,6 +2858,12 @@ test("cli-26: absent same-file items fail export and publication while missing p
   assert.deepEqual(stamps(dir), before, "[cli-23] an absent same-file target is refused before export writes");
   await makeRelease(join(dir, "spex-packages/acme/hello"), manifestOf("acme/hello", "0.1.0", ["spec"]), { "spec/hello.md": missing });
   const held = stamps(dir);
+  for (const extra of [[], ["--spec", "specs/packages/hello.md"]]) {
+    const refreshed = await spex(dir, "export", "acme/hello", ...extra);
+    assert.equal(refreshed.code, 1, refreshed.stdout + refreshed.stderr);
+    assert.match(refreshed.stderr, /specs\/packages\/hello\.md.*hello-9/);
+    assert.deepEqual(stamps(dir), held, "[cli-23] explicit and discovered refresh refuse absent same-file targets without writes");
+  }
   const uploads = registry.script.requests.filter((request) => request.startsWith("PUT "));
   for (const extra of [["--dry-run"], []]) {
     const ran = await spexAt(PUBLISHER, dir, "publish", "acme/hello", ...extra);
@@ -2894,6 +2901,24 @@ test("cli-26: absent same-file items fail export and publication while missing p
   assert.match(refreshed.stderr, /tools-77/);
   assert.doesNotMatch(refreshed.stderr, /dependencies/);
   assert.equal(readFileSync(meta, "utf8"), declared);
+});
+
+test("cli-26: enclosed section links pass initial export, both refresh forms, preview and publication", async () => {
+  const dir = project();
+  writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+  await ok(dir, "scaffold");
+  const text = SPEC_MD.replaceAll("hello", "section-link") + "\n[[verification](#verification)]\n";
+  writeFileSync(join(dir, "specs/packages/section-link.md"), text);
+  await ok(dir, "lint");
+  await ok(dir, "export", "acme/section-link", "--spec", "specs/packages/section-link.md");
+  const folder = join(dir, "spex-packages/acme/section-link");
+  writeFileSync(join(folder, "spec/section-link.fr.md"), text);
+  await ok(dir, "export", "acme/section-link", "--spec", "specs/packages/section-link.md");
+  await ok(dir, "export", "acme/section-link");
+  await okAt(PUBLISHER, dir, "publish", "acme/section-link", "--dry-run");
+  await okAt(PUBLISHER, dir, "publish", "acme/section-link");
+  assert.equal(readFileSync(join(folder, "spec/section-link.md"), "utf8"), text);
+  assert.equal(readFileSync(join(folder, "spec/section-link.fr.md"), "utf8"), text);
 });
 
 test("cli-26: leading spec BOMs survive publication bytes but not exported or placed derivations, and author and consumer lint pass", async () => {

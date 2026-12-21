@@ -441,7 +441,8 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
           const name = await env.registryName(instance);
           const login = await env.tokenAt(instance).catch(() => undefined) === null ? " — if private, run spex login" : "";
           for (const skip of result.skipped) {
-            warnings.push(`Warning: ${skip.name} ${skip.version} skipped — its dependency ${skip.dependency}@${skip.requirement} may be missing or private at ${name}${login}`);
+            const reason = skip.requiredBy ? `via ${skip.requiredBy.name}@${skip.requiredBy.version}, dependency` : "its dependency";
+            warnings.push(`Warning: ${skip.name} ${skip.version} skipped — ${reason} ${skip.dependency}@${skip.requirement} may be missing or private at ${name}${login}`);
           }
         }
       } catch (error) {

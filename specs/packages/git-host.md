@@ -39,6 +39,7 @@ The shared sign-in client shall bind each authorization, device, token, refresh 
 
 - registry sign-in reads its account through the registry account API, acquires no host description or Git origin, and registers no Space;
 - an unexpected or malformed device, token or account reply retains its HTTP status for diagnosis and does not invalidate a stored credential;
+- HTTP 429 and server failures use their status even with an absent or malformed error body, preserve the stored pair and retain the rate limit's `Retry-After` hold; HTTP 501 without an `internal_error` or `provider_unavailable` service error remains an unexpected reply identifying an unsupported endpoint;
 - sign-out removes the local credential even when revocation fails and reports confirmed revocation to callers requesting the outcome only on a final HTTP 204 from the revoke endpoint;
 - refresh, refusal and sign-out affect only the selected purpose's credential, even when both share an origin, and use the complete pair that the call used [[storage-66](storage.md#storage-66)], including when a registry caller reports a refusal.
 
@@ -50,6 +51,7 @@ When a real shared-client integration runs against an HTTP service fixture at on
 
 - Space and registry grants survive each other's login, refresh and logout. Legacy credentials are Space-only, each auth request carries its scope, registry login asks no host API and a refused registry grant leaves Space usable [[git-host-31](#git-host-31)].
 - Unexpected account and refresh replies preserve the pair. Only a confirmed revoke, including one after refresh, reports remote sign-out [[git-host-31](#git-host-31)].
+- HTML and empty HTTP 429 and server failures preserve the pair and status, rate limits hold subsequent requests for `Retry-After`, and device polling recovers after a temporary server failure; an HTML HTTP 501 remains an unexpected reply [[git-host-31](#git-host-31)] [[git-host-40](#git-host-40)].
 - Through the device endpoint, approval returns the selected account and stores its pair, while denial or expiry stores nothing [[git-host-40](#git-host-40)].
 - A scoped request for a Git credential returns the origin-specific transport credential only on success [[git-host-41](#git-host-41)].
 
