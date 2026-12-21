@@ -53,6 +53,7 @@ import { canonicalOrigin, instanceFolder, parseOrigin } from "../instance.js";
 import { BUILTIN_PACKAGE_NAME, writeExcludeBlock } from "./exports.js";
 import { portablePathIssues, sha256Hex, type ReleaseManifest } from "./format.js";
 import { parseRequests } from "./requests.js";
+import { checkRequirements, localManifest } from "./requirements.js";
 import { captureFolder } from "./capture.js";
 import { requireCurrentPackages } from "./current.js";
 import type { GitCredential, GitSource } from "./git-source.js";
@@ -60,7 +61,7 @@ import { INSTALL_RECORD, InstalledTreeBusyError, installRecord, missingPathSourc
 import { isGitSource, isPathSource, isRegistrySource, lockStaleness, parseLockValue, type Lock, type LockedFile, type RegistrySourceLock, type Resolution } from "./lock.js";
 import { ownFolderIssue, ownPathIssue, ownPathMessage, type OwnPathIssue } from "./own-paths.js";
 import { readVersionResource, RegistryError, registryHost, type RegistrySource, type VersionResource } from "./registry.js";
-import { parseManifestText, readReleaseManifestSync, validateRelease } from "./release.js";
+import { readReleaseManifestSync, validateRelease } from "./release.js";
 import { isVersion } from "./semver.js";
 import { DigestError, type ContentStore } from "./store.js";
 import { unpackRelease } from "./archive.js";
@@ -445,22 +446,18 @@ function manifestMismatch(name: string, resolution: Resolution, manifest: Releas
 /** Inspection can explain an edited version even offline. It must not
  * adopt or remove any stored file, or trust bytes at the wrong digest. */
 export function storedManifestMismatch(store: ContentStore, name: string, resolution: Resolution): LockMismatchError | undefined {
-  const meta = resolution.files.find((file) => file.path === "meta.yaml");
-  if (!meta) return undefined;
-  try {
-    const bytes = store.readVerified(meta.sha256);
-    if (!bytes) return undefined;
-    const { manifest } = parseManifestText(bytes.toString("utf8"));
-    if (manifest) return manifestMismatch(name, resolution, manifest);
-  } catch { /* No readable manifest to compare. */ }
+  const manifest = localManifest(resolution, undefined, store);
+  if (manifest) return manifestMismatch(name, resolution, manifest);
 }
 
 /** Validate bytes copied from every source, including a fully warm store. */
-function validateStaged(root: string, name: string, resolution: Resolution): void {
+function validateStaged(root: string, name: string, resolution: Resolution): ReleaseManifest {
   const data = new Map(resolution.files.map((file) => [file.path, readFileSync(join(root, ...file.path.split("/")))]));
   if (data.size !== resolution.files.length) throw new InstallError(name, `${name}: repeated locked file; nothing was installed`);
-  const mismatch = manifestMismatch(name, resolution, validateRelease(data, name));
+  const manifest = validateRelease(data, name);
+  const mismatch = manifestMismatch(name, resolution, manifest);
   if (mismatch) throw mismatch;
+  return manifest;
 }
 
 /** Fetch a registry package's missing files from one registry, each
@@ -599,7 +596,7 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
   const requestsText = options.requestsText !== undefined
     ? options.requestsText
     : existsSync(join(root, "spex.yaml")) ? readFileSync(join(root, "spex.yaml"), "utf8") : null;
-  if (requestsText !== null) parseRequests(requestsText);
+  const requests = requestsText === null ? null : parseRequests(requestsText);
   const staleness = lockStaleness(lock, requestsText, (path) => (pathRoot === null ? null : readPathManifest(join(pathRoot, ...path.split("/")))));
   if (staleness.stale) return { installed: [], missingPaths, stale: staleness.reasons, unchanged: true, engineKept: [] };
 
@@ -616,12 +613,31 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
   // from an earlier install as Git ignores them.
   excludeEngineLinks(pathRoot, playbooks, confined);
   if (confined && pathRoot !== null) await assertConfined(lock, pathRoot);
-  if (engine !== undefined) linkPathSources(playbooks, engine);
   const target = installedDir(root);
   const tree = () => lstatSync(target, { bigint: true, throwIfNoEntry: false })?.ino;
   const prior = tree();
   let record = installRecord(lock);
-  if (treeMatches(target, lock, record)) {
+  function checkBeforeUse(manifests: ReadonlyMap<string, ReleaseManifest>): void {
+    // A missing request file already made the lock stale above.
+    const { problems } = checkRequirements(lock, requests!, manifests);
+    for (const [name, message] of problems) throw new LockMismatchError(name, message);
+    if (engine !== undefined) linkPathSources(playbooks, engine);
+  }
+  // The install record binds the files, not the requests or required-by.
+  // Even a matching tree needs the same check as a new one.
+  function reusable(snapshot: Lock): boolean {
+    if (!treeMatches(target, snapshot, record)) return false;
+    const manifests = new Map<string, ReleaseManifest>();
+    for (const [name, entry] of Object.entries(snapshot.packages)) {
+      if (isPathSource(entry.source)) continue;
+      const manifest = localManifest(entry, join(target, name));
+      if (!manifest) return false;
+      manifests.set(name, manifest);
+    }
+    checkBeforeUse(manifests);
+    return true;
+  }
+  if (reusable(lock)) {
     // Installed already, by this app or an earlier one: each playbook is
     // prepared in place, where an earlier app left a module carrying the
     // engine it was bundled with.
@@ -645,7 +661,7 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
   if (left.length > 0) {
     const kept = lockWithout(lock, left);
     record = installRecord(kept);
-    if (treeMatches(target, kept, record)) {
+    if (reusable(kept)) {
       const engineKept = await prepareInstalled(target, placed, engine, (folder) => folder, true);
       return { installed: [], missingPaths, unchanged: true, engineKept, left };
     }
@@ -656,6 +672,7 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
   let engineKept: InstallReport["engineKept"];
   try {
     mkdirSync(staging, { recursive: true });
+    const manifests = new Map<string, ReleaseManifest>();
     for (const name of placed) {
       const resolution = lock.packages[name]!;
       const root = join(staging, ...name.split("/"));
@@ -669,8 +686,9 @@ export async function install(options: InstallOptions): Promise<InstallReport> {
           throw error;
         }
       }
-      validateStaged(root, name, resolution);
+      manifests.set(name, validateStaged(root, name, resolution));
     }
+    checkBeforeUse(manifests);
     engineKept = await prepareInstalled(staging, placed, engine, (folder) => join(target, relative(staging, folder)));
     writeFileSync(join(staging, INSTALL_RECORD), JSON.stringify(record));
     await options.beforeReplace?.();

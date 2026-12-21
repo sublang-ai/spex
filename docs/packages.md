@@ -173,6 +173,14 @@ checked against the digests in `spex.lock` and kept once in the home's
 `store/`, then copied into `.spex/packages/`, as npm copies from its
 cache, so a folder's installed files are its own.
 
+After a merge, a lock can still match `spex.yaml` yet lack a dependency,
+select an incompatible version or list the wrong parents in `required-by`.
+`spex install` checks the locked releases before replacing installed files
+or placed copies. `spex list` reports disagreements it can verify locally
+and shows the affected packages as `not installed`. Restore a known good
+`spex.lock` from Git or run `spex update` and review the resulting lock.
+You don't need to add a transitive dependency to `spex.yaml` to repair it.
+
 If the registry hides the whole package, run `spex login` or ask its
 owner for access. If it lists the package but the locked version
 is gone, or the release record disagrees with

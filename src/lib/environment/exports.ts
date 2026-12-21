@@ -59,6 +59,8 @@ import { currentPackages, readInputs, requireCurrentPackages, type CurrentPackag
 import { playbookModuleCandidates } from "./release.js";
 import { isPathSource, resolutionVersion, type Lock, type Resolution, type SourceLock, type Staleness } from "./lock.js";
 import type { Requests } from "./requests.js";
+import { checkRequirements, localManifest } from "./requirements.js";
+import type { ContentStore } from "./store.js";
 import { placedMarker, readPlacedMarker } from "./marker.js";
 import { PLACED_RECORD, parsePlacedRecord, placedRecordPath, serializePlacedRecord, writePlacedRecord, type PlacedSpec } from "./placed-record.js";
 
@@ -1084,6 +1086,9 @@ export interface EnvironmentInspection {
   lock: Lock | null;
   /** Null means there is no lock to compare. */
   staleness: Staleness | null;
+  /** Disagreements in a lock whose request digest is still current,
+   * keyed by the missing or inconsistent package. */
+  dependencyIssues?: ReadonlyMap<string, string>;
   packages: Map<string, {
     source: SourceLock;
     /** A Git commit has no known package version until its release is here. */
@@ -1103,6 +1108,7 @@ export function inspectEnvironment(root: string, options: {
   workingFolder?: string | null;
   pathRoot?: string | null;
   userHome?: string | null;
+  store?: ContentStore;
 } = {}): EnvironmentInspection {
   const inputs = readInputs(root);
   const { read, lock } = inputs;
@@ -1116,15 +1122,28 @@ export function inspectEnvironment(root: string, options: {
   const current = currentPackages(root, lock, pathRoot, inputs);
   result.staleness = current.staleness;
   result.missingPaths = missingPathSources(lock, pathRoot);
+  const manifests = new Map<string, CurrentRelease["manifest"]>();
   for (const [name, resolution] of Object.entries(lock.packages)) {
     const { source } = resolution;
     const release = current.releases.get(name);
     const live = isPathSource(source);
+    if (!live && !current.staleness.stale) {
+      const manifest = localManifest(resolution, release?.dir, options.store);
+      if (manifest) manifests.set(name, manifest);
+    }
     result.packages.set(name, {
       source,
       version: resolutionVersion(resolution) ?? release?.manifest.version ?? null,
       state: release ? "installed" : live || current.recorded.has(name) ? "files missing" : "not installed",
     });
+  }
+  if (read && !current.staleness.stale) {
+    const { problems, affected } = checkRequirements(lock, read.requests, manifests);
+    if (problems.size) result.dependencyIssues = problems;
+    for (const name of affected) {
+      const entry = result.packages.get(name);
+      if (entry) entry.state = "not installed";
+    }
   }
   if (workingFolder !== null) result.specs = inspectSpecs(root, current);
   const home = workingFolder ?? options.userHome;

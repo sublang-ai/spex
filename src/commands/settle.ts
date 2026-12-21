@@ -612,13 +612,14 @@ function waitingAdvice(name: string, placements: readonly SpecPlacement[], lock:
 /** The lines beneath a package of its provided spec (cli-2, cli-4,
  * cli-6): where it stands, then one line per package its links wait
  * for, with the next step for that package. */
-export function specLines(placements: readonly SpecPlacement[], lock: Lock, name: string, indent = "  "): string[] {
+export function specLines(placements: readonly SpecPlacement[], lock: Lock, name: string, indent = "  ", dependencyIssues?: ReadonlyMap<string, string>): string[] {
   return placements.filter((placement) => placement.name === name).flatMap((placement) => {
     const lines = [`${indent}${specText(placement, lock)}`];
     const fallback = languageFallback(placement);
     if (fallback) lines.push(indent + fallback);
     for (const wait of placement.waiting) {
-      lines.push(`${indent}${wait.count === 1 ? "1 link waits" : `${wait.count} links wait`} for ${waitingAdvice(wait.name, placements, lock)}`);
+      const advice = dependencyIssues?.has(wait.name) ? `${wait.name} — repair spex.lock` : waitingAdvice(wait.name, placements, lock);
+      lines.push(`${indent}${wait.count === 1 ? "1 link waits" : `${wait.count} links wait`} for ${advice}`);
     }
     return lines;
   });

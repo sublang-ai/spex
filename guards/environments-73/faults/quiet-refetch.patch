@@ -3,7 +3,7 @@ Plants a quiet repair: where a stored file no longer matches its digest when the
 diff --git a/src/lib/environment/install.ts b/src/lib/environment/install.ts
 --- a/src/lib/environment/install.ts
 +++ b/src/lib/environment/install.ts
-@@ -584,8 +584,10 @@
+@@ -682,8 +682,10 @@
          try {
            store.copy(file.sha256, file.executable, to, `${name} ${file.path}`);
          } catch (error) {
@@ -15,4 +15,4 @@ diff --git a/src/lib/environment/install.ts b/src/lib/environment/install.ts
 +          store.copy(file.sha256, file.executable, to, `${name} ${file.path}`);
          }
        }
-       validateStaged(root, name, resolution);
+       manifests.set(name, validateStaged(root, name, resolution));

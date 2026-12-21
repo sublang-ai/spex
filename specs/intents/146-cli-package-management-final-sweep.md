@@ -9,8 +9,9 @@ In progress (2026-12-20).
 Task 1 established the baseline for all 54 findings.
 Task 2 corrected F26 and verified both dependency graphs.
 Task 3 corrected F01, F02 and F35 and verified publication and placement in both languages.
+Task 4 corrected F17 and F27 and verified refusal and repair of incomplete or inconsistent locks.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 4–25, independent review of the complete change and delivery remain pending.
+Tasks 5–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -43,7 +44,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 ### Medium
 
 3. [x] F01, F02, F35 — Check translation structure, item identity and citation targets through export, publication and consumer lint. Handle leading byte order marks in original and translated specs without changing published bytes [[environments-1](../packages/environments.md#environments-1)] [[environments-41](../packages/environments.md#environments-41)].
-4. [ ] F17, F27 — Check lock completeness, dependency ranges and parents before replacement. Cover inspection, preservation of installed and placed files, and repair by update [[environments-7](../packages/environments.md#environments-7)] [[environments-64](../packages/environments.md#environments-64)].
+4. [x] F17, F27 — Check lock completeness, dependency ranges and parents before replacement. Cover inspection, preservation of installed and placed files, and repair by update [[environments-7](../packages/environments.md#environments-7)] [[environments-64](../packages/environments.md#environments-64)].
 5. [ ] F18, F19 — Prevent requests and remedies that point into the managed tree. Diagnose blocked placement paths and restore failed edits without overwriting concurrent changes [[cli-2](../packages/cli.md#cli-2)].
 6. [ ] F28, F51 — Report Git commit and version moves and actual skill placements and removals on update, including unchanged versions [[cli-5](../packages/cli.md#cli-5)].
 7. [ ] F48, F49 — Allow account commands and registry discovery during a format 1 upgrade while preserving required review of package inputs. Link actionable upgrade guidance [[cli-25](../packages/cli.md#cli-25)] [[environments-80](../packages/environments.md#environments-80)].
@@ -208,6 +209,17 @@ The local registry replay and the packed CLI tests in `package-commands.integrat
 | F01 | `release.ts` checks each translation's title and sections with the original's rules and compares item IDs [[environments-1](../packages/environments.md#environments-1)]. Refresh, preview and upload refused a wrong identifier and missing sections by path without writes. The corrected Chinese spec passed consumer lint. |
 | F02 | The same check rejects a missing same-file item by ID. `export.ts` and `citations.ts` warn for a missing local peer item while keeping its address and leaving dependencies alone [[environments-42](../packages/environments.md#environments-42)]. After correcting the ID, the link waited until the peer was added and lint passed before and after. |
 | F35 | `markdown.ts` supplies the same text to lint and citation rewriting [[lint-10](../packages/lint.md#lint-10)]. Original and translated files retained their leading byte order marks through publication. Exported original and placed text omitted them. Author and consumer lint passed in both languages. |
+
+### Task 4 results for locked installations
+
+Both failures remained at `ce080fb7` after #505 and #509.
+The shared check in `src/lib/environment/requirements.ts` compares requests and verified manifests with the lock before reuse or replacement [[environments-7](../packages/environments.md#environments-7)].
+The integration cases in `environment-contract.integration.test.ts` and `package-registry.integration.test.ts` cover inspection, refusal and repair [[environments-21](../packages/environments.md#environments-21)] [[cli-18](../packages/cli.md#cli-18)].
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F17 | Removing rules from kit's lock now stops install before any removal. List explains the missing dependency without suggesting a bare add [[cli-6](../packages/cli.md#cli-6)]. The local registry replay preserved both an untouched and an edited placed spec. Update restored rules 1.1.0. |
+| F27 | With cold and warm stores, install refused missing c, c 2.0.0 outside b's range with or without b recorded, and c 1.2.0 with a recorded instead of b. Inspection withheld installed status along the affected chain using local evidence [[environments-64](../packages/environments.md#environments-64)]. Update restored c 1.2.0 with b as parent. Each repaired lock installed again unchanged. |
 
 ### Review and delivery after implementation
 

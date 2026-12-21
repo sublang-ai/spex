@@ -56,9 +56,9 @@ export const list: Command = async (args) => {
   parsed("list", args, {}, { min: 0, max: 0 });
   const env = new Environment();
   let inspection;
-  try { inspection = inspectEnvironment(env.root); }
+  try { inspection = inspectEnvironment(env.root, { store: env.store }); }
   catch (error) { throw inputRefusal(error, env.requestsFile); }
-  const { requests, lock, packages, specs, staleness } = inspection;
+  const { requests, lock, packages, specs, staleness, dependencyIssues } = inspection;
   if (staleness?.stale && staleness.legacyFolders) {
     throw new Refusal(staleness.legacyFolders.map((path) => legacyFolder(path).message).join("\n"));
   }
@@ -124,13 +124,17 @@ export const list: Command = async (args) => {
       const requiredBy = resolution.requiredBy.length > 0 ? `for ${resolution.requiredBy.join(", ")}` : "";
       return [name, packages.get(name)!.version ?? "?", sourceLabel(name, resolution), requiredBy, packages.get(name)!.state];
     }));
-    lines.push("Installed", ...names.flatMap((name, at) => [rows[at]!, ...specLines(specs, lock, name, "    ")]));
+    lines.push("Installed", ...names.flatMap((name, at) => [rows[at]!, ...specLines(specs, lock, name, "    ", dependencyIssues)]));
     lines.push(...await yankLines(env, origin, lock, { selected }));
   }
   const skills = names.flatMap((name) => skillPlaces(env.root, lock, name, packages.get(name)!.state, inspection).map((place) => [place.skill, placeText(place)]));
   if (skills.length > 0) lines.push("Skills for agents", ...table(skills));
-  const remedies = [...problems.filter((problem) => problem !== undefined), ...missing];
-  if (remedies.length) lines.push(...remedies);
+  // Keep a more specific inventory or registry diagnosis for the same
+  // package, including a locked version contradicted by its manifest.
+  const remedies = new Map<string, string>();
+  for (const [name, message] of dependencyIssues ?? []) remedies.set(name, `${message} — ${LOCK_RECOVERY}`);
+  problems.forEach((problem, index) => { if (problem) remedies.set(names[index]!, problem); });
+  if (remedies.size || missing.length) lines.push(...remedies.values(), ...missing);
   else if (staleness?.stale) lines.push(staleLine(staleness));
   // A lock that stands with files an install places not in place, as
   // after a clone; the built-in waits for the Spex app (cli-4), and a

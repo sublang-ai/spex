@@ -37,8 +37,10 @@ import {
   gitSource,
   gunzip,
   install,
+  inspectEnvironment,
   InstallError,
   InstalledTreeBusyError,
+  LockMismatchError,
   lockStoreKeys,
   moduleLocations,
   ORGS_TIMEOUT_MS,
@@ -738,6 +740,74 @@ test("environments-20: the lock is exactly its encoding, and a second home insta
   // A second install of the same lock changes nothing.
   const again = await installAsOnDisk({ root: second.clone, lock: secondLock, store: second.store, cache: second.cache, registry: client, git: gitSource(second.cache), pathRoot: null });
   assert.equal(again.unchanged, true);
+});
+
+test("environments-21: lock requirements hold before reuse or replacement, including cycles and cold stores", async () => {
+  const a = "acme/cycle-a", b = "acme/cycle-b", c = "acme/leaf", other = "acme/independent";
+  await publishSimple(a, "1.0.0", { [b]: "^1.0.0" });
+  await publishSimple(b, "1.0.0", { [a]: "^1.0.0", [c]: "~1.0.0" });
+  await publishSimple(c, "1.0.0");
+  await publishSimple(c, "2.0.0");
+  await publishSimple(other, "1.0.0");
+  await publishSimple(other, "2.0.0");
+  const text = requestsYaml({ [a]: { version: "1.0.0" }, [other]: { version: "1.0.0" } });
+  const home = makeHome();
+  const good = locked(await resolveText(home.clone, text));
+  const donor = locked(await resolveText(makeHome().clone, requestsYaml({ [c]: { version: "2.0.0" }, [other]: { version: "2.0.0" } })));
+  const installAt = (h: Home, lock: Lock) => installAsOnDisk({
+    root: h.clone, store: h.store, cache: h.cache, registry: client, git: gitSource(h.cache), lock, pathRoot: null,
+  });
+  await writeLock(join(home.clone, "spex.lock"), good);
+  await installAt(home, good);
+  assert.equal((await installAt(home, good)).unchanged, true);
+  assert.equal(inspectEnvironment(home.clone).packages.get(a)?.state, "installed");
+
+  const cases: [label: string, affected: string, damage: (lock: Lock) => void, cause: RegExp][] = [
+    ["missing", c, (lock) => { delete lock.packages[c]; }, /cycle-b 1\.0\.0.*leaf ~1\.0\.0.*missing/],
+    ["version", c, (lock) => { lock.packages[c] = { ...donor.packages[c]!, requiredBy: [b] }; }, /cycle-b 1\.0\.0.*leaf ~1\.0\.0.*2\.0\.0/],
+    ["parent", c, (lock) => { lock.packages[c]!.requiredBy = [a]; }, /cycle-b.*leaf ~1\.0\.0.*required-by.*cycle-a/],
+    ["extra parent", c, (lock) => { lock.packages[c]!.requiredBy = [a, b]; }, /cycle-a.*required-by.*leaf/],
+    ["missing request", other, (lock) => { delete lock.packages[other]; }, /spex\.yaml.*independent 1\.0\.0.*missing/],
+    ["incompatible request", other, (lock) => { lock.packages[other] = donor.packages[other]!; }, /spex\.yaml.*independent 1\.0\.0.*2\.0\.0/],
+  ];
+  for (const [label, affected, damage, cause] of cases) {
+    const lock = structuredClone(good);
+    damage(lock);
+    for (const h of [home, makeHome()]) {
+      mkdirSync(h.clone, { recursive: true });
+      writeFileSync(join(h.clone, "spex.yaml"), text);
+      await writeLock(join(h.clone, "spex.lock"), lock);
+      const before = snapshot(h.clone);
+      registry.script.clearRequests();
+      await assert.rejects(installAt(h, lock), (error) => error instanceof LockMismatchError && cause.test(error.message), label);
+      const state = inspectEnvironment(h.clone, { store: h.store });
+      assert.match(state.dependencyIssues?.get(affected) ?? "", cause);
+      if (h === home && affected === c) {
+        assert.equal(state.packages.get(other)?.state, "installed");
+        for (const name of [a, b]) assert.equal(state.packages.get(name)?.state, "not installed");
+      }
+      assert.deepEqual(snapshot(h.clone), before, label);
+      assert.ok(!registry.script.requests.some((request) => /^GET \/api\/v1\/packages\/[^/]+\/[^/]+$/.test(request)));
+    }
+  }
+});
+
+test("environments-21: a missing path source still imposes its locked dependencies", async () => {
+  const home = makeHome();
+  const folder = scratchDir("spex-live-");
+  await publishSimple("acme/needed", "1.0.0");
+  await makeRelease(join(folder, "kit"), manifestOf("acme/path-kit", "1.0.0", ["skills/kit"], { "acme/needed": "^1.0.0" }), skillFiles("kit"));
+  const text = requestsYaml({ "acme/path-kit": { path: "kit" } });
+  const lock = locked(await resolveText(home.clone, text, { workingFolder: folder }));
+  delete lock.packages["acme/needed"];
+  await writeLock(join(home.clone, "spex.lock"), lock);
+  registry.script.clearRequests();
+  const report = inspectEnvironment(home.clone, { pathRoot: null });
+  assert.match(report.dependencyIssues?.get("acme/needed") ?? "", /path-kit 1\.0\.0.*needed \^1\.0\.0.*missing/);
+  await assert.rejects(installAsOnDisk({ root: home.clone, store: home.store, cache: home.cache,
+    registry: client, git: gitSource(home.cache), lock, pathRoot: null }), LockMismatchError);
+  assert.deepEqual(registry.script.requests, []);
+  assert.equal(existsSync(join(home.clone, ".spex/packages")), false);
 });
 
 test("environments-21: files land with bytes and flags as copies from a store keeping each once, verified, atomic, collected", async () => {

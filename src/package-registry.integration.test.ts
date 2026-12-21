@@ -95,6 +95,99 @@ async function refused(fixture: Fixture, args: string[], cause: string): Promise
   return result;
 }
 
+for (const change of ["missing dependency", "incompatible dependency with parent", "incompatible dependency without parent", "omitted required-by parent", "incorrect required-by parent"] as const) {
+  test(`cli-18: locked dependency closure rejects ${change} without losing installed or placed files and update repairs it`, async () => {
+    const f = await fixture();
+    const a = "acme/closure-a";
+    const b = "acme/closure-b";
+    const c = "acme/closure-c";
+    const versions = { [a]: "1.0.0", [b]: "1.1.0", [c]: "1.2.0" };
+    mkdirSync(join(f.dir, "specs"));
+    const seedSpec = (name: string, version: string, dependencies: Record<string, string> = {}): void => {
+      const pkg = name.split("/")[1]!;
+      const citation = name === b ? ` [[closure-c-1](spex:${c}#closure-c-1)]` : "";
+      const spec = `# ${pkg}: Closure fixture\n\n## Intent\n\nA dependency fixture.\n\n## External Behavior\n\n### ${pkg}-1\n\nThe package shall stand${citation}.\n\n## Verification\n\n### ${pkg}-2\n\nThe suite shall check the package [[${pkg}-1](#${pkg}-1)].\n`;
+      f.registry.script.seed(name, version, packFiles(pkg, [
+        { path: "meta.yaml", executable: false, data: Buffer.from(stringify({ ...manifest(name, version, 3, "Closure fixture"), main: ["spec"], dependencies })) },
+        { path: `spec/${pkg}.md`, executable: false, data: Buffer.from(spec) },
+      ]));
+    };
+    seedSpec(a, versions[a]!, { [b]: "^1.0.0" });
+    seedSpec(b, versions[b]!, { [c]: "^1.1.0" });
+    seedSpec(c, versions[c]!);
+    seedSpec(c, "2.0.0");
+    await ok(f, "add", `${a}@1.0.0`);
+    const path = join(f.dir, "spex.lock");
+    const good = readFileSync(path, "utf8");
+    const lock = parse(good);
+    const requests = readFileSync(join(f.dir, "spex.yaml"), "utf8");
+    for (const name of [a, b, c] as const) {
+      const meta = lock.packages[name].files.find((file: LockedFile) => file.path === "meta.yaml")!;
+      assert.equal(parse(readFileSync(join(f.home, "store", meta.sha256), "utf8")).version, versions[name], "the locked manifests are stored locally");
+      assert.match(readFileSync(join(f.dir, "specs", "packages", `${name.split("/")[1]}.md`), "utf8"), /Placed by Spex/);
+    }
+    assert.match(readFileSync(join(f.dir, "specs", "packages", "closure-b.md"), "utf8"), /\[\[closure-c-1\]\(closure-c\.md#closure-c-1\)\]/);
+    if (change.startsWith("incompatible")) {
+      // Use a complete, genuine second lock, so the conflicting version
+      // and its file inventory are independently valid and already stored.
+      const other = { ...f, dir: mkdtempSync(join(SCRATCH, "closure-other-")) };
+      writeFileSync(join(other.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages: {} }));
+      await ok(other, "add", `${c}@2.0.0`);
+      lock.packages[c] = parse(readFileSync(join(other.dir, "spex.lock"), "utf8")).packages[c];
+      if (change === "incompatible dependency with parent") lock.packages[c]["required-by"] = [b];
+      else assert.deepEqual(lock.packages[c]["required-by"], []);
+    } else if (change === "missing dependency") delete lock.packages[c];
+    else lock.packages[c]["required-by"] = change === "omitted required-by parent" ? [] : [a];
+    writeFileSync(path, stringify(lock));
+    assert.equal(lock.requests, parse(good).requests, "the edited lock retains the matching requests digest");
+    const previous = snapshot(f.dir);
+    for (const command of ["list", "install"]) {
+      f.registry.script.clearRequests();
+      const result = await run(f, command);
+      const message = result.stdout + result.stderr;
+      assert.equal(result.code, command === "list" ? 0 : 1, `${change}: ${message}`);
+      assert.match(message, /acme\/closure-b.*1\.1\.0/);
+      assert.ok(message.includes(c) && message.includes("^1.1.0"), message);
+      assert.match(message, /restore spex\.lock from Git|restor.*spex\.lock.*Git/i);
+      assert.match(message, /spex update/);
+      if (change === "missing dependency") assert.match(message, /missing|absent|not (?:in|locked)|no (?:entry|locked)/i);
+      else if (change.startsWith("incompatible")) assert.match(message, /2\.0\.0/);
+      else assert.match(message, /required-by/);
+      assert.doesNotMatch(message, /spex add acme\/closure-c|Not installed yet.*spex install|(?:Error|TypeError):|\n\s+at /i);
+      if (command === "list") {
+        for (const name of [a, b]) {
+          const row = result.stdout.split("\n").find((line) => line.includes(name) && line.includes("from the registry"));
+          assert.ok(row?.includes("not installed"), `${name}'s broken dependency chain: ${result.stdout}`);
+        }
+      } else {
+        assert.match(result.stderr, /^spex install:/);
+        assert.equal(f.registry.script.requests.length, 0, "stored manifests let install refuse without registry access or resolution");
+      }
+      assert.ok(!f.registry.script.requests.some((request) => /^GET \/api\/v1\/packages\/[^/]+\/[^/]+$/.test(request)), `${command} reads no version index`);
+      assert.deepEqual(snapshot(f.dir), previous, `${command} preserves the lock, installed tree, placed specs and placement record`);
+    }
+    await ok(f, "update");
+    assert.equal(readFileSync(path, "utf8"), good, "update restores the exact complete lock");
+    assert.equal(readFileSync(join(f.dir, "spex.yaml"), "utf8"), requests);
+    const repaired = parse(readFileSync(path, "utf8"));
+    for (const [name, parents] of [[a, []], [b, [a]], [c, [b]]] as const) {
+      assert.equal(repaired.packages[name].source.version, versions[name]);
+      assert.deepEqual(repaired.packages[name]["required-by"], parents);
+    }
+    const listing = await ok(f, "list");
+    for (const name of [a, b, c]) {
+      const row = listing.split("\n").find((line) => line.includes(name) && line.includes("from the registry"));
+      assert.ok(row && /\binstalled\s*$/.test(row) && !row.includes("not installed"), listing);
+    }
+    assert.doesNotMatch(listing, /restore spex\.lock|spex update|spex add acme\/closure-c/);
+    const restored = snapshot(f.dir);
+    f.registry.script.clearRequests();
+    await ok(f, "install");
+    assert.equal(f.registry.script.requests.length, 0, "a repaired current lock installs without resolution");
+    assert.deepEqual(snapshot(f.dir), restored, "the recovered installation and placements remain stable");
+  });
+}
+
 test("cli-18: locked version failures name the release with warm and fresh homes and update repairs it", async () => {
   const f = await fixture();
   seed(f, "acme/tool");
