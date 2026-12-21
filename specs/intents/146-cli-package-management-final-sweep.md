@@ -23,8 +23,9 @@ Task 14 corrected F29 and F31 and verified conflict origins, requiring chains an
 Task 15 corrected F09, F10 and F15 and verified publication checks, build metadata advice and citation and dependency notices.
 Task 16 corrected F13, F14 and F54 and verified publication source selection, named previews and version repairs.
 Task 17 corrected F20, F21 and F53 and verified alias repairs and adoption of waiting specs while keeping local edits.
+Task 18 corrected F23 and F57 and verified package, skill and spec repair reports.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 18–25, independent review of the complete change and delivery remain pending.
+Tasks 19–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -74,7 +75,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 15. [x] F09, F10, F15 — Compare publication preview and upload for YAML tags, version length, build metadata and unavailable dependencies. Explain exact matching and what citations imply without inferring dependencies [[cli-9](../packages/cli.md#cli-9)] [[environments-42](../packages/environments.md#environments-42)].
 16. [x] F13, F14, F54 — Clarify publication source selection, empty folders, path requests, mistaken arguments and how to raise a version after refresh or a duplicate refusal [[cli-9](../packages/cli.md#cli-9)].
 17. [x] F20, F21, F53 — Identify the colliding alias and show how to take a waiting spec while preserving local edits [[cli-6](../packages/cli.md#cli-6)].
-18. [ ] F23, F57 — Report actual repairs and placements in add, install and list, including the first placement after scaffolding [[environments-92](../packages/environments.md#environments-92)].
+18. [x] F23, F57 — Report actual repairs and placements in add, install and list, including the first placement after scaffolding [[environments-92](../packages/environments.md#environments-92)].
 19. [ ] F24, F33, F52 — Explain downgrades, yanked replacements and incidental moves across commands. Distinguish newly locked packages from edits to requests [[cli-5](../packages/cli.md#cli-5)].
 20. [ ] F25, F32, F34 — Correct guidance for the project root, a leading `@`, dependency-only removal and a package argument to update [[cli-13](../packages/cli.md#cli-13)].
 21. [ ] F22, F36 — Check the upgrade advice against actual selections, aliases and sources. Replace placeholders and jargon and show when to migrate a path source [[cli-25](../packages/cli.md#cli-25)].
@@ -368,6 +369,15 @@ All three findings remained on `ce080fb7`. #505 preferred a saved provider for c
 | F20 | The collision report in `settle.ts` identifies each alias to the conflicting name and suggests changing it first [[cli-13](../packages/cli.md#cli-13)]. Both the skill and same-package playbook collisions refused without project changes. Changing only the offending mapping placed both names [[cli-18](../packages/cli.md#cli-18)]. |
 | F21 | After registry re-add from 1.1.0 to 2.0.0, the shared spec report in `settle.ts` named the edited file and explained how to take 2.0.0 on add, list and install [[cli-6](../packages/cli.md#cli-6)]. Moving it outside `specs/` and running `spex install` placed the new copy and preserved the saved edits [[cli-15](../packages/cli.md#cli-15)]. |
 | F53 | Folder update from 0.1.0 to 0.2.0, list and install gave the same guidance [[cli-5](../packages/cli.md#cli-5)] [[cli-6](../packages/cli.md#cli-6)]. The same steps preserved the edits and placed 0.2.0. The packed test also checks that the report warns first if moving the file would hand the path to another package [[cli-15](../packages/cli.md#cli-15)]. |
+
+### Task 18 results for repairs and placements
+
+Both findings remained on `ce080fb7`. #505 reported repairs on repeat add in general terms. #509 explained how to place a pending spec. Neither distinguished the files just placed from those already present. The package guide now explains that distinction.
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F23 | In `settle.ts` and `install.ts`, repeat add and install report the affected skills and agent folders and the spec paths written, including dependencies [[cli-2](../packages/cli.md#cli-2)] [[cli-4](../packages/cli.md#cli-4)]. List named the missing Claude copy beside the intact Agents copy and suggested `spex install` without writing [[cli-6](../packages/cli.md#cli-6)]. Deleting an installed kit file now reports installation of kit alone. Store-only deletion and a stale or missing lock already left both packages marked installed on main and still do [[cli-15](../packages/cli.md#cli-15)]. |
+| F57 | After scaffold and again after deletion, `install.ts` reported the spec path as placed while the package stayed installed [[cli-4](../packages/cli.md#cli-4)]. A repeat showed its location without claiming a write. The packed tests also cover a fresh clone and verify unchanged files on repeat [[cli-15](../packages/cli.md#cli-15)]. |
 
 ### Review and delivery after implementation
 

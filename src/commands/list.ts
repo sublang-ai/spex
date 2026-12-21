@@ -132,7 +132,7 @@ export const list: Command = async (args) => {
       const requiredBy = resolution.requiredBy.length > 0 ? `for ${resolution.requiredBy.join(", ")}` : "";
       return [name, packages.get(name)!.version ?? "?", sourceLabel(name, resolution), requiredBy, packages.get(name)!.state];
     }));
-    lines.push("Installed", ...names.flatMap((name, at) => [rows[at]!, ...specLines(specs, lock, name, "    ", dependencyIssues)]));
+    lines.push("Installed", ...names.flatMap((name, at) => [rows[at]!, ...specLines(specs, lock, name, { indent: "    ", dependencyIssues })]));
     lines.push(...await yankLines(env, origin, lock, { selected }));
   }
   const skills = names.flatMap((name) => skillPlaces(env.root, lock, name, packages.get(name)!.state, inspection));

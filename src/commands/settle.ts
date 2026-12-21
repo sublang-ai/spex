@@ -95,6 +95,8 @@ export interface Settled {
   resolved: boolean;
   lockWritten: boolean;
   install: InstallReport;
+  /** Packages that needed installation, excluding intact neighbours copied in the same swap. */
+  installedNow: ReadonlySet<string>;
   exported: ExportReport;
   warnings: string[];
 }
@@ -484,11 +486,20 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
     priorGitVersions.set(name, manifest?.version ?? "?");
   }
   let report: InstallReport;
+  const targetLock = lock;
+  const intact = new Set<string>();
   try {
     report = await install({
       root,
       lock,
       lockVersion,
+      // A repair replaces the whole tree. Check individual packages
+      // against the incoming lock while the old files still stand.
+      beforeReplace() {
+        for (const name of installedPackages(root, targetLock)) {
+          if (localManifest(targetLock.packages[name]!, join(installedDir(root), name))) intact.add(name);
+        }
+      },
       store: env.store,
       cache: env.cache,
       registry,
@@ -529,6 +540,7 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
   return {
     before, priorGitVersions, staleBefore, lock, requests: read?.requests ?? null, indexes,
     resolved: needsResolve, lockWritten, install: report, exported, warnings,
+    installedNow: new Set(report.installed.filter((name) => !intact.has(name))),
   };
 }
 
@@ -597,12 +609,13 @@ function standing(path: string): boolean {
 /** Where one exported skill of a package stands, read from the files:
  * the agent folders holding it as Spex's export, those a folder of the
  * reader's keeps it out of, and why it is placed nowhere (environments-8). */
-export interface SkillPlace { skill: string; placed: string[]; yours: string[]; blocked: string[]; why: string | null }
+export interface SkillPlace { skill: string; placed: string[]; yours: string[]; blocked: string[]; missing: string[]; why: string | null }
 
 export function skillPlaces(root: string, lock: Lock, name: string, state: PackageState, inspection?: EnvironmentInspection): SkillPlace[] {
   const resolution = lock.packages[name]!;
   const requests = inspection ? inspection.requests : readRequestsFile(join(root, "spex.yaml"))?.requests;
   const alias = requests?.packages[name]?.alias;
+  const canRepair = inspection && state === "installed" && !inspection.staleness?.stale && !inspection.dependencyIssues?.size;
   const skills = publicEntries(name, resolution.main, alias)
     .filter((entry) => entry.path !== "spec")
     .sort((a, b) => a.exportedName < b.exportedName ? -1 : a.exportedName > b.exportedName ? 1 : 0);
@@ -615,28 +628,38 @@ export function skillPlaces(root: string, lock: Lock, name: string, state: Packa
     const placed: string[] = [];
     const yours: string[] = [];
     const blocked: string[] = [];
+    const missing: string[] = [];
     for (const folder of folders) {
       if (playbook && !folder.playbooks) continue;
+      const destination = join(root, folder.folder, skill);
+      const managed = folder.skills.has(skill);
       if (folder.blocker) blocked.push(`${folder.blocker.cause} — ${folder.blocker.action}`);
-      else if (folder.skills.has(skill)) placed.push(folder.folder);
-      else if (standing(join(root, ...folder.folder.split("/"), skill))) yours.push(folder.folder);
+      else if (managed && existsSync(join(destination, "SKILL.md"))) placed.push(folder.folder);
+      else if (!managed && standing(destination)) yours.push(folder.folder);
+      else if (canRepair) missing.push(folder.folder);
     }
     let why: string | null = null;
     if (placed.length === 0) {
       why = yours.length > 0 ? `yours is in ${yours.join(", ")}`
         : state === "files missing" ? "files missing"
           : state === "not installed" ? (name === BUILTIN_PACKAGE_NAME ? "the Spex app installs it" : "not installed")
-            : blocked.length ? "placement blocked" : "spex install places it";
+            : blocked.length ? "placement blocked" : null;
     }
-    return { skill, placed, yours, blocked, why };
+    return { skill, placed, yours, blocked, missing, why };
   });
 }
 
 /** One skill's place as a line's cell: its folders, with those yours
  * keeps it out of, or `not placed` with why. */
 export function placeText(place: SkillPlace): string {
-  if (place.placed.length === 0) return `not placed: ${place.why ?? "spex install places it"}`;
-  return `${place.placed.join(", ")}${place.yours.length > 0 ? `, not ${place.yours.join(", ")} (yours is there)` : ""}`;
+  const remedy = place.blocked.length ? "" : " — spex install";
+  const missing = place.missing.length ? `missing from ${place.missing.join(", ")}${remedy}` : "";
+  if (place.placed.length === 0) {
+    const why = [place.why, missing].filter(Boolean).join(", ");
+    return `not placed: ${why || "spex install places it"}`;
+  }
+  const yours = place.yours.length ? `not ${place.yours.join(", ")} (yours is there)` : "";
+  return [...place.placed, yours, missing].filter(Boolean).join(", ");
 }
 
 /** Rows aligned in columns, two spaces apart, under a two-space indent;
@@ -715,9 +738,12 @@ function waitingAdvice(name: string, placements: readonly SpecPlacement[], lock:
 /** The lines beneath a package of its provided spec (cli-2, cli-4,
  * cli-6): where it stands, then one line per package its links wait
  * for, with the next step for that package. */
-export function specLines(placements: readonly SpecPlacement[], lock: Lock, name: string, indent = "  ", dependencyIssues?: ReadonlyMap<string, string>): string[] {
+export function specLines(placements: readonly SpecPlacement[], lock: Lock, name: string, {
+  indent = "  ", dependencyIssues, writtenSpecs,
+}: { indent?: string; dependencyIssues?: ReadonlyMap<string, string>; writtenSpecs?: readonly string[] } = {}): string[] {
   return placements.filter((placement) => placement.name === name).flatMap((placement) => {
-    const lines = [`${indent}${specText(placement, lock)}`];
+    const wrote = placement.state === "placed" && writtenSpecs?.includes(placement.path);
+    const lines = [`${indent}${wrote ? "Placed " : ""}${specText(placement, lock)}`];
     const fallback = languageFallback(placement);
     if (fallback) lines.push(indent + fallback);
     for (const wait of placement.waiting) {
@@ -782,17 +808,36 @@ export function changeLine(change: LockChange, lock?: Lock, added?: ReadonlySet<
   return `Updated ${change.name} ${version}${change.source ? `, now ${change.source}` : ""}`;
 }
 
-/** A language preference can change the text at the same version. */
+export function skillChangeLines({ skillChanges = [] }: ExportReport): string[] {
+  const lines: string[] = [];
+  for (const action of ["removed", "placed"]) {
+    const byName = new Map<string, string[]>();
+    for (const change of skillChanges) {
+      if (change.action !== action) continue;
+      const folders = byName.get(change.name) ?? [];
+      folders.push(change.folder);
+      byName.set(change.name, folders);
+    }
+    for (const name of [...byName.keys()].sort()) {
+      const folders = byName.get(name)!.sort().join(", ");
+      lines.push(action === "placed" ? `Placed skill ${name} in ${folders}` : `Removed skill ${name} from ${folders}`);
+    }
+  }
+  return lines;
+}
+
+/** A repair or language preference can write a spec at the same version. */
 export function sameVersionSpecs(settled: Settled, changes: LockChange[], requested?: string): string[] {
   const written = new Set(settled.exported.writtenSpecs);
   const reported = new Set(changes.map((change) => change.name));
   return settled.exported.specs.flatMap((spec) => {
-    if (spec.state !== "placed" || reported.has(spec.name) || (requested && spec.name !== requested)) return [];
+    if (spec.state !== "placed" || reported.has(spec.name)) return [];
     if (!written.has(spec.path)) {
+      if (requested && spec.name !== requested) return [];
       const fallback = languageFallback(spec);
       return fallback ? [`Warning: ${spec.name}: ${fallback}`] : [];
     }
-    return [spec.name, ...specLines(settled.exported.specs, settled.lock, spec.name)];
+    return [spec.name, ...specLines(settled.exported.specs, settled.lock, spec.name, requested ? settled.exported : {})];
   });
 }
 
@@ -824,8 +869,13 @@ export function editLines(root: string, settled: Settled, { prior, name, request
   }
   if (!lines.length && !changes.length) {
     if (settled.lockWritten) lines.push("Updated spex.lock");
-    if (!settled.install.unchanged) lines.push("Reinstalled packages");
-    if (settled.exported.changed) lines.push("Updated package placements");
+    for (const pkg of settled.installedNow) {
+      lines.push(`Reinstalled ${pkg} ${versionOf(root, pkg, settled.lock.packages[pkg]!)}`);
+    }
+    if (!settled.install.unchanged && !settled.installedNow.size) lines.push("Updated package installation");
+    const skills = skillChangeLines(settled.exported);
+    lines.push(...skills);
+    if (settled.exported.changed && !skills.length && !settled.exported.writtenSpecs.length) lines.push("Updated package placements");
   }
   const states = packageStates(root, settled.lock);
   for (const change of changes) {
@@ -834,7 +884,7 @@ export function editLines(root: string, settled: Settled, { prior, name, request
     lines.push(...skillLines(root, settled.lock, change.name, states.get(change.name)!));
   }
   lines.push(...missingPathLines(settled), ...leftToAppLines(root, settled));
-  if (lines.length === 0) lines.push("Nothing changed.");
+  if (!lines.length && !settled.exported.writtenSpecs.length) lines.push("Nothing changed.");
   if (request && "version" in request && kept && isRegistrySource(kept.source)
     && request.version !== kept.source.version && parseRequirement(request.version).op === "exact") {
     lines.push(`${name}: exact matching ignores build metadata. Requested ${request.version}, selected ${kept.source.version}.`);

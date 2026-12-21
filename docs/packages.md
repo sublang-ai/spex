@@ -231,6 +231,10 @@ Spex can reclaim a dead local writer's lock immediately. A leftover
 lock with a reused process ID expires after ten minutes.
 If another install changed the files first, Spex reports the changed
 path. Repeating `spex install` keeps matching packages and placements.
+`Already installed` means that package's installed files matched.
+Spex reports placement work separately. For example, if only the
+Claude copy of a skill was missing, you might see
+`Placed skill check in .claude/skills`.
 
 Only the explicit paths in a package's `meta.yaml` `main` list are
 placed or publicly discoverable. Support files and translations are
@@ -257,6 +261,8 @@ A spec listed in `main` is placed in your `specs/` as
 version, for you to commit with your code. A file of that name of
 your own keeps the spec out. If your project has no `specs/`, run
 `spex scaffold` to create it, then `spex install` to place the spec.
+The install that writes the file says `Placed spec in specs/packages/<pkg>.md`.
+Later installs show `spec in specs/packages/<pkg>.md` while it stays in place.
 
 If you edit the placed file, Spex keeps your edits and reports any
 version waiting to replace it. To take that version, first resolve
@@ -336,8 +342,10 @@ Spex suggests a close match when it finds only one. For example,
   as `spex list` reads it. If you add a dependency directly or change
   a requirement without changing the installed version, Spex shows
   what it wrote to `spex.yaml`. Check both `spex.yaml` and `spex.lock`
-  for changes to commit. A repeat that repairs files reports the
-  repair. `Nothing changed.` means the project files already matched.
+  for changes to commit. A repeat names the packages it reinstalled,
+  the skills and agent folders it changed and the spec paths it wrote,
+  including those of dependencies. `Nothing changed.` means the
+  project files already matched.
   A malformed name or version, a version and
   `--path` together, a folder outside this project or holding no
   `meta.yaml` of that package, and a package the registry does not list
@@ -423,9 +431,11 @@ Spex suggests a close match when it finds only one. For example,
   stable release outside the range. If the registry index is unavailable,
   the range limit still appears. A last line suggests `spex install` after a clone or `spex update`
   when `spex.yaml` changes or a folder's `meta.yaml` makes the lock
-  stale. The skill list shows where copies were placed, so an edit
-  to `SKILL.md` alone gives no update prompt. If Spex can already
-  tell that the locked release cannot be installed, it explains why.
+  stale. If an agent copy or its managed `SKILL.md` is missing,
+  the skill list names the folder and suggests `spex install` to
+  restore it. An edit to `SKILL.md` alone gives no update prompt.
+  If Spex can already tell that the locked release cannot be
+  installed, it explains why.
   When all files are stored, both commands check the stored manifest
   and any cached release record matching the lock's checksum. Spex
   can also install from a cached archive if a notice refresh fails.

@@ -398,13 +398,54 @@ test("cli-15: repeated add reports a lock refresh, reinstall or placement repair
   const skill = join("skills", "tool", "SKILL.md");
   const installed = join(dir, ".spex", "packages", "demo", "tool", skill);
   rmSync(installed);
-  assert.equal(await add(), "Reinstalled packages\n");
+  assert.equal(await add(), "Reinstalled demo/tool 1.0.0\n");
   assert.ok(existsSync(installed));
   const placed = join(dir, ".agents", skill);
   rmSync(placed);
-  assert.equal(await add(), "Updated package placements\n");
+  const before = stamps(dir);
+  assert.match(await ok(dir, "list"), /tool +\.claude\/skills, missing from \.agents\/skills — spex install/);
+  assert.deepEqual(stamps(dir), before);
+  assert.equal(await add(), "Placed skill tool in .agents/skills\n");
   assert.deepEqual(readFileSync(placed), readFileSync(installed));
   assert.equal(await add(), "Nothing changed.\n");
+});
+
+test("cli-15: repairs distinguish the installed package, agent copy and dependency spec", async () => {
+  const dir = workingFolder(join(SCRATCH, "placement-repairs"));
+  mkdirSync(join(dir, "specs"));
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  const add = () => ok(dir, "add", "demo/other@1.0.0");
+  await add();
+  const spec = join(dir, "specs", "packages", "base.md");
+  const original = readFileSync(spec);
+  rmSync(spec);
+  assert.equal(await add(), "demo/base\n  Placed spec in specs/packages/base.md (original)\n");
+  assert.deepEqual(readFileSync(spec), original);
+
+  const claude = join(dir, ".claude", "skills", "other");
+  const installed = join(dir, ".spex", "packages", "demo", "other", "skills", "other", "SKILL.md");
+  const skill = readFileSync(installed);
+  rmSync(claude, { recursive: true });
+  const before = stamps(dir);
+  assert.match(await ok(dir, "list"), /other +\.agents\/skills, missing from \.claude\/skills — spex install/);
+  assert.deepEqual(stamps(dir), before);
+  const restored = await ok(dir, "install");
+  assert.match(restored, /^Placed skill other in \.claude\/skills$/m);
+  assert.doesNotMatch(restored, /^(Installed | +Placed spec)/m);
+  assert.deepEqual(readFileSync(join(claude, "SKILL.md")), skill);
+  assert.deepEqual(readFileSync(join(dir, ".agents", "skills", "other", "SKILL.md")), skill);
+  assert.doesNotMatch(await ok(dir, "list"), /missing from/);
+
+  rmSync(installed);
+  const repaired = await ok(dir, "install");
+  assert.match(repaired, /^Installed demo\/other 1\.0\.0$/m);
+  assert.match(repaired, /^Already installed demo\/base 1\.0\.0$/m);
+  assert.doesNotMatch(repaired, /Placed /);
+  assert.deepEqual(readFileSync(installed), skill);
+  const after = stamps(dir);
+  assert.doesNotMatch(await ok(dir, "install"), /^Installed |Placed /m);
+  assert.equal(await add(), "Nothing changed.\n");
+  assert.deepEqual(stamps(dir), after);
 });
 
 test("cli-15: list heads with the folder and the registry's name, then what is added, installed and placed for the agents; search lists newest first", async () => {
@@ -712,7 +753,10 @@ test("cli-15: list shows a pending spec after scaffold, deletion and a fresh clo
     assert.ok(listed.endsWith(`\n${advice}\n`), listed);
     assert.deepEqual(snapshot(root), before, "[cli-6] inspection writes nothing");
     assert.equal(existsSync(file), false);
+    assert.match(await ok(root, "install"), /^ {2}Placed spec in specs\/packages\/base\.md \(original\)$/m);
+    const after = stamps(root);
     assert.match(await ok(root, "install"), /^ {2}spec in specs\/packages\/base\.md \(original\)$/m);
+    assert.deepEqual(stamps(root), after);
     assert.doesNotMatch(await ok(root, "list"), /not placed yet|Not installed yet|To place missing specs/);
     return readFileSync(file);
   };
@@ -764,7 +808,7 @@ test("cli-15: install refreshes a folder's edited skill and list flags a version
   assert.match(await ok(kit, "list"), /^ {2}kit {2}\.agents\/skills, \.claude\/skills$/m, "[cli-6] the placed skill");
   const copies = [".spex", ".agents", ".claude"].map((folder) => join(kit, folder, "skills", "kit", "SKILL.md"));
   for (const copy of copies) assert.equal(readFileSync(copy, "utf8"), original, "[cli-6] list leaves the copies alone");
-  await ok(kit, "install");
+  assert.match(await ok(kit, "install"), /^Placed skill kit in \.agents\/skills, \.claude\/skills$/m);
   for (const copy of copies) assert.equal(readFileSync(copy, "utf8"), edited, "[cli-4] install refreshes each copy");
   assert.deepEqual(readFileSync(join(kit, "spex.lock")), lock, "[cli-4] a skill edit leaves the lock unchanged");
 
@@ -893,8 +937,8 @@ test("cli-15: spec language choices name exact tags and explain fallback on add,
   const preference = (language?: string): void => {
     writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, language, packages: { [name]: { path: "local" } } }));
   };
-  const check = (output: string, chosen: string, warning?: string): void => {
-    assert.match(output, new RegExp(`^ +${exactly(`spec in specs/packages/greeting.md (${chosen})`)}$`, "m"));
+  const check = (output: string, chosen: string, warning?: string, action = ""): void => {
+    assert.match(output, new RegExp(`^ +${exactly(`${action}spec in specs/packages/greeting.md (${chosen})`)}$`, "m"));
     assert.equal(readFileSync(placed, "utf8"), `<!-- Placed by Spex from ${name} 1.0.0; an edit makes this file yours. -->\n\n${chosen === "original" ? original : translated(chosen)}`);
     if (warning) assert.match(output, new RegExp(`^ +${exactly(warning)}$`, "m"));
     else assert.doesNotMatch(output, /unavailable|using original|This release offers|This release has no language tags/);
@@ -922,7 +966,7 @@ test("cli-15: spec language choices name exact tags and explain fallback on add,
   assert.ok("version" in source && source.version === "1.0.0");
   await listed("original", partial);
   preference("zh-Hans");
-  check(await ok(dir, "add", name, "--path", "local"), "zh-Hans");
+  check(await ok(dir, "add", name, "--path", "local"), "zh-Hans", undefined, "Placed ");
   assert.equal(await ok(dir, "add", name, "--path", "local"), "Nothing changed.\n");
 
   // No prefix matching in the other direction; retain sorted filename spelling.
@@ -2961,7 +3005,7 @@ test("cli-18: a link to a creatable agent folder is not a placement blocker", { 
   symlinkSync("../.claude/skills", join(dir, ".agents/skills"));
   const listing = await ok(dir, "list");
   assert.doesNotMatch(listing, /broken link|placement blocked/);
-  assert.match(listing, /spex install places it/);
+  assert.match(listing, /not placed: missing from \.agents\/skills, \.claude\/skills — spex install/);
   await ok(dir, "install");
   assert.ok(existsSync(join(dir, ".claude/skills/tool/SKILL.md")));
 });

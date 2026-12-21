@@ -123,7 +123,7 @@ export interface InstallOptions {
   requestsText?: string | null;
   /** The host's engine; with none, nothing is prepared or linked. */
   engine?: InstallEngine;
-  /** Test seam: runs after every file is fetched and staged, before
+  /** Observe the prior installation after every file is staged, before
    * the new tree replaces the old. */
   beforeReplace?: () => void | Promise<void>;
 }

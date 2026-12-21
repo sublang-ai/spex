@@ -6,29 +6,10 @@
 // version and Git commit moves, spec status and actual skill changes.
 // A `spex.lock` that does not read is written anew.
 
-import type { ExportReport } from "../lib/environment/index.js";
 import { Environment } from "./environment.js";
-import { changeLine, leftToAppLines, lockChanges, missingPathLines, sameVersionSpecs, settle, specLines } from "./settle.js";
+import { changeLine, leftToAppLines, lockChanges, missingPathLines, sameVersionSpecs, settle, skillChangeLines, specLines } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
 import { caretLabel, zeroMajorCaret } from "./versions.js";
-
-function skillChangeLines({ skillChanges = [] }: ExportReport): string[] {
-  const lines: string[] = [];
-  for (const action of ["removed", "placed"]) {
-    const byName = new Map<string, string[]>();
-    for (const change of skillChanges) {
-      if (change.action !== action) continue;
-      const folders = byName.get(change.name) ?? [];
-      folders.push(change.folder);
-      byName.set(change.name, folders);
-    }
-    for (const name of [...byName.keys()].sort()) {
-      const folders = byName.get(name)!.sort().join(", ");
-      lines.push(action === "placed" ? `Placed skill ${name} in ${folders}` : `Removed skill ${name} from ${folders}`);
-    }
-  }
-  return lines;
-}
 
 export const update: Command = async (args) => {
   parsed("update", args, {}, { min: 0, max: 0 });
