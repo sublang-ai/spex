@@ -84,6 +84,9 @@ export interface Settled {
   staleBefore: string[] | null;
   /** The lock installed. */
   lock: Lock;
+  /** The saved requests and indexes used by this solve, for update advice. */
+  requests: Requests | null;
+  indexes: ReadonlyMap<string, VersionIndexEntry[]>;
   /** Whether a resolution ran, and whether it wrote the lock. */
   resolved: boolean;
   lockWritten: boolean;
@@ -321,6 +324,7 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
   const read = edit
     ? { ...requestCandidate(edit.prior?.text ?? null, edit.name, edit.request), version: edit.prior?.version ?? null }
     : env.readRequests();
+  if (read === null && mode === "resolve") return null;
   const locked = mode === "resolve" && !edit ? env.readLockForUpdate() : env.readLock();
   if (read === null && locked === null) return null;
   const { root, requestsFile, lockFile } = env;
@@ -482,7 +486,10 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
   }
   if (edit && !edit.prior) console.log(`Made spex.yaml in ${root}`);
   const warnings = edit?.request === null ? [] : await yankLines(env, instance, lock, { selected, previous: before, indexes });
-  return { before, priorGitVersions, staleBefore, lock, resolved: needsResolve, lockWritten, install: report, exported, warnings };
+  return {
+    before, priorGitVersions, staleBefore, lock, requests: read?.requests ?? null, indexes,
+    resolved: needsResolve, lockWritten, install: report, exported, warnings,
+  };
 }
 
 // -- what a reader is told ----------------------------------------------------

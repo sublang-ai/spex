@@ -10,6 +10,7 @@ import type { ExportReport } from "../lib/environment/index.js";
 import { Environment } from "./environment.js";
 import { changeLine, leftToAppLines, lockChanges, missingPathLines, sameVersionSpecs, settle, specLines } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
+import { caretLabel, zeroMajorCaret } from "./versions.js";
 
 function skillChangeLines({ skillChanges = [] }: ExportReport): string[] {
   const lines: string[] = [];
@@ -32,11 +33,9 @@ function skillChangeLines({ skillChanges = [] }: ExportReport): string[] {
 export const update: Command = async (args) => {
   parsed("update", args, {}, { min: 0, max: 0 });
   const env = new Environment();
-  const read = env.readRequests();
-  if (read === null) throw new Refusal(`no spex.yaml in ${env.root} — spex add <org>/<pkg>`);
   const settled = await settle(env, "resolve");
-  if (settled === null) return;
-  const added = new Set(Object.keys(read.requests.packages));
+  if (!settled?.requests) throw new Refusal(`no spex.yaml in ${env.root} — spex add <org>/<pkg>`);
+  const added = new Set(Object.keys(settled.requests.packages));
   const changes = lockChanges(env.root, settled).filter((change) => change.from !== change.to || change.commits);
   const lines: string[] = [];
   for (const { name, from, to, commits } of changes) {
@@ -51,6 +50,10 @@ export const update: Command = async (args) => {
     if (settled.lockWritten) lines.push("Updated spex.lock");
   }
   lines.push(...sameVersionSpecs(settled, changes.filter((change) => change.from !== change.to)), ...skills);
+  for (const name of [...added].sort()) {
+    const request = settled.requests.packages[name];
+    if (zeroMajorCaret(request)) lines.push(`${name} ${caretLabel(name, request, settled.indexes.get(name))}`);
+  }
   lines.push(...missingPathLines(settled), ...leftToAppLines(env.root, settled), ...settled.warnings);
   console.log(lines.join("\n"));
 };

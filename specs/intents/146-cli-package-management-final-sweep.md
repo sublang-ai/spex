@@ -14,8 +14,9 @@ Task 5 corrected F18 and F19 and verified managed folder refusals, placement rec
 Task 6 corrected F28 and F51 and verified Git moves and skill changes, including explicit updates from format 1.
 Task 7 corrected F48 and F49 and verified sign-in, discovery and required package review during upgrades.
 Task 8 corrected F03 and F04 and verified the reported files, identities and remedies on export and publication.
+Task 9 corrected F50 and verified both zero-major caret limits and the command to change the request.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 9–25, independent review of the complete change and delivery remain pending.
+Tasks 10–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -53,7 +54,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 6. [x] F28, F51 — Report Git commit and version moves and actual skill placements and removals on update, including unchanged versions [[cli-5](../packages/cli.md#cli-5)].
 7. [x] F48, F49 — Allow account commands and registry discovery during a format 1 upgrade while preserving required review of package inputs. Link actionable upgrade guidance [[cli-25](../packages/cli.md#cli-25)] [[environments-80](../packages/environments.md#environments-80)].
 8. [x] F03, F04 — Diagnose malformed skill YAML before asking for descriptions and mismatched manifest identity before derived layout errors [[cli-23](../packages/cli.md#cli-23)] [[cli-9](../packages/cli.md#cli-9)].
-9. [ ] F50 — Explain what the saved requirement permits in update, list and the package guide. Exercise both zero-major caret boundaries and the command to change the request [[environments-4](../packages/environments.md#environments-4)].
+9. [x] F50 — Explain what the saved requirement permits in update, list and the package guide. Exercise both zero-major caret boundaries and the command to change the request [[environments-4](../packages/environments.md#environments-4)].
 10. [ ] F43, F46, F47 — Verify the README and package and upgrade guides against the published compatible CLI and actual registry formats. Cover discovery, migration, republication and the limits of sharing a project across client versions [[documentation-5](../packages/documentation.md#documentation-5)].
 
 ### Low
@@ -264,6 +265,17 @@ The package guide explains the corrections and `package-commands.integration.tes
 | --- | --- |
 | F03 | #509 checked skills before asking for a description but still blamed a missing file or a different name. Export and release validation now read the same YAML front matter in `format.ts` [[environments-1](../packages/environments.md#environments-1)]. With and without `--description`, export and refresh identified the unclosed `[` in `s4/SKILL.md` at line 3, column 14. Repair allowed export and preview. Tests include discovery, duplicate keys and malformed release copies before upload [[cli-23](../packages/cli.md#cli-23)] [[cli-26](../packages/cli.md#cli-26)]. |
 | F04 | #509 improved identity remedies for export and a wrong org. Preview of a wrong name still blamed the language, spec path and main entry. `release.ts` now keeps the valid manifest identity with layout errors so `publish.ts` reports the mismatch alone [[cli-9](../packages/cli.md#cli-9)] [[cli-13](../packages/cli.md#cli-13)]. Both named and inferred previews succeeded after correcting the manifest. Tests verify no writes or registry calls on initial refusal and no upload if either identity field changes during the rights check [[cli-16](../packages/cli.md#cli-16)]. |
+
+### Task 9 results for zero-major caret requests
+
+F50 remained on `ce080fb7`. #505 added separate lock repair reporting and #509 adjusted spec reporting.
+Neither explained why `^0.1.0` stayed at 0.1.0 when the registry also listed 0.2.0 and 0.2.1.
+
+The existing matching rule [[environments-4](../packages/environments.md#environments-4)] was correct.
+`versions.ts` now uses the same upper limit as `semver.ts` and the same release choice as a bare add [[cli-2](../packages/cli.md#cli-2)].
+Update reuses the resolution index [[cli-5](../packages/cli.md#cli-5)] and list keeps the limit visible even when the index is unavailable [[cli-6](../packages/cli.md#cli-6)].
+Both named 0.2.1 outside the range in the replay. Running `spex add fu-ann/my-package` saved `^0.2.1` and selected 0.2.1.
+The package guide and `package-registry.integration.test.ts` cover the next minor for `^0.1.0` and the next patch for `^0.0.3` [[cli-18](../packages/cli.md#cli-18)].
 
 ### Review and delivery after implementation
 

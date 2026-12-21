@@ -122,11 +122,17 @@ packages:
   lists in `main`. A `spec` alias affects only a global spec skill.
   Aliases keep native ids and project spec filenames unchanged.
   Adding the same package again keeps its aliases.
-- A version is exact (`1.2.3`), caret (`^1.2.3`: any 1.x from 1.2.3) or
-  tilde (`~1.2.3`: any 1.2.x from 1.2.3).
-  Under `packages`, put the requirement in a `version` field, as in
+- Under `packages`, put the requirement in a `version` field, as in
   `my-org/toolkit: {version: ^1.2.3}`. Spex names the package to
   correct if you omit the field or use an unsupported range.
+
+| Requirement | Stable versions it allows |
+| --- | --- |
+| Exact `1.2.3` | Only `1.2.3` |
+| Tilde `~1.2.3` | From `1.2.3` up to but excluding `1.3.0` |
+| Caret `^1.2.3` | From `1.2.3` up to but excluding the next major, `2.0.0` |
+| Caret `^0.1.0` | Patches in `0.1.x`, stopping before the next minor, `0.2.0` |
+| Caret `^0.0.3` | Only `0.0.3`, stopping before the next patch, `0.0.4` |
 
 To change the project registry, edit `registry` in `spex.yaml`, preserving
 the other fields. `spex search` and `spex add` use that choice.
@@ -343,7 +349,13 @@ Spex suggests a close match when it finds only one. For example,
   Spex also names each skill it placed, refreshed or removed and the
   agent folders that changed. If only one copy needed repair, you
   might see `Placed skill check in .agents/skills`.
-  `Up to date` means no version, Git commit or skill placement changed.
+  `Up to date` means no version, Git commit or skill placement changed
+  under the saved requirements. A newer release can still exist.
+  For example, a first export starts at `0.1.0`. If you added it as
+  `^0.1.0`, both `spex update` and `spex list` show that the range stops
+  before `0.2.0`. If the newest eligible stable release is `0.2.1`,
+  run `spex add my-org/toolkit` to request `^0.2.1` for that package.
+  To stay on the `0.1.x` line, keep the existing requirement.
   Spex separately reports `Updated spex.lock` for a lock repair and
   shows any spec rewritten at the same version, for example after a
   language change.
@@ -357,8 +369,10 @@ Spex suggests a close match when it finds only one. For example,
 - `spex list` heads with the folder and the registry, then lists what
   is **Added** to `spex.yaml`, what is **Installed** with its version
   and source — from the registry, from a folder, from Git or built in —
-  and the **Skills for agents** with the folders each is placed in. A
-  last line suggests `spex install` after a clone or `spex update`
+  and the **Skills for agents** with the folders each is placed in.
+  For a zero-major caret under **Added**, Spex can also show a newer
+  stable release outside the range. If the registry index is unavailable,
+  the range limit still appears. A last line suggests `spex install` after a clone or `spex update`
   when `spex.yaml` changes or a folder's `meta.yaml` makes the lock
   stale. The skill list shows where copies were placed, so an edit
   to `SKILL.md` alone gives no update prompt. If Spex can already

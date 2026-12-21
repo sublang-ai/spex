@@ -2,15 +2,38 @@
 // SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai>
 
 import {
-  BUILTIN_PACKAGE_NAME, compareVersions, isPathRequest, isRegistrySource,
+  BUILTIN_PACKAGE_NAME, compareVersions, isPathRequest, isRegistryRequest, isRegistrySource, KNOWN_FORMAT,
   parseRequirement, parseVersion, REQUESTS_FILE, resolve, satisfies,
-  type Conflict, type ConflictRequirement, type Lock, type Requests, type Resolution, type VersionIndexEntry, type VersionResource,
+  type Conflict, type ConflictRequirement, type Lock, type RegistryRequest, type Request, type Requests, type Resolution, type VersionIndexEntry, type VersionResource,
 } from "../lib/environment/index.js";
+import { caretUpperBound } from "../lib/environment/semver.js";
 import { lockedYank } from "../lib/environment/install.js";
 import type { Environment } from "./environment.js";
 import { terminalText } from "./run.js";
 
 export const LOCK_RECOVERY = "restore spex.lock from Git or run spex update";
+
+/** The release a bare add would request, before resolving dependencies. */
+export function newestRelease(versions: VersionIndexEntry[]): string | undefined {
+  return versions
+    .filter((entry) => entry.format === KNOWN_FORMAT && !entry.yanked && !entry.suppressed && !parseVersion(entry.version).prerelease.length)
+    .map((entry) => entry.version)
+    .sort((a, b) => compareVersions(b, a))[0];
+}
+
+export function zeroMajorCaret(request?: Request): request is RegistryRequest & { version: `^0.${string}` } {
+  return !!request && isRegistryRequest(request) && request.version.startsWith("^0.");
+}
+
+/** A saved caret below 1.0 can exclude even the next patch. The limit
+ * comes from the request alone, availability only from a current index. */
+export function caretLabel(name: string, request: RegistryRequest, versions?: VersionIndexEntry[]): string {
+  const upper = caretUpperBound(parseRequirement(request.version).version);
+  const label = `${request.version} stops before ${upper.raw}`;
+  const newest = versions && newestRelease(versions);
+  if (!newest || compareVersions(newest, upper) < 0) return label;
+  return `${label}\n    ${newest} is outside this range — run spex add ${name} to request the newest stable release`;
+}
 
 /** A version's 404 cannot distinguish an absent release from private
  * package access. The package index can, without revealing a private name. */

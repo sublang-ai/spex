@@ -9,15 +9,12 @@ import { existsSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import {
-  compareVersions,
   FormatError,
   isPackageName,
-  isVersion,
   matchingVersions,
   parseRequirement,
   packageNameRefusal,
   readReleaseFolder,
-  parseVersion,
   requestIssues,
   type Request,
 } from "../lib/environment/index.js";
@@ -25,7 +22,7 @@ import { managedSource } from "../lib/environment/source-path.js";
 import { actualPath, Environment, incompatibleReleases, legacyFolder } from "./environment.js";
 import { editLines, settle, type RequestEdit } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
-import { versionFailure } from "./versions.js";
+import { newestRelease, versionFailure } from "./versions.js";
 
 /** Resolve, install and export, then say what was added, updated or
  * removed, with where each package's skills went. */
@@ -53,15 +50,6 @@ async function folderRefusal(root: string, path: string, given: string, name: st
   });
   const found = `${manifest.org}/${manifest.name}`;
   if (found !== name) throw new Refusal(`--path ${given} holds ${found}, not ${name} — spex add ${found} --path ${given}`);
-}
-
-/** The newest listed version that is no prerelease and is neither yanked
- * nor suppressed. */
-function newestRelease(versions: { version: string; format: number; yanked: boolean; suppressed: boolean }[]): string | undefined {
-  return versions
-    .filter((entry) => isVersion(entry.version) && !entry.yanked && !entry.suppressed && parseVersion(entry.version).prerelease.length === 0)
-    .map((entry) => entry.version)
-    .sort((a, b) => compareVersions(b, a))[0];
 }
 
 export const add: Command = async (args) => {

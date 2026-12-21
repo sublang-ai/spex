@@ -96,6 +96,83 @@ async function refused(fixture: Fixture, args: string[], cause: string): Promise
   return result;
 }
 
+for (const [requirement, initial, selected, upper, newest] of [
+  ["^0.1.0", "0.1.0", "0.1.1", "0.2.0", "0.2.1"],
+  ["^0.0.3", "0.0.3", "0.0.3", "0.0.4", "0.0.4"],
+] as const) {
+  test(`cli-18: zero-major caret ${requirement} explains its boundary and the bare add remedy`, async () => {
+    const name = "acme/tool";
+    const f = await fixture({ [name]: { version: requirement } });
+    seed(f, name, initial);
+    await ok(f, "install");
+    const requestsPath = join(f.dir, "spex.yaml");
+    const lockPath = join(f.dir, "spex.lock");
+    const requests = readFileSync(requestsPath, "utf8");
+    const lockedVersion = (): string => parse(readFileSync(lockPath, "utf8")).packages[name].source.version;
+    const explanation = (output: string, outside: boolean): void => {
+      const line = output.split("\n").find((line) => line.includes(`stops before ${upper}`));
+      assert.ok(line?.includes(name) && line.includes(requirement), output);
+      if (outside) {
+        assert.ok(output.includes(`${newest} is outside this range`), output);
+        assert.match(output, /spex add acme\/tool(?![@\w/-])/);
+      } else assert.doesNotMatch(output, /is outside this range/);
+    };
+    if (selected !== initial) seed(f, name, selected);
+    for (const version of new Set([upper, newest, "0.9.0-beta.1", "0.8.0", "0.7.0"])) seed(f, name, version);
+    seed(f, name, "9.0.0", 2);
+    f.registry.script.yank(name, "0.8.0");
+    f.registry.script.suppress(name, "0.7.0");
+    const index = "GET /api/v1/packages/acme/tool";
+    f.registry.script.clearRequests();
+    const updated = await ok(f, "update");
+    explanation(updated, true);
+    assert.equal(f.registry.script.requests.filter((request) => request === index).length, 1,
+      "[cli-5] the advisory reuses the resolution index");
+    if (selected === initial) assert.match(updated, /Up to date/);
+    else assert.match(updated, /Updated acme\/tool 0\.1\.0 → 0\.1\.1/);
+    assert.equal(lockedVersion(), selected);
+    assert.equal(readFileSync(requestsPath, "utf8"), requests);
+
+    const unchanged = snapshot(f.dir);
+    const lock = readFileSync(lockPath, "utf8");
+    f.registry.script.clearRequests();
+    const repeated = await ok(f, "update");
+    assert.match(repeated, /Up to date/);
+    explanation(repeated, true);
+    assert.equal(f.registry.script.requests.filter((request) => request === index).length, 1);
+    const listed = await ok(f, "list");
+    explanation(listed, true);
+    assert.match(listed, /acme\/tool[^\n]*from the registry[^\n]*\binstalled\b/);
+    assert.equal(readFileSync(requestsPath, "utf8"), requests);
+    assert.equal(readFileSync(lockPath, "utf8"), lock);
+    assert.deepEqual(snapshot(f.dir), unchanged, "[cli-5, cli-6] no-change update and list preserve the project");
+
+    if (requirement === "^0.1.0") {
+      f.registry.script.answer("/api/v1/packages/acme/tool", { status: 503, body: { error: { code: "unavailable", message: RAW } } });
+      f.registry.script.clearRequests();
+      const unavailable = await ok(f, "list");
+      explanation(unavailable, false);
+      assert.match(unavailable, /acme\/tool[^\n]*from the registry[^\n]*\binstalled\b/);
+      assert.doesNotMatch(unavailable, /RAW_REGISTRY_FAILURE_MUST_NOT_ESCAPE|Not installed yet|not installed|files missing/);
+      assert.ok(f.registry.script.requests.includes(index), "list attempted the advisory refresh");
+      assert.deepEqual(snapshot(f.dir), unchanged, "[cli-6] failed advisory refresh preserves the project");
+      f.registry.script.answer("/api/v1/packages/acme/tool", null);
+    }
+
+    await ok(f, "add", name);
+    assert.equal(parse(readFileSync(requestsPath, "utf8")).packages[name].version, `^${newest}`);
+    assert.equal(lockedVersion(), newest, "[cli-2] bare add skips newer prerelease, yanked, suppressed and legacy releases");
+    const caughtUpFiles = snapshot(f.dir);
+    for (const command of ["update", "list"]) {
+      const caughtUp = await ok(f, command);
+      if (command === "update") assert.match(caughtUp, /Up to date/);
+      else assert.match(caughtUp, /acme\/tool[^\n]*from the registry[^\n]*\binstalled\b/);
+      assert.doesNotMatch(caughtUp, /is outside this range|not installed|files missing/);
+      assert.deepEqual(snapshot(f.dir), caughtUpFiles);
+    }
+  });
+}
+
 test("cli-18: Git update reports version and commit moves independently of registry dependencies", async () => {
   const f = await fixture();
   const name = "acme/git-update";
