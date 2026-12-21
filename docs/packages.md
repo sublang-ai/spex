@@ -341,6 +341,12 @@ Spex suggests a close match when it finds only one. For example,
   available versions. Even if you requested just one package, Spex
   suggests a version only after checking that its dependencies and
   any other requests resolve together.
+  If the registry can't find a dependency, it may be missing or private.
+  Spex can still select an older release within your range. It warns
+  about each newer release it skipped for that reason, even on a later
+  update. If the dependency is private, run `spex login` and try again.
+  An explicit access denial stops resolution. Check your access before
+  retrying.
   For a prerelease, give its
   full version, for example `spex add my-org/toolkit@1.2.0-beta.1`. A bare add and
   ranges such as `^1.2.0` and `~1.2.0` skip yanked versions. An exact
@@ -706,6 +712,13 @@ of that package whose dependencies agree, or contact its publisher.
 If a dependency is missing or private, Spex
 names the package that needs it. Check that package's `meta.yaml`
 for a local folder, or ask its publisher about the dependency.
+For example, if `1.1.0` needs an unavailable dependency,
+`spex add my-org/toolkit@^1.0.0` can still install `1.0.0`.
+With no version, `spex add my-org/toolkit` would request `^1.1.0`
+if `1.1.0` is the newest eligible release. If that fails, Spex leaves
+the project unchanged and suggests `spex add my-org/toolkit@1.0.0`
+only if that is the newest eligible stable release that resolves with
+your other requests. This saves an exact version.
 
 Migration guidance can list several candidate manifests. A registry
 that refuses a release can report multiple issues. Here are some examples.

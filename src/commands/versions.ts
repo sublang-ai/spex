@@ -13,12 +13,16 @@ import { terminalText } from "./run.js";
 
 export const LOCK_RECOVERY = "restore spex.lock from Git or run spex update";
 
-/** The release a bare add would request, before resolving dependencies. */
-export function newestRelease(versions: VersionIndexEntry[]): string | undefined {
+function stableReleases(versions: VersionIndexEntry[]): string[] {
   return versions
     .filter((entry) => entry.format === KNOWN_FORMAT && !entry.yanked && !entry.suppressed && !parseVersion(entry.version).prerelease.length)
     .map((entry) => entry.version)
-    .sort((a, b) => compareVersions(b, a))[0];
+    .sort((a, b) => compareVersions(b, a));
+}
+
+/** The release a bare add would request, before resolving dependencies. */
+export function newestRelease(versions: VersionIndexEntry[]): string | undefined {
+  return stableReleases(versions)[0];
 }
 
 export function zeroMajorCaret(request?: Request): request is RegistryRequest & { version: `^0.${string}` } {
@@ -98,6 +102,19 @@ async function pinFits(env: Environment, origin: string, requests: Requests, nam
     const result = await resolve({ requests: { ...requests, packages }, registry: env.registryAt(origin), pathRoot: env.root, git: env.git });
     return result.ok;
   } catch { return false; }
+}
+
+/** The inferred caret has already failed. Keep every other request and
+ * check older stable releases in order, without installing any of them. */
+export async function bareAddRecovery(
+  env: Environment, origin: string, requests: Requests, name: string, versions: VersionIndexEntry[],
+): Promise<string | undefined> {
+  const request = requests.packages[name]!;
+  for (const version of stableReleases(versions)) {
+    if (isRegistryRequest(request) && satisfies(version, request.version)) continue;
+    if (await pinFits(env, origin, requests, name, version)) return `spex add ${name}@${version}`;
+  }
+  return undefined;
 }
 
 /** Explain a bare add or a single unmet requirement from the index that

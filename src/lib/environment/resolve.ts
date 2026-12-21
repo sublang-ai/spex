@@ -43,7 +43,17 @@ export interface Conflict {
   unmatched?: ConflictRequirement;
 }
 
-export type ResolveResult = { ok: true; lock: Lock } | { ok: false; conflicts: Conflict[] };
+/** A higher release ruled out by the registry's answer for a dependency.
+ * These notices belong to the search, never to the lock. */
+export interface SkippedRelease {
+  name: string;
+  version: string;
+  dependency: string;
+  requirement: string;
+  answer: RegistryError;
+}
+
+export type ResolveResult = { ok: true; lock: Lock; skipped?: SkippedRelease[] } | { ok: false; conflicts: Conflict[] };
 
 export interface ResolveInput {
   requests: Requests;
@@ -279,24 +289,32 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
   }
 
   const indexes = new Map<string, VersionIndexEntry[]>();
-  // The packages the registry does not list to this reader — absent, or
-  // private to others — with its answer: a search finding no solution
-  // through one of them says the registry's answer, not a conflict, so a
-  // host can tell the reader to sign in (environments-12).
-  const unlisted = new Map<string, RegistryError>();
-  async function indexOf(name: string): Promise<VersionIndexEntry[]> {
-    const cached = indexes.get(name);
-    if (cached) return cached;
-    let entries: VersionIndexEntry[];
-    try {
-      entries = (await registry.index(name)).versions;
-    } catch (error) {
-      if (!(error instanceof RegistryError && error.kind === "not_found")) throw error;
-      unlisted.set(name, error);
-      entries = [];
+  // Cache the answer once, but retain the requiring releases from every
+  // branch. A direct request cannot disappear by changing its parents.
+  const unlisted = new Map<string, { answer: RegistryError; parents: Map<string, RequiringRelease> }>();
+  function parent(need: ConflictRequirement): RequiringRelease {
+    const source = requests.packages[need.by];
+    return source && isPathRequest(source) ? { ...need, folder: source.path } : need;
+  }
+  async function loadIndex(name: string, requirements: ConflictRequirement[]): Promise<void> {
+    if (!indexes.has(name)) {
+      try {
+        indexes.set(name, (await registry.index(name)).versions);
+      } catch (error) {
+        if (requests.packages[name] || !(error instanceof RegistryError)) throw error;
+        if (error.kind === "forbidden" && error.code !== "reauth_required") {
+          throw new MissingDependencyError(error, requirements.map(parent));
+        }
+        // The client also uses not_found for a suppressed release (410).
+        if (error.status !== 404 || error.code !== "not_found") throw error;
+        unlisted.set(name, { answer: error, parents: new Map() });
+        indexes.set(name, []);
+      }
     }
-    indexes.set(name, entries);
-    return entries;
+    const missing = unlisted.get(name);
+    if (missing) {
+      for (const need of requirements) missing.parents.set(`${need.by}@${need.version}`, parent(need));
+    }
   }
 
   const assigned = new Map<string, Candidate>();
@@ -419,17 +437,7 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     const name = pending.find((pkg) => !deferred.has(pkg) || hasExact(requirementsOn(pkg)));
     if (name === undefined) return false;
     const requirements = requirementsOn(name);
-    try {
-      if (!fixed.has(name)) await indexOf(name);
-    } catch (error) {
-      if (!(error instanceof RegistryError && error.kind === "forbidden")) throw error;
-      const parents = requirements.filter(({ by }) => by !== REQUESTS_FILE).map((entry) => {
-        const source = requests.packages[entry.by];
-        return { ...entry, ...(source && isPathRequest(source) ? { folder: source.path } : {}) };
-      });
-      if (parents.length) throw new MissingDependencyError(error, parents);
-      throw error;
-    }
+    if (!fixed.has(name)) await loadIndex(name, requirements);
     const { found, incompatible } = candidates(name, requirements);
     const reserved = deferred.get(name);
     const exact = hasExact(requirements);
@@ -465,23 +473,9 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
   }
 
   if (!(await solve())) {
+    const missing = unlisted.values().next().value;
+    if (missing) throw new MissingDependencyError(missing.answer, [...missing.parents.values()]);
     const conflicts = [...failures.values()];
-    const missing = conflicts.find((conflict) => unlisted.has(conflict.name));
-    if (missing) {
-      const error = unlisted.get(missing.name)!;
-      const parents = new Map<string, RequiringRelease>();
-      for (const { name, requirements } of conflicts) {
-        if (name !== missing.name) continue;
-        for (const entry of requirements) {
-          if (entry.by === REQUESTS_FILE) continue;
-          const source = requests.packages[entry.by];
-          const folder = source && isPathRequest(source) ? { folder: source.path } : {};
-          parents.set(`${entry.by}@${entry.version}`, { ...entry, ...folder });
-        }
-      }
-      if (parents.size) throw new MissingDependencyError(error, [...parents.values()]);
-      throw error;
-    }
     // Keep the standalone registry refusal. With competing failures the
     // host needs every branch's cause, regardless of traversal order.
     const only = conflicts.length === 1 ? conflicts[0] : undefined;
@@ -536,8 +530,17 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
   }
   const conflicts = publicNameConflicts(packages, requests, input.confined === true);
   if (conflicts.length) return { ok: false, conflicts };
+  const skipped = new Map<string, SkippedRelease>();
+  for (const [dependency, { answer, parents }] of unlisted) {
+    for (const [id, { by, version, requirement }] of parents) {
+      const chosen = assigned.get(by);
+      if (chosen && version && compareVersions(version, chosen.version) > 0 && !skipped.has(id)) {
+        skipped.set(id, { name: by, version, dependency, requirement, answer });
+      }
+    }
+  }
   const digest = requestsDigest(input.requestsText ?? JSON.stringify(requests));
-  return { ok: true, lock: { format: 2, requests: digest, packages } };
+  return { ok: true, lock: { format: 2, requests: digest, packages }, ...(skipped.size && { skipped: [...skipped.values()] }) };
 }
 
 /** Check the chosen entries before either resolution or built-in startup

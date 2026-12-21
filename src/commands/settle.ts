@@ -29,6 +29,7 @@ import {
   InstallError,
   InstalledTreeBusyError,
   LockMismatchError,
+  MissingDependencyError,
   installedPackages,
   isGitRequest,
   isGitSource,
@@ -67,7 +68,7 @@ import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type Fi
 import type { AuthScope } from "../lib/git-host.js";
 import { incompatibleReleases, legacyFolder, missingRequestedFolder, packageProblems, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
-import { LOCK_RECOVERY, lockedVersionFailure, versionFailure, yankLines } from "./versions.js";
+import { bareAddRecovery, LOCK_RECOVERY, lockedVersionFailure, versionFailure, yankLines } from "./versions.js";
 
 /** `install`: resolve only where the lock is missing or stale;
  * `resolve`: resolve again from `spex.yaml` whatever the lock holds,
@@ -342,6 +343,7 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
   const needsResolve = mode === "resolve" || lock === null || staleBefore !== null;
   const selected = new Map<string, VersionResource>();
   const indexes = new Map<string, VersionIndexEntry[]>();
+  const warnings: string[] = [];
   let lockWritten = false;
   const failedWrite = async (error: unknown): Promise<Refusal> => {
     const failure = writeFailure(root, error);
@@ -405,6 +407,19 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
           const message = await conflictMessage(env, instance, result.conflicts, read.requests, lock, adding);
           throw new Refusal(unnamedText(message, locators));
         }
+        if (result.skipped) {
+          const name = await env.registryName(instance);
+          const login = await env.tokenAt(instance).catch(() => undefined) === null ? " — if private, run spex login" : "";
+          for (const skip of result.skipped) {
+            warnings.push(`Warning: ${skip.name} ${skip.version} skipped — its dependency ${skip.dependency}@${skip.requirement} may be missing or private at ${name}${login}`);
+          }
+        }
+      } catch (error) {
+        if (!edit?.bare || !(error instanceof MissingDependencyError) || error.code !== "not_found") throw error;
+        const recovery = await bareAddRecovery(env, instance, read.requests, edit.name, indexes.get(edit.name) ?? []);
+        if (!recovery) throw error;
+        const cause = await refusalOf(env, error, context, locators);
+        throw new Refusal(`${cause.message}. Try ${recovery}`);
       } finally {
         checkInputs();
       }
@@ -485,7 +500,7 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
     throw await failedWrite(error);
   }
   if (edit && !edit.prior) console.log(`Made spex.yaml in ${root}`);
-  const warnings = edit?.request === null ? [] : await yankLines(env, instance, lock, { selected, previous: before, indexes });
+  if (edit?.request !== null) warnings.push(...await yankLines(env, instance, lock, { selected, previous: before, indexes }));
   return {
     before, priorGitVersions, staleBefore, lock, requests: read?.requests ?? null, indexes,
     resolved: needsResolve, lockWritten, install: report, exported, warnings,

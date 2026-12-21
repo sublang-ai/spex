@@ -18,8 +18,9 @@ Task 9 corrected F50 and verified both zero-major caret limits and the command t
 Task 10 corrected F43, F46 and F47 and verified published setup, migration and team compatibility.
 Task 11 corrected F08, F06 and F12 and verified export source selection, placement cleanup and repeated skill arguments.
 Task 12 corrected F16, F07, F11 and F37 and verified skill warnings, inferred descriptions, spec naming and translation repairs.
+Task 13 corrected F30 and verified dependency fallback warnings, exact add recovery and terminal access denials.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 13–25, independent review of the complete change and delivery remain pending.
+Tasks 14–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -64,7 +65,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 
 11. [x] F08, F06, F12 — Apply [DR-174](../decisions/174-what-a-package-provides-is-placed.md) to equivalent and competing sources, explicit placements and repeated skill folders. Check marker removal and unchanged inputs on refusal [[cli-26](../packages/cli.md#cli-26)].
 12. [x] F16, F07, F11, F37 — Address missing skill descriptions, Markdown in inferred descriptions, basename advice and translation ID differences on refresh [[cli-23](../packages/cli.md#cli-23)].
-13. [ ] F30 — Report skipped releases on dependency-only index `404 not_found` and verify the exact add offered after bare add fails. Keep `403 forbidden` terminal, even with a usable older release ([DR-104](../decisions/104-spec-package-format-and-client-environments.md), [[cli-13](../packages/cli.md#cli-13)]).
+13. [x] F30 — Report skipped releases on dependency-only index `404 not_found` and verify the exact add offered after bare add fails. Keep `403 forbidden` terminal, even with a usable older release ([DR-104](../decisions/104-spec-package-format-and-client-environments.md), [[cli-13](../packages/cli.md#cli-13)]).
 14. [ ] F29, F31 — Show conflict origins and requiring chains, point to the correct request or folder and test suggestions against the requested line, prereleases and the complete graph [[cli-18](../packages/cli.md#cli-18)].
 15. [ ] F09, F10, F15 — Compare publication preview and upload for YAML tags, version length, build metadata and unavailable dependencies. Explain exact matching and what citations imply without inferring dependencies [[cli-9](../packages/cli.md#cli-9)] [[environments-42](../packages/environments.md#environments-42)].
 16. [ ] F13, F14, F54 — Clarify publication source selection, empty folders, path requests, mistaken arguments and how to raise a version after refresh or a duplicate refusal [[cli-9](../packages/cli.md#cli-9)].
@@ -315,6 +316,14 @@ The package guide and four packed CLI regressions in `package-commands.integrati
 | F07 | `export.ts` takes visible text from the Intent paragraph. The decision link became its label in the manifest, generated README, search and registry listing. The source and an explicit description kept their Markdown. |
 | F11 | Renaming the file alone still left the wrong heading and IDs. `export.ts` now explains all three names and offers a matching export for a valid source. That command succeeded unchanged. |
 | F37 | `release.ts` compares the original and translated ID sets [[environments-1](../packages/environments.md#environments-1)]. Refresh and preview name both files and list missing and extra IDs. Missing, extra and combined differences preserved the release. Correcting the translation allowed refresh and preview. The release folder regression checks both differences [[environments-19](../packages/environments.md#environments-19)]. |
+
+### Task 13 results for missing dependencies
+
+F30 remained on `ce080fb7`. #505 identified the requiring releases on refusal. #509 checked suggested pins even for a single request. Neither reported successful fallback or suggested a working pin after a dependency index refusal.
+
+- `resolve.ts` keeps the dependency index's `404 not_found` answer and reports each higher release skipped for it once, outside the lock [[environments-5](../packages/environments.md#environments-5)]. The resolver integration test revisits the same branch and checks direct, credential, provider and chosen release failures preserve the lock [[environments-20](../packages/environments.md#environments-20)].
+- In signed-in and signed-out projects, range add, update and unrelated add and remove all selected `1.0.0`. Only the candidate warned about `1.1.0` each time. After removal, bare add preserved both projects and offered the exact `1.0.0` add, which installed successfully. `settle.ts` reports the fallback and `versions.ts` checks pins with all other requests in place [[cli-2](../packages/cli.md#cli-2)] [[cli-13](../packages/cli.md#cli-13)].
+- A `403 forbidden` still stops resolution. `environment.ts` advises checking access. The packed command and registry regressions check refusals without a downgrade, an alternative version or writes, and cover excluded and conflicting pins [[cli-18](../packages/cli.md#cli-18)]. The package guide explains the range and exact add remedies.
 
 ### Review and delivery after implementation
 

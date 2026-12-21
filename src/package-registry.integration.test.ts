@@ -1340,18 +1340,18 @@ test("cli-18: forbidden dependency indexes identify registry and folder parents 
   f.registry.script.answer(route, { status: 403, body: { error: { code: "forbidden", message: RAW } } });
   const reason = `${name}: not shared with @tester at ${REGISTRY}`;
   for (const args of [["add", "acme/parent"], ["install"], ["update"]]) {
-    await refused(f, args, `${reason} (acme/parent@1.0.0 requires ^1.0.0) — choose another release of acme/parent or ask its owner`);
+    await refused(f, args, `${reason} (acme/parent@1.0.0 requires ^1.0.0) — check access to ${name}, then retry`);
   }
   const local = { ...manifest("acme/parent", "2.3.0", 3, "Folder parent"), dependencies: { [name]: "^1.0.0" } };
   await makeRelease(join(f.dir, "local"), local, { "skills/help/SKILL.md": SKILL });
   await refused(f, ["add", "acme/parent", "--path", "local"],
-    `${reason} (acme/parent@2.3.0 requires ^1.0.0) — check the dependency in local/meta.yaml`);
+    `${reason} (acme/parent@2.3.0 requires ^1.0.0) — check access to ${name}, then retry`);
   const direct = await fixture();
   direct.registry.script.answer(route, { status: 403, body: { error: { code: "forbidden", message: RAW } } });
   await refused(direct, ["add", `${name}@1.0.0`], `${reason} — ask its owner`);
   const signedOut = { ...f, home: mkdtempSync(join(SCRATCH, "forbidden-signed-out-")) };
   await refused(signedOut, ["add", "acme/parent"],
-    `${name}: not shared with this account at ${REGISTRY} (acme/parent@1.0.0 requires ^1.0.0) — choose another release of acme/parent or ask its owner`);
+    `${name}: not shared with this account at ${REGISTRY} (acme/parent@1.0.0 requires ^1.0.0) — check access to ${name}, then retry`);
   // The forbidden route, rather than malformed parent metadata, is the
   // failing cause: making the dependency readable lets the same add work.
   f.registry.script.answer(route, null);

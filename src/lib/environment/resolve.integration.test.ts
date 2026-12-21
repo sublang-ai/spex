@@ -501,6 +501,66 @@ test("environments-20: an individually missing direct version keeps its cause in
   }
 });
 
+test("environments-20: a dependency index 404 reports the skipped release once and only after a successful fallback", async () => {
+  const name = "acme/fallback";
+  const dependency = "acme/unlisted";
+  const route = `/api/v1/packages/${dependency}`;
+  const packages = { [name]: range };
+  const need = { by: name, version: "1.1.0", requirement: "~2.0.0" };
+  await publish("fallback-old", manifestOf(name, ["skills/fallback"]), skillFiles("fallback"));
+  await publish("fallback-new", {
+    ...manifestOf(name, ["skills/fallback"], need.version), dependencies: { [dependency]: need.requirement },
+  }, skillFiles("fallback"));
+  // Both versions of an unrelated request revisit the same failing branch.
+  for (const version of ["1.0.0", "1.1.0"]) {
+    await publish(`other-${version}`, manifestOf("acme/spare", ["skills/spare"], version), skillFiles("spare"));
+  }
+  for (const requests of [packages, { ...packages, "acme/spare": range }]) {
+    const result = await resolved(requests);
+    assert.ok(result.ok);
+    const source = result.lock.packages[name]!.source;
+    assert.ok("version" in source && source.version === "1.0.0");
+    assert.equal(result.skipped?.length, 1);
+    const { answer, ...skipped } = result.skipped![0]!;
+    assert.deepEqual(skipped, { name, version: need.version, dependency, requirement: need.requirement });
+    assert.ok(answer instanceof RegistryError && answer.status === 404 && answer.code === "not_found");
+    assert.equal(answer.packageName, dependency);
+    assert.equal(answer.registry, registry.url);
+  }
+  await assert.rejects(resolved({ [name]: { version: need.version } }), (error) => {
+    assert.ok(error instanceof MissingDependencyError && error.status === 404);
+    assert.deepEqual(error.requiredBy, [need]);
+    return true;
+  });
+
+  const root = scratch("spex-resolve-index-");
+  const env = new Environment(root);
+  const text = JSON.stringify({ format: 2, registry: registry.url, packages });
+  writeFileSync(env.requestsFile, text);
+  await settle(env, "resolve");
+  const previous = readFileSync(env.lockFile, "utf8");
+  for (const [path, status, code] of [
+    [route, 403, "forbidden"], [route, 403, "reauth_required"], [route, 502, "provider_unavailable"],
+    [route, 410, "suppressed"], [`/api/v1/packages/${name}`, 404, "not_found"],
+    [`/api/v1/packages/${name}/1.0.0`, 404, "not_found"],
+  ] as const) {
+    registry.script.answer(path, { status, body: { error: { code, message: "Refused" } } });
+    try {
+      await assert.rejects(resolved(packages), (error) => {
+        assert.ok(error instanceof RegistryError && error.status === status && error.code === code);
+        if (code === "forbidden") {
+          assert.ok(error instanceof MissingDependencyError);
+          assert.deepEqual(error.requiredBy, [need]);
+        }
+        return true;
+      });
+      await assert.rejects(settle(env, "resolve"), { name: "Refusal" });
+      assert.equal(readFileSync(env.lockFile, "utf8"), previous);
+      assert.equal(readFileSync(env.requestsFile, "utf8"), text);
+    } finally { registry.script.answer(path, null); }
+  }
+});
+
 test("environments-20: a forbidden transitive index retains the requiring release, while a direct refusal stays direct", async () => {
   const name = "acme/forbidden-dependency";
   const parent = "acme/forbidden-parent";

@@ -421,9 +421,10 @@ export class Environment {
           : `${about}not shared with ${account} at ${name}`;
         if (error instanceof MissingDependencyError) {
           const needs = error.requiredBy.map(({ by, version, requirement }) => `${by}@${version} requires ${requirement}`);
+          if (!hidden) return new Refusal(`${reason} (${needs.join(", ")}) — check access to ${pkg}, then retry`);
           const fixes = new Set(error.requiredBy.map(({ by, folder }) => folder
             ? `check the dependency in ${folder}/meta.yaml` : `choose another release of ${by} or ask its owner`));
-          const signIn = hidden && who === null ? `if private, run ${login}, otherwise ` : "";
+          const signIn = who === null ? `if private, run ${login}, otherwise ` : "";
           return new Refusal(`${reason} (${needs.join(", ")}) — ${signIn}${[...fixes].join(", ")}`);
         }
         const fix = !hidden ? "ask its owner" : who === null ? `${login}, then retry` : "check the name, or ask its owner";

@@ -2966,6 +2966,135 @@ test("cli-18: exit 0, 1 and 130 with the cause on standard error, no token print
   }
 });
 
+test("cli-18: a missing dependency index warns once per skipped release on range add and update", async () => {
+  const name = "dependency-fallback/tool";
+  const dependency = "dependency-fallback/unlisted";
+  await publish(name, "1.0.0", ["skills/fallback"], skillFiles("fallback", "1.0.0"));
+  const skipped = [["1.1.0", "^1.0.0"], ["1.2.0", "~1.0.0"]] as const;
+  for (const [version, requirement] of skipped) {
+    await publish(name, version, ["skills/fallback"], skillFiles("fallback", version), { [dependency]: requirement });
+  }
+  const dir = workingFolder(join(SCRATCH, "dependency-index-fallback"));
+  const home = join(SCRATCH, "dependency-index-fallback-home");
+  writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+  for (const args of [["add", `${name}@^1.0.0`], ["update"]]) {
+    const ran = await spexAt(home, dir, ...args);
+    assert.equal(ran.code, 0, ran.stdout + ran.stderr);
+    const warnings = `${ran.stdout}\n${ran.stderr}`.split("\n").filter((line) => /^Warning:/i.test(line));
+    assert.equal(warnings.length, skipped.length, "[cli-13] one warning for each higher release skipped for its dependency index");
+    for (const [version, requirement] of skipped) {
+      const lines = warnings.filter((line) => new RegExp(`${exactly(name)}(?:@|\\s+)${exactly(version)}\\b`).test(line));
+      assert.equal(lines.length, 1, `[cli-13] ${name}@${version} reported exactly once`);
+      const warning = lines[0]!;
+      for (const fact of [dependency, requirement, REGISTRY]) assert.ok(warning.includes(fact), `[cli-13] warning names ${fact}: ${warning}`);
+      assert.match(warning, /missing|not at|not found|absent/i, "[cli-13] the dependency may be missing");
+      assert.match(warning, /private/i, "[cli-13] the warning leaves private access possible");
+      assert.match(warning, /spex login/, "[cli-13] a signed-out reader can sign in");
+    }
+    assert.deepEqual(readYaml(join(dir, "spex.yaml")).packages, { [name]: { version: "^1.0.0" } });
+    const locked = readYaml(join(dir, "spex.lock")).packages;
+    assert.deepEqual(Object.keys(locked), [name]);
+    assert.equal(locked[name].source.version, "1.0.0", "[cli-2] fallback stays within the supplied range");
+  }
+});
+
+test("cli-18: a missing dependency index gives a verified bare-add pin and omits one when no eligible solution remains", async () => {
+  const name = "dependency-pin/tool";
+  const dependency = "dependency-pin/unlisted";
+  for (const version of ["1.0.0", "1.0.1", "1.0.3", "1.0.4-beta.1"]) {
+    await publish(name, version, ["skills/pin"], skillFiles("pin", version));
+  }
+  registry.script.yank(name, "1.0.1");
+  registry.script.suppress(name, "1.0.3");
+  registry.script.seed(name, "1.0.2", packFiles("tool", [
+    { path: "meta.yaml", executable: false, data: Buffer.from(stringifyYaml({ format: 2, org: "dependency-pin", name: "tool", version: "1.0.2", description: "A historical release", artifacts: { pin: { kind: "skill", language: "en" } } })) },
+    { path: "skills/en/pin/SKILL.md", executable: false, data: Buffer.from("---\nname: pin\ndescription: Historical\n---\n") },
+  ]));
+  for (const version of ["1.1.0", "1.2.0"]) {
+    await publish(name, version, ["skills/pin"], skillFiles("pin", version), { [dependency]: "^1.0.0" });
+  }
+  const home = join(SCRATCH, "dependency-index-pin-home");
+  const emptyProject = (suffix: string): string => {
+    const dir = workingFolder(join(SCRATCH, `dependency-index-pin-${suffix}`));
+    writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+    return dir;
+  };
+  const refuse = async (dir: string): Promise<Ran> => {
+    const before = stamps(dir);
+    const ran = await spexAt(home, dir, "add", name);
+    assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+    assert.equal(ran.stdout, "");
+    assert.deepEqual(stamps(dir), before, "[cli-2] a failed inferred caret writes no request, lock, installation or placement");
+    for (const fact of [dependency, "^1.0.0", REGISTRY]) assert.ok(ran.stderr.includes(fact), `[cli-13] refusal names ${fact}: ${ran.stderr}`);
+    assert.match(ran.stderr, new RegExp(`${exactly(name)}(?:@|\\s+)1\\.2\\.0\\b`), "[cli-13] refusal names the requiring release");
+    assert.match(ran.stderr, /missing|not at|not found|absent/i);
+    assert.match(ran.stderr, /private/i);
+    assert.match(ran.stderr, /spex login/);
+    return ran;
+  };
+  const dir = emptyProject("working");
+  const refused = await refuse(dir);
+  const offered = new RegExp(`spex add (${exactly(name)}@([0-9]+\\.[0-9]+\\.[0-9]+))\\b`).exec(refused.stderr);
+  assert.ok(offered, `[cli-13] a concrete exact add is offered: ${refused.stderr}`);
+  assert.equal(offered[2], "1.0.0", "[cli-13] the pin skips higher broken, incompatible, yanked, suppressed and prerelease options");
+  const followed = await spexAt(home, dir, "add", offered[1]!);
+  assert.equal(followed.code, 0, followed.stdout + followed.stderr);
+  assert.deepEqual(readYaml(join(dir, "spex.yaml")).packages, { [name]: { version: "1.0.0" } });
+  assert.equal(readYaml(join(dir, "spex.lock")).packages[name].source.version, "1.0.0", "[cli-13] the exact command really resolves and installs");
+  assert.match(readFileSync(join(dir, ".agents", "skills", "pin", "SKILL.md"), "utf8"), /at 1\.0\.0/);
+
+  const occupied = emptyProject("occupied");
+  await publish("dependency-pin/other", "1.0.0", ["skills/pin"], skillFiles("pin", "1.0.0"));
+  await okAt(home, occupied, "add", "dependency-pin/other");
+  const conflict = await refuse(occupied);
+  assert.doesNotMatch(conflict.stderr, /spex add\s+\S+@\d/, "[cli-13] the pin must also fit the other request's public names");
+
+  registry.script.yank(name, "1.0.0");
+  const noAlternative = await refuse(emptyProject("no-alternative"));
+  assert.doesNotMatch(`${noAlternative.stdout}\n${noAlternative.stderr}`, /spex add\s+\S+@\d/, "[cli-13] no exact command is offered without a viable stable, non-yanked format 3 solution");
+});
+
+test("cli-18: a forbidden dependency index stops range add, bare add and update despite a usable older release", async () => {
+  const name = "dependency-denied/tool";
+  const dependency = "dependency-denied/private";
+  const requirement = "^2.0.0";
+  const home = join(SCRATCH, "dependency-index-denied-home");
+  const project = (suffix: string): string => {
+    const dir = workingFolder(join(SCRATCH, `dependency-index-denied-${suffix}`));
+    writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+    return dir;
+  };
+  await publish(name, "1.0.0", ["skills/denied"], skillFiles("denied", "1.0.0"));
+  const installed = project("update");
+  await okAt(home, installed, "add", `${name}@^1.0.0`);
+  assert.equal(readYaml(join(installed, "spex.lock")).packages[name].source.version, "1.0.0");
+  await publish(name, "1.1.0", ["skills/denied"], skillFiles("denied", "1.1.0"), { [dependency]: requirement });
+  const route = "/api/v1/packages/dependency-denied/private";
+  registry.script.answer(route, { status: 403, body: { error: { code: "forbidden", message: "Denied" } } });
+  try {
+    for (const [dir, args] of [
+      [project("range"), ["add", `${name}@^1.0.0`]],
+      [project("bare"), ["add", name]],
+      [installed, ["update"]],
+    ] as const) {
+      const before = stamps(dir);
+      const ran = await spexAt(home, dir, ...args);
+      assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+      assert.equal(ran.stdout, "", "[cli-13] a denied index never reports successful fallback");
+      for (const fact of [dependency, requirement, REGISTRY]) assert.ok(ran.stderr.includes(fact), `[cli-13] denial names ${fact}: ${ran.stderr}`);
+      assert.match(ran.stderr, new RegExp(`${exactly(name)}(?:@|\\s+)1\\.1\\.0\\b`), "[cli-13] denial retains the requiring release");
+      assert.match(ran.stderr, /denied|forbidden|not shared|no access/i, "[cli-13] the registry denied access");
+      assert.match(ran.stderr, /check.*access|ask.*owner|permission/i, "[cli-13] the remedy concerns access");
+      const output = `${ran.stdout}\n${ran.stderr}`;
+      assert.doesNotMatch(output, /^Warning:|skipp|fall(?:ing)? back/im, "[cli-13] forbidden is terminal, with no fallback warning");
+      assert.doesNotMatch(output, /spex add\s+\S+@\d|choose another release/i, "[cli-13] denial offers no alternative release");
+      assert.deepEqual(stamps(dir), before, "[cli-13] denial preserves requests, lock, installed and placed files");
+    }
+  } finally {
+    registry.script.answer(route, null);
+  }
+});
+
 test("cli-18: each cause of the table names the registry by its name and ends in what to do", async () => {
   // A folder whose spex.yaml names the stand-in as its registry, and a
   // private org whose packages only one token reads.
