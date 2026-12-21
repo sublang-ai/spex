@@ -807,7 +807,10 @@ the project unchanged and suggests `spex add my-org/toolkit@1.0.0`
 only if that is the newest eligible stable release that resolves with
 your other requests. This saves an exact version.
 
-Migration guidance can list several candidate manifests. A registry
+During an [upgrade](upgrading.md#review-requests-and-replace-the-old-lock),
+Spex points you to the package page, folder or Git revision where you
+can review `main` in `meta.yaml`. It flags selections to compare and
+alias keys to change for each affected package. A registry
 that refuses a release can report multiple issues. Here are some examples.
 
 ```text

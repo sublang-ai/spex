@@ -81,16 +81,18 @@ With 8.0.0-beta.4, run discovery in a separate folder outside the old project.
 Give it a `spex.yaml` with `format: 2`, the same `registry` and `packages: {}`.
 Search lists compatible versions of public packages. For a private package, sign in and check the versions with its publisher.
 
-1. Choose a format 3 candidate for each package and review its `meta.yaml`.
-   For a local format 2 package, [convert the folder](#convert-a-release-folder) first and review the new copy.
-   Read it in the source folder, at the chosen Git revision or at the registry's raw file address, such as `https://spex.sublang.ai/<org>/<pkg>/<version>/meta.yaml`.
-   Fill in `<version>` with the candidate you chose. The recovery guidance does no version lookup.
-2. Compare each old selection with the candidate's `main`, including public entries from dependencies, and decide whether to adopt them.
-3. Remove every `select`. Convert alias keys to public paths such as `skills/check` or `playbooks/review`.
+1. In this revision, run `spex list` for review instructions. With format 1 or a remaining `select`, it exits 1 without changing files or looking up versions.
+   Review every package in format 1, or just those with `select` in format 2. Find the format 3 release you want to use.
+   - **Registry** — Open the package link, choose a version and open its `meta.yaml`.
+   - **Local folder** — If its `meta.yaml` says `format: 2`, [convert the folder](#convert-a-release-folder) from the project root and review the new copy.
+   - **Git** — Choose a revision containing a format 3 release. Read `meta.yaml` in the repository's requested subfolder if it has one.
+2. Review what `main` in each `meta.yaml` adds, including public entries from dependencies.
+   If a request has `select`, compare it with `main` before removing `select`, even for an empty selection.
+3. If an alias key still uses an old entry name, replace it with the corresponding public path.
    For example, if the package exposes `skills/greet`, change `alias: {greet: hello}` to `alias: {skills/greet: hello}`.
    A `spec` alias names only the global spec skill and leaves project spec paths unchanged.
-4. Update registry requirements to compatible published releases, folder paths to reviewed format 3 copies and Git revisions to migrated releases.
-5. Set `format: 2` in `spex.yaml`, then run `spex update` explicitly.
+4. Change any incompatible registry requirement, folder path or Git revision to use the release you reviewed.
+5. If `spex.yaml` still says `format: 1`, set `format: 2`. Run `spex update` explicitly.
    A successful resolution replaces the format 1 lock with a format 2 lock and installs the packages. A failed resolution preserves the old lock.
    Check the reported skill placements and removals against your review, especially skills the old selection excluded. Run `spex list` to see all installed skills and their agent folders.
 6. Review and commit `spex.yaml`, `spex.lock` and the placed specs with your code.

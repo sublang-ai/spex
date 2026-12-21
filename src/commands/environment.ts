@@ -212,16 +212,17 @@ export function incompatibleReleases(name: string, releases: IncompatibleRelease
 function requestGuidance(error: LegacyRequestsError): Refusal {
   const guide = "Upgrade steps: https://github.com/sublang-ai/spex/blob/main/docs/upgrading.md#spec-package-format-3";
   if (error.format === 2 && !error.candidates.length) return new Refusal(`spex.yaml still uses select — fix the package name, then review main and remove select\n${guide}`);
-  const causes = error.format === 1
-    ? ["spex.yaml uses format 1 — review main in each candidate's meta.yaml, remove select, convert alias keys to public paths, update sources, set format: 2, then spex update"]
-    : error.candidates.map(({ name }) => `${name}: spex.yaml still uses select — compare it with main in the candidate's meta.yaml, remove select, then spex update`);
-  const locations = error.candidates.map(({ name, location, folder }) => {
-    const review = `${name}: review main in meta.yaml ${location}`;
-    if (folder === undefined || !isInsidePath(folder)) return review;
-    const source = /^[\w./-]+$/.test(folder) ? folder : JSON.stringify(folder);
-    return `${review}. If ${source} uses format 2, run spex migrate ${source} <new-folder> and review the copy.`;
-  });
-  return new Refusal([...causes, ...locations, guide].join("\n"));
+  const lines = [error.format === 1 ? "spex.yaml uses format 1" : "spex.yaml still uses select"];
+  for (const { name, location, folder, edits = [] } of error.candidates) {
+    lines.push(`${name}: review main in meta.yaml ${location}`);
+    if (folder !== undefined && isInsidePath(folder)) {
+      const source = /^[\w./-]+$/.test(folder) ? folder : JSON.stringify(folder);
+      lines.push(`  If ${source} uses format 2, run spex migrate ${source} <new-folder> from the project root, review the copy and change the request path to it.`);
+    }
+    for (const edit of edits) lines.push(`  ${edit}`);
+  }
+  lines.push(error.format === 1 ? "After review, set format: 2 in spex.yaml and run spex update" : "After review, run spex update", guide);
+  return new Refusal(lines.join("\n"));
 }
 
 /** Missing settings select the default registry. An unreadable file

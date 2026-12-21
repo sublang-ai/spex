@@ -63,7 +63,7 @@ export class LegacyRequestsError extends RequestsError {
   readonly candidates: ReturnType<typeof reviewCandidates>;
   constructor(raw: Record<string, unknown>, readonly format: 1 | 2) {
     const candidates = reviewCandidates(raw);
-    super([{ rule: format === 1 ? "format" : "select", message: reviewGuidance(candidates) }]);
+    super([{ rule: format === 1 ? "format" : "select", message: reviewGuidance(candidates, format) }]);
     this.candidates = candidates;
   }
 }
@@ -116,33 +116,40 @@ export function isAliasPath(value: string): boolean {
 }
 
 function reviewCandidates(raw: Record<string, unknown>) {
-  const candidates: { name: string; location: string; folder?: string }[] = [];
+  const candidates: { name: string; location: string; folder?: string; edits?: string[] }[] = [];
   const packages = isPlainObject(raw.packages) ? raw.packages : {};
-  let registry = PUBLIC_REGISTRY_ORIGIN;
-  if (typeof raw.registry === "string") {
-    try { registry = canonicalOrigin(raw.registry); } catch { /* The format refusal requires no lookup. */ }
-  }
+  const registry = raw.registry === undefined ? PUBLIC_REGISTRY_ORIGIN
+    : addressRefusal("registry", raw.registry) ? null : raw.registry;
   for (const [name, request] of Object.entries(packages)) {
     if (!isPackageName(name) || !isPlainObject(request)) continue;
     if (raw.format === 2 && !("select" in request)) continue;
+    const edits: string[] = [];
+    if ("select" in request) edits.push("compare select with main, then remove select");
+    if (isPlainObject(request.alias)) {
+      for (const key of Object.keys(request.alias)) {
+        if (!isAliasPath(key)) edits.push(`replace alias key ${JSON.stringify(key)} with its path in main (public paths are spec, skills/<id> or playbooks/<id>)`);
+      }
+    }
     if (typeof request.git === "string") {
-      candidates.push({ name, location: "at the Git revision you choose" });
+      const rev = typeof request.rev === "string" ? ` (current rev ${JSON.stringify(request.rev)})` : "";
+      const path = typeof request.path === "string" ? `in ${JSON.stringify(request.path)} ` : "";
+      candidates.push({ name, edits, location: `${path}at a Git revision with a format 3 release${rev}` });
     } else if (typeof request.path === "string") {
-      candidates.push({ name, location: "in the folder you choose", folder: request.path });
+      candidates.push({ name, edits, location: `in ${JSON.stringify(request.path)} or its format 3 copy`, folder: request.path });
     } else {
-      candidates.push({ name, location: `at ${registry}/${name}/<version>/meta.yaml (replace <version> with a version you choose)` });
+      const page = registry === null ? "after fixing registry in spex.yaml" : `at ${registry}/${name}`;
+      candidates.push({ name, edits, location: `for the format 3 version you choose ${page}` });
     }
   }
   return candidates;
 }
 
-function reviewGuidance(locations: ReturnType<typeof reviewCandidates>): string {
-  const candidates = locations.map(({ name, location }) =>
-    `${name}: compare prior selections with main in the candidate's meta.yaml ${location}`);
+function reviewGuidance(locations: ReturnType<typeof reviewCandidates>, format: 1 | 2): string {
   return [
-    "spex.yaml format 1 or select requires review of the format 3 releases you choose",
-    ...candidates,
-    "remove select, use path-based alias keys and compatible sources, then set request format 2 and run an explicit update (through the IDE for its global environment). No candidate version has been resolved",
+    format === 1 ? "format 1 requires review" : "select requires review",
+    ...locations.flatMap(({ name, location, edits = [] }) => [`${name}: review main in meta.yaml ${location}`, ...edits]),
+    ...(format === 1 ? ["set format: 2"] : []),
+    "run an explicit update (through the IDE for its global environment)",
   ].join("; ");
 }
 
@@ -185,7 +192,7 @@ export function requestIssues(name: string, request: unknown): Issue[] {
       issues.push({ path: at, rule: "path", message: `path ${JSON.stringify(request.path)} is not a relative folder inside the repository` });
     }
   }
-  if ("select" in request) issues.push({ path: at, rule: "select", message: reviewGuidance(reviewCandidates({ packages: { [name]: request } })) });
+  if ("select" in request) issues.push({ path: at, rule: "select", message: reviewGuidance(reviewCandidates({ packages: { [name]: request } }), 2) });
   if (request.alias !== undefined) {
     if (!isPlainObject(request.alias)) {
       issues.push({ path: at, rule: "alias", message: `${name}: alias is not a mapping of public paths to names` });

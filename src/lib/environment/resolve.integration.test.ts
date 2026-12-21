@@ -431,8 +431,11 @@ test("environments-87: only an explicit successful update replaces a legacy lock
   for (const input of [text.replace('"format":2', '"format":1'), text.replace('"version"', '"select":[],"version"')]) {
     writeFileSync(env.requestsFile, input);
     await assert.rejects(settle(env, "resolve"), (error: Error) => {
-      assert.ok(error.message.includes(`acme/flow: review main in meta.yaml at ${registry.url}/acme/flow/<version>/meta.yaml`));
-      assert.match(error.message, /version you choose/);
+      assert.match(error.message, /acme\/flow: review main in meta\.yaml.*format 3/);
+      assert.ok(error.message.includes(`${registry.url}/acme/flow\n`));
+      assert.doesNotMatch(error.message, /<version>|candidate|alias|spex migrate/);
+      assert.equal(error.message.includes("remove select"), input.includes('"select"'));
+      assert.equal(error.message.includes("format: 2"), !input.includes('"select"'));
       return true;
     });
     assert.equal(readFileSync(env.requestsFile, "utf8"), input);

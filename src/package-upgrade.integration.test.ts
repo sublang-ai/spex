@@ -547,19 +547,23 @@ for (const format of [1, 2]) {
     for (const args of commands) {
       registry.script.clearRequests();
       const ran = await refused(root, args, [
-        format === 1 ? /spex\.yaml uses format 1/ : /acme\/old: spex\.yaml still uses select/,
-        /main/, /meta\.yaml/, /remove select/, /spex update/,
-        /acme\/folder.*folder you choose/, /spex migrate vendor\/folder <new-folder>/,
-        /acme\/git.*Git revision you choose/, /version you choose/,
+        format === 1 ? /spex\.yaml uses format 1/ : /spex\.yaml still uses select/,
+        /acme\/old/, /acme\/folder/, /acme\/git/, /review main in meta\.yaml/, /spex update/,
+        /If vendor\/folder uses format 2, run spex migrate vendor\/folder <new-folder>/,
+        /review the copy/, /change.*path/,
+        /acme\/git: .*"release".*Git revision.*format 3.*old-revision/, /format 3 version you choose/,
+        /alias key "old"/, /public paths/, /skills\/<id>/, /playbooks\/<id>/,
         /https:\/\/github\.com\/sublang-ai\/spex\/blob\/main\/docs\/upgrading\.md#spec-package-format-3/,
       ]);
-      assert.doesNotMatch(ran.stderr, /reader-chosen|through the IDE|No candidate version|spex migrate release /);
-      assert.ok(ran.stderr.includes(`${registry.url}/acme/old/<version>/meta.yaml`), "registry guidance leaves <version> literal without choosing or looking up a version");
-      if (format === 1) {
-        assert.match(ran.stderr, /convert alias keys to public paths/);
-        assert.match(ran.stderr, /update sources/);
-        assert.match(ran.stderr, /format: 2/);
-      }
+      assert.equal((ran.stderr.match(/review main in meta\.yaml/g) ?? []).length, 3, "each affected package gets a manifest review");
+      assert.equal((ran.stderr.match(/compare[\s\S]*?main[\s\S]*?remove select/gi) ?? []).length, 3,
+        "every selection, including an empty one, is compared with main before removal");
+      assert.equal((ran.stderr.match(/spex migrate/g) ?? []).length, 1, "only the folder source gets a local migration command");
+      assert.doesNotMatch(ran.stderr, /reader-chosen|candidate|<version>|through the IDE|update sources|spex migrate release /);
+      assert.ok(ran.stderr.includes(`${registry.url}/acme/old`), "registry guidance links the package page without a version lookup");
+      assert.ok(!ran.stderr.includes(`${registry.url}/acme/old/`), "the registry link has no version or manifest suffix");
+      if (format === 1) assert.match(ran.stderr, /set format: 2/);
+      else assert.doesNotMatch(ran.stderr, /set format: 2/);
       assert.deepEqual(registry.script.requests, [], "no registry index, manifest, update or descriptor requested");
     }
   });
@@ -567,14 +571,46 @@ for (const format of [1, 2]) {
 
 test("cli-28: changing only the request format identifies the package with the old alias key", async () => {
   const root = folder("old-alias");
-  const packages = { "acme/current": { version: "^1.0.0", alias: { current: "hello" } }, "acme/other": { path: "other" } };
+  const packages = { "acme/current": { version: "^1.0.0", alias: { current: "hello" } }, "acme/other": { version: "^1.0.0" } };
   environment(root, packages, 1);
-  await refused(root, ["list"], [/convert alias keys to public paths/]);
+  registry.script.clearRequests();
+  const old = await refused(root, ["list"], [/acme\/current/, /alias key "current"/, /public paths/, /set format: 2/, /spex update/]);
+  assert.doesNotMatch(old.stderr, /compare|remove select|spex migrate|reader-chosen|candidate|<version>|update sources/);
   environment(root, packages);
-  await refused(root, ["update"], [/acme\/current: alias key "current" must be spec, skills\/<id> or playbooks\/<id>/]);
+  const current = await refused(root, ["update"], [/acme\/current: alias key "current" must be spec, skills\/<id> or playbooks\/<id>/]);
+  assert.doesNotMatch(current.stderr, /compare|remove select|spex migrate|set format: 2/);
+  assert.deepEqual(registry.script.requests, [], "alias recovery needs no registry lookup");
   const found = await run(root, ["search", "current"]);
   assert.equal(found.code, 0, found.stderr);
   assert.match(found.stdout, /acme\/current/);
+});
+
+test("cli-28: request review gives only the steps needed by plain registry and select-only requests", async () => {
+  for (const format of [1, 2]) {
+    const root = folder("focused-request-review");
+    environment(root, {
+      "acme/old": { version: "^1.0.0", ...(format === 2 ? { select: [], alias: { "skills/old": "hello" } } : {}) },
+      ...(format === 2 ? { "acme/unrelated": { path: "unrelated" } } : {}),
+    }, format);
+    standingFiles(root);
+    registry.script.clearRequests();
+    const ran = await refused(root, [format === 1 ? "list" : "update"], [
+      format === 1 ? /spex\.yaml uses format 1/ : /spex\.yaml still uses select/,
+      /acme\/old/, /review main in meta\.yaml/, /format 3 version you choose/, /spex update/,
+      /https:\/\/github\.com\/sublang-ai\/spex\/blob\/main\/docs\/upgrading\.md#spec-package-format-3/,
+    ]);
+    assert.ok(ran.stderr.includes(`${registry.url}/acme/old`));
+    assert.ok(!ran.stderr.includes(`${registry.url}/acme/old/`));
+    assert.doesNotMatch(ran.stderr, /alias|public paths|spex migrate|acme\/unrelated|reader-chosen|candidate|<version>|update sources/);
+    if (format === 1) {
+      assert.match(ran.stderr, /set format: 2/);
+      assert.doesNotMatch(ran.stderr, /compare|remove select/);
+    } else {
+      assert.match(ran.stderr, /compare[\s\S]*?main[\s\S]*?remove select/i);
+      assert.doesNotMatch(ran.stderr, /set format: 2/);
+    }
+    assert.deepEqual(registry.script.requests, [], "request review needs no registry traffic");
+  }
 });
 
 test("cli-28: registry-only commands refuse invalid settings before contacting a service", async () => {

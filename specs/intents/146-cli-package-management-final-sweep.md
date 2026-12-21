@@ -26,8 +26,9 @@ Task 17 corrected F20, F21 and F53 and verified alias repairs and adoption of wa
 Task 18 corrected F23 and F57 and verified package, skill and spec repair reports.
 Task 19 corrected F24, F33 and F52 and verified version moves, yank explanations and first-lock reports.
 Task 20 corrected F25, F32 and F34 and verified the suggested add, remove and update commands.
+Task 21 corrected F22 and completed F36, verifying request review and upgrades from registry, local and Git sources.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 21–25, independent review of the complete change and delivery remain pending.
+Tasks 22–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -80,7 +81,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 18. [x] F23, F57 — Report actual repairs and placements in add, install and list, including the first placement after scaffolding [[environments-92](../packages/environments.md#environments-92)].
 19. [x] F24, F33, F52 — Explain downgrades, yanked replacements and incidental moves across commands. Distinguish newly locked packages from edits to requests [[cli-5](../packages/cli.md#cli-5)].
 20. [x] F25, F32, F34 — Correct guidance for the project root, a leading `@`, dependency-only removal and a package argument to update [[cli-13](../packages/cli.md#cli-13)].
-21. [ ] F22, F36 — Check the upgrade advice against actual selections, aliases and sources. Replace placeholders and jargon and show when to migrate a path source [[cli-25](../packages/cli.md#cli-25)].
+21. [x] F22, F36 — Check the upgrade advice against actual selections, aliases and sources. Replace placeholders and jargon and show when to migrate a path source [[cli-25](../packages/cli.md#cli-25)].
 22. [ ] F38, F42 — Diagnose unreadable requests, locks and migration inputs by path. Prevent a directory named `spex.yaml` from silently selecting a parent project [[cli-1](../packages/cli.md#cli-1)].
 23. [ ] F39, F40 — Cover missing, empty and invalid migration arguments, displayed destinations and the treatment of manifest comments [[cli-24](../packages/cli.md#cli-24)].
 24. [ ] F58, F61 — Distinguish unexpected server replies from connection failures and local sign-out from confirmed remote revocation [[cli-11](../packages/cli.md#cli-11)] [[cli-13](../packages/cli.md#cli-13)].
@@ -400,6 +401,15 @@ All four refusals remained on `ce080fb7`. #505 improved reporting and version ad
 | F25 | `add.ts` identifies the project root even through a link and quotes the whole argument with a leading `@`. A subfolder worked, including `--path .` from inside it. Dropping the prefix kept the supplied version [[cli-2](../packages/cli.md#cli-2)]. The dependency and update cases share the corrections for F32 and F34. |
 | F32 | `remove.ts` traces the current lock from a dependency through its parents to the direct requests for both `remove` and `rm` [[cli-3](../packages/cli.md#cli-3)]. Removing a dropped b and c when a alone needed them. With a and d, both were named and b and c stayed until d was also removed. A stale lock gave no removal advice based on old parents. |
 | F34 | `update.ts` explains that update takes no name. Plain update moved b and c within range without editing the requests [[cli-5](../packages/cli.md#cli-5)]. An exact add made c a direct request at 1.0.0 and a repeat update kept it there [[cli-2](../packages/cli.md#cli-2)]. |
+
+### Task 21 results for request review
+
+Both findings remained on `ce080fb7`. #505 changed request validation and #509 improved migration diagnostics. Neither changed the request review steps. Task 7 (`b7bdc651`) had already replaced “reader-chosen”, linked the guide and added conditional migration advice. The package and upgrade guides now follow the source-specific steps below. Packed CLI and library tests check the refusals without registry lookups or changes to the project [[cli-28](../packages/cli.md#cli-28)] [[environments-87](../packages/environments.md#environments-87)].
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F22 | `requests.ts` and `environment.ts` link the package page and call for edits only where a selection or obsolete alias key exists [[environments-80](../packages/environments.md#environments-80)] [[cli-13](../packages/cli.md#cli-13)]. Plain format 1 and format 2 with `select` both required review. Following the page to 1.0.0 and its `meta.yaml`, removing selections after comparison and changing `check` to `skills/check` where needed let explicit update replace the old lock and place the expected skills. |
+| F36 | The same guidance names the local folder and explains when to run `spex migrate` from the root, review the copy and change the path. Git requests identify the revision and any subfolder [[cli-25](../packages/cli.md#cli-25)]. List and install preserved the mixed project. Migration kept the original intact and update locked the reviewed copy. A separate local Git replay locked the reviewed revision and subfolder and installed its skill. |
 
 ### Review and delivery after implementation
 

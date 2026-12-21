@@ -278,8 +278,8 @@ When a command other than offline migration [[cli-24](#cli-24)] requires an inpu
 
 | Encountered | Recovery guidance |
 | --- | --- |
-| format 1 `spex.yaml` | for each package the reader chooses a format 3 release to review (the candidate). Compare prior selections with `main` in the candidate's `meta.yaml`, remove `select`, convert alias keys to public paths, update sources, set request `format: 2` and run `spex update` |
-| `select` remaining in format 2 requests | name the package, compare the selection with `main` in its candidate `meta.yaml`, remove `select` and run `spex update` |
+| format 1 `spex.yaml` | review `main` in the chosen format 3 release of each package, make the applicable edits [[cli-13](#cli-13)], set request `format: 2` and run `spex update` |
+| `select` remaining in format 2 requests | review just the packages with `select`, make the applicable edits [[cli-13](#cli-13)] and run `spex update` |
 | format 1 `spex.lock` encountered by a command other than explicit `update`, including with format 2 requests | review and upgrade `spex.yaml`, then explicitly run `spex update`, preserving the old lock until resolution succeeds [[cli-5](#cli-5)] |
 | format 2 folder used by a path request, `export` or `publish` (including preview) | name the folder, convert to a new destination with `spex migrate` [[cli-24](#cli-24)], review the copy, then replace the old folder with it or change a path request to the new folder. Use a new version before republishing. |
 | format 2 Git source | switch to a revision containing a format 3 release |
@@ -346,9 +346,9 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | `500 internal_error` or `502 provider_unavailable` | `<registry> could not complete the request (HTTP <status>) — retry later` |
 | malformed reply, unexpected status or mismatched error code [[environments-89](environments.md#environments-89)] | `invalid response from <registry> (HTTP <status>) — check the registry and Spex versions` |
 | the registry cannot be reached | `<registry> could not be reached — check the connection, then retry` |
-| format 1 `spex.yaml` | `spex.yaml uses format 1 — review main in each candidate's meta.yaml, remove select, convert alias keys to public paths, update sources, set format: 2, then spex update` [[cli-25](#cli-25)] |
+| format 1 `spex.yaml` | `spex.yaml uses format 1`, the review steps below, then set `format: 2` and run `spex update` [[cli-25](#cli-25)] |
 | format 1 `spex.lock` outside explicit update | `spex.lock uses format 1 — review spex.yaml for format 2, then spex update` [[cli-25](#cli-25)] |
-| `select` in format 2 requests | `<org>/<pkg>: spex.yaml still uses select — compare it with main in the candidate's meta.yaml, remove select, then spex update` [[cli-25](#cli-25)] |
+| `select` in format 2 requests | `spex.yaml still uses select`, the review steps below, then run `spex update` [[cli-25](#cli-25)] |
 | path, export or publication folder in format 2 | `<folder> uses format 2 — spex migrate <folder> <new-folder>, review the copy, then replace the old folder or change its request path. Republish at a new version.` [[cli-25](#cli-25)] |
 | Git release in format 2 | `<org>/<pkg> at <rev> uses format 2 — choose a Git revision with a format 3 release` [[cli-25](#cli-25)] |
 | incompatible exact version or only incompatible registry matches | `<org>/<pkg>: incompatible releases <versions and formats> — choose a published format 3 release` [[cli-25](#cli-25)] |
@@ -364,7 +364,10 @@ When a package command ends, the CLI shall exit `0` only on its success, `1` on 
 | a folder package's folder is missing | `<org>/<pkg>: no folder at <path> — fix its path in spex.yaml, or spex remove <org>/<pkg>` |
 | a requested folder exists without its manifest | `<org>/<pkg>: <path> has no meta.yaml, so it is no package — fix its path in spex.yaml, or spex remove <org>/<pkg>` |
 
-- Where the guidance calls for reviewing `main`, link to `docs/upgrading.md#spec-package-format-3` and locate `meta.yaml` in the folder or at the Git revision the user chooses. For a folder request, show how to run `spex migrate` [[cli-24](#cli-24)] if the folder still uses format 2. For a registry request, give `<origin>/<org>/<pkg>/<version>/meta.yaml` and explain that the user chooses the version [[environments-12](environments.md#environments-12)] [[environments-80](environments.md#environments-80)].
+- For request review [[cli-25](#cli-25)], link to `docs/upgrading.md#spec-package-format-3`. Name each affected package and direct the user to review `main` in its `meta.yaml` before updating [[environments-80](environments.md#environments-80)].
+  - Link to the registry package page as in [[cli-9](#cli-9)] to choose a format 3 version. For an invalid registry setting, ask for its correction without linking elsewhere. For Git, identify the revision and any subfolder and ask for a revision containing a format 3 release.
+  - For a local folder, show how to run `spex migrate` from the project root with its path and a new destination [[cli-24](#cli-24)] if the folder still uses format 2, then ask for review of the copy and a change of request path.
+  - Only for a request with `select`, ask the user to compare the selection with `main` before removing `select`. Ask for alias key changes only for keys that need conversion.
 - For an invalid alias key in `spex.yaml`, name the package, key and permitted public paths [[environments-2](environments.md#environments-2)].
 
 ## Internal Behavior
@@ -538,10 +541,10 @@ When the packed CLI runs `spex migrate <source> <destination>` in a scratch invo
 
 When the packed CLI runs against old and current inputs in scratch environments, the integration suite shall verify the following recovery cases [[cli-25](#cli-25)]:
 
-- Format 1 requests at `add`, `remove`, `install`, `update`, `list`, `export` and `publish` leave requests, lock, installed files and placements unchanged and print guidance to review `main` in each candidate `meta.yaml`, remove `select`, convert alias keys to public paths, update sources, set request format 2 and run `spex update` [[cli-25](#cli-25)].
+- Format 1 requests at `add`, `remove`, `install`, `update`, `list`, `export` and `publish` leave requests, lock, installed files and placements unchanged and print guidance to review each package's `main`, set request format 2 and run `spex update` [[cli-25](#cli-25)].
 - With format 1 requests or a remaining `select`, search lists compatible versions at the configured registry without changing the project [[cli-7](#cli-7)]. Search and default account commands refuse invalid registry settings, unreadable YAML and unknown formats before any lookup [[cli-1](#cli-1)] [[cli-13](#cli-13)].
 - Format 2 requests beside a format 1 lock make `add`, `remove`, `install` and `list` refuse with explicit-update guidance, and a failed `spex update` preserves that lock, while successful explicit update replaces it with format 2 and prints newly locked versions and skill placements without using old lock entries [[cli-25](#cli-25)] [[cli-5](#cli-5)].
-- Check that guidance for both request formats links the upgrade steps, gives the folder migration command and locates the candidate manifest in a folder, at a Git revision or at the registry's raw file URL with literal `<version>`, without requesting an index, fetching a manifest or attempting an update. After changing only the format, check that an obsolete alias key is reported with its package and accepted forms [[cli-13](#cli-13)].
-- A remaining `select` in a format 2 request names the package and prompts comparison with `main` in its candidate `meta.yaml` before removal and update, leaving the request untouched [[cli-25](#cli-25)] [[cli-13](#cli-13)].
+- Check both request formats for the guide link, registry package page without a placeholder, conditional migration of a local folder and review of a Git revision with a subfolder without suggesting local migration. Check that no index, manifest or update is requested [[cli-13](#cli-13)].
+- Check a plain request, a selection including an empty one, obsolete and public alias keys and an unrelated format 2 request. Only selections prompt comparison with `main` before removal, only obsolete keys prompt conversion, and format 2 review names just the affected packages. Changing only the format still reports an obsolete key with its package and accepted forms [[cli-25](#cli-25)] [[cli-13](#cli-13)].
 - A legacy folder at path add, export, preview or upload prompts migration to a new destination, review, folder replacement or path change, and a fresh version for republication. A legacy Git revision prompts a change of revision [[cli-25](#cli-25)]. No refusal changes files or uploads a release [[cli-2](#cli-2)] [[cli-23](#cli-23)] [[cli-9](#cli-9)].
 - Exact, ranged and default registry requests with only incompatible matches identify the versions and formats and direct the reader to a compatible publication without suggesting a local migration [[cli-25](#cli-25)] [[cli-13](#cli-13)]. Check that a failed update reports both this guidance and another branch's version conflict in either search order. Search omits the same releases [[cli-7](#cli-7)].
