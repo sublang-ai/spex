@@ -6,13 +6,18 @@
 // version and Git commit moves, spec status and actual skill changes.
 // A `spex.lock` that does not read is written anew.
 
+import { isPackageName } from "../lib/environment/index.js";
 import { Environment } from "./environment.js";
 import { changeLine, leftToAppLines, lockChanges, missingPathLines, sameVersionSpecs, settle, skillChangeLines, specLines } from "./settle.js";
-import { parsed, Refusal, type Command } from "./run.js";
+import { misuse, parsed, Refusal, type Command } from "./run.js";
 import { caretLabel, zeroMajorCaret } from "./versions.js";
 
 export const update: Command = async (args) => {
-  parsed("update", args, {}, { min: 0, max: 0 });
+  const { positionals: [name] } = parsed("update", args, {}, { min: 0, max: 1 });
+  if (name !== undefined) {
+    if (!isPackageName(name)) throw misuse("update", `unexpected argument ${name}`);
+    throw misuse("update", `takes no package name — run spex update for all packages, or spex add ${name}@<version> to set a direct registry request in spex.yaml`);
+  }
   const env = new Environment();
   const settled = await settle(env, "resolve");
   if (!settled?.requests) throw new Refusal(`no spex.yaml in ${env.root} — spex add <org>/<pkg>`);

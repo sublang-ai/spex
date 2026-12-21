@@ -97,6 +97,18 @@ function stamps(dir: string): Record<string, string> {
   return out;
 }
 
+/** A local refusal must leave the project alone and make no registry request. */
+async function refusedLocally(dir: string, ...args: string[]): Promise<string> {
+  const before = stamps(dir);
+  const sent = registry.script.requests.length;
+  const result = await spex(dir, ...args);
+  assert.equal(result.code, 1);
+  assert.equal(result.stdout, "");
+  assert.deepEqual(stamps(dir), before);
+  assert.equal(registry.script.requests.length, sent);
+  return result.stderr;
+}
+
 function manifestOf(name: string, version: string, main: string[], dependencies?: Record<string, string>): Record<string, unknown> {
   const [org, pkg] = name.split("/");
   return { format: 3, org, name: pkg, version, description: `The ${name} spec package`, license: "Apache-2.0", ...(dependencies ? { dependencies } : {}), main };
@@ -244,6 +256,54 @@ test("cli-15: unknown commands suggest a clear correction without running it", a
   assert.equal(registry.script.requests.length, sent);
 });
 
+test("cli-15: add distinguishes the project root from an outside path and accepts a child", async () => {
+  const dir = workingFolder(join(SCRATCH, "root-path"));
+  writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  const child = join(dir, "kit");
+  await makeRelease(child, manifestOf("demo/kit", "1.0.0", ["skills/kit"]), skillFiles("kit", "1.0.0"));
+  const paths = [".", dir, "kit/.."];
+  if (process.platform !== "win32") {
+    symlinkSync(".", join(dir, "root-link"));
+    paths.push("root-link");
+  }
+  for (const path of paths) {
+    assert.equal(await refusedLocally(dir, "add", "demo/kit", "--path", path),
+      `spex add: --path ${path} is the project folder itself — use a package folder inside it\n`);
+  }
+  await ok(child, "add", "demo/kit", "--path", ".");
+  for (const file of ["spex.yaml", "spex.lock"]) {
+    const entry = readYaml(join(dir, file)).packages["demo/kit"];
+    assert.equal((entry.source ?? entry).path, "kit");
+  }
+});
+
+test("cli-15: add quotes the whole argument with a leading @ and keeps the version in the correction", async () => {
+  const dir = workingFolder(join(SCRATCH, "leading-at"));
+  const yaml = join(dir, "spex.yaml");
+  writeFileSync(yaml, `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  for (const spec of ["demo/tool", "demo/tool@1.0.0"]) {
+    assert.equal(await refusedLocally(dir, "add", `@${spec}`),
+      `spex add: "@${spec}" is not a package name — drop the leading @ and use ${spec}\n`);
+  }
+  await ok(dir, "add", "demo/tool@1.0.0");
+  assert.equal(readYaml(yaml).packages["demo/tool"].version, "1.0.0");
+});
+
+test("cli-15: named update explains plain update and setting a direct request", async () => {
+  const dir = workingFolder(join(SCRATCH, "named-update"));
+  const yaml = join(dir, "spex.yaml");
+  writeFileSync(yaml, `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  await ok(dir, "add", "demo/other@1.0.0");
+  for (const name of ["demo/other", "demo/base"]) {
+    assert.equal(await refusedLocally(dir, "update", name),
+      `spex update: takes no package name — run spex update for all packages, or spex add ${name}@<version> to set a direct registry request in spex.yaml\nUsage: spex update\n`);
+  }
+  assert.equal(await ok(dir, "update"), "Up to date\n");
+  await ok(dir, "add", "demo/base@1.0.0");
+  assert.equal(readYaml(yaml).packages["demo/base"].version, "1.0.0");
+  assert.deepEqual(readYaml(join(dir, "spex.lock")).packages["demo/base"]["required-by"], ["demo/other"]);
+});
+
 test("cli-15: add writes the package into spex.yaml, installs under .spex/ and places its skills; each refusal writes nothing", async () => {
   const added = await ok(WORK, "add", "demo/tool@^1.0.0");
   // The file is made naming the default instance (cli-2).
@@ -322,6 +382,54 @@ test("cli-15: remove and rm distinguish a missing file, invalid arguments and an
     await refuse("demo/other", "demo/other is not in spex.yaml — spex list shows what is added");
     assert.equal(registry.script.requests.length, sent);
   }
+});
+
+test("cli-15: remove and rm identify a dependency's request and the removal remedy works", async () => {
+  for (const command of ["remove", "rm"]) {
+    const dir = workingFolder(join(SCRATCH, `${command}-dependency-only`));
+    writeFileSync(join(dir, "spex.yaml"), `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+    await ok(dir, "add", "demo/other@1.0.0");
+    assert.equal(await refusedLocally(dir, command, "demo/base"),
+      `spex ${command}: demo/base is a dependency of demo/other in spex.lock — if you no longer need demo/other, run spex remove demo/other\n`);
+    await ok(dir, "remove", "demo/other");
+    assert.deepEqual(readYaml(join(dir, "spex.yaml")).packages, {});
+    assert.deepEqual(readYaml(join(dir, "spex.lock")).packages, {}, "[cli-3] following the remedy removes the dependency closure");
+    assert.ok(!existsSync(join(dir, ".spex/packages/demo/base")));
+  }
+});
+
+test("cli-15: dependency removal guidance does not use an outdated request from a stale lock", async () => {
+  const dir = workingFolder(join(SCRATCH, "remove-dependency-stale-lock"));
+  const yaml = join(dir, "spex.yaml");
+  writeFileSync(yaml, `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  await ok(dir, "add", "demo/other@1.0.0");
+  writeFileSync(yaml, `format: 2\nregistry: ${registry.url}\npackages:\n  demo/other: { version: 1.2.0 }\n`);
+  assert.equal(await refusedLocally(dir, "rm", "demo/base"),
+    "spex rm: demo/base is not in spex.yaml — spex list shows what is added\n");
+});
+
+test("cli-15: dependency removal traces transitive and shared parents to current requests", async () => {
+  const dir = workingFolder(join(SCRATCH, "remove-dependency-parents"));
+  const yaml = join(dir, "spex.yaml");
+  const lock = join(dir, "spex.lock");
+  const root = "demo/remove-root";
+  const shared = "demo/remove-shared";
+  for (const [name, dependency, entry] of [[root, "demo/other", "remove-root"], [shared, "demo/base", "remove-shared"]] as const) {
+    await makeRelease(join(dir, entry), manifestOf(name, "1.0.0", [`skills/${entry}`], { [dependency]: "1.0.0" }), skillFiles(entry, "1.0.0"));
+  }
+  writeFileSync(yaml, `format: 2\nregistry: ${registry.url}\npackages: {}\n`);
+  await ok(dir, "add", root, "--path", "remove-root");
+  const single = "demo/base is a dependency of demo/other in spex.lock — if you no longer need demo/remove-root, run spex remove demo/remove-root";
+  assert.equal(await refusedLocally(dir, "remove", "demo/base"), `spex remove: ${single}\n`);
+  await ok(dir, "add", shared, "--path", "remove-shared");
+  assert.equal(await refusedLocally(dir, "rm", "demo/base"),
+    `spex rm: demo/base is a dependency of demo/other, ${shared} in spex.lock — review the direct requests ${root}, ${shared} in spex.yaml and remove only those you no longer need\n`);
+  await ok(dir, "remove", shared);
+  assert.deepEqual(Object.keys(readYaml(lock).packages).sort(), ["demo/base", "demo/other", root].sort());
+  assert.equal(await refusedLocally(dir, "rm", "demo/base"), `spex rm: ${single}\n`);
+  await ok(dir, "remove", root);
+  assert.deepEqual(readYaml(yaml).packages, {});
+  assert.deepEqual(readYaml(lock).packages, {}, "[cli-3] following the remaining request's remedy drops the whole closure");
 });
 
 test("cli-15: request edits report a direct dependency and removals without losing the package", async () => {

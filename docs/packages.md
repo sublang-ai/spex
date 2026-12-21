@@ -342,9 +342,12 @@ Spex suggests a close match when it finds only one. For example,
   requirement even across major versions. Spex shows the change in
   `spex.yaml` (for example, `^1.0.0 → ^2.0.0`) separately from the
   installed versions. Use `spex update` to stay within the saved
-  requirement. `@<version>` adds the requirement you write. `--path`
-  adds a package from a folder in this project. Use your own source
-  folder outside `.spex/`. Installation can replace files inside `.spex/`,
+  requirement. Write the name without a leading `@`, as in
+  `spex add my-org/toolkit`. Append `@<version>` to set the requirement.
+  For a local package, give a subfolder of the project, for example
+  `spex add my-org/toolkit --path packages/toolkit`. The project root
+  itself cannot serve as the package folder. Keep your source outside
+  `.spex/`. Installation can replace files inside `.spex/`,
   so Spex refuses even a link into that folder. Run `spex install`
   after editing its skills to refresh the copies agents use.
   `spex add` installs and places what each package provides, a spec in
@@ -405,7 +408,11 @@ Spex suggests a close match when it finds only one. For example,
   package along with any dependencies only it needed. The request's
   comments leave with it, including the comment block directly above
   its name at the same indentation.
-  Spex refuses a package `spex.yaml` does not list. It reports removing the
+  You can remove only a direct request in `spex.yaml`. If you name a
+  dependency, Spex uses a current lock to show which packages require
+  it and which direct requests bring it in. Remove a request only if
+  you no longer need it. A shared dependency stays until the last
+  package that needs it is gone. Spex reports removing the
   request even if it was never locked. If the package stays installed
   as a dependency, Spex lists who still needs it. The built-in playbooks
   are removable like any other requested package.
@@ -432,7 +439,11 @@ Spex suggests a close match when it finds only one. For example,
   When the requested language is unavailable, `spex add` warns only for
   the package you name. `spex update` warns for each affected package.
   Both warn even when the original is already in place.
-  `spex update` takes no package name. If a publisher yanks a release,
+  `spex update` takes no package name. To set one registry requirement,
+  run a command such as `spex add my-org/toolkit@1.2.3`. This makes
+  the package a direct request even if it was only a dependency.
+  The version must satisfy the other packages that require it.
+  If a publisher yanks a release,
   a range can move you back to an older version. If only yanked releases
   match, Spex lists active alternatives when available. Set a compatible
   version in `spex.yaml` and run `spex update` again.

@@ -25,8 +25,9 @@ Task 16 corrected F13, F14 and F54 and verified publication source selection, na
 Task 17 corrected F20, F21 and F53 and verified alias repairs and adoption of waiting specs while keeping local edits.
 Task 18 corrected F23 and F57 and verified package, skill and spec repair reports.
 Task 19 corrected F24, F33 and F52 and verified version moves, yank explanations and first-lock reports.
+Task 20 corrected F25, F32 and F34 and verified the suggested add, remove and update commands.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 20–25, independent review of the complete change and delivery remain pending.
+Tasks 21–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -78,7 +79,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 17. [x] F20, F21, F53 — Identify the colliding alias and show how to take a waiting spec while preserving local edits [[cli-6](../packages/cli.md#cli-6)].
 18. [x] F23, F57 — Report actual repairs and placements in add, install and list, including the first placement after scaffolding [[environments-92](../packages/environments.md#environments-92)].
 19. [x] F24, F33, F52 — Explain downgrades, yanked replacements and incidental moves across commands. Distinguish newly locked packages from edits to requests [[cli-5](../packages/cli.md#cli-5)].
-20. [ ] F25, F32, F34 — Correct guidance for the project root, a leading `@`, dependency-only removal and a package argument to update [[cli-13](../packages/cli.md#cli-13)].
+20. [x] F25, F32, F34 — Correct guidance for the project root, a leading `@`, dependency-only removal and a package argument to update [[cli-13](../packages/cli.md#cli-13)].
 21. [ ] F22, F36 — Check the upgrade advice against actual selections, aliases and sources. Replace placeholders and jargon and show when to migrate a path source [[cli-25](../packages/cli.md#cli-25)].
 22. [ ] F38, F42 — Diagnose unreadable requests, locks and migration inputs by path. Prevent a directory named `spex.yaml` from silently selecting a parent project [[cli-1](../packages/cli.md#cli-1)].
 23. [ ] F39, F40 — Cover missing, empty and invalid migration arguments, displayed destinations and the treatment of manifest comments [[cli-24](../packages/cli.md#cli-24)].
@@ -389,6 +390,16 @@ All three findings remained on `ce080fb7`. #505 added yank warnings on update an
 | F24 | The shared report in `settle.ts` labels 2.1.0-beta.1 → 2.0.0 a downgrade on bare add [[cli-2](../packages/cli.md#cli-2)]. On stale install, `install.ts` reports 1.0.1 → 1.0.0 with the old yank and its reason once [[cli-4](../packages/cli.md#cli-4)]. A repeat with a current lock makes no notice request [[cli-18](../packages/cli.md#cli-18)]. |
 | F33 | `versions.ts` separates replaced yanks from warnings for selected releases. Removing another request explained the same 1.2.0 → 1.1.0 downgrade as update [[cli-3](../packages/cli.md#cli-3)] [[cli-5](../packages/cli.md#cli-5)]. Adding tl named its `~1.1.0` requirement for c's move from 1.2.0 to 1.1.5. Removing tl explained the new resolution and restored 1.2.0. Tests cover add, remove, update and an unavailable yank reason [[cli-13](../packages/cli.md#cli-13)] [[cli-18](../packages/cli.md#cli-18)]. |
 | F52 | `update.ts` and `settle.ts` report `Locked` for new entries, including dependencies [[cli-5](../packages/cli.md#cli-5)]. With identical existing requests and no lock, update and install wrote identical locks without editing `spex.yaml`. Install reported `Installed` [[cli-4](../packages/cli.md#cli-4)] [[cli-15](../packages/cli.md#cli-15)]. |
+
+### Task 20 results for package command corrections
+
+All four refusals remained on `ce080fb7`. #505 improved reporting and version advice. #509 improved removal of malformed or versioned names and guidance for a missing file. Neither explained these cases. The package guide covers each correction. The command tests check exit 1, the diagnostic on standard error alone, unchanged project files and no registry calls [[cli-13](../packages/cli.md#cli-13)] [[cli-15](../packages/cli.md#cli-15)].
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F25 | `add.ts` identifies the project root even through a link and quotes the whole argument with a leading `@`. A subfolder worked, including `--path .` from inside it. Dropping the prefix kept the supplied version [[cli-2](../packages/cli.md#cli-2)]. The dependency and update cases share the corrections for F32 and F34. |
+| F32 | `remove.ts` traces the current lock from a dependency through its parents to the direct requests for both `remove` and `rm` [[cli-3](../packages/cli.md#cli-3)]. Removing a dropped b and c when a alone needed them. With a and d, both were named and b and c stayed until d was also removed. A stale lock gave no removal advice based on old parents. |
+| F34 | `update.ts` explains that update takes no name. Plain update moved b and c within range without editing the requests [[cli-5](../packages/cli.md#cli-5)]. An exact add made c a direct request at 1.0.0 and a repeat update kept it there [[cli-2](../packages/cli.md#cli-2)]. |
 
 ### Review and delivery after implementation
 
