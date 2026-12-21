@@ -41,7 +41,10 @@ export * from "./marker.js";
 export * from "./exports.js";
 export * from "./own-paths.js";
 export * from "./agent-folders.js";
-export * from "./archive.js";
+export {
+  packFiles, packRelease, unpackRelease, setPublicationFields, preparePublication,
+  publishRelease, publicationIssues, readPublishableRelease, type PublicationFields, type UnpackedRelease,
+} from "./archive.js";
 export * from "./tar.js";
 export * from "./citations.js";
 export {

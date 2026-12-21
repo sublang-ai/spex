@@ -48,6 +48,7 @@ import {
   type RegistrySourceLock,
   type Requests,
 } from "../lib/environment/index.js";
+import { skillFrontmatter } from "../lib/environment/format.js";
 import { actualPath, within } from "../lib/environment/source-path.js";
 import { readVersioned, type FileVersion } from "../lib/files.js";
 import { CredentialChanged, type AuthScope, type GitHostClient } from "../lib/git-host.js";
@@ -175,14 +176,30 @@ export function packageProblems(issues: readonly Issue[]): string {
   }).join("; ");
 }
 
+/** A skill description helps agents discover it. Check the validated
+ * inventory, including support skills and retained copies on refresh. */
+export function skillDescriptionWarnings(folder: string, data: ReadonlyMap<string, Buffer>, sources?: ReadonlyMap<string, string>): string[] {
+  const warnings: string[] = [];
+  for (const [path, bytes] of data) {
+    const skill = /^(skills\/[^/]+)\/SKILL\.md$/.exec(path)?.[1];
+    if (!skill || skillFrontmatter(bytes.toString("utf8")).description) continue;
+    const source = sources?.get(skill)?.replace(/\/$/, "") ?? `${folder.replace(/\/$/, "")}/${skill}`;
+    warnings.push(`Warning: ${source}/SKILL.md lacks a description. Agents may not discover this skill. Add a nonempty description to its front matter.`);
+  }
+  return warnings;
+}
+
 /** Name the affected files in an authored release, including its translations. */
-export function releaseRefusal(folder: string, issues: readonly Issue[]): Refusal {
+export function releaseRefusal(folder: string, issues: readonly Issue[], specSource?: string): Refusal {
   refuseInvalidManifestYaml(folder, issues);
   if (issues.some((issue) => issue.rule === "format" && issue.format === 2)) return legacyFolder(folder);
   const root = folder.replace(/\/$/, "");
   return new Refusal(issues.map((issue) => {
     const file = issue.path ? `${root}/${issue.path}` : root;
-    return `${file}: ${releaseProblem(issue, "fix it, then retry")}`;
+    const remedy = issue.originalSpec
+      ? `match the IDs in ${specSource ?? `${root}/${issue.originalSpec}`}, then retry`
+      : "fix it, then retry";
+    return `${file}: ${releaseProblem(issue, remedy)}`;
   }).join("; "));
 }
 

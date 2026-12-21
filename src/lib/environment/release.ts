@@ -46,7 +46,7 @@ export function manifestMapping(bytes: Buffer | undefined, issues: Issue[]): Rec
 
 type Contents = ReadonlyMap<string, Buffer>;
 
-function checkSpec(path: string, bytes: Buffer, name: string, issues: Issue[], org?: string): string[] {
+function checkSpec(path: string, bytes: Buffer, name: string, issues: Issue[], org?: string): Set<string> {
   const { findings, ids, links } = inspectPackageSpec(name, bytes.toString("utf8"));
   for (const { rule, message, severity } of findings) {
     if (severity === "error") issues.push({ path, rule, message });
@@ -69,7 +69,7 @@ function checkSpec(path: string, bytes: Buffer, name: string, issues: Issue[], o
       issues.push({ path, rule: "citation", message: `citation to ${text} has no matching item in this spec` });
     }
   }
-  return ids.sort();
+  return items;
 }
 
 /** Keep the identity from this capture so publication can explain a
@@ -171,8 +171,16 @@ export function inventoryIssues(
     } else translations.set(tag, path);
     if (!data) continue;
     const translated = checkSpec(path, data.get(path)!, name, issues, org);
-    if (ids && translated.join(",") !== ids.join(",")) {
-      issues.push({ path, rule: "translation", message: "a translation must keep the original item ids" });
+    if (ids) {
+      const missing = [...ids].filter((id) => !translated.has(id));
+      const extra = [...translated].filter((id) => !ids.has(id));
+      const differences = [];
+      if (missing.length) differences.push(`missing ${missing.join(", ")}`);
+      if (extra.length) differences.push(`extra ${extra.join(", ")}`);
+      if (differences.length) issues.push({
+        path, originalSpec: original, rule: "translation",
+        message: `a translation must keep the original item ids (${differences.join("; ")})`,
+      });
     }
   }
 

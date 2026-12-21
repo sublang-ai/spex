@@ -476,7 +476,10 @@ applet route. Their installed files provide no execution isolation.
   invalid YAML, fix the indicated line in `SKILL.md`, counting the
   opening `---` as line 1. Quote a description containing `: `, for
   example `description: "Greet: say hello"`. The `--description` flag
-  sets the package description and cannot repair a skill.
+  sets the package description. Give each skill its own `description`
+  in the front matter of `SKILL.md` so agents can discover it.
+  If it is missing or blank, export, preview and publication warn
+  and leave the skill unchanged. You can still publish the package.
   Pass each folder once, even if you can spell its path several ways.
   If two folders declare the same name, choose one or give each skill
   its own name in `SKILL.md`.
@@ -486,6 +489,9 @@ applet route. Their installed files provide no execution isolation.
 - The `--spec` file must be named `<pkg>.md`. It lands at
   `spec/<pkg>.md`. A package holds at most one original spec.
   Start it with `# <pkg>: <Title>` and use each item ID once.
+  For example, if `base.md` declares `# base: Base` and uses `base-1`,
+  run `spex export my-org/base --spec specs/packages/base.md`.
+  Renaming the file alone leaves the heading and IDs unchanged.
   A same-file citation such as `[[hello-1](#hello-1)]` must point to
   an item in that file. Export and publication, including `--dry-run`,
   stop if the item is missing.
@@ -506,6 +512,10 @@ applet route. Their installed files provide no execution isolation.
   and the same item IDs as the original. Use the required sections
   `Intent`, `External Behavior` and `Verification` in order. Spex also
   accepts their Chinese headings `意图`, `外部行为` and `验证`.
+  If a refresh reports missing or extra IDs, compare the translation
+  in the release folder with the original source named in the message.
+  Update the translation and rerun export. A failed refresh leaves
+  the previous release files in place.
   Run `spex publish <org>/<pkg> --dry-run` to check every translation.
 - A leading UTF-8 byte order mark is optional. Spex omits it from
   the exported original and placed copies in every language. Publishing
@@ -514,7 +524,11 @@ applet route. Their installed files provide no execution isolation.
   with `main` listing the supplied `spec` and `skills/<id>` paths in
   argument order. Its description is `--description <text>`,
   else the first skill's `description`, else the spec's first paragraph
-  under its Intent heading. Its license is `--license <id>`, else the
+  under its Intent heading. Spex uses the paragraph's plain text in
+  `meta.yaml` and the generated README. Links contribute their labels
+  and inline code keeps its text. If none of these sources supplies a
+  package description, pass `--description <text>`.
+  Its license is `--license <id>`, else the
   root license's recognized Apache-2.0 or MIT header, else `Apache-2.0`.
   The folder's `LICENSE` is copied in, and a README made.
 - On refresh, Spex looks for `<pkg>.md` under `specs/` and for each

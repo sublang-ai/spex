@@ -21,8 +21,8 @@ When reading a release from a folder, Git, the registry or a built-in seed, the 
 | `meta.yaml` | the sole manifest, a YAML mapping encoded in UTF-8 |
 | `README.md`, `LICENSE` | optional files |
 | `spec/<pkg>.md` | the optional spec with the package basename, the sections of [[meta-30](../meta.md#meta-30)], its item ids and release citations [[environments-42](#environments-42)] |
-| `spec/<pkg>.<tag>.md` | a translation with the same package identifier in its title, section rules, item ids and citation rules as the original, one per BCP 47 tag [[3]] distinct from the original's declared language, comparing tags without regard to case |
-| `skills/<id>/` | a regular `SKILL.md` at the folder root whose valid YAML front matter declares an Agent Skills `name` [[1]] equal to `<id>`, and its companions |
+| `spec/<pkg>.<tag>.md` | a translation with the same package identifier in its title, section rules, item ids and citation rules as the original, one per BCP 47 tag [[3]] distinct from the original's declared language, comparing tags without regard to case. Report missing and extra item IDs relative to the original. |
+| `skills/<id>/` | a regular `SKILL.md` at the folder root whose valid YAML front matter declares an Agent Skills `name` [[1]] equal to `<id>`, and its companions. A missing or blank skill `description` does not invalidate the release. |
 | `playbooks/<id>/` | a regular `<id>.md` source at the folder root or a regular registry module at a lookup path [[environments-84](#environments-84)] or both, and their companions |
 | `applets/<id>/` | a static application with a regular `index.html` at its root, refused by id if absent ([DR-161](../decisions/161-an-applet-is-a-page-the-ide-serves.md)) |
 
@@ -499,6 +499,7 @@ When an integration suite reads release folders, it shall verify the following f
 
 - Reject invalid UTF-8 in `meta.yaml` by file and encoding, but accept a correctly encoded U+FFFD in a description [[environments-1](#environments-1)].
 - Accept localized sections and refuse a translated title naming another package, missing required sections and same-file citations to absent items in either language, identifying each offending path and missing id [[environments-1](#environments-1)].
+- Replace an item ID in one translation and check the refusal lists the old ID as missing and the replacement as extra [[environments-1](#environments-1)].
 - Check distinct causes for absent `meta.yaml`, missing or null `format`, quoted `"3"`, formats 1, 2 and 4, and missing or numeric `version: 1.0`. Check the spelling of the number and distinguish malformed, original and repeated translation tags, including case-only differences in an inventory [[environments-1](#environments-1)].
 - Supply a spec filename in `main` and a dependency with `version` and `mode`. Check the allowed entry forms and the dependency's requirement without the wrapper [[environments-1](#environments-1)].
 - Accept a tool-only release, a playbook with only its matching source, one with only a recognized registry module and a release with all kinds, a translated spec, supporting entries omitted from `main`, native skill metadata and an applet sharing a skill id. Omit the listed compiler output while retaining source, module, rebuild inputs, editable intermediates and unrelated test and bundle files.

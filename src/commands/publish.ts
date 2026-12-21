@@ -18,16 +18,13 @@ import {
   FormatError,
   isPackageName,
   packageNameRefusal,
-  preparePublication,
   publicationIssues,
-  readReleaseFolder,
-  type ReleaseFile,
-  type ReleaseManifest,
 } from "../lib/environment/index.js";
-import { manifestMapping, ReleaseLayoutError } from "../lib/environment/release.js";
+import { capturePublication } from "../lib/environment/archive.js";
+import { manifestMapping, readReleaseFolderData, ReleaseLayoutError } from "../lib/environment/release.js";
 import { registryOption } from "./auth-target.js";
 import { managedSource } from "../lib/environment/source-path.js";
-import { Environment, isDirectory, missingRequestedFolder, releaseRefusal, requestedPath } from "./environment.js";
+import { Environment, isDirectory, missingRequestedFolder, releaseRefusal, requestedPath, skillDescriptionWarnings } from "./environment.js";
 import { parsed, Refusal, type Command } from "./run.js";
 
 /** Every package folder under `spex-packages/`: `<org>/<pkg>` names of
@@ -108,16 +105,10 @@ export const publish: Command = async (args) => {
     error instanceof ReleaseLayoutError && error.packageName !== name
       ? another(error.packageName) : releaseRefusal(path, error.issues);
 
-  let manifest: ReleaseManifest;
-  let files: ReleaseFile[];
-  try {
-    const release = await readReleaseFolder(folder);
-    manifest = release.manifest;
-    files = release.files;
-  } catch (error) {
+  const { manifest, files, data } = await readReleaseFolderData(folder).catch((error: unknown) => {
     if (error instanceof FormatError) throw invalidRelease(error);
     throw new Refusal(error instanceof Error ? error.message : String(error));
-  }
+  });
   const held = `${manifest.org}/${manifest.name}`;
   if (held !== name) throw another(held);
   const missing = publicationIssues(manifest);
@@ -138,6 +129,7 @@ export const publish: Command = async (args) => {
 
   console.log(`Publishing ${held}@${manifest.version} to ${registryName}`);
   if (dryRun) {
+    for (const warning of skillDescriptionWarnings(path, data)) console.error(warning);
     if (!signedIn) console.log(`Org not checked — sign in to ${registryName} with ${login} to check publishing rights`);
     const total = files.reduce((sum, file) => sum + file.size, 0);
     console.log([
@@ -155,9 +147,10 @@ export const publish: Command = async (args) => {
     // The release uploaded is the one captured here, its name checked
     // again, so a meta.yaml rewritten since it was read sends nothing
     // naming another package (environments-59, environments-74).
-    const captured = await preparePublication(folder);
+    const { prepared: captured, data: uploadingFiles } = await capturePublication(folder);
     const uploading = `${captured.manifest.org}/${captured.manifest.name}`;
     if (uploading !== name) throw another(uploading);
+    for (const warning of skillDescriptionWarnings(path, uploadingFiles)) console.error(warning);
     version = captured.manifest.version;
     await registry.publish(name, version, captured.archive);
   } catch (error) {

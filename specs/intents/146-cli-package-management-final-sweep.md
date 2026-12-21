@@ -17,8 +17,9 @@ Task 8 corrected F03 and F04 and verified the reported files, identities and rem
 Task 9 corrected F50 and verified both zero-major caret limits and the command to change the request.
 Task 10 corrected F43, F46 and F47 and verified published setup, migration and team compatibility.
 Task 11 corrected F08, F06 and F12 and verified export source selection, placement cleanup and repeated skill arguments.
+Task 12 corrected F16, F07, F11 and F37 and verified skill warnings, inferred descriptions, spec naming and translation repairs.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 12–25, independent review of the complete change and delivery remain pending.
+Tasks 13–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -62,7 +63,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 ### Low
 
 11. [x] F08, F06, F12 — Apply [DR-174](../decisions/174-what-a-package-provides-is-placed.md) to equivalent and competing sources, explicit placements and repeated skill folders. Check marker removal and unchanged inputs on refusal [[cli-26](../packages/cli.md#cli-26)].
-12. [ ] F16, F07, F11, F37 — Address missing skill descriptions, Markdown in inferred descriptions, basename advice and translation ID differences on refresh [[cli-23](../packages/cli.md#cli-23)].
+12. [x] F16, F07, F11, F37 — Address missing skill descriptions, Markdown in inferred descriptions, basename advice and translation ID differences on refresh [[cli-23](../packages/cli.md#cli-23)].
 13. [ ] F30 — Report skipped releases on dependency-only index `404 not_found` and verify the exact add offered after bare add fails. Keep `403 forbidden` terminal, even with a usable older release ([DR-104](../decisions/104-spec-package-format-and-client-environments.md), [[cli-13](../packages/cli.md#cli-13)]).
 14. [ ] F29, F31 — Show conflict origins and requiring chains, point to the correct request or folder and test suggestions against the requested line, prereleases and the complete graph [[cli-18](../packages/cli.md#cli-18)].
 15. [ ] F09, F10, F15 — Compare publication preview and upload for YAML tags, version length, build metadata and unavailable dependencies. Explain exact matching and what citations imply without inferring dependencies [[cli-9](../packages/cli.md#cli-9)] [[environments-42](../packages/environments.md#environments-42)].
@@ -302,6 +303,18 @@ The package guide and `package-commands.integration.test.ts` cover each correcti
 | F08 | Main picked the first path in sort order. Refresh now skips links and placements, accepts equivalent copies and refuses differences before writing. Both filename orders named every path and `--spec`. Tests also changed relative citation targets and warnings, skill bytes and executable flags. Each refusal preserved the project and both selection flags worked. |
 | F06 | Explicit placements warn with the source and known package. `citations.ts` removes leading markers [[environments-42](../packages/environments.md#environments-42)] and skill export omits only the root marker. Preview retained the nested file. After local publication under another org, a fresh consumer saw one marker crediting that org, down from two on main. The sources stayed unchanged. |
 | F12 | On first export and refresh, repeated spellings of one folder now ask for it once. Distinct folders sharing a name report both arguments and that name. All six replay refusals preserved the project. Passing one folder or assigning distinct names succeeded. |
+
+### Task 12 results for export descriptions and spec diagnostics
+
+All four remained on `ce080fb7`. #505 filtered placed specs. #509 improved validation order, heading and ID diagnostics and the path shown for a retained translation.
+The package guide and four packed CLI regressions in `package-commands.integration.test.ts` cover the remedies on export and publication [[cli-23](../packages/cli.md#cli-23)] [[cli-9](../packages/cli.md#cli-9)] [[cli-26](../packages/cli.md#cli-26)].
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F16 | A package description let an undescribed skill ship silently. Export and publication now use `environment.ts` to warn about missing or blank descriptions on the actual skills, including retained copies. Preview and upload still accept the package. The repaired skill installed without a warning. |
+| F07 | `export.ts` takes visible text from the Intent paragraph. The decision link became its label in the manifest, generated README, search and registry listing. The source and an explicit description kept their Markdown. |
+| F11 | Renaming the file alone still left the wrong heading and IDs. `export.ts` now explains all three names and offers a matching export for a valid source. That command succeeded unchanged. |
+| F37 | `release.ts` compares the original and translated ID sets [[environments-1](../packages/environments.md#environments-1)]. Refresh and preview name both files and list missing and extra IDs. Missing, extra and combined differences preserved the release. Correcting the translation allowed refresh and preview. The release folder regression checks both differences [[environments-19](../packages/environments.md#environments-19)]. |
 
 ### Review and delivery after implementation
 

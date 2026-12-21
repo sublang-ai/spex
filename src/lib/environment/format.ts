@@ -60,6 +60,8 @@ export interface ReleaseFile {
 export interface Issue {
   format?: number;
   path?: string;
+  /** The release path compared with a translation whose item IDs differ. */
+  originalSpec?: string;
   rule: string;
   message: string;
 }

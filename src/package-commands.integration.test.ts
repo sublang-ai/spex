@@ -1796,6 +1796,125 @@ test("cli-26: a first export reads its description and license from the project,
   assert.ok(placed.files.some((file) => file.path === "spec/hello.md"), "[cli-23] the original has no suffix");
 });
 
+test("cli-26: missing and blank skill descriptions warn about discovery through export, refresh and publication", async () => {
+  for (const [kind, field] of [["missing", ""], ["blank", 'description: "  "\n']] as const) {
+    const dir = project();
+    const name = `acme/discovery-${kind}`;
+    const source = ".claude/skills/greet/SKILL.md";
+    const copy = `spex-packages/${name}/skills/greet/SKILL.md`;
+    const text = `---\nname: greet\n${field}---\n\nSay hello.\n`;
+    writeFileSync(join(dir, source), text);
+    writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+    const warns = (ran: Ran, path: string): void => {
+      assert.ok(ran.stderr.includes(path), ran.stderr);
+      assert.match(ran.stderr, /warn/i);
+      assert.match(ran.stderr, /agent.*discover|discover.*agent/i);
+      assert.match(ran.stderr, /description/i);
+    };
+    const before = stamps(dir);
+    const missing = await spex(dir, "export", name, "--skill", ".claude/skills/greet");
+    assert.equal(missing.code, 1, missing.stdout + missing.stderr);
+    warns(missing, source);
+    assert.match(missing.stderr, /^spex export: no package description.*\nWarning:/, "[cli-23] the package refusal comes before the skill warning");
+    assert.match(missing.stderr, /--description/);
+    assert.deepEqual(stamps(dir), before, "[cli-23] asking for the package description writes nothing");
+
+    const exported = await spex(dir, "export", name, "--skill", ".claude/skills/greet", "--description", "A greeting package");
+    assert.equal(exported.code, 0, exported.stdout + exported.stderr);
+    warns(exported, source);
+    assert.deepEqual(outsidePackages(stamps(dir)), before, "[cli-23] warning-only export preserves project inputs");
+    const refreshed = await spex(dir, "export", name);
+    assert.equal(refreshed.code, 0, refreshed.stdout + refreshed.stderr);
+    warns(refreshed, source);
+    const released = stamps(dir);
+    for (const extra of [["--dry-run"], []]) {
+      const ran = await spexAt(PUBLISHER, dir, "publish", name, ...extra);
+      assert.equal(ran.code, 0, ran.stdout + ran.stderr);
+      warns(ran, copy);
+      assert.deepEqual(stamps(dir), released, "[cli-9] warning-only preview and upload change no project files");
+    }
+    assert.equal(readFileSync(join(dir, source), "utf8"), text);
+    assert.equal(readFileSync(join(dir, copy), "utf8"), text, "[cli-23] the warning does not repair the skill implicitly");
+    writeFileSync(join(dir, source), GREET_MD);
+    const corrected = await spex(dir, "export", name);
+    assert.equal(corrected.code, 0, corrected.stdout + corrected.stderr);
+    assert.equal(corrected.stderr, "", "[cli-23] a corrected skill clears the discovery warning");
+    const preview = await spexAt(PUBLISHER, dir, "publish", name, "--dry-run");
+    assert.equal(preview.code, 0, preview.stdout + preview.stderr);
+    assert.equal(preview.stderr, "", "[cli-9] a corrected release clears the discovery warning");
+    assert.equal(readYaml(join(dir, `spex-packages/${name}/meta.yaml`)).description, "A greeting package");
+  }
+});
+
+test("cli-26: inferred Intent descriptions reduce Markdown to text while explicit descriptions stay verbatim", async () => {
+  const paragraph = "Build **clear** _greetings_ with `hello`, per [DR-012](../decisions/012-spec-package-files.md).\nRead [the guide](https://example.com/guide).";
+  const plain = "Build clear greetings with hello, per DR-012. Read the guide.";
+  for (const explicit of [false, true]) {
+    const dir = project();
+    const source = SPEC_MD.replace("This package states the greeting.\nIt has two lines.", paragraph);
+    writeFileSync(join(dir, "specs/packages/hello.md"), source);
+    const before = stamps(dir);
+    await ok(dir, "export", "acme/hello", "--spec", "specs/packages/hello.md", ...(explicit ? ["--description", paragraph] : []));
+    const description = explicit ? paragraph : plain;
+    assert.equal(readYaml(join(dir, "spex-packages/acme/hello/meta.yaml")).description, description, "[cli-23] only inferred text is reduced");
+    assert.ok(readFileSync(join(dir, "spex-packages/acme/hello/README.md"), "utf8").includes(description), "[cli-23] README uses the chosen description");
+    assert.deepEqual(outsidePackages(stamps(dir)), before, "[cli-23] description inference preserves source files");
+  }
+});
+
+test("cli-26: a mismatched spec basename names the actual source and offers an export that succeeds", async () => {
+  const dir = project();
+  const source = "specs/packages/base.md";
+  const text = SPEC_MD.replaceAll("hello", "base");
+  writeFileSync(join(dir, source), text);
+  const before = stamps(dir);
+  const ran = await spex(dir, "export", "acme/other", "--spec", source);
+  assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+  assert.ok(ran.stderr.includes(source), ran.stderr);
+  assert.match(ran.stderr, /other\.md/, "[cli-23] the requested basename is explained");
+  assert.match(ran.stderr, /spex export acme\/base/, "[cli-23] the suggested package matches the actual spec");
+  assert.doesNotMatch(ran.stderr, /(?:its items|items are)\s+other-<N>/i, "[cli-23] the diagnostic does not invent the source's item identity");
+  assert.deepEqual(stamps(dir), before, "[cli-23] basename refusal changes nothing");
+  await ok(dir, "export", "acme/base", "--spec", source);
+  assert.equal(readFileSync(join(dir, "spex-packages/acme/base/spec/base.md"), "utf8"), text);
+  assert.deepEqual(outsidePackages(stamps(dir)), before, "[cli-23] following the remedy preserves the original");
+});
+
+test("cli-26: translation item differences name both files and missing and extra ids before refresh or preview", async () => {
+  const dir = project();
+  writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+  const source = "specs/packages/hello.md";
+  const original = "spex-packages/acme/hello/spec/hello.md";
+  const translation = "spex-packages/acme/hello/spec/hello.fr.md";
+  await ok(dir, "export", "acme/hello", "--spec", source, "--language", "en");
+  writeFileSync(join(dir, translation), SPEC_MD);
+  const changed = SPEC_MD.replace("### hello-2", "### hello-3");
+  writeFileSync(join(dir, source), changed);
+  const differences = (ran: Ran, compared: string): void => {
+    assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+    assert.ok(ran.stderr.includes(compared), ran.stderr);
+    assert.ok(ran.stderr.includes(translation), ran.stderr);
+    assert.match(ran.stderr, /missing[^\n;]*hello-3/i);
+    assert.match(ran.stderr, /extra[^\n;]*hello-2/i);
+  };
+  const before = stamps(dir);
+  const uploads = registry.script.requests.filter((request) => request.startsWith("PUT "));
+  differences(await spex(dir, "export", "acme/hello"), source);
+  assert.deepEqual(stamps(dir), before, "[cli-23] the retained translation blocks the whole refresh without writes");
+  // Preview compares the retained translation to the captured original.
+  writeFileSync(join(dir, original), changed);
+  const previewBefore = stamps(dir);
+  differences(await spexAt(PUBLISHER, dir, "publish", "acme/hello", "--dry-run"), original);
+  assert.deepEqual(stamps(dir), previewBefore, "[cli-9] translation diagnosis during preview writes nothing");
+  assert.deepEqual(registry.script.requests.filter((request) => request.startsWith("PUT ")), uploads);
+  writeFileSync(join(dir, translation), changed);
+  await ok(dir, "export", "acme/hello");
+  await okAt(PUBLISHER, dir, "publish", "acme/hello", "--dry-run");
+  assert.equal(readFileSync(join(dir, original), "utf8"), changed);
+  assert.equal(readFileSync(join(dir, translation), "utf8"), changed, "[cli-23] the repaired translation stays as authored");
+  assert.equal(readFileSync(join(dir, source), "utf8"), changed);
+});
+
 test("cli-26: first export and refresh report each source spec problem once before requesting a description", async () => {
   const source = "./specs/packages/hello.md";
   const args = ["export", "acme/hello", "--spec", source];

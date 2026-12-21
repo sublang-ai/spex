@@ -223,7 +223,7 @@ test("environments-19: spec identity, sections and translation item ids are vali
   const cases: [string, Record<string, unknown>, Record<string, string>, string, RegExp][] = [
     ["wrong basename", {}, { "spec/other.md": spec }, "spec/other.md", /outside the release layout/i],
     ["orphan translation", {}, { "spec/kit.fr.md": spec }, "spec/kit.fr.md", /missing original/i],
-    ["different item ids", {}, { "spec/kit.md": spec, "spec/kit.fr.md": spec.replaceAll("kit-2", "kit-3") }, "spec/kit.fr.md", /item|ids|translation/i],
+    ["different item ids", {}, { "spec/kit.md": spec, "spec/kit.fr.md": spec.replaceAll("kit-2", "kit-3") }, "spec/kit.fr.md", /missing kit-2.*extra kit-3/i],
     ["translated title", {}, { "spec/kit.md": spec, "spec/kit.zh.md": spec.replace("# kit:", "# other:") }, "spec/kit.zh.md", /H1.*other.*kit/],
     ["translated section", {}, { "spec/kit.md": spec, "spec/kit.zh.md": spec.replace("## Verification", "") }, "spec/kit.zh.md", /missing.*Verification/],
     ["missing self item", {}, { "spec/kit.md": spec + "\n[[kit-9](#kit-9)]\n\n```\n### kit-9\n```\n" }, "spec/kit.md", /kit-9/],

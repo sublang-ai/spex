@@ -22,6 +22,7 @@ import {
 import { randomBytes } from "node:crypto";
 import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import type { Nodes } from "mdast";
 import { parseDocument } from "yaml";
 
 import {
@@ -45,7 +46,8 @@ import { captureFolderSync } from "../lib/environment/capture.js";
 import { skillFrontmatter } from "../lib/environment/format.js";
 import { validateRelease } from "../lib/environment/release.js";
 import { inspectPackageSpec } from "../lint.js";
-import { actualPath, Environment, isDirectory, releaseRefusal, requestedPath, type ReadRequests } from "./environment.js";
+import { markdownText, parseMarkdown, plainHeadingText } from "../markdown.js";
+import { actualPath, Environment, isDirectory, releaseRefusal, requestedPath, skillDescriptionWarnings, type ReadRequests } from "./environment.js";
 import { exportedIn, projectFolders, table } from "./settle.js";
 import { misuse, needs, Refusal, type Command } from "./run.js";
 
@@ -125,16 +127,28 @@ function parseExport(args: string[]): ExportOptions {
 
 // -- the spec's Intent ---------------------------------------------------
 
-/** The first paragraph under a spec's Intent heading, its lines joined. */
+/** Use visible text in the package list. Link destinations are relative
+ * to the author's tree and have no meaning in the registry. */
+function descriptionText(node: Nodes): string {
+  if (node.type === "text" || node.type === "inlineCode" || node.type === "code") return node.value;
+  if (node.type === "image" || node.type === "imageReference") return node.alt ?? "";
+  if (node.type === "break") return " ";
+  if ("children" in node) return node.children.map(descriptionText).join(node.type === "list" || node.type === "blockquote" ? " " : "");
+  return "";
+}
+
 export function intentParagraph(text: string): string | undefined {
-  const lines = text.replace(/^﻿/, "").split(/\r?\n/);
-  let i = lines.findIndex((line) => /^#{1,6}[ \t]+Intent[ \t]*#*[ \t]*$/i.test(line));
-  if (i < 0) return undefined;
-  i++;
-  while (i < lines.length && lines[i]!.trim() === "") i++;
-  const paragraph: string[] = [];
-  while (i < lines.length && lines[i]!.trim() !== "" && !/^#{1,6}(?:[ \t]|$)/.test(lines[i]!)) paragraph.push(lines[i++]!.trim());
-  return paragraph.join(" ") || undefined;
+  const source = markdownText(text);
+  const { children } = parseMarkdown(source);
+  const index = children.findIndex((node) =>
+    node.type === "heading" && /^(?:Intent|意图)$/i.test(plainHeadingText(source, node).trim()));
+  if (index < 0) return undefined;
+  for (const block of children.slice(index + 1)) {
+    if (block.type === "heading") break;
+    const plain = descriptionText(block).replace(/\s+/g, " ").trim();
+    if (plain) return plain;
+  }
+  return undefined;
 }
 
 // -- the license ---------------------------------------------------------
@@ -276,7 +290,7 @@ interface SpecSource {
 
 /** A fresh clone can have a marker alone, or an edit can leave only the
  * record. Either identifies a placement, even for this package itself. */
-function findSpec(root: string, name: string, argument: string | undefined, warnings: string[]): SpecSource | null {
+function findSpec(root: string, { org, name, spec: argument }: ExportOptions, warnings: string[]): SpecSource | null {
   const placed = new Map<string, string>();
   for (const [pkg, spec] of Object.entries(readPlacedRecord(root)?.specs ?? {})) placed.set(posix.normalize(spec.path), pkg);
   const base = join(root, "specs");
@@ -295,7 +309,13 @@ function findSpec(root: string, name: string, argument: string | undefined, warn
   if (argument !== undefined) {
     const file = resolve(argument);
     if (!isFile(file)) refuse(`--spec ${argument} is not a file — give your spec file, ${name}.md under specs/`);
-    if (basename(file) !== `${name}.md`) refuse(`the spec file must be named ${name}.md, as its items are ${name}-<N> — rename it or the package`);
+    if (basename(file) !== `${name}.md`) {
+      const own = basename(file, ".md");
+      const matches = isName(own) && basename(file) === `${own}.md`
+        && !inspectPackageSpec(own, readFileSync(file, "utf8")).findings.some(({ severity }) => severity === "error");
+      const suggestion = matches ? `use spex export ${org}/${own} --spec ${argument}, or ` : "";
+      refuse(`--spec ${argument}: for ${org}/${name} the spec file must be named ${name}.md — ${suggestion}align the filename, "# ${name}: <Title>" heading and ${name}-<N> item IDs`);
+    }
     consider(file);
   } else {
     const walk = (dir: string) => {
@@ -472,7 +492,7 @@ function exportRefusal(folder: string, name: string, sources: ReadonlyMap<string
     source.set(at, group);
   }
   const causes = [...source].map(([at, { spec, problems }]) => `${at}: ${[...problems].join("; ")} — fix the ${spec ? "spec" : "skill"}, then retry`);
-  if (kept.size) causes.push(releaseRefusal(folder, [...kept.values()]).message);
+  if (kept.size) causes.push(releaseRefusal(folder, [...kept.values()], sources.get(`spec/${name}.md`)).message);
   return new Refusal(causes.join("\n"));
 }
 
@@ -585,7 +605,7 @@ export const exportPackage: Command = async (args) => {
     sources.set(`skills/${skill.id}`, label);
   }
 
-  const spec = options.spec !== undefined || entries.has("spec") ? findSpec(root, name, options.spec, warnings) : null;
+  const spec = options.spec !== undefined || entries.has("spec") ? findSpec(root, options, warnings) : null;
 
   const refreshed: SkillSource[] = [];
   const held: Held[] = [];
@@ -675,7 +695,11 @@ export const exportPackage: Command = async (args) => {
     throw exportRefusal(folder, name, sources, error.issues);
   }
   // A description cannot repair a malformed spec. Check the release first.
-  if (kept === null && !description?.trim()) refuse("no description in the first skill's SKILL.md or under the spec's Intent heading — pass --description <text>");
+  const skillWarnings = skillDescriptionWarnings(folder, data, sources);
+  if (kept === null && !description?.trim()) {
+    refuse(["no package description in the first skill's SKILL.md or under the spec's Intent heading — pass --description <text>", ...skillWarnings].join("\n"));
+  }
+  warnings.push(...skillWarnings);
 
   // Everything is staged beside the folder: a first export's folder is
   // renamed into place whole; a later one's pieces are swapped in one by
