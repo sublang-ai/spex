@@ -710,7 +710,7 @@ test("cli-15: a Git source is shown with no network remote named, and a source c
   const meta = join(moved, "vendor", "tool", "meta.yaml");
   writeFileSync(meta, stringifyYaml(manifestOf("demo/tool", "1.0.0", ["skills/tool"], { "demo/base": "^1.0.0" })));
   const updated = await ok(moved, "update");
-  assert.match(updated, /^Added demo\/base 1\.0\.0 for demo\/tool$/m);
+  assert.match(updated, /^Locked demo\/base 1\.0\.0 for demo\/tool$/m);
   assert.doesNotMatch(updated, /^Updated demo\/tool/m, "[cli-5] only a version changed is an update");
 });
 
@@ -879,6 +879,30 @@ test("cli-15: update reports actual skill changes at an unchanged folder version
   assert.doesNotMatch(removed, /beta|Up to date/);
   assert.ok(!existsSync(join(dir, ".claude/skills/alpha")));
   assert.equal(await ok(dir, "update"), "Up to date\n");
+});
+
+test("cli-15: update locks existing requests and their dependencies without editing spex.yaml", async () => {
+  const requests = `# keep this comment\nformat: 2\nregistry: ${registry.url}\npackages:\n  demo/other:\n    version: 1.0.0\n`;
+  for (const command of ["update", "install"]) {
+    const dir = workingFolder(join(SCRATCH, `first-lock-${command}`));
+    const yaml = join(dir, "spex.yaml");
+    writeFileSync(yaml, requests);
+    const result = await ok(dir, command);
+    assert.match(result, /^Wrote spex\.lock$/m);
+    assert.doesNotMatch(result, /^Added /m);
+    if (command === "update") {
+      assert.match(result, /^Locked demo\/other 1\.0\.0$/m);
+      assert.match(result, /^Locked demo\/base 1\.0\.0 for demo\/other$/m);
+    } else {
+      assert.match(result, /^Installed demo\/other 1\.0\.0$/m);
+      assert.match(result, /^Installed demo\/base 1\.0\.0$/m);
+    }
+    assert.equal(readFileSync(yaml, "utf8"), requests);
+    const lock = parseLock(readFileSync(join(dir, "spex.lock"), "utf8"));
+    assert.equal(lock.requests, requestsDigest(requests));
+    assert.deepEqual(lock.packages["demo/base"]!.requiredBy, ["demo/other"]);
+    assert.equal(await ok(dir, "update"), "Up to date\n");
+  }
 });
 
 test("cli-15: update separates version changes, lock repairs and rewritten specs", async () => {
@@ -3476,7 +3500,7 @@ test("cli-18: each cause of the table names the registry by its name and ends in
   writeFileSync(join(unreadable, "spex.lock"), "format: 2\nrequests: 5\npackages: {}\n");
   await refusedWith(HOME, unreadable, ["install"], "spex.lock cannot be read: requests is not a lowercase SHA-256 digest — spex update rewrites it", "a lock that does not read");
   const rewritten = await ok(unreadable, "update");
-  assert.match(rewritten, /^Wrote spex\.lock\nAdded demo\/tool 1\.\d\.\d$/m, "[cli-5] spex update rewrites a lock that does not read");
+  assert.match(rewritten, /^Wrote spex\.lock\nLocked demo\/tool 1\.\d\.\d$/m, "[cli-5] spex update rewrites a lock that does not read");
   assert.ok(parseLock(readFileSync(join(unreadable, "spex.lock"), "utf8")).packages["demo/tool"]);
 
   // A spex.lock naming a package's registry by no address: never asked,

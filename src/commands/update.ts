@@ -20,7 +20,7 @@ export const update: Command = async (args) => {
   const changes = lockChanges(env.root, settled).filter((change) => change.from !== change.to || change.commits);
   const lines: string[] = [];
   for (const { name, from, to, commits } of changes) {
-    const line = changeLine({ name, from, to }, settled.lock, added);
+    const line = changeLine(env.root, settled, { name, from, to });
     lines.push(commits ? `${line} (Git ${commits})` : line);
     if (from !== to) lines.push(...specLines(settled.exported.specs, settled.lock, name));
   }

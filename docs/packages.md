@@ -208,6 +208,16 @@ checked against the digests in `spex.lock` and kept once in the home's
 `store/`, then copied into `.spex/packages/`, as npm copies from its
 cache, so a folder's installed files are its own.
 
+`spex add` and `spex remove` resolve all requests again, so another
+package can change version too. Spex labels a move to an older version
+`Downgraded`. If a dependency requirement rules out the previous
+version, the line names the package that requires the change. For
+example, adding a package that needs the 1.1 line might print
+`Downgraded my-org/tool 1.2.0 → 1.1.5 (my-org/kit requires ~1.1.0)`.
+If Spex replaces a known yanked release, it shows the yank and any
+publisher's reason beside the old and new versions. This also applies
+to `spex update` and to `spex install` when it resolves a stale lock.
+
 After a merge, a lock can still match `spex.yaml` yet lack a dependency,
 select an incompatible version or list the wrong parents in `required-by`.
 `spex install` checks the locked releases before replacing installed files
@@ -400,7 +410,10 @@ Spex suggests a close match when it finds only one. For example,
   as a dependency, Spex lists who still needs it. The built-in playbooks
   are removable like any other requested package.
 - `spex update` updates every package at once and prints each version
-  change. When a Git branch moves, Spex shows the old and new commit
+  change. It leaves `spex.yaml` alone. A line such as
+  `Locked my-org/tool 1.2.0` means the package gained an entry in
+  `spex.lock`, including when update creates the first lock.
+  When a Git branch moves, Spex shows the old and new commit
   IDs even if the version stays the same. On a fresh checkout without
   the old Git manifest, it shows just the new version alongside the IDs.
   Spex also names each skill it placed, refreshed or removed and the

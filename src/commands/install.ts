@@ -14,7 +14,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { isPathSource } from "../lib/environment/index.js";
 import { Environment, missingRequestedFolder } from "./environment.js";
-import { leftToAppLine, packageStates, settle, skillChangeLines, skillLines, specLines, versionOf } from "./settle.js";
+import { changeLine, leftToAppLine, lockChanges, packageStates, settle, skillChangeLines, skillLines, specLines, versionOf } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
 
 export const install: Command = async (args) => {
@@ -26,6 +26,11 @@ export const install: Command = async (args) => {
   const { lock, install: report } = settled;
   const lines: string[] = [];
   if (settled.lockWritten) lines.push(settled.staleBefore === null ? "Wrote spex.lock" : `Updated spex.lock: ${settled.staleBefore.join("; ")}`);
+  if (settled.staleBefore) {
+    for (const change of lockChanges(env.root, settled)) {
+      if (change.from && change.to && change.from !== change.to) lines.push(changeLine(env.root, settled, change));
+    }
+  }
   const names = Object.keys(lock.packages).sort();
   const states = packageStates(env.root, lock);
   for (const name of names) {

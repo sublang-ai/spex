@@ -83,32 +83,32 @@ function yankReason(record?: VersionResource): string {
 
 /** List supplies refreshed records. Install uses only records it already
  * needed. A new solve also tells us which old pins were yanked. */
-export async function yankLines(env: Environment, origin: string, lock: Lock, solve: {
+export async function yankNotices(env: Environment, origin: string, lock: Lock, solve: {
   selected: Map<string, VersionResource>; previous?: Lock | null; indexes?: Map<string, VersionIndexEntry[]>;
-}): Promise<string[]> {
+}) {
+  const replaced = new Map<string, string>();
+  const notice = (version: string, record?: VersionResource) => {
+    const reason = yankReason(record);
+    return `${version} was yanked${reason ? `: ${reason}` : ""}`;
+  };
   const lines = await Promise.all(Object.keys(lock.packages).sort().map(async (name) => {
     const resolution = lock.packages[name]!;
     const { source } = resolution;
     if (!isRegistrySource(source) || name === BUILTIN_PACKAGE_NAME) return [];
-    const notices: string[] = [];
-    const warn = (version: string, record?: VersionResource) => {
-      const reason = yankReason(record);
-      notices.push(`Warning: ${name} ${version} was yanked${reason ? `: ${reason}` : ""}`);
-    };
     const old = solve.previous?.packages[name];
     if (old && isRegistrySource(old.source) && old.source.registry === origin && old.source.version !== source.version) {
       const { version, checksum } = old.source;
       if (solve.indexes?.get(name)?.some((v) => v.version === version && v.checksum === checksum && v.yanked && !v.suppressed)) {
-        warn(version, await lockedYank(env.cache, name, old, await noticeRecord(env, origin, name, version)));
+        const record = await lockedYank(env.cache, name, old, await noticeRecord(env, origin, name, version));
+        replaced.set(name, notice(version, record));
       }
     }
     const selected = solve.selected.get(name);
     const fresh = source.registry === origin ? selected : undefined;
     const yanked = source.registry !== origin && selected?.yanked ? selected : await lockedYank(env.cache, name, resolution, fresh);
-    if (yanked) warn(source.version, yanked);
-    return notices;
+    return yanked ? [`Warning: ${name} ${notice(source.version, yanked)}`] : [];
   }));
-  return lines.flat();
+  return { warnings: lines.flat(), replaced };
 }
 
 /** Even the only request may have dependencies the failed search never

@@ -790,20 +790,92 @@ test("cli-18: yank list refresh warns and primes the next warm install", async (
   assert.equal(f.registry.script.requests.length, 0);
 });
 
-test("cli-18: yank update explains a transitive downgrade from a pre-yank lock", async () => {
+test("cli-18: bare re-add labels a downgrade from an exact prerelease", async () => {
   const f = await fixture();
-  for (const version of ["1.1.0", "1.2.0"]) seed(f, "acme/tool", version);
-  const parent = { ...manifest("acme/parent", "1.0.0", 3, "Parent"), main: ["skills/parent"], dependencies: { "acme/tool": "^1.0.0" } };
-  f.registry.script.seed("acme/parent", "1.0.0", packFiles("parent", [
-    { path: "meta.yaml", executable: false, data: Buffer.from(stringify(parent)) },
-    { path: "skills/parent/SKILL.md", executable: false, data: Buffer.from(SKILL.replace("name: help", "name: parent")) },
+  for (const version of ["2.0.0", "2.1.0-beta.1"]) seed(f, "acme/tool", version);
+  await ok(f, "add", "acme/tool@2.1.0-beta.1");
+  const output = await ok(f, "add", "acme/tool");
+  assert.match(output, /^Downgraded acme\/tool 2\.1\.0-beta\.1 → 2\.0\.0$/m);
+  assert.doesNotMatch(output, /Updated acme\/tool 2|was yanked/);
+  assert.equal(parse(readFileSync(join(f.dir, "spex.yaml"), "utf8")).packages["acme/tool"].version, "^2.0.0");
+  assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages["acme/tool"].source.version, "2.0.0");
+});
+
+test("cli-18: stale install explains a yanked replacement once", async () => {
+  const f = await fixture();
+  for (const version of ["1.0.0", "1.0.1"]) seed(f, "acme/tool", version);
+  f.registry.script.yank("acme/tool", "1.0.1", "broken build");
+  await ok(f, "add", "acme/tool@1.0.1");
+  writeFileSync(join(f.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages: { "acme/tool": { version: "^1.0.0" } } }));
+  const output = await ok(f, "install");
+  assert.deepEqual(output.split("\n").filter((line) => line.includes("was yanked")),
+    ["Warning: Downgraded acme/tool 1.0.1 → 1.0.0 (1.0.1 was yanked: broken build)"]);
+  assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages["acme/tool"].source.version, "1.0.0");
+  const settled = snapshot(f.dir);
+  f.registry.script.clearRequests();
+  assert.doesNotMatch(await ok(f, "install"), /was yanked|Downgraded/);
+  assert.equal(f.registry.script.requests.length, 0);
+  assert.deepEqual(snapshot(f.dir), settled);
+});
+
+function seedSkill(f: Fixture, skill: string, requirement?: string): void {
+  const name = `acme/${skill}`;
+  const dependencies = requirement ? { "acme/tool": requirement } : {};
+  const meta = { ...manifest(name, "1.0.0", 3, skill), main: [`skills/${skill}`], dependencies };
+  f.registry.script.seed(name, "1.0.0", packFiles(skill, [
+    { path: "meta.yaml", executable: false, data: Buffer.from(stringify(meta)) },
+    { path: `skills/${skill}/SKILL.md`, executable: false, data: Buffer.from(SKILL.replace("name: help", `name: ${skill}`)) },
   ]));
+}
+
+test("cli-18: update, remove and add explain a transitive downgrade from a pre-yank lock", async () => {
+  for (const command of ["update", "remove", "add"] as const) {
+    const f = await fixture();
+    for (const version of ["1.1.0", "1.2.0"]) seed(f, "acme/tool", version);
+    seedSkill(f, "parent", "^1.0.0");
+    seedSkill(f, "other");
+    await ok(f, "add", "acme/parent");
+    if (command === "remove") await ok(f, "add", "acme/other");
+    assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages["acme/tool"].source.version, "1.2.0");
+    f.registry.script.yank("acme/tool", "1.2.0", "broken build");
+    if (command === "remove") f.registry.script.yank("acme/other", "1.0.0", "removed package");
+    f.registry.script.clearRequests();
+    const output = await ok(f, command, ...(command === "update" ? [] : [command === "add" ? "acme/other@1.0.0" : "acme/other"]));
+    assert.deepEqual(output.split("\n").filter((line) => line.includes("was yanked")),
+      ["Warning: Downgraded acme/tool 1.2.0 → 1.1.0 (1.2.0 was yanked: broken build)"]);
+    assert.doesNotMatch(output, /Updated acme\/tool|acme\/parent requires/);
+    const lock = parse(readFileSync(join(f.dir, "spex.lock"), "utf8"));
+    assert.equal(lock.packages["acme/tool"].source.version, "1.1.0");
+    assert.equal(f.registry.script.requests.filter((request) => request === "GET /api/v1/packages/acme/tool").length, 1,
+      "the move explanation reuses the resolution index");
+    if (command === "remove") {
+      assert.match(output, /Removed acme\/other 1\.0\.0/);
+      assert.doesNotMatch(output, /acme\/other[^\n]*was yanked|removed package/);
+      assert.equal(lock.packages["acme/other"], undefined);
+    }
+  }
+});
+
+test("cli-18: adding a tighter parent explains the downgrade and removal restores the admitted version", async () => {
+  const f = await fixture();
+  for (const version of ["1.1.5", "1.2.0"]) seed(f, "acme/tool", version);
+  seedSkill(f, "parent", "^1.0.0");
+  seedSkill(f, "tight", "~1.1.0");
   await ok(f, "add", "acme/parent");
-  assert.match(readFileSync(join(f.dir, "spex.lock"), "utf8"), /1\.2\.0/);
-  f.registry.script.yank("acme/tool", "1.2.0", "broken build");
-  const output = await ok(f, "update");
-  assert.ok(output.includes("Updated acme/tool 1.2.0 → 1.1.0"));
-  assert.ok(output.includes("acme/tool 1.2.0 was yanked: broken build"));
+  assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages["acme/tool"].source.version, "1.2.0");
+  f.registry.script.clearRequests();
+  const output = await ok(f, "add", "acme/tight");
+  assert.match(output, /^Downgraded acme\/tool 1\.2\.0 → 1\.1\.5 \(acme\/tight requires ~1\.1\.0\)$/m);
+  assert.doesNotMatch(output, /acme\/parent requires|was yanked|Updated acme\/tool/);
+  assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages["acme/tool"].source.version, "1.1.5");
+  assert.equal(f.registry.script.requests.filter((request) => request === "GET /api/v1/packages/acme/tool").length, 1,
+    "the requiring edge explanation reuses the resolution index");
+  const restored = await ok(f, "remove", "acme/tight");
+  assert.match(restored, /^Updated acme\/tool 1\.1\.5 → 1\.2\.0 \(spex remove acme\/tight resolved all requests again\)$/m);
+  assert.doesNotMatch(restored, /Downgraded acme\/tool|was yanked/);
+  const lock = parse(readFileSync(join(f.dir, "spex.lock"), "utf8"));
+  assert.equal(lock.packages["acme/tool"].source.version, "1.2.0");
+  assert.equal(lock.packages["acme/tight"], undefined);
 });
 
 test("cli-18: a failed yank reason lookup preserves update selection and refusal", async () => {
@@ -825,8 +897,8 @@ test("cli-18: a failed yank reason lookup preserves update selection and refusal
     if (requirement === "^1.0.0") {
       assert.equal(result.code, 0, result.stdout + result.stderr);
       assert.equal(result.stderr, "");
-      assert.ok(result.stdout.includes("Updated acme/tool 1.2.0 → 1.1.0"));
-      assert.ok(result.stdout.includes("Warning: acme/tool 1.2.0 was yanked"));
+      assert.deepEqual(result.stdout.split("\n").filter((line) => line.includes("was yanked")),
+        ["Warning: Downgraded acme/tool 1.2.0 → 1.1.0 (1.2.0 was yanked)"]);
       assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages["acme/tool"].source.version, "1.1.0");
       assert.equal(snapshot(f.dir)["spex.yaml"], previous["spex.yaml"]);
     } else {
@@ -856,7 +928,7 @@ test("cli-18: yank saved range refusal names the reason and active recovery with
   assert.ok((await ok(f, "install")).includes("acme/tool 1.1.0 was yanked: broken build"));
   assert.equal(f.registry.script.requests.length, 0);
   writeFileSync(join(f.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages: { "acme/tool": { version: "1.0.0" } } }));
-  assert.ok((await ok(f, "update")).includes("Updated acme/tool 1.1.0 → 1.0.0"));
+  assert.ok((await ok(f, "update")).includes("Downgraded acme/tool 1.1.0 → 1.0.0"));
 });
 
 test("cli-18: yank bare add refusal includes the recorded reason", async () => {
@@ -1382,7 +1454,7 @@ test("cli-18: an unrelated request keeps usable version advice for exact, prerel
     if (!constrained) {
       const file = join(f.dir, "spex.yaml");
       writeFileSync(file, readFileSync(file, "utf8").replace("^1.1.0", "1.0.0"));
-      assert.ok((await ok(f, "update")).includes("Updated acme/tool 1.1.0 → 1.0.0"));
+      assert.ok((await ok(f, "update")).includes("Downgraded acme/tool 1.1.0 → 1.0.0"));
     }
   }
 });

@@ -25,7 +25,7 @@ import { cachedLockedVersion, registryInventoryMismatch, storedManifestMismatch 
 import { Environment, inputRefusal, legacyFolder, missingRequestedFolder, releaseProblem } from "./environment.js";
 import { gitLabel, gitLocators, placementBlocker, placeText, skillPlaces, sourceLabel, specLines, table, unnamedText } from "./settle.js";
 import { parsed, Refusal, type Command } from "./run.js";
-import { caretLabel, LOCK_RECOVERY, lockedVersionFailure, yankLines, zeroMajorCaret } from "./versions.js";
+import { caretLabel, LOCK_RECOVERY, lockedVersionFailure, yankNotices, zeroMajorCaret } from "./versions.js";
 
 /** A package as `spex.yaml` adds it: its version, its folder, or its Git
  * repository at a branch, tag or commit. */
@@ -133,7 +133,7 @@ export const list: Command = async (args) => {
       return [name, packages.get(name)!.version ?? "?", sourceLabel(name, resolution), requiredBy, packages.get(name)!.state];
     }));
     lines.push("Installed", ...names.flatMap((name, at) => [rows[at]!, ...specLines(specs, lock, name, { indent: "    ", dependencyIssues })]));
-    lines.push(...await yankLines(env, origin, lock, { selected }));
+    lines.push(...(await yankNotices(env, origin, lock, { selected })).warnings);
   }
   const skills = names.flatMap((name) => skillPlaces(env.root, lock, name, packages.get(name)!.state, inspection));
   if (skills.length > 0) lines.push("Skills for agents", ...table(skills.map((place) => [place.skill, placeText(place)])));

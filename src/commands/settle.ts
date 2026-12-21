@@ -22,6 +22,7 @@ import { dirname, isAbsolute, join } from "node:path";
 import {
   AGENT_FOLDERS,
   BUILTIN_PACKAGE_NAME,
+  compareVersions,
   exportEnvironment,
   type EnvironmentInspection,
   GitSourceError,
@@ -51,6 +52,7 @@ import {
   resolve,
   ResolveError,
   resolutionVersion,
+  satisfies,
   serializeLock,
   writeLock,
   type Conflict,
@@ -71,7 +73,7 @@ import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type Fi
 import type { AuthScope } from "../lib/git-host.js";
 import { incompatibleReleases, legacyFolder, missingRequestedFolder, packageProblems, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
-import { bareAddRecovery, LOCK_RECOVERY, lockedVersionFailure, requiringReleases, versionFailure, yankLines } from "./versions.js";
+import { bareAddRecovery, LOCK_RECOVERY, lockedVersionFailure, requiringReleases, versionFailure, yankNotices } from "./versions.js";
 
 /** `install`: resolve only where the lock is missing or stale;
  * `resolve`: resolve again from `spex.yaml` whatever the lock holds,
@@ -98,6 +100,7 @@ export interface Settled {
   /** Packages that needed installation, excluding intact neighbours copied in the same swap. */
   installedNow: ReadonlySet<string>;
   exported: ExportReport;
+  replacedYanks: ReadonlyMap<string, string>;
   warnings: string[];
 }
 
@@ -536,10 +539,11 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
     throw await failedWrite(error);
   }
   if (edit && !edit.prior) console.log(`Made spex.yaml in ${root}`);
-  if (edit?.request !== null) warnings.push(...await yankLines(env, instance, lock, { selected, previous: before, indexes }));
+  const yanks = await yankNotices(env, instance, lock, { selected, previous: before, indexes });
   return {
     before, priorGitVersions, staleBefore, lock, requests: read?.requests ?? null, indexes,
-    resolved: needsResolve, lockWritten, install: report, exported, warnings,
+    resolved: needsResolve, lockWritten, install: report, exported,
+    replacedYanks: yanks.replaced, warnings: [...warnings, ...yanks.warnings],
     installedNow: new Set(report.installed.filter((name) => !intact.has(name))),
   };
 }
@@ -794,18 +798,35 @@ function sourceKind(resolution: Resolution): string {
   return `path ${source.path}`;
 }
 
-/** A change as a reader reads it: added, with the packages it came for
- * where `spex.yaml` does not add it itself; updated, with both versions
- * and its new source; removed. */
-export function changeLine(change: LockChange, lock?: Lock, added?: ReadonlySet<string>): string {
-  if (change.from === null) {
-    const requiredBy = lock?.packages[change.name]?.requiredBy ?? [];
-    const forOthers = added !== undefined && !added.has(change.name) && requiredBy.length > 0 ? ` for ${requiredBy.join(", ")}` : "";
-    return `Added ${change.name} ${change.to}${forOthers}`;
+/** Use only the selected parents' requirements. A compatible parent
+ * cannot explain why the old version had to move (cli-13). */
+export function changeLine(root: string, settled: Settled, change: LockChange, edit?: RequestEdit): string {
+  const { name, from, to, source } = change;
+  if (to === null) return `Removed ${name} ${from}`;
+  const { requiredBy } = settled.lock.packages[name]!;
+  if (from === null) {
+    const forOthers = !settled.requests?.packages[name] && requiredBy.length ? ` for ${requiredBy.join(", ")}` : "";
+    const added = edit?.request && edit.prior?.version !== settled.lock.requests;
+    return `${added ? "Added" : "Locked"} ${name} ${to}${forOthers}`;
   }
-  if (change.to === null) return `Removed ${change.name} ${change.from}`;
-  const version = change.from === change.to || change.from === "?" ? change.to : `${change.from} → ${change.to}`;
-  return `Updated ${change.name} ${version}${change.source ? `, now ${change.source}` : ""}`;
+  const moved = from !== to && from !== "?" && to !== "?";
+  const verb = moved && compareVersions(to, from) < 0 ? "Downgraded" : "Updated";
+  const version = from === to || from === "?" ? to : `${from} → ${to}`;
+  const line = `${verb} ${name} ${version}${source ? `, now ${source}` : ""}`;
+  if (!moved) return line;
+  const yank = settled.replacedYanks.get(name);
+  const reasons = yank ? [yank] : [];
+  for (const by of requiredBy) {
+    const parent = settled.lock.packages[by]!;
+    const needs = isPathSource(parent.source) ? parent.source.dependencies
+      : localManifest(parent, join(installedDir(root), by))?.dependencies;
+    const requirement = needs?.[name];
+    if (requirement && !satisfies(from, requirement)) reasons.push(`${by} requires ${requirement}`);
+  }
+  if (!reasons.length && edit && edit.name !== name) {
+    reasons.push(`spex ${edit.request ? "add" : "remove"} ${edit.name} resolved all requests again`);
+  }
+  return `${yank ? "Warning: " : ""}${line}${reasons.length ? ` (${reasons.join(", ")})` : ""}`;
 }
 
 export function skillChangeLines({ skillChanges = [] }: ExportReport): string[] {
@@ -843,19 +864,17 @@ export function sameVersionSpecs(settled: Settled, changes: LockChange[], reques
 
 /** Report requirements replaced by a bare add and edits the lock
  * changes leave out, then the packages gained, moved or lost (cli-2, cli-3). */
-export function editLines(root: string, settled: Settled, { prior, name, request, bare }: RequestEdit): string[] {
+export function editLines(root: string, settled: Settled, edit: RequestEdit): string[] {
+  const { prior, name, request, bare } = edit;
   const lines: string[] = [];
-  const added = new Set(Object.keys(prior?.requests.packages ?? {}));
   const changes = lockChanges(root, settled);
   const kept = settled.lock.packages[name];
   if (request === null) {
-    added.delete(name);
     if (kept || !settled.before?.packages[name]) {
       const why = kept?.requiredBy.length ? ` (still required by ${kept.requiredBy.join(", ")})` : "";
       lines.push(`Removed ${name} from spex.yaml${why}`);
     }
   } else {
-    added.add(name);
     const previous = prior?.requests.packages[name];
     if (bare && previous && "version" in previous && "version" in request && previous.version !== request.version) {
       lines.push(`Updated ${name} requirement ${previous.version} → ${request.version} in spex.yaml`);
@@ -879,7 +898,7 @@ export function editLines(root: string, settled: Settled, { prior, name, request
   }
   const states = packageStates(root, settled.lock);
   for (const change of changes) {
-    lines.push(changeLine(change, settled.lock, added), ...specLines(settled.exported.specs, settled.lock, change.name));
+    lines.push(changeLine(root, settled, change, edit), ...specLines(settled.exported.specs, settled.lock, change.name));
     if (change.to === null) continue;
     lines.push(...skillLines(root, settled.lock, change.name, states.get(change.name)!));
   }
