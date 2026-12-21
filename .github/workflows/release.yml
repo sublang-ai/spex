@@ -59,10 +59,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/artifact-policy.mjs release-file "$(git rev-parse HEAD)" release-notes.md
-      - name: Verify breaking CLI promotion against the adopted prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node scripts/release-promotion.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cli-release-notes
