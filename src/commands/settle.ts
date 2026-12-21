@@ -239,12 +239,24 @@ async function conflictMessage(
       const choices = paths.length ? ` or use a public path (${paths.join(", ")})` : "";
       causes.add(`alias key ${placement.path} is outside main for ${name} — remove the alias from spex.yaml${choices}`);
     } else if (placement?.kind === "collision") {
-      const providers = requirements.map(({ by, requirement }) => `${by} (${requirement})`);
-      // A failed add has not saved its request. Prefer a provider already in the file.
-      const saved = requirements.find(({ by }) => by !== adding && requests.packages[by]);
-      const action = saved && requirements.length === 2
-        ? `in spex.yaml, map ${saved.requirement} to an unused name under alias for ${saved.by}`
-        : "request the providers directly in spex.yaml and give their paths distinct names under alias";
+      let aliases = 0;
+      const providers = requirements.map(({ by, requirement }) => {
+        if (requests.packages[by]?.alias?.[requirement] !== name) return `${by} (${requirement})`;
+        aliases++;
+        return `${by} (${requirement} aliased to ${name})`;
+      });
+      let action: string;
+      if (aliases) {
+        action = aliases === 1 ? "in spex.yaml, change that alias to an unused name"
+          : "in spex.yaml, change those aliases to distinct unused names";
+        if (requirements.length - aliases > 1) action += ", then give the other paths distinct aliases, requesting dependencies directly if needed";
+      } else {
+        // A failed add has not saved its request. Prefer a provider already in the file.
+        const saved = requirements.find(({ by }) => by !== adding && requests.packages[by]);
+        action = saved && requirements.length === 2
+          ? `in spex.yaml, map ${saved.requirement} to an unused name under alias for ${saved.by}`
+          : "request the providers directly in spex.yaml and give their paths distinct names under alias";
+      }
       causes.add(`skill ${name} would be placed by ${providers.join(" and ")} — ${action}`);
     } else if (incompatible) causes.add(incompatibleReleases(name, incompatible).message);
     else if (versions) {
@@ -663,7 +675,18 @@ function blockedAdvice({ path, provider }: NonNullable<SpecPlacement["blockedBy"
 export function specText(placement: SpecPlacement, lock: Lock): string {
   switch (placement.state) {
     case "placed": return `spec in ${placement.path} ${placement.choice ? `(${placement.choice.language})` : "— refresh with spex install"}`;
-    case "edited": return `spec edited in specs/ — left as yours${placement.waitingVersion ? `, ${placement.waitingVersion} waiting` : ""}`;
+    case "edited": {
+      const kept = "spec edited in specs/ — left as yours";
+      if (!placement.waitingVersion) return kept;
+      const waiting = `${kept}, ${placement.waitingVersion} waiting`;
+      // Moving the standing copy gives the path to the first org (environments-41).
+      const [org, pkg] = placement.name.split("/") as [string, string];
+      const first = Object.keys(lock.packages)
+        .filter((name) => name.endsWith(`/${pkg}`) && lock.packages[name]!.main.includes("spec"))
+        .map((name) => name.split("/")[0]!).sort()[0];
+      if (first && first < org) return `${waiting}. ${first}/${pkg} would take ${placement.path} if you moved it. Resolve that conflict in spex.yaml first`;
+      return `${waiting}. To take it, move ${placement.path} outside specs/, then run spex install`;
+    }
     case "blocked": return `spec not placed — ${blockedAdvice(placement.blockedBy!, lock)}`;
     case "pending": return "spec not placed yet";
     case "no-specs": return "spec needs specs/ — spex scaffold, then spex install";

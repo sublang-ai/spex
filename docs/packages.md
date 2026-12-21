@@ -173,13 +173,18 @@ release within your range.
 Dependencies expose their `main` entries on the same terms as direct requests.
 There is no per-entry selection.
 
-If two packages place the same skill name, Spex names both packages
-and their entry paths. In `spex.yaml`, give one path an unused name
-under that package's `alias` map. The example above renames
-`skills/check` to `toolkit-check`. If `spex add` failed, alias the
-package already in `spex.yaml` and repeat the add. To alias a
-dependency, request it directly with its source and alias, then
-run `spex install`.
+If two entries place the same skill name, Spex names their packages
+and paths. This can happen within one package when a playbook launcher
+and a skill share a name. If Spex identifies a conflicting alias,
+change that entry's value in `spex.yaml` to an unused name. For example,
+if `playbooks/review: check` collides with `skills/check`, change it
+to `playbooks/review: toolkit-review`.
+
+Otherwise, give one path an unused name under its package's `alias`
+map, as in the `skills/check` example above. To alias a dependency,
+request it directly with its source and alias. Run `spex install`
+after editing the file. If `spex add` failed, correct the package
+already in `spex.yaml` and repeat the add.
 
 If an alias points outside the chosen release's `main`, remove that
 alias or use one of the public paths Spex lists. Applets and support
@@ -249,10 +254,16 @@ Spex's, so leave that file out of a folder you mean to keep.
 
 A spec listed in `main` is placed in your `specs/` as
 `specs/packages/<pkg>.md`, its first line naming the package and
-version, for you to commit with your code. Edit it and Spex
-leaves it standing and says which newer version waits. A file of that
-name of your own keeps the spec out. If your project has no `specs/`,
-run `spex scaffold` to create it, then `spex install` to place the spec.
+version, for you to commit with your code. A file of that name of
+your own keeps the spec out. If your project has no `specs/`, run
+`spex scaffold` to create it, then `spex install` to place the spec.
+
+If you edit the placed file, Spex keeps your edits and reports any
+version waiting to replace it. To take that version, first resolve
+any competing claim Spex reports for the path. Move the edited file
+to a safe location outside `specs/`, then run `spex install`. Compare
+the newly placed copy with the saved file and reapply any edits
+you want to keep.
 
 The Spex app reads the same files. Open the folder as a project in the
 app, before or after you use the CLI, and its **Packages** tab shows the
@@ -429,7 +440,7 @@ Spex suggests a close match when it finds only one. For example,
   ```text
   Installed
     my-org/rules    1.1.0  from the registry  installed
-      spec edited in specs/ — left as yours, 1.1.0 waiting
+      spec edited in specs/ — left as yours, 1.1.0 waiting. To take it, move specs/packages/rules.md outside specs/, then run spex install
     my-org/toolkit  1.2.0  from the registry  installed
       spec in specs/packages/toolkit.md (original)
       2 links wait for my-org/base — spex add my-org/base

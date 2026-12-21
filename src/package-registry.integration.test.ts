@@ -1043,6 +1043,31 @@ test("cli-18: placement collisions point to a saved provider and accept the sugg
   }
 });
 
+test("cli-18: placement collisions identify the saved skill or playbook alias before suggesting a new one", async () => {
+  for (const path of ["skills/lint", "playbooks/review"]) {
+    const skill = path === "skills/lint";
+    const packages = {
+      ...(skill ? { "acme/kit": { version: "^1.0.0" } } : {}),
+      "acme/tools": { path: "tools", alias: { [path]: "help" } },
+    };
+    const f = await fixture(packages);
+    if (skill) seed(f, "acme/kit");
+    const owner = skill ? "acme/kit" : "acme/tools";
+    const main = skill ? [path] : ["skills/help", path];
+    await makeRelease(join(f.dir, "tools"), { ...manifest("acme/tools", "1.0.0", 3, "Tools"), main },
+      skill ? { "skills/lint/SKILL.md": SKILL.replace("name: help", "name: lint") }
+        : { "skills/help/SKILL.md": SKILL, "playbooks/review/review.md": "# Review\n\nRoles:\n\n- Worker\n" });
+    await refused(f, ["install"],
+      `skill help would be placed by ${owner} (skills/help) and acme/tools (${path} aliased to help) — in spex.yaml, change that alias to an unused name`);
+    packages["acme/tools"].alias[path] = "tools-help";
+    writeFileSync(join(f.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages }));
+    await ok(f, "install");
+    for (const name of ["help", "tools-help"]) {
+      assert.ok(readFileSync(join(f.dir, ".spex", "skills", name, "SKILL.md"), "utf8").includes(`name: ${name}\n`));
+    }
+  }
+});
+
 test("cli-18: placement collisions with no saved provider explain direct requests", async () => {
   const f = await fixture();
   seed(f, "acme/tool");

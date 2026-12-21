@@ -22,8 +22,9 @@ Task 13 corrected F30 and verified dependency fallback warnings, exact add recov
 Task 14 corrected F29 and F31 and verified conflict origins, requiring chains and exact version advice.
 Task 15 corrected F09, F10 and F15 and verified publication checks, build metadata advice and citation and dependency notices.
 Task 16 corrected F13, F14 and F54 and verified publication source selection, named previews and version repairs.
+Task 17 corrected F20, F21 and F53 and verified alias repairs and adoption of waiting specs while keeping local edits.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 17–25, independent review of the complete change and delivery remain pending.
+Tasks 18–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -72,7 +73,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 14. [x] F29, F31 — Show conflict origins and requiring chains, point to the correct request or folder and test suggestions against the requested line, prereleases and the complete graph [[cli-18](../packages/cli.md#cli-18)].
 15. [x] F09, F10, F15 — Compare publication preview and upload for YAML tags, version length, build metadata and unavailable dependencies. Explain exact matching and what citations imply without inferring dependencies [[cli-9](../packages/cli.md#cli-9)] [[environments-42](../packages/environments.md#environments-42)].
 16. [x] F13, F14, F54 — Clarify publication source selection, empty folders, path requests, mistaken arguments and how to raise a version after refresh or a duplicate refusal [[cli-9](../packages/cli.md#cli-9)].
-17. [ ] F20, F21, F53 — Identify the colliding alias and show how to take a waiting spec while preserving local edits [[cli-6](../packages/cli.md#cli-6)].
+17. [x] F20, F21, F53 — Identify the colliding alias and show how to take a waiting spec while preserving local edits [[cli-6](../packages/cli.md#cli-6)].
 18. [ ] F23, F57 — Report actual repairs and placements in add, install and list, including the first placement after scaffolding [[environments-92](../packages/environments.md#environments-92)].
 19. [ ] F24, F33, F52 — Explain downgrades, yanked replacements and incidental moves across commands. Distinguish newly locked packages from edits to requests [[cli-5](../packages/cli.md#cli-5)].
 20. [ ] F25, F32, F34 — Correct guidance for the project root, a leading `@`, dependency-only removal and a package argument to update [[cli-13](../packages/cli.md#cli-13)].
@@ -357,6 +358,16 @@ All three findings remained on `ce080fb7`. #505 changed export source discovery.
 | F13 | In `publish.ts`, unnamed preview ignored the empty sibling and inferred the sole folder with a manifest. With only a path request it refused locally and gave a working named preview. The packed test also checks that a path request overrides an inferred folder [[cli-9](../packages/cli.md#cli-9)] [[cli-16](../packages/cli.md#cli-16)]. |
 | F14 | In `publish.ts`, a versioned name and both spellings of the export path refused without writes or registry requests, identified the manifest and showed the working named preview. Packed tests cover a registry override and the path change needed when another folder takes precedence [[cli-9](../packages/cli.md#cli-9)] [[cli-16](../packages/cli.md#cli-16)]. |
 | F54 | Refresh in `export.ts` kept 0.1.0 and explained when to raise it before both commands [[cli-23](../packages/cli.md#cli-23)] [[cli-26](../packages/cli.md#cli-26)]. Preview still succeeded. Duplicate uploads from an export and a requested folder named the selected manifest and `version` in `environment.ts` [[cli-13](../packages/cli.md#cli-13)] [[cli-18](../packages/cli.md#cli-18)]. Raising each to 0.1.1 allowed preview, upload and a fresh exact add [[cli-16](../packages/cli.md#cli-16)]. |
+
+### Task 17 results for aliases and edited specs
+
+All three findings remained on `ce080fb7`. #505 preferred a saved provider for collision advice. #509 improved blocked and pending placement reports. Neither identified the alias causing a collision or explained how to take a waiting spec. The package guide now covers both repairs.
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F20 | The collision report in `settle.ts` identifies each alias to the conflicting name and suggests changing it first [[cli-13](../packages/cli.md#cli-13)]. Both the skill and same-package playbook collisions refused without project changes. Changing only the offending mapping placed both names [[cli-18](../packages/cli.md#cli-18)]. |
+| F21 | After registry re-add from 1.1.0 to 2.0.0, the shared spec report in `settle.ts` named the edited file and explained how to take 2.0.0 on add, list and install [[cli-6](../packages/cli.md#cli-6)]. Moving it outside `specs/` and running `spex install` placed the new copy and preserved the saved edits [[cli-15](../packages/cli.md#cli-15)]. |
+| F53 | Folder update from 0.1.0 to 0.2.0, list and install gave the same guidance [[cli-5](../packages/cli.md#cli-5)] [[cli-6](../packages/cli.md#cli-6)]. The same steps preserved the edits and placed 0.2.0. The packed test also checks that the report warns first if moving the file would hand the path to another package [[cli-15](../packages/cli.md#cli-15)]. |
 
 ### Review and delivery after implementation
 

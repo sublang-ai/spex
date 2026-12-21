@@ -1029,6 +1029,52 @@ test("cli-15: a file at specs/packages blocks the folder until moved aside", asy
   assert.match(readFileSync(join(blocker, "base.md"), "utf8"), /Placed by Spex from demo\/base/);
 });
 
+for (const [source, from, to] of [["registry", "1.1.0", "2.0.0"], ["folder", "0.1.0", "0.2.0"]] as const) {
+  test(`cli-15: taking a waiting spec from a ${source} preserves the edited copy`, async () => {
+    const dir = workingFolder(join(SCRATCH, `waiting-${source}`));
+    mkdirSync(join(dir, "specs"));
+    writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+    const name = "demo/kit";
+    const path = "specs/packages/kit.md";
+    const file = join(dir, path);
+    const spec = (version: string) => OTHER_MD.replaceAll("other", "kit").replace("Other", `Kit ${version}`);
+    const release = async (version: string) => {
+      const files = { "spec/kit.md": spec(version) };
+      if (source === "registry") await publish(name, version, ["spec"], files);
+      else await makeRelease(join(dir, "local"), manifestOf(name, version, ["spec"]), files);
+    };
+    await release(from);
+    const add = source === "registry" ? [`${name}@^1.0.0`] : [name, "--path", "local"];
+    await ok(dir, "add", ...add);
+    const edited = readFileSync(file, "utf8") + "\nMy local note.\n";
+    assert.ok(edited.includes(`Placed by Spex from ${name} ${from};`));
+    writeFileSync(file, edited);
+    await release(to);
+    const change = source === "registry" ? ["add", name] : ["update"];
+    for (const args of [change, ["list"], ["install"]]) {
+      const out = await ok(dir, ...args);
+      assert.ok(out.includes(`spec edited in specs/ — left as yours, ${to} waiting. To take it, move ${path} outside specs/, then run spex install`), out);
+      assert.equal(readFileSync(file, "utf8"), edited, "[cli-6] the copy still has the old marker and the local edit");
+    }
+    if (source === "folder") {
+      await makeRelease(join(dir, "rival"), manifestOf("acme/kit", from, ["spec"]), { "spec/kit.md": spec(from) });
+      await ok(dir, "add", "acme/kit", "--path", "rival");
+      const out = await ok(dir, "list");
+      assert.match(out, /0\.2\.0 waiting.*acme\/kit would take specs\/packages\/kit\.md/);
+      assert.doesNotMatch(out, /To take it, move/);
+      await ok(dir, "remove", "acme/kit");
+    }
+    const saved = join(dir, "my-edits.md");
+    renameSync(file, saved);
+    await ok(dir, "install");
+    assert.equal(readFileSync(file, "utf8"), `<!-- Placed by Spex from ${name} ${to}; an edit makes this file yours. -->\n\n${spec(to)}`);
+    assert.equal(readFileSync(saved, "utf8"), edited);
+    const listed = await ok(dir, "list");
+    assert.ok(listed.includes(`spec in ${path} (original)`), listed);
+    assert.ok(!listed.includes(`${to} waiting`), listed);
+  });
+}
+
 test("cli-15: a package's spec is placed in specs/ under its marker line, its links relative or waiting for their package, a file of its name blocking it, a hand edit left as yours across an update and at the removal", async () => {
   const dir = workingFolder(join(SCRATCH, "placing"));
   writeFileSync(join(dir, "spex.yaml"), `format: 2\nspace: ${registry.url}\nregistry: ${registry.url}\npackages: {}\n`);
@@ -1100,10 +1146,11 @@ test("cli-15: a package's spec is placed in specs/ under its marker line, its li
   const NEWER_MD = DEMO_SPEC_MD.replace("The spec.\n", "The spec, newer.\n");
   await publish("demo/spec", "1.1.0", ["spec"], { "spec/spec.md": NEWER_MD });
   const moved = await ok(dir, "update");
-  assert.match(moved, /^Updated demo\/spec 1\.0\.0 → 1\.1\.0\n {2}spec edited in specs\/ — left as yours, 1\.1\.0 waiting$/m, "[cli-5] the edited copy reported with the version that waits");
+  const waiting = "spec edited in specs/ — left as yours, 1.1.0 waiting. To take it, move specs/packages/spec.md outside specs/, then run spex install";
+  assert.ok(moved.includes(`Updated demo/spec 1.0.0 → 1.1.0\n  ${waiting}\n`), "[cli-5] the edited copy reported with the version that waits");
   assert.equal(text(), edited, "[cli-5] the edited copy left as it stands");
   assert.equal(readFileSync(join(dir, ".spex", "packages", "demo", "spec", "spec", "spec.md"), "utf8"), NEWER_MD, "[cli-5] the newer release's file waits under .spex/");
-  assert.match(await ok(dir, "list"), /^ {4}spec edited in specs\/ — left as yours, 1\.1\.0 waiting$/m, "[cli-6] read edited, the newer version waiting");
+  assert.ok((await ok(dir, "list")).includes(`\n    ${waiting}\n`), "[cli-6] read edited, the newer version waiting");
 
   // Removed: the edited copy left as the project's own, an unedited one gone.
   const removed = await ok(dir, "remove", "demo/spec");
