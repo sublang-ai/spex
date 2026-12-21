@@ -1434,6 +1434,173 @@ test("cli-26: refresh skips the package's own placed spec, translated or origina
   }
 });
 
+test("cli-26: refresh accepts equivalent spec and skill copies and ignores links beside originals", async () => {
+  const dir = project();
+  const spec = "specs/packages/hello.md";
+  const skill = ".claude/skills/greet";
+  const folder = join(dir, "spex-packages/acme/hello");
+  await ok(dir, "export", "acme/hello", "--spec", spec, "--skill", skill);
+  const changedSpec = `${SPEC_MD}Equivalent copies refreshed.\n`;
+  const changedSkill = `${GREET_MD}Equivalent copies refreshed.\n`;
+  writeFileSync(join(dir, spec), changedSpec);
+  writeFileSync(join(dir, skill, "SKILL.md"), changedSkill);
+  mkdirSync(join(dir, "specs/copies"));
+  copyFileSync(join(dir, spec), join(dir, "specs/copies/hello.md"));
+  mkdirSync(join(dir, ".agents/skills"), { recursive: true });
+  cpSync(join(dir, skill), join(dir, ".agents/skills/greet"), { recursive: true });
+  const before = outsidePackages(snapshot(dir));
+  await ok(dir, "export", "acme/hello");
+  assert.equal(readFileSync(join(folder, "spec/hello.md"), "utf8"), changedSpec);
+  assert.deepEqual(snapshot(join(folder, "skills/greet")), snapshot(join(dir, skill)), "[cli-23] equivalent skills preserve companion paths, bytes and modes");
+  assert.deepEqual(outsidePackages(snapshot(dir)), before);
+
+  if (process.platform !== "win32") {
+    rmSync(join(dir, "specs/copies/hello.md"));
+    symlinkSync("../packages/hello.md", join(dir, "specs/copies/hello.md"));
+    rmSync(join(dir, ".agents/skills/greet"), { recursive: true });
+    symlinkSync("../../.claude/skills/greet", join(dir, ".agents/skills/greet"));
+    const linked = snapshot(dir);
+    const refreshed = await ok(dir, "export", "acme/hello");
+    assert.ok(refreshed.includes(`from ${spec}`), refreshed);
+    assert.ok(refreshed.includes(`from ${skill}/`), refreshed);
+    assert.deepEqual(snapshot(dir), linked, "[cli-23] links are ignored and original sources remain unchanged");
+
+    renameSync(join(dir, skill), join(dir, "greet"));
+    const onlyLink = snapshot(dir);
+    assert.match(await ok(dir, "export", "acme/hello"), /skill greet +not found .*left as it was/);
+    assert.deepEqual(snapshot(dir), onlyLink, "[cli-23] a link alone is no skill source");
+  }
+});
+
+test("cli-26: differing discovered specs refuse the whole refresh and --spec chooses the source", async () => {
+  for (const difference of ["text", "target", "warning"]) {
+    const dir = project();
+    const paths = ["specs/packages/hello.md", "specs/copies/hello.md", "specs/third/hello.md"];
+    const folder = join(dir, "spex-packages/acme/hello");
+    await ok(dir, "export", "acme/hello", "--spec", paths[0]!, "--skill", ".claude/skills/greet");
+    // The same relative citation is self-relative in packages/ and a
+    // package address in copies/ and third/, despite identical text.
+    // A removed citation can also leave identical output but warn
+    // about a different target in each folder.
+    const original = difference === "target" ? SPEC_MD.replace("(#hello-1)", "(../packages/hello.md#hello-1)")
+      : difference === "warning" ? `${SPEC_MD}Consult [[other-1](other.md#other-1)].\n` : SPEC_MD;
+    const chosen = difference === "text" ? `${SPEC_MD}Choose this original.\n` : original;
+    writeFileSync(join(dir, paths[0]!), original);
+    for (const path of paths.slice(1)) {
+      mkdirSync(join(dir, path, ".."), { recursive: true });
+      writeFileSync(join(dir, path), chosen);
+    }
+    writeFileSync(join(dir, ".claude/skills/greet/SKILL.md"), `${GREET_MD}Pending skill refresh.\n`);
+    const before = snapshot(dir);
+    const ran = await spex(dir, "export", "acme/hello");
+    assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+    assert.equal(ran.stdout, "");
+    for (const path of paths) assert.ok(ran.stderr.includes(path), ran.stderr);
+    assert.match(ran.stderr, /--spec <file>/);
+    assert.deepEqual(snapshot(dir), before, "[cli-23] a competing spec leaves the entire release and pending skill unchanged");
+    const chosenPath = paths[1]!;
+    await ok(dir, "export", "acme/hello", "--spec", chosenPath);
+    const expected = difference === "target" ? chosen.replace("(../packages/hello.md#hello-1)", "(spex:acme/hello#hello-1)")
+      : difference === "warning" ? `${SPEC_MD}Consult.\n` : chosen;
+    assert.equal(readFileSync(join(folder, "spec/hello.md"), "utf8"), expected);
+    assert.equal(readFileSync(join(folder, "skills/greet/SKILL.md"), "utf8"), `${GREET_MD}Pending skill refresh.\n`);
+    assert.deepEqual(outsidePackages(snapshot(dir)), outsidePackages(before), "[cli-23] choosing an explicit original leaves all sources unchanged");
+  }
+});
+
+test("cli-26: differing skill companion bytes or executable flags require --skill before any refresh write", async () => {
+  for (const mode of [false, ...(process.platform === "win32" ? [] : [true])]) {
+    const dir = project();
+    const paths = [".claude/skills/greet", ".agents/skills/greet"];
+    const folder = join(dir, "spex-packages/acme/hello");
+    await ok(dir, "export", "acme/hello", "--skill", paths[0]!, "--spec", "specs/packages/hello.md");
+    mkdirSync(join(dir, ".agents/skills"), { recursive: true });
+    cpSync(join(dir, paths[0]!), join(dir, paths[1]!), { recursive: true });
+    const companion = join(dir, paths[1]!, "scripts/wave.sh");
+    if (mode) chmodSync(companion, 0o644);
+    else writeFileSync(companion, "#!/bin/sh\necho chosen\n");
+    writeFileSync(join(dir, "specs/packages/hello.md"), `${SPEC_MD}Pending spec refresh.\n`);
+    const before = snapshot(dir);
+    const ran = await spex(dir, "export", "acme/hello");
+    assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+    assert.equal(ran.stdout, "");
+    assert.match(ran.stderr, /greet/);
+    for (const path of paths) assert.ok(ran.stderr.includes(path), ran.stderr);
+    assert.match(ran.stderr, /--skill <folder>/);
+    assert.deepEqual(snapshot(dir), before, "[cli-23] competing skill companions leave the entire release and pending spec unchanged");
+    await ok(dir, "export", "acme/hello", "--skill", paths[1]!);
+    assert.deepEqual(snapshot(join(folder, "skills/greet")), snapshot(join(dir, paths[1]!)));
+    assert.equal(readFileSync(join(folder, "spec/hello.md"), "utf8"), `${SPEC_MD}Pending spec refresh.\n`);
+    assert.deepEqual(outsidePackages(snapshot(dir)), outsidePackages(before));
+  }
+});
+
+test("cli-26: explicit own placements warn and export without placement markers, preserving nested names and sources", async () => {
+  const dir = project();
+  const release = join(dir, "spex-packages/acme/hello");
+  const original = ".claude/skills/greet";
+  writeFileSync(join(dir, original, "scripts/.spex-placed"), "Ordinary nested companion.\n");
+  renameSync(join(dir, "specs/packages/hello.md"), join(dir, "hello.md"));
+  writeFileSync(join(dir, "spex.yaml"), stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+  await ok(dir, "export", "acme/hello", "--spec", "hello.md", "--skill", original);
+  await ok(dir, "add", "acme/hello", "--path", "spex-packages/acme/hello");
+  const spec = "specs/packages/hello.md";
+  const skill = ".agents/skills/greet";
+  assert.match(readFileSync(join(dir, spec), "utf8"), /^<!-- Placed by Spex from acme\/hello /);
+  assert.ok(existsSync(join(dir, skill, ".spex-placed")));
+  const before = outsidePackages(snapshot(dir));
+  const ran = await spex(dir, "export", "acme/hello", "--spec", spec, "--skill", skill);
+  assert.equal(ran.code, 0, ran.stdout + ran.stderr);
+  for (const path of [spec, skill]) {
+    const warning = ran.stderr.split("\n").find((line) => line.includes(path));
+    assert.ok(warning, ran.stderr);
+    assert.match(warning, /Warning:.*acme\/hello/);
+    assert.match(warning, /original/i);
+  }
+  assert.equal(readFileSync(join(release, "spec/hello.md"), "utf8"), SPEC_MD);
+  assert.equal(existsSync(join(release, "skills/greet/.spex-placed")), false);
+  assert.equal(readFileSync(join(release, "skills/greet/scripts/.spex-placed"), "utf8"), "Ordinary nested companion.\n");
+  assert.deepEqual(outsidePackages(snapshot(dir)), before, "[cli-23] explicit placement export leaves source files, markers and ownership records unchanged");
+
+  // Old exports could already contain a second marker. A fresh clone
+  // may have those lines but no placement record.
+  rmSync(join(dir, ".spex/placed.json"));
+  const marker = readFileSync(join(dir, spec), "utf8").split("\n")[0]!;
+  const body = `${SPEC_MD}\n${marker}\n`;
+  const stacked = `\uFEFF${marker}\r\n\r\n${marker}\n\n${body}`;
+  writeFileSync(join(dir, spec), stacked);
+  const fresh = await spex(dir, "export", "other/hello", "--spec", spec);
+  assert.equal(fresh.code, 0, fresh.stderr);
+  assert.match(fresh.stderr, /Warning:.*acme\/hello/);
+  assert.equal(readFileSync(join(dir, "spex-packages/other/hello/spec/hello.md"), "utf8"), body);
+  assert.equal(readFileSync(join(dir, spec), "utf8"), stacked);
+});
+
+test("cli-26: repeated skill path variants differ from distinct folders declaring one name", async () => {
+  for (const refresh of [false, true]) {
+    const dir = project();
+    const source = ".claude/skills/greet";
+    const twin = ".agents/skills/greet";
+    mkdirSync(join(dir, ".agents/skills"), { recursive: true });
+    cpSync(join(dir, source), join(dir, twin), { recursive: true });
+    if (refresh) await ok(dir, "export", "acme/hello", "--skill", source);
+    for (const duplicate of [source, `./${source}/`, ".claude/skills/../skills/greet", join(dir, source), twin]) {
+      const before = snapshot(dir);
+      const ran = await spex(dir, "export", "acme/hello", "--skill", source, "--skill", duplicate);
+      assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+      assert.equal(ran.stdout, "");
+      for (const path of [source, duplicate]) assert.ok(ran.stderr.includes(path), ran.stderr);
+      assert.match(ran.stderr, /greet/);
+      if (duplicate === twin) assert.match(ran.stderr, /two skills|same (?:skill )?name|both.*named/);
+      else {
+        assert.match(ran.stderr, /repeat|twice|same folder/i);
+        assert.match(ran.stderr, /once/);
+      }
+      assert.deepEqual(snapshot(dir), before, "[cli-23] duplicate flags refuse before writing on first export and refresh");
+    }
+  }
+});
+
 test("cli-26: refresh after a skill name change explains how to keep or add the skill", async () => {
   const dir = project();
   const pkg = "my-org/my-skill";

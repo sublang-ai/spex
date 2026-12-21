@@ -36,6 +36,7 @@ import {
   type TextEdit,
 } from "../../markdown.js";
 import { isPackageName } from "./format.js";
+import { readPlacedMarker } from "./marker.js";
 
 /** A release's spec item cited by address: the package and the item's anchor. */
 export type Address = { name: string; anchor: string };
@@ -130,7 +131,13 @@ export function rewriteForRelease(
   source: string,
   ctx: ReleaseContext,
 ): { text: string; warnings: CitationWarning[] } {
-  const text = markdownText(source);
+  // A previously re-exported placement can carry several markers.
+  // Keep comments in the body and remove only each marker's separator.
+  let text = markdownText(source);
+  while (readPlacedMarker(text)) {
+    const end = text.indexOf("\n");
+    text = end < 0 ? "" : text.slice(end + 1).replace(/^\r?\n/, "");
+  }
   const selfPath = posix.normalize(ctx.selfPath);
   const folder = posix.dirname(selfPath);
   const edits: TextEdit[] = [];

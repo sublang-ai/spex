@@ -16,8 +16,9 @@ Task 7 corrected F48 and F49 and verified sign-in, discovery and required packag
 Task 8 corrected F03 and F04 and verified the reported files, identities and remedies on export and publication.
 Task 9 corrected F50 and verified both zero-major caret limits and the command to change the request.
 Task 10 corrected F43, F46 and F47 and verified published setup, migration and team compatibility.
+Task 11 corrected F08, F06 and F12 and verified export source selection, placement cleanup and repeated skill arguments.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 11–25, independent review of the complete change and delivery remain pending.
+Tasks 12–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -60,7 +61,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 
 ### Low
 
-11. [ ] F08, F06, F12 — Apply [DR-174](../decisions/174-what-a-package-provides-is-placed.md) to equivalent and competing sources, explicit placements and repeated skill folders. Check marker removal and unchanged inputs on refusal [[cli-26](../packages/cli.md#cli-26)].
+11. [x] F08, F06, F12 — Apply [DR-174](../decisions/174-what-a-package-provides-is-placed.md) to equivalent and competing sources, explicit placements and repeated skill folders. Check marker removal and unchanged inputs on refusal [[cli-26](../packages/cli.md#cli-26)].
 12. [ ] F16, F07, F11, F37 — Address missing skill descriptions, Markdown in inferred descriptions, basename advice and translation ID differences on refresh [[cli-23](../packages/cli.md#cli-23)].
 13. [ ] F30 — Report skipped releases on dependency-only index `404 not_found` and verify the exact add offered after bare add fails. Keep `403 forbidden` terminal, even with a usable older release ([DR-104](../decisions/104-spec-package-format-and-client-environments.md), [[cli-13](../packages/cli.md#cli-13)]).
 14. [ ] F29, F31 — Show conflict origins and requiring chains, point to the correct request or folder and test suggestions against the requested line, prereleases and the complete graph [[cli-18](../packages/cli.md#cli-18)].
@@ -289,6 +290,18 @@ The documented workflows were checked against the local format 3 registry [[docu
 | F43 | The README links search, add and list to the package guide [[documentation-1](../packages/documentation.md#documentation-1)]. On main, the published beta.4 and the candidate, search found `fu-org/greet`, add and list showed 0.1.0 and a teammate installed from the shared files [[cli-15](../packages/cli.md#cli-15)]. |
 | F46 | The package and upgrade guides give npm setup and distinguish fixes that still need this revision [[documentation-3](../packages/documentation.md#documentation-3)]. The default installed 7.0.0. The published 8.0.0-beta.4 supports format 3 but needs a separate project for search during a format 1 upgrade. The candidate searched in place. Both required review before install [[cli-28](../packages/cli.md#cli-28)]. |
 | F47 | The upgrade guide and changelog explain removed downloads, republication and upgrading the team together [[documentation-4](../packages/documentation.md#documentation-4)]. Both 7.0.0 and 8.0.0-beta.3 refused bare and exact registry adds and rejected the upgraded requests and lock independently. On beta.4 and the candidate, migration preserved the source, the reviewed copy published as 0.1.1 after preview, and an anonymous consumer installed it [[cli-27](../packages/cli.md#cli-27)] [[cli-28](../packages/cli.md#cli-28)]. |
+
+### Task 11 results for export sources
+
+All three remained on `ce080fb7`. #505 filtered placed specs during discovery. #509 improved validation and source diagnostics.
+Neither resolved competing originals, explicit placements or repeated skill arguments.
+The package guide and `package-commands.integration.test.ts` cover each correction in `export.ts` [[cli-23](../packages/cli.md#cli-23)] [[cli-26](../packages/cli.md#cli-26)].
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F08 | Main picked the first path in sort order. Refresh now skips links and placements, accepts equivalent copies and refuses differences before writing. Both filename orders named every path and `--spec`. Tests also changed relative citation targets and warnings, skill bytes and executable flags. Each refusal preserved the project and both selection flags worked. |
+| F06 | Explicit placements warn with the source and known package. `citations.ts` removes leading markers [[environments-42](../packages/environments.md#environments-42)] and skill export omits only the root marker. Preview retained the nested file. After local publication under another org, a fresh consumer saw one marker crediting that org, down from two on main. The sources stayed unchanged. |
+| F12 | On first export and refresh, repeated spellings of one folder now ask for it once. Distinct folders sharing a name report both arguments and that name. All six replay refusals preserved the project. Passing one folder or assigning distinct names succeeded. |
 
 ### Review and delivery after implementation
 

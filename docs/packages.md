@@ -477,6 +477,9 @@ applet route. Their installed files provide no execution isolation.
   opening `---` as line 1. Quote a description containing `: `, for
   example `description: "Greet: say hello"`. The `--description` flag
   sets the package description and cannot repair a skill.
+  Pass each folder once, even if you can spell its path several ways.
+  If two folders declare the same name, choose one or give each skill
+  its own name in `SKILL.md`.
 - Add playbooks and applets by hand in the release folder. For example,
   add `playbooks/review/review.md` or `applets/report/index.html` and list
   `playbooks/review` or `applets/report` in `main` in `meta.yaml`.
@@ -514,12 +517,20 @@ applet route. Their installed files provide no execution isolation.
   under its Intent heading. Its license is `--license <id>`, else the
   root license's recognized Apache-2.0 or MIT header, else `Apache-2.0`.
   The folder's `LICENSE` is copied in, and a README made.
-- On refresh, Spex looks for your original `<pkg>.md` under `specs/`.
-  It skips copies placed by an install, including this package's own
-  copy in any language. If your original lives elsewhere, pass its
-  path with `--spec`. Spex looks for each skill in a folder of its
-  name in `.claude/skills/` or `.agents/skills/` that Spex did not place.
-  Refresh includes support entries outside `main`.
+- On refresh, Spex looks for `<pkg>.md` under `specs/` and for each
+  skill by folder name in `.claude/skills/` and `.agents/skills/`.
+  It skips links and installed copies, including this package's own.
+  Spec copies count as one if their text, rewritten citations and
+  warnings agree. Skill copies count as one if the exported paths,
+  file contents and executable flags agree.
+  If copies differ, export lists the paths and stops before writing.
+  Select your original with `--spec <file>` or `--skill <folder>`.
+  These flags also work for originals outside the search locations.
+- If you explicitly select a copy Spex placed, export warns and
+  suggests using the original. The release copy omits leading spec
+  placement comments and the skill folder's top-level `.spex-placed`
+  file. The selected sources stay unchanged.
+- Refresh includes support entries outside `main`.
   `meta.yaml` stays as authored, including `main` order, dependencies
   and language. If you pass `--language` for an existing original, Spex
   reports the tag it kept or says the original is untagged. To change it,
