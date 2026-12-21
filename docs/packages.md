@@ -647,8 +647,10 @@ applet route. Their installed files provide no execution isolation.
 ### `spex migrate`
 
 `spex migrate <source> <destination>` converts a format 2 release to a
-separate format 3 folder offline. Both paths are relative to the invoking
-directory. It needs no environment or sign-in and uses no Spex home.
+separate format 3 folder offline. Supply both paths. An empty string
+cannot stand for the current folder. Spex resolves relative paths from
+the invoking directory and shows the destination as you entered it.
+It needs no environment or sign-in and uses no Spex home.
 An existing destination is refused. The source stays unchanged and a
 failure leaves no partial destination.
 If Spex cannot read a source entry, check the path it names inside the
@@ -656,7 +658,9 @@ source folder. Restore read access to the file and access to each
 folder on that path, then retry the same command.
 
 Review `main`, all path mappings, the removed metadata shown as YAML and
-the warnings on standard error. Check embedded references, then replace
+the warnings on standard error. If the original `meta.yaml` has comments,
+Spex warns that the rewrite drops them. Copy any you need from the
+original into the new manifest. Check embedded references, then replace
 the source with the copy or point the package's path request at it.
 See [the migration steps](upgrading.md#spec-package-format-3)
 for refusals, old requests and locks, and republication.

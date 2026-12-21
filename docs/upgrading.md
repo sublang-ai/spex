@@ -26,7 +26,7 @@ An older client can still use a separate, unconverted project with its original 
 Pass the format 2 release folder as the source. The converter reads its `meta.yaml` and copies the release into a new folder.
 It needs no environment, network or Spex home.
 Passing a file or a format 1 release fails. A format 3 release needs no migration.
-Run it from the directory against which both paths should resolve.
+Give both paths, relative to the directory where you run the command or absolute.
 Choose a destination outside `spex-packages/` so `spex publish` won't discover the copy as a second package.
 
 ```sh
@@ -34,6 +34,7 @@ spex migrate spex-packages/my-org/toolkit review/toolkit
 ```
 
 The source is unchanged. The destination must not exist or be inside the source.
+The report shows the destination as you entered it.
 The copy keeps the package's identity and version. It rewrites the manifest and preserves the bytes and executable flags of the files it moves.
 The converter skips Git metadata, `node_modules/`, `.DS_Store` and [excluded compiler output](../specs/packages/environments.md#environments-1).
 
@@ -48,6 +49,8 @@ The converter skips Git metadata, `node_modules/`, `.DS_Store` and [excluded com
 Review the reported `main` list, every path mapping and the removed metadata.
 The report includes unchanged paths. This revision prints removed metadata as YAML and warnings on standard error.
 In 8.0.0-beta.4 the metadata is JSON and the warnings appear with the report on standard output.
+If the original `meta.yaml` contains comments, this revision warns that the rewrite drops them.
+Copy any comments you need into `review/toolkit/meta.yaml` before replacing the original.
 The converter preserves the prior public entries, with support entries outside `main`.
 It rewrites no embedded references and runs no release code.
 Fix references to old paths in text, scripts and compiled modules before using the copy.

@@ -28,8 +28,9 @@ Task 19 corrected F24, F33 and F52 and verified version moves, yank explanations
 Task 20 corrected F25, F32 and F34 and verified the suggested add, remove and update commands.
 Task 21 corrected F22 and completed F36, verifying request review and upgrades from registry, local and Git sources.
 Task 22 completed F38 and corrected F42, verifying read failures and project selection from child folders.
+Task 23 corrected F39 and F40 and verified migration arguments, destination spelling and warnings about discarded comments.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 23–25, independent review of the complete change and delivery remain pending.
+Tasks 24–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -84,7 +85,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 20. [x] F25, F32, F34 — Correct guidance for the project root, a leading `@`, dependency-only removal and a package argument to update [[cli-13](../packages/cli.md#cli-13)].
 21. [x] F22, F36 — Check the upgrade advice against actual selections, aliases and sources. Replace placeholders and jargon and show when to migrate a path source [[cli-25](../packages/cli.md#cli-25)].
 22. [x] F38, F42 — Diagnose unreadable requests, locks and migration inputs by path. Prevent a directory named `spex.yaml` from silently selecting a parent project [[cli-1](../packages/cli.md#cli-1)].
-23. [ ] F39, F40 — Cover missing, empty and invalid migration arguments, displayed destinations and the treatment of manifest comments [[cli-24](../packages/cli.md#cli-24)].
+23. [x] F39, F40 — Cover missing, empty and invalid migration arguments, displayed destinations and the treatment of manifest comments [[cli-24](../packages/cli.md#cli-24)].
 24. [ ] F58, F61 — Distinguish unexpected server replies from connection failures and local sign-out from confirmed remote revocation [[cli-11](../packages/cli.md#cli-11)] [[cli-13](../packages/cli.md#cli-13)].
 25. [ ] F56 — Correct the misplaced beta note, reconcile the changelog and guides with the patch, and complete the verification below. Account for all 54 IDs and subcases, including the baseline differences, in the final report.
 
@@ -420,6 +421,15 @@ Both findings remained on `ce080fb7`. #505 changed request validation and #509 i
 | --- | --- |
 | F38 | `environment.ts` and `list.ts` identify the blocked input and give the read remedy even on explicit update. `migrate.ts` names the entry within the supplied source and keeps copy failures distinct [[cli-13](../packages/cli.md#cli-13)] [[cli-24](../packages/cli.md#cli-24)]. Packed tests deny reads of each project file and a nested skill file and folder, check unchanged inputs and no partial copy, then restore access and retry [[cli-18](../packages/cli.md#cli-18)] [[cli-27](../packages/cli.md#cli-27)]. |
 | F42 | `environment.ts` and `auth-target.ts` stop at a non-file in an eligible folder [[cli-1](../packages/cli.md#cli-1)]. From the child and a subfolder, list, both kinds of add, search and default account lookup refused before registry contact or edits. A regular manifest confined both adds to the child. The packed tests also distinguish file links from dangling links [[cli-15](../packages/cli.md#cli-15)]. |
+
+### Task 23 results for request review
+
+Both findings remained on `ce080fb7`. #505 changed help text and terminal output but left migration and argument parsing unchanged. #509 improved source and manifest diagnoses, printed removed metadata as YAML, moved warnings to standard error and added the review step. The package and upgrade guides now explain how paths are resolved and when to copy comments.
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F39 | `run.ts` names only missing arguments. `commands/migrate.ts` rejects empty paths, distinguishes an absent source from a missing manifest and prints the supplied destination throughout [[cli-13](../packages/cli.md#cli-13)] [[cli-24](../packages/cli.md#cli-24)]. Packed tests cover both missing arguments, each empty argument, unchanged folders on refusal and relative and absolute destinations [[cli-27](../packages/cli.md#cli-27)]. |
+| F40 | `lib/environment/migrate.ts` checks the document already parsed in `release.ts` and warns once to copy needed comments from the unchanged source [[environments-79](../packages/environments.md#environments-79)]. Library tests distinguish leading, inline, nested and trailing comments from literal hashes in scalar values [[environments-85](../packages/environments.md#environments-85)]. The packed CLI checks that the warning goes only to standard error [[cli-27](../packages/cli.md#cli-27)]. |
 
 ### Review and delivery after implementation
 

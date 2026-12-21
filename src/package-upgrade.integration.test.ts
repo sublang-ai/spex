@@ -182,6 +182,49 @@ after(async () => {
   rmSync(SCRATCH, { recursive: true, force: true });
 });
 
+test("cli-27: migrate identifies missing and empty paths before accessing either folder", async () => {
+  const root = folder("migration-arguments");
+  const options = { offline: true, noHome: true, home: join(root, "unused-home") };
+  legacy(join(root, "old"));
+  const before = snapshot(root);
+  for (const [args, cause] of [
+    [[], "missing <source> <destination>"],
+    [["old"], "missing <destination>"],
+    [["", "new"], "<source> is empty"],
+    [["old", ""], "<destination> is empty"],
+    [["absent", ""], "<destination> is empty"],
+    [["old", "new", "extra"], "unexpected argument extra"],
+  ] as const) {
+    assert.deepEqual(await run(root, ["migrate", ...args], options), {
+      code: 1, stdout: "", stderr: `spex migrate: ${cause}\nUsage: spex migrate <source> <destination>\n`,
+    });
+    assert.deepEqual(snapshot(root), before);
+  }
+});
+
+test("cli-27: migrate keeps the supplied paths and warns once about lost manifest comments", async () => {
+  const root = folder("migration-comments");
+  const options = { offline: true, noHome: true, home: join(root, "unused-home") };
+  const source = join(root, "old");
+  legacy(source);
+  const file = join(source, "meta.yaml");
+  const text = readFileSync(file, "utf8").replace("version: 1.2.3", "version: 1.2.3  # keep me");
+  writeFileSync(file, "# Hand-written release\n" + text);
+  const before = snapshot(source);
+  for (const destination of ["./review/kit", join(root, "another copy")]) {
+    const ran = await run(root, ["migrate", "./old", destination], options);
+    assert.equal(ran.code, 0, ran.stderr);
+    assert.ok(ran.stdout.startsWith(`Migrated acme/kit to ${destination}\n`));
+    assert.ok(ran.stdout.includes(`\nReview ${destination}, then replace ./old with the copy`));
+    assert.doesNotMatch(ran.stdout, /Comments in meta\.yaml|keep me|Hand-written/);
+    assert.deepEqual(ran.stderr.split("\n").filter(line => /comments/i.test(line)), [
+      "Warning: Comments in meta.yaml were not kept — copy any you need from the source.",
+    ]);
+    assert.deepEqual(snapshot(source), before);
+  }
+  assert.equal(existsSync(options.home), false);
+});
+
 test("cli-27: migrate resolves invoking-relative paths, copies bytes and reports the entire conversion offline without a home", async () => {
   const root = folder("migrate");
   const source = join(root, "old");
@@ -196,8 +239,7 @@ test("cli-27: migrate resolves invoking-relative paths, copies bytes and reports
   assert.equal(ran.stderr, "Warning: Review embedded paths, including references in compiled code. They have not been rewritten.\n"
     + "Warning: Publish the migrated package at a new version.\n");
   assert.doesNotMatch(ran.stdout, /^Warning:/m);
-  assert.ok(ran.stdout.includes("acme/kit"));
-  assert.ok(ran.stdout.includes(destination));
+  assert.ok(ran.stdout.startsWith("Migrated acme/kit to new\n"));
   assert.match(ran.stdout, /main.*applets\/viewer.*playbooks\/ship.*spec/);
   const { artifacts, provides, ...preserved } = legacyManifest();
   const removed = ran.stdout.match(/Removed metadata:\n([\s\S]+)\n\nReview new, then replace old with the copy or update the path for acme\/kit in spex\.yaml\.\n$/);
@@ -261,7 +303,7 @@ test("cli-27: migrate names the supplied source and its single cause before chec
     ["new/kit", "is already format 3 — nothing to migrate"],
     ["./v1", "uses format 1 — pass a format 2 release folder"],
     ["new/kit/meta.yaml", "is not a folder — pass a format 2 release folder"],
-    ["./absent", "has no format 2 release — check the source folder"],
+    ["./absent", "does not exist — check the source path"],
   ]) {
     const ran = await run(root, ["migrate", source, "out"], options);
     assert.equal(ran.code, 1, source);
@@ -434,7 +476,7 @@ test("cli-27: migrate refuses existing destinations and invalid sources with no 
     } else if (variant === "inside source") { destination = "old/new"; cause = /outside.*source/; }
     else if (variant === "unaccounted file") { put(source, { "stray.txt": "unaccounted\n" }); cause = /stray\.txt/; }
     else if (variant === "wrong format") { put(source, { "meta.yaml": stringifyYaml({ ...legacyManifest(), format: 3 }) }); cause = /format/; }
-    else if (variant === "missing source") { rmSync(source, { recursive: true }); cause = /old.*(source|release|folder)/; }
+    else if (variant === "missing source") { rmSync(source, { recursive: true }); cause = /old does not exist/; }
     else if (variant === "missing applet folder") { rmSync(join(source, "applets/viewer"), { recursive: true }); cause = /applets\/viewer: applet viewer has no folder/; }
     else if (variant === "translated skill") { put(source, { "skills/fr/help/SKILL.md": skill("help") }); cause = /help/; }
     else {

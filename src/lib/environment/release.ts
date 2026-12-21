@@ -20,7 +20,7 @@ export interface PackageRelease {
   files: ReleaseFile[];
 }
 
-function readManifest(bytes: Buffer | undefined, issues: Issue[], publication = false) {
+export function readManifest(bytes: Buffer | undefined, issues: Issue[], publication = false) {
   function refuse(message: string, rule = "manifest"): null {
     issues.push({ path: "meta.yaml", rule, message });
     return null;
@@ -37,7 +37,7 @@ function readManifest(bytes: Buffer | undefined, issues: Issue[], publication = 
     return refuse("cannot use cyclic YAML aliases", "yaml");
   }
   const version = doc.get("version", true);
-  return { raw: value as Record<string, unknown>, versionSource: isScalar(version) ? version.source : undefined };
+  return { doc, raw: value as Record<string, unknown>, versionSource: isScalar(version) ? version.source : undefined };
 }
 
 export function manifestMapping(bytes: Buffer | undefined, issues: Issue[]): Record<string, unknown> | null {
