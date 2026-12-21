@@ -2966,6 +2966,44 @@ test("cli-18: exit 0, 1 and 130 with the cause on standard error, no token print
   }
 });
 
+test("cli-18: conflict origins distinguish an internal release, a local manifest and a missing dependency chain", async () => {
+  const dir = workingFolder(join(SCRATCH, "conflict-origins"));
+  const yaml = join(dir, "spex.yaml");
+  writeFileSync(yaml, stringifyYaml({ format: 2, registry: registry.url, packages: {} }));
+  const release = (id: string, dependencies: Record<string, string>, version = "1.0.0") =>
+    publish(`origin/${id}`, version, [`skills/${id}`], skillFiles(id, version), dependencies);
+  await release("c", {});
+  await release("c", {}, "2.0.0");
+  await release("x", { "origin/c": "^2.0.0" });
+  await release("y", { "origin/c": "^1.0.0" });
+  await release("xy", { "origin/x": "^1.0.0", "origin/y": "^1.0.0" });
+  await release("miss", { "origin/nope": "~1.0.0" });
+  await release("missb", { "origin/miss": "^1.0.0" });
+  const refusal = async (...args: string[]) => {
+    const before = stamps(dir);
+    const ran = await spex(dir, ...args);
+    assert.equal(ran.code, 1, ran.stdout + ran.stderr);
+    assert.deepEqual(stamps(dir), before, "[cli-13] diagnostics preserve every project file");
+    return ran.stderr;
+  };
+  const internal = await refusal("add", "origin/xy");
+  for (const detail of ["origin/xy@1.0.0", "origin/x@1.0.0 requires ^2.0.0", "origin/y@1.0.0 requires ^1.0.0", "publisher"]) {
+    assert.ok(internal.includes(detail), internal);
+  }
+  assert.doesNotMatch(internal, /spex\.yaml/);
+  const missing = await refusal("add", "origin/missb");
+  assert.match(missing, /origin\/nope.*origin\/missb@1\.0\.0.*origin\/miss@1\.0\.0 requires ~1\.0\.0/);
+  assert.match(missing, /choose another release of origin\/missb\b/);
+
+  const meta = manifestOf("origin/loc", "0.1.0", ["skills/loc"], { "origin/c": "^1.0.0", "origin/x": "^1.0.0" });
+  await makeRelease(join(dir, "loc"), meta, skillFiles("loc", "0.1.0"));
+  assert.match(await refusal("add", "origin/loc", "--path", "loc"), /loc\/meta\.yaml/);
+  writeFileSync(yaml, stringifyYaml({ format: 2, registry: registry.url, packages: { "origin/loc": { path: "loc" } } }));
+  assert.match(await refusal("install"), /loc\/meta\.yaml/);
+  writeFileSync(join(dir, "loc/meta.yaml"), stringifyYaml({ ...meta, dependencies: { "origin/c": "^2.0.0", "origin/x": "^1.0.0" } }));
+  await ok(dir, "install");
+});
+
 test("cli-18: a missing dependency index warns once per skipped release on range add and update", async () => {
   const name = "dependency-fallback/tool";
   const dependency = "dependency-fallback/unlisted";

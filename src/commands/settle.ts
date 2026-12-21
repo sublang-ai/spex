@@ -34,6 +34,7 @@ import {
   isGitRequest,
   isGitSource,
   isPathSource,
+  isPathRequest,
   isRegistrySource,
   lockStaleness,
   packageRoot,
@@ -52,6 +53,7 @@ import {
   serializeLock,
   writeLock,
   type Conflict,
+  type ConflictRequirement,
   type ExportReport,
   type InstallReport,
   type Lock,
@@ -68,7 +70,7 @@ import { fileVersion, sha256, VersionConflictError, writeVersionedBytes, type Fi
 import type { AuthScope } from "../lib/git-host.js";
 import { incompatibleReleases, legacyFolder, missingRequestedFolder, packageProblems, shown, type Environment, type ReadRequests } from "./environment.js";
 import { Refusal } from "./run.js";
-import { bareAddRecovery, LOCK_RECOVERY, lockedVersionFailure, versionFailure, yankLines } from "./versions.js";
+import { bareAddRecovery, LOCK_RECOVERY, lockedVersionFailure, requiringReleases, versionFailure, yankLines } from "./versions.js";
 
 /** `install`: resolve only where the lock is missing or stale;
  * `resolve`: resolve again from `spex.yaml` whatever the lock holds,
@@ -224,10 +226,11 @@ export interface RequestEdit {
 }
 
 async function conflictMessage(
-  env: Environment, origin: string, conflicts: Conflict[], requests: Requests, previous: Lock | null, adding?: string,
+  env: Environment, origin: string, conflicts: Conflict[], requests: Requests, previous: Lock | null, edit?: RequestEdit,
 ): Promise<string> {
+  const adding = edit?.request ? edit.name : undefined;
   const causes = new Set<string>();
-  const grouped = new Map<string, Set<string>>();
+  const grouped = new Map<string, ConflictRequirement[]>();
   const diagnosed = new Set<string>();
   for (const { name, requirements, placement, incompatible, versions, unmatched } of conflicts) {
     if (placement?.kind === "alias") {
@@ -250,23 +253,33 @@ async function conflictMessage(
         if (diagnosed.has(name)) continue;
         diagnosed.add(name);
       }
-      causes.add(await versionFailure(env, origin, name, versions, { need, requests, adding, previous: previous?.packages[name] }));
+      causes.add(await versionFailure(env, origin, name, versions, { need, requests, adding, bare: edit?.bare, previous: previous?.packages[name] }));
     } else {
-      const details = grouped.get(name) ?? new Set<string>();
-      for (const { by, version, requirement } of requirements) {
-        const source = by === REQUESTS_FILE ? `${name === adding ? "spex add" : by} requests` : `${by}@${version} requires`;
-        details.add(`${source} ${requirement}`);
-      }
-      grouped.set(name, details);
+      const needs = grouped.get(name) ?? [];
+      needs.push(...requirements);
+      grouped.set(name, needs);
     }
   }
-  for (const [name, details] of grouped) {
-    const dependency = !requests.packages[name];
-    const context = dependency && adding ? ` when adding ${adding}` : "";
-    const action = name === adding
-      ? "change the version in spex add or choose compatible releases of the requiring packages"
-      : dependency ? "choose compatible releases of the requiring packages" : "choose compatible versions in spex.yaml";
-    causes.add(`no version of ${name} meets all requirements${context} (${[...details].join(", ")}) — ${action}`);
+  for (const [name, needs] of grouped) {
+    const details = requiringReleases(needs);
+    const direct = needs.find(({ by }) => by === REQUESTS_FILE);
+    if (direct) {
+      const source = name !== adding ? "spex.yaml requests" : edit?.bare ? "spex add inferred" : "spex add requests";
+      details.unshift(`${source} ${direct.requirement}`);
+    }
+    const roots = new Set(needs.filter(({ by }) => by !== REQUESTS_FILE).map(({ by, via }) => via?.[0].name ?? by));
+    const folders = [...roots].flatMap((root) => {
+      const request = requests.packages[root];
+      return request && isPathRequest(request) ? [`${request.path}/meta.yaml`] : [];
+    });
+    const context = adding && adding !== name && roots.has(adding) ? ` when adding ${adding}` : "";
+    let action: string;
+    if (folders.length) action = `check the dependency requirements in ${folders.join(" and ")}`;
+    else if (name === adding) action = "change the version in spex add or choose compatible releases of the requiring packages";
+    else if (direct) action = "choose compatible versions in spex.yaml";
+    else if (roots.size === 1) action = `choose another release of ${[...roots][0]} or ask its publisher to reconcile its dependencies`;
+    else action = `choose compatible releases of ${[...roots].join(" and ")}`;
+    causes.add(`no version of ${name} meets all requirements${context} (${details.join(", ")}) — ${action}`);
   }
   return [...causes].join("\n");
 }
@@ -403,8 +416,7 @@ export async function settle(env: Environment, mode: SettleMode, edit?: RequestE
           ...(locked?.lock ? { previous: locked.lock } : {}),
         });
         if (!result.ok) {
-          const adding = edit?.request ? edit.name : undefined;
-          const message = await conflictMessage(env, instance, result.conflicts, read.requests, lock, adding);
+          const message = await conflictMessage(env, instance, result.conflicts, read.requests, lock, edit);
           throw new Refusal(unnamedText(message, locators));
         }
         if (result.skipped) {

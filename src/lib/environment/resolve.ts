@@ -28,6 +28,8 @@ export interface ConflictRequirement {
   /** The release stating a dependency, including a candidate rejected during search. */
   version?: string;
   requirement: string;
+  /** The request and intermediate releases leading to an indirect requirer. */
+  via?: { name: string; version: string }[];
 }
 
 export interface Conflict {
@@ -289,12 +291,32 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
   }
 
   const indexes = new Map<string, VersionIndexEntry[]>();
+  const assigned = new Map<string, Candidate>();
+
+  // A package's first assigned parent introduced it to the search. That
+  // parent was assigned earlier, even when a later edge closes a cycle.
+  function origin(by: string): NonNullable<ConflictRequirement["via"]> {
+    const via = [];
+    while (!requests.packages[by]) {
+      const parent = [...assigned].find(([, release]) => release.dependencies[by] !== undefined);
+      if (!parent) break;
+      by = parent[0];
+      via.push({ name: by, version: parent[1].version });
+    }
+    return via.reverse();
+  }
+  function traced(need: ConflictRequirement): ConflictRequirement {
+    if (need.by === REQUESTS_FILE || need.via) return need;
+    const via = origin(need.by);
+    return via.length ? { ...need, via } : need;
+  }
   // Cache the answer once, but retain the requiring releases from every
   // branch. A direct request cannot disappear by changing its parents.
   const unlisted = new Map<string, { answer: RegistryError; parents: Map<string, RequiringRelease> }>();
   function parent(need: ConflictRequirement): RequiringRelease {
-    const source = requests.packages[need.by];
-    return source && isPathRequest(source) ? { ...need, folder: source.path } : need;
+    const release = traced(need);
+    const source = requests.packages[release.via?.[0].name ?? need.by];
+    return source && isPathRequest(source) ? { ...release, folder: source.path } : release;
   }
   async function loadIndex(name: string, requirements: ConflictRequirement[]): Promise<void> {
     if (!indexes.has(name)) {
@@ -317,8 +339,9 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     }
   }
 
-  const assigned = new Map<string, Candidate>();
   const failures = new Map<string, Conflict>();
+  type Pending = { by: string; needs: ConflictRequirement[]; via: ReturnType<typeof origin> };
+  const siblings = new Map<Conflict, { pending: Pending[]; chosen?: string }>();
 
   function requirementsOn(name: string): ConflictRequirement[] {
     const out: ConflictRequirement[] = [];
@@ -349,8 +372,18 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
     const needs = [...extra, ...requirements];
     const key = needs.map(({ by, version, requirement }) => `${by}@${version ?? ""}:${requirement}`).sort().join("\u0000");
     const id = `${name}\u0000${key}`;
-    if (!failures.has(id)) failures.set(id, { name, requirements: needs,
-      ...(incompatible && { incompatible: incompatible.map(({ version, format }) => ({ version, format })) }) });
+    if (failures.has(id)) return;
+    const conflict = { name, requirements: needs.map(traced),
+      ...(incompatible && { incompatible: incompatible.map(({ version, format }) => ({ version, format })) }) };
+    failures.set(id, conflict);
+    // A contradiction can cut off another required branch before its
+    // index is read. Save its constraints, but don't fetch it for a
+    // branch the search may yet replace with a working solution.
+    if (needs.length < 2 || incompatible || unlisted.has(name)) return;
+    const pending = pendingPackages()
+      .filter((by) => by !== name && !needs.some((need) => need.by === by))
+      .map((by) => ({ by, needs: requirementsOn(by).map(traced), via: origin(by) }));
+    if (pending.length) siblings.set(conflict, { pending, chosen: assigned.get(name)?.version });
   }
 
   function candidates(name: string, requirements: ConflictRequirement[]): { found: Candidate[]; incompatible?: VersionIndexEntry[] } {
@@ -405,6 +438,35 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
 
   const hasExact = (needs: ConflictRequirement[]) =>
     needs.some(({ requirement }) => parseRequirement(requirement).op === "exact");
+
+  // Explain a failed search from indexes only. Count a sibling as a
+  // blocker only if every eligible choice independently rejects the
+  // chosen version. Follow unambiguous branches once, including cycles.
+  async function completeConflict(conflict: Conflict): Promise<void> {
+    const rest = siblings.get(conflict);
+    if (!rest) return;
+    const { name, requirements } = conflict;
+    const seen = new Set([name, ...requirements.map(({ by }) => by), ...rest.pending.map(({ by }) => by)]);
+    for (const { by, needs, via } of rest.pending) {
+      if (!fixed.has(by)) await loadIndex(by, needs);
+      const choices = candidates(by, needs).found.filter((entry) => !entry.entry?.yanked || hasExact(needs));
+      if (!choices.length) continue;
+      if (choices.every(({ dependencies }) => dependencies[name] !== undefined
+        && (!rest.chosen || !satisfies(rest.chosen, dependencies[name])))) {
+        for (const { version, dependencies } of choices) {
+          requirements.push({ by, version, requirement: dependencies[name], ...(via.length && { via }) });
+        }
+      }
+      if (choices.length !== 1) continue;
+      const { version, dependencies } = choices[0]!;
+      for (const [child, requirement] of Object.entries(dependencies)) {
+        if (seen.has(child) || requests.packages[child] || via.some((step) => step.name === child)) continue;
+        seen.add(child);
+        const need = { by, version, requirement, ...(via.length && { via }) };
+        rest.pending.push({ by: child, needs: [need], via: [...via, { name: by, version }] });
+      }
+    }
+  }
   const deferred = new Map<string, string>();
 
   // A range cannot select a yanked version on its own. While waiting for
@@ -495,7 +557,7 @@ export async function resolve(input: ResolveInput): Promise<ResolveResult> {
         conflict.versions = matchingVersions(entries, []).compatible.map(({ version, yanked, suppressed }) =>
           ({ version, yanked, suppressed }));
         if (conflict.requirements.length > 1) conflict.unmatched = unmatched;
-      }
+      } else await completeConflict(conflict);
     }
     return { ok: false, conflicts };
   }

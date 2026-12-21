@@ -56,6 +56,7 @@ import { accountAt, instanceAt, type HomeFile, type HomeInstance } from "../lib/
 import { canonicalOrigin } from "../lib/instance.js";
 import { clientOf, credentialsOf, defaultInstance, homeDir, hostCause, nameOf, readHome, registryName } from "./home.js";
 import { Refusal } from "./run.js";
+import { requiringReleases } from "./versions.js";
 
 export { actualPath };
 
@@ -420,10 +421,10 @@ export class Environment {
           ? `${about}not at ${name}, or ${who === null ? "private" : `not shared with ${account}`}`
           : `${about}not shared with ${account} at ${name}`;
         if (error instanceof MissingDependencyError) {
-          const needs = error.requiredBy.map(({ by, version, requirement }) => `${by}@${version} requires ${requirement}`);
+          const needs = requiringReleases(error.requiredBy);
           if (!hidden) return new Refusal(`${reason} (${needs.join(", ")}) — check access to ${pkg}, then retry`);
-          const fixes = new Set(error.requiredBy.map(({ by, folder }) => folder
-            ? `check the dependency in ${folder}/meta.yaml` : `choose another release of ${by} or ask its owner`));
+          const fixes = new Set(error.requiredBy.map(({ by, folder, via }) => folder
+            ? `check the dependency in ${folder}/meta.yaml` : `choose another release of ${via?.[0].name ?? by} or ask its owner`));
           const signIn = who === null ? `if private, run ${login}, otherwise ` : "";
           return new Refusal(`${reason} (${needs.join(", ")}) — ${signIn}${[...fixes].join(", ")}`);
         }

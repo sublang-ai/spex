@@ -136,9 +136,13 @@ for (const shared of ["z", "a"]) test(`environments-20: six-by-six graphs sharin
   // project intact and point to the requiring releases, even in an empty project.
   await assert.rejects(settle(env, "resolve", { prior: env.readRequests(), name: name("mm"), request: range, bare: true }), (error: Error) => {
     assert.ok(error.message.startsWith(`no version of ${name(shared)} meets all requirements when adding ${name("mm")} `), error.message);
-    assert.match(error.message, /choose compatible releases of the requiring packages$/);
+    assert.ok(error.message.includes(`choose another release of ${name("mm")} or ask its publisher`));
     assert.doesNotMatch(error.message, /spex\.yaml|in time/);
-    for (const need of requiring) assert.equal(error.message.split(need).length, 2, need);
+    for (let i = 1; i <= 6; i++) {
+      const group = `${name(`m${i}`)} (1.5.0, 1.4.0, 1.3.0, 1.2.0, 1.1.0, 1.0.0) require ^1.0.0`;
+      assert.equal(error.message.split(group).length, 2, group);
+    }
+    assert.equal(error.message.split(`${name("w")}@1.0.0 requires ^2.0.0`).length, 2);
     return true;
   });
   assert.equal(readFileSync(env.lockFile, "utf8"), previous);
@@ -156,6 +160,66 @@ for (const shared of ["z", "a"]) test(`environments-20: six-by-six graphs sharin
   if (!unpinned.ok) assert.fail(JSON.stringify(unpinned.conflicts));
   const chosen = unpinned.lock.packages[name("first")]!.source;
   assert.equal("version" in chosen && chosen.version, "1.0.0");
+});
+
+test("environments-20: conflict origins include both diamond branches and distinguish a bare add", async () => {
+  const c = "acme/diamond-c";
+  const top = "acme/diamond-top";
+  const left = "acme/diamond-l";
+  const right = "acme/diamond-r";
+  const release = async (name: string, dependencies: Record<string, string>, version = "1.0.0") => {
+    const id = name.split("/")[1]!;
+    await publish(`${id}-${version}`, { ...manifestOf(name, [`skills/${id}`], version), dependencies }, skillFiles(id));
+  };
+  await release(c, {}, "1.1.5");
+  await release(c, {}, "2.0.0");
+  await release(left, { [c]: "^1.1.0" });
+  await release(right, { [c]: "~1.1.0" });
+  await release(top, { [left]: "^1.0.0", [right]: "^1.0.0" });
+  const env = new Environment(scratch("spex-diamond-"));
+  const text = JSON.stringify({ format: 2, registry: registry.url, packages: { [top]: range } });
+  writeFileSync(env.requestsFile, text);
+  await settle(env, "resolve");
+  const previous = readFileSync(env.lockFile, "utf8");
+  for (const bare of [false, true]) {
+    const request = { version: bare ? "^2.0.0" : "2.0.0" };
+    const result = await resolved({ [top]: range, [c]: request });
+    assert.ok(!result.ok);
+    const needs = result.conflicts.flatMap((conflict) => conflict.requirements);
+    for (const [by, requirement] of [[left, "^1.1.0"], [right, "~1.1.0"]]) {
+      const need = needs.find((entry) => entry.by === by && entry.version === "1.0.0" && entry.requirement === requirement);
+      assert.deepEqual(need?.via, [{ name: top, version: "1.0.0" }], by);
+    }
+    await assert.rejects(settle(env, "resolve", { prior: env.readRequests(), name: c, request, bare }), (error: Error) => {
+      for (const detail of [top, `${left}@1.0.0 requires ^1.1.0`, `${right}@1.0.0 requires ~1.1.0`,
+        bare ? "spex add inferred ^2.0.0" : "spex add requests 2.0.0"]) assert.ok(error.message.includes(detail), error.message);
+      return true;
+    });
+    assert.equal(readFileSync(env.lockFile, "utf8"), previous);
+    assert.equal(readFileSync(env.requestsFile, "utf8"), text);
+  }
+  await settle(env, "resolve", { prior: env.readRequests(), name: c, request: { version: "1.1.5" } });
+  await release("acme/diamond-missing", { "acme/absent-leaf": "^1.0.0" });
+  await release("acme/diamond-root", { "acme/diamond-missing": "^1.0.0" });
+  await assert.rejects(resolved({ "acme/diamond-root": range }), (error) => {
+    assert.ok(error instanceof MissingDependencyError && error.packageName === "acme/absent-leaf");
+    assert.deepEqual(error.requiredBy, [{
+      by: "acme/diamond-missing", version: "1.0.0", requirement: "^1.0.0",
+      via: [{ name: "acme/diamond-root", version: "1.0.0" }],
+    }]);
+    return true;
+  });
+  // The left branch fails before the other direct request is visited.
+  // Its own dependency still has a direct requirer if access is denied.
+  const route = "/api/v1/packages/acme/absent-leaf";
+  registry.script.answer(route, { status: 403, body: { error: { code: "forbidden", message: "Private dependency" } } });
+  try {
+    await assert.rejects(resolved({ [c]: { version: "2.0.0" }, [left]: range, "acme/diamond-missing": range }), (error) => {
+      assert.ok(error instanceof MissingDependencyError && error.kind === "forbidden");
+      assert.deepEqual(error.requiredBy, [{ by: "acme/diamond-missing", version: "1.0.0", requirement: "^1.0.0" }]);
+      return true;
+    });
+  } finally { registry.script.answer(route, null); }
 });
 
 test("environments-20: a later exact dependency admits a yanked release already required by a range", async () => {

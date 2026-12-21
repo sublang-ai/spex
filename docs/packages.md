@@ -341,6 +341,14 @@ Spex suggests a close match when it finds only one. For example,
   available versions. Even if you requested just one package, Spex
   suggests a version only after checking that its dependencies and
   any other requests resolve together.
+  For a missing version or unmatched range, Spex looks first in the
+  requested major and minor, then for a nearby stable release in the
+  same major. For example, if `1.2.0` and `2.0.0` work but no release
+  matches `~1.3.0`, Spex suggests `1.2.0`. If the only release on
+  the `2.1` line is `2.1.0-rc.1`, a request for `~2.1.0` can lead to
+  the suggestion `spex add my-org/toolkit@2.1.0-rc.1`. The range
+  itself still excludes prereleases. Spex flags a suggestion that
+  would change the major version.
   If the registry can't find a dependency, it may be missing or private.
   Spex can still select an older release within your range. It warns
   about each newer release it skipped for that reason, even on a later
@@ -705,13 +713,17 @@ The package commands exit with these codes. `scaffold`, `lint`,
 | `130` | interrupted, as by Ctrl-C |
 
 The CLI names the registry, Space or file and suggests how to recover.
-When requirements conflict, Spex lists each affected package once
-and shows what each requiring release needs. If the conflict is entirely
+When requirements conflict, Spex lists each affected package once,
+groups releases that share a requirement and shows how the request
+led to it. An inferred range comes from running `spex add` without a
+version. Supply a version to change it. For a package added with
+`--path`, check the dependencies in the named folder's `meta.yaml`
+and retry the command. If the conflict is entirely
 within the dependencies of a package you're adding, look for a release
 of that package whose dependencies agree, or contact its publisher.
-If a dependency is missing or private, Spex
-names the package that needs it. Check that package's `meta.yaml`
-for a local folder, or ask its publisher about the dependency.
+If a dependency is missing or private, follow the chain back to the
+package you requested. Check its `meta.yaml` for a local folder, or
+ask its publisher about the dependency.
 For example, if `1.1.0` needs an unavailable dependency,
 `spex add my-org/toolkit@^1.0.0` can still install `1.0.0`.
 With no version, `spex add my-org/toolkit` would request `^1.1.0`

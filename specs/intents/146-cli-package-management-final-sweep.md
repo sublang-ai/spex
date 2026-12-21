@@ -19,8 +19,9 @@ Task 10 corrected F43, F46 and F47 and verified published setup, migration and t
 Task 11 corrected F08, F06 and F12 and verified export source selection, placement cleanup and repeated skill arguments.
 Task 12 corrected F16, F07, F11 and F37 and verified skill warnings, inferred descriptions, spec naming and translation repairs.
 Task 13 corrected F30 and verified dependency fallback warnings, exact add recovery and terminal access denials.
+Task 14 corrected F29 and F31 and verified conflict origins, requiring chains and exact version advice.
 The decision in `ff7d345b` and its review fix in `d0b79a6d` are on `cli-package-fixes-8-0-1`.
-Tasks 14–25, independent review of the complete change and delivery remain pending.
+Tasks 15–25, independent review of the complete change and delivery remain pending.
 
 ## Intent
 
@@ -66,7 +67,7 @@ Keep a separate disposition for each ID even where one fix covers several report
 11. [x] F08, F06, F12 — Apply [DR-174](../decisions/174-what-a-package-provides-is-placed.md) to equivalent and competing sources, explicit placements and repeated skill folders. Check marker removal and unchanged inputs on refusal [[cli-26](../packages/cli.md#cli-26)].
 12. [x] F16, F07, F11, F37 — Address missing skill descriptions, Markdown in inferred descriptions, basename advice and translation ID differences on refresh [[cli-23](../packages/cli.md#cli-23)].
 13. [x] F30 — Report skipped releases on dependency-only index `404 not_found` and verify the exact add offered after bare add fails. Keep `403 forbidden` terminal, even with a usable older release ([DR-104](../decisions/104-spec-package-format-and-client-environments.md), [[cli-13](../packages/cli.md#cli-13)]).
-14. [ ] F29, F31 — Show conflict origins and requiring chains, point to the correct request or folder and test suggestions against the requested line, prereleases and the complete graph [[cli-18](../packages/cli.md#cli-18)].
+14. [x] F29, F31 — Show conflict origins and requiring chains, point to the correct request or folder and test suggestions against the requested line, prereleases and the complete graph [[cli-18](../packages/cli.md#cli-18)].
 15. [ ] F09, F10, F15 — Compare publication preview and upload for YAML tags, version length, build metadata and unavailable dependencies. Explain exact matching and what citations imply without inferring dependencies [[cli-9](../packages/cli.md#cli-9)] [[environments-42](../packages/environments.md#environments-42)].
 16. [ ] F13, F14, F54 — Clarify publication source selection, empty folders, path requests, mistaken arguments and how to raise a version after refresh or a duplicate refusal [[cli-9](../packages/cli.md#cli-9)].
 17. [ ] F20, F21, F53 — Identify the colliding alias and show how to take a waiting spec while preserving local edits [[cli-6](../packages/cli.md#cli-6)].
@@ -324,6 +325,16 @@ F30 remained on `ce080fb7`. #505 identified the requiring releases on refusal. #
 - `resolve.ts` keeps the dependency index's `404 not_found` answer and reports each higher release skipped for it once, outside the lock [[environments-5](../packages/environments.md#environments-5)]. The resolver integration test revisits the same branch and checks direct, credential, provider and chosen release failures preserve the lock [[environments-20](../packages/environments.md#environments-20)].
 - In signed-in and signed-out projects, range add, update and unrelated add and remove all selected `1.0.0`. Only the candidate warned about `1.1.0` each time. After removal, bare add preserved both projects and offered the exact `1.0.0` add, which installed successfully. `settle.ts` reports the fallback and `versions.ts` checks pins with all other requests in place [[cli-2](../packages/cli.md#cli-2)] [[cli-13](../packages/cli.md#cli-13)].
 - A `403 forbidden` still stops resolution. `environment.ts` advises checking access. The packed command and registry regressions check refusals without a downgrade, an alternative version or writes, and cover excluded and conflicting pins [[cli-18](../packages/cli.md#cli-18)]. The package guide explains the range and exact add remedies.
+
+### Task 14 results for conflicts and version advice
+
+Both findings remained on `ce080fb7`. #505 grouped conflicts and reported requiring releases. #509 checked a suggested pin even for a sole request. Task 2 had already identified an initiating add for internal conflicts.
+The package guide and the packed command and registry tests cover both corrections [[cli-13](../packages/cli.md#cli-13)] [[cli-18](../packages/cli.md#cli-18)].
+
+| Finding | Correction and evidence |
+| --- | --- |
+| F29 | `resolve.ts` traces indirect requirements and checks remaining branches after failure. Resolver tests cover both diamond branches and a missing leaf [[environments-5](../packages/environments.md#environments-5)] [[environments-20](../packages/environments.md#environments-20)]. `settle.ts`, `environment.ts` and `versions.ts` now show the request, distinguish an inferred caret, group all six `m1` releases and direct the reader to the publisher of `xy`, the `missb` request or `loc/meta.yaml`. The local missing-dependency control already named the manifest. Fixing the folder worked for add and install. Both diamond refusals named `l` and `r` and the exact correction installed. |
+| F31 | `versions.ts` ranks pins separately from the version listing and checks each proposed correction with the other requests intact. Main suggested `2.0.0` for all three ranges. The candidate's suggestions for `~1.3.0`, `~2.1.0` and `^3.0.0` installed `1.2.0`, the labeled `2.1.0-rc.1` prerelease and the labeled change of major to `2.0.0`. A competing request ruled out the preferred pin and the next compatible release installed with the alias preserved. |
 
 ### Review and delivery after implementation
 

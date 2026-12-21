@@ -639,16 +639,71 @@ test("cli-18: version failures distinguish an add argument, a saved range and a 
   seed(f, "acme/tool", "4.0.0", 2);
   f.registry.script.suppress("acme/tool", "2.0.0");
   await refused(f, ["add", "acme/tool@9.9.9"],
-    `you asked for acme/tool@9.9.9, but ${REGISTRY} has no such version (found 1.2.0, 1.0.0) — spex add acme/tool@1.2.0`);
+    `you asked for acme/tool@9.9.9, but ${REGISTRY} has no such version (found 1.2.0, 1.0.0) — to use a different major version, run spex add acme/tool@1.2.0`);
   await refused(f, ["add", "acme/tool@2.0.0"],
-    `you asked for acme/tool@2.0.0, but ${REGISTRY} has suppressed that version (found 1.2.0, 1.0.0) — spex add acme/tool@1.2.0`);
+    `you asked for acme/tool@2.0.0, but ${REGISTRY} has suppressed that version (found 1.2.0, 1.0.0) — to use a different major version, run spex add acme/tool@1.2.0`);
   for (const command of ["install", "update"]) {
     await refused(f, [command],
-      `spex.yaml requests acme/tool@^3.0.0, but ${REGISTRY} has no matching version (found 1.2.0, 1.0.0) — set acme/tool to 1.2.0 in spex.yaml, then spex update`);
+      `spex.yaml requests acme/tool@^3.0.0, but ${REGISTRY} has no matching version (found 1.2.0, 1.0.0) — to use a different major version, set acme/tool to 1.2.0 in spex.yaml, then spex update`);
   }
   await ok(f, "add", "acme/tool@1.2.0");
   await refused(f, ["add", "acme/tool@~3.0.0"],
-    `you asked for acme/tool@~3.0.0, but ${REGISTRY} has no matching version (found 1.2.0, 1.0.0) — spex add acme/tool@1.2.0`);
+    `you asked for acme/tool@~3.0.0, but ${REGISTRY} has no matching version (found 1.2.0, 1.0.0) — to use a different major version, run spex add acme/tool@1.2.0`);
+});
+
+test("cli-18: version advice follows the requested line and labels prerelease and different-major pins", async () => {
+  const name = "acme/c";
+  for (const [requirement, pin] of [["~1.3.0", "1.2.0"], ["~2.1.0", "2.1.0-rc.1"], ["^3.0.0", "2.0.0"]] as const) {
+    for (const command of ["add", "install", "update"]) {
+      const f = await fixture(command === "add" ? {} : { [name]: { version: requirement } });
+      for (const version of ["1.0.0", "1.1.0", "1.1.5", "1.2.0", "2.0.0", "2.1.0-rc.1"]) seed(f, name, version);
+      const previous = snapshot(f.dir);
+      const args = command === "add" ? [command, `${name}@${requirement}`] : [command];
+      const result = await run(f, ...args);
+      assert.equal(result.code, 1, result.stdout + result.stderr);
+      assert.ok(result.stderr.includes(`${name}@${requirement}`), result.stderr);
+      assert.ok(result.stderr.includes(REGISTRY), result.stderr);
+      const action = command === "add" ? `spex add ${name}@${pin}` : `set ${name} to ${pin} in spex.yaml`;
+      assert.ok(result.stderr.includes(action), result.stderr);
+      if (requirement === "~2.1.0") assert.match(result.stderr, /prerelease/i);
+      if (requirement === "^3.0.0") assert.match(result.stderr, /major/i, "the offered 2.0.0 is identified as a major change from ^3.0.0");
+      assert.deepEqual(snapshot(f.dir), previous, "[cli-13] the refused request leaves the project unchanged");
+      if (command === "add") await ok(f, "add", `${name}@${pin}`);
+      else {
+        writeFileSync(join(f.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages: { [name]: { version: pin } } }));
+        await ok(f, "update");
+      }
+      const lock = parse(readFileSync(join(f.dir, "spex.lock"), "utf8"));
+      assert.equal(lock.packages[name].source.version, pin, "[cli-18] the offered exact pin installs successfully");
+    }
+  }
+});
+
+test("cli-18: requested line advice skips an unsatisfiable preferred pin for the next valid same-major solution", async () => {
+  const other = { "acme/tool": { version: "1.0.0", alias: { "skills/help": "tool-help" } } };
+  for (const command of ["add", "install", "update"]) {
+    const packages = { ...other, ...(command === "add" ? {} : { "acme/parent": { version: "~1.3.0" } }) };
+    const f = await fixture(packages);
+    for (const version of ["1.0.0", "2.0.0"]) seed(f, "acme/tool", version);
+    seedParent(f, "1.2.0", { "acme/tool": "^2.0.0" });
+    for (const version of ["1.1.5", "1.1.0", "2.0.0"]) seedParent(f, version, { "acme/tool": "^1.0.0" });
+    const previous = snapshot(f.dir);
+    const result = await run(f, ...(command === "add" ? [command, "acme/parent@~1.3.0"] : [command]));
+    assert.equal(result.code, 1, result.stdout + result.stderr);
+    const pins = [...result.stderr.matchAll(/(?:spex add acme\/parent@|set acme\/parent to )([^\s]+)/g)].map((match) => match[1]);
+    assert.deepEqual(pins, ["1.1.5"], result.stderr);
+    assert.deepEqual(snapshot(f.dir), previous, "[cli-13] trying suggested pins preserves every request and project file");
+    if (command === "add") await ok(f, "add", "acme/parent@1.1.5");
+    else {
+      writeFileSync(join(f.dir, "spex.yaml"), stringify({ format: 2, registry: f.registry.url, packages: { ...other, "acme/parent": { version: "1.1.5" } } }));
+      await ok(f, "update");
+    }
+    const requests = parse(readFileSync(join(f.dir, "spex.yaml"), "utf8"));
+    assert.deepEqual(requests.packages["acme/tool"], other["acme/tool"], "the other request and its alias remain unchanged");
+    const lock = parse(readFileSync(join(f.dir, "spex.lock"), "utf8"));
+    assert.equal(lock.packages["acme/parent"].source.version, "1.1.5");
+    assert.equal(lock.packages["acme/tool"].source.version, "1.0.0", "[cli-18] the suggested pin resolves the complete graph");
+  }
 });
 
 test("cli-18: a sole request gets a pin only when its dependencies resolve", async () => {
@@ -661,7 +716,7 @@ test("cli-18: a sole request gets a pin only when its dependencies resolve", asy
   await refused(f, ["update"], `spex.yaml requests ${missing} — ${advice} in spex.yaml, then spex update`);
 
   seed(f, "acme/tool", "2.0.0");
-  await refused(f, ["add", "acme/parent@9.9.9"], `you asked for ${missing} — spex add acme/parent@1.0.0`);
+  await refused(f, ["add", "acme/parent@9.9.9"], `you asked for ${missing} — to use a different major version, run spex add acme/parent@1.0.0`);
   await ok(f, "add", "acme/parent@1.0.0");
 });
 
@@ -834,9 +889,9 @@ test("cli-18: conflicting releases group by package and retain each parent's ver
   seedParent(f, "1.2.0", { "acme/tool": "^1.3.0" });
   seedParent(f, "1.1.0", { "acme/tool": "^1.0.0" });
   seedParent(f, "1.0.0", { "acme/tool": "^1.0.0" });
-  const needs = "acme/parent@1.2.0 requires ^1.3.0, acme/parent@1.1.0 requires ^1.0.0, acme/parent@1.0.0 requires ^1.0.0";
+  const needs = "acme/parent@1.2.0 requires ^1.3.0, acme/parent (1.1.0, 1.0.0) require ^1.0.0";
   await refused(f, ["add", "acme/tool"],
-    `no version of acme/tool meets all requirements (spex add requests ^2.0.0, ${needs}) — change the version in spex add or choose compatible releases of the requiring packages`);
+    `no version of acme/tool meets all requirements (spex add inferred ^2.0.0, ${needs}) — change the version in spex add or choose compatible releases of the requiring packages`);
   await refused(f, ["update"],
     `no version of acme/tool meets all requirements (spex.yaml requests ^2.0.0, ${needs}) — choose compatible versions in spex.yaml`);
 });
@@ -1280,7 +1335,7 @@ test("cli-18: an unrelated request keeps usable version advice for exact, prerel
     const cause = prerelease
       ? `acme/tool at ${REGISTRY} has only prereleases (${pin})`
       : `you asked for acme/tool@9.9.9, but ${REGISTRY} has no such version (found ${pin})`;
-    await refused(f, ["add", prerelease ? "acme/tool" : "acme/tool@9.9.9"], `${cause} — spex add acme/tool@${pin}`);
+    await refused(f, ["add", prerelease ? "acme/tool" : "acme/tool@9.9.9"], `${cause} — ${prerelease ? "" : "to use a different major version, run "}spex add acme/tool@${pin}`);
     await ok(f, "add", `acme/tool@${pin}`);
   }
 
@@ -1314,7 +1369,8 @@ test("cli-18: missing direct versions have the same cause before or after a requ
         { path: "skills/parent/SKILL.md", executable: false, data: Buffer.from(SKILL.replace("name: help", "name: parent")) },
       ]));
       const subject = command === "add" ? "you asked for" : "spex.yaml requests";
-      const action = `choose a version of ${name} compatible with the other requests in spex.yaml${command === "add" ? "" : ", then spex update"}`;
+      const action = command === "add" ? `to use a different major version, run spex add ${name}@1.3.1`
+        : `to use a different major version, set ${name} to 1.3.1 in spex.yaml, then spex update`;
       const args = command === "add" ? ["add", `${name}@9.9.9`] : [command];
       await refused(f, args, `${subject} ${name}@9.9.9, but ${REGISTRY} has no such version (found 2.0.0, 1.3.1, 1.0.0) — ${action}`);
       // Follow the advice by selecting a listed version that meets the
@@ -1379,7 +1435,8 @@ test("cli-18: bare prerelease and yanked advice accounts for other requests with
       { path: "meta.yaml", executable: false, data: Buffer.from(stringify(parent)) },
       { path: "skills/parent/SKILL.md", executable: false, data: Buffer.from(SKILL.replace("name: help", "name: parent")) },
     ]));
-    await refused(f, ["add", name], `${name} at ${REGISTRY} has only ${yanked ? "yanked versions" : "prereleases"} (${newest}, ${first}) — choose a version of ${name} compatible with the other requests in spex.yaml`);
+    const remedy = `${yanked ? "to use a yanked version, run " : ""}spex add ${name}@${first}`;
+    await refused(f, ["add", name], `${name} at ${REGISTRY} has only ${yanked ? "yanked versions" : "prereleases"} (${newest}, ${first}) — ${remedy}`);
     await ok(f, "add", `${name}@${first}`);
     assert.equal(parse(readFileSync(join(f.dir, "spex.lock"), "utf8")).packages[name].source.version, first);
   }
